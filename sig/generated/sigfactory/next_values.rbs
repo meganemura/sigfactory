@@ -36,6 +36,11 @@ module Sigfactory
     # untyped skeleton, whose block the checker does not solve either.
     IGNORED: Set[Symbol]
 
+    # The methods that drop the nil their block gives, as filter_map's
+    # signature says (`U | nil | false` in, `Array[U]` out): a bare `next`
+    # in their block changes no type, and a `next` with a value does.
+    DROPS_NIL: Set[Symbol]
+
     # The nodes that carry a value on to a call's argument or an instance
     # variable: what the checker reports a type for at the node's first line.
     CARRIERS: Array[singleton(Prism::Node)]
@@ -65,18 +70,19 @@ module Sigfactory
     # Records each scope whose body holds an early exit of a block, keyed
     # by the scope's identity, with the exit's first line. targets is the
     # path, from the scope to the node, of what a `next` would leave: a
-    # block, a block of an IGNORED method, a lambda (a literal, or the
+    # block, a block of an IGNORED or DROPS_NIL method, a lambda (a literal, or the
     # block of a bare `lambda` call), or a loop.
     # @rbs node: Prism::Node
     # @rbs scope: Prism::Node
-    # @rbs targets: Array[:block | :lambda | :loop | :ignored]
+    # @rbs targets: Array[:block | :lambda | :loop | :ignored | :drops_nil]
     # @rbs exits: Hash[Integer, [Prism::Node, Integer]]
-    # : (Prism::Node, Prism::Node, Array[:block | :lambda | :loop | :ignored], Hash[Integer, [Prism::Node, Integer]]) -> void
-    def self.walk: (Prism::Node, Prism::Node, Array[:block | :lambda | :loop | :ignored], Hash[Integer, [ Prism::Node, Integer ]]) -> void
+    # : (Prism::Node, Prism::Node, Array[:block | :lambda | :loop | :ignored | :drops_nil], Hash[Integer, [Prism::Node, Integer]]) -> void
+    def self.walk: (Prism::Node, Prism::Node, Array[:block | :lambda | :loop | :ignored | :drops_nil], Hash[Integer, [ Prism::Node, Integer ]]) -> void
 
+    # What a `next` in the block of parent's call leaves.
     # @rbs parent: Prism::Node
-    # : (Prism::Node) -> bool
-    def self.ignored?: (Prism::Node) -> bool
+    # : (Prism::Node) -> (:block | :ignored | :drops_nil)
+    def self.block_kind: (Prism::Node) -> (:block | :ignored | :drops_nil)
 
     # Whether child is the block of a bare `lambda` call, which leaves as
     # a lambda literal does.

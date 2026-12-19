@@ -64,6 +64,14 @@ SRC = <<~R
       v
     end
     def map_control = [1].map { |x| x }
+    def filter_value(c = true)
+      v = [1].filter_map { |x| next "s" if c; x }
+      v
+    end
+    def filter_bare(c = true)
+      v = [1, 2].filter_map { |x| next if c && x == 1; x }
+      v
+    end
     def each_kept(c = true)
       v = [1].each { |x| next "s" if c; x }
       v
@@ -86,9 +94,11 @@ CASES = [
   ["NV7 return leaves a lambda", SRC, "Q.new.lambda_return", "Q#lambda_return"],
   ["NV8 next of an inner block", SRC, "Q.new.inner_value", "Q#inner_value"],
   ["NV9 next into a private parameter", SRC, "Q.new.tap(&:passed).taken", "Q#taken"],
-  ["NV10 select, whose block type is declared, loses its type too", SRC, "Q.new.select_control", "Q#select_control"],
+  ["NV10 control: select keeps its type", SRC, "Q.new.select_control", "Q#select_control"],
   ["NV11 control: map with no next", SRC, "Q.new.map_control", "Q#map_control"],
   ["NV12 return from the def inside a block", SRC, "Q.new.block_return", "Q#block_return"],
   ["NV13 control: map with no next through a local", SRC, "Q.new.map_kept", "Q#map_kept"],
-  ["NV14 each returns its receiver whatever its block gives", SRC, "Q.new.each_kept", "Q#each_kept"]
+  ["NV14 each returns its receiver whatever its block gives", SRC, "Q.new.each_kept", "Q#each_kept"],
+  ["NV15 next with a value in filter_map", SRC, "Q.new.filter_value", "Q#filter_value"],
+  ["NV16 filter_map drops a bare next", SRC, "Q.new.filter_bare", "Q#filter_bare"]
 ].freeze

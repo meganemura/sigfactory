@@ -51,6 +51,12 @@ class NextValuesTest < Minitest::Test
   def test_a_next_in_the_block_of_a_method_whose_result_ignores_it_counts_for_nothing
     assert_empty scan("def a(c) = [1].each { |x| next 2 if c; x }\n").defs
     assert_empty scan("def a = Story.find_each { |s| next if s.ok?; s.save }\n").defs
+    assert_empty scan("def a(c) = [1].select { |x| next true if c; x }\n").defs
+  end
+
+  def test_a_bare_next_in_filter_map_is_dropped_but_a_value_is_not
+    assert_empty scan("def a(c) = [1].filter_map { |x| next unless c; x }\n").defs
+    assert_equal [1], scan("def a(c) = [1].filter_map { |x| next 's' if c; x }\n").defs.keys
     assert_equal [1], scan("def a(c) = [1].each { [2].map { next 2 if c; 1 } }\n").defs.keys
   end
 

@@ -39,8 +39,15 @@ module Sigfactory
     # stand. A method an app defines under one of these names gets an
     # untyped skeleton, whose block the checker does not solve either.
     IGNORED = %i[each each_with_index each_with_object reverse_each each_pair each_key each_value each_char
+                 select filter find_all reject find detect find_index any? all? none? one? count partition
+                 take_while drop_while min_by max_by sort_by uniq select! filter! reject! delete_if keep_if
                  each_line each_byte each_slice each_cons times upto downto step tap
                  find_each find_in_batches in_batches].to_set.freeze #: Set[Symbol]
+
+    # The methods that drop the nil their block gives, as filter_map's
+    # signature says (`U | nil | false` in, `Array[U]` out): a bare `next`
+    # in their block changes no type, and a `next` with a value does.
+    DROPS_NIL = %i[filter_map].to_set.freeze #: Set[Symbol]
 
     # The nodes that carry a value on to a call's argument or an instance
     # variable: what the checker reports a type for at the node's first line.
@@ -85,18 +92,19 @@ module Sigfactory
     # Records each scope whose body holds an early exit of a block, keyed
     # by the scope's identity, with the exit's first line. targets is the
     # path, from the scope to the node, of what a `next` would leave: a
-    # block, a block of an IGNORED method, a lambda (a literal, or the
+    # block, a block of an IGNORED or DROPS_NIL method, a lambda (a literal, or the
     # block of a bare `lambda` call), or a loop.
     # @rbs node: Prism::Node
     # @rbs scope: Prism::Node
-    # @rbs targets: Array[:block | :lambda | :loop | :ignored]
+    # @rbs targets: Array[:block | :lambda | :loop | :ignored | :drops_nil]
     # @rbs exits: Hash[Integer, [Prism::Node, Integer]]
-    #: (Prism::Node, Prism::Node, Array[:block | :lambda | :loop | :ignored], Hash[Integer, [Prism::Node, Integer]]) -> void
+    #: (Prism::Node, Prism::Node, Array[:block | :lambda | :loop | :ignored | :drops_nil], Hash[Integer, [Prism::Node, Integer]]) -> void
     def self.walk(node, scope, targets, exits)
       case node
       when Prism::NextNode
         target = targets.last
-        exits[scope.object_id] ||= [scope, node.location.start_line] if target && target != :loop && target != :ignored
+        counts = target && target != :loop && target != :ignored && !(target == :drops_nil && node.arguments.nil?)
+        exits[scope.object_id] ||= [scope, node.location.start_line] if counts
       when Prism::ReturnNode
         # A return in a lambda, or in a block inside one, leaves the
         # lambda; elsewhere it leaves the def, whose returns the checker
@@ -110,17 +118,24 @@ module Sigfactory
         end
 
         kind = if child.is_a?(Prism::LambdaNode) || lambda_call?(node, child) then :lambda
-               elsif child.is_a?(Prism::BlockNode) then ignored?(node) ? :ignored : :block
+               elsif child.is_a?(Prism::BlockNode) then block_kind(node)
                elsif LOOPS.any? { child.is_a?(_1) } then :loop
-               end #: (:block | :lambda | :loop | :ignored)?
-        inner = kind ? [*targets, kind] : targets #: Array[:block | :lambda | :loop | :ignored]
+               end #: (:block | :lambda | :loop | :ignored | :drops_nil)?
+        inner = kind ? [*targets, kind] : targets #: Array[:block | :lambda | :loop | :ignored | :drops_nil]
         walk(child, scope, inner, exits)
       end
     end
 
+    # What a `next` in the block of parent's call leaves.
     # @rbs parent: Prism::Node
-    #: (Prism::Node) -> bool
-    def self.ignored?(parent) = parent.is_a?(Prism::CallNode) && IGNORED.include?(parent.name)
+    #: (Prism::Node) -> (:block | :ignored | :drops_nil)
+    def self.block_kind(parent)
+      return :block unless parent.is_a?(Prism::CallNode)
+      return :ignored if IGNORED.include?(parent.name)
+      return :drops_nil if DROPS_NIL.include?(parent.name)
+
+      :block
+    end
 
     # Whether child is the block of a bare `lambda` call, which leaves as
     # a lambda literal does.
