@@ -83,6 +83,7 @@ module Contracts
         contract.instance_variable_set(:@writes, [])
         contract.instance_variable_set(:@helper_tests, [])
         contract.instance_variable_set(:@routed_tests, [])
+        contract.instance_variable_set(:@keeps_self, [])
         contract.instance_variable_set(:@answers, [])
       end
 
@@ -191,7 +192,11 @@ module Contracts
       # A type that names a class the booted app decides, as the class of
       # Rails.application, holds it as `%{application}`, with `expands:`
       # naming where the app reads it, and no generator: the method is a
-      # plain def, and only its type is filled.
+      # plain def, and only its type is filled. With no `%{...}` anywhere,
+      # `expands:` is a gate: the member stands where the booted app holds
+      # one value of the expansion, and is left untyped where it holds
+      # none, as for a value the reviewed bodies read at run time that
+      # only the booted app can settle.
       # For the methods that one def of the library makes for each value
       # the app holds, as Devise's `define_helpers` makes `current_user`
       # for each mapping, `generator:` names that def, which is in `by:`,
@@ -223,9 +228,14 @@ module Contracts
       # _extract_redirect_to_status: a class or module of the app that
       # answers the name ahead of that method's owner changes what the
       # body gives, and the signatures, which declare the method on the
-      # owner, do not show it, so the gem withholds the type there.
-      def gives(method = nil, type = nil, by: nil, defined_by: nil, shape: nil, reads: nil, writers: [], through: nil, keeps: nil, generator: nil, expands: nil, answered_by: nil,
-                registry: nil, partial: false, assumes: [], calls: [])
+# owner, do not show it, so the gem withholds the type there.
+# `closed: true` says that the type holds only where nothing may
+# answer the name, or a name of calls:, ahead of the bodies after the
+# app booted, which the booted app cannot show: the gem then asks the
+# checked code on each run (ClosedWorld.may_answer_ahead?) and
+# withholds the type where it may, in place of an `assumes` line.
+def gives(method = nil, type = nil, by: nil, defined_by: nil, shape: nil, reads: nil, writers: [], through: nil, keeps: nil, generator: nil, expands: nil, answered_by: nil,
+                registry: nil, partial: false, assumes: [], calls: [], closed: false)
         return @gives if method.nil? && type.nil? && by.nil?
 
         form = if answered_by then ANSWERED_METHOD
@@ -249,9 +259,11 @@ module Contracts
         raise ArgumentError, "gives #{method}: reads: names an instance variable, as \"@_request\"" unless reads.nil? || (reads.is_a?(String) && reads.match?(/\A@[a-z_]\w*\z/))
         raise ArgumentError, "gives #{method}: a reader has no statement of its own to name, so reads: goes without defined_by: and shape:" if reads && defined_by
         writers = Array(writers)
-        raise ArgumentError, "gives #{method}: writers: names the public methods in by: that write the variable, so it goes with reads: or keeps:" if writers.any? && reads.nil? && keeps.nil?
+        raise ArgumentError, "gives #{method}: writers: names the public methods in by: that write the variable, so it goes with reads:, keeps:, or through:" if writers.any? && reads.nil? && keeps.nil? && through.nil?
         accessor = keeps && !keeps.include?("%{") ? "#{keeps.delete_prefix('@')}=" : nil
-        stray = writers.reject { |name| name.is_a?(String) && (by.any? { _1.end_with?("##{name}") } || name == "#{method.split("#", 2).last}=" || name == accessor) }
+        # With through:, writers: keeps some of the reader's, which the builder
+        # checks against the reader's row (Shipped.through).
+        stray = through ? [] : writers.reject { |name| name.is_a?(String) && (by.any? { _1.end_with?("##{name}") } || name == "#{method.split("#", 2).last}=" || name == accessor) }
         raise ArgumentError, "gives #{method}: writers: names methods of by:, or the accessor's own writer, by their names, not #{stray.map(&:inspect).join(', ')}" unless stray.empty?
 
         raise ArgumentError, "gives #{method}: through: names the reader the method reads through, as Owner#name" unless through.nil? || (through.is_a?(String) && through.match?(INSTANCE_METHOD))
@@ -264,7 +276,7 @@ module Contracts
         raise ArgumentError, "gives #{method}: a made method names the def line that makes it with defined_by: and shape:" if generator && defined_by.nil?
         named = [answered_by ? method.split("#", 2).last : method, keeps].compact.any? { _1.include?("%{") }
         raise ArgumentError, "gives #{method}: the name and keeps: hold %{...} exactly when generator: names the def that makes the method" unless named == !generator.nil?
-        raise ArgumentError, "gives #{method}: the type holds %{...} exactly when expands: names where the app reads the values" unless (named || !answered_by.nil? || type.include?("%{")) == !expands.nil?
+        raise ArgumentError, "gives #{method}: the type holds %{...} only with expands:, which names where the app reads the values" if (named || !answered_by.nil? || type.include?("%{")) && expands.nil?
 
         raise ArgumentError, "gives #{method}: a partial type is made by a generator for each value, so partial: goes with generator: and expands:" if partial && (generator.nil? || expands.nil?)
         assumes = Array(assumes)
@@ -272,7 +284,9 @@ module Contracts
         calls = Array(calls)
         raise ArgumentError, "gives #{method}: calls: names methods of by: that its bodies call on self, as Owner#name" unless calls.all? { by.include?(_1) && _1.match?(/\A[A-Z]\w*(?:::[A-Z]\w*)*#[^\s#.]+\z/) }
 
-        @gives << { method:, type:, by:, defined_by:, shape:, reads:, writers:, through:, keeps:, generator:, expands:, answered_by:, registry:, partial:, assumes:, calls: }
+        raise ArgumentError, "gives #{method}: closed: is true or false" unless [true, false].include?(closed)
+
+        @gives << { method:, type:, by:, defined_by:, shape:, reads:, writers:, through:, keeps:, generator:, expands:, answered_by:, registry:, partial:, assumes:, calls:, closed: }
 
       end
 
@@ -413,6 +427,26 @@ module Contracts
         raise ArgumentError, "writes #{method}: by: names each method as Owner#name or Owner.name, not #{wrong.map(&:inspect).join(', ')}" unless wrong.empty?
 
         @writes << { method:, by: }
+      end
+
+      # A method of a library that keeps the block it is given, and the
+      # blocks given to the calls on the object it yields to that block,
+      # and runs the one it picks with `call`, as Action Controller's
+      # `respond_to` does with its format blocks. The gem then counts a
+      # write of an instance variable in such a block as a write on the
+      # self of the code that wrote it, where the app holds the reviewed
+      # bodies of `by:`, which names the method and every method between
+      # it and the call of the block.
+      def keeps_self(method = nil, by: nil)
+        return @keeps_self if method.nil?
+
+        raise ArgumentError, "keeps_self #{method.inspect}: name the method as Owner#name" unless method.is_a?(String) && method.match?(INSTANCE_METHOD)
+        by = Array(by)
+        raise ArgumentError, "keeps_self #{method}: by: names the method and every method between it and the call of the block, so it holds #{method}" unless by.include?(method)
+        wrong = by.reject { _1.is_a?(String) && _1.match?(PREMISE_METHOD) }
+        raise ArgumentError, "keeps_self #{method}: by: names each method as Owner#name or Owner.name, not #{wrong.map(&:inspect).join(', ')}" unless wrong.empty?
+
+        @keeps_self << { method:, by: }
       end
 
       # A test class of a library whose direct subclasses include the helper

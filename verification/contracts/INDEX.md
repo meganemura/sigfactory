@@ -188,7 +188,8 @@ Turbo's engine makes ActiveSupport::TestCase include the broadcast assertions of
 - Conformance: runs on gems installed from the locked archives
 - Takes for true: the test suite loads Active Job, as Rails does, so the engine runs the include
 - Takes for true: the test process loads Action Cable's server class before a test runs, as drawing the routes of an application that mounts the cable does
-- Lean model: none
+- Lean model: [TurboTestHelper.lean](gems/turbo-rails/turbo_test_helper/TurboTestHelper.lean)
+- Its certificate also uses the model of: `cable_assertions`
 
 ## After the stage `testing`
 
@@ -229,7 +230,7 @@ A one-line model method that compares a foreign key of a has_many item with the 
 - Conformance: none
 - Takes for true: the item's foreign key column and the target's id column hold values of the one type that the schema gives both
 - Takes for true: a foreign-key comparison gives a candidate parameter class, not the one class a caller passes at run time
-- Lean model: none
+- Lean model: [Predicates.lean](shapes/predicates/Predicates.lean)
 
 ### actions
 
@@ -396,7 +397,7 @@ A read of params[:key] in a controller: a String where every route that reaches 
 
 - Folder: [gems/actionpack/route_parameters](gems/actionpack/route_parameters/)
 - Reads the signatures after: `routes`
-- Stands on actionpack: 12 lines of 4 files
+- Stands on actionpack: 11 lines of 4 files
 - Conformance: runs on the application of the run, booted in its test environment
 - Asks the application: `app/{views,helpers}/**/*.*`
 - Takes for true: a library calls a method of a controller by name only where one of its own modules or classes defines that name
@@ -477,7 +478,7 @@ A delegate line of the application: each method it names calls the same name onc
 - Stands on activesupport: 2 lines of 2 files
 - Conformance: runs on the gems that the conformances share
 - Takes for true: no file of the application defines a method of the same name on the class again after the delegate line
-- Lean model: none
+- Lean model: [Delegations.lean](gems/activesupport/delegations/Delegations.lean)
 
 ### helper_methods
 
@@ -500,7 +501,7 @@ A model's errors: ActiveModel::Validations#errors gives the record's ActiveModel
 - Stands on activemodel: 3 lines of 1 file
 - Conformance: runs on the gems that the conformances share
 - Takes for true: no gem writes a record's @errors; the gem withholds the type where a checked file of the application writes it on an object that is not plain
-- Lean model: none
+- Lean model: [ModelErrors.lean](gems/activemodel/model_errors/ModelErrors.lean)
 
 ### redirects
 
@@ -538,7 +539,7 @@ A subclass of ActiveSupport::CurrentAttributes answers each public instance meth
 - Stands on activesupport: 4 lines of 2 files
 - Conformance: runs on the gems that the conformances share
 - Takes for true: no file of the application defines a class method of the same name on the subclass, which Rails would keep
-- Lean model: none
+- Lean model: [CurrentAttributes.lean](gems/activesupport/current_attributes/CurrentAttributes.lean)
 
 ### error_add
 
@@ -549,7 +550,7 @@ ActiveModel::Errors#add gives the ActiveModel::Error it appended.
 - Stands on activemodel: 4 lines of 1 file
 - Conformance: runs on the gems that the conformances share
 - Takes for true: no code of the app reopens ActiveModel::Errors to define add; the gem withholds the type where the booted app shows another def
-- Lean model: none
+- Lean model: [ErrorAdd.lean](gems/activemodel/error_add/ErrorAdd.lean)
 
 ### mailbox_mail
 
@@ -588,7 +589,7 @@ The readers delegated_type makes for each listed class: <singular>? is a bool, a
 - Conformance: runs on the gems that the conformances share
 - Takes for true: no file of the application defines <role> or <role>_type again on a model with delegated_type
 - Takes for true: no model with delegated_type sets store_full_class_name to false
-- Lean model: none
+- Lean model: [DelegatedTypes.lean](gems/activerecord/delegated_types/DelegatedTypes.lean)
 
 ### mailer_mail
 
@@ -612,7 +613,7 @@ The reader of each fixture set that `fixtures :all` names: with a fixture's name
 - Stands on activerecord: 14 lines of 2 files
 - Conformance: runs on the gems that the conformances share
 - Takes for true: no code of the app defines method_missing on a test class ahead of TestFixtures
-- Lean model: none
+- Lean model: [FixtureReaders.lean](gems/activerecord/fixture_readers/FixtureReaders.lean)
 
 ### mailer_actions
 
@@ -626,6 +627,19 @@ A missing class method named by action_methods builds a delivery for the instanc
 - Takes for true: The mailer keeps Rails dispatch and its view paths after boot
 - Lean model: [MailerActions.lean](gems/actionmailer/mailer_actions/MailerActions.lean)
 
+### message_delivery
+
+What deliver_now gives: the delivered Mail::Message, the error a rescue_from handler took, false where a callback halted, or nil.
+
+- Folder: [gems/actionmailer/message_delivery](gems/actionmailer/message_delivery/)
+- Reads the signatures after: `mailer_mail`
+- Stands on actionmailer: 7 lines of 4 files
+- Stands on activesupport: 5 lines of 2 files
+- Stands on mail: 1 line of 1 file
+- Conformance: runs on the gems that the conformances share
+- Takes for true: the app does not hand a message delivery another message with __setobj__
+- Lean model: [MessageDelivery.lean](gems/actionmailer/message_delivery/MessageDelivery.lean)
+
 ### definitions
 
 FactoryBot's definition files: the self of the blocks of define, factory, trait, transient, initialize_with, and the callbacks, and each name the definition proxy answers in method_missing, which declares an attribute or an association and refuses any other argument.
@@ -636,7 +650,7 @@ FactoryBot's definition files: the self of the blocks of define, factory, trait,
 - Stands on activesupport: 2 lines of 2 files
 - Conformance: runs on the gems that the conformances share
 - Takes for true: no code of the app defines a method on FactoryBot::DefinitionProxy, FactoryBot::Syntax::Default::DSL, or FactoryBot::Evaluator; a name the booted app defines on the proxy is left out, and the gem withholds a type where the app holds another def
-- Lean model: none
+- Lean model: [Definitions.lean](gems/factory_bot/definitions/Definitions.lean)
 
 ### strategies
 
@@ -649,7 +663,7 @@ FactoryBot's build, create, and build_stubbed with the name of a factory: a reco
 - Conformance: runs on the gems that the conformances share
 - Takes for true: the factories, traits, and strategies the booted app holds are the ones the tests run with: no test file calls FactoryBot.modify, FactoryBot.reload, or register_strategy, or defines a factory outside the definition files
 - Takes for true: no class of the tests defines build, create, or build_stubbed ahead of FactoryBot::Syntax::Methods
-- Lean model: none
+- Lean model: [Strategies.lean](gems/factory_bot/strategies/Strategies.lean)
 
 ## After the stage `routed`
 
@@ -666,6 +680,7 @@ A controller's head gives true, and a private wrapper whose respond_to arms each
 - Takes for true: archived MIME registrations are active
 - Takes for true: no dynamic overrides of head, redirect_to or respond_to
 - Takes for true: only normal return values
+- Takes for true: no dynamic overrides of the collector's format methods, so a format block is kept and run with call
 - Lean model: [ControllerResponses.lean](gems/actionpack/controller_responses/ControllerResponses.lean)
 
 ### action_callbacks
@@ -690,21 +705,20 @@ A controller's redirect_to and redirect_back_or_to give the Integer status they 
 - Stands on actionpack: 12 lines of 4 files
 - Stands on rack: 2 lines of 1 file
 - Conformance: runs on the gems that the conformances share
-- Takes for true: no module of the app or a gem defines redirect_to, head, or _extract_redirect_to_status ahead of Action Pack's in a controller; the gem withholds the type where the booted app shows one
+- Takes for true: no gem mixes a module into a controller after the app booted that defines redirect_to, head, or _extract_redirect_to_status; what the booted app holds ahead, the gem reads, and what the app's own code may mix in or define later, it asks the checked code on each run (closed: true)
 - Lean model: [ControllerResults.lean](gems/actionpack/controller_results/ControllerResults.lean)
 
 ### controller_renders
 
-A controller's render gives the String body it set, for an ordinary render: no stream:, string values for plain:, html:, and body:, and Rails' own renderers.
+A controller's render gives the String body it set when it passes only template options and String values for plain:, html:, and body:, in an app whose templates end with their buffer; any other render is untyped.
 
 - Folder: [gems/actionpack/controller_renders](gems/actionpack/controller_renders/)
 - Reads the signatures after: `controller_results`
 - Stands on actionpack: 8 lines of 5 files
-- Stands on actionview: 1 line of 1 file
+- Stands on actionview: 6 lines of 6 files
 - Conformance: runs on the gems that the conformances share
-- Takes for true: no render passes stream: true; a streamed render gives a streaming body, not a String
-- Takes for true: the values of plain:, html:, and body: are Strings, and json:, js:, and xml: are values Rails turns into a String
-- Takes for true: no app or gem adds a renderer with ActionController.add_renderer, and no module defines render ahead of Action Pack's in a controller
+- Takes for true: no gem mixes a module into a controller after the app booted that defines render; what the app's own code may mix in or define later, the gem asks the checked code on each run (closed: true)
+- Takes for true: no helper a template calls replaces the view's buffer without putting it back, and no controller adds a view path after the app booted
 - Lean model: [ControllerRenders.lean](gems/actionpack/controller_renders/ControllerRenders.lean)
 
 ### rate_limit
@@ -748,7 +762,7 @@ pluck of a NOT NULL integer, string, text, boolean, or datetime column on the cl
 - Conformance: runs on the gems that the conformances share
 - Takes for true: Each stored value is one that the column's own type wrote: a row that other SQL wrote can hold a value that the type reads as nil
 - Takes for true: The code does not assign nil to a column of a record in a loaded relation before it plucks the relation
-- Lean model: none
+- Lean model: [PluckedColumns.lean](gems/activerecord/plucked_columns/PluckedColumns.lean)
 
 ### subqueries
 
@@ -772,7 +786,7 @@ The implicit integer id of a model takes a String where it takes an Integer: Act
 - Stands on activerecord: 20 lines of 9 files
 - Conformance: runs on the gems that the conformances share
 - Takes for true: A model with the implicit id column does not set another primary key or another type for id outside its class body
-- Lean model: none
+- Lean model: [IntegerKeys.lean](gems/activerecord/integer_keys/IntegerKeys.lean)
 
 ## After the stage `model_members`
 
@@ -871,15 +885,15 @@ A model's public class methods called on its relation, run scoped to that relati
 - Conformance: runs on the gems that the conformances share
 - Takes for true: Ordinary Active Record relation scoping and class method forwarding
 - Takes for true: Public class methods declared in the model's own class body
-- Lean model: none
+- Lean model: [RelationClassMethods.lean](gems/activerecord/relation_class_methods/RelationClassMethods.lean)
 
 ### relation_iteration
 
-each on a model's relation and collection: with a block it yields the model's records and returns them as an array, and without one it gives an enumerator of them.
+each on a model's relation, association relation, and collection: with a block it yields the model's records and returns them as an array, and without one it gives an enumerator of them.
 
 - Folder: [gems/activerecord/relation_iteration](gems/activerecord/relation_iteration/)
 - Reads the signatures after: `model_members`
-- Stands on activerecord: 10 lines of 4 files
+- Stands on activerecord: 11 lines of 5 files
 - Stands on activesupport: 2 lines of 2 files
 - Conformance: runs on the gems that the conformances share
 - Takes for true: Ordinary Active Record relation delegation and record loading
@@ -920,7 +934,8 @@ A model's attribute of the integer, string, or boolean type that names no column
 - Stands on activerecord: 1 line of 1 file
 - Conformance: runs on the gems that the conformances share
 - Takes for true: The class body declares the attribute once, and no other macro of the class body names it: a macro such as serialize or normalizes puts its own type around the attribute's
-- Lean model: none
+- Takes for true: A value written to an integer or string attribute has Ruby's own to_i and to_s: an object whose own to_i gives another class makes the reader give that class, and only code the checker does not type can write one
+- Lean model: [VirtualAttributes.lean](gems/activerecord/virtual_attributes/VirtualAttributes.lean)
 
 ### column_plucks
 
@@ -982,15 +997,15 @@ A record's [] reads each known column, enum, or alias with its attribute type (a
 
 ### record_finders
 
-first, last, and take on a model, its relation, and its collection: one record of the model or nil, and with a count an Array of the model's records. Their forms ending in ! return one record or raise.
+first, last, and take on a model, its relation, its association relation, and its collection: one record of the model or nil, and with a count an Array of the model's records. Their forms ending in ! return one record or raise.
 
 - Folder: [gems/activerecord/record_finders](gems/activerecord/record_finders/)
 - Reads the signatures after: `relation_batches`
-- Stands on activerecord: 25 lines of 5 files
+- Stands on activerecord: 26 lines of 6 files
 - Stands on activesupport: 2 lines of 2 files
 - Conformance: runs on the gems that the conformances share
 - Takes for true: a model's relation class, its collection class, and its own object answer first, last, take and their forms ending in ! with Active Record's own defs; the gem withholds the type where the app holds another
-- Lean model: none
+- Lean model: [RecordFinders.lean](gems/activerecord/record_finders/RecordFinders.lean)
 
 ### record_persistence
 
@@ -1002,7 +1017,20 @@ save, update, update!, assign_attributes, update_columns, update_column, increme
 - Stands on activemodel: 2 lines of 1 file
 - Conformance: runs on the gems that the conformances share
 - Takes for true: a record answers these methods with Active Record's own defs: the gem withholds the type where the app holds another, and the type of update, update!, and toggle! falls with save and save!
-- Lean model: none
+- Lean model: [RecordPersistence.lean](gems/activerecord/record_persistence/RecordPersistence.lean)
+
+### row_counts
+
+update_all and delete_all on a model's relation and its own object, and update_all on its collection, give the count of rows the statement changed, an Integer, where every database configuration names SQLite3's adapter.
+
+- Folder: [gems/activerecord/row_counts](gems/activerecord/row_counts/)
+- Reads the signatures after: `record_finders`
+- Stands on activerecord: 26 lines of 10 files
+- Stands on activesupport: 3 lines of 3 files
+- Conformance: runs on the gems that the conformances share
+- Takes for true: SQLite3::Database#changes gives an Integer, as the sqlite3 gem's C code makes it
+- Takes for true: a model's relation class, its collection class, and its own object answer update_all and delete_all with Active Record's own defs; the gem withholds the type where the app holds another
+- Lean model: [RowCounts.lean](gems/activerecord/row_counts/RowCounts.lean)
 
 ## After the stage `model_sheets`
 
@@ -1157,7 +1185,7 @@ blank? and present? of nil, false, and true give the literal that each body is: 
 - Stands on activesupport: 6 lines of 1 file
 - Conformance: runs on the gems that the conformances share
 - Takes for true: no file of the application defines blank? or present? again on NilClass, FalseClass, or TrueClass
-- Lean model: none
+- Lean model: [BlankLiterals.lean](gems/activesupport/blank_literals/BlankLiterals.lean)
 
 ### record_presence
 
@@ -1168,7 +1196,7 @@ The two Active Record core predicates return opposite literals for every record.
 - Stands on activerecord: 2 lines of 1 file
 - Conformance: runs on the gems that the conformances share
 - Takes for true: dispatch reaches the reviewed ActiveRecord::Core body with no intervening override
-- Lean model: none
+- Lean model: [RecordPresence.lean](gems/activerecord/record_presence/RecordPresence.lean)
 
 ### transaction
 
@@ -1286,7 +1314,7 @@ A class with the mocking methods returns the same instance proxy on each success
 - Stands on mocha: 1 line of 1 file
 - Conformance: runs on gems installed from the locked archives
 - Takes for true: the library still builds its own instance proxy and no other gem overwrites the variable
-- Lean model: none
+- Lean model: [AnyInstance.lean](gems/mocha/any_instance/AnyInstance.lean)
 
 ### column_writes
 
@@ -1299,7 +1327,7 @@ A column writer of Active Record changes what the column's reader gives and what
 - Conformance: runs on the gems that the conformances share
 - Takes for true: no file of the app defines the column writer, _write_attribute, or the belongs_to reader again, and no module the app or a gem puts in front of Active Record's does
 - Takes for true: the reader of a has_one, which can read through a belongs_to of the record, is taken as changed by every column writer
-- Lean model: none
+- Lean model: [ColumnWrites.lean](gems/activerecord/column_writes/ColumnWrites.lean)
 
 ### configure_block
 
@@ -1310,7 +1338,7 @@ The application runs its configure block on itself and passes itself as the argu
 - Stands on railties: 1 line of 1 file
 - Conformance: runs on gems installed from the locked archives
 - Takes for true: The application keeps the same configure and instance_eval methods from configuration through boot.
-- Lean model: none
+- Lean model: [ConfigureBlock.lean](gems/railties/configure_block/ConfigureBlock.lean)
 
 ### custom_matchers
 
@@ -1322,7 +1350,7 @@ The matcher methods that a spec defines on RSpec::Matchers by name.
 - Stands on rspec-support: 1 line of 1 file
 - Conformance: runs on the gems that the conformances share
 - Takes for true: the spec loads its matcher declarations before using them and does not replace RSpec::Matchers or the DSL
-- Lean model: none
+- Lean model: [CustomMatchers.lean](gems/rspec-expectations/custom_matchers/CustomMatchers.lean)
 
 ### helper_tests
 
@@ -1336,7 +1364,7 @@ The helper a test of Action View tests: a direct subclass of ActionView::TestCas
 - Conformance: runs on gems installed from the locked archives
 - Takes for true: the test does not set helper_class itself, and calls `tests` with a constant written in its body or not at all
 - Takes for true: no file of the application defines the methods below again
-- Lean model: none
+- Lean model: [HelperTests.lean](gems/actionview/helper_tests/HelperTests.lean)
 
 ### memoized_helpers
 
@@ -1348,7 +1376,7 @@ RSpec's memoized helpers: let, let!, subject, and subject! define a method of th
 - Conformance: runs on gems installed from the locked archives
 - Takes for true: no example calls a memoized helper in a before(:context) or after(:context) hook, where rspec-core raises instead
 - Takes for true: no file of the application defines a method of the same name on the group again, other than with a memoized helper or a def the text shows
-- Lean model: none
+- Lean model: [MemoizedHelpers.lean](gems/rspec-core/memoized_helpers/MemoizedHelpers.lean)
 
 ### migrations
 
@@ -1362,7 +1390,7 @@ A migration and a schema file: the names a migration answers through its connect
 - Its part `behavior` stands on activerecord: 1 line of 1 file
 - Conformance: runs on the gems that the conformances share
 - Takes for true: no code of the app defines method_missing, execute_operation, compatible_table_definition, create_table, or change_table on a migration ahead of Active Record's, nor method_missing on its compatibility behavior, and no code of the app replaces the adapter's create_table_definition or update_table_definition
-- Lean model: none
+- Lean model: [Migrations.lean](gems/activerecord/migrations/Migrations.lean)
 
 ### partial_renders
 
@@ -1377,7 +1405,7 @@ A partial Action View renders by a name written as a literal: `render "name"` an
 - Takes for true: a variable a template renders holds a name its controller wrote as a literal, and nothing else writes it, as by instance_variable_set
 - Takes for true: a render given a layout: or a block renders the partial in the same view, which the conformance does not see
 - Takes for true: no file of the application defines render, render_to_body, or view_context again
-- Lean model: none
+- Lean model: [PartialRenders.lean](gems/actionview/partial_renders/PartialRenders.lean)
 
 ### predicate_matchers
 
@@ -1388,7 +1416,7 @@ RSpec's dynamic predicate matchers: each be_<x>, be_a_<x>, be_an_<x>, and have_<
 - Stands on rspec-expectations: 4 lines of 1 file
 - Conformance: runs on the gems that the conformances share
 - Takes for true: no code of the app defines method_missing on RSpec::Matchers or on a module a group includes; a name is declared only where no class or module the gem reads holds a def of it, and some class or module holds its predicate
-- Lean model: none
+- Lean model: [PredicateMatchers.lean](gems/rspec-expectations/predicate_matchers/PredicateMatchers.lean)
 
 ### routed_tests
 
@@ -1401,7 +1429,7 @@ The route helpers of a test of Action Dispatch: an integration test, and any cla
 - Takes for true: the test app is the Rails application, as the Action Dispatch railtie sets it
 - Takes for true: no file of the application defines the methods below again, or method_missing in a test
 - Takes for true: a class that includes the runner defines no method_missing that comes before the runner's
-- Lean model: none
+- Lean model: [RoutedTests.lean](gems/actionpack/routed_tests/RoutedTests.lean)
 
 ### rule_blocks
 
@@ -1412,7 +1440,7 @@ The block of a Parslet rule runs with self the parser whose method the rule defi
 - Stands on parslet: 4 lines of 2 files
 - Conformance: runs on gems installed from the locked archives
 - Takes for true: no file of the application defines rule again on a parser class, or calls the block that rule keeps in another way
-- Lean model: none
+- Lean model: [RuleBlocks.lean](gems/parslet/rule_blocks/RuleBlocks.lean)
 
 ### saved_belongs_to_readers
 
@@ -1426,7 +1454,7 @@ The reader of a belongs_to whose key column is NOT NULL and has a foreign key to
 - Takes for true: The code does not assign nil to the reader or to the key of a saved record
 - Takes for true: The reader runs on a record that the database holds: a callback before the first save, and code on a record from `new`, can see the nil
 - Takes for true: The foreign key is checked by the database for every row: it was added with validation and is not deferred
-- Lean model: none
+- Lean model: [SavedBelongsToReaders.lean](gems/activerecord/saved_belongs_to_readers/SavedBelongsToReaders.lean)
 
 ### saved_column_readers
 
@@ -1458,7 +1486,7 @@ Rails includes its matchers in every group and the registered module for its typ
 - Takes for true: the group does not replace its described class or helper class and runs the controller setup before it calls a route
 - Takes for true: the adapter still calls define_assertion_delegators on inclusion and the delegator includes the same assertion module
 - Takes for true: the application does not replace RSpec's configuration or change the module filters after the helper loads
-- Lean model: none
+- Lean model: [SpecGroups.lean](gems/rspec-rails/spec_groups/SpecGroups.lean)
 
 ### store_fields
 
@@ -1469,7 +1497,7 @@ A typed store yields its builder. Its string, boolean and integer declarations r
 - Stands on activerecord-typedstore: 3 lines of 3 files
 - Conformance: runs on gems installed from the locked archives
 - Takes for true: the standard constructors of the store builder and field
-- Lean model: none
+- Lean model: [StoreFields.lean](gems/activerecord-typedstore/store_fields/StoreFields.lean)
 
 ### stream_partials
 
@@ -1481,7 +1509,7 @@ A partial a Turbo stream action renders: an action called on turbo_stream with a
 - Conformance: runs on gems installed from the locked archives
 - Takes for true: the target of the action answers no render_in, so the action renders the partial and not the target
 - Takes for true: no file of the application defines turbo_stream or the actions again
-- Lean model: none
+- Lean model: [StreamPartials.lean](gems/turbo-rails/stream_partials/StreamPartials.lean)
 
 ### unsaved_callbacks
 
@@ -1494,4 +1522,4 @@ The validate, validation, save, create, and update callbacks before the write, a
 - Conformance: runs on the gems that the conformances share
 - Takes for true: A call on self reaches the method that the booted copy says the model defines: code that sends a computed name, or a method that a module adds after the boot, is not followed
 - Takes for true: A callback whose filter is another object, such as a validator, runs its own code with the record as an argument; the walk does not follow it
-- Lean model: none
+- Lean model: [UnsavedCallbacks.lean](gems/activerecord/unsaved_callbacks/UnsavedCallbacks.lean)

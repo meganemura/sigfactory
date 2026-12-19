@@ -157,6 +157,31 @@ end
                  decide(found, calls))
   end
 
+  def test_an_unresolved_new_whose_arguments_cannot_bind_leaves_initialize_closed
+    found = method("initialize", [parameter("req", "base"), parameter("req", "step")])
+    typed = call("new", [["int", "::Integer"], ["int", "::Integer"]], reached: ["::Crate.new"], receiver: "const")
+    loose = call("new", [["lvar", "untyped"]], line: 5, kind: "untyped", reached: [], receiver: "send")
+    shaped = ->(target, calls) { P.decide([target], calls, [], new_shape: true).to_h { [_1.parameter, _1.type || _1.reason] } }
+    opened = "the checker could not resolve the call at app/models/crate.rb:5 (untyped), which may reach it, so sigfactory leaves its parameters untyped"
+    both = { "base" => opened, "step" => opened }
+    assert_equal(both, decide(found, [typed, loose]), "off by default")
+    assert_equal({ "base" => "::Integer", "step" => "::Integer" }, shaped.(found, [typed, loose]), "one value cannot fill two")
+    assert_equal(both, shaped.(found, [typed, loose.with(arguments: loose.arguments * 2)]))
+    assert_equal(both, shaped.(found, [typed, loose.with(spread: "a splat")]))
+    assert_equal({ "base" => "::Integer", "step" => "::Integer" }, shaped.(found, [typed, loose.with(arguments: [], keywords: { "key" => "untyped" })]),
+                 "keywords to a method with none arrive as one hash")
+    assert_equal(both, shaped.(found, [typed, loose.with(keywords: { "key" => "untyped" })]), "a value and a hash fill two")
+    keyed = method("initialize", [parameter("keyreq", "base"), parameter("key", "step")])
+    named = call("new", [], reached: ["::Crate.new"], receiver: "const", keywords: { "base" => "::Integer" })
+    open_keyed = { "base" => opened, "step" => opened }
+    refute_includes(shaped.(keyed, [named, loose.with(arguments: [], keywords: { "other" => "untyped" })]).values, opened, "a keyword it does not name")
+    assert_equal(open_keyed, shaped.(keyed, [named, loose.with(arguments: [], keywords: { "base" => "untyped" })]))
+    refute_includes(shaped.(keyed, [named, loose.with(arguments: [], keywords: { "step" => "untyped" })]).values, opened, "a required keyword left out")
+    refute_includes(shaped.(keyed, [named, loose]).values, opened, "a positional value to keywords alone")
+    rest = method("initialize", [parameter("keyreq", "base"), parameter("keyrest", "rest")])
+    assert_equal({ "base" => opened }, shaped.(rest, [named, loose.with(arguments: [], keywords: { "base" => "untyped", "other" => "untyped" })]))
+  end
+
   def test_an_unresolved_new_on_a_constant_of_another_class_leaves_initialize_closed
     found = method("initialize", callers: ["::Crate", "::Tin"])
     calls = [call("new", reached: ["::Crate.new"], receiver: "const")]
@@ -334,5 +359,26 @@ end
     held = call("pack", [["ivar", "::Integer | nil"]], line: 8, reached: ["::Crate.pack"], receiver: "const", receiver_type: "singleton(::Crate)")
     assert_match(/instance variable that may be nil there/, public_decide(found, [on_class, held]).fetch("item"))
     assert_match(/:pack at/, public_decide(found, [on_class], [P::Name.new(path: PATH, line: 7, owner: nil, name: "pack", how: "symbol", passes: nil)]).fetch("item"))
+  end
+
+  # Research (SIGFACTORY_SEND_ARITY): a send that hands a plain count of
+  # arguments reaches only a method that accepts that many; any other
+  # raises before its body runs.
+  def test_a_send_of_a_plain_count_opens_only_a_method_that_accepts_it
+    sent = call("send", [["lvar", "::Symbol"]], line: 6, reached: ["::BasicObject#__send__"], receiver: "lvar", receiver_type: "untyped")
+    arity = ->(found, calls, names = []) { P.decide([found], calls, names, arity: true).to_h { [_1.parameter, _1.type || _1.reason] } }
+    reason = "a call of send at app/models/crate.rb:6 on a receiver that may be any object names its method at run time, so sigfactory leaves its parameters untyped"
+    assert_equal({ "item" => reason }, decide(method, [call, sent]), "off by default")
+    assert_equal({ "item" => "::Integer" }, arity.(method, [call, sent]), "no argument cannot fill a required one")
+    assert_equal({ "item" => reason }, arity.(method, [call, sent.with(arguments: [["lvar", "::Symbol"], ["int", "::Integer"]])]))
+    optional = method("pack", [parameter("opt", "item")])
+    assert_equal({ "item" => reason }, arity.(optional, [call, sent]), "an optional one may take its default")
+    assert_equal({ "item" => reason }, arity.(method, [call, sent.with(spread: "splat")]))
+    assert_equal({ "item" => reason }, arity.(method, [call, sent.with(keywords: { "x" => "::Integer" })]))
+    unbound = call("method", [["lvar", "::Symbol"]], line: 6, reached: ["::Object#method"], receiver: "lvar", receiver_type: "untyped")
+    assert_match(/names its method at run time/, arity.(method, [call, unbound]).fetch("item"), "a method object takes its arguments later")
+    dynamic = P::Name.new(path: PATH, line: 8, owner: "::Crate", name: nil, how: "dynamic", passes: 0)
+    assert_equal({ "item" => "::Integer" }, arity.(method, [call], [dynamic]))
+    assert_match(/names the method it calls at run time/, arity.(method, [call], [dynamic.with(passes: nil)]).fetch("item"))
   end
 end

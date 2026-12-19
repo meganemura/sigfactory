@@ -276,6 +276,10 @@ module Sigfactory
     # application object with methods of its own.
     APPLICATION_OBJECT_PATH: String
 
+    # Where the params of each controller with keys its routes give as
+    # text is declared.
+    ROUTE_PARAMETERS_PATH: String
+
     # Where the class the checker reads a Rake file's top level as is
     # declared (RakeFiles).
     RAKE_PATH: String
@@ -683,6 +687,15 @@ module Sigfactory
       # @rbs hypotheses: Array[String]
       def initialize: (Facts facts, Declarations declared, ?Array[Outline::Namespace] outlines, ?Array[Contracts::Contract] contracts, ?Results::Decisions decisions, ?written: untyped, ?calls: untyped, ?files: bool, ?hypotheses: Array[String]) -> void
 
+      # Rewrites the signature files for new body and parameter decisions,
+      # reusing everything initialize computed from facts, declarations,
+      # outlines, and contracts. Model memoizes its rendered parts, so
+      # @models is cleared before writing.
+      # @rbs decisions: Results::Decisions
+      # @rbs hypotheses: Array[String]
+      # : (Results::Decisions, ?hypotheses: Array[String]) -> Hash[String, String]
+      def files_for: (Results::Decisions, ?hypotheses: Array[String]) -> Hash[String, String]
+
       # Whether the signatures the app reads, sigfactory's own among them,
       # know the class or module.
       # @rbs name: String
@@ -859,6 +872,17 @@ module Sigfactory
       # @rbs owner: String
       # : (String) -> Array[[String, String]]
       def answered_on: (String) -> Array[[ String, String ]]
+
+      # Whether the booted app holds keys that the controller's params reads
+      # as text (Reflect::RouteSegments), so the route parameters contract
+      # gives the controller a params of its own.
+      # @rbs owner: String
+      # : (String) -> bool
+      def route_parameters?: (String) -> bool
+
+      # The values of the route parameters expansion.
+      # : () -> Array[Hash[String, String]]
+      def route_parameters: () -> Array[Hash[String, String]]
 
       # The application inherits configure. The signature belongs to
       # this receiver alone, since a different railtie can change self.
@@ -1346,6 +1370,14 @@ module Sigfactory
       # : () -> String?
       def guard_interfaces: () -> String?
 
+      # For each controller whose params holds keys its routes give as
+      # text, the class that params returns where the route parameters
+      # contract stands: a Parameters whose [] gives a String for those
+      # keys, in either form a read passes them, and what Parameters#[]
+      # gives for any other.
+      # : () -> String?
+      def route_parameter_classes: () -> String?
+
       # The singleton class of Rails.application, for an object with
       # methods of its own: a subclass of the object's class in RBS alone,
       # with each method of its own untyped, which replaces the class's
@@ -1396,10 +1428,11 @@ module Sigfactory
       # Where something answers a method the member's bodies call on self
       # ahead of its owner, or the owner's def is not the one the contract
       # read: the signatures declare the method on the owner, so the type
-      # would read through a def nobody checked. A module ahead counts only
-      # where by: names its own def of the same name, which the contract
-      # read; a module that by: names for another method, as an app that
-      # reopens ActionController::Instrumentation to define
+      # would read through a def nobody checked. A class or module ahead is
+      # passed only where by: names its own def of the same name, which the
+      # contract read, as a library subclass that answers the name with a
+      # def of its own; one that by: names for another method, as an app
+      # that reopens ActionController::Instrumentation to define
       # _extract_redirect_to_status there, holds a def nobody read.
       # @rbs member: Contracts::Member
       # @rbs answers: Array[Facts::TypedMethod]?
@@ -2385,6 +2418,42 @@ module Sigfactory
       # @rbs receiver: Symbol
       # : (Symbol) -> bool
       def grouped?: (Symbol) -> bool
+
+      # Whether the model's class may answer its queries from a relation that
+      # something extends: a default scope that is not shown to give a plain
+      # relation (the reason Reflect gives for a grouped relation), or an all
+      # that the app defines on the model, on one of its app superclasses, or
+      # in a module the model extends, since a class's query method calls all
+      # first.
+      # : () -> bool
+      def extended_scope?: () -> bool
+
+      # Whether a file of the app defines all on the namespace, on itself or
+      # on its instances. A library's own all, as Active Record's in a module
+      # its base class extends, is the def the contracts read, so only one the
+      # app writes counts: of a namespace outside the app's code, the methods
+      # a file of the app defines there, and of the app's own, those no gem
+      # defines.
+      # @rbs namespace: Facts::Namespace
+      # @rbs singleton: bool
+      # : (Facts::Namespace, bool) -> bool
+      def writes_all?: (Facts::Namespace, bool) -> bool
+
+      # Whether an association that holds the model may extend the
+      # association relation it makes with one of the names: a scope of the
+      # association or the model's default scope that is not shown to give a
+      # plain relation, which may call extending (the reasons Reflect gives
+      # for a grouped proxy), or an extension module that is not the app's
+      # own plain module defining none of them and no method on itself, since
+      # a hook such as extended may define any name on the relation. Only such
+      # a module is read:
+      # Rails names a block's module and a gem may ship one, and neither is
+      # among the facts' namespaces; a module with no name Reflect leaves out
+      # of the facts and says why on the owner; a mixin or a method_missing
+      # may answer any name.
+      # @rbs names: Array[String]
+      # : (Array[String]) -> bool
+      def extended_relation?: (Array[String]) -> bool
 
       # The overloads of the registry entry a contract's member names for
       # the method (Contracts::Member#registry), which the gem builds from

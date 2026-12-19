@@ -6,11 +6,13 @@ Executable decision procedure for Core Ruby instance-variable typing.
 
 Responsibility: parse a JSON plan emitted by `verification/semantics/translator.rb`
 and `verification/semantics/ivar_checker.rb`, and judge every `(class, ivar)` query
-using `Sigfactory.CoreRuby.inferIvarType` — the exact same function proved sound by
-`Sigfactory.CoreRuby.inferIvarType_sound` in `CoreRuby.lean`.
+using `Sigfactory.CoreRuby.inferIvarType`, and every `(class, method)` query of a
+`"rule": "result"` plan using `Sigfactory.CoreRuby.inferResultType`: the same
+functions `inferIvarType_sound` and `inferResultType_sound` prove sound in
+`CoreRuby.lean`.
 
 Boundary: handles JSON I/O and literal type mapping only; all typing semantics
-come directly from `Sigfactory.CoreRuby.inferIvarType`.
+come directly from those two functions.
 -/
 
 namespace Sigfactory.CoreRubyCheck
@@ -111,6 +113,33 @@ partial def parseExpr (j : Json) : Except String Expr := do
     let newName ← getStr j "new_name"
     let oldName ← getStr j "old_name"
     pure (.aliasMethod target newName oldName)
+  | "ext" =>
+    let hypsArr ← getArr j "hyps"
+    let hyps ← hypsArr.toList.mapM fun h => match h with
+      | .str s => pure s
+      | _ => throw "expected string in ext hyps"
+    let recv ← match j.getObjVal? "recv" with
+      | .ok .null => pure none
+      | .ok rj => some <$> parseExpr rj
+      | .error _ => pure none
+    let argsArr ← getArr j "args"
+    let args ← argsArr.toList.mapM parseExpr
+    let blk ← match j.getObjVal? "blk" with
+      | .ok .null => pure none
+      | .ok bj => some <$> parseExpr bj
+      | .error _ => pure none
+    pure (.ext hyps recv args blk)
+  | "given" =>
+    let site ← getStr j "site"
+    let tyStr ← getStr j "ty"
+    let inner ← parseExpr (← j.getObjVal? "inner")
+    pure (.given site (parseTy tyStr) inner)
+  | "havoc_at" =>
+    let host ← getStr j "host"
+    let reason := match j.getObjVal? "reason" with
+      | .ok (.str s) => s
+      | _ => "havoc_at"
+    pure (.havocAt host reason)
   | "havoc" =>
     let reason := match j.getObjVal? "reason" with
       | .ok (.str s) => s
@@ -172,12 +201,22 @@ private def parseQuery (j : Json) : Except String Query := do
 private def dedupSort (xs : List String) : List String :=
   (xs.eraseDups.toArray.qsort (· < ·)).toList
 
-private def ivarProvenance : Json :=
+private def ivarProvenance (usedHyps : List String) (usedSites : List String) : Json :=
   Json.mkObj [
     ("rule", .str "ivar"),
     ("theorem", .str "Sigfactory.CoreRuby.inferIvarType_sound"),
-    ("axioms", .arr #[.str "propext", .str "Classical.choice", .str "Quot.sound"])
+    ("axioms", .arr #[.str "propext", .str "Classical.choice", .str "Quot.sound"]),
+    ("hypotheses", .arr (usedHyps.map Json.str).toArray),
+    ("sites", .arr (usedSites.map Json.str).toArray)
   ]
+
+private def parseHypotheses (j : Json) : Except String (List String) := do
+  match j.getObjVal? "hypotheses" with
+  | .ok (.arr a) =>
+    a.toList.mapM fun h => match h with
+      | .str s => pure s
+      | _ => throw "expected string in hypotheses"
+  | _ => pure []
 
 private def runIvarPlan (j : Json) : Except String Json := do
   let prog ← parseProgram (← j.getObjVal? "program")
@@ -185,20 +224,23 @@ private def runIvarPlan (j : Json) : Except String Json := do
   let sub ← match j.getObjVal? "sub" with
     | .ok sj => parseReach sj
     | .error _ => pure (fun c k => c == k)
+  let gamma ← parseHypotheses j
+  let usedHyps := dedupSort prog.usedHyps
+  let usedSites := dedupSort prog.usedSites
   let queriesArr ← getArr j "queries"
   let queries ← queriesArr.toList.mapM parseQuery
   let outResults : List Json := queries.map fun q =>
-    let res := Sigfactory.CoreRuby.inferIvarType literalExprTy reach sub prog q.canon q.ivar
-    let typesJson : Json := match res with
-      | none => .null
-      | some (_ :: ts) => .arr ((dedupSort (ts.map tyToString)).map Json.str).toArray
-      | some [] => .arr #[]
+    let res := Sigfactory.CoreRuby.inferIvarType gamma literalExprTy reach sub prog q.canon q.ivar
+    let (typesJson, rowHyps, rowSites) : Json × List String × List String := match res with
+      | none => (.null, [], [])
+      | some (_ :: ts) => (.arr ((dedupSort (ts.map tyToString)).map Json.str).toArray, usedHyps, usedSites)
+      | some [] => (.arr #[], usedHyps, usedSites)
     Json.mkObj [
       ("rule", .str "ivar"),
       ("klass", .str q.klass),
       ("ivar", .str q.ivar),
       ("types", typesJson),
-      ("provenance", ivarProvenance)
+      ("provenance", ivarProvenance rowHyps rowSites)
     ]
   pure (Json.mkObj [("rule", .str "ivar"), ("results", .arr outResults.toArray)])
 
@@ -214,11 +256,13 @@ private def parseResultQuery (j : Json) : Except String ResultQuery := do
     method := ← getStr j "method"
   }
 
-private def resultProvenance : Json :=
+private def resultProvenance (usedHyps : List String) (usedSites : List String) : Json :=
   Json.mkObj [
     ("rule", .str "result"),
     ("theorem", .str "Sigfactory.CoreRuby.inferResultType_sound"),
-    ("axioms", .arr #[.str "propext", .str "Classical.choice", .str "Quot.sound"])
+    ("axioms", .arr #[.str "propext", .str "Classical.choice", .str "Quot.sound"]),
+    ("hypotheses", .arr (usedHyps.map Json.str).toArray),
+    ("sites", .arr (usedSites.map Json.str).toArray)
   ]
 
 private def runResultPlan (j : Json) : Except String Json := do
@@ -227,19 +271,22 @@ private def runResultPlan (j : Json) : Except String Json := do
   let sub ← match j.getObjVal? "sub" with
     | .ok sj => parseReach sj
     | .error _ => pure (fun c k => c == k)
+  let gamma ← parseHypotheses j
+  let usedHyps := dedupSort prog.usedHyps
+  let usedSites := dedupSort prog.usedSites
   let queriesArr ← getArr j "queries"
   let queries ← queriesArr.toList.mapM parseResultQuery
   let outResults : List Json := queries.map fun q =>
-    let res := Sigfactory.CoreRuby.inferResultType literalExprTy reach sub prog q.canon q.method
-    let typesJson : Json := match res with
-      | none => .null
-      | some ts => .arr ((dedupSort (ts.map tyToString)).map Json.str).toArray
+    let res := Sigfactory.CoreRuby.inferResultType gamma literalExprTy reach sub prog q.canon q.method
+    let (typesJson, rowHyps, rowSites) : Json × List String × List String := match res with
+      | none => (.null, [], [])
+      | some ts => (.arr ((dedupSort (ts.map tyToString)).map Json.str).toArray, usedHyps, usedSites)
     Json.mkObj [
       ("rule", .str "result"),
       ("klass", .str q.klass),
       ("method", .str q.method),
       ("types", typesJson),
-      ("provenance", resultProvenance)
+      ("provenance", resultProvenance rowHyps rowSites)
     ]
   pure (Json.mkObj [("rule", .str "result"), ("results", .arr outResults.toArray)])
 

@@ -86,6 +86,9 @@ inductive Expr where
   | singletonCall (target : ClassId) (name : MethodName) (args : List Expr)
   | constAlias (name : ClassId) (target : ClassId)
   | aliasMethod (target : ClassId) (newName : MethodName) (oldName : MethodName)
+  | ext (hyps : List String) (recv : Option Expr) (args : List Expr) (blk : Option Expr)
+  | given (site : String) (ty : Ty) (inner : Expr)
+  | havocAt (host : ClassId) (reason : String)
   | havoc (reason : String)
   deriving Repr
 
@@ -204,6 +207,12 @@ mutual
     | .singletonCall _ _ args => Expr.listHasHavoc args
     | .constAlias _ _ => false
     | .aliasMethod _ _ _ => false
+    | .ext _ recv args blk =>
+        Expr.optHasHavoc recv ||
+        Expr.listHasHavoc args ||
+        Expr.optHasHavoc blk
+    | .given _ _ inner => inner.hasHavoc
+    | .havocAt _ _ => false
     | .havoc _ => true
 
   def Expr.optHasHavoc : Option Expr → Bool
@@ -243,6 +252,12 @@ mutual
     | .singletonCall _ _ args => Expr.listMixinsClosed reach sub c args
     | .constAlias a b => (reach c a == reach c b) && (sub c a == sub c b)
     | .aliasMethod _ _ _ => true
+    | .ext _ recv args blk =>
+        Expr.optMixinsClosed reach sub c recv &&
+        Expr.listMixinsClosed reach sub c args &&
+        Expr.optMixinsClosed reach sub c blk
+    | .given _ _ inner => inner.mixinsClosed reach sub c
+    | .havocAt host _ => !reach c host
     | .havoc _ => true
 
   def Expr.optMixinsClosed (reach sub : Reach) (c : ClassId) : Option Expr → Bool
@@ -280,12 +295,6 @@ def Program.reachClosed (reach sub : Reach) (c : ClassId) (p : Program) : Bool :
     cls.methods.all (fun md => md.body.mixinsClosed reach sub c)) &&
   p.topLevel.all (fun e => e.mixinsClosed reach sub c)
 
-/-- Every singleton method body in `s.singletonMethods` is havoc-free and
-respects `mixinsClosed reach sub c`. -/
-def State.singletonsClean (reach sub : Reach) (c : ClassId) (s : State) : Prop :=
-  ∀ k m body, s.singletonMethods k m = some body →
-    body.hasHavoc = false ∧ body.mixinsClosed reach sub c = true
-
 mutual
   /-- Collect all RHS expressions written to `@x` inside an expression. -/
   def Expr.writesTo (x : IvarName) : Expr → List Expr
@@ -306,6 +315,12 @@ mutual
     | .singletonCall _ _ args => Expr.listWritesTo x args
     | .constAlias _ _ => []
     | .aliasMethod _ _ _ => []
+    | .ext _ recv args blk =>
+        Expr.optWritesTo x recv ++
+        Expr.listWritesTo x args ++
+        Expr.optWritesTo x blk
+    | .given _ _ inner => inner.writesTo x
+    | .havocAt _ _ => []
     | .havoc _ => []
 
   def Expr.optWritesTo (x : IvarName) : Option Expr → List Expr
@@ -354,19 +369,122 @@ theorem mapOption_mem {α β : Type} {f : α → Option β} {xs : List α} {ys :
           obtain ⟨y, hy, hfy⟩ := ih hmas x hmem
           exact ⟨y, List.Mem.tail _ hy, hfy⟩
 
-/-- The reachability-filtered instance-variable type rule:
-Refuses if `p` contains any `havoc`, if `c == "Class"`, or if `(reach, sub)`
-fails the decidable `p.reachClosed reach sub c` check (both upward and downward
-closure). Otherwise collects only writes to `@x` whose owner satisfies
-`reach c owner`, types each RHS via `exprTy`, and includes `Ty.nil`. -/
-def inferIvarType (exprTy : Expr → Option Ty) (reach sub : Reach) (p : Program)
+mutual
+  /-- Decidable check that every external call's hypotheses are contained in `Γ`. -/
+  def Expr.hypsIn (Γ : List String) : Expr → Bool
+    | .lit _ | .ivarRead _ | .mixin _ _ | .constAlias _ _ | .aliasMethod _ _ _ | .havocAt _ _ | .havoc _ => true
+    | .ivarWrite _ rhs => rhs.hypsIn Γ
+    | .seq e1 e2 => e1.hypsIn Γ && e2.hypsIn Γ
+    | .branch c t e => c.hypsIn Γ && t.hypsIn Γ && e.hypsIn Γ
+    | .loop c b => c.hypsIn Γ && b.hypsIn Γ
+    | .call recv _ args blk =>
+        Expr.optHypsIn Γ recv && Expr.listHypsIn Γ args && Expr.optHypsIn Γ blk
+    | .singletonDef _ _ b => b.hypsIn Γ
+    | .singletonCall _ _ args => Expr.listHypsIn Γ args
+    | .ext hyps recv args blk =>
+        hyps.all (fun h => Γ.contains h) &&
+        Expr.optHypsIn Γ recv && Expr.listHypsIn Γ args && Expr.optHypsIn Γ blk
+    | .given _ _ inner => Γ.contains "H_checker_site" && inner.hypsIn Γ
+
+  def Expr.optHypsIn (Γ : List String) : Option Expr → Bool
+    | some e => e.hypsIn Γ
+    | none => true
+
+  def Expr.listHypsIn (Γ : List String) : List Expr → Bool
+    | [] => true
+    | e :: es => e.hypsIn Γ && Expr.listHypsIn Γ es
+end
+
+/-- Decidable check that every external call in `p` depends only on hypotheses in `Γ`. -/
+def Program.hypsIn (Γ : List String) (p : Program) : Bool :=
+  p.classes.all (fun cls => cls.methods.all (fun md => md.body.hypsIn Γ)) &&
+  p.topLevel.all (Expr.hypsIn Γ)
+
+mutual
+  /-- Collect all hypothesis names referenced by `.ext` nodes inside `e`. -/
+  def Expr.usedHyps : Expr → List String
+    | .lit _ | .ivarRead _ | .mixin _ _ | .constAlias _ _ | .aliasMethod _ _ _ | .havocAt _ _ | .havoc _ => []
+    | .ivarWrite _ rhs => rhs.usedHyps
+    | .seq e1 e2 => e1.usedHyps ++ e2.usedHyps
+    | .branch c t e => c.usedHyps ++ t.usedHyps ++ e.usedHyps
+    | .loop c b => c.usedHyps ++ b.usedHyps
+    | .call recv _ args blk =>
+        Expr.optUsedHyps recv ++ Expr.listUsedHyps args ++ Expr.optUsedHyps blk
+    | .singletonDef _ _ b => b.usedHyps
+    | .singletonCall _ _ args => Expr.listUsedHyps args
+    | .ext hyps recv args blk =>
+        hyps ++ Expr.optUsedHyps recv ++ Expr.listUsedHyps args ++ Expr.optUsedHyps blk
+    | .given _ _ inner => "H_checker_site" :: inner.usedHyps
+
+  def Expr.optUsedHyps : Option Expr → List String
+    | some e => e.usedHyps
+    | none => []
+
+  def Expr.listUsedHyps : List Expr → List String
+    | [] => []
+    | e :: es => e.usedHyps ++ Expr.listUsedHyps es
+end
+
+/-- Collect all hypothesis names referenced by `.ext` and `.given` nodes in `p`. -/
+def Program.usedHyps (p : Program) : List String :=
+  p.classes.flatMap (fun cls => cls.methods.flatMap (fun md => md.body.usedHyps)) ++
+  p.topLevel.flatMap Expr.usedHyps
+
+mutual
+  /-- Collect all write-site ids referenced by `.given` nodes inside `e`. -/
+  def Expr.usedSites : Expr → List String
+    | .lit _ | .ivarRead _ | .mixin _ _ | .constAlias _ _ | .aliasMethod _ _ _ | .havocAt _ _ | .havoc _ => []
+    | .ivarWrite _ rhs => rhs.usedSites
+    | .seq e1 e2 => e1.usedSites ++ e2.usedSites
+    | .branch c t e => c.usedSites ++ t.usedSites ++ e.usedSites
+    | .loop c b => c.usedSites ++ b.usedSites
+    | .call recv _ args blk =>
+        Expr.optUsedSites recv ++ Expr.listUsedSites args ++ Expr.optUsedSites blk
+    | .singletonDef _ _ b => b.usedSites
+    | .singletonCall _ _ args => Expr.listUsedSites args
+    | .ext _ recv args blk =>
+        Expr.optUsedSites recv ++ Expr.listUsedSites args ++ Expr.optUsedSites blk
+    | .given site _ inner => site :: inner.usedSites
+
+  def Expr.optUsedSites : Option Expr → List String
+    | some e => e.usedSites
+    | none => []
+
+  def Expr.listUsedSites : List Expr → List String
+    | [] => []
+    | e :: es => e.usedSites ++ Expr.listUsedSites es
+end
+
+/-- Collect all write-site ids referenced by `.given` nodes in `p`. -/
+def Program.usedSites (p : Program) : List String :=
+  p.classes.flatMap (fun cls => cls.methods.flatMap (fun md => md.body.usedSites)) ++
+  p.topLevel.flatMap Expr.usedSites
+
+/-- Extend `exprTy` with `.given site ty inner` (refusing `.untyped`). -/
+def exprTyWithGiven (exprTy : Expr → Option Ty) : Expr → Option Ty
+  | .given _ ty _ => if ty == .untyped then none else some ty
+  | e => exprTy e
+
+/-- The reachability-filtered instance-variable type rule under hypothesis set `Γ`:
+Refuses if `p` contains any `havoc`, if any `.ext` or `.given` node depends on a hypothesis
+not in `Γ`, if `c == "Class"`, or if `(reach, sub)` fails the decidable
+`p.reachClosed reach sub c` check (both upward and downward closure). Otherwise
+collects only writes to `@x` whose owner satisfies `reach c owner`, types each
+RHS via `exprTyWithGiven exprTy`, and includes `Ty.nil`. -/
+def inferIvarType (Γ : List String) (exprTy : Expr → Option Ty) (reach sub : Reach) (p : Program)
     (c : ClassId) (x : IvarName) : Option (List Ty) :=
-  if p.hasHavoc || c == "Class" || !p.reachClosed reach sub c then
+  if p.hasHavoc || !p.hypsIn Γ || c == "Class" || !p.reachClosed reach sub c then
     none
   else
-    match mapOption exprTy (p.writesReachable reach c x) with
+    match mapOption (exprTyWithGiven exprTy) (p.writesReachable reach c x) with
     | some ts => some (Ty.nil :: ts)
     | none => none
+
+/-- Every singleton method body in `s.singletonMethods` is havoc-free, uses only
+hypotheses in `Γ`, and respects `mixinsClosed reach sub c`. -/
+def State.singletonsClean (Γ : List String) (reach sub : Reach) (c : ClassId) (s : State) : Prop :=
+  ∀ k m body, s.singletonMethods k m = some body →
+    body.hasHavoc = false ∧ body.hypsIn Γ = true ∧ body.mixinsClosed reach sub c = true
 
 /-- State invariant covering `c` and all its transitive subclasses/includers:
 1. Every object `o` in `s.heap` with `sub c o.klass = true` has `@x` in `ts`.
@@ -375,118 +493,232 @@ def inferIvarType (exprTy : Expr → Option Ty) (reach sub : Reach) (p : Program
 4. Downward closure: `s.subWithin sub c`.
 5. Every singleton method body in `s.singletonMethods` is havoc-free and `mixinsClosed`.
 6. Every class in `sub c` is also in `reach c` (needed for any runtime object). -/
-def IvarInv (p : Program) (reach sub : Reach) (c : ClassId) (x : IvarName) (ts : List Ty) (s : State) : Prop :=
+def IvarInv (Γ : List String) (p : Program) (reach sub : Reach) (c : ClassId) (x : IvarName) (ts : List Ty) (s : State) : Prop :=
   (∀ oid o, s.heap oid = some o → sub c o.klass = true → (o.ivars x).inUnion ts) ∧
   s.methodsFrom p ∧
   s.ancestorsWithin reach c ∧
   s.subWithin sub c ∧
-  s.singletonsClean reach sub c ∧
-  (∀ k, sub c k = true → reach c k = true)
+  s.singletonsClean Γ reach sub c ∧
+  (∀ k, sub c k = true → reach c k = true) ∧
+  (∀ k, sub c k = true → ∃ cls ∈ p.classes, cls.name = k)
+
+/-- Analysis-independent operational step for a host-scoped havoc (`havocAt host`):
+may arbitrarily mutate instance variables of objects whose class has `host` as a
+transitive ancestor (`AncTrans s1.ancestors o.klass host`) and may add unknown
+(non-`p.classes`) modules to `host`'s direct ancestor list, leaving all other
+state unchanged.
+
+How writes from methods of the unknown dynamically-included module to *other*
+objects (whose class does not have `host` as an ancestor) are closed:
+1. If the module is defined in a gem or stdlib, writes to app objects are
+   governed by `H_lib_ivar_frame`.
+2. If the module is defined in the app, its method bodies are already
+   translated in `p.classes` (and any dynamic metaprogramming inside them emits
+   its own `havoc` / `havocAt`).
+3. A dynamically synthesized module that is neither in `p.classes` nor in a
+   gem/stdlib and that mutates ivars of an unrelated class's object is outside
+   `HavocAtStep`: this predicate closes that gap by restricting ivar mutation to
+   objects with `AncTrans s1.ancestors o.klass host` and ancestor mutation to
+   unknown modules on `host` itself. -/
+def HavocAtStep (p : Program) (host : ClassId) (s1 s2 : State) : Prop :=
+  s2.methods = s1.methods ∧
+  s2.singletonMethods = s1.singletonMethods ∧
+  s2.consts = s1.consts ∧
+  (∀ k, k ≠ host → s2.ancestors k = s1.ancestors k) ∧
+  (∀ m, m ∈ s2.ancestors host → m ∈ s1.ancestors host ∨ ¬ ∃ cls ∈ p.classes, cls.name = m) ∧
+  (∀ oid, (s1.heap oid).map Obj.klass = (s2.heap oid).map Obj.klass) ∧
+  (∀ oid o1 o2, s1.heap oid = some o1 → s2.heap oid = some o2 →
+    ¬ AncTrans s1.ancestors o1.klass host → o2.ivars = o1.ivars)
+
+/-- External library call semantics: `lib hyps s1 s2 v` holds when an external
+(gem / stdlib / Rails-generated) call guarded by hypothesis names `hyps` can
+transition from state `s1` to state `s2` returning `v`. -/
+abbrev LibStep := List String → State → State → Val → Prop
 
 mutual
   /-- Analysis-independent big-step operational semantics of Core Ruby:
-  depends only on `p`, never on `reach`, `sub`, or `c`. Normal evaluation
-  produces `.val v`; havoc / unmodeled constructs end in uncatchable
+  depends only on `lib` and `p`, never on `Γ`, `reach`, `sub`, or `c`. Normal
+  evaluation produces `.val v`; havoc / unmodeled constructs end in uncatchable
   `.exhausted` (P1) without inventing a synthetic Ruby exception. -/
-  inductive Eval (p : Program) :
+  inductive Eval (lib : LibStep) (p : Program) :
       ObjId → Expr → State → State → Outcome → Prop where
     | lit {self t s v} :
         v.hasTy t →
-        Eval p self (.lit t) s s (.val v)
+        Eval lib p self (.lit t) s s (.val v)
     | ivarRead {self x s o} :
         s.heap self = some o →
-        Eval p self (.ivarRead x) s s (.val (o.ivars x))
+        Eval lib p self (.ivarRead x) s s (.val (o.ivars x))
     | ivarWrite {self x rhs s1 s2 v} :
-        Eval p self rhs s1 s2 (.val v) →
-        Eval p self (.ivarWrite x rhs) s1 (s2.writeIvar self x v) (.val v)
+        Eval lib p self rhs s1 s2 (.val v) →
+        Eval lib p self (.ivarWrite x rhs) s1 (s2.writeIvar self x v) (.val v)
     | seq {self e1 e2 s1 s2 s3 v1 out} :
-        Eval p self e1 s1 s2 (.val v1) →
-        Eval p self e2 s2 s3 out →
-        Eval p self (.seq e1 e2) s1 s3 out
+        Eval lib p self e1 s1 s2 (.val v1) →
+        Eval lib p self e2 s2 s3 out →
+        Eval lib p self (.seq e1 e2) s1 s3 out
     | seqExhausted {self e1 e2 s1 s2} :
-        Eval p self e1 s1 s2 .exhausted →
-        Eval p self (.seq e1 e2) s1 s2 .exhausted
+        Eval lib p self e1 s1 s2 .exhausted →
+        Eval lib p self (.seq e1 e2) s1 s2 .exhausted
     | branchTrue {self cond t e s1 s2 s3 vc out} :
-        Eval p self cond s1 s2 (.val vc) →
-        Eval p self t s2 s3 out →
-        Eval p self (.branch cond t e) s1 s3 out
+        Eval lib p self cond s1 s2 (.val vc) →
+        Eval lib p self t s2 s3 out →
+        Eval lib p self (.branch cond t e) s1 s3 out
     | branchFalse {self cond t e s1 s2 s3 vc out} :
-        Eval p self cond s1 s2 (.val vc) →
-        Eval p self e s2 s3 out →
-        Eval p self (.branch cond t e) s1 s3 out
+        Eval lib p self cond s1 s2 (.val vc) →
+        Eval lib p self e s2 s3 out →
+        Eval lib p self (.branch cond t e) s1 s3 out
     | loopDone {self cond b s1 s2 vc} :
-        Eval p self cond s1 s2 (.val vc) →
-        Eval p self (.loop cond b) s1 s2 (.val .nil)
+        Eval lib p self cond s1 s2 (.val vc) →
+        Eval lib p self (.loop cond b) s1 s2 (.val .nil)
     | loopStep {self cond b s1 s2 s3 s4 vc vb out} :
-        Eval p self cond s1 s2 (.val vc) →
-        Eval p self b s2 s3 (.val vb) →
-        Eval p self (.loop cond b) s3 s4 out →
-        Eval p self (.loop cond b) s1 s4 out
+        Eval lib p self cond s1 s2 (.val vc) →
+        Eval lib p self b s2 s3 (.val vb) →
+        Eval lib p self (.loop cond b) s3 s4 out →
+        Eval lib p self (.loop cond b) s1 s4 out
     | callRecv {self recv m args blk s1 s2 s3 s4 s5 rid rklass anc vs vb body out} :
-        Eval p self recv s1 s2 (.val (.obj rid rklass)) →
-        EvalList p self args s2 s3 vs →
-        EvalOpt p self blk s3 s4 vb →
+        Eval lib p self recv s1 s2 (.val (.obj rid rklass)) →
+        EvalList lib p self args s2 s3 vs →
+        EvalOpt lib p self blk s3 s4 vb →
         (s4.heap rid).map Obj.klass = some rklass →
         AncTrans s4.ancestors rklass anc →
         s4.methods anc m = some body →
-        Eval p rid body s4 s5 out →
-        Eval p self (.call (some recv) m args blk) s1 s5 out
+        Eval lib p rid body s4 s5 out →
+        Eval lib p self (.call (some recv) m args blk) s1 s5 out
     | callSelf {self m args blk s1 s2 s3 s4 o anc vs vb body out} :
-        EvalList p self args s1 s2 vs →
-        EvalOpt p self blk s2 s3 vb →
+        EvalList lib p self args s1 s2 vs →
+        EvalOpt lib p self blk s2 s3 vb →
         s3.heap self = some o →
         AncTrans s3.ancestors o.klass anc →
         s3.methods anc m = some body →
-        Eval p self body s3 s4 out →
-        Eval p self (.call none m args blk) s1 s4 out
+        Eval lib p self body s3 s4 out →
+        Eval lib p self (.call none m args blk) s1 s4 out
     | mixin {self host mod s} :
-        Eval p self (.mixin host mod) s (s.addAncestor host mod) (.val .nil)
+        Eval lib p self (.mixin host mod) s (s.addAncestor host mod) (.val .nil)
     | singletonDef {self target m body s} :
-        Eval p self (.singletonDef target m body) s (s.defineSingleton target m body) (.val .nil)
+        Eval lib p self (.singletonDef target m body) s (s.defineSingleton target m body) (.val .nil)
     | singletonCall {self target m args s1 s2 s3 vs classOid o body out} :
-        EvalList p self args s1 s2 vs →
+        EvalList lib p self args s1 s2 vs →
         s2.heap classOid = some o →
         o.klass = "Class" →
         s2.singletonMethods target m = some body →
-        Eval p classOid body s2 s3 out →
-        Eval p self (.singletonCall target m args) s1 s3 out
+        Eval lib p classOid body s2 s3 out →
+        Eval lib p self (.singletonCall target m args) s1 s3 out
     | constAlias {self name target s} :
-        Eval p self (.constAlias name target) s (s.writeConst name target) (.val .nil)
+        Eval lib p self (.constAlias name target) s (s.writeConst name target) (.val .nil)
     | aliasMethod {self target newName oldName s} :
-        Eval p self (.aliasMethod target newName oldName) s (s.copyMethod target newName oldName) (.val .nil)
+        Eval lib p self (.aliasMethod target newName oldName) s (s.copyMethod target newName oldName) (.val .nil)
+    | ext {self hyps recv args blk s1 s2 s3 s4 s5 vr vs vb v} :
+        EvalOpt lib p self recv s1 s2 vr →
+        EvalList lib p self args s2 s3 vs →
+        EvalOpt lib p self blk s3 s4 vb →
+        lib hyps s4 s5 v →
+        Eval lib p self (.ext hyps recv args blk) s1 s5 (.val v)
+    | given {self site ty inner s1 s2 out} :
+        Eval lib p self inner s1 s2 out →
+        Eval lib p self (.given site ty inner) s1 s2 out
+    | havocAt {self host reason s1 s2 v} :
+        HavocAtStep p host s1 s2 →
+        Eval lib p self (.havocAt host reason) s1 s2 (.val v)
     | havoc {self reason s} :
-        Eval p self (.havoc reason) s s .exhausted
+        Eval lib p self (.havoc reason) s s .exhausted
 
-  inductive EvalList (p : Program) :
+  inductive EvalList (lib : LibStep) (p : Program) :
       ObjId → List Expr → State → State → List Val → Prop where
     | nil {self s} :
-        EvalList p self [] s s []
+        EvalList lib p self [] s s []
     | cons {self e es s1 s2 s3 v vs} :
-        Eval p self e s1 s2 (.val v) →
-        EvalList p self es s2 s3 vs →
-        EvalList p self (e :: es) s1 s3 (v :: vs)
+        Eval lib p self e s1 s2 (.val v) →
+        EvalList lib p self es s2 s3 vs →
+        EvalList lib p self (e :: es) s1 s3 (v :: vs)
 
-  inductive EvalOpt (p : Program) :
+  inductive EvalOpt (lib : LibStep) (p : Program) :
       ObjId → Option Expr → State → State → Val → Prop where
     | none {self s} :
-        EvalOpt p self none s s .nil
+        EvalOpt lib p self none s s .nil
     | some {self e s1 s2 v} :
-        Eval p self e s1 s2 (.val v) →
-        EvalOpt p self (some e) s1 s2 v
+        Eval lib p self e s1 s2 (.val v) →
+        EvalOpt lib p self (some e) s1 s2 v
 end
 
 /-- Soundness hypothesis on `exprTy` (Steep's Γ): whenever `exprTy e = some t`
 and `e` evaluates under `IvarInv` to `.val v`, the resulting value `v` has type `t`. -/
-def ExprTySound (p : Program) (reach sub : Reach) (c : ClassId) (exprTy : Expr → Option Ty) : Prop :=
+def ExprTySound (lib : LibStep) (Γ : List String) (p : Program) (reach sub : Reach)
+    (c : ClassId) (exprTy : Expr → Option Ty) : Prop :=
   ∀ x ts self e s1 s2 v t,
     exprTy e = some t →
-    IvarInv p reach sub c x ts s1 →
-    Eval p self e s1 s2 (.val v) →
+    IvarInv Γ p reach sub c x ts s1 →
+    Eval lib p self e s1 s2 (.val v) →
     v.hasTy t
+
+/-- Soundness hypothesis for checker-supplied write-site types (`H_checker_site`):
+for each `.given site ty inner` that is one of the program's own writes of `@x0`
+the rule reads (`p.writesReachable reach c x0`), whenever `inner` evaluates to
+`.val v` under `IvarInv`, the returned value `v` has type `ty`. The premise names
+only the program's own sites: quantified over every syntactic `.given`, it would
+claim that any expression returns a value of any type, which no run satisfies,
+and the theorem resting on it would say nothing. -/
+def GivenSound (lib : LibStep) (Γ : List String) (p : Program) (reach sub : Reach)
+    (c : ClassId) (x0 : IvarName) : Prop :=
+  ∀ x ts self (site : String) ty inner s1 s2 v,
+    ty ≠ .untyped →
+    Expr.given site ty inner ∈ p.writesReachable reach c x0 →
+    IvarInv Γ p reach sub c x ts s1 →
+    Eval lib p self inner s1 s2 (.val v) →
+    v.hasTy ty
+
+open Classical in
+/-- `exprTyWithGiven` on the program's own reachable writes `W`, `none` elsewhere.
+Proof-only (classical membership): on every element of `W` it agrees with the
+computable `exprTyWithGiven exprTy` that `inferIvarType` maps over `W`. -/
+private noncomputable def exprTyIn (exprTy : Expr → Option Ty) (W : List Expr) (e : Expr) : Option Ty :=
+  if e ∈ W then exprTyWithGiven exprTy e else none
+
+private theorem exprTyIn_sound {lib Γ p reach sub c exprTy x0}
+    (hGamma : ExprTySound lib Γ p reach sub c exprTy)
+    (hgiven : GivenSound lib Γ p reach sub c x0) :
+    ExprTySound lib Γ p reach sub c (exprTyIn exprTy (p.writesReachable reach c x0)) := by
+  intro x ts self e s1 s2 v t hty hinv heval
+  unfold exprTyIn at hty
+  split at hty
+  · rename_i hmem
+    cases e with
+    | given site ty inner =>
+      simp only [exprTyWithGiven] at hty
+      split at hty
+      · contradiction
+      · cases hty
+        cases heval with
+        | given hinner =>
+          rename_i hne
+          exact hgiven x ts self site t inner s1 s2 v (by simpa using hne) hmem hinv hinner
+    | _ =>
+      exact hGamma x ts self _ s1 s2 v t hty hinv heval
+  · contradiction
 
 /-- Stability of heap object classes across evaluation. -/
 def HeapClassStable (s1 s2 : State) : Prop :=
   ∀ oid o, s1.heap oid = some o → ∃ o', s2.heap oid = some o' ∧ o'.klass = o.klass
+
+/-- Soundness proposition for named external-call hypotheses `Γ`:
+every external call whose hypotheses `hyps` are all in `Γ` preserves `IvarInv`,
+`HeapClassStable`, and the heap's domain.
+
+Note on strength relative to the named hypotheses (`H_lib_ivar_frame`,
+`H_rails_generated`, `H_lib_block_self`):
+1. `IvarInv` includes `methodsFrom`, `ancestorsWithin`, `subWithin`, and
+   `singletonsClean`, so `LibSound` additionally assumes that external library
+   code does not add methods, singleton methods, or ancestors to app classes.
+2. `∀ oid, s2.heap oid = none ↔ s1.heap oid = none` assumes external calls do
+   not allocate new heap objects in v1; because Core Ruby has no `alloc`
+   construct yet, preserving the heap domain is sufficient for v1. -/
+def LibSound (lib : LibStep) (Γ : List String) (p : Program) (reach sub : Reach)
+    (c : ClassId) (x : IvarName) (ts : List Ty) : Prop :=
+  ∀ hyps s1 s2 v,
+    hyps.all (fun h => Γ.contains h) = true →
+    IvarInv Γ p reach sub c x ts s1 →
+    lib hyps s1 s2 v →
+    IvarInv Γ p reach sub c x ts s2 ∧
+    HeapClassStable s1 s2 ∧
+    (∀ oid, s2.heap oid = none ↔ s1.heap oid = none)
 
 theorem heapClassStable_refl (s : State) : HeapClassStable s s :=
   fun _ o h => ⟨o, h, rfl⟩
@@ -524,21 +756,21 @@ def OptWritesSafe (sub : Reach) (c : ClassId) (x : IvarName) (ts : List Ty) (exp
   (∀ o, s.heap self = some o → sub c o.klass = true → ∀ rhs ∈ Expr.optWritesTo x oe, ∃ t ∈ ts, exprTy rhs = some t)
 
 /-- Program-level well-formedness derived from `inferIvarType ... = some ts`. -/
-def ProgGood (p : Program) (reach sub : Reach) (exprTy : Expr → Option Ty)
+def ProgGood (Γ : List String) (p : Program) (reach sub : Reach) (exprTy : Expr → Option Ty)
     (c : ClassId) (x : IvarName) (ts : List Ty) : Prop :=
   sub c "Class" = false ∧
   sub c c = true ∧
   (∀ cls ∈ p.classes, ∀ md ∈ cls.methods,
-    md.body.hasHavoc = false ∧ md.body.mixinsClosed reach sub c = true) ∧
+    md.body.hasHavoc = false ∧ md.body.hypsIn Γ = true ∧ md.body.mixinsClosed reach sub c = true) ∧
   (∀ cls ∈ p.classes, reach c cls.name = true → ∀ md ∈ cls.methods,
     ∀ rhs ∈ md.body.writesTo x, ∃ t ∈ ts, exprTy rhs = some t)
 
 /-- Helper: `writeIvar` preserves `IvarInv` when either `self`'s class is not in
 `sub c`, or the written value `v` is in `ts`. -/
-theorem writeIvar_preserves_inv {p reach sub c x ts s self y v}
-    (hinv : IvarInv p reach sub c x ts s)
+theorem writeIvar_preserves_inv {Γ p reach sub c x ts s self y v}
+    (hinv : IvarInv Γ p reach sub c x ts s)
     (hv : (∀ o, s.heap self = some o → sub c o.klass = true → y = x → v.inUnion ts)) :
-    IvarInv p reach sub c x ts (s.writeIvar self y v) := by
+    IvarInv Γ p reach sub c x ts (s.writeIvar self y v) := by
   refine ⟨?_, hinv.2.1, hinv.2.2.1, hinv.2.2.2.1, hinv.2.2.2.2.1, hinv.2.2.2.2.2⟩
   intro oid o hheap hk
   simp only [State.writeIvar] at hheap
@@ -576,15 +808,17 @@ theorem self_class_unchanged {s1 s2 : State} {self : ObjId}
     exact ⟨o1, rfl, hk.symm⟩
 
 mutual
-  private theorem go_eval {p reach sub exprTy c x ts}
-      (hGamma : ExprTySound p reach sub c exprTy)
-      (hprog : ProgGood p reach sub exprTy c x ts)
-      {self e s1 s2 out} (heval : Eval p self e s1 s2 out)
-      (hinv : IvarInv p reach sub c x ts s1)
+  private theorem go_eval {lib Γ p reach sub exprTy c x ts}
+      (hGamma : ExprTySound lib Γ p reach sub c exprTy)
+      (hlib : LibSound lib Γ p reach sub c x ts)
+      (hprog : ProgGood Γ p reach sub exprTy c x ts)
+      {self e s1 s2 out} (heval : Eval lib p self e s1 s2 out)
+      (hinv : IvarInv Γ p reach sub c x ts s1)
       (hnoHavoc : e.hasHavoc = false)
+      (hhyps : e.hypsIn Γ = true)
       (hmc : e.mixinsClosed reach sub c = true)
       (hsafe : WritesSafe sub c x ts exprTy self e s1) :
-      IvarInv p reach sub c x ts s2 ∧ HeapClassStable s1 s2 ∧ (∀ oid, s2.heap oid = none ↔ s1.heap oid = none) ∧ out ≠ .exhausted := by
+      IvarInv Γ p reach sub c x ts s2 ∧ HeapClassStable s1 s2 ∧ (∀ oid, s2.heap oid = none ↔ s1.heap oid = none) ∧ out ≠ .exhausted := by
       match heval with
       | .lit _ =>
         exact ⟨hinv, heapClassStable_refl s1, fun _ => Iff.rfl, by simp⟩
@@ -592,6 +826,7 @@ mutual
         exact ⟨hinv, heapClassStable_refl s1, fun _ => Iff.rfl, by simp⟩
       | .ivarWrite (x := y) (rhs := rhs) (s2 := s2') (v := v) hrhs =>
         simp only [Expr.hasHavoc] at hnoHavoc
+        simp only [Expr.hypsIn] at hhyps
         simp only [Expr.mixinsClosed] at hmc
         have hsafe_rhs : WritesSafe sub c x ts exprTy self rhs s1 := by
           intro o ho hk r hr
@@ -600,7 +835,7 @@ mutual
           split
           · exact List.Mem.tail _ hr
           · exact hr
-        obtain ⟨hinv2, hstab, hdom, _⟩ := go_eval hGamma hprog hrhs hinv hnoHavoc hmc hsafe_rhs
+        obtain ⟨hinv2, hstab, hdom, _⟩ := go_eval hGamma hlib hprog hrhs hinv hnoHavoc hhyps hmc hsafe_rhs
         refine ⟨writeIvar_preserves_inv hinv2 ?_, heapClassStable_trans hstab (heapClassStable_writeIvar _ _ _ _), ?_, by simp⟩
         · intro o2 h2 hk2 hyx
           subst hyx
@@ -628,77 +863,84 @@ mutual
             exact hdom oid
       | .seq (e1 := e1) (e2 := e2) (s2 := s2') he1 he2 =>
         simp only [Expr.hasHavoc, Bool.or_eq_false_iff] at hnoHavoc
+        simp only [Expr.hypsIn, Bool.and_eq_true] at hhyps
         simp only [Expr.mixinsClosed, Bool.and_eq_true] at hmc
         have hsafe1 : WritesSafe sub c x ts exprTy self e1 s1 := by
           intro o ho hk r hr
           exact hsafe o ho hk r (List.mem_append_left _ hr)
-        obtain ⟨hinv2, hstab1, hdom1, _⟩ := go_eval hGamma hprog he1 hinv hnoHavoc.1 hmc.1 hsafe1
+        obtain ⟨hinv2, hstab1, hdom1, _⟩ := go_eval hGamma hlib hprog he1 hinv hnoHavoc.1 hhyps.1 hmc.1 hsafe1
         have hsafe2 : WritesSafe sub c x ts exprTy self e2 s2' := by
           intro o2 h2 hk2 r hr
           obtain ⟨o1, h1, hk1⟩ := self_class_unchanged hstab1 hdom1 o2 h2
           rw [← hk1] at hk2
           exact hsafe o1 h1 hk2 r (List.mem_append_right _ hr)
-        obtain ⟨hinv3, hstab2, hdom2, hne⟩ := go_eval hGamma hprog he2 hinv2 hnoHavoc.2 hmc.2 hsafe2
+        obtain ⟨hinv3, hstab2, hdom2, hne⟩ := go_eval hGamma hlib hprog he2 hinv2 hnoHavoc.2 hhyps.2 hmc.2 hsafe2
         exact ⟨hinv3, heapClassStable_trans hstab1 hstab2, fun oid => (hdom2 oid).trans (hdom1 oid), hne⟩
       | .seqExhausted (e1 := e1) (e2 := e2) he1 =>
         simp only [Expr.hasHavoc, Bool.or_eq_false_iff] at hnoHavoc
+        simp only [Expr.hypsIn, Bool.and_eq_true] at hhyps
         simp only [Expr.mixinsClosed, Bool.and_eq_true] at hmc
         have hsafe1 : WritesSafe sub c x ts exprTy self e1 s1 := by
           intro o ho hk r hr
           exact hsafe o ho hk r (List.mem_append_left _ hr)
-        obtain ⟨_, _, _, hne⟩ := go_eval hGamma hprog he1 hinv hnoHavoc.1 hmc.1 hsafe1
+        obtain ⟨_, _, _, hne⟩ := go_eval hGamma hlib hprog he1 hinv hnoHavoc.1 hhyps.1 hmc.1 hsafe1
         exact absurd rfl hne
       | .branchTrue (cond := cond) (t := t) (e := e) (s2 := s2') hcond ht =>
         simp only [Expr.hasHavoc, Bool.or_eq_false_iff] at hnoHavoc
+        simp only [Expr.hypsIn, Bool.and_eq_true] at hhyps
         simp only [Expr.mixinsClosed, Bool.and_eq_true] at hmc
         have hsafe1 : WritesSafe sub c x ts exprTy self cond s1 := by
           intro o ho hk r hr
           exact hsafe o ho hk r (List.mem_append_left _ (List.mem_append_left _ hr))
-        obtain ⟨hinv2, hstab1, hdom1, _⟩ := go_eval hGamma hprog hcond hinv hnoHavoc.1.1 hmc.1.1 hsafe1
+        obtain ⟨hinv2, hstab1, hdom1, _⟩ := go_eval hGamma hlib hprog hcond hinv hnoHavoc.1.1 hhyps.1.1 hmc.1.1 hsafe1
         have hsafe2 : WritesSafe sub c x ts exprTy self t s2' := by
           intro o2 h2 hk2 r hr
           obtain ⟨o1, h1, hk1⟩ := self_class_unchanged hstab1 hdom1 o2 h2
           rw [← hk1] at hk2
           exact hsafe o1 h1 hk2 r (List.mem_append_left _ (List.mem_append_right _ hr))
-        obtain ⟨hinv3, hstab2, hdom2, hne⟩ := go_eval hGamma hprog ht hinv2 hnoHavoc.1.2 hmc.1.2 hsafe2
+        obtain ⟨hinv3, hstab2, hdom2, hne⟩ := go_eval hGamma hlib hprog ht hinv2 hnoHavoc.1.2 hhyps.1.2 hmc.1.2 hsafe2
         exact ⟨hinv3, heapClassStable_trans hstab1 hstab2, fun oid => (hdom2 oid).trans (hdom1 oid), hne⟩
       | .branchFalse (cond := cond) (t := t) (e := e) (s2 := s2') hcond he =>
         simp only [Expr.hasHavoc, Bool.or_eq_false_iff] at hnoHavoc
+        simp only [Expr.hypsIn, Bool.and_eq_true] at hhyps
         simp only [Expr.mixinsClosed, Bool.and_eq_true] at hmc
         have hsafe1 : WritesSafe sub c x ts exprTy self cond s1 := by
           intro o ho hk r hr
           exact hsafe o ho hk r (List.mem_append_left _ (List.mem_append_left _ hr))
-        obtain ⟨hinv2, hstab1, hdom1, _⟩ := go_eval hGamma hprog hcond hinv hnoHavoc.1.1 hmc.1.1 hsafe1
+        obtain ⟨hinv2, hstab1, hdom1, _⟩ := go_eval hGamma hlib hprog hcond hinv hnoHavoc.1.1 hhyps.1.1 hmc.1.1 hsafe1
         have hsafe2 : WritesSafe sub c x ts exprTy self e s2' := by
           intro o2 h2 hk2 r hr
           obtain ⟨o1, h1, hk1⟩ := self_class_unchanged hstab1 hdom1 o2 h2
           rw [← hk1] at hk2
           exact hsafe o1 h1 hk2 r (List.mem_append_right _ hr)
-        obtain ⟨hinv3, hstab2, hdom2, hne⟩ := go_eval hGamma hprog he hinv2 hnoHavoc.2 hmc.2 hsafe2
+        obtain ⟨hinv3, hstab2, hdom2, hne⟩ := go_eval hGamma hlib hprog he hinv2 hnoHavoc.2 hhyps.2 hmc.2 hsafe2
         exact ⟨hinv3, heapClassStable_trans hstab1 hstab2, fun oid => (hdom2 oid).trans (hdom1 oid), hne⟩
       | .loopDone (cond := cond) (b := b) hcond =>
         simp only [Expr.hasHavoc, Bool.or_eq_false_iff] at hnoHavoc
+        simp only [Expr.hypsIn, Bool.and_eq_true] at hhyps
         simp only [Expr.mixinsClosed, Bool.and_eq_true] at hmc
         have hsafe1 : WritesSafe sub c x ts exprTy self cond s1 := by
           intro o ho hk r hr
           exact hsafe o ho hk r (List.mem_append_left _ hr)
-        obtain ⟨hinv2, hstab, hdom, _⟩ := go_eval hGamma hprog hcond hinv hnoHavoc.1 hmc.1 hsafe1
+        obtain ⟨hinv2, hstab, hdom, _⟩ := go_eval hGamma hlib hprog hcond hinv hnoHavoc.1 hhyps.1 hmc.1 hsafe1
         exact ⟨hinv2, hstab, hdom, by simp⟩
       | .loopStep (cond := cond) (b := b) (s2 := s2') (s3 := s3') hcond hb hrest =>
         have hnoHavoc_loop := hnoHavoc
+        have hhyps_loop := hhyps
         have hmc_loop := hmc
         simp only [Expr.hasHavoc, Bool.or_eq_false_iff] at hnoHavoc
+        simp only [Expr.hypsIn, Bool.and_eq_true] at hhyps
         simp only [Expr.mixinsClosed, Bool.and_eq_true] at hmc
         have hsafe1 : WritesSafe sub c x ts exprTy self cond s1 := by
           intro o ho hk r hr
           exact hsafe o ho hk r (List.mem_append_left _ hr)
-        obtain ⟨hinv2, hstab1, hdom1, _⟩ := go_eval hGamma hprog hcond hinv hnoHavoc.1 hmc.1 hsafe1
+        obtain ⟨hinv2, hstab1, hdom1, _⟩ := go_eval hGamma hlib hprog hcond hinv hnoHavoc.1 hhyps.1 hmc.1 hsafe1
         have hsafe2 : WritesSafe sub c x ts exprTy self b s2' := by
           intro o2 h2 hk2 r hr
           obtain ⟨o1, h1, hk1⟩ := self_class_unchanged hstab1 hdom1 o2 h2
           rw [← hk1] at hk2
           exact hsafe o1 h1 hk2 r (List.mem_append_right _ hr)
-        obtain ⟨hinv3, hstab2, hdom2, _⟩ := go_eval hGamma hprog hb hinv2 hnoHavoc.2 hmc.2 hsafe2
+        obtain ⟨hinv3, hstab2, hdom2, _⟩ := go_eval hGamma hlib hprog hb hinv2 hnoHavoc.2 hhyps.2 hmc.2 hsafe2
         have hstab12 := heapClassStable_trans hstab1 hstab2
         have hdom12 : ∀ oid, s3'.heap oid = none ↔ s1.heap oid = none := fun oid => (hdom2 oid).trans (hdom1 oid)
         have hsafe3 : WritesSafe sub c x ts exprTy self (.loop cond b) s3' := by
@@ -706,21 +948,22 @@ mutual
           obtain ⟨o1, h1, hk1⟩ := self_class_unchanged hstab12 hdom12 o3 h3
           rw [← hk1] at hk3
           exact hsafe o1 h1 hk3 r hr
-        obtain ⟨hinv4, hstab3, hdom3, hne⟩ := go_eval hGamma hprog hrest hinv3 hnoHavoc_loop hmc_loop hsafe3
+        obtain ⟨hinv4, hstab3, hdom3, hne⟩ := go_eval hGamma hlib hprog hrest hinv3 hnoHavoc_loop hhyps_loop hmc_loop hsafe3
         exact ⟨hinv4, heapClassStable_trans hstab12 hstab3, fun oid => (hdom3 oid).trans (hdom12 oid), hne⟩
       | .callRecv (recv := recv) (args := args) (blk := blk) (s2 := s2') (s3 := s3') (s4 := s4) (rid := rid) (rklass := rklass) (body := body) hrecv hargs hblk hrid hanc hmeth hbody =>
         simp only [Expr.hasHavoc, Bool.or_eq_false_iff] at hnoHavoc
+        simp only [Expr.hypsIn, Bool.and_eq_true] at hhyps
         simp only [Expr.mixinsClosed, Bool.and_eq_true] at hmc
         have hsaferecv : WritesSafe sub c x ts exprTy self recv s1 := by
           intro o ho hk r hr
           exact hsafe o ho hk r (List.mem_append_left _ (List.mem_append_left _ hr))
-        obtain ⟨hinv2, hstab1, hdom1, _⟩ := go_eval hGamma hprog hrecv hinv hnoHavoc.1.1 hmc.1.1 hsaferecv
+        obtain ⟨hinv2, hstab1, hdom1, _⟩ := go_eval hGamma hlib hprog hrecv hinv hnoHavoc.1.1 hhyps.1.1 hmc.1.1 hsaferecv
         have hsafeargs : ListWritesSafe sub c x ts exprTy self args s2' := by
           intro o2 h2 hk2 r hr
           obtain ⟨o1, h1, hk1⟩ := self_class_unchanged hstab1 hdom1 o2 h2
           rw [← hk1] at hk2
           exact hsafe o1 h1 hk2 r (List.mem_append_left _ (List.mem_append_right _ hr))
-        obtain ⟨hinv3, hstab2, hdom2⟩ := go_list hGamma hprog hargs hinv2 hnoHavoc.1.2 hmc.1.2 hsafeargs
+        obtain ⟨hinv3, hstab2, hdom2⟩ := go_list hGamma hlib hprog hargs hinv2 hnoHavoc.1.2 hhyps.1.2 hmc.1.2 hsafeargs
         have hstab12 := heapClassStable_trans hstab1 hstab2
         have hdom12 : ∀ oid, s3'.heap oid = none ↔ s1.heap oid = none := fun oid => (hdom2 oid).trans (hdom1 oid)
         have hsafeblk : OptWritesSafe sub c x ts exprTy self blk s3' := by
@@ -728,54 +971,55 @@ mutual
           obtain ⟨o1, h1, hk1⟩ := self_class_unchanged hstab12 hdom12 o3 h3
           rw [← hk1] at hk3
           exact hsafe o1 h1 hk3 r (List.mem_append_right _ hr)
-        obtain ⟨hinv4, hstab3, hdom3⟩ := go_opt hGamma hprog hblk hinv3 hnoHavoc.2 hmc.2 hsafeblk
+        obtain ⟨hinv4, hstab3, hdom3⟩ := go_opt hGamma hlib hprog hblk hinv3 hnoHavoc.2 hhyps.2 hmc.2 hsafeblk
         have hstab123 := heapClassStable_trans hstab12 hstab3
         have hdom123 : ∀ oid, s4.heap oid = none ↔ s1.heap oid = none := fun oid => (hdom3 oid).trans (hdom12 oid)
         obtain ⟨cls, hcls, hclsName, md, hmd, hmdBody⟩ := hinv4.2.1 _ _ _ hmeth
-        have ⟨hbodyNoHavoc, hbodyMC⟩ := hprog.2.2.1 cls hcls md hmd
-        rw [hmdBody] at hbodyNoHavoc hbodyMC
+        have ⟨hbodyNoHavoc, hbodyHyps, hbodyMC⟩ := hprog.2.2.1 cls hcls md hmd
+        rw [hmdBody] at hbodyNoHavoc hbodyHyps hbodyMC
         have hsafebody : WritesSafe sub c x ts exprTy rid body s4 := by
           intro o4 h4 hk4 r hr
           rw [h4] at hrid
           simp only [Option.map_some, Option.some.injEq] at hrid
           have hsub_rk : sub c rklass = true := hrid ▸ hk4
-          have hreach_rk : reach c rklass = true := hinv4.2.2.2.2.2 rklass hsub_rk
+          have hreach_rk : reach c rklass = true := hinv4.2.2.2.2.2.1 rklass hsub_rk
           have hreach : reach c cls.name = true := by
             rw [hclsName]
             exact ancTrans_within hinv4.2.2.1 hanc hreach_rk
           rw [← hmdBody] at hr
           exact hprog.2.2.2 cls hcls hreach md hmd r hr
-        obtain ⟨hinv5, hstab4, hdom4, hne⟩ := go_eval hGamma hprog hbody hinv4 hbodyNoHavoc hbodyMC hsafebody
+        obtain ⟨hinv5, hstab4, hdom4, hne⟩ := go_eval hGamma hlib hprog hbody hinv4 hbodyNoHavoc hbodyHyps hbodyMC hsafebody
         exact ⟨hinv5, heapClassStable_trans hstab123 hstab4, fun oid => (hdom4 oid).trans (hdom123 oid), hne⟩
       | .callSelf (args := args) (blk := blk) (s2 := s2') (s3 := s3) (o := o) (body := body) hargs hblk hself hanc hmeth hbody =>
         simp only [Expr.hasHavoc, Bool.or_eq_false_iff] at hnoHavoc
+        simp only [Expr.hypsIn, Bool.and_eq_true] at hhyps
         simp only [Expr.mixinsClosed, Bool.and_eq_true] at hmc
         have hsafeargs : ListWritesSafe sub c x ts exprTy self args s1 := by
           intro o1 h1 hk1 r hr
           exact hsafe o1 h1 hk1 r (List.mem_append_left _ (List.mem_append_right _ hr))
-        obtain ⟨hinv2, hstab1, hdom1⟩ := go_list hGamma hprog hargs hinv hnoHavoc.1.2 hmc.1.2 hsafeargs
+        obtain ⟨hinv2, hstab1, hdom1⟩ := go_list hGamma hlib hprog hargs hinv hnoHavoc.1.2 hhyps.1.2 hmc.1.2 hsafeargs
         have hsafeblk : OptWritesSafe sub c x ts exprTy self blk s2' := by
           intro o2 h2 hk2 r hr
           obtain ⟨o1, h1, hk1⟩ := self_class_unchanged hstab1 hdom1 o2 h2
           rw [← hk1] at hk2
           exact hsafe o1 h1 hk2 r (List.mem_append_right _ hr)
-        obtain ⟨hinv3, hstab2, hdom2⟩ := go_opt hGamma hprog hblk hinv2 hnoHavoc.2 hmc.2 hsafeblk
+        obtain ⟨hinv3, hstab2, hdom2⟩ := go_opt hGamma hlib hprog hblk hinv2 hnoHavoc.2 hhyps.2 hmc.2 hsafeblk
         have hstab12 := heapClassStable_trans hstab1 hstab2
         have hdom12 : ∀ oid, s3.heap oid = none ↔ s1.heap oid = none := fun oid => (hdom2 oid).trans (hdom1 oid)
         obtain ⟨cls, hcls, hclsName, md, hmd, hmdBody⟩ := hinv3.2.1 _ _ _ hmeth
-        have ⟨hbodyNoHavoc, hbodyMC⟩ := hprog.2.2.1 cls hcls md hmd
-        rw [hmdBody] at hbodyNoHavoc hbodyMC
+        have ⟨hbodyNoHavoc, hbodyHyps, hbodyMC⟩ := hprog.2.2.1 cls hcls md hmd
+        rw [hmdBody] at hbodyNoHavoc hbodyHyps hbodyMC
         have hsafebody : WritesSafe sub c x ts exprTy self body s3 := by
           intro o3 h3 hk3 r hr
           rw [hself] at h3
           cases h3
-          have hreach_ok : reach c o.klass = true := hinv3.2.2.2.2.2 o.klass hk3
+          have hreach_ok : reach c o.klass = true := hinv3.2.2.2.2.2.1 o.klass hk3
           have hreach : reach c cls.name = true := by
             rw [hclsName]
             exact ancTrans_within hinv3.2.2.1 hanc hreach_ok
           rw [← hmdBody] at hr
           exact hprog.2.2.2 cls hcls hreach md hmd r hr
-        obtain ⟨hinv4, hstab3, hdom3, hne⟩ := go_eval hGamma hprog hbody hinv3 hbodyNoHavoc hbodyMC hsafebody
+        obtain ⟨hinv4, hstab3, hdom3, hne⟩ := go_eval hGamma hlib hprog hbody hinv3 hbodyNoHavoc hbodyHyps hbodyMC hsafebody
         exact ⟨hinv4, heapClassStable_trans hstab12 hstab3, fun oid => (hdom3 oid).trans (hdom12 oid), hne⟩
       | .mixin (host := host) (mod := mod) =>
         simp only [Expr.mixinsClosed, Bool.and_eq_true, Bool.or_eq_true, Bool.not_eq_true'] at hmc
@@ -808,6 +1052,7 @@ mutual
             exact hinv.2.2.2.1 a m hm hmem
       | .singletonDef (target := target) (m := m) (body := body) =>
         simp only [Expr.hasHavoc] at hnoHavoc
+        simp only [Expr.hypsIn] at hhyps
         simp only [Expr.mixinsClosed] at hmc
         refine ⟨⟨hinv.1, hinv.2.1, hinv.2.2.1, hinv.2.2.2.1, ?_, hinv.2.2.2.2.2⟩, heapClassStable_refl s1, fun _ => Iff.rfl, by simp⟩
         intro k n b hsm
@@ -815,17 +1060,18 @@ mutual
         by_cases hkn : k = target ∧ n = m
         · simp only [if_pos hkn, Option.some.injEq] at hsm
           subst hsm
-          exact ⟨hnoHavoc, hmc⟩
+          exact ⟨hnoHavoc, hhyps, hmc⟩
         · simp only [if_neg hkn] at hsm
           exact hinv.2.2.2.2.1 k n b hsm
       | .singletonCall (args := args) (s2 := s2') (classOid := classOid) (o := o) (body := body) hargs hco hclass hsm hbody =>
         simp only [Expr.hasHavoc] at hnoHavoc
+        simp only [Expr.hypsIn] at hhyps
         simp only [Expr.mixinsClosed] at hmc
         have hsafeargs : ListWritesSafe sub c x ts exprTy self args s1 := by
           intro o1 h1 hk1 r hr
           exact hsafe o1 h1 hk1 r hr
-        obtain ⟨hinv2, hstab1, hdom1⟩ := go_list hGamma hprog hargs hinv hnoHavoc hmc hsafeargs
-        have ⟨hbodyNoHavoc, hbodyMC⟩ := hinv2.2.2.2.2.1 _ _ _ hsm
+        obtain ⟨hinv2, hstab1, hdom1⟩ := go_list hGamma hlib hprog hargs hinv hnoHavoc hhyps hmc hsafeargs
+        have ⟨hbodyNoHavoc, hbodyHyps, hbodyMC⟩ := hinv2.2.2.2.2.1 _ _ _ hsm
         have hsafebody : WritesSafe sub c x ts exprTy classOid body s2' := by
           intro o2 h2 hk2
           rw [hco] at h2
@@ -833,7 +1079,7 @@ mutual
           rw [hclass] at hk2
           rw [hprog.1] at hk2
           cases hk2
-        obtain ⟨hinv3, hstab2, hdom2, hne⟩ := go_eval hGamma hprog hbody hinv2 hbodyNoHavoc hbodyMC hsafebody
+        obtain ⟨hinv3, hstab2, hdom2, hne⟩ := go_eval hGamma hlib hprog hbody hinv2 hbodyNoHavoc hbodyHyps hbodyMC hsafebody
         exact ⟨hinv3, heapClassStable_trans hstab1 hstab2, fun oid => (hdom2 oid).trans (hdom1 oid), hne⟩
       | .constAlias =>
         exact ⟨hinv, heapClassStable_refl s1, fun _ => Iff.rfl, by simp⟩
@@ -847,125 +1093,216 @@ mutual
           exact hinv.2.1 owner oldName body hmeth
         · simp only [if_neg htm] at hmeth
           exact hinv.2.1 owner m body hmeth
+      | .ext (hyps := hyps) (recv := recv) (args := args) (blk := blk) (s2 := s2') (s3 := s3') (s4 := s4) hrecv hargs hblk hstep =>
+        simp only [Expr.hasHavoc, Bool.or_eq_false_iff] at hnoHavoc
+        simp only [Expr.hypsIn, Bool.and_eq_true] at hhyps
+        simp only [Expr.mixinsClosed, Bool.and_eq_true] at hmc
+        have hsaferecv : OptWritesSafe sub c x ts exprTy self recv s1 := by
+          intro o ho hk r hr
+          exact hsafe o ho hk r (List.mem_append_left _ (List.mem_append_left _ hr))
+        obtain ⟨hinv2, hstab1, hdom1⟩ := go_opt hGamma hlib hprog hrecv hinv hnoHavoc.1.1 hhyps.1.1.2 hmc.1.1 hsaferecv
+        have hsafeargs : ListWritesSafe sub c x ts exprTy self args s2' := by
+          intro o2 h2 hk2 r hr
+          obtain ⟨o1, h1, hk1⟩ := self_class_unchanged hstab1 hdom1 o2 h2
+          rw [← hk1] at hk2
+          exact hsafe o1 h1 hk2 r (List.mem_append_left _ (List.mem_append_right _ hr))
+        obtain ⟨hinv3, hstab2, hdom2⟩ := go_list hGamma hlib hprog hargs hinv2 hnoHavoc.1.2 hhyps.1.2 hmc.1.2 hsafeargs
+        have hstab12 := heapClassStable_trans hstab1 hstab2
+        have hdom12 : ∀ oid, s3'.heap oid = none ↔ s1.heap oid = none := fun oid => (hdom2 oid).trans (hdom1 oid)
+        have hsafeblk : OptWritesSafe sub c x ts exprTy self blk s3' := by
+          intro o3 h3 hk3 r hr
+          obtain ⟨o1, h1, hk1⟩ := self_class_unchanged hstab12 hdom12 o3 h3
+          rw [← hk1] at hk3
+          exact hsafe o1 h1 hk3 r (List.mem_append_right _ hr)
+        obtain ⟨hinv4, hstab3, hdom3⟩ := go_opt hGamma hlib hprog hblk hinv3 hnoHavoc.2 hhyps.2 hmc.2 hsafeblk
+        have hstab123 := heapClassStable_trans hstab12 hstab3
+        have hdom123 : ∀ oid, s4.heap oid = none ↔ s1.heap oid = none := fun oid => (hdom3 oid).trans (hdom12 oid)
+        obtain ⟨hinv5, hstab4, hdom4⟩ := hlib hyps s4 _ _ hhyps.1.1.1 hinv4 hstep
+        exact ⟨hinv5, heapClassStable_trans hstab123 hstab4, fun oid => (hdom4 oid).trans (hdom123 oid), by simp⟩
+      | .given (inner := inner) hinner =>
+        simp only [Expr.hasHavoc] at hnoHavoc
+        simp only [Expr.hypsIn, Bool.and_eq_true] at hhyps
+        simp only [Expr.mixinsClosed] at hmc
+        exact go_eval hGamma hlib hprog hinner hinv hnoHavoc hhyps.2 hmc hsafe
+      | .havocAt (host := host) (s2 := s2') hstep =>
+        simp only [Expr.mixinsClosed, Bool.not_eq_true'] at hmc
+        obtain ⟨hmeth, hsing, hconst, hancOther, hancHost, hheapKlass, hivars⟩ := hstep
+        have hstab : HeapClassStable s1 s2' := by
+          intro oid o1 h1
+          have hk := hheapKlass oid
+          rw [h1] at hk
+          cases h2 : s2'.heap oid with
+          | none => simp [h2] at hk
+          | some o2 =>
+            simp [h2] at hk
+            exact ⟨o2, rfl, hk.symm⟩
+        have hdom : ∀ oid, s2'.heap oid = none ↔ s1.heap oid = none := by
+          intro oid
+          have hk := hheapKlass oid
+          cases h1 : s1.heap oid <;> cases h2 : s2'.heap oid <;> simp [h1, h2] at hk ⊢
+        refine ⟨⟨?_, ?_, ?_, ?_, ?_, hinv.2.2.2.2.2.1, hinv.2.2.2.2.2.2⟩, hstab, hdom, by simp⟩
+        · intro oid o2 h2 hsub
+          obtain ⟨o1, h1, hk⟩ := self_class_unchanged hstab hdom o2 h2
+          have hnoAnc : ¬ AncTrans s1.ancestors o1.klass host := by
+            intro hanc
+            have hreach1 : reach c o1.klass = true := hinv.2.2.2.2.2.1 o1.klass (hk ▸ hsub)
+            have hreachHost := ancTrans_within hinv.2.2.1 hanc hreach1
+            rw [hmc] at hreachHost
+            exact Bool.false_ne_true hreachHost
+          have heq := hivars oid o1 o2 h1 h2 hnoAnc
+          rw [heq]
+          exact hinv.1 oid o1 h1 (hk ▸ hsub)
+        · intro owner m body hmb
+          rw [hmeth] at hmb
+          exact hinv.2.1 owner m body hmb
+        · intro a m hra hm
+          have hne : a ≠ host := by
+            intro heq; subst heq; rw [hmc] at hra; exact Bool.false_ne_true hra
+          rw [hancOther a hne] at hm
+          exact hinv.2.2.1 a m hra hm
+        · intro a m hsubm hm
+          by_cases heq : a = host
+          · subst heq
+            rcases hancHost m hm with hm1 | hnotInP
+            · exact hinv.2.2.2.1 _ m hsubm hm1
+            · exfalso
+              exact hnotInP (hinv.2.2.2.2.2.2 m hsubm)
+          · rw [hancOther a heq] at hm
+            exact hinv.2.2.2.1 a m hsubm hm
+        · intro k m body hsb
+          rw [hsing] at hsb
+          exact hinv.2.2.2.2.1 k m body hsb
       | .havoc =>
         simp [Expr.hasHavoc] at hnoHavoc
 
-  private theorem go_list {p reach sub exprTy c x ts}
-      (hGamma : ExprTySound p reach sub c exprTy)
-      (hprog : ProgGood p reach sub exprTy c x ts)
-      {self es s1 s2 vs} (heval : EvalList p self es s1 s2 vs)
-      (hinv : IvarInv p reach sub c x ts s1)
+  private theorem go_list {lib Γ p reach sub exprTy c x ts}
+      (hGamma : ExprTySound lib Γ p reach sub c exprTy)
+      (hlib : LibSound lib Γ p reach sub c x ts)
+      (hprog : ProgGood Γ p reach sub exprTy c x ts)
+      {self es s1 s2 vs} (heval : EvalList lib p self es s1 s2 vs)
+      (hinv : IvarInv Γ p reach sub c x ts s1)
       (hnoHavoc : Expr.listHasHavoc es = false)
+      (hhyps : Expr.listHypsIn Γ es = true)
       (hmc : Expr.listMixinsClosed reach sub c es = true)
       (hsafe : ListWritesSafe sub c x ts exprTy self es s1) :
-      IvarInv p reach sub c x ts s2 ∧ HeapClassStable s1 s2 ∧ (∀ oid, s2.heap oid = none ↔ s1.heap oid = none) := by
+      IvarInv Γ p reach sub c x ts s2 ∧ HeapClassStable s1 s2 ∧ (∀ oid, s2.heap oid = none ↔ s1.heap oid = none) := by
       match heval with
       | .nil =>
         exact ⟨hinv, heapClassStable_refl s1, fun _ => Iff.rfl⟩
       | .cons (e := e) (es := es') (s2 := s2') he hes =>
         simp only [Expr.listHasHavoc, Bool.or_eq_false_iff] at hnoHavoc
+        simp only [Expr.listHypsIn, Bool.and_eq_true] at hhyps
         simp only [Expr.listMixinsClosed, Bool.and_eq_true] at hmc
         have hsafe1 : WritesSafe sub c x ts exprTy self e s1 := by
           intro o ho hk r hr
           exact hsafe o ho hk r (List.mem_append_left _ hr)
-        obtain ⟨hinv2, hstab1, hdom1, _⟩ := go_eval hGamma hprog he hinv hnoHavoc.1 hmc.1 hsafe1
+        obtain ⟨hinv2, hstab1, hdom1, _⟩ := go_eval hGamma hlib hprog he hinv hnoHavoc.1 hhyps.1 hmc.1 hsafe1
         have hsafe2 : ListWritesSafe sub c x ts exprTy self es' s2' := by
           intro o2 h2 hk2 r hr
           obtain ⟨o1, h1, hk1⟩ := self_class_unchanged hstab1 hdom1 o2 h2
           rw [← hk1] at hk2
           exact hsafe o1 h1 hk2 r (List.mem_append_right _ hr)
-        obtain ⟨hinv3, hstab2, hdom2⟩ := go_list hGamma hprog hes hinv2 hnoHavoc.2 hmc.2 hsafe2
+        obtain ⟨hinv3, hstab2, hdom2⟩ := go_list hGamma hlib hprog hes hinv2 hnoHavoc.2 hhyps.2 hmc.2 hsafe2
         exact ⟨hinv3, heapClassStable_trans hstab1 hstab2, fun oid => (hdom2 oid).trans (hdom1 oid)⟩
 
-  private theorem go_opt {p reach sub exprTy c x ts}
-      (hGamma : ExprTySound p reach sub c exprTy)
-      (hprog : ProgGood p reach sub exprTy c x ts)
-      {self oe s1 s2 v} (heval : EvalOpt p self oe s1 s2 v)
-      (hinv : IvarInv p reach sub c x ts s1)
+  private theorem go_opt {lib Γ p reach sub exprTy c x ts}
+      (hGamma : ExprTySound lib Γ p reach sub c exprTy)
+      (hlib : LibSound lib Γ p reach sub c x ts)
+      (hprog : ProgGood Γ p reach sub exprTy c x ts)
+      {self oe s1 s2 v} (heval : EvalOpt lib p self oe s1 s2 v)
+      (hinv : IvarInv Γ p reach sub c x ts s1)
       (hnoHavoc : Expr.optHasHavoc oe = false)
+      (hhyps : Expr.optHypsIn Γ oe = true)
       (hmc : Expr.optMixinsClosed reach sub c oe = true)
       (hsafe : OptWritesSafe sub c x ts exprTy self oe s1) :
-      IvarInv p reach sub c x ts s2 ∧ HeapClassStable s1 s2 ∧ (∀ oid, s2.heap oid = none ↔ s1.heap oid = none) := by
+      IvarInv Γ p reach sub c x ts s2 ∧ HeapClassStable s1 s2 ∧ (∀ oid, s2.heap oid = none ↔ s1.heap oid = none) := by
       match heval with
       | .none =>
         exact ⟨hinv, heapClassStable_refl s1, fun _ => Iff.rfl⟩
       | .some he =>
-        obtain ⟨hinv2, hstab, hdom, _⟩ := go_eval hGamma hprog he hinv hnoHavoc hmc hsafe
+        obtain ⟨hinv2, hstab, hdom, _⟩ := go_eval hGamma hlib hprog he hinv hnoHavoc hhyps hmc hsafe
         exact ⟨hinv2, hstab, hdom⟩
 end
 
-/-- Soundness of `inferIvarType` over `c` and all its transitive subclasses/includers:
-If `inferIvarType exprTy reach sub p c x = some ts` (which checks havoc-freedom
-and both upward and downward closure via `p.reachClosed reach sub c`), `exprTy`
-is sound, and `e ∈ p.topLevel` evaluates under analysis-independent `Eval` from
-a state satisfying `IvarInv`, then `IvarInv` holds in `s2` AND every object `o`
-in `s2.heap` whose class has `c` as a transitive ancestor (`AncTrans s2.ancestors o.klass c`)
+/-- Soundness of `inferIvarType` under named hypotheses `Γ` over `c` and all
+its transitive subclasses/includers:
+If `inferIvarType Γ exprTy reach sub p c x = some ts`, `exprTy` is sound,
+`LibSound lib Γ p reach sub c x ts` holds, and `e ∈ p.topLevel` evaluates under
+analysis-independent `Eval lib` from a state satisfying `IvarInv`, then
+`IvarInv` holds in `s2`, `out ≠ .exhausted`, and every object `o` in `s2.heap`
+whose class has `c` as a transitive ancestor (`AncTrans s2.ancestors o.klass c`)
 has `@x` in `ts`. -/
-theorem inferIvarType_sound {exprTy reach sub p c x ts}
-    (hinfer : inferIvarType exprTy reach sub p c x = some ts)
-    (hGamma : ExprTySound p reach sub c exprTy)
+theorem inferIvarType_sound {lib Γ exprTy reach sub p c x ts}
+    (hinfer : inferIvarType Γ exprTy reach sub p c x = some ts)
+    (hGamma : ExprTySound lib Γ p reach sub c exprTy)
+    (hgiven : GivenSound lib Γ p reach sub c x)
+    (hlib : LibSound lib Γ p reach sub c x ts)
     {self e s1 s2 out}
     (he : e ∈ p.topLevel)
-    (hinv : IvarInv p reach sub c x ts s1)
-    (heval : Eval p self e s1 s2 out) :
-    IvarInv p reach sub c x ts s2 ∧
+    (hinv : IvarInv Γ p reach sub c x ts s1)
+    (heval : Eval lib p self e s1 s2 out) :
+    IvarInv Γ p reach sub c x ts s2 ∧
     out ≠ .exhausted ∧
     (∀ oid o, s2.heap oid = some o → AncTrans s2.ancestors o.klass c → (o.ivars x).inUnion ts) := by
   simp only [inferIvarType] at hinfer
-  by_cases hbad : (p.hasHavoc || c == "Class" || !p.reachClosed reach sub c) = true
+  by_cases hbad : (p.hasHavoc || !p.hypsIn Γ || c == "Class" || !p.reachClosed reach sub c) = true
   · simp [hbad] at hinfer
   · simp only [Bool.not_eq_true] at hbad
     simp only [hbad, Bool.false_eq_true, ↓reduceIte] at hinfer
     simp only [Bool.or_eq_false_iff, Bool.not_eq_false', beq_eq_false_iff_ne] at hbad
-    obtain ⟨⟨hnoHavoc, _⟩, hrc⟩ := hbad
-    cases hmap : mapOption exprTy (p.writesReachable reach c x) with
+    obtain ⟨⟨⟨hnoHavoc, hhypsIn⟩, _⟩, hrc⟩ := hbad
+    cases hmap : mapOption (exprTyWithGiven exprTy) (p.writesReachable reach c x) with
     | none => simp [hmap] at hinfer
     | some ws =>
       simp only [hmap, Option.some.injEq] at hinfer
       subst hinfer
       simp only [Program.hasHavoc, Bool.or_eq_false_iff, List.any_eq_false, Bool.not_eq_true] at hnoHavoc
+      simp only [Program.hypsIn, Bool.and_eq_true, List.all_eq_true] at hhypsIn
       simp only [Program.reachClosed, Bool.and_eq_true, Bool.not_eq_true', List.all_eq_true] at hrc
       obtain ⟨⟨⟨⟨⟨⟨⟨_, hsubSelf⟩, hsubNotClass⟩, _⟩, _⟩, _⟩, hrcClasses⟩, hrcTop⟩ := hrc
-      have hprog : ProgGood p reach sub exprTy c x (Ty.nil :: ws) := by
+      have hprog : ProgGood Γ p reach sub (exprTyIn exprTy (p.writesReachable reach c x)) c x (Ty.nil :: ws) := by
         refine ⟨hsubNotClass, hsubSelf, ?_, ?_⟩
         · intro cls hcls md hmd
           have h1 := hnoHavoc.1 cls hcls
-          have h2 := (hrcClasses cls hcls).2 md hmd
-          exact ⟨h1 md hmd, h2⟩
+          have h2 := hhypsIn.1 cls hcls md hmd
+          have h3 := (hrcClasses cls hcls).2 md hmd
+          exact ⟨h1 md hmd, h2, h3⟩
         · intro cls hcls hreach md hmd rhs hrhs
           have hmem : rhs ∈ p.writesReachable reach c x := by
             simp only [Program.writesReachable, List.mem_append, List.mem_flatMap, List.mem_filter]
             left
             exact ⟨cls, ⟨hcls, hreach⟩, md, hmd, hrhs⟩
           obtain ⟨t, ht, hft⟩ := mapOption_mem hmap rhs hmem
-          exact ⟨t, List.Mem.tail _ ht, hft⟩
+          exact ⟨t, List.Mem.tail _ ht, by simp only [exprTyIn, if_pos hmem]; exact hft⟩
       have heNoHavoc : e.hasHavoc = false := hnoHavoc.2 e he
+      have heHyps : e.hypsIn Γ = true := hhypsIn.2 e he
       have heMC : e.mixinsClosed reach sub c = true := hrcTop e he
-      have hsafe : WritesSafe sub c x (Ty.nil :: ws) exprTy self e s1 := by
+      have hsafe : WritesSafe sub c x (Ty.nil :: ws) (exprTyIn exprTy (p.writesReachable reach c x)) self e s1 := by
         intro _ _ _ rhs hrhs
         have hmem : rhs ∈ p.writesReachable reach c x := by
           simp only [Program.writesReachable, List.mem_append, List.mem_flatMap]
           right
           exact ⟨e, he, hrhs⟩
         obtain ⟨t, ht, hft⟩ := mapOption_mem hmap rhs hmem
-        exact ⟨t, List.Mem.tail _ ht, hft⟩
-      obtain ⟨hinv2, _, _, hne⟩ := go_eval hGamma hprog heval hinv heNoHavoc heMC hsafe
+        exact ⟨t, List.Mem.tail _ ht, by simp only [exprTyIn, if_pos hmem]; exact hft⟩
+      obtain ⟨hinv2, _, _, hne⟩ :=
+        go_eval (exprTyIn_sound hGamma hgiven) hlib hprog heval hinv heNoHavoc heHyps heMC hsafe
       refine ⟨hinv2, hne, ?_⟩
       intro oid o ho hanc
       have hsub : sub c o.klass = true := ancTrans_sub hinv2.2.2.2.1 hanc hsubSelf
       exact hinv2.1 oid o ho hsub
 
 /-- Soundness of the havoc boundary: if `p` contains any `havoc`,
-`inferIvarType` refuses to assign a non-untyped type. -/
-theorem havoc_refuses {exprTy reach sub p c x}
+`inferIvarType` refuses to assign a non-untyped type regardless of `Γ`. -/
+theorem havoc_refuses {Γ exprTy reach sub p c x}
     (hh : p.hasHavoc = true) :
-    inferIvarType exprTy reach sub p c x = none := by
+    inferIvarType Γ exprTy reach sub p c x = none := by
   simp [inferIvarType, hh]
 
 /-- Uncatchable `exhausted` (P1): any `havoc` expression ends in `.exhausted`
 without inventing a synthetic Ruby exception. -/
-theorem havoc_yields_exhausted (p : Program) (self : ObjId) (reason : String) (s : State) :
-    Eval p self (.havoc reason) s s .exhausted :=
+theorem havoc_yields_exhausted (lib : LibStep) (p : Program) (self : ObjId) (reason : String) (s : State) :
+    Eval lib p self (.havoc reason) s s .exhausted :=
   Eval.havoc
 
 /-! ## Method Return Type Rule (`inferResultType`) -/
@@ -1036,7 +1373,10 @@ mutual
         Expr.optHasAlias recv || Expr.listHasAlias args || Expr.optHasAlias blk
     | .singletonDef _ _ b => b.hasAlias
     | .singletonCall _ _ args => Expr.listHasAlias args
-    | .mixin _ _ | .constAlias _ _ | .lit _ | .ivarRead _ | .havoc _ => false
+    | .ext _ recv args blk =>
+        Expr.optHasAlias recv || Expr.listHasAlias args || Expr.optHasAlias blk
+    | .given _ _ inner => inner.hasAlias
+    | .mixin _ _ | .constAlias _ _ | .lit _ | .ivarRead _ | .havocAt _ _ | .havoc _ => false
 
   def Expr.optHasAlias : Option Expr → Bool
     | some e => e.hasAlias
@@ -1053,68 +1393,90 @@ def Program.hasAlias (p : Program) : Bool :=
   p.topLevel.any Expr.hasAlias
 
 mutual
-  /-- Allowlist-only result type inference for a method body expression, with
-  bounded recursion depth `fuel` (cycles are rejected when `fuel = 0`):
+  /-- Allowlist-only result type inference for a method body expression under
+  the named hypotheses `Γ`, with bounded recursion depth `fuel` (cycles are
+  rejected when `fuel = 0`):
   - `.lit t` -> `some [t]`
-  - `.ivarRead x` -> `inferIvarType exprTy reach sub p c x`
+  - `.ivarRead x` -> `inferIvarType Γ exprTy reach sub p c x`
   - `.seq _ e2` -> result type of `e2`
   - `.branch _ t e` -> union of result types of `t` and `e`
-  - `.call none m' _ none` -> recursive `inferResultTypeFuel` on same-class `m'`
-  - all other expressions -> `none` (`untyped`). -/
-  def inferExprResultTy (fuel : Nat) (exprTy : Expr → Option Ty) (reach sub : Reach)
-      (p : Program) (c : ClassId) : Expr → Option (List Ty)
+  - `.call none m' [] none` -> recursive `inferResultTypeFuel` on same-class `m'`
+  - all other expressions (including `.ext`, `.given`, `.havocAt`) -> `none`. -/
+  def inferExprResultTy (fuel : Nat) (Γ : List String) (exprTy : Expr → Option Ty)
+      (reach sub : Reach) (p : Program) (c : ClassId) : Expr → Option (List Ty)
     | .lit t => some [t]
-    | .ivarRead x => inferIvarType exprTy reach sub p c x
-    | .seq _ e2 => inferExprResultTy fuel exprTy reach sub p c e2
+    | .ivarRead x => inferIvarType Γ exprTy reach sub p c x
+    | .seq _ e2 => inferExprResultTy fuel Γ exprTy reach sub p c e2
     | .branch _ t e =>
-        match inferExprResultTy fuel exprTy reach sub p c t,
-              inferExprResultTy fuel exprTy reach sub p c e with
+        match inferExprResultTy fuel Γ exprTy reach sub p c t,
+              inferExprResultTy fuel Γ exprTy reach sub p c e with
         | some ts1, some ts2 => some (ts1 ++ ts2)
         | _, _ => none
     | .call none m' [] none =>
         match fuel with
         | 0 => none
-        | fuel' + 1 => inferResultTypeFuel fuel' exprTy reach sub p c m'
+        | fuel' + 1 => inferResultTypeFuel fuel' Γ exprTy reach sub p c m'
     | _ => none
 
-  /-- Bounded-depth method return type inference. -/
-  def inferResultTypeFuel (fuel : Nat) (exprTy : Expr → Option Ty) (reach sub : Reach)
-      (p : Program) (c : ClassId) (m : MethodName) : Option (List Ty) :=
-    if p.hasHavoc || p.hasAlias || c == "Class" || !p.reachClosed reach sub c then
+  /-- Bounded-depth method return type inference. Refuses like `inferIvarType`
+  (havoc, a hypothesis outside `Γ`, `Class`, an unclosed `reach`/`sub`) and on
+  any `aliasMethod`, which could replace the body it reads. -/
+  def inferResultTypeFuel (fuel : Nat) (Γ : List String) (exprTy : Expr → Option Ty)
+      (reach sub : Reach) (p : Program) (c : ClassId) (m : MethodName) : Option (List Ty) :=
+    if p.hasHavoc || !p.hypsIn Γ || p.hasAlias || c == "Class" || !p.reachClosed reach sub c then
       none
     else
       match p.uniqueMethodBody reach c m with
       | none => none
-      | some body => inferExprResultTy fuel exprTy reach sub p c body
+      | some body => inferExprResultTy fuel Γ exprTy reach sub p c body
 end
 
 /-- Public method return type rule with fuel = `p.classes.length + 1` (rejects
 recursive call cycles in v1). -/
-def inferResultType (exprTy : Expr → Option Ty) (reach sub : Reach)
+def inferResultType (Γ : List String) (exprTy : Expr → Option Ty) (reach sub : Reach)
     (p : Program) (c : ClassId) (m : MethodName) : Option (List Ty) :=
-  inferResultTypeFuel (p.classes.length + 1) exprTy reach sub p c m
+  inferResultTypeFuel (p.classes.length + 1) Γ exprTy reach sub p c m
 
-/-- Combined state invariant for method return typing: every ivar typed by
-`inferIvarType` satisfies `IvarInv`, and the method table is exact for `p`. -/
-def ResultStateInv (p : Program) (reach sub : Reach) (exprTy : Expr → Option Ty)
-    (c : ClassId) (s : State) : Prop :=
+/-- Library steps under hypotheses in `Γ` leave the method tables alone: the
+frame `LibSound`'s note already names (external code adds no methods or
+singleton methods to app classes), stated on the tables themselves because the
+result rule reads which body a call dispatches to. -/
+def LibFrame (lib : LibStep) (Γ : List String) : Prop :=
+  ∀ hyps s1 s2 v, hyps.all (fun h => Γ.contains h) = true → lib hyps s1 s2 v →
+    s2.methods = s1.methods ∧ s2.singletonMethods = s1.singletonMethods
+
+/-- Every singleton method body has no `aliasMethod` and uses only hypotheses in `Γ`. -/
+def State.singletonsPlain (Γ : List String) (s : State) : Prop :=
+  ∀ target m body, s.singletonMethods target m = some body →
+    body.hasAlias = false ∧ body.hypsIn Γ = true
+
+/-- Combined state invariant for method return typing: the structure `IvarInv`
+keeps, an exact method table, plain singleton bodies, and every ivar typed by
+`inferIvarType Γ` holding its type. -/
+def ResultStateInv (Γ : List String) (p : Program) (reach sub : Reach)
+    (exprTy : Expr → Option Ty) (c : ClassId) (s : State) : Prop :=
   s.methodsExact p ∧
   s.ancestorsWithin reach c ∧
   s.subWithin sub c ∧
-  s.singletonsClean reach sub c ∧
+  s.singletonsClean Γ reach sub c ∧
   (∀ k, sub c k = true → reach c k = true) ∧
-  (∀ target m body, s.singletonMethods target m = some body → body.hasAlias = false) ∧
-  (∀ x txs, inferIvarType exprTy reach sub p c x = some txs →
+  (∀ k, sub c k = true → ∃ cls ∈ p.classes, cls.name = k) ∧
+  s.singletonsPlain Γ ∧
+  (∀ x txs, inferIvarType Γ exprTy reach sub p c x = some txs →
     ∀ oid o, s.heap oid = some o → sub c o.klass = true → (o.ivars x).inUnion txs)
 
-private theorem resultStateInv_to_ivarInv {p reach sub exprTy c s x txs}
-    (hr : ResultStateInv p reach sub exprTy c s)
-    (hx : inferIvarType exprTy reach sub p c x = some txs) :
-    IvarInv p reach sub c x txs s := by
-  refine ⟨hr.2.2.2.2.2.2 x txs hx, ?_, hr.2.1, hr.2.2.1, hr.2.2.2.1, hr.2.2.2.2.1⟩
+private theorem methodsFrom_of_exact {p : Program} {s : State} (h : s.methodsExact p) :
+    s.methodsFrom p := by
   intro owner m body hmeth
-  obtain ⟨cls, hcls, hname, md, hmd, _, hbody⟩ := hr.1 owner m body hmeth
+  obtain ⟨cls, hcls, hname, md, hmd, _, hbody⟩ := h owner m body hmeth
   exact ⟨cls, hcls, hname, md, hmd, hbody⟩
+
+private theorem resultStateInv_to_ivarInv {Γ p reach sub exprTy c s x txs}
+    (hr : ResultStateInv Γ p reach sub exprTy c s)
+    (hx : inferIvarType Γ exprTy reach sub p c x = some txs) :
+    IvarInv Γ p reach sub c x txs s :=
+  ⟨hr.2.2.2.2.2.2.2 x txs hx, methodsFrom_of_exact hr.1, hr.2.1, hr.2.2.1, hr.2.2.2.1,
+   hr.2.2.2.2.1, hr.2.2.2.2.2.1⟩
 
 private theorem prog_hasHavoc_false {p : Program} (h : p.hasHavoc = false) :
     (∀ cls ∈ p.classes, ∀ md ∈ cls.methods, md.body.hasHavoc = false) ∧
@@ -1126,6 +1488,12 @@ private theorem prog_hasAlias_false {p : Program} (h : p.hasAlias = false) :
     (∀ cls ∈ p.classes, ∀ md ∈ cls.methods, md.body.hasAlias = false) ∧
     (∀ e ∈ p.topLevel, e.hasAlias = false) := by
   simp only [Program.hasAlias, Bool.or_eq_false_iff, List.any_eq_false, Bool.not_eq_true] at h
+  exact ⟨fun cls hcls md hmd => h.1 cls hcls md hmd, fun e he => h.2 e he⟩
+
+private theorem prog_hypsIn_true {Γ : List String} {p : Program} (h : p.hypsIn Γ = true) :
+    (∀ cls ∈ p.classes, ∀ md ∈ cls.methods, md.body.hypsIn Γ = true) ∧
+    (∀ e ∈ p.topLevel, e.hypsIn Γ = true) := by
+  simp only [Program.hypsIn, Bool.and_eq_true, List.all_eq_true] at h
   exact ⟨fun cls hcls md hmd => h.1 cls hcls md hmd, fun e he => h.2 e he⟩
 
 private theorem prog_reachClosed_true {p : Program} {reach sub : Reach} {c : ClassId}
@@ -1144,196 +1512,267 @@ private theorem methodsExact_of_eq {p : Program} {s1 s2 : State}
   intro ow m bd hm'; rw [h] at hm'; exact hm ow m bd hm'
 
 mutual
-  private theorem eval_methods_eq {p self e s1 s2 out}
+  private theorem eval_methods_eq {lib Γ p self e s1 s2 out}
+      (hframe : LibFrame lib Γ)
       (hnoAlias : p.hasAlias = false)
+      (hhypsP : p.hypsIn Γ = true)
       (heNoAlias : e.hasAlias = false)
+      (heHyps : e.hypsIn Γ = true)
       (hmeth : s1.methodsExact p)
-      (hsing : ∀ target m body, s1.singletonMethods target m = some body → body.hasAlias = false)
-      (heval : Eval p self e s1 s2 out) :
-      s2.methods = s1.methods ∧
-      (∀ target m body, s2.singletonMethods target m = some body → body.hasAlias = false) := by
+      (hsing : s1.singletonsPlain Γ)
+      (heval : Eval lib p self e s1 s2 out) :
+      s2.methods = s1.methods ∧ s2.singletonsPlain Γ := by
     have hpNA := (prog_hasAlias_false hnoAlias).1
+    have hpHy := (prog_hypsIn_true hhypsP).1
     match heval with
     | .lit _ | .ivarRead _ | .mixin | .constAlias | .havoc => exact ⟨rfl, hsing⟩
     | .aliasMethod => simp [Expr.hasAlias] at heNoAlias
     | .singletonDef =>
       simp only [Expr.hasAlias] at heNoAlias
+      simp only [Expr.hypsIn] at heHyps
       refine ⟨rfl, ?_⟩
       intro t m b hb
       simp only [State.defineSingleton] at hb
       split at hb
-      · cases hb; exact heNoAlias
+      · cases hb; exact ⟨heNoAlias, heHyps⟩
       · exact hsing t m b hb
     | .ivarWrite hrhs =>
       simp only [Expr.hasAlias] at heNoAlias
-      have ⟨hm1, hs1⟩ := eval_methods_eq hnoAlias heNoAlias hmeth hsing hrhs
+      simp only [Expr.hypsIn] at heHyps
+      obtain ⟨hm1, hs1⟩ := eval_methods_eq hframe hnoAlias hhypsP heNoAlias heHyps hmeth hsing hrhs
       exact ⟨hm1, hs1⟩
+    | .given hinner =>
+      simp only [Expr.hasAlias] at heNoAlias
+      simp only [Expr.hypsIn, Bool.and_eq_true] at heHyps
+      exact eval_methods_eq hframe hnoAlias hhypsP heNoAlias heHyps.2 hmeth hsing hinner
+    | .havocAt hstep =>
+      refine ⟨hstep.1, ?_⟩
+      intro t m b hb
+      rw [hstep.2.1] at hb
+      exact hsing t m b hb
     | .seq he1 he2 =>
       simp only [Expr.hasAlias, Bool.or_eq_false_iff] at heNoAlias
-      obtain ⟨hm1, hs1⟩ := eval_methods_eq hnoAlias heNoAlias.1 hmeth hsing he1
-      obtain ⟨hm2, hs2⟩ := eval_methods_eq hnoAlias heNoAlias.2 (methodsExact_of_eq hm1 hmeth) hs1 he2
+      simp only [Expr.hypsIn, Bool.and_eq_true] at heHyps
+      obtain ⟨hm1, hs1⟩ := eval_methods_eq hframe hnoAlias hhypsP heNoAlias.1 heHyps.1 hmeth hsing he1
+      obtain ⟨hm2, hs2⟩ := eval_methods_eq hframe hnoAlias hhypsP heNoAlias.2 heHyps.2
+        (methodsExact_of_eq hm1 hmeth) hs1 he2
       exact ⟨hm2.trans hm1, hs2⟩
     | .seqExhausted he1 =>
       simp only [Expr.hasAlias, Bool.or_eq_false_iff] at heNoAlias
-      exact eval_methods_eq hnoAlias heNoAlias.1 hmeth hsing he1
+      simp only [Expr.hypsIn, Bool.and_eq_true] at heHyps
+      exact eval_methods_eq hframe hnoAlias hhypsP heNoAlias.1 heHyps.1 hmeth hsing he1
     | .branchTrue hc ht =>
       simp only [Expr.hasAlias, Bool.or_eq_false_iff] at heNoAlias
-      obtain ⟨hm1, hs1⟩ := eval_methods_eq hnoAlias heNoAlias.1.1 hmeth hsing hc
-      obtain ⟨hm2, hs2⟩ := eval_methods_eq hnoAlias heNoAlias.1.2 (methodsExact_of_eq hm1 hmeth) hs1 ht
+      simp only [Expr.hypsIn, Bool.and_eq_true] at heHyps
+      obtain ⟨hm1, hs1⟩ := eval_methods_eq hframe hnoAlias hhypsP heNoAlias.1.1 heHyps.1.1 hmeth hsing hc
+      obtain ⟨hm2, hs2⟩ := eval_methods_eq hframe hnoAlias hhypsP heNoAlias.1.2 heHyps.1.2
+        (methodsExact_of_eq hm1 hmeth) hs1 ht
       exact ⟨hm2.trans hm1, hs2⟩
     | .branchFalse hc he =>
       simp only [Expr.hasAlias, Bool.or_eq_false_iff] at heNoAlias
-      obtain ⟨hm1, hs1⟩ := eval_methods_eq hnoAlias heNoAlias.1.1 hmeth hsing hc
-      obtain ⟨hm2, hs2⟩ := eval_methods_eq hnoAlias heNoAlias.2 (methodsExact_of_eq hm1 hmeth) hs1 he
+      simp only [Expr.hypsIn, Bool.and_eq_true] at heHyps
+      obtain ⟨hm1, hs1⟩ := eval_methods_eq hframe hnoAlias hhypsP heNoAlias.1.1 heHyps.1.1 hmeth hsing hc
+      obtain ⟨hm2, hs2⟩ := eval_methods_eq hframe hnoAlias hhypsP heNoAlias.2 heHyps.2
+        (methodsExact_of_eq hm1 hmeth) hs1 he
       exact ⟨hm2.trans hm1, hs2⟩
     | .loopDone hc =>
       simp only [Expr.hasAlias, Bool.or_eq_false_iff] at heNoAlias
-      exact eval_methods_eq hnoAlias heNoAlias.1 hmeth hsing hc
+      simp only [Expr.hypsIn, Bool.and_eq_true] at heHyps
+      exact eval_methods_eq hframe hnoAlias hhypsP heNoAlias.1 heHyps.1 hmeth hsing hc
     | .loopStep hc hb hloop =>
       simp only [Expr.hasAlias, Bool.or_eq_false_iff] at heNoAlias
-      obtain ⟨hm1, hs1⟩ := eval_methods_eq hnoAlias heNoAlias.1 hmeth hsing hc
-      obtain ⟨hm2, hs2⟩ := eval_methods_eq hnoAlias heNoAlias.2 (methodsExact_of_eq hm1 hmeth) hs1 hb
+      simp only [Expr.hypsIn, Bool.and_eq_true] at heHyps
+      obtain ⟨hm1, hs1⟩ := eval_methods_eq hframe hnoAlias hhypsP heNoAlias.1 heHyps.1 hmeth hsing hc
+      obtain ⟨hm2, hs2⟩ := eval_methods_eq hframe hnoAlias hhypsP heNoAlias.2 heHyps.2
+        (methodsExact_of_eq hm1 hmeth) hs1 hb
       obtain ⟨hm3, hs3⟩ :=
-        eval_methods_eq hnoAlias (by simp [Expr.hasAlias, heNoAlias.1, heNoAlias.2])
+        eval_methods_eq hframe hnoAlias hhypsP (by simp [Expr.hasAlias, heNoAlias.1, heNoAlias.2])
+          (by simp [Expr.hypsIn, heHyps.1, heHyps.2])
           (methodsExact_of_eq (hm2.trans hm1) hmeth) hs2 hloop
       exact ⟨hm3.trans (hm2.trans hm1), hs3⟩
     | .callRecv hrecv hargs hblk _ _ hm hbody =>
       simp only [Expr.hasAlias, Expr.optHasAlias, Bool.or_eq_false_iff] at heNoAlias
-      obtain ⟨hm1, hs1⟩ := eval_methods_eq hnoAlias heNoAlias.1.1 hmeth hsing hrecv
-      obtain ⟨hm2, hs2⟩ := evalList_methods_eq hnoAlias heNoAlias.1.2 (methodsExact_of_eq hm1 hmeth) hs1 hargs
-      obtain ⟨hm3, hs3⟩ := evalOpt_methods_eq hnoAlias heNoAlias.2 (methodsExact_of_eq (hm2.trans hm1) hmeth) hs2 hblk
+      simp only [Expr.hypsIn, Expr.optHypsIn, Bool.and_eq_true] at heHyps
+      obtain ⟨hm1, hs1⟩ := eval_methods_eq hframe hnoAlias hhypsP heNoAlias.1.1 heHyps.1.1 hmeth hsing hrecv
+      obtain ⟨hm2, hs2⟩ := evalList_methods_eq hframe hnoAlias hhypsP heNoAlias.1.2 heHyps.1.2
+        (methodsExact_of_eq hm1 hmeth) hs1 hargs
+      obtain ⟨hm3, hs3⟩ := evalOpt_methods_eq hframe hnoAlias hhypsP heNoAlias.2 heHyps.2
+        (methodsExact_of_eq (hm2.trans hm1) hmeth) hs2 hblk
       have hmeth4 := methodsExact_of_eq (hm3.trans (hm2.trans hm1)) hmeth
       obtain ⟨cls, hcls, _, md, hmd, _, hbd⟩ := hmeth4 _ _ _ hm
-      obtain ⟨hm4, hs4⟩ := eval_methods_eq hnoAlias (hbd ▸ hpNA cls hcls md hmd) hmeth4 hs3 hbody
+      obtain ⟨hm4, hs4⟩ := eval_methods_eq hframe hnoAlias hhypsP (hbd ▸ hpNA cls hcls md hmd)
+        (hbd ▸ hpHy cls hcls md hmd) hmeth4 hs3 hbody
       exact ⟨hm4.trans (hm3.trans (hm2.trans hm1)), hs4⟩
     | .callSelf hargs hblk _ _ hm hbody =>
-      simp only [Expr.hasAlias, Expr.optHasAlias, Bool.or_eq_false_iff] at heNoAlias
-      obtain ⟨hm1, hs1⟩ := evalList_methods_eq hnoAlias heNoAlias.1.2 hmeth hsing hargs
-      obtain ⟨hm2, hs2⟩ := evalOpt_methods_eq hnoAlias heNoAlias.2 (methodsExact_of_eq hm1 hmeth) hs1 hblk
+      simp only [Expr.hasAlias, Bool.or_eq_false_iff] at heNoAlias
+      simp only [Expr.hypsIn, Bool.and_eq_true] at heHyps
+      obtain ⟨hm1, hs1⟩ := evalList_methods_eq hframe hnoAlias hhypsP heNoAlias.1.2 heHyps.1.2 hmeth hsing hargs
+      obtain ⟨hm2, hs2⟩ := evalOpt_methods_eq hframe hnoAlias hhypsP heNoAlias.2 heHyps.2
+        (methodsExact_of_eq hm1 hmeth) hs1 hblk
       have hmeth3 := methodsExact_of_eq (hm2.trans hm1) hmeth
       obtain ⟨cls, hcls, _, md, hmd, _, hbd⟩ := hmeth3 _ _ _ hm
-      obtain ⟨hm3, hs3⟩ := eval_methods_eq hnoAlias (hbd ▸ hpNA cls hcls md hmd) hmeth3 hs2 hbody
+      obtain ⟨hm3, hs3⟩ := eval_methods_eq hframe hnoAlias hhypsP (hbd ▸ hpNA cls hcls md hmd)
+        (hbd ▸ hpHy cls hcls md hmd) hmeth3 hs2 hbody
       exact ⟨hm3.trans (hm2.trans hm1), hs3⟩
     | .singletonCall hargs _ _ hm hbody =>
       simp only [Expr.hasAlias] at heNoAlias
-      obtain ⟨hm1, hs1⟩ := evalList_methods_eq hnoAlias heNoAlias hmeth hsing hargs
-      obtain ⟨hm2, hs2⟩ := eval_methods_eq hnoAlias (hs1 _ _ _ hm) (methodsExact_of_eq hm1 hmeth) hs1 hbody
+      simp only [Expr.hypsIn] at heHyps
+      obtain ⟨hm1, hs1⟩ := evalList_methods_eq hframe hnoAlias hhypsP heNoAlias heHyps hmeth hsing hargs
+      obtain ⟨hbA, hbH⟩ := hs1 _ _ _ hm
+      obtain ⟨hm2, hs2⟩ := eval_methods_eq hframe hnoAlias hhypsP hbA hbH
+        (methodsExact_of_eq hm1 hmeth) hs1 hbody
       exact ⟨hm2.trans hm1, hs2⟩
+    | .ext (hyps := hyps) hrecv hargs hblk hstep =>
+      simp only [Expr.hasAlias, Expr.optHasAlias, Bool.or_eq_false_iff] at heNoAlias
+      simp only [Expr.hypsIn, Expr.optHypsIn, Bool.and_eq_true] at heHyps
+      obtain ⟨hm1, hs1⟩ := evalOpt_methods_eq hframe hnoAlias hhypsP heNoAlias.1.1 heHyps.1.1.2 hmeth hsing hrecv
+      obtain ⟨hm2, hs2⟩ := evalList_methods_eq hframe hnoAlias hhypsP heNoAlias.1.2 heHyps.1.2
+        (methodsExact_of_eq hm1 hmeth) hs1 hargs
+      obtain ⟨hm3, hs3⟩ := evalOpt_methods_eq hframe hnoAlias hhypsP heNoAlias.2 heHyps.2
+        (methodsExact_of_eq (hm2.trans hm1) hmeth) hs2 hblk
+      obtain ⟨hm4, hsm4⟩ := hframe hyps _ _ _ heHyps.1.1.1 hstep
+      refine ⟨hm4.trans (hm3.trans (hm2.trans hm1)), ?_⟩
+      intro t m b hb
+      rw [hsm4] at hb
+      exact hs3 t m b hb
 
-  private theorem evalList_methods_eq {p self es s1 s2 vs}
+  private theorem evalList_methods_eq {lib Γ p self es s1 s2 vs}
+      (hframe : LibFrame lib Γ)
       (hnoAlias : p.hasAlias = false)
+      (hhypsP : p.hypsIn Γ = true)
       (heNoAlias : Expr.listHasAlias es = false)
+      (heHyps : Expr.listHypsIn Γ es = true)
       (hmeth : s1.methodsExact p)
-      (hsing : ∀ target m body, s1.singletonMethods target m = some body → body.hasAlias = false)
-      (heval : EvalList p self es s1 s2 vs) :
-      s2.methods = s1.methods ∧
-      (∀ target m body, s2.singletonMethods target m = some body → body.hasAlias = false) := by
+      (hsing : s1.singletonsPlain Γ)
+      (heval : EvalList lib p self es s1 s2 vs) :
+      s2.methods = s1.methods ∧ s2.singletonsPlain Γ := by
     match heval with
     | .nil => exact ⟨rfl, hsing⟩
     | .cons he hes =>
       simp only [Expr.listHasAlias, Bool.or_eq_false_iff] at heNoAlias
-      obtain ⟨hm1, hs1⟩ := eval_methods_eq hnoAlias heNoAlias.1 hmeth hsing he
-      obtain ⟨hm2, hs2⟩ := evalList_methods_eq hnoAlias heNoAlias.2 (methodsExact_of_eq hm1 hmeth) hs1 hes
+      simp only [Expr.listHypsIn, Bool.and_eq_true] at heHyps
+      obtain ⟨hm1, hs1⟩ := eval_methods_eq hframe hnoAlias hhypsP heNoAlias.1 heHyps.1 hmeth hsing he
+      obtain ⟨hm2, hs2⟩ := evalList_methods_eq hframe hnoAlias hhypsP heNoAlias.2 heHyps.2
+        (methodsExact_of_eq hm1 hmeth) hs1 hes
       exact ⟨hm2.trans hm1, hs2⟩
 
-  private theorem evalOpt_methods_eq {p self oe s1 s2 v}
+  private theorem evalOpt_methods_eq {lib Γ p self oe s1 s2 v}
+      (hframe : LibFrame lib Γ)
       (hnoAlias : p.hasAlias = false)
+      (hhypsP : p.hypsIn Γ = true)
       (heNoAlias : Expr.optHasAlias oe = false)
+      (heHyps : Expr.optHypsIn Γ oe = true)
       (hmeth : s1.methodsExact p)
-      (hsing : ∀ target m body, s1.singletonMethods target m = some body → body.hasAlias = false)
-      (heval : EvalOpt p self oe s1 s2 v) :
-      s2.methods = s1.methods ∧
-      (∀ target m body, s2.singletonMethods target m = some body → body.hasAlias = false) := by
+      (hsing : s1.singletonsPlain Γ)
+      (heval : EvalOpt lib p self oe s1 s2 v) :
+      s2.methods = s1.methods ∧ s2.singletonsPlain Γ := by
     match heval with
     | .none => exact ⟨rfl, hsing⟩
     | .some he =>
       simp only [Expr.optHasAlias] at heNoAlias
-      exact eval_methods_eq hnoAlias heNoAlias hmeth hsing he
+      simp only [Expr.optHypsIn] at heHyps
+      exact eval_methods_eq hframe hnoAlias hhypsP heNoAlias heHyps hmeth hsing he
 end
 
-private theorem eval_preserves_resultStateInv {p reach sub exprTy c self e s1 s2 out}
-    (hGamma : ExprTySound p reach sub c exprTy)
+/-- What the result theorem assumes of the library and the checker, gathered:
+`ExprTySound` for the typer, `GivenSound` for each ivar's write sites, the
+structural `LibSound` (any ivar at `untyped`), `LibSound` for every ivar the
+rule types, and `LibFrame`. -/
+structure ResultPremises (lib : LibStep) (Γ : List String) (p : Program) (reach sub : Reach)
+    (c : ClassId) (exprTy : Expr → Option Ty) : Prop where
+  exprTy_sound : ExprTySound lib Γ p reach sub c exprTy
+  given_sound : ∀ x, GivenSound lib Γ p reach sub c x
+  lib_structural : LibSound lib Γ p reach sub c "" [Ty.untyped]
+  lib_typed : ∀ x txs, inferIvarType Γ exprTy reach sub p c x = some txs →
+    LibSound lib Γ p reach sub c x txs
+  lib_frame : LibFrame lib Γ
+
+private theorem eval_preserves_resultStateInv {lib Γ p reach sub exprTy c self e s1 s2 out}
+    (hpre : ResultPremises lib Γ p reach sub c exprTy)
     (hnoHavoc : p.hasHavoc = false)
+    (hhypsP : p.hypsIn Γ = true)
     (hnoAlias : p.hasAlias = false)
     (hrc : p.reachClosed reach sub c = true)
-    (hinv : ResultStateInv p reach sub exprTy c s1)
+    (hinv : ResultStateInv Γ p reach sub exprTy c s1)
     (heNoHavoc : e.hasHavoc = false)
+    (heHyps : e.hypsIn Γ = true)
     (heNoAlias : e.hasAlias = false)
     (heMC : e.mixinsClosed reach sub c = true)
     (hsub_writes : ∀ x rhs, rhs ∈ e.writesTo x → rhs ∈ p.writesReachable reach c x)
-    (heval : Eval p self e s1 s2 out) :
-    ResultStateInv p reach sub exprTy c s2 ∧ HeapClassStable s1 s2 ∧ out ≠ .exhausted := by
-  obtain ⟨hmEq, hsing2⟩ := eval_methods_eq hnoAlias heNoAlias hinv.1 hinv.2.2.2.2.2.1 heval
-  have hmeth2 : s2.methodsExact p := by
-    intro ow m bd hm; rw [hmEq] at hm; exact hinv.1 ow m bd hm
-  -- Instantiate go_eval with untyped to get structural preservation + HeapClassStable + out ≠ .exhausted.
-  have hGammaTop : ExprTySound p reach sub c (fun _ => some Ty.untyped) := by
+    (heval : Eval lib p self e s1 s2 out) :
+    ResultStateInv Γ p reach sub exprTy c s2 ∧ HeapClassStable s1 s2 ∧ out ≠ .exhausted := by
+  obtain ⟨hmEq, hsing2⟩ :=
+    eval_methods_eq hpre.lib_frame hnoAlias hhypsP heNoAlias heHyps hinv.1 hinv.2.2.2.2.2.2.1 heval
+  have hmeth2 : s2.methodsExact p := methodsExact_of_eq hmEq hinv.1
+  have hbodies : ∀ cls ∈ p.classes, ∀ md ∈ cls.methods,
+      md.body.hasHavoc = false ∧ md.body.hypsIn Γ = true ∧ md.body.mixinsClosed reach sub c = true :=
+    fun cls hcls md hmd =>
+      ⟨(prog_hasHavoc_false hnoHavoc).1 cls hcls md hmd, (prog_hypsIn_true hhypsP).1 cls hcls md hmd,
+       (prog_reachClosed_true hrc).2.2.1 cls hcls md hmd⟩
+  -- Structural preservation, HeapClassStable and out ≠ .exhausted from `go_eval` at `untyped`.
+  have hGammaTop : ExprTySound lib Γ p reach sub c (fun _ => some Ty.untyped) := by
     intro _ _ _ _ _ _ _ _ h _ _
     cases h
     simp [Val.hasTy]
-  have hpgTop : ProgGood p reach sub (fun _ => some Ty.untyped) c "" [Ty.untyped] := by
-    refine ⟨(prog_reachClosed_true hrc).1, (prog_reachClosed_true hrc).2.1, ?_, ?_⟩
-    · intro cls hcls md hmd
-      exact ⟨(prog_hasHavoc_false hnoHavoc).1 cls hcls md hmd,
-             (prog_reachClosed_true hrc).2.2.1 cls hcls md hmd⟩
-    · intro _ _ _ _ _ _ _; exact ⟨Ty.untyped, List.Mem.head _, rfl⟩
-  have hinvTop : IvarInv p reach sub c "" [Ty.untyped] s1 := by
-    refine ⟨fun _ _ _ _ => ⟨Ty.untyped, List.Mem.head _, by simp [Val.hasTy]⟩, ?_,
-            hinv.2.1, hinv.2.2.1, hinv.2.2.2.1, hinv.2.2.2.2.1⟩
-    intro ow m bd hm
-    obtain ⟨cls, hcls, hname, md, hmd, _, hbd⟩ := hinv.1 ow m bd hm
-    exact ⟨cls, hcls, hname, md, hmd, hbd⟩
+  have hpgTop : ProgGood Γ p reach sub (fun _ => some Ty.untyped) c "" [Ty.untyped] := by
+    refine ⟨(prog_reachClosed_true hrc).1, (prog_reachClosed_true hrc).2.1, hbodies, ?_⟩
+    intro _ _ _ _ _ _ _; exact ⟨Ty.untyped, List.Mem.head _, rfl⟩
+  have hinvTop : IvarInv Γ p reach sub c "" [Ty.untyped] s1 :=
+    ⟨fun _ _ _ _ => ⟨Ty.untyped, List.Mem.head _, by simp [Val.hasTy]⟩, methodsFrom_of_exact hinv.1,
+     hinv.2.1, hinv.2.2.1, hinv.2.2.2.1, hinv.2.2.2.2.1, hinv.2.2.2.2.2.1⟩
   have hwsTop : WritesSafe sub c "" [Ty.untyped] (fun _ => some Ty.untyped) self e s1 := by
     intro _ _ _ _ _; exact ⟨Ty.untyped, List.Mem.head _, rfl⟩
   obtain ⟨hinvTop2, hstab, _, hne⟩ :=
-    go_eval hGammaTop hpgTop heval hinvTop heNoHavoc heMC hwsTop
-  refine ⟨⟨hmeth2, hinvTop2.2.2.1, hinvTop2.2.2.2.1, hinvTop2.2.2.2.2.1, hinv.2.2.2.2.1, hsing2, ?_⟩, hstab, hne⟩
+    go_eval hGammaTop hpre.lib_structural hpgTop heval hinvTop heNoHavoc heHyps heMC hwsTop
+  refine ⟨⟨hmeth2, hinvTop2.2.2.1, hinvTop2.2.2.2.1, hinvTop2.2.2.2.2.1, hinvTop2.2.2.2.2.2.1,
+    hinvTop2.2.2.2.2.2.2, hsing2, ?_⟩, hstab, hne⟩
   intro x txs hx oid o ho hsubK
   have hx0 := hx
-  simp only [inferIvarType, hnoHavoc, hrc, Bool.false_or, Bool.not_true, Bool.or_false] at hx
+  simp only [inferIvarType, hnoHavoc, hhypsP, hrc, Bool.false_or, Bool.not_true, Bool.or_false] at hx
   split at hx
   · simp at hx
-  · cases hmap : mapOption exprTy (p.writesReachable reach c x) with
+  · cases hmap : mapOption (exprTyWithGiven exprTy) (p.writesReachable reach c x) with
     | none => simp [hmap] at hx
     | some ws =>
       simp only [hmap, Option.some.injEq] at hx
       subst hx
-      have hpg : ProgGood p reach sub exprTy c x (Ty.nil :: ws) := by
-        refine ⟨(prog_reachClosed_true hrc).1, (prog_reachClosed_true hrc).2.1, ?_, ?_⟩
-        · intro cls hcls md hmd
-          exact ⟨(prog_hasHavoc_false hnoHavoc).1 cls hcls md hmd,
-                 (prog_reachClosed_true hrc).2.2.1 cls hcls md hmd⟩
-        · intro cls hcls hrcCls md hmd rhs hrhs
-          have hmem : rhs ∈ p.writesReachable reach c x := by
-            simp only [Program.writesReachable, List.mem_append, List.mem_flatMap]
-            left
-            exact ⟨cls, List.mem_filter.mpr ⟨hcls, hrcCls⟩, md, hmd, hrhs⟩
-          obtain ⟨t, ht, hft⟩ := mapOption_mem hmap rhs hmem
-          exact ⟨t, List.Mem.tail _ ht, hft⟩
-      have hws : WritesSafe sub c x (Ty.nil :: ws) exprTy self e s1 := by
+      have hpg : ProgGood Γ p reach sub (exprTyIn exprTy (p.writesReachable reach c x)) c x (Ty.nil :: ws) := by
+        refine ⟨(prog_reachClosed_true hrc).1, (prog_reachClosed_true hrc).2.1, hbodies, ?_⟩
+        intro cls hcls hrcCls md hmd rhs hrhs
+        have hmem : rhs ∈ p.writesReachable reach c x := by
+          simp only [Program.writesReachable, List.mem_append, List.mem_flatMap]
+          left
+          exact ⟨cls, List.mem_filter.mpr ⟨hcls, hrcCls⟩, md, hmd, hrhs⟩
+        obtain ⟨t, ht, hft⟩ := mapOption_mem hmap rhs hmem
+        exact ⟨t, List.Mem.tail _ ht, by simp only [exprTyIn, if_pos hmem]; exact hft⟩
+      have hws : WritesSafe sub c x (Ty.nil :: ws) (exprTyIn exprTy (p.writesReachable reach c x)) self e s1 := by
         intro _ _ _ rhs hrhs
-        obtain ⟨t, ht, hft⟩ := mapOption_mem hmap rhs (hsub_writes x rhs hrhs)
-        exact ⟨t, List.Mem.tail _ ht, hft⟩
+        have hmem := hsub_writes x rhs hrhs
+        obtain ⟨t, ht, hft⟩ := mapOption_mem hmap rhs hmem
+        exact ⟨t, List.Mem.tail _ ht, by simp only [exprTyIn, if_pos hmem]; exact hft⟩
       obtain ⟨hinv2, _, _, _⟩ :=
-        go_eval hGamma hpg heval (resultStateInv_to_ivarInv hinv hx0) heNoHavoc heMC hws
+        go_eval (exprTyIn_sound hpre.exprTy_sound (hpre.given_sound x)) (hpre.lib_typed x _ hx0) hpg heval
+          (resultStateInv_to_ivarInv hinv hx0) heNoHavoc heHyps heMC hws
       exact hinv2.1 oid o ho hsubK
 
-private theorem eval_exprResult_sound {fuel : Nat} {exprTy : Expr → Option Ty}
-    {reach sub : Reach} {p : Program} {c : ClassId}
-    (hGamma : ExprTySound p reach sub c exprTy)
+private theorem eval_exprResult_sound {fuel : Nat} {lib : LibStep} {Γ : List String}
+    {exprTy : Expr → Option Ty} {reach sub : Reach} {p : Program} {c : ClassId}
+    (hpre : ResultPremises lib Γ p reach sub c exprTy)
     (hnoHavoc : p.hasHavoc = false)
+    (hhypsP : p.hypsIn Γ = true)
     (hnoAlias : p.hasAlias = false)
     (hrc : p.reachClosed reach sub c = true)
     (e : Expr) {ts self o s1 s2 out}
-    (hty : inferExprResultTy fuel exprTy reach sub p c e = some ts)
+    (hty : inferExprResultTy fuel Γ exprTy reach sub p c e = some ts)
     (hnh : e.hasHavoc = false)
+    (hhy : e.hypsIn Γ = true)
     (hna : e.hasAlias = false)
     (hmc : e.mixinsClosed reach sub c = true)
     (hwr : ∀ x rhs, rhs ∈ e.writesTo x → rhs ∈ p.writesReachable reach c x)
-    (hinv : ResultStateInv p reach sub exprTy c s1)
+    (hinv : ResultStateInv Γ p reach sub exprTy c s1)
     (ho : s1.heap self = some o)
     (hsub : sub c o.klass = true)
-    (heval : Eval p self e s1 s2 out) :
+    (heval : Eval lib p self e s1 s2 out) :
     out ≠ .exhausted ∧ ∀ v, out = .val v → v.inUnion ts := by
   match e with
   | .lit t =>
@@ -1351,10 +1790,11 @@ private theorem eval_exprResult_sound {fuel : Nat} {exprTy : Expr → Option Ty}
       rw [ho] at ho'; cases ho'
       refine ⟨by simp, ?_⟩
       intro v hvEq; cases hvEq
-      exact hinv.2.2.2.2.2.2 x ts hty self o ho hsub
+      exact hinv.2.2.2.2.2.2.2 x ts hty self o ho hsub
   | .seq e1 e2 =>
     simp only [inferExprResultTy] at hty
     simp only [Expr.hasHavoc, Bool.or_eq_false_iff] at hnh
+    simp only [Expr.hypsIn, Bool.and_eq_true] at hhy
     simp only [Expr.hasAlias, Bool.or_eq_false_iff] at hna
     simp only [Expr.mixinsClosed, Bool.and_eq_true] at hmc
     have hwr1 : ∀ x rhs, rhs ∈ e1.writesTo x → rhs ∈ p.writesReachable reach c x := by
@@ -1364,24 +1804,26 @@ private theorem eval_exprResult_sound {fuel : Nat} {exprTy : Expr → Option Ty}
     cases heval with
     | seq he1 he2 =>
       obtain ⟨hinv2, hstab, _⟩ :=
-        eval_preserves_resultStateInv hGamma hnoHavoc hnoAlias hrc hinv hnh.1 hna.1 hmc.1 hwr1 he1
+        eval_preserves_resultStateInv hpre hnoHavoc hhypsP hnoAlias hrc hinv hnh.1 hhy.1 hna.1 hmc.1 hwr1 he1
       obtain ⟨o2, ho2, hk2⟩ := hstab self o ho
-      exact eval_exprResult_sound hGamma hnoHavoc hnoAlias hrc e2 hty hnh.2 hna.2 hmc.2 hwr2 hinv2 ho2 (hk2 ▸ hsub) he2
+      exact eval_exprResult_sound hpre hnoHavoc hhypsP hnoAlias hrc e2 hty hnh.2 hhy.2 hna.2 hmc.2 hwr2
+        hinv2 ho2 (hk2 ▸ hsub) he2
     | seqExhausted he1 =>
       obtain ⟨_, _, hne⟩ :=
-        eval_preserves_resultStateInv hGamma hnoHavoc hnoAlias hrc hinv hnh.1 hna.1 hmc.1 hwr1 he1
+        eval_preserves_resultStateInv hpre hnoHavoc hhypsP hnoAlias hrc hinv hnh.1 hhy.1 hna.1 hmc.1 hwr1 he1
       exact absurd rfl hne
   | .branch cond t e2 =>
     simp only [inferExprResultTy] at hty
-    cases ht : inferExprResultTy fuel exprTy reach sub p c t with
+    cases ht : inferExprResultTy fuel Γ exprTy reach sub p c t with
     | none => simp [ht] at hty
     | some ts1 =>
-      cases he : inferExprResultTy fuel exprTy reach sub p c e2 with
+      cases he : inferExprResultTy fuel Γ exprTy reach sub p c e2 with
       | none => simp [ht, he] at hty
       | some ts2 =>
         simp only [ht, he, Option.some.injEq] at hty
         subst hty
         simp only [Expr.hasHavoc, Bool.or_eq_false_iff] at hnh
+        simp only [Expr.hypsIn, Bool.and_eq_true] at hhy
         simp only [Expr.hasAlias, Bool.or_eq_false_iff] at hna
         simp only [Expr.mixinsClosed, Bool.and_eq_true] at hmc
         have hwrC : ∀ x rhs, rhs ∈ cond.writesTo x → rhs ∈ p.writesReachable reach c x := by
@@ -1393,19 +1835,23 @@ private theorem eval_exprResult_sound {fuel : Nat} {exprTy : Expr → Option Ty}
         cases heval with
         | branchTrue hcond htEval =>
           obtain ⟨hinv2, hstab, _⟩ :=
-            eval_preserves_resultStateInv hGamma hnoHavoc hnoAlias hrc hinv hnh.1.1 hna.1.1 hmc.1.1 hwrC hcond
+            eval_preserves_resultStateInv hpre hnoHavoc hhypsP hnoAlias hrc hinv hnh.1.1 hhy.1.1 hna.1.1
+              hmc.1.1 hwrC hcond
           obtain ⟨o2, ho2, hk2⟩ := hstab self o ho
           obtain ⟨hne, hv⟩ :=
-            eval_exprResult_sound hGamma hnoHavoc hnoAlias hrc t ht hnh.1.2 hna.1.2 hmc.1.2 hwrT hinv2 ho2 (hk2 ▸ hsub) htEval
+            eval_exprResult_sound hpre hnoHavoc hhypsP hnoAlias hrc t ht hnh.1.2 hhy.1.2 hna.1.2 hmc.1.2
+              hwrT hinv2 ho2 (hk2 ▸ hsub) htEval
           refine ⟨hne, fun v hveq => ?_⟩
           obtain ⟨ty, htyMem, hvt⟩ := hv v hveq
           exact ⟨ty, List.mem_append_left ts2 htyMem, hvt⟩
         | branchFalse hcond heEval =>
           obtain ⟨hinv2, hstab, _⟩ :=
-            eval_preserves_resultStateInv hGamma hnoHavoc hnoAlias hrc hinv hnh.1.1 hna.1.1 hmc.1.1 hwrC hcond
+            eval_preserves_resultStateInv hpre hnoHavoc hhypsP hnoAlias hrc hinv hnh.1.1 hhy.1.1 hna.1.1
+              hmc.1.1 hwrC hcond
           obtain ⟨o2, ho2, hk2⟩ := hstab self o ho
           obtain ⟨hne, hv⟩ :=
-            eval_exprResult_sound hGamma hnoHavoc hnoAlias hrc e2 he hnh.2 hna.2 hmc.2 hwrE hinv2 ho2 (hk2 ▸ hsub) heEval
+            eval_exprResult_sound hpre hnoHavoc hhypsP hnoAlias hrc e2 he hnh.2 hhy.2 hna.2 hmc.2
+              hwrE hinv2 ho2 (hk2 ▸ hsub) heEval
           refine ⟨hne, fun v hveq => ?_⟩
           obtain ⟨ty, htyMem, hvt⟩ := hv v hveq
           exact ⟨ty, List.mem_append_right ts1 htyMem, hvt⟩
@@ -1422,7 +1868,7 @@ private theorem eval_exprResult_sound {fuel : Nat} {exprTy : Expr → Option Ty}
           cases fuel with
           | zero => simp [inferExprResultTy] at hty
           | succ fuel' =>
-            simp only [inferExprResultTy, inferResultTypeFuel, hnoHavoc, hnoAlias, hrc,
+            simp only [inferExprResultTy, inferResultTypeFuel, hnoHavoc, hhypsP, hnoAlias, hrc,
               Bool.false_or, Bool.not_true, Bool.or_false] at hty
             split at hty
             · simp at hty
@@ -1442,6 +1888,7 @@ private theorem eval_exprResult_sound {fuel : Nat} {exprTy : Expr → Option Ty}
                     uniqueMethodBody_spec hu hreachAnc ⟨cls, hcls, hclsName, md, hmd, hmdName, hmdBody⟩
                   subst hbdEq
                   have hnhB := (prog_hasHavoc_false hnoHavoc).1 cls hcls md hmd
+                  have hhyB := (prog_hypsIn_true hhypsP).1 cls hcls md hmd
                   have hnaB := (prog_hasAlias_false hnoAlias).1 cls hcls md hmd
                   have hmcB := (prog_reachClosed_true hrc).2.2.1 cls hcls md hmd
                   have hwrB : ∀ x rhs, rhs ∈ md.body.writesTo x → rhs ∈ p.writesReachable reach c x := by
@@ -1450,35 +1897,37 @@ private theorem eval_exprResult_sound {fuel : Nat} {exprTy : Expr → Option Ty}
                     left
                     exact ⟨cls, List.mem_filter.mpr ⟨hcls, hclsName.symm ▸ hreachAnc⟩, md, hmd, hr⟩
                   rw [← hmdBody] at hty hbodyEval
-                  exact eval_exprResult_sound (fuel := fuel') hGamma hnoHavoc hnoAlias hrc
-                    md.body hty hnhB hnaB hmcB hwrB hinv ho hsub hbodyEval
+                  exact eval_exprResult_sound (fuel := fuel') hpre hnoHavoc hhypsP hnoAlias hrc
+                    md.body hty hnhB hhyB hnaB hmcB hwrB hinv ho hsub hbodyEval
   | .ivarWrite _ _ | .loop _ _ | .mixin _ _ | .singletonDef _ _ _ | .singletonCall _ _ _
-  | .constAlias _ _ | .aliasMethod _ _ _ | .havoc _ =>
+  | .constAlias _ _ | .aliasMethod _ _ _ | .ext _ _ _ _ | .given _ _ _ | .havocAt _ _ | .havoc _ =>
     simp [inferExprResultTy] at hty
 termination_by (fuel, sizeOf e)
 
-/-- Soundness of `inferResultType`:
-if `inferResultType exprTy reach sub p c m = some ts`, then for any object `o`
-whose class has `c` as a transitive ancestor (`AncTrans s1.ancestors o.klass c`),
-calling `o.m(...)` (dispatching to any ancestor `anc` with `s1.methods anc m = some body`)
-never reaches `.exhausted`, and if it returns `.val v`, then `v.inUnion ts`. -/
-theorem inferResultType_sound {exprTy reach sub p c m ts}
-    (hinfer : inferResultType exprTy reach sub p c m = some ts)
-    (hGamma : ExprTySound p reach sub c exprTy)
+/-- Soundness of `inferResultType` under named hypotheses `Γ`:
+if `inferResultType Γ exprTy reach sub p c m = some ts` and the premises hold
+(`ResultPremises`: a sound typer, sound checker-supplied write sites, library
+steps that keep the ivar invariant and the method tables), then for any object
+`o` whose class has `c` as a transitive ancestor, calling `o.m(...)`
+(dispatching to any ancestor `anc` with `s1.methods anc m = some body`) never
+reaches `.exhausted`, and if it returns `.val v`, then `v.inUnion ts`. -/
+theorem inferResultType_sound {lib Γ exprTy reach sub p c m ts}
+    (hinfer : inferResultType Γ exprTy reach sub p c m = some ts)
+    (hpre : ResultPremises lib Γ p reach sub c exprTy)
     {oid o anc body s1 s2 out}
-    (hinv : ResultStateInv p reach sub exprTy c s1)
+    (hinv : ResultStateInv Γ p reach sub exprTy c s1)
     (ho : s1.heap oid = some o)
     (hancC : AncTrans s1.ancestors o.klass c)
     (hancM : AncTrans s1.ancestors o.klass anc)
     (hmeth : s1.methods anc m = some body)
-    (heval : Eval p oid body s1 s2 out) :
+    (heval : Eval lib p oid body s1 s2 out) :
     out ≠ .exhausted ∧ ∀ v, out = .val v → v.inUnion ts := by
   simp only [inferResultType, inferResultTypeFuel] at hinfer
   split at hinfer
   · simp at hinfer
   · rename_i hcond
     simp only [Bool.or_eq_true, Bool.not_eq_true', not_or, Bool.not_eq_true, Bool.not_eq_false] at hcond
-    obtain ⟨⟨⟨hnoHavoc, hnoAlias⟩, _⟩, hrc⟩ := hcond
+    obtain ⟨⟨⟨⟨hnoHavoc, hhypsP⟩, hnoAlias⟩, _⟩, hrc⟩ := hcond
     have hsubSelf : sub c c = true := (prog_reachClosed_true hrc).2.1
     have hsub : sub c o.klass = true := ancTrans_sub hinv.2.2.1 hancC hsubSelf
     have hreachAnc : reach c anc = true :=
@@ -1492,6 +1941,7 @@ theorem inferResultType_sound {exprTy reach sub p c m ts}
         uniqueMethodBody_spec hu hreachAnc ⟨cls, hcls, hclsName, md, hmd, hmdName, hmdBody⟩
       subst hbdEq
       have hnhB := (prog_hasHavoc_false hnoHavoc).1 cls hcls md hmd
+      have hhyB := (prog_hypsIn_true hhypsP).1 cls hcls md hmd
       have hnaB := (prog_hasAlias_false hnoAlias).1 cls hcls md hmd
       have hmcB := (prog_reachClosed_true hrc).2.2.1 cls hcls md hmd
       have hwrB : ∀ x rhs, rhs ∈ md.body.writesTo x → rhs ∈ p.writesReachable reach c x := by
@@ -1500,8 +1950,8 @@ theorem inferResultType_sound {exprTy reach sub p c m ts}
         left
         exact ⟨cls, List.mem_filter.mpr ⟨hcls, hclsName.symm ▸ hreachAnc⟩, md, hmd, hr⟩
       rw [← hmdBody] at hinfer heval
-      exact eval_exprResult_sound hGamma hnoHavoc hnoAlias hrc
-        md.body hinfer hnhB hnaB hmcB hwrB hinv ho hsub heval
+      exact eval_exprResult_sound hpre hnoHavoc hhypsP hnoAlias hrc
+        md.body hinfer hnhB hhyB hnaB hmcB hwrB hinv ho hsub heval
 
 #print axioms inferIvarType_sound
 #print axioms inferResultType_sound

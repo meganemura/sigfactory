@@ -13,6 +13,7 @@ module Sigfactory
     # @rbs @keys: Set[[String, Integer, String, String]]
     # @rbs @hashes: Set[[String, Integer, String, Integer]]
     # @rbs @named: Set[String]
+    # @rbs @result_flow: bool
 
     MUTATORS = %i[push << append prepend unshift insert concat replace []= fill map! collect! flatten!
                   store merge! update transform_values! transform_keys! default= default_proc=].freeze #: Array[Symbol]
@@ -157,6 +158,10 @@ module Sigfactory
     # new collection, and never the hash itself or a change of it.
     HASH_READS = %i[[] fetch key? has_key? include? member? size length count empty? any? none? dig values_at keys values].freeze #: Array[Symbol]
 
+    # Forwardable's definers, which read their accessor by its name.
+    DELEGATORS = %i[def_delegator def_delegators def_instance_delegator def_instance_delegators delegate instance_delegate
+                    def_single_delegator def_single_delegators single_delegate].to_set.freeze #: Set[Symbol]
+
     # The names that reach an instance variable by reflection or run code
     # the text does not show: a call of one, a symbol of one (a method
     # object, a send), or a send by a name the text does not give.
@@ -200,7 +205,25 @@ module Sigfactory
             bad << node.name.to_s
           when Prism::SymbolNode, Prism::StringNode
             loud ||= REFLECTION.include?(literal_name(node))
+            # A name of a variable as a value hands the variable to code
+            # that reads it by that name, as Forwardable's
+            # `def_delegator :@h, :store` does, with no read in the text.
+            bad << node.unescaped if node.unescaped.start_with?("@")
+          when Prism::InterpolatedSymbolNode, Prism::InterpolatedStringNode
+            first = node.parts.first
+            loud ||= first.is_a?(Prism::StringNode) && first.unescaped.start_with?("@")
           when Prism::CallNode
+            # A delegator whose accessor the text does not spell may name
+            # any variable.
+            if DELEGATORS.include?(node.name)
+              accessor = node.arguments&.arguments&.first
+              named = ->(arg) { arg.is_a?(Prism::SymbolNode) || arg.is_a?(Prism::StringNode) } #: ^(Prism::Node?) -> bool
+              loud ||= if accessor.is_a?(Prism::KeywordHashNode) || accessor.is_a?(Prism::HashNode)
+                         !accessor.elements.all? { _1.is_a?(Prism::AssocNode) && named.(_1.value) }
+                       else
+                         !named.(accessor)
+                       end
+            end
             loud ||= REFLECTION.include?(node.name)
             if SENDS.include?(node.name)
               first = node.arguments&.arguments&.first
@@ -263,9 +286,11 @@ module Sigfactory
     # @rbs related: Hash[String, Array[String]]
     # @rbs named: Set[String]
     # @rbs unheld: Set[String]
-    #: (Assigned::Code, ?Hash[String, Set[String]], ?Hash[String, Array[String]], ?Set[String], ?Set[String]) -> void
-    def initialize(code, exposed = {}, related = {}, named = Set.new, unheld = Set.new)
+    # @rbs result_flow: bool
+    #: (Assigned::Code, ?Hash[String, Set[String]], ?Hash[String, Array[String]], ?Set[String], ?Set[String], ?result_flow: bool) -> void
+    def initialize(code, exposed = {}, related = {}, named = Set.new, unheld = Set.new, result_flow: false)
       @named = named
+      @result_flow = result_flow
       @defs = Set.new
       @lines = Set.new
       @literal = Set.new #: Set[Prism::Node]
@@ -426,10 +451,91 @@ module Sigfactory
         last = body.body.last if body.is_a?(Prism::StatementsNode)
         independent = last && %i[integer_node float_node string_node symbol_node true_node false_node nil_node].include?(last.type) &&
                       !entry.node.breadth_first_search { _1.is_a?(Prism::ReturnNode) }
-        @defs << [entry.path, loc.start_line] unless independent
         (loc.start_line..loc.end_line).each { @lines << [entry.path, _1] }
+        next if independent
+        # Research (SIGFACTORY_RESULT_FLOW): the def's own calls and writes
+        # stay untyped through lines, so its result can carry a changed
+        # collection only through the values it ends with or returns.
+        next if @result_flow && !carried?(entry.node, unsafe)
+
+        @defs << [entry.path, loc.start_line]
       end
       variables
+    end
+
+    # Whether a value the def ends with or returns may carry one of the
+    # unsafe collections: it reads one, a local written from such a value,
+    # a block's parameter, or yield or super, which hand over values the
+    # text does not show, or it sends a name or reflects. Everything else
+    # is a value the checker types without the collection.
+    # @rbs fn: Prism::DefNode
+    # @rbs unsafe: Set[String]
+    #: (Prism::DefNode, Set[String]) -> bool
+    def carried?(fn, unsafe)
+      nodes = [fn] #: Array[Prism::Node]
+      nodes.each { nodes.concat(_1.compact_child_nodes) }
+      # Every local a block's parameters, a rescue, a for, or a multiple
+      # write names holds a value the text does not settle here.
+      tainted = nodes.filter_map { "#{fn.name}:#{_1.name}" if _1.is_a?(Prism::LocalVariableTargetNode) }.to_set
+      nodes.each do |node|
+        next unless (node.is_a?(Prism::BlockNode) || node.is_a?(Prism::LambdaNode)) && node.parameters
+
+        named = [node.parameters] #: Array[Prism::Node]
+        named.each { named.concat(_1.compact_child_nodes) }
+        named.each do |part|
+          name = case part
+                 when Prism::RequiredParameterNode, Prism::OptionalParameterNode, Prism::RequiredKeywordParameterNode,
+                      Prism::OptionalKeywordParameterNode, Prism::BlockLocalVariableNode
+                   part.name
+                 when Prism::RestParameterNode, Prism::KeywordRestParameterNode, Prism::BlockParameterNode
+                   part.name
+                 end
+          tainted << "#{fn.name}:#{name}" if name
+        end
+      end
+      writes = [] #: Array[[String, Prism::Node]]
+      nodes.each do |node|
+        case node
+        when Prism::LocalVariableWriteNode, Prism::LocalVariableOperatorWriteNode, Prism::LocalVariableOrWriteNode, Prism::LocalVariableAndWriteNode
+          writes << ["#{fn.name}:#{node.name}", node.value]
+        end
+      end
+      loop do
+        size = tainted.size
+        writes.each { |name, value| tainted << name if carries?(fn, value, unsafe, tainted) }
+        break if tainted.size == size
+      end
+      body = fn.body
+      last = body.is_a?(Prism::StatementsNode) ? body.body.last : body
+      outs = [last] + nodes.filter_map { _1.arguments if _1.is_a?(Prism::ReturnNode) } #: Array[Prism::Node?]
+      outs.any? { carries?(fn, _1, unsafe, tainted) }
+    end
+
+    # @rbs fn: Prism::DefNode
+    # @rbs node: Prism::Node?
+    # @rbs unsafe: Set[String]
+    # @rbs tainted: Set[String]
+    #: (Prism::DefNode, Prism::Node?, Set[String], Set[String]) -> bool
+    def carries?(fn, node, unsafe, tainted)
+      return false if node.nil?
+
+      found = [node] #: Array[Prism::Node]
+      found.each { found.concat(_1.compact_child_nodes) }
+      found.any? do |part|
+        case part
+        when Prism::YieldNode, Prism::SuperNode, Prism::ForwardingSuperNode, Prism::InstanceVariableReadNode,
+             Prism::InstanceVariableOperatorWriteNode, Prism::InstanceVariableOrWriteNode, Prism::InstanceVariableAndWriteNode
+          !part.is_a?(Prism::InstanceVariableReadNode) || unsafe.include?(part.name.to_s)
+        when Prism::LocalVariableReadNode
+          name = "#{fn.name}:#{part.name}"
+          unsafe.include?(name) || tainted.include?(name)
+        when Prism::CallNode
+          SENDS.include?(part.name) || REFLECTS.include?(part.name) || FRAMES.include?(part.name) ||
+            ((part.receiver.nil? || part.receiver.is_a?(Prism::SelfNode)) && unsafe.include?(part.name.to_s))
+        else
+          false
+        end
+      end
     end
 
     # A hash literal is typed by its elements as an array literal is. An

@@ -53,7 +53,9 @@ module Sigfactory
       # Builds the JSON plan consumed by verification/lean/CoreRubyCheck.lean,
       # which evaluates Sigfactory.CoreRuby.inferIvarType — the exact same
       # function proved sound by Sigfactory.CoreRuby.inferIvarType_sound.
-      def build_plan(program)
+      def build_plan(program, hypotheses: [])
+        hyps = hypotheses.map(&:to_s)
+        lib_frame = hyps.include?("H_lib_ivar_frame")
         defined_names = (
           program.classes.map(&:name) +
           program.modules.map(&:name) +
@@ -74,9 +76,16 @@ module Sigfactory
         end
 
         extra_havocs = []
+        used_tails = class_like_tails(program)
         program.const_aliases.each do |ca|
           if defined_names.include?(ca.target)
             unite.call(ca.name, ca.target)
+          elsif !used_tails.include?(tail(ca.name))
+            # An alias of a value the program does not define as a class or module
+            # (e.g. `LIMIT = OTHER_LIMIT`) changes no class unless the alias is used
+            # where a class or module goes. tail compares by the last segment, so a
+            # use written relative to a nesting still counts.
+            next
           else
             extra_havocs << Havoc.new(
               reason: "unresolved_const_alias:#{ca.name}=#{ca.target}",
@@ -98,17 +107,28 @@ module Sigfactory
         mixins[obj_c] << kernel_c
 
         program.modules.each { |mod| modules << find.call(mod.name) }
+        external_leaves = []
         program.classes.each do |cls|
           c = find.call(cls.name)
           next if c == obj_c || c == basic_c
 
           sup = cls.superclass
-          parents[c] = sup.nil? ? obj_c : find.call(sup)
+          sup_c = sup.nil? ? obj_c : find.call(sup)
+          parents[c] = sup_c
+          if lib_frame && sup && !defined_names.include?(sup) && !parents.key?(sup_c)
+            parents[sup_c] = obj_c
+            external_leaves << sup_c
+          end
         end
         program.mixins.each do |m|
           next if m.kind == :extend
 
-          mixins[find.call(m.host)] << find.call(m.target)
+          target_c = find.call(m.target)
+          mixins[find.call(m.host)] << target_c
+          if lib_frame && !defined_names.include?(m.target) && !modules.include?(target_c)
+            modules << target_c
+            external_leaves << target_c
+          end
         end
 
         hierarchy = Sigfactory::Receivers.hierarchy(
@@ -135,6 +155,7 @@ module Sigfactory
           writes_by_owner.keys +
           program.classes.map { |c| find.call(c.name) } +
           program.modules.map { |m| find.call(m.name) } +
+          external_leaves +
           [obj_c, basic_c, kernel_c]
         ).uniq
         reach = {}
@@ -151,9 +172,9 @@ module Sigfactory
 
         lean_classes = []
         program.classes.each do |cls|
-          methods = cls.methods.map { |m| { "name" => m.name.to_s, "body" => expr_to_json(m.body) } }
+          methods = cls.methods.map { |m| { "name" => m.name.to_s, "body" => expr_to_json(m.body, find) } }
           unless cls.body_exprs.empty?
-            methods << { "name" => "__body__", "body" => expr_to_json(Seq.new(exprs: cls.body_exprs)) }
+            methods << { "name" => "__body__", "body" => expr_to_json(Seq.new(exprs: cls.body_exprs), find) }
           end
           lean_classes << {
             "name" => find.call(cls.name),
@@ -162,9 +183,9 @@ module Sigfactory
           }
         end
         program.modules.each do |mod|
-          methods = mod.methods.map { |m| { "name" => m.name.to_s, "body" => expr_to_json(m.body) } }
+          methods = mod.methods.map { |m| { "name" => m.name.to_s, "body" => expr_to_json(m.body, find) } }
           unless mod.body_exprs.empty?
-            methods << { "name" => "__body__", "body" => expr_to_json(Seq.new(exprs: mod.body_exprs)) }
+            methods << { "name" => "__body__", "body" => expr_to_json(Seq.new(exprs: mod.body_exprs), find) }
           end
           lean_classes << {
             "name" => find.call(mod.name),
@@ -173,7 +194,7 @@ module Sigfactory
           }
         end
 
-        top_level = program.top_level.map { |e| expr_to_json(e) }
+        top_level = program.top_level.map { |e| expr_to_json(e, find) }
         program.mixins.each do |m|
           next if m.kind == :extend
 
@@ -184,12 +205,20 @@ module Sigfactory
 
           top_level << { "tag" => "const_alias", "name" => find.call(ca.name), "target" => find.call(ca.target) }
         end
+        # A literal alias adds no write, so the ivar rule reads past it, but it
+        # changes which body a method name runs: the result rule refuses any
+        # program that holds one (Program.hasAlias), and so must see each.
+        program.aliases.each do |al|
+          top_level << { "tag" => "alias_method", "target" => find.call(al.owner),
+                         "new_name" => al.new_name.to_s, "old_name" => al.old_name.to_s }
+        end
         all_havocs.each do |h|
           top_level << { "tag" => "havoc", "reason" => h.reason.to_s }
         end
 
         {
           "rule" => "ivar",
+          "hypotheses" => hyps,
           "program" => { "classes" => lean_classes, "top_level" => top_level },
           "reach" => reach,
           "sub" => sub,
@@ -197,38 +226,26 @@ module Sigfactory
         }
       end
 
-      def check_program_lean(program)
-        plan = build_plan(program)
+      def check_program_lean(program, hypotheses: [])
+        plan = build_plan(program, hypotheses: hypotheses)
         return {} if plan["queries"].empty?
 
         out = self.class.run_lean_json(plan)
         parse_lean_results(out["results"])
       end
 
-      def build_result_plan(program)
-        base = build_plan(program)
-        # Recompute canonical class name via const_aliases union-find?
-        # Even simpler: map each class name to its canon from base["queries"] or
-        # directly using build_plan's reach keys (matching classes in order).
-        parent = {}
-        find = lambda do |n|
-          parent[n] ||= n
-          parent[n] = find.call(parent[n]) while parent[n] != parent[parent[n]]
-          parent[n]
-        end
-        defined_names = program.classes.map(&:name).to_set | program.modules.map(&:name).to_set
-        program.const_aliases.each do |ca|
-          next unless defined_names.include?(ca.target)
-
-          ra = find.call(ca.name)
-          rb = find.call(ca.target)
-          parent[ra] = rb if ra != rb
-        end
-
+      # Builds the plan of the method result rule (Sigfactory.CoreRuby.inferResultType,
+      # proved by inferResultType_sound) on the same program, reach, and sub as the
+      # ivar plan. build_plan writes program.classes first and in order, each under
+      # its canonical name, so a class's canon is read from there rather than from a
+      # second union of the constant aliases, which could pick another root.
+      def build_result_plan(program, hypotheses: [])
+        base = build_plan(program, hypotheses: hypotheses)
+        lean_classes = base["program"]["classes"]
         seen = Set.new
         queries = []
-        program.classes.each do |cls|
-          canon = find.call(cls.name)
+        program.classes.each_with_index do |cls, i|
+          canon = lean_classes[i]["name"]
           cls.methods.each do |m|
             key = [cls.name, m.name.to_s]
             next unless seen.add?(key)
@@ -240,8 +257,8 @@ module Sigfactory
         base.merge("rule" => "result", "queries" => queries)
       end
 
-      def check_results_lean(program)
-        plan = build_result_plan(program)
+      def check_results_lean(program, hypotheses: [])
+        plan = build_result_plan(program, hypotheses: hypotheses)
         return {} if plan["queries"].empty?
 
         out = self.class.run_lean_json(plan)
@@ -294,33 +311,51 @@ module Sigfactory
         end
       end
 
-      def expr_to_json(expr)
+      def expr_to_json(expr, canon = nil)
         case expr
         when Lit
           { "tag" => "lit", "ty" => expr.ty.to_s }
         when IvarRead
           { "tag" => "ivar_read", "name" => expr.name }
         when IvarWrite
-          { "tag" => "ivar_write", "name" => expr.name, "rhs" => expr_to_json(expr.rhs) }
+          { "tag" => "ivar_write", "name" => expr.name, "rhs" => expr_to_json(expr.rhs, canon) }
         when Seq
-          { "tag" => "seq", "exprs" => expr.exprs.map { |e| expr_to_json(e) } }
+          { "tag" => "seq", "exprs" => expr.exprs.map { |e| expr_to_json(e, canon) } }
         when Branch
           {
             "tag" => "branch",
-            "cond" => expr_to_json(expr.cond),
-            "then" => expr_to_json(expr.then_branch),
-            "else" => expr_to_json(expr.else_branch)
+            "cond" => expr_to_json(expr.cond, canon),
+            "then" => expr_to_json(expr.then_branch, canon),
+            "else" => expr_to_json(expr.else_branch, canon)
           }
         when Loop
-          { "tag" => "loop", "cond" => expr_to_json(expr.cond), "body" => expr_to_json(expr.body) }
+          { "tag" => "loop", "cond" => expr_to_json(expr.cond, canon), "body" => expr_to_json(expr.body, canon) }
         when Call
           {
             "tag" => "call",
-            "recv" => expr.recv ? expr_to_json(expr.recv) : nil,
+            "recv" => expr.recv ? expr_to_json(expr.recv, canon) : nil,
             "name" => expr.name.to_s,
-            "args" => expr.args.map { |a| expr_to_json(a) },
-            "blk" => expr.blk ? expr_to_json(expr.blk) : nil
+            "args" => expr.args.map { |a| expr_to_json(a, canon) },
+            "blk" => expr.blk ? expr_to_json(expr.blk, canon) : nil
           }
+        when Ext
+          {
+            "tag" => "ext",
+            "hyps" => expr.hyps.map(&:to_s),
+            "recv" => expr.recv ? expr_to_json(expr.recv, canon) : nil,
+            "args" => expr.args.map { |a| expr_to_json(a, canon) },
+            "blk" => expr.blk ? expr_to_json(expr.blk, canon) : nil
+          }
+        when Given
+          {
+            "tag" => "given",
+            "site" => expr.site.to_s,
+            "ty" => expr.ty.to_s,
+            "inner" => expr_to_json(expr.inner, canon)
+          }
+        when HavocAt
+          host = canon ? canon.call(expr.host.to_s) : expr.host.to_s
+          { "tag" => "havoc_at", "host" => host, "reason" => expr.reason.to_s }
         when Havoc
           { "tag" => "havoc", "reason" => expr.reason.to_s }
         else
@@ -351,9 +386,16 @@ module Sigfactory
         end
 
         extra_havocs = []
+        used_tails = class_like_tails(program)
         program.const_aliases.each do |ca|
           if defined_names.include?(ca.target)
             unite.call(ca.name, ca.target)
+          elsif !used_tails.include?(tail(ca.name))
+            # An alias of a value the program does not define as a class or module
+            # (e.g. `LIMIT = OTHER_LIMIT`) changes no class unless the alias is used
+            # where a class or module goes. tail compares by the last segment, so a
+            # use written relative to a nesting still counts.
+            next
           else
             extra_havocs << Havoc.new(
               reason: "unresolved_const_alias:#{ca.name}=#{ca.target}",
@@ -416,17 +458,35 @@ module Sigfactory
         top_writes = Hash.new { |h, k| h[k] = [] }
         program.top_level.each { |e| collect_writes(e, top_writes) }
 
+        havoc_ats = []
+        program.classes.each do |cls|
+          cls.methods.each { |m| collect_havoc_ats(m.body, havoc_ats) }
+          cls.body_exprs.each { |e| collect_havoc_ats(e, havoc_ats) }
+        end
+        program.modules.each do |mod|
+          mod.methods.each { |m| collect_havoc_ats(m.body, havoc_ats) }
+          mod.body_exprs.each { |e| collect_havoc_ats(e, havoc_ats) }
+        end
+        program.top_level.each { |e| collect_havoc_ats(e, havoc_ats) }
+
+        candidates = (parents.keys + modules.to_a).uniq
         results = {}
         program.classes.each do |cls|
           canon = find.call(cls.name)
+          desc = descendants_of(parents, mixins, canon, candidates)
+          scoped_havocs = havoc_ats.select do |ha|
+            host_canon = find.call(ha.host)
+            desc.any? { |d| reaches?(hierarchy, d, host_canon) }
+          end
+          class_havocs = all_havocs + scoped_havocs
           own_names = writes_by_owner[canon].keys
           own_names.each do |ivar_name|
-            if !all_havocs.empty?
+            if !class_havocs.empty?
               results[[cls.name, ivar_name]] = IvarResult.new(
                 klass: cls.name,
                 name: ivar_name,
                 types: nil,
-                havocs: all_havocs
+                havocs: class_havocs
               )
               next
             end
@@ -463,6 +523,26 @@ module Sigfactory
       end
 
       private
+
+      # The last segments of every name the program uses where a class or module
+      # goes: a class or module it defines or reopens, a superclass, a mixin's host
+      # or target, a host-scoped havoc, or a constant alias's target.
+      def class_like_tails(program)
+        names = program.classes.map(&:name) + program.modules.map(&:name)
+        names += program.classes.filter_map(&:superclass)
+        names += program.mixins.flat_map { |m| [m.host, m.target] }
+        names += program.const_aliases.map(&:target)
+        havoc_ats = []
+        program.classes.each { |c| (c.methods.map(&:body) + c.body_exprs).each { |e| collect_havoc_ats(e, havoc_ats) } }
+        program.modules.each { |m| (m.methods.map(&:body) + m.body_exprs).each { |e| collect_havoc_ats(e, havoc_ats) } }
+        program.top_level.each { |e| collect_havoc_ats(e, havoc_ats) }
+        names += havoc_ats.map(&:host)
+        names.compact.map { |n| tail(n) }.to_set
+      end
+
+      def tail(name)
+        name.to_s.split("::").last.to_s
+      end
 
       def descendants_of(parents, mixins, target, candidates)
         result = Set[target]
@@ -511,10 +591,36 @@ module Sigfactory
         when Loop
           collect_writes(expr.cond, out)
           collect_writes(expr.body, out)
-        when Call
+        when Given
+          collect_writes(expr.inner, out)
+        when Call, Ext
           collect_writes(expr.recv, out) if expr.recv
           expr.args.each { |a| collect_writes(a, out) }
           collect_writes(expr.blk, out) if expr.blk
+        end
+      end
+
+      def collect_havoc_ats(expr, out)
+        case expr
+        when HavocAt
+          out << expr
+        when IvarWrite
+          collect_havoc_ats(expr.rhs, out)
+        when Seq
+          expr.exprs.each { |e| collect_havoc_ats(e, out) }
+        when Branch
+          collect_havoc_ats(expr.cond, out)
+          collect_havoc_ats(expr.then_branch, out)
+          collect_havoc_ats(expr.else_branch, out)
+        when Loop
+          collect_havoc_ats(expr.cond, out)
+          collect_havoc_ats(expr.body, out)
+        when Given
+          collect_havoc_ats(expr.inner, out)
+        when Call, Ext
+          collect_havoc_ats(expr.recv, out) if expr.recv
+          expr.args.each { |a| collect_havoc_ats(a, out) }
+          collect_havoc_ats(expr.blk, out) if expr.blk
         end
       end
 
@@ -524,6 +630,8 @@ module Sigfactory
         case expr
         when Lit
           expr.ty == :unknown ? nil : expr.ty
+        when Given
+          expr.ty == "untyped" || expr.ty == "unknown" ? nil : expr.ty.to_sym
         when Seq
           expr.exprs.empty? ? :nil : infer_expr_ty(expr.exprs.last)
         else

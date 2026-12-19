@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 # rbs_inline: enabled
 
+require "prism"
+
 module Sigfactory
   # The names of the calls that may replace a method or write an instance
   # variable where the text does not settle it, which every rule that asks
@@ -16,8 +18,12 @@ module Sigfactory
   # written from a def body (METHOD_PREMISE), recorded as such.
   module ClosedWorld
     # What a type from a def body takes for granted where the texts show no
-    # other definition of the name on its owner.
-    METHOD_PREMISE = "a def that no other definition in the checked texts may replace is the method a call reaches" #: String
+    # other definition of the name on its owner. Its second half is what
+    # lets Redefined read a require of a path the code computes as a
+    # library's file or one of the texts, read where it is: a file the
+    # program writes and then requires is code outside the texts.
+    METHOD_PREMISE = "a def that no other definition in the checked texts may replace is the method a call reaches, " \
+                     "and every file the program requires is one of the checked texts or a library's file" #: String
 
     # Calls that run their first argument as a method name on the receiver.
     SENDS = %i[send public_send __send__].freeze #: Array[Symbol]
@@ -25,6 +31,14 @@ module Sigfactory
     # called or bound anywhere: Module#public_instance_method hands out
     # the same UnboundMethod as instance_method.
     METHOD_OBJECTS = %i[method public_method instance_method public_instance_method singleton_method].freeze #: Array[Symbol]
+    # Whether a call of one of METHOD_OBJECTS with these arguments can hand
+    # out a callable: each takes the name it holds as its one argument and
+    # raises without it, so a call with none, as an HTTP request's own
+    # `request.method`, is another method of the receiver or an error.
+    # @rbs arguments: Array[Prism::Node]
+    #: (Array[Prism::Node]) -> bool
+    def self.method_object?(arguments) = !arguments.empty?
+
     # Calls whose block runs with the receiver as self, as a class body.
     BODIES = %i[class_eval module_eval class_exec module_exec instance_eval instance_exec].freeze #: Array[Symbol]
     # Calls that run a string as Ruby, with the receiver as self where
@@ -43,15 +57,177 @@ module Sigfactory
     # Whether a definition of the texts, by a def or another way, on any
     # owner and either side, may give the name a body of the texts own,
     # as one of instance_variable_set may send a write elsewhere.
+    # A caller that asks about many names hands the definitions it read once.
     # @rbs texts: Hash[String, String]
     # @rbs name: String
-    #: (Hash[String, String], String) -> bool
-    def self.may_define?(texts, name)
-      Redefined.definitions(texts).any? do |definition|
+    # @rbs definitions: Array[Redefined::Definition]
+    #: (Hash[String, String], String, ?definitions: Array[Redefined::Definition]) -> bool
+    def self.may_define?(texts, name, definitions: Redefined.definitions(texts))
+      definitions.any? do |definition|
         names = definition.names
         names.nil? || names.any? { |each| each.is_a?(Regexp) ? each.match?(name) : each == name }
       end
     end
+
+    # The iterators, as "Class#name", that the class answers with Ruby's
+    # own method: no definition of the texts may give the name a body on
+    # the class, where one whose owner the texts do not settle may, and a
+    # prepend puts its module's names ahead.
+    # @rbs texts: Hash[String, String]
+    # @rbs iterators: Hash[String, Array[String]]
+    #: (Hash[String, String], Hash[String, Array[String]]) -> Array[String]
+    def self.core_answers(texts, iterators)
+      definitions = Redefined.definitions(texts)
+      refined = refined_classes(texts)
+      iterators.flat_map do |owner, names|
+        # A refinement of the class may give any of its names a body in the
+        # files that use it.
+        next [] if refined.nil? || refined.include?(owner)
+
+        names.reject do |name|
+          definitions.any? do |definition|
+            listed = definition.names
+            named = listed.nil? || listed.any? { |each| each.is_a?(Regexp) ? each.match?(name) : each == name }
+            owners = definition.owners
+            named && definition.singleton != true && (owners.nil? || owners.any? { _1.delete_prefix("::") == owner })
+          end
+        end.map { "#{owner}##{_1}" }
+      end
+    end
+
+    # The classes the texts refine, or nil where a refine names a class the
+    # text does not write as a constant, or a `using` names a module no
+    # text defines, whose refinements the texts do not show.
+    # @rbs texts: Hash[String, String]
+    #: (Hash[String, String]) -> Array[String]?
+    def self.refined_classes(texts)
+      found = [] #: Array[String]
+      used = [] #: Array[String?]
+      modules = Set.new #: Set[String]
+      texts.each_value do |text|
+        result = Prism.parse(text)
+        next unless result.success?
+
+        nodes = [result.value] #: Array[Prism::Node]
+        nodes.each do |node|
+          nodes.concat(node.compact_child_nodes)
+          modules << node.constant_path.slice.split("::").last.to_s if node.is_a?(Prism::ModuleNode)
+          next unless node.is_a?(Prism::CallNode) && %i[refine using].include?(node.name)
+
+          written = (first = node.arguments&.arguments&.first) && Outline.written(first)
+          if node.name == :using
+            used << written
+            next
+          end
+          return nil unless written
+
+          found << written.delete_prefix("::")
+        end
+      end
+      return nil if used.any? { _1.nil? || !modules.include?(_1.split("::").last.to_s) }
+
+      found
+    end
+
+    # Calls that put a module's methods ahead of a class's own.
+    MIXERS = %i[include prepend extend extend_object append_features prepend_features].freeze #: Array[Symbol]
+
+    # Whether, after the app booted, something in the texts may answer the
+    # name ahead of the method a library defines: a definition of the name
+    # the texts make (may_define?), or a mixin the boot may not have run
+    # (late_mixins), whose module may define any name. What the booted app
+    # held at boot, Reflect reads; this covers what runs later.
+    # @rbs texts: Hash[String, String]
+    # @rbs name: String
+    #: (Hash[String, String], String) -> bool
+    def self.may_answer_ahead?(texts, name) = may_define?(texts, name) || !late_mixins(texts).empty?
+
+    # Blocks that Rails runs while the app boots, or when a class body that
+    # runs at boot includes the concern: a mixin there is in what Reflect
+    # reads.
+    BOOT_BLOCKS = %i[included prepended class_methods on_load to_prepare after_initialize before_initialize configure].freeze #: Array[Symbol]
+    # Calls whose block runs before the call returns, where it is written:
+    # a mixin in the block runs when the code around the call does.
+    IMMEDIATE_BLOCKS = [*BODIES, :each, :each_with_index, :map, :tap, :then, :times, :new].freeze #: Array[Symbol]
+
+    # Each place ("path:line") of a mixin that may run after the boot: a
+    # mixer called, sent, or taken as a method object inside a def or a
+    # block other than BOOT_BLOCKS, which runs when it is called (a block
+    # of IMMEDIATE_BLOCKS runs where the code around it does), and a send
+    # there of a name the text does not give with an argument after the
+    # name, which may be a mixer. A class body runs at boot, so what it
+    # mixes in, by any argument, is in what Reflect reads. A mixin on self
+    # in the block of Module.new or Class.new changes only the module it
+    # makes, which reaches a class only by a mixin of its own.
+    # @rbs texts: Hash[String, String]
+    #: (Hash[String, String]) -> Array[String]
+    def self.late_mixins(texts)
+      texts.sort.flat_map do |path, text|
+        spec = path.start_with?("spec/") || path.include?("/spec/") || path.end_with?("_spec.rb")
+        late = [] #: Array[String]
+        pending = [[Prism.parse(text).value, false, false]] #: Array[[Prism::Node, bool, bool]]
+        until pending.empty?
+          node, deferred, fresh = pending.pop || break
+          if deferred && node.is_a?(Prism::CallNode) && late_mixin?(node)
+            late << "#{path}:#{node.location.start_line}" unless fresh && node.receiver.nil?
+          end
+          inner = deferred || node.is_a?(Prism::DefNode) || node.is_a?(Prism::LambdaNode)
+          if node.is_a?(Prism::CallNode) && node.block.is_a?(Prism::BlockNode)
+            made = node.name == :new && %w[Module Class].include?(node.receiver&.slice&.delete_prefix("::"))
+            made ||= spec && spec_self?(node)
+            # A block that runs where it is written with the self around it
+            # keeps what self is there.
+            made ||= fresh && LEXICAL_BLOCKS.include?(node.name)
+            node.compact_child_nodes.each do |child|
+              next pending << [child, inner, false] unless child.equal?(node.block)
+
+              pending << [child, inner || !(BOOT_BLOCKS + IMMEDIATE_BLOCKS).include?(node.name), made]
+            end
+          else
+            node.compact_child_nodes.each { pending << [_1, inner, fresh && !node.is_a?(Prism::DefNode)] }
+          end
+        end
+        late
+      end
+    end
+
+    # RSpec's blocks, in a spec file: a group's block is the body of a new
+    # example group class, and an example's or a hook's block runs on an
+    # example, which is no module, so a mixer with no receiver there is
+    # the group's own mixin or one of RSpec's matchers.
+    SPEC_GROUPS = %i[describe context feature shared_examples shared_examples_for shared_context example_group xdescribe fdescribe xcontext fcontext].freeze #: Array[Symbol]
+    SPEC_EXAMPLES = %i[it specify example scenario its xit fit before after around let let! subject prepend_before append_before].freeze #: Array[Symbol]
+    # Blocks that run with the self around them.
+    LEXICAL_BLOCKS = %i[each each_with_index map tap then times].freeze #: Array[Symbol]
+
+    #: (Prism::CallNode) -> bool
+    def self.spec_self?(node)
+      receiver = node.receiver
+      return false unless receiver.nil? || receiver.slice.delete_prefix("::") == "RSpec"
+
+      SPEC_GROUPS.include?(node.name) || (receiver.nil? && SPEC_EXAMPLES.include?(node.name))
+    end
+    private_class_method :spec_self?
+
+    # Literals that are never a module, so a mixer handed only those raises
+    # and mixes in nothing.
+    NOT_MODULES = [Prism::StringNode, Prism::InterpolatedStringNode, Prism::SymbolNode, Prism::IntegerNode, Prism::FloatNode,
+                   Prism::ArrayNode, Prism::HashNode, Prism::NilNode, Prism::TrueNode, Prism::FalseNode, Prism::RegularExpressionNode].freeze #: Array[singleton(Prism::Node)]
+
+    #: (Prism::CallNode) -> bool
+    def self.late_mixin?(node)
+      arguments = node.arguments&.arguments || []
+      return false if MIXERS.include?(node.name) && !arguments.empty? && arguments.all? { |each| NOT_MODULES.any? { each.is_a?(_1) } }
+      first = arguments.first
+      # Compared as text: a literal of bytes that are not UTF-8 names no
+      # mixer, and to_sym would raise on it.
+      named = first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode) ? first.unescaped : nil
+      return MIXERS.include?(node.name) unless SENDS.include?(node.name) || METHOD_OBJECTS.include?(node.name)
+      return MIXERS.any? { _1.name == named } if named
+
+      METHOD_OBJECTS.include?(node.name) || arguments.size > 1 || arguments.any?(Prism::SplatNode)
+    end
+    private_class_method :late_mixin?
 
     # For a plain project, whose skeleton comes from the texts alone, the
     # calls whose method a dynamic definition between the receiver and the

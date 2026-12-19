@@ -300,6 +300,54 @@ module Sigfactory
     # : (Array[String], Facts) -> Hash[String, String]
     def written_variables: (Array[String], Facts) -> Hash[String, String]
 
+    # For each name a closed member stands on (Contracts::Member#closed)
+    # that the checked code may answer ahead of the library after the boot
+    # (ClosedWorld.may_answer_ahead?), keyed by "#" and the name, so no
+    # variable or writer meets it, the place that may: the first mixin
+    # that may run late, or the first definition that may give the name a
+    # body. The closed members are a controller's, so a definition whose
+    # every owner is a class aside from them (Workspace#aside) answers no
+    # call of theirs, on either side: the class-body macros of
+    # a model, which Redefined reads as definitions of any name, and a
+    # prepend on a library class such as a model's errors do not count.
+    # A definition on the object of named classes or modules, as a def of
+    # self or a prepend to a singleton class, answers calls on those objects
+    # alone, so it does not count for a member that answers instances.
+    # @rbs texts: Hash[String, String]
+    # @rbs names: Array[String]
+    # @rbs aside: Set[String]
+    # @rbs instance: bool
+    # : (Hash[String, String], Array[String], Set[String], ?instance: bool) -> Hash[String, String]
+    def answered_ahead: (Hash[String, String], Array[String], Set[String], ?instance: bool) -> Hash[String, String]
+
+    # The classes on which no definition answers a closed member's call
+    # ahead of the method it stands on: the models, and each class the facts
+    # name whose ancestors, as the facts give them in full, hold none of the
+    # modules the members' methods are written in (held). A receiver that
+    # reaches such a method has it from a module some class D on its chain
+    # mixes in; a class that does not hold that module is above D, and
+    # Ruby looks at D's modules first, so a def there, or a module prepended
+    # or mixed in there, answers behind it. A class whose ancestors the
+    # facts do not settle, a module, and a class the facts do not name are
+    # never aside. The facts hold the mixins as the booted app made them, so
+    # where a checked file mixes in a module of Action Controller or
+    # Abstract Controller, which may hold one of them, only the models are.
+    # @rbs facts: Facts
+    # @rbs texts: Hash[String, String]
+    # @rbs held: Array[String]
+    # : (Facts, Hash[String, String], Array[String]) -> Set[String]
+    def aside: (Facts, Hash[String, String], Array[String]) -> Set[String]
+
+    # Every ancestor of a class or module, from the patches' ancestors where
+    # Ruby's own listed them, else from the facts' superclass and mixins of
+    # each one, or nil where one of them is neither.
+    # @rbs name: String
+    # @rbs named: Hash[String, Facts::Namespace]
+    # @rbs settled: Hash[String, Array[String]]
+    # @rbs seen: Set[String]
+    # : (String, Hash[String, Facts::Namespace], Hash[String, Array[String]], Set[String]) -> Set[String]?
+    def ancestors_of: (String, Hash[String, Facts::Namespace], Hash[String, Array[String]], Set[String]) -> Set[String]?
+
     # What each module of the checked files can call on its self
     # (Outline.module_calls), over every file that opens it: nil for a
     # module one of them sends a name it does not spell.
@@ -412,6 +460,12 @@ module Sigfactory
     # : (Facts, Declarations, ?Array[Outline::Namespace], ?Results::Decisions, ?written: Hash[String, String], ?calls: Hash[String, Array[String]?]?) -> Array[String]
     def write_signatures: (Facts, Declarations, ?Array[Outline::Namespace], ?Results::Decisions, ?written: Hash[String, String], ?calls: Hash[String, Array[String]?]?) -> Array[String]
 
+    # Writes the generated signature files that changed, removes ones no
+    # longer wanted, and returns every path touched.
+    # @rbs files: Hash[String, String]
+    # : (Hash[String, String]) -> Array[String]
+    def write_wanted: (Hash[String, String]) -> Array[String]
+
     # The first signature file that differs from what the facts and the
     # outlines give, that is missing, or that they no longer give.
     # @rbs facts: Facts
@@ -486,11 +540,54 @@ module Sigfactory
     # : (Array[Results::Variable], Array[Results::Assignment], Array[[String?, String]], Array[String]) -> Array[Results::Variable]
     def self.mixed_writes: (Array[Results::Variable], Array[Results::Assignment], Array[[ String?, String ]], Array[String]) -> Array[Results::Variable]
 
+    # Action Controller's respond_to (Contracts#keeps_self).
+    RESPOND_TO: ::String
+
+    # Research, behind SIGFACTORY_RESPONSE_BLOCKS: the controllers whose
+    # `respond_to` blocks write on the controller, as Action Controller
+    # runs them with `call`. Only where the shipped contract that says so
+    # stands, and no text defines `respond_to` or the collector's `custom`
+    # or `response` by any way, since such a definition could run the
+    # blocks with another self.
+    # @rbs texts: Hash[String, String]
+    # @rbs facts: Facts
+    # : (Hash[String, String], Facts) -> Set[String]
+    def responders: (Hash[String, String], Facts) -> Set[String]
+
     # Each variable the texts write by instance_variable_set, with the first
     # place, and the first place of a call that may write any variable.
+    # responders names the controllers whose `respond_to` blocks run on
+    # their own self (Outline.responded_blocks).
     # @rbs texts: Hash[String, String]
-    # : (Hash[String, String]) -> [Hash[String, String], String?, Hash[[String, String], String]]
-    def self.variable_sets: (Hash[String, String]) -> [ Hash[String, String], String?, Hash[[ String, String ], String] ]
+    # @rbs responders: Set[String]
+    # : (Hash[String, String], ?responders: Set[String]) -> [Hash[String, String], String?, Hash[[String, String], String]]
+    def self.variable_sets: (Hash[String, String], ?responders: Set[String]) -> [ Hash[String, String], String?, Hash[[ String, String ], String] ]
+
+    # A name no writer has: some call may reach any writer.
+    ANY_WRITER: String
+
+    # Research (SIGFACTORY_WRITER_CALLS, under the closed-world premise):
+    # the attribute writers that store nothing, since no code calls them.
+    # The premise takes code outside the checked files as absent, as it
+    # does for public parameters. A writer counts only on a plain class,
+    # which inherits from nothing outside the app and mixes nothing in, so
+    # no library calls it by name, as Active Model's mass assignment does.
+    # It stores nothing where no checked file calls its name (with a
+    # receiver or not, in a multiple write or an operator write), no symbol
+    # or string names it, no send by a computed name may hand one value to
+    # it, and no file the check does not read writes it.
+    # @rbs attributes: Array[[String, String]]
+    # @rbs checked: Array[String]
+    # @rbs names: Array[Parameters::Name]
+    # @rbs facts: Facts
+    # : (Array[[String, String]], Array[String], Array[Parameters::Name], Facts) -> Array[[String, String]]
+    def uncalled_writers: (Array[[ String, String ]], Array[String], Array[Parameters::Name], Facts) -> Array[[ String, String ]]
+
+    # The names of the attribute writers that a file the check does not
+    # read may call: `x =` after a dot, or `x=` as a symbol or a string.
+    # @rbs checked: Array[String]
+    # : (Array[String]) -> Set[String]
+    def unread_writes: (Array[String]) -> Set[String]
 
     # Research, for the closed-world rule: each word of the app's files
     # whose calls the rounds do not weigh (templates, and code files the
@@ -528,6 +625,23 @@ module Sigfactory
     # @rbs literal_exits: Set[String]
     # : (Project | ScarpProject, Hash[String, Reassigned::Found], Array[String], Set[String]) -> [Array[String], Set[[String, Integer]]]
     def unfollowed_locals: (Project | ScarpProject, Hash[String, Reassigned::Found], Array[String], Set[String]) -> [ Array[String], Set[[ String, Integer ]] ]
+
+    # Whether every exit of the def at place leaves unread each local this
+    # cause would otherwise refuse the def for.
+    # @rbs place: String
+    # @rbs reassigned: Hash[String, Reassigned::Found]
+    # @rbs kept: Hash[String, Set[Reassigned::Check]]
+    # @rbs places: Hash[String, Set[[Integer, Integer]]]
+    # : (String, Hash[String, Reassigned::Found], Hash[String, Set[Reassigned::Check]], Hash[String, Set[[Integer, Integer]]]) -> bool
+    def clear_exit?: (String, Hash[String, Reassigned::Found], Hash[String, Set[Reassigned::Check]], Hash[String, Set[[ Integer, Integer ]]]) -> bool
+
+    # The loose locals a def at line writes, by the places the checker
+    # marked loose.
+    # @rbs text: String
+    # @rbs line: Integer
+    # @rbs places: Set[[Integer, Integer]]
+    # : (String, Integer, Set[[Integer, Integer]]) -> Array[Symbol]
+    def loose_names: (String, Integer, Set[[ Integer, Integer ]]) -> Array[Symbol]
 
     # The variables of the view classes: what the controllers that render
     # a template wrote before each render. A controller hands its
@@ -640,8 +754,9 @@ module Sigfactory
     # @rbs readers: Hash[[String, String], String]
     # @rbs delegations: Array[Results::Delegation]
     # @rbs aliases: Hash[[String, String, bool], String]
-    # : (Results::Decisions, [Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment]], Hash[String, String], Hash[[String, String], String], Array[Results::Delegation], Hash[[String, String, bool], String]) -> void
-    def write_ledger: (Results::Decisions, [ Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment] ], Hash[String, String], Hash[[ String, String ], String], Array[Results::Delegation], Hash[[ String, String, bool ], String]) -> void
+    # @rbs core_hypotheses: Hash[String, Array[String]]
+    # : (Results::Decisions, [Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment]], Hash[String, String], Hash[[String, String], String], Array[Results::Delegation], Hash[[String, String, bool], String], ?Hash[String, Array[String]]) -> void
+    def write_ledger: (Results::Decisions, [ Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment] ], Hash[String, String], Hash[[ String, String ], String], Array[Results::Delegation], Hash[[ String, String, bool ], String], ?Hash[String, Array[String]]) -> void
 
     # The decisions two rounds agree on; each other one stays untyped,
     # with the reason.
