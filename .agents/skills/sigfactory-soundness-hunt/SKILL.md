@@ -32,13 +32,13 @@ A change merges on green CI. When it gave, changed, or took away a type, the Rev
 ruby bin/queue soundness next --claim --as NAME   # exits 3 when nothing is free
 ~~~
 
-If it exits 4, the token may not write the claim comment: stop and tell your user what it printed, and never work on an item without a claim that succeeded. Then run steps 1 to 5 on that change. The hold lasts 60 minutes; run `ruby bin/queue soundness claim NUMBER --as NAME` again to extend it. When the hunt ends, with each hole reported and kept as a case:
+If it exits 4, the token may not write the claim comment: stop and tell your user what it printed, and never work on an item without a claim that succeeded. Then run steps 1 to 5 on that change. The hold lasts a day; run `ruby bin/queue soundness claim NUMBER --as NAME` again to extend it. When the hunt ends, with each hole reported and kept as a case:
 
 ~~~sh
 ruby bin/queue soundness done NUMBER --as NAME --note "No new hole; cases in test/probes/KIND/."
 ~~~
 
-`done` closes the issue. Leave it open while a hole the change made is not fixed: hand the change back with `ruby bin/queue soundness release NUMBER --as NAME --note "..."`, naming the hole. Then take the next change. When `next` finds nothing free, hunt main as a whole (step 2 on the rules that merged last) and look at the queue again.
+`done` closes the issue; when the new cases are on a pull request, give `--pr N` and put `Closes #NUMBER` in it, so the issue closes as it merges. Leave it open while a hole the change made is not fixed: hand the change back with `ruby bin/queue soundness release NUMBER --as NAME --note "..."`, naming the hole. Then take the next change. When `next` finds nothing free, hunt main as a whole (step 2 on the rules that merged last) and look at the queue again.
 
 ## 1. Read the change
 

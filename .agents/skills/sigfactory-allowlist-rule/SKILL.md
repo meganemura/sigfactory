@@ -77,10 +77,10 @@ A rule types a shape only where every way the code can run is one you listed and
 
 ## 7. Hand it on and take the next one
 
-- Add a file under `changelog/unreleased/` named after the branch (`changelog/README.md`), and put the work on your one open pull request as its own commits (open it with the first item, and a new one only after it merges). Add to its description `Closes #NUMBER` with the grouping, the off/on numbers, the cases that stay untyped, and the risk, and end the hold:
+- Add a file under `changelog/unreleased/` named after the branch (`changelog/README.md`), and put the work on your one open pull request as its own commits (open it with the first item, and a new one only after it merges). Add to its description `Closes #NUMBER` with the grouping, the off/on numbers, the cases that stay untyped, and the risk, and hand the item to the pull request; it stays held until the pull request merges and its `Closes #NUMBER` closes the issue, never before:
 
   ~~~sh
-  ruby bin/queue rule done NUMBER --as NAME --note "PR #N: +S slots with the switch on; next cause: ..."
+  ruby bin/queue rule done NUMBER --as NAME --pr N --note "+S slots with the switch on; next cause: ..."
   ~~~
 
 - Go back to step 1. Stop when `bin/queue rule next` exits 3, or when you cannot go on; then give the item back with `release` and a note on where you stopped.

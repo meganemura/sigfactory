@@ -26,7 +26,7 @@ A finding that the base run also has is not the change's: rows of Ruby's own sig
 ruby bin/queue runtime next --claim --as NAME   # exits 3 when nothing is free
 ~~~
 
-Then run steps 1 to 4 on that change. Claim it again to extend the hold past 60 minutes; a run on a large suite takes longer than that. When every app passes:
+Then run steps 1 to 4 on that change. The hold lasts a day; claim it again to extend it. When every app passes:
 
 ~~~sh
 ruby bin/queue runtime done NUMBER --as NAME --note "sigtap 0 new on each app (BASE8 -> HEAD8)."
