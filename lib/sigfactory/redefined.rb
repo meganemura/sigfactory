@@ -174,7 +174,7 @@ module Sigfactory
     # @rbs texts: Hash[String, String]
     #: (Hash[String, String]) -> [Array[Definition], Hash[Symbol | Regexp, Symbol]]
     def self.read(texts)
-      key = [texts.hash, ENV["SIGFACTORY_STRING_MACROS"]]
+      key = [texts.hash, ENV["SIGFACTORY_STRING_MACROS"]] #: [Integer, String?]
       cached = @read
       return [cached.last.first.dup, cached.last.last.dup] if cached && cached.first == key
 
