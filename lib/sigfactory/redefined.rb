@@ -16,6 +16,8 @@ module Sigfactory
   # reads only what the texts write; it knows no load order, so another
   # file's definition always counts.
   module Redefined
+    # @rbs self.@read: [[Integer, String?], [Array[Definition], Hash[Symbol | Regexp, Symbol]]]?
+
     # Calls that define the names their arguments give.
     DEFINERS = %i[define_method attr_reader attr_writer attr_accessor attr alias_method remove_method undef_method].freeze #: Array[Symbol]
     SENDS = ClosedWorld::SENDS #: Array[Symbol]
@@ -157,7 +159,33 @@ module Sigfactory
     # owners and names it may reach (nil for any).
     # @rbs texts: Hash[String, String]
     #: (Hash[String, String]) -> Array[Definition]
-    def self.definitions(texts)
+    def self.definitions(texts) = read(texts).first
+
+    # The names the texts make aliases of a runner, each with the runner it
+    # may be (WILD for any), as the walks of Redefined.definitions settled
+    # them: PlainShadows reads a call by its name through them.
+    # @rbs texts: Hash[String, String]
+    #: (Hash[String, String]) -> Hash[Symbol | Regexp, Symbol]
+    def self.runner_aliases(texts) = read(texts).last
+
+    # The definitions and the runners' aliases of texts, kept for the last
+    # texts read, since Redefined and PlainShadows read the same texts in
+    # one run.
+    # @rbs texts: Hash[String, String]
+    #: (Hash[String, String]) -> [Array[Definition], Hash[Symbol | Regexp, Symbol]]
+    def self.read(texts)
+      key = [texts.hash, ENV["SIGFACTORY_STRING_MACROS"]] #: [Integer, String?]
+      cached = @read
+      return [cached.last.first.dup, cached.last.last.dup] if cached && cached.first == key
+
+      result = analyze(texts)
+      @read = [key, result]
+      [result.first.dup, result.last.dup]
+    end
+
+    # @rbs texts: Hash[String, String]
+    #: (Hash[String, String]) -> [Array[Definition], Hash[Symbol | Regexp, Symbol]]
+    def self.analyze(texts)
       trees = [] #: Array[[String, Prism::Node]]
       texts.each do |path, text|
         result = Prism.parse(text)
@@ -192,7 +220,13 @@ module Sigfactory
         # Aliases of aliases that four walks did not settle may be any.
         aliases = walks == 4 ? { WILD => WILD } : seen
       end
-      prepended(found, prepends, hierarchy)
+      # A gem's executable by literal names is settled only where nothing
+      # may give Gem another bin_path.
+      if gem_bin_reopened?(found, trees)
+        places = found.to_set { [_1.path, _1.offset] }
+        found.concat(runners(trees, templates, aliases:, procs:, gem_bin: false).reject { places.include?([_1.path, _1.offset]) })
+      end
+      [prepended(found, prepends, hierarchy), aliases]
     end
 
     # The place of each def ("path", line) that another definition may
@@ -349,7 +383,8 @@ module Sigfactory
     # run one that no text is, as a script; each by a send of its literal
     # name too. A require loads a library file once: one of the texts is
     # read where it is, and another is code outside the texts, which no
-    # rule here reads. A load of a gem's executable by literal names
+    # rule here reads; that it is no file the program wrote is part of
+    # ClosedWorld::METHOD_PREMISE. A load of a gem's executable by literal names
     # (`load Gem.bin_path("rake", "rake")`, as a Bundler binstub writes) is
     # the same: it runs a file of a gem, which is code outside the texts as
     # the gem's library files are, and never one of the app's own files.
@@ -364,14 +399,24 @@ module Sigfactory
     # @rbs templates: Hash[String, Array[Symbol]]?
     # @rbs aliases: Hash[Symbol | Regexp, Symbol]?
     # @rbs procs: bool
-    #: (Array[[String, Prism::Node]], Hash[String, Array[Symbol]]?, ?aliases: Hash[Symbol | Regexp, Symbol]?, ?procs: bool) -> Array[Definition]
-    def self.runners(trees, templates, aliases: nil, procs: true)
+    # @rbs gem_bin: bool
+    #: (Array[[String, Prism::Node]], Hash[String, Array[Symbol]]?, ?aliases: Hash[Symbol | Regexp, Symbol]?, ?procs: bool, ?gem_bin: bool) -> Array[Definition]
+    def self.runners(trees, templates, aliases: nil, procs: true, gem_bin: true)
       found = [] #: Array[Definition]
       paths = trees.map { |path, _| File.expand_path(path, "/") }
+      code = RUNNERS + CODE_RUNNERS + (templates.nil? || !templates.empty? ? TEMPLATE_RUNNERS : [])
       trees.each do |path, tree|
         nodes = [tree] #: Array[Prism::Node]
         nodes.each do |node|
           nodes.concat(node.compact_child_nodes)
+          # A runner's name made a proc (`each(&:result)`,
+          # `:define_method.to_proc.call(Box, :x) { }`) runs it on whatever
+          # the proc is called with, any name on any owner.
+          if (symbol = proc_symbol(node)) && code.include?(symbol)
+            found << Definition.new(path:, offset: node.location.start_offset, line: node.location.start_line, owners: nil, singleton: nil,
+                                    names: nil, label: "to_proc of #{symbol}", settled: false, def: false)
+            next
+          end
           next unless node.is_a?(Prism::CallNode)
 
           arguments = node.arguments&.arguments || []
@@ -387,7 +432,7 @@ module Sigfactory
                   when :eval then "eval of an instruction sequence" if arguments.empty? && node.receiver
                   when :result, :run, :result_with_hash, :def_method, :def_class, :def_module then "#{name} of a template" if template?(node.receiver, templates, path)
                   when :load
-                    if kernel?(node.receiver) && computed?(arguments.first) &&
+                    if kernel?(node.receiver) && computed?(arguments.first) && !(gem_bin && gem_bin?(arguments.first)) &&
                        !(aliases && !procs && script_load?(arguments.first, tree, path, paths, aliases))
                       "load of a computed path"
                     end
@@ -399,6 +444,18 @@ module Sigfactory
         end
       end
       found
+    end
+
+    # The name a node makes a proc of: a block argument of a literal
+    # symbol, or to_proc called on one.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> Symbol?
+    def self.proc_symbol(node)
+      held = case node
+             when Prism::BlockArgumentNode then node.expression
+             when Prism::CallNode then node.receiver if node.name == :to_proc
+             end
+      literal_name(held) if held.is_a?(Prism::SymbolNode)
     end
 
     # Whether a receiver may hold a template: any receiver where templates
@@ -458,7 +515,12 @@ module Sigfactory
     def self.templates(trees)
       found = {} #: Hash[String, Array[Symbol]]
       trees.each do |path, tree|
-        total = tree.slice.scan(TEMPLATES).size
+        text = tree.slice
+        total = text.scan(TEMPLATES).size
+        next if total.zero?
+
+        # A comment runs nothing, so a name in one is no use of the class.
+        total -= Prism.parse_comments(text).sum { _1.slice.scan(TEMPLATES).size }
         next if total.zero?
 
         seen = 0
@@ -486,7 +548,7 @@ module Sigfactory
           end
           node.compact_child_nodes.each { stack << [_1, node, parent] }
         end
-        # A name the walk did not account for is in a string or a comment.
+        # A name the walk did not account for is in a string.
         return nil unless seen == total
 
         reads.each do |read, parent|
@@ -673,7 +735,40 @@ module Sigfactory
     # Whether a path argument is one the text does not settle.
     # @rbs node: Prism::Node?
     #: (Prism::Node?) -> bool
-    def self.computed?(node) = !node.nil? && !node.is_a?(Prism::StringNode) && !gem_bin?(node)
+    def self.computed?(node) = !node.nil? && !node.is_a?(Prism::StringNode)
+
+    # The calls that may give a constant another value by its name.
+    CONSTANT_SETTERS = %i[const_set remove_const].freeze #: Array[Symbol]
+
+    # Whether another bin_path may answer `Gem.bin_path`: a definition the
+    # walk found that may define bin_path on Gem (any owner or Gem, any
+    # name or bin_path), a write of the constant Gem, or a const_set or
+    # remove_const whose name is not a literal other than Gem.
+    # @rbs found: Array[Definition]
+    # @rbs trees: Array[[String, Prism::Node]]
+    #: (Array[Definition], Array[[String, Prism::Node]]) -> bool
+    def self.gem_bin_reopened?(found, trees)
+      return true if found.any? { |each| (each.names.nil? || each.names.include?("bin_path")) && (each.owners.nil? || each.owners.include?("Gem")) }
+
+      trees.any? do |_, tree|
+        nodes = [tree] #: Array[Prism::Node]
+        nodes.any? do |node|
+          nodes.concat(node.compact_child_nodes)
+          case node
+          when Prism::ConstantWriteNode, Prism::ConstantOrWriteNode, Prism::ConstantAndWriteNode, Prism::ConstantOperatorWriteNode, Prism::ConstantTargetNode
+            node.name == :Gem
+          when Prism::ConstantPathWriteNode, Prism::ConstantPathOrWriteNode, Prism::ConstantPathAndWriteNode, Prism::ConstantPathOperatorWriteNode
+            node.target.name == :Gem
+          when Prism::ConstantPathTargetNode
+            node.name == :Gem
+          when Prism::CallNode
+            CONSTANT_SETTERS.include?(node.name) && literal_name(node.arguments&.arguments&.first).then { _1.nil? || _1 == :Gem }
+          else
+            false
+          end
+        end
+      end
+    end
 
     # Whether a path argument is `Gem.bin_path` (or `::Gem.bin_path`) of a
     # literal gem name and a literal executable name, with nothing else.
@@ -1524,6 +1619,15 @@ end
             visit(block, scope.with(nesting: inner, singleton: side, settled: false, instance: false, own: nil, space: "module"))
             return
           end
+          # A refinement's defs answer for the refined class wherever a
+          # `using` reaches, so they count as the class's own body.
+          refined = arguments&.arguments || []
+          if called == :refine && block.is_a?(Prism::BlockNode) && receiver.nil? && refined.size == 1
+            visit(arguments, scope) if arguments
+            owners, side = body_owners(:class_eval, refined.first, scope)
+            visit(block, scope.with(nesting: nesting + [entry(owners)], singleton: side, settled: false, instance: false, own: nil, space: "module"))
+            return
+          end
           table = table_of(receiver) if Redefined::EACH.include?(node.name)
           if table && block.is_a?(Prism::BlockNode)
             visit(receiver, scope) if receiver
@@ -1649,9 +1753,9 @@ end
           if held.nil? || code || held.any? { Redefined.runs?(_1) }
             # A method object of alias_method may make a runner of any name.
             @pairs << [nil, nil] if held.nil? || held.include?("alias_method")
-            # A method object of an eval runs a string on any class.
-            evals = held.nil? || held.any? { |each| Redefined::EVALS.map(&:to_s).include?(each) || each.is_a?(Regexp) && Redefined::EVALS.any? { each.match?(_1.to_s) } }
-            add(node, scope, %i[instance_method public_instance_method].include?(name) || evals || code ? nil : owners_of(receiver, scope), nil, nil, "#{name} of a definer")
+            # Any owner: a Method of a definer unbinds to one of Module's
+            # instance methods, which binds to any module (`bind_call`).
+            add(node, scope, nil, nil, nil, "#{name} of a definer")
           end
           return
         end
