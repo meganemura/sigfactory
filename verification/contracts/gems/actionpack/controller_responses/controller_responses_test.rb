@@ -37,7 +37,7 @@ class ControllerResponsesTest < Minitest::Test
 
   SEEN = { head: { result: true, status: 204, double_render: true }, options: { result: true, header: "/records" },
     formats: { html: { result: 302, status: 302, selected: "html" }, turbo_stream: { result: true, status: 204, selected: "turbo_stream" } },
-    no_block: nil, unknown_format: true, duplicate: true }.freeze
+    no_block: nil, unknown_format: true, duplicate: true, kept_self: true }.freeze
 
   def report(files, redirects: true)
     contracts = { strong_parameters: { written: true, controllers: Controllers.of(files) },
@@ -111,5 +111,15 @@ class ControllerResponsesTest < Minitest::Test
   def test_a_head_that_the_conformance_saw_give_another_value_stops_the_run
     error = assert_raises(RuntimeError) { run_on(SOURCE, seen: SEEN.merge(head: { result: 204, status: 204, double_render: true })) }
     assert_includes error.message, "head"
+  end
+
+  # The gem reads a write in a respond_to block on the controller only
+  # where respond_to runs its blocks with call, as the conformance saw.
+  def test_respond_to_keeps_the_self_of_its_blocks
+    by = %w[ActionController::MimeResponds#respond_to ActionController::MimeResponds::Collector#custom
+            ActionController::MimeResponds::Collector#response AbstractController::Collector.generate_method_for_mime]
+    assert_equal [{ method: "ActionController::MimeResponds#respond_to", by: }], Contracts::ControllerResponses.keeps_self
+    error = assert_raises(RuntimeError) { run_on(SOURCE, seen: SEEN.merge(kept_self: false)) }
+    assert_includes error.message, "kept_self"
   end
 end

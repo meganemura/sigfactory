@@ -732,12 +732,19 @@ module Sigfactory
       # A guard's reader keeps its value in a variable the same way.
       expanded.flat_map(&:guards).each { |guard| (kept = guard.kept) && (readers[kept] ||= []) << guard.owner }
       writers = (typed.flat_map(&:writers) + expanded.flat_map(&:answered).flat_map(&:overridden_by)).uniq
-      closed = typed.select(&:closed).flat_map { [_1.name, *_1.calls.map { |call| call.split("#", 2).last }] }.uniq
-      held = typed.select(&:closed).flat_map { [_1.owner, *_1.calls.map { |call| call.split("#", 2).first.to_s }] }.uniq
+      closed = typed.select(&:closed)
       return {} if readers.empty? && writers.empty? && closed.empty?
 
       texts = checked.sort.to_h { [_1, File.read(File.join(@root, _1), encoding: "UTF-8")] }
-      found = answered_ahead(texts, closed, aside(facts, texts, held))
+      # Each member's own modules decide which classes are aside from it,
+      # so one member's modules take no class away from another's.
+      found = {} #: Hash[String, String]
+      closed.each do |member|
+        names = [member.name, *member.calls.map { _1.split("#", 2).last.to_s }].uniq
+        held = [member.owner, *member.calls.map { _1.split("#", 2).first.to_s }].uniq
+        instance = !member.owner.include?(Signatures::SINGLETON) && member.calls.none? { _1.include?(Signatures::SINGLETON) }
+        answered_ahead(texts, names, aside(facts, texts, held), instance:).each { |name, place| found[name] ||= place }
+      end
       hierarchy = receivers(texts.values, facts) unless readers.empty?
       texts.each do |path, text|
         Outline.writes_on(text, readers.keys).each do |name, owner|
@@ -765,17 +772,24 @@ module Sigfactory
     # call of theirs, on either side: the class-body macros of
     # a model, which Redefined reads as definitions of any name, and a
     # prepend on a library class such as a model's errors do not count.
+    # A definition on the object of named classes or modules, as a def of
+    # self or a prepend to a singleton class, answers calls on those objects
+    # alone, so it does not count for a member that answers instances.
     # @rbs texts: Hash[String, String]
     # @rbs names: Array[String]
     # @rbs aside: Set[String]
-    #: (Hash[String, String], Array[String], Set[String]) -> Hash[String, String]
-    def answered_ahead(texts, names, aside)
+    # @rbs instance: bool
+    #: (Hash[String, String], Array[String], Set[String], ?instance: bool) -> Hash[String, String]
+    def answered_ahead(texts, names, aside, instance: false)
       return {} if names.empty?
 
       late = ClosedWorld.late_mixins(texts).first
       definitions = Redefined.definitions(texts).reject do |definition|
         owners = definition.owners #: Array[String]?
-        owners && !owners.empty? && owners.all? { aside.include?(_1.delete_prefix("::")) }
+        next false unless owners && !owners.empty?
+        next true if instance && definition.singleton == true && !owners.include?(Redefined::ANY)
+
+        owners.all? { aside.include?(_1.delete_prefix("::")) }
       end
       found = {} #: Hash[String, String]
       names.each do |name|
@@ -1223,11 +1237,38 @@ module Sigfactory
       end
     end
 
+    # Action Controller's respond_to (Contracts#keeps_self).
+    RESPOND_TO = "ActionController::MimeResponds#respond_to"
+
+    # Research, behind SIGFACTORY_RESPONSE_BLOCKS: the controllers whose
+    # `respond_to` blocks write on the controller, as Action Controller
+    # runs them with `call`. Only where the shipped contract that says so
+    # stands, and no text defines `respond_to` or the collector's `custom`
+    # or `response` by any way, since such a definition could run the
+    # blocks with another self.
+    # @rbs texts: Hash[String, String]
+    # @rbs facts: Facts
+    #: (Hash[String, String], Facts) -> Set[String]
+    def responders(texts, facts)
+      none = Set.new #: Set[String]
+      return none unless ENV["SIGFACTORY_RESPONSE_BLOCKS"] == "1"
+      return none if Contracts.unkept(@contracts, facts.bodies, RESPOND_TO)
+      return none if %w[respond_to custom response].any? { ClosedWorld.may_define?(texts, _1) }
+
+      facts.controllers.to_set { _1.name.delete_prefix("::") }
+    end
+
     # Each variable the texts write by instance_variable_set, with the first
     # place, and the first place of a call that may write any variable.
+    # responders names the controllers whose `respond_to` blocks run on
+    # their own self (Outline.responded_blocks).
     # @rbs texts: Hash[String, String]
-    #: (Hash[String, String]) -> [Hash[String, String], String?, Hash[[String, String], String]]
-    def self.variable_sets(texts)
+    # @rbs responders: Set[String]
+    #: (Hash[String, String], ?responders: Set[String]) -> [Hash[String, String], String?, Hash[[String, String], String]]
+    def self.variable_sets(texts, responders: Set.new)
+      # A format method a text defines by any way may run its block with
+      # another self.
+      formats = responders.empty? ? Set.new : Outline::RESPONSE_FORMATS.reject { ClosedWorld.may_define?(texts, _1) }.to_set #: Set[String]
       # A core iterator's block writes on the caller's self where no text
       # gives the iterator another body on its class.
       none = [] #: Array[String]
@@ -1237,7 +1278,7 @@ module Sigfactory
       own = {} #: Hash[[String, String], String]
       texts.sort.each do |path, text|
         Outline.own_variable_sets(text).each { |owner, name, line, _| own[[owner, name]] ||= "#{path}:#{line}" }
-        Outline.variable_sets(text, iterators:).each do |name, line|
+        Outline.variable_sets(text, iterators:, responders:, formats:).each do |name, line|
           place = "#{path}:#{line}"
           name ? names[name] ||= place : all ||= place
         end
@@ -1255,6 +1296,82 @@ module Sigfactory
         true
       end
       [names, all, own]
+    end
+
+    # A name no writer has: some call may reach any writer.
+    ANY_WRITER = "*=" #: String
+
+    # Research (SIGFACTORY_WRITER_CALLS, under the closed-world premise):
+    # the attribute writers that store nothing, since no code calls them.
+    # The premise takes code outside the checked files as absent, as it
+    # does for public parameters. A writer counts only on a plain class,
+    # which inherits from nothing outside the app and mixes nothing in, so
+    # no library calls it by name, as Active Model's mass assignment does.
+    # It stores nothing where no checked file calls its name (with a
+    # receiver or not, in a multiple write or an operator write), no symbol
+    # or string names it, no send by a computed name may hand one value to
+    # it, and no file the check does not read writes it.
+    # @rbs attributes: Array[[String, String]]
+    # @rbs checked: Array[String]
+    # @rbs names: Array[Parameters::Name]
+    # @rbs facts: Facts
+    #: (Array[[String, String]], Array[String], Array[Parameters::Name], Facts) -> Array[[String, String]]
+    def uncalled_writers(attributes, checked, names, facts)
+      return [] if names.any? { %w[dynamic public].include?(_1.how) && (_1.passes.nil? || _1.passes == 1) }
+
+      texts = checked.map { File.read(File.join(@root, _1), encoding: "UTF-8") }
+      outlines = texts.flat_map { Outline.of(_1, hooks: HOOKS) }
+      written = Set.new #: Set[String]
+      texts.each do |text|
+        nodes = [Prism.parse(text).value] #: Array[Prism::Node]
+        nodes.each do |node|
+          nodes.concat(node.compact_child_nodes)
+          case node
+          when Prism::CallNode
+            written << node.name.to_s
+            # A send or a method object by a name the text does not give
+            # may reach the writer with one value.
+            first = node.arguments&.arguments&.first
+            by_name = Parameters::BY_NAME.include?(node.name.to_s) &&
+                      !first.is_a?(Prism::SymbolNode) && !first.is_a?(Prism::StringNode)
+            # A string run as code may call it where no node shows.
+            written << ANY_WRITER if by_name || ClosedWorld::STRING_EVALS.include?(node.name)
+          when Prism::CallTargetNode then written << node.name.to_s
+          when Prism::CallOperatorWriteNode, Prism::CallOrWriteNode, Prism::CallAndWriteNode then written << node.write_name.to_s
+          end
+        end
+      end
+      unread = unread_writes(checked)
+      attributes.select do |owner, variable|
+        writer = "#{variable.delete_prefix("@")}="
+        short = owner.delete_prefix("::")
+        mine = outlines.select { _1.name == short }
+        booted = facts.namespaces.find { _1.name == short }
+        plain = !mine.empty? && mine.all? { _1.kind == "class" && _1.superclass.nil? && _1.includes.empty? && _1.extends.empty? } &&
+                (booted.nil? || ([nil, "Object"].include?(booted.superclass) && booted.includes.empty? && booted.extends.empty? && booted.prepends.empty?))
+        plain && !written.include?(writer) && !written.include?(ANY_WRITER) && !unread.include?(writer) &&
+          names.none? { %w[symbol string].include?(_1.how) && _1.name == writer }
+      end
+    end
+
+    # The names of the attribute writers that a file the check does not
+    # read may call: `x =` after a dot, or `x=` as a symbol or a string.
+    # @rbs checked: Array[String]
+    #: (Array[String]) -> Set[String]
+    def unread_writes(checked)
+      read = checked.to_set
+      found = Set.new #: Set[String]
+      Dir.glob("**/*", File::FNM_DOTMATCH, base: @root).sort.each do |path|
+        next if read.include?(path) || %w[.git .sigfactory node_modules tmp log vendor public coverage sig].include?(path.split("/").first)
+
+        full = File.join(@root, path)
+        next unless File.file?(full) && (%w[.rb .erb .rake .haml .slim .jbuilder .builder .ru .rabl].include?(File.extname(path)) || File.basename(path) == "Rakefile")
+
+        text = File.read(full, encoding: "UTF-8").scrub
+        text.scan(/\.\s*([a-z_][a-zA-Z0-9_]*)\s*(?:=(?![=~>])|,)/) { found << "#{Regexp.last_match(1)}=" }
+        text.scan(/[:"']([a-z_][a-zA-Z0-9_]*)=/) { found << "#{Regexp.last_match(1)}=" }
+      end
+      found
     end
 
     # Research, for the closed-world rule: each word of the app's files
@@ -1336,6 +1453,7 @@ module Sigfactory
         text = File.read(File.join(@root, path), encoding: "UTF-8")
         Outline.attribute_writers(text, hooks: HOOKS)
       end
+      attributes -= uncalled_writers(attributes, checked, names, facts) if @closed_world && ENV["SIGFACTORY_WRITER_CALLS"] == "1"
       forwards, unforwarded = helper_forwards(facts)
       class_forwards, class_unforwarded = current_forwards(facts)
       delegations = checked.flat_map do |path|
@@ -1398,14 +1516,15 @@ module Sigfactory
         @hypotheses = [STATIC_HYPOTHESIS] if static.size < redefined.size
         redefined = static
       end
-      sets = Workspace.variable_sets(texts)
+      sets = Workspace.variable_sets(texts, responders: responders(texts, facts))
       mixins = texts.sort.flat_map { |path, text| Outline.dynamic_mixins(text).map { |name, line| [name, "#{path}:#{line}"] } } #: Array[[String?, String]]
       code = Assigned::Code.new(texts)
       # A variable an attribute reader hands out, or one the texts read by
       # reflection, may hold a collection that code outside changes.
       exposed = { CollectionFlow::ANY_OWNER => CollectionFlow.reflected(texts.values) } #: Hash[String, Set[String]]
       readers.each { |(owner, _), variable| (exposed[code.modules.key?(owner) ? CollectionFlow::ANY_OWNER : owner] ||= Set.new) << variable }
-      collections = CollectionFlow.new(code, exposed, related, CollectionFlow.named(texts.values), CollectionFlow.held_hashes(texts.values).last)
+      collections = CollectionFlow.new(code, exposed, related, CollectionFlow.named(texts.values), CollectionFlow.held_hashes(texts.values).last,
+                                       result_flow: ENV["SIGFACTORY_RESULT_FLOW"] == "1")
       concerns = Assigned.concerns(code, facts.controllers, hierarchy)
       shapes = call_shapes(texts, facts)
       replaced = Replaced.writes(code, facts.controllers)
@@ -1640,7 +1759,7 @@ module Sigfactory
     KEYED_SWITCHES = %w[
       SIGFACTORY_ATTRIBUTE_WRITER SIGFACTORY_CALL_SHAPES SIGFACTORY_CLASS_METHODS SIGFACTORY_CLOSED_WORLD SIGFACTORY_CORE_CHECKER SIGFACTORY_CORE_HYPOTHESES SIGFACTORY_CORE_ITERATOR_BLOCKS SIGFACTORY_CORE_IVAR SIGFACTORY_CURRENT_ATTRIBUTES SIGFACTORY_FOREIGN_IVARS
       SIGFACTORY_HELPER_RENDERS SIGFACTORY_INDEX_WRITE_VALUE SIGFACTORY_LAST_STATEMENT SIGFACTORY_LEDGER SIGFACTORY_LITERAL_EXIT SIGFACTORY_MODULE_VARIABLES SIGFACTORY_NEW_SHAPE SIGFACTORY_OVERRIDES_ALIASES
-      SIGFACTORY_PERMITTED_PARAMS SIGFACTORY_RELATION_READS SIGFACTORY_RENDER_CALLERS SIGFACTORY_RESPOND_TO SIGFACTORY_SEND_ARITY SIGFACTORY_STATIC_HYPOTHESIS SIGFACTORY_STRING_MACROS SIGFACTORY_TEST_SELF
+      SIGFACTORY_PERMITTED_PARAMS SIGFACTORY_RELATION_READS SIGFACTORY_RENDER_CALLERS SIGFACTORY_RESPOND_TO SIGFACTORY_RESPONSE_BLOCKS SIGFACTORY_RESULT_FLOW SIGFACTORY_SEND_ARITY SIGFACTORY_STATIC_HYPOTHESIS SIGFACTORY_STRING_MACROS SIGFACTORY_TEST_SELF SIGFACTORY_WRITER_CALLS
       SIGFACTORY_UNSAVED_BODIES SIGFACTORY_UNSAVED_TO_PARAM
     ].freeze #: Array[String]
 

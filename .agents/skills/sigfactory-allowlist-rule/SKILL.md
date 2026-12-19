@@ -88,6 +88,8 @@ A rule types a shape only where every way the code can run is one you listed and
 - A freed slot falls to the next cause. All 147 slots one rule freed stopped at a helper's `render(*args)` with no literal template name, and the app gained nothing until a second rule settled that.
 - A helper that no Ruby or view calls by name is not a reason to refuse every page; a caller you cannot see is a reason only when something could call it by a computed name.
 - `probe.accepts ... as:` passes for `untyped`. Show a type by refusing it as a wrong class.
+- A cause is named after the rule that refused, not the shape of the code. The cause "instance_variable_set on an object the checker does not follow" held plain `@x = ...` writes in blocks, which every block counts on every class; read the sites before you plan from the name.
+- A rule that rests on what a library does at run time (that `respond_to` runs its blocks with `call`) needs a premise, not a guess: add a field to the contract that already stands on those bodies (`keeps_self`, like `renders` and `writes`), and let Workspace ask `Contracts.unkept` or its kin. Then `ruby verification/contracts/shipped.rb --cache DIR` writes `lib/sigfactory/contracts.json`: fill DIR with `verification/dependencies/cache_shop.rb`, and where `reviewed_archives.rb` stops on a version RubyGems does not hold, `gem fetch` each archive the builder names as missing. Keep only your row in the diff, and run `bin/regen-fixture`, since the app is asked about the new premises.
 - Fixtures, tests, probes, and the issue use invented names. Write no real app's names, code, or schema.
 
 ## Improve this skill

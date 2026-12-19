@@ -310,11 +310,15 @@ module Sigfactory
     # call of theirs, on either side: the class-body macros of
     # a model, which Redefined reads as definitions of any name, and a
     # prepend on a library class such as a model's errors do not count.
+    # A definition on the object of named classes or modules, as a def of
+    # self or a prepend to a singleton class, answers calls on those objects
+    # alone, so it does not count for a member that answers instances.
     # @rbs texts: Hash[String, String]
     # @rbs names: Array[String]
     # @rbs aside: Set[String]
-    # : (Hash[String, String], Array[String], Set[String]) -> Hash[String, String]
-    def answered_ahead: (Hash[String, String], Array[String], Set[String]) -> Hash[String, String]
+    # @rbs instance: bool
+    # : (Hash[String, String], Array[String], Set[String], ?instance: bool) -> Hash[String, String]
+    def answered_ahead: (Hash[String, String], Array[String], Set[String], ?instance: bool) -> Hash[String, String]
 
     # The classes on which no definition answers a closed member's call
     # ahead of the method it stands on: the models, and each class the facts
@@ -530,11 +534,54 @@ module Sigfactory
     # : (Array[Results::Variable], Array[Results::Assignment], Array[[String?, String]], Array[String]) -> Array[Results::Variable]
     def self.mixed_writes: (Array[Results::Variable], Array[Results::Assignment], Array[[ String?, String ]], Array[String]) -> Array[Results::Variable]
 
+    # Action Controller's respond_to (Contracts#keeps_self).
+    RESPOND_TO: ::String
+
+    # Research, behind SIGFACTORY_RESPONSE_BLOCKS: the controllers whose
+    # `respond_to` blocks write on the controller, as Action Controller
+    # runs them with `call`. Only where the shipped contract that says so
+    # stands, and no text defines `respond_to` or the collector's `custom`
+    # or `response` by any way, since such a definition could run the
+    # blocks with another self.
+    # @rbs texts: Hash[String, String]
+    # @rbs facts: Facts
+    # : (Hash[String, String], Facts) -> Set[String]
+    def responders: (Hash[String, String], Facts) -> Set[String]
+
     # Each variable the texts write by instance_variable_set, with the first
     # place, and the first place of a call that may write any variable.
+    # responders names the controllers whose `respond_to` blocks run on
+    # their own self (Outline.responded_blocks).
     # @rbs texts: Hash[String, String]
-    # : (Hash[String, String]) -> [Hash[String, String], String?, Hash[[String, String], String]]
-    def self.variable_sets: (Hash[String, String]) -> [ Hash[String, String], String?, Hash[[ String, String ], String] ]
+    # @rbs responders: Set[String]
+    # : (Hash[String, String], ?responders: Set[String]) -> [Hash[String, String], String?, Hash[[String, String], String]]
+    def self.variable_sets: (Hash[String, String], ?responders: Set[String]) -> [ Hash[String, String], String?, Hash[[ String, String ], String] ]
+
+    # A name no writer has: some call may reach any writer.
+    ANY_WRITER: String
+
+    # Research (SIGFACTORY_WRITER_CALLS, under the closed-world premise):
+    # the attribute writers that store nothing, since no code calls them.
+    # The premise takes code outside the checked files as absent, as it
+    # does for public parameters. A writer counts only on a plain class,
+    # which inherits from nothing outside the app and mixes nothing in, so
+    # no library calls it by name, as Active Model's mass assignment does.
+    # It stores nothing where no checked file calls its name (with a
+    # receiver or not, in a multiple write or an operator write), no symbol
+    # or string names it, no send by a computed name may hand one value to
+    # it, and no file the check does not read writes it.
+    # @rbs attributes: Array[[String, String]]
+    # @rbs checked: Array[String]
+    # @rbs names: Array[Parameters::Name]
+    # @rbs facts: Facts
+    # : (Array[[String, String]], Array[String], Array[Parameters::Name], Facts) -> Array[[String, String]]
+    def uncalled_writers: (Array[[ String, String ]], Array[String], Array[Parameters::Name], Facts) -> Array[[ String, String ]]
+
+    # The names of the attribute writers that a file the check does not
+    # read may call: `x =` after a dot, or `x=` as a symbol or a string.
+    # @rbs checked: Array[String]
+    # : (Array[String]) -> Set[String]
+    def unread_writes: (Array[String]) -> Set[String]
 
     # Research, for the closed-world rule: each word of the app's files
     # whose calls the rounds do not weigh (templates, and code files the

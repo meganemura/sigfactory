@@ -83,6 +83,7 @@ module Contracts
         contract.instance_variable_set(:@writes, [])
         contract.instance_variable_set(:@helper_tests, [])
         contract.instance_variable_set(:@routed_tests, [])
+        contract.instance_variable_set(:@keeps_self, [])
         contract.instance_variable_set(:@answers, [])
       end
 
@@ -258,9 +259,11 @@ def gives(method = nil, type = nil, by: nil, defined_by: nil, shape: nil, reads:
         raise ArgumentError, "gives #{method}: reads: names an instance variable, as \"@_request\"" unless reads.nil? || (reads.is_a?(String) && reads.match?(/\A@[a-z_]\w*\z/))
         raise ArgumentError, "gives #{method}: a reader has no statement of its own to name, so reads: goes without defined_by: and shape:" if reads && defined_by
         writers = Array(writers)
-        raise ArgumentError, "gives #{method}: writers: names the public methods in by: that write the variable, so it goes with reads: or keeps:" if writers.any? && reads.nil? && keeps.nil?
+        raise ArgumentError, "gives #{method}: writers: names the public methods in by: that write the variable, so it goes with reads:, keeps:, or through:" if writers.any? && reads.nil? && keeps.nil? && through.nil?
         accessor = keeps && !keeps.include?("%{") ? "#{keeps.delete_prefix('@')}=" : nil
-        stray = writers.reject { |name| name.is_a?(String) && (by.any? { _1.end_with?("##{name}") } || name == "#{method.split("#", 2).last}=" || name == accessor) }
+        # With through:, writers: keeps some of the reader's, which the builder
+        # checks against the reader's row (Shipped.through).
+        stray = through ? [] : writers.reject { |name| name.is_a?(String) && (by.any? { _1.end_with?("##{name}") } || name == "#{method.split("#", 2).last}=" || name == accessor) }
         raise ArgumentError, "gives #{method}: writers: names methods of by:, or the accessor's own writer, by their names, not #{stray.map(&:inspect).join(', ')}" unless stray.empty?
 
         raise ArgumentError, "gives #{method}: through: names the reader the method reads through, as Owner#name" unless through.nil? || (through.is_a?(String) && through.match?(INSTANCE_METHOD))
@@ -424,6 +427,26 @@ def gives(method = nil, type = nil, by: nil, defined_by: nil, shape: nil, reads:
         raise ArgumentError, "writes #{method}: by: names each method as Owner#name or Owner.name, not #{wrong.map(&:inspect).join(', ')}" unless wrong.empty?
 
         @writes << { method:, by: }
+      end
+
+      # A method of a library that keeps the block it is given, and the
+      # blocks given to the calls on the object it yields to that block,
+      # and runs the one it picks with `call`, as Action Controller's
+      # `respond_to` does with its format blocks. The gem then counts a
+      # write of an instance variable in such a block as a write on the
+      # self of the code that wrote it, where the app holds the reviewed
+      # bodies of `by:`, which names the method and every method between
+      # it and the call of the block.
+      def keeps_self(method = nil, by: nil)
+        return @keeps_self if method.nil?
+
+        raise ArgumentError, "keeps_self #{method.inspect}: name the method as Owner#name" unless method.is_a?(String) && method.match?(INSTANCE_METHOD)
+        by = Array(by)
+        raise ArgumentError, "keeps_self #{method}: by: names the method and every method between it and the call of the block, so it holds #{method}" unless by.include?(method)
+        wrong = by.reject { _1.is_a?(String) && _1.match?(PREMISE_METHOD) }
+        raise ArgumentError, "keeps_self #{method}: by: names each method as Owner#name or Owner.name, not #{wrong.map(&:inspect).join(', ')}" unless wrong.empty?
+
+        @keeps_self << { method:, by: }
       end
 
       # A test class of a library whose direct subclasses include the helper

@@ -259,13 +259,23 @@ module Sigfactory
     # run one that no text is, as a script; each by a send of its literal
     # name too. A require loads a library file once: one of the texts is
     # read where it is, and another is code outside the texts, which no
-    # rule here reads.
+    # rule here reads. A load of a gem's executable by literal names
+    # (`load Gem.bin_path("rake", "rake")`, as a Bundler binstub writes) is
+    # the same: it runs a file of a gem, which is code outside the texts as
+    # the gem's library files are, and never one of the app's own files.
+    # A load of a script beside the file, by the local a Bundler binstub
+    # writes it to, is settled too where the file is such a script
+    # (Redefined.script_load?).
     # templates is what Redefined.templates gives: nil where any receiver
-    # may hold a template.
+    # may hold a template. aliases and procs are what the walk found of the
+    # runners' aliases and method objects; with no aliases, no load by a
+    # local is settled.
     # @rbs trees: Array[[String, Prism::Node]]
     # @rbs templates: Hash[String, Array[Symbol]]?
-    # : (Array[[String, Prism::Node]], Hash[String, Array[Symbol]]?) -> Array[Definition]
-    def self.runners: (Array[[ String, Prism::Node ]], Hash[String, Array[Symbol]]?) -> Array[Definition]
+    # @rbs aliases: Hash[Symbol | Regexp, Symbol]?
+    # @rbs procs: bool
+    # : (Array[[String, Prism::Node]], Hash[String, Array[Symbol]]?, ?aliases: Hash[Symbol | Regexp, Symbol]?, ?procs: bool) -> Array[Definition]
+    def self.runners: (Array[[ String, Prism::Node ]], Hash[String, Array[Symbol]]?, ?aliases: Hash[Symbol | Regexp, Symbol]?, ?procs: bool) -> Array[Definition]
 
     # Whether a receiver may hold a template: any receiver where templates
     # is nil, else a template made in place (`ERB.new(text)`) or a local
@@ -346,10 +356,43 @@ module Sigfactory
     # : (Prism::Node?) -> bool
     def self.kernel?: (Prism::Node?) -> bool
 
+    # The calls a Bundler binstub makes, each of which takes no block and
+    # hands no callee the binstub's binding or text to run.
+    SCRIPT_CALLS: Array[Symbol]
+
+    # Whether argument is a local that loads a script beside path, as a
+    # Bundler binstub loads `bin/bundle`:
+    # `bundle_binstub = File.expand_path("bundle", __dir__)` is the one
+    # write of the local in the text, the file it names is one of the
+    # texts, read where it is, and nothing in the text may set the local
+    # another way. That holds where every call the text makes is one of
+    # SCRIPT_CALLS and no alias the walk found makes it a runner, and the
+    # text has no block, lambda, def, or other node that runs code but an
+    # `ENV[...] ||=` (Walk::RUNNERS); a method object of a runner anywhere
+    # (procs) leaves it open, as the caller decides.
+    # @rbs argument: Prism::Node?
+    # @rbs tree: Prism::Node
+    # @rbs path: String
+    # @rbs paths: Array[String]
+    # @rbs aliases: Hash[Symbol | Regexp, Symbol]
+    # : (Prism::Node?, Prism::Node, String, Array[String], Hash[Symbol | Regexp, Symbol]) -> bool
+    def self.script_load?: (Prism::Node?, Prism::Node, String, Array[String], Hash[Symbol | Regexp, Symbol]) -> bool
+
+    # The name in `File.expand_path("name", __dir__)`, else nil.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> String?
+    def self.beside: (Prism::Node) -> String?
+
     # Whether a path argument is one the text does not settle.
     # @rbs node: Prism::Node?
     # : (Prism::Node?) -> bool
     def self.computed?: (Prism::Node?) -> bool
+
+    # Whether a path argument is `Gem.bin_path` (or `::Gem.bin_path`) of a
+    # literal gem name and a literal executable name, with nothing else.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.gem_bin?: (Prism::Node) -> bool
 
     # The name a literal symbol or string gives, else nil: a send of a
     # computed name is any call already, and bytes that are no valid text
