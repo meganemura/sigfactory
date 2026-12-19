@@ -8946,6 +8946,15 @@
     {
       "gem": "actionpack",
       "version": "8.1.4.1",
+      "path": "lib/action_controller/metal/params_wrapper.rb",
+      "key": "ActionController::ParamsWrapper#_perform_parameter_wrapping@0",
+      "digest": "638e1cda4b82ffb329e99998f6743ef5edb7d9dfceee1dda8ec07ee58f54bce4",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "actionpack",
+      "version": "8.1.4.1",
       "path": "lib/action_controller/metal/redirecting.rb",
       "key": "ActionController::Redirecting#_extract_redirect_to_status@0",
       "digest": "2187f4e47b315f6552e9bd29287403c30cbab22b94479b96c9922fc05122d461",
@@ -9003,6 +9012,33 @@
       "path": "lib/action_controller/metal/streaming.rb",
       "key": "ActionController::Streaming#_render_template@0",
       "digest": "2fb2a88c86ff47b1b13277335679c57eaf2da048558a9f0f6019bd8eb0a30993",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "actionpack",
+      "version": "8.1.4.1",
+      "path": "lib/action_controller/metal/strong_parameters.rb",
+      "key": "ActionController::Parameters#[]@0",
+      "digest": "67c452d445ec81d32c79f3bf5143149cb8798be33fd380e3afb01b3ae7fcc24d",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "actionpack",
+      "version": "8.1.4.1",
+      "path": "lib/action_controller/metal/strong_parameters.rb",
+      "key": "ActionController::Parameters#convert_hashes_to_parameters@0",
+      "digest": "dea64ef9af9be2d532be13eaf4874c3d644d5a4f0ebb2d34473de8c12b5d8b44",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "actionpack",
+      "version": "8.1.4.1",
+      "path": "lib/action_controller/metal/strong_parameters.rb",
+      "key": "ActionController::Parameters#convert_value_to_parameters@0",
+      "digest": "91dd6c5eae8040f57b358d5f812bb4feb75e6a3c8b01db5e260a2ac6b4282d51",
       "state": "active",
       "detail": null
     },
@@ -9117,9 +9153,27 @@
     {
       "gem": "actionpack",
       "version": "8.1.4.1",
+      "path": "lib/action_dispatch/http/parameters.rb",
+      "key": "ActionDispatch::Http::Parameters#parameters@0",
+      "digest": "17fc91a040db15fd2159f2622e03b5120b28d1b8ff4de2a55501459b478e28a8",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "actionpack",
+      "version": "8.1.4.1",
       "path": "lib/action_dispatch/http/request.rb",
       "key": "ActionDispatch::Request#default_session@0",
       "digest": "8fb31bada2cc291e3b39b3b8f0e32bab7f8de7f3a7e2e278420dcdccb4cee680",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "actionpack",
+      "version": "8.1.4.1",
+      "path": "lib/action_dispatch/journey/router.rb",
+      "key": "ActionDispatch::Journey::Router#recognize@0",
+      "digest": "cedebd7bef48cc69ec3fa05420970e120a0c144dbb5a0adeda0ee39cda78ea4a",
       "state": "active",
       "detail": null
     },
@@ -24098,6 +24152,7 @@
         "application": "Shop::Application"
       }
     ],
+    "route_parameters": [],
     "sqlite_models": [
       {
         "model": "Comment"
