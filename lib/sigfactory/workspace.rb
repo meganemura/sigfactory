@@ -732,12 +732,19 @@ module Sigfactory
       # A guard's reader keeps its value in a variable the same way.
       expanded.flat_map(&:guards).each { |guard| (kept = guard.kept) && (readers[kept] ||= []) << guard.owner }
       writers = (typed.flat_map(&:writers) + expanded.flat_map(&:answered).flat_map(&:overridden_by)).uniq
-      closed = typed.select(&:closed).flat_map { [_1.name, *_1.calls.map { |call| call.split("#", 2).last }] }.uniq
-      held = typed.select(&:closed).flat_map { [_1.owner, *_1.calls.map { |call| call.split("#", 2).first.to_s }] }.uniq
+      closed = typed.select(&:closed)
       return {} if readers.empty? && writers.empty? && closed.empty?
 
       texts = checked.sort.to_h { [_1, File.read(File.join(@root, _1), encoding: "UTF-8")] }
-      found = answered_ahead(texts, closed, aside(facts, texts, held))
+      # Each member's own modules decide which classes are aside from it,
+      # so one member's modules take no class away from another's.
+      found = {} #: Hash[String, String]
+      closed.each do |member|
+        names = [member.name, *member.calls.map { _1.split("#", 2).last.to_s }].uniq
+        held = [member.owner, *member.calls.map { _1.split("#", 2).first.to_s }].uniq
+        instance = !member.owner.include?(Signatures::SINGLETON) && member.calls.none? { _1.include?(Signatures::SINGLETON) }
+        answered_ahead(texts, names, aside(facts, texts, held), instance:).each { |name, place| found[name] ||= place }
+      end
       hierarchy = receivers(texts.values, facts) unless readers.empty?
       texts.each do |path, text|
         Outline.writes_on(text, readers.keys).each do |name, owner|
@@ -765,17 +772,24 @@ module Sigfactory
     # call of theirs, on either side: the class-body macros of
     # a model, which Redefined reads as definitions of any name, and a
     # prepend on a library class such as a model's errors do not count.
+    # A definition on the object of named classes or modules, as a def of
+    # self or a prepend to a singleton class, answers calls on those objects
+    # alone, so it does not count for a member that answers instances.
     # @rbs texts: Hash[String, String]
     # @rbs names: Array[String]
     # @rbs aside: Set[String]
-    #: (Hash[String, String], Array[String], Set[String]) -> Hash[String, String]
-    def answered_ahead(texts, names, aside)
+    # @rbs instance: bool
+    #: (Hash[String, String], Array[String], Set[String], ?instance: bool) -> Hash[String, String]
+    def answered_ahead(texts, names, aside, instance: false)
       return {} if names.empty?
 
       late = ClosedWorld.late_mixins(texts).first
       definitions = Redefined.definitions(texts).reject do |definition|
         owners = definition.owners #: Array[String]?
-        owners && !owners.empty? && owners.all? { aside.include?(_1.delete_prefix("::")) }
+        next false unless owners && !owners.empty?
+        next true if instance && definition.singleton == true && !owners.include?(Redefined::ANY)
+
+        owners.all? { aside.include?(_1.delete_prefix("::")) }
       end
       found = {} #: Hash[String, String]
       names.each do |name|
