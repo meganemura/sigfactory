@@ -419,4 +419,40 @@ class RedefinedTest < Minitest::Test
     labels = Sigfactory::Redefined.definitions({ PATH => "ERB.new(code).result\naround { |example| example.run }\n" }).map(&:label)
     assert_equal ["result of a template"], labels.grep(/template/)
   end
+
+  # Behind SIGFACTORY_STRING_MACROS, a class_eval of a string a class
+  # method interpolates with its parameter defines what each literal
+  # argument of its calls makes of the string, and nothing else.
+  MACRO = "class Base\n  def self.has_note(name)\n    class_eval <<-CODE, __FILE__, __LINE__ + 1\n      def \#{name} = notes[:\#{name}]\n      def \#{name}? = !\#{name}.nil?\n    CODE\n  end\nend\n"
+
+  def macro_places(text)
+    ENV["SIGFACTORY_STRING_MACROS"] = "1"
+    Sigfactory::Redefined.places({ PATH => text })
+  ensure
+    ENV.delete("SIGFACTORY_STRING_MACROS")
+  end
+
+  def test_a_string_macro_defines_the_names_its_literal_arguments_make
+    text = "class Box < Base\n  def x = 1\n  def body? = false\n  has_note :body\nend\n#{MACRO}"
+    refute_includes macro_places(text).keys, [PATH, 2]
+    assert_includes macro_places(text).keys, [PATH, 3]
+    assert_includes places(text).keys, [PATH, 2]
+  end
+
+  def test_a_string_macro_the_texts_may_reach_otherwise_defines_any_name
+    box = "class Box < Base\n  def x = 1\n  has_note :body\nend\n"
+    {
+      "a computed argument" => "#{box}class Crate < Base\n  has_note field\nend\n#{MACRO}",
+      "a send of its name" => "#{box}Crate.send(:has_note, :title)\n#{MACRO}",
+      "a send of a computed name with one argument" => "#{box}Crate.public_send(op, value)\n#{MACRO}",
+      "a method object of a computed name" => "#{box}Crate.method(op)\n#{MACRO}",
+      "a splat" => "#{box}class Crate < Base\n  has_note(*fields)\nend\n#{MACRO}",
+      "another def of the name" => "#{box}class Other\n  def self.has_note(name) = nil\nend\n#{MACRO}",
+      "another interpolation" => "#{box}class Base\n  def self.has_note(name)\n    class_eval \"def \#{name}\#{suffix} = 1\"\n  end\nend\n",
+      "a condition around it" => "#{box}class Base\n  def self.has_note(name)\n    class_eval \"def \#{name} = 1\" if ready\n  end\nend\n",
+      "a parameter written again" => "#{box}class Base\n  def self.has_note(name)\n    name = name.to_s.upcase\n    class_eval \"def \#{name} = 1\"\n  end\nend\n"
+    }.each do |label, text|
+      assert_includes macro_places(text).keys, [PATH, 2], label
+    end
+  end
 end
