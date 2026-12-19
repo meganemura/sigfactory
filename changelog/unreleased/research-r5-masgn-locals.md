@@ -1,0 +1,1 @@
+- A local written by a multiple assignment from a value that is not an array literal, as `name, size = text.scan(re).first`, no longer lends the checker's type to a result, an instance variable, or an argument: the checker reads every target after the first as `nil` there, so `size.to_i` read as `0`. Those stay untyped, with the reason.
