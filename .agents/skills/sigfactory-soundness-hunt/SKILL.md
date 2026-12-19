@@ -29,10 +29,10 @@ A union with `nil` is sound when the run gives `nil`. Read the value before you 
 A change merges on green CI. When it gave, changed, or took away a type, the Reviews workflow opens a `queue: soundness` issue for it, which stays open until someone has hunted it. Work through that queue one change at a time with `bin/queue`, so two agents never review the same change:
 
 ~~~sh
-ruby bin/queue soundness next --claim --as NAME   # exits 3 when nothing is free
+ruby bin/queue soundness next --claim --as NAME --for 1440   # exits 3 when nothing is free
 ~~~
 
-If it exits 4, the token may not write the claim comment: stop and tell your user what it printed, and never work on an item without a claim that succeeded. Then run steps 1 to 5 on that change. The hold lasts 60 minutes; run `ruby bin/queue soundness claim NUMBER --as NAME` again to extend it. When the hunt ends, with each hole reported and kept as a case:
+If it exits 4, the token may not write the claim comment: stop and tell your user what it printed, and never work on an item without a claim that succeeded. Then run steps 1 to 5 on that change. NAME is the GitHub account the comments are posted as, never a team role: the issue is public. A hunt can wait on a fix for hours, so hold the item for a day (`--for 1440`), and run `ruby bin/queue soundness claim NUMBER --as NAME --for 1440` again to extend it. Write the notes the same way: name the branch that keeps the cases, not who wrote them. When the hunt ends, with each hole reported and kept as a case:
 
 ~~~sh
 ruby bin/queue soundness done NUMBER --as NAME --note "No new hole; cases in test/probes/KIND/."
