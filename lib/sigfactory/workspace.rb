@@ -1223,11 +1223,38 @@ module Sigfactory
       end
     end
 
+    # Action Controller's respond_to (Contracts#keeps_self).
+    RESPOND_TO = "ActionController::MimeResponds#respond_to"
+
+    # Research, behind SIGFACTORY_RESPONSE_BLOCKS: the controllers whose
+    # `respond_to` blocks write on the controller, as Action Controller
+    # runs them with `call`. Only where the shipped contract that says so
+    # stands, and no text defines `respond_to` or the collector's `custom`
+    # or `response` by any way, since such a definition could run the
+    # blocks with another self.
+    # @rbs texts: Hash[String, String]
+    # @rbs facts: Facts
+    #: (Hash[String, String], Facts) -> Set[String]
+    def responders(texts, facts)
+      none = Set.new #: Set[String]
+      return none unless ENV["SIGFACTORY_RESPONSE_BLOCKS"] == "1"
+      return none if Contracts.unkept(@contracts, facts.bodies, RESPOND_TO)
+      return none if %w[respond_to custom response].any? { ClosedWorld.may_define?(texts, _1) }
+
+      facts.controllers.to_set { _1.name.delete_prefix("::") }
+    end
+
     # Each variable the texts write by instance_variable_set, with the first
     # place, and the first place of a call that may write any variable.
+    # responders names the controllers whose `respond_to` blocks run on
+    # their own self (Outline.responded_blocks).
     # @rbs texts: Hash[String, String]
-    #: (Hash[String, String]) -> [Hash[String, String], String?, Hash[[String, String], String]]
-    def self.variable_sets(texts)
+    # @rbs responders: Set[String]
+    #: (Hash[String, String], ?responders: Set[String]) -> [Hash[String, String], String?, Hash[[String, String], String]]
+    def self.variable_sets(texts, responders: Set.new)
+      # A format method a text defines by any way may run its block with
+      # another self.
+      formats = responders.empty? ? Set.new : Outline::RESPONSE_FORMATS.reject { ClosedWorld.may_define?(texts, _1) }.to_set #: Set[String]
       # A core iterator's block writes on the caller's self where no text
       # gives the iterator another body on its class.
       none = [] #: Array[String]
@@ -1237,7 +1264,7 @@ module Sigfactory
       own = {} #: Hash[[String, String], String]
       texts.sort.each do |path, text|
         Outline.own_variable_sets(text).each { |owner, name, line, _| own[[owner, name]] ||= "#{path}:#{line}" }
-        Outline.variable_sets(text, iterators:).each do |name, line|
+        Outline.variable_sets(text, iterators:, responders:, formats:).each do |name, line|
           place = "#{path}:#{line}"
           name ? names[name] ||= place : all ||= place
         end
@@ -1475,7 +1502,7 @@ module Sigfactory
         @hypotheses = [STATIC_HYPOTHESIS] if static.size < redefined.size
         redefined = static
       end
-      sets = Workspace.variable_sets(texts)
+      sets = Workspace.variable_sets(texts, responders: responders(texts, facts))
       mixins = texts.sort.flat_map { |path, text| Outline.dynamic_mixins(text).map { |name, line| [name, "#{path}:#{line}"] } } #: Array[[String?, String]]
       code = Assigned::Code.new(texts)
       # A variable an attribute reader hands out, or one the texts read by
@@ -1718,7 +1745,7 @@ module Sigfactory
     KEYED_SWITCHES = %w[
       SIGFACTORY_ATTRIBUTE_WRITER SIGFACTORY_CALL_SHAPES SIGFACTORY_CLASS_METHODS SIGFACTORY_CLOSED_WORLD SIGFACTORY_CORE_CHECKER SIGFACTORY_CORE_HYPOTHESES SIGFACTORY_CORE_ITERATOR_BLOCKS SIGFACTORY_CORE_IVAR SIGFACTORY_CURRENT_ATTRIBUTES SIGFACTORY_FOREIGN_IVARS
       SIGFACTORY_HELPER_RENDERS SIGFACTORY_INDEX_WRITE_VALUE SIGFACTORY_LAST_STATEMENT SIGFACTORY_LEDGER SIGFACTORY_LITERAL_EXIT SIGFACTORY_MODULE_VARIABLES SIGFACTORY_NEW_SHAPE SIGFACTORY_OVERRIDES_ALIASES
-      SIGFACTORY_PERMITTED_PARAMS SIGFACTORY_RELATION_READS SIGFACTORY_RENDER_CALLERS SIGFACTORY_RESPOND_TO SIGFACTORY_RESULT_FLOW SIGFACTORY_SEND_ARITY SIGFACTORY_STATIC_HYPOTHESIS SIGFACTORY_TEST_SELF SIGFACTORY_WRITER_CALLS
+      SIGFACTORY_PERMITTED_PARAMS SIGFACTORY_RELATION_READS SIGFACTORY_RENDER_CALLERS SIGFACTORY_RESPOND_TO SIGFACTORY_RESPONSE_BLOCKS SIGFACTORY_RESULT_FLOW SIGFACTORY_SEND_ARITY SIGFACTORY_STATIC_HYPOTHESIS SIGFACTORY_TEST_SELF SIGFACTORY_WRITER_CALLS
       SIGFACTORY_UNSAVED_BODIES SIGFACTORY_UNSAVED_TO_PARAM
     ].freeze #: Array[String]
 

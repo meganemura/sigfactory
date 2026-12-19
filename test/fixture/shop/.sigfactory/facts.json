@@ -85952,6 +85952,15 @@
     {
       "gem": "actionpack",
       "version": "8.1.4.1",
+      "path": "lib/abstract_controller/collector.rb",
+      "key": "AbstractController::Collector.generate_method_for_mime@0",
+      "digest": "432696c9ed64111c689585a473387bdbee080b8a937e424f533f3b05287a7cd2",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "actionpack",
+      "version": "8.1.4.1",
       "path": "lib/abstract_controller/helpers.rb",
       "key": "AbstractController::Helpers::ClassMethods#_helpers_for_modification@0",
       "digest": "b65b8bebd02f558d23dbe273567990357aec7c423a45a5b16f00f3b34b185cca",
@@ -86108,6 +86117,33 @@
       "path": "lib/action_controller/metal/instrumentation.rb",
       "key": "ActionController::Instrumentation#render@0",
       "digest": "00fe0e52530b0a02e57d09e93f226aaea830deddf17e86e4bdd510a0d7611604",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "actionpack",
+      "version": "8.1.4.1",
+      "path": "lib/action_controller/metal/mime_responds.rb",
+      "key": "ActionController::MimeResponds#respond_to@0",
+      "digest": "1612ba28037749c68d75b10f75a67e7daf328b7cde3439a059d3c281241ac5f7",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "actionpack",
+      "version": "8.1.4.1",
+      "path": "lib/action_controller/metal/mime_responds.rb",
+      "key": "ActionController::MimeResponds::Collector#custom@0",
+      "digest": "860818cf300cca7dcc1a014f29a0b070210c988e3d425fe20850c2aa718c9180",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "actionpack",
+      "version": "8.1.4.1",
+      "path": "lib/action_controller/metal/mime_responds.rb",
+      "key": "ActionController::MimeResponds::Collector#response@0",
+      "digest": "07feb55828ff7ef540f5bdbe4e71d1235c0b0add2107f2b9f9f0b9c357390a32",
       "state": "active",
       "detail": null
     },

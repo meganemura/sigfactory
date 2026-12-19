@@ -161,6 +161,17 @@ module Contracts
                                               writes: [method])
         end
       end
+      # Nor does a method that runs its blocks on the caller's self.
+      contracts += Contracts.all(root).flat_map do |folder|
+        folder.implementation.keeps_self.map do |row|
+          method = row.fetch(:method)
+          raise Refused, "#{folder.folder}: a contract under shapes/ stands on no gem, so it keeps no self" unless folder.gem
+
+          premises = row.fetch(:by).map { premise(folder, _1, reviewed) }
+          Sigfactory::Contracts::Contract.new(name: "#{folder.gem}/#{folder.name}: keeps self #{method}", premises:, typed: [], guards: [], assumed: assumed(folder),
+                                              keeps_self: [method])
+        end
+      end
       # A rule of a library's test classes gives no type either.
       %i[helper_tests routed_tests].each do |word|
         contracts += Contracts.all(root).flat_map do |folder|

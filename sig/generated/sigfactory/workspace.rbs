@@ -530,11 +530,28 @@ module Sigfactory
     # : (Array[Results::Variable], Array[Results::Assignment], Array[[String?, String]], Array[String]) -> Array[Results::Variable]
     def self.mixed_writes: (Array[Results::Variable], Array[Results::Assignment], Array[[ String?, String ]], Array[String]) -> Array[Results::Variable]
 
+    # Action Controller's respond_to (Contracts#keeps_self).
+    RESPOND_TO: ::String
+
+    # Research, behind SIGFACTORY_RESPONSE_BLOCKS: the controllers whose
+    # `respond_to` blocks write on the controller, as Action Controller
+    # runs them with `call`. Only where the shipped contract that says so
+    # stands, and no text defines `respond_to` or the collector's `custom`
+    # or `response` by any way, since such a definition could run the
+    # blocks with another self.
+    # @rbs texts: Hash[String, String]
+    # @rbs facts: Facts
+    # : (Hash[String, String], Facts) -> Set[String]
+    def responders: (Hash[String, String], Facts) -> Set[String]
+
     # Each variable the texts write by instance_variable_set, with the first
     # place, and the first place of a call that may write any variable.
+    # responders names the controllers whose `respond_to` blocks run on
+    # their own self (Outline.responded_blocks).
     # @rbs texts: Hash[String, String]
-    # : (Hash[String, String]) -> [Hash[String, String], String?, Hash[[String, String], String]]
-    def self.variable_sets: (Hash[String, String]) -> [ Hash[String, String], String?, Hash[[ String, String ], String] ]
+    # @rbs responders: Set[String]
+    # : (Hash[String, String], ?responders: Set[String]) -> [Hash[String, String], String?, Hash[[String, String], String]]
+    def self.variable_sets: (Hash[String, String], ?responders: Set[String]) -> [ Hash[String, String], String?, Hash[[ String, String ], String] ]
 
     # A name no writer has: some call may reach any writer.
     ANY_WRITER: String
