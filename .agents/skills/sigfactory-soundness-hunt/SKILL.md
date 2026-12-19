@@ -107,6 +107,7 @@ Tell the author of the rule, with each hole: the case name and file, the source,
 - The row cache sits in `~/.cache/sigfactory/probe` by default. Keep it on the local disk: a cache of many small files on a network folder is slow and can hit the folder's file limit.
 - A `SHOP` case finds its row by `Owner#name`. Rows that sigfactory names itself, such as an RSpec group, take a `*` in the owner (`Sigfactory::Specs::Group*L8#y`, the group opened on line 8).
 - A case that raises gives `raised`, not `HOLE`. Make the expression return the value the type reads.
+- The checkers solve a block's type from the value its body ends with and read no `next`, bare or with a value, nor a lambda's `return` (`test/probes/next-values`). A rule that types a call with a literal block from the checker's type of it must keep such a block out, or the def is untyped as a whole (`NextValues`). Try `next` and `break` in every block a new rule reads.
 
 ## Improve this skill
 
