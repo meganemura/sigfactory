@@ -316,6 +316,39 @@ module Sigfactory
     # : (Array[[String, Prism::Node]]) -> Hash[String, Array[Symbol]]?
     def self.templates: (Array[[ String, Prism::Node ]]) -> Hash[String, Array[Symbol]]?
 
+    # For each method a def of the texts makes, the positional arguments
+    # of every call of its name, where the texts show every way to reach
+    # it: one def of the name, every call passes plain positional
+    # arguments, no text names the method as a value (a symbol or a string
+    # of its name, as a send, a method object, or an alias needs), no
+    # method object takes a name the text does not give, and no send of a
+    # name the text does not give passes a count of arguments the method
+    # takes (Ruby refuses any other count before the body runs). A method
+    # missing from the table may be reached some other way.
+    # @rbs trees: Array[[String, Prism::Node]]
+    # : (Array[[String, Prism::Node]]) -> Hash[Symbol, Array[Array[Prism::Node]]]
+    def self.macro_calls: (Array[[ String, Prism::Node ]]) -> Hash[Symbol, Array[Array[Prism::Node]]]
+
+    # The fewest and the most positional arguments a def takes, nil for no
+    # bound. A keyword parameter takes only a trailing hash, which the
+    # counts of a call already allow for (Redefined.counts).
+    # @rbs definition: Prism::DefNode
+    # : (Prism::DefNode) -> [Integer, Integer?]
+    def self.arity: (Prism::DefNode) -> [ Integer, Integer? ]
+
+    # The counts of positional arguments a call may pass, or nil where a
+    # splat, a keyword splat, or a block argument may pass any.
+    # @rbs arguments: Array[Prism::Node]
+    # @rbs block: Prism::Node?
+    # : (Array[Prism::Node], Prism::Node?) -> Range[Integer]?
+    def self.counts: (Array[Prism::Node], Prism::Node?) -> Range[Integer]?
+
+    # Whether a def writes the local anywhere in its body.
+    # @rbs definition: Prism::DefNode
+    # @rbs name: Symbol
+    # : (Prism::DefNode, Symbol) -> bool
+    def self.writes?: (Prism::DefNode, Symbol) -> bool
+
     # Whether a call on receiver reaches Kernel#load, which is private:
     # with no receiver, on self, or on Kernel itself. Marshal's, YAML's,
     # and JSON's load read data, not code.
@@ -612,6 +645,10 @@ module Sigfactory
 
       @code: Array[Symbol]
 
+      @macros: Hash[Symbol, Array[Array[Prism::Node]]]?
+
+      @def: Prism::DefNode?
+
       # at is the call whose string this walk reads, where each definition
       # is placed, none of them a def of the file's.
       # @rbs path: String
@@ -624,8 +661,9 @@ module Sigfactory
       # @rbs prepends: Array[[Definition, Array[String]?]]
       # @rbs assigned: Set[Symbol]
       # @rbs code: Array[Symbol]
-      # : (String, Hash[Symbol, Prism::ArrayNode], Array[Definition], Hierarchy, ?Prism::Node?, ?Hash[Symbol | Regexp, Symbol], ?Array[[Array[String | Regexp]?, Array[String | Regexp]? | Symbol]], ?Array[[Definition, Array[String]?]], ?Set[Symbol], ?Array[Symbol]) -> void
-      def initialize: (String, Hash[Symbol, Prism::ArrayNode], Array[Definition], Hierarchy, ?Prism::Node?, ?Hash[Symbol | Regexp, Symbol], ?Array[[ Array[String | Regexp]?, Array[String | Regexp]? | Symbol ]], ?Array[[ Definition, Array[String]? ]], ?Set[Symbol], ?Array[Symbol]) -> void
+      # @rbs macros: Hash[Symbol, Array[Array[Prism::Node]]]?
+      # : (String, Hash[Symbol, Prism::ArrayNode], Array[Definition], Hierarchy, ?Prism::Node?, ?Hash[Symbol | Regexp, Symbol], ?Array[[Array[String | Regexp]?, Array[String | Regexp]? | Symbol]], ?Array[[Definition, Array[String]?]], ?Set[Symbol], ?Array[Symbol], ?Hash[Symbol, Array[Array[Prism::Node]]]?) -> void
+      def initialize: (String, Hash[Symbol, Prism::ArrayNode], Array[Definition], Hierarchy, ?Prism::Node?, ?Hash[Symbol | Regexp, Symbol], ?Array[[ Array[String | Regexp]?, Array[String | Regexp]? | Symbol ]], ?Array[[ Definition, Array[String]? ]], ?Set[Symbol], ?Array[Symbol], ?Hash[Symbol, Array[Array[Prism::Node]]]?) -> void
 
       # The bodies that `module_function` with no arguments changes the
       # defs of, from the call to the body's end.
@@ -689,6 +727,17 @@ module Sigfactory
       # @rbs given: Array[Prism::Node]
       # : (Prism::CallNode, Scope, Prism::Node?, Array[Prism::Node]) -> void
       def features: (Prism::CallNode, Scope, Prism::Node?, Array[Prism::Node]) -> void
+
+      # The trees a string macro makes, one for each literal argument the
+      # texts pass, or nil where the call is no such macro. A macro is a
+      # class_eval statement written right in a def's body, of a string
+      # whose interpolations each read one required positional parameter
+      # the def never writes, in a def whose every call in the texts
+      # passes a literal symbol or string there (Redefined.macro_calls).
+      # @rbs node: Prism::CallNode
+      # @rbs text: Prism::Node
+      # : (Prism::CallNode, Prism::Node) -> Array[Prism::Node]?
+      def expansions: (Prism::CallNode, Prism::Node) -> Array[Prism::Node]?
 
       # The method a call runs and the arguments it gets: for a send of a
       # literal name, the named method with the arguments after the name.
