@@ -4,6 +4,7 @@
 require "set"
 require "steep"
 require_relative "asserted"
+require_relative "generic_tails"
 require_relative "implements"
 require_relative "parameters"
 require_relative "diagnosis"
@@ -65,6 +66,7 @@ module Sigfactory
   # the one place that touches it. ScarpProject answers the same from scarp.
   class Project
     # @rbs @plain_inference: bool
+    # @rbs @generic_tails: bool
     # @rbs @steepfile: String
     # @rbs @libraries: Array[String]
     # @rbs @tests: bool
@@ -154,6 +156,7 @@ module Sigfactory
     # @rbs root: String
     def initialize(root) #: void
       @plain_inference = false
+      @generic_tails = false
       @root = File.expand_path(root)
       raise NoSteepfile, "there is no Steepfile in #{@root}" unless File.file?(File.join(@root, "Steepfile"))
 
@@ -406,6 +409,7 @@ module Sigfactory
 
       # sigfactory's own notes go in after, so they stay.
       text = Asserted.blank(text) if @plain_inference
+      text = GenericTails.rewrite(text).text if @generic_tails
       notes = @unsaved_at[path]
       text = Implements.noted(text, notes) if notes
       guarded = @guarded_at[path]
@@ -839,6 +843,19 @@ module Sigfactory
       return if @plain_inference == on
 
       @plain_inference = on
+      @service = nil
+      reread
+    end
+
+    # Body inference reads the last statement of a listed def as a write to
+    # a local (GenericTails), so a generic call there is solved from its
+    # block and not from the skeleton's `-> untyped`. A research switch
+    # (SIGFACTORY_GENERIC_TAIL=1); a check reads the text as written.
+    #: (bool) -> void
+    def generic_tails(on)
+      return if @generic_tails == on
+
+      @generic_tails = on
       @service = nil
       reread
     end
