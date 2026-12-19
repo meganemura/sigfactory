@@ -276,6 +276,10 @@ module Sigfactory
     # application object with methods of its own.
     APPLICATION_OBJECT_PATH: String
 
+    # Where the params of each controller with keys its routes give as
+    # text is declared.
+    ROUTE_PARAMETERS_PATH: String
+
     # Where the class the checker reads a Rake file's top level as is
     # declared (RakeFiles).
     RAKE_PATH: String
@@ -860,6 +864,17 @@ module Sigfactory
       # : (String) -> Array[[String, String]]
       def answered_on: (String) -> Array[[ String, String ]]
 
+      # Whether the booted app holds keys that the controller's params reads
+      # as text (Reflect::RouteSegments), so the route parameters contract
+      # gives the controller a params of its own.
+      # @rbs owner: String
+      # : (String) -> bool
+      def route_parameters?: (String) -> bool
+
+      # The values of the route parameters expansion.
+      # : () -> Array[Hash[String, String]]
+      def route_parameters: () -> Array[Hash[String, String]]
+
       # The application inherits configure. The signature belongs to
       # this receiver alone, since a different railtie can change self.
       # @rbs owner: String
@@ -1345,6 +1360,14 @@ module Sigfactory
       # The interfaces of the guards, under Sigfactory::Guards.
       # : () -> String?
       def guard_interfaces: () -> String?
+
+      # For each controller whose params holds keys its routes give as
+      # text, the class that params returns where the route parameters
+      # contract stands: a Parameters whose [] gives a String for those
+      # keys, in either form a read passes them, and what Parameters#[]
+      # gives for any other.
+      # : () -> String?
+      def route_parameter_classes: () -> String?
 
       # The singleton class of Rails.application, for an object with
       # methods of its own: a subclass of the object's class in RBS alone,

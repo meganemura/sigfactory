@@ -348,6 +348,9 @@ module Sigfactory
     # Where the singleton class of Rails.application is declared, for an
     # application object with methods of its own.
     APPLICATION_OBJECT_PATH = "_application_object.rbs" #: String
+    # Where the params of each controller with keys its routes give as
+    # text is declared.
+    ROUTE_PARAMETERS_PATH = "_route_parameters.rbs" #: String
     # Where the class the checker reads a Rake file's top level as is
     # declared (RakeFiles).
     RAKE_PATH = "_rake.rbs" #: String
@@ -1168,6 +1171,9 @@ module Sigfactory
       #: (String) -> bool
       def known?(name)
         return application_object? if name == Facts::APPLICATION_OBJECT
+        # The class a controller's params returns, which route_parameter_classes
+        # declares as a subclass of Parameters.
+        return known?("ActionController::Parameters") if route_parameters.any? { _1["parameters"] == name }
 
         @declared.declared?(name) || (!namespace_named(name).nil? && name.match?(CONSTANT_PATH))
       end
@@ -1400,8 +1406,19 @@ module Sigfactory
       #: (String) -> Array[[String, String]]
       def answered_on(owner)
         names = @answered_names.fetch(owner, [])
-        configured_application?(owner) ? names + answered(owner) : names
+        configured_application?(owner) || route_parameters?(owner) ? names + answered(owner) : names
       end
+
+      # Whether the booted app holds keys that the controller's params reads
+      # as text (Reflect::RouteSegments), so the route parameters contract
+      # gives the controller a params of its own.
+      # @rbs owner: String
+      #: (String) -> bool
+      def route_parameters?(owner) = route_parameters.any? { _1["controller"] == owner }
+
+      # The values of the route parameters expansion.
+      #: () -> Array[Hash[String, String]]
+      def route_parameters = @facts.expansions&.fetch("route_parameters", nil) || []
 
       # The application inherits configure. The signature belongs to
       # this receiver alone, since a different railtie can change self.
@@ -2227,7 +2244,7 @@ module Sigfactory
             singleton = owner != member.owner
             answer = answers&.find { _1.owner == member.owner && _1.name == member.name }
             if member.answered_by
-              next unless model_made?(owner, singleton) || (!singleton && configured_application?(owner))
+              next unless model_made?(owner, singleton) || (!singleton && (configured_application?(owner) || route_parameters?(owner)))
 
               # The model's class answers with a def its facts do not list,
               # so the app's answer gives the def's parameters.
@@ -2482,6 +2499,27 @@ module Sigfactory
           "    interface #{name.split("::").last}\n      #{method}\n    end"
         end
         "module Sigfactory\n  module Guards\n#{body.join("\n\n")}\n  end\nend\n"
+      end
+
+      # For each controller whose params holds keys its routes give as
+      # text, the class that params returns where the route parameters
+      # contract stands: a Parameters whose [] gives a String for those
+      # keys, in either form a read passes them, and what Parameters#[]
+      # gives for any other.
+      #: () -> String?
+      def route_parameter_classes
+        rows = route_parameters.select { @contracted.key?([_1["controller"].to_s, "params"]) }
+        return nil if rows.empty?
+
+        # RBS reads a class only inside a namespace declared outside it.
+        body = rows.map do |row|
+          name = row.fetch("parameters").delete_prefix("Sigfactory::RouteParameters::")
+          "    class #{name} < ::ActionController::Parameters\n" \
+            "      def []: (#{row.fetch("names")}) -> ::String\n" \
+            "            | (untyped key) -> untyped\n" \
+            "    end"
+        end
+        "module Sigfactory\n  module RouteParameters\n#{body.join("\n\n")}\n  end\nend\n"
       end
 
       # The singleton class of Rails.application, for an object with
@@ -2791,6 +2829,7 @@ module Sigfactory
         (views = view_classes) && texts[VIEWS_PATH] = [views]
         (interfaces = guard_interfaces) && texts[GUARDS_PATH] = [interfaces]
         (object = application_object) && texts[APPLICATION_OBJECT_PATH] = [object]
+        (parameters = route_parameter_classes) && texts[ROUTE_PARAMETERS_PATH] = [parameters]
         extends = @facts.rake_files&.extends || []
         texts[RAKE_PATH] = [RakeFiles.signature(extends)] unless extends.empty?
         @facts.patches.each do |patch|

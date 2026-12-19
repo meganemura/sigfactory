@@ -397,7 +397,7 @@ A read of params[:key] in a controller: a String where every route that reaches 
 
 - Folder: [gems/actionpack/route_parameters](gems/actionpack/route_parameters/)
 - Reads the signatures after: `routes`
-- Stands on actionpack: 12 lines of 4 files
+- Stands on actionpack: 11 lines of 4 files
 - Conformance: runs on the application of the run, booted in its test environment
 - Asks the application: `app/{views,helpers}/**/*.*`
 - Takes for true: a library calls a method of a controller by name only where one of its own modules or classes defines that name
