@@ -1,0 +1,102 @@
+# Generated from lib/sigfactory/next_values.rb with RBS::Inline
+
+module Sigfactory
+  # Pure: a Ruby text in, the defs that hold a block or a lambda that ends
+  # early with a value out, with the lines of the calls and instance
+  # variable writes in each. The checkers solve the type a block gives its
+  # call from the value its body ends with, and read no `next` (nor a
+  # `return` in a lambda): `[1].map { |x| next "s" if c; x }` reads as
+  # `Array[Integer]` and holds `["s"]`, and a bare `next` gives nil just
+  # the same. Results leaves such a def untyped, and Workspace leaves
+  # untyped a value written to an instance variable or passed to a method
+  # on one of those lines. It knows Prism and nothing of Steep, files, or
+  # Rails.
+  #
+  # The check is on the text and wider than the value's flow: every value
+  # of the def may be built from the block's, as `v = call { ... }; [v]`
+  # carries it through a local, so the whole def counts, whatever method
+  # the block is given to. A block whose method declares the block's type,
+  # as select does, loses a type it could keep; the alternative, a note
+  # that tells the checker the block is untyped, cannot be written inside
+  # a block that opens and closes on one line without moving a column.
+  module NextValues
+    # The nodes whose body is a scope of its own: a `next` there is not the
+    # def's around it, and neither are its calls and writes.
+    SCOPES: Array[singleton(Prism::Node)]
+
+    # The loops a `next` in their body goes on with: it gives no value.
+    LOOPS: Array[singleton(Prism::Node)]
+
+    # The methods whose result reads nothing of the value their block
+    # gives: each signature RBS ships for them returns the receiver, an
+    # argument, or an enumerator, so a `next` in their block changes no
+    # type. Active Record's batches return nil with a block, as the shipped
+    # contract types them and as the method is untyped where it does not
+    # stand. A method an app defines under one of these names gets an
+    # untyped skeleton, whose block the checker does not solve either.
+    IGNORED: Set[Symbol]
+
+    # The methods that drop the nil their block gives, as filter_map's
+    # signature says (`U | nil | false` in, `Array[U]` out): a bare `next`
+    # in their block changes no type, and a `next` with a value does.
+    DROPS_NIL: Set[Symbol]
+
+    # The nodes that carry a value on to a call's argument or an instance
+    # variable: what the checker reports a type for at the node's first line.
+    CARRIERS: Array[singleton(Prism::Node)]
+
+    # What the text holds: the reason for each def, by its first line, and
+    # the lines of the calls and writes in the defs and bodies that hold
+    # such a block.
+    class Found < Data
+      attr_reader defs(): Hash[Integer, String]
+
+      attr_reader lines(): Set[Integer]
+
+      def self.new: (Hash[Integer, String] defs, Set[Integer] lines) -> instance
+                  | (defs: Hash[Integer, String], lines: Set[Integer]) -> instance
+
+      def self.members: () -> [ :defs, :lines ]
+
+      def members: () -> [ :defs, :lines ]
+    end
+
+    NONE: Found
+
+    # @rbs text: String
+    # : (String) -> Found
+    def self.scan: (String) -> Found
+
+    # Records each scope whose body holds an early exit of a block, keyed
+    # by the scope's identity, with the exit's first line. targets is the
+    # path, from the scope to the node, of what a `next` would leave: a
+    # block, a block of an IGNORED or DROPS_NIL method, a lambda (a literal, or the
+    # block of a bare `lambda` call), or a loop.
+    # @rbs node: Prism::Node
+    # @rbs scope: Prism::Node
+    # @rbs targets: Array[:block | :lambda | :loop | :ignored | :drops_nil]
+    # @rbs exits: Hash[Integer, [Prism::Node, Integer]]
+    # : (Prism::Node, Prism::Node, Array[:block | :lambda | :loop | :ignored | :drops_nil], Hash[Integer, [Prism::Node, Integer]]) -> void
+    def self.walk: (Prism::Node, Prism::Node, Array[:block | :lambda | :loop | :ignored | :drops_nil], Hash[Integer, [ Prism::Node, Integer ]]) -> void
+
+    # What a `next` in the block of parent's call leaves.
+    # @rbs parent: Prism::Node
+    # : (Prism::Node) -> (:block | :ignored | :drops_nil)
+    def self.block_kind: (Prism::Node) -> (:block | :ignored | :drops_nil)
+
+    # Whether child is the block of a bare `lambda` call, which leaves as
+    # a lambda literal does.
+    # @rbs parent: Prism::Node
+    # @rbs child: Prism::Node
+    # : (Prism::Node, Prism::Node) -> bool
+    def self.lambda_call?: (Prism::Node, Prism::Node) -> bool
+
+    # Adds the first line of each carrier in node, outside the scopes it
+    # holds.
+    # @rbs node: Prism::Node
+    # @rbs scope: Prism::Node
+    # @rbs lines: Set[Integer]
+    # : (Prism::Node, Prism::Node, Set[Integer]) -> void
+    def self.carriers: (Prism::Node, Prism::Node, Set[Integer]) -> void
+  end
+end

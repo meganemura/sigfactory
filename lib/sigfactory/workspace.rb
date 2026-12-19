@@ -19,6 +19,7 @@ require_relative "ledger"
 require_relative "inputs"
 require_relative "outline"
 require_relative "reassigned"
+require_relative "next_values"
 require_relative "parameters"
 require_relative "plain"
 require_relative "plain_shadows"
@@ -1503,6 +1504,17 @@ module Sigfactory
       reads = checked.flat_map { |path| Outline.variable_reads(File.read(File.join(@root, path), encoding: "UTF-8")).map { |line, written, read| [path, line, written, read] } } #: Array[[String, Integer, String, String]]
       texts = checked.to_h { |path| [path, File.read(File.join(@root, path), encoding: "UTF-8")] }
       hierarchy = receivers(texts.values, facts)
+      # The checkers solve a block's type from the value its body ends with
+      # and read no `next` (NextValues): a def that holds a block that ends
+      # early with a value stays untyped, and so does a value written or
+      # passed in it.
+      early = {} #: Hash[[String, Integer], String]
+      early_lines = Set.new #: Set[[String, Integer]]
+      texts.each do |path, text|
+        found = NextValues.scan(text)
+        found.defs.each { |line, why| early[[path, line]] = why }
+        found.lines.each { early_lines << [path, _1] }
+      end
       shadows = ClosedWorld.shadowed_calls(texts, hierarchy) if plain?
       # A def whose name the texts define again on its owner is not
       # evidence of what a call returns: Ruby keeps the last definition.
@@ -1559,9 +1571,10 @@ module Sigfactory
         end
         unfollowed, unfollowed_lines = unfollowed_locals(project, reassigned, typed, literal_exits)
         unfollowed_lines.merge(collections.lines)
+        unfollowed_lines.merge(early_lines)
         observed = project.calls(typed)
         results = shaped(results, shapes, observed) unless shapes.empty?
-        reasons = redefined.dup
+        reasons = early.merge(redefined)
         unless lets.empty?
           rows, refused = let_results(project, lets)
           results += rows
