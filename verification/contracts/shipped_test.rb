@@ -119,6 +119,11 @@ end
     stray = gives + %(    gives "ParcelPost::Stamp#mark", "() -> ::String", by: ["ParcelPost::Stamp#code"], through: "ParcelPost::Stamp#code"\n)
     assert_match(/gives ParcelPost::Stamp#mark through ParcelPost::Stamp#code, which no contract gives as a reader with reads:/,
                  refusal(root("gems/parcel_post/stamp_strays" => HEAD + stray), cache: nil, members: stand_in))
+    # Its own writers: keep some of the reader's, so one the reader does
+    # not name is refused.
+    other = sealed + %(    gives "ParcelPost::Stamp#mark", "() -> ::String", by: ["ParcelPost::Stamp#code"], defined_by: "delegate :mark, to: :seal", shape: "()", through: "ParcelPost::Stamp#seal", writers: ["ink="]\n)
+    assert_match(/through ParcelPost::Stamp#seal with writers \["ink="\] the reader does not name/,
+                 refusal(root("gems/parcel_post/stamp_widened" => HEAD + other), cache: nil, members: stand_in))
   end
 
   # A def that keeps its value in a variable has it as the variable its
@@ -126,7 +131,7 @@ end
   # whose file writes no such variable is refused.
   def test_a_def_that_keeps_its_value_reaches_its_variable
     kept = %(    gives "ParcelPost::Stamp#code", "(?::Integer size) -> ::String", by: ["ParcelPost::Stamp#code"], keeps: "@code"\n)
-    dir = root("gems/parcel_post/stamp_kept" => HEAD + kept)
+    dir = root("gems/parcel_post/stamp_narrowed" => HEAD + kept)
     keeping = "module ParcelPost\n  class Stamp\n    def code(size = 1)\n      @code ||= size.to_s\n    end\n  end\nend\n"
     member = locked({ STAMP => keeping }) { C.read(text(dir)).flat_map(&:typed).first }
     assert_equal ["@code", []], [member.reaches, member.writers]
@@ -178,7 +183,7 @@ end
     assert_match(/registry: names the registry entry that builds the arguments for a class made for each model, so it goes with answered_by:/, assert_raises(ArgumentError) { contract.gives("ParcelPost::Stamp#code", "(?) -> bool", by: ["ParcelPost::Stamp#code"], registry: "update") }.message)
     assert_match(/assumes: is a list of sentences/, assert_raises(ArgumentError) { contract.gives("ParcelPost::Stamp#code", "() -> ::String", by: ["ParcelPost::Stamp#code"], assumes: [""]) }.message)
     contract.gives("ParcelPost::Stamp#code", "() -> ::String", by: "ParcelPost::Stamp#code")
-    assert_equal [{ method: "ParcelPost::Stamp#code", type: "() -> ::String", by: ["ParcelPost::Stamp#code"], defined_by: nil, shape: nil, reads: nil, writers: [], through: nil, keeps: nil, generator: nil, expands: nil, answered_by: nil, registry: nil, partial: false, assumes: [], calls: [] }], contract.gives
+    assert_equal [{ method: "ParcelPost::Stamp#code", type: "() -> ::String", by: ["ParcelPost::Stamp#code"], defined_by: nil, shape: nil, reads: nil, writers: [], through: nil, keeps: nil, generator: nil, expands: nil, answered_by: nil, registry: nil, partial: false, assumes: [], calls: [], closed: false }], contract.gives
     # A method of def self.name is named with a dot, as the reviewed list keys it.
     contract.gives("ParcelPost::Stamp#ink", "() -> ::String", by: ["ParcelPost.ink", "ParcelPost::<<self#press"])
     assert_equal ["ParcelPost.ink", "ParcelPost::<<self#press"], contract.gives.last.fetch(:by)
@@ -199,7 +204,7 @@ end
     # holds %{...}, with expands: and no generator.
     contract.gives("ParcelPost::<<self#stamp", "() -> ::%{application}", by: "ParcelPost::<<self#stamp", keeps: "@stamp", writers: ["stamp="], expands: "rails_application")
     assert_equal({ method: "ParcelPost::<<self#stamp", type: "() -> ::%{application}", by: ["ParcelPost::<<self#stamp"], defined_by: nil, shape: nil, reads: nil, writers: ["stamp="],
-                   through: nil, keeps: "@stamp", generator: nil, expands: "rails_application", answered_by: nil, registry: nil, partial: false, assumes: [], calls: [] }, contract.gives.last)
+                   through: nil, keeps: "@stamp", generator: nil, expands: "rails_application", answered_by: nil, registry: nil, partial: false, assumes: [], calls: [], closed: false }, contract.gives.last)
     assert_match(/the type holds %\{...\} only with expands:/, assert_raises(ArgumentError) { contract.gives("ParcelPost::<<self#stamp", "() -> ::%{application}", by: "ParcelPost::<<self#stamp") }.message)
     assert_match(/not "ink="/, assert_raises(ArgumentError) { contract.gives("ParcelPost::<<self#stamp", "() -> ::String", by: "ParcelPost::<<self#stamp", keeps: "@stamp", writers: ["ink="]) }.message)
     assert_match(/or a method of the object as Owner::<<self#name/, assert_raises(ArgumentError) { contract.gives("ParcelPost.stamp", "() -> ::String", by: "ParcelPost::<<self#stamp") }.message)

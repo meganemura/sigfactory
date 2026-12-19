@@ -258,9 +258,11 @@ def gives(method = nil, type = nil, by: nil, defined_by: nil, shape: nil, reads:
         raise ArgumentError, "gives #{method}: reads: names an instance variable, as \"@_request\"" unless reads.nil? || (reads.is_a?(String) && reads.match?(/\A@[a-z_]\w*\z/))
         raise ArgumentError, "gives #{method}: a reader has no statement of its own to name, so reads: goes without defined_by: and shape:" if reads && defined_by
         writers = Array(writers)
-        raise ArgumentError, "gives #{method}: writers: names the public methods in by: that write the variable, so it goes with reads: or keeps:" if writers.any? && reads.nil? && keeps.nil?
+        raise ArgumentError, "gives #{method}: writers: names the public methods in by: that write the variable, so it goes with reads:, keeps:, or through:" if writers.any? && reads.nil? && keeps.nil? && through.nil?
         accessor = keeps && !keeps.include?("%{") ? "#{keeps.delete_prefix('@')}=" : nil
-        stray = writers.reject { |name| name.is_a?(String) && (by.any? { _1.end_with?("##{name}") } || name == "#{method.split("#", 2).last}=" || name == accessor) }
+        # With through:, writers: keeps some of the reader's, which the builder
+        # checks against the reader's row (Shipped.through).
+        stray = through ? [] : writers.reject { |name| name.is_a?(String) && (by.any? { _1.end_with?("##{name}") } || name == "#{method.split("#", 2).last}=" || name == accessor) }
         raise ArgumentError, "gives #{method}: writers: names methods of by:, or the accessor's own writer, by their names, not #{stray.map(&:inspect).join(', ')}" unless stray.empty?
 
         raise ArgumentError, "gives #{method}: through: names the reader the method reads through, as Owner#name" unless through.nil? || (through.is_a?(String) && through.match?(INSTANCE_METHOD))

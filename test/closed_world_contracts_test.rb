@@ -41,6 +41,12 @@ class ClosedWorldContractsTest < Minitest::Test
       text = File.read(File.join(dir, "sig/sigfactory/notes_controller.rbs"))
       assert_match(/def create: .* -> ::Integer$/, text)
       assert_match(/def done: .* -> untyped$/, text)
+      # A def on the base's own object answers calls on the class, not on a
+      # controller.
+      File.write(controller, "#{typed}\nclass << ActionController::Base\n  def head(...) = super\nend\n")
+      status, out, err = Shop.sigfactory(dir, "rbs")
+      assert_equal 0, status, out + err
+      assert_match(/def done: .* -> true$/, File.read(File.join(dir, "sig/sigfactory/notes_controller.rbs")))
       File.write(controller, typed)
 
       File.write(controller, File.read(controller).sub("class NotesController < ActionController::Base\n", <<~'APP'))

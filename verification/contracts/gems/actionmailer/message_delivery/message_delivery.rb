@@ -66,7 +66,11 @@ module Contracts
     # the body gives, so the member is closed over them. The delivery of a
     # parameterized mailer answers processed_mailer ahead with a def that
     # also sets the params, which is read too.
-    gives "ActionMailer::MessageDelivery#deliver_now", TYPE, by: BY, through: "ActionMailer::Base#message",
+    # It reads the message through Action Mailer's reader and stands on its
+    # writer message=, which writes any value. The reader's other writer,
+    # process, writes a NullMail or keeps the message, and the type names
+    # what either answers deliver with, so a call of process leaves it.
+    gives "ActionMailer::MessageDelivery#deliver_now", TYPE, by: BY, through: "ActionMailer::Base#message", writers: ["message="],
       calls: BY.drop(1), closed: true
 
     # What the conformance must see: the class of what deliver_now gave for
