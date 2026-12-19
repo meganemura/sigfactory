@@ -1,0 +1,132 @@
+# Generated from lib/sigfactory/route_reach.rb with RBS::Inline
+
+module Sigfactory
+  module RouteReach
+    # The calls on params, or on the parameters of the request, that change
+    # what a later read finds.
+    WRITERS: Array[Symbol]
+
+    REQUEST: Array[Symbol]
+
+    # A call that runs a method whose name the text does not give.
+    SENDS: Array[Symbol]
+
+    DISPATCH: Array[Symbol]
+
+    FILTER: Regexp
+
+    # Calls in a class body whose symbols name actions, not methods to run.
+    ACTION_NAMES: Array[Symbol]
+
+    # What each class and module of the controllers' files holds, by its
+    # full name: its methods and the names each calls, its reads and writes
+    # of params, its filters, and the names its body hands to Rails.
+    # : (Hash[String, String]) -> Hash[String, Hash[String, Hash[String, untyped]]]
+    def self.summary: (Hash[String, String]) -> Hash[String, Hash[String, Hash[String, untyped]]]
+
+    # : (Prism::Node, Array[String], String, Hash[String, Hash[String, untyped]], Hash[String, Hash[String, untyped]]) -> void
+    def self.walk: (Prism::Node, Array[String], String, Hash[String, Hash[String, untyped]], Hash[String, Hash[String, untyped]]) -> void
+
+    # : (Prism::Node?, Array[String], String, Hash[String, Hash[String, untyped]], Hash[String, Hash[String, untyped]]) -> void
+    def self.inner: (Prism::Node?, Array[String], String, Hash[String, Hash[String, untyped]], Hash[String, Hash[String, untyped]]) -> void
+
+    # The statements of a class or module body; a body with a rescue gives
+    # none, so its class reads as one with no methods.
+    # : (Prism::Node?) -> Array[Prism::Node]
+    def self.statements: (Prism::Node?) -> Array[Prism::Node]
+
+    # : (Prism::ClassNode, Hash[String, untyped]) -> void
+    def self.read_class: (Prism::ClassNode, Hash[String, untyped]) -> void
+
+    # A filter runs the methods it names, and the calls of its block, for
+    # the actions its only: and except: leave; its other options, such as
+    # if:, run for every action. A skip_ filter runs nothing, but what it
+    # names may still run, so its names count as any filter's.
+    # : (Prism::CallNode, Hash[String, untyped]) -> void
+    def self.filter: (Prism::CallNode, Hash[String, untyped]) -> void
+
+    # : (Prism::Node?) -> Array[String]?
+    def self.actions: (Prism::Node?) -> Array[String]?
+
+    # The names a call in a class body may run for any action.
+    # : (Prism::CallNode) -> Array[String]
+    def self.body_names: (Prism::CallNode) -> Array[String]
+
+    # The names of the methods a node may call on self: each call with no
+    # receiver or self as receiver, and each symbol, which `method(:name)`,
+    # `send(:name)`, or a callback option may turn into a call.
+    # : (Prism::Node?) -> Array[String]
+    def self.names_in: (Prism::Node?) -> Array[String]
+
+    # Calls whose symbols name a template, a status, a route, or a key of
+    # params, and run no method: `render :show`, `head :ok`,
+    # `redirect_to action: :index`, `params[:show]`. The calls in their
+    # arguments still run.
+    NAMING: Array[Symbol]
+
+    # : (Prism::CallNode) -> bool
+    def self.naming?: (Prism::CallNode) -> bool
+
+    # : (Prism::Node?) -> bool
+    def self.self_call?: (Prism::Node?) -> bool
+
+    # : (Prism::Node?) -> bool
+    def self.params_call?: (Prism::Node?) -> bool
+
+    # : (Prism::Node?) -> String?
+    def self.literal: (Prism::Node?) -> String?
+
+    # Each read of params[key] under a node, with its key (nil where the key
+    # is no literal) and its line.
+    # : (Prism::Node?) -> Array[[String?, Integer]]
+    def self.reads: (Prism::Node?) -> Array[[ String?, Integer ]]
+
+    # The keys a node writes on params, or "*" for a write of any key: an
+    # assignment to params or to the request's parameters, and a call that
+    # changes them.
+    # : (Prism::Node?) -> Array[String]
+    def self.writes_in: (Prism::Node?) -> Array[String]
+
+    # : (Prism::Node?) -> bool
+    def self.request_parameters?: (Prism::Node?) -> bool
+
+    # Whether a node calls a method whose name its text does not give.
+    # : (Prism::Node?) -> bool
+    def self.dynamic?: (Prism::Node?) -> bool
+
+    # The names that a view or a helper calls on its controller, and
+    # whether one calls one whose name its text does not give.
+    # : (Hash[String, String]) -> Hash[String, untyped]
+    def self.controller_calls: (Hash[String, String]) -> Hash[String, untyped]
+
+    # The reads of each class with the reason each one does not hold, nil
+    # where it holds, and the routes that reach it. `observed` is what the
+    # conformance saw: the routes, each dispatched class with the classes
+    # and modules of the application among its ancestors, the hooks, and
+    # the key params wrapping writes.
+    # : (Hash[String, Hash[String, Hash[String, untyped]]], Hash[String, untyped], Hash[String, untyped]) -> Hash[String, Array[Hash[String, untyped]]]
+    def self.held: (Hash[String, Hash[String, Hash[String, untyped]]], Hash[String, untyped], Hash[String, untyped]) -> Hash[String, Array[Hash[String, untyped]]]
+
+    # The reason no read holds in this application, or nil.
+    # : (Hash[String, untyped], Hash[String, untyped]) -> String?
+    def self.everywhere: (Hash[String, untyped], Hash[String, untyped]) -> String?
+
+    # The reason a read in a method that these actions reach does not hold
+    # whatever the routes, or nil: something on the way writes params, runs
+    # a name it does not give, or wraps the key.
+    # : (Array[[String, String]], String, Hash[String, Hash[String, untyped]], Hash[String, Hash[String, untyped]], Hash[String, Hash[String, untyped]]) -> String?
+    def self.blocked: (Array[[ String, String ]], String, Hash[String, Hash[String, untyped]], Hash[String, Hash[String, untyped]], Hash[String, Hash[String, untyped]]) -> String?
+
+    # The keys each class's params types, for the classes the contract may
+    # write on: a key that every read of it under that params holds. The
+    # params of a class is its own where it has typed keys, and the nearest
+    # ancestor's otherwise, so a key of a class must hold in each
+    # descendant that keeps its params.
+    # : (Hash[String, Array[Hash[String, untyped]]], Hash[String, String?], Array[String]) -> Hash[String, Array[String]]
+    def self.typed: (Hash[String, Array[Hash[String, untyped]]], Hash[String, String?], Array[String]) -> Hash[String, Array[String]]
+
+    # The class whose params a read in this class's methods reaches.
+    # : (String?, Hash[String, Array[String]], Hash[String, String?]) -> String?
+    def self.holder: (String?, Hash[String, Array[String]], Hash[String, String?]) -> String?
+  end
+end

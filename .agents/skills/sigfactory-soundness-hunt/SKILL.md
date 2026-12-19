@@ -1,6 +1,6 @@
 ---
 name: sigfactory-soundness-hunt
-description: Hunt for soundness holes in sigfactory, where the type it writes does not hold a value the code gives at run time, and keep each one as a case in test/probes. Use to work through the queue of merged changes labelled review: soundness, after a change that types a new shape has merged or before it merges, when you attack a typing rule's premises, or when you add or run bin/probe cases.
+description: Hunt for soundness holes in sigfactory, where the type it writes does not hold a value the code gives at run time, and keep each one as a case in test/probes. Use to work through the soundness queue of merged changes, after a change that types a new shape has merged or before it merges, when you attack a typing rule's premises, or when you add or run bin/probe cases.
 ---
 
 # Hunt for soundness holes and keep them as probes
@@ -26,25 +26,25 @@ A union with `nil` is sound when the run gives `nil`. Read the value before you 
 
 ## 0. Take the next change, and keep going
 
-A change that types a new shape merges on green CI and carries `review: soundness` until someone has hunted it. Work through that queue one change at a time with `bin/queue`, so two agents never review the same change:
+A change merges on green CI. When it gave, changed, or took away a type, the Reviews workflow opens a `queue: soundness` issue for it, which stays open until someone has hunted it. Work through that queue one change at a time with `bin/queue`, so two agents never review the same change:
 
 ~~~sh
 ruby bin/queue soundness next --claim --as NAME   # exits 3 when nothing is free
 ~~~
 
-Then run steps 1 to 5 on that change. The hold lasts 60 minutes; run `ruby bin/queue soundness claim NUMBER --as NAME` again to extend it. When the hunt ends, with each hole reported and kept as a case:
+If it exits 4, the token may not write the claim comment: stop and tell your user what it printed, and never work on an item without a claim that succeeded. Then run steps 1 to 5 on that change. The hold lasts 60 minutes; run `ruby bin/queue soundness claim NUMBER --as NAME` again to extend it. When the hunt ends, with each hole reported and kept as a case:
 
 ~~~sh
 ruby bin/queue soundness done NUMBER --as NAME --note "No new hole; cases in test/probes/KIND/."
 ~~~
 
-`done` takes the label off. Leave it on while a hole the change made is not fixed: hand the change back with `ruby bin/queue soundness release NUMBER --as NAME --note "..."`, naming the hole. Then take the next change. When `next` finds nothing free, hunt main as a whole (step 2 on the rules that merged last) and look at the queue again.
+`done` closes the issue. Leave it open while a hole the change made is not fixed: hand the change back with `ruby bin/queue soundness release NUMBER --as NAME --note "..."`, naming the hole. Then take the next change. When `next` finds nothing free, hunt main as a whole (step 2 on the rules that merged last) and look at the queue again.
 
 ## 1. Read the change
 
 Find the rule that the change adds or widens. For each type it now writes, write down its premises: what must be true at run time for the type to hold. Typical premises:
 
-- Who can replace the method that the type reads: a reopening, `define_method`, an alias (including aliasing `class_eval`/`module_eval` onto a method-object maker name such as `method` or `instance_method` and calling it with no argument), `prepend`, `extend` on one object, a singleton method, a refinement, a string given to `eval`, `class_eval`, or `instance_eval`.
+- Who can replace the method that the type reads: a reopening, `define_method`, an alias (including aliasing `class_eval`/`module_eval` onto a method-object maker name such as `method` or `instance_method` and calling it with no argument), `prepend`, `extend` on one object, a singleton method, a refinement, a string given to `eval`, `class_eval`, or `instance_eval`, or a hook that reaches the receiver indirectly without naming `self` (such as `config.before { extend M }`, `config.before { define_singleton_method(...) }`, or `example.example_group_instance` in RSpec).
 - Who can write the instance variable: another method, a module mixed in later, `instance_variable_set` and its spellings, a block that runs on the object, a revived object (`Marshal`, `YAML`), a subclass.
 - Which calls the rule counts: a call through `send`, `public_send`, `method(...).call`, `bind_call`, `Symbol#to_proc`, a constant alias (`D = C`, `::Object::C`), or a class found by name.
 - How `self` or a receiver reaches another call: a local alias (`me = self; allow(me)`), `itself`, `tap { |o| ... }`, `binding.receiver`, or `eval` inside a hook, which bypass checks that look only for a literal `self` node or a list of dynamic method names.
@@ -107,7 +107,9 @@ Tell the author of the rule, with each hole: the case name and file, the source,
 - `--ref` with an old commit and a `SHOP` file can fail, because the shop case loads this checkout's `test/test_helper.rb` with the old `lib/`. Test an old commit from a worktree (`bin/worktree REF`) with the new `bin/probe` copied in and a fresh `SIGFACTORY_PROBE_CACHE`.
 - The row cache sits in `~/.cache/sigfactory/probe` by default. Keep it on the local disk: a cache of many small files on a network folder is slow and can hit the folder's file limit.
 - A `SHOP` case finds its row by `Owner#name`. Rows that sigfactory names itself, such as an RSpec group, take a `*` in the owner (`Sigfactory::Specs::Group*L8#y`, the group opened on line 8).
+- A `SHOP` file runs all its cases in one copy of the shop, so one case that triggers a whole-suite bailout (such as `@__memoized` in a spec file) turns every other case in that file `untyped`. Keep suite-wide bailout checks in a separate file.
 - A case that raises gives `raised`, not `HOLE`. Make the expression return the value the type reads.
+- The checkers solve a block's type from the value its body ends with and read no `next`, bare or with a value, nor a lambda's `return` (`test/probes/next-values`). A rule that types a call with a literal block from the checker's type of it must keep such a block out, or the def is untyped as a whole (`NextValues`). Try `next` and `break` in every block a new rule reads.
 
 ## Improve this skill
 

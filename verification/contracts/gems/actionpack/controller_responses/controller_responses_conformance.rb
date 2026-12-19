@@ -5,8 +5,8 @@
 # registered format runs its own arm (a redirect for HTML, head for Turbo
 # Stream where turbo-rails registers it), head with options sets each
 # other key as a header, a format with no block gives
-# nil, an unregistered format raises, and the first block of a format
-# wins. It hands the contract what it saw.
+# nil, an unregistered format raises, the first block of a format
+# wins, and the blocks run with the self of the code that wrote them. It hands the contract what it saw.
 
 require_relative "../../../conformance"
 
@@ -64,7 +64,21 @@ Contracts::Conformance.run("controller_responses", plan: :required) do |check|
       reply.html { true }
       reply.html { false }
     end
-    { head: { result: true, status: 204, double_render: }, options: { result: optioned, header: }, formats:, no_block:, unknown_format: missing, duplicate: }
+    # The block of respond_to, a format block, and a format block that
+    # takes the variants each run with the self of the code that wrote
+    # them, as `call` keeps it.
+    outer = self
+    kept = []
+    controller.("text/html").respond_to do |reply|
+      kept << equal?(outer)
+      reply.html { kept << equal?(outer) }
+    end
+    controller.("text/html").respond_to do |reply|
+      reply.html { |variant| kept << equal?(outer); variant.none { true } }
+    end
+    check.holds("respond_to runs its blocks with the caller's self") { kept == [true, true, true] }
+    { head: { result: true, status: 204, double_render: }, options: { result: optioned, header: }, formats:, no_block:, unknown_format: missing, duplicate:,
+      kept_self: kept == [true, true, true] }
   end
   check.saw(**seen)
 end

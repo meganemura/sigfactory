@@ -124,6 +124,24 @@ class RedefinedTest < Minitest::Test
   end
   # Each case leaves the def at line 2 to a later definition Ruby keeps.
   REPLACED = {
+    "prepend named in a list" => "class Box\n  def x = 1\nend\n%i[prepend].each { Box.send(_1, M) }\n",
+    "prepend on a receiver the text does not name" => "class Box\n  def x = 1\nend\nmodule M\n  define_method(:y) { 2 }\nend\npick.prepend(M)\n",
+    "prepend through an alias" => "class Box\n  def x = 1\nend\nclass Module\n  alias pp prepend\nend\nBox.pp(M)\n",
+    "prepend through alias_method" => "class Box\n  def x = 1\nend\nclass Module\n  alias_method :pp, :prepend\nend\nBox.pp(M)\n",
+    "prepend_features on the module" => "class Box\n  def x = 1\nend\nmodule M\n  def x = 2\nend\nM.prepend_features(Box)\n",
+    "prepend_features in the module" => "class Box\n  def x = 1\nend\nmodule M\n  def x = 2\n  prepend_features(Box)\nend\n",
+    "prepend bound to a class" => "class Box\n  def x = 1\nend\nModule.instance_method(:prepend).bind_call(Box, M)\n",
+    "prepend as a method object" => "class Box\n  def x = 1\nend\nBox.method(:prepend).call(M)\n",
+    "prepend of a module the texts define" => "class Box\n  def x = 1\n  prepend M\nend\nmodule M\n  def x = 2\nend\n",
+    "prepend on the constant" => "class Box\n  def x = 1\nend\nmodule M\n  def x = 2\nend\nBox.prepend(M)\n",
+    "prepend of a module the texts do not define" => "class Box\n  def x = 1\n  prepend Other\nend\n",
+    "prepend of a module that includes another" => "class Box\n  def x = 1\n  prepend M\nend\nmodule M\n  include N\nend\n",
+    "prepend of a module something else mixes into" => "class Box\n  def x = 1\n  prepend M\nend\nmodule M\nend\nM.include(N)\n",
+    "prepend in a singleton class" => "class Box\n  def self.x = 1\n  class << self\n    prepend M\n  end\nend\nmodule M\n  def x = 2\nend\n",
+    "prepend of a new module" => "class Box\n  def x = 1\nend\nBox.prepend(Module.new { define_method(:x) { 2 } })\n",
+    "prepend on a receiver the text does not settle" => "class Box\n  def self.x = 1\nend\nobj.prepend(M)\n",
+    "prepend on self in a block" => "class Box\n  def x = 1\nend\nmodule M\n  define_method(:x) { 2 }\nend\nhook { prepend M }\n",
+    "prepend in a hook" => "class Box\n  def x = 1\nend\nmodule M\n  define_method(:x) { 2 }\n  included { |base| base.prepend(M) }\nend\n",
     "define_method on a constant a text assigns" => "class Box\n  def x = 1\nend\nTarget = flag ? Box : Crate\nTarget.define_method(:x) { 2 }\n",
     "class_eval block on a constant a text assigns" => "class Box\n  def x = 1\nend\nTarget = pick\nTarget.class_eval { define_method(:x) { 2 } }\n",
     "singleton_class.define_method" => "class Box\n  def self.x = 1\nend\nBox.singleton_class.define_method(:x) { 2 }\n",
@@ -177,6 +195,9 @@ class RedefinedTest < Minitest::Test
   # The same macros leave other names, the other side, and defs after
   # them alone.
   KEPT = {
+    "prepend of a module without the name" => "class Box\n  def x = 1\n  prepend M\nend\nmodule M\n  def y = 2\nend\n",
+    "extend on a self the text does not settle" => "class Box\n  def x = 1\n  prepend M\nend\nmodule M\n  def y = 2\nend\nhook { extend Other }\n",
+    "prepend in a class body in a block" => "hook do\n  class Box\n    def x = 1\n    prepend M\n  end\nend\nmodule M\n  def y = 2\nend\n",
     "define_method of a method object of another method" => "module Box\n  def self.x = 1\n  def x = 2\n  define_method(:esc, Kernel.instance_method(:format))\n  esc :x\nend\n",
     "module_function in another body" => "module Box\n  def self.x = 1\n  module_function\n  class Inner\n    def x = 2\n  end\nend\n",
     "delegate of another name" => "class Box\n  def x = 1\n  delegate :y, to: :other\nend\n",
@@ -192,7 +213,12 @@ class RedefinedTest < Minitest::Test
     "computed send with no argument" => "class Box\n  def x = 1\n  def relay(name) = other.__send__(name)\nend\n",
     "computed send of other names" => "class Box\n  def x = 1\n  def relay(name) = other.public_send(name, :y, 1, nil)\nend\n",
     # A local that only holds literal names sends one of them.
-    "send of a literal local" => "class Box\n  def x = 1\n  def pick(key, exact)\n    finder = exact ? :[] : :assoc\n    @row.public_send(finder, key)\n  end\nend\n"
+    "send of a literal local" => "class Box\n  def x = 1\n  def pick(key, exact)\n    finder = exact ? :[] : :assoc\n    @row.public_send(finder, key)\n  end\nend\n",
+    "require of a literal path" => "class Box\n  def x = 1\nend\nrequire \"json\"\n",
+    "result with no template" => "class Box\n  def x = 1\nend\nreport.result\n",
+    "load of a gem executable" => "class Box\n  def x = 1\nend\nload Gem.bin_path(\"rake\", \"rake\")\n",
+    "load of data" => "class Box\n  def x = 1\nend\nMarshal.load(data)\n",
+    "run of an example beside a template escape" => "class Box\n  def x = 1\nend\nERB::Util.html_escape(text)\naround { |example| example.run }\n"
   }.freeze
 
   # A receiver the text does not name may hold any class: a hook's
@@ -227,12 +253,95 @@ class RedefinedTest < Minitest::Test
     "method object held in a local" => "class Box\n  def x = 1\nend\nm = Box.method(:define_method)\nm.call(:x) { 2 }\n",
     "instance method bound later" => "class Box\n  def x = 1\nend\nModule.instance_method(:define_method).bind(Box).call(:x) { 2 }\n",
     "computed send passed a definer name" => "class Box\n  def x = 1\nend\ndef pt(m) = Box.send(m, :define_method).call(:x) { 2 }\n",
-    "eval at the top" => "class Box\n  def x = 1\nend\neval(\"class Box; def x = 2; end\")\n"
+    "eval at the top" => "class Box\n  def x = 1\nend\neval(\"class Box; def x = 2; end\")\n",
+    "singleton def on an object" => "class Box\n  def x = 1\n  def self.make\n    obj = new\n    def obj.x = 2\n    obj\n  end\nend\n",
+    "class << an object" => "class Box\n  def x = 1\n  def self.make\n    obj = new\n    class << obj\n      def x = 2\n    end\n    obj\n  end\nend\n",
+    "class << self in an instance method" => "class Box\n  def x = 1\n  def tweak\n    class << self\n      def x = 2\n    end\n  end\nend\n",
+    "define_singleton_method on self" => "class Box\n  def x = 1\n  def tweak = define_singleton_method(:x) { 2 }\nend\n",
+    "extend of self" => "class Box\n  def x = 1\n  def tweak = extend(Other)\nend\n",
+    "extend on an object" => "class Box\n  def x = 1\nend\ndef tweak(obj) = obj.extend(Other)\n",
+    "instance_eval of a string on an object" => "class Box\n  def x = 1\nend\ndef tweak(obj) = obj.instance_eval(\"def x = 2\")\n",
+    "singleton_class.define_method in an instance method" => "class Box\n  def x = 1\n  def tweak = singleton_class.define_method(:x) { 2 }\nend\n",
+    "singleton_class class_eval of a string" => "class Box\n  def self.x = 1\nend\nBox.singleton_class.class_eval(\"def x = 2\")\n",
+    "singleton_class class_eval alias_method" => "class Box\n  def self.x = 1\nend\nBox.singleton_class.class_eval { alias_method :x, :to_s }\n",
+    "singleton_class class_eval undef_method" => "class Box\n  def self.x = 1\nend\nBox.singleton_class.class_eval { undef_method :x }\n",
+    "prepend of a new module in a local" => "class Box\n  def x = 1\nend\nhook do\n  fns = Module.new do\n    def x = 2\n  end\n  on_load { prepend fns }\nend\n",
+    "prepend of a new module a call can reach" => "class Box\n  def x = 1\nend\nhook do\n  fns = Module.new do\n    def y = 2\n  end\n  fns.define_method(:x) { 3 }\n  on_load { prepend fns }\nend\n",
+    "prepend of a new module written twice" => "class Box\n  def x = 1\nend\nfns = Module.new { def y = 2 }\nfns = Module.new { def x = 2 }\non_load { prepend fns }\n",
+    "prepend of a new module with a definer" => "class Box\n  def x = 1\nend\nfns = Module.new do\n  def y = 2\n  alias_method :x, :y\nend\non_load { prepend fns }\n",
+    "prepend of a new module whose def defines" => "class Box\n  def x = 1\nend\nfns = Module.new do\n  def y\n    def x = 2\n  end\nend\non_load { prepend fns }\n",
+    "eval of an instruction sequence" => "class Box\n  def x = 1\nend\nRubyVM::InstructionSequence.compile(code).eval\n",
+    "result of a template" => "class Box\n  def x = 1\nend\nERB.new(code).result\n",
+    "to_proc of a definer" => "class Box\n  def x = 1\nend\n:define_method.to_proc.call(Box, :x) { 2 }\n",
+    "block argument of a template runner" => "class Box\n  def x = 1\nend\n[ERB.new(code)].each(&:result)\n",
+    "method object of a definer bound elsewhere" => "class Box\n  def x = 1\nend\nOther.method(:define_method).unbind.bind_call(Box, :x) { 2 }\n",
+    "refinement of the class" => "class Box\n  def x = 1\nend\nmodule Tweak\n  refine(Box) { def x = 2 }\nend\n",
+    "load of a gem executable where Gem gets another bin_path" => "class Box\n  def x = 1\nend\ndef Gem.bin_path(*) = path\nload Gem.bin_path(\"rake\", \"rake\")\n",
+    "load of a gem executable where the constant Gem is set" => "class Box\n  def x = 1\nend\nObject.const_set(:Gem, Finder)\nload Gem.bin_path(\"rake\", \"rake\")\n",
+    "load of a computed path" => "class Box\n  def x = 1\nend\nload File.join(dir, name)\n",
+    "load of a gem executable a local names" => "class Box\n  def x = 1\nend\nload Gem.bin_path(name, \"rake\")\n",
+    "load of a gem executable path changed" => "class Box\n  def x = 1\nend\nload Gem.bin_path(\"rake\", \"rake\").sub(\"rake\", other)\n",
+    "load of bin_path of another receiver" => "class Box\n  def x = 1\nend\nload Finder.bin_path(\"rake\", \"rake\")\n",
+    "send of load of a computed path" => "class Box\n  def x = 1\nend\nKernel.send(:load, path)\n",
+    "def_method of a template" => "class Box\n  def x = 1\nend\nERB.new(code).def_method(Box, :x)\n",
+    "send of eval of an instruction sequence" => "class Box\n  def x = 1\nend\nRubyVM::InstructionSequence.compile(code).send(:eval)\n",
+    "alias of load" => "class Box\n  def x = 1\nend\nmodule Kernel\n  alias_method :ld, :load\nend\nld(path)\n",
+    "alias of a template result" => "class Box\n  def x = 1\nend\nclass ERB\n  alias_method :go, :result\nend\nERB.new(code).go\n",
+    "method object of load" => "class Box\n  def x = 1\nend\nmethod(:load).call(path)\n",
+    "load in a string a class_eval runs" => "class Box\n  def x = 1\nend\nCrate.class_eval(\"load(path)\")\n",
+    "result of a template in a local" => "class Box\n  def x = 1\nend\ndef go(code)\n  t = ERB.new(code)\n  t.result(binding)\nend\n",
+    "result of a template held in an instance variable" => "class Box\n  def x = 1\nend\n@t = ERB.new(code)\ndef go = @t.result\n",
+    "result of a template a local hands on" => "class Box\n  def x = 1\nend\nt = ERB.new(code)\nkeep(t)\ndef go(other) = other.result\n",
+    "result of a template copied" => "class Box\n  def x = 1\nend\nt = ERB.new(code).dup\nt.result\n",
+    "result where a template class is a value" => "class Box\n  def x = 1\nend\nk = Erubi::Engine\nrender_with(k).run\n",
+    "result where a string names a template class" => "class Box\n  def x = 1\nend\nObject.const_get(\"ERB\").new(code)\nview.result\n"
   }.freeze
 
   def test_a_receiver_the_text_does_not_name_may_hold_any_class
     ANY_OWNER.each do |label, text|
       assert_includes places(text).keys, [PATH, 2], label
+    end
+  end
+
+  # A Bundler binstub loads `bin/bundle` beside it, through a local, and
+  # its gem's executable: both are settled where nothing in the binstub
+  # may set the local another way and `bin/bundle` is one of the texts.
+  BINSTUB = <<~RUBY
+    #!/usr/bin/env ruby
+    ENV["BUNDLE_GEMFILE"] ||= File.expand_path("../Gemfile", __dir__)
+    bundle_binstub = File.expand_path("bundle", __dir__)
+    if File.file?(bundle_binstub)
+      if File.read(bundle_binstub, 300) =~ /This file was generated by Bundler/
+        load(bundle_binstub)
+      else
+        abort("Your `bin/bundle` was not generated by Bundler.")
+      end
+    end
+    require "rubygems"
+    require "bundler/setup"
+    load Gem.bin_path("rake", "rake")
+  RUBY
+
+  def test_a_binstub_loads_only_its_bundle_and_its_gem
+    box = "class Box\n  def x = 1\nend\n"
+    bundle = "#!/usr/bin/env ruby\nrequire \"rubygems\"\n"
+    texts = { PATH => box, "bin/rake" => BINSTUB, "bin/bundle" => bundle }
+    assert_empty Sigfactory::Redefined.places(texts)
+    refused = {
+      "no bundle among the texts" => [BINSTUB, false],
+      "the local written twice" => [BINSTUB.sub("if File.file?", "bundle_binstub = other\nif File.file?"), true],
+      "a path of another directory" => [BINSTUB.sub("__dir__)\nif", "dir)\nif"), true],
+      "a call outside the binstub's own" => [BINSTUB.sub("require \"rubygems\"", "tweak(bundle_binstub)"), true],
+      "a block" => [BINSTUB.sub("require \"rubygems\"", "[1].each { }"), true],
+      "binding" => [BINSTUB.sub("require \"rubygems\"", "binding.local_variable_set(:bundle_binstub, path)"), true],
+      "a def" => [BINSTUB.sub("require \"rubygems\"", "def file? = 1"), true],
+      "an alias of a runner as a call of the binstub's" => [BINSTUB, true, "class File\n  class << self\n    alias read eval\n  end\nend\n"]
+    }
+    refused.each do |label, (text, bundled, extra)|
+      texts = { PATH => box, "bin/rake" => text }
+      texts["bin/bundle"] = bundle if bundled
+      texts["lib/patch.rb"] = extra if extra
+      assert_includes Sigfactory::Redefined.places(texts).keys, [PATH, 2], label
     end
   end
 
@@ -339,6 +448,63 @@ class RedefinedTest < Minitest::Test
   def test_another_name_or_owner_keeps_the_def
     KEPT.each do |label, text|
       assert_empty places(text), label
+    end
+  end
+
+  # A module made from plain defs in a local puts only their names ahead,
+  # wherever a block prepends it.
+  def test_a_new_module_in_a_local_puts_only_its_defs_ahead
+    refute_includes places("class Box\n  def x = 1\nend\nhook do\n  fns = Module.new do\n    private\n    def y = super\n  end\n  on_load { prepend fns }\nend\n").keys, [PATH, 2]
+  end
+
+  # A prepend on self under a header written as a path reaches the class
+  # the header opens, and a new module made in place only its own defs.
+  def test_a_prepend_on_self_under_a_path_header_reaches_that_class
+    refute_includes places("class Box\n  def x = 1\nend\nclass Lib::Crate\n  prepend Helpers\nend\n").keys, [PATH, 2]
+    refute_includes places("class Box\n  def x = 1\nend\nCrate.prepend(Module.new { def y = 2 })\n").keys, [PATH, 2]
+    assert_includes places("class Box\n  def x = 1\nend\nobj.prepend(Module.new { def x = 2 })\n").keys, [PATH, 2]
+  end
+
+  # A run on a receiver that cannot hold a template the texts made runs
+  # no template, beside one that does.
+  def test_only_a_receiver_that_holds_a_template_runs_one
+    labels = Sigfactory::Redefined.definitions({ PATH => "ERB.new(code).result\naround { |example| example.run }\n" }).map(&:label)
+    assert_equal ["result of a template"], labels.grep(/template/)
+  end
+
+  # Behind SIGFACTORY_STRING_MACROS, a class_eval of a string a class
+  # method interpolates with its parameter defines what each literal
+  # argument of its calls makes of the string, and nothing else.
+  MACRO = "class Base\n  def self.has_note(name)\n    class_eval <<-CODE, __FILE__, __LINE__ + 1\n      def \#{name} = notes[:\#{name}]\n      def \#{name}? = !\#{name}.nil?\n    CODE\n  end\nend\n"
+
+  def macro_places(text)
+    ENV["SIGFACTORY_STRING_MACROS"] = "1"
+    Sigfactory::Redefined.places({ PATH => text })
+  ensure
+    ENV.delete("SIGFACTORY_STRING_MACROS")
+  end
+
+  def test_a_string_macro_defines_the_names_its_literal_arguments_make
+    text = "class Box < Base\n  def x = 1\n  def body? = false\n  has_note :body\nend\n#{MACRO}"
+    refute_includes macro_places(text).keys, [PATH, 2]
+    assert_includes macro_places(text).keys, [PATH, 3]
+    assert_includes places(text).keys, [PATH, 2]
+  end
+
+  def test_a_string_macro_the_texts_may_reach_otherwise_defines_any_name
+    box = "class Box < Base\n  def x = 1\n  has_note :body\nend\n"
+    {
+      "a computed argument" => "#{box}class Crate < Base\n  has_note field\nend\n#{MACRO}",
+      "a send of its name" => "#{box}Crate.send(:has_note, :title)\n#{MACRO}",
+      "a send of a computed name with one argument" => "#{box}Crate.public_send(op, value)\n#{MACRO}",
+      "a method object of a computed name" => "#{box}Crate.method(op)\n#{MACRO}",
+      "a splat" => "#{box}class Crate < Base\n  has_note(*fields)\nend\n#{MACRO}",
+      "another def of the name" => "#{box}class Other\n  def self.has_note(name) = nil\nend\n#{MACRO}",
+      "another interpolation" => "#{box}class Base\n  def self.has_note(name)\n    class_eval \"def \#{name}\#{suffix} = 1\"\n  end\nend\n",
+      "a condition around it" => "#{box}class Base\n  def self.has_note(name)\n    class_eval \"def \#{name} = 1\" if ready\n  end\nend\n",
+      "a parameter written again" => "#{box}class Base\n  def self.has_note(name)\n    name = name.to_s.upcase\n    class_eval \"def \#{name} = 1\"\n  end\nend\n"
+    }.each do |label, text|
+      assert_includes macro_places(text).keys, [PATH, 2], label
     end
   end
 end

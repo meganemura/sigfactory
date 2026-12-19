@@ -52,7 +52,15 @@ module Contracts
     # each format it saw registered.
     observed_by "controller_responses_conformance"
     assumes "standard Rails controller and MIME dispatch", "archived MIME registrations are active",
-      "no dynamic overrides of head, redirect_to or respond_to", "only normal return values"
+      "no dynamic overrides of head, redirect_to or respond_to", "only normal return values",
+      "no dynamic overrides of the collector's format methods, so a format block is kept and run with call"
+
+    # respond_to runs the block it is given, and the format block it
+    # picks, with call, so a write of an instance variable in them lands
+    # on the controller. The gem reads them so where these bodies stand.
+    keeps_self "ActionController::MimeResponds#respond_to",
+      by: %w[ActionController::MimeResponds#respond_to ActionController::MimeResponds::Collector#custom
+             ActionController::MimeResponds::Collector#response AbstractController::Collector.generate_method_for_mime]
 
     STATUSES = %w[ok created accepted no_content not_modified].freeze
     # What the conformance must see for the signatures of head and
@@ -64,7 +72,7 @@ module Contracts
     OPTIONS = { result: true, header: "/records" }.freeze
 
     def self.write(page)
-      seen = page.observed(head: HEAD, options: OPTIONS, no_block: nil, unknown_format: true, duplicate: true)
+      seen = page.observed(head: HEAD, options: OPTIONS, no_block: nil, unknown_format: true, duplicate: true, kept_self: true)
       # The wrappers are read from the controllers that the parameter
       # contract declared; with none, there is nothing to write.
       parameters = page.wrote("strong_parameters")
