@@ -179,7 +179,7 @@ module Sigfactory
       walks = 0
       loop do
         walks += 1
-        found = runners(trees, templates)
+        found = runners(trees, templates, aliases:, procs:)
         pairs = [] #: Array[[Array[String | Regexp]?, Array[String | Regexp]? | Symbol]]
         prepends = []
         trees.each { |path, tree| Walk.new(path, tables, found, hierarchy, nil, aliases, pairs, prepends, assigned, code).visit(tree, Scope.new(nesting: [], singleton: false, settled: true, bound: {}, instance: false, own: nil, space: "object")) }
@@ -346,14 +346,25 @@ module Sigfactory
     # run one that no text is, as a script; each by a send of its literal
     # name too. A require loads a library file once: one of the texts is
     # read where it is, and another is code outside the texts, which no
-    # rule here reads.
+    # rule here reads. A load of a gem's executable by literal names
+    # (`load Gem.bin_path("rake", "rake")`, as a Bundler binstub writes) is
+    # the same: it runs a file of a gem, which is code outside the texts as
+    # the gem's library files are, and never one of the app's own files.
+    # A load of a script beside the file, by the local a Bundler binstub
+    # writes it to, is settled too where the file is such a script
+    # (Redefined.script_load?).
     # templates is what Redefined.templates gives: nil where any receiver
-    # may hold a template.
+    # may hold a template. aliases and procs are what the walk found of the
+    # runners' aliases and method objects; with no aliases, no load by a
+    # local is settled.
     # @rbs trees: Array[[String, Prism::Node]]
     # @rbs templates: Hash[String, Array[Symbol]]?
-    #: (Array[[String, Prism::Node]], Hash[String, Array[Symbol]]?) -> Array[Definition]
-    def self.runners(trees, templates)
+    # @rbs aliases: Hash[Symbol | Regexp, Symbol]?
+    # @rbs procs: bool
+    #: (Array[[String, Prism::Node]], Hash[String, Array[Symbol]]?, ?aliases: Hash[Symbol | Regexp, Symbol]?, ?procs: bool) -> Array[Definition]
+    def self.runners(trees, templates, aliases: nil, procs: true)
       found = [] #: Array[Definition]
+      paths = trees.map { |path, _| File.expand_path(path, "/") }
       trees.each do |path, tree|
         nodes = [tree] #: Array[Prism::Node]
         nodes.each do |node|
@@ -372,7 +383,11 @@ module Sigfactory
           label = case name
                   when :eval then "eval of an instruction sequence" if arguments.empty? && node.receiver
                   when :result, :run, :result_with_hash, :def_method, :def_class, :def_module then "#{name} of a template" if template?(node.receiver, templates, path)
-                  when :load then "load of a computed path" if kernel?(node.receiver) && computed?(arguments.first)
+                  when :load
+                    if kernel?(node.receiver) && computed?(arguments.first) &&
+                       !(aliases && !procs && script_load?(arguments.first, tree, path, paths, aliases))
+                      "load of a computed path"
+                    end
                   end
           next unless label
 
@@ -490,10 +505,90 @@ module Sigfactory
         (receiver.is_a?(Prism::ConstantReadNode) || receiver.is_a?(Prism::ConstantPathNode)) && receiver.slice.delete_prefix("::") == "Kernel"
     end
 
+    # The calls a Bundler binstub makes, each of which takes no block and
+    # hands no callee the binstub's binding or text to run.
+    SCRIPT_CALLS = %i[expand_path __dir__ file? exist? read =~ match? include? start_with? load require abort bin_path].freeze #: Array[Symbol]
+
+    # Whether argument is a local that loads a script beside path, as a
+    # Bundler binstub loads `bin/bundle`:
+    # `bundle_binstub = File.expand_path("bundle", __dir__)` is the one
+    # write of the local in the text, the file it names is one of the
+    # texts, read where it is, and nothing in the text may set the local
+    # another way. That holds where every call the text makes is one of
+    # SCRIPT_CALLS and no alias the walk found makes it a runner, and the
+    # text has no block, lambda, def, or other node that runs code but an
+    # `ENV[...] ||=` (Walk::RUNNERS); a method object of a runner anywhere
+    # (procs) leaves it open, as the caller decides.
+    # @rbs argument: Prism::Node?
+    # @rbs tree: Prism::Node
+    # @rbs path: String
+    # @rbs paths: Array[String]
+    # @rbs aliases: Hash[Symbol | Regexp, Symbol]
+    #: (Prism::Node?, Prism::Node, String, Array[String], Hash[Symbol | Regexp, Symbol]) -> bool
+    def self.script_load?(argument, tree, path, paths, aliases)
+      return false unless argument.is_a?(Prism::LocalVariableReadNode) && argument.depth.zero?
+
+      writes = [] #: Array[Prism::LocalVariableWriteNode]
+      nodes = [tree] #: Array[Prism::Node]
+      nodes.each do |node|
+        nodes.concat(node.compact_child_nodes)
+        case node
+        when Prism::CallNode
+          return false unless node.block.nil? && SCRIPT_CALLS.include?(node.name) && lookup(aliases, node.name).nil?
+        when Prism::IndexOrWriteNode
+          receiver = node.receiver
+          return false unless receiver.is_a?(Prism::ConstantReadNode) && receiver.name == :ENV
+        when Prism::DefNode, Prism::BlockNode, Prism::LambdaNode, Prism::BlockArgumentNode
+          return false
+        when Prism::LocalVariableWriteNode
+          writes << node if node.name == argument.name
+        when Prism::LocalVariableTargetNode, Prism::LocalVariableOperatorWriteNode, Prism::LocalVariableOrWriteNode, Prism::LocalVariableAndWriteNode
+          return false if node.name == argument.name
+        else
+          return false if Walk::RUNNERS.any? { node.is_a?(_1) }
+        end
+      end
+      return false unless writes.one?
+
+      name = beside(writes.first.value) or return false
+      paths.include?(File.expand_path(name, File.dirname(File.expand_path(path, "/"))))
+    end
+
+    # The name in `File.expand_path("name", __dir__)`, else nil.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> String?
+    def self.beside(node)
+      return unless node.is_a?(Prism::CallNode) && node.name == :expand_path && node.block.nil?
+
+      receiver = node.receiver
+      arguments = node.arguments&.arguments || []
+      return unless receiver.is_a?(Prism::ConstantReadNode) && receiver.name == :File && arguments.size == 2
+
+      name, dir = arguments
+      return unless name.is_a?(Prism::StringNode) && dir.is_a?(Prism::CallNode) && dir.name == :__dir__ && dir.receiver.nil? && dir.arguments.nil?
+
+      name.unescaped
+    end
+
     # Whether a path argument is one the text does not settle.
     # @rbs node: Prism::Node?
     #: (Prism::Node?) -> bool
-    def self.computed?(node) = !node.nil? && !node.is_a?(Prism::StringNode)
+    def self.computed?(node) = !node.nil? && !node.is_a?(Prism::StringNode) && !gem_bin?(node)
+
+    # Whether a path argument is `Gem.bin_path` (or `::Gem.bin_path`) of a
+    # literal gem name and a literal executable name, with nothing else.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> bool
+    def self.gem_bin?(node)
+      return false unless node.is_a?(Prism::CallNode) && node.name == :bin_path && node.block.nil?
+
+      receiver = node.receiver
+      return false unless (receiver.is_a?(Prism::ConstantReadNode) || receiver.is_a?(Prism::ConstantPathNode)) &&
+                          receiver.slice.delete_prefix("::") == "Gem"
+
+      arguments = node.arguments&.arguments || []
+      arguments.size == 2 && arguments.all? { _1.is_a?(Prism::StringNode) }
+    end
 
     # The name a literal symbol or string gives, else nil: a send of a
     # computed name is any call already, and bytes that are no valid text
