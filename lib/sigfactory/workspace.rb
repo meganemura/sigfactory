@@ -19,6 +19,7 @@ require_relative "ledger"
 require_relative "inputs"
 require_relative "outline"
 require_relative "reassigned"
+require_relative "next_values"
 require_relative "parameters"
 require_relative "plain"
 require_relative "plain_shadows"
@@ -32,6 +33,8 @@ require_relative "core_ivar"
 require_relative "results"
 require_relative "signatures"
 require_relative "view_variables"
+require_relative "writer_calls"
+require_relative "mattr_writers"
 
 module Sigfactory
   # The files sigfactory owns in an app: .sigfactory/facts.json,
@@ -1098,7 +1101,15 @@ module Sigfactory
     # @rbs calls: Hash[String, Array[String]?]?
     #: (Facts, Declarations, ?Array[Outline::Namespace], ?Results::Decisions, ?written: Hash[String, String], ?calls: Hash[String, Array[String]?]?) -> Array[String]
     def write_signatures(facts, declared, outlines = [], decisions = Results::NONE, written: {}, calls: nil)
-      wanted = Signatures.of(facts, declared, outlines, @contracts, decisions, written:, calls:, hypotheses: @hypotheses).transform_keys { File.join(SIGNATURES, _1) }
+      write_wanted(Signatures.of(facts, declared, outlines, @contracts, decisions, written:, calls:, hypotheses: @hypotheses))
+    end
+
+    # Writes the generated signature files that changed, removes ones no
+    # longer wanted, and returns every path touched.
+    # @rbs files: Hash[String, String]
+    #: (Hash[String, String]) -> Array[String]
+    def write_wanted(files)
+      wanted = files.transform_keys { File.join(SIGNATURES, _1) }
       touched = [] #: Array[String]
       wanted.each do |path, text|
         full = File.join(@root, path)
@@ -1503,6 +1514,17 @@ module Sigfactory
       reads = checked.flat_map { |path| Outline.variable_reads(File.read(File.join(@root, path), encoding: "UTF-8")).map { |line, written, read| [path, line, written, read] } } #: Array[[String, Integer, String, String]]
       texts = checked.to_h { |path| [path, File.read(File.join(@root, path), encoding: "UTF-8")] }
       hierarchy = receivers(texts.values, facts)
+      # The checkers solve a block's type from the value its body ends with
+      # and read no `next` (NextValues): a def that holds a block that ends
+      # early with a value stays untyped, and so does a value written or
+      # passed in it.
+      early = {} #: Hash[[String, Integer], String]
+      early_lines = Set.new #: Set[[String, Integer]]
+      texts.each do |path, text|
+        found = NextValues.scan(text)
+        found.defs.each { |line, why| early[[path, line]] = why }
+        found.lines.each { early_lines << [path, _1] }
+      end
       shadows = ClosedWorld.shadowed_calls(texts, hierarchy) if plain?
       # A def whose name the texts define again on its owner is not
       # evidence of what a call returns: Ruby keeps the last definition.
@@ -1541,7 +1563,8 @@ module Sigfactory
       # its methods stay untyped rather than lose a nil.
       typed = checked - project.without_nil(checked)
       loop do
-        changed = write_signatures(facts, declared, outlines, decisions, written: writes, calls:)
+        files = rounds.zero? ? writer.files : writer.files_for(decisions, hypotheses: @hypotheses)
+        changed = write_wanted(files)
         touched |= changed
         project.reread_signatures(changed)
         literal_exits = Set.new #: Set[String]
@@ -1559,9 +1582,10 @@ module Sigfactory
         end
         unfollowed, unfollowed_lines = unfollowed_locals(project, reassigned, typed, literal_exits)
         unfollowed_lines.merge(collections.lines)
+        unfollowed_lines.merge(early_lines)
         observed = project.calls(typed)
         results = shaped(results, shapes, observed) unless shapes.empty?
-        reasons = redefined.dup
+        reasons = early.merge(redefined)
         unless lets.empty?
           rows, refused = let_results(project, lets)
           results += rows
@@ -1575,6 +1599,7 @@ module Sigfactory
           results = results.map { reasons.key?([_1.path, _1.line]) ? _1.with(body: "untyped", input: nil) : _1 }
         end
         assignments = Replaced.applied(project.assignments(typed), replaced).map { unfollowed_lines.include?([_1.path, _1.line]) ? _1.with(type: "untyped") : _1 }
+        counted = [] #: Array[[String, String]]
         reached = observed.map do |call|
           # An if keeps the block one value; `next call` made the checkers
           # read a break of the block type unsolved.
@@ -1585,6 +1610,12 @@ module Sigfactory
           end
         end
         reached = reached.map { collections.arguments(_1) }
+        # Research: a call of Ruby's own writer stores its argument, and
+        # the checker reports no `@name =` for it (SIGFACTORY_WRITER_READS=1).
+        if ENV["SIGFACTORY_WRITER_READS"] == "1"
+          stored, counted = WriterCalls.decide(texts, reached, attributes)
+          assignments += stored.map { unfollowed_lines.include?([_1.path, _1.line]) ? _1.with(type: "untyped") : _1 }
+        end
         seen = [results, reached, assignments]
         unchecked = Parameters.words(project.failed.keys.select { checked.include?(_1) }.to_h { [_1, File.read(File.join(@root, _1), encoding: "UTF-8")] })
         rounds += 1
@@ -1592,8 +1623,8 @@ module Sigfactory
         concerns.each { |row| written << [row.owner, row.name] }
         known = written.select { |owner, name| !owner.empty? && writer.declares_variable?(owner.delete_prefix("::"), name) }
         variables = Results.variables(assignments, declared: known, modules: modules, settled: settled, related: related, attributes: attributes, reads: reads, before: decisions.variables, unchecked: unchecked,
-                                      ancestors: ancestors, hosted: (hierarchy if ENV["SIGFACTORY_MODULE_VARIABLES"] == "1"), mixins: hierarchy)
-        variables = Results.with_concerns(variables, assignments, concerns, hierarchy, known, attributes:, unchecked:, ancestors:, reads:, before: decisions.variables)
+                                      ancestors: ancestors, hosted: (hierarchy if ENV["SIGFACTORY_MODULE_VARIABLES"] == "1"), mixins: hierarchy, counted: counted)
+        variables = Results.with_concerns(variables, assignments, concerns, hierarchy, known, attributes:, unchecked:, ancestors:, reads:, before: decisions.variables, counted: counted)
         # A view's variable takes its controllers' types, so the writes the
         # checker does not see withhold the controllers' rows first.
         variables = Workspace.set_writes(variables, sets, related)
@@ -1604,7 +1635,8 @@ module Sigfactory
         found = Results::Decisions.new(
           methods: Results.decide(methods, results, in_blocks: in_blocks, unfollowed: unfollowed, readers: readers, variables: variables, forwards: forwards, unforwarded: unforwarded,
                                    class_forwards: class_forwards, class_unforwarded: class_unforwarded,
-                                   delegations: delegations, undelegated: undelegated, nil_answers: nil_methods, written: readers_written, aliases: aliases) +
+                                   delegations: delegations, undelegated: undelegated, nil_answers: nil_methods, written: readers_written, aliases: aliases,
+                                   mattr_writers: ENV["SIGFACTORY_MATTR_WRITER"] == "1" ? MattrWriters.decide(texts) : Set.new) +
                    CurrentAttributes.decide(current, reached, names, unchecked, read_only: hash_reads),
           variables: variables,
           parameters: Parameters.decide(takers, reached, names, unchecked: unchecked, arity: ENV["SIGFACTORY_SEND_ARITY"] == "1",
@@ -1642,7 +1674,7 @@ module Sigfactory
           # The types that still moved are not ones the checker accepted
           # the code at, so only the ones two rounds agree on stand.
           decisions = unsettled(decisions, found)
-          touched |= write_signatures(facts, declared, outlines, decisions, written: writes, calls:)
+          touched |= write_wanted(writer.files_for(decisions, hypotheses: @hypotheses))
           bounded = true
           break
         end
@@ -1693,7 +1725,67 @@ module Sigfactory
         defs.concat(held.defs.map { "#{path}:#{_1}" }.reject { literal_exits.include?(_1) })
         held.lines.each { lines << [path, _1] }
       end
+      # Research: a def whose every exit leaves the unsettled local unread
+      # keeps the type the checker gave those exits.
+      if ENV["SIGFACTORY_CLEAR_EXITS"] == "1"
+        defs = defs.reject { |place| clear_exit?(place, reassigned, kept, places) }
+      end
       [defs.uniq, lines]
+    end
+
+    # Whether every exit of the def at place leaves unread each local this
+    # cause would otherwise refuse the def for.
+    # @rbs place: String
+    # @rbs reassigned: Hash[String, Reassigned::Found]
+    # @rbs kept: Hash[String, Set[Reassigned::Check]]
+    # @rbs places: Hash[String, Set[[Integer, Integer]]]
+    #: (String, Hash[String, Reassigned::Found], Hash[String, Set[Reassigned::Check]], Hash[String, Set[[Integer, Integer]]]) -> bool
+    def clear_exit?(place, reassigned, kept, places)
+      path, line_text = place.split(":", 2)
+      return false unless path && line_text
+
+      line = line_text.to_i
+      text = File.read(File.join(@root, path), encoding: "UTF-8")
+      names = reassigned.fetch(path, Reassigned.scan(text)).checks.reject { kept.fetch(path, Set.new).include?(_1) }.select { _1.line == line }.map { _1.name.to_sym }
+      loose = places.fetch(path, Set.new)
+      unless loose.empty?
+        found = Reassigned.loose(text, loose)
+        if found.defs.include?(line)
+          names.concat(loose_names(text, line, loose))
+        end
+      end
+      Reassigned.clear_exits?(text, line, names.uniq)
+    end
+
+    # The loose locals a def at line writes, by the places the checker
+    # marked loose.
+    # @rbs text: String
+    # @rbs line: Integer
+    # @rbs places: Set[[Integer, Integer]]
+    #: (String, Integer, Set[[Integer, Integer]]) -> Array[Symbol]
+    def loose_names(text, line, places)
+      result = Prism.parse(text)
+      return [] unless result.success?
+
+      found = [] #: Array[Symbol]
+      queue = [result.value] #: Array[Prism::Node]
+      while (node = queue.pop)
+        queue.concat(node.compact_child_nodes)
+        next unless node.is_a?(Prism::DefNode) && node.location.start_line == line && node.body
+
+        inner = [node.body] #: Array[Prism::Node]
+        while (each = inner.pop)
+          next if Reassigned::SCOPES.any? { each.is_a?(_1) }
+
+          case each
+          when Prism::LocalVariableWriteNode, Prism::LocalVariableTargetNode, Prism::LocalVariableOperatorWriteNode,
+               Prism::LocalVariableOrWriteNode, Prism::LocalVariableAndWriteNode
+            found << each.name if places.include?([each.location.start_line, each.location.start_character_column])
+          end
+          inner.concat(each.compact_child_nodes)
+        end
+      end
+      found
     end
 
     # The variables of the view classes: what the controllers that render
@@ -1758,9 +1850,9 @@ module Sigfactory
 
     KEYED_SWITCHES = %w[
       SIGFACTORY_ATTRIBUTE_WRITER SIGFACTORY_CALL_SHAPES SIGFACTORY_CLASS_METHODS SIGFACTORY_CLOSED_WORLD SIGFACTORY_CORE_CHECKER SIGFACTORY_CORE_HYPOTHESES SIGFACTORY_CORE_ITERATOR_BLOCKS SIGFACTORY_CORE_IVAR SIGFACTORY_CURRENT_ATTRIBUTES SIGFACTORY_FOREIGN_IVARS
-      SIGFACTORY_HELPER_RENDERS SIGFACTORY_INDEX_WRITE_VALUE SIGFACTORY_LAST_STATEMENT SIGFACTORY_LEDGER SIGFACTORY_LITERAL_EXIT SIGFACTORY_MODULE_VARIABLES SIGFACTORY_NEW_SHAPE SIGFACTORY_OVERRIDES_ALIASES
-      SIGFACTORY_PERMITTED_PARAMS SIGFACTORY_RELATION_READS SIGFACTORY_RENDER_CALLERS SIGFACTORY_RESPOND_TO SIGFACTORY_RESPONSE_BLOCKS SIGFACTORY_RESULT_FLOW SIGFACTORY_SEND_ARITY SIGFACTORY_STATIC_HYPOTHESIS SIGFACTORY_TEST_SELF SIGFACTORY_WRITER_CALLS
-      SIGFACTORY_UNSAVED_BODIES SIGFACTORY_UNSAVED_TO_PARAM
+      SIGFACTORY_CLEAR_EXITS SIGFACTORY_HELPER_RENDERS SIGFACTORY_INDEX_WRITE_VALUE SIGFACTORY_INTERPOLATED_EVAL SIGFACTORY_LAST_STATEMENT SIGFACTORY_LEDGER SIGFACTORY_LITERAL_EXIT SIGFACTORY_MATTR_WRITER SIGFACTORY_MODULE_VARIABLES SIGFACTORY_NEW_SHAPE SIGFACTORY_OVERRIDES_ALIASES
+      SIGFACTORY_PERMITTED_PARAMS SIGFACTORY_RELATION_READS SIGFACTORY_RENDER_CALLERS SIGFACTORY_RESPOND_TO SIGFACTORY_RESPONSE_BLOCKS SIGFACTORY_RESULT_FLOW SIGFACTORY_SEND_ARITY SIGFACTORY_STATIC_HYPOTHESIS SIGFACTORY_STRING_MACROS SIGFACTORY_TEST_SELF SIGFACTORY_WRITER_CALLS
+      SIGFACTORY_UNSAVED_BODIES SIGFACTORY_UNSAVED_TO_PARAM SIGFACTORY_WRITER_READS
     ].freeze #: Array[String]
 
     # The switches whose value names a file the rounds read.

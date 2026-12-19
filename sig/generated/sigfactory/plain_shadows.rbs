@@ -4,6 +4,8 @@ module Sigfactory
   # A text-only skeleton cannot rule out a dynamic implementation between
   # a receiver and the ancestor whose signature the checker selected.
   class PlainShadows
+    @aliases: Hash[Symbol | Regexp, Symbol]
+
     @passed: Set[Integer]
 
     @ends: Hash[[ String, Integer ], Integer]
@@ -43,10 +45,24 @@ module Sigfactory
     # A text that names none of these defines nothing PlainShadows reads.
     MENTIONS: Regexp
 
+    # A text that names none of these makes no alias of a runner.
+    ALIASING: Regexp
+
     # @rbs texts: Hash[String, String]
     # @rbs hierarchy: Receivers::Hierarchy
     # : (Hash[String, String], Receivers::Hierarchy) -> void
     def initialize: (Hash[String, String], Receivers::Hierarchy) -> void
+
+    # The runner a called name is by the aliases, the name itself where it
+    # is no alias, and nil where it may be any runner, which reads as an
+    # eval that may define any name on any owner.
+    # @rbs name: Symbol
+    # : (Symbol) -> Symbol?
+    def runner: (Symbol) -> Symbol?
+
+    # The pattern of a text that names a runner or one of its aliases.
+    # : () -> Regexp
+    def aliased_mentions: () -> Regexp
 
     # The method a call reaches and its arguments, through send by a
     # literal name. A send by a name the text does not spell may reach

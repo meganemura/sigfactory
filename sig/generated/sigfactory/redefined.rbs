@@ -9,6 +9,8 @@ module Sigfactory
   # reads only what the texts write; it knows no load order, so another
   # file's definition always counts.
   module Redefined
+    self.@read: [ [ Integer, String? ], [ Array[Definition], Hash[Symbol | Regexp, Symbol] ] ]?
+
     # Calls that define the names their arguments give.
     DEFINERS: Array[Symbol]
 
@@ -59,6 +61,19 @@ module Sigfactory
     # : (Array[Prism::Node]) -> bool
     def self.code?: (Array[Prism::Node]) -> bool
 
+    # Research (SIGFACTORY_INTERPOLATED_EVAL=1): an interpolated string
+    # given to class_eval or module_eval is read as the defs it writes,
+    # when every interpolation in a def name is a literal identifier from
+    # the calls of the enclosing method. Off, that string still counts as
+    # any name on any owner.
+    # : () -> bool
+    def self.interpolated_eval?: () -> bool
+
+    # A method name the interpolation of a settled call may write: a
+    # letter or underscore, then letters, digits, or underscores. A `?`,
+    # `!`, or `=` stays in the template around the interpolation.
+    IDENTIFIER: Regexp
+
     # Whether a literal string, run as code, can reach no class but the
     # one it runs on: it parses, and names no constant, opens no class or
     # module, defines on no named object, calls nothing on a receiver, and
@@ -66,6 +81,25 @@ module Sigfactory
     # @rbs argument: Prism::Node
     # : (Prism::Node) -> bool
     def self.own_text?: (Prism::Node) -> bool
+
+    # The source of an interpolated string with each interpolation replaced
+    # by a placeholder identifier, and the interpolation nodes in order.
+    # @rbs node: Prism::InterpolatedStringNode
+    # : (Prism::InterpolatedStringNode) -> [String, Array[Prism::Node]]
+    def self.interpolated_template: (Prism::InterpolatedStringNode) -> [ String, Array[Prism::Node] ]
+
+    # The local a slot reads, when it is one local and nothing else.
+    # @rbs slot: Prism::Node
+    # : (Prism::Node) -> Symbol?
+    def self.slot_local: (Prism::Node) -> Symbol?
+
+    # For each method name, the identifier literals every checked call
+    # passes for each required parameter, or nil for that parameter when a
+    # call does not settle it. A computed send on a class may call the
+    # method with a name the texts do not give.
+    # @rbs trees: Array[Prism::Node]
+    # : (Array[Prism::Node]) -> Hash[String, Hash[Symbol, Array[String]?]]
+    def self.interpolated_calls: (Array[Prism::Node]) -> Hash[String, Hash[Symbol, Array[String]?]]
 
     # Marks in a nesting for any owner and for none.
     ANY: String
@@ -184,6 +218,24 @@ module Sigfactory
     # : (Hash[String, String]) -> Array[Definition]
     def self.definitions: (Hash[String, String]) -> Array[Definition]
 
+    # The names the texts make aliases of a runner, each with the runner it
+    # may be (WILD for any), as the walks of Redefined.definitions settled
+    # them: PlainShadows reads a call by its name through them.
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> Hash[Symbol | Regexp, Symbol]
+    def self.runner_aliases: (Hash[String, String]) -> Hash[Symbol | Regexp, Symbol]
+
+    # The definitions and the runners' aliases of texts, kept for the last
+    # texts read, since Redefined and PlainShadows read the same texts in
+    # one run.
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> [Array[Definition], Hash[Symbol | Regexp, Symbol]]
+    def self.read: (Hash[String, String]) -> [ Array[Definition], Hash[Symbol | Regexp, Symbol] ]
+
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> [Array[Definition], Hash[Symbol | Regexp, Symbol]]
+    def self.analyze: (Hash[String, String]) -> [ Array[Definition], Hash[Symbol | Regexp, Symbol] ]
+
     # The place of each def ("path", line) that another definition may
     # replace, with the reason. With static, only the definitions the text
     # settles count: one whose names or owners it leaves open (a computed
@@ -259,7 +311,8 @@ module Sigfactory
     # run one that no text is, as a script; each by a send of its literal
     # name too. A require loads a library file once: one of the texts is
     # read where it is, and another is code outside the texts, which no
-    # rule here reads. A load of a gem's executable by literal names
+    # rule here reads; that it is no file the program wrote is part of
+    # ClosedWorld::METHOD_PREMISE. A load of a gem's executable by literal names
     # (`load Gem.bin_path("rake", "rake")`, as a Bundler binstub writes) is
     # the same: it runs a file of a gem, which is code outside the texts as
     # the gem's library files are, and never one of the app's own files.
@@ -274,8 +327,15 @@ module Sigfactory
     # @rbs templates: Hash[String, Array[Symbol]]?
     # @rbs aliases: Hash[Symbol | Regexp, Symbol]?
     # @rbs procs: bool
-    # : (Array[[String, Prism::Node]], Hash[String, Array[Symbol]]?, ?aliases: Hash[Symbol | Regexp, Symbol]?, ?procs: bool) -> Array[Definition]
-    def self.runners: (Array[[ String, Prism::Node ]], Hash[String, Array[Symbol]]?, ?aliases: Hash[Symbol | Regexp, Symbol]?, ?procs: bool) -> Array[Definition]
+    # @rbs gem_bin: bool
+    # : (Array[[String, Prism::Node]], Hash[String, Array[Symbol]]?, ?aliases: Hash[Symbol | Regexp, Symbol]?, ?procs: bool, ?gem_bin: bool) -> Array[Definition]
+    def self.runners: (Array[[ String, Prism::Node ]], Hash[String, Array[Symbol]]?, ?aliases: Hash[Symbol | Regexp, Symbol]?, ?procs: bool, ?gem_bin: bool) -> Array[Definition]
+
+    # The name a node makes a proc of: a block argument of a literal
+    # symbol, or to_proc called on one.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Symbol?
+    def self.proc_symbol: (Prism::Node) -> Symbol?
 
     # Whether a receiver may hold a template: any receiver where templates
     # is nil, else a template made in place (`ERB.new(text)`) or a local
@@ -316,6 +376,39 @@ module Sigfactory
     # : (Array[[String, Prism::Node]]) -> Hash[String, Array[Symbol]]?
     def self.templates: (Array[[ String, Prism::Node ]]) -> Hash[String, Array[Symbol]]?
 
+    # For each method a def of the texts makes, the positional arguments
+    # of every call of its name, where the texts show every way to reach
+    # it: one def of the name, every call passes plain positional
+    # arguments, no text names the method as a value (a symbol or a string
+    # of its name, as a send, a method object, or an alias needs), no
+    # method object takes a name the text does not give, and no send of a
+    # name the text does not give passes a count of arguments the method
+    # takes (Ruby refuses any other count before the body runs). A method
+    # missing from the table may be reached some other way.
+    # @rbs trees: Array[[String, Prism::Node]]
+    # : (Array[[String, Prism::Node]]) -> Hash[Symbol, Array[Array[Prism::Node]]]
+    def self.macro_calls: (Array[[ String, Prism::Node ]]) -> Hash[Symbol, Array[Array[Prism::Node]]]
+
+    # The fewest and the most positional arguments a def takes, nil for no
+    # bound. A keyword parameter takes only a trailing hash, which the
+    # counts of a call already allow for (Redefined.counts).
+    # @rbs definition: Prism::DefNode
+    # : (Prism::DefNode) -> [Integer, Integer?]
+    def self.arity: (Prism::DefNode) -> [ Integer, Integer? ]
+
+    # The counts of positional arguments a call may pass, or nil where a
+    # splat, a keyword splat, or a block argument may pass any.
+    # @rbs arguments: Array[Prism::Node]
+    # @rbs block: Prism::Node?
+    # : (Array[Prism::Node], Prism::Node?) -> Range[Integer]?
+    def self.counts: (Array[Prism::Node], Prism::Node?) -> Range[Integer]?
+
+    # Whether a def writes the local anywhere in its body.
+    # @rbs definition: Prism::DefNode
+    # @rbs name: Symbol
+    # : (Prism::DefNode, Symbol) -> bool
+    def self.writes?: (Prism::DefNode, Symbol) -> bool
+
     # Whether a call on receiver reaches Kernel#load, which is private:
     # with no receiver, on self, or on Kernel itself. Marshal's, YAML's,
     # and JSON's load read data, not code.
@@ -354,6 +447,18 @@ module Sigfactory
     # @rbs node: Prism::Node?
     # : (Prism::Node?) -> bool
     def self.computed?: (Prism::Node?) -> bool
+
+    # The calls that may give a constant another value by its name.
+    CONSTANT_SETTERS: Array[Symbol]
+
+    # Whether another bin_path may answer `Gem.bin_path`: a definition the
+    # walk found that may define bin_path on Gem (any owner or Gem, any
+    # name or bin_path), a write of the constant Gem, or a const_set or
+    # remove_const whose name is not a literal other than Gem.
+    # @rbs found: Array[Definition]
+    # @rbs trees: Array[[String, Prism::Node]]
+    # : (Array[Definition], Array[[String, Prism::Node]]) -> bool
+    def self.gem_bin_reopened?: (Array[Definition], Array[[ String, Prism::Node ]]) -> bool
 
     # Whether a path argument is `Gem.bin_path` (or `::Gem.bin_path`) of a
     # literal gem name and a literal executable name, with nothing else.
@@ -612,6 +717,16 @@ module Sigfactory
 
       @code: Array[Symbol]
 
+      @macros: Hash[Symbol, Array[Array[Prism::Node]]]?
+
+      @interpolated: Hash[String, Hash[Symbol, Array[String]?]]
+
+      @def: Prism::DefNode?
+
+      @def_name: String?
+
+      @def_params: Array[Symbol]
+
       # at is the call whose string this walk reads, where each definition
       # is placed, none of them a def of the file's.
       # @rbs path: String
@@ -624,8 +739,10 @@ module Sigfactory
       # @rbs prepends: Array[[Definition, Array[String]?]]
       # @rbs assigned: Set[Symbol]
       # @rbs code: Array[Symbol]
-      # : (String, Hash[Symbol, Prism::ArrayNode], Array[Definition], Hierarchy, ?Prism::Node?, ?Hash[Symbol | Regexp, Symbol], ?Array[[Array[String | Regexp]?, Array[String | Regexp]? | Symbol]], ?Array[[Definition, Array[String]?]], ?Set[Symbol], ?Array[Symbol]) -> void
-      def initialize: (String, Hash[Symbol, Prism::ArrayNode], Array[Definition], Hierarchy, ?Prism::Node?, ?Hash[Symbol | Regexp, Symbol], ?Array[[ Array[String | Regexp]?, Array[String | Regexp]? | Symbol ]], ?Array[[ Definition, Array[String]? ]], ?Set[Symbol], ?Array[Symbol]) -> void
+      # @rbs macros: Hash[Symbol, Array[Array[Prism::Node]]]?
+      # @rbs interpolated: Hash[String, Hash[Symbol, Array[String]?]]
+      # : (String, Hash[Symbol, Prism::ArrayNode], Array[Definition], Hierarchy, ?Prism::Node?, ?Hash[Symbol | Regexp, Symbol], ?Array[[Array[String | Regexp]?, Array[String | Regexp]? | Symbol]], ?Array[[Definition, Array[String]?]], ?Set[Symbol], ?Array[Symbol], ?Hash[Symbol, Array[Array[Prism::Node]]]?, ?Hash[String, Hash[Symbol, Array[String]?]]) -> void
+      def initialize: (String, Hash[Symbol, Prism::ArrayNode], Array[Definition], Hierarchy, ?Prism::Node?, ?Hash[Symbol | Regexp, Symbol], ?Array[[ Array[String | Regexp]?, Array[String | Regexp]? | Symbol ]], ?Array[[ Definition, Array[String]? ]], ?Set[Symbol], ?Array[Symbol], ?Hash[Symbol, Array[Array[Prism::Node]]]?, ?Hash[String, Hash[Symbol, Array[String]?]]) -> void
 
       # The bodies that `module_function` with no arguments changes the
       # defs of, from the call to the body's end.
@@ -689,6 +806,17 @@ module Sigfactory
       # @rbs given: Array[Prism::Node]
       # : (Prism::CallNode, Scope, Prism::Node?, Array[Prism::Node]) -> void
       def features: (Prism::CallNode, Scope, Prism::Node?, Array[Prism::Node]) -> void
+
+      # The trees a string macro makes, one for each literal argument the
+      # texts pass, or nil where the call is no such macro. A macro is a
+      # class_eval statement written right in a def's body, of a string
+      # whose interpolations each read one required positional parameter
+      # the def never writes, in a def whose every call in the texts
+      # passes a literal symbol or string there (Redefined.macro_calls).
+      # @rbs node: Prism::CallNode
+      # @rbs text: Prism::Node
+      # : (Prism::CallNode, Prism::Node) -> Array[Prism::Node]?
+      def expansions: (Prism::CallNode, Prism::Node) -> Array[Prism::Node]?
 
       # The method a call runs and the arguments it gets: for a send of a
       # literal name, the named method with the arguments after the name.
@@ -823,6 +951,41 @@ module Sigfactory
       # @rbs table: Prism::ArrayNode
       # : (Prism::BlockNode, Prism::ArrayNode) -> Hash[Symbol, Array[String]]
       def bind: (Prism::BlockNode, Prism::ArrayNode) -> Hash[Symbol, Array[String]]
+
+      # The parse of an eval's first argument, and the settled values of
+      # each interpolation when the switch reads an interpolated string.
+      # rewrite is nil when the walk needs no rewrite of placeholder names.
+      # Only class_eval and module_eval are read: instance_eval and eval
+      # run the text on another owner, and the issue's shape is the first two.
+      # @rbs text: Prism::Node
+      # @rbs called: Symbol
+      # : (Prism::Node, Symbol) -> [Prism::ParseResult?, Array[Array[String]]?]
+      def eval_source: (Prism::Node, Symbol) -> [ Prism::ParseResult?, Array[Array[String]]? ]
+
+      # The identifier literals each interpolation may write, or nil when
+      # any interpolation is not a settled identifier. A body interpolation
+      # of an unsettled value can write a def the template never showed.
+      # @rbs slots: Array[Prism::Node]
+      # : (Array[Prism::Node]) -> Array[Array[String]]?
+      def settled_slots: (Array[Prism::Node]) -> Array[Array[String]]?
+
+      # The literals a slot may write, from the enclosing method's calls.
+      # @rbs slot: Prism::Node
+      # : (Prism::Node) -> Array[String]?
+      def slot_values: (Prism::Node) -> Array[String]?
+
+      # Put the settled interpolation values back into the names the walk
+      # of a template recorded.
+      # @rbs found: Array[Definition]
+      # @rbs before: Integer
+      # @rbs rewrite: Array[Array[String]]
+      # : (Array[Definition], Integer, Array[Array[String]]) -> void
+      def rewrite_interpolated: (Array[Definition], Integer, Array[Array[String]]) -> void
+
+      # @rbs name: String | Regexp
+      # @rbs rewrite: Array[Array[String]]
+      # : (String | Regexp, Array[Array[String]]) -> Array[String | Regexp]
+      def expand_name: (String | Regexp, Array[Array[String]]) -> Array[String | Regexp]
 
       # @rbs receiver: Prism::Node?
       # @rbs scope: Scope

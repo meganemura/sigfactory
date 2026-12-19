@@ -2282,6 +2282,129 @@
       "routed_tests": []
     },
     {
+      "name": "actionpack/route_parameters: %{controller}#params",
+      "premises": [
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/strong_parameters.rb",
+          "key": "ActionController::StrongParameters#params@0",
+          "bodies": [
+            "b5b58844ae0b81cdff0d07c6f89a9d666af22c6fa751a24150dbbf9554ded498"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/strong_parameters.rb",
+          "key": "ActionController::Parameters#[]@0",
+          "bodies": [
+            "67c452d445ec81d32c79f3bf5143149cb8798be33fd380e3afb01b3ae7fcc24d"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/strong_parameters.rb",
+          "key": "ActionController::Parameters#convert_hashes_to_parameters@0",
+          "bodies": [
+            "dea64ef9af9be2d532be13eaf4874c3d644d5a4f0ebb2d34473de8c12b5d8b44"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/strong_parameters.rb",
+          "key": "ActionController::Parameters#convert_value_to_parameters@0",
+          "bodies": [
+            "91dd6c5eae8040f57b358d5f812bb4feb75e6a3c8b01db5e260a2ac6b4282d51"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/http/parameters.rb",
+          "key": "ActionDispatch::Http::Parameters#parameters@0",
+          "bodies": [
+            "17fc91a040db15fd2159f2622e03b5120b28d1b8ff4de2a55501459b478e28a8"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/journey/router.rb",
+          "key": "ActionDispatch::Journey::Router#recognize@0",
+          "bodies": [
+            "cedebd7bef48cc69ec3fa05420970e120a0c144dbb5a0adeda0ee39cda78ea4a"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/params_wrapper.rb",
+          "key": "ActionController::ParamsWrapper#_perform_parameter_wrapping@0",
+          "bodies": [
+            "638e1cda4b82ffb329e99998f6743ef5edb7d9dfceee1dda8ec07ee58f54bce4"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "%{controller}",
+          "name": "params",
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/strong_parameters.rb",
+          "shape": "()",
+          "type": "() -> ::%{parameters}",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": "route_parameters",
+          "answered_by": "ActionController::StrongParameters",
+          "by": [
+            "ActionController::StrongParameters#params",
+            "ActionController::Parameters#[]",
+            "ActionController::Parameters#convert_hashes_to_parameters",
+            "ActionController::Parameters#convert_value_to_parameters",
+            "ActionDispatch::Http::Parameters#parameters",
+            "ActionDispatch::Journey::Router#recognize",
+            "ActionController::ParamsWrapper#_perform_parameter_wrapping"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "a library calls a method of a controller by name only where one of its own modules or classes defines that name",
+        "a controller of a gem that inherits a controller of the application defines the actions its routes name",
+        "a Rack application mounted in the routes that is no engine runs no controller of the application",
+        "no code outside the controllers, their views, and the modules the controllers include writes the parameters of a request"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
       "name": "actionpack/routed_tests: routed tests ActionDispatch::Integration::Runner",
       "premises": [
         {
@@ -4533,6 +4656,7 @@
           "path": "lib/active_record/statement_cache.rb",
           "key": "ActiveRecord::StatementCache::BindMap#bind@0",
           "bodies": [
+            "2abce4919771861992800dab1bd14d4450c3c591a9a0277bcb8e75eb6aad8854",
             "81d11063062423c6433fd0024fdf025ee003282e6bd5d2db57e1f0b6a68a0594"
           ],
           "where_loaded": false,
@@ -4573,6 +4697,7 @@
           "path": "lib/active_record/relation/predicate_builder.rb",
           "key": "ActiveRecord::PredicateBuilder#build_bind_attribute@0",
           "bodies": [
+            "9e2f32f8d3b501e2144af94d7dd077399615d565c86ec4d21cbc8f53d9790fe6",
             "cbb43f5b0fedede303db595c50b8f2e7d00ad9f9ab0162e16779a00fb0faf4a0"
           ],
           "where_loaded": false,
@@ -4583,7 +4708,8 @@
           "path": "lib/active_record/relation/predicate_builder/basic_object_handler.rb",
           "key": "ActiveRecord::PredicateBuilder::BasicObjectHandler#call@0",
           "bodies": [
-            "0f8cdef1088b0152d96da595a9f36b94e6c671467a3bce75af1509930be7fa62"
+            "0f8cdef1088b0152d96da595a9f36b94e6c671467a3bce75af1509930be7fa62",
+            "6892aa818cb3b4acd90cf6894ec66904ddcd8da7526ce08412c2b9cfad513ea3"
           ],
           "where_loaded": false,
           "where_written": false
@@ -4657,7 +4783,8 @@
           "path": "lib/active_record/relation/finder_methods.rb",
           "key": "ActiveRecord::FinderMethods#cast_primary_key@0",
           "bodies": [
-            "4f4c0d4bfbb17dedf961a35c86b5f998ff57eb6f6b9d375d4eb1c41b65f2eb3e"
+            "4f4c0d4bfbb17dedf961a35c86b5f998ff57eb6f6b9d375d4eb1c41b65f2eb3e",
+            "aea06780c530ef8fb1a4ba0d39f6e3b08abbaf1b8db3a1b29c4724a73882a8a9"
           ],
           "where_loaded": false,
           "where_written": false

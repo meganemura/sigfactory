@@ -18,8 +18,12 @@ module Sigfactory
   # written from a def body (METHOD_PREMISE), recorded as such.
   module ClosedWorld
     # What a type from a def body takes for granted where the texts show no
-    # other definition of the name on its owner.
-    METHOD_PREMISE = "a def that no other definition in the checked texts may replace is the method a call reaches" #: String
+    # other definition of the name on its owner. Its second half is what
+    # lets Redefined read a require of a path the code computes as a
+    # library's file or one of the texts, read where it is: a file the
+    # program writes and then requires is code outside the texts.
+    METHOD_PREMISE = "a def that no other definition in the checked texts may replace is the method a call reaches, " \
+                     "and every file the program requires is one of the checked texts or a library's file" #: String
 
     # Calls that run their first argument as a method name on the receiver.
     SENDS = %i[send public_send __send__].freeze #: Array[Symbol]

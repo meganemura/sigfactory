@@ -73,3 +73,6 @@ bundle exec ruby -I<sigtap>/lib <sigtap>/exe/sigtap diff tap-BASE tap-NEW
 - A suite that needs a database needs the server running in the container, and its own database names per copy, so two copies never share one.
 - A container that was reclaimed keeps `/tmp` but loses its processes: restart the database server, and run a long suite in the foreground in parts, since a background job dies with the turn.
 - A literal with invalid UTF-8 bytes in the app's code once crashed `sigfactory rbs` on one side. A side that errors is not a pass: report the crash with its backtrace as a main-breaking fix.
+- `bin/queue` changes with `main`: an old checkout once read review labels after the queue had moved to issues, and listed nothing while two reviews waited. Run it from a checkout of the current `main`.
+- A high-risk change can merge without its review issue, as when it merged before the workflow that opens them. The guard on `main` after each merge still covers it: name the merge in that run's note, so its review is on record.
+- A run that finds no free space stops partway through a copy. Check `df` before a long run, and remove old copies of earlier runs, not the base this run reuses.
