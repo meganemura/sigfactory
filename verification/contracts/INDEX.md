@@ -667,6 +667,7 @@ A controller's head gives true, and a private wrapper whose respond_to arms each
 - Takes for true: archived MIME registrations are active
 - Takes for true: no dynamic overrides of head, redirect_to or respond_to
 - Takes for true: only normal return values
+- Takes for true: no dynamic overrides of the collector's format methods, so a format block is kept and run with call
 - Lean model: [ControllerResponses.lean](gems/actionpack/controller_responses/ControllerResponses.lean)
 
 ### action_callbacks
