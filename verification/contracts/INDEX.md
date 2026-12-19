@@ -627,6 +627,19 @@ A missing class method named by action_methods builds a delivery for the instanc
 - Takes for true: The mailer keeps Rails dispatch and its view paths after boot
 - Lean model: [MailerActions.lean](gems/actionmailer/mailer_actions/MailerActions.lean)
 
+### message_delivery
+
+What deliver_now gives: the delivered Mail::Message, the error a rescue_from handler took, false where a callback halted, or nil.
+
+- Folder: [gems/actionmailer/message_delivery](gems/actionmailer/message_delivery/)
+- Reads the signatures after: `mailer_mail`
+- Stands on actionmailer: 7 lines of 4 files
+- Stands on activesupport: 5 lines of 2 files
+- Stands on mail: 1 line of 1 file
+- Conformance: runs on the gems that the conformances share
+- Takes for true: the app does not hand a message delivery another message with __setobj__
+- Lean model: [MessageDelivery.lean](gems/actionmailer/message_delivery/MessageDelivery.lean)
+
 ### definitions
 
 FactoryBot's definition files: the self of the blocks of define, factory, trait, transient, initialize_with, and the callbacks, and each name the definition proxy answers in method_missing, which declares an attribute or an association and refuses any other argument.
@@ -667,6 +680,7 @@ A controller's head gives true, and a private wrapper whose respond_to arms each
 - Takes for true: archived MIME registrations are active
 - Takes for true: no dynamic overrides of head, redirect_to or respond_to
 - Takes for true: only normal return values
+- Takes for true: no dynamic overrides of the collector's format methods, so a format block is kept and run with call
 - Lean model: [ControllerResponses.lean](gems/actionpack/controller_responses/ControllerResponses.lean)
 
 ### action_callbacks
@@ -691,7 +705,7 @@ A controller's redirect_to and redirect_back_or_to give the Integer status they 
 - Stands on actionpack: 12 lines of 4 files
 - Stands on rack: 2 lines of 1 file
 - Conformance: runs on the gems that the conformances share
-- Takes for true: no module of the app or a gem defines redirect_to, head, or _extract_redirect_to_status ahead of Action Pack's in a controller; the gem withholds the type where the booted app shows one
+- Takes for true: no gem mixes a module into a controller after the app booted that defines redirect_to, head, or _extract_redirect_to_status; what the booted app holds ahead, the gem reads, and what the app's own code may mix in or define later, it asks the checked code on each run (closed: true)
 - Lean model: [ControllerResults.lean](gems/actionpack/controller_results/ControllerResults.lean)
 
 ### controller_renders
@@ -703,7 +717,7 @@ A controller's render gives the String body it set when it passes only template 
 - Stands on actionpack: 8 lines of 5 files
 - Stands on actionview: 6 lines of 6 files
 - Conformance: runs on the gems that the conformances share
-- Takes for true: no module defines render ahead of Action Pack's in a controller where the booted app cannot see it
+- Takes for true: no gem mixes a module into a controller after the app booted that defines render; what the app's own code may mix in or define later, the gem asks the checked code on each run (closed: true)
 - Takes for true: no helper a template calls replaces the view's buffer without putting it back, and no controller adds a view path after the app booted
 - Lean model: [ControllerRenders.lean](gems/actionpack/controller_renders/ControllerRenders.lean)
 

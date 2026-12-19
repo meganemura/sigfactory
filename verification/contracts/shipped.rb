@@ -70,7 +70,7 @@ module Contracts
           raise Refused, "#{folder.name} gives #{label}, which #{given[label]} gives already" if given[label]
 
           given[label] = folder.name
-          throughs[method] = row[:through] if row[:through]
+          throughs[method] = [row[:through], row.fetch(:writers)] if row[:through]
           type(folder, row)
           premises = row.fetch(:by).map { premise(folder, _1, reviewed) }
           # The type and what it stands on are the contract's own, also where the rest of the
@@ -83,7 +83,7 @@ module Contracts
                     else
                       member(folder, row, sources ||= locked(folder, lock, cache, reviewed), lock, cache)
                     end
-          typed = typed.with(calls: row.fetch(:calls, []))
+          typed = typed.with(calls: row.fetch(:calls, []), closed: row.fetch(:closed, false))
           Sigfactory::Contracts::Contract.new(name: "#{folder.gem}/#{folder.name}: #{label}", premises:, typed: [typed], guards: [], assumed: assumed(folder) + row.fetch(:assumes, []))
         end
       end
@@ -161,6 +161,17 @@ module Contracts
                                               writes: [method])
         end
       end
+      # Nor does a method that runs its blocks on the caller's self.
+      contracts += Contracts.all(root).flat_map do |folder|
+        folder.implementation.keeps_self.map do |row|
+          method = row.fetch(:method)
+          raise Refused, "#{folder.folder}: a contract under shapes/ stands on no gem, so it keeps no self" unless folder.gem
+
+          premises = row.fetch(:by).map { premise(folder, _1, reviewed) }
+          Sigfactory::Contracts::Contract.new(name: "#{folder.gem}/#{folder.name}: keeps self #{method}", premises:, typed: [], guards: [], assumed: assumed(folder),
+                                              keeps_self: [method])
+        end
+      end
       # A rule of a library's test classes gives no type either.
       %i[helper_tests routed_tests].each do |word|
         contracts += Contracts.all(root).flat_map do |folder|
@@ -193,16 +204,24 @@ module Contracts
     end
 
     # A member that reads its variable through a reader gets the reader's
-    # variable and writers, which the reader's row alone works out.
+    # variable and writers, which the reader's row alone works out. A member
+    # whose own writers: name some of the reader's keeps only those: its
+    # type names every value the others write, as deliver_now's names the
+    # NullMail that process writes. A writer the reader does not name is
+    # refused, since only the reader's row says what writes the variable.
     def self.through(contracts, throughs)
       readers = contracts.flat_map(&:typed).to_h { ["#{_1.owner}##{_1.name}", _1] }
       contracts.map do |contract|
         typed = contract.typed.map do |member|
-          name = throughs["#{member.owner}##{member.name}"] or next member
+          pair = throughs["#{member.owner}##{member.name}"] or next member
+          name, own = pair
           reader = readers[name]
           raise Refused, "#{contract.name} gives #{member.owner}##{member.name} through #{name}, which no contract gives as a reader with reads:" unless reader&.reads
 
-          member.with(reaches: reader.reads, writers: reader.writers)
+          kept = own.empty? ? reader.writers : own
+          raise Refused, "#{contract.name} gives #{member.owner}##{member.name} through #{name} with writers #{kept - reader.writers} the reader does not name" unless (kept - reader.writers).empty?
+
+          member.with(reaches: reader.reads, writers: kept)
         end
         contract.with(typed:)
       end
@@ -517,8 +536,10 @@ module Contracts
         raise Refused, "#{folder.name} gives #{method}, which keeps its value in #{keeps}, and #{path} writes no #{keeps}"
       end
       # A writer of the kept variable that an accessor makes has no body
-      # to read, so the file has to hold the accessor that makes it.
+      # to read, so the file has to hold the accessor that makes it. A
+      # writer through a reader is the reader's, which its own row checked.
       row.fetch(:writers).each do |writer|
+        next if row[:through]
         next if row.fetch(:by).any? { _1.end_with?("##{writer}") }
 
         made = sources.fetch([gem, path]).match?(/^\s*attr_(?:writer|accessor)\b[^\n]*:#{Regexp.escape(writer.delete_suffix('='))}\b/)

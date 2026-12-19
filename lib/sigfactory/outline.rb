@@ -440,14 +440,161 @@ module Sigfactory
     # - a block of instance_eval, instance_exec, and the class and module
     #   forms runs with another self, which the checker does not follow;
     # - a string that an eval runs, read as Ruby when it is a literal.
+    # iterators names the core iterators, as "Class#name", whose block
+    # runs with self as it is (Outline.followed_block?), which the caller
+    # found no text gives another body. responders names the classes,
+    # as "Owner" with no leading colons, whose defs' `respond_to` blocks
+    # run with self as it is (Outline.responded_blocks), for the format
+    # methods formats names.
     # @rbs text: String
-    #: (String) -> Array[[String?, Integer]]
-    def self.variable_sets(text)
+    # @rbs iterators: Array[String]
+    # @rbs responders: Set[String]
+    # @rbs formats: Set[String]
+    #: (String, ?iterators: Array[String], ?responders: Set[String], ?formats: Set[String]) -> Array[[String?, Integer]]
+    def self.variable_sets(text, iterators: [], responders: Set.new, formats: Set.new)
       result = Prism.parse(text)
       return [] unless result.success?
 
       own = own_variable_sets_in(result.value).to_set { _1[3] }
-      variable_sets_in(result.value, own)
+      variable_sets_in(result.value, own, iterators, responded_blocks(result.value, responders, formats))
+    end
+
+    # The iterators that the class of a literal defines itself and that
+    # call their block with `yield`, so it runs with the caller's self.
+    # Only a method the class defines itself counts: a module the texts
+    # include in the class sits below it and cannot answer the name first,
+    # as it could one of Enumerable's. Behind
+    # SIGFACTORY_CORE_ITERATOR_BLOCKS, a block passed to one of them on a
+    # literal writes on the caller's self, as code outside a block does.
+    CORE_ITERATORS = {
+      "Array" => %w[each each_index reverse_each map collect select filter reject any? all? none? count sum cycle take_while
+                    delete_if keep_if map! select! reject!],
+      "Hash" => %w[each each_pair each_key each_value select filter reject any? transform_values delete_if keep_if],
+      "Range" => %w[each reverse_each step count],
+      "Integer" => %w[times upto downto]
+    }.freeze #: Hash[String, Array[String]]
+
+    # The class of a literal receiver: an array, a hash, a range, or an
+    # integer, also in parentheses.
+    # @rbs receiver: Prism::Node?
+    #: (Prism::Node?) -> String?
+    def self.literal_class(receiver)
+      if receiver.is_a?(Prism::ParenthesesNode) && (body = receiver.body).is_a?(Prism::StatementsNode) && body.body.size == 1
+        receiver = body.body.first
+      end
+      case receiver
+      when Prism::ArrayNode then "Array"
+      when Prism::HashNode then "Hash"
+      when Prism::RangeNode then "Range"
+      when Prism::IntegerNode then "Integer"
+      end
+    end
+
+    # Whether a call passes its literal block to one of iterators on a
+    # literal whose class defines it: the core method yields to the block,
+    # so self stays the caller's.
+    # @rbs call: Prism::CallNode
+    # @rbs iterators: Array[String]
+    #: (Prism::CallNode, Array[String]) -> bool
+    def self.followed_block?(call, iterators)
+      return false unless call.block.is_a?(Prism::BlockNode)
+
+      owner = literal_class(call.receiver)
+      !owner.nil? && iterators.include?("#{owner}##{call.name}")
+    end
+
+    # The names of the formats Action Pack registers, whose collector
+    # methods it writes as `custom(Mime[:name], ...)`, and Turbo's stream
+    # format. Any other name a collector answers, such as instance_exec or
+    # define_singleton_method, may run the block with the collector as
+    # self, and `any` is a method the contract does not stand on.
+    RESPONSE_FORMATS = %w[html text js css ics csv vcf vtt md png jpeg gif bmp tiff svg webp mpeg mp3 ogg m4a webm mp4 otf ttf woff woff2
+                          xml rss atom yaml multipart_form url_encoded_form json pdf zip gzip turbo_stream].freeze #: Array[String]
+
+    # The blocks that Action Controller's `respond_to` runs with `call`,
+    # so with the self of the def that wrote them, in the defs of the
+    # responders (classes, by full name with no leading colons): the block
+    # of a `respond_to` with no receiver and no argument whose one
+    # parameter, a required one, the block never writes, and the literal
+    # block of each call on that parameter written straight in its body,
+    # as `format.html { ... }`, where formats holds its name. The caller decides where the shipped
+    # contract on `respond_to` stands and that no text defines
+    # `respond_to`. A block in such a block, a block of a call on another
+    # receiver (`format.html.phone { ... }`), and a block handed on by `&`
+    # are not followed.
+    # @rbs tree: Prism::Node
+    # @rbs responders: Set[String]
+    # @rbs formats: Set[String]
+    #: (Prism::Node, Set[String], Set[String]) -> Set[Prism::Node]
+    def self.responded_blocks(tree, responders, formats)
+      found = Set.new #: Set[Prism::Node]
+      return found if responders.empty?
+
+      queue = [[tree, [], false]] #: Array[[Prism::Node, Array[String], bool]]
+      queue.each do |node, nesting, inside|
+        case node
+        when Prism::ClassNode, Prism::ModuleNode
+          path = node.constant_path
+          name = path.is_a?(Prism::ConstantReadNode) || path.is_a?(Prism::ConstantPathNode) ? path.full_name.delete_prefix("::") : nil
+          next if name.nil?
+
+          inner = [*nesting, name]
+          node.compact_child_nodes.each { queue << [_1, inner, false] }
+          next
+        when Prism::DefNode
+          node.compact_child_nodes.each { queue << [_1, nesting, node.receiver.nil? && responders.include?(nesting.join("::"))] }
+          next
+        when Prism::CallNode
+          blocks = inside ? respond_to_formats(node, formats) : nil
+          found.merge(blocks) if blocks
+        end
+        node.compact_child_nodes.each { queue << [_1, nesting, inside] }
+      end
+      found
+    end
+
+    # The block of a `respond_to` call written as Action Controller reads
+    # it, with the literal blocks of the calls on its parameter, or nil.
+    # @rbs call: Prism::CallNode
+    # @rbs formats: Set[String]
+    #: (Prism::CallNode, Set[String]) -> Array[Prism::Node]?
+    def self.respond_to_formats(call, formats)
+      block = call.block
+      return nil unless call.name == :respond_to && call.receiver.nil? && call.arguments.nil? && block.is_a?(Prism::BlockNode)
+
+      parameters = block.parameters
+      list = parameters.is_a?(Prism::BlockParametersNode) && parameters.locals.empty? ? parameters.parameters : nil
+      return nil unless list && list.requireds.size == 1 && list.optionals.empty? && list.rest.nil? && list.posts.empty? &&
+                        list.keywords.empty? && list.keyword_rest.nil? && list.block.nil?
+
+      param = list.requireds.first
+      return nil unless param.is_a?(Prism::RequiredParameterNode)
+
+      name = param.name
+      # A write of the parameter, at any depth, may hand it another object.
+      nodes = [block.body].compact #: Array[Prism::Node]
+      nodes.each do |node|
+        written = case node
+                  when Prism::LocalVariableWriteNode, Prism::LocalVariableTargetNode, Prism::LocalVariableOperatorWriteNode,
+                       Prism::LocalVariableOrWriteNode, Prism::LocalVariableAndWriteNode
+                    node.name == name
+                  else false
+                  end
+        return nil if written
+
+        nodes.concat(node.compact_child_nodes)
+      end
+      blocks = [block] #: Array[Prism::Node]
+      statements = block.body.is_a?(Prism::StatementsNode) ? block.body.body : [] #: Array[Prism::Node]
+      statements.each do |statement|
+        next unless statement.is_a?(Prism::CallNode)
+
+        receiver = statement.receiver
+        inner = statement.block
+        blocks << inner if receiver.is_a?(Prism::LocalVariableReadNode) && receiver.name == name && receiver.depth.zero? && inner.is_a?(Prism::BlockNode) &&
+                           formats.include?(statement.name.to_s)
+      end
+      blocks
     end
 
     # The calls of instance_variable_set with a literal name on self (or
@@ -591,8 +738,11 @@ module Sigfactory
     # reach one family and are left to it.
     # @rbs tree: Prism::Node
     # @rbs own: Set[Integer]
-    #: (Prism::Node, ?Set[Integer]) -> Array[[String?, Integer]]
-    def self.variable_sets_in(tree, own = Set.new)
+    # @rbs iterators: Array[String]
+    # @rbs responded: Set[Prism::Node]
+    #: (Prism::Node, ?Set[Integer], ?Array[String], ?Set[Prism::Node]) -> Array[[String?, Integer]]
+    def self.variable_sets_in(tree, own = Set.new, iterators = [], responded = Set.new)
+      followed = responded.dup #: Set[Prism::Node]
       literal = ->(node) { node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode) ? node.unescaped : nil } #: ^(Prism::Node?) -> String?
       found = [] #: Array[[String?, Integer]]
       named = Set.new #: Set[Prism::Node]
@@ -614,8 +764,13 @@ module Sigfactory
         end
         # Any block or lambda may run with another self: define_method,
         # instance_exec, or a callee that hands it to either.
-        found.concat(ivar_writes(node)) if node.is_a?(Prism::BlockNode) || node.is_a?(Prism::LambdaNode)
+        found.concat(ivar_writes(node)) if (node.is_a?(Prism::BlockNode) || node.is_a?(Prism::LambdaNode)) && !followed.include?(node)
         next unless node.is_a?(Prism::CallNode)
+
+        # A core iterator yields to its block, which writes on this self.
+        # The call is read before its block, which is one of its children.
+        block = node.block
+        followed << block if block && followed_block?(node, iterators)
 
         args = node.arguments&.arguments || []
         line = node.location.start_line
