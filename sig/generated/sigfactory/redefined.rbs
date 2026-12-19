@@ -9,6 +9,8 @@ module Sigfactory
   # reads only what the texts write; it knows no load order, so another
   # file's definition always counts.
   module Redefined
+    self.@read: [ [ Integer, String? ], [ Array[Definition], Hash[Symbol | Regexp, Symbol] ] ]?
+
     # Calls that define the names their arguments give.
     DEFINERS: Array[Symbol]
 
@@ -184,6 +186,24 @@ module Sigfactory
     # : (Hash[String, String]) -> Array[Definition]
     def self.definitions: (Hash[String, String]) -> Array[Definition]
 
+    # The names the texts make aliases of a runner, each with the runner it
+    # may be (WILD for any), as the walks of Redefined.definitions settled
+    # them: PlainShadows reads a call by its name through them.
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> Hash[Symbol | Regexp, Symbol]
+    def self.runner_aliases: (Hash[String, String]) -> Hash[Symbol | Regexp, Symbol]
+
+    # The definitions and the runners' aliases of texts, kept for the last
+    # texts read, since Redefined and PlainShadows read the same texts in
+    # one run.
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> [Array[Definition], Hash[Symbol | Regexp, Symbol]]
+    def self.read: (Hash[String, String]) -> [ Array[Definition], Hash[Symbol | Regexp, Symbol] ]
+
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> [Array[Definition], Hash[Symbol | Regexp, Symbol]]
+    def self.analyze: (Hash[String, String]) -> [ Array[Definition], Hash[Symbol | Regexp, Symbol] ]
+
     # The place of each def ("path", line) that another definition may
     # replace, with the reason. With static, only the definitions the text
     # settles count: one whose names or owners it leaves open (a computed
@@ -259,7 +279,8 @@ module Sigfactory
     # run one that no text is, as a script; each by a send of its literal
     # name too. A require loads a library file once: one of the texts is
     # read where it is, and another is code outside the texts, which no
-    # rule here reads. A load of a gem's executable by literal names
+    # rule here reads; that it is no file the program wrote is part of
+    # ClosedWorld::METHOD_PREMISE. A load of a gem's executable by literal names
     # (`load Gem.bin_path("rake", "rake")`, as a Bundler binstub writes) is
     # the same: it runs a file of a gem, which is code outside the texts as
     # the gem's library files are, and never one of the app's own files.
@@ -274,8 +295,15 @@ module Sigfactory
     # @rbs templates: Hash[String, Array[Symbol]]?
     # @rbs aliases: Hash[Symbol | Regexp, Symbol]?
     # @rbs procs: bool
-    # : (Array[[String, Prism::Node]], Hash[String, Array[Symbol]]?, ?aliases: Hash[Symbol | Regexp, Symbol]?, ?procs: bool) -> Array[Definition]
-    def self.runners: (Array[[ String, Prism::Node ]], Hash[String, Array[Symbol]]?, ?aliases: Hash[Symbol | Regexp, Symbol]?, ?procs: bool) -> Array[Definition]
+    # @rbs gem_bin: bool
+    # : (Array[[String, Prism::Node]], Hash[String, Array[Symbol]]?, ?aliases: Hash[Symbol | Regexp, Symbol]?, ?procs: bool, ?gem_bin: bool) -> Array[Definition]
+    def self.runners: (Array[[ String, Prism::Node ]], Hash[String, Array[Symbol]]?, ?aliases: Hash[Symbol | Regexp, Symbol]?, ?procs: bool, ?gem_bin: bool) -> Array[Definition]
+
+    # The name a node makes a proc of: a block argument of a literal
+    # symbol, or to_proc called on one.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Symbol?
+    def self.proc_symbol: (Prism::Node) -> Symbol?
 
     # Whether a receiver may hold a template: any receiver where templates
     # is nil, else a template made in place (`ERB.new(text)`) or a local
@@ -387,6 +415,18 @@ module Sigfactory
     # @rbs node: Prism::Node?
     # : (Prism::Node?) -> bool
     def self.computed?: (Prism::Node?) -> bool
+
+    # The calls that may give a constant another value by its name.
+    CONSTANT_SETTERS: Array[Symbol]
+
+    # Whether another bin_path may answer `Gem.bin_path`: a definition the
+    # walk found that may define bin_path on Gem (any owner or Gem, any
+    # name or bin_path), a write of the constant Gem, or a const_set or
+    # remove_const whose name is not a literal other than Gem.
+    # @rbs found: Array[Definition]
+    # @rbs trees: Array[[String, Prism::Node]]
+    # : (Array[Definition], Array[[String, Prism::Node]]) -> bool
+    def self.gem_bin_reopened?: (Array[Definition], Array[[ String, Prism::Node ]]) -> bool
 
     # Whether a path argument is `Gem.bin_path` (or `::Gem.bin_path`) of a
     # literal gem name and a literal executable name, with nothing else.
