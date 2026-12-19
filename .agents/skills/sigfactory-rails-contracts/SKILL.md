@@ -14,7 +14,7 @@ Work from the sigfactory root. Read [the repository instructions](../../../AGENT
 
   ~~~sh
   ruby bin/queue contract next --claim --as NAME   # take and hold the oldest free issue; exits 3 when none is free
-  ruby bin/queue contract done NUMBER --as NAME --note "PR #N: +S slots"   # at the end; closes the issue
+  ruby bin/queue contract done NUMBER --as NAME --pr N --note "+S slots"   # at the end; held until PR N merges, whose "Closes #NUMBER" closes the issue
   ~~~
 
   If it exits 4, the token may not write the claim comment: stop and tell your user what it printed, and never work on an item without a claim that succeeded. The head of `bin/queue` gives the rest: how long a hold lasts, and how to give an item back (`release`) when you stop before the end. A hold runs out, so claim again (`claim NUMBER --as NAME`) while you still work on it.

@@ -77,10 +77,10 @@ A rule types a shape only where every way the code can run is one you listed and
 
 ## 7. Hand it on and take the next one
 
-- Add a file under `changelog/unreleased/` named after the branch (`changelog/README.md`), and put the work on your one open pull request as its own commits (open it with the first item, and a new one only after it merges). Add to its description `Closes #NUMBER` with the grouping, the off/on numbers, the cases that stay untyped, and the risk, and end the hold:
+- Add a file under `changelog/unreleased/` named after the branch (`changelog/README.md`), and put the work on your one open pull request as its own commits (open it with the first item, and a new one only after it merges). Add to its description `Closes #NUMBER` with the grouping, the off/on numbers, the cases that stay untyped, and the risk, and hand the item to the pull request; it stays held until the pull request merges and its `Closes #NUMBER` closes the issue, never before:
 
   ~~~sh
-  ruby bin/queue rule done NUMBER --as NAME --note "PR #N: +S slots with the switch on; next cause: ..."
+  ruby bin/queue rule done NUMBER --as NAME --pr N --note "+S slots with the switch on; next cause: ..."
   ~~~
 
 - Go back to step 1. Stop when `bin/queue rule next` exits 3, or when you cannot go on; then give the item back with `release` and a note on where you stopped.
@@ -103,6 +103,7 @@ A rule types a shape only where every way the code can run is one you listed and
 - A class-attribute writer (`mattr_accessor`, `cattr_accessor`) has no def the checker reads: the macro runs the def from a string. The writer returns its argument. `SIGFACTORY_ATTRIBUTE_WRITER` does not type it. A probe whose target is the writer itself sees `Value`, and the runtime check does not hold a String as `Value`. A caller that assigns a String is typed from the right-hand side even when the writer is untyped, so that caller does not show the rule. Read the writer's own signature, and a def of the same name must leave that signature untyped. `SIGFACTORY_OVERRIDES_ALIASES` refuses every alias when a text calls `prepend` on a string, because that call is read as a prepend of any class.
 - The reason `a local it reads is written again` also counts a def that reads a local whose write the checker typed while a part of the value is untyped. Group those apart from a local written again. `Reassigned.followed` already stands on main, with no switch, and Targets already measures it. Most remaining defs of this cause already have an untyped body, so lifting the refusal alone leaves them at the body value. An exit that does not read the unsettled local can keep the checker's type of that exit; an exit that returns the local cannot. `SIGFACTORY_CLEAR_EXITS` does that, and a def it frees can still type nothing: the body then stops at a mutable array the checker widens, or at a call with no type. Measure off and on at one commit. An earlier results file from before a rebase is not the off side.
 - The cause `instance_variable_set on an object the checker does not follow` also counts a plain `@name =` inside a block. `SIGFACTORY_CORE_ITERATOR_BLOCKS` already follows a core iterator on a literal, and `SIGFACTORY_RESPONSE_BLOCKS` already follows a `respond_to` format block where the shipped contract says the library runs that block with `call`. Targets still counts those slots because it measures every research switch off. Measure those switches before writing another rule.
+- A rule that changes what the checker reads, not what sigfactory decides, keeps every line and column: notes go at the ends of lines, words take the place of blanks (`GenericTails` writes `v=` into two spaces of indentation and `;v` after the statement's end). A comment note cannot sit inside a block that opens and closes on one line. The checker gives a write to `_` no type, and hands a write's expected type on to its value, so only a read of the local after it drops the expected type.
 
 ## Improve this skill
 

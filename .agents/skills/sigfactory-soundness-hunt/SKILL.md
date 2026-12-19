@@ -29,16 +29,16 @@ A union with `nil` is sound when the run gives `nil`. Read the value before you 
 A change merges on green CI. When it gave, changed, or took away a type, the Reviews workflow opens a `queue: soundness` issue for it, which stays open until someone has hunted it. Work through that queue one change at a time with `bin/queue`, so two agents never review the same change:
 
 ~~~sh
-ruby bin/queue soundness next --claim --as NAME --for 1440   # exits 3 when nothing is free
+ruby bin/queue soundness next --claim --as NAME   # exits 3 when nothing is free
 ~~~
 
-If it exits 4, the token may not write the claim comment: stop and tell your user what it printed, and never work on an item without a claim that succeeded. Then run steps 1 to 5 on that change. NAME is the GitHub account the comments are posted as, never a team role: the issue is public. A hunt can wait on a fix for hours, so hold the item for a day (`--for 1440`), and run `ruby bin/queue soundness claim NUMBER --as NAME --for 1440` again to extend it. Write the notes the same way: name the branch that keeps the cases, not who wrote them. When the hunt ends, with each hole reported and kept as a case:
+If it exits 4, the token may not write the claim comment: stop and tell your user what it printed, and never work on an item without a claim that succeeded. Then run steps 1 to 5 on that change. NAME is the GitHub account the comments are posted as, never a team role: the issue is public. The hold lasts a day; run `ruby bin/queue soundness claim NUMBER --as NAME` again to extend it. Write the notes the same way: name the branch that keeps the cases, not who wrote them. When the hunt ends, with each hole reported and kept as a case:
 
 ~~~sh
 ruby bin/queue soundness done NUMBER --as NAME --note "No new hole; cases in test/probes/KIND/."
 ~~~
 
-`done` closes the issue. Leave it open while a hole the change made is not fixed: hand the change back with `ruby bin/queue soundness release NUMBER --as NAME --note "..."`, naming the hole. Then take the next change. When `next` finds nothing free, hunt main as a whole (step 2 on the rules that merged last) and look at the queue again.
+`done` closes the issue; when the new cases are on a pull request, give `--pr N` and put `Closes #NUMBER` in it, so the issue closes as it merges. Leave it open while a hole the change made is not fixed: hand the change back with `ruby bin/queue soundness release NUMBER --as NAME --note "..."`, naming the hole. Then take the next change. When `next` finds nothing free, hunt main as a whole (step 2 on the rules that merged last) and look at the queue again.
 
 ## 1. Read the change
 
