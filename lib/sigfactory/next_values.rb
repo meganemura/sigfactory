@@ -34,10 +34,13 @@ module Sigfactory
     # The methods whose result reads nothing of the value their block
     # gives: each signature RBS ships for them returns the receiver, an
     # argument, or an enumerator, so a `next` in their block changes no
-    # type. A method an app defines under one of these names gets an
+    # type. Active Record's batches return nil with a block, as the shipped
+    # contract types them and as the method is untyped where it does not
+    # stand. A method an app defines under one of these names gets an
     # untyped skeleton, whose block the checker does not solve either.
     IGNORED = %i[each each_with_index each_with_object reverse_each each_pair each_key each_value each_char
-                 each_line each_byte each_slice each_cons times upto downto step tap].to_set.freeze #: Set[Symbol]
+                 each_line each_byte each_slice each_cons times upto downto step tap
+                 find_each find_in_batches in_batches].to_set.freeze #: Set[Symbol]
 
     # The nodes that carry a value on to a call's argument or an instance
     # variable: what the checker reports a type for at the node's first line.

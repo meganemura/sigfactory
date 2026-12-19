@@ -30,7 +30,9 @@ module Sigfactory
     # The methods whose result reads nothing of the value their block
     # gives: each signature RBS ships for them returns the receiver, an
     # argument, or an enumerator, so a `next` in their block changes no
-    # type. A method an app defines under one of these names gets an
+    # type. Active Record's batches return nil with a block, as the shipped
+    # contract types them and as the method is untyped where it does not
+    # stand. A method an app defines under one of these names gets an
     # untyped skeleton, whose block the checker does not solve either.
     IGNORED: Set[Symbol]
 

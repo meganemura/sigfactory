@@ -50,6 +50,7 @@ class NextValuesTest < Minitest::Test
 
   def test_a_next_in_the_block_of_a_method_whose_result_ignores_it_counts_for_nothing
     assert_empty scan("def a(c) = [1].each { |x| next 2 if c; x }\n").defs
+    assert_empty scan("def a = Story.find_each { |s| next if s.ok?; s.save }\n").defs
     assert_equal [1], scan("def a(c) = [1].each { [2].map { next 2 if c; 1 } }\n").defs.keys
   end
 
