@@ -853,7 +853,7 @@ def self.spec_constants = @spec_constants
       "listed" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "singular" => /\A[a-z_]\w*\z/,
       "application" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "accessor" => /\A[a-z_]\w*\z/,
       "names" => /\A(?::[a-z_]\w*|"[a-z_]\w*")(?: \| (?::[a-z_]\w*|"[a-z_]\w*"))*\z/,
-      "statement" => /\A[a-z_]\w*[?!]?\z/, "strategy" => /\A[a-z_]\w*\z/, "definition" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "table" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/
+      "statement" => /\A[a-z_]\w*[?!]?\z/, "controller" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "parameters" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "strategy" => /\A[a-z_]\w*\z/, "definition" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "table" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/
     }.freeze #: Hash[String, Regexp]
 
     # The keys each value of an expansion fills, which a template of it
@@ -877,6 +877,7 @@ def self.spec_constants = @spec_constants
       "factory_called_back_traited" => %w[model names strategy],
       "migration_statements" => %w[statement],
       "migration_tables" => %w[definition table],
+      "route_parameters" => %w[controller names parameters],
       "plain_renders" => [] #: Array[String]
     }.freeze #: Hash[String, Array[String]]
 
@@ -983,6 +984,8 @@ def self.spec_constants = @spec_constants
       # ActiveSupport::TestCase, which rails/test_help.rb starts with
       # test/fixtures, and a test reads a set by the name with `/` made
       # `_` (FixtureSets.read).
+      # The keys each controller's params reads as text (RouteSegments).
+      "route_parameters" => -> { RouteSegments.read(File.realpath(Rails.root.to_s)) },
       "fixture_sets" => -> { FixtureSets.read(Rails.root.to_s).select { _1.key?("names") } },
       "unsettled_fixture_sets" => -> { FixtureSets.read(Rails.root.to_s).reject { _1.key?("names") } },
       # FactoryBot's definition proxy answers any name it does not define
@@ -1203,6 +1206,155 @@ def self.spec_constants = @spec_constants
         typed = name #: untyped
         found = typed.safe_constantize #: untyped
         found.is_a?(Class) && found < base && found.name == name ? name : nil
+      end
+    end
+
+    # The keys a controller's params reads as text: a key that every route
+    # reaching each read of it gives as a required segment of its path,
+    # which the router puts into the path parameters as a String, merged
+    # over the body and the query (the route parameters contract). Each
+    # value names the controller whose params holds the keys, the keys in
+    # the forms a read passes them, and the class Signatures declares for
+    # that params. RouteReach decides which reads hold, from the app's
+    # files under app/ and the routes the booted app draws.
+    module RouteSegments
+      # Where Signatures declares the params of each controller.
+      PARAMETERS = "Sigfactory::RouteParameters" #: String
+      KEY = /\A[a-z_][a-z0-9_]*\z/ #: Regexp
+
+      # @rbs root: String
+      #: (String) -> Array[Hash[String, String]]
+      def self.read(root)
+        return [] unless defined?(Rails) && defined?(ActionController::Base)
+
+        require_relative "route_reach"
+        app = Rails.application #: untyped
+        # Rails 8 draws the routes of an app that loads lazily, as the
+        # test environment does, at the first request.
+        app.reload_routes_unless_loaded if app.respond_to?(:reload_routes_unless_loaded)
+        found = routes(app.routes, [], root)
+        dispatched = found.fetch("routes").map { _1.fetch("class") }.uniq.sort.to_h { [_1, dispatch(_1, root)] }
+        owners = dispatched.values.flat_map { _1.fetch("ancestors") }.uniq
+        observed = found.merge("classes" => dispatched, "hooks" => hooks(owners, root))
+        texts = Dir.glob("app/**/*.rb", base: root).sort.to_h { [_1, File.read(File.join(root, _1), encoding: "UTF-8")] }
+        views = Dir.glob("app/{views,helpers}/**/*.*", base: root).sort.select { File.file?(File.join(root, _1)) }
+          .to_h { [_1, File.read(File.join(root, _1), encoding: "UTF-8").scrub] }
+        summary = RouteReach.summary(texts)
+        reads = RouteReach.held(summary, observed, RouteReach.controller_calls(views))
+        reads = reads.transform_values { |list| list.map { (_1.fetch("key") || "").match?(KEY) || _1["reason"] ? _1 : _1.merge("reason" => "the key is no plain name") } }
+        parents = owners.to_h { [_1, parent(_1, root)] } #: Hash[String, String?]
+        classes = summary.fetch("classes")
+        # A class that defines params itself keeps its own.
+        writable = parents.keys.reject { classes.dig(_1, "methods")&.key?("params") || classes.dig(_1, "methods")&.key?("params=") }
+        RouteReach.typed(reads, parents, writable).sort.map do |owner, keys|
+          { "controller" => owner, "names" => keys.sort.flat_map { [":#{_1}", "\"#{_1}\""] }.join(" | "),
+            "parameters" => "#{PARAMETERS}::#{owner.gsub("::", "_")}" }
+        end
+      rescue StandardError, ScriptError
+        []
+      end
+
+      # Each route that dispatches to a controller, in this route set and
+      # in the route set of each engine it mounts; whether a route takes
+      # its controller or action from the path; and how many run a block,
+      # a method, or a controller's action that the routes do not name.
+      # Any other Rack application runs no controller of the app.
+      # @rbs set: untyped
+      # @rbs seen: Array[untyped]
+      # @rbs root: String
+      #: (untyped, Array[untyped], String) -> Hash[String, untyped]
+      def self.routes(set, seen, root)
+        rows = [] #: Array[Hash[String, untyped]]
+        dynamic = false
+        blocks = 0
+        set.routes.each do |route|
+          app = route.app
+          inner = app.respond_to?(:app) ? app.app : app #: untyped
+          if route.dispatcher?
+            defaults = route.defaults
+            names = route.path.names
+            dynamic ||= names.include?("controller") || names.include?("action")
+            controller = defaults[:controller]
+            action = defaults[:action]
+            unless controller && action
+              dynamic = true
+              next
+            end
+            klass = begin
+              Object.const_get("#{controller.camelize}Controller")
+            rescue NameError
+              nil
+            end #: untyped
+            # A controller that does not load runs no request either.
+            next unless klass.is_a?(Class)
+
+            rows << { "class" => klass.name, "action" => action.to_s, "required" => route.required_parts.map(&:to_s).sort }
+          elsif (inner.is_a?(Class) && inner < Rails::Engine) || inner.is_a?(Rails::Engine)
+            engine = inner.is_a?(Class) ? inner.public_send(:instance) : inner
+            next if seen.include?(engine)
+
+            nested = routes(engine.routes, [*seen, engine], root)
+            rows.concat(nested.fetch("routes"))
+            dynamic ||= nested.fetch("dynamic")
+            blocks += nested.fetch("blocks")
+          elsif inner.is_a?(ActionDispatch::Routing::Redirect)
+            next
+          elsif inner.is_a?(Proc) || inner.is_a?(Method) || (inner.is_a?(Class) && inner < Object.const_get("ActionController::Metal"))
+            blocks += 1
+          end
+        end
+        { "routes" => rows.uniq, "dynamic" => dynamic, "blocks" => blocks }
+      end
+
+      # @rbs mod: untyped
+      # @rbs root: String
+      #: (untyped, String) -> bool
+      def self.own?(mod, root)
+        name = Module.instance_method(:name).bind_call(mod)
+        return false unless name
+
+        path = Object.const_source_location(name)&.first
+        !!path&.start_with?(File.join(root, "app", ""))
+      rescue NameError
+        false
+      end
+
+      # The classes and modules of the app among a dispatched class's
+      # ancestors, and the key params wrapping writes for it.
+      # @rbs name: String
+      # @rbs root: String
+      #: (String, String) -> Hash[String, untyped]
+      def self.dispatch(name, root)
+        klass = Object.const_get(name) #: untyped
+        ancestors = klass.ancestors.select { _1.is_a?(Class) && own?(_1, root) }.map(&:name)
+        modules = klass.ancestors.select { !_1.is_a?(Class) && own?(_1, root) }.map(&:name).sort
+        options = klass.respond_to?(:_wrapper_options) ? klass._wrapper_options : nil #: untyped
+        wrapper = options && options.format.any? ? options.name&.to_s : nil
+        { "ancestors" => ancestors, "modules" => modules, "wrapper" => wrapper }
+      end
+
+      # The methods each class of the app defines that a library ancestor
+      # of it defines too: a library may call one by its name.
+      # @rbs names: Array[String]
+      # @rbs root: String
+      #: (Array[String], String) -> Hash[String, Array[String]]
+      def self.hooks(names, root)
+        names.sort.to_h do |name|
+          klass = Object.const_get(name) #: untyped
+          defined = klass.instance_methods(false) + klass.private_instance_methods(false)
+          library = klass.ancestors.drop(1).reject { own?(_1, root) }
+          [name, defined.select { |method| library.any? { _1.method_defined?(method, false) || _1.private_method_defined?(method, false) } }.map(&:to_s).sort]
+        end
+      end
+
+      # The superclass of an app class, where it is the app's too.
+      # @rbs name: String
+      # @rbs root: String
+      #: (String, String) -> String?
+      def self.parent(name, root)
+        klass = Object.const_get(name) #: untyped
+        superclass = klass.superclass
+        superclass && own?(superclass, root) ? superclass.name : nil
       end
     end
 

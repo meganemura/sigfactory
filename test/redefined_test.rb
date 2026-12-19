@@ -272,6 +272,12 @@ class RedefinedTest < Minitest::Test
     "prepend of a new module whose def defines" => "class Box\n  def x = 1\nend\nfns = Module.new do\n  def y\n    def x = 2\n  end\nend\non_load { prepend fns }\n",
     "eval of an instruction sequence" => "class Box\n  def x = 1\nend\nRubyVM::InstructionSequence.compile(code).eval\n",
     "result of a template" => "class Box\n  def x = 1\nend\nERB.new(code).result\n",
+    "to_proc of a definer" => "class Box\n  def x = 1\nend\n:define_method.to_proc.call(Box, :x) { 2 }\n",
+    "block argument of a template runner" => "class Box\n  def x = 1\nend\n[ERB.new(code)].each(&:result)\n",
+    "method object of a definer bound elsewhere" => "class Box\n  def x = 1\nend\nOther.method(:define_method).unbind.bind_call(Box, :x) { 2 }\n",
+    "refinement of the class" => "class Box\n  def x = 1\nend\nmodule Tweak\n  refine(Box) { def x = 2 }\nend\n",
+    "load of a gem executable where Gem gets another bin_path" => "class Box\n  def x = 1\nend\ndef Gem.bin_path(*) = path\nload Gem.bin_path(\"rake\", \"rake\")\n",
+    "load of a gem executable where the constant Gem is set" => "class Box\n  def x = 1\nend\nObject.const_set(:Gem, Finder)\nload Gem.bin_path(\"rake\", \"rake\")\n",
     "load of a computed path" => "class Box\n  def x = 1\nend\nload File.join(dir, name)\n",
     "load of a gem executable a local names" => "class Box\n  def x = 1\nend\nload Gem.bin_path(name, \"rake\")\n",
     "load of a gem executable path changed" => "class Box\n  def x = 1\nend\nload Gem.bin_path(\"rake\", \"rake\").sub(\"rake\", other)\n",
@@ -499,6 +505,93 @@ class RedefinedTest < Minitest::Test
       "a parameter written again" => "#{box}class Base\n  def self.has_note(name)\n    name = name.to_s.upcase\n    class_eval \"def \#{name} = 1\"\n  end\nend\n"
     }.each do |label, text|
       assert_includes macro_places(text).keys, [PATH, 2], label
+    end
+  end
+
+  INTERPOLATED = <<~RUBY
+    class Box
+      def self.has_markup(name)
+        class_eval <<-CODE
+          def \#{name}
+            1
+          end
+          def \#{name}?
+            true
+          end
+        CODE
+      end
+      def x = 1
+      def text = 2
+    end
+    Box.has_markup :text
+  RUBY
+
+  def with_interpolated_eval
+    saved = ENV.delete("SIGFACTORY_INTERPOLATED_EVAL")
+    ENV["SIGFACTORY_INTERPOLATED_EVAL"] = "1"
+    yield
+  ensure
+    saved.nil? ? ENV.delete("SIGFACTORY_INTERPOLATED_EVAL") : ENV["SIGFACTORY_INTERPOLATED_EVAL"] = saved
+  end
+
+  def test_an_interpolated_eval_replaces_any_name_while_the_switch_is_off
+    found = places(INTERPOLATED)
+    assert_equal ["class_eval of a string at lib/box.rb:3 may replace it"], found.values.uniq
+    assert_equal [["lib/box.rb", 2], ["lib/box.rb", 12], ["lib/box.rb", 13]], found.keys.sort
+  end
+
+  def test_an_interpolated_eval_replaces_only_the_names_the_calls_settle
+    with_interpolated_eval do
+      found = places(INTERPOLATED)
+      assert_equal({ ["lib/box.rb", 13] => "a def in a string at lib/box.rb:3 may replace it" }, found)
+    end
+  end
+
+  def test_a_computed_call_of_the_macro_leaves_the_eval_open
+    text = INTERPOLATED.sub("Box.has_markup :text", "Box.has_markup key")
+    with_interpolated_eval do
+      found = places(text)
+      assert_equal [["lib/box.rb", 2], ["lib/box.rb", 12], ["lib/box.rb", 13]], found.keys.sort
+    end
+  end
+
+  def test_a_computed_send_with_an_argument_leaves_the_eval_open
+    text = INTERPOLATED.sub("Box.has_markup :text", "Box.public_send(meth, :text)")
+    with_interpolated_eval do
+      found = places(text)
+      assert_equal [["lib/box.rb", 2], ["lib/box.rb", 12], ["lib/box.rb", 13]], found.keys.sort
+    end
+  end
+
+  def test_an_instance_send_of_the_name_alone_does_not_open_the_eval
+    text = INTERPOLATED.sub("Box.has_markup :text", "Box.has_markup :text\nBox.new.public_send(name)")
+    with_interpolated_eval do
+      found = places(text)
+      assert_equal({ ["lib/box.rb", 13] => "a def in a string at lib/box.rb:3 may replace it" }, found)
+    end
+  end
+
+  def test_a_body_interpolation_that_is_not_the_parameter_leaves_the_eval_open
+    text = INTERPOLATED.sub("      def \#{name}\n        1\n      end", "      def \#{name}\n        \#{code}\n      end")
+    with_interpolated_eval do
+      found = places(text)
+      assert_equal [["lib/box.rb", 2], ["lib/box.rb", 12], ["lib/box.rb", 13]], found.keys.sort
+    end
+  end
+
+  def test_an_interpolated_instance_eval_stays_any_name
+    text = INTERPOLATED.sub("    class_eval <<-CODE", "    instance_eval <<-CODE")
+    with_interpolated_eval do
+      found = places(text)
+      assert_equal [["lib/box.rb", 2], ["lib/box.rb", 12], ["lib/box.rb", 13]], found.keys.sort
+    end
+  end
+
+  def test_class_eval_with_a_file_and_line_still_reads_the_interpolated_string
+    text = INTERPOLATED.sub("    class_eval <<-CODE", "    class_eval <<-CODE, __FILE__, __LINE__ + 1")
+    with_interpolated_eval do
+      found = places(text)
+      assert_equal({ ["lib/box.rb", 13] => "a def in a string at lib/box.rb:3 may replace it" }, found)
     end
   end
 end

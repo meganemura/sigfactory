@@ -456,6 +456,61 @@ module Sigfactory
       def self.model: (String) -> String?
     end
 
+    # The keys a controller's params reads as text: a key that every route
+    # reaching each read of it gives as a required segment of its path,
+    # which the router puts into the path parameters as a String, merged
+    # over the body and the query (the route parameters contract). Each
+    # value names the controller whose params holds the keys, the keys in
+    # the forms a read passes them, and the class Signatures declares for
+    # that params. RouteReach decides which reads hold, from the app's
+    # files under app/ and the routes the booted app draws.
+    module RouteSegments
+      # Where Signatures declares the params of each controller.
+      PARAMETERS: String
+
+      KEY: Regexp
+
+      # @rbs root: String
+      # : (String) -> Array[Hash[String, String]]
+      def self.read: (String) -> Array[Hash[String, String]]
+
+      # Each route that dispatches to a controller, in this route set and
+      # in the route set of each engine it mounts; whether a route takes
+      # its controller or action from the path; and how many run a block,
+      # a method, or a controller's action that the routes do not name.
+      # Any other Rack application runs no controller of the app.
+      # @rbs set: untyped
+      # @rbs seen: Array[untyped]
+      # @rbs root: String
+      # : (untyped, Array[untyped], String) -> Hash[String, untyped]
+      def self.routes: (untyped, Array[untyped], String) -> Hash[String, untyped]
+
+      # @rbs mod: untyped
+      # @rbs root: String
+      # : (untyped, String) -> bool
+      def self.own?: (untyped, String) -> bool
+
+      # The classes and modules of the app among a dispatched class's
+      # ancestors, and the key params wrapping writes for it.
+      # @rbs name: String
+      # @rbs root: String
+      # : (String, String) -> Hash[String, untyped]
+      def self.dispatch: (String, String) -> Hash[String, untyped]
+
+      # The methods each class of the app defines that a library ancestor
+      # of it defines too: a library may call one by its name.
+      # @rbs names: Array[String]
+      # @rbs root: String
+      # : (Array[String], String) -> Hash[String, Array[String]]
+      def self.hooks: (Array[String], String) -> Hash[String, Array[String]]
+
+      # The superclass of an app class, where it is the app's too.
+      # @rbs name: String
+      # @rbs root: String
+      # : (String, String) -> String?
+      def self.parent: (String, String) -> String?
+    end
+
     # Whether the count of rows that update_all and delete_all give is
     # SQLite3's adapter's own. A model may run on any database
     # configuration of any environment (connected_to), and on the one its
