@@ -294,6 +294,14 @@ end
     # instances answer the app's route helpers through method_missing, as
     # ActionDispatch::IntegrationTest does: only where such a contract
     # stands does the gem give a test of a subclass the route helpers.
+    #
+    # keeps_self names the methods of the library, as `Owner#name`, that
+    # keep the block they are given, and the blocks given to the calls on
+    # the object they yield to it, and run them with `call`, as Action
+    # Controller's `respond_to` does: the contract stands where the app
+    # holds their reviewed bodies, and only there does a write of an
+    # instance variable in such a block count as a write on the caller's
+    # self.
     Contract = Data.define(
       :name, #: String
       :premises, #: Array[Premise]
@@ -310,6 +318,7 @@ end
       :answered, #: Array[Answered]
       :helper_tests, #: Array[String]
       :routed_tests, #: Array[String]
+      :keeps_self, #: Array[String]
       :withdrawn #: String?
     )
 
@@ -329,9 +338,10 @@ end
       # @rbs answered: Array[Answered]
       # @rbs helper_tests: Array[String]
       # @rbs routed_tests: Array[String]
+      # @rbs keeps_self: Array[String]
       # @rbs withdrawn: String?
-      #: (name: String, premises: Array[Premise], typed: Array[Member], guards: Array[Guard], assumed: Array[String], ?string_ids: bool, ?forwards: Array[String], ?spec_shared: Array[String], ?spec_groups: Hash[String, String], ?spec_folders: Hash[String, String], ?renders: Array[String], ?writes: Array[String], ?answered: Array[Answered], ?helper_tests: Array[String], ?routed_tests: Array[String], ?withdrawn: String?) -> void
-      def initialize(name:, premises:, typed:, guards:, assumed:, string_ids: false, forwards: [], spec_shared: [], spec_groups: {}, spec_folders: {}, renders: [], writes: [], answered: [], helper_tests: [], routed_tests: [], withdrawn: nil) = super
+      #: (name: String, premises: Array[Premise], typed: Array[Member], guards: Array[Guard], assumed: Array[String], ?string_ids: bool, ?forwards: Array[String], ?spec_shared: Array[String], ?spec_groups: Hash[String, String], ?spec_folders: Hash[String, String], ?renders: Array[String], ?writes: Array[String], ?answered: Array[Answered], ?helper_tests: Array[String], ?routed_tests: Array[String], ?keeps_self: Array[String], ?withdrawn: String?) -> void
+      def initialize(name:, premises:, typed:, guards:, assumed:, string_ids: false, forwards: [], spec_shared: [], spec_groups: {}, spec_folders: {}, renders: [], writes: [], answered: [], helper_tests: [], routed_tests: [], keeps_self: [], withdrawn: nil) = super
     end
 
     # The methods of one file of a gem that the booted app is asked about.
@@ -663,6 +673,22 @@ end
       "sigfactory gives the route helpers to a test below #{klass} only while #{broken.method_name} of #{broken.premise.gem} is the method it checked, and here #{broken.here}"
     end
 
+    # Why a write of an instance variable in a block given to that method
+    # (`Owner#name`), or to a call on what it yields, does not count as a
+    # write on the caller's self, nil when a contract that says so stands.
+    # @rbs contracts: Array[Contract]
+    # @rbs bodies: Array[Facts::Body]?
+    # @rbs method: String
+    #: (Array[Contract], Array[Facts::Body]?, String) -> String?
+    def self.unkept(contracts, bodies, method)
+      stood = standing(contracts.select { _1.keeps_self.include?(method) }, bodies)
+      return "no contract sigfactory ships says with which self #{method} runs its blocks" if stood.empty?
+      return nil if stood.any?(&:stands?)
+
+      broken = stood.first&.broken&.first or return nil
+      "sigfactory reads the blocks of #{method} on the caller's self only while #{broken.method_name} of #{broken.premise.gem} is the method it checked, and here #{broken.here}"
+    end
+
     # Why a premise does not hold by the app's answer for its method, nil
     # when it holds.
     # @rbs premise: Premise
@@ -721,7 +747,7 @@ end
       rows = contracts.sort_by(&:name).map do |contract|
         { name: contract.name, premises: contract.premises.map(&:to_h), typed: contract.typed.map(&:to_h), guards: contract.guards.map(&:to_h),
           answered: contract.answered.map(&:to_h), assumed: contract.assumed, string_ids: contract.string_ids, forwards: contract.forwards, renders: contract.renders,
-          writes: contract.writes, spec_shared: contract.spec_shared, spec_groups: contract.spec_groups, spec_folders: contract.spec_folders, helper_tests: contract.helper_tests, routed_tests: contract.routed_tests }
+          writes: contract.writes, spec_shared: contract.spec_shared, spec_groups: contract.spec_groups, spec_folders: contract.spec_folders, helper_tests: contract.helper_tests, routed_tests: contract.routed_tests }.merge(contract.keeps_self.empty? ? {} : { keeps_self: contract.keeps_self })
       end
       "#{JSON.pretty_generate({ sigfactory_contracts: FORMAT, digests: TreeDigest.form_name, contracts: rows })}\n"
     end
@@ -812,6 +838,8 @@ end
           writes: list(contract["writes"], "#{at}.writes").map { string(_1, "#{at}.writes") },
           helper_tests: list(contract["helper_tests"], "#{at}.helper_tests").map { string(_1, "#{at}.helper_tests") },
           routed_tests: list(contract["routed_tests"], "#{at}.routed_tests").map { string(_1, "#{at}.routed_tests") },
+          # Written only where a contract names one, so older rows read as none.
+          keeps_self: list(contract.fetch("keeps_self", []), "#{at}.keeps_self").map { string(_1, "#{at}.keeps_self") },
           answered: list(contract["answered"], "#{at}.answered").each_with_index.map { |found, place| answered(found, "#{at}.answered[#{place}]") },
           # Only the app withdraws a contract, never the file.
           withdrawn: nil

@@ -243,11 +243,16 @@ module Sigfactory
     # - a string that an eval runs, read as Ruby when it is a literal.
     # iterators names the core iterators, as "Class#name", whose block
     # runs with self as it is (Outline.followed_block?), which the caller
-    # found no text gives another body.
+    # found no text gives another body. responders names the classes,
+    # as "Owner" with no leading colons, whose defs' `respond_to` blocks
+    # run with self as it is (Outline.responded_blocks), for the format
+    # methods formats names.
     # @rbs text: String
     # @rbs iterators: Array[String]
-    # : (String, ?iterators: Array[String]) -> Array[[String?, Integer]]
-    def self.variable_sets: (String, ?iterators: Array[String]) -> Array[[ String?, Integer ]]
+    # @rbs responders: Set[String]
+    # @rbs formats: Set[String]
+    # : (String, ?iterators: Array[String], ?responders: Set[String], ?formats: Set[String]) -> Array[[String?, Integer]]
+    def self.variable_sets: (String, ?iterators: Array[String], ?responders: Set[String], ?formats: Set[String]) -> Array[[ String?, Integer ]]
 
     # The iterators that the class of a literal defines itself and that
     # call their block with `yield`, so it runs with the caller's self.
@@ -271,6 +276,37 @@ module Sigfactory
     # @rbs iterators: Array[String]
     # : (Prism::CallNode, Array[String]) -> bool
     def self.followed_block?: (Prism::CallNode, Array[String]) -> bool
+
+    # The names of the formats Action Pack registers, whose collector
+    # methods it writes as `custom(Mime[:name], ...)`, and Turbo's stream
+    # format. Any other name a collector answers, such as instance_exec or
+    # define_singleton_method, may run the block with the collector as
+    # self, and `any` is a method the contract does not stand on.
+    RESPONSE_FORMATS: Array[String]
+
+    # The blocks that Action Controller's `respond_to` runs with `call`,
+    # so with the self of the def that wrote them, in the defs of the
+    # responders (classes, by full name with no leading colons): the block
+    # of a `respond_to` with no receiver and no argument whose one
+    # parameter, a required one, the block never writes, and the literal
+    # block of each call on that parameter written straight in its body,
+    # as `format.html { ... }`, where formats holds its name. The caller decides where the shipped
+    # contract on `respond_to` stands and that no text defines
+    # `respond_to`. A block in such a block, a block of a call on another
+    # receiver (`format.html.phone { ... }`), and a block handed on by `&`
+    # are not followed.
+    # @rbs tree: Prism::Node
+    # @rbs responders: Set[String]
+    # @rbs formats: Set[String]
+    # : (Prism::Node, Set[String], Set[String]) -> Set[Prism::Node]
+    def self.responded_blocks: (Prism::Node, Set[String], Set[String]) -> Set[Prism::Node]
+
+    # The block of a `respond_to` call written as Action Controller reads
+    # it, with the literal blocks of the calls on its parameter, or nil.
+    # @rbs call: Prism::CallNode
+    # @rbs formats: Set[String]
+    # : (Prism::CallNode, Set[String]) -> Array[Prism::Node]?
+    def self.respond_to_formats: (Prism::CallNode, Set[String]) -> Array[Prism::Node]?
 
     # The calls of instance_variable_set with a literal name on self (or
     # no receiver) written in an instance method of a class, outside any
@@ -318,8 +354,9 @@ module Sigfactory
     # @rbs tree: Prism::Node
     # @rbs own: Set[Integer]
     # @rbs iterators: Array[String]
-    # : (Prism::Node, ?Set[Integer], ?Array[String]) -> Array[[String?, Integer]]
-    def self.variable_sets_in: (Prism::Node, ?Set[Integer], ?Array[String]) -> Array[[ String?, Integer ]]
+    # @rbs responded: Set[Prism::Node]
+    # : (Prism::Node, ?Set[Integer], ?Array[String], ?Set[Prism::Node]) -> Array[[String?, Integer]]
+    def self.variable_sets_in: (Prism::Node, ?Set[Integer], ?Array[String], ?Set[Prism::Node]) -> Array[[ String?, Integer ]]
 
     # The libraries that revive objects from data. Marshal, Oj, and Ox
     # build any class from their data.

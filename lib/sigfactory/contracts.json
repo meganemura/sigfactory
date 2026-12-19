@@ -634,6 +634,78 @@
       "routed_tests": []
     },
     {
+      "name": "actionpack/controller_responses: keeps self ActionController::MimeResponds#respond_to",
+      "premises": [
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/mime_responds.rb",
+          "key": "ActionController::MimeResponds#respond_to@0",
+          "bodies": [
+            "1612ba28037749c68d75b10f75a67e7daf328b7cde3439a059d3c281241ac5f7",
+            "9014861a0a06df7350e6db06e86299b90cc0235d405027d6dd20f23de672f822"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/mime_responds.rb",
+          "key": "ActionController::MimeResponds::Collector#custom@0",
+          "bodies": [
+            "860818cf300cca7dcc1a014f29a0b070210c988e3d425fe20850c2aa718c9180"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/mime_responds.rb",
+          "key": "ActionController::MimeResponds::Collector#response@0",
+          "bodies": [
+            "07feb55828ff7ef540f5bdbe4e71d1235c0b0add2107f2b9f9f0b9c357390a32"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/abstract_controller/collector.rb",
+          "key": "AbstractController::Collector.generate_method_for_mime@0",
+          "bodies": [
+            "432696c9ed64111c689585a473387bdbee080b8a937e424f533f3b05287a7cd2",
+            "4542c8fa6162756b288932b853357408a3411c62c7bfbd3eddbd59ddfef96c12"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "The registered formats keep the names that the collector uses to look up each MIME type.",
+        "Negotiation and the response table use the same wildcard for the fallback block.",
+        "The collector keeps the blocks and variants supplied by the controller for this request.",
+        "standard Rails controller and MIME dispatch",
+        "archived MIME registrations are active",
+        "no dynamic overrides of head, redirect_to or respond_to",
+        "only normal return values",
+        "no dynamic overrides of the collector's format methods, so a format block is kept and run with call"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": [],
+      "keeps_self": [
+        "ActionController::MimeResponds#respond_to"
+      ]
+    },
+    {
       "name": "actionpack/controller_results: ActionController::Head#head",
       "premises": [
         {
