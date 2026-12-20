@@ -986,6 +986,7 @@ module Sigfactory
     # the two never disagree.
     class Writer
       # @rbs @relation_names: Array[String]?
+      # @rbs @unextended_relations: Array[String]?
       # @rbs @standard: Array[Facts::Outside]
       # @rbs @outside: Set[String]
       # @rbs @library: Hash[String, Facts::Outside]
@@ -2015,6 +2016,17 @@ module Sigfactory
             defined = (namespace_named(name)&.defined_methods || []).select { !_1.singleton && _1.visibility == "public" }.map(&:name)
             (declared - hidden) + defined
           end.uniq.sort
+        end
+      end
+
+      # The relation classes, of every model no extension reaches
+      # (Model#unextended?), that a merge takes and gives the receiver's
+      # relation back for.
+      #: () -> Array[String]
+      def unextended_relations
+        @unextended_relations ||= @facts.models.map(&:name).sort.flat_map do |name|
+          model = model_of(name)
+          model.unextended? ? model.merged_relations : []
         end
       end
 
@@ -3589,6 +3601,11 @@ module Sigfactory
       #: () -> Array[String]
       def relation_names = @writer.relation_names
 
+      # The relation classes a merge takes without an extension coming in
+      # with them (Writer#unextended_relations).
+      #: () -> Array[String]
+      def unextended_relations = @writer.unextended_relations
+
       # Whether the signatures the app reads know the class or module.
       # @rbs name: String
       #: (String) -> bool
@@ -4672,6 +4689,28 @@ module Sigfactory
         RBS
       end
 
+      # Whether no relation of the model can carry an extending module into
+      # a merge: no scope with a block, no association whose records are the
+      # model's that extends its relation, no scope Reflect does not show to
+      # give a plain relation, no all of the app's own, and no collection
+      # with disable_joins, whose relation is not one the types name.
+      #: () -> bool
+      def unextended?
+        return false if @joinless || !@model.scope_extensions.empty? || grouped?(:associated) || extended_scope?
+
+        @facts.models.none? do |owner|
+          owner.associations.any? do |association|
+            next false unless association.collection && association.model == @model.name
+
+            !association.extensions.empty? || owner.untyped.any? { _1.subject == "association #{association.name}" && _1.reason.start_with?("it extends a module with no name") }
+          end
+        end
+      end
+
+      # The relation classes of the model that a merge may take.
+      #: () -> Array[String]
+      def merged_relations = [@relation, @associated, @proxy]
+
       private
 
       # Research (SIGFACTORY_SUPER_RESULT=1): Rails keeps a model's column
@@ -5571,6 +5610,14 @@ module Sigfactory
         when :required_finder then ["() -> #{returns}"]
         # A relation of the model merges in whichever class it is.
         when :relation then ["((#{@relation} | #{@associated})) -> #{returns}"]
+        # merge copies the other relation's values, its extending modules
+        # among them (Relation::Merger#merge), so only a relation of a model
+        # nothing extends gives the receiver's relation back. Any other
+        # argument stays untyped: a Hash or a Proc may change anything, and
+        # an Array gives the records both hold.
+        when :merged
+          merged = @skeleton.unextended_relations
+            merged.empty? ? ["(untyped other) -> untyped"] : ["(#{merged.join(" | ")} other) -> #{returns}", "(untyped other) -> untyped"]
         when :key
           key = Signatures.group(@key_writes)
           single = string_id ? "(::Integer | ::String)" : key

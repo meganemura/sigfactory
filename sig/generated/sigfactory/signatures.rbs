@@ -598,8 +598,6 @@ module Sigfactory
     # Writes every file and gathers what it leaves untyped, in one pass, so
     # the two never disagree.
     class Writer
-      @patches_by_name: Hash[String, Facts::Patch]?
-
       @module_calls: Hash[String, Array[String]?]?
 
       @written: Hash[String, String]
@@ -630,7 +628,11 @@ module Sigfactory
 
       @standard: Array[Facts::Outside]
 
+      @unextended_relations: Array[String]?
+
       @relation_names: Array[String]?
+
+      @patches_by_name: Hash[String, Facts::Patch]?
 
       @namespaces_by_name: Hash[String, Facts::Namespace]?
 
@@ -1168,6 +1170,12 @@ module Sigfactory
       # one, untyped where its type is not one a group keeps.
       # : () -> Array[String]
       def relation_names: () -> Array[String]
+
+      # The relation classes, of every model no extension reaches
+      # (Model#unextended?), that a merge takes and gives the receiver's
+      # relation back for.
+      # : () -> Array[String]
+      def unextended_relations: () -> Array[String]
 
       # The classes and modules named and every one Ruby looks in after
       # them, as far as the booted app described them: the modules each
@@ -1847,6 +1855,11 @@ module Sigfactory
       # : () -> Array[String]
       def relation_names: () -> Array[String]
 
+      # The relation classes a merge takes without an extension coming in
+      # with them (Writer#unextended_relations).
+      # : () -> Array[String]
+      def unextended_relations: () -> Array[String]
+
       # Whether the signatures the app reads know the class or module.
       # @rbs name: String
       # : (String) -> bool
@@ -2392,6 +2405,18 @@ module Sigfactory
 
       # : () -> String
       def to_rbs: () -> String
+
+      # Whether no relation of the model can carry an extending module into
+      # a merge: no scope with a block, no association whose records are the
+      # model's that extends its relation, no scope Reflect does not show to
+      # give a plain relation, no all of the app's own, and no collection
+      # with disable_joins, whose relation is not one the types name.
+      # : () -> bool
+      def unextended?: () -> bool
+
+      # The relation classes of the model that a merge may take.
+      # : () -> Array[String]
+      def merged_relations: () -> Array[String]
 
       private
 

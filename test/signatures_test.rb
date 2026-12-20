@@ -85,13 +85,25 @@ class SignaturesTest < Minitest::Test
       assert_match(/^  def first: \(\) -> ::Order\?/, body)
       # The shop names limit through the booted app; the stand-in for a
       # collection declares few of a relation's methods.
-      [*%w[size sum minimum maximum or each], *(rbs.equal?(plain) ? %w[limit distinct merge] : [])].each do |name|
+      [*%w[size sum minimum maximum or each], *(rbs.equal?(plain) ? %w[limit distinct] : [])].each do |name|
         assert_match(/^  def #{name}: \(\*untyped, \*\*untyped\) [^\n]*-> untyped$/, body)
       end
       assert_match(/^  def (self\.)?group: [^\n]*-> ::Order::ActiveRecord_GroupedRelation$/, grouped)
     end
   ensure
     ENV.delete("SIGFACTORY_GROUPED_RELATIONS")
+  end
+
+  # merge brings the other relation's extending modules into the copy, so
+  # only a relation of a model nothing extends gives the receiver's relation;
+  # the shop's orders are extended by a scope's block and two associations.
+  def test_merge_takes_a_relation_of_a_model_nothing_extends
+    comment = written.fetch("comment.rbs")
+    line = comment[/^  def merge: [^\n]*-> ::Comment::ActiveRecord_Relation\n +\| \(untyped other\) -> untyped$/] || flunk("no merge on the relation")
+    assert_includes line, "::Customer::ActiveRecord_Relation | ::Customer::ActiveRecord_AssociationRelation | ::Customer::ActiveRecord_Associations_CollectionProxy"
+    assert_includes line, "::Comment::ActiveRecord_Relation"
+    refute_includes line, "::Order::"
+    assert_match(/^  def merge: [^\n]* other\) -> ::Comment::ActiveRecord_AssociationRelation$/, comment)
   end
 
   def test_the_committed_signatures_are_what_the_facts_give
