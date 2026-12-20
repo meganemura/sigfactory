@@ -7,6 +7,7 @@ require "json"
 require "tmpdir"
 require "fileutils"
 require_relative "constructor_inventory"
+require_relative "constructor_source"
 
 trace = JSON.load_file(ARGV.fetch(0))
 app = ARGV.fetch(1)
@@ -51,6 +52,7 @@ def site(n, keys)
 end
 
 inventory, events = ConstructorInventory.read(app)
+ConstructorSource.check(app)
 target = [*expected.take(3), inputs.keys]
 ([target] + sites.map { _1.take(4) }).each do |row|
   abort "trace and source disagree at #{row.take(2)}" unless inventory.count(row) == 1
@@ -58,13 +60,13 @@ end
 names = slots | inventory.flat_map(&:last)
 located = inventory.each_with_index.map { |row, i| "⟨#{i}, #{site(row[2], row[3])}⟩" }
 Dir.mktmpdir do |dir|
-  %w[Positionals NewBinding ConstructorWitness ArgumentBinding ConstructorInventory ConstructorPath].each do |name|
+  %w[Positionals NewBinding ConstructorWitness ArgumentBinding ConstructorInventory ConstructorPath ConstructorSource].each do |name|
     FileUtils.cp(File.expand_path("../lean/#{name}.lean", __dir__), dir)
   end
   file = File.join(dir, "Observed.lean")
   observed = sites.map { |row| site(row[2], row[3]) }
   File.write(file, <<~LEAN)
-    import ConstructorPath
+    import ConstructorSource
     open Sigfactory.ConstructorWitness Sigfactory.ConstructorInventory Sigfactory.ConstructorPath
     example : caller = #{site(expected[2], inputs.keys)} := rfl
     example : other = [#{observed.join(", ")}] := rfl
@@ -74,17 +76,18 @@ Dir.mktmpdir do |dir|
     def dictionary : List String := #{names.inspect}
     def resolved : Located := #{located.fetch(inventory.index(target))}
     def audit : List Event := [#{events.join(", ")}]
-    theorem fromSource {V : Type} (rewrite : Frame V → Frame V)
-        (p : V → Prop) (values : Located → V × V)
-        (source : p (values resolved).1 ∧ p (values resolved).2)
-        (c : Located) (hc : c ∈ scanned) (f : Frame V)
+    open Sigfactory.ConstructorSource
+    theorem fromSource (rewrite : Frame Value → Frame Value)
+        (values : Located → Value × Value) (present : Bool) (github pathCell : Cell)
+        (normal : arguments present github pathCell = some (values resolved))
+        (c : Located) (hc : c ∈ scanned) (f : Frame Value)
         (path : audit.foldl (transfer rewrite)
           ⟨encode dictionary c, (values c).1, (values c).2⟩ = f)
         {S : Type} (body : S → S) (before after : S)
         (ran : ArgumentBinding.callStep params f.shape body before = .ran after) :
-        c = resolved ∧ p f.username ∧ p f.docPath :=
+        c = resolved ∧ nullable f.username ∧ nullable f.docPath :=
       selectedInputs scanned dictionary resolved (by rfl) (by rfl) audit (by decide)
-        rewrite p values source c hc f path body before after ran
+        rewrite nullable values (bounds present github pathCell _ normal) c hc f path body before after ran
     #print axioms fromSource
   LEAN
   runner = File.expand_path("../../bin/lean-run", __dir__)

@@ -33,8 +33,9 @@ with verification of the rules those applications exercise.
 6. **Inference.** [Start with constructor binding](../docs/research/plan-6-inference.md).
    [NewBinding](lean/NewBinding.lean) proves exact binding on normalized
    shapes and conditional coverage of the supplied sites. For explicit new sites, see
-   [the independent inventory](lean/ConstructorInventory.lean). See the [restricted forwarding audit](lean/ConstructorPath.lean). Check
-   source types before certifying any parameter. Before
+   [the independent inventory](lean/ConstructorInventory.lean). See the [restricted forwarding audit](lean/ConstructorPath.lean). The
+   [caller model](lean/ConstructorSource.lean) supplies the input bounds.
+   Check the full emitted method before counting it. Before
    composing rounds of Workspace#settle, state what holds at the iteration limit.
 
 For each step publish premises, theorem, comparison test, remaining trusted
