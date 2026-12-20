@@ -327,3 +327,7 @@ default redirect rule and test mixed-type branch rejection.
 Use return_gaps.rb --control for a paired early-exit comparison. Keep
 only live environments at joins. Test missing fallthrough coverage in
 Lean and compare every previous method key and type after the scan.
+
+Use return_gaps.rb --union to compare against control flow. Separate
+nil-only bodies from nullable unions and caller occurrences. Test
+widening and verify that an unknown branch cannot stand in for nil.

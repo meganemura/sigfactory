@@ -2,14 +2,16 @@
 
 require_relative "local_inputs"
 require_relative "early_exit"
+require_relative "nullable_uses"
 
 module VerifiedChanges
   class MethodInputs < LocalInputs
     include EarlyExit
+    include NullableUses
     Definition = Data.define(:key, :file, :node, :id)
 
     MODELS = (DirectInputs::MODELS | Constructor::MODELS) + %w[Fields Lifetime Branch LocalInput MethodInput EarlyExit]
-    RULES = %i[redirect text control].freeze
+    RULES = %i[redirect text control union].freeze
 
     def initialize(rules: RULES)
       @rules = rules
@@ -37,6 +39,7 @@ module VerifiedChanges
         end
       end
       @index.values.select(&:one?).map(&:first).select do |d|
+        next true if !d.node.body && @rules.include?(:union)
         d.node.body.is_a?(Prism::StatementsNode) && !unsafe_scope?(d.node)
       end
     end
@@ -69,11 +72,42 @@ module VerifiedChanges
       end
     end
 
+    # Bit positions correspond to Kind.strings, integers and nullable.
+    TYPES = [nil, "String", "Integer", "String | Integer", "nil", "String?",
+             "Integer?", "(String | Integer)?"].freeze
+
+    def sources_type(sources)
+      mask = sources.reduce(0) { |bits, (_, id)| bits | TYPES.index(@types.fetch(id)) }
+      TYPES.fetch(mask)
+    end
+
     def result_type(fact)
-      @types.fetch(fact.sources.first.last, "String")
+      sources_type(fact.sources)
+    end
+
+    def kind(type)
+      bits = TYPES.index(type)
+      "⟨#{bits[0] == 1}, #{bits[1] == 1}, #{bits[2] == 1}⟩"
+    end
+
+    def as_type(fact, type)
+      return fact.term if result_type(fact) == type
+      "(widen #{kind(type)} #{fact.term} (by decide))"
+    end
+
+    def nil_fact(line)
+      Fact.new("nilResult", true, [[line, 9]])
+    end
+
+    # Missing syntax in a value-producing branch yields nil. An unknown
+    # expression or absent local binding still uses ENTRY.
+    def visit(node, env, prior = ENTRY)
+      return nil_fact(@current.node.location.start_line) if !node && @rules.include?(:union)
+      super
     end
 
     def producer_fact(node, _prior)
+      return nil_fact(node.location.start_line) if @rules.include?(:union) && node.is_a?(Prism::NilNode)
       if (d = target(node))
         Fact.new("(reuse #{d.id} proof#{d.id})", true, [[node.location.start_line, d.id]])
       elsif @rules.include?(:redirect) && default_redirect?(node)
@@ -90,9 +124,10 @@ module VerifiedChanges
 
     def merge(a, b)
       return ENTRY unless a.known && b.known
-      return ENTRY unless result_type(a) == result_type(b)
+      return ENTRY unless @rules.include?(:union) || result_type(a) == result_type(b)
       return a if a == b
-      term = "(both #{a.term} #{b.term})"
+      type = @rules.include?(:union) ? sources_type(a.sources | b.sources) : result_type(a)
+      term = "(both #{as_type(a, type)} #{as_type(b, type)})"
       term.size > LIMIT ? ENTRY : Fact.new(term, true, a.sources | b.sources)
     end
 
@@ -106,6 +141,7 @@ module VerifiedChanges
       @method = d.node.name
       @rows = []
       body = d.node.body
+      return nil_fact(d.node.location.start_line) unless body
       tail = body.body.last
       explicit = tail.is_a?(Prism::ReturnNode) && tail.arguments&.arguments&.one?
       bad_exit = body.breadth_first_search do |n|
@@ -124,7 +160,7 @@ module VerifiedChanges
     end
 
     def report(root)
-      @types = { 7 => "Integer" }
+      @types = { 2 => "String", 4 => "String", 6 => "String", 7 => "Integer", 8 => "String", 9 => "nil" }
       @proofs.clear
       @index.clear
       defs = index(root)
@@ -136,8 +172,7 @@ module VerifiedChanges
           next if @proofs.key?(d.key)
           fact = analyze(d)
           next unless fact.known
-          kind = { "Integer" => ".integer", "String" => ".text" }.fetch(result_type(fact))
-          code << "def proof#{d.id} := checkedAs #{kind} #{fact.term}\n#print axioms proof#{d.id}\n"
+          code << "def proof#{d.id} := checkedAs #{kind(result_type(fact))} #{fact.term}\n#print axioms proof#{d.id}\n"
           @types[d.id] = result_type(fact)
           summaries << { key: d.key, id: d.id, file: d.file, line: d.node.location.start_line,
                          sources: fact.sources, type: @types[d.id] }
@@ -151,14 +186,16 @@ module VerifiedChanges
         @rows.each do |row|
           next unless row[:sources].any? { |_, id| id >= 100 }
           args = row[:offsets].map.with_index { |off, j| off == row[:offset] ? ".result" : ".other #{j}" }
-          code << "def site#{sites.size} := deliver #{row[:flow]} [#{args.join(', ')}] #{row[:position]} (by decide)\n"
-          sites << row.merge(type: @types.fetch(row[:sources].first.last, "String"), file: d.file, caller: d.key)
+          type = sources_type(row[:sources])
+          code << "def site#{sites.size} := deliver (checkedAs #{kind(type)} #{row[:flow]}) [#{args.join(', ')}] #{row[:position]} (by decide)\n"
+          sites << row.merge(type: type, file: d.file, caller: d.key)
         end
       end
+      uses = nullable_uses(defs, code)
       Constructor.verify(code, models: MODELS)
       { requires: "normal returns, core contracts, indexed dispatch, String route helpers and reviewed Rails redirect behavior",
         methods: summaries.size, reused_returns: summaries.count { |s| s[:sources].any? { |_, id| id >= 100 } },
-        arguments: sites.size, summaries: summaries, sites: sites }
+        arguments: sites.size, nullable_uses: uses, summaries: summaries, sites: sites }
     end
 
     def self.compare(root)

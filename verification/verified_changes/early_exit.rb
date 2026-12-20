@@ -9,7 +9,9 @@ module VerifiedChanges
       catch(:unsupported_exit) do
         plan, live = control(body, {}, true)
         return LocalInputs::ENTRY if live || @exits.empty? || plan.size > LocalInputs::LIMIT
-        return LocalInputs::ENTRY unless @exits.map { result_type(_1) }.uniq.one?
+        return LocalInputs::ENTRY unless @rules.include?(:union) || @exits.map { result_type(_1) }.uniq.one?
+        type = sources_type(@exits.flat_map(&:sources))
+        plan = plan.gsub(/EXIT(\d+)/) { as_type(@exits.fetch(Regexp.last_match(1).to_i), type) }
         return LocalInputs::Fact.new("(EarlyExit.close #{plan} (by decide))", true, @exits.flat_map(&:sources).uniq)
       end
       LocalInputs::ENTRY
@@ -25,7 +27,7 @@ module VerifiedChanges
     def leave(fact)
       throw :unsupported_exit unless fact.known
       @exits << fact
-      ["(EarlyExit.leave #{fact.term})", nil]
+      ["(EarlyExit.leave EXIT#{@exits.size - 1})", nil]
     end
 
     def alternatives(a, left, b, right)
@@ -70,10 +72,12 @@ module VerifiedChanges
         end
       when Prism::ReturnNode
         args = node.arguments&.arguments
+        return leave(nil_fact(node.location.start_line)) if !args && @rules.include?(:union)
         throw :unsupported_exit unless args&.one? && !args.first.is_a?(Prism::SplatNode)
         leave(checked_expr(args.first, env))
       when nil
         # A missing final else produces nil, not a fallthrough to a String.
+        return leave(nil_fact(@current.node.location.start_line)) if tail && @rules.include?(:union)
         throw :unsupported_exit if tail
         ["EarlyExit.pass", env]
       else

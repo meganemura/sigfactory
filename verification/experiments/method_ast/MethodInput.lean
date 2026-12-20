@@ -4,19 +4,49 @@ import Branch
 namespace MethodInput
 open CallerInput OwnedDispatch Lookup
 
-inductive Kind where
-  | text | integer
+inductive Atom where
+  | text | integer | null | other
   deriving DecidableEq
 
+structure Kind where
+  strings : Bool
+  integers : Bool
+  nullable : Bool
+  deriving DecidableEq
+
+def Kind.text : Kind := ⟨true, false, false⟩
+def Kind.integer : Kind := ⟨false, true, false⟩
+def Kind.null : Kind := ⟨false, false, true⟩
+
+def Kind.allows (k : Kind) : Atom → Bool
+  | .text => k.strings
+  | .integer => k.integers
+  | .null => k.nullable
+  | .other => false
+
+def Kind.subset (a b : Kind) : Bool :=
+  (!a.strings || b.strings) && (!a.integers || b.integers) && (!a.nullable || b.nullable)
+
 structure Values where
-  has : Kind → Nat → Prop
+  tag : Nat → Atom
   string : String → Nat
   int : Int → Nat
-  stringOk : ∀ s, has .text (string s)
-  intOk : ∀ n, has .integer (int n)
+  nilRef : Nat
+  stringTag : ∀ s, tag (string s) = .text
+  intTag : ∀ n, tag (int n) = .integer
+  nilTag : ∀ o, tag o = .null ↔ o = nilRef
+
+def Values.has (v : Values) (k : Kind) (o : Nat) := k.allows (v.tag o) = true
+
+theorem Values.stringOk (v : Values) (s : String) : v.has .text (v.string s) := by
+  simp [Values.has, v.stringTag, Kind.allows, Kind.text]
+
+theorem Values.intOk (v : Values) (n : Int) : v.has .integer (v.int n) := by
+  simp [Values.has, v.intTag, Kind.allows, Kind.integer]
 
 -- A normal result slice. Keys identify indexed definitions in one snapshot.
 inductive Body where
+  | null
   | localFlow (p : LocalInput.Flow)
   | choice (left right : Body)
   | call (key : Nat) (callee : Body)
@@ -31,6 +61,7 @@ def redirectResult (v : Values) (a b : Bool) (fromTarget fromOptions setter : Na
   assign (if a then fromTarget else if b then fromOptions else v.int 302) setter
 
 inductive Returns (v : Values) : Body → Nat → Prop where
+  | null : Returns v .null v.nilRef
   | leaf {p obj} (h : LocalInput.Reaches (v.has .text) p obj) : Returns v (.localFlow p) obj
   | left {a obj} (b) (h : Returns v a obj) : Returns v (.choice a b) obj
   | right {b obj} (a) (h : Returns v b obj) : Returns v (.choice a b) obj
@@ -45,6 +76,26 @@ inductive Returns (v : Values) : Body → Nat → Prop where
 
 def Safe (body : Body) (k : Kind) :=
   ∀ (v : Values) (obj : Nat), Returns v body obj → v.has k obj
+
+theorem nilResult : Safe .null .null := by
+  intro v obj h
+  cases h
+  simp [Values.has, (v.nilTag v.nilRef).mpr rfl, Kind.allows, Kind.null]
+
+theorem widen (b : Kind) {body a} (proof : Safe body a) (ok : a.subset b = true) :
+    Safe body b := by
+  intro v obj run
+  have h := proof v obj run
+  unfold Values.has at h ⊢
+  cases tag : v.tag obj <;> simp [tag, Kind.allows, Kind.subset] at h ok ⊢ <;> grind
+
+theorem optionalText (v : Values) (o : Nat) :
+    v.has ⟨true, false, true⟩ o ↔ v.has .text o ∨ o = v.nilRef := by
+  rw [← v.nilTag o]
+  unfold Values.has
+  cases v.tag o <;> simp [Kind.allows, Kind.text]
+
+example : Kind.subset ⟨true, false, true⟩ .text = false := by decide
 
 theorem text (n : Nat) : Safe (.text n) .text := by
   intro v obj h
