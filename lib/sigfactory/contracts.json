@@ -767,6 +767,7 @@
           "path": "lib/action_view/rendering.rb",
           "key": "ActionView::Rendering#_normalize_args@0",
           "bodies": [
+            "16692ee879c658eb29abd857cd4ba04635dd4636670bd41e315e08abbc5ddd89",
             "908a7f992bcbc4abb0e3b974b44b998125e9a2855ff78115a497a3c3d03bebe2"
           ],
           "where_loaded": false,
@@ -777,6 +778,7 @@
           "path": "lib/action_view/rendering.rb",
           "key": "ActionView::Rendering#_process_render_template_options@0",
           "bodies": [
+            "26dd9d1c7bb087d34fe98918e56e28841f0ed4e5bc2ef369ef69ea7aff5764e4",
             "2bf4d7a75bda384171a0013b54c8d134a7d6e7c2f757eb01cfdede175fb5d278"
           ],
           "where_loaded": false,
