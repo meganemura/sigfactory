@@ -229,3 +229,7 @@ A matching first owner alone cannot establish the continuation.
 For super invalidation, hold the first Method fixed. Replace a later
 body on its existing owner, block a continuation and edit a body past
 the terminal one. Only the last edit should preserve that cached path.
+
+For super argument replay, compare ordered values as well as arity.
+Use distinct tokens and include a repeated argument, a permutation,
+bare super and super(). Keep the terminal array in parameter order.
