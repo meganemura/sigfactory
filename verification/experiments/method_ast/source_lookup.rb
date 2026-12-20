@@ -7,7 +7,7 @@ require "prism"
 class SourceLookup
   class Unsupported < StandardError; end
 
-  Slot = Data.define(:owner, :kind, :definition)
+  Slot = Data.define(:owner, :kind, :definition, :calls_super)
   # A module with prepends has two positions during insertion. The
   # leading marker is hidden when paired with its later definition.
   Marker = Data.define(:owner, :origin)
@@ -18,12 +18,20 @@ class SourceLookup
     end
 
     def prefix
-      stop = slots.index { _1.kind != :miss }
+      stop = slots.index { |s| s.kind == :blocked || (s.kind == :body && !s.calls_super) }
       stop ? slots.take(stop + 1) : slots
     end
 
+    # Preserve duplicate occurrences. A required continuation beyond
+    # the supplied prefix cannot justify reuse.
+    def path
+      seen = prefix
+      return unless seen.last.kind == :body && !seen.last.calls_super
+      seen.select { _1.kind == :body }
+    end
+
     def reusable?(fresh)
-      !winner.nil? && prefix == fresh.prefix
+      !path.nil? && prefix == fresh.prefix
     end
   end
 
@@ -53,7 +61,7 @@ class SourceLookup
   def visible(chain)
     chain.filter_map do |entry|
       if entry.is_a?(Marker)
-        Slot.new(entry.owner, :miss, nil) unless entry.origin
+        Slot.new(entry.owner, :miss, nil, false) unless entry.origin
       else
         entry
       end
@@ -110,7 +118,7 @@ class SourceLookup
     end
     front = []
     back = inherited.dup
-    own = Slot.new(name, :miss, nil)
+    own = Slot.new(name, :miss, nil, false)
     raise Unsupported, "exception handler" if node.body && !node.body.is_a?(Prism::StatementsNode)
     (node.body&.body || []).each do |stmt|
       case stmt
@@ -121,7 +129,10 @@ class SourceLookup
         if stmt.breadth_first_search { |n| n.respond_to?(:opening) && n.opening.to_s.start_with?("<<") }
           raise Unsupported, "non-contiguous method source"
         end
-        own = Slot.new(name, :body, stmt.slice.freeze)
+        calls_super = stmt.breadth_first_search do |n|
+          n.is_a?(Prism::SuperNode) || n.is_a?(Prism::ForwardingSuperNode)
+        end
+        own = Slot.new(name, :body, stmt.slice.freeze, !!calls_super)
       when Prism::CallNode
         args = stmt.arguments&.arguments
         raise Unsupported, "dynamic call" if stmt.receiver || stmt.block || !args
@@ -141,10 +152,10 @@ class SourceLookup
           end
           if stmt.name == :remove_method
             raise Unsupported, "nothing to remove" unless own.kind == :body
-            own = Slot.new(name, :miss, nil)
+            own = Slot.new(name, :miss, nil, false)
           else
             raise Unsupported, "nothing to undefine" unless Result.new(visible(front + [own] + back)).winner
-            own = Slot.new(name, :blocked, nil)
+            own = Slot.new(name, :blocked, nil, false)
           end
         else
           raise Unsupported, "unsupported call #{stmt.name}"
@@ -164,5 +175,5 @@ if $PROGRAM_NAME == __FILE__
   abort "Usage: ruby source_lookup.rb FILE CLASS SELECTOR" unless ARGV.length == 3
   result = SourceLookup.read(File.read(ARGV[0]), ARGV[1], ARGV[2])
   puts JSON.pretty_generate(order: result.slots.map(&:owner), winner: result.winner&.owner,
-                            outcome: result.prefix.last.kind)
+                            dispatch: result.path&.map(&:owner), outcome: result.path ? :body : :unresolved)
 end

@@ -225,3 +225,7 @@ method. Deduplicating an expanded array can silently change that winner.
 For mixed include/prepend, test both declaration orders. Compare the
 full prefix including duplicate owners and a synthetic super trace.
 A matching first owner alone cannot establish the continuation.
+
+For super invalidation, hold the first Method fixed. Replace a later
+body on its existing owner, block a continuation and edit a body past
+the terminal one. Only the last edit should preserve that cached path.

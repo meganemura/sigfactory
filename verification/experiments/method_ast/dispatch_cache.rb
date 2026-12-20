@@ -3,7 +3,7 @@
 # One live receiver, public selector and fixed verification context.
 # A caller must create a new cache when other proof inputs change.
 class DispatchCache
-  Entry = Data.define(:prefix, :method, :proof)
+  Entry = Data.define(:prefix, :method, :continuations, :proof)
   attr_reader :entry
 
   def initialize(receiver, selector)
@@ -23,21 +23,40 @@ class DispatchCache
     return :unresolved unless selected
 
     chain = @singleton.ancestors
-    index = chain.index(selected.owner)
-    return :unresolved unless index
-    prefix = chain.take(index + 1).freeze
-    if previous && previous.prefix == prefix && previous.method == selected
+    cursor = 0
+    current = selected
+    continuations = []
+    loop do
+      cursor += 1 while cursor < chain.size && !chain[cursor].equal?(current.owner)
+      return :unresolved if cursor == chain.size
+      cursor += 1
+      # CRuby experiment. Unknown bytecode cannot certify a terminal body.
+      code = RubyVM::InstructionSequence.of(current)
+      return :unresolved unless code
+      break unless calls_super?(code.to_a)
+      current = current.super_method
+      return :unresolved unless current
+      continuations << current
+    end
+    prefix = chain.take(cursor).freeze
+    if previous && previous.prefix == prefix && previous.method == selected &&
+       previous.continuations == continuations
       @entry = previous
       return :reused
     end
 
     proof = yield selected
     return :rejected unless proof
-    @entry = Entry.new(prefix, selected, proof)
+    @entry = Entry.new(prefix, selected, continuations.freeze, proof)
     :checked
   end
 
   private
+
+  def calls_super?(array)
+    return true if %i[invokesuper invokesuperforward defined].include?(array.first)
+    array.any? { |element| element.is_a?(Array) && calls_super?(element) }
+  end
 
   def public_definition
     selected = Object.instance_method(:public_method).bind_call(@receiver, @selector)
