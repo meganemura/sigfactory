@@ -967,7 +967,7 @@ def test_a_local_written_again_in_a_block_is_typed_as_its_first_write
     unfollowed = Sigfactory::Reassigned.defs(File.read(File.join(dir, PATH))).map { "#{PATH}:#{_1}" }
     decision = Sigfactory::Results.decide([method], results, unfollowed: unfollowed).fetch(0)
     assert_nil decision.type
-    assert_equal "a local it reads is written again in a block, a lambda, a loop, a rescue, or an ensure (the def at #{PATH}:2), " \
+    assert_equal "a local it reads is written again in a block, a lambda, a loop, a rescue, or an ensure, or spread from a value that is no array literal (the def at #{PATH}:2), " \
                  "a write the checker does not follow, so sigfactory leaves its result untyped", decision.reason
     # The checker typed the write in the block, as a String, which its
     # type of the local, nil, leaves out: the def stays as it is.

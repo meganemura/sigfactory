@@ -19,7 +19,29 @@ class ReassignedTest < Minitest::Test
     RUBY
   end
 
-  def test_a_value_built_from_such_a_local_counts_too
+def test_a_multiple_assignment_from_a_value_that_is_no_array_literal_counts
+  assert_equal [1, 6], defs(<<~RUBY)
+    def sized(text)
+      name, size = text.scan(/(.+)-(\d+)/).first
+      size = size.to_i
+      [name, size]
+    end
+    def nested(pair)
+      (first, *rest), last = pair
+      rest
+    end
+    def swapped(a, b)
+      a, b = b, a
+      [a, b]
+    end
+    def unread(pair)
+      x, y = pair
+      nil
+    end
+  RUBY
+end
+
+def test_a_value_built_from_such_a_local_counts_too
     assert_equal [1], defs(<<~RUBY)
       def counted(items)
         count = 0

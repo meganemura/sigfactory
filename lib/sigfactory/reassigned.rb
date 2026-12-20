@@ -43,18 +43,27 @@ module Sigfactory
       attr_reader :writes #: Hash[Symbol, Array[Write]]
       # Each read, with the first lines of the nodes around it in the def.
       attr_reader :reads #: Hash[Symbol, Array[Array[Integer]]]
+      # The targets of a multiple assignment whose value is not an array
+      # literal: the checker gives the first target the whole value of a
+      # type that is no tuple and every other target nil, so
+      # `a, b = text.scan(re).first` reads b as nil, and `b.to_i` as 0.
+      attr_reader :spread #: Set[Symbol]
 
       #: () -> void
       def initialize
         @writes = Hash.new { |hash, key| hash[key] = [] }
         @reads = Hash.new { |hash, key| hash[key] = [] }
+        @spread = Set.new
       end
 
-      # The locals written more than once, once where the checker does not
-      # follow the write, and read.
+      # The locals read that are written more than once, once where the
+      # checker does not follow the write, or that a multiple assignment
+      # spreads a value over that is no array literal.
       #: () -> Array[Symbol]
       def unfollowed
-        @writes.filter_map { |name, writes| name if writes.size > 1 && writes.any?(&:again) && @reads.key?(name) }
+        @writes.filter_map do |name, writes|
+          name if ((writes.size > 1 && writes.any?(&:again)) || @spread.include?(name)) && @reads.key?(name)
+        end
       end
     end
 
@@ -425,6 +434,7 @@ end
           locals.reads[write.name] << around if READ_WRITES.any? { node.is_a?(_1) }
         end
       end
+      spread(node, depth, locals) if node.is_a?(Prism::MultiWriteNode)
       case node
       when Prism::BlockNode, Prism::LambdaNode
         node.compact_child_nodes.each { walk(_1, depth + 1, true, retried, locals, around) }
@@ -437,6 +447,28 @@ end
         node.compact_child_nodes.each { walk(_1, depth, again || !node.ensure_clause.nil? || (retried && !node.rescue_clause.nil?), retried, locals, around) }
       else
         node.compact_child_nodes.each { walk(_1, depth, again, retried, locals, around) }
+      end
+    end
+
+    # Records the def's own locals that a multiple assignment writes from
+    # a value that is no array literal with no splat (Locals#spread). An
+    # array literal, as `a, b = b, a`, is a tuple the checker spreads one
+    # element a target.
+    # @rbs node: Prism::MultiWriteNode
+    # @rbs depth: Integer
+    # @rbs locals: Locals
+    #: (Prism::MultiWriteNode, Integer, Locals) -> void
+    def self.spread(node, depth, locals)
+      value = node.value
+      return if value.is_a?(Prism::ArrayNode) && value.elements.none? { _1.is_a?(Prism::SplatNode) }
+
+      targets = [*node.lefts, node.rest, *node.rights].compact #: Array[Prism::Node]
+      while (target = targets.pop)
+        case target
+        when Prism::LocalVariableTargetNode then locals.spread << target.name if target.depth == depth
+        when Prism::SplatNode then (expression = target.expression) && targets << expression
+        when Prism::MultiTargetNode then targets.concat([*target.lefts, target.rest, *target.rights].compact)
+        end
       end
     end
 
