@@ -88,7 +88,8 @@ class SignaturesTest < Minitest::Test
       [*%w[size sum minimum maximum or each], *(rbs.equal?(plain) ? %w[limit distinct merge] : [])].each do |name|
         assert_match(/^  def #{name}: \(\*untyped, \*\*untyped\) [^\n]*-> untyped$/, body)
       end
-      assert_match(/^  def (self\.)?group: [^\n]*-> ::Order::ActiveRecord_GroupedRelation$/, grouped)
+      # Only column names surely group: a blank String is dropped.
+      assert_match(/^  def (self\.)?group: \(:id \| [^\n]* column, \*\(:id \| [^\n]*\) columns\) -> ::Order::ActiveRecord_GroupedRelation\n +\| \(\*\(:id \| [^\n]*::String[^\n]*\)\) -> untyped$/, grouped)
     end
   ensure
     ENV.delete("SIGFACTORY_GROUPED_RELATIONS")
