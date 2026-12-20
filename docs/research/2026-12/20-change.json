@@ -1,0 +1,136 @@
+{
+  "ruby": "3.4.10",
+  "rails": "8.1.4.1",
+  "digest": "85a0cd0f758c66f7ac7edd534fc076e606e6cab3602472d931456e9f9af754a9",
+  "original": "  def repo_name\n    repo.name\n  end\n",
+  "edited": "  def repo_name\n    repo&.name\n  end\n",
+  "before": {
+    "cold": {
+      "before": "cold",
+      "events": [
+        "read",
+        "nil"
+      ],
+      "outcome": {
+        "raised": "NoMethodError",
+        "name": "name",
+        "receiver": "nil",
+        "line": 60
+      },
+      "after": "nil"
+    },
+    "assigned": {
+      "before": "assigned",
+      "events": [
+        "read",
+        "object",
+        "name"
+      ],
+      "outcome": {
+        "returned": "sample"
+      },
+      "after": "assigned"
+    },
+    "nil_name": {
+      "before": "assigned",
+      "events": [
+        "read",
+        "object",
+        "name"
+      ],
+      "outcome": {
+        "returned": null
+      },
+      "after": "assigned"
+    },
+    "reader_error": {
+      "before": "cold",
+      "events": [
+        "read",
+        "effect"
+      ],
+      "outcome": {
+        "raised": "ArgumentError",
+        "message": "reader failed"
+      },
+      "after": "cold"
+    },
+    "name_error": {
+      "before": "assigned",
+      "events": [
+        "read",
+        "object",
+        "name",
+        "effect"
+      ],
+      "outcome": {
+        "raised": "ArgumentError",
+        "message": "name failed"
+      },
+      "after": "assigned"
+    }
+  },
+  "after": {
+    "cold": {
+      "before": "cold",
+      "events": [
+        "read",
+        "nil"
+      ],
+      "outcome": {
+        "returned": null
+      },
+      "after": "nil"
+    },
+    "assigned": {
+      "before": "assigned",
+      "events": [
+        "read",
+        "object",
+        "name"
+      ],
+      "outcome": {
+        "returned": "sample"
+      },
+      "after": "assigned"
+    },
+    "nil_name": {
+      "before": "assigned",
+      "events": [
+        "read",
+        "object",
+        "name"
+      ],
+      "outcome": {
+        "returned": null
+      },
+      "after": "assigned"
+    },
+    "reader_error": {
+      "before": "cold",
+      "events": [
+        "read",
+        "effect"
+      ],
+      "outcome": {
+        "raised": "ArgumentError",
+        "message": "reader failed"
+      },
+      "after": "cold"
+    },
+    "name_error": {
+      "before": "assigned",
+      "events": [
+        "read",
+        "object",
+        "name",
+        "effect"
+      ],
+      "outcome": {
+        "raised": "ArgumentError",
+        "message": "name failed"
+      },
+      "after": "assigned"
+    }
+  }
+}
