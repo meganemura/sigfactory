@@ -280,3 +280,7 @@ bind the proof to the exact message token and snapshot inputs.
 For one-character substitution, test the empty filling for necessity.
 Keep method-local certificates separate from snapshot proofs and include
 a mixed batch where an unsupported site prevents full certification.
+
+For change discovery, reconcile syntax-level call counts with mutually
+exclusive exclusions and Lean-certified sites. Replay proposed byte
+edits against the recorded source digest without executing target code.

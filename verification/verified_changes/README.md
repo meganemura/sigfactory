@@ -1,0 +1,52 @@
+# Verified Changes discovery
+
+Run from the repository root with one or more Rails checkouts. This
+research tool scans Ruby files under app and lib without booting or
+editing the targets. It requires the sigfactory bundle and Lean.
+
+```sh
+mkdir -p tmp
+bundle exec ruby verification/verified_changes/discover.rb \
+  verification/targets/{codetriage,campfire,lobsters,writebook} > tmp/candidates.json
+bundle exec ruby verification/verified_changes/discover_test.rb
+```
+
+## gsub_to_gsub_bang/v1
+
+The [rule](gsub_bang.rb) inventories syntactic gsub calls, excluding
+gsub! and indirect dispatch. A proposal inserts one exclamation mark
+at the end of a selector in a single-expression method. The receiver
+must be a fresh double-quoted interpolation of locals or instance
+variables. Only fixed replacements and the one-character patterns in
+[the comparison checker](../experiments/method_ast/substitutions.rb)
+are supported. No target code is passed to Lean.
+
+The [theorem](../experiments/method_ast/Substitution.lean) proves that
+every filling produces the same returned contents and that mutation
+spares previously live slots under freshness. We assume a mutable
+unaliased receiver, compatible Unicode text and standard Ruby behavior.
+The verdict is local to this expression. It says nothing about speed,
+allocation count, whole-app equivalence or a need to edit the code.
+
+## Interpreting the JSON
+
+Each rule reports its identifier, scope, theorem, premises and apps.
+For each app, calls equals the candidate count plus all skip counts.
+The first exclusion wins. A receiver category describes syntax alone.
+A missing guaranteed match means some filling could miss in the
+unconstrained model. Other skipped sites need different evidence.
+
+A candidate carries the relative file, method, one-based line, matching
+Unicode codepoint and a zero-based byte insertion offset. Verify the
+SHA-256 of the original bytes before using an edit. For multiple edits
+in one file apply them in descending offset order. Recheck a proposed
+file pair with the following command.
+
+```sh
+bundle exec ruby verification/experiments/method_ast/substitutions.rb before.rb after.rb
+```
+
+Discovery reports independent candidates, so a file may contain both
+certified sites and skipped calls. The comparison checker requires every
+submitted edit to pass. Missing sources, syntax errors and failed proof
+checks abort discovery. See the [four-app measurement](../../docs/research/2026-12/21-substitutions.json).
