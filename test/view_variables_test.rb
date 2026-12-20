@@ -612,7 +612,11 @@ end
     "a reassigned parameter" => ["  def draw_card(name)\n    name = params[:view]\n    render(name)\n  end\n", "draw_card(\"index\")\n"],
     "a block parameter of the same name" => ["  def draw_card(name)\n    [params[:view]].each { |name| render(name) }\n  end\n", "draw_card(\"index\")\n"],
     "an alias" => ["  def draw_card(*args)\n    render(*args)\n  end\n  alias draw draw_card\n", "draw_card(\"index\")\ndraw(params[:view])\n"],
-    "alias_method" => ["  def draw_card(*args)\n    render(*args)\n  end\n  alias_method :draw, :draw_card\n", "draw_card(\"index\")\ndraw(params[:view])\n"]
+    "alias_method" => ["  def draw_card(*args)\n    render(*args)\n  end\n  alias_method :draw, :draw_card\n", "draw_card(\"index\")\ndraw(params[:view])\n"],
+    "an index write on the rest array" => ["  def draw_card(*args)\n    args[0] = params[:view]\n    render(*args)\n  end\n", "draw_card(\"index\")\n"],
+    "a change of the parameter in place" => ["  def draw_card(name)\n    name.replace(params[:view])\n    render(name)\n  end\n", "draw_card(+\"index\")\n"],
+    "the parameter passed to another method" => ["  def draw_card(name)\n    retitle(name)\n    render(name)\n  end\n", "draw_card(+\"index\")\n"],
+    "an implicit super" => ["  def draw_card(name)\n    super\n    render(name)\n  end\n", "draw_card(\"index\")\n"]
   }.freeze
 
   HANDED_ON.each do |shape, (body, index)|

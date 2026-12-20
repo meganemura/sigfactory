@@ -418,12 +418,17 @@ module Sigfactory
       def forwarded_render?: (Prism::DefNode, Prism::CallNode) -> bool
 
       # Whether the body of the def leaves the parameter as the caller
-      # passed it: no write of the local, no block or lambda parameter
-      # that shadows it, and no binding or eval that could set it.
+      # passed it: the render call reads the local and nothing else does,
+      # so no call can change the value in place (an index write on the
+      # rest array, a `<<`, a bang method, or a method it is passed to);
+      # no write of the local, no block or lambda parameter that shadows
+      # it, no `super` that hands it on implicitly, and no binding or eval
+      # that could reach it. An allowlist of the one read, since the ways
+      # to change an object in place cannot be listed.
       # @rbs node: Prism::DefNode
-      # @rbs name: Symbol
-      # : (Prism::DefNode, Symbol) -> bool
-      def helper_param_kept?: (Prism::DefNode, Symbol) -> bool
+      # @rbs read: Prism::LocalVariableReadNode
+      # : (Prism::DefNode, Prism::LocalVariableReadNode) -> bool
+      def helper_param_kept?: (Prism::DefNode, Prism::LocalVariableReadNode) -> bool
 
       # The names of the def's positional parameters before any rest
       # parameter, or with all, every positional one.
