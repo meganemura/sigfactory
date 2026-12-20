@@ -780,6 +780,27 @@ module Sigfactory
     # : (String) -> Array[[String, String, String, String, bool?]]
     def self.included_delegations: (String) -> Array[[ String, String, String, String, bool? ]]
 
+    # The instance method names a text may define on whatever class a
+    # block runs on, and whether it may define a name it does not spell.
+    # of reads no def in a block, so a caller that takes the methods of a
+    # class from of withholds what it decides from them where one of these
+    # names may be defined after all: a def, an attr_*, alias,
+    # alias_method, or define_method inside a block, and a def in a string
+    # an eval call runs. The names an included or prepended block of a
+    # module defines, which Active Support runs on each class that mixes
+    # the module in, are kept by the module's name as written in its
+    # nesting; the others may land on any class. A text that does not
+    # parse may define anything.
+    # @rbs text: String
+    # : (String) -> [Array[String], Hash[String, Array[String]], bool]
+    def self.block_names: (String) -> [ Array[String], Hash[String, Array[String]], bool ]
+
+    # The calls that define methods of the names they are given.
+    BLOCK_DEFINERS: Array[Symbol]
+
+    # The calls that may run a string as code that defines methods.
+    EVALS: Array[Symbol]
+
     # What one class or module has gathered so far. Methods are keyed by
     # whether they are singleton and by name, so a later definition
     # replaces an earlier one, as it does when Ruby loads the text.
