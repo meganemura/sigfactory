@@ -74,6 +74,42 @@ module VerifiedChanges
       results
     end
 
+    def edge(row, file)
+      data = row.fetch(:edge)
+      tree = Prism.parse_file(file).value
+      method = tree.breadth_first_search { _1.is_a?(Prism::DefNode) && _1.name == :fix_bogus_chars }
+      assignment = method.body.body.first
+      raise "expected self.title=" unless assignment.is_a?(Prism::CallNode) &&
+        assignment.receiver.is_a?(Prism::SelfNode) && assignment.name == :title=
+      rhs = assignment.arguments.arguments.fetch(0)
+      raise "expected direct join" unless rhs.is_a?(Prism::CallNode) && rhs.name == :join &&
+        rhs.message_loc.start_line == data[:line] && data[:producer] == "Array#join"
+      "⟨⟨[.body 6], 0⟩, #{Integer(data.fetch(:returned))}, #{Integer(data.fetch(:argument))}⟩"
+    end
+
+    def callback(report, original, edited, before, after)
+      site = report[:sites].find { _1[:method] == :title= }
+      a, b = [before, after].map { _1.fetch(:rows).fetch(:callback) }
+      old = observe(site, a, false)
+      fresh = observe(site, b, true)
+      raise "callback dispatch drift" unless old && fresh && old.take(2) == fresh.take(2)
+      ref = report[:reference_prefixes].fetch(:punctuationEnd)
+      code = <<~LEAN
+        import CallerInput
+        open CallerInput OwnedDispatch
+        def firstRun : Edge := #{edge(a, File.join(original, site[:file]))}
+        def secondRun : Edge := #{edge(b, File.join(edited, site[:file]))}
+        def clean : Calls := #{Audit.chains(ref)}
+        def actual : Calls := #{Audit.chains(old + [fresh.last])}
+        theorem baseline : valid clean .punctuationEnd = true := by decide
+        def replay := throughSetter (a := firstRun) (b := secondRun) (by decide) (by decide)
+          (guarded baseline actual (by decide))
+        #print axioms replay
+      LEAN
+      Constructor.verify(code, models: Audit::MODELS + ["CallerInput"])
+      { caller: "Story#fix_bogus_chars", status: "verified under core contracts" }
+    end
+
     def run(repo, ruby)
       Dir.mktmpdir do |tmp|
         original, edited = %w[original edited].map do |label|
@@ -92,7 +128,8 @@ module VerifiedChanges
         end
         before = boot(original, ruby)
         after = boot(edited, ruby)
-        { revision: PIN, sites: verify(report, before, after), original: before, edited: after }
+        { revision: PIN, sites: verify(report, before, after),
+          callback: callback(report, original, edited, before, after), original: before, edited: after }
       end
     end
   end

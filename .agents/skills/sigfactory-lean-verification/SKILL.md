@@ -303,3 +303,7 @@ application observations and test a singleton override surviving to_s.
 For authorized Lobsters runtime replay, use runtime_dispatch.rb with
 two fresh test exports. Capture core identities before RubyGems and
 reject incomplete traces even when another gsub occurs on the same line.
+
+For caller evidence, compare the producer return and callee argument
+by identity within each boot. Scope normal return contracts to that
+handoff and test an intervening copy with equal contents.
