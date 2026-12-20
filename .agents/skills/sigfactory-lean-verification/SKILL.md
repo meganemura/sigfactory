@@ -307,3 +307,7 @@ reject incomplete traces even when another gsub occurs on the same line.
 For caller evidence, compare the producer return and callee argument
 by identity within each boot. Scope normal return contracts to that
 handoff and test an intervening copy with equal contents.
+
+Use direct_inputs.rb for conditional positional propagation. Count
+argument occurrences separately from observed runtime handoffs. Check
+the Enumerator overload of gsub and shifted argument positions.

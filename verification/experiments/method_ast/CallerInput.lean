@@ -38,3 +38,31 @@ theorem throughSetter {a b : Edge} (ha : acceptsEdge 6 a = true) (hb : acceptsEd
 example : acceptsEdge 6 ⟨⟨[.body 6], 0⟩, 1, 2⟩ = false := by decide
 example : acceptsEdge 6 ⟨⟨[.body 9, .body 6], 1⟩, 1, 1⟩ = false := by decide
 end CallerInput
+
+namespace CallerInput
+open Lookup OwnedDispatch
+
+-- Positions in a fixed argument list, after normal evaluation. Other
+-- arguments have arbitrary identities. No splats or keyword binding.
+inductive Argument where
+  | result
+  | other (index : Nat)
+  deriving DecidableEq
+
+def value (returned : Nat) (others : Nat → Nat) : Argument → Nat
+  | .result => returned
+  | .other i => others i
+
+theorem direct (args : List Argument) (position id : Nat)
+    (site : args[position]? = some .result)
+    (producer : Evidence) (winner : check producer id = true)
+    (returned : Nat) (others : Nat → Nat) (isString : Nat → Prop)
+    (contract : resolve producer.chain = some id → isString returned) :
+    ∃ obj, (args.map (value returned others))[position]? = some obj ∧ isString obj := by
+  refine ⟨returned, ?_, ?_⟩
+  · simp [List.getElem?_map, site, value]
+  · exact forwarded (e := ⟨producer, returned, returned⟩) (id := id)
+      (by simp [acceptsEdge, winner]) isString contract
+
+example : ([Argument.other 0, .result] : List Argument)[0]? ≠ some .result := by decide
+end CallerInput

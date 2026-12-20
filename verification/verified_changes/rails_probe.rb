@@ -2,36 +2,19 @@
 
 # Start with --disable-gems so initializers cannot establish their own baseline.
 require_relative "core_probe"
+require_relative "input_probe"
 
 module RailsProbe
   module_function
 
-  JOIN = Array.instance_method(:join)
-
-  # Follow the actual callback, retaining the returned object until entry.
   def callback(story)
     call = story.method(:fix_bogus_chars)
     setter = story.method(:title=)
-    file, line = call.source_location
-    returned = argument = join_line = nil
-    events = []
-    trace = TracePoint.new(:c_return, :call) do |tp|
-      next unless tp.path == file
-      if tp.event == :c_return && tp.method_id == :join && tp.lineno.between?(line, setter.source_location.last - 1)
-        next unless tp.defined_class == Array && tp.self.method(:join).unbind == JOIN &&
-                    JOIN.source_location.nil? && tp.self.singleton_class.ancestors[1] == Array
-        join_line = tp.lineno
-        returned = tp.return_value
-        events << :join
-      elsif tp.event == :call && tp.method_id == :title= && tp.self.equal?(story) && tp.defined_class == Story
-        argument = tp.binding.local_variable_get(:t)
-        events << :setter
-      end
-    end
-    row = trace.enable(target_thread: Thread.current) { observe(setter, invoke: call) }
-    raise "unconfirmed callback edge" unless events == %i[join setter] &&
-      returned.instance_of?(String) && returned.equal?(argument)
-    row.merge(edge: { producer: "Array#join", line: join_line, returned: returned.object_id, argument: argument.object_id })
+    raise "unexpected setter" unless setter.owner == Story
+    row, edges = InputProbe.capture(call) { observe(setter, invoke: call) }
+    matches = edges.select { _1[:callee] == setter.name && _1[:producer] == "Array#join" }
+    raise "unconfirmed callback edge" unless matches.one?
+    row.merge(edge: matches.first)
   end
 
   def observe(call, *args, invoke: call)
