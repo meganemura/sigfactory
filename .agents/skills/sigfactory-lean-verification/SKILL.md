@@ -183,3 +183,25 @@ When changing the coverage report, run the summary as the scheduled jobs
 do, with `bash verification/metrics/coverage.sh /tmp/shop-summary.json`.
 Check the status in that file. The script deliberately returns successfully
 on a failed measurement so that other KPIs can still publish.
+
+## Read the Registry result check
+
+In the verified RBS report, `registry_results` overlaps `registry`. Only the subset
+listed in `registry_shapes` also enters `verified`. Never add
+the two counts. To test return preservation, mutate a later overload while
+leaving the first intact. Dropping one of several overloads with the same
+result tests completeness, which the result projection cannot establish.
+For a multi-arm rule, also remove the middle record arm while keeping the
+first and last returns intact. Expect RegistryShape.checkAll to fail and
+RegistryResults.checkOn to pass. Compare generated keys before and after
+on the same fixture and keep interface-only keys out of the direct check.
+
+For record interfaces use the freshly measured Writer output. Its call
+inventory may differ from the committed fixture. Change the class include
+without touching any method, confirm the definition inventories still
+match and expect RecordEmission.checkOn to reject the wrong owner.
+
+For update_columns distinguish a real touch column from the Rails touch
+option. Test an override before another column so moving the field to the
+end is observable. Narrow the keyword arm alone on a record interface:
+the route and result should pass while the ordered shape fails.

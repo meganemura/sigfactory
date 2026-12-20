@@ -144,6 +144,28 @@ class VerifiedMethodsTest < Minitest::Test
     report, seen = VerifiedGeneration.compare(writer, detail: true)
     document = VerifiedMethods.build(members: writer.members, contract_of: writer.method(:contract_of), seen:, report:,
                                      app: "shop", revision: nil)
+    rows = document.fetch("methods").to_h { [_1.fetch("key"), _1] }
+    increment = rows.fetch("Comment#increment")
+    assert_equal "verified", increment["status"]
+    assert_equal "Withdrawal.RegistryShape.verified", increment.dig("evidence", "theorem")
+    assert_includes increment.dig("evidence", "checkers"), "Withdrawal.RegistryShape.checkAll"
+    %w[increment! decrement! update_column update_columns update update! assign_attributes].each do |name|
+      row = rows.fetch("Comment##{name}")
+      assert_equal "verified", row["status"]
+      assert_equal "Withdrawal.RegistryShape.verified", row.dig("evidence", "theorem")
+    end
+    assert_equal 3, rows.fetch("Comment#update").dig("evidence", "overloads").size
+    assert_equal 3, rows.fetch("Comment#update_columns").dig("evidence", "overloads").size
+    %w[save increment update update_columns].each do |name|
+      routed = rows.fetch("Order##{name}")
+      assert_equal "verified", routed["status"]
+      assert_equal "Order::_Record##{name}", routed["emitted_key"]
+      assert_equal "Withdrawal.RecordEmission.verified", routed.dig("evidence", "theorem")
+      assert_includes routed.dig("evidence", "checkers"), "Withdrawal.RecordEmission.checkOn"
+      assert_equal seen[:all].fetch(routed["emitted_key"]).first, routed.dig("evidence", "overloads")
+      refute rows.key?(routed["emitted_key"])
+    end
+    assert_equal 3, rows.fetch("Order#update_columns").dig("evidence", "overloads").size
     assert_equal report.dig(:generated_methods, :total), document.dig("totals", "generated")
     assert_equal report[:verified].sort,
                  document["methods"].select { _1["status"] == "verified" }.map { VerifiedMethods.internal(_1["key"]) }.sort
