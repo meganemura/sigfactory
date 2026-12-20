@@ -6,19 +6,26 @@ module VerifiedChanges
   class MethodInputs < LocalInputs
     Definition = Data.define(:key, :file, :node, :id)
 
-    def initialize
-      super
+    MODELS = (DirectInputs::MODELS | Constructor::MODELS) + %w[Fields Lifetime Branch LocalInput MethodInput]
+    RULES = %i[redirect text].freeze
+
+    def initialize(rules: RULES)
+      @rules = rules
+      @types = {}
+      super()
       @proofs = {}
       @index = Hash.new { |h, k| h[k] = [] }
     end
 
     def index(root)
+      @inventory = []
       id = 100
       Dir.glob("{app,lib}/**/*.rb", base: root).sort.each do |path|
         tree = Prism.parse_file(File.join(root, path))
         raise "parse failure in #{path}" unless tree.success?
         GeneratedConstructors.walk(tree.value) do |node, parents|
           next unless node.is_a?(Prism::DefNode)
+          @inventory << [path, node]
           next unless parents[-2].is_a?(Prism::ClassNode) || parents[-2].is_a?(Prism::ModuleNode)
           next if node.receiver && !node.receiver.is_a?(Prism::SelfNode)
           owner = GeneratedConstructors.owner(parents)
@@ -44,9 +51,34 @@ module VerifiedChanges
       end
     end
 
+    def default_redirect?(node)
+      return false unless @current.file.start_with?("app/controllers/") &&
+        node.is_a?(Prism::CallNode) && node.name == :redirect_to && !node.safe_navigation? && !node.block &&
+        (!node.receiver || node.receiver.is_a?(Prism::SelfNode))
+      args = node.arguments&.arguments || []
+      return false unless (1..2).cover?(args.size)
+      dest, options = args
+      route = dest.is_a?(Prism::CallNode) && !dest.safe_navigation? && dest.name.to_s.end_with?("_path", "_url")
+      return false unless route || dest.is_a?(Prism::StringNode) || dest.is_a?(Prism::InterpolatedStringNode)
+      return true unless options
+      return false unless options.is_a?(Prism::KeywordHashNode) || options.is_a?(Prism::HashNode)
+      options.elements.all? do |pair|
+        pair.is_a?(Prism::AssocNode) && pair.key.is_a?(Prism::SymbolNode) && pair.key.unescaped != "status"
+      end
+    end
+
+    def result_type(fact)
+      @types.fetch(fact.sources.first.last, "String")
+    end
+
     def producer_fact(node, _prior)
       if (d = target(node))
         Fact.new("(reuse #{d.id} proof#{d.id})", true, [[node.location.start_line, d.id]])
+      elsif @rules.include?(:redirect) && default_redirect?(node)
+        Fact.new("(redirect false false (by decide))", true, [[node.location.start_line, 7]])
+      elsif @rules.include?(:text) && (node.is_a?(Prism::StringNode) || node.is_a?(Prism::InterpolatedStringNode))
+        n = node.is_a?(Prism::StringNode) ? 1 : node.parts.length
+        Fact.new("(text #{n})", true, [[node.location.start_line, 8]])
       elsif (c = DirectInputs.producer(node))
         Fact.new("(leaf (.store .entry #{c.first}) (by decide))", true, [[node.location.start_line, c.first]])
       else
@@ -56,6 +88,7 @@ module VerifiedChanges
 
     def merge(a, b)
       return ENTRY unless a.known && b.known
+      return ENTRY unless result_type(a) == result_type(b)
       return a if a == b
       term = "(both #{a.term} #{b.term})"
       term.size > LIMIT ? ENTRY : Fact.new(term, true, a.sources | b.sources)
@@ -86,6 +119,7 @@ module VerifiedChanges
     end
 
     def report(root)
+      @types = { 7 => "Integer" }
       @proofs.clear
       @index.clear
       defs = index(root)
@@ -97,9 +131,11 @@ module VerifiedChanges
           next if @proofs.key?(d.key)
           fact = analyze(d)
           next unless fact.known
-          code << "def proof#{d.id} := #{fact.term}\n#print axioms proof#{d.id}\n"
+          kind = { "Integer" => ".integer", "String" => ".text" }.fetch(result_type(fact))
+          code << "def proof#{d.id} := checkedAs #{kind} #{fact.term}\n#print axioms proof#{d.id}\n"
+          @types[d.id] = result_type(fact)
           summaries << { key: d.key, id: d.id, file: d.file, line: d.node.location.start_line,
-                         sources: fact.sources, type: "String" }
+                         sources: fact.sources, type: @types[d.id] }
           @proofs[d.key] = d
         end
         break if count == @proofs.size
@@ -111,11 +147,11 @@ module VerifiedChanges
           next unless row[:sources].any? { |_, id| id >= 100 }
           args = row[:offsets].map.with_index { |off, j| off == row[:offset] ? ".result" : ".other #{j}" }
           code << "def site#{sites.size} := deliver #{row[:flow]} [#{args.join(', ')}] #{row[:position]} (by decide)\n"
-          sites << row.merge(file: d.file, caller: d.key)
+          sites << row.merge(type: @types.fetch(row[:sources].first.last, "String"), file: d.file, caller: d.key)
         end
       end
-      Constructor.verify(code, models: DirectInputs::MODELS + %w[LocalInput MethodInput])
-      { requires: "normal returns, core contracts and dispatch to the indexed bodies",
+      Constructor.verify(code, models: MODELS)
+      { requires: "normal returns, core contracts, indexed dispatch, String route helpers and reviewed Rails redirect behavior",
         methods: summaries.size, reused_returns: summaries.count { |s| s[:sources].any? { |_, id| id >= 100 } },
         arguments: sites.size, summaries: summaries, sites: sites }
     end

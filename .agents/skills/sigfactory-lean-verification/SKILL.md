@@ -319,3 +319,7 @@ and check that an unknown overwrite kills an earlier fact.
 For method_inputs.rb, report normal return summaries separately from
 new positional arguments. Rebuild after changing a callee and check that
 its dependent proofs disappear when one return arm becomes unknown.
+
+Use return_gaps.rb to count all app/lib DefNodes and compare hypothetical
+gains with Lean-checked summaries. Keep status overrides outside the
+default redirect rule and test mixed-type branch rejection.
