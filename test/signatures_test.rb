@@ -85,7 +85,7 @@ class SignaturesTest < Minitest::Test
       assert_match(/^  def first: \(\) -> ::Order\?/, body)
       # The shop names limit through the booted app; the stand-in for a
       # collection declares few of a relation's methods.
-      [*%w[size sum minimum maximum or each], *(rbs.equal?(plain) ? %w[limit distinct merge] : [])].each do |name|
+      [*%w[size sum minimum maximum or each], *(rbs.equal?(plain) ? %w[limit distinct] : [])].each do |name|
         assert_match(/^  def #{name}: \(\*untyped, \*\*untyped\) [^\n]*-> untyped$/, body)
       end
       # Only column names surely group: a blank String is dropped.
@@ -93,6 +93,20 @@ class SignaturesTest < Minitest::Test
     end
   ensure
     ENV.delete("SIGFACTORY_GROUPED_RELATIONS")
+  end
+
+  # merge brings the other relation's extending modules into the copy, so
+  # only a relation of a model nothing extends gives the receiver's relation;
+  # the shop's orders are extended by a scope's block and two associations.
+  def test_merge_takes_a_relation_of_a_model_nothing_extends
+    comment = written.fetch("comment.rbs")
+    assert_match(/^  def merge: \(::Sigfactory::Unextended other\) -> ::Comment::ActiveRecord_Relation\n +\| \(untyped other\) -> untyped$/, comment)
+    assert_match(/^  def merge: \(::Sigfactory::Unextended other\) -> ::Comment::ActiveRecord_AssociationRelation$/, comment)
+    relations = comment.scan(/^class ::Comment::ActiveRecord_\w+ < [^\n]*\n(?:  [^\n]*\n)*?  include ::Sigfactory::Unextended$/)
+    assert_equal 3, relations.size
+    order = written.fetch("order.rbs")
+    refute_includes order, "include ::Sigfactory::Unextended"
+    assert_includes order, "def merge: (::Sigfactory::Unextended other) -> ::Order::ActiveRecord_Relation"
   end
 
   def test_the_committed_signatures_are_what_the_facts_give

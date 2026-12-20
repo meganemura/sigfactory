@@ -341,6 +341,11 @@ module Sigfactory
                       "mounted" => [ROUTE_MOUNTED] }.freeze #: Hash[String, Array[String]]
     ROUTE_HELPERS_PATH = "_route_helpers.rbs" #: String
 
+    # The module, declared in RBS alone and with no methods, that the
+    # relations of a model nothing extends include, so a merge can take
+    # them by name without one file listing every model.
+    UNEXTENDED = "::Sigfactory::Unextended" #: String
+
     # The view classes the checker reads the app's templates in.
     VIEWS_PATH = "_views.rbs" #: String
 
@@ -986,6 +991,7 @@ module Sigfactory
     # the two never disagree.
     class Writer
       # @rbs @relation_names: Array[String]?
+      # @rbs @unextended: bool?
       # @rbs @standard: Array[Facts::Outside]
       # @rbs @outside: Set[String]
       # @rbs @library: Hash[String, Facts::Outside]
@@ -2016,6 +2022,15 @@ module Sigfactory
             (declared - hidden) + defined
           end.uniq.sort
         end
+      end
+
+      # Whether the relations of some model carry no extension into a merge
+      # (Model#unextended?), so that the marker module they include is
+      # declared and a merge can name it.
+      #: () -> bool
+      def unextended?
+        @unextended = @facts.models.any? { model_of(_1.name).unextended? } if @unextended.nil?
+        !!@unextended
       end
 
       # The classes and modules named and every one Ruby looks in after
@@ -3589,6 +3604,11 @@ module Sigfactory
       #: () -> Array[String]
       def relation_names = @writer.relation_names
 
+      # Whether some model's relations can carry no extension into a merge
+      # (Writer#unextended?).
+      #: () -> bool
+      def unextended? = @writer.unextended?
+
       # Whether the signatures the app reads know the class or module.
       # @rbs name: String
       #: (String) -> bool
@@ -4592,7 +4612,8 @@ module Sigfactory
       #: () -> Array[String]
       def relation_mixins
         methods = @skeleton.rails?(RELATION_METHODS) ? ["include ::#{RELATION_METHODS}[#{@name}, #{@key_reads}]"] : [] #: Array[String]
-        ["include ::Enumerable[#{@name}]", *methods]
+        # A relation of a model nothing extends is one a merge takes (Model#unextended?).
+        ["include ::Enumerable[#{@name}]", *methods, *(unextended? ? ["include #{UNEXTENDED}"] : [])]
       end
 
       # The class the model's declaration stands on. The facts name the
@@ -4648,7 +4669,7 @@ module Sigfactory
           #{indent(unsaved)}
           end
 
-          class #{@relation} < ::#{RELATION}
+          #{"module ::Sigfactory\nend\n\nmodule #{UNEXTENDED}\nend\n\n" if @skeleton.unextended?}class #{@relation} < ::#{RELATION}
           #{indent(relation_mixins)}
 
           #{indent(query(:relation).compact)}
@@ -4670,6 +4691,24 @@ module Sigfactory
           #{indent(query(:where_chain).compact)}
           end#{scope_extensions.map { "\n\n#{_1}" }.join}#{grouped_class}
         RBS
+      end
+
+      # Whether no relation of the model can carry an extending module into
+      # a merge: no scope with a block, no association whose records are the
+      # model's that extends its relation, no scope Reflect does not show to
+      # give a plain relation, no all of the app's own, and no collection
+      # with disable_joins, whose relation is not one the types name.
+      #: () -> bool
+      def unextended?
+        return false if @joinless || !@model.scope_extensions.empty? || grouped?(:associated) || extended_scope?
+
+        @facts.models.none? do |owner|
+          owner.associations.any? do |association|
+            next false unless association.collection && association.model == @model.name
+
+            !association.extensions.empty? || owner.untyped.any? { _1.subject == "association #{association.name}" && _1.reason.start_with?("it extends a module with no name") }
+          end
+        end
       end
 
       private
@@ -5579,6 +5618,13 @@ module Sigfactory
         when :required_finder then ["() -> #{returns}"]
         # A relation of the model merges in whichever class it is.
         when :relation then ["((#{@relation} | #{@associated})) -> #{returns}"]
+        # merge copies the other relation's values, its extending modules
+        # among them (Relation::Merger#merge), so only a relation of a model
+        # nothing extends gives the receiver's relation back. Any other
+        # argument stays untyped: a Hash or a Proc may change anything, and
+        # an Array gives the records both hold.
+        when :merged
+          @skeleton.unextended? ? ["(#{UNEXTENDED} other) -> #{returns}", "(untyped other) -> untyped"] : ["(untyped other) -> untyped"]
         when :key
           key = Signatures.group(@key_writes)
           single = string_id ? "(::Integer | ::String)" : key

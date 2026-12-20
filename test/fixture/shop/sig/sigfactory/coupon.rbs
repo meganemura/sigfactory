@@ -153,6 +153,8 @@ class ::Coupon < ::ApplicationRecord
   def self.update_all: (untyped) -> ::Integer
   def self.find_signed: (untyped signed_id, ?purpose: untyped, ?on_rotation: untyped) -> ::Coupon?
   def self.or: ((::Coupon::ActiveRecord_Relation | ::Coupon::ActiveRecord_AssociationRelation)) -> (::Coupon::ActiveRecord_Relation | ::Coupon::ActiveRecord_AssociationRelation)
+  def self.merge: (::Sigfactory::Unextended other) -> (::Coupon::ActiveRecord_Relation | ::Coupon::ActiveRecord_AssociationRelation)
+                | (untyped other) -> untyped
   def self.none: () -> (::Coupon::ActiveRecord_Relation | ::Coupon::ActiveRecord_AssociationRelation)
   def self.where: () -> (::Object & ::Coupon::_WhereChain)
                 | (?id: ::Integer? | ::Array[::Integer? | ::Range[::Integer?]] | ::Set[::Integer? | ::Range[::Integer?]] | ::Range[::Integer?] | ::ActiveRecord::Relation | ::String, ?code: untyped, ?percent: ::Integer? | ::Array[::Integer? | ::Range[::Integer?]] | ::Set[::Integer? | ::Range[::Integer?]] | ::Range[::Integer?] | ::ActiveRecord::Relation, ?expires_on: ::Date? | ::Array[::Date? | ::Range[::Date?]] | ::Set[::Date? | ::Range[::Date?]] | ::Range[::Date?] | ::ActiveRecord::Relation, ?type: ::String? | ::Array[::String? | ::Range[::String?]] | ::Set[::String? | ::Range[::String?]] | ::Range[::String?] | ::ActiveRecord::Relation, ?orders: untyped, ?coupons: untyped) -> (::Coupon::ActiveRecord_Relation | ::Coupon::ActiveRecord_AssociationRelation)
@@ -282,8 +284,15 @@ interface ::Coupon::_Unsaved
   def instance_exec: [U] (*untyped, **untyped) { (?) [self: ::Coupon & ::Coupon::_Unsaved] -> U } -> U
 end
 
+module ::Sigfactory
+end
+
+module ::Sigfactory::Unextended
+end
+
 class ::Coupon::ActiveRecord_Relation < ::ActiveRecord::Relation
   include ::Enumerable[::Coupon]
+  include ::Sigfactory::Unextended
 
   def newest_first: (*untyped, **untyped) -> ::Coupon::ActiveRecord_Relation
   def delete_all: () -> ::Integer
@@ -300,6 +309,8 @@ class ::Coupon::ActiveRecord_Relation < ::ActiveRecord::Relation
   def update_all: (untyped) -> ::Integer
   def find_signed: (untyped signed_id, ?purpose: untyped, ?on_rotation: untyped) -> ::Coupon?
   def or: ((::Coupon::ActiveRecord_Relation | ::Coupon::ActiveRecord_AssociationRelation)) -> ::Coupon::ActiveRecord_Relation
+  def merge: (::Sigfactory::Unextended other) -> ::Coupon::ActiveRecord_Relation
+           | (untyped other) -> untyped
   def none: () -> ::Coupon::ActiveRecord_Relation
   def where: () -> (::Object & ::Coupon::_WhereChain)
            | (?id: ::Integer? | ::Array[::Integer? | ::Range[::Integer?]] | ::Set[::Integer? | ::Range[::Integer?]] | ::Range[::Integer?] | ::ActiveRecord::Relation | ::String, ?code: untyped, ?percent: ::Integer? | ::Array[::Integer? | ::Range[::Integer?]] | ::Set[::Integer? | ::Range[::Integer?]] | ::Range[::Integer?] | ::ActiveRecord::Relation, ?expires_on: ::Date? | ::Array[::Date? | ::Range[::Date?]] | ::Set[::Date? | ::Range[::Date?]] | ::Range[::Date?] | ::ActiveRecord::Relation, ?type: ::String? | ::Array[::String? | ::Range[::String?]] | ::Set[::String? | ::Range[::String?]] | ::Range[::String?] | ::ActiveRecord::Relation, ?orders: untyped, ?coupons: untyped) -> ::Coupon::ActiveRecord_Relation
@@ -429,6 +440,7 @@ end
 
 class ::Coupon::ActiveRecord_AssociationRelation < ::ActiveRecord::AssociationRelation
   include ::Enumerable[::Coupon]
+  include ::Sigfactory::Unextended
 
   def newest_first: (*untyped, **untyped) -> ::Coupon::ActiveRecord_AssociationRelation
   def each: () { (::Coupon) -> void } -> ::Array[::Coupon] | () -> ::Enumerator[::Coupon, ::Array[::Coupon]]
@@ -445,6 +457,8 @@ class ::Coupon::ActiveRecord_AssociationRelation < ::ActiveRecord::AssociationRe
   def update_all: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
   def find_signed: (untyped signed_id, ?purpose: untyped, ?on_rotation: untyped) -> ::Coupon?
   def or: ((::Coupon::ActiveRecord_Relation | ::Coupon::ActiveRecord_AssociationRelation)) -> ::Coupon::ActiveRecord_AssociationRelation
+  def merge: (::Sigfactory::Unextended other) -> ::Coupon::ActiveRecord_AssociationRelation
+           | (untyped other) -> untyped
   def none: () -> ::Coupon::ActiveRecord_AssociationRelation
   def where: () -> (::Object & ::Coupon::_WhereChain)
            | (?id: ::Integer? | ::Array[::Integer? | ::Range[::Integer?]] | ::Set[::Integer? | ::Range[::Integer?]] | ::Range[::Integer?] | ::ActiveRecord::Relation | ::String, ?code: untyped, ?percent: ::Integer? | ::Array[::Integer? | ::Range[::Integer?]] | ::Set[::Integer? | ::Range[::Integer?]] | ::Range[::Integer?] | ::ActiveRecord::Relation, ?expires_on: ::Date? | ::Array[::Date? | ::Range[::Date?]] | ::Set[::Date? | ::Range[::Date?]] | ::Range[::Date?] | ::ActiveRecord::Relation, ?type: ::String? | ::Array[::String? | ::Range[::String?]] | ::Set[::String? | ::Range[::String?]] | ::Range[::String?] | ::ActiveRecord::Relation, ?orders: untyped, ?coupons: untyped) -> ::Coupon::ActiveRecord_AssociationRelation
@@ -574,6 +588,7 @@ end
 
 class ::Coupon::ActiveRecord_Associations_CollectionProxy < ::ActiveRecord::Associations::CollectionProxy
   include ::Enumerable[::Coupon]
+  include ::Sigfactory::Unextended
 
   def newest_first: (*untyped, **untyped) -> ::Coupon::ActiveRecord_AssociationRelation
   def each: () { (::Coupon) -> void } -> ::Array[::Coupon] | () -> ::Enumerator[::Coupon, ::Array[::Coupon]]
@@ -589,6 +604,8 @@ class ::Coupon::ActiveRecord_Associations_CollectionProxy < ::ActiveRecord::Asso
   def update_all: (untyped) -> ::Integer
   def find_signed: (untyped signed_id, ?purpose: untyped, ?on_rotation: untyped) -> ::Coupon?
   def or: ((::Coupon::ActiveRecord_Relation | ::Coupon::ActiveRecord_AssociationRelation)) -> ::Coupon::ActiveRecord_AssociationRelation
+  def merge: (::Sigfactory::Unextended other) -> ::Coupon::ActiveRecord_AssociationRelation
+           | (untyped other) -> untyped
   def none: () -> ::Coupon::ActiveRecord_AssociationRelation
   def where: () -> (::Object & ::Coupon::_WhereChain)
            | (?id: ::Integer? | ::Array[::Integer? | ::Range[::Integer?]] | ::Set[::Integer? | ::Range[::Integer?]] | ::Range[::Integer?] | ::ActiveRecord::Relation, ?code: untyped, ?percent: ::Integer? | ::Array[::Integer? | ::Range[::Integer?]] | ::Set[::Integer? | ::Range[::Integer?]] | ::Range[::Integer?] | ::ActiveRecord::Relation, ?expires_on: ::Date? | ::Array[::Date? | ::Range[::Date?]] | ::Set[::Date? | ::Range[::Date?]] | ::Range[::Date?] | ::ActiveRecord::Relation, ?type: ::String? | ::Array[::String? | ::Range[::String?]] | ::Set[::String? | ::Range[::String?]] | ::Range[::String?] | ::ActiveRecord::Relation, ?orders: untyped, ?coupons: untyped) -> ::Coupon::ActiveRecord_AssociationRelation

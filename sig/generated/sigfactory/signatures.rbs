@@ -260,6 +260,11 @@ module Sigfactory
 
     ROUTE_HELPERS_PATH: String
 
+    # The module, declared in RBS alone and with no methods, that the
+    # relations of a model nothing extends include, so a merge can take
+    # them by name without one file listing every model.
+    UNEXTENDED: String
+
     # The view classes the checker reads the app's templates in.
     VIEWS_PATH: String
 
@@ -598,8 +603,6 @@ module Sigfactory
     # Writes every file and gathers what it leaves untyped, in one pass, so
     # the two never disagree.
     class Writer
-      @patches_by_name: Hash[String, Facts::Patch]?
-
       @module_calls: Hash[String, Array[String]?]?
 
       @written: Hash[String, String]
@@ -630,7 +633,11 @@ module Sigfactory
 
       @standard: Array[Facts::Outside]
 
+      @unextended: bool?
+
       @relation_names: Array[String]?
+
+      @patches_by_name: Hash[String, Facts::Patch]?
 
       @namespaces_by_name: Hash[String, Facts::Namespace]?
 
@@ -1168,6 +1175,12 @@ module Sigfactory
       # one, untyped where its type is not one a group keeps.
       # : () -> Array[String]
       def relation_names: () -> Array[String]
+
+      # Whether the relations of some model carry no extension into a merge
+      # (Model#unextended?), so that the marker module they include is
+      # declared and a merge can name it.
+      # : () -> bool
+      def unextended?: () -> bool
 
       # The classes and modules named and every one Ruby looks in after
       # them, as far as the booted app described them: the modules each
@@ -1847,6 +1860,11 @@ module Sigfactory
       # : () -> Array[String]
       def relation_names: () -> Array[String]
 
+      # Whether some model's relations can carry no extension into a merge
+      # (Writer#unextended?).
+      # : () -> bool
+      def unextended?: () -> bool
+
       # Whether the signatures the app reads know the class or module.
       # @rbs name: String
       # : (String) -> bool
@@ -2392,6 +2410,14 @@ module Sigfactory
 
       # : () -> String
       def to_rbs: () -> String
+
+      # Whether no relation of the model can carry an extending module into
+      # a merge: no scope with a block, no association whose records are the
+      # model's that extends its relation, no scope Reflect does not show to
+      # give a plain relation, no all of the app's own, and no collection
+      # with disable_joins, whose relation is not one the types name.
+      # : () -> bool
+      def unextended?: () -> bool
 
       private
 

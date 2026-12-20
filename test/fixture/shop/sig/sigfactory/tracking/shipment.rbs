@@ -122,6 +122,8 @@ class ::Tracking::Shipment < ::Tracking::Record
   def self.update_all: (untyped) -> ::Integer
   def self.find_signed: (untyped signed_id, ?purpose: untyped, ?on_rotation: untyped) -> ::Tracking::Shipment?
   def self.or: ((::Tracking::Shipment::ActiveRecord_Relation | ::Tracking::Shipment::ActiveRecord_AssociationRelation)) -> (::Tracking::Shipment::ActiveRecord_Relation | ::Tracking::Shipment::ActiveRecord_AssociationRelation)
+  def self.merge: (::Sigfactory::Unextended other) -> (::Tracking::Shipment::ActiveRecord_Relation | ::Tracking::Shipment::ActiveRecord_AssociationRelation)
+                | (untyped other) -> untyped
   def self.none: () -> (::Tracking::Shipment::ActiveRecord_Relation | ::Tracking::Shipment::ActiveRecord_AssociationRelation)
   def self.where: () -> (::Object & ::Tracking::Shipment::_WhereChain)
                 | (?id: ::Integer? | ::Array[::Integer? | ::Range[::Integer?]] | ::Set[::Integer? | ::Range[::Integer?]] | ::Range[::Integer?] | ::ActiveRecord::Relation | ::String, ?number: ::String? | ::Array[::String? | ::Range[::String?]] | ::Set[::String? | ::Range[::String?]] | ::Range[::String?] | ::ActiveRecord::Relation, ?carrier: ::String? | ::Array[::String? | ::Range[::String?]] | ::Set[::String? | ::Range[::String?]] | ::Range[::String?] | ::ActiveRecord::Relation, ?scans: untyped, ?tracking_shipments: untyped, ?tracking_scans: untyped) -> (::Tracking::Shipment::ActiveRecord_Relation | ::Tracking::Shipment::ActiveRecord_AssociationRelation)
@@ -241,8 +243,15 @@ interface ::Tracking::Shipment::_Unsaved
   def instance_exec: [U] (*untyped, **untyped) { (?) [self: ::Tracking::Shipment & ::Tracking::Shipment::_Unsaved] -> U } -> U
 end
 
+module ::Sigfactory
+end
+
+module ::Sigfactory::Unextended
+end
+
 class ::Tracking::Shipment::ActiveRecord_Relation < ::ActiveRecord::Relation
   include ::Enumerable[::Tracking::Shipment]
+  include ::Sigfactory::Unextended
 
   def delete_all: () -> ::Integer
   def each: () { (::Tracking::Shipment) -> void } -> ::Array[::Tracking::Shipment] | () -> ::Enumerator[::Tracking::Shipment, ::Array[::Tracking::Shipment]]
@@ -258,6 +267,8 @@ class ::Tracking::Shipment::ActiveRecord_Relation < ::ActiveRecord::Relation
   def update_all: (untyped) -> ::Integer
   def find_signed: (untyped signed_id, ?purpose: untyped, ?on_rotation: untyped) -> ::Tracking::Shipment?
   def or: ((::Tracking::Shipment::ActiveRecord_Relation | ::Tracking::Shipment::ActiveRecord_AssociationRelation)) -> ::Tracking::Shipment::ActiveRecord_Relation
+  def merge: (::Sigfactory::Unextended other) -> ::Tracking::Shipment::ActiveRecord_Relation
+           | (untyped other) -> untyped
   def none: () -> ::Tracking::Shipment::ActiveRecord_Relation
   def where: () -> (::Object & ::Tracking::Shipment::_WhereChain)
            | (?id: ::Integer? | ::Array[::Integer? | ::Range[::Integer?]] | ::Set[::Integer? | ::Range[::Integer?]] | ::Range[::Integer?] | ::ActiveRecord::Relation | ::String, ?number: ::String? | ::Array[::String? | ::Range[::String?]] | ::Set[::String? | ::Range[::String?]] | ::Range[::String?] | ::ActiveRecord::Relation, ?carrier: ::String? | ::Array[::String? | ::Range[::String?]] | ::Set[::String? | ::Range[::String?]] | ::Range[::String?] | ::ActiveRecord::Relation, ?scans: untyped, ?tracking_shipments: untyped, ?tracking_scans: untyped) -> ::Tracking::Shipment::ActiveRecord_Relation
@@ -376,6 +387,7 @@ end
 
 class ::Tracking::Shipment::ActiveRecord_AssociationRelation < ::ActiveRecord::AssociationRelation
   include ::Enumerable[::Tracking::Shipment]
+  include ::Sigfactory::Unextended
 
   def each: () { (::Tracking::Shipment) -> void } -> ::Array[::Tracking::Shipment] | () -> ::Enumerator[::Tracking::Shipment, ::Array[::Tracking::Shipment]]
   def find_each: (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) { (::Tracking::Shipment) -> void } -> nil | (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Tracking::Shipment, nil]
@@ -391,6 +403,8 @@ class ::Tracking::Shipment::ActiveRecord_AssociationRelation < ::ActiveRecord::A
   def update_all: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
   def find_signed: (untyped signed_id, ?purpose: untyped, ?on_rotation: untyped) -> ::Tracking::Shipment?
   def or: ((::Tracking::Shipment::ActiveRecord_Relation | ::Tracking::Shipment::ActiveRecord_AssociationRelation)) -> ::Tracking::Shipment::ActiveRecord_AssociationRelation
+  def merge: (::Sigfactory::Unextended other) -> ::Tracking::Shipment::ActiveRecord_AssociationRelation
+           | (untyped other) -> untyped
   def none: () -> ::Tracking::Shipment::ActiveRecord_AssociationRelation
   def where: () -> (::Object & ::Tracking::Shipment::_WhereChain)
            | (?id: ::Integer? | ::Array[::Integer? | ::Range[::Integer?]] | ::Set[::Integer? | ::Range[::Integer?]] | ::Range[::Integer?] | ::ActiveRecord::Relation | ::String, ?number: ::String? | ::Array[::String? | ::Range[::String?]] | ::Set[::String? | ::Range[::String?]] | ::Range[::String?] | ::ActiveRecord::Relation, ?carrier: ::String? | ::Array[::String? | ::Range[::String?]] | ::Set[::String? | ::Range[::String?]] | ::Range[::String?] | ::ActiveRecord::Relation, ?scans: untyped, ?tracking_shipments: untyped, ?tracking_scans: untyped) -> ::Tracking::Shipment::ActiveRecord_AssociationRelation
@@ -509,6 +523,7 @@ end
 
 class ::Tracking::Shipment::ActiveRecord_Associations_CollectionProxy < ::ActiveRecord::Associations::CollectionProxy
   include ::Enumerable[::Tracking::Shipment]
+  include ::Sigfactory::Unextended
 
   def each: () { (::Tracking::Shipment) -> void } -> ::Array[::Tracking::Shipment] | () -> ::Enumerator[::Tracking::Shipment, ::Array[::Tracking::Shipment]]
   def find_each: (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) { (::Tracking::Shipment) -> void } -> nil | (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Tracking::Shipment, nil]
@@ -523,6 +538,8 @@ class ::Tracking::Shipment::ActiveRecord_Associations_CollectionProxy < ::Active
   def update_all: (untyped) -> ::Integer
   def find_signed: (untyped signed_id, ?purpose: untyped, ?on_rotation: untyped) -> ::Tracking::Shipment?
   def or: ((::Tracking::Shipment::ActiveRecord_Relation | ::Tracking::Shipment::ActiveRecord_AssociationRelation)) -> ::Tracking::Shipment::ActiveRecord_AssociationRelation
+  def merge: (::Sigfactory::Unextended other) -> ::Tracking::Shipment::ActiveRecord_AssociationRelation
+           | (untyped other) -> untyped
   def none: () -> ::Tracking::Shipment::ActiveRecord_AssociationRelation
   def where: () -> (::Object & ::Tracking::Shipment::_WhereChain)
            | (?id: ::Integer? | ::Array[::Integer? | ::Range[::Integer?]] | ::Set[::Integer? | ::Range[::Integer?]] | ::Range[::Integer?] | ::ActiveRecord::Relation, ?number: ::String? | ::Array[::String? | ::Range[::String?]] | ::Set[::String? | ::Range[::String?]] | ::Range[::String?] | ::ActiveRecord::Relation, ?carrier: ::String? | ::Array[::String? | ::Range[::String?]] | ::Set[::String? | ::Range[::String?]] | ::Range[::String?] | ::ActiveRecord::Relation, ?scans: untyped, ?tracking_shipments: untyped, ?tracking_scans: untyped) -> ::Tracking::Shipment::ActiveRecord_AssociationRelation

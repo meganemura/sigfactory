@@ -148,6 +148,8 @@ class ::Comment < ::ApplicationRecord
   def self.update_all: (untyped) -> ::Integer
   def self.find_signed: (untyped signed_id, ?purpose: untyped, ?on_rotation: untyped) -> ::Comment?
   def self.or: ((::Comment::ActiveRecord_Relation | ::Comment::ActiveRecord_AssociationRelation)) -> (::Comment::ActiveRecord_Relation | ::Comment::ActiveRecord_AssociationRelation)
+  def self.merge: (::Sigfactory::Unextended other) -> (::Comment::ActiveRecord_Relation | ::Comment::ActiveRecord_AssociationRelation)
+                | (untyped other) -> untyped
   def self.none: () -> (::Comment::ActiveRecord_Relation | ::Comment::ActiveRecord_AssociationRelation)
   def self.where: () -> (::Object & ::Comment::_WhereChain)
                 | (?id: ::Integer? | ::Array[::Integer? | ::Range[::Integer?]] | ::Set[::Integer? | ::Range[::Integer?]] | ::Range[::Integer?] | ::ActiveRecord::Relation | ::String, ?commentable_type: ::String? | ::Array[::String? | ::Range[::String?]] | ::Set[::String? | ::Range[::String?]] | ::Range[::String?] | ::ActiveRecord::Relation, ?commentable_id: ::Integer? | ::Array[::Integer? | ::Range[::Integer?]] | ::Set[::Integer? | ::Range[::Integer?]] | ::Range[::Integer?] | ::ActiveRecord::Relation, ?body: ::String? | ::Array[::String? | ::Range[::String?]] | ::Set[::String? | ::Range[::String?]] | ::Range[::String?] | ::ActiveRecord::Relation, ?created_at: (::ActiveSupport::TimeWithZone | ::Time)? | ::Array[(::ActiveSupport::TimeWithZone | ::Time)? | ::Range[(::ActiveSupport::TimeWithZone | ::Time)?]] | ::Set[(::ActiveSupport::TimeWithZone | ::Time)? | ::Range[(::ActiveSupport::TimeWithZone | ::Time)?]] | ::Range[(::ActiveSupport::TimeWithZone | ::Time)?] | ::ActiveRecord::Relation, ?commentable: untyped, ?comments: untyped) -> (::Comment::ActiveRecord_Relation | ::Comment::ActiveRecord_AssociationRelation)
@@ -274,8 +276,15 @@ interface ::Comment::_Unsaved
   def instance_exec: [U] (*untyped, **untyped) { (?) [self: ::Comment & ::Comment::_Unsaved] -> U } -> U
 end
 
+module ::Sigfactory
+end
+
+module ::Sigfactory::Unextended
+end
+
 class ::Comment::ActiveRecord_Relation < ::ActiveRecord::Relation
   include ::Enumerable[::Comment]
+  include ::Sigfactory::Unextended
 
   def delete_all: () -> ::Integer
   def each: () { (::Comment) -> void } -> ::Array[::Comment] | () -> ::Enumerator[::Comment, ::Array[::Comment]]
@@ -291,6 +300,8 @@ class ::Comment::ActiveRecord_Relation < ::ActiveRecord::Relation
   def update_all: (untyped) -> ::Integer
   def find_signed: (untyped signed_id, ?purpose: untyped, ?on_rotation: untyped) -> ::Comment?
   def or: ((::Comment::ActiveRecord_Relation | ::Comment::ActiveRecord_AssociationRelation)) -> ::Comment::ActiveRecord_Relation
+  def merge: (::Sigfactory::Unextended other) -> ::Comment::ActiveRecord_Relation
+           | (untyped other) -> untyped
   def none: () -> ::Comment::ActiveRecord_Relation
   def where: () -> (::Object & ::Comment::_WhereChain)
            | (?id: ::Integer? | ::Array[::Integer? | ::Range[::Integer?]] | ::Set[::Integer? | ::Range[::Integer?]] | ::Range[::Integer?] | ::ActiveRecord::Relation | ::String, ?commentable_type: ::String? | ::Array[::String? | ::Range[::String?]] | ::Set[::String? | ::Range[::String?]] | ::Range[::String?] | ::ActiveRecord::Relation, ?commentable_id: ::Integer? | ::Array[::Integer? | ::Range[::Integer?]] | ::Set[::Integer? | ::Range[::Integer?]] | ::Range[::Integer?] | ::ActiveRecord::Relation, ?body: ::String? | ::Array[::String? | ::Range[::String?]] | ::Set[::String? | ::Range[::String?]] | ::Range[::String?] | ::ActiveRecord::Relation, ?created_at: (::ActiveSupport::TimeWithZone | ::Time)? | ::Array[(::ActiveSupport::TimeWithZone | ::Time)? | ::Range[(::ActiveSupport::TimeWithZone | ::Time)?]] | ::Set[(::ActiveSupport::TimeWithZone | ::Time)? | ::Range[(::ActiveSupport::TimeWithZone | ::Time)?]] | ::Range[(::ActiveSupport::TimeWithZone | ::Time)?] | ::ActiveRecord::Relation, ?commentable: untyped, ?comments: untyped) -> ::Comment::ActiveRecord_Relation
@@ -412,6 +423,7 @@ end
 
 class ::Comment::ActiveRecord_AssociationRelation < ::ActiveRecord::AssociationRelation
   include ::Enumerable[::Comment]
+  include ::Sigfactory::Unextended
 
   def each: () { (::Comment) -> void } -> ::Array[::Comment] | () -> ::Enumerator[::Comment, ::Array[::Comment]]
   def find_each: (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) { (::Comment) -> void } -> nil | (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Comment, nil]
@@ -427,6 +439,8 @@ class ::Comment::ActiveRecord_AssociationRelation < ::ActiveRecord::AssociationR
   def update_all: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
   def find_signed: (untyped signed_id, ?purpose: untyped, ?on_rotation: untyped) -> ::Comment?
   def or: ((::Comment::ActiveRecord_Relation | ::Comment::ActiveRecord_AssociationRelation)) -> ::Comment::ActiveRecord_AssociationRelation
+  def merge: (::Sigfactory::Unextended other) -> ::Comment::ActiveRecord_AssociationRelation
+           | (untyped other) -> untyped
   def none: () -> ::Comment::ActiveRecord_AssociationRelation
   def where: () -> (::Object & ::Comment::_WhereChain)
            | (?id: ::Integer? | ::Array[::Integer? | ::Range[::Integer?]] | ::Set[::Integer? | ::Range[::Integer?]] | ::Range[::Integer?] | ::ActiveRecord::Relation | ::String, ?commentable_type: ::String? | ::Array[::String? | ::Range[::String?]] | ::Set[::String? | ::Range[::String?]] | ::Range[::String?] | ::ActiveRecord::Relation, ?commentable_id: ::Integer? | ::Array[::Integer? | ::Range[::Integer?]] | ::Set[::Integer? | ::Range[::Integer?]] | ::Range[::Integer?] | ::ActiveRecord::Relation, ?body: ::String? | ::Array[::String? | ::Range[::String?]] | ::Set[::String? | ::Range[::String?]] | ::Range[::String?] | ::ActiveRecord::Relation, ?created_at: (::ActiveSupport::TimeWithZone | ::Time)? | ::Array[(::ActiveSupport::TimeWithZone | ::Time)? | ::Range[(::ActiveSupport::TimeWithZone | ::Time)?]] | ::Set[(::ActiveSupport::TimeWithZone | ::Time)? | ::Range[(::ActiveSupport::TimeWithZone | ::Time)?]] | ::Range[(::ActiveSupport::TimeWithZone | ::Time)?] | ::ActiveRecord::Relation, ?commentable: untyped, ?comments: untyped) -> ::Comment::ActiveRecord_AssociationRelation
@@ -548,6 +562,7 @@ end
 
 class ::Comment::ActiveRecord_Associations_CollectionProxy < ::ActiveRecord::Associations::CollectionProxy
   include ::Enumerable[::Comment]
+  include ::Sigfactory::Unextended
 
   def each: () { (::Comment) -> void } -> ::Array[::Comment] | () -> ::Enumerator[::Comment, ::Array[::Comment]]
   def find_each: (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) { (::Comment) -> void } -> nil | (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Comment, nil]
@@ -562,6 +577,8 @@ class ::Comment::ActiveRecord_Associations_CollectionProxy < ::ActiveRecord::Ass
   def update_all: (untyped) -> ::Integer
   def find_signed: (untyped signed_id, ?purpose: untyped, ?on_rotation: untyped) -> ::Comment?
   def or: ((::Comment::ActiveRecord_Relation | ::Comment::ActiveRecord_AssociationRelation)) -> ::Comment::ActiveRecord_AssociationRelation
+  def merge: (::Sigfactory::Unextended other) -> ::Comment::ActiveRecord_AssociationRelation
+           | (untyped other) -> untyped
   def none: () -> ::Comment::ActiveRecord_AssociationRelation
   def where: () -> (::Object & ::Comment::_WhereChain)
            | (?id: ::Integer? | ::Array[::Integer? | ::Range[::Integer?]] | ::Set[::Integer? | ::Range[::Integer?]] | ::Range[::Integer?] | ::ActiveRecord::Relation, ?commentable_type: ::String? | ::Array[::String? | ::Range[::String?]] | ::Set[::String? | ::Range[::String?]] | ::Range[::String?] | ::ActiveRecord::Relation, ?commentable_id: ::Integer? | ::Array[::Integer? | ::Range[::Integer?]] | ::Set[::Integer? | ::Range[::Integer?]] | ::Range[::Integer?] | ::ActiveRecord::Relation, ?body: ::String? | ::Array[::String? | ::Range[::String?]] | ::Set[::String? | ::Range[::String?]] | ::Range[::String?] | ::ActiveRecord::Relation, ?created_at: (::ActiveSupport::TimeWithZone | ::Time)? | ::Array[(::ActiveSupport::TimeWithZone | ::Time)? | ::Range[(::ActiveSupport::TimeWithZone | ::Time)?]] | ::Set[(::ActiveSupport::TimeWithZone | ::Time)? | ::Range[(::ActiveSupport::TimeWithZone | ::Time)?]] | ::Range[(::ActiveSupport::TimeWithZone | ::Time)?] | ::ActiveRecord::Relation, ?commentable: untyped, ?comments: untyped) -> ::Comment::ActiveRecord_AssociationRelation

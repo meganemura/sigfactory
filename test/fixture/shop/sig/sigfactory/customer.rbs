@@ -237,6 +237,8 @@ class ::Customer < ::ApplicationRecord
   def self.update_all: (untyped) -> ::Integer
   def self.find_signed: (untyped signed_id, ?purpose: untyped, ?on_rotation: untyped) -> ::Customer?
   def self.or: ((::Customer::ActiveRecord_Relation | ::Customer::ActiveRecord_AssociationRelation)) -> (::Customer::ActiveRecord_Relation | ::Customer::ActiveRecord_AssociationRelation)
+  def self.merge: (::Sigfactory::Unextended other) -> (::Customer::ActiveRecord_Relation | ::Customer::ActiveRecord_AssociationRelation)
+                | (untyped other) -> untyped
   def self.none: () -> (::Customer::ActiveRecord_Relation | ::Customer::ActiveRecord_AssociationRelation)
   def self.where: () -> (::Object & ::Customer::_WhereChain)
                 | (?id: (::Customer::Id | ::Integer | ::String)? | ::Array[(::Customer::Id | ::Integer | ::String)? | ::Range[(::Customer::Id | ::Integer | ::String)?]] | ::Set[(::Customer::Id | ::Integer | ::String)? | ::Range[(::Customer::Id | ::Integer | ::String)?]] | ::Range[(::Customer::Id | ::Integer | ::String)?] | ::ActiveRecord::Relation, ?name: ::String? | ::Array[::String? | ::Range[::String?]] | ::Set[::String? | ::Range[::String?]] | ::Range[::String?] | ::ActiveRecord::Relation, ?email: ::String? | ::Array[::String? | ::Range[::String?]] | ::Set[::String? | ::Range[::String?]] | ::Range[::String?] | ::ActiveRecord::Relation, ?preferences: untyped, ?settings: untyped, ?invite_token: ::String? | ::Array[::String? | ::Range[::String?]] | ::Set[::String? | ::Range[::String?]] | ::Range[::String?] | ::ActiveRecord::Relation, ?created_at: (::ActiveSupport::TimeWithZone | ::Time)? | ::Array[(::ActiveSupport::TimeWithZone | ::Time)? | ::Range[(::ActiveSupport::TimeWithZone | ::Time)?]] | ::Set[(::ActiveSupport::TimeWithZone | ::Time)? | ::Range[(::ActiveSupport::TimeWithZone | ::Time)?]] | ::Range[(::ActiveSupport::TimeWithZone | ::Time)?] | ::ActiveRecord::Relation, ?updated_at: (::ActiveSupport::TimeWithZone | ::Time)? | ::Array[(::ActiveSupport::TimeWithZone | ::Time)? | ::Range[(::ActiveSupport::TimeWithZone | ::Time)?]] | ::Set[(::ActiveSupport::TimeWithZone | ::Time)? | ::Range[(::ActiveSupport::TimeWithZone | ::Time)?]] | ::Range[(::ActiveSupport::TimeWithZone | ::Time)?] | ::ActiveRecord::Relation, ?orders: untyped, ?last_order: untyped, ?line_items: untyped, ?comments: untyped, ?customers: untyped) -> (::Customer::ActiveRecord_Relation | ::Customer::ActiveRecord_AssociationRelation)
@@ -366,8 +368,15 @@ interface ::Customer::_Unsaved
   def instance_exec: [U] (*untyped, **untyped) { (?) [self: ::Customer & ::Customer::_Unsaved] -> U } -> U
 end
 
+module ::Sigfactory
+end
+
+module ::Sigfactory::Unextended
+end
+
 class ::Customer::ActiveRecord_Relation < ::ActiveRecord::Relation
   include ::Enumerable[::Customer]
+  include ::Sigfactory::Unextended
 
   def newest_first: (*untyped, **untyped) -> ::Customer::ActiveRecord_Relation
   def delete_all: () -> ::Integer
@@ -384,6 +393,8 @@ class ::Customer::ActiveRecord_Relation < ::ActiveRecord::Relation
   def update_all: (untyped) -> ::Integer
   def find_signed: (untyped signed_id, ?purpose: untyped, ?on_rotation: untyped) -> ::Customer?
   def or: ((::Customer::ActiveRecord_Relation | ::Customer::ActiveRecord_AssociationRelation)) -> ::Customer::ActiveRecord_Relation
+  def merge: (::Sigfactory::Unextended other) -> ::Customer::ActiveRecord_Relation
+           | (untyped other) -> untyped
   def none: () -> ::Customer::ActiveRecord_Relation
   def where: () -> (::Object & ::Customer::_WhereChain)
            | (?id: (::Customer::Id | ::Integer | ::String)? | ::Array[(::Customer::Id | ::Integer | ::String)? | ::Range[(::Customer::Id | ::Integer | ::String)?]] | ::Set[(::Customer::Id | ::Integer | ::String)? | ::Range[(::Customer::Id | ::Integer | ::String)?]] | ::Range[(::Customer::Id | ::Integer | ::String)?] | ::ActiveRecord::Relation, ?name: ::String? | ::Array[::String? | ::Range[::String?]] | ::Set[::String? | ::Range[::String?]] | ::Range[::String?] | ::ActiveRecord::Relation, ?email: ::String? | ::Array[::String? | ::Range[::String?]] | ::Set[::String? | ::Range[::String?]] | ::Range[::String?] | ::ActiveRecord::Relation, ?preferences: untyped, ?settings: untyped, ?invite_token: ::String? | ::Array[::String? | ::Range[::String?]] | ::Set[::String? | ::Range[::String?]] | ::Range[::String?] | ::ActiveRecord::Relation, ?created_at: (::ActiveSupport::TimeWithZone | ::Time)? | ::Array[(::ActiveSupport::TimeWithZone | ::Time)? | ::Range[(::ActiveSupport::TimeWithZone | ::Time)?]] | ::Set[(::ActiveSupport::TimeWithZone | ::Time)? | ::Range[(::ActiveSupport::TimeWithZone | ::Time)?]] | ::Range[(::ActiveSupport::TimeWithZone | ::Time)?] | ::ActiveRecord::Relation, ?updated_at: (::ActiveSupport::TimeWithZone | ::Time)? | ::Array[(::ActiveSupport::TimeWithZone | ::Time)? | ::Range[(::ActiveSupport::TimeWithZone | ::Time)?]] | ::Set[(::ActiveSupport::TimeWithZone | ::Time)? | ::Range[(::ActiveSupport::TimeWithZone | ::Time)?]] | ::Range[(::ActiveSupport::TimeWithZone | ::Time)?] | ::ActiveRecord::Relation, ?orders: untyped, ?last_order: untyped, ?line_items: untyped, ?comments: untyped, ?customers: untyped) -> ::Customer::ActiveRecord_Relation
@@ -511,6 +522,7 @@ end
 
 class ::Customer::ActiveRecord_AssociationRelation < ::ActiveRecord::AssociationRelation
   include ::Enumerable[::Customer]
+  include ::Sigfactory::Unextended
 
   def newest_first: (*untyped, **untyped) -> ::Customer::ActiveRecord_AssociationRelation
   def each: () { (::Customer) -> void } -> ::Array[::Customer] | () -> ::Enumerator[::Customer, ::Array[::Customer]]
@@ -527,6 +539,8 @@ class ::Customer::ActiveRecord_AssociationRelation < ::ActiveRecord::Association
   def update_all: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
   def find_signed: (untyped signed_id, ?purpose: untyped, ?on_rotation: untyped) -> ::Customer?
   def or: ((::Customer::ActiveRecord_Relation | ::Customer::ActiveRecord_AssociationRelation)) -> ::Customer::ActiveRecord_AssociationRelation
+  def merge: (::Sigfactory::Unextended other) -> ::Customer::ActiveRecord_AssociationRelation
+           | (untyped other) -> untyped
   def none: () -> ::Customer::ActiveRecord_AssociationRelation
   def where: () -> (::Object & ::Customer::_WhereChain)
            | (?id: (::Customer::Id | ::Integer | ::String)? | ::Array[(::Customer::Id | ::Integer | ::String)? | ::Range[(::Customer::Id | ::Integer | ::String)?]] | ::Set[(::Customer::Id | ::Integer | ::String)? | ::Range[(::Customer::Id | ::Integer | ::String)?]] | ::Range[(::Customer::Id | ::Integer | ::String)?] | ::ActiveRecord::Relation, ?name: ::String? | ::Array[::String? | ::Range[::String?]] | ::Set[::String? | ::Range[::String?]] | ::Range[::String?] | ::ActiveRecord::Relation, ?email: ::String? | ::Array[::String? | ::Range[::String?]] | ::Set[::String? | ::Range[::String?]] | ::Range[::String?] | ::ActiveRecord::Relation, ?preferences: untyped, ?settings: untyped, ?invite_token: ::String? | ::Array[::String? | ::Range[::String?]] | ::Set[::String? | ::Range[::String?]] | ::Range[::String?] | ::ActiveRecord::Relation, ?created_at: (::ActiveSupport::TimeWithZone | ::Time)? | ::Array[(::ActiveSupport::TimeWithZone | ::Time)? | ::Range[(::ActiveSupport::TimeWithZone | ::Time)?]] | ::Set[(::ActiveSupport::TimeWithZone | ::Time)? | ::Range[(::ActiveSupport::TimeWithZone | ::Time)?]] | ::Range[(::ActiveSupport::TimeWithZone | ::Time)?] | ::ActiveRecord::Relation, ?updated_at: (::ActiveSupport::TimeWithZone | ::Time)? | ::Array[(::ActiveSupport::TimeWithZone | ::Time)? | ::Range[(::ActiveSupport::TimeWithZone | ::Time)?]] | ::Set[(::ActiveSupport::TimeWithZone | ::Time)? | ::Range[(::ActiveSupport::TimeWithZone | ::Time)?]] | ::Range[(::ActiveSupport::TimeWithZone | ::Time)?] | ::ActiveRecord::Relation, ?orders: untyped, ?last_order: untyped, ?line_items: untyped, ?comments: untyped, ?customers: untyped) -> ::Customer::ActiveRecord_AssociationRelation
@@ -654,6 +668,7 @@ end
 
 class ::Customer::ActiveRecord_Associations_CollectionProxy < ::ActiveRecord::Associations::CollectionProxy
   include ::Enumerable[::Customer]
+  include ::Sigfactory::Unextended
 
   def newest_first: (*untyped, **untyped) -> ::Customer::ActiveRecord_AssociationRelation
   def each: () { (::Customer) -> void } -> ::Array[::Customer] | () -> ::Enumerator[::Customer, ::Array[::Customer]]
@@ -669,6 +684,8 @@ class ::Customer::ActiveRecord_Associations_CollectionProxy < ::ActiveRecord::As
   def update_all: (untyped) -> ::Integer
   def find_signed: (untyped signed_id, ?purpose: untyped, ?on_rotation: untyped) -> ::Customer?
   def or: ((::Customer::ActiveRecord_Relation | ::Customer::ActiveRecord_AssociationRelation)) -> ::Customer::ActiveRecord_AssociationRelation
+  def merge: (::Sigfactory::Unextended other) -> ::Customer::ActiveRecord_AssociationRelation
+           | (untyped other) -> untyped
   def none: () -> ::Customer::ActiveRecord_AssociationRelation
   def where: () -> (::Object & ::Customer::_WhereChain)
            | (?id: (::Customer::Id | ::Integer | ::String)? | ::Array[(::Customer::Id | ::Integer | ::String)? | ::Range[(::Customer::Id | ::Integer | ::String)?]] | ::Set[(::Customer::Id | ::Integer | ::String)? | ::Range[(::Customer::Id | ::Integer | ::String)?]] | ::Range[(::Customer::Id | ::Integer | ::String)?] | ::ActiveRecord::Relation, ?name: ::String? | ::Array[::String? | ::Range[::String?]] | ::Set[::String? | ::Range[::String?]] | ::Range[::String?] | ::ActiveRecord::Relation, ?email: ::String? | ::Array[::String? | ::Range[::String?]] | ::Set[::String? | ::Range[::String?]] | ::Range[::String?] | ::ActiveRecord::Relation, ?preferences: untyped, ?settings: untyped, ?invite_token: ::String? | ::Array[::String? | ::Range[::String?]] | ::Set[::String? | ::Range[::String?]] | ::Range[::String?] | ::ActiveRecord::Relation, ?created_at: (::ActiveSupport::TimeWithZone | ::Time)? | ::Array[(::ActiveSupport::TimeWithZone | ::Time)? | ::Range[(::ActiveSupport::TimeWithZone | ::Time)?]] | ::Set[(::ActiveSupport::TimeWithZone | ::Time)? | ::Range[(::ActiveSupport::TimeWithZone | ::Time)?]] | ::Range[(::ActiveSupport::TimeWithZone | ::Time)?] | ::ActiveRecord::Relation, ?updated_at: (::ActiveSupport::TimeWithZone | ::Time)? | ::Array[(::ActiveSupport::TimeWithZone | ::Time)? | ::Range[(::ActiveSupport::TimeWithZone | ::Time)?]] | ::Set[(::ActiveSupport::TimeWithZone | ::Time)? | ::Range[(::ActiveSupport::TimeWithZone | ::Time)?]] | ::Range[(::ActiveSupport::TimeWithZone | ::Time)?] | ::ActiveRecord::Relation, ?orders: untyped, ?last_order: untyped, ?line_items: untyped, ?comments: untyped, ?customers: untyped) -> ::Customer::ActiveRecord_AssociationRelation

@@ -88,6 +88,12 @@ module Sigfactory
       entry("take!", :required_finder, :record, common: true),
       # An empty receiver can return a copy of the other relation.
       entry("or", :relation, :relation, common: true),
+      # merge spawns the receiver, as every query method does, and merges a
+      # relation's values into the copy (SpawnMethods#merge and #merge!,
+      # Relation::Merger#merge), so it gives the receiver's relation for a
+      # relation of any model that nothing extends; the other's extending
+      # modules would come in with its values (Signatures, kind :merged).
+      entry("merge", :merged, :relation),
 
       # none empties a new scope and keeps the model for later calls.
       entry("none", :no_arguments, :relation, common: true),
