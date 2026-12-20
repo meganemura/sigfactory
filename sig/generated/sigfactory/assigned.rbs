@@ -465,6 +465,13 @@ module Sigfactory
       # : () -> bool
       def reader?: () -> bool
 
+      # Whether a subclass's own initialize settles the variable by running
+      # the one that writes it: its super must reach that def directly, and
+      # the flow, which counts that super as the write, must see no read
+      # first and the variable written at every end.
+      # : (String, Def, Def) -> bool
+      def through_super?: (String, Def, Def) -> bool
+
       # Whether a def of the class's family or ancestors, a module, a
       # generated reader, or a fetch by name may read the variable.
       # : () -> bool
@@ -550,6 +557,8 @@ module Sigfactory
 
       attr_reader probed: Hash[Integer, state]
 
+      @super_writes: Prism::DefNode?
+
       @at: String
 
       @inline: Set[Prism::DefNode]?
@@ -569,8 +578,10 @@ module Sigfactory
       # reads at the state of the call: the constructor settles the variable
       # only when nothing it runs before the write reads it. `at` is the
       # class whose body holds the def the flow reads, where super starts.
-      # : (Verdict, String, Symbol, halts: bool, ?probes: Set[Integer], ?inline: Set[Prism::DefNode]?, ?at: String?) -> void
-      def initialize: (Verdict, String, Symbol, halts: bool, ?probes: Set[Integer], ?inline: Set[Prism::DefNode]?, ?at: String?) -> void
+      # super_writes is the def that writes the variable on every path; a
+      # super that reaches it from the def the flow reads counts as the write.
+      # : (Verdict, String, Symbol, halts: bool, ?probes: Set[Integer], ?inline: Set[Prism::DefNode]?, ?at: String?, ?super_writes: Prism::DefNode?) -> void
+      def initialize: (Verdict, String, Symbol, halts: bool, ?probes: Set[Integer], ?inline: Set[Prism::DefNode]?, ?at: String?, ?super_writes: Prism::DefNode?) -> void
 
       # : (Prism::Node?, bool) -> state
       def run: (Prism::Node?, bool) -> state
@@ -607,6 +618,10 @@ module Sigfactory
       # the def of the same name above the class that holds it.
       # : (Prism::Node, state) -> void
       def inline_super: (Prism::Node, state) -> void
+
+      # Whether the super reaches the def that writes the variable.
+      # : (Prism::Node) -> bool
+      def writes_through?: (Prism::Node) -> bool
 
       # : (String, Prism::DefNode, Set[Prism::DefNode]) -> void
       def inline_def: (String, Prism::DefNode, Set[Prism::DefNode]) -> void
