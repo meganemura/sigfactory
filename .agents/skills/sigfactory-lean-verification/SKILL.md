@@ -248,3 +248,7 @@ Use args.length in Ruby witnesses. Array#one? drops nil and false from its count
 
 Count generated signature matches, supported source shapes and checked
 certificates separately. Keep renderer controls outside app totals.
+
+For initializer copies, check the last writer against the entire ordered
+body. Match positional arguments by index and keywords by name. Count
+exit guarantees separately from lifetime invariants.
