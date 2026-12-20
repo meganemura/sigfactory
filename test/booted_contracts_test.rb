@@ -268,6 +268,59 @@ class BootedContractsTest < Minitest::Test
     end
   end
 
+  # A write of the buffer inside a lambda or a def still writes the
+  # template's buffer when it runs, so it takes the gate away too.
+  def test_a_buffer_write_inside_a_lambda_or_a_def_keeps_render_untyped
+    Shop.require!(self)
+    { "app/views/notes/lam.html.erb" => "<% -> { @output_buffer = 5 }.call %>\n",
+      "app/views/notes/defm.html.erb" => "<% def _x = @output_buffer = 5; _x %>\n" }.each do |path, text|
+      Dir.mktmpdir do |dir|
+        Shop.copy(dir, database: true)
+        Probe.write(dir, path, text)
+        assert_equal 0, Shop.sigfactory(dir, "facts").first
+        facts = Sigfactory::Workspace.new(dir).facts or flunk("no facts")
+        assert_equal [], facts.expansions.fetch("plain_renders"), path
+      end
+    end
+  end
+
+  # Where one template may end with another value, a controller whose
+  # renders reach none of those templates still gets a render of its own
+  # (with SIGFACTORY_CONTROLLER_RENDERS=1), which takes a template only by
+  # the names under its prefixes; a controller that reaches it, or whose
+  # subclass does, gets none.
+  def test_a_controller_whose_renders_reach_only_plain_templates_gets_a_render_of_its_own
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      Probe.write(dir, "app/views/notes/early.html.erb", "<% return 5 %>\n")
+      Probe.write(dir, "app/views/boxes/show.html.erb", "<%= 1 %>\n")
+      Probe.write(dir, "app/views/boxes/_row.html.erb", "<%= 2 %>\n")
+      Probe.write(dir, "app/views/layouts/application.html.erb", "<%= yield %>\n")
+      Probe.write(dir, "app/controllers/notes_controller.rb", "class NotesController < ActionController::Base\n  def early = render(:early)\nend\n")
+      Probe.write(dir, "app/controllers/boxes_controller.rb", "class BoxesController < ActionController::Base\n  def show = render(:show)\nend\n")
+      Probe.write(dir, "app/controllers/crates_controller.rb", "class CratesController < ActionController::Base\nend\n")
+      Probe.write(dir, "app/controllers/crates/notes_controller.rb", "module Crates\n  class NotesController < ::NotesController\n  end\nend\n")
+      assert_equal 0, Shop.sigfactory(dir, "facts").first
+      facts = Sigfactory::Workspace.new(dir).facts or flunk("no facts")
+      assert_equal [], facts.expansions.fetch("plain_renders")
+      listed = facts.expansions.fetch("controller_renders")
+      assert_equal [{ "controller" => "BoxesController", "templates" => ':_row | "_row" | :show | "show"', "partials" => ':row | "row"' },
+                    { "controller" => "CratesController", "templates" => "bot", "partials" => "bot" }], listed
+      begin
+        ENV["SIGFACTORY_CONTROLLER_RENDERS"] = "1"
+        assert_equal 0, Shop.sigfactory(dir, "rbs").first
+        boxes = File.read(File.join(dir, "sig/sigfactory/boxes_controller.rbs"))
+        assert_includes boxes, 'def render: (?(:_row | "_row" | :show | "show") template, ?action: (:_row | "_row" | :show | "show"), ?partial: (:row | "row")'
+        refute_includes File.read(File.join(dir, "sig/sigfactory/notes_controller.rbs")), "def render:"
+      ensure
+        ENV.delete("SIGFACTORY_CONTROLLER_RENDERS")
+      end
+      assert_equal 0, Shop.sigfactory(dir, "rbs").first
+      refute_includes File.read(File.join(dir, "sig/sigfactory/boxes_controller.rbs")), "def render:"
+    end
+  end
+
   # The first contract the gem ships: a controller's params. The shop has
   # no controller, so each test writes one into its copy.
   CONTROLLER = <<~RUBY
@@ -810,7 +863,7 @@ end
     statements = expansions.fetch("migration_statements").map { _1.fetch("statement") }
     assert_includes statements, "add_column"
     refute_includes statements, "say"
-    assert_equal({ "configured_application" => [], "delegated_types" => [], "devise_mappings" => [], "factory_attributes" => [], "factory_called_back" => [], "factory_called_back_traited" => [], "factory_saved" => [], "factory_saved_traited" => [],
+    assert_equal({ "configured_application" => [], "controller_renders" => [], "delegated_types" => [], "devise_mappings" => [], "factory_attributes" => [], "factory_called_back" => [], "factory_called_back_traited" => [], "factory_saved" => [], "factory_saved_traited" => [],
                    "factory_unsaved" => [], "factory_unsaved_traited" => [], "fixture_sets" => [], "models" => models, "sqlite_models" => models,
                    "migration_tables" => [{ "definition" => "ActiveRecord::ConnectionAdapters::SQLite3::TableDefinition", "table" => "ActiveRecord::ConnectionAdapters::Table" }],
                    "plain_renders" => [{}], "rails_application" => [{ "application" => "Shop::Application" }], "route_parameters" => [], "unsettled_fixture_sets" => [] }, expansions.except("migration_statements"))

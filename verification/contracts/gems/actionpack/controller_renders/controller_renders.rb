@@ -59,7 +59,22 @@ module Contracts
       ]
     stands_on "actionview",
       "lib/action_view/rendering.rb" => [
-        "ActionView::Rendering#render_to_body: _render_template(options)"
+        "ActionView::Rendering#render_to_body: _render_template(options)",
+        "ActionView::Rendering#_normalize_args: key = action.include?(?/) ? :template : :action",
+        "ActionView::Rendering#_process_render_template_options: options[:prefixes] ||= _prefixes"
+      ],
+      "lib/action_view/renderer/partial_renderer.rb" => [
+        "ActionView::PartialRenderer#find_template: prefixes = path.include?(?/) ? [] : @lookup_context.prefixes"
+      ],
+      "lib/action_view/view_paths.rb" => [
+        "ActionView::ViewPaths#_prefixes: self.class._prefixes",
+        "ActionView::ViewPaths#lookup_context: ActionView::LookupContext.new(self.class._view_paths, details_for_lookup, _prefixes)"
+      ],
+      "lib/action_view/layouts.rb" => [
+        "ActionView::Layouts#_layout_for_option: when String     then _normalize_layout(name)",
+        'ActionView::Layouts#_normalize_layout: value.is_a?(String) && !value.match?(/\blayouts/) ? "layouts/#{value}" : value',
+        "ActionView::Layouts#_default_layout: _normalize_layout(value)",
+        'ActionView::Layouts::ClassMethods#_write_layout_method: prefixes = /\blayouts/.match?(_implied_layout_name) ? [] : ["layouts"]'
       ],
       "lib/action_view/template.rb" => [
         "ActionView::Template#render: result.is_a?(OutputBuffer) ? result.to_s : result"
@@ -84,6 +99,7 @@ module Contracts
     observed_by "controller_renders_conformance"
     assumes "no gem mixes a module into a controller after the app booted that defines render; what the app's own code may mix in or define later, the gem asks the checked code on each run (closed: true)"
     assumes "no helper a template calls replaces the view's buffer without putting it back, and no controller adds a view path after the app booted"
+    assumes "no layout method or Proc of a controller gives a template object of its own in place of a name"
 
     # The keys the first overload takes. A render that passes another key,
     # stream: true among them, a renderer's key such as json:, or a hash
@@ -101,10 +117,41 @@ module Contracts
            "ActionView::Rendering#_render_template", "ActionController::Streaming#_render_template", "ActionView::Template#render"],
       expands: "plain_renders", closed: true
 
+    # Where some template does not end with the buffer, the booted app
+    # lists each controller whose renders reach none of those templates
+    # (the controller_renders values): a template named by a literal
+    # without a `/` is looked up under the prefixes of the controller's
+    # class (Rendering#_normalize_args,
+    # Rendering#_process_render_template_options, ViewPaths#_prefixes,
+    # PartialRenderer#find_template), and a layout given as a String,
+    # or the default one, under a name that holds `layouts`
+    # (Layouts#_layout_for_option, Layouts#_normalize_layout,
+    # Layouts#_default_layout, Layouts::ClassMethods#_write_layout_method).
+    # So the first overload takes a template or a partial only by the
+    # literals the app filled in, the names of the files under those
+    # prefixes, and no template: or layout Proc, which name a template
+    # anywhere.
+    NAMED_OPTIONS = "?action: (%{templates}), ?partial: (%{partials}), ?plain: ::String, ?html: ::String, ?body: ::String?, ?status: untyped, " \
+                    "?layout: (::String | bool | :default | nil), ?formats: untyped, ?content_type: untyped, ?locals: untyped, ?location: untyped"
+    NAMED_TYPE = "(?(%{templates}) template, #{NAMED_OPTIONS}) -> ::String | (*untyped, **untyped) -> untyped"
+
+    gives "%{controller}#render", NAMED_TYPE,
+      by: ["ActionController::Instrumentation#render", "ActionController::Rendering#render", "AbstractController::Rendering#render",
+           "ActionController::Rendering#render_to_body", "ActionController::Renderers#render_to_body", "ActionView::Rendering#render_to_body",
+           "ActionView::Rendering#_render_template", "ActionController::Streaming#_render_template", "ActionView::Template#render",
+           "ActionView::Rendering#_normalize_args", "ActionView::Rendering#_process_render_template_options", "ActionView::ViewPaths#_prefixes",
+           "ActionView::ViewPaths#lookup_context", "ActionView::PartialRenderer#find_template", "ActionView::Layouts#_layout_for_option",
+           "ActionView::Layouts#_normalize_layout", "ActionView::Layouts#_default_layout"],
+      expands: "controller_renders", answered_by: "ActionController::Instrumentation", closed: true,
+      calls: ["ActionView::ViewPaths#_prefixes", "ActionView::ViewPaths#lookup_context", "ActionView::Layouts#_layout_for_option",
+              "ActionView::Layouts#_normalize_layout", "ActionView::Layouts#_default_layout"]
+
     # What the conformance must see: the class of what each render gave,
     # and whether it is the body of the response.
     SEEN = { "plain" => ["String", true], "html" => ["ActiveSupport::SafeBuffer", true], "json" => ["String", true],
-             "inline" => ["ActiveSupport::SafeBuffer", true], "nothing" => ["String", true] }.freeze
+             "inline" => ["ActiveSupport::SafeBuffer", true], "nothing" => ["String", true],
+             "named" => ["ActiveSupport::SafeBuffer", true], "action" => ["ActiveSupport::SafeBuffer", true],
+             "partial" => ["ActiveSupport::SafeBuffer", true] }.freeze
 
     def self.write(page)
       page.observed(**SEEN.transform_keys(&:to_sym))
