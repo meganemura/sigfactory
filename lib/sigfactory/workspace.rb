@@ -1317,15 +1317,46 @@ module Sigfactory
     # shows mixing in a module (Facts#patches) as its hosts too, so a module
     # of the app that lands on a library class is seen to land where the
     # hierarchy cannot count its paths (Results.one_path?).
+    #
+    # A library class is counted as a class of the hierarchy, with the app's
+    # modules its patch mixes in, where it is the only class or module among
+    # its booted ancestors whose patch reaches a module of the app. Its
+    # library signature mixes in no module of the app, so its patch's mixins
+    # are every path RBS can take from it to one, and the paths are counted
+    # as for a class of the app. Where another patched ancestor reaches one,
+    # its library signature may add a path the hierarchy does not hold, and
+    # the class stays unknown, as before.
     # @rbs hierarchy: Receivers::Hierarchy
     # @rbs facts: Facts
     #: (Receivers::Hierarchy, Facts) -> Receivers::Hierarchy
     def self.patched(hierarchy, facts)
       hosts = hierarchy.hosts.transform_values(&:dup)
-      [*facts.patches, *facts.test_patches].each do |patch|
-        (patch.includes | patch.extends | patch.prepends).each { (hosts[_1.delete_prefix("::")] ||= []) << patch.name.delete_prefix("::") }
+      patches = [*facts.patches, *facts.test_patches]
+      mixed = patches.to_h { |patch| [patch.name.delete_prefix("::"), (patch.includes | patch.extends | patch.prepends).map { _1.delete_prefix("::") }] }
+      mixed.each { |name, modules| modules.each { (hosts[_1] ||= []) << name } }
+      # The patches whose mixins reach a module of the app, through another
+      # patched library module too.
+      reaching = Set.new #: Set[String]
+      loop do
+        found = mixed.keys.select { |name| !reaching.include?(name) && mixed.fetch(name).any? { hierarchy.modules.include?(_1) || reaching.include?(_1) } }
+        break if found.empty?
+
+        reaching.merge(found)
       end
-      hierarchy.with(hosts:)
+      parents = hierarchy.parents.dup
+      mixins = hierarchy.mixins.dup
+      patches.each do |patch|
+        name = patch.name.delete_prefix("::")
+        next unless patch.kind == "class" && !patch.ruby && reaching.include?(name) && !parents.key?(name) && !hierarchy.modules.include?(name)
+
+        others = patch.ancestors.map { _1.delete_prefix("::") }.select { _1 != name && reaching.include?(_1) }
+        own = mixed.fetch(name)
+        next unless others.empty? && own.none? { reaching.include?(_1) }
+
+        parents[name] = nil
+        mixins[name] = own.select { hierarchy.modules.include?(_1) }
+      end
+      hierarchy.with(hosts:, parents:, mixins:)
     end
 
     # A module's def that a text mixes in where no static mixin says so
