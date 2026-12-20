@@ -399,6 +399,52 @@ module Sigfactory
       [reads, writes]
     end
 
+    # Only a page whose first statement sets a scalar and whose remaining
+    # statements print that value and static markup. A read in a layout,
+    # partial or branch would need a proof about the paths to that read.
+    # @rbs template: Facts::Template
+    #: (Facts::Template) -> [String, Integer, String]?
+    def self.page_store(template)
+      code = template.code
+      return unless code && template.handler == "erb" && template.owners.one?
+      return if File.basename(template.path).start_with?("_") || template.path.include?("/layouts/")
+
+      parsed = Prism.parse(code)
+      return unless parsed.success?
+
+      rows = parsed.value.statements.body.dup
+      first = rows.shift
+      return unless first.is_a?(Prism::InstanceVariableWriteNode) && first.name != :@output_buffer
+      return unless rows.pop&.slice == "@output_buffer"
+
+      type = case first.value
+             when Prism::StringNode then "::String"
+             when Prism::SymbolNode then "::Symbol"
+             when Prism::IntegerNode then "::Integer"
+             else return
+             end
+      printed = false
+      rows.each do |row|
+        return unless row.is_a?(Prism::CallNode) && row.receiver&.slice == "@output_buffer" && !row.block
+
+        args = row.arguments&.arguments
+        return unless args && args.one?
+
+        value = args.fetch(0)
+        case row.name
+        when :safe_append=
+          return unless value.is_a?(Prism::CallNode) && value.name == :freeze && value.receiver.is_a?(Prism::StringNode) && !value.arguments && !value.block
+        when :append=
+          value = value.body.body.first if value.is_a?(Prism::ParenthesesNode) && value.body.is_a?(Prism::StatementsNode) && value.body.body.one?
+          return unless value.is_a?(Prism::InstanceVariableReadNode) && value.name == first.name
+
+          printed = true
+        else return
+        end
+      end
+      [first.name.to_s, first.location.start_line, type] if printed
+    end
+
     # The decision for one run: what every template, controller, and
     # module the texts hold says, read once.
     class Decision
@@ -483,9 +529,13 @@ module Sigfactory
       #: (String, Array[Facts::Template], String) -> [String?, String?]
       def decide(view, members, name)
         left = "so sigfactory leaves it untyped"
-        return [nil, "a template writes it too, #{left}"] if @written.include?(name)
+        if @written.include?(name)
+          value = page_value(view, members, name) if ENV["SIGFACTORY_TEMPLATE_WRITES"] == "1"
+          return value ? [value, nil] : [nil, "a template writes it too, #{left}"]
+        end
 
-        helper = helper_writing(members, name)
+        stores = [] #: Array[String]
+        helper = helper_writing(members, name, stores)
         return [nil, "the helper #{helper} writes it on the view, #{left}"] if helper
 
         owners = [] #: Array[String]
@@ -505,7 +555,7 @@ module Sigfactory
         end
         return [nil, "no controller renders a template of #{view.delete_prefix("::")} that reads it, #{left}"] if types.empty?
 
-        type = Results.union(types)
+        type = Results.union(types + stores)
         # The checker narrows no instance variable, and a template has no
         # place for the note that narrows one in a def, so a guarded read
         # of a value that can be nil would be flagged.
@@ -514,20 +564,135 @@ module Sigfactory
         Results.typed(type, "its type", ", #{left}")
       end
 
+      # The checker must have seen exactly this compiled assignment.
+      # A second template or an app write could introduce another value.
+      # @rbs view: String
+      # @rbs members: Array[Facts::Template]
+      # @rbs name: String
+      #: (String, Array[Facts::Template], String) -> String?
+      def page_value(view, members, name)
+        return unless @facts.check_templates && members.one?
+        return if @facts.templates.any? { !_1.code || _1.unread }
+        return if @texts.values.any? { _1.include?(name) }
+
+        page = members.fetch(0)
+        return if @templates.any? { _1.path != page.path && _1.code.to_s.include?(name) }
+
+        store = ViewVariables.page_store(page)
+        return unless store && store.first == name
+
+        writes = @writes.fetch(name, [])
+        write = writes.first
+        return unless writes.one? && write && write.path == "#{page.path}.rb" && write.owner == view
+        return unless write.within == Templates::METHOD && !write.singleton && write.line == store[1] && write.type == store[2]
+        return if open_helper_writes?
+
+        write.type
+      end
+
       # The first helper of a view that the members run in which writes
       # the variable.
       # @rbs members: Array[Facts::Template]
       # @rbs name: String
-      #: (Array[Facts::Template], String) -> String?
-      def helper_writing(members, name)
+      # @rbs stores: Array[String]
+      #: (Array[Facts::Template], String, Array[String]) -> String?
+      def helper_writing(members, name, stores)
         helpers = members.flat_map(&:owners).uniq.flat_map do |owner|
           @facts.views.find { _1.owner == owner }&.helpers || []
         end
         owners = members.flat_map(&:owners).uniq
         helpers.uniq.sort.find do |helper|
           body = @code.modules["::#{helper.delete_prefix("::")}"] or next false
-          body.defs.each_value.any? do |found|
+          writes = body.defs.each_value.any? do |found|
             Assigned::Code.writes(found.node).include?(name.to_sym) && !(ViewVariables.helper_write_calls? && unreached?(found.node.name, owners))
+          end
+          next false unless writes
+
+          values = helper_values(helper, name) if ENV["SIGFACTORY_HELPER_VIEW_WRITES"] == "1"
+          next true unless values
+
+          stores.concat(values)
+          false
+        end
+      end
+
+      # Accept one complete helper file. A reopened module could hide an
+      # earlier body in the method index. A second use of the constant
+      # could install the same writer elsewhere, even through an alias.
+      # @rbs helper: String
+      # @rbs name: String
+      #: (String, String) -> Array[String]?
+      def helper_values(helper, name)
+        short = helper.delete_prefix("::")
+        return unless short.match?(/\A[A-Z]\w*\z/)
+        hosts = @facts.views.filter_map do |view|
+          "#{view.owner.delete_prefix("::")}::HelperMethods" if view.helpers.include?(helper)
+        end
+        return if @facts.namespaces.any? do |space|
+          mixed = space.extends + space.prepends
+          mixed += space.includes unless hosts.include?(space.name.delete_prefix("::"))
+          mixed.any? { _1.delete_prefix("::") == short }
+        end
+
+        files = @texts.select { |_path, text| text.include?(short) }
+        return unless files.size == 1
+
+        path, source = files.to_a.fetch(0)
+        return unless path.start_with?("app/helpers/") && source.split(short, -1).size == 2
+        return if @templates.any? { _1.code.to_s.include?(short) }
+
+        parsed = Prism.parse(source)
+        rows = parsed.value.statements.body
+        mod = rows.first
+        return unless parsed.success? && rows.one? && mod.is_a?(Prism::ModuleNode) && mod.constant_path.slice == short
+
+        body = mod.body
+        return unless body.is_a?(Prism::StatementsNode) && body.body.one?
+
+        node = body.body.first
+        return unless node.is_a?(Prism::DefNode) && !node.receiver && !node.parameters
+
+        statements = node.body
+        return unless statements.is_a?(Prism::StatementsNode)
+
+        types = [] #: Array[String]
+        statements.body.each do |store|
+          return unless store.is_a?(Prism::InstanceVariableWriteNode) && store.name.to_s == name
+
+          case store.value
+          when Prism::StringNode then types << "::String"
+          when Prism::SymbolNode then types << "::Symbol"
+          when Prism::IntegerNode then types << "::Integer"
+          else return
+          end
+        end
+        return if types.empty? || open_helper_writes?
+
+        types
+      end
+
+      # Reflection from another file or template can install a writer
+      # without spelling the helper's name or an assignment to the ivar.
+      INDIRECT_WRITES = (ClosedWorld::SENDS + ClosedWorld::METHOD_OBJECTS + ClosedWorld::BODIES +
+        ClosedWorld::STRING_EVALS + %i[instance_variable_set remove_instance_variable define_method
+                                      define_singleton_method const_get constantize safe_constantize binding
+                                      alias_method attr_writer attr_accessor]).freeze #: Array[Symbol]
+
+      #: () -> bool
+      def open_helper_writes?
+        (@texts.values + @templates.map { _1.code.to_s }).any? do |text|
+          result = Prism.parse(text)
+          next true unless result.success?
+
+          pending = [result.value] #: Array[Prism::Node]
+          pending.any? do |node|
+            pending.concat(node.compact_child_nodes)
+            case node
+            when Prism::CallNode then INDIRECT_WRITES.include?(node.name)
+            when Prism::SymbolNode, Prism::StringNode then INDIRECT_WRITES.include?(Literal.symbol(node.unescaped))
+            when Prism::AliasMethodNode then Assigned::Code.literal_name(node.old_name).nil?
+            else false
+            end
           end
         end
       end
