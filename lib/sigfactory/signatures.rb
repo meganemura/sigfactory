@@ -4309,6 +4309,7 @@ module Sigfactory
     # @rbs unsaved: RBS::Types::t
     #: (RBS::Types::t, String, RBS::Types::t) -> RBS::Types::t
     def self.handed_type(type, model, unsaved)
+      return type if type.to_s == unsaved.to_s
       return unsaved if type.is_a?(RBS::Types::Bases::Self) || type.is_a?(RBS::Types::Bases::Instance)
       return unsaved if type.is_a?(RBS::Types::ClassInstance) && type.name.to_s == model && type.args.empty?
       return type unless type.respond_to?(:map_type)
@@ -4633,6 +4634,10 @@ module Sigfactory
           # name, keeps that one.
           own_class = @skeleton.defines?(false, "class") || (kept + record).any? { _1[DECLARED, 1] == "class" || _1.start_with?("private def class:", "alias class ") }
           record.unshift("def class: () -> singleton(#{@name})") unless own_class
+          # Active Record's dup gives a new record with no id, whatever
+          # the state of the one copied, where Kernel's says self.
+          own_dup = @skeleton.defines?(false, "dup") || (kept + record).any? { _1[DECLARED, 1] == "dup" || _1.start_with?("private def dup:", "alias dup ") }
+          record << "def dup: () -> (#{Signatures.unsaved(@model.name)})" unless own_dup
           record.concat(moved)
           copies = module_methods(record)
           [kept, members, record.concat(copies), copies]

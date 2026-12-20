@@ -130,6 +130,7 @@ class ::Comment < ::ApplicationRecord
                     | ({ ?id: ::Integer, ?commentable_type: ::String, ?commentable_id: ::Integer, ?body: ::String, ?created_at: (::ActiveSupport::TimeWithZone | ::Time), ?touch: untyped } attributes) -> bool
                     | (::Hash[::String, untyped] attributes) -> bool
   def method_missing: (untyped method, *untyped, **untyped) ?{ (?) -> untyped } -> untyped
+  def dup: () -> (::Comment & ::Comment::_Unsaved)
 
   def self.delete_all: () -> ::Integer
   def self.find_each: (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) { (::Comment) -> void } -> nil | (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Comment, nil]
@@ -255,7 +256,6 @@ interface ::Comment::_Unsaved
   def toggle: (:id | :commentable_type | :commentable_id | :body | :created_at | ::String attribute) -> (::Comment & ::Comment::_Unsaved)
   def clone: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> (::Comment & ::Comment::_Unsaved)
   def define_singleton_method: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> untyped
-  def dup: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> (::Comment & ::Comment::_Unsaved)
   def extend: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> (::Comment & ::Comment::_Unsaved)
   def itself: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> (::Comment & ::Comment::_Unsaved)
   def tap: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> (::Comment & ::Comment::_Unsaved)
