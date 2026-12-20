@@ -431,7 +431,8 @@ module Sigfactory
     # of every call of its name, where the texts show every way to reach
     # it: one def of the name, every call passes plain positional
     # arguments, no text names the method as a value (a symbol or a string
-    # of its name, as a send, a method object, or an alias needs), no
+    # of its name, as a send, a method object, or an alias needs) or holds
+    # its name as a word in a string an eval may run, no
     # method object takes a name the text does not give, and no send of a
     # name the text does not give passes a count of arguments the method
     # takes (Ruby refuses any other count before the body runs). A method
