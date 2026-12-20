@@ -1,0 +1,278 @@
+{
+  "total": {
+    "positions": 219,
+    "outside": {
+      "outside_method": 28,
+      "owner_or_wrapper": 65
+    },
+    "in_scope": 126,
+    "scanner_sites": 16,
+    "first": {
+      "context": 39,
+      "parameters": 59,
+      "operator": 1,
+      "prior_statement": 10,
+      "receiver": 1
+    },
+    "overlapping": {
+      "context": 90,
+      "receiver": 85,
+      "parameters": 59,
+      "operator": 66,
+      "prior_argument": 4,
+      "earlier_bare": 2,
+      "prior_statement": 47,
+      "recursive": 1,
+      "safe_navigation": 1
+    },
+    "sole": {
+      "context": 3,
+      "receiver": 1
+    },
+    "prior_statements": {
+      "if": 17,
+      "call:limit": 1,
+      "unless": 3,
+      "call:[]=": 3,
+      "call:is_deleted=": 2,
+      "call:record_timestamps=": 2,
+      "call:new": 6,
+      "call:to_i": 1,
+      "call:for_presentation": 2,
+      "call:base": 2,
+      "call:sub!": 1,
+      "array": 4,
+      "call:!": 1,
+      "call:<<": 1,
+      "call:banned_at=": 1
+    },
+    "multiple": 106
+  },
+  "apps": {
+    "campfire": {
+      "summary": {
+        "positions": 33,
+        "outside": {
+          "outside_method": 2,
+          "owner_or_wrapper": 25
+        },
+        "in_scope": 6,
+        "scanner_sites": 0,
+        "first": {
+          "context": 4,
+          "parameters": 2
+        },
+        "overlapping": {
+          "context": 6,
+          "receiver": 5,
+          "parameters": 2,
+          "operator": 2
+        },
+        "sole": {},
+        "prior_statements": {},
+        "multiple": 6
+      },
+      "sole": [],
+      "receiver_sites": 7,
+      "simple_receivers": 1,
+      "simple_associations": []
+    },
+    "codetriage": {
+      "summary": {
+        "positions": 23,
+        "outside": {
+          "owner_or_wrapper": 5
+        },
+        "in_scope": 18,
+        "scanner_sites": 4,
+        "first": {
+          "context": 11,
+          "operator": 1,
+          "parameters": 2
+        },
+        "overlapping": {
+          "context": 11,
+          "prior_argument": 1,
+          "earlier_bare": 1,
+          "prior_statement": 4,
+          "receiver": 9,
+          "operator": 3,
+          "recursive": 1,
+          "parameters": 2
+        },
+        "sole": {},
+        "prior_statements": {
+          "if": 3,
+          "call:limit": 1
+        },
+        "multiple": 14
+      },
+      "sole": [],
+      "receiver_sites": 19,
+      "simple_receivers": 9,
+      "simple_associations": [
+        {
+          "file": "app/models/issue.rb",
+          "line": 60,
+          "key": "Issue#repo_name",
+          "receiver": "repo",
+          "outer": "name",
+          "safe": false,
+          "belongs_to": true,
+          "simple": true
+        },
+        {
+          "file": "app/models/issue.rb",
+          "line": 64,
+          "key": "Issue#owner_name",
+          "receiver": "repo",
+          "outer": "user_name",
+          "safe": false,
+          "belongs_to": true,
+          "simple": true
+        }
+      ]
+    },
+    "lobsters": {
+      "summary": {
+        "positions": 125,
+        "outside": {
+          "outside_method": 25,
+          "owner_or_wrapper": 2
+        },
+        "in_scope": 98,
+        "scanner_sites": 10,
+        "first": {
+          "context": 24,
+          "parameters": 54,
+          "prior_statement": 10
+        },
+        "overlapping": {
+          "context": 72,
+          "operator": 60,
+          "receiver": 69,
+          "prior_statement": 42,
+          "prior_argument": 3,
+          "parameters": 54,
+          "earlier_bare": 1,
+          "safe_navigation": 1
+        },
+        "sole": {
+          "context": 3
+        },
+        "prior_statements": {
+          "unless": 3,
+          "call:[]=": 3,
+          "call:is_deleted=": 2,
+          "if": 13,
+          "call:record_timestamps=": 2,
+          "call:new": 6,
+          "call:to_i": 1,
+          "call:for_presentation": 2,
+          "call:base": 2,
+          "call:sub!": 1,
+          "array": 4,
+          "call:!": 1,
+          "call:<<": 1,
+          "call:banned_at=": 1
+        },
+        "multiple": 85
+      },
+      "sole": [
+        {
+          "file": "app/models/search.rb",
+          "line": 121,
+          "column": 39,
+          "outer": "accessible_to_user",
+          "arg": "searcher",
+          "index": 0,
+          "key": "Search#perform_comment_search!",
+          "definition": 120,
+          "direct_definition": false,
+          "barriers": {
+            "context": "local_variable_write"
+          }
+        },
+        {
+          "file": "app/models/story.rb",
+          "line": 463,
+          "column": 48,
+          "outer": "escape",
+          "arg": "url",
+          "index": 0,
+          "key": "Story#archiveorg_url",
+          "definition": 461,
+          "direct_definition": false,
+          "barriers": {
+            "context": "interpolated_string"
+          }
+        },
+        {
+          "file": "app/models/story.rb",
+          "line": 467,
+          "column": 55,
+          "outer": "escape",
+          "arg": "url",
+          "index": 0,
+          "key": "Story#ghost_url",
+          "definition": 466,
+          "direct_definition": false,
+          "barriers": {
+            "context": "interpolated_string"
+          }
+        }
+      ],
+      "receiver_sites": 23,
+      "simple_receivers": 6,
+      "simple_associations": []
+    },
+    "writebook": {
+      "summary": {
+        "positions": 38,
+        "outside": {
+          "outside_method": 1,
+          "owner_or_wrapper": 33
+        },
+        "in_scope": 4,
+        "scanner_sites": 2,
+        "first": {
+          "parameters": 1,
+          "receiver": 1
+        },
+        "overlapping": {
+          "parameters": 1,
+          "context": 1,
+          "prior_statement": 1,
+          "operator": 1,
+          "receiver": 2
+        },
+        "sole": {
+          "receiver": 1
+        },
+        "prior_statements": {
+          "if": 1
+        },
+        "multiple": 1
+      },
+      "sole": [
+        {
+          "file": "app/models/page.rb",
+          "line": 17,
+          "column": 26,
+          "outer": "html_escape",
+          "arg": "plain_text",
+          "index": 0,
+          "key": "Page#searchable_content",
+          "definition": 11,
+          "direct_definition": true,
+          "barriers": {
+            "receiver": "constant_path"
+          }
+        }
+      ],
+      "receiver_sites": 3,
+      "simple_receivers": 0,
+      "simple_associations": []
+    }
+  }
+}

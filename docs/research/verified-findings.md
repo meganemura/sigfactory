@@ -247,3 +247,88 @@ with the same scan_findings.rb command and "$app/trace.json". For a trusted
 disposable test application use SIGFACTORY_SCAN=readers. This mode reports
 only sites that require the new rule. None matched in the four pinned
 applications. The synthetic example does not increase the OSS count.
+
+## Which missing proofs would unlock new sites?
+
+[Static census at the four revisions above](2026-12/20-finding-gaps.json).
+Reproduce from the checkout with initialized submodules. Omit --summary
+to see every position, including its file, line and zero-based byte column.
+
+```sh
+(cd verification/targets && bundle exec ruby finding_gaps.rb --summary campfire codetriage lobsters writebook)
+bundle exec ruby verification/targets/finding_gaps_test.rb
+(cd test/fixture/shop && bundle exec ruby ../../../verification/targets/fixtures/association/probe.rb)
+```
+
+The unit is a bare identifier directly occupying a positional argument
+of a Prism CallNode in app/models. Nested calls and multiple arguments
+are counted at their own positions. This excludes local variables,
+keyword values, explicit calls and receiver reads. Of 219 positions,
+28 are outside methods and 65 are outside the supported owner/definition
+shape. The remaining 126 occur in instance methods directly defined in
+simple top-level classes. No application was booted.
+
+| App | Positions | In scope | Scanner accepts | One barrier | Multiple |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Campfire | 33 | 6 | 0 | 0 | 6 |
+| CodeTriage | 23 | 18 | 4 | 0 | 14 |
+| Lobsters | 125 | 98 | 10 | 3 | 85 |
+| Writebook | 38 | 4 | 2 | 1 | 1 |
+| Total | 219 | 126 | 16 | 4 | 106 |
+
+The census checks its zero-barrier positions against the union of the
+general, sequence and readers scanners and fails on disagreement.
+Acceptance only qualifies a site for further checks. The 16 include
+the original Repo#repo_path. They are not 16 verified failures.
+
+| Static restriction | First | Any occurrence | Sole barrier |
+| --- | ---: | ---: | ---: |
+| Method parameters | 59 | 59 | 0 |
+| Enclosing expression or control flow | 39 | 90 | 3 |
+| Unsupported earlier statement | 10 | 47 | 0 |
+| Operator or unsupported call name | 1 | 66 | 0 |
+| Receiver expression | 1 | 85 | 1 |
+| Earlier nonliteral argument | 0 | 4 | 0 |
+| Earlier bare argument | 0 | 2 | 0 |
+| Recursive read | 0 | 1 | 0 |
+| Safe navigation | 0 | 1 | 0 |
+
+First follows the diagnostic order in FindingGaps.barriers. Any occurrence
+counts each category once per position and overlaps. Sole counts the
+optimistic gain from removing one category while holding the rest fixed.
+A category can itself require several proof rules. The first unsupported
+prior statement for the 47 affected sites was a call in 23 cases
+(including six new calls), if/unless in 20 and an array in four.
+
+All four single-barrier sites have contrary evidence for missing lookup.
+Lobsters Search declares an attr_reader for searcher, both Story URL
+helpers use the stories.url column, and Writebook Page defines plain_text.
+These are static observations. No blanket exclusion was added.
+
+### Next experiment with a different failure mode
+
+Independently count the immediate bare receiver of the first call in a
+zero-parameter instance method, allowing a first local assignment. Of 52
+sites, 16 are single direct calls without arguments, blocks or safe
+navigation. Two of these use an explicit belongs_to in the same class.
+Both are in [CodeTriage Issue](https://github.com/codetriage/CodeTriage/blob/b1041cb/app/models/issue.rb#L59).
+They share one potential cause. The issues.repo_id column permits NULL.
+
+| Synthetic Active Record 8.1.4.1 case | Fresh Issue | Unsaved Repo assigned |
+| --- | --- | --- |
+| repo_name calls repo.name | NoMethodError on nil | sample |
+| owner_name calls repo.user_name | NoMethodError on nil | alice |
+
+Both controls keep repo_id nil. A foreign key alone cannot justify a
+missing association. The standalone probe uses an isolated SQLite schema,
+including the repo_name column, and loads no CodeTriage code. These are
+hypotheses for a direct call on a fresh object, with no claim about
+persisted data, user requests or a second verified finding.
+
+Prioritize Issue#repo_name. Establish the actual reader dispatch, normal
+return of nil on the fresh object, association target and cache state,
+and absence of a handler for name on nil. Check the exact NoMethodError
+receiver, name and source line against the unsaved-object control. Reject
+safe navigation and any intervening assignment. Count only after an
+application-specific trace and Lean replay agree. Apply the same rule to
+owner_name as a replication.
