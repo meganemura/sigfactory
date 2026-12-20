@@ -26,7 +26,7 @@ A finding that the base run also has is not the change's: rows of Ruby's own sig
 ruby bin/queue runtime next --claim --as NAME   # exits 3 when nothing is free
 ~~~
 
-Then run steps 1 to 4 on that change. The hold lasts a day; claim it again to extend it. When every app passes:
+Then run steps 1 to 4 on that change. The hold lasts a day; claim it again to extend it. After `done`, `list` can still show the closed issue, and `next --claim` can take it again: read the issue, and if it is closed, claim the next free one. When every app passes:
 
 ~~~sh
 ruby bin/queue runtime done NUMBER --as NAME --note "sigtap 0 new on each app (BASE8 -> HEAD8)."
@@ -36,7 +36,7 @@ When an app shows a new finding, read it first (step 4). A real one goes to the 
 
 ## 1. Pick the two commits
 
-The head is the change's merge commit on `main`; the base is its first parent. When several reviewed changes merged in a row, one run on the last merge against the parent of the first covers them all, and each item's note names that range.
+The head is the change's merge commit on `main`; the base is its first parent. GitHub's `base.sha` on the pull request can be older than that parent. When several reviewed changes merged in a row, one run on the last merge against the parent of the first covers them all, and each item's note names that range.
 
 Skip the run when `git diff --stat BASE HEAD -- lib` is empty: the signatures cannot differ, so the review passes with that note.
 
@@ -48,7 +48,7 @@ For each app, in a copy of it per side, never in the app itself (`bin/worktree R
 bundle exec ruby -I<checkout>/lib <checkout>/exe/sigfactory rbs
 ~~~
 
-with `Sigfactory.types_from_bodies = true` in the copy's `config/sigfactory.rb`, and the switches the change's PR names turned on in both copies. Boot the copy in the test environment, so a Postgres app uses the test database the suite uses. Keep `.sigfactory/results.json` of each side: `bin/typediff BASE_RESULTS NEW_RESULTS` lists the slots the change gained, lost, or changed, which tells you where to look in step 4 and whether to add `--ivars`. Also compare the files under `sig/sigfactory/`. A change can rewrite a signature that Signatures writes from the model, such as `dup`, while `results.json` stays the same. `bin/typediff` then lists no names, and `--only` would watch nothing.
+with `Sigfactory.types_from_bodies = true` in the copy's `config/sigfactory.rb`. Turn on a switch the change adds when its new types appear only with that switch on, on both copies. Leave a switch the merge turns on by default unset, so each side uses its own default. Boot the copy in the test environment, so a Postgres app uses the test database the suite uses. Keep `.sigfactory/results.json` of each side: `bin/typediff BASE_RESULTS NEW_RESULTS` lists the slots the change gained, lost, or changed, which tells you where to look in step 4 and whether to add `--ivars`. Also compare the files under `sig/sigfactory/`. A change can rewrite a signature that Signatures writes from the model, such as `dup`, while `results.json` stays the same. `bin/typediff` then lists no names, and `--only` would watch nothing. A unified diff can also show a method moved with the same type: compare the lines as a set before you call the types changed.
 
 ## 3. Run the suite under sigtap
 
@@ -57,14 +57,15 @@ bundle exec ruby -I<sigtap>/lib <sigtap>/exe/sigtap run --dir tap-SIDE -- bundle
 bundle exec ruby -I<sigtap>/lib <sigtap>/exe/sigtap diff tap-BASE tap-NEW
 ~~~
 
-- Add `--ivars` on both sides when the change types instance variables. It costs about ten times the run time, so a run on one side only is not a comparison.
+- Add `--ivars` on `run` for both sides when the change types instance variables. `sigtap diff` takes no `--ivars`. The flag costs about ten times the run time, so a run on one side only is not a comparison.
 - Run the base once per commit and keep its folder: every later review against that base reuses it.
 - `--only NAMES` with the methods `bin/typediff --names` gave narrows the new side when the suite is slow. A narrowed run has no meaningful gone rows; count only new ones.
+- `run --dir` exits 2 when the folder already holds `plan.json`. Delete an incomplete folder before a rerun.
 
 ## 4. Read each new row before you call it a hole
 
 1. Open the method's source and the call site the row names. Check the value's class against the written type, with `nil` and subclasses.
-   A row `expected Model & Model::_Unsaved, given Model` can be a record whose row is not written, while `_Unsaved` lists a method RBS::Test will not accept: a private method (`initialize_copy`), or `(*untyped)` against a method that takes no rest (`dup`, `tap`). Read the interface and the record's public methods before you call the value saved.
+   A row `expected Model & Model::_Unsaved, given Model` can be a record whose row is not written, while `_Unsaved` lists a method RBS::Test will not accept: a private method (`initialize_copy`, or a private method of the app written `(*untyped, **untyped)`), or `(*untyped)` against a method that takes no rest (`dup`, `tap`). Read the interface and the record's public methods before you call the value saved. A leftover `_Unsaved` row on both sides is not new.
 2. A row whose method the change did not touch (not in the typediff and not in the signature diff) is noise from test order or sampling: run that test file again on both sides before you report it.
 3. A real hole goes into `test/probes/` as a case too (the [soundness hunt](../sigfactory-soundness-hunt/SKILL.md) has the form), so CI keeps it from coming back.
 
@@ -78,6 +79,8 @@ bundle exec ruby -I<sigtap>/lib <sigtap>/exe/sigtap diff tap-BASE tap-NEW
 - A boot that watches files can hang after it writes the facts, waiting for the watch children to exit. The test environment completed where the development boot hung.
 - Campfire's suite needs `ffmpeg` and `ffprobe` on `PATH`. Without them the video tests error, and a failed suite is not a comparison.
 - Writebook runs on Ruby 3.4. A shell that stays on Ruby 4.0 rewrites its lock.
+- A mise shim for `bun` with no version made a browser suite miss its login page. Put a real bun install on `PATH`.
+- A suite log can bury the findings line under deprecation warnings. Read the last lines of the log.
 - `RAILS_ENV=test` left from an app suite makes the shop fixture load a test database it does not have. Unset it before `bin/probe`.
 - A container that was reclaimed keeps `/tmp` but loses its processes: restart the database server, and run a long suite in the foreground in parts, since a background job dies with the turn.
 - A literal with invalid UTF-8 bytes in the app's code once crashed `sigfactory rbs` on one side. A side that errors is not a pass: report the crash with its backtrace as a main-breaking fix.
