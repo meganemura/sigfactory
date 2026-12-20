@@ -26,8 +26,11 @@ module Sigfactory
   # only blanks follow its end on its last line. Every other def is read as written. It knows Prism and
   # nothing of Steep or files.
   module GenericTails
-    # The one-letter locals the write may take, the first that the def
-    # holds no local of. Not `_`: the checker gives a write to `_` no type.
+    # The one-letter locals the write may take, the first whose name the
+    # def's text never spells as a word. A name the def holds as a local is
+    # out, and so is a call of a method of that name: from the write on,
+    # Ruby reads the name inside the statement, its block included, as the
+    # new local. Not `_`: the checker gives a write to `_` no type.
     NAMES = %i[v w u t s r q p o n m k j h g f].freeze #: Array[Symbol]
 
     # What the rule wrote: the text the checker reads, and the first line
@@ -55,7 +58,8 @@ module Sigfactory
         next unless node.is_a?(Prism::DefNode)
 
         range = tail_range(node, bytes)
-        name = NAMES.find { !node.locals.include?(_1) }
+        spelled = node.slice
+        name = NAMES.find { |each| !spelled.match?(/(?<![\w@$:])#{each}(?![\w?!:])/) }
         next unless range && name
 
         # The write takes the two spaces before the statement, and the
