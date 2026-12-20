@@ -1168,7 +1168,9 @@ module Sigfactory
       # Rewrites the signature files for new body and parameter decisions,
       # reusing everything initialize computed from facts, declarations,
       # outlines, and contracts. Model memoizes its rendered parts, so
-      # @models is cleared before writing.
+      # @models is cleared before writing, and so is @shared: a module's
+      # shared interface copies its includers' method lines, which a
+      # decision can change.
       # @rbs decisions: Results::Decisions
       # @rbs hypotheses: Array[String]
       #: (Results::Decisions, ?hypotheses: Array[String]) -> Hash[String, String]
@@ -1182,6 +1184,7 @@ module Sigfactory
           (@parameters[[decision.owner, decision.method]] ||= {})[decision.parameter] = type if type
         end
         @models = {}
+        @shared = {}
         write
       end
 
