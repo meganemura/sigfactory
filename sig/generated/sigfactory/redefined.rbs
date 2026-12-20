@@ -388,6 +388,77 @@ module Sigfactory
     # : (Hash[String, String]) -> Hash[[String, Integer], Array[String]]
     def self.macro_sends: (Hash[String, String]) -> Hash[[ String, Integer ], Array[String]]
 
+    # Research (SIGFACTORY_ATTACHMENT_SENDS=1): the names each send of a
+    # computed name may send, by path and line, where the name is the key a
+    # block takes from attachment_reflections
+    # (`record.attachment_reflections.each { |name, _| record.send(name) }`):
+    # such a key is the name of an attachment some Active Record class of
+    # the booted app declares (names, which the attachment names contract
+    # reads). The key must be the block's first parameter of two or more
+    # for each and each_pair, or its first for each_key and keys.each, and
+    # the block never writes it. Nothing is settled where a text may give
+    # attachment_reflections other keys after the boot (attachments_moved?)
+    # or makes a binding. A line where any send is not settled so is left
+    # out.
+    # @rbs texts: Hash[String, String]
+    # @rbs names: Array[String]
+    # : (Hash[String, String], Array[String]) -> Hash[[String, Integer], Array[String]]
+    def self.attachment_sends: (Hash[String, String], Array[String]) -> Hash[[ String, Integer ], Array[String]]
+
+    # The reads of the hash attachment_reflections gives that change
+    # nothing, so a call on it that is none of them may change its keys.
+    ATTACHMENT_READS: Array[Symbol]
+
+    # The names whose call, def, or mention may give attachment_reflections
+    # another value or another reader.
+    ATTACHMENT_WRITERS: Array[String]
+
+    # The calls that add an attachment to the class they run on.
+    ATTACHING: Array[Symbol]
+
+    # The blocks a class or module body runs as it loads, or as a module
+    # it makes is mixed in, where a call of ATTACHING is still one of the
+    # boot's.
+    AT_LOAD: Array[Symbol]
+
+    # The last names of the modules whose text calls one of ATTACHING, so a
+    # mix-in of one after the boot adds an attachment.
+    # @rbs node: Prism::Node
+    # @rbs within: String?
+    # : (Prism::Node, ?String?) -> Array[String]
+    def self.attaching_modules: (Prism::Node, ?String?) -> Array[String]
+
+    # Whether a text may give attachment_reflections other keys or another
+    # reader after the boot: a write of it (its writer, Active Storage's
+    # add_attachment_reflection, its instance variable) or any mention of
+    # those names or of the reader as a value, a def of the reader, a call
+    # of the reader whose hash is not the receiver of a read that changes
+    # nothing, a call of ATTACHING in a def, a lambda, or a block a load
+    # does not run, a mix-in of a module that calls one in a def, and
+    # instance_variable_set or remove_instance_variable by a name the text
+    # does not give.
+    # @rbs node: Prism::Node
+    # @rbs parent: Prism::Node?
+    # @rbs late: bool
+    # @rbs attaching: Set[String]
+    # : (Prism::Node, Prism::Node?, bool, Set[String]) -> bool
+    def self.attachments_moved?: (Prism::Node, Prism::Node?, bool, Set[String]) -> bool
+
+    # @rbs node: Prism::Node
+    # @rbs path: String
+    # @rbs scopes: Array[Symbol?]
+    # @rbs names: Array[String]
+    # @rbs found: Hash[[String, Integer], Array[String]]
+    # @rbs open: Set[[String, Integer]]
+    # : (Prism::Node, String, Array[Symbol?], Array[String], Hash[[String, Integer], Array[String]], Set[[String, Integer]]) -> void
+    def self.key_sends_in: (Prism::Node, String, Array[Symbol?], Array[String], Hash[[ String, Integer ], Array[String]], Set[[ String, Integer ]]) -> void
+
+    # The parameter of a call's block that takes a key of the hash
+    # attachment_reflections gives, where the block never writes it.
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> Symbol?
+    def self.attachment_key: (Prism::CallNode) -> Symbol?
+
     # @rbs node: Prism::Node
     # @rbs path: String
     # @rbs definition: Prism::DefNode?

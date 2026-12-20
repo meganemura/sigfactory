@@ -551,6 +551,50 @@ class RedefinedTest < Minitest::Test
     end
   end
 
+  ATTACHED_SENDS = <<~RUBY
+    class Leaf < ApplicationRecord
+      def copied(leafable)
+        leafable.dup.tap do |new|
+          leafable.attachment_reflections.each do |name, _|
+            new.send(name).attach(leafable.send(name).blob)
+          end
+        end
+      end
+    end
+  RUBY
+  ATTACHED = { "app/models/picture.rb" => "class Picture < ApplicationRecord\n  has_one_attached :image\nend\n" }.freeze
+
+  def test_a_send_of_a_key_of_attachment_reflections_sends_the_attachment_names
+    names = %w[cover image]
+    assert_equal({ [PATH, 5] => names }, Sigfactory::Redefined.attachment_sends({ PATH => ATTACHED_SENDS, **ATTACHED }, names))
+    assert_equal({ [PATH, 5] => names }, Sigfactory::Redefined.attachment_sends({ PATH => ATTACHED_SENDS.sub(".each do |name, _|", ".each_key do |name|") }, names))
+    assert_equal({ [PATH, 5] => names }, Sigfactory::Redefined.attachment_sends({ PATH => ATTACHED_SENDS.sub(".each do |name, _|", ".keys.each do |name|") }, names))
+    assert_empty Sigfactory::Redefined.attachment_sends({ PATH => ATTACHED_SENDS }, [])
+    plain = "module Finder\n  def found(name) = instance_variable_set(\"@\#{name}\", 1)\nend\n"
+    assert_equal({ [PATH, 5] => names }, Sigfactory::Redefined.attachment_sends({ PATH => ATTACHED_SENDS, "app/x.rb" => plain }, names, Set["Finder"]))
+    {
+      "one parameter, which takes the pair" => { PATH => ATTACHED_SENDS.sub("|name, _|", "|name|") },
+      "the key written" => { PATH => ATTACHED_SENDS.sub("new.send(name)", "name = other\n      new.send(name)") },
+      "another hash" => { PATH => ATTACHED_SENDS.sub("leafable.attachment_reflections.each", "leafable.reflections.each") },
+      "a binding" => { PATH => "#{ATTACHED_SENDS}binding\n" },
+      "a write of the class attribute" => { PATH => "#{ATTACHED_SENDS}Leaf.attachment_reflections = {}\n" },
+      "the hash changed in place" => { PATH => "#{ATTACHED_SENDS}Leaf.attachment_reflections.merge!(\"x\" => 1)\n" },
+      "the hash handed on" => { PATH => "#{ATTACHED_SENDS}keep(Leaf.attachment_reflections)\n" },
+      "the reader named as a value" => { PATH => "#{ATTACHED_SENDS}Leaf.public_send(:attachment_reflections)\n" },
+      "a def of the reader" => { PATH => "#{ATTACHED_SENDS}class Leaf\n  def attachment_reflections = {}\nend\n" },
+      "the record's variable" => { PATH => "#{ATTACHED_SENDS}class Leaf\n  def reset = @attachment_reflections = {}\nend\n" },
+      "a variable set by a computed name" => { PATH => "#{ATTACHED_SENDS}class Leaf\n  def set(name) = instance_variable_set(name, {})\nend\n" },
+      "a computed name on self of a module a record may mix in" => { PATH => ATTACHED_SENDS, "app/x.rb" => "module Finder\n  def found(name) = instance_variable_set(\"@\#{name}\", 1)\nend\n" },
+      "an attachment declared in a method" => { PATH => "#{ATTACHED_SENDS}class Leaf\n  def self.later = has_one_attached(:cover)\nend\n" },
+      "an attachment declared in a block a load does not run" => { PATH => "#{ATTACHED_SENDS}class Leaf\n  after_save { self.class.has_many_attached :files }\nend\n" },
+      "a module that declares one mixed in later" => { PATH => ATTACHED_SENDS, "app/y.rb" => "module Covered\n  extend ActiveSupport::Concern\n  included do\n    has_one_attached :cover\n  end\nend\nclass Box\n  def self.covered = include(Covered)\nend\n" }
+    }.each do |label, texts|
+      assert_nil Sigfactory::Redefined.attachment_sends(texts, names)[[PATH, 5]], label
+    end
+    concern = "module Covered\n  extend ActiveSupport::Concern\n  included do\n    has_one_attached :cover\n  end\nend\n"
+    assert_equal({ [PATH, 5] => names }, Sigfactory::Redefined.attachment_sends({ PATH => ATTACHED_SENDS, "app/y.rb" => concern }, names), "an included block runs as the module is mixed in at load")
+  end
+
   INTERPOLATED = <<~RUBY
     class Box
       def self.has_markup(name)

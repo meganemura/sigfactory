@@ -703,6 +703,197 @@ module Sigfactory
       found.reject { |key, _| open.include?(key) }.transform_values(&:uniq)
     end
 
+    # Research (SIGFACTORY_ATTACHMENT_SENDS=1): the names each send of a
+    # computed name may send, by path and line, where the name is the key a
+    # block takes from attachment_reflections
+    # (`record.attachment_reflections.each { |name, _| record.send(name) }`):
+    # such a key is the name of an attachment some Active Record class of
+    # the booted app declares (names, which the attachment names contract
+    # reads). The key must be the block's first parameter of two or more
+    # for each and each_pair, or its first for each_key and keys.each, and
+    # the block never writes it. Nothing is settled where a text may give
+    # attachment_reflections other keys after the boot (attachments_moved?)
+    # or makes a binding. A line where any send is not settled so is left
+    # out.
+    # A computed instance_variable_set on self counts only outside plain:
+    # the names of the classes and modules no Active Record object is an
+    # instance of or mixes in, whose own variables no reader of
+    # attachment_reflections reads.
+    # @rbs texts: Hash[String, String]
+    # @rbs names: Array[String]
+    # @rbs plain: Set[String]
+    #: (Hash[String, String], Array[String], ?Set[String]) -> Hash[[String, Integer], Array[String]]
+    def self.attachment_sends(texts, names, plain = Set.new)
+      return {} if names.empty?
+
+      trees = [] #: Array[[String, Prism::Node]]
+      texts.each do |path, text|
+        result = Prism.parse(text)
+        trees << [path, result.value] if result.success?
+      end
+      return {} if trees.any? { |_, tree| binds?(tree) }
+
+      attaching = trees.flat_map { |_, tree| attaching_modules(tree) }.to_set
+      return {} if trees.any? { |_, tree| attachments_moved?(tree, nil, false, attaching, plain, nil) }
+
+      found = {} #: Hash[[String, Integer], Array[String]]
+      open = Set.new #: Set[[String, Integer]]
+      trees.each { |path, tree| key_sends_in(tree, path, [], names, found, open) }
+      found.reject { |key, _| open.include?(key) }.transform_values(&:uniq)
+    end
+
+    # The reads of the hash attachment_reflections gives that change
+    # nothing, so a call on it that is none of them may change its keys.
+    ATTACHMENT_READS = %i[each each_pair each_key each_value keys values key? include? [] fetch dig size length empty? any?].freeze #: Array[Symbol]
+    # The names whose call, def, or mention may give attachment_reflections
+    # another value or another reader.
+    ATTACHMENT_WRITERS = %w[attachment_reflections= add_attachment_reflection @attachment_reflections].freeze #: Array[String]
+    # The calls that add an attachment to the class they run on.
+    ATTACHING = %i[has_one_attached has_many_attached].freeze #: Array[Symbol]
+    # The blocks a class or module body runs as it loads, or as a module
+    # it makes is mixed in, where a call of ATTACHING is still one of the
+    # boot's.
+    AT_LOAD = %i[included prepended class_eval on_load].freeze #: Array[Symbol]
+    # The calls whose block runs on another self.
+    REBINDS = %i[instance_eval instance_exec class_eval class_exec module_eval module_exec define_method define_singleton_method on_load].freeze #: Array[Symbol]
+
+    # The last names of the modules whose text calls one of ATTACHING, so a
+    # mix-in of one after the boot adds an attachment.
+    # @rbs node: Prism::Node
+    # @rbs within: String?
+    #: (Prism::Node, ?String?) -> Array[String]
+    def self.attaching_modules(node, within = nil)
+      case node
+      when Prism::ModuleNode, Prism::ClassNode
+        within = node.constant_path.slice.split("::").last
+      when Prism::CallNode
+        return [within].compact + node.compact_child_nodes.flat_map { attaching_modules(_1, within) } if ATTACHING.include?(node.name) && node.receiver.nil?
+      end
+      node.compact_child_nodes.flat_map { attaching_modules(_1, within) }
+    end
+
+    # Whether a text may give attachment_reflections other keys or another
+    # reader after the boot: a write of it (its writer, Active Storage's
+    # add_attachment_reflection, its instance variable) or any mention of
+    # those names or of the reader as a value, a def of the reader, a call
+    # of the reader whose hash is not the receiver of a read that changes
+    # nothing, a call of ATTACHING in a def, a lambda, or a block a load
+    # does not run, a mix-in of a module that calls one in a def, and
+    # instance_variable_set or remove_instance_variable by a name the text
+    # does not give, unless on self in a def of a class or module of plain
+    # (nesting is the one the text is in) where no block may have given
+    # self another object.
+    # @rbs node: Prism::Node
+    # @rbs parent: Prism::Node?
+    # @rbs late: bool
+    # @rbs attaching: Set[String]
+    # @rbs plain: Set[String]
+    # @rbs nesting: String?
+    #: (Prism::Node, Prism::Node?, bool, Set[String], Set[String], String?) -> bool
+    def self.attachments_moved?(node, parent, late, attaching, plain, nesting)
+      case node
+      when Prism::ClassNode, Prism::ModuleNode
+        written = node.constant_path.slice.delete_prefix("::")
+        nesting = nesting && !node.constant_path.slice.start_with?("::") ? "#{nesting}::#{written}" : written
+      when Prism::SingletonClassNode
+        nesting = nil
+      when Prism::DefNode
+        return true if node.name.to_s.start_with?("attachment_reflections")
+
+        late = true
+      when Prism::LambdaNode
+        late = true
+      when Prism::BlockNode
+        late = true unless parent.is_a?(Prism::CallNode) && AT_LOAD.include?(parent.name) && !late
+        nesting = nil if parent.is_a?(Prism::CallNode) && REBINDS.include?(parent.name)
+      when Prism::SymbolNode, Prism::StringNode
+        return true if ATTACHMENT_WRITERS.include?(node.unescaped) || node.unescaped == "attachment_reflections"
+      when Prism::InstanceVariableReadNode, Prism::InstanceVariableWriteNode, Prism::InstanceVariableOperatorWriteNode,
+           Prism::InstanceVariableOrWriteNode, Prism::InstanceVariableAndWriteNode, Prism::InstanceVariableTargetNode
+        return true if node.name == :@attachment_reflections
+      when Prism::CallNode
+        return true if ATTACHMENT_WRITERS.include?(node.name.to_s)
+        return true if node.name == :attachment_reflections && !(parent.is_a?(Prism::CallNode) && parent.receiver.equal?(node) && ATTACHMENT_READS.include?(parent.name))
+        return true if late && ATTACHING.include?(node.name)
+        return true if late && %i[include prepend extend].include?(node.name) && (node.arguments&.arguments || []).any? { attaching.include?(_1.slice.split("::").last) }
+
+        if %i[instance_variable_set remove_instance_variable].include?(node.name)
+          first = node.arguments&.arguments&.first
+          literal = (first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)) && first.unescaped != "@attachment_reflections"
+          on_self = node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)
+          return true unless literal || (on_self && nesting && plain.include?(nesting))
+        end
+      end
+      node.compact_child_nodes.any? { attachments_moved?(_1, node, late, attaching, plain, nesting) }
+    end
+
+    # @rbs node: Prism::Node
+    # @rbs path: String
+    # @rbs scopes: Array[Symbol?]
+    # @rbs names: Array[String]
+    # @rbs found: Hash[[String, Integer], Array[String]]
+    # @rbs open: Set[[String, Integer]]
+    #: (Prism::Node, String, Array[Symbol?], Array[String], Hash[[String, Integer], Array[String]], Set[[String, Integer]]) -> void
+    def self.key_sends_in(node, path, scopes, names, found, open)
+      case node
+      when Prism::DefNode
+        node.compact_child_nodes.each { key_sends_in(_1, path, [], names, found, open) }
+        return
+      when Prism::CallNode
+        first = node.arguments&.arguments&.first
+        if SENDS.include?(node.name) && !first.nil? && !first.is_a?(Prism::SymbolNode) && !first.is_a?(Prism::StringNode)
+          key = [path, node.location.start_line] #: [String, Integer]
+          read = first.is_a?(Prism::LocalVariableReadNode) && first.depth < scopes.size ? scopes[-1 - first.depth] : nil
+          read && first.is_a?(Prism::LocalVariableReadNode) && read == first.name ? (found[key] ||= []).concat(names) : open << key
+        end
+        block = node.block
+        if block.is_a?(Prism::BlockNode)
+          node.compact_child_nodes.each { key_sends_in(_1, path, scopes, names, found, open) unless _1.equal?(block) }
+          taken = attachment_key(node)
+          block.compact_child_nodes.each { key_sends_in(_1, path, [*scopes, taken], names, found, open) }
+          return
+        end
+      when Prism::LambdaNode
+        node.compact_child_nodes.each { key_sends_in(_1, path, [*scopes, nil], names, found, open) }
+        return
+      end
+      node.compact_child_nodes.each { key_sends_in(_1, path, scopes, names, found, open) }
+    end
+
+    # The parameter of a call's block that takes a key of the hash
+    # attachment_reflections gives, where the block never writes it.
+    # @rbs call: Prism::CallNode
+    #: (Prism::CallNode) -> Symbol?
+    def self.attachment_key(call)
+      block = call.block
+      return unless block.is_a?(Prism::BlockNode)
+
+      receiver = call.receiver
+      keys = call.name == :each && receiver.is_a?(Prism::CallNode) && receiver.name == :keys && receiver.arguments.nil?
+      hash = keys && receiver.is_a?(Prism::CallNode) ? receiver.receiver : receiver
+      return unless hash.is_a?(Prism::CallNode) && hash.name == :attachment_reflections && hash.arguments.nil? && hash.block.nil?
+
+      parameters = block.parameters
+      list = parameters.is_a?(Prism::BlockParametersNode) ? parameters.parameters : nil
+      requireds = list&.requireds || []
+      least = keys || call.name == :each_key ? 1 : 2
+      return unless %i[each each_pair each_key].include?(call.name) && requireds.size >= least
+
+      param = requireds.first
+      return unless param.is_a?(Prism::RequiredParameterNode)
+
+      nodes = [block.body].compact #: Array[Prism::Node]
+      nodes.each do |node|
+        nodes.concat(node.compact_child_nodes)
+        case node
+        when Prism::LocalVariableWriteNode, Prism::LocalVariableOperatorWriteNode, Prism::LocalVariableOrWriteNode,
+             Prism::LocalVariableAndWriteNode, Prism::LocalVariableTargetNode
+          return if node.name == param.name
+        end
+      end
+      param.name
+    end
+
     # @rbs node: Prism::Node
     # @rbs path: String
     # @rbs definition: Prism::DefNode?

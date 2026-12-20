@@ -759,6 +759,17 @@ module Sigfactory
     # CallShapes give their type: permit's result is what both shapes end in.
     SHAPED_MEMBER: [ String, String ]
 
+    # The member of the attachment names contract: the reader whose keys
+    # are the app's attachment names.
+    ATTACHMENT_MEMBER: [ String, String ]
+
+    # The names of the attachments the booted app declares, where
+    # SIGFACTORY_ATTACHMENT_SENDS=1 and a shipped contract that types
+    # attachment_reflections with them stands in the app; none otherwise.
+    # @rbs facts: Facts
+    # : (Facts) -> Array[String]
+    def attachment_names: (Facts) -> Array[String]
+
     SHAPED_TYPE: ::String
 
     # The defs of the checked files whose one exit is a call shape, keyed by

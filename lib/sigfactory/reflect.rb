@@ -881,7 +881,8 @@ def self.spec_constants = @spec_constants
       "migration_tables" => %w[definition table],
       "route_parameters" => %w[controller names parameters],
       "plain_renders" => [], #: Array[String]
-      "controller_renders" => %w[controller partials templates]
+      "controller_renders" => %w[controller partials templates],
+      "attachment_names" => %w[names]
     }.freeze #: Hash[String, Array[String]]
 
     # The keys the first overload of a controller's render takes, as the
@@ -1046,6 +1047,16 @@ def self.spec_constants = @spec_constants
         (added & RENDER_KEYS).empty? ? PlainTemplates.controllers : [] #: Array[Hash[String, String]]
       rescue NameError
         [] #: Array[Hash[String, String]]
+      end,
+      # The keys of attachment_reflections that any object of the booted
+      # app may give: the name of each has_one_attached and
+      # has_many_attached of every Active Record class, as Active Storage
+      # merges it into the class attribute (Attachments.names). One value
+      # where every reader of the name is the class attribute's own, none
+      # where not.
+      "attachment_names" => lambda do
+        names = Attachments.names
+        names ? [{ "names" => names.map { %("#{_1}") }.join(" | ") }] : [] #: Array[Hash[String, String]]
       end
     }.freeze #: Hash[String, ^() -> Array[Hash[String, String]]]
 
@@ -1057,6 +1068,64 @@ def self.spec_constants = @spec_constants
       !klass.abstract_class? && klass.table_exists?
     rescue StandardError
       false
+    end
+
+    # The names of the attachments every Active Record class of the booted
+    # app declares, as attachment_reflections holds them: Active Storage's
+    # add_attachment_reflection merges each name, made a String, into the
+    # class attribute of the class that ran has_one_attached or
+    # has_many_attached, and a subclass starts from its parent's hash. So
+    # what attachment_reflections gives on any class or record is a hash
+    # whose keys are among these, where the reader that answers it is the
+    # class attribute's own on every class and module the process holds:
+    # one a class or a module defines, or one a singleton holds, may give
+    # any hash. nil where that is not so, where a key is no plain name,
+    # and where no class declares an attachment.
+    module Attachments
+      NAME = /\A[a-z_]\w*\z/ #: Regexp
+
+      #: () -> Array[String]?
+      def self.names
+        return nil unless Object.const_defined?(:ActiveRecord) && ActiveRecord.const_defined?(:Base)
+
+        base = ActiveRecord::Base #: untyped
+        return nil unless base.respond_to?(:attachment_reflections) && own?(base)
+
+        classes = [base, *base.descendants] #: Array[untyped]
+        names = classes.flat_map { _1.attachment_reflections.keys }.uniq
+        return nil if names.empty? || !names.all? { _1.is_a?(String) && _1.match?(NAME) }
+
+        names.sort
+      rescue NameError, NoMethodError
+        nil
+      end
+
+      # Whether every reader of attachment_reflections in the process is
+      # the one class_attribute wrote on Active Record's base class: the
+      # instance reader there, and the class reader on its singleton. A
+      # module that defines another, as the method cache Active Support
+      # builds the reader in, counts only where some class or object mixes
+      # it in.
+      # @rbs base: untyped
+      #: (untyped) -> bool
+      def self.own?(base)
+        instance = base.instance_method(:attachment_reflections).owner
+        singleton = base.method(:attachment_reflections).owner
+        return false unless instance.equal?(base) && singleton.equal?(base.singleton_class)
+
+        others = [] #: Array[Module]
+        ObjectSpace.each_object(Module) do |mod|
+          next unless mod.method_defined?(:attachment_reflections) || mod.private_method_defined?(:attachment_reflections)
+
+          owner = mod.instance_method(:attachment_reflections).owner
+          others << owner unless owner.equal?(instance) || owner.equal?(singleton)
+        end
+        others.uniq!
+        return true if others.empty?
+        return false if others.any? { _1.is_a?(Class) }
+
+        ObjectSpace.each_object(Module).none? { |mod| others.any? { |other| !mod.equal?(other) && mod.ancestors.include?(other) } }
+      end
     end
 
     # Whether every template a controller's render can reach ends its
