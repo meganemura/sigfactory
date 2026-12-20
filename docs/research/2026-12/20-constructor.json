@@ -1,0 +1,55 @@
+{
+  "format": "inference-witness-v1",
+  "app": "codetriage",
+  "app_revision": "b1041cb92c9dba6f7fc07f15d1bd1b6a8f429d80",
+  "revision": "aae4949bc88d85815afb1c80f73a05e4b5a439e2",
+  "switch": "SIGFACTORY_NEW_SHAPE=1",
+  "generated_sha256": "628c100dddbaec6c87fd2aebe2fdf1c191ce0296d9bf6ccf5e6a57a3ca64cc27",
+  "trace_sha256": "a5d901336d3c4df1ba1bb266a8866b55d5cb024e74431f317bd46ece2066c192",
+  "totals": {
+    "generated": 17288,
+    "verified": 1,
+    "by_status": {
+      "verified": 1,
+      "checked": 0,
+      "unchecked": 17287,
+      "failed": 0,
+      "unknown_origin": 0
+    }
+  },
+  "verified_rows": [
+    {
+      "key": "GitBranchnameGenerator#initialize",
+      "emitted_key": "GitBranchnameGenerator#initialize",
+      "output": "sig/sigfactory/git_branchname_generator.rbs:6",
+      "definitions": 1,
+      "sources": [
+        "inference:new_shape"
+      ],
+      "in_scope": false,
+      "status": "verified",
+      "unmet": [],
+      "evidence": {
+        "theorem": "Sigfactory.ConstructorMethod.verified",
+        "instance": "verifiedConstructor",
+        "checkers": [
+          "ConstructorInventory",
+          "ConstructorPath",
+          "ConstructorSource",
+          "Results.settled?",
+          "VerifiedGeneration.definitions"
+        ],
+        "revision": "aae4949bc88d85815afb1c80f73a05e4b5a439e2",
+        "overloads": [
+          "(username: ::String | nil, doc_path: ::String | nil) ?{ (?) -> untyped } -> void"
+        ],
+        "assumptions": [
+          "Pinned explicit new sites only, faithful Prism and RBS extraction",
+          "Ordinary construction without external or reflective interference",
+          "Normal Rails reader semantics and stable values through argument evaluation",
+          "Faithful final round trace and generated files"
+        ]
+      }
+    }
+  ]
+}

@@ -102,3 +102,14 @@ svg .dot:not(.early) {filter:drop-shadow(0 0 3px currentColor)}
   #roadmap td:nth-child(3)::before {content:"Gate"}
   #roadmap td:nth-child(4)::before {content:"Earlier milestones"}
 }
+
+.finding-example {
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));
+  gap:20px;align-items:center;border-block:1px solid var(--grid);padding:20px 0
+}
+.finding-example>code {font-size:clamp(1rem,2.25vw,1.4rem)}
+.finding-example mark {color:var(--mint);background:none;border-bottom:2px solid currentColor}
+.finding-example dl {margin:0}
+.finding-example dt {color:var(--text-secondary)}
+.finding-example dd {margin:4px 0 0;font-weight:650}
+.finding-example dd+dt {margin-top:14px}
