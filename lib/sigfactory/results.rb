@@ -469,7 +469,7 @@ module Sigfactory
       # write in a block, a loop, a rescue, or an ensure, without a word, so
       # the type it gives the body may be wrong.
       if unfollowed.include?(place)
-        return [nil, "a local it reads is written again in a block, a lambda, a loop, a rescue, or an ensure (the def at #{place}), a write the checker does not follow, #{left}"]
+        return [nil, "a local it reads is written again in a block, a lambda, a loop, a rescue, or an ensure, or spread from a value that is no array literal (the def at #{place}), a write the checker does not follow, #{left}"]
       end
 
       # The write alone says nothing about a truthy old value. For a
