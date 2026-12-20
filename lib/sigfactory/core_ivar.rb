@@ -249,11 +249,13 @@ module Sigfactory
     # @rbs hypotheses: Array[String]
     # @rbs rails_generated: Array[String]
     # @rbs site_types: Hash[String, String]
-    #: (String, Hash[String, String], ?hypotheses: Array[String], ?rails_generated: Array[String], ?site_types: Hash[String, String]) -> [Hash[[String, String], Array[String]?]?, Hash[[String, String], Array[String]]]
-    def self.run_checker_with_provenance(checker, texts, hypotheses: [], rails_generated: [], site_types: {})
+    # @rbs rule: String
+    # @rbs item_key: String
+    #: (String, Hash[String, String], ?hypotheses: Array[String], ?rails_generated: Array[String], ?site_types: Hash[String, String], ?rule: String, ?item_key: String) -> [Hash[[String, String], Array[String]?]?, Hash[[String, String], Array[String]]]
+    def self.run_checker_with_provenance(checker, texts, hypotheses: [], rails_generated: [], site_types: {}, rule: "ivar", item_key: "ivar")
       empty_hyps = {} #: Hash[[String, String], Array[String]]
-      Tempfile.create(["sigfactory-core-ivar", ".json"]) do |file|
-        payload = { "files" => texts } #: Hash[String, untyped]
+      Tempfile.create(["sigfactory-core-#{rule}", ".json"]) do |file|
+        payload = { "rule" => rule, "files" => texts } #: Hash[String, untyped]
         payload["hypotheses"] = hypotheses unless hypotheses.empty?
         payload["rails_generated"] = rails_generated unless rails_generated.empty?
         payload["site_types"] = site_types unless site_types.empty?
@@ -272,12 +274,19 @@ module Sigfactory
           next unless row.is_a?(Hash)
 
           klass = row["klass"]
-          ivar = row["ivar"]
+          item = row[item_key]
           types = row["types"]
-          next unless klass.is_a?(String) && ivar.is_a?(String)
+          next unless klass.is_a?(String) && item.is_a?(String)
 
-          key = [klass.delete_prefix("::"), ivar] #: [String, String]
-          out[key] = types.is_a?(Array) ? types.map(&:to_s) : nil
+          key = [klass.delete_prefix("::"), item] #: [String, String]
+          verdict = types.is_a?(Array) ? types.map(&:to_s) : nil
+          # A class written in two places gives two rows for one key; any
+          # refusal or disagreement among them refuses the key.
+          if out.key?(key) && out[key] != verdict
+            out[key] = nil
+          else
+            out[key] = verdict
+          end
           prov = row["provenance"]
           if prov.is_a?(Hash) && prov["hypotheses"].is_a?(Array)
             row_hyps[key] = prov["hypotheses"].map(&:to_s)

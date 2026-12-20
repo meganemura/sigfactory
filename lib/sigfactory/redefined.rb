@@ -687,6 +687,8 @@ module Sigfactory
       named = Set.new #: Set[String]
       open = Set.new #: Set[Symbol]
       trees.each do |_, tree|
+        return {} if computed_proc?(tree, nil)
+
         nodes = [tree] #: Array[Prism::Node]
         nodes.each do |node|
           nodes.concat(node.compact_child_nodes)
@@ -716,6 +718,37 @@ module Sigfactory
         reached = passed.any? { |range| range.nil? || range.any? { _1 >= least && (most.nil? || _1 <= most) } }
         [name, calls[name] || []] unless reached
       end.to_h
+    end
+
+    # Whether a node makes a proc of a name the text does not give, which
+    # calls that method on whatever the proc gets (`name.to_proc.call(Box,
+    # :x)`, `each(&name)`): a to_proc on anything but a literal symbol, or
+    # a block argument that is not a literal symbol, a lambda, or the
+    # block parameter of the def it is passed in, which the def never
+    # writes (block, its name, read from level blocks inside the def).
+    # @rbs node: Prism::Node
+    # @rbs block: Symbol?
+    # @rbs level: Integer
+    #: (Prism::Node, Symbol?, ?Integer) -> bool
+    def self.computed_proc?(node, block, level = 0)
+      case node
+      when Prism::DefNode
+        own = node.parameters&.block
+        block = own.is_a?(Prism::BlockParameterNode) ? own.name : nil
+        block = nil if block && writes?(node, block)
+        level = 0
+      when Prism::BlockNode, Prism::LambdaNode
+        level += 1
+      when Prism::CallNode
+        return true if node.name == :to_proc && !node.receiver.is_a?(Prism::SymbolNode)
+      when Prism::BlockArgumentNode
+        held = node.expression
+        unless held.nil? || held.is_a?(Prism::SymbolNode) || held.is_a?(Prism::LambdaNode) ||
+               held.is_a?(Prism::LocalVariableReadNode) && !block.nil? && held.name == block && held.depth == level
+          return true
+        end
+      end
+      node.compact_child_nodes.any? { computed_proc?(_1, block, level) }
     end
 
     # The fewest and the most positional arguments a def takes, nil for no
@@ -2142,7 +2175,10 @@ end
         return unless %i[class_eval module_eval class_exec module_exec].include?(node.name) && (node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode))
 
         statements = definition.body
-        return unless statements.is_a?(Prism::StatementsNode) && statements.body.any? { _1.equal?(node) }
+        # The first statement, so no code of the body runs before it that
+        # may give the parameter another value (`binding.local_variable_set`)
+        # or change the string it holds in place.
+        return unless statements.is_a?(Prism::StatementsNode) && statements.body.first.equal?(node)
 
         requireds = definition.parameters&.requireds || []
         names = requireds.map { _1.is_a?(Prism::RequiredParameterNode) ? _1.name : nil }

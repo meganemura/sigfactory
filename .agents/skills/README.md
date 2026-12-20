@@ -11,6 +11,8 @@ Each folder here holds one skill: a procedure that an agent runs from start to e
 | [sigfactory-soundness-hunt](sigfactory-soundness-hunt/SKILL.md) | find run-time values that a type sigfactory writes does not hold, and keep each as a case in `test/probes/` |
 | [sigfactory-runtime-review](sigfactory-runtime-review/SKILL.md) | check with sigtap that the types a merged change writes for a Rails app hold while its suite runs |
 
+To hand a whole role to another agent, paste its prompt from [Run a role with any coding agent](../../docs/software_factory.md), which also says which model and effort each role needs.
+
 ## Why here, and in this form
 
 - `.agents/skills/` is the folder that several coding agents read for the skills of a repository: Codex reads it, and Grok Build reads it beside `.grok/skills/` and `.claude/skills/`.

@@ -35,6 +35,14 @@ module Sigfactory
     Program = Data.define(:classes, :modules, :mixins, :const_aliases, :aliases, :top_level, :havocs)
 
     class Translator
+      # [class or module name, method name] of each instance method whose body
+      # the translation keeps value-exact (VALUE_EXACT_NODES).
+      attr_reader :exact_results
+      # Class or module name => each literal Symbol or String passed to a call on
+      # self in its body (attr_reader :x, delegate :x, has_many :x, ...): a name
+      # code outside the translation may define a method by.
+      attr_reader :body_names
+
       # Short allowlist of Ruby core methods that are non-havoc under the stated
       # premise: no object allocation that skips `initialize`, no reflection or
       # metaprogramming on receiver/arguments, and no arbitrary code execution.
@@ -98,6 +106,26 @@ module Sigfactory
 
       # Prism::Node subclasses explicitly handled by translate_node.
       # Any Prism::Node subclass not listed here is mapped to Havoc.
+      # Node kinds whose translation keeps the value Ruby gives, not only the
+      # writes: the method result rule reads a body's value, the ivar rule reads
+      # only its writes. Anything else (return, next, break, and/or, case,
+      # rescue, ensure, multiple assignment, ...) is translated for its writes
+      # alone, so a method whose body holds one gets no result type (allowlist).
+      VALUE_EXACT_NODES = [
+        Prism::StatementsNode, Prism::IntegerNode, Prism::FloatNode, Prism::StringNode,
+        Prism::InterpolatedStringNode, Prism::EmbeddedStatementsNode, Prism::SymbolNode,
+        Prism::NilNode, Prism::TrueNode, Prism::FalseNode, Prism::ArrayNode, Prism::HashNode,
+        Prism::KeywordHashNode, Prism::AssocNode, Prism::RangeNode, Prism::RegularExpressionNode,
+        Prism::IfNode, Prism::UnlessNode, Prism::ElseNode, Prism::ParenthesesNode,
+        Prism::WhileNode, Prism::UntilNode,
+        Prism::InstanceVariableReadNode, Prism::InstanceVariableWriteNode,
+        Prism::LocalVariableReadNode, Prism::LocalVariableWriteNode,
+        Prism::CallNode, Prism::ArgumentsNode, Prism::SelfNode,
+        Prism::ConstantReadNode, Prism::ConstantPathNode
+      ].to_set.freeze
+      # Calls the translator answers with nil whatever Ruby returns.
+      VALUE_INEXACT_CALLS = (MIXIN_CALLS | %i[alias_method attr_writer attr_accessor attr_reader]).freeze
+
       HANDLED_NODES = [
         Prism::ProgramNode,
         Prism::StatementsNode,
@@ -207,6 +235,8 @@ module Sigfactory
         @mixins = []
         @const_aliases = []
         @aliases = []
+        @exact_results = Set.new
+        @body_names = Hash.new { |h, k| h[k] = Set.new }
         @defined_methods = Set.new
         @attr_writers = Hash.new { |h, k| h[k] = Set.new }
         @all_attr_writer_names = Set.new
@@ -523,6 +553,29 @@ module Sigfactory
         end
       end
 
+      def collect_body_names(node, owner)
+        return unless node.is_a?(Prism::Node)
+        return if node.is_a?(Prism::ClassNode) || node.is_a?(Prism::ModuleNode)
+
+        if node.is_a?(Prism::CallNode) && (node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode))
+          (node.arguments&.arguments || []).each do |a|
+            n = literal_sym_or_str(a)
+            @body_names[owner] << n if n
+          end
+        end
+        node.compact_child_nodes.each { |c| collect_body_names(c, owner) }
+      end
+
+      # Whether every node of a method body is one whose translation keeps its
+      # value; a nil body returns nil, as Ruby does.
+      def value_exact?(node)
+        return true if node.nil?
+        return false unless VALUE_EXACT_NODES.include?(node.class)
+        return false if node.is_a?(Prism::CallNode) && (VALUE_INEXACT_CALLS.include?(node.name) || node.block)
+
+        node.compact_child_nodes.all? { |child| value_exact?(child) }
+      end
+
       def translate_class(node, nesting)
         raw_path = node.constant_path.slice
         inner = raw_path.start_with?("::") ? [raw_path.delete_prefix("::")] : nesting + [raw_path]
@@ -536,9 +589,11 @@ module Sigfactory
         stmts.each do |child|
           if child.is_a?(Prism::DefNode) && child.receiver.nil?
             methods << MethodDef.new(name: child.name.to_s, body: translate_node(child.body, inner))
+            @exact_results << [name, child.name.to_s] if value_exact?(child.body)
           elsif child.is_a?(Prism::DefNode) && child.receiver.is_a?(Prism::SelfNode)
             singleton_methods << MethodDef.new(name: child.name.to_s, body: translate_node(child.body, inner))
           else
+            collect_body_names(child, name)
             body_exprs << translate_node(child, inner)
           end
         end
@@ -565,9 +620,11 @@ module Sigfactory
         stmts.each do |child|
           if child.is_a?(Prism::DefNode) && child.receiver.nil?
             methods << MethodDef.new(name: child.name.to_s, body: translate_node(child.body, inner))
+            @exact_results << [name, child.name.to_s] if value_exact?(child.body)
           elsif child.is_a?(Prism::DefNode) && child.receiver.is_a?(Prism::SelfNode)
             singleton_methods << MethodDef.new(name: child.name.to_s, body: translate_node(child.body, inner))
           else
+            collect_body_names(child, name)
             body_exprs << translate_node(child, inner)
           end
         end

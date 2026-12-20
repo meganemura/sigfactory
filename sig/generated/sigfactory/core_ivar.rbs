@@ -101,7 +101,9 @@ module Sigfactory
     # @rbs hypotheses: Array[String]
     # @rbs rails_generated: Array[String]
     # @rbs site_types: Hash[String, String]
-    # : (String, Hash[String, String], ?hypotheses: Array[String], ?rails_generated: Array[String], ?site_types: Hash[String, String]) -> [Hash[[String, String], Array[String]?]?, Hash[[String, String], Array[String]]]
-    def self.run_checker_with_provenance: (String, Hash[String, String], ?hypotheses: Array[String], ?rails_generated: Array[String], ?site_types: Hash[String, String]) -> [ Hash[[ String, String ], Array[String]?]?, Hash[[ String, String ], Array[String]] ]
+    # @rbs rule: String
+    # @rbs item_key: String
+    # : (String, Hash[String, String], ?hypotheses: Array[String], ?rails_generated: Array[String], ?site_types: Hash[String, String], ?rule: String, ?item_key: String) -> [Hash[[String, String], Array[String]?]?, Hash[[String, String], Array[String]]]
+    def self.run_checker_with_provenance: (String, Hash[String, String], ?hypotheses: Array[String], ?rails_generated: Array[String], ?site_types: Hash[String, String], ?rule: String, ?item_key: String) -> [ Hash[[ String, String ], Array[String]?]?, Hash[[ String, String ], Array[String]] ]
   end
 end

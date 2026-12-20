@@ -205,6 +205,13 @@ module Sigfactory
 
           top_level << { "tag" => "const_alias", "name" => find.call(ca.name), "target" => find.call(ca.target) }
         end
+        # A literal alias adds no write, so the ivar rule reads past it, but it
+        # changes which body a method name runs: the result rule refuses any
+        # program that holds one (Program.hasAlias), and so must see each.
+        program.aliases.each do |al|
+          top_level << { "tag" => "alias_method", "target" => find.call(al.owner),
+                         "new_name" => al.new_name.to_s, "old_name" => al.old_name.to_s }
+        end
         all_havocs.each do |h|
           top_level << { "tag" => "havoc", "reason" => h.reason.to_s }
         end
@@ -225,6 +232,87 @@ module Sigfactory
 
         out = self.class.run_lean_json(plan)
         parse_lean_results(out["results"])
+      end
+
+      # Builds the plan of the method result rule (Sigfactory.CoreRuby.inferResultType,
+      # proved by inferResultType_sound) on the same program, reach, and sub as the
+      # ivar plan. build_plan writes program.classes first and in order, each under
+      # its canonical name, so a class's canon is read from there rather than from a
+      # second union of the constant aliases, which could pick another root.
+      #
+      # The translator says which method bodies it kept value-exact
+      # (Translator#exact_results), and which names a class body passes to a call
+      # on self (Translator#body_names). A method gets no result when its body is
+      # not value-exact, or when code outside the translation may define its name
+      # ahead of the def for an object of a class in sub(c): a body name of a
+      # class or module in sub(c), or a module from outside the program that one
+      # of them includes below c or prepends. Such a method keeps its writes, for
+      # the ivar part of the rule, and ends in a literal no typer reads, so the
+      # rule gives it no result and no caller of it one either. Without a
+      # translator, every result is refused.
+      def build_result_plan(program, hypotheses: [], translator: nil)
+        base = build_plan(program, hypotheses: hypotheses)
+        lean_classes = base["program"]["classes"]
+        exact = translator ? translator.exact_results : Set.new
+        owners = program.classes.map { |c| [c.name, c.methods] } + program.modules.map { |m| [m.name, m.methods] }
+        canon_of = {}
+        owners.each_with_index { |(name, _), i| canon_of[name] = lean_classes[i]["name"] }
+        defined = owners.map(&:first).to_set
+        names_by_canon = Hash.new { |h, k| h[k] = Set.new }
+        (translator ? translator.body_names : {}).each { |owner, names| names_by_canon[canon_of.fetch(owner, owner)].merge(names) }
+        outside_mixins = program.mixins.reject { |m| m.kind == :extend || defined.include?(m.target) }
+        owners.each_with_index do |(name, methods), i|
+          canon = lean_classes[i]["name"]
+          below = Array(base["sub"][canon] || [canon]).to_set
+          # What sits ahead of c's def for an object of a class in sub(c): those
+          # classes, the modules mixed into them below c or prepended to c, and,
+          # transitively, the modules mixed into those modules.
+          ahead = below.dup
+          loop do
+            grown = program.mixins.reject { _1.kind == :extend }.filter_map do |mx|
+              host = canon_of.fetch(mx.host, mx.host)
+              target = canon_of.fetch(mx.target, mx.target)
+              next unless ahead.include?(host) && (host != canon || mx.kind == :prepend)
+
+              target unless ahead.include?(target)
+            end
+            break if grown.empty?
+
+            ahead.merge(grown)
+          end
+          methods.each_with_index do |m, j|
+            mname = m.name.to_s
+            shadowed = ahead.any? { |d| names_by_canon[d].include?(mname) } ||
+                       outside_mixins.any? { |mx| ahead.include?(canon_of.fetch(mx.target, mx.target)) }
+            next if exact.include?([name, mname]) && !shadowed
+
+            row = lean_classes[i]["methods"][j]
+            row["body"] = { "tag" => "seq", "exprs" => [row["body"], { "tag" => "lit", "ty" => "unknown" }] }
+          end
+        end
+        seen = Set.new
+        queries = []
+        program.classes.each_with_index do |cls, i|
+          canon = lean_classes[i]["name"]
+          cls.methods.each do |m|
+            key = [cls.name, m.name.to_s]
+            next unless seen.add?(key)
+
+            queries << { "klass" => cls.name, "canon" => canon, "method" => m.name.to_s }
+          end
+        end
+
+        base.merge("rule" => "result", "queries" => queries)
+      end
+
+      def check_results_lean(program, hypotheses: [], translator: nil)
+        plan = build_result_plan(program, hypotheses: hypotheses, translator: translator)
+        return {} if plan["queries"].empty?
+
+        out = self.class.run_lean_json(plan)
+        out["results"].each_with_object({}) do |r, h|
+          h[[r["klass"], r["method"]]] = r["types"]&.map(&:to_sym)
+        end
       end
 
       def self.run_lean_batch(id_to_plan)

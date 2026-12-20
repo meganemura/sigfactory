@@ -502,7 +502,11 @@ class RedefinedTest < Minitest::Test
       "another def of the name" => "#{box}class Other\n  def self.has_note(name) = nil\nend\n#{MACRO}",
       "another interpolation" => "#{box}class Base\n  def self.has_note(name)\n    class_eval \"def \#{name}\#{suffix} = 1\"\n  end\nend\n",
       "a condition around it" => "#{box}class Base\n  def self.has_note(name)\n    class_eval \"def \#{name} = 1\" if ready\n  end\nend\n",
-      "a parameter written again" => "#{box}class Base\n  def self.has_note(name)\n    name = name.to_s.upcase\n    class_eval \"def \#{name} = 1\"\n  end\nend\n"
+      "a parameter written again" => "#{box}class Base\n  def self.has_note(name)\n    name = name.to_s.upcase\n    class_eval \"def \#{name} = 1\"\n  end\nend\n",
+      "a binding that sets the parameter first" => "#{box}class Base\n  def self.has_note(name)\n    binding.local_variable_set(:name, :x)\n    class_eval \"def \#{name} = 1\"\n  end\nend\n",
+      "a to_proc of a computed name" => "#{box}%w[has note].join(\"_\").to_sym.to_proc.call(Box, :x)\n#{MACRO}",
+      "a block argument of a computed name" => "#{box}def run(name) = [Box].each(&name)\n#{MACRO}",
+      "a block parameter the def writes" => "#{box}def run(&block)\n  block = :has_note\n  [Box].each(&block)\nend\n#{MACRO}"
     }.each do |label, text|
       assert_includes macro_places(text).keys, [PATH, 2], label
     end
