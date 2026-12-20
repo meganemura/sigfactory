@@ -87,6 +87,9 @@ module Sigfactory
 
     # Where the view folder of a template's path starts.
     VIEWS = "app/views/" #: String
+    # The templates Action View may take as a layout: one looked up under
+    # `layouts/`, or named by a path this matches (Layouts#_normalize_layout).
+    LAYOUT = /\blayouts/ #: Regexp
 
     # Macros whose symbol argument names a callback Rails runs. A
     # `skip_*` does not call the method; it still names it, so a symbol
@@ -793,6 +796,7 @@ module Sigfactory
         full = template.path.delete_prefix(VIEWS).sub(/\.[^\/]*\z/, "")
         action = File.basename(full)
         mailer = mailer?(owner)
+        return safe_layout(template, name, owner, mailer) if full.match?(LAYOUT)
         family = family(owner)
         @sites.each do |site|
           next unless renders?(site, full, action, family)
@@ -834,6 +838,54 @@ module Sigfactory
         return [nil, "no action of #{owner.delete_prefix("::")} renders #{template.path}"] unless reached
 
         [[owner], nil]
+      end
+
+      # A layout runs around a page that any controller of its kind renders,
+      # when the page's action ends or when a render in it runs, and around
+      # a render outside an action, as a callback's or a rescue handler's:
+      # any controller may name it (`layout`, `render layout:`), and one that
+      # inherits it renders it with no site of its own. So its variable is
+      # typed only where every controller of the app of the kind writes the
+      # variable before any action runs (always_entered?), and no render
+      # outside an action and a template can run before that.
+      # @rbs template: Facts::Template
+      # @rbs name: String
+      # @rbs owner: String
+      # @rbs mailer: bool
+      #: (Facts::Template, String, String, bool) -> [Array[String]?, String?]
+      def safe_layout(template, name, owner, mailer)
+        @controllers.values.sort_by(&:name).each do |controller|
+          next unless mailer?(controller.name) == mailer
+          next if always_entered?(controller, name)
+
+          return [nil, "#{controller.name.delete_prefix("::")} can render #{template.path} as its layout before a callback writes #{name}"]
+        end
+        outside = @sites.find { |site| !@by_path.key?(site.path) && !(site.owner && in_action?(site, site.owner)) }
+        return [nil, "#{outside.path}:#{outside.call.location.start_line} can render #{template.path} as a layout outside an action"] if outside
+
+        [[owner], nil]
+      end
+
+      # Whether every request the controller handles writes the variable
+      # before its action runs, whatever the action: its initialize does, or
+      # a before_action with no condition, no only:, and no except: does, so
+      # an action Rails runs for a template with no def is covered too.
+      # @rbs controller: Facts::Controller
+      # @rbs name: String
+      #: (Facts::Controller, String) -> bool
+      def always_entered?(controller, name)
+        verdict = Assigned::Verdict.new(@code, @facts.controllers, controller.name, name.to_sym)
+        constructor = @code.find(controller.name, :initialize)
+        if constructor
+          flow = Assigned::Flow.new(verdict, controller.name, name.to_sym, halts: false)
+          return true if flow.run(constructor.last.node.body, false).equal?(true) && !flow.early_return
+        end
+        controller.callbacks.any? do |callback|
+          method = callback.method
+          next false unless method && !callback.conditional && callback.only.nil? && callback.except.empty?
+
+          verdict.writes?(controller.name, method.to_sym, true)
+        end
       end
 
       # The render sites within one action that can render the template:
