@@ -145,6 +145,15 @@ module Sigfactory
     # the relation is grouped.
     GROUPED_READS = %w[minimum maximum count size].freeze #: Array[String]
 
+    # The registry's methods whose result a group changes, or whose
+    # argument is a relation a grouped one may not fit, which the grouped
+    # relation's class declares untyped.
+    GROUPED_UNKEPT = %w[minimum maximum count size sum average calculate or].freeze #: Array[String]
+
+    # Research: whether group gives the model's grouped relation.
+    #: () -> bool
+    def self.grouped_relations? = ENV["SIGFACTORY_GROUPED_RELATIONS"] == "1"
+
     # The self of a helper module, which Rails mixes into every view.
     VIEW = "ActionView::Base" #: String
 
@@ -976,6 +985,7 @@ module Sigfactory
     # Writes every file and gathers what it leaves untyped, in one pass, so
     # the two never disagree.
     class Writer
+      # @rbs @relation_names: Array[String]?
       # @rbs @standard: Array[Facts::Outside]
       # @rbs @outside: Set[String]
       # @rbs @library: Hash[String, Facts::Outside]
@@ -1985,6 +1995,26 @@ module Sigfactory
             end
           end
           found.sort.map { |method, shapes| [method, shapes.uniq.size == 1 ? shapes.fetch(0) : "(*untyped, **untyped)"] }
+        end
+      end
+
+      # Research (SIGFACTORY_GROUPED_RELATIONS=1): the public instance
+      # methods a relation or an association relation answers, as the
+      # signatures the app reads (with the module of query methods a
+      # collection declares for every relation) and the booted app's classes
+      # outside it say, past Enumerable's and Object's.
+      # A grouped relation answers each of them, so its class declares every
+      # one, untyped where its type is not one a group keeps.
+      #: () -> Array[String]
+      def relation_names
+        @relation_names ||= begin
+          skipped = ["Enumerable", *OBJECT_ANCESTORS]
+          (lineage([RELATION, ASSOCIATION_RELATION, RELATION_METHODS]) - skipped).flat_map do |name|
+            declared = @declared.instance_results(name, skipped.to_set).keys
+            hidden = @declared.instance_overloads(name, skipped.to_set).select { _2.nil? }.keys
+            defined = (namespace_named(name)&.defined_methods || []).select { !_1.singleton && _1.visibility == "public" }.map(&:name)
+            (declared - hidden) + defined
+          end.uniq.sort
         end
       end
 
@@ -3555,6 +3585,10 @@ module Sigfactory
       #: (String) -> Array[[String, String]]
       def before_enumerable(name) = @writer.before_enumerable(name)
 
+      # The names a relation answers (Writer#relation_names).
+      #: () -> Array[String]
+      def relation_names = @writer.relation_names
+
       # Whether the signatures the app reads know the class or module.
       # @rbs name: String
       #: (String) -> bool
@@ -4479,6 +4513,7 @@ module Sigfactory
       # @rbs @relation: String
       # @rbs @proxy: String
       # @rbs @associated: String
+      # @rbs @grouped: String
       # @rbs @either: String
       # @rbs @joinless: bool
       # @rbs @key_reads: String
@@ -4505,6 +4540,7 @@ module Sigfactory
         @relation = "#{@name}::ActiveRecord_Relation"
         @proxy = "#{@name}::ActiveRecord_Associations_CollectionProxy"
         @associated = "#{@name}::ActiveRecord_AssociationRelation"
+        @grouped = "#{@name}::ActiveRecord_GroupedRelation"
         # The model's class answers a query method with the scope it is
         # in: the plain relation, or inside `scoping` of an association's
         # relation, as a proxy runs the model's class methods and scopes,
@@ -4632,7 +4668,7 @@ module Sigfactory
 
           interface #{@name}::_WhereChain
           #{indent(query(:where_chain).compact)}
-          end#{scope_extensions.map { "\n\n#{_1}" }.join}
+          end#{scope_extensions.map { "\n\n#{_1}" }.join}#{grouped_class}
         RBS
       end
 
@@ -5151,8 +5187,53 @@ module Sigfactory
         when :relation then @relation
         when :proxy then @joinless ? "untyped" : @associated
         when :associated then @associated
+        when :grouped then @grouped
         else @either
         end
+      end
+
+      # Research (SIGFACTORY_GROUPED_RELATIONS=1): group gives the model's
+      # grouped relation, where the receiver's queries give a relation class
+      # the signatures name. A collection with disable_joins makes none.
+      # @rbs entry: Registry::Entry
+      # @rbs receiver: Symbol
+      #: (Registry::Entry, Symbol) -> Array[String]?
+      def grouping(entry, receiver)
+        return nil unless Signatures.grouped_relations? && relation_of(receiver) != "untyped"
+
+        overloads_of(entry.with(returns: :relation), false, @grouped)
+      end
+
+      # Research (SIGFACTORY_GROUPED_RELATIONS=1): the class of a relation
+      # that group made, which Rails keeps through every query method after
+      # it. Its count gives a Hash by the group's values (Calculations#count
+      # reaches execute_grouped_calculation while group_values holds any, and
+      # a NullRelation gives an empty Hash), and with a block it counts the
+      # records. The query methods the registry types on a relation give the
+      # grouped class again, and its finders give records as the relation's
+      # do. where with no argument is untyped: its chain's methods give the
+      # plain relation. Every other name a relation answers is declared
+      # untyped, so a type a library signature gives the plain relation, such
+      # as a count of Integer, never reaches a grouped one, and the class has
+      # no superclass to inherit one from.
+      #: () -> String
+      def grouped_class
+        return "" unless Signatures.grouped_relations? && !@joinless
+
+        owner = @grouped.delete_prefix("::")
+        entries = Registry::METHODS.select { _1.receivers.include?(:relation) && !GROUPED_UNKEPT.include?(_1.name) }
+        typed = entries.map do |entry|
+          entry = entry.with(lead: ["() -> untyped"]) if entry.name == "where"
+          entry = entry.with(returns: :relation) if entry.name == "group"
+          define(entry.name, overloads_of(entry, false, @grouped), owner: owner)
+        end
+        count = ["() -> ::Hash[untyped, ::Integer]", "(::Symbol | ::String column_name) -> ::Hash[untyped, ::Integer]", "() { (#{@name}) -> boolish } -> ::Integer"]
+        typed << define("count", count, owner: owner)
+        related = owner_of(:relation)
+        names = [*@skeleton.relation_names, *GROUPED_UNKEPT, *scope_names, *@model.relation_methods.map(&:name),
+                 *@skeleton.answered(related).map(&:first), *@skeleton.unanswered(related), *Registry::RELATION_READS.map(&:name), "each"]
+        held = (names.uniq - entries.map(&:name) - ["count"]).sort.map { define(_1, ["(*untyped, **untyped) #{LIBRARY_BLOCK} -> untyped"], owner: owner) }
+        "\n\nclass #{@grouped}\n#{indent(["include ::Enumerable[#{@name}]"])}\n\n#{indent([*typed, *held].compact)}\nend"
       end
 
       # The class a receiver's methods are written in.
@@ -5163,6 +5244,7 @@ module Sigfactory
         when :relation then @relation.delete_prefix("::")
         when :proxy then @proxy.delete_prefix("::")
         when :associated then @associated.delete_prefix("::")
+        when :grouped then @grouped.delete_prefix("::")
         when :where_chain then "#{@model.name}::_WhereChain"
         else @model.name
         end
@@ -5248,7 +5330,10 @@ module Sigfactory
         methods += entries.map do |entry|
           # A grouped relation answers these with a Hash by the group's
           # values, and Reflect could not show that none is grouped.
-          types = grouped && GROUPED_READS.include?(entry.name) ? ["(*untyped, **untyped) #{LIBRARY_BLOCK} -> untyped"] : overloads(entry, receiver)
+          types = if grouped && GROUPED_READS.include?(entry.name) then ["(*untyped, **untyped) #{LIBRARY_BLOCK} -> untyped"]
+                  elsif entry.name == "group" && (kept = grouping(entry, receiver)) then kept
+                  else overloads(entry, receiver)
+                  end
           define(entry.name, types, singleton: singleton, owner: owner)
         end
 
