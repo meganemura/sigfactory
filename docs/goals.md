@@ -11,6 +11,16 @@ Two things must be true for that, and they are the goal:
 
 The goal is Rails first. A plain Ruby project, a library's new release on the day it comes out, and a 1.0 release come after the yardstick below passes 80% on the targets.
 
+## Verified RBS Generation
+
+For each rule that contributes a type, state the premises that justify the
+claim, prove the rule over arbitrary inputs, and check that the generated
+signatures carry that claim. For rules selecting among candidates, also
+specify which justified types must survive. Track the boundary between proof,
+observation and trust in [Verified RBS Generation](verified-rbs-generation.md).
+Use the same target applications and yardstick below to choose and evaluate
+each extension.
+
 ## Where types come from
 
 A type comes from one of four places. Each is exact or leaves the slot `untyped` with its reason.

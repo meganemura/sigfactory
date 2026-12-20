@@ -18,6 +18,8 @@ Read the skill before a task it covers. After the task, improve the skill from w
 ## Lean verification
 
 Read [the research goals](docs/goals.md) and [the verification plan](verification/PLAN.md) before choosing a research task.
+For generation rules, start with [Verified RBS Generation](docs/verified-rbs-generation.md) for the proof boundary, test commands and next experiment.
+
 Use the [repo-local sigfactory-lean-verification skill](.agents/skills/sigfactory-lean-verification/SKILL.md) when inferring a Ruby or Rails contract, writing a Lean model, checking a counterexample, or measuring generated RBS.
 The skill starts with a repeatable shop fixture run and links to the experiment-specific commands in [the verification notes](verification/README.md).
 
