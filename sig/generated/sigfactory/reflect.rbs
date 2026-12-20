@@ -942,6 +942,16 @@ module Sigfactory
     # : (untyped, String, Array[untyped], Array[untyped], Array[String]) -> Hash[Symbol, untyped]
     def self.model: (untyped, String, Array[untyped], Array[untyped], Array[String]) -> Hash[Symbol, untyped]
 
+    # The instance methods the model's own class body defines in the app
+    # whose super, as the booted class looks it up, is the method Rails
+    # generates for a column or an association: its owner is the model's
+    # own generated module, so no module the class includes and no prepend
+    # comes between. Each with the kind of that module.
+    # @rbs klass: untyped
+    # @rbs root: String
+    # : (untyped, String) -> Hash[String, String]
+    def self.supers: (untyped, String) -> Hash[String, String]
+
     # The chains whose callbacks can run while the row does not exist
     # yet, or holds other values than the record, and the kinds of each
     # that run before the row is written: every kind of validate, before
