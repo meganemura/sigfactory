@@ -111,6 +111,8 @@ A rule types a shape only where every way the code can run is one you listed and
 
 - For an initializer, join the write to its parameter by owner and name, then check the reader separately. Count a store only when the subject is the variable itself. The reader repeats the write reason. Probe a known call together with an unrelated call of incompatible arity and an indirect call from a third class. A literal `:new` is a public constructor selector even though `initialize` is private. Include a method object, a send through a send, allocation and revival. The argument count alone cannot exclude those paths.
 
+- A collection can escape through an attribute reader installed after boot. Probe a singleton reader, a call to `box.class.attr_reader(:items)` and an anonymous subclass that adds a reader. Mutate through each reader and probe an element read. A missing instance variable declaration is an error for a probe aimed at the variable, so check the variable decision in a unit test and target the element method at run time. A mutator as the last expression can hand out the collection even without a reader.
+
 ## Improve this skill
 
 After the work, follow [Keep a skill current](../README.md#keep-a-skill-current): add each way into the code a review found that step 3 does not list, each refusal that was too wide, and each trap with its way out.
