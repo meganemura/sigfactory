@@ -215,6 +215,10 @@ module Sigfactory
     # : (?Array[String]) -> Array[Results::Assignment]
     def assignments: (?Array[String]) -> Array[Results::Assignment]
 
+    # Only a typed virtual source can confirm a literal template store.
+    # : () -> Array[Results::Assignment]
+    def template_assignments: () -> Array[Results::Assignment]
+
     # The writes of locals, from the document's `locals`, which a scarp
     # that does not report them leaves out: Reassigned then keeps every
     # such local's def untyped.

@@ -794,4 +794,51 @@ end
       end
     end
   end
+  def compiled_page(value = '"West"')
+    template("app/views/parcels/show.html.erb", "@heading = #{value}; @output_buffer.append=( @heading ); @output_buffer")
+  end
+
+  def test_page_store_requires_the_whole_print_sequence
+    Hegel.test(test_cases: 20, seed: 31) do |tc|
+      literals = { '"West"' => "::String", "1" => "::Integer", ":label" => "::Symbol" }
+      literal = tc.draw(sampled_from(literals.keys))
+      page = compiled_page(literal)
+      markup = "@output_buffer.safe_append='abc'.freeze; " * tc.draw(integers(min_value: 0, max_value: 5))
+      code = page.code.sub("@output_buffer.append", "#{markup}@output_buffer.append")
+      assert_equal ["@heading", 1, literals.fetch(literal)], Sigfactory::ViewVariables.page_store(page.with(code: code))
+      assert_nil Sigfactory::ViewVariables.page_store(page.with(code: "@heading; #{code}"))
+    end
+  end
+
+  def test_page_store_exclusions
+    page = compiled_page
+    [page.with(owners: []), page.with(owners: ["::Left", "::Right"]),
+     page.with(path: "app/views/parcels/_show.html.erb"), page.with(path: "app/views/layouts/show.html.erb"),
+     page.with(handler: "slim"), page.with(code: nil), compiled_page("nil"), compiled_page("unknown"),
+     compiled_page("1 if ready"), compiled_page("1; @heading = 2"),
+     page.with(code: page.code.gsub("@heading", "@output_buffer"))].each do |other|
+      assert_nil Sigfactory::ViewVariables.page_store(other)
+    end
+  end
+
+  def test_only_checked_page_writes
+    previous = ENV["SIGFACTORY_TEMPLATE_WRITES"]
+    ENV["SIGFACTORY_TEMPLATE_WRITES"] = "1"
+    page = compiled_page
+    entry = Sigfactory::Results::Assignment.new(path: "#{page.path}.rb", line: 1, owner: VIEW, name: "@heading",
+                                                type: "::String", within: "template", singleton: false, input: nil, built: false)
+    run = lambda do |enabled, pages, stores|
+      info = facts([]).with(templates: pages, check_templates: enabled)
+      Sigfactory::ViewVariables.decide({}, info, pages, [], stores).find { _1.name == "@heading" }.type
+    end
+    assert_equal "::String", run.call(true, [page], [entry])
+    assert_nil run.call(false, [page], [entry])
+    assert_nil run.call(true, [page], [])
+    assert_nil run.call(true, [page], [entry.with(type: "untyped")])
+    assert_nil run.call(true, [page], [entry.with(owner: "::Other")])
+    assert_nil run.call(true, [page, page.with(path: "app/views/parcels/_badge.html.erb")], [entry])
+    assert_nil run.call(true, [page, page.with(path: "other.slim", code: nil, unread: "unknown")], [entry])
+  ensure
+    ENV["SIGFACTORY_TEMPLATE_WRITES"] = previous
+  end
 end

@@ -132,3 +132,8 @@ After the work, follow [Keep a skill current](../README.md#keep-a-skill-current)
 
 - Count the views a helper reaches separately from the types of its stores. Follow the same slots after changing reachability. An earlier render outside an action can become the next refusal for many views at once.
 - For a positive Rails control, inspect the booted helper modules on the view and the corresponding controller's HelperMethods. Confirm a decided controller variable first. A computed mixin elsewhere can already withhold it. Read the variable on a real view before and after invoking the helper, and keep both values as probes.
+
+### Stores in compiled templates
+
+- Compare the source and compiled form before counting template writes. A compiler's output buffer is a different shape from a scalar set and printed on one page. A page setting a variable a layout reads needs a proof across renders.
+- The normal assignment pass excludes virtual template paths. Check a compiled source separately and require the path, view, method, line and type to agree. Keep a booted control for a read before a store and one for a conditional store.

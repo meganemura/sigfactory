@@ -230,6 +230,13 @@ module Sigfactory
     # : (String) -> [Set[String], Set[String]]
     def self.variables_of: (String) -> [ Set[String], Set[String] ]
 
+    # Only a page whose first statement sets a scalar and whose remaining
+    # statements print that value and static markup. A read in a layout,
+    # partial or branch would need a proof about the paths to that read.
+    # @rbs template: Facts::Template
+    # : (Facts::Template) -> [String, Integer, String]?
+    def self.page_store: (Facts::Template) -> [ String, Integer, String ]?
+
     # The decision for one run: what every template, controller, and
     # module the texts hold says, read once.
     class Decision
@@ -278,6 +285,14 @@ module Sigfactory
       # @rbs name: String
       # : (String, Array[Facts::Template], String) -> [String?, String?]
       def decide: (String, Array[Facts::Template], String) -> [ String?, String? ]
+
+      # The checker must have seen exactly this compiled assignment.
+      # A second template or an app write could introduce another value.
+      # @rbs view: String
+      # @rbs members: Array[Facts::Template]
+      # @rbs name: String
+      # : (String, Array[Facts::Template], String) -> String?
+      def page_value: (String, Array[Facts::Template], String) -> String?
 
       # The first helper of a view that the members run in which writes
       # the variable.

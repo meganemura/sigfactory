@@ -398,6 +398,52 @@ module Sigfactory
       [reads, writes]
     end
 
+    # Only a page whose first statement sets a scalar and whose remaining
+    # statements print that value and static markup. A read in a layout,
+    # partial or branch would need a proof about the paths to that read.
+    # @rbs template: Facts::Template
+    #: (Facts::Template) -> [String, Integer, String]?
+    def self.page_store(template)
+      code = template.code
+      return unless code && template.handler == "erb" && template.owners.one?
+      return if File.basename(template.path).start_with?("_") || template.path.include?("/layouts/")
+
+      parsed = Prism.parse(code)
+      return unless parsed.success?
+
+      rows = parsed.value.statements.body.dup
+      first = rows.shift
+      return unless first.is_a?(Prism::InstanceVariableWriteNode) && first.name != :@output_buffer
+      return unless rows.pop&.slice == "@output_buffer"
+
+      type = case first.value
+             when Prism::StringNode then "::String"
+             when Prism::SymbolNode then "::Symbol"
+             when Prism::IntegerNode then "::Integer"
+             else return
+             end
+      printed = false
+      rows.each do |row|
+        return unless row.is_a?(Prism::CallNode) && row.receiver&.slice == "@output_buffer" && !row.block
+
+        args = row.arguments&.arguments
+        return unless args && args.one?
+
+        value = args.fetch(0)
+        case row.name
+        when :safe_append=
+          return unless value.is_a?(Prism::CallNode) && value.name == :freeze && value.receiver.is_a?(Prism::StringNode) && !value.arguments && !value.block
+        when :append=
+          value = value.body.body.first if value.is_a?(Prism::ParenthesesNode) && value.body.is_a?(Prism::StatementsNode) && value.body.body.one?
+          return unless value.is_a?(Prism::InstanceVariableReadNode) && value.name == first.name
+
+          printed = true
+        else return
+        end
+      end
+      [first.name.to_s, first.location.start_line, type] if printed
+    end
+
     # The decision for one run: what every template, controller, and
     # module the texts hold says, read once.
     class Decision
@@ -482,7 +528,10 @@ module Sigfactory
       #: (String, Array[Facts::Template], String) -> [String?, String?]
       def decide(view, members, name)
         left = "so sigfactory leaves it untyped"
-        return [nil, "a template writes it too, #{left}"] if @written.include?(name)
+        if @written.include?(name)
+          value = page_value(view, members, name) if ENV["SIGFACTORY_TEMPLATE_WRITES"] == "1"
+          return value ? [value, nil] : [nil, "a template writes it too, #{left}"]
+        end
 
         stores = [] #: Array[String]
         helper = helper_writing(members, name, stores)
@@ -512,6 +561,32 @@ module Sigfactory
         return [nil, "it can be nil (`#{type}`), and the checker does not narrow it after a test in a template, #{left}"] if Results.arms(type).include?("nil")
 
         Results.typed(type, "its type", ", #{left}")
+      end
+
+      # The checker must have seen exactly this compiled assignment.
+      # A second template or an app write could introduce another value.
+      # @rbs view: String
+      # @rbs members: Array[Facts::Template]
+      # @rbs name: String
+      #: (String, Array[Facts::Template], String) -> String?
+      def page_value(view, members, name)
+        return unless @facts.check_templates && members.one?
+        return if @facts.templates.any? { !_1.code || _1.unread }
+        return if @texts.values.any? { _1.include?(name) }
+
+        page = members.fetch(0)
+        return if @templates.any? { _1.path != page.path && _1.code.to_s.include?(name) }
+
+        store = ViewVariables.page_store(page)
+        return unless store && store.first == name
+
+        writes = @writes.fetch(name, [])
+        write = writes.first
+        return unless writes.one? && write && write.path == "#{page.path}.rb" && write.owner == view
+        return unless write.within == Templates::METHOD && !write.singleton && write.line == store[1] && write.type == store[2]
+        return if open_helper_writes?
+
+        write.type
       end
 
       # The first helper of a view that the members run in which writes
