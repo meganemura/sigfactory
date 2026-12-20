@@ -179,6 +179,38 @@ class TypesFromBodiesTest < Minitest::Test
   # Ruby's attribute reader has no def for the checker, and returns its
   # variable. An element method of the tag builder is Rails', not the
   # app's, so the rounds decide nothing for it.
+  # A concern's included block runs on each class that includes it, so a
+  # delegate line there makes the method on the class. The booted app says
+  # which classes those are; a class that defines the name itself keeps
+  # its own def.
+  CONTACTED = <<~RUBY
+    module Contacted
+      extend ActiveSupport::Concern
+
+      included do
+        delegate :email, to: :customer, prefix: :contact
+        delegate :name, to: :customer, prefix: :contact
+      end
+    end
+  RUBY
+
+  def test_a_delegate_line_in_a_concerns_included_block_types_the_includers_method
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      Probe.write(dir, "app/models/concerns/contacted.rb", CONTACTED)
+      order = File.join(dir, "app/models/order.rb")
+      File.write(order, File.read(order).sub(/^  belongs_to :customer\n/, "\\0  include Contacted\n  def contact_name = 7\n"))
+      File.write(File.join(dir, Sigfactory::Init::CONFIG), "\nSigfactory.types_from_bodies = true\n", mode: "a")
+
+      status, _out, err = Shop.sigfactory(dir, "rbs")
+      assert_equal 0, status, err
+      placed = File.read(File.join(dir, "sig/sigfactory/order.rbs"))
+      assert_match(/\A%a\{pure\} def contact_email: .*-> ::String\?\z/, line_of(placed, "contact_email"))
+      assert_match(/def contact_name: .*-> ::Integer\z/, line_of(placed, "contact_name"))
+    end
+  end
+
   def test_an_attribute_reader_takes_its_variable_and_a_tag_element_is_not_the_apps
     Shop.require!(self)
     Dir.mktmpdir do |dir|

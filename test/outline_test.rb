@@ -244,6 +244,37 @@ class OutlineTest < Minitest::Test
                  Sigfactory::Outline.aliases(text)
   end
 
+  def test_the_delegate_lines_of_a_concerns_included_block
+    text = <<~RUBY
+      module Shop
+        module Boxed
+          extend ActiveSupport::Concern
+
+          included do
+            delegate :label, to: :box, allow_nil: true
+            delegate :name, to: :box
+            def name = "boxed"
+          end
+        end
+
+        module Plain
+          included do
+            delegate :size, to: :box
+          end
+        end
+
+        module Given
+          extend ActiveSupport::Concern
+
+          included do |base|
+            delegate :code, to: :box
+          end
+        end
+      end
+    RUBY
+    assert_equal [["Shop::Boxed", "label", "label", "box", true]], Sigfactory::Outline.included_delegations(text)
+  end
+
   def test_the_delegate_lines_a_text_leaves_in_place
     text = <<~RUBY
       class Shop
