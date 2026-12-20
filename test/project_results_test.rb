@@ -884,6 +884,25 @@ end
     refute Sigfactory::ScarpProject.holds_elements?("::Parcel")
   end
 
+  # A splat counts as known to scarp's document only where its printed
+  # type is an Array, a Hash, a record, a tuple, nil, or a union of them,
+  # with no untyped anywhere: a member that is untyped fits any overload.
+  # A union is split only outside brackets.
+  def test_a_splat_is_known_only_without_untyped_members
+    known = ->(type) { Sigfactory::ScarpProject.known_splat_text?(type) }
+    assert known.("{ :status => ::Integer }")
+    assert known.("[::Integer, ::String]")
+    assert known.("(::Hash[::Symbol, (::Integer | ::String)] | nil)")
+    assert known.("::Array[::String]")
+    refute known.("[untyped]")
+    refute known.("{ :status => untyped }")
+    refute known.("(::Hash[::Symbol, untyped] | ::Hash[::Symbol, ::Integer])")
+    refute known.("::Parcel")
+    refute known.("(::Array[::Integer] | ::Parcel)")
+    refute known.(nil)
+    assert_equal ["::Hash[::Symbol, (::A | ::B)]", "nil"], Sigfactory::ScarpProject.top_arms("(::Hash[::Symbol, (::A | ::B)] | nil)")
+  end
+
   # A parameter takes the type of what its calls pass, so a hash literal
   # whose type left out an untyped value cannot type it, whether it is
   # passed itself, as a keyword's value, or through a local and its copy,

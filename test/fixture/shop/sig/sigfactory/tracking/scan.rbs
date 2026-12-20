@@ -255,17 +255,15 @@ interface ::Tracking::Scan::_Unsaved
   def increment: (:id | :shipment_id | :place | :scanned_at | ::String attribute, ?untyped by) -> (::Tracking::Scan & ::Tracking::Scan::_Unsaved)
   def increment!: (:id | :shipment_id | :place | :scanned_at | ::String attribute, ?untyped by, ?touch: untyped) -> (::Tracking::Scan & ::Tracking::Scan::_Unsaved)
   def toggle: (:id | :shipment_id | :place | :scanned_at | ::String attribute) -> (::Tracking::Scan & ::Tracking::Scan::_Unsaved)
-  def clone: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> (::Tracking::Scan & ::Tracking::Scan::_Unsaved)
-  def define_singleton_method: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> untyped
-  def extend: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> (::Tracking::Scan & ::Tracking::Scan::_Unsaved)
-  def itself: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> (::Tracking::Scan & ::Tracking::Scan::_Unsaved)
-  def tap: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> (::Tracking::Scan & ::Tracking::Scan::_Unsaved)
-  def yield_self: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> untyped
-  def then: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> untyped
-  def initialize_copy: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> (::Tracking::Scan & ::Tracking::Scan::_Unsaved)
-  def initialize_clone: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> (::Tracking::Scan & ::Tracking::Scan::_Unsaved)
-  def instance_eval: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> untyped
-  def instance_exec: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> untyped
+  def clone: (?freeze: bool?) -> (::Tracking::Scan & ::Tracking::Scan::_Unsaved)
+  def define_singleton_method: (::interned name, ::Method | ::UnboundMethod | ::Proc method) -> ::Symbol | (::interned name) { (?) [self: ::Tracking::Scan & ::Tracking::Scan::_Unsaved] -> untyped } -> ::Symbol
+  def extend: (::Module module, *::Module other_modules) -> (::Tracking::Scan & ::Tracking::Scan::_Unsaved)
+  def itself: () -> (::Tracking::Scan & ::Tracking::Scan::_Unsaved)
+  def tap: () { (::Tracking::Scan & ::Tracking::Scan::_Unsaved) -> void } -> (::Tracking::Scan & ::Tracking::Scan::_Unsaved)
+  def yield_self: () -> ::Enumerator[::Tracking::Scan & ::Tracking::Scan::_Unsaved, untyped] | [T] () { (::Tracking::Scan & ::Tracking::Scan::_Unsaved) -> T } -> T
+  def then: () -> ::Enumerator[::Tracking::Scan & ::Tracking::Scan::_Unsaved, untyped] | [T] () { (::Tracking::Scan & ::Tracking::Scan::_Unsaved) -> T } -> T
+  def instance_eval: (::string code, ?::string filename, ?::int lineno) -> untyped | [U] () { (::Tracking::Scan & ::Tracking::Scan::_Unsaved) [self: ::Tracking::Scan & ::Tracking::Scan::_Unsaved] -> U } -> U
+  def instance_exec: [U] (*untyped, **untyped) { (?) [self: ::Tracking::Scan & ::Tracking::Scan::_Unsaved] -> U } -> U
 end
 
 class ::Tracking::Scan::ActiveRecord_Relation < ::ActiveRecord::Relation

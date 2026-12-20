@@ -111,6 +111,8 @@ Tell the author of the rule, with each hole: the case name and file, the source,
 - A case that raises gives `raised`, not `HOLE`. Make the expression return the value the type reads.
 - The checkers solve a block's type from the value its body ends with and read no `next`, bare or with a value, nor a lambda's `return` (`test/probes/next-values`). A rule that types a call with a literal block from the checker's type of it must keep such a block out, or the def is untyped as a whole (`NextValues`). Try `next` and `break` in every block a new rule reads.
 - `bin/probe --base main` reports `HOLE` and `error` together in its summary (`base has N HOLE or error`). Always run `bin/probe` without `--base` once on a new file so a bad `SHOP` anchor or other `error` is not mistaken for a `HOLE`.
+- A splat is never typed by its own type alone. Try a record (`{ k: untyped }`), a tuple (`[untyped]`), and a union with an untyped arm for every rule that reads an argument: the checker matches each member against the parameter it fills, and an untyped member fits any overload. `bin/probe --shop-run` with the error cut by `last(3)` hides the cause; print more of the output to read it.
+- An interface sigfactory writes for a value must pass RBS::Test: every method public on the value, and each overload callable with the Ruby parameters (`test/probes/unsaved-interface`). `(*untyped, **untyped)` is not callable on a method that takes no arguments.
 
 ## Improve this skill
 
