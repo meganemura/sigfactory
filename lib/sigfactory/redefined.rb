@@ -16,7 +16,7 @@ module Sigfactory
   # reads only what the texts write; it knows no load order, so another
   # file's definition always counts.
   module Redefined
-    # @rbs self.@read: [[Integer, String?], [Array[Definition], Hash[Symbol | Regexp, Symbol]]]?
+    # @rbs self.@read: [[Integer, String?, String?], [Array[Definition], Hash[Symbol | Regexp, Symbol]]]?
 
     # Calls that define the names their arguments give.
     DEFINERS = %i[define_method attr_reader attr_writer attr_accessor attr alias_method remove_method undef_method].freeze #: Array[Symbol]
@@ -280,7 +280,7 @@ module Sigfactory
     # @rbs texts: Hash[String, String]
     #: (Hash[String, String]) -> [Array[Definition], Hash[Symbol | Regexp, Symbol]]
     def self.read(texts)
-      key = [texts.hash, ENV["SIGFACTORY_STRING_MACROS"]] #: [Integer, String?]
+      key = [texts.hash, ENV["SIGFACTORY_STRING_MACROS"], ENV["SIGFACTORY_INTERPOLATED_EVAL"]] #: [Integer, String?, String?]
       cached = @read
       return [cached.last.first.dup, cached.last.last.dup] if cached && cached.first == key
 
@@ -302,10 +302,19 @@ module Sigfactory
       # runners: an alias or a method object of one runs code too.
       templates = templates(trees)
       code = CODE_RUNNERS + (templates.nil? || !templates.empty? ? TEMPLATE_RUNNERS : [])
-      # Behind SIGFACTORY_STRING_MACROS, the literal arguments of each
+      # Unless SIGFACTORY_STRING_MACROS=0 turns it off, the literal arguments of each
       # method a string macro may be.
-      macros = ENV["SIGFACTORY_STRING_MACROS"] == "1" ? macro_calls(trees) : nil
-      interpolated = interpolated_eval? ? interpolated_calls(trees.map(&:last)) : {} #: Hash[String, Hash[Symbol, Array[String]?]]
+      macros = ENV["SIGFACTORY_STRING_MACROS"] != "0" ? macro_calls(trees) : nil
+      # The interpolated strings read only for the methods macro_calls
+      # allows: the same refusals as a string macro (a computed proc, a
+      # method object or send of a name the texts do not give, a second
+      # def, a name the texts mention).
+      interpolated = if interpolated_eval?
+                       allowed = macro_calls(trees).keys.map(&:to_s)
+                       interpolated_calls(trees.map(&:last)).slice(*allowed)
+                     else
+                       {}
+                     end #: Hash[String, Hash[Symbol, Array[String]?]]
       # A walk reads the aliases of runners the walk before it found, until
       # a walk finds no new one.
       aliases = {} #: Hash[Symbol | Regexp, Symbol]
@@ -614,7 +623,8 @@ module Sigfactory
     # name of a template class in it is ERB::Util, whose helpers escape
     # text and run none, or a `new` whose template is the receiver of a
     # call or the value of a local that is read only as the receiver of
-    # calls. Any other mention, as a subclass, a constant held in a value,
+    # calls, where the write is a statement whose value nothing takes. Any
+    # other mention, as a subclass, a constant held in a value,
     # or the class's name in a string or a comment, may hand a template to
     # any receiver.
     # @rbs trees: Array[[String, Prism::Node]]
@@ -631,6 +641,7 @@ module Sigfactory
         next if total.zero?
 
         seen = 0
+        dropped = dropped_writes(tree)
         locals = [] #: Array[Symbol]
         reads = [] #: Array[[Prism::LocalVariableReadNode, Prism::Node?]]
         stack = [[tree, nil, nil]] #: Array[[Prism::Node, Prism::Node?, Prism::Node?]]
@@ -645,7 +656,7 @@ module Sigfactory
 
             if above.is_a?(Prism::CallNode) && above.receiver.equal?(parent) && template_use?(above)
               found[path] ||= []
-            elsif above.is_a?(Prism::LocalVariableWriteNode) && above.value.equal?(parent)
+            elsif above.is_a?(Prism::LocalVariableWriteNode) && above.value.equal?(parent) && dropped.any? { _1.equal?(above) }
               locals << above.name
               found[path] ||= []
             else
@@ -667,11 +678,157 @@ module Sigfactory
       found
     end
 
+    # The local writes of a text whose own value nothing takes: a statement
+    # that is not the last of its body, or any statement at the top of the
+    # file. The last statement of a def, a block, a lambda, a class body, or
+    # a begin is the value of that body, and a write inside another
+    # expression (`other = (t = ERB.new(...))`) is that expression's value,
+    # so the template written there may reach any receiver.
+    # @rbs tree: Prism::Node
+    #: (Prism::Node) -> Array[Prism::LocalVariableWriteNode]
+    def self.dropped_writes(tree)
+      found = [] #: Array[Prism::LocalVariableWriteNode]
+      top = tree.is_a?(Prism::ProgramNode) ? tree.statements : nil
+      nodes = [tree] #: Array[Prism::Node]
+      nodes.each do |node|
+        nodes.concat(node.compact_child_nodes)
+        next unless node.is_a?(Prism::StatementsNode)
+
+        body = node.body
+        body.each_with_index do |statement, index|
+          next unless statement.is_a?(Prism::LocalVariableWriteNode)
+
+          found << statement if node.equal?(top) || index < body.size - 1
+        end
+      end
+      found
+    end
+
+    # The names each send of a computed name may send, by path and line,
+    # where the name is a parameter of the method the send is written in
+    # and every call of that method passes a literal there, as the macro
+    # table reads them (Redefined.macro_calls): `def self.within(parent) =
+    # define_method(:up) { send(parent) }` with `within :book` sends only
+    # book. A line where any such send is not settled so is left out. The
+    # parameter must be one the method never writes, and no text may make
+    # a binding, which could give it another value.
+    # @rbs texts: Hash[String, String]
+    #: (Hash[String, String]) -> Hash[[String, Integer], Array[String]]
+    def self.macro_sends(texts)
+      trees = [] #: Array[[String, Prism::Node]]
+      texts.each do |path, text|
+        result = Prism.parse(text)
+        trees << [path, result.value] if result.success?
+      end
+      return {} if trees.any? { |_, tree| binds?(tree) }
+
+      macros = macro_calls(trees)
+      return {} if macros.empty?
+
+      found = {} #: Hash[[String, Integer], Array[String]]
+      open = Set.new #: Set[[String, Integer]]
+      trees.each { |path, tree| sends_in(tree, path, nil, 0, macros, found, open, false) }
+      found.reject { |key, _| open.include?(key) }.transform_values(&:uniq)
+    end
+
+    # @rbs node: Prism::Node
+    # @rbs path: String
+    # @rbs definition: Prism::DefNode?
+    # @rbs level: Integer
+    # @rbs macros: Hash[Symbol, Array[Array[Prism::Node]]]
+    # @rbs found: Hash[[String, Integer], Array[String]]
+    # @rbs open: Set[[String, Integer]]
+    # @rbs made: bool
+    #: (Prism::Node, String, Prism::DefNode?, Integer, Hash[Symbol, Array[Array[Prism::Node]]], Hash[[String, Integer], Array[String]], Set[[String, Integer]], bool) -> void
+    def self.sends_in(node, path, definition, level, macros, found, open, made)
+      case node
+      when Prism::DefNode
+        definition = node
+        level = 0
+        made = false
+      when Prism::BlockNode, Prism::LambdaNode
+        level += 1
+      when Prism::CallNode
+        first = node.arguments&.arguments&.first
+        if SENDS.include?(node.name) && !first.nil? && !first.is_a?(Prism::SymbolNode) && !first.is_a?(Prism::StringNode)
+          key = [path, node.location.start_line] #: [String, Integer]
+          # Only in the body of a method the macro makes: a send in the
+          # macro's own body runs on whatever its caller passes.
+          names = made ? sent_values(first, definition, level, macros) : nil
+          names ? (found[key] ||= []).concat(names) : open << key
+        end
+        if MADE_BY.include?(node.name) && node.block.is_a?(Prism::BlockNode)
+          node.compact_child_nodes.each { sends_in(_1, path, definition, level, macros, found, open, made || _1.equal?(node.block)) }
+          return
+        end
+      end
+      node.compact_child_nodes.each { sends_in(_1, path, definition, level, macros, found, open, made) }
+    end
+
+    # The definers whose block is the body of the method they make.
+    MADE_BY = %i[define_method define_singleton_method].freeze #: Array[Symbol]
+
+    # The calls that hand out a binding or set a local by name.
+    BINDERS = %w[binding local_variable_set].freeze #: Array[String]
+
+    # Whether a text calls one of BINDERS or names one as a value (an
+    # alias, a send, a method object of it).
+    # The value a call passes for a keyword, where its last argument is a
+    # hash of literal keys that names it.
+    # @rbs arguments: Array[Prism::Node]
+    # @rbs name: Symbol
+    #: (Array[Prism::Node], Symbol) -> Prism::Node?
+    def self.keyword_value(arguments, name)
+      last = arguments.last
+      return unless last.is_a?(Prism::KeywordHashNode)
+
+      pair = last.elements.find { _1.is_a?(Prism::AssocNode) && _1.key.is_a?(Prism::SymbolNode) && _1.key.unescaped == name.to_s }
+      pair.value if pair.is_a?(Prism::AssocNode)
+    end
+
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> bool
+    def self.binds?(node)
+      case node
+      when Prism::CallNode then return true if BINDERS.include?(node.name.to_s)
+      when Prism::SymbolNode, Prism::StringNode then return true if BINDERS.include?(node.unescaped)
+      end
+      node.compact_child_nodes.any? { binds?(_1) }
+    end
+
+    # The literal names a parameter read may hold: every call of its method
+    # passes a symbol or a string there. nil where that is not so.
+    # @rbs read: Prism::Node
+    # @rbs definition: Prism::DefNode?
+    # @rbs level: Integer
+    # @rbs macros: Hash[Symbol, Array[Array[Prism::Node]]]
+    #: (Prism::Node, Prism::DefNode?, Integer, Hash[Symbol, Array[Array[Prism::Node]]]) -> Array[String]?
+    def self.sent_values(read, definition, level, macros)
+      return unless definition && read.is_a?(Prism::LocalVariableReadNode) && read.depth == level
+
+      parameters = definition.parameters
+      requireds = parameters&.requireds || []
+      index = requireds.index { _1.is_a?(Prism::RequiredParameterNode) && _1.name == read.name }
+      keyword = (parameters&.keywords || []).any? { _1.is_a?(Prism::RequiredKeywordParameterNode) && _1.name == read.name }
+      calls = macros[definition.name]
+      return unless (index || keyword) && calls && !calls.empty? && !writes?(definition, read.name)
+
+      values = calls.map { |arguments| index ? arguments[index] : keyword_value(arguments, read.name) }
+      return unless values.all? { _1.is_a?(Prism::SymbolNode) || _1.is_a?(Prism::StringNode) }
+
+      values.filter_map do |value|
+        case value
+        when Prism::SymbolNode, Prism::StringNode then value.unescaped
+        end
+      end
+    end
+
     # For each method a def of the texts makes, the positional arguments
     # of every call of its name, where the texts show every way to reach
     # it: one def of the name, every call passes plain positional
     # arguments, no text names the method as a value (a symbol or a string
-    # of its name, as a send, a method object, or an alias needs), no
+    # of its name, as a send, a method object, or an alias needs) or holds
+    # its name as a word in a string an eval may run, no
     # method object takes a name the text does not give, and no send of a
     # name the text does not give passes a count of arguments the method
     # takes (Ruby refuses any other count before the body runs). A method
@@ -696,8 +853,14 @@ module Sigfactory
           when Prism::DefNode
             defs[node.name] += 1
             arities[node.name] = arity(node)
-          when Prism::SymbolNode, Prism::StringNode
+          when Prism::SymbolNode
             named << node.unescaped
+          when Prism::StringNode
+            # A string may be code an eval runs (`eval("C.mk(:x)")`,
+            # `class_eval("mk(:x)")`), whose calls of the macro no tree
+            # shows: a name a string holds as a word counts as named.
+            named << node.unescaped
+            node.unescaped.scrub.scan(/[A-Za-z_]\w*[?!=]?/).each { named << _1 if _1.is_a?(String) }
           when Prism::CallNode
             arguments = node.arguments&.arguments || []
             first = arguments.first
@@ -888,7 +1051,7 @@ module Sigfactory
     # @rbs trees: Array[[String, Prism::Node]]
     #: (Array[Definition], Array[[String, Prism::Node]]) -> bool
     def self.gem_bin_reopened?(found, trees)
-      return true if found.any? { |each| (each.names.nil? || each.names.include?("bin_path")) && (each.owners.nil? || each.owners.include?("Gem")) }
+      return true if found.any? { |each| (each.names.nil? || each.names.include?("bin_path")) && (each.owners.nil? || each.owners.any? { gem_named?(_1) }) }
 
       trees.any? do |_, tree|
         nodes = [tree] #: Array[Prism::Node]
@@ -901,6 +1064,11 @@ module Sigfactory
             node.target.name == :Gem
           when Prism::ConstantPathTargetNode
             node.name == :Gem
+          when Prism::ClassNode, Prism::ModuleNode
+            # A class or module named Gem, in any nesting, is what a bare Gem
+            # there names, or reopens RubyGems' own, either of which may
+            # answer bin_path with another body.
+            gem_named?(node.constant_path.slice)
           when Prism::CallNode
             CONSTANT_SETTERS.include?(node.name) && literal_name(node.arguments&.arguments&.first).then { _1.nil? || _1 == :Gem }
           else
@@ -909,6 +1077,11 @@ module Sigfactory
         end
       end
     end
+
+    # Whether an owner a definition names is a Gem, at the top or nested.
+    # @rbs owner: String
+    #: (String) -> bool
+    def self.gem_named?(owner) = owner.delete_prefix("::").split("::").last == "Gem"
 
     # Whether a path argument is `Gem.bin_path` (or `::Gem.bin_path`) of a
     # literal gem name and a literal executable name, with nothing else.
@@ -1736,7 +1909,7 @@ end
             owners, side = called == :eval ? [Redefined.here(nesting), false] : body_owners(called, receiver, scope)
             # `eval` runs its text where it stands, the others on their receiver.
             inner = called == :eval ? nesting : nesting + [entry(owners)]
-            parsed, rewrite = eval_source(text, called)
+            parsed, rewrite = eval_source(text, called, node)
             if parsed&.success?
               evaluated = called == :eval ? scope.with(settled: false) : scope.with(nesting: inner, singleton: side, settled: false, instance: false, own: nil, space: "module")
               place = @at || node
@@ -2546,12 +2719,21 @@ end
       # rewrite is nil when the walk needs no rewrite of placeholder names.
       # Only class_eval and module_eval are read: instance_eval and eval
       # run the text on another owner, and the issue's shape is the first two.
+      # An interpolated string is read only as the first statement of the
+      # def, outside another eval, so no code of the body runs before it
+      # that may give a parameter another value (`binding.local_variable_set`)
+      # or change its string in place.
       # @rbs text: Prism::Node
       # @rbs called: Symbol
-      #: (Prism::Node, Symbol) -> [Prism::ParseResult?, Array[Array[String]]?]
-      def eval_source(text, called)
+      # @rbs node: Prism::CallNode
+      #: (Prism::Node, Symbol, Prism::CallNode) -> [Prism::ParseResult?, Array[Array[String]]?]
+      def eval_source(text, called, node)
         return [Prism.parse(text.unescaped), nil] if text.is_a?(Prism::StringNode)
         return [nil, nil] unless Redefined.interpolated_eval? && %i[class_eval module_eval].include?(called) && text.is_a?(Prism::InterpolatedStringNode)
+
+        definition = @def
+        statements = definition&.body
+        return [nil, nil] unless @at.nil? && statements.is_a?(Prism::StatementsNode) && statements.body.first.equal?(node)
 
         source, slots = Redefined.interpolated_template(text)
         parsed = Prism.parse(source)
@@ -2580,7 +2762,8 @@ end
       #: (Prism::Node) -> Array[String]?
       def slot_values(slot)
         local = Redefined.slot_local(slot) or return
-        return unless @def_params.include?(local) && @def_name
+        definition = @def
+        return unless @def_params.include?(local) && @def_name && definition && !Redefined.writes?(definition, local)
 
         @interpolated.dig(@def_name, local)
       end

@@ -42,6 +42,35 @@ module Sigfactory
       { "classes" => classes, "modules" => modules }
     end
 
+    # Whether any of the texts runs an action outside the router (`direct?`).
+    #: (Hash[String, String]) -> bool
+    def self.runs_actions?(files) = files.each_value.any? { direct?(Prism.parse(_1).value) }
+
+    # Calls that run a controller's action with an env of the caller's own,
+    # outside the router, whose path parameters may hold any value:
+    # `Controller.action(:name)`, `Controller.dispatch(...)`, and `process`
+    # or `dispatch` on a controller that the code makes with `new`. The
+    # receiver is a constant as written; a call on another value names no
+    # controller the text shows, and is read as some other class's method.
+    DIRECT = %i[action dispatch].freeze #: Array[Symbol]
+    DIRECT_ON_NEW = %i[process process_action dispatch].freeze #: Array[Symbol]
+
+    #: (Prism::Node) -> bool
+    def self.direct?(tree)
+      constant = ->(node) { node.is_a?(Prism::ConstantReadNode) || node.is_a?(Prism::ConstantPathNode) }
+      stack = [tree] #: Array[Prism::Node]
+      while (current = stack.pop)
+        if current.is_a?(Prism::CallNode)
+          receiver = current.receiver
+          return true if DIRECT.include?(current.name) && constant.(receiver)
+          return true if DIRECT_ON_NEW.include?(current.name) && receiver.is_a?(Prism::CallNode) && receiver.name == :new &&
+            constant.(receiver.receiver)
+        end
+        stack.concat(current.compact_child_nodes)
+      end
+      false
+    end
+
     #: (Prism::Node, Array[String], String, Hash[String, Hash[String, untyped]], Hash[String, Hash[String, untyped]]) -> void
     def self.walk(node, nesting, path, classes, modules)
       case node
@@ -236,13 +265,19 @@ module Sigfactory
     end
 
     # The keys a node writes on params, or "*" for a write of any key: an
-    # assignment to params or to the request's parameters, and a call that
-    # changes them.
+    # assignment to params or to the request's parameters, a call that
+    # changes them, and any way to them that is not on the list below. The
+    # list is of shapes whose run is known not to write the parameters a
+    # later read finds, so a shape nobody looked at, such as a local that
+    # holds params or the request's env, counts as a write.
     #: (Prism::Node?) -> Array[String]
     def self.writes_in(node)
       written = [] #: Array[String]
-      stack = [node].compact
-      while (current = stack.pop)
+      stack = [[node, nil]] #: Array[[Prism::Node?, Prism::Node?]]
+      while (pair = stack.pop)
+        current, parent = pair
+        next unless current
+
         if current.is_a?(Prism::CallNode)
           if current.name == :[]= && params_call?(current.receiver)
             key = literal(current.arguments&.arguments&.first)
@@ -251,11 +286,82 @@ module Sigfactory
             written << "*"
           elsif WRITERS.include?(current.name) && (params_call?(current.receiver) || request_parameters?(current.receiver))
             written << "*"
+          elsif !reached_as_read?(current, parent)
+            written << "*"
           end
         end
-        stack.concat(current.compact_child_nodes)
+        current.compact_child_nodes.each { stack << [_1, current] }
       end
       written.uniq
+    end
+
+    # Calls on params that read it or give a new object, never params
+    # itself (as `permit!` and `presence` do) nor the hash under it.
+    PARAMS_READS = %i[[] require permit expect fetch key? has_key? include? member? dig to_unsafe_h to_unsafe_hash
+      to_h to_hash slice except without merge reverse_merge with_defaults permitted? empty? any? keys values
+      each each_pair each_value each_key values_at extract_value to_query to_param blank? present? nil?
+      inspect to_s as_json].freeze #: Array[Symbol]
+    # The same for the hashes the request hands out, whose to_h is itself.
+    HASH_READS = %i[[] fetch key? has_key? include? member? dig slice except merge reverse_merge with_defaults
+      empty? any? keys values each each_pair each_value each_key values_at to_query to_param blank? present?
+      nil? inspect to_s as_json].freeze #: Array[Symbol]
+    # The request's query and body parameters: Action Dispatch merges the
+    # path parameters over them (Http::Parameters#parameters), so whatever
+    # is done to them gives no value to a key that is a path segment.
+    QUERY_AND_BODY = %i[query_parameters request_parameters].freeze #: Array[Symbol]
+    # The calls on the request that reach its env, where Action Dispatch
+    # keeps the path parameters ("action_dispatch.request.path_parameters")
+    # and the parameters params is built from: `headers` reads and writes
+    # env by a key that is not a header's name as it is.
+    ENV_HANDLES = %i[env headers].freeze #: Array[Symbol]
+    HEADER_CALLS = %i[get_header fetch_header has_header? key? set_header add_header delete_header].freeze #: Array[Symbol]
+    ENV_CALLS = %i[[] []= fetch key? has_key? include?].freeze #: Array[Symbol]
+
+    # Whether a call that leads to the parameters is used only on the list
+    # of `writes_in`: params or the request's parameters as the receiver of
+    # a read or of a writer that `writes_in` counts itself, the request as the receiver of any other call, and the
+    # request's env only through a literal key outside Action Dispatch's.
+    # A call that leads nowhere near them is read as harmless.
+    #: (Prism::CallNode, Prism::Node?) -> bool
+    def self.reached_as_read?(call, parent)
+      if params_call?(call)
+        # A write through a call on params itself is counted where it is.
+        receiver_of?(call, parent) && (PARAMS_READS + WRITERS).include?(parent_name(parent))
+      elsif request_parameters?(call) && QUERY_AND_BODY.include?(call.name)
+        true
+      elsif request_parameters?(call)
+        reads = %i[params parameters].include?(call.name) ? PARAMS_READS : HASH_READS
+        receiver_of?(call, parent) && (reads + WRITERS).include?(parent_name(parent))
+      elsif request_call?(call)
+        receiver_of?(call, parent)
+      elsif request_call?(call.receiver) && ENV_HANDLES.include?(call.name)
+        receiver_of?(call, parent) && ENV_CALLS.include?(parent_name(parent)) && outside_action_dispatch?(parent)
+      elsif request_call?(call.receiver) && HEADER_CALLS.include?(call.name)
+        outside_action_dispatch?(call)
+      else
+        true
+      end
+    end
+
+    #: (Prism::Node?) -> bool
+    def self.request_call?(node)
+      node.is_a?(Prism::CallNode) && node.name == :request && self_call?(node) && !node.arguments && !node.block
+    end
+
+    #: (Prism::Node, Prism::Node?) -> bool
+    def self.receiver_of?(node, parent) = parent.is_a?(Prism::CallNode) && parent.receiver.equal?(node)
+
+    #: (Prism::Node?) -> Symbol?
+    def self.parent_name(parent) = parent.is_a?(Prism::CallNode) ? parent.name : nil
+
+    # Whether a call's first argument is a literal key of env that is not
+    # one of Action Dispatch's own.
+    #: (Prism::Node?) -> bool
+    def self.outside_action_dispatch?(call)
+      return false unless call.is_a?(Prism::CallNode)
+
+      key = call.arguments&.arguments&.first
+      key.is_a?(Prism::StringNode) && !key.unescaped.start_with?("action_dispatch.")
     end
 
     #: (Prism::Node?) -> bool
@@ -301,8 +407,8 @@ module Sigfactory
     # conformance saw: the routes, each dispatched class with the classes
     # and modules of the application among its ancestors, the hooks, and
     # the key params wrapping writes.
-    #: (Hash[String, Hash[String, Hash[String, untyped]]], Hash[String, untyped], Hash[String, untyped]) -> Hash[String, Array[Hash[String, untyped]]]
-    def self.held(summary, observed, views)
+    #: (Hash[String, Hash[String, Hash[String, untyped]]], Hash[String, untyped], Hash[String, untyped], ?direct: bool) -> Hash[String, Array[Hash[String, untyped]]]
+    def self.held(summary, observed, views, direct: false)
       classes = summary.fetch("classes")
       modules = summary.fetch("modules")
       dispatched = observed.fetch("classes")
@@ -370,7 +476,7 @@ module Sigfactory
         break unless grown
       end
       by_action = routes.group_by { [_1.fetch("class"), _1.fetch("action")] }
-      everywhere = everywhere(observed, views)
+      everywhere = direct ? "the application's code runs an action outside the router" : everywhere(observed, views)
       result = {} #: Hash[String, Array[Hash[String, untyped]]]
       classes.each do |owner, entry|
         next if entry.fetch("reads").empty?

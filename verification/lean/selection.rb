@@ -1,0 +1,434 @@
+# frozen_string_literal: true
+
+# One bridge for tests and coverage. Only return counts after Lean has
+# checked the same observations, rounds and parsed files that we count.
+require "sigfactory"
+require "tmpdir"
+require "open3"
+require "json"
+
+module VerifiedGeneration
+  extend self
+  C = Sigfactory::Contracts
+  F = Sigfactory::Facts
+
+  class Observed < Sigfactory::Signatures::Writer
+    attr_reader :members, :answers, :rounds, :result
+
+    def initialize(facts, declarations, outlines, contracts, written: {})
+      @writes = written
+      @inputs = [facts, declarations, outlines]
+      @given = contracts
+      super
+    end
+
+    attr_reader :given
+
+    # The files a run writes without the named contracts, for the
+    # per-method report's attribution (VerifiedMethods.attribute).
+    def files_without(removed)
+      ids = removed.map(&:object_id)
+      Sigfactory::Signatures.of(*@inputs, @given.reject { ids.include?(_1.object_id) }, written: @writes)
+    end
+
+    def observed_facts = @inputs.first
+    def observed_namespace(owner) = namespace_of(owner)
+
+    def model_for(owner) = @inputs.first.model(owner)
+
+    def baseline = Sigfactory::Signatures.of(*@inputs, [], written: @writes)
+
+    def contracted(standing, answers)
+      @standing_rows = standing
+      @contract_of = standing.flat_map { |stood| stood.contract.typed.map { [_1.object_id, stood.contract] } }.to_h
+      @decisions = {}
+      @members = standing.flat_map { _1.contract.typed }
+      @answers = answers || []
+      @rounds = []
+      @result = super
+      @decisions.freeze
+      @result
+    end
+
+    def withheld(stood, member, method, answer, answers = nil)
+      decision = super
+      @decisions[[stood.object_id, member.object_id]] = decision.nil? unless @decisions.frozen?
+      decision
+    end
+
+    # The Ruby verdicts are comparison targets only. The checker receives
+    # the matched bodies, methods and writes independently of those verdicts.
+    def candidates
+      bodies = (@facts.bodies || []).to_h { [[_1.gem, _1.path, _1.key], _1] }
+      known = C.names(members).select { known?(_1) || model_made?(_1, false) }
+      standing_checks = []
+      decisions = []
+      input = @standing_rows.flat_map do |stood|
+        contract = stood.contract
+        premises = contract.premises.filter_map do |p|
+          body = bodies[[p.gem, p.path, p.key]]
+          next if (p.where_loaded && body&.state == "unloaded") || (p.where_written && body&.state == "unwritten")
+          "⟨#{option(body&.state)}, #{option(body&.digest)}, #{p.bodies.to_json}⟩"
+        end
+        premises << "⟨none, none, []⟩" if contract.withdrawn
+        standing_checks << "#guard ([#{premises.join(",")}] : List Candidates.Premise).all Candidates.stands == #{stood.stands?}"
+        contract.typed.map do |member|
+          decisions << @decisions.fetch([stood.object_id, member.object_id], false)
+          candidate(member, premises, contract.premises)
+        end
+      end
+      <<~LEAN
+        def contextData : Candidates.Context := ⟨#{@written.keys.to_json}, #{known.to_json}⟩
+        def candidates : List Candidates.Row := [
+          #{input.join(",\n  ")}]
+        #{standing_checks.join("\n")}
+        #guard candidates.map (Candidates.eligible contextData) == #{decisions.to_json}
+        #guard Candidates.checks contextData candidates graph initial
+        #guard !Candidates.checks contextData candidates graph ("extra" :: initial)
+        #guard initial.isEmpty || !Candidates.checks contextData candidates graph (initial.drop 1)
+        #guard initial.isEmpty || !Candidates.checks contextData candidates { graph with signature := fun _ => "" } initial
+      LEAN
+    end
+
+    # The contract whose typed list holds the member, for the per-method report.
+    def contract_of(member) = @contract_of.fetch(member.object_id)
+
+    def option(value) = value.nil? ? "none" : "some #{value.to_json}"
+
+    def candidate(member, premises, originals)
+      a = answers.find { _1.owner == member.owner && _1.name == member.name }
+      answer = if a
+                 "some ⟨#{a.state.to_json}, #{[a.gem, a.path, a.reads, a.defined_as, a.defined_by].map { option(_1) }.join(", ")}⟩"
+               else
+                 "none"
+               end
+      parameters = if member.answered_by
+                     base = member.owner.delete_suffix("::<<self")
+                     (a&.parameters || []) if model_made?(base, base != member.owner) || (base == member.owner && (configured_application?(base) || route_parameters?(base)))
+                   else
+                     contracted_method(member.owner, member.name)&.parameters
+                   end
+      shape = Sigfactory::Signatures.parameters(parameters) if parameters
+      # Availability includes lookup checks outside the formal model.
+      shape = nil if member.answered_by && a&.ahead&.any? { _1.kind == "class" }
+      shape = nil if displaced_call(member, answers, originals)
+      if member.closed
+        names = [member.name, *member.calls.map { _1.split("#", 2).last }]
+        shape = nil if names.any? { @written.key?("##{_1}") }
+      end
+      fields = [member.method_name.to_json, member.type.to_json, "[#{premises.join(",")}]",
+                member.gem.to_json, member.path.to_json, option(member.reads), option(member.reaches),
+                member.writers.to_json, option(member.generator), option(member.defined_by),
+                member.shape.to_json, option(shape), C.names([member]).to_json, answer]
+      "⟨#{fields.join(", ")}⟩"
+    end
+
+    def obstruction(answer, type, types)
+      @rounds << types.dup if @rounds.last != types
+      super
+    end
+
+    def entry(ahead, method)
+      name = ahead.name
+      return ".other" unless name
+
+      case ahead.kind
+      when "singleton" then ".namedClass #{known?(name)} #{own_singleton_method?(name, method)}"
+      when "class" then ".namedClass #{known?(name)} #{instance_method?(name, method)}"
+      when "module" then ".namedModule #{[name, method].join("#").to_json}"
+      else ".other"
+      end
+    end
+  end
+
+  # Read every generated file, preserving duplicate definitions and the
+  # order of overloads. No matching against the expected type happens here.
+  # where, when given, receives the file and line of each key's first definition.
+  def definitions(files, keys, where = nil, layout: nil)
+    found = {}
+    visit = lambda do |decl, parent, file|
+      next unless decl.respond_to?(:members)
+
+      owner = (decl.name.absolute? ? "" : parent) + decl.name.to_s.delete_prefix("::")
+      if layout
+        case decl
+        when RBS::AST::Declarations::Class
+          decl.members.grep(RBS::AST::Members::Include).each do |inc|
+            next unless inc.name.absolute? && inc.args.empty?
+            (layout[:includes][owner] ||= []) << inc.name.to_s.delete_prefix("::")
+          end
+        when RBS::AST::Declarations::Interface
+          layout[:interfaces] << owner if decl.type_params.empty?
+        end
+      end
+      decl.members.each do |member|
+        unless member.is_a?(RBS::AST::Members::MethodDefinition)
+          visit.call(member, "#{owner}::", file)
+          next
+        end
+        kinds = member.kind == :singleton_instance ? [:instance, :singleton] : [member.kind]
+        kinds.each do |kind|
+          key = "#{owner}#{'::<<self' if kind == :singleton}##{member.name}"
+          next if keys && !keys.include?(key)
+
+          types = member.overloads.map { _1.method_type.to_s }
+          types << "..." if member.overloading?
+          (found[key] ||= []) << types
+          where[key] ||= "#{file}:#{member.location&.start_line}" if where
+        end
+      end
+    end
+    files.each do |file, text|
+      RBS::Parser.parse_signature(text).last.each { visit.call(_1, "", file) }
+    end
+    found
+  end
+
+  def table(hash)
+    "[" + hash.map { |k, v| "(#{k.to_json}, #{v.to_json})" }.join(",\n") + "]"
+  end
+
+  SIMPLE_RULES = { "increment" => "increment", "decrement" => "decrement",
+                   "toggle" => "toggle", "toggle!" => "toggleBang",
+                   "increment!" => "incrementBang", "decrement!" => "decrementBang" }.freeze
+  ASSIGNMENTS = { "assign_attributes" => "assign", "update" => "update", "update!" => "updateBang" }.freeze
+
+  # Supply individual writer types, never the assembled keyword or record arms.
+  def write_types(attributes)
+    types = attributes.to_h do |attribute|
+      type = attribute.writes || "untyped"
+      type = "(#{type})?" if attribute.null && type != "untyped"
+      [attribute.name, RBS::Parser.parse_type(type, require_eof: true).to_s]
+    end
+    types if types.size == attributes.size
+  end
+
+  def assignment_inputs(writer, model)
+    types = write_types(model.attributes + model.virtual_attributes) or return
+
+    associations = model.associations.to_h do |association|
+      target = "::#{association.model}"
+      type = if !association.model
+               "untyped"
+             elsif association.collection
+               "#{target}::ActiveRecord_Associations_CollectionProxy | #{target}::ActiveRecord_Relation | " \
+                 "#{target}::ActiveRecord_AssociationRelation | ::Array[#{target}]"
+             else
+               "#{target}?"
+             end
+      [association.name, type]
+    end
+    return unless associations.size == model.associations.size
+    return unless associations.keys.all? { _1.match?(/\A[A-Za-z_]\w*\z/) }
+
+    public_names = model.generated_methods.select { _1.visibility == "public" }.map(&:name)
+    public_names.concat(model.accessors.map { "#{_1}=" })
+    public_names.concat(writer.observed_namespace(model.name).defined_methods.filter_map do |method|
+      method.name if !method.singleton && method.visibility == "public"
+    end)
+    setters = public_names.filter_map { _1[/\A([A-Za-z_]\w*)=\z/, 1] }
+    # The writers take a request's parameters as Signatures#permitted_parameters
+    # gives them: on unless SIGFACTORY_PERMITTED_PARAMS=0, where a signature
+    # declares the class.
+    permitted = ENV["SIGFACTORY_PERMITTED_PARAMS"] != "0" && writer.known?(Sigfactory::Signatures::PARAMETERS)
+    "⟨#{table(types)}, #{table(associations)}, #{setters.to_json}, #{permitted}⟩"
+  end
+
+  def registry_kind(writer, model, name)
+    return SIMPLE_RULES[name] if SIMPLE_RULES.key?(name)
+    if %w[update_column update_columns].include?(name)
+      major, minor = writer.observed_facts.rails.split(".").map(&:to_i)
+      touch = major > 8 || (major == 8 && minor >= 1)
+      return "updateColumn #{touch}" if name == "update_column"
+
+      # Only stored columns supply write types. Lean resolves aliases
+      # and the Rails touch override before constructing all arms.
+      types = write_types(model.attributes) or return
+      return "updateColumns #{table(types)} #{touch}"
+    end
+    write = ASSIGNMENTS[name] or return
+    inputs = assignment_inputs(writer, model) or return
+    "assignment .#{write} #{inputs}"
+  end
+
+  # Supply raw facts in their original order. The Lean model performs
+  # alias selection, builds the union and chooses the complete overload list.
+  def registry_entries(writer, keys)
+    members = writer.members.group_by(&:method_name)
+    keys.filter_map do |key|
+      owner, name = key.split("#", 2)
+      next unless members.fetch(key).all? { _1.registry == name }
+      model = writer.model_for(owner) or next
+      kind = registry_kind(writer, model, name) or next
+      columns = model.attributes.map(&:name)
+      virtuals = model.virtual_attributes.map(&:name)
+      aliases = model.aliases.to_h
+      next unless (columns + virtuals + aliases.keys).all? { _1.match?(/\A[a-z_][A-Za-z0-9_]*\z/) }
+      next unless owner.match?(/\A[A-Z]\w*(?:::[A-Z]\w*)*\z/)
+
+      facts = "⟨#{owner.to_json}, #{columns.to_json}, #{virtuals.to_json}, #{table(aliases)}⟩"
+      [key, "⟨#{facts}, .#{kind}⟩"]
+    end.to_h
+  end
+
+  def emission(writer, initial, states, mutations)
+    keys = states.first
+    declared = initial.keys.filter_map do |owner, name|
+      base = owner.delete_suffix("::<<self")
+      [owner, name].join("#") if writer.declared.member?(base, base == owner ? :instance : :singleton, name)
+    end
+    parsed = initial.values.uniq.to_h do |type|
+      text = "class Sample\n  def sample: #{type}\nend"
+      [type, definitions({ sample: text }, ["Sample#sample"]).fetch("Sample#sample").fetch(0)]
+    end
+    files = writer.files
+    where = {}
+    layout = { includes: {}, interfaces: [] }
+    all = definitions(files, nil, where, layout: layout)
+    written = all.slice(*keys)
+    registry = writer.members.select(&:registry).map(&:method_name)
+    scope = states.last - declared
+    # Preserve physical definitions for the denominator. Only the existing
+    # contract checks see a logical view of routed instance methods.
+    # Route even when a duplicate direct definition appears: checkOn must
+    # reject the ambiguity instead of silently falling back to direct output.
+    interfaces = keys.select { all.key?(_1.sub("#", "::_Record#")) && (scope.include?(_1) || !written.key?(_1)) }
+    routes = (scope & interfaces).to_h do |key|
+      owner = key.split("#", 2).first
+      raise "Not a model instance method: #{key}" unless writer.model_for(owner)
+      [key, key.sub("#", "::_Record#")]
+    end
+    routes.each { |key, physical| written[key] = all.fetch(physical) }
+    direct = keys - registry - (interfaces - routes.keys)
+    covered = scope & direct
+    raise "Missing direct method" unless (covered - written.keys).empty?
+
+    result_keys = (scope & registry).sort
+    shapes = registry_entries(writer, result_keys)
+    covered |= shapes.keys
+    report = {
+      expanded_rows: writer.members.size, initial: keys.size, withdrawn: (keys - states.last).size,
+      survivors: states.last.size, declared: (states.last & declared).size,
+      contract_methods: ratio(covered, scope), generated_methods: ratio(covered, all.keys),
+      verified: covered.sort, registry: (scope & registry).sort - shapes.keys,
+      record_interface: ((scope & interfaces) - registry - covered).sort,
+      record_routes: routes
+    }
+    report[:registry_results] = result_keys
+    report[:registry_shapes] = shapes.keys
+    inputs = initial.filter_map { |key, type| type if result_keys.include?(key.join("#")) }
+    signatures = parsed.slice(*inputs).values + written.slice(*result_keys).values
+    results = signatures.flatten.uniq.reject { _1 == "..." }.to_h do |signature|
+      [signature, RBS::Parser.parse_method_type(signature, require_eof: true).type.return_type.to_s]
+    end
+    fallback = definitions(writer.baseline, keys - states.last)
+    negative = mutations.map.with_index do |change, index|
+      changed = files.transform_values(&change)
+      raise "Mutation did not apply" if files == changed
+      altered = definitions(changed, keys)
+      output = "{ evidence with written := readDefs #{table(altered)} }"
+      guard = "#guard !Emission.checks graph #{output} initial survivors"
+      # Removing the survivor from both sides must still fail against
+      # the original candidates and dependencies.
+      if index.zero?
+        guard += "\n#guard !Emission.checks graph #{output} initial (survivors.erase \"Fourth#path\")"
+      end
+      guard
+    end
+    route_rows = routes.keys.map do |key|
+      owner, name = key.split("#", 2)
+      "⟨#{owner.to_json}, #{name.to_json}⟩"
+    end
+    owners = routes.keys.map { _1.split("#", 2).first }.uniq
+    source = <<~LEAN
+      def initial : Keys := #{keys.to_json}
+      def survivors : Keys := #{states.last.to_json}
+      def readDefs (xs : List (String × List Emission.Overloads)) (k : String) :=
+        (xs.lookup k).getD []
+      def parsed : List (String × Emission.Overloads) := #{table(parsed)}
+      def evidence : Emission.Evidence where
+        parse t := (parsed.lookup t).getD []
+        declared := #{declared.to_json}
+        written := readDefs #{table(written)}
+        fallback := readDefs #{table(fallback)}
+      def recordLayout : RecordEmission.Layout where
+        includes k := (#{table(layout[:includes].slice(*owners))} : List (String × Keys)).lookup k |>.getD []
+        interfaces := #{layout[:interfaces].select { _1.end_with?("::_Record") }.to_json}
+        raw := readDefs #{table(all.slice(*routes.keys, *routes.values))}
+      def recordRoutes : List RecordEmission.Route := [#{route_rows.join(", ")}]
+      #guard recordRoutes.map RecordEmission.logical == #{routes.keys.to_json}
+      #guard recordRoutes.map RecordEmission.physical == #{routes.values.to_json}
+      #guard RecordEmission.checkOn recordLayout evidence recordRoutes
+      def direct : Keys := #{direct.to_json}
+      #guard Emission.checkOn graph evidence initial survivors direct
+      def registryScope : Keys := #{result_keys.to_json}
+      def resultTypes : List (String × String) := #{table(results)}
+      def resultOf : RegistryResults.ResultOf := fun sig => resultTypes.lookup sig
+      #guard RegistryResults.checkOn graph evidence resultOf registryScope
+      def registryEntries : List RegistryShape.Entry := [#{shapes.values.join(",\n")}]
+      #guard registryEntries.map RegistryShape.key == #{shapes.keys.to_json}
+      #guard RegistryShape.checkAll evidence survivors registryScope registryEntries
+      #{negative.join("\n")}
+    LEAN
+    detail = { initial: keys, survivors: states.last, declared:, all:, where:, direct:, registry:, interfaces:,
+               scope:, covered:, record_routes: routes, registry_shapes: shapes.keys, registry_results: result_keys, base: definitions(writer.baseline, nil) }
+    [source, report, detail]
+  end
+
+  def ratio(verified, population)
+    { verified: verified.size, total: population.size,
+      percent: population.empty? ? nil : (100.0 * verified.size / population.size).round(2) }
+  end
+
+  # detail: true also returns what the per-method report reads, after the
+  # same Lean check, so it never describes a run the check refused.
+  def compare(writer, mutations: [], detail: false)
+    initial = writer.rounds.first || writer.result
+    raise "Partial overload assembly needs its own model" if writer.members.any?(&:partial)
+    keys = writer.members.group_by(&:method_name)
+    raise "Ambiguous key" unless keys.size == writer.members.map { [_1.owner, _1.name] }.uniq.size
+    raise "Changed type" unless initial.slice(*writer.result.keys) == writer.result
+    rows = keys.map do |key, members|
+      owner, name = members.first.owner, members.first.name
+      deps = members.flat_map do |member|
+        member.by.map do |dep|
+          next dep if keys.key?(dep)
+          resolved = writer.members.reverse.find { _1.owner == member.owner && _1.answered_by && "#{_1.answered_by}##{_1.name}" == dep }
+          resolved ? resolved.method_name : dep
+        end
+      end
+      ahead = writer.answers.select { _1.owner == owner && _1.name == name }.flat_map(&:ahead)
+      entries = ahead.map { writer.entry(_1, name) }
+      "(#{key.to_json}, #{deps.to_json}, [#{entries.join(",")}], #{initial.fetch([owner, name], "").to_json})"
+    end
+    states = (writer.rounds + [writer.result]).map { |table| table.keys.map { _1.join("#") } }
+    checks = states.each_cons(2).map do |before, after|
+      "#guard round graph #{before.to_json} == #{after.to_json}"
+    end
+    output, report, seen = emission(writer, initial, states, mutations)
+    source = <<~LEAN
+      open Withdrawal
+      def rows : List (String × Keys × List Ahead × String) := [
+        #{rows.join(",\n  ")}]
+      def graph : Graph where
+        members := rows.map Prod.fst
+        byKey k := (rows.lookup k).map Prod.fst |>.getD []
+        ahead k := (rows.lookup k).map (·.2.1) |>.getD []
+        signature k := (rows.lookup k).map (·.2.2) |>.getD ""
+      #{checks.join("\n")}
+      #guard accepts graph #{states.first.to_json} #{states.last.to_json}
+      #{output}
+      #{writer.candidates}
+    LEAN
+    Dir.mktmpdir do |dir|
+      file = File.join(dir, "Check.lean")
+      names = %w[Withdrawal Emission Candidates RegistryResults RegistryShape RegistryToggle
+                 RegistryColumn RegistryAssignments RegistryColumnValues RegistryArguments RecordEmission]
+      models = names.map { File.read(File.join(__dir__, "#{_1}.lean")) }
+      File.write(file, models.join("\n").gsub(/^import (#{names.join("|")})$/, "") + "\n" + source)
+      log, status = Open3.capture2e("lean", file)
+      raise log.lines.first(30).join unless status.success?
+    end
+    detail ? [report, seen] : report
+  end
+end

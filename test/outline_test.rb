@@ -244,6 +244,63 @@ class OutlineTest < Minitest::Test
                  Sigfactory::Outline.aliases(text)
   end
 
+  def test_the_delegate_lines_of_a_concerns_included_block
+    text = <<~RUBY
+      module Shop
+        module Boxed
+          extend ActiveSupport::Concern
+
+          included do
+            delegate :label, to: :box, allow_nil: true
+            delegate :name, to: :box
+            def name = "boxed"
+          end
+        end
+
+        module Plain
+          included do
+            delegate :size, to: :box
+          end
+        end
+
+        module Given
+          extend ActiveSupport::Concern
+
+          included do |base|
+            delegate :code, to: :box
+          end
+        end
+      end
+    RUBY
+    assert_equal [["Shop::Boxed", "label", "label", "box", true]], Sigfactory::Outline.included_delegations(text)
+  end
+
+  def test_the_names_a_text_may_define_on_the_class_a_block_runs_on
+    text = <<~RUBY
+      module Shop
+        module Overrides
+          extend ActiveSupport::Concern
+          included do
+            def percent = "x"
+            attr_accessor :label
+            alias_method :rate, :percent
+          end
+          def own = 1
+        end
+      end
+      Box.class_eval "def size = 2"
+      [1].each { def anywhere = 1 }
+    RUBY
+    assert_equal [%w[anywhere size], { "Shop::Overrides" => %w[label label= percent rate] }, false], Sigfactory::Outline.block_names(text)
+    assert_equal [[], { "M" => ["name"] }, false], Sigfactory::Outline.block_names("module M\n  included { define_method(:name) { 1 } }\nend\n")
+    assert Sigfactory::Outline.block_names("module M\n  included { define_method(field) { 1 } }\nend\n").last
+    assert Sigfactory::Outline.block_names("Box.class_eval \"def \#{field} = 1\"\n").last
+    assert Sigfactory::Outline.block_names("def broken(\n").last
+    assert_equal [[], {}, false], Sigfactory::Outline.block_names("class Box\n  def own = 1\nend\n")
+    made = "M = Module.new do\n  extend ActiveSupport::Concern\n  included { def percent = 1 }\nend\n"
+    assert_equal [["percent"], {}, false], Sigfactory::Outline.block_names(made), "a module with no name of its own may be any class's"
+  end
+
   def test_the_delegate_lines_a_text_leaves_in_place
     text = <<~RUBY
       class Shop

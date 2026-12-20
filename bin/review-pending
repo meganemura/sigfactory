@@ -9,14 +9,17 @@
 # first line. The issue stays open until the review is done, and no release
 # may ship while one is open.
 #
-#   bin/review-pending                 every open review, with the age of its merge
+#   bin/review-pending                 every open review, with the age of its merge,
+#                                      and per queue how many are open and the
+#                                      oldest, so a stalled queue shows
 #   bin/review-pending --check         the same, and exit 1 when any remain
 #   bin/review-pending --json [--all]  the same as JSON, with each pull request's
 #                                      merge commit, for a page that marks a
 #                                      commit preliminary when a pending merge
 #                                      is at or before it (--all is kept for
 #                                      callers that pass it; an open review
-#                                      always counts)
+#                                      always counts), and the same per queue
+#                                      under "queues"
 #
 # It asks GitHub through the gh command (GH_TOKEN in a workflow), for the
 # repository GITHUB_REPOSITORY names or meganemura/sigfactory. It is a tool
@@ -66,10 +69,11 @@ module ReviewPending
   # review still open and their issues. An issue that refers to no pull
   # request still blocks, under its own number, so a hand-made one is not
   # lost.
-  def pending(repo)
+  # found: the open issues of each label, when the caller already asked.
+  def pending(repo, found = issues(repo))
     rows = {}
     LABELS.each do |label|
-      open_issues(repo, label).each do |issue|
+      found.fetch(label).each do |issue|
         number = issue["body"].to_s[REFERS, 1]&.to_i
         sha = issue["body"].to_s[COMMIT, 1]
         row = rows[number || sha || "issue #{issue["number"]}"] ||= begin
@@ -91,6 +95,18 @@ module ReviewPending
     rows.values.sort_by { _1["merged_at"].to_s }
   end
 
+  def issues(repo) = LABELS.to_h { [_1, open_issues(repo, _1)] }
+
+  # Per queue: how many reviews are open, and the oldest by the time its
+  # issue opened, which is when the review became due. A patrol reads a
+  # growing age as a queue nobody works.
+  def queues(found)
+    found.to_h do |label, rows|
+      oldest = rows.min_by { _1["created_at"].to_s }
+      [label, { "open" => rows.size, "oldest" => oldest && oldest["number"], "oldest_opened_at" => oldest && oldest["created_at"] }]
+    end
+  end
+
   def age(merged_at, now)
     minutes = ((now - Time.parse(merged_at)) / 60).floor
     minutes < 120 ? "#{minutes}m" : "#{minutes / 60}h#{format("%02d", minutes % 60)}m"
@@ -106,12 +122,18 @@ if $PROGRAM_NAME == __FILE__
     o.on("--all", "kept for callers that pass it; every open review counts") {}
   end.parse!
   repo = ENV.fetch("GITHUB_REPOSITORY", "meganemura/sigfactory")
-  rows = ReviewPending.pending(repo)
+  found = ReviewPending.issues(repo)
+  rows = ReviewPending.pending(repo, found)
+  queues = ReviewPending.queues(found)
   now = Time.now
   if options[:json]
-    puts JSON.pretty_generate("repository" => repo, "since_release" => ReviewPending.last_release(repo), "checked_at" => now.utc.iso8601, "pending" => rows)
+    puts JSON.pretty_generate("repository" => repo, "since_release" => ReviewPending.last_release(repo), "checked_at" => now.utc.iso8601, "pending" => rows, "queues" => queues)
   else
     puts "#{rows.size} merged pull request#{"s" unless rows.size == 1} still wait for review"
+    queues.each do |label, q|
+      oldest = q["oldest"] ? ", oldest ##{q["oldest"]} opened #{ReviewPending.age(q["oldest_opened_at"], now)} ago" : ""
+      puts "  #{label}: #{q["open"]} open#{oldest}"
+    end
     rows.each do |row|
       issues = row["issues"].map { "##{_1}" }.join(", ")
       puts "  ##{row["number"]} #{row["title"]} [#{row["labels"].join(", ")}: #{issues}] merged #{ReviewPending.age(row["merged_at"], now)} ago"

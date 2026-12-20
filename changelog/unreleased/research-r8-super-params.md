@@ -1,0 +1,1 @@
+- An instance variable that `initialize` writes keeps nil in its type where a default value of that `initialize`, or of a subclass's that reaches it through `super`, reads the variable before the write.

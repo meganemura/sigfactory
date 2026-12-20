@@ -90,6 +90,9 @@ module Steep
       class Record
       end
 
+      class Nil
+      end
+
       class Union
         def types: () -> Array[untyped]
       end

@@ -370,6 +370,28 @@ end
     end
     child = "class C; attr_reader :label; def initialize; @label = 1; end; end; class D < C; def initialize; end; end"
     refute Sigfactory::Assigned.variables({ "c.rb" => child }, []).fetch(0).settled?
+    # A def reads the variable on a subclass object as a generated reader does.
+    ["def initialize; end", "def initialize(f); super() if f; end"].each do |init|
+      src = "class C; def initialize; @label = 1; end; def label = @label; end; class D < C; #{init}; end"
+      refute Sigfactory::Assigned.variables({ "c.rb" => src }, []).fetch(0).settled?, init
+    end
+    # A subclass's initialize that reaches the write through super on every
+    # path first settles it; one that can read, hand on self, return, or
+    # skip super before it does not.
+    through = "class C; def initialize; @label = 1; end; def label = @label; end; class D < C; def initialize; %s; end; end"
+    ["super", "@other = 2; super", "super(); @other = 2"].each do |body|
+      assert Sigfactory::Assigned.variables({ "c.rb" => format(through, body) }, []).find { _1.name == "@label" }.settled?, body
+    end
+    ["label; super", "$seen = self; super", "return if $f; super", "super if $f", "[1].each { super }"].each do |body|
+      refute Sigfactory::Assigned.variables({ "c.rb" => format(through, body) }, []).find { _1.name == "@label" }.settled?, body
+    end
+    # A default value runs before the body, so a read there comes first.
+    ["class C; def initialize(v = leak(@label)); @label = 1; end; def label = @label; def leak(v) = v; end",
+     "class C; def initialize; @label = 1; end; def label = @label; def leak(v) = v; end; class D < C; def initialize(v = leak(@label)); super(); end; end"].each do |src|
+      refute Sigfactory::Assigned.variables({ "c.rb" => src }, []).find { _1.name == "@label" }.settled?, src
+    end
+    inherited = "class C; def initialize; @label = 1; end; def label = @label; end; class D < C; end"
+    assert Sigfactory::Assigned.variables({ "c.rb" => inherited }, []).fetch(0).settled?
     ["class Child < C; attr_reader :label; end", "module M; attr_reader :label; end"].each do |extra|
       src = "class C; def put; @label = 1; end; end; #{extra}"
       refute Sigfactory::Assigned.variables({ "c.rb" => src }, []).fetch(0).settled?

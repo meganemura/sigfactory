@@ -216,7 +216,9 @@ module Sigfactory
     # main_app, as an engine's controller does.
     # generated_methods are what Rails gives a class that is not a model and
     # no library signature can know, and mailer_actions are a mailer's
-    # actions, which the class answers too.
+    # actions, which the class answers too. delivered_later is, for a
+    # mailer, "exact" where deliver_later gives its action the arguments
+    # of the class call as Active Job gives them back, else why not.
     class Namespace < Data
       attr_reader name(): String
 
@@ -248,15 +250,36 @@ module Sigfactory
 
       attr_reader gem_methods(): Array[String]
 
-      def self.new: (String name, String kind, String? superclass, Array[String] includes, Array[String] extends, String? self_type, Array[String] constants, Array[Method] defined_methods, Record? record, String? url_helpers, Array[Method] generated_methods, Array[Method] mailer_actions, Array[String] mailer_prefixes, Array[String] prepends, Array[String] gem_methods) -> instance
-                  | (name: String, kind: String, superclass: String?, includes: Array[String], extends: Array[String], self_type: String?, constants: Array[String], defined_methods: Array[Method], record: Record?, url_helpers: String?, generated_methods: Array[Method], mailer_actions: Array[Method], mailer_prefixes: Array[String], prepends: Array[String], gem_methods: Array[String]) -> instance
+      attr_reader delivered_later(): String?
 
-      def self.members: () -> [ :name, :kind, :superclass, :includes, :extends, :self_type, :constants, :defined_methods, :record, :url_helpers, :generated_methods, :mailer_actions, :mailer_prefixes, :prepends, :gem_methods ]
+      def self.new: (String name, String kind, String? superclass, Array[String] includes, Array[String] extends, String? self_type, Array[String] constants, Array[Method] defined_methods, Record? record, String? url_helpers, Array[Method] generated_methods, Array[Method] mailer_actions, Array[String] mailer_prefixes, Array[String] prepends, Array[String] gem_methods, String? delivered_later) -> instance
+                  | (name: String, kind: String, superclass: String?, includes: Array[String], extends: Array[String], self_type: String?, constants: Array[String], defined_methods: Array[Method], record: Record?, url_helpers: String?, generated_methods: Array[Method], mailer_actions: Array[Method], mailer_prefixes: Array[String], prepends: Array[String], gem_methods: Array[String], delivered_later: String?) -> instance
 
-      def members: () -> [ :name, :kind, :superclass, :includes, :extends, :self_type, :constants, :defined_methods, :record, :url_helpers, :generated_methods, :mailer_actions, :mailer_prefixes, :prepends, :gem_methods ]
+      def self.members: () -> [ :name, :kind, :superclass, :includes, :extends, :self_type, :constants, :defined_methods, :record, :url_helpers, :generated_methods, :mailer_actions, :mailer_prefixes, :prepends, :gem_methods, :delivered_later ]
+
+      def members: () -> [ :name, :kind, :superclass, :includes, :extends, :self_type, :constants, :defined_methods, :record, :url_helpers, :generated_methods, :mailer_actions, :mailer_prefixes, :prepends, :gem_methods, :delivered_later ]
     end
 
     class Namespace
+      # @rbs name: String
+      # @rbs kind: String
+      # @rbs superclass: String?
+      # @rbs includes: Array[String]
+      # @rbs extends: Array[String]
+      # @rbs self_type: String?
+      # @rbs constants: Array[String]
+      # @rbs defined_methods: Array[Method]
+      # @rbs record: Record?
+      # @rbs url_helpers: String?
+      # @rbs generated_methods: Array[Method]
+      # @rbs mailer_actions: Array[Method]
+      # @rbs mailer_prefixes: Array[String]
+      # @rbs prepends: Array[String]
+      # @rbs gem_methods: Array[String]
+      # @rbs delivered_later: String?
+      # : (name: String, kind: String, superclass: String?, includes: Array[String], extends: Array[String], self_type: String?, constants: Array[String], defined_methods: Array[Method], record: Record?, url_helpers: String?, generated_methods: Array[Method], mailer_actions: Array[Method], mailer_prefixes: Array[String], prepends: Array[String], gem_methods: Array[String], ?delivered_later: String?) -> void
+      def initialize: (name: String, kind: String, superclass: String?, includes: Array[String], extends: Array[String], self_type: String?, constants: Array[String], defined_methods: Array[Method], record: Record?, url_helpers: String?, generated_methods: Array[Method], mailer_actions: Array[Method], mailer_prefixes: Array[String], prepends: Array[String], gem_methods: Array[String], ?delivered_later: String?) -> void
+
       # Whether the gem, not a file of the app, defines the method.
       # @rbs method: Method
       # : (Method) -> bool
@@ -960,19 +983,31 @@ module Sigfactory
     end
 
     # What runs on a model's record before its row is written: the
-    # callbacks the booted class holds, and where the app's code defines
-    # each instance method, so a call on self in that code finds its def.
+    # callbacks the booted class holds, where the app's code defines
+    # each instance method, so a call on self in that code finds its def,
+    # and the owners of each method a dup of the record runs (dup and
+    # initialize_dup), by name, in the order super reaches them.
     class Unsaved < Data
       attr_reader callbacks(): Array[Callback]
 
       attr_reader defined(): Hash[String, Place]
 
-      def self.new: (Array[Callback] callbacks, Hash[String, Place] defined) -> instance
-                  | (callbacks: Array[Callback], defined: Hash[String, Place]) -> instance
+      attr_reader copiers(): Hash[String, Array[String]]
 
-      def self.members: () -> [ :callbacks, :defined ]
+      def self.new: (Array[Callback] callbacks, Hash[String, Place] defined, Hash[String, Array[String]] copiers) -> instance
+                  | (callbacks: Array[Callback], defined: Hash[String, Place], copiers: Hash[String, Array[String]]) -> instance
 
-      def members: () -> [ :callbacks, :defined ]
+      def self.members: () -> [ :callbacks, :defined, :copiers ]
+
+      def members: () -> [ :callbacks, :defined, :copiers ]
+    end
+
+    class Unsaved
+      # @rbs callbacks: Array[Callback]
+      # @rbs defined: Hash[String, Place]
+      # @rbs copiers: Hash[String, Array[String]]
+      # : (callbacks: Array[Callback], defined: Hash[String, Place], ?copiers: Hash[String, Array[String]]) -> void
+      def initialize: (callbacks: Array[Callback], defined: Hash[String, Place], ?copiers: Hash[String, Array[String]]) -> void
     end
 
     # A before_action of a controller, as the chain holds it: the method
@@ -1183,15 +1218,24 @@ module Sigfactory
 
       attr_reader untyped(): Array[Untyped]
 
-      def self.new: (String name, String superclass, String table, String | Array[String] | nil primary_key, String path, Array[Attribute] attributes, Array[Attribute] virtual_attributes, Hash[String, String] aliases, Array[Association] associations, Array[Enum] enums, Array[String] scopes, Array[ScopeExtension] scope_extensions, Array[Method] relation_methods, Array[Method] proxy_methods, Hash[String, MethodOwner] class_method_owners, Array[Method] generated_methods, Array[String] accessors, Unsaved unsaved, Array[Untyped] untyped) -> instance
-                  | (name: String, superclass: String, table: String, primary_key: String | Array[String] | nil, path: String, attributes: Array[Attribute], virtual_attributes: Array[Attribute], aliases: Hash[String, String], associations: Array[Association], enums: Array[Enum], scopes: Array[String], scope_extensions: Array[ScopeExtension], relation_methods: Array[Method], proxy_methods: Array[Method], class_method_owners: Hash[String, MethodOwner], generated_methods: Array[Method], accessors: Array[String], unsaved: Unsaved, untyped: Array[Untyped]) -> instance
+      attr_reader supers(): Hash[String, String]
 
-      def self.members: () -> [ :name, :superclass, :table, :primary_key, :path, :attributes, :virtual_attributes, :aliases, :associations, :enums, :scopes, :scope_extensions, :relation_methods, :proxy_methods, :class_method_owners, :generated_methods, :accessors, :unsaved, :untyped ]
+      def self.new: (String name, String superclass, String table, String | Array[String] | nil primary_key, String path, Array[Attribute] attributes, Array[Attribute] virtual_attributes, Hash[String, String] aliases, Array[Association] associations, Array[Enum] enums, Array[String] scopes, Array[ScopeExtension] scope_extensions, Array[Method] relation_methods, Array[Method] proxy_methods, Hash[String, MethodOwner] class_method_owners, Array[Method] generated_methods, Array[String] accessors, Unsaved unsaved, Array[Untyped] untyped, Hash[String, String] supers) -> instance
+                  | (name: String, superclass: String, table: String, primary_key: String | Array[String] | nil, path: String, attributes: Array[Attribute], virtual_attributes: Array[Attribute], aliases: Hash[String, String], associations: Array[Association], enums: Array[Enum], scopes: Array[String], scope_extensions: Array[ScopeExtension], relation_methods: Array[Method], proxy_methods: Array[Method], class_method_owners: Hash[String, MethodOwner], generated_methods: Array[Method], accessors: Array[String], unsaved: Unsaved, untyped: Array[Untyped], supers: Hash[String, String]) -> instance
 
-      def members: () -> [ :name, :superclass, :table, :primary_key, :path, :attributes, :virtual_attributes, :aliases, :associations, :enums, :scopes, :scope_extensions, :relation_methods, :proxy_methods, :class_method_owners, :generated_methods, :accessors, :unsaved, :untyped ]
+      def self.members: () -> [ :name, :superclass, :table, :primary_key, :path, :attributes, :virtual_attributes, :aliases, :associations, :enums, :scopes, :scope_extensions, :relation_methods, :proxy_methods, :class_method_owners, :generated_methods, :accessors, :unsaved, :untyped, :supers ]
+
+      def members: () -> [ :name, :superclass, :table, :primary_key, :path, :attributes, :virtual_attributes, :aliases, :associations, :enums, :scopes, :scope_extensions, :relation_methods, :proxy_methods, :class_method_owners, :generated_methods, :accessors, :unsaved, :untyped, :supers ]
     end
 
     class Model
+      # supers: the app's defs on the model whose super is a method Rails
+      # generates for a column ("attribute") or an association
+      # ("association"), by name, as the booted class's lookup says. A
+      # model built without it, as a test's is, holds none.
+      # : (name: String, superclass: String, table: String, primary_key: String | Array[String] | nil, path: String, attributes: Array[Attribute], virtual_attributes: Array[Attribute], aliases: Hash[String, String], associations: Array[Association], enums: Array[Enum], scopes: Array[String], scope_extensions: Array[ScopeExtension], relation_methods: Array[Method], proxy_methods: Array[Method], class_method_owners: Hash[String, MethodOwner], generated_methods: Array[Method], accessors: Array[String], unsaved: Unsaved, untyped: Array[Untyped], ?supers: Hash[String, String]) -> void
+      def initialize: (name: String, superclass: String, table: String, primary_key: String | Array[String] | nil, path: String, attributes: Array[Attribute], virtual_attributes: Array[Attribute], aliases: Hash[String, String], associations: Array[Association], enums: Array[Enum], scopes: Array[String], scope_extensions: Array[ScopeExtension], relation_methods: Array[Method], proxy_methods: Array[Method], class_method_owners: Hash[String, MethodOwner], generated_methods: Array[Method], accessors: Array[String], unsaved: Unsaved, untyped: Array[Untyped], ?supers: Hash[String, String]) -> void
+
       # : () -> Attribute?
       def key_attribute: () -> Attribute?
     end

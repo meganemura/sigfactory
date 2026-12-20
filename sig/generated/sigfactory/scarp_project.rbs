@@ -152,6 +152,41 @@ module Sigfactory
     # : (Array[String], Array[String]) -> Array[Results::Result]
     def block_results: (Array[String], Array[String]) -> Array[Results::Result]
 
+    # A def that makes a call with a splatted value scarp does not know in
+    # full keeps no result type. scarp marks a result chosen by an untyped
+    # argument where the splatted value itself is untyped, and where a
+    # keyword splat's record or union holds untyped, but not where a
+    # positional splat's tuple (`*[untyped]`) does, and its member then
+    # fits whichever overload scarp took. The document does not say which
+    # overloads the call reached could disagree, so every typed call
+    # counts, and a splat counts as known only where Project.known_splat?
+    # would say so of its printed type: no untyped anywhere in it.
+    # @rbs file: Hash[String, untyped]
+    # @rbs rows: Array[Results::Result]
+    # @rbs root: untyped
+    # @rbs parents: Hash[untyped, untyped]
+    # : (Hash[String, untyped], Array[Results::Result], untyped, Hash[untyped, untyped]) -> Array[Results::Result]
+    def without_loose_splats: (Hash[String, untyped], Array[Results::Result], untyped, Hash[untyped, untyped]) -> Array[Results::Result]
+
+    # Whether a splat's type as scarp prints it holds no untyped and is an
+    # Array, a Hash, a record, a tuple, nil, or a union of them.
+    # @rbs type: String?
+    # : (String?) -> bool
+    def self.known_splat_text?: (String?) -> bool
+
+    # The arms of a union as scarp prints it, split only outside brackets,
+    # braces, and parentheses, so `::Hash[::Symbol, (::A | ::B)]` is one
+    # arm. A union wrapped in parentheses whole is read inside them.
+    # @rbs type: String
+    # : (String) -> Array[String]
+    def self.top_arms: (String) -> Array[String]
+
+    # @rbs node: untyped
+    # @rbs line: Integer
+    # @rbs column: Integer
+    # : (untyped, Integer, Integer) -> bool
+    def holds_place?: (untyped, Integer, Integer) -> bool
+
     # An independent terminal literal survives an earlier overload choice.
     # @rbs file: Hash[String, untyped]
     # @rbs rows: Array[Results::Result]

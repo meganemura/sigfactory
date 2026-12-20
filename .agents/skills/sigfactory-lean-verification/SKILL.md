@@ -119,6 +119,7 @@ The machine of a gem user has no Lean. A proof helps that user only when it hold
 - **Some String functions stop `decide`.** With `String.toLower`, `toUpper`, or `splitOn` in the computed side, a refused certificate prints that evaluation got stuck instead of "is false", and the test that holds a refusal fails. Map `Char.toLower` over `toList` and write the recursion over the list.
 - **`given`, `show`, `scoped`, `instance`, and `prefix` are keywords** in the Lean the repository pins: name a variable or a def otherwise.
 - **Take the last arrow of a method type** when reading its return in Ruby (`type[/.*-> (.+)\z/, 1]`): a block type has an arrow of its own before it.
+- **A hypothesis the proof cannot drop is a hole in the shipped type.** When a theorem needs one about the app's objects (as `to_i` gives an Integer for every status), prove that it cannot be dropped, run the counterexample in a booted copy, and narrow the type with an overload whose shapes discharge it (`firstOverload` in ControllerResults.lean). Keep the counterexample as a case in `test/probes/`. Do not wait for a decision to ship it as an assumption.
 - **Change `gives` in a test without a mock library.** The bundle has no `minitest/mock`. Define the singleton method on the contract in the test and remove it in an `ensure`, so the inherited one answers again.
 
 ## Tie a contract to the code by premises
@@ -169,3 +170,89 @@ Run the pipeline first. A changed body of a contract with `OBSERVED_BY` does not
 - Share the Lean theorem and generated certificate, the recorded Ruby behavior, and the checker results as distinct evidence. Include a passing control and a runnable failure or unsupported case.
 - For an edit, include the actual before-and-after Ruby and RBS. Identify which recovered type premises the receiving validator must check and which runtime observations its preservation claim needs.
 - Report coverage before and after, along with checks that still need evidence. Share the targets' results with the pinned commit. Keep reports on other applications local.
+
+## Check the generator across stages
+
+Run `bundle exec ruby verification/lean/selection_test.rb` after changing
+candidate selection, withdrawal or emission. See the [scope](../../../docs/verified-rbs-generation.md#current-scope).
+A registry overload or a method moved to a model interface may differ
+from the selected type. Account for that path separately before claiming
+direct emission coverage.
+
+When changing the coverage report, run the summary as the scheduled jobs
+do, with `bash verification/metrics/coverage.sh /tmp/shop-summary.json`.
+Check the status in that file. The script deliberately returns successfully
+on a failed measurement so that other KPIs can still publish.
+
+## Read the Registry result check
+
+In the verified RBS report, `registry_results` overlaps `registry`. Only the subset
+listed in `registry_shapes` also enters `verified`. Never add
+the two counts. To test return preservation, mutate a later overload while
+leaving the first intact. Dropping one of several overloads with the same
+result tests completeness, which the result projection cannot establish.
+For a multi-arm rule, also remove the middle record arm while keeping the
+first and last returns intact. Expect RegistryShape.checkAll to fail and
+RegistryResults.checkOn to pass. Compare generated keys before and after
+on the same fixture and keep interface-only keys out of the direct check.
+
+For record interfaces use the freshly measured Writer output. Its call
+inventory may differ from the committed fixture. Change the class include
+without touching any method, confirm the definition inventories still
+match and expect RecordEmission.checkOn to reject the wrong owner.
+
+For update_columns distinguish a real touch column from the Rails touch
+option. Test an override before another column so moving the field to the
+end is observable. Narrow the keyword arm alone on a record interface:
+the route and result should pass while the ordered shape fails.
+
+For lookup replay, compare remove_method and undef_method on an
+inherited method. Public method enumeration alone misses the blocking
+slot. Replace a body on the same owner to test definition identity.
+
+Materialize a synthetic receiver's singleton class before recording a
+bound Method for reuse. Test rejection and exceptions after an override
+and require an empty cache in both cases.
+
+When replaying static lookup, compare the entire ancestor prefix as
+well as the winning owner. Include both a single multi-argument include
+and separate calls. Keep executable fixtures fixed inside the test.
+
+For shared includes, exercise crossing duplicates and a duplicate in
+the superclass. Check the winner when one branch overrides the shared
+method. Deduplicating an expanded array can silently change that winner.
+
+For mixed include/prepend, test both declaration orders. Compare the
+full prefix including duplicate owners and a synthetic super trace.
+A matching first owner alone cannot establish the continuation.
+
+For super invalidation, hold the first Method fixed. Replace a later
+body on its existing owner, block a continuation and edit a body past
+the terminal one. Only the last edit should preserve that cached path.
+
+For super argument replay, compare ordered values as well as arity.
+Use distinct tokens and include a repeated argument, a permutation,
+bare super and super(). Keep the terminal array in parameter order.
+
+For default forwarding, give parent and child different defaults and
+reverse their keyword declaration order. Include omitted and explicit
+nil values. Separate positional arity, missing and unknown keyword errors.
+
+For dependent initializer defaults, capture parent locals on the call
+event. Compare an untouched fixture with a separately instrumented
+default log. Keep name IDs distinct from local indices and explicit
+nil distinct from omission.
+
+For constructor contracts, check each default source against its destination.
+Use args.length in Ruby witnesses. Array#one? drops nil and false from its count.
+
+Count generated signature matches, supported source shapes and checked
+certificates separately. Keep renderer controls outside app totals.
+
+For initializer copies, check the last writer against the entire ordered
+body. Match positional arguments by index and keywords by name. Count
+exit guarantees separately from lifetime invariants.
+
+For post-initialization proofs, reuse the initializer's field indices.
+Separate the proven frame property from the assumption that the effect
+inventory covers all runtime writes on the selected receiver.

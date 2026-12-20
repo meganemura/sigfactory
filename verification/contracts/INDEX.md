@@ -652,6 +652,20 @@ FactoryBot's definition files: the self of the blocks of define, factory, trait,
 - Takes for true: no code of the app defines a method on FactoryBot::DefinitionProxy, FactoryBot::Syntax::Default::DSL, or FactoryBot::Evaluator; a name the booted app defines on the proxy is left out, and the gem withholds a type where the app holds another def
 - Lean model: [Definitions.lean](gems/factory_bot/definitions/Definitions.lean)
 
+### delivered_arguments
+
+deliver_later hands a mailer's action the arguments of the class call, with nil, true, false, Integer, Float, Symbol, String, and records of a model's class given back as that class.
+
+- Folder: [gems/actionmailer/delivered_arguments](gems/actionmailer/delivered_arguments/)
+- Reads the signatures after: `mailer_actions`
+- Stands on actionmailer: 3 lines of 2 files
+- Stands on activejob: 8 lines of 2 files
+- Stands on globalid: 3 lines of 1 file
+- Conformance: runs on the gems that the conformances share
+- Takes for true: A model's find, where the app does not define it, gives a record of the model's class
+- Takes for true: The record's primary key has the shape it had when deliver_later was called
+- Lean model: [DeliveredArguments.lean](gems/actionmailer/delivered_arguments/DeliveredArguments.lean)
+
 ### strategies
 
 FactoryBot's build, create, and build_stubbed with the name of a factory: a record of the factory's build class, saved by create where the factory keeps FactoryBot's own constructor, to_create, and no callback after the save, for the call with traits only where no trait changes them.
@@ -698,7 +712,7 @@ A before action runs on the controller. A page cache wrapper can pass its own co
 
 ### controller_results
 
-A controller's redirect_to and redirect_back_or_to give the Integer status they set, and head gives true.
+A controller's redirect_to and redirect_back_or_to give the Integer status they set when the location is a String, a Proc, or an Array and the status an Integer, a Symbol, or none; any other call is untyped. head gives true.
 
 - Folder: [gems/actionpack/controller_results](gems/actionpack/controller_results/)
 - Reads the signatures after: `controller_responses`
@@ -715,10 +729,11 @@ A controller's render gives the String body it set when it passes only template 
 - Folder: [gems/actionpack/controller_renders](gems/actionpack/controller_renders/)
 - Reads the signatures after: `controller_results`
 - Stands on actionpack: 8 lines of 5 files
-- Stands on actionview: 6 lines of 6 files
+- Stands on actionview: 15 lines of 9 files
 - Conformance: runs on the gems that the conformances share
 - Takes for true: no gem mixes a module into a controller after the app booted that defines render; what the app's own code may mix in or define later, the gem asks the checked code on each run (closed: true)
 - Takes for true: no helper a template calls replaces the view's buffer without putting it back, and no controller adds a view path after the app booted
+- Takes for true: no layout method or Proc of a controller gives a template object of its own in place of a name
 - Lean model: [ControllerRenders.lean](gems/actionpack/controller_renders/ControllerRenders.lean)
 
 ### rate_limit

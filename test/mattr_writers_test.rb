@@ -57,6 +57,20 @@ class MattrWritersTest < Minitest::Test
     assert_empty found
   end
 
+  def test_a_computed_definer_on_the_owner_lists_no_writer
+    found = decide(<<~RUBY)
+      module Conf
+        mattr_accessor :size
+        singleton_class.define_method(%w[size =].join) { |value| :odd }
+      end
+
+      module Other
+        mattr_accessor :depth
+      end
+    RUBY
+    assert_equal [["::Other", "depth=", false], ["::Other", "depth=", true]], found
+  end
+
   def test_a_thread_macro_lists_no_writer
     found = decide(<<~RUBY)
       class Box

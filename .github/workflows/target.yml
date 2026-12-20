@@ -159,9 +159,10 @@ jobs:
       - name: Make the scarp binary executable
         if: (matrix.mode == 'shipped-on' || matrix.mode == 'templates-on') && inputs.results == 'kept'
         run: chmod +x "$RUNNER_TEMP/scarp-bin/scarp"
-      # Only the pipeline checks Lean models.
+      # Also check the base Writer on the prepared gem copy.
       - name: Install Lean
-        if: matrix.part == 'run'
+        if: matrix.part == 'run' || (matrix.mode == 'shipped-off' && inputs.results == 'kept')
+        continue-on-error: ${{ matrix.part == 'gem' }}
         run: |
           curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh |
             sh -s -- -y --default-toolchain "$(cat verification/lean/lean-toolchain)"
@@ -201,6 +202,10 @@ jobs:
             > "$RUNNER_TEMP/ledger.jsonl" || rm -f "$RUNNER_TEMP/ledger.jsonl"
       # A failed run is a document too: it says so and keeps the end of its
       # log, so a missing number is never read as zero.
+      # Record the common fixture once per scheduled matrix, on CodeTriage.
+      - name: Measure shop verification coverage
+        if: matrix.part == 'run' && inputs.target == 'codetriage' && inputs.results == 'kept' && matrix.mode == 'shipped-off'
+        run: bash verification/metrics/coverage.sh "$RUNNER_TEMP/shop_rbs.json"
       - name: Run the target
         env:
           MODE: ${{ matrix.mode }}
@@ -272,6 +277,7 @@ jobs:
           if [[ $MODE == shipped-off && $PART == run ]]; then
             carry=$RUNNER_TEMP/pipeline-part
             mkdir -p "$carry"
+            if [[ -f $RUNNER_TEMP/shop_rbs.json ]]; then cp "$RUNNER_TEMP/shop_rbs.json" "$carry/"; fi
             echo "$status" > "$carry/status"
             echo "$started" > "$carry/started"
             keep_tail "$RUNNER_TEMP/out.log" "$carry/out.log"
@@ -327,6 +333,9 @@ jobs:
                   echo "Enable rescue exits before resuming callers."
                   exit 1
                 fi
+                if [[ $RESULTS == kept ]]; then
+                  bash verification/metrics/coverage.sh "$RUNNER_TEMP/verified_rbs.json" "$app"
+                fi
                 timed own_results ruby verification/targets/own_results.rb "$app" "$RUNNER_TEMP/own" >> "$RUNNER_TEMP/own.log" 2>&1 || gemstatus=$?
                 # The methods the gem types, split by whether they stand on a
                 # hypothesis of a shipped contract. It counts the gem's own
@@ -380,6 +389,8 @@ jobs:
                 if [[ $fullstatus == 0 ]]; then
                   split=(); if [[ -f $RUNNER_TEMP/own/gamma/split.json ]]; then split=(--gamma "$RUNNER_TEMP/own/gamma/split.json"); fi
                   if [[ -f $app/.sigfactory/ledger.tsv ]]; then split+=(--ledger "$app/.sigfactory/ledger.tsv"); fi
+                  # A writer a switch types in the signatures alone has no row in results.json.
+                  if [[ -d $app/sig/sigfactory ]]; then split+=(--signatures "$app/sig/sigfactory"); fi
                   timed slots ruby verification/targets/slots.rb "$app/.sigfactory/results.json" "$RUNNER_TEMP/own/slots" ${split[@]+"${split[@]}"} >> "$RUNNER_TEMP/own.log" 2>&1 ||
                     echo "slots.rb failed; see own.log"
                 fi
@@ -434,6 +445,7 @@ jobs:
           # Copies, since the blockers artifact uploads renamable/ too.
           carry=$RUNNER_TEMP/gem-part
           mkdir -p "$carry"
+          if [[ -f $RUNNER_TEMP/verified_rbs.json ]]; then cp "$RUNNER_TEMP/verified_rbs.json" "$carry/"; fi
           printf '%s\n' "${extra[@]}" > "$carry/arguments"
           keep_tail "$RUNNER_TEMP/own.log" "$carry/own.log"
           keep_tail "$RUNNER_TEMP/renamable.log" "$carry/renamable.log"
@@ -506,6 +518,18 @@ jobs:
             ${{ runner.temp }}/own/slots/slots.tsv
 
           if-no-files-found: warn
+          retention-days: 7
+      # The per-method report of Verified RBS Generation beside each
+      # coverage count (coverage.sh). It names methods, so it stays in the
+      # artifact and never reaches the targets branch.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && matrix.mode == 'shipped-off' && inputs.results == 'kept'
+        with:
+          name: verified-methods-${{ inputs.target }}-${{ matrix.part }}
+          path: |
+            ${{ runner.temp }}/verified_rbs-methods.json
+            ${{ runner.temp }}/shop_rbs-methods.json
+          if-no-files-found: ignore
           retention-days: 7
       # The gem's signatures of the target and its untyped reasons, with
       # the target's switches and with both switches on (keep_signatures).
@@ -608,6 +632,9 @@ jobs:
           code=0
           bundle exec ruby verification/targets/numbers.rb "$TARGET" "$RUNNER_TEMP/out" "$status" --started "$started" ${extra[@]+"${extra[@]}"} \
             --require-numbers > "$RUNNER_TEMP/numbers/$TARGET.json" 2> "$RUNNER_TEMP/missing.txt" || code=$?
+          for part in pipeline-part gem-part; do
+            ruby verification/metrics/coverage_summary.rb attach "$RUNNER_TEMP/numbers/$TARGET.json" "$RUNNER_TEMP/$part"
+          done
           cat "$RUNNER_TEMP/missing.txt" >&2
           grep "^$TARGET: " "$RUNNER_TEMP/missing.txt" | while IFS= read -r line; do echo "::error::$line"; done || true
           # The document is written whatever is missing, so it is kept and

@@ -9,7 +9,7 @@ module Sigfactory
   # reads only what the texts write; it knows no load order, so another
   # file's definition always counts.
   module Redefined
-    self.@read: [ [ Integer, String? ], [ Array[Definition], Hash[Symbol | Regexp, Symbol] ] ]?
+    self.@read: [ [ Integer, String?, String? ], [ Array[Definition], Hash[Symbol | Regexp, Symbol] ] ]?
 
     # Calls that define the names their arguments give.
     DEFINERS: Array[Symbol]
@@ -369,18 +369,81 @@ module Sigfactory
     # name of a template class in it is ERB::Util, whose helpers escape
     # text and run none, or a `new` whose template is the receiver of a
     # call or the value of a local that is read only as the receiver of
-    # calls. Any other mention, as a subclass, a constant held in a value,
+    # calls, where the write is a statement whose value nothing takes. Any
+    # other mention, as a subclass, a constant held in a value,
     # or the class's name in a string or a comment, may hand a template to
     # any receiver.
     # @rbs trees: Array[[String, Prism::Node]]
     # : (Array[[String, Prism::Node]]) -> Hash[String, Array[Symbol]]?
     def self.templates: (Array[[ String, Prism::Node ]]) -> Hash[String, Array[Symbol]]?
 
+    # The local writes of a text whose own value nothing takes: a statement
+    # that is not the last of its body, or any statement at the top of the
+    # file. The last statement of a def, a block, a lambda, a class body, or
+    # a begin is the value of that body, and a write inside another
+    # expression (`other = (t = ERB.new(...))`) is that expression's value,
+    # so the template written there may reach any receiver.
+    # @rbs tree: Prism::Node
+    # : (Prism::Node) -> Array[Prism::LocalVariableWriteNode]
+    def self.dropped_writes: (Prism::Node) -> Array[Prism::LocalVariableWriteNode]
+
+    # The names each send of a computed name may send, by path and line,
+    # where the name is a parameter of the method the send is written in
+    # and every call of that method passes a literal there, as the macro
+    # table reads them (Redefined.macro_calls): `def self.within(parent) =
+    # define_method(:up) { send(parent) }` with `within :book` sends only
+    # book. A line where any such send is not settled so is left out. The
+    # parameter must be one the method never writes, and no text may make
+    # a binding, which could give it another value.
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> Hash[[String, Integer], Array[String]]
+    def self.macro_sends: (Hash[String, String]) -> Hash[[ String, Integer ], Array[String]]
+
+    # @rbs node: Prism::Node
+    # @rbs path: String
+    # @rbs definition: Prism::DefNode?
+    # @rbs level: Integer
+    # @rbs macros: Hash[Symbol, Array[Array[Prism::Node]]]
+    # @rbs found: Hash[[String, Integer], Array[String]]
+    # @rbs open: Set[[String, Integer]]
+    # @rbs made: bool
+    # : (Prism::Node, String, Prism::DefNode?, Integer, Hash[Symbol, Array[Array[Prism::Node]]], Hash[[String, Integer], Array[String]], Set[[String, Integer]], bool) -> void
+    def self.sends_in: (Prism::Node, String, Prism::DefNode?, Integer, Hash[Symbol, Array[Array[Prism::Node]]], Hash[[ String, Integer ], Array[String]], Set[[ String, Integer ]], bool) -> void
+
+    # The definers whose block is the body of the method they make.
+    MADE_BY: Array[Symbol]
+
+    # The calls that hand out a binding or set a local by name.
+    BINDERS: Array[String]
+
+    # Whether a text calls one of BINDERS or names one as a value (an
+    # alias, a send, a method object of it).
+    # The value a call passes for a keyword, where its last argument is a
+    # hash of literal keys that names it.
+    # @rbs arguments: Array[Prism::Node]
+    # @rbs name: Symbol
+    # : (Array[Prism::Node], Symbol) -> Prism::Node?
+    def self.keyword_value: (Array[Prism::Node], Symbol) -> Prism::Node?
+
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.binds?: (Prism::Node) -> bool
+
+    # The literal names a parameter read may hold: every call of its method
+    # passes a symbol or a string there. nil where that is not so.
+    # @rbs read: Prism::Node
+    # @rbs definition: Prism::DefNode?
+    # @rbs level: Integer
+    # @rbs macros: Hash[Symbol, Array[Array[Prism::Node]]]
+    # : (Prism::Node, Prism::DefNode?, Integer, Hash[Symbol, Array[Array[Prism::Node]]]) -> Array[String]?
+    def self.sent_values: (Prism::Node, Prism::DefNode?, Integer, Hash[Symbol, Array[Array[Prism::Node]]]) -> Array[String]?
+
     # For each method a def of the texts makes, the positional arguments
     # of every call of its name, where the texts show every way to reach
     # it: one def of the name, every call passes plain positional
     # arguments, no text names the method as a value (a symbol or a string
-    # of its name, as a send, a method object, or an alias needs), no
+    # of its name, as a send, a method object, or an alias needs) or holds
+    # its name as a word in a string an eval may run, no
     # method object takes a name the text does not give, and no send of a
     # name the text does not give passes a count of arguments the method
     # takes (Ruby refuses any other count before the body runs). A method
@@ -471,6 +534,11 @@ module Sigfactory
     # @rbs trees: Array[[String, Prism::Node]]
     # : (Array[Definition], Array[[String, Prism::Node]]) -> bool
     def self.gem_bin_reopened?: (Array[Definition], Array[[ String, Prism::Node ]]) -> bool
+
+    # Whether an owner a definition names is a Gem, at the top or nested.
+    # @rbs owner: String
+    # : (String) -> bool
+    def self.gem_named?: (String) -> bool
 
     # Whether a path argument is `Gem.bin_path` (or `::Gem.bin_path`) of a
     # literal gem name and a literal executable name, with nothing else.
@@ -969,10 +1037,15 @@ module Sigfactory
       # rewrite is nil when the walk needs no rewrite of placeholder names.
       # Only class_eval and module_eval are read: instance_eval and eval
       # run the text on another owner, and the issue's shape is the first two.
+      # An interpolated string is read only as the first statement of the
+      # def, outside another eval, so no code of the body runs before it
+      # that may give a parameter another value (`binding.local_variable_set`)
+      # or change its string in place.
       # @rbs text: Prism::Node
       # @rbs called: Symbol
-      # : (Prism::Node, Symbol) -> [Prism::ParseResult?, Array[Array[String]]?]
-      def eval_source: (Prism::Node, Symbol) -> [ Prism::ParseResult?, Array[Array[String]]? ]
+      # @rbs node: Prism::CallNode
+      # : (Prism::Node, Symbol, Prism::CallNode) -> [Prism::ParseResult?, Array[Array[String]]?]
+      def eval_source: (Prism::Node, Symbol, Prism::CallNode) -> [ Prism::ParseResult?, Array[Array[String]]? ]
 
       # The identifier literals each interpolation may write, or nil when
       # any interpolation is not a settled identifier. A body interpolation

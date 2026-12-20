@@ -77,6 +77,20 @@ end
 module ActionMailer
   class Base
   end
+
+  class MailDeliveryJob
+  end
+end
+
+module ActiveJob
+  module Serializers
+    def self.serializers: () -> untyped
+  end
+end
+
+module GlobalID
+  module Locator
+  end
 end
 
 module ActionView

@@ -118,6 +118,45 @@ class RouteReachTest < Minitest::Test
     assert_nil held.fetch(%w[stamp stamp_id])
   end
 
+  def test_a_way_to_the_parameters_off_the_list_is_a_write_of_every_key
+    [
+      "kept = params; kept[:id] = 1", "params.permit![:id] = 1", "params.presence", "use(params)",
+      "pp = request.path_parameters", "request.path_parameters.to_h",
+      'request.env["action_dispatch.request.path_parameters"][:id] = 1', "request.env",
+      'request.headers["action_dispatch.request.path_parameters"]', 'request.set_header("action_dispatch.request.parameters", {})',
+      "use(request)", "copy = request"
+    ].each do |shape|
+      written = PARCELS.sub("def edit = nil", "def edit\n  #{shape}\nend")
+      held = reads({ "app/controllers/parcels_controller.rb" => written }).fetch("ParcelsController")
+      assert_equal "ParcelsController writes params", held.fetch(%w[show id]), shape
+    end
+  end
+
+  def test_a_read_on_the_list_writes_nothing
+    [
+      "params.require(:parcel).permit(:note)", "params.fetch(:page, 1)", "params.to_unsafe_h", "params.key?(:id)",
+      "request.path_parameters[:id]", 'request.env["HTTP_ACCEPT"]', 'request.headers["X-Depot"]',
+      'request.get_header("HTTP_ACCEPT")', "request.remote_ip",
+      "log(query: request.query_parameters, body: request.request_parameters)"
+    ].each do |shape|
+      quiet = PARCELS.sub("def edit = nil", "def edit\n  #{shape}\nend")
+      held = reads({ "app/controllers/parcels_controller.rb" => quiet }).fetch("ParcelsController")
+      assert_nil held.fetch(%w[show id]), shape
+    end
+  end
+
+  def test_code_that_runs_an_action_outside_the_router_keeps_every_read_wide
+    files = { "app/controllers/parcels_controller.rb" => PARCELS }
+    summary = Contracts::RouteReach.summary(files)
+    ["ParcelsController.action(:show).call(env)", "Admin::ParcelsController.dispatch(:show, req, res)",
+     "ParcelsController.new.process(:show)"].each do |shape|
+      assert Contracts::RouteReach.runs_actions?({ "lib/relay.rb" => shape }), shape
+    end
+    refute Contracts::RouteReach.runs_actions?({ "lib/relay.rb" => "job.dispatch(:show); Mailer.process(:x)" })
+    held = Contracts::RouteReach.held(summary, observed, VIEWS, direct: true).fetch("ParcelsController")
+    assert_equal "the application's code runs an action outside the router", held.find { _1["method"] == "show" }.fetch("reason")
+  end
+
   def test_a_send_with_a_name_the_text_does_not_give_keeps_the_reads_wide
     sent = PARCELS.sub("def edit = nil", "def edit = send(params[:step])")
     held = reads({ "app/controllers/parcels_controller.rb" => sent }).fetch("ParcelsController")

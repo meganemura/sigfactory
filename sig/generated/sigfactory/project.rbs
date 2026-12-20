@@ -35,6 +35,8 @@ module Sigfactory
 
     @generic_tails: bool
 
+    @raise_ends: bool
+
     @steepfile: String
 
     @libraries: Array[String]
@@ -492,6 +494,12 @@ module Sigfactory
     # (SIGFACTORY_GENERIC_TAIL=1); a check reads the text as written.
     # : (bool) -> void
     def generic_tails: (bool) -> void
+
+    # Whether an exit the checker reached as Kernel#raise or fail gives no
+    # value (Workspace#raise_ends?). It changes what the results say, not
+    # what the checker reads.
+    # : (bool) -> void
+    def raise_ends: (bool) -> void
 
     # : () -> [^(String) -> bool, ^(String) -> String?, ^(String) -> String?]
     def implemented: () -> [ ^(String) -> bool, ^(String) -> String?, ^(String) -> String? ]
@@ -1221,6 +1229,26 @@ module Sigfactory
     # @rbs typing: untyped
     # : (untyped, untyped) -> bool
     def untyped_argument?: (untyped, untyped) -> bool
+
+    # Whether a splatted value may hold an untyped member: the checker
+    # matches each member against the parameter it may fill, and an untyped
+    # one fits any overload, as `**options` of a `Hash[Symbol, untyped]`
+    # fits a `status: ::Integer` keyword whatever the hash holds. A record
+    # (`{ status: untyped }`), a tuple (`[untyped]`), and a union with such
+    # an arm do the same, so the value counts as known only where its type
+    # is an Array, a Hash, a record, a tuple, nil, or a union of them, with
+    # no untyped anywhere in it. Any other type (an alias, an interface, a
+    # class whose to_a or to_hash the checker reads) counts as unknown.
+    # @rbs node: untyped
+    # @rbs typing: untyped
+    # : (untyped, untyped) -> bool
+    def untyped_members?: (untyped, untyped) -> bool
+
+    # Whether a Steep type of a splatted value is fully known
+    # (Project#untyped_members?).
+    # @rbs type: untyped
+    # : (untyped) -> bool
+    def self.known_splat?: (untyped) -> bool
 
     # Whether Steep gave the value untyped. A node Steep kept no type for,
     # such as a literal in the keywords of a call, is not one.

@@ -37,6 +37,20 @@ module Sigfactory
 
     attr_reader lines: Set[[ String, Integer ]]
 
+    # A fresh empty literal contributes no elements. Give its assignment
+    # the union of all later stores only when no caller can obtain an alias.
+    # A scalar read can keep its checker result. Argument holds stay in place.
+    # : (Assigned::Code, Hash[String, String], Hash[String, Set[String]]) -> Hash[[String, Integer, String, String], String]
+    def filled: (Assigned::Code, Hash[String, String], Hash[String, Set[String]]) -> Hash[[ String, Integer, String, String ], String]
+
+    # A mutator can return its receiver. Only a discarded statement may
+    # store a value. A def can return a scalar observation or nil.
+    # : (Array[Prism::DefNode], Prism::InstanceVariableWriteNode, Integer) -> String?
+    def contents: (Array[Prism::DefNode], Prism::InstanceVariableWriteNode, Integer) -> String?
+
+    # : (Prism::Node) -> String?
+    def element_type: (Prism::Node) -> String?
+
     # In exposed, every instance variable: a read by a name the text does
     # not give.
     ANY_VARIABLE: String

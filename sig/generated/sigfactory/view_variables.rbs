@@ -37,10 +37,9 @@ module Sigfactory
   # controller method. Any other render outside an action stays
   # untyped with the same reason.
   #
-  # SIGFACTORY_HELPER_RENDERS=1 turns on one further shape, off by
-  # default so a run without the switch writes what it writes today. A
-  # helper whose `render` the text does not name is typed only when the
-  # helper forwards its parameters to that `render`, every call of the
+  # One further shape is on by default, and SIGFACTORY_HELPER_RENDERS=0
+  # turns it off. A helper whose `render` the text does not name is
+  # typed only when the helper forwards its parameters to that `render`, every call of the
   # helper in the texts and the templates is one this decision can see,
   # and every such call passes a literal template name. A splat, a
   # variable, a computed name, or a call the texts and the templates
@@ -155,10 +154,15 @@ module Sigfactory
     # : () -> bool
     def self.render_callers?: () -> bool
 
-    # Whether the research allowlist for a helper `render` the text does
-    # not name is on.
+    # Whether the allowlist for a helper `render` the text does not name is
+    # on: by default, and off with SIGFACTORY_HELPER_RENDERS=0.
     # : () -> bool
     def self.helper_renders?: () -> bool
+
+    # Whether the research allowlist for a helper's write that no call on
+    # the view runs is on.
+    # : () -> bool
+    def self.helper_write_calls?: () -> bool
 
     # Whether a `respond_to` on self is a block the text settles, whose
     # every arm performs a response that renders no template. A missing
@@ -282,6 +286,26 @@ module Sigfactory
       # : (Array[Facts::Template], String) -> String?
       def helper_writing: (Array[Facts::Template], String) -> String?
 
+      # Whether no call on a view of these owners can run the helper
+      # method (SIGFACTORY_HELPER_WRITE_CALLS=1), so its writes never land
+      # on that view. Every call of the name the texts and the templates
+      # hold must be settled: one on self or with no receiver in a
+      # template whose owners are none of these, or in a helper def that
+      # is itself unreached. A call with another receiver, one in a
+      # controller or any other class, one in a template with no owner,
+      # a second def of the name, a send or method that can reach it, and
+      # any symbol or string of the name keep the write. A cycle keeps it.
+      # Action View calls a route helper by a name it builds
+      # (polymorphic_url), and Ruby calls the methods every object has, so
+      # a name ending in _path or _url, or one Object answers, keeps it.
+      # Like the helper renders, this stands on Action View calling no
+      # other method of the app's helpers by a name of its own.
+      # @rbs method: Symbol
+      # @rbs owners: Array[String]
+      # @rbs seen: Set[Symbol]
+      # : (Symbol, Array[String], ?Set[Symbol]) -> bool
+      def unreached?: (Symbol, Array[String], ?Set[Symbol]) -> bool
+
       # The controllers whose views run the template on a path that wrote
       # the variable first, or nil and why a render can come first.
       # @rbs template: Facts::Template
@@ -393,9 +417,25 @@ module Sigfactory
       # : (Prism::DefNode, Prism::CallNode) -> bool
       def forwarded_render?: (Prism::DefNode, Prism::CallNode) -> bool
 
+      # Whether the body of the def leaves the parameter as the caller
+      # passed it: the render call reads the local and nothing else does,
+      # so no call can change the value in place (an index write on the
+      # rest array, a `<<`, a bang method, or a method it is passed to);
+      # no write of the local, no block or lambda parameter that shadows
+      # it, no `super` that hands it on implicitly, and no binding or eval
+      # that could reach it. An allowlist of the one read, since the ways
+      # to change an object in place cannot be listed.
       # @rbs node: Prism::DefNode
-      # : (Prism::DefNode) -> Array[Symbol]
-      def helper_param_names: (Prism::DefNode) -> Array[Symbol]
+      # @rbs read: Prism::LocalVariableReadNode
+      # : (Prism::DefNode, Prism::LocalVariableReadNode) -> bool
+      def helper_param_kept?: (Prism::DefNode, Prism::LocalVariableReadNode) -> bool
+
+      # The names of the def's positional parameters before any rest
+      # parameter, or with all, every positional one.
+      # @rbs node: Prism::DefNode
+      # @rbs all: bool
+      # : (Prism::DefNode, ?all: bool) -> Array[Symbol]
+      def helper_param_names: (Prism::DefNode, ?all: bool) -> Array[Symbol]
 
       # @rbs node: Prism::DefNode
       # : (Prism::DefNode) -> Symbol?
@@ -551,6 +591,14 @@ module Sigfactory
       # @rbs method: Symbol
       # : (Symbol) -> bool
       def helper_opaque_reach?: (Symbol) -> bool
+
+      # Whether any text or template names the helper other than by
+      # calling it: an alias, alias_method, delegate, or any symbol or
+      # string of the name can hand the helper on under a name the
+      # caller walk does not count, so the callers are not all shown.
+      # @rbs method: Symbol
+      # : (Symbol) -> bool
+      def helper_named_elsewhere?: (Symbol) -> bool
 
       # Whether this path is a controller or a helper, whose self in a
       # view or an action can be the view that calls the helper.

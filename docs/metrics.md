@@ -143,6 +143,97 @@ What the gem and `verification/` stand on, read from the sigfactory commit the r
 | `stage_seconds` | The sum of the steps of `run.sh` (`stages.tsv`, without the job's own `job: ` lines after it). Steps that run side by side each count, so it can be more than `job_seconds` |
 | `job_seconds` | From the start of the run to the end of `numbers.rb` |
 
+## Verified RBS Generation coverage
+
+The Targets workflow checks the prepared application in each kept
+shipped-off gem job and the shop in the CodeTriage pipeline job.
+The numbers job adds only aggregate counts to `kpi.verified_rbs` and
+`kpi.shop_rbs`. The targets branch keeps these in `kpi.jsonl`. The
+[overview](https://meganemura.github.io/sigfactory/#verified) shows
+the latest successful reviewed shop result, or the dated reference
+measurement in `verification/metrics/shop_reference.json` until one exists.
+The verification badge divides by all generated shop methods. A failed
+latest reviewed comparison makes that badge unavailable. History labels
+pending runs and failures, and includes up to 30 measurements per app.
+Apps with no report have no coverage value.
+
+To reproduce a measurement, run from the sigfactory checkout
+with the verifier bundle and Lean on PATH.
+
+```sh
+bundle exec ruby verification/metrics/verified_rbs.rb > shop-coverage.json
+bundle exec ruby verification/metrics/verified_rbs.rb /path/to/prepared/app
+```
+
+The default is the invented shop. For another trusted application use
+a checkout with fresh facts from `sigfactory rbs` and its checker
+dependencies available. The command reads existing facts and checked
+sources. It measures a fresh base Writer run with the workspace's
+contracts and writes. It does not replay inference rounds or inspect
+the signatures already on disk. Stale facts give a stale measurement.
+
+The [Lean comparison](verified-rbs-generation.md#current-scope) must pass
+before the command prints JSON. A failed check, four-minute workflow timeout or unsupported partial
+overload assembly stops the run. A missing measurement must stay missing.
+
+Count distinct keys by owner, instance or singleton, and method name.
+An overload list counts once. Both fractions count the same direct
+survivors whose candidate, withdrawal and exact emitted overloads passed
+the comparison. The `verified` array lists those keys.
+
+| Field | Denominator | Shop at dd1b1f29 |
+|---|---|---|
+| `contract_methods` | Surviving contract keys without an existing direct declaration | 417 / 508 (82.09%) |
+| `generated_methods` | All distinct parsed method definition keys, including interfaces and untyped skeletons | 417 / 11,320 (3.68%) |
+
+The second count excludes attributes and aliases without an explicit
+method definition. Neither fraction measures runtime correctness or
+how often an application calls these methods. A zero denominator yields
+a null percentage. Counts under other proofs do not enter this metric.
+
+At that baseline the remaining 91 contract keys are listed by path. The 88 registry keys
+include 11 also rendered on a record interface. The remaining 3 interface
+keys appear only in `record_interface`. The two lists never overlap.
+The baseline describes this fixture and commit only. The raw report now
+lists checked logical-to-physical mappings in `record_routes`. This is
+evidence, not another bucket to add to the totals. A routed Registry method
+without a complete argument check remains in `registry`.
+
+### The per-method report
+
+`verified_rbs.rb --methods FILE` also writes `verified-methods.json`, one
+row per method key, after the same Lean check. `coverage.sh` writes it
+beside each count as `NAME-methods.json`, and the Targets run keeps it in
+the `verified-methods-<target>-<part>` artifact only, since it names methods.
+
+| Field | Meaning |
+|---|---|
+| `format` | 1 |
+| `app`, `revision`, `app_revision`, `fixture` | The app, the sigfactory commit that measured, the app's commit, and the shop fixture's tree |
+| `measured`, `failure` | A run that did not finish says why and has no `methods` and no `totals`, never zeros |
+| `methods[].key` | `Owner#name`, or `Owner.name` for a singleton method; an overload list is one key |
+| `methods[].emitted_key`, `output`, `definitions` | The definition written for it (the key itself, or `Owner::_Record#name` when only the record interface has it), its file and line, and how many definitions have that key; `null` when nothing is written |
+| `methods[].sources` | Every rule that gave it: `contract:<name>`, `registry:<kind>`, `interface:_Record`, `writer:base` (the Writer without contracts gives it), or `writer:with_contracts` (only a run with contracts gives it, no typed row claims it, and `--attribute` did not find the contract) |
+| `methods[].status` | `verified`, `checked`, `unchecked`, `failed`, or `unknown_origin` |
+| `methods[].unmet` | The obligations left: `argument_shape`, `overload_completeness`, `registry_correspondence`, `interface_correspondence`, `not_eligible`, `withdrawn`, `declared_by_app`, `no_contract`, `expansion_correspondence` (a definition a contract writes beside its typed rows, such as one per adapter statement, which no Lean check covers yet), `origin`; empty only when verified |
+| `methods[].evidence` | For a verified key: the theorem (`Withdrawal.Candidates.verified_on`, `Withdrawal.RegistryShape.verified` or `Withdrawal.RecordEmission.verified`), the checkers it stands on, the sigfactory revision, the overloads in order, and the contract's assumptions as `<contract>.assumed.<n>` |
+| `totals` | `generated`, `contract`, and `verified`, equal to the two fractions above, and the rows by status |
+
+`--attribute SECONDS` finds the contracts that a definition no typed row
+claims stands on: it writes the signatures without a group of contracts,
+halving the group while the definition goes away or changes, and names
+each contract it ends on under `sources`. A definition that any one of
+several contracts writes stays `unknown_origin`. `attribution` says how
+many runs it took and whether it finished before the time ran out
+(`--attribute-until SECONDS` ends it that long after the command started;
+`coverage.sh` ends it at 200 seconds, inside its timeout). The shop needs
+53 runs. `--app NAME` names the app where the folder's name is not it, as
+`coverage.sh` does with the Targets target.
+
+The run stops when the totals or the verified keys differ from the
+aggregate report. Slot counts stay in `slots.json`; a page may join the
+two on `app`, `revision`, and `key`.
+
 ## The dashboard
 
 [The pages workflow](../.github/workflows/pages.yml) draws these numbers on [the project page](https://meganemura.github.io/sigfactory/) after each Targets run on main, once a day, and by hand.
@@ -156,7 +247,7 @@ The page draws at most ten charts, chosen to say what sigfactory gives an app, w
 - Evidence: the shipped contracts and the Lean theorems (`trust`), which are the same for every target, each with the latest count split by gem or by part.
 - Rename (goal 2): the two renamable shares of free names, folded under the charts.
 
-The type slots and the false findings are also big numbers at the top.
+The detailed charts open with type slots and false findings. The page opens with the project goals and the two verification coverage measures above.
 A run whose commit holds a merged change whose soundness or run-time review issue is still open is preliminary. The pages workflow asks `bin/review-pending --json --all` when it builds the page, since a review that ends later makes the run official, and stops when it cannot read the list, so the published page stays. The page leads with the newest official value and shows a preliminary one beside it, with the number of changes it awaits, dashed and hollow in the charts.
 Each chart has a table with the last value of each target and its change over a day. Hover a run to see each target's value there.
 A failed run is not drawn: a line goes on from the run before, a value from an earlier run says its time, and the folded health table lists the last twenty runs.

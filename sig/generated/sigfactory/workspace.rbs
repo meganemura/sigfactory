@@ -348,6 +348,18 @@ module Sigfactory
     # : (String, Hash[String, Facts::Namespace], Hash[String, Array[String]], Set[String]) -> Set[String]?
     def ancestors_of: (String, Hash[String, Facts::Namespace], Hash[String, Array[String]], Set[String]) -> Set[String]?
 
+    # Whether a call the checker reached as Kernel#raise or fail is Ruby's
+    # own at run time, so an exit that ends with one gives no value
+    # (SIGFACTORY_BRANCH_ENDS=1). The checker resolves the name from the
+    # signatures, which miss a def of the app's own that a module, a
+    # prepend, or a computed name puts ahead of Kernel's, and a method a
+    # file outside Ruby defines on Kernel or Object. Where any of those may
+    # be there, no exit is read that way.
+    # @rbs checked: Array[String]
+    # @rbs facts: Facts
+    # : (Array[String], Facts) -> bool
+    def raise_ends?: (Array[String], Facts) -> bool
+
     # What each module of the checked files can call on its self
     # (Outline.module_calls), over every file that opens it: nil for a
     # module one of them sends a name it does not spell.
@@ -373,6 +385,21 @@ module Sigfactory
     TAG_BUILDER: String
 
     TAG_PARAMETERS: Array[Facts::Parameter]
+
+    # The delegations a concern's included block makes on each class the
+    # booted app shows including it (Outline.included_delegations), where
+    # that class's own methods hold the name, so Ruby defined it on the
+    # class, no checked text defines the name on the class itself, no
+    # module is prepended to it, no other delegate line makes the name
+    # there, and no checked text may define the name inside a block, as a
+    # def in another concern's included block does on its includer
+    # (Outline.block_names): then the delegate's def is the one Ruby
+    # answers with.
+    # @rbs checked: Array[String]
+    # @rbs facts: Facts
+    # @rbs known: Array[Results::Delegation]
+    # : (Array[String], Facts, Array[Results::Delegation]) -> Array[Results::Delegation]
+    def included_delegations: (Array[String], Facts, Array[Results::Delegation]) -> Array[Results::Delegation]
 
     # The library method that writes the defs of helper_forwards.
     HELPER_METHOD: String
@@ -529,6 +556,23 @@ module Sigfactory
     # : (Array[Results::Variable], [Hash[String, String], String?, Hash[[String, String], String]], ?Hash[String, Array[String]]) -> Array[Results::Variable]
     def self.set_writes: (Array[Results::Variable], [ Hash[String, String], String?, Hash[[ String, String ], String] ], ?Hash[String, Array[String]]) -> Array[Results::Variable]
 
+    # The models whose records Active Job gives back as a record of their
+    # class: the Global ID locator calls the class's find, so a model with
+    # a find of the app's own, on itself or a superclass of the app's, is
+    # left out.
+    # @rbs facts: Facts
+    # : (Facts) -> Set[String]
+    def self.found_records: (Facts) -> Set[String]
+
+    # The hierarchy with the library classes and modules that the booted app
+    # shows mixing in a module (Facts#patches) as its hosts too, so a module
+    # of the app that lands on a library class is seen to land where the
+    # hierarchy cannot count its paths (Results.one_path?).
+    # @rbs hierarchy: Receivers::Hierarchy
+    # @rbs facts: Facts
+    # : (Receivers::Hierarchy, Facts) -> Receivers::Hierarchy
+    def self.patched: (Receivers::Hierarchy, Facts) -> Receivers::Hierarchy
+
     # A module's def that a text mixes in where no static mixin says so
     # (Outline.dynamic_mixins) writes its variables on an object of any
     # class, so a variable such a module writes gets no type on any class.
@@ -618,13 +662,15 @@ module Sigfactory
     # "path:line", and the lines around its reads, by path: each local of
     # Reassigned's, but those whose writes the checker typed at the type of
     # the first one, in a def it reports nothing in. The diagnostics are
-    # asked for only in the files that hold such a local.
+    # asked for only in the files that hold such a local. The third value
+    # holds those defs whose only such local is a loose one
+    # (Reassigned.loose), for their own reason.
     # @rbs project: Project | ScarpProject
     # @rbs reassigned: Hash[String, Reassigned::Found]
     # @rbs typed: Array[String]
     # @rbs literal_exits: Set[String]
-    # : (Project | ScarpProject, Hash[String, Reassigned::Found], Array[String], Set[String]) -> [Array[String], Set[[String, Integer]]]
-    def unfollowed_locals: (Project | ScarpProject, Hash[String, Reassigned::Found], Array[String], Set[String]) -> [ Array[String], Set[[ String, Integer ]] ]
+    # : (Project | ScarpProject, Hash[String, Reassigned::Found], Array[String], Set[String]) -> [Array[String], Set[[String, Integer]], Array[String]]
+    def unfollowed_locals: (Project | ScarpProject, Hash[String, Reassigned::Found], Array[String], Set[String]) -> [ Array[String], Set[[ String, Integer ]], Array[String] ]
 
     # Whether every exit of the def at place leaves unread each local this
     # cause would otherwise refuse the def for.
@@ -676,6 +722,14 @@ module Sigfactory
     # signatures (`%a{hypothesis: H_static}`) and in the kept decisions.
     STATIC_HYPOTHESIS: String
 
+    # For each def whose body ends with `@x ||= value`, by "path:line", the
+    # variable and the type the checker gave the value written there, or
+    # untyped where it reported no such write.
+    # @rbs found: Array[[String, MemoEnds::Found]]
+    # @rbs assignments: Array[Results::Assignment]
+    # : (Array[[String, MemoEnds::Found]], Array[Results::Assignment]) -> Hash[String, [String, String]]
+    def self.memos: (Array[[ String, MemoEnds::Found ]], Array[Results::Assignment]) -> Hash[String, [ String, String ]]
+
     KEYED_SWITCHES: Array[String]
 
     # The switches whose value names a file the rounds read.
@@ -711,7 +765,8 @@ module Sigfactory
     SHAPED_TYPE: ::String
 
     # The defs of the checked files whose one exit is a call shape, keyed by
-    # path and line, where SIGFACTORY_CALL_SHAPES=1 and a shipped contract
+    # path and line, where the direct shapes (on unless SIGFACTORY_CALL_SHAPES=0)
+    # or the local ones (SIGFACTORY_BARE_ENDS=1) are on and a shipped contract
     # that types permit stands in the app.
     # @rbs texts: Hash[String, String]
     # @rbs facts: Facts
@@ -725,6 +780,16 @@ module Sigfactory
     # @rbs calls: Array[Parameters::Call]
     # : (Array[Results::Result], Hash[[String, Integer], CallShapes::Found], Array[Parameters::Call]) -> Array[Results::Result]
     def shaped: (Array[Results::Result], Hash[[ String, Integer ], CallShapes::Found], Array[Parameters::Call]) -> Array[Results::Result]
+
+    # The class of a controller's params that the route parameters contract
+    # gives is a subclass of Parameters that Signatures writes in RBS alone,
+    # with only [] of its own; at run time params is a Parameters, so a
+    # shape that starts on it gives what the shape gives on Parameters.
+    ROUTE_PARAMETERS: ::String
+
+    # @rbs type: String?
+    # : (String?) -> bool
+    def shaped_receiver?: (String?) -> bool
 
     # @rbs facts: Facts
     # @rbs checked: Array[String]

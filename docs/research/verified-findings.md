@@ -1,0 +1,153 @@
+# Verified Findings
+
+## What fails before File.join?
+
+[CodeTriage at b1041cb](https://github.com/codetriage/CodeTriage/blob/b1041cb92c9dba6f7fc07f15d1bd1b6a8f429d80/app/models/repo.rb#L216-L218)
+defines the following instance method.
+
+```ruby
+def repo_path
+  File.join "repos", path
+end
+```
+
+On a fresh Repo in the Rails test app, calling `Repo.new.repo_path`
+raised NameError for the bare identifier `path` on that Repo at line
+217. The native join never ran. Adding a singleton method returning
+"sample" to the same object let the expression return "repos/sample".
+That change is an experimental control. It does not establish what path
+the application should use.
+
+A return type describes normal results. A method can have an inferred
+String result and still fail while preparing a call. This finding is
+separate from method coverage and the false-finding KPI.
+
+## Proof boundary
+
+1. The [probe](../../verification/targets/missing_argument_probe.rb)
+   materializes generated attribute methods and captures defined methods,
+   attribute lookup, dynamic response and the method_missing chain before
+   the call. The lookup prediction does not read the exception.
+2. [The checker](../../verification/targets/check_finding.rb) pins the
+   source digest and uses Prism to distinguish the bare read from a local,
+   instance variable, literal or explicit receiver. It checks the receiver,
+   error class, missing name, line, fallback events and successful control.
+3. [MissingArgument.missing_iff](../../verification/lean/MissingArgument.lean)
+   characterizes failure in the model. Given successful prefix evaluation
+   and no handler for the bare read, before_dispatch proves that evaluation
+   stops there before the outer dispatch. The checker instantiates that
+   theorem and checks the opposite control on the observed flags.
+
+The [record](2026-12/20-finding.json) trusts the source parser, instrumentation,
+stable lookup, ordinary Ruby evaluation order and the behavior of the
+observed Rails fallback chain. It covers a direct invocation in this test
+environment. We found no explicit call on a Repo receiver in app or lib.
+Controller calls named repo_path may refer to Rails route helpers. No
+production request path or impact on current CodeTriage has been established.
+
+## Replay
+
+Use a disposable CodeTriage test app at the pinned revision with its
+PostgreSQL test schema loaded. From the sigfactory checkout, APP points
+to that app and TRACE is an unused absolute file path.
+
+```sh
+root=$PWD
+(cd "$APP" && RAILS_ENV=test SIGFACTORY_FINDING="$TRACE" bundle exec rails runner \
+  "$root/verification/targets/missing_argument_probe.rb")
+bundle exec ruby verification/targets/check_finding.rb "$APP" "$TRACE"
+```
+
+With the pinned submodule available, replay saved evidence without a
+running database using `bundle exec ruby verification/targets/check_finding_test.rb`.
+
+## Why the loader is still a candidate
+
+The earlier loader probe bypassed initialization with allocate. Calling
+DocsDoctor::Loader.new("ruby/rdoc", "4.0.0") in this test environment
+instead raised NameError for DocsDoctor::Loader::Ruby in load_parser.
+We have no ordinary construction path to the missing extension read.
+
+## Scan a Rails app
+
+The first scanner searches app/models recursively for zero-parameter
+instance methods on top-level classes whose only expression calls
+File.join with a literal ASCII string followed by a bare identifier.
+The probe requires a concrete Active Record model, a public method at
+the parsed definition and the supported lookup chain. It constructs
+fresh instances and runs application code, including callbacks. Use a
+trusted disposable test app with isolated services and no production
+credentials. Set APP and an unused absolute TRACE path as above.
+
+```sh
+root=$PWD
+(cd "$APP" && RAILS_ENV=test SIGFACTORY_SCAN=1 SIGFACTORY_FINDING="$TRACE" \
+  bundle exec rails runner "$root/verification/targets/missing_argument_probe.rb")
+bundle exec ruby verification/targets/scan_findings.rb "$APP" "$TRACE"
+```
+
+To replay only the recorded CodeTriage scan with the pinned submodule
+and Lean installed, run
+
+```sh
+bundle exec ruby verification/targets/scan_findings.rb \
+  verification/targets/codetriage docs/research/2026-12/20-scan.json
+```
+
+Two candidates were found at b1041cb. Repo#github_url was skipped
+before invocation because full_name has a generated reader. Repo#repo_path
+passed the missing lookup, runtime, control and Lean checks. This
+rediscovers the original finding and counts it once. Skipped sites
+include unsupported receivers and probe errors and carry no guarantee.
+A stale candidate list, mismatched evidence or failed verification
+aborts replay. The source digest covers the candidate file only.
+The trace, loaded code, database schema, parser and probe remain
+trusted inputs. Replay cannot establish that a different deployment
+has the same lookup behavior.
+
+## General calls
+
+Use the same isolated Rails test setup above with SIGFACTORY_SCAN=general
+instead of 1. The replay command accepts both trace formats. For static
+discovery alone, run the following from the project root after initializing
+the four target submodules.
+
+```sh
+bundle exec ruby verification/targets/finding_candidates.rb \
+  verification/targets/{campfire,codetriage,lobsters,writebook}
+bundle exec ruby verification/targets/scan_findings.rb \
+  verification/targets/codetriage docs/research/2026-12/20-general.json
+bundle exec ruby verification/targets/scan_findings.rb \
+  verification/targets/fixtures/argument verification/targets/fixtures/argument/trace.json
+```
+
+The scanner accepts an ordinary call on implicit or explicit self or a
+simple constant. It checks the first bare positional read following zero
+or more simple literals. The enclosing method still takes no parameters
+and contains one expression. Safe navigation, blocks, splats, computed
+receivers and earlier nonliteral arguments are outside this fragment.
+
+The same Lean theorem applies to any outer name given an evaluated
+receiver and prefix. Prism classification, stable ordinary constant
+resolution, lookup snapshots and observed runtime behavior are assumptions.
+The control installs a singleton reader that throws a private token.
+Catching that token demonstrates that the argument was reached. It says
+nothing about the success of later arguments or the enclosing call.
+The real probe runs application code. Use only isolated disposable apps.
+
+| Pinned app | Static sites | Evidence |
+| --- | ---: | --- |
+| CodeTriage b1041cb | 4 | Rails replay verified Repo#repo_path again. Readers exist for full_name, id and email. |
+| Lobsters 264d589 | 10 | Static review found nine matching schema columns and ShortId's klass accessor. |
+| Writebook 45422f2 | 1 | Page defines html_preview. |
+| Campfire 8a58768 | 0 | No matching syntax. |
+
+Only CodeTriage ran under Rails in this sweep. Static review cannot
+certify the other applications. No additional real finding was verified.
+
+For a positive example with a different outer call, the synthetic
+ArgumentExample model uses the CodeTriage repos table. To regenerate
+its trace, copy its model file into the disposable CodeTriage app/models
+directory, run the general probe and retain only the ArgumentExample#preview
+row under the general key. Both the later argument and render_preview
+raise if reached. This case is excluded from the application counts.

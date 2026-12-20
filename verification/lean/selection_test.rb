@@ -1,0 +1,183 @@
+# frozen_string_literal: true
+
+# Observe the real Writer without changing its decisions. The initial
+# candidates are checked from expanded rows before withdrawal and emission.
+require_relative "../../test/test_helper"
+require "hegel"
+require_relative "selection"
+
+class SelectionTest < Minitest::Test
+  include Hegel::Syntax::Methods
+  include VerifiedGeneration
+
+  def test_shop
+    writer = Observed.new(Shop.facts, Shop.declarations, Shop.outlines, C.shipped)
+    refute_empty writer.result
+    report = compare(writer)
+    covered, registry, interface = report.values_at(:verified, :registry, :record_interface)
+    results = report.fetch(:registry_results)
+    assert_includes results, "Comment#update"
+    assert_includes results, "Order#increment"
+    assert_equal "Order::_Record#increment", report[:record_routes].fetch("Order#increment")
+    assert_equal "Order::_Record#save", report[:record_routes].fetch("Order#save")
+    assert_includes covered, "Order#save"
+    assert_includes covered, "Order#increment"
+    shapes = report.fetch(:registry_shapes)
+    assert_includes shapes, "Comment#update"
+    assert_includes shapes, "Comment#increment"
+    assert_includes shapes, "Comment#toggle!"
+    assert_includes shapes, "Comment#update_columns"
+    assert_includes shapes, "Order#update_columns"
+    assert_empty registry
+    assert_empty interface
+    assert_equal report[:contract_methods][:total], covered.size
+    assert_empty shapes - covered
+    assert_empty shapes - results
+    assert_empty results - shapes - registry
+    assert_equal shapes, results & covered
+    refute_empty covered
+    assert_equal report[:contract_methods][:total], (covered + registry + interface).uniq.size
+    assert_equal covered.size, report[:generated_methods][:verified]
+    assert_operator report[:generated_methods][:total], :>=, covered.size
+  end
+
+  def test_record_include_must_belong_to_the_same_model
+    writer = Observed.new(Shop.facts, Shop.declarations, Shop.outlines, C.shipped)
+    files = writer.files
+    altered = files.transform_values { _1.sub("include ::Order::_Record", "include ::Coupon::_Record") }
+    refute_equal files, altered
+    # The method inventory alone cannot detect this change.
+    assert_equal definitions(files, nil), definitions(altered, nil)
+    writer.define_singleton_method(:files) { altered }
+    error = assert_raises(RuntimeError) { compare(writer) }
+    assert_includes error.message, "RecordEmission.checkOn"
+  end
+
+  def test_registry_rejects_a_changed_later_overload
+    writer = Observed.new(Shop.facts, Shop.declarations, Shop.outlines, C.shipped)
+    files = writer.files
+    altered = files.transform_values do |text|
+      next text unless text.include?("class ::Comment\n") || text.include?("class ::Comment ")
+      text.sub(/(  def update: .*? -> bool\?\n +\| .*? -> )bool\?/) { "#{$1}::String" }
+    end
+    key = "Comment#update"
+    before = definitions(files, [key]).fetch(key).fetch(0)
+    after = definitions(altered, [key]).fetch(key).fetch(0)
+    assert_equal before.first, after.first
+    refute_equal before.fetch(1), after.fetch(1)
+    writer.define_singleton_method(:files) { altered }
+    error = assert_raises(RuntimeError) { compare(writer) }
+    assert_includes error.message, "RegistryResults.checkOn"
+  end
+
+  # A depends on B through a repeated row. B needs C as an equal
+  # wrapper. C loses its type first, leaving a separate D/E cycle.
+  def chain(blocker, different: false, declarations: Shop.declarations)
+    base = Shop.facts.outside.find { _1.namespace.name == "AbstractController::Base" }
+    owners = %w[First Second Third Fourth Fifth]
+    method = F::Method.new(name: "path", singleton: false, visibility: "public", parameters: [])
+    outside = owners.map do |name|
+      base.with(namespace: base.namespace.with(name: name, kind: "module", superclass: nil, includes: [], defined_methods: [method]))
+    end
+    patches = []
+    if declarations.declared?("Fourth")
+      outside.reject! { _1.namespace.name == "Fourth" }
+      patches << F::Patch.new(name: "Fourth", kind: "module", library: "paper", includes: [], extends: [],
+                              prepends: [], defined_methods: [], library_methods: [method], ruby: true,
+                              ancestors: ["Fourth"], superclasses: [], extended: [])
+    end
+    members = owners.map do |owner|
+      type = different && owner == "Third" ? "() -> ::Integer" : "() -> ::String"
+      C::Member.new(owner:, name: method.name, gem: "paper", path: "paper.rb", shape: "()", type:,
+                    defined_by: nil, statement: nil, reads: nil, reaches: nil, writers: [], generator: nil, expands: nil)
+    end
+    wrap = ->(name) { F::Ahead.new(name:, kind: "module") }
+    links = [[], [wrap.call("Third")], [blocker].compact, [wrap.call("Fifth")], [wrap.call("Fourth")]]
+    answers = members.zip(links).map do |m, ahead|
+      F::TypedMethod.new(owner: m.owner, name: m.name, state: "defined", gem: m.gem, path: m.path,
+                         defined_as: "def", defined_by: nil, reads: nil, ahead:)
+    end
+    facts = Shop.facts.with(outside:, typed_methods: answers, models: [], namespaces: [], views: [], patches:, controllers: [])
+    members << members.first.with(by: [members[1].method_name])
+    contract = C::Contract.new(name: "paper", premises: [], typed: members, guards: [], assumed: [])
+    return yield(facts, contract) if block_given?
+
+    Observed.new(facts, declarations, [], [contract])
+  end
+
+  def test_last_successful_row_and_refusals
+    writer = chain(nil) do |facts, contract|
+      first, second, third, fourth, fifth = contract.typed
+      rows = [first, first.with(type: "() -> ::Integer"), first.with(shape: "(untyped)"),
+              second.with(reaches: "@path"), third.with(writers: ["Paper#write"]),
+              fourth.with(type: "() -> ::MissingType"), fifth.with(path: "changed.rb")]
+      premise = C::Premise.new(gem: "paper", path: "paper.rb", key: "Second#path@0", bodies: ["old"])
+      broken = contract.with(name: "changed", typed: [second], premises: [premise])
+      body = F::Body.new(gem: "paper", version: "1", path: premise.path, key: premise.key,
+                         digest: "new", state: "active", detail: nil)
+      Observed.new(facts.with(bodies: [body]), Shop.declarations, [], [contract.with(typed: rows), broken],
+                   written: { "@path" => "app.rb", "Paper#write" => "app.rb" })
+    end
+    assert_equal({ ["First", "path"] => "() -> ::Integer" }, writer.rounds.first)
+    compare(writer)
+  end
+
+  def test_no_eligible_row
+    writer = chain(nil) do |facts, contract|
+      Observed.new(facts.with(typed_methods: []), Shop.declarations, [], [contract])
+    end
+    assert_empty writer.result
+    report = compare(writer)
+    assert_nil report[:contract_methods][:percent]
+    assert_empty report[:verified]
+  end
+
+  def test_definition_sources
+    writer = chain(nil) do |facts, contract|
+      a, b, c, d, e = facts.typed_methods
+      answers = [a.with(reads: "@v", gem: nil, path: nil), b.with(defined_as: "statement", defined_by: "line"),
+                 c.with(defined_as: "generated", defined_by: "macro"), d.with(reads: "@other"), e.with(state: "missing")]
+      first, second, third, fourth, fifth = contract.typed
+      rows = [first.with(reads: "@v"), second.with(defined_by: "line"), third.with(generator: "macro"),
+              fourth.with(reads: "@v"), fifth]
+      Observed.new(facts.with(typed_methods: answers), Shop.declarations, [], [contract.with(typed: rows)])
+    end
+    assert_equal %w[First Second Third], writer.rounds.first.keys.map(&:first)
+    compare(writer)
+  end
+
+  def test_mixed_rounds
+    writer = chain(F::Ahead.new(name: nil, kind: "module"))
+    assert_equal [5, 4, 3, 2], writer.rounds.map(&:size)
+    assert_equal %w[Fourth Fifth], writer.result.keys.map(&:first)
+    typed = "  def path: () -> ::String"
+    edits = ["", "  def path: () -> ::Integer", "  def self.path: () -> ::String",
+             "#{typed} | () -> nil", "#{typed}\n#{typed}"].map do |replacement|
+      ->(text) { text.include?("module ::Fourth\n") ? text.sub(typed, replacement) : text }
+    end
+    edits << ->(text) { text.sub("module ::Fourth\n", "module ::Elsewhere\n") }
+    edits << ->(text) { text.sub("  def path: () ?{ (untyped) -> untyped } -> untyped", typed) }
+    report = compare(writer, mutations: edits)
+    assert_equal %w[Fifth#path Fourth#path], report[:verified]
+    assert_equal 3, report[:withdrawn]
+    mismatch = chain(nil, different: true)
+    assert_equal %w[Third Fourth Fifth], mismatch.result.keys.map(&:first)
+    compare(mismatch)
+  end
+
+  def test_application_declaration_takes_precedence
+    declarations = Sigfactory::Declarations.read(Shop::DIR, [Shop.library])
+    text = "module Fourth\n  def path: () -> ::Integer\nend"
+    declarations.add(RBS::Parser.parse_signature(text).last, app: true)
+    writer = chain(nil, declarations:)
+    assert writer.result.key?(["Fourth", "path"])
+    compare(writer)
+  end
+
+  def test_class_lookup
+    Hegel.test(test_cases: 4, database: nil) do |tc|
+      name = [nil, "AbsentClass", "String", "Object"][tc.draw(integers(min_value: 0, max_value: 3))]
+      compare(chain(F::Ahead.new(name:, kind: "class")))
+    end
+  end
+end

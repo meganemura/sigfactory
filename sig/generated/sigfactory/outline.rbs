@@ -258,9 +258,9 @@ module Sigfactory
     # call their block with `yield`, so it runs with the caller's self.
     # Only a method the class defines itself counts: a module the texts
     # include in the class sits below it and cannot answer the name first,
-    # as it could one of Enumerable's. Behind
-    # SIGFACTORY_CORE_ITERATOR_BLOCKS, a block passed to one of them on a
-    # literal writes on the caller's self, as code outside a block does.
+    # as it could one of Enumerable's. A block passed to one of them on a
+    # literal writes on the caller's self, as code outside a block does,
+    # unless SIGFACTORY_CORE_ITERATOR_BLOCKS=0.
     CORE_ITERATORS: Hash[String, Array[String]]
 
     # The class of a literal receiver: an array, a hash, a range, or an
@@ -768,6 +768,38 @@ module Sigfactory
     # @rbs hooks: Array[String]
     # : (String, ?hooks: Array[String]) -> Array[[String, String, String, String, bool?]]
     def self.delegations: (String, ?hooks: Array[String]) -> Array[[ String, String, String, String, bool? ]]
+
+    # Each delegate line in the included block of a module that extends
+    # ActiveSupport::Concern, as delegations gives it, with the module's
+    # name as written in its nesting in place of the owner. Active Support
+    # runs that block on each class that includes the module, so the
+    # method is the includer's own; which classes those are, only the
+    # booted app says. A block that is not the module's included block at
+    # its top, or a module that is not plainly a concern, gives nothing.
+    # @rbs text: String
+    # : (String) -> Array[[String, String, String, String, bool?]]
+    def self.included_delegations: (String) -> Array[[ String, String, String, String, bool? ]]
+
+    # The instance method names a text may define on whatever class a
+    # block runs on, and whether it may define a name it does not spell.
+    # of reads no def in a block, so a caller that takes the methods of a
+    # class from of withholds what it decides from them where one of these
+    # names may be defined after all: a def, an attr_*, alias,
+    # alias_method, or define_method inside a block, and a def in a string
+    # an eval call runs. The names an included or prepended block of a
+    # module defines, which Active Support runs on each class that mixes
+    # the module in, are kept by the module's name as written in its
+    # nesting; the others may land on any class. A text that does not
+    # parse may define anything.
+    # @rbs text: String
+    # : (String) -> [Array[String], Hash[String, Array[String]], bool]
+    def self.block_names: (String) -> [ Array[String], Hash[String, Array[String]], bool ]
+
+    # The calls that define methods of the names they are given.
+    BLOCK_DEFINERS: Array[Symbol]
+
+    # The calls that may run a string as code that defines methods.
+    EVALS: Array[Symbol]
 
     # What one class or module has gathered so far. Methods are keyed by
     # whether they are singleton and by name, so a later definition

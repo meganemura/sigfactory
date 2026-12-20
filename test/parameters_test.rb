@@ -157,6 +157,42 @@ end
                  decide(found, calls))
   end
 
+  def test_constructor_proof_keeps_every_other_entry_open
+    source = <<~'RUBY'
+      class Crate
+        def initialize(item)
+          @item = item
+        end
+      end
+    RUBY
+    target = method("initialize")
+    guard = lambda do |extra, models = Set.new|
+      texts = { PATH => source, "other.rb" => extra }
+      P.initializers([target, method], Sigfactory::Assigned::Code.new(texts), models, texts)
+    end
+    assert_equal [target, method], guard.call("Crate.new(1)")
+    assert_equal [target, method], guard.call('render :new; state == "new"; only = %i[new edit]')
+    assert_nil P.indirect_construction(PATH => "items.map(&:size)")
+    assert_match(/allocation/, guard.call("", Set["Crate"]).first.open)
+    [
+      "classes.map(&:new)", "classes.map(&selector)", "selector.to_proc",
+      "Crate.send(:send, selector, 2)", "Crate.allocate", "Marshal.load(bytes)", "YAML.unsafe_load(bytes)",
+      "Crate.send(:new, 2)", "Crate.public_send(name, 2)", "Crate.method(:new)",
+      "Crate.public_method(selector)", "Crate.__send__(*names)", "Crate.new(1).send(:initialize, 2)",
+      "class Other; def go = send(name, 2); end", "class Crate; def again = initialize(2); end"
+    ].each do |extra|
+      checked, other = guard.call(extra)
+      assert_match(/untyped/, checked.open, extra)
+      assert_equal method, other
+    end
+    texts = { PATH => source }
+    code = Sigfactory::Assigned::Code.new(texts)
+    child = target.with(callers: ["::Crate", "::Parcel"])
+    assert_match(/single class/, P.initializers([child], code, Set.new, texts).first.open)
+    opened = target.with(open: "custom new")
+    assert_equal [opened], P.initializers([opened], code, Set.new, texts)
+  end
+
   def test_an_unresolved_new_whose_arguments_cannot_bind_leaves_initialize_closed
     found = method("initialize", [parameter("req", "base"), parameter("req", "step")])
     typed = call("new", [["int", "::Integer"], ["int", "::Integer"]], reached: ["::Crate.new"], receiver: "const")
@@ -380,5 +416,20 @@ end
     dynamic = P::Name.new(path: PATH, line: 8, owner: "::Crate", name: nil, how: "dynamic", passes: 0)
     assert_equal({ "item" => "::Integer" }, arity.(method, [call], [dynamic]))
     assert_match(/names the method it calls at run time/, arity.(method, [call], [dynamic.with(passes: nil)]).fetch("item"))
+  end
+  # Research (SIGFACTORY_MAILER_PARAMETERS): a mailer action's class call
+  # reaches the action, so its type comes from the calls; deliver_later
+  # then keeps a type only where Active Job gives every class of it back
+  # as that class.
+  def test_a_class_call_of_a_mailer_action_types_it_and_active_job_keeps_only_the_carried_classes
+    action = method("notice", owner: "::ParcelMailer", callers: ["::ParcelMailer", "singleton(::ParcelMailer)"]).with(forwarders: ["::ParcelMailer.notice"])
+    on_class = ->(type) { call("notice", [["lvar", type]], reached: ["::ParcelMailer.notice"], receiver: "const", receiver_type: "singleton(::ParcelMailer)") }
+    decided = ->(type) { P.carried(P.decide_public([action], [on_class.(type)], [], {}), Set["::Order"]).to_h { [_1.parameter, _1.type || _1.reason] } }
+    assert_equal({ "item" => "::Order" }, decided.("::Order"))
+    assert_equal({ "item" => "::Integer | ::String | ::Symbol | nil" }, decided.("(::Integer | ::String | ::Symbol | nil)"))
+    assert_match(/Active Job, which may give back ::ActiveSupport::SafeBuffer as another class/, decided.("::ActiveSupport::SafeBuffer").fetch("item"))
+    assert_match(/may give back ::Customer as another class/, decided.("(::Customer | nil)").fetch("item"), "a model whose find is the app's own")
+    symbol = P::Name.new(path: PATH, line: 9, owner: "::ParcelSender", name: "notice", how: "symbol", passes: nil)
+    assert_match(/:notice at .* names it/, P.decide_public([action], [on_class.("::Order")], [symbol], {}).first.reason)
   end
 end

@@ -293,6 +293,11 @@ class RedefinedTest < Minitest::Test
     "result of a template held in an instance variable" => "class Box\n  def x = 1\nend\n@t = ERB.new(code)\ndef go = @t.result\n",
     "result of a template a local hands on" => "class Box\n  def x = 1\nend\nt = ERB.new(code)\nkeep(t)\ndef go(other) = other.result\n",
     "result of a template copied" => "class Box\n  def x = 1\nend\nt = ERB.new(code).dup\nt.result\n",
+    "result of a template a lambda's write gives" => "class Box\n  def x = 1\nend\n-> { t = ERB.new(code) }.call.result\n",
+    "result of a template a chained write hands on" => "class Box\n  def x = 1\nend\nother = (t = ERB.new(code))\nother.result\n",
+    "result of a template a def's last write returns" => "class Box\n  def x = 1\nend\ndef make(code)\n  t = ERB.new(code)\nend\nmake(code).result\n",
+    "load of a gem executable where a nested Gem answers" => "class Box\n  def x = 1\n  module Gem\n    def self.bin_path(*) = path\n  end\n  load Gem.bin_path(\"rake\", \"rake\")\nend\n",
+    "load of a gem executable where a nested Gem is opened" => "class Box\n  def x = 1\n  class Gem < Finder\n  end\n  load Gem.bin_path(\"rake\", \"rake\")\nend\n",
     "result where a template class is a value" => "class Box\n  def x = 1\nend\nk = Erubi::Engine\nrender_with(k).run\n",
     "result where a string names a template class" => "class Box\n  def x = 1\nend\nObject.const_get(\"ERB\").new(code)\nview.result\n"
   }.freeze
@@ -472,28 +477,37 @@ class RedefinedTest < Minitest::Test
     assert_equal ["result of a template"], labels.grep(/template/)
   end
 
-  # Behind SIGFACTORY_STRING_MACROS, a class_eval of a string a class
-  # method interpolates with its parameter defines what each literal
-  # argument of its calls makes of the string, and nothing else.
+  # A class_eval of a string a class method interpolates with its
+  # parameter defines what each literal argument of its calls makes of
+  # the string, and nothing else, unless SIGFACTORY_STRING_MACROS=0.
   MACRO = "class Base\n  def self.has_note(name)\n    class_eval <<-CODE, __FILE__, __LINE__ + 1\n      def \#{name} = notes[:\#{name}]\n      def \#{name}? = !\#{name}.nil?\n    CODE\n  end\nend\n"
 
-  def macro_places(text)
-    ENV["SIGFACTORY_STRING_MACROS"] = "1"
+  def macro_places(text, switch = nil)
+    ENV["SIGFACTORY_STRING_MACROS"] = switch
     Sigfactory::Redefined.places({ PATH => text })
   ensure
     ENV.delete("SIGFACTORY_STRING_MACROS")
+  end
+
+  # Set to 0, the switch withholds every def of the class again, as a
+  # computed class_eval does.
+  def test_string_macros_turned_off_hold_every_def
+    text = "class Box < Base\n  def x = 1\n  def body? = false\n  has_note :body\nend\n#{MACRO}"
+    assert_includes macro_places(text, "0").keys, [PATH, 2]
+    refute_includes macro_places(text).keys, [PATH, 2]
   end
 
   def test_a_string_macro_defines_the_names_its_literal_arguments_make
     text = "class Box < Base\n  def x = 1\n  def body? = false\n  has_note :body\nend\n#{MACRO}"
     refute_includes macro_places(text).keys, [PATH, 2]
     assert_includes macro_places(text).keys, [PATH, 3]
-    assert_includes places(text).keys, [PATH, 2]
   end
 
   def test_a_string_macro_the_texts_may_reach_otherwise_defines_any_name
     box = "class Box < Base\n  def x = 1\n  has_note :body\nend\n"
     {
+      "a call in a string an eval runs" => "#{box}eval(\"Box.has_note(:x)\")\n#{MACRO}",
+      "a call in a string class_eval runs" => "#{box}Box.class_eval(\"has_note(:x)\")\n#{MACRO}",
       "a computed argument" => "#{box}class Crate < Base\n  has_note field\nend\n#{MACRO}",
       "a send of its name" => "#{box}Crate.send(:has_note, :title)\n#{MACRO}",
       "a send of a computed name with one argument" => "#{box}Crate.public_send(op, value)\n#{MACRO}",
@@ -509,6 +523,36 @@ class RedefinedTest < Minitest::Test
       "a block parameter the def writes" => "#{box}def run(&block)\n  block = :has_note\n  [Box].each(&block)\nend\n#{MACRO}"
     }.each do |label, text|
       assert_includes macro_places(text).keys, [PATH, 2], label
+    end
+  end
+
+  # A send of a computed name sends only the literals every call of its
+  # method passes for that parameter, positional or keyword.
+  SENDS_MACRO = <<~RUBY
+    class Base
+      def self.within(parent, via:)
+        define_method(:up) { send(parent) }
+        define_method(:all) { up.public_send(via) }
+      end
+    end
+    class Leaf < Base
+      within :book, via: :leaves
+    end
+  RUBY
+
+  def test_a_send_of_a_macro_parameter_sends_the_literals_its_calls_pass
+    assert_equal({ [PATH, 3] => ["book"], [PATH, 4] => ["leaves"] }, Sigfactory::Redefined.macro_sends({ PATH => SENDS_MACRO }))
+    {
+      "a computed argument" => "#{SENDS_MACRO}class Twig < Base\n  within field, via: :twigs\nend\n",
+      "a missing keyword" => "#{SENDS_MACRO}class Twig < Base\n  within :x, **opts\nend\n",
+      "a binding" => "#{SENDS_MACRO}binding\n",
+      "the parameter written" => SENDS_MACRO.sub("define_method(:up)", "parent = other\n    define_method(:up)"),
+      "the name as a value" => "#{SENDS_MACRO}Leaf.send(:within, :x, via: :y)\n",
+      "a send in the macro's own body" => SENDS_MACRO.sub("define_method(:up) { send(parent) }", "send(parent)"),
+      "a send in a block that makes no method" => SENDS_MACRO.sub("define_method(:up) { send(parent) }", "[1].each { send(parent) }"),
+      "no call of the macro" => SENDS_MACRO.sub("  within :book, via: :leaves\n", "")
+    }.each do |label, text|
+      assert_nil Sigfactory::Redefined.macro_sends({ PATH => text })[[PATH, 3]], label
     end
   end
 
@@ -538,15 +582,21 @@ class RedefinedTest < Minitest::Test
     saved.nil? ? ENV.delete("SIGFACTORY_INTERPOLATED_EVAL") : ENV["SIGFACTORY_INTERPOLATED_EVAL"] = saved
   end
 
-  def test_an_interpolated_eval_replaces_any_name_while_the_switch_is_off
-    found = places(INTERPOLATED)
+  def test_an_interpolated_eval_replaces_any_name_while_the_switches_are_off
+    found = macro_places(INTERPOLATED, "0")
     assert_equal ["class_eval of a string at lib/box.rb:3 may replace it"], found.values.uniq
     assert_equal [["lib/box.rb", 2], ["lib/box.rb", 12], ["lib/box.rb", 13]], found.keys.sort
   end
 
+  # With string macros on, the literal call settles the macro: only the
+  # name its argument makes is replaced.
+  def test_string_macros_read_an_interpolated_heredoc_by_default
+    assert_equal({ ["lib/box.rb", 13] => "a def in a string at lib/box.rb:3 may replace it" }, places(INTERPOLATED))
+  end
+
   def test_an_interpolated_eval_replaces_only_the_names_the_calls_settle
     with_interpolated_eval do
-      found = places(INTERPOLATED)
+      found = places(INTERPOLATED); warn found.inspect
       assert_equal({ ["lib/box.rb", 13] => "a def in a string at lib/box.rb:3 may replace it" }, found)
     end
   end
@@ -588,6 +638,20 @@ class RedefinedTest < Minitest::Test
     with_interpolated_eval do
       found = places(text)
       assert_equal [["lib/box.rb", 2], ["lib/box.rb", 12], ["lib/box.rb", 13]], found.keys.sort
+    end
+  end
+
+  def test_an_interpolated_eval_the_texts_may_reach_otherwise_stays_any_name
+    {
+      "a computed to_proc" => INTERPOLATED + %(%w[has markup].join("_").to_sym.to_proc.call(Box, :x)\n),
+      "a block argument of a computed name" => INTERPOLATED + %([:x].each(&Box.method(%w[has markup].join("_")))\n),
+      "a binding that sets the parameter first" =>
+        INTERPOLATED.sub("    class_eval <<-CODE", "    binding.local_variable_set(:name, :x)\n    class_eval <<-CODE"),
+      "a parameter the def writes" => INTERPOLATED.sub("    class_eval <<-CODE", "    name = :x if false\n    class_eval <<-CODE")
+    }.each do |shape, text|
+      off = places(text)
+      assert_operator off.size, :>=, 3, shape
+      with_interpolated_eval { assert_equal off, places(text), shape }
     end
   end
 
