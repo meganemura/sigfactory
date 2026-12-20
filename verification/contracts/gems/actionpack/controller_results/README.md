@@ -4,9 +4,9 @@ What a controller's `redirect_to` and `head` give when they return: `redirect_to
 
 ## What the gem writes
 
-- `ActionController::Instrumentation#redirect_to` returns `::Integer`. It answers ahead of the flash's and Redirecting's redirect_to in every controller, so the type is written there alone.
+- `ActionController::Instrumentation#redirect_to` returns `::Integer` when its location is a String, a Proc, or an Array and its status keyword is an Integer, a Symbol, or not given, beside the flash keys Action Pack defines and `allow_other_host`. Any other call, a Hash of options, a splat, a flash key the app adds, or a status of another class among them, reaches a second overload that gives untyped. It answers ahead of the flash's and Redirecting's redirect_to in every controller, so the type is written there alone.
+- `ActionController::Redirecting#redirect_back_or_to` has the same two overloads, with the fallback location in place of the location.
 - `ActionController::Head#head` returns `true`.
-- The parameters stay as the skeleton writes them. Only the result is typed.
 
 ## What it stands on
 
@@ -20,7 +20,7 @@ What a controller's `redirect_to` and `head` give when they return: `redirect_to
 
 - No module of the app or a gem defines `redirect_to` or `head` ahead of Action Pack's in a controller. The gem withholds the type where the booted app shows one.
 - No class or module of the app defines the private `_extract_redirect_to_status` ahead of Action Pack's. A controller that does, as one that returns the String `"302"`, gets that value from `redirect_to` and `redirect_back_or_to`, and the signatures do not show a private method. Both members name it in `calls:`, so the booted app is asked about it, and the gem withholds both types where anything answers it ahead. `redirect_back_or_to` names `redirect_to` too, which it calls on self. The conformance checks the override's result.
-- A status that is not a Symbol gives an Integer from its `to_i`. Ruby's own classes do, but an object of the app's whose `to_i` gives another value makes `redirect_to` give that value. The shipped sentence above does not say this yet.
+- An Integer's own `to_i` gives the Integer back, as core Ruby's does. A status of another class answers its own `to_i`, which an object of the app's can make give another value, and a Hash of options can carry such a status, so the first overload takes neither.
 
 ## What Lean proves
 
@@ -30,4 +30,5 @@ What a controller's `redirect_to` and `head` give when they return: `redirect_to
 - `a_to_i_of_its_own_breaks_it`: without that hypothesis the result can be another value, so the hypothesis cannot be dropped.
 - `redirect_gives_what_it_assigned` and `forwards_give_the_inner_result`: the result is the status `redirect_to` assigned, through every forwarder.
 - `head_gives_true`: a `head` that returns gives true.
+- `first_overload_gives_an_integer`: through the first overload a redirect that returns gives an Integer, with no hypothesis on the `to_i` of the app's objects, only that an Integer's `to_i` gives it back. `the_counterexample_is_outside_the_first_overload` puts the counterexample above outside it.
 - `agrees_sound`: the checker that `certify` asks about one run holds each observed redirect to the Integer status it set, each `head` to true, and the redirect with no status to 302.
