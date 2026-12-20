@@ -14,7 +14,7 @@ SHOP = {
       def self.d0 = first!.dup
 
     RUBY
-    ["app/models/order.rb", "  def self.recent", <<~RUBY.gsub(/^(?=.)/, "  ")]
+    ["app/models/order.rb", "  def summary", <<~RUBY.gsub(/^(?=.)/, "  ")]
       prepend CustomDup
 
       def self.d1 = first!.dup

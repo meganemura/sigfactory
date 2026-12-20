@@ -110,6 +110,7 @@ Tell the author of the rule, with each hole: the case name and file, the source,
 - A `SHOP` file runs all its cases in one copy of the shop, so one case that triggers a whole-suite bailout (such as `@__memoized` in a spec file) turns every other case in that file `untyped`. Keep suite-wide bailout checks in a separate file.
 - A case that raises gives `raised`, not `HOLE`. Make the expression return the value the type reads.
 - The checkers solve a block's type from the value its body ends with and read no `next`, bare or with a value, nor a lambda's `return` (`test/probes/next-values`). A rule that types a call with a literal block from the checker's type of it must keep such a block out, or the def is untyped as a whole (`NextValues`). Try `next` and `break` in every block a new rule reads.
+- `bin/probe --base main` reports `HOLE` and `error` together in its summary (`base has N HOLE or error`). Always run `bin/probe` without `--base` once on a new file so a bad `SHOP` anchor or other `error` is not mistaken for a `HOLE`.
 
 ## Improve this skill
 
