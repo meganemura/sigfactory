@@ -232,7 +232,24 @@ only after the Lean checks pass. Inspect the uncovered keys before choosing
 the next proof. The shop baseline leaves 88 registry keys and 3 additional
 record-interface keys outside direct emission.
 
+## Registry results
+
+[RegistryResults.verified_on](../verification/lean/RegistryResults.lean)
+preserves the greatest surviving set and links each checked, undeclared
+survivor to an authorized row. There must be exactly one emitted definition
+with at least one overload. Every overload must have the same parsed result
+as the row. The Ruby bridge supplies the scope, canonical RBS method types
+and their return projections. An open overload tail has no projection and
+fails the check. This compares syntax after parsing, without proving that
+the contract describes runtime behavior.
+
+The report lists these keys under `registry_results`, a subset of
+`registry`. The check cannot detect a missing overload if another remains
+with the right result. Neither coverage numerator gains a method until
+argument construction and overload completeness are checked as well.
+
 ## Next experiment
 
+
 Follow the [verification plan](../verification/PLAN.md#verified-rbs-generation).
-Check that registry-generated overloads preserve the authorized result type. Track the record interface separately, including the methods shared by both paths.
+Check the arguments and completeness of registry-generated overloads. Track the record interface separately, including the methods shared by both paths.

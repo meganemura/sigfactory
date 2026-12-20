@@ -185,6 +185,15 @@ module VerifiedGeneration
       verified: covered.sort, registry: (scope & registry).sort,
       record_interface: ((scope & interfaces) - registry).sort
     }
+    # Check only the result of each overload. This scope remains outside
+    # both verified numerators until we can check the argument builders.
+    result_keys = report[:registry] - interfaces
+    report[:registry_results] = result_keys
+    inputs = initial.filter_map { |key, type| type if result_keys.include?(key.join("#")) }
+    signatures = parsed.slice(*inputs).values + written.slice(*result_keys).values
+    results = signatures.flatten.uniq.reject { _1 == "..." }.to_h do |signature|
+      [signature, RBS::Parser.parse_method_type(signature, require_eof: true).type.return_type.to_s]
+    end
     fallback = definitions(writer.baseline, keys - states.last)
     negative = mutations.map.with_index do |change, index|
       changed = files.transform_values(&change)
@@ -212,6 +221,10 @@ module VerifiedGeneration
         fallback := readDefs #{table(fallback)}
       def direct : Keys := #{direct.to_json}
       #guard Emission.checkOn graph evidence initial survivors direct
+      def registryScope : Keys := #{result_keys.to_json}
+      def resultTypes : List (String × String) := #{table(results)}
+      def resultOf : RegistryResults.ResultOf := fun sig => resultTypes.lookup sig
+      #guard RegistryResults.checkOn graph evidence resultOf registryScope
       #{negative.join("\n")}
     LEAN
     [source, report]
@@ -262,8 +275,8 @@ module VerifiedGeneration
     LEAN
     Dir.mktmpdir do |dir|
       file = File.join(dir, "Check.lean")
-      models = %w[Withdrawal Emission Candidates].map { File.read(File.join(__dir__, "#{_1}.lean")) }
-      File.write(file, models.join("\n").gsub(/^import (Withdrawal|Emission)$/, "") + "\n" + source)
+      models = %w[Withdrawal Emission Candidates RegistryResults].map { File.read(File.join(__dir__, "#{_1}.lean")) }
+      File.write(file, models.join("\n").gsub(/^import (Withdrawal|Emission|Candidates)$/, "") + "\n" + source)
       log, status = Open3.capture2e("lean", file)
       raise log.lines.first(30).join unless status.success?
     end

@@ -15,10 +15,32 @@ class SelectionTest < Minitest::Test
     refute_empty writer.result
     report = compare(writer)
     covered, registry, interface = report.values_at(:verified, :registry, :record_interface)
+    results = report.fetch(:registry_results)
+    assert_includes results, "Comment#update"
+    refute_includes results, "Order#increment"
+    assert_empty results - registry
+    assert_empty results & covered
     refute_empty covered
     assert_equal report[:contract_methods][:total], (covered + registry + interface).uniq.size
     assert_equal covered.size, report[:generated_methods][:verified]
     assert_operator report[:generated_methods][:total], :>=, covered.size
+  end
+
+  def test_registry_rejects_a_changed_later_overload
+    writer = Observed.new(Shop.facts, Shop.declarations, Shop.outlines, C.shipped)
+    files = writer.files
+    altered = files.transform_values do |text|
+      next text unless text.include?("class ::Comment\n") || text.include?("class ::Comment ")
+      text.sub(/(  def update: .*? -> bool\?\n +\| .*? -> )bool\?/) { "#{$1}::String" }
+    end
+    key = "Comment#update"
+    before = definitions(files, [key]).fetch(key).fetch(0)
+    after = definitions(altered, [key]).fetch(key).fetch(0)
+    assert_equal before.first, after.first
+    refute_equal before.fetch(1), after.fetch(1)
+    writer.define_singleton_method(:files) { altered }
+    error = assert_raises(RuntimeError) { compare(writer) }
+    assert_includes error.message, "RegistryResults.checkOn"
   end
 
   # A depends on B through a repeated row. B needs C as an equal

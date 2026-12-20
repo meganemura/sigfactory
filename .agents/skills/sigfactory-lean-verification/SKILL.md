@@ -183,3 +183,10 @@ When changing the coverage report, run the summary as the scheduled jobs
 do, with `bash verification/metrics/coverage.sh /tmp/shop-summary.json`.
 Check the status in that file. The script deliberately returns successfully
 on a failed measurement so that other KPIs can still publish.
+
+## Read the Registry result check
+
+In the verified RBS report, `registry_results` overlaps `registry`. Never add
+the two counts. To test return preservation, mutate a later overload while
+leaving the first intact. Dropping one of several overloads with the same
+result tests completeness, which the result projection cannot establish.
