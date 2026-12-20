@@ -1,5 +1,942 @@
 [
   {
+    "run": "2026-12-20T2041Z-8acdcc0",
+    "sigfactory": "8acdcc0f3ab5ead04af73981fbc75a0f2ca0112a",
+    "targets": {
+      "codetriage": {
+        "target_commit": "b1041cb92c9dba6f7fc07f15d1bd1b6a8f429d80",
+        "status": 0,
+        "stage": "with_candidates",
+        "errors": 110,
+        "untyped_calls": 1254,
+        "gem": {
+          "status": 0,
+          "check_lines": 67,
+          "untyped_calls": 808,
+          "own_results": {
+            "methods": 318,
+            "methods_typed": 123,
+            "ivars": 123,
+            "ivars_typed": 42,
+            "untyped_calls": 723,
+            "check_lines": 75
+          }
+        },
+        "renamable": {
+          "status": 0,
+          "asked": 318,
+          "renamable": 98,
+          "renamable_with_other_assumptions": 15,
+          "fixed_names": 70,
+          "free_renamable": 113,
+          "template_lines": 162
+        },
+        "renamable_tests": {
+          "status": 0,
+          "asked": 318,
+          "fixed_names": 69,
+          "free_renamable": 165
+        },
+        "kpi": {
+          "version": 1,
+          "rename": {
+            "methods": 318,
+            "fixed_names": 70,
+            "renamable": 113,
+            "free_renamable": 113,
+            "share_of_all": 0.3553,
+            "share_of_free": 0.4556,
+            "goal_share_of_free": 0.9
+          },
+          "check": {
+            "lines": 76,
+            "places": 80,
+            "real": 14,
+            "false": 18,
+            "unsure": 14,
+            "asks": 14,
+            "ungraded": 20,
+            "switches_off": 67,
+            "types_from_bodies": 75
+          },
+          "check_tests": {
+            "lines": 84,
+            "places": 89,
+            "real": 12,
+            "false": 35,
+            "unsure": 19,
+            "asks": 12,
+            "ungraded": 11
+          },
+          "everything_on": {
+            "methods": 318,
+            "fixed_names": 69,
+            "renamable": 165,
+            "free_renamable": 165,
+            "share_of_all": 0.5189,
+            "share_of_free": 0.6627,
+            "goal_share_of_free": 0.9,
+            "switches": [
+              "types_from_bodies",
+              "check_templates",
+              "check_tests"
+            ],
+            "check_real": 26,
+            "check_false": 53,
+            "check_unsure": 33,
+            "check_asks": 26,
+            "check_lines": 160,
+            "check_places": 169,
+            "check_ungraded": 31,
+            "seconds": 36.5,
+            "check_db": null,
+            "reasons": {
+              "check_db": "no run turns check_db on yet"
+            }
+          },
+          "hand_written": {
+            "signature_lines": 0,
+            "methods_typed": 123
+          },
+          "types": {
+            "methods": 318,
+            "methods_typed": 123,
+            "ivars": 123,
+            "ivars_typed": 42,
+            "untyped_calls": 723
+          },
+          "gamma": {
+            "methods_typed": 87,
+            "unconditional": 63,
+            "conditional": 24,
+            "hypotheses": 119,
+            "typed_only_withdrawn": 0
+          },
+          "slots": {
+            "total": 595,
+            "typed": 133,
+            "by_kind": {
+              "results": {
+                "total": 344,
+                "typed": 87
+              },
+              "parameters": {
+                "total": 86,
+                "typed": 7
+              },
+              "ivars": {
+                "total": 165,
+                "typed": 39
+              }
+            },
+            "gamma": {
+              "unconditional": 63,
+              "conditional": 24
+            },
+            "causes": [
+              {
+                "cause": "body value the checker typed untyped",
+                "untyped": 75,
+                "freed_alone": 73
+              },
+              {
+                "cause": "unresolved call that may reach the method",
+                "untyped": 45,
+                "freed_alone": 45
+              },
+              {
+                "cause": "mutable array the checker widens",
+                "untyped": 39,
+                "freed_alone": 33
+              },
+              {
+                "cause": "argument the checker typed untyped at a call",
+                "untyped": 30,
+                "freed_alone": 30
+              },
+              {
+                "cause": "value written that the checker typed untyped",
+                "untyped": 37,
+                "freed_alone": 28
+              },
+              {
+                "cause": "def the checker does not read (define_method, unread file)",
+                "untyped": 18,
+                "freed_alone": 18
+              },
+              {
+                "cause": "attribute writer that may store other values",
+                "untyped": 21,
+                "freed_alone": 15
+              },
+              {
+                "cause": "instance variable a template writes too",
+                "untyped": 12,
+                "freed_alone": 12
+              },
+              {
+                "cause": "library method with no type: params",
+                "untyped": 10,
+                "freed_alone": 10
+              },
+              {
+                "cause": "local written again in a block, loop, or rescue",
+                "untyped": 8,
+                "freed_alone": 8
+              },
+              {
+                "cause": "library method with no type: limit",
+                "untyped": 7,
+                "freed_alone": 7
+              },
+              {
+                "cause": "local holding a partly untyped value",
+                "untyped": 7,
+                "freed_alone": 7
+              },
+              {
+                "cause": "instance variable read before any write the checker follows",
+                "untyped": 5,
+                "freed_alone": 5
+              },
+              {
+                "cause": "library method with no type: render",
+                "untyped": 5,
+                "freed_alone": 5
+              },
+              {
+                "cause": "library method with no type: repo",
+                "untyped": 9,
+                "freed_alone": 4
+              },
+              {
+                "cause": "library method with no type: redirect_to",
+                "untyped": 6,
+                "freed_alone": 4
+              },
+              {
+                "cause": "library method with no type: auth",
+                "untyped": 4,
+                "freed_alone": 4
+              },
+              {
+                "cause": "library method with no type: content",
+                "untyped": 4,
+                "freed_alone": 4
+              },
+              {
+                "cause": "library method with no type: number",
+                "untyped": 4,
+                "freed_alone": 4
+              },
+              {
+                "cause": "library method with no type: query",
+                "untyped": 5,
+                "freed_alone": 3
+              },
+              {
+                "cause": "attribute reader with no decided variable type",
+                "untyped": 3,
+                "freed_alone": 3
+              },
+              {
+                "cause": "library method with no type: []",
+                "untyped": 3,
+                "freed_alone": 3
+              },
+              {
+                "cause": "library method with no type: current_user",
+                "untyped": 3,
+                "freed_alone": 3
+              },
+              {
+                "cause": "library method with no type: format",
+                "untyped": 3,
+                "freed_alone": 3
+              },
+              {
+                "cause": "library method with no type: message",
+                "untyped": 3,
+                "freed_alone": 3
+              },
+              {
+                "cause": "library method with no type: perform_later",
+                "untyped": 3,
+                "freed_alone": 3
+              },
+              {
+                "cause": "library method with no type: pull_request_hash",
+                "untyped": 3,
+                "freed_alone": 3
+              },
+              {
+                "cause": "library method with no type: repos",
+                "untyped": 3,
+                "freed_alone": 3
+              },
+              {
+                "cause": "library method with no type: subscriptions",
+                "untyped": 3,
+                "freed_alone": 3
+              },
+              {
+                "cause": "other: it calls open_issues on issues, and sigfactory decides no type for ::Repo#issues",
+                "untyped": 3,
+                "freed_alone": 3
+              },
+              {
+                "cause": "other: it can be nil (`…`), and the checker does not narrow it after a test in a templa",
+                "untyped": 3,
+                "freed_alone": 3
+              },
+              {
+                "cause": "other: the call at … leaves it to its default, so sigfactory leaves it untyped",
+                "untyped": 3,
+                "freed_alone": 3
+              },
+              {
+                "cause": "library method with no type: user",
+                "untyped": 8,
+                "freed_alone": 2
+              },
+              {
+                "cause": "library method with no type: CLASS_FOR_DOC_LANGUAGE",
+                "untyped": 2,
+                "freed_alone": 2
+              },
+              {
+                "cause": "library method with no type: TOPICS",
+                "untyped": 2,
+                "freed_alone": 2
+              },
+              {
+                "cause": "library method with no type: cache",
+                "untyped": 2,
+                "freed_alone": 2
+              },
+              {
+                "cause": "library method with no type: const_get",
+                "untyped": 2,
+                "freed_alone": 2
+              },
+              {
+                "cause": "library method with no type: docs",
+                "untyped": 2,
+                "freed_alone": 2
+              },
+              {
+                "cause": "library method with no type: env",
+                "untyped": 2,
+                "freed_alone": 2
+              },
+              {
+                "cause": "library method with no type: expires_in",
+                "untyped": 2,
+                "freed_alone": 2
+              },
+              {
+                "cause": "library method with no type: favorite_languages",
+                "untyped": 2,
+                "freed_alone": 2
+              },
+              {
+                "cause": "library method with no type: get",
+                "untyped": 2,
+                "freed_alone": 2
+              },
+              {
+                "cause": "library method with no type: group",
+                "untyped": 2,
+                "freed_alone": 2
+              },
+              {
+                "cause": "library method with no type: last_sent_at",
+                "untyped": 2,
+                "freed_alone": 2
+              },
+              {
+                "cause": "library method with no type: last_sent_days_ago",
+                "untyped": 2,
+                "freed_alone": 2
+              },
+              {
+                "cause": "library method with no type: options",
+                "untyped": 2,
+                "freed_alone": 2
+              },
+              {
+                "cause": "library method with no type: present?",
+                "untyped": 2,
+                "freed_alone": 2
+              },
+              {
+                "cause": "library method with no type: render_wizard",
+                "untyped": 2,
+                "freed_alone": 2
+              },
+              {
+                "cause": "library method with no type: repo_subscriptions",
+                "untyped": 2,
+                "freed_alone": 2
+              },
+              {
+                "cause": "library method with no type: val",
+                "untyped": 2,
+                "freed_alone": 2
+              },
+              {
+                "cause": "library method with no type: valid_token?",
+                "untyped": 2,
+                "freed_alone": 2
+              },
+              {
+                "cause": "other: the methods of its family (::GithubFetcher::Email, ::GithubFetcher::Resource) do",
+                "untyped": 2,
+                "freed_alone": 2
+              },
+              {
+                "cause": "override of a method a signature types",
+                "untyped": 2,
+                "freed_alone": 2
+              },
+              {
+                "cause": "render sigfactory cannot read",
+                "untyped": 2,
+                "freed_alone": 2
+              },
+              {
+                "cause": "value lost after a call to a typed method",
+                "untyped": 2,
+                "freed_alone": 2
+              },
+              {
+                "cause": "library method with no type: call",
+                "untyped": 3,
+                "freed_alone": 1
+              },
+              {
+                "cause": "action that can end before it writes the variable",
+                "untyped": 1,
+                "freed_alone": 1
+              },
+              {
+                "cause": "library method with no type: -",
+                "untyped": 1,
+                "freed_alone": 1
+              },
+              {
+                "cause": "library method with no type: assign_issues_for_sub",
+                "untyped": 1,
+                "freed_alone": 1
+              },
+              {
+                "cause": "library method with no type: assignment_ids",
+                "untyped": 1,
+                "freed_alone": 1
+              },
+              {
+                "cause": "library method with no type: background_inactive_email",
+                "untyped": 1,
+                "freed_alone": 1
+              },
+              {
+                "cause": "library method with no type: base",
+                "untyped": 1,
+                "freed_alone": 1
+              },
+              {
+                "cause": "library method with no type: blank?",
+                "untyped": 1,
+                "freed_alone": 1
+              },
+              {
+                "cause": "library method with no type: can_access_network",
+                "untyped": 1,
+                "freed_alone": 1
+              },
+              {
+                "cause": "library method with no type: capture_event",
+                "untyped": 1,
+                "freed_alone": 1
+              },
+              {
+                "cause": "library method with no type: count_by_sql",
+                "untyped": 1,
+                "freed_alone": 1
+              },
+              {
+                "cause": "library method with no type: current",
+                "untyped": 1,
+                "freed_alone": 1
+              },
+              {
+                "cause": "library method with no type: distinct",
+                "untyped": 1,
+                "freed_alone": 1
+              },
+              {
+                "cause": "library method with no type: doc_path",
+                "untyped": 1,
+                "freed_alone": 1
+              },
+              {
+                "cause": "library method with no type: downcase!",
+                "untyped": 1,
+                "freed_alone": 1
+              },
+              {
+                "cause": "library method with no type: extension",
+                "untyped": 1,
+                "freed_alone": 1
+              },
+              {
+                "cause": "library method with no type: fetch",
+                "untyped": 1,
+                "freed_alone": 1
+              },
+              {
+                "cause": "library method with no type: find_by_sql",
+                "untyped": 1,
+                "freed_alone": 1
+              },
+              {
+                "cause": "library method with no type: headers",
+                "untyped": 1,
+                "freed_alone": 1
+              },
+              {
+                "cause": "library method with no type: html_safe",
+                "untyped": 1,
+                "freed_alone": 1
+              },
+              {
+                "cause": "library method with no type: htos_contributor",
+                "untyped": 1,
+                "freed_alone": 1
+              },
+              {
+                "cause": "library method with no type: id",
+                "untyped": 1,
+                "freed_alone": 1
+              },
+              {
+                "cause": "library method with no type: last_clicked_days_ago",
+                "untyped": 1,
+                "freed_alone": 1
+              },
+              {
+                "cause": "library method with no type: line",
+                "untyped": 1,
+                "freed_alone": 1
+              },
+              {
+                "cause": "library method with no type: minimum_frequency",
+                "untyped": 1,
+                "freed_alone": 1
+              },
+              {
+                "cause": "library method with no type: read_attribute",
+                "untyped": 1,
+                "freed_alone": 1
+              },
+              {
+                "cause": "library method with no type: read_doc_ids",
+                "untyped": 1,
+                "freed_alone": 1
+              },
+              {
+                "cause": "library method with no type: redirect_back",
+                "untyped": 1,
+                "freed_alone": 1
+              },
+              {
+                "cause": "library method with no type: repo_sub",
+                "untyped": 1,
+                "freed_alone": 1
+              },
+              {
+                "cause": "library method with no type: sign_in_and_redirect",
+                "untyped": 1,
+                "freed_alone": 1
+              },
+              {
+                "cause": "library method with no type: strip!",
+                "untyped": 1,
+                "freed_alone": 1
+              },
+              {
+                "cause": "library method with no type: update_all",
+                "untyped": 1,
+                "freed_alone": 1
+              },
+              {
+                "cause": "library method with no type: user_name",
+                "untyped": 1,
+                "freed_alone": 1
+              },
+              {
+                "cause": "library method with no type: username",
+                "untyped": 1,
+                "freed_alone": 1
+              },
+              {
+                "cause": "library method with no type: width_of",
+                "untyped": 1,
+                "freed_alone": 1
+              },
+              {
+                "cause": "other: a block or a lambda it holds can end early, by `…` or a lambda's `…`, at line N,",
+                "untyped": 1,
+                "freed_alone": 1
+              },
+              {
+                "cause": "other: it calls for on repo_subscriptions, and sigfactory decides no type for ::User#re",
+                "untyped": 1,
+                "freed_alone": 1
+              },
+              {
+                "cause": "other: the initialize of GithubFetcher::CommitSha may reach it through super, so sigfac",
+                "untyped": 1,
+                "freed_alone": 1
+              },
+              {
+                "cause": "other: the value its body ends with (`…`) is self, which sigfactory does not write as a",
+                "untyped": 1,
+                "freed_alone": 1
+              },
+              {
+                "cause": "other: … renders before PagesController#index writes @repos_subs, so sigfactory leaves ",
+                "untyped": 1,
+                "freed_alone": 1
+              },
+              {
+                "cause": "other: … renders before ReposController#create writes @full_name, so sigfactory leaves ",
+                "untyped": 1,
+                "freed_alone": 1
+              },
+              {
+                "cause": "other: … renders before ReposController#list writes @repos, so sigfactory leaves it unt",
+                "untyped": 1,
+                "freed_alone": 1
+              }
+            ]
+          },
+          "refusals": {
+            "refused": 205,
+            "by_group": {
+              "no_type": 78,
+              "unchecked": 118,
+              "interface": 0,
+              "fixed": 2,
+              "other": 7
+            },
+            "by_reason": {
+              "the receiver is untyped, so the call may reach _": 78,
+              "a template names _, and the type checker does not read templates": 37,
+              "the gem _ looks up _ by name, and may call it on the project's objects as a hook": 31,
+              "_ is a constructor called through .new, which tydy does not change": 23,
+              "def initialize in a file the type checker did not read": 23,
+              "_(:_) names the method by a literal": 19,
+              "a resources route may reach _ without spelling it, and tydy does not read routes": 19,
+              "_ is declared by a library, which tydy does not change": 13,
+              "the string \"show\" in a file the type checker did not read": 9,
+              "the symbol :show in a file the type checker did not read": 9,
+              "a call of perform in a file the type checker did not read": 8,
+              "perf_scripts/partial_cache.rb chooses a template or a view path by name, which tydy does not follow": 6,
+              "Rails renders this template by default for show, so its file name follows the action's name": 5,
+              "_ may inherit from _ but is missing from its RBS descendants": 4,
+              "a call of call in a file the type checker did not read": 4,
+              "a call of fetcher in a file the type checker did not read": 4,
+              "def call in a file the type checker did not read": 4,
+              "def fetcher in a file the type checker did not read": 4,
+              "the symbol :update in a file the type checker did not read": 4,
+              "a call of create in a file the type checker did not read": 3,
+              "a call of error? in a file the type checker did not read": 3,
+              "a call of success? in a file the type checker did not read": 3,
+              "the symbol :create in a file the type checker did not read": 3,
+              "the symbol :error? in a file the type checker did not read": 3,
+              "&:_ calls the method by name": 2,
+              "Rails renders this template by default for edit, so its file name follows the action's name": 2,
+              "Rails renders this template by default for index, so its file name follows the action's name": 2,
+              "a call of authenticate in a file the type checker did not read": 2,
+              "a call of direct in a file the type checker did not read": 2,
+              "a call of each in a file the type checker did not read": 2,
+              "a call of github_url in a file the type checker did not read": 2,
+              "a call of inactive in a file the type checker did not read": 2,
+              "a call of index in a file the type checker did not read": 2,
+              "a call of read_docs in a file the type checker did not read": 2,
+              "a call of write_docs in a file the type checker did not read": 2,
+              "the string \"index\" in a file the type checker did not read": 2,
+              "the symbol :destroy in a file the type checker did not read": 2,
+              "the symbol :edit in a file the type checker did not read": 2,
+              "the symbol :index in a file the type checker did not read": 2,
+              "the symbol :read_docs in a file the type checker did not read": 2,
+              "the symbol :write_docs in a file the type checker did not read": 2,
+              "the type checker could not resolve the call (_) on _": 2,
+              "Rails renders this template by default for list, so its file name follows the action's name": 1,
+              "Rails renders this template by default for new, so its file name follows the action's name": 1,
+              "Rails renders this template by default for privacy, so its file name follows the action's name": 1,
+              "Rails renders this template by default for support, so its file name follows the action's name": 1,
+              "Rails renders this template by default for token_delete, so its file name follows the action's name": 1,
+              "Rails renders this template by default for what, so its file name follows the action's name": 1,
+              "a call of able_to_edit_repo? in a file the type checker did not read": 1,
+              "a call of account_delete_token in a file the type checker did not read": 1,
+              "a call of account_delete_token= in a file the type checker did not read": 1,
+              "a call of active in a file the type checker did not read": 1,
+              "a call of all_languages in a file the type checker did not read": 1,
+              "a call of any? in a file the type checker did not read": 1,
+              "a call of as_json in a file the type checker did not read": 1,
+              "a call of assign! in a file the type checker did not read": 1,
+              "a call of assignments in a file the type checker did not read": 1,
+              "a call of bad_token? in a file the type checker did not read": 1,
+              "a call of branchname in a file the type checker did not read": 1,
+              "a call of cleanup in a file the type checker did not read": 1,
+              "a call of clone in a file the type checker did not read": 1,
+              "a call of commenters in a file the type checker did not read": 1,
+              "a call of commenting_users in a file the type checker did not read": 1,
+              "a call of comments_fetcher in a file the type checker did not read": 1,
+              "a call of commit_sha in a file the type checker did not read": 1,
+              "a call of commit_sha_fetcher in a file the type checker did not read": 1,
+              "a call of count in a file the type checker did not read": 1,
+              "a call of create_and_associate_labels! in a file the type checker did not read": 1,
+              "a call of daily_docs in a file the type checker did not read": 1,
+              "a call of default_branch in a file the type checker did not read": 1,
+              "a call of deliver_later in a file the type checker did not read": 1,
+              "a call of doc_methods in a file the type checker did not read": 1,
+              "a call of effective_streak_count in a file the type checker did not read": 1,
+              "a call of empty? in a file the type checker did not read": 1,
+              "a call of exists_with_name? in a file the type checker did not read": 1,
+              "a call of fast_rand in a file the type checker did not read": 1,
+              "a call of favorite_language? in a file the type checker did not read": 1,
+              "a call of flash_class in a file the type checker did not read": 1,
+              "a call of force_issues_count_sync! in a file the type checker did not read": 1,
+              "a call of github in a file the type checker did not read": 1,
+              "a call of has_favorite_languages? in a file the type checker did not read": 1,
+              "a call of in_fork in a file the type checker did not read": 1,
+              "a call of invalid_token in a file the type checker did not read": 1,
+              "a call of issue_assignments_to_deliver in a file the type checker did not read": 1,
+              "a call of issues_fetcher in a file the type checker did not read": 1,
+              "a call of last_page? in a file the type checker did not read": 1,
+              "a call of list in a file the type checker did not read": 1,
+              "a call of missing_docs in a file the type checker did not read": 1,
+              "a call of new in a file the type checker did not read": 1,
+              "a call of now? in a file the type checker did not read": 1,
+              "a call of open_issues in a file the type checker did not read": 1,
+              "a call of own_repos_json in a file the type checker did not read": 1,
+              "a call of owner_name in a file the type checker did not read": 1,
+              "a call of page in a file the type checker did not read": 1,
+              "a call of page= in a file the type checker did not read": 1,
+              "a call of path in a file the type checker did not read": 1,
+              "a call of poke_inactive in a file the type checker did not read": 1,
+              "a call of populate_docs! in a file the type checker did not read": 1,
+              "a call of process in a file the type checker did not read": 1,
+              "a call of public_url in a file the type checker did not read": 1,
+              "a call of queue_mark_old_as_closed! in a file the type checker did not read": 1,
+              "a call of record_click! in a file the type checker did not read": 1,
+              "a call of repo in a file the type checker did not read": 1,
+              "a call of repo= in a file the type checker did not read": 1,
+              "a call of repo_name in a file the type checker did not read": 1,
+              "a call of repo_name= in a file the type checker did not read": 1,
+              "a call of repo_path in a file the type checker did not read": 1,
+              "a call of repos_fetcher in a file the type checker did not read": 1,
+              "a call of repos_needing_help_for_user in a file the type checker did not read": 1,
+              "a call of response in a file the type checker did not read": 1,
+              "a call of root_path in a file the type checker did not read": 1,
+              "a call of safe_clone_url? in a file the type checker did not read": 1,
+              "a call of search_by in a file the type checker did not read": 1,
+              "a call of send_daily_triage in a file the type checker did not read": 1,
+              "a call of send_triage in a file the type checker did not read": 1,
+              "a call of size in a file the type checker did not read": 1,
+              "a call of skip? in a file the type checker did not read": 1,
+              "a call of spam in a file the type checker did not read": 1,
+              "a call of star_svg in a file the type checker did not read": 1,
+              "a call of starred_repos_json in a file the type checker did not read": 1,
+              "a call of store in a file the type checker did not read": 1,
+              "a call of subscribed_repos_json in a file the type checker did not read": 1,
+              "a call of update_from_github in a file the type checker did not read": 1,
+              "a call of update_repo_info! in a file the type checker did not read": 1,
+              "a call of valid? in a file the type checker did not read": 1,
+              "a call of valid_email? in a file the type checker did not read": 1,
+              "a call of valid_for_user? in a file the type checker did not read": 1,
+              "a call of warning_svg in a file the type checker did not read": 1,
+              "a call of with_docs in a file the type checker did not read": 1,
+              "a call of with_repo_subscriptions in a file the type checker did not read": 1,
+              "a call of without_user_subscriptions in a file the type checker did not read": 1,
+              "attr_ :_ declares more than _": 1,
+              "def comments_fetcher in a file the type checker did not read": 1,
+              "def daily_docs in a file the type checker did not read": 1,
+              "def invalid_token in a file the type checker did not read": 1,
+              "def poke_inactive in a file the type checker did not read": 1,
+              "def send_triage in a file the type checker did not read": 1,
+              "the string \"account_delete_token\" in a file the type checker did not read": 1,
+              "the string \"active\" in a file the type checker did not read": 1,
+              "the string \"clone\" in a file the type checker did not read": 1,
+              "the string \"closed\" in a file the type checker did not read": 1,
+              "the string \"commit_sha\" in a file the type checker did not read": 1,
+              "the string \"doc_methods\" in a file the type checker did not read": 1,
+              "the string \"file\" in a file the type checker did not read": 1,
+              "the string \"github\" in a file the type checker did not read": 1,
+              "the string \"mail\" in a file the type checker did not read": 1,
+              "the string \"open_issues\" in a file the type checker did not read": 1,
+              "the string \"path\" in a file the type checker did not read": 1,
+              "the string \"privacy\" in a file the type checker did not read": 1,
+              "the string \"public_url\" in a file the type checker did not read": 1,
+              "the string \"repo\" in a file the type checker did not read": 1,
+              "the string \"repo_name\" in a file the type checker did not read": 1,
+              "the string \"star_svg\" in a file the type checker did not read": 1,
+              "the string \"support\" in a file the type checker did not read": 1,
+              "the string \"valid_for_user?\" in a file the type checker did not read": 1,
+              "the string \"warning_svg\" in a file the type checker did not read": 1,
+              "the string \"what\" in a file the type checker did not read": 1,
+              "the symbol :account_delete_token in a file the type checker did not read": 1,
+              "the symbol :assign! in a file the type checker did not read": 1,
+              "the symbol :click_issue_redirect in a file the type checker did not read": 1,
+              "the symbol :click_method_redirect in a file the type checker did not read": 1,
+              "the symbol :clone in a file the type checker did not read": 1,
+              "the symbol :commit_sha in a file the type checker did not read": 1,
+              "the symbol :default_branch in a file the type checker did not read": 1,
+              "the symbol :doc_methods in a file the type checker did not read": 1,
+              "the symbol :file in a file the type checker did not read": 1,
+              "the symbol :github in a file the type checker did not read": 1,
+              "the symbol :last_page? in a file the type checker did not read": 1,
+              "the symbol :list in a file the type checker did not read": 1,
+              "the symbol :new in a file the type checker did not read": 1,
+              "the symbol :not_found? in a file the type checker did not read": 1,
+              "the symbol :owner_name in a file the type checker did not read": 1,
+              "the symbol :page in a file the type checker did not read": 1,
+              "the symbol :path in a file the type checker did not read": 1,
+              "the symbol :poke_inactive in a file the type checker did not read": 1,
+              "the symbol :repo in a file the type checker did not read": 1,
+              "the symbol :repo_name in a file the type checker did not read": 1,
+              "the symbol :status in a file the type checker did not read": 1,
+              "the symbol :token_delete in a file the type checker did not read": 1,
+              "the symbol :token_destroy in a file the type checker did not read": 1
+            },
+            "freed_if_one_kind_went_away": {
+              "unread file": 43,
+              "no type": 12,
+              "template": 8,
+              "literal name": 7
+            }
+          },
+          "read": {
+            "ruby_files": 262,
+            "templates": null,
+            "templates_compiled": null,
+            "routes_compiled": null,
+            "reasons": {
+              "templates": "only the templates mode of a compare run compiles the templates",
+              "templates_compiled": "only the templates mode of a compare run compiles the templates",
+              "routes_compiled": "the checker does not read routes compiled yet"
+            },
+            "ruby_files_read": 70
+          },
+          "trust": {
+            "shipped_contracts": 179,
+            "shipped_contracts_by_gem": {
+              "actionmailbox": 2,
+              "actionmailer": 6,
+              "actionpack": 28,
+              "actionview": 3,
+              "activemodel": 2,
+              "activerecord": 76,
+              "activerecord-typedstore": 4,
+              "activestorage": 2,
+              "activesupport": 8,
+              "devise": 3,
+              "factory_bot": 29,
+              "mocha": 1,
+              "parslet": 1,
+              "railties": 4,
+              "rspec-core": 1,
+              "rspec-expectations": 4,
+              "rspec-rails": 4,
+              "turbo-rails": 1
+            },
+            "contracts": 117,
+            "lean_models": 169,
+            "lean_theorems": 653,
+            "lean_theorems_by_part": {
+              "contracts/gems/actioncable": 4,
+              "contracts/gems/actionmailbox": 5,
+              "contracts/gems/actionmailer": 17,
+              "contracts/gems/actionpack": 119,
+              "contracts/gems/actionpack-page_caching": 1,
+              "contracts/gems/actionview": 14,
+              "contracts/gems/activejob": 3,
+              "contracts/gems/activemodel": 18,
+              "contracts/gems/activerecord": 167,
+              "contracts/gems/activerecord-typedstore": 3,
+              "contracts/gems/activestorage": 3,
+              "contracts/gems/activesupport": 31,
+              "contracts/gems/capybara": 10,
+              "contracts/gems/devise": 9,
+              "contracts/gems/factory_bot": 7,
+              "contracts/gems/globalid": 8,
+              "contracts/gems/minitest": 2,
+              "contracts/gems/mocha": 3,
+              "contracts/gems/parslet": 4,
+              "contracts/gems/railties": 9,
+              "contracts/gems/rspec-core": 5,
+              "contracts/gems/rspec-expectations": 9,
+              "contracts/gems/rspec-rails": 4,
+              "contracts/gems/rubocop": 1,
+              "contracts/gems/securerandom": 6,
+              "contracts/gems/solid_queue": 1,
+              "contracts/gems/turbo-rails": 8,
+              "contracts/shapes": 14,
+              "contracts/shared": 12,
+              "lean": 156
+            },
+            "lean_sorry": 2,
+            "lean_axioms": 0,
+            "premises": {
+              "marker": 69,
+              "unclaimed": 0,
+              "undeclared": 0,
+              "unobserved": 0
+            }
+          },
+          "speed": {
+            "rbs_cold_seconds": null,
+            "rbs_warm_seconds": null,
+            "check_seconds": null,
+            "stage_seconds": 958.7,
+            "job_seconds": 388,
+            "reasons": {
+              "rbs_cold_seconds": "the run does not time sigfactory's own commands yet",
+              "rbs_warm_seconds": "the run does not time sigfactory's own commands yet",
+              "check_seconds": "the run does not time sigfactory's own commands yet"
+            }
+          },
+          "health": {
+            "run": 0,
+            "gem": 0,
+            "renamable": 0
+          },
+          "shop_rbs": {
+            "status": "checked",
+            "verified": 508,
+            "contracts": 508,
+            "generated": 11304,
+            "registry": 0,
+            "interface": 0,
+            "withdrawn": 0
+          },
+          "verified_rbs": {
+            "status": "checked",
+            "verified": 619,
+            "contracts": 619,
+            "generated": 17264,
+            "registry": 0,
+            "interface": 0,
+            "withdrawn": 0
+          }
+        }
+      }
+    }
+  },
+  {
     "run": "2026-12-20T1525Z-3dc1c34",
     "sigfactory": "3dc1c341c198e0ed294516ea343612866353f9e5",
     "targets": {
@@ -44099,681 +45036,6 @@
             "check_seconds": null,
             "stage_seconds": 940.4,
             "job_seconds": 417,
-            "reasons": {
-              "rbs_cold_seconds": "the run does not time sigfactory's own commands yet",
-              "rbs_warm_seconds": "the run does not time sigfactory's own commands yet",
-              "check_seconds": "the run does not time sigfactory's own commands yet"
-            }
-          },
-          "health": {
-            "run": 1,
-            "gem": 0,
-            "renamable": 0
-          }
-        }
-      }
-    }
-  },
-  {
-    "run": "2026-12-19T0537Z-79dc5b6",
-    "sigfactory": "79dc5b6a5094a79cb7689d96c291e525ff6d0b7d",
-    "targets": {
-      "codetriage": {
-        "target_commit": "b1041cb92c9dba6f7fc07f15d1bd1b6a8f429d80",
-        "status": 1,
-        "gem": {
-          "status": 0,
-          "check_lines": 66,
-          "untyped_calls": 804,
-          "own_results": {
-            "methods": 318,
-            "methods_typed": 128,
-            "ivars": 123,
-            "ivars_typed": 42,
-            "untyped_calls": 719,
-            "check_lines": 74
-          }
-        },
-        "renamable": {
-          "status": 0,
-          "asked": 318,
-          "renamable": 98,
-          "renamable_with_other_assumptions": 15,
-          "fixed_names": 70,
-          "free_renamable": 113,
-          "template_lines": 162
-        },
-        "renamable_tests": {
-          "status": 0,
-          "asked": 318,
-          "fixed_names": 69,
-          "free_renamable": 158
-        },
-        "kpi": {
-          "version": 1,
-          "rename": {
-            "methods": null,
-            "fixed_names": null,
-            "renamable": null,
-            "free_renamable": null,
-            "share_of_all": null,
-            "share_of_free": null,
-            "reasons": {
-              "methods": "the run failed, so it has no numbers",
-              "fixed_names": "the run failed, so it has no numbers",
-              "renamable": "the run failed, so it has no numbers",
-              "free_renamable": "the run failed, so it has no numbers",
-              "share_of_all": "the run failed, so it has no numbers",
-              "share_of_free": "the run failed, so it has no numbers"
-            },
-            "goal_share_of_free": 0.9
-          },
-          "check": {
-            "lines": 72,
-            "places": 76,
-            "real": 15,
-            "false": 18,
-            "unsure": 14,
-            "asks": 14,
-            "ungraded": 15,
-            "switches_off": null,
-            "types_from_bodies": null,
-            "reasons": {
-              "switches_off": "the run failed, so it has no numbers",
-              "types_from_bodies": "the run failed, so it has no numbers"
-            }
-          },
-          "check_tests": {
-            "lines": 77,
-            "places": 82,
-            "real": 11,
-            "false": 31,
-            "unsure": 17,
-            "asks": 12,
-            "ungraded": 11
-          },
-          "everything_on": {
-            "methods": null,
-            "fixed_names": null,
-            "renamable": null,
-            "free_renamable": null,
-            "share_of_all": null,
-            "share_of_free": null,
-            "goal_share_of_free": 0.9,
-            "switches": [
-              "types_from_bodies",
-              "check_templates",
-              "check_tests"
-            ],
-            "check_real": 26,
-            "check_false": 49,
-            "check_unsure": 31,
-            "check_asks": 26,
-            "check_lines": 149,
-            "check_places": 158,
-            "check_ungraded": 26,
-            "seconds": 43.2,
-            "check_db": null,
-            "reasons": {
-              "methods": "the run failed, so it has no numbers",
-              "fixed_names": "the run failed, so it has no numbers",
-              "renamable": "the run failed, so it has no numbers",
-              "free_renamable": "the run failed, so it has no numbers",
-              "share_of_all": "the run failed, so it has no numbers",
-              "share_of_free": "the run failed, so it has no numbers",
-              "check_db": "no run turns check_db on yet"
-            }
-          },
-          "hand_written": {
-            "signature_lines": 0,
-            "methods_typed": null,
-            "reasons": {
-              "methods_typed": "the run failed, so it has no numbers"
-            }
-          },
-          "types": {
-            "methods": null,
-            "methods_typed": null,
-            "ivars": null,
-            "ivars_typed": null,
-            "untyped_calls": null,
-            "reasons": {
-              "methods": "the run failed, so it has no numbers",
-              "methods_typed": "the run failed, so it has no numbers",
-              "ivars": "the run failed, so it has no numbers",
-              "ivars_typed": "the run failed, so it has no numbers",
-              "untyped_calls": "the run failed, so it has no numbers"
-            }
-          },
-          "refusals": {
-            "refused": null,
-            "by_group": null,
-            "by_reason": null,
-            "freed_if_one_kind_went_away": null,
-            "reasons": {
-              "refused": "the run failed, so it has no numbers",
-              "by_group": "the run failed, so it has no numbers",
-              "by_reason": "the run failed, so it has no numbers",
-              "freed_if_one_kind_went_away": "the run failed, so it has no numbers"
-            }
-          },
-          "read": {
-            "ruby_files": 262,
-            "templates": null,
-            "templates_compiled": null,
-            "routes_compiled": null,
-            "reasons": {
-              "templates": "only the templates mode of a compare run compiles the templates",
-              "templates_compiled": "only the templates mode of a compare run compiles the templates",
-              "routes_compiled": "the checker does not read routes compiled yet",
-              "ruby_files_read": "the run failed, so it has no numbers"
-            },
-            "ruby_files_read": null
-          },
-          "trust": {
-            "shipped_contracts": 156,
-            "shipped_contracts_by_gem": {
-              "actionmailbox": 2,
-              "actionmailer": 3,
-              "actionpack": 25,
-              "actionview": 3,
-              "activemodel": 2,
-              "activerecord": 62,
-              "activerecord-typedstore": 4,
-              "activesupport": 8,
-              "devise": 3,
-              "factory_bot": 29,
-              "mocha": 1,
-              "parslet": 1,
-              "railties": 4,
-              "rspec-expectations": 4,
-              "rspec-rails": 4,
-              "turbo-rails": 1
-            },
-            "contracts": 112,
-            "lean_models": 93,
-            "lean_theorems": 335,
-            "lean_theorems_by_part": {
-              "contracts/gems/actioncable": 4,
-              "contracts/gems/actionpack": 69,
-              "contracts/gems/actionpack-page_caching": 1,
-              "contracts/gems/activejob": 3,
-              "contracts/gems/activemodel": 8,
-              "contracts/gems/activerecord": 102,
-              "contracts/gems/activesupport": 16,
-              "contracts/gems/capybara": 10,
-              "contracts/gems/devise": 9,
-              "contracts/gems/globalid": 8,
-              "contracts/gems/minitest": 2,
-              "contracts/gems/railties": 6,
-              "contracts/gems/rubocop": 1,
-              "contracts/gems/securerandom": 6,
-              "contracts/gems/solid_queue": 1,
-              "contracts/shapes": 10,
-              "contracts/shared": 12,
-              "lean": 67
-            },
-            "lean_sorry": 0,
-            "lean_axioms": 0,
-            "premises": {
-              "marker": 69,
-              "unclaimed": 0,
-              "undeclared": 0,
-              "unobserved": 0
-            }
-          },
-          "speed": {
-            "rbs_cold_seconds": null,
-            "rbs_warm_seconds": null,
-            "check_seconds": null,
-            "stage_seconds": 625.4,
-            "job_seconds": 252,
-            "reasons": {
-              "rbs_cold_seconds": "the run does not time sigfactory's own commands yet",
-              "rbs_warm_seconds": "the run does not time sigfactory's own commands yet",
-              "check_seconds": "the run does not time sigfactory's own commands yet"
-            }
-          },
-          "health": {
-            "run": 1,
-            "gem": 0,
-            "renamable": 0
-          }
-        }
-      },
-      "lobsters": {
-        "target_commit": "264d5897677300c3bea944ac4e6aa5fa54bf1d62",
-        "status": 1,
-        "gem": {
-          "status": 0,
-          "check_lines": 142,
-          "untyped_calls": 3358,
-          "own_results": {
-            "methods": 778,
-            "methods_typed": 446,
-            "ivars": 225,
-            "ivars_typed": 110,
-            "untyped_calls": 3210,
-            "check_lines": 532
-          }
-        },
-        "renamable": {
-          "status": 0,
-          "asked": 776,
-          "renamable": 170,
-          "renamable_with_other_assumptions": 113,
-          "fixed_names": 138,
-          "free_renamable": 283,
-          "template_lines": 1257
-        },
-        "renamable_tests": {
-          "status": 0,
-          "asked": 776,
-          "fixed_names": 135,
-          "free_renamable": 395
-        },
-        "kpi": {
-          "version": 1,
-          "rename": {
-            "methods": null,
-            "fixed_names": null,
-            "renamable": null,
-            "free_renamable": null,
-            "share_of_all": null,
-            "share_of_free": null,
-            "reasons": {
-              "methods": "the run failed, so it has no numbers",
-              "fixed_names": "the run failed, so it has no numbers",
-              "renamable": "the run failed, so it has no numbers",
-              "free_renamable": "the run failed, so it has no numbers",
-              "share_of_all": "the run failed, so it has no numbers",
-              "share_of_free": "the run failed, so it has no numbers"
-            },
-            "goal_share_of_free": 0.9
-          },
-          "check": {
-            "lines": 150,
-            "places": 158,
-            "real": 14,
-            "false": 51,
-            "unsure": 46,
-            "asks": 43,
-            "ungraded": 4,
-            "switches_off": null,
-            "types_from_bodies": null,
-            "reasons": {
-              "switches_off": "the run failed, so it has no numbers",
-              "types_from_bodies": "the run failed, so it has no numbers"
-            }
-          },
-          "check_tests": {
-            "lines": 736,
-            "places": 736,
-            "real": 0,
-            "false": 16,
-            "unsure": 15,
-            "asks": 1,
-            "ungraded": 704
-          },
-          "everything_on": {
-            "methods": null,
-            "fixed_names": null,
-            "renamable": null,
-            "free_renamable": null,
-            "share_of_all": null,
-            "share_of_free": null,
-            "goal_share_of_free": 0.9,
-            "switches": [
-              "types_from_bodies",
-              "check_templates",
-              "check_tests"
-            ],
-            "check_real": 14,
-            "check_false": 67,
-            "check_unsure": 61,
-            "check_asks": 44,
-            "check_lines": 886,
-            "check_places": 894,
-            "check_ungraded": 708,
-            "seconds": 255.4,
-            "check_db": null,
-            "reasons": {
-              "methods": "the run failed, so it has no numbers",
-              "fixed_names": "the run failed, so it has no numbers",
-              "renamable": "the run failed, so it has no numbers",
-              "free_renamable": "the run failed, so it has no numbers",
-              "share_of_all": "the run failed, so it has no numbers",
-              "share_of_free": "the run failed, so it has no numbers",
-              "check_db": "no run turns check_db on yet"
-            }
-          },
-          "hand_written": {
-            "signature_lines": 0,
-            "methods_typed": null,
-            "reasons": {
-              "methods_typed": "the run failed, so it has no numbers"
-            }
-          },
-          "types": {
-            "methods": null,
-            "methods_typed": null,
-            "ivars": null,
-            "ivars_typed": null,
-            "untyped_calls": null,
-            "reasons": {
-              "methods": "the run failed, so it has no numbers",
-              "methods_typed": "the run failed, so it has no numbers",
-              "ivars": "the run failed, so it has no numbers",
-              "ivars_typed": "the run failed, so it has no numbers",
-              "untyped_calls": "the run failed, so it has no numbers"
-            }
-          },
-          "refusals": {
-            "refused": null,
-            "by_group": null,
-            "by_reason": null,
-            "freed_if_one_kind_went_away": null,
-            "reasons": {
-              "refused": "the run failed, so it has no numbers",
-              "by_group": "the run failed, so it has no numbers",
-              "by_reason": "the run failed, so it has no numbers",
-              "freed_if_one_kind_went_away": "the run failed, so it has no numbers"
-            }
-          },
-          "read": {
-            "ruby_files": 534,
-            "templates": null,
-            "templates_compiled": null,
-            "routes_compiled": null,
-            "reasons": {
-              "templates": "only the templates mode of a compare run compiles the templates",
-              "templates_compiled": "only the templates mode of a compare run compiles the templates",
-              "routes_compiled": "the checker does not read routes compiled yet",
-              "ruby_files_read": "the run failed, so it has no numbers"
-            },
-            "ruby_files_read": null
-          },
-          "trust": {
-            "shipped_contracts": 156,
-            "shipped_contracts_by_gem": {
-              "actionmailbox": 2,
-              "actionmailer": 3,
-              "actionpack": 25,
-              "actionview": 3,
-              "activemodel": 2,
-              "activerecord": 62,
-              "activerecord-typedstore": 4,
-              "activesupport": 8,
-              "devise": 3,
-              "factory_bot": 29,
-              "mocha": 1,
-              "parslet": 1,
-              "railties": 4,
-              "rspec-expectations": 4,
-              "rspec-rails": 4,
-              "turbo-rails": 1
-            },
-            "contracts": 112,
-            "lean_models": 93,
-            "lean_theorems": 335,
-            "lean_theorems_by_part": {
-              "contracts/gems/actioncable": 4,
-              "contracts/gems/actionpack": 69,
-              "contracts/gems/actionpack-page_caching": 1,
-              "contracts/gems/activejob": 3,
-              "contracts/gems/activemodel": 8,
-              "contracts/gems/activerecord": 102,
-              "contracts/gems/activesupport": 16,
-              "contracts/gems/capybara": 10,
-              "contracts/gems/devise": 9,
-              "contracts/gems/globalid": 8,
-              "contracts/gems/minitest": 2,
-              "contracts/gems/railties": 6,
-              "contracts/gems/rubocop": 1,
-              "contracts/gems/securerandom": 6,
-              "contracts/gems/solid_queue": 1,
-              "contracts/shapes": 10,
-              "contracts/shared": 12,
-              "lean": 67
-            },
-            "lean_sorry": 0,
-            "lean_axioms": 0,
-            "premises": {
-              "marker": 69,
-              "unclaimed": 0,
-              "undeclared": 0,
-              "unobserved": 0
-            }
-          },
-          "speed": {
-            "rbs_cold_seconds": null,
-            "rbs_warm_seconds": null,
-            "check_seconds": null,
-            "stage_seconds": 807.7,
-            "job_seconds": 980,
-            "reasons": {
-              "rbs_cold_seconds": "the run does not time sigfactory's own commands yet",
-              "rbs_warm_seconds": "the run does not time sigfactory's own commands yet",
-              "check_seconds": "the run does not time sigfactory's own commands yet"
-            }
-          },
-          "health": {
-            "run": 1,
-            "gem": 0,
-            "renamable": 0
-          }
-        }
-      },
-      "writebook": {
-        "target_commit": "45422f2d243e364d9ec69baae28eafca5f330164",
-        "status": 1,
-        "gem": {
-          "status": 0,
-          "check_lines": 23,
-          "untyped_calls": 1045,
-          "own_results": {
-            "methods": 540,
-            "methods_typed": 242,
-            "ivars": 60,
-            "ivars_typed": 13,
-            "untyped_calls": 962,
-            "check_lines": 39
-          }
-        },
-        "renamable": {
-          "status": 0,
-          "asked": 542,
-          "renamable": 182,
-          "renamable_with_other_assumptions": 79,
-          "fixed_names": 78,
-          "free_renamable": 261,
-          "template_lines": 248
-        },
-        "renamable_tests": {
-          "status": 0,
-          "asked": 542,
-          "fixed_names": 72,
-          "free_renamable": 332
-        },
-        "kpi": {
-          "version": 1,
-          "rename": {
-            "methods": null,
-            "fixed_names": null,
-            "renamable": null,
-            "free_renamable": null,
-            "share_of_all": null,
-            "share_of_free": null,
-            "reasons": {
-              "methods": "the run failed, so it has no numbers",
-              "fixed_names": "the run failed, so it has no numbers",
-              "renamable": "the run failed, so it has no numbers",
-              "free_renamable": "the run failed, so it has no numbers",
-              "share_of_all": "the run failed, so it has no numbers",
-              "share_of_free": "the run failed, so it has no numbers"
-            },
-            "goal_share_of_free": 0.9
-          },
-          "check": {
-            "lines": 31,
-            "places": 31,
-            "real": 1,
-            "false": 16,
-            "unsure": 4,
-            "asks": 2,
-            "ungraded": 8,
-            "switches_off": null,
-            "types_from_bodies": null,
-            "reasons": {
-              "switches_off": "the run failed, so it has no numbers",
-              "types_from_bodies": "the run failed, so it has no numbers"
-            }
-          },
-          "check_tests": {
-            "lines": 101,
-            "places": 101,
-            "real": 0,
-            "false": 23,
-            "unsure": 31,
-            "asks": 5,
-            "ungraded": 42
-          },
-          "everything_on": {
-            "methods": null,
-            "fixed_names": null,
-            "renamable": null,
-            "free_renamable": null,
-            "share_of_all": null,
-            "share_of_free": null,
-            "goal_share_of_free": 0.9,
-            "switches": [
-              "types_from_bodies",
-              "check_templates",
-              "check_tests"
-            ],
-            "check_real": 1,
-            "check_false": 39,
-            "check_unsure": 35,
-            "check_asks": 7,
-            "check_lines": 132,
-            "check_places": 132,
-            "check_ungraded": 50,
-            "seconds": 70.8,
-            "check_db": null,
-            "reasons": {
-              "methods": "the run failed, so it has no numbers",
-              "fixed_names": "the run failed, so it has no numbers",
-              "renamable": "the run failed, so it has no numbers",
-              "free_renamable": "the run failed, so it has no numbers",
-              "share_of_all": "the run failed, so it has no numbers",
-              "share_of_free": "the run failed, so it has no numbers",
-              "check_db": "no run turns check_db on yet"
-            }
-          },
-          "hand_written": {
-            "signature_lines": 0,
-            "methods_typed": null,
-            "reasons": {
-              "methods_typed": "the run failed, so it has no numbers"
-            }
-          },
-          "types": {
-            "methods": null,
-            "methods_typed": null,
-            "ivars": null,
-            "ivars_typed": null,
-            "untyped_calls": null,
-            "reasons": {
-              "methods": "the run failed, so it has no numbers",
-              "methods_typed": "the run failed, so it has no numbers",
-              "ivars": "the run failed, so it has no numbers",
-              "ivars_typed": "the run failed, so it has no numbers",
-              "untyped_calls": "the run failed, so it has no numbers"
-            }
-          },
-          "refusals": {
-            "refused": null,
-            "by_group": null,
-            "by_reason": null,
-            "freed_if_one_kind_went_away": null,
-            "reasons": {
-              "refused": "the run failed, so it has no numbers",
-              "by_group": "the run failed, so it has no numbers",
-              "by_reason": "the run failed, so it has no numbers",
-              "freed_if_one_kind_went_away": "the run failed, so it has no numbers"
-            }
-          },
-          "read": {
-            "ruby_files": 248,
-            "templates": null,
-            "templates_compiled": null,
-            "routes_compiled": null,
-            "reasons": {
-              "templates": "only the templates mode of a compare run compiles the templates",
-              "templates_compiled": "only the templates mode of a compare run compiles the templates",
-              "routes_compiled": "the checker does not read routes compiled yet",
-              "ruby_files_read": "the run failed, so it has no numbers"
-            },
-            "ruby_files_read": null
-          },
-          "trust": {
-            "shipped_contracts": 156,
-            "shipped_contracts_by_gem": {
-              "actionmailbox": 2,
-              "actionmailer": 3,
-              "actionpack": 25,
-              "actionview": 3,
-              "activemodel": 2,
-              "activerecord": 62,
-              "activerecord-typedstore": 4,
-              "activesupport": 8,
-              "devise": 3,
-              "factory_bot": 29,
-              "mocha": 1,
-              "parslet": 1,
-              "railties": 4,
-              "rspec-expectations": 4,
-              "rspec-rails": 4,
-              "turbo-rails": 1
-            },
-            "contracts": 112,
-            "lean_models": 93,
-            "lean_theorems": 335,
-            "lean_theorems_by_part": {
-              "contracts/gems/actioncable": 4,
-              "contracts/gems/actionpack": 69,
-              "contracts/gems/actionpack-page_caching": 1,
-              "contracts/gems/activejob": 3,
-              "contracts/gems/activemodel": 8,
-              "contracts/gems/activerecord": 102,
-              "contracts/gems/activesupport": 16,
-              "contracts/gems/capybara": 10,
-              "contracts/gems/devise": 9,
-              "contracts/gems/globalid": 8,
-              "contracts/gems/minitest": 2,
-              "contracts/gems/railties": 6,
-              "contracts/gems/rubocop": 1,
-              "contracts/gems/securerandom": 6,
-              "contracts/gems/solid_queue": 1,
-              "contracts/shapes": 10,
-              "contracts/shared": 12,
-              "lean": 67
-            },
-            "lean_sorry": 0,
-            "lean_axioms": 0,
-            "premises": {
-              "marker": 69,
-              "unclaimed": 0,
-              "undeclared": 0,
-              "unobserved": 0
-            }
-          },
-          "speed": {
-            "rbs_cold_seconds": null,
-            "rbs_warm_seconds": null,
-            "check_seconds": null,
-            "stage_seconds": 1132.5,
-            "job_seconds": 399,
             "reasons": {
               "rbs_cold_seconds": "the run does not time sigfactory's own commands yet",
               "rbs_warm_seconds": "the run does not time sigfactory's own commands yet",
