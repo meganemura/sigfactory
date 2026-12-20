@@ -32,7 +32,28 @@ module Sigfactory
       texts.each_value do |text|
         walk(text, found, refused)
       end
-      found.reject { |owner, name, _singleton| refused.include?(owner) || redefined?(texts, owner, name) }.to_set
+      definitions = Redefined.definitions(texts).reject { DEFINERS.map(&:to_s).include?(_1.label) }
+      found.reject do |owner, name, _singleton|
+        refused.include?(owner) || redefined?(texts, owner, name) || replaced?(definitions, owner, name)
+      end.to_set
+    end
+
+    # Whether another definition of the texts may give the writer a body:
+    # one whose names may hold it (a computed `define_method`, a string
+    # eval, a send of a definer) on an owner that may be this one. The
+    # macros themselves are left out; a thread macro refuses its owner.
+    # @rbs definitions: Array[Redefined::Definition]
+    # @rbs owner: String
+    # @rbs name: String
+    #: (Array[Redefined::Definition], String, String) -> bool
+    def self.replaced?(definitions, owner, name)
+      definitions.any? do |definition|
+        names = definition.names
+        owners = definition.owners
+        next false unless names.nil? || names.any? { |each| each.is_a?(Regexp) ? each.match?(name) : each == name }
+
+        owners.nil? || owners.any? { |each| each.include?(Redefined::ANY) || owner == "::#{each}" || owner.end_with?("::#{each}") }
+      end
     end
 
     # @rbs text: String

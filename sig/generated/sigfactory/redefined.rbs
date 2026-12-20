@@ -9,7 +9,7 @@ module Sigfactory
   # reads only what the texts write; it knows no load order, so another
   # file's definition always counts.
   module Redefined
-    self.@read: [ [ Integer, String? ], [ Array[Definition], Hash[Symbol | Regexp, Symbol] ] ]?
+    self.@read: [ [ Integer, String?, String? ], [ Array[Definition], Hash[Symbol | Regexp, Symbol] ] ]?
 
     # Calls that define the names their arguments give.
     DEFINERS: Array[Symbol]
@@ -969,10 +969,15 @@ module Sigfactory
       # rewrite is nil when the walk needs no rewrite of placeholder names.
       # Only class_eval and module_eval are read: instance_eval and eval
       # run the text on another owner, and the issue's shape is the first two.
+      # An interpolated string is read only as the first statement of the
+      # def, outside another eval, so no code of the body runs before it
+      # that may give a parameter another value (`binding.local_variable_set`)
+      # or change its string in place.
       # @rbs text: Prism::Node
       # @rbs called: Symbol
-      # : (Prism::Node, Symbol) -> [Prism::ParseResult?, Array[Array[String]]?]
-      def eval_source: (Prism::Node, Symbol) -> [ Prism::ParseResult?, Array[Array[String]]? ]
+      # @rbs node: Prism::CallNode
+      # : (Prism::Node, Symbol, Prism::CallNode) -> [Prism::ParseResult?, Array[Array[String]]?]
+      def eval_source: (Prism::Node, Symbol, Prism::CallNode) -> [ Prism::ParseResult?, Array[Array[String]]? ]
 
       # The identifier literals each interpolation may write, or nil when
       # any interpolation is not a settled identifier. A body interpolation
