@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require_relative "gsub_bang"
+require_relative "owned_results"
 
 module VerifiedChanges
   RULES = [GsubBang].freeze
@@ -10,12 +10,17 @@ module VerifiedChanges
     files = Dir.glob("{app,lib}/**/*.rb", base: root).sort
     raise ArgumentError, "no app or lib Ruby sources under #{root}" if files.empty?
     skipped = Hash.new(0)
+    audit = OwnedResults.new
     candidates = files.flat_map do |path|
       file = File.join(root, path)
       raise ArgumentError, "expected regular source file: #{path}" if File.symlink?(file) || !File.file?(file)
-      rule.scan(path, File.read(file), skipped)
+      source = File.read(file)
+      audit.scan(path, source)
+      rule.scan(path, source, skipped)
     end
-    { app: File.basename(File.expand_path(root)), files: files.length,
+    evidence, extra = audit.finish(skipped)
+    candidates.concat(extra)
+    { receivers: evidence, app: File.basename(File.expand_path(root)), files: files.length,
       calls: candidates.size + skipped.values.sum, skipped: skipped, candidates: candidates }
   end
 

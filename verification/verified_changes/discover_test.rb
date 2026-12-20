@@ -68,7 +68,7 @@ class DiscoverTest < Minitest::Test
       app = VerifiedChanges.discover(root, VerifiedChanges::GsubBang)
       assert_equal 2, app[:files]
       assert_equal 4, app[:calls]
-      assert_equal({ outside_direct_return: 1, block: 1, method_result_receiver: 1,
+      assert_equal({ outside_direct_return: 1, block: 1, unresolved_result: 1,
                      receiver_not_interpolation: 1 }, app[:skipped])
     end
   end
