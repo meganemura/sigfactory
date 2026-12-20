@@ -242,3 +242,6 @@ For dependent initializer defaults, capture parent locals on the call
 event. Compare an untouched fixture with a separately instrumented
 default log. Keep name IDs distinct from local indices and explicit
 nil distinct from omission.
+
+For constructor contracts, check each default source against its destination.
+Use args.length in Ruby witnesses. Array#one? drops nil and false from its count.
