@@ -1,0 +1,1 @@
+- A controller method that ends with `params.require(:key).permit(...)` (optionally followed by `merge` or `reverse_merge`), or with `params.expect(key: [...])`, now returns `ActionController::Parameters` by default, where the strong parameters contract stands. `SIGFACTORY_CALL_SHAPES=0` turns it off.

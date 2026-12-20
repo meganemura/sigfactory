@@ -36,7 +36,7 @@ class CallShapesTest < Minitest::Test
     assert_equal({ 2 => "require", 3 => "require", 4 => "expect", 17 => "require", 22 => "require" }, found)
   end
 
-  def test_a_controller_def_ending_in_a_shape_returns_parameters_with_the_switch
+  def test_a_controller_def_ending_in_a_shape_returns_parameters_unless_the_switch_is_off
     old = ENV["SIGFACTORY_CALL_SHAPES"]
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
@@ -73,7 +73,7 @@ class CallShapesTest < Minitest::Test
           end
         end
       APP
-      arms = %w[0 1].map do |mode|
+      arms = ["0", nil].map do |mode|
         ENV["SIGFACTORY_CALL_SHAPES"] = mode
         status, out, err = Shop.sigfactory(dir, "rbs")
         assert_equal 0, status, out + err
