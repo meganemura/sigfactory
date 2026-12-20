@@ -248,3 +248,35 @@ Use args.length in Ruby witnesses. Array#one? drops nil and false from its count
 
 Count generated signature matches, supported source shapes and checked
 certificates separately. Keep renderer controls outside app totals.
+
+For initializer copies, check the last writer against the entire ordered
+body. Match positional arguments by index and keywords by name. Count
+exit guarantees separately from lifetime invariants.
+
+For post-initialization proofs, reuse the initializer's field indices.
+Separate the proven frame property from the assumption that the effect
+inventory covers all runtime writes on the selected receiver.
+
+When composing reader proofs, share the constructor body and trace
+across all field certificates. Test an unchanged result signature with
+missing input evidence to guard against circular verification.
+
+For a controller prefix, separate failure to reach the call from a
+supplied nil. Check the assignment against the generated field type
+without using that declaration as evidence for the expression.
+
+For column proofs, separate absent rows, SQL NULL and decoder failure.
+Check the actual catalog and exercise the model reader on synthetic
+projections inside a read-only test transaction.
+
+For proof impact tests, keep RBS fixed during source mutations and
+include a changed candidate that verifies again. Explain invalidation
+separately from evidence of a changed runtime result.
+
+For destructive String rewrites, distinguish a match from a content
+change. Check freshness, mutability and alias isolation separately, and
+bind the proof to the exact message token and snapshot inputs.
+
+For one-character substitution, test the empty filling for necessity.
+Keep method-local certificates separate from snapshot proofs and include
+a mixed batch where an unsupported site prevents full certification.

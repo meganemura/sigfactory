@@ -1331,6 +1331,18 @@ A class with the mocking methods returns the same instance proxy on each success
 - Takes for true: the library still builds its own instance proxy and no other gem overwrites the variable
 - Lean model: [AnyInstance.lean](gems/mocha/any_instance/AnyInstance.lean)
 
+### attachment_names
+
+The keys of attachment_reflections on an Active Record class or record: the name of an attachment some class of the booted app declares, as a String.
+
+- Folder: [gems/activestorage/attachment_names](gems/activestorage/attachment_names/)
+- Reads the signatures after: `with_application`
+- Stands on activestorage: 1 line of 1 file
+- Stands on activesupport: 7 lines of 2 files
+- Conformance: runs on the gems that the conformances share
+- Takes for true: no code changes the hash attachment_reflections gives in place
+- Lean model: [AttachmentNames.lean](gems/activestorage/attachment_names/AttachmentNames.lean)
+
 ### column_writes
 
 A column writer of Active Record changes what the column's reader gives and what the reader of a belongs_to whose key is the column gives, and no other reader of the record.

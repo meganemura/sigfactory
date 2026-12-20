@@ -1635,6 +1635,11 @@ module Sigfactory
       # parameter every call of its method passes a literal for sends only
       # those names, so it names them as those literals would.
       macro_sends = ENV["SIGFACTORY_MACRO_SENDS"] == "1" ? Redefined.macro_sends(texts) : {} #: Hash[[String, Integer], Array[String]]
+      # Research (SIGFACTORY_ATTACHMENT_SENDS=1): a send whose name is a key
+      # of attachment_reflections sends only the names of the app's
+      # attachments, where the contract that types that reader stands.
+      attachments = attachment_names(facts)
+      macro_sends = macro_sends.merge(Redefined.attachment_sends(texts, attachments, unrecorded(facts))) { |_, one, other| one | other } unless attachments.empty?
       unless macro_sends.empty?
         names = names.flat_map do |name|
           sent = %w[dynamic public].include?(name.how) ? macro_sends.fetch([name.path, name.line], nil) : nil
@@ -2054,7 +2059,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       SIGFACTORY_CLEAR_EXITS SIGFACTORY_HELPER_RENDERS SIGFACTORY_HELPER_WRITE_CALLS SIGFACTORY_INDEX_WRITE_VALUE SIGFACTORY_INITIALIZE_ARGUMENTS SIGFACTORY_INTERPOLATED_EVAL SIGFACTORY_IVAR_MEMO SIGFACTORY_LAST_STATEMENT SIGFACTORY_LEDGER SIGFACTORY_LITERAL_EXIT SIGFACTORY_MACRO_SENDS SIGFACTORY_MAILER_PARAMETERS SIGFACTORY_MATTR_WRITER SIGFACTORY_MODULE_VARIABLES SIGFACTORY_NEW_SHAPE SIGFACTORY_OVERRIDES_ALIASES
       SIGFACTORY_PERMITTED_PARAMS SIGFACTORY_RELATION_READS SIGFACTORY_RENDER_CALLERS SIGFACTORY_RESPOND_TO SIGFACTORY_RESPONSE_BLOCKS SIGFACTORY_RESULT_FLOW SIGFACTORY_SEND_ARITY SIGFACTORY_STATIC_HYPOTHESIS SIGFACTORY_STRING_MACROS SIGFACTORY_SUPER_RESULT SIGFACTORY_TEST_SELF SIGFACTORY_WRITER_CALLS
       SIGFACTORY_ACCESSOR_CALLERS SIGFACTORY_HELPER_VIEW_WRITES SIGFACTORY_TEMPLATE_WRITES
-      SIGFACTORY_UNSAVED_BODIES SIGFACTORY_UNSAVED_TO_PARAM SIGFACTORY_WRITER_READS
+      SIGFACTORY_UNSAVED_BODIES SIGFACTORY_UNSAVED_TO_PARAM SIGFACTORY_WRITER_READS SIGFACTORY_ATTACHMENT_SENDS
     ].freeze #: Array[String]
 
     # The switches whose value names a file the rounds read.
@@ -2127,6 +2132,45 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
     # The member a contract types whose standing lets the call shapes of
     # CallShapes give their type: permit's result is what both shapes end in.
     SHAPED_MEMBER = ["ActionController::Parameters", "permit"].freeze #: [String, String]
+    # The member of the attachment names contract: the reader whose keys
+    # are the app's attachment names.
+    ATTACHMENT_MEMBER = ["ActiveRecord::Base", "attachment_reflections"].freeze #: [String, String]
+
+    # The names of the classes and modules of the facts that no model is,
+    # inherits from, or mixes in, by inclusion, prepending, or extension:
+    # an instance variable of their own objects is no record's.
+    # @rbs facts: Facts
+    #: (Facts) -> Set[String]
+    def unrecorded(facts)
+      by_name = facts.namespaces.to_h { [_1.name.delete_prefix("::"), _1] }
+      reached = Set.new #: Set[String]
+      # A module the app mixes into a library class may reach Active
+      # Record's own classes, so it counts as a model's.
+      queue = [*facts.models.map(&:name), *(facts.patches || []).flat_map { [*_1.includes, *_1.prepends, *_1.extends] }].map { _1.delete_prefix("::") }
+      until queue.empty?
+        name = queue.shift or break
+        next unless reached.add?(name)
+
+        namespace = by_name[name] or next
+        queue.concat([*namespace.includes, *namespace.prepends, *namespace.extends, namespace.superclass].compact.map { _1.delete_prefix("::") })
+      end
+      by_name.keys.to_set - reached
+    end
+
+    # The names of the attachments the booted app declares, where
+    # SIGFACTORY_ATTACHMENT_SENDS=1 and a shipped contract that types
+    # attachment_reflections with them stands in the app; none otherwise.
+    # @rbs facts: Facts
+    #: (Facts) -> Array[String]
+    def attachment_names(facts)
+      return [] unless ENV["SIGFACTORY_ATTACHMENT_SENDS"] == "1"
+
+      typing = @contracts.select { |contract| contract.typed.any? { [_1.owner, _1.name] == ATTACHMENT_MEMBER } }
+      return [] unless Contracts.standing(typing, facts.bodies).any?(&:stands?)
+
+      value = (facts.expansions || {}).fetch("attachment_names", []).first
+      value ? value.fetch("names").scan(/"([a-z_]\w*)"/).flatten : []
+    end
     SHAPED_TYPE = "::ActionController::Parameters"
 
     # The defs of the checked files whose one exit is a call shape, keyed by
