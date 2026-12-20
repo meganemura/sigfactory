@@ -500,38 +500,83 @@ module Sigfactory
       # : (String, untyped, Symbol) -> bool
       def self.plain?: (String, untyped, Symbol) -> bool
 
-      # Calls that move where an object's render looks a template up after
-      # the boot read the view paths and the prefixes: a view path the
-      # instance prepends or appends (ViewPaths#prepend_view_path,
-      # #append_view_path), and its lookup context, whose view paths every
-      # lookup reads and whose prefixes a partial reads
-      # (PartialRenderer#find_template).
-      MOVERS: Array[String]
+      # Action View's lookup details that the lookup context also answers
+      # through ViewPaths (its delegate line). They pick among the files of
+      # a name by format and locale, and every file under a prefix is read
+      # whatever its format or locale, so they move nothing the gates read;
+      # `locale` is also I18n's, which most apps call.
+      DETAILS: Array[String]
+
+      # The lookup context itself, which holds the view paths every lookup
+      # reads and the prefixes a partial reads (PartialRenderer#find_template),
+      # and the variable ViewPaths#lookup_context keeps it in.
+      LOOKUP: Array[String]
+
+      # Calls that run a method, or code, by a name or a text the call
+      # computes: such a call may run any method of ViewPaths.
+      SENDS: Array[String]
+
+      # Of SENDS, the ones that run a text as code: any argument is one.
+      # Of SENDS, the ones that call the name they compute with the rest of
+      # their arguments. Every method of ViewPaths that moves the lookup
+      # takes an argument (view_paths=, prepend_view_path, append_view_path,
+      # _view_paths=), so such a send moves it only with an argument after
+      # the name, as ClosedWorld reads a send that may be a mixer: `send(k)`
+      # on a record reads a value.
+      CALLERS: Array[String]
+
+      EVALS: Array[String]
 
       # Folders of the app's root that hold no code of the app's own.
       UNREAD: Array[String]
 
-      # Whether a Ruby or Rake file of the app's own names a mover where it
-      # may run after boot: anywhere but as the method of a call that a
-      # class body or a file's top runs while it loads, as a class's own
-      # `prepend_view_path` does, which the boot's view paths already hold.
-      # A call in a def, a block, or a lambda, a symbol or a string that a
-      # send may take, and the variable count. What a gem calls is assumed.
+      # The names that may move where a render looks a template up after
+      # the boot read the view paths and the prefixes: every method of
+      # ActionView::ViewPaths and of its ClassMethods but the DETAILS, as
+      # the booted app defines them (view_paths=, prepend_view_path,
+      # append_view_path, _prefixes, ...), a writer also by its name
+      # without `=`, as an assignment spells it, and the LOOKUP. An
+      # allowlist: the gates hold only where the app's own code names none
+      # of them, so a method a later Action View adds counts at once.
+      # : () -> Array[String]
+      def self.lookup_names: () -> Array[String]
+
+      # Whether a Ruby or Rake file of the app's own may move where a
+      # render looks a template up after boot: it names one of the
+      # lookup_names anywhere, as a call, a symbol, a string, or a
+      # variable, or it may send a name it computes (computed_first?). A call a class body runs while it loads
+      # counts too: an allowlist reads no order of runs. What a gem calls
+      # is assumed. A file that does not parse counts.
       # @rbs root: String
       # : (String) -> bool
       def self.moved?: (String) -> bool
 
-      # Whether a Ripper tree names a mover other than as the method of a
-      # call that runs while the file loads (late: inside a def, a block,
-      # or a lambda).
+      # Whether a Ripper tree names one of the names, or sends a computed
+      # one.
       # @rbs node: untyped
-      # @rbs late: bool
-      # : (untyped, bool) -> bool
-      def self.late_mover?: (untyped, bool) -> bool
+      # @rbs names: Array[String]
+      # : (untyped, Array[String]) -> bool
+      def self.lookup_moved?: (untyped, Array[String]) -> bool
+
+      # Whether the head of a call with parentheses names one of SENDS.
+      # @rbs head: untyped
+      # : (untyped) -> bool
+      def self.sent?: (untyped) -> bool
 
       # @rbs name: untyped
       # : (untyped) -> bool
-      def self.mover_name?: (untyped) -> bool
+      def self.send_name?: (untyped) -> bool
+
+      # Whether a call of one of SENDS may run a name it computes: its first
+      # argument is no plain Symbol or String literal, whose name
+      # lookup_moved? reads as a token, and, for one of CALLERS, an
+      # argument follows it. A call with none sends nothing
+      # (`request.method`, `class_eval do`); one of EVALS with any runs code
+      # the tree does not hold.
+      # @rbs args: untyped
+      # @rbs name: untyped
+      # : (untyped, untyped) -> bool
+      def self.computed_first?: (untyped, untyped) -> bool
 
       # Whether a Ripper tree holds none of what may end the method with
       # another value. A def and a lambda are methods and blocks of their

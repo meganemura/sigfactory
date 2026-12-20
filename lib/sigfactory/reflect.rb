@@ -1298,26 +1298,59 @@ def self.spec_constants = @spec_constants
         !body.nil? && ends_with_buffer?(body)
       end
 
-      # Calls that move where an object's render looks a template up after
-      # the boot read the view paths and the prefixes: a view path the
-      # instance prepends or appends (ViewPaths#prepend_view_path,
-      # #append_view_path), and its lookup context, whose view paths every
-      # lookup reads and whose prefixes a partial reads
-      # (PartialRenderer#find_template).
-      MOVERS = %w[prepend_view_path append_view_path lookup_context @_lookup_context].freeze #: Array[String]
+      # Action View's lookup details that the lookup context also answers
+      # through ViewPaths (its delegate line). They pick among the files of
+      # a name by format and locale, and every file under a prefix is read
+      # whatever its format or locale, so they move nothing the gates read;
+      # `locale` is also I18n's, which most apps call.
+      DETAILS = %w[template_exists? any_templates? formats formats= locale locale=].freeze #: Array[String]
+      # The lookup context itself, which holds the view paths every lookup
+      # reads and the prefixes a partial reads (PartialRenderer#find_template),
+      # and the variable ViewPaths#lookup_context keeps it in.
+      LOOKUP = %w[lookup_context @_lookup_context].freeze #: Array[String]
+      # Calls that run a method, or code, by a name or a text the call
+      # computes: such a call may run any method of ViewPaths.
+      SENDS = %w[send public_send __send__ try try! method public_method instance_method define_method alias_method
+                 instance_variable_set eval instance_eval class_eval module_eval].freeze #: Array[String]
+      # Of SENDS, the ones that run a text as code: any argument is one.
+      # Of SENDS, the ones that call the name they compute with the rest of
+      # their arguments. Every method of ViewPaths that moves the lookup
+      # takes an argument (view_paths=, prepend_view_path, append_view_path,
+      # _view_paths=), so such a send moves it only with an argument after
+      # the name, as ClosedWorld reads a send that may be a mixer: `send(k)`
+      # on a record reads a value.
+      CALLERS = %w[send public_send __send__ try try!].freeze #: Array[String]
+      EVALS = %w[eval instance_eval class_eval module_eval].freeze #: Array[String]
       # Folders of the app's root that hold no code of the app's own.
       UNREAD = %w[vendor node_modules tmp log storage .git].freeze #: Array[String]
 
-      # Whether a Ruby or Rake file of the app's own names a mover where it
-      # may run after boot: anywhere but as the method of a call that a
-      # class body or a file's top runs while it loads, as a class's own
-      # `prepend_view_path` does, which the boot's view paths already hold.
-      # A call in a def, a block, or a lambda, a symbol or a string that a
-      # send may take, and the variable count. What a gem calls is assumed.
+      # The names that may move where a render looks a template up after
+      # the boot read the view paths and the prefixes: every method of
+      # ActionView::ViewPaths and of its ClassMethods but the DETAILS, as
+      # the booted app defines them (view_paths=, prepend_view_path,
+      # append_view_path, _prefixes, ...), a writer also by its name
+      # without `=`, as an assignment spells it, and the LOOKUP. An
+      # allowlist: the gates hold only where the app's own code names none
+      # of them, so a method a later Action View adds counts at once.
+      #: () -> Array[String]
+      def self.lookup_names
+        view_paths = Object.const_get(:ActionView).const_get(:ViewPaths) #: untyped
+        owners = [view_paths, view_paths.const_get(:ClassMethods)] #: Array[untyped]
+        own = owners.flat_map { _1.instance_methods(false) + _1.private_instance_methods(false) }.map(&:to_s) - DETAILS
+        (own + own.map { _1.delete_suffix("=") } + LOOKUP).uniq.sort
+      end
+
+      # Whether a Ruby or Rake file of the app's own may move where a
+      # render looks a template up after boot: it names one of the
+      # lookup_names anywhere, as a call, a symbol, a string, or a
+      # variable, or it may send a name it computes (computed_first?). A call a class body runs while it loads
+      # counts too: an allowlist reads no order of runs. What a gem calls
+      # is assumed. A file that does not parse counts.
       # @rbs root: String
       #: (String) -> bool
       def self.moved?(root)
-        pattern = Regexp.union(MOVERS)
+        names = lookup_names
+        pattern = Regexp.union(names + SENDS)
         Dir.glob("**/*.{rb,rake}", base: root).any? do |inside|
           next false if UNREAD.include?(inside.split("/").first)
 
@@ -1325,39 +1358,80 @@ def self.spec_constants = @spec_constants
           next false unless text.valid_encoding? && text.match?(pattern)
 
           tree = Ripper.sexp(text)
-          tree.nil? || late_mover?(tree, false)
+          tree.nil? || lookup_moved?(tree, names)
         end
-      rescue SystemCallError
+      rescue SystemCallError, NameError
         true
       end
 
-      # Whether a Ripper tree names a mover other than as the method of a
-      # call that runs while the file loads (late: inside a def, a block,
-      # or a lambda).
+      # Whether a Ripper tree names one of the names, or sends a computed
+      # one.
       # @rbs node: untyped
-      # @rbs late: bool
-      #: (untyped, bool) -> bool
-      def self.late_mover?(node, late)
+      # @rbs names: Array[String]
+      #: (untyped, Array[String]) -> bool
+      def self.lookup_moved?(node, names)
         return false unless node.is_a?(Array)
 
-        head = node.first
-        case head
-        when :def, :defs, :lambda, :brace_block, :do_block
-          return node.any? { late_mover?(_1, true) }
+        case node.first
         when :@ident, :@ivar, :@tstring_content
-          return MOVERS.include?(node[1])
-        when :command, :fcall
-          return node.drop(2).any? { late_mover?(_1, late) } if !late && mover_name?(node[1])
-        when :command_call, :call
-          return [node[1], *node.drop(4)].any? { late_mover?(_1, late) } if !late && mover_name?(node[3])
+          return names.include?(node[1])
+        when :method_add_arg
+          return true if sent?(node[1]) && computed_first?(node[2], node[1].first == :fcall ? node[1][1] : node[1][3])
+        when :command
+          return true if send_name?(node[1]) && computed_first?(node[2], node[1])
+        when :command_call
+          return true if send_name?(node[3]) && computed_first?(node[4], node[3])
         end
-        node.any? { late_mover?(_1, late) }
+        node.any? { lookup_moved?(_1, names) }
+      end
+
+      # Whether the head of a call with parentheses names one of SENDS.
+      # @rbs head: untyped
+      #: (untyped) -> bool
+      def self.sent?(head)
+        return false unless head.is_a?(Array)
+
+        case head.first
+        when :fcall then send_name?(head[1])
+        when :call then send_name?(head[3])
+        else false
+        end
       end
 
       # @rbs name: untyped
       #: (untyped) -> bool
-      def self.mover_name?(name)
-        name.is_a?(Array) && name.first == :@ident && MOVERS.include?(name[1])
+      def self.send_name?(name)
+        name.is_a?(Array) && name.first == :@ident && SENDS.include?(name[1])
+      end
+
+      # Whether a call of one of SENDS may run a name it computes: its first
+      # argument is no plain Symbol or String literal, whose name
+      # lookup_moved? reads as a token, and, for one of CALLERS, an
+      # argument follows it. A call with none sends nothing
+      # (`request.method`, `class_eval do`); one of EVALS with any runs code
+      # the tree does not hold.
+      # @rbs args: untyped
+      # @rbs name: untyped
+      #: (untyped, untyped) -> bool
+      def self.computed_first?(args, name)
+        args = args[1] if args.is_a?(Array) && args.first == :arg_paren
+        args = args[1] if args.is_a?(Array) && args.first == :args_add_block
+        return false unless args.is_a?(Array)
+        # A splat or a forwarded list: Ripper heads it with its own name.
+        return true if args.first.is_a?(Symbol)
+
+        first = args.first
+        return false unless first.is_a?(Array)
+        return true if EVALS.include?(name[1])
+        return false if CALLERS.include?(name[1]) && args.length < 2
+
+        case first.first
+        when :symbol_literal then false
+        when :string_literal
+          content = first[1]
+          !(content.is_a?(Array) && content.drop(1).all? { _1.is_a?(Array) && _1.first == :@tstring_content })
+        else true
+        end
       end
 
       # Whether a Ripper tree holds none of what may end the method with
