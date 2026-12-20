@@ -38,7 +38,9 @@ module VerifiedMethods
 
   # members: the writer's expanded contract rows; contract_of: a member's
   # contract (name, assumed); seen: compare's detail; report: its counts.
-  def build(members:, contract_of:, seen:, report:, app:, revision:, app_revision: nil, fixture: nil)
+  # origins: the contracts each otherwise unclaimed definition stands on
+  # (attribute), and whether that search finished.
+  def build(members:, contract_of:, seen:, report:, app:, revision:, app_revision: nil, fixture: nil, origins: nil)
     by_key = members.group_by(&:method_name)
     all = seen.fetch(:all)
     claimed = {}
@@ -50,12 +52,14 @@ module VerifiedMethods
     all.each_key do |emitted|
       next if claimed.key?(emitted)
 
-      rows << generated_row(emitted, by_key, contract_of, seen)
+      rows << generated_row(emitted, by_key, contract_of, seen, origins&.fetch(:keys) || {})
     end
     rows.each { |row| row["emitted_key"] &&= public_key(row["emitted_key"]) }
     rows.sort_by! { _1["key"] }
     document = header(app:, revision:, app_revision:, fixture:).merge(
-      "measured" => true, "failure" => nil, "methods" => rows, "totals" => totals(rows)
+      "measured" => true, "failure" => nil,
+      "attribution" => origins && { "complete" => origins.fetch(:complete), "runs" => origins.fetch(:runs) },
+      "methods" => rows, "totals" => totals(rows)
     )
     reconcile!(document, report)
     document
@@ -121,7 +125,7 @@ module VerifiedMethods
   # A definition no contract row claims: the interface copy of a contract
   # key that is also written directly, a definition the Writer gives
   # without contracts, or one whose origin this run cannot tell.
-  def generated_row(emitted, by_key, contract_of, seen)
+  def generated_row(emitted, by_key, contract_of, seen, origins = {})
     direct = emitted.sub("::_Record#", "#")
     owners = emitted == direct ? nil : by_key[direct]
     row = { "key" => public_key(emitted), "emitted_key" => emitted, "output" => seen.fetch(:where)[emitted],
@@ -131,9 +135,54 @@ module VerifiedMethods
       row.merge("sources" => sources, "status" => "checked", "unmet" => ["interface_correspondence"])
     elsif seen.fetch(:base).key?(emitted)
       row.merge("sources" => ["writer:base"], "status" => "unchecked", "unmet" => ["no_contract"])
+    elsif (names = origins[emitted])
+      row.merge("sources" => names.sort.map { "contract:#{_1}" }, "status" => "unchecked", "unmet" => ["expansion_correspondence"])
     else
       row.merge("sources" => ["writer:with_contracts"], "status" => "unknown_origin", "unmet" => ["origin"])
     end
+  end
+
+  # Which contracts a definition that no typed row claims stands on. A
+  # run without a group of contracts that loses or changes the definition
+  # says the definition depends on the group; the group is halved until one
+  # contract is left. Definitions that every half keeps, though the whole
+  # group takes them away, need any one of several contracts and stay
+  # unattributed. emit gives the signature files without the named
+  # contracts, and parse a file's definitions by key; only the files whose
+  # text changed are parsed again, which is most of a run's time.
+  # The search stops at the deadline and says it did not finish.
+  def attribute(keys, contracts, emit, parse, deadline: nil)
+    texts = emit.call([])
+    full = parse.call(texts)
+    file_of = {}
+    texts.each { |file, text| parse.call({ file => text }).each_key { file_of[_1] = file } }
+    found = Hash.new { |h, k| h[k] = [] }
+    runs = 0
+    complete = true
+    search = lambda do |group, open|
+      next if open.empty?
+      if deadline && Process.clock_gettime(Process::CLOCK_MONOTONIC) > deadline
+        complete = false
+        next
+      end
+
+      runs += 1
+      files = emit.call(group)
+      changed = (texts.keys | files.keys).reject { texts[_1] == files[_1] }
+      without = parse.call(files.slice(*changed))
+      hit = open.select { changed.include?(file_of[_1]) && without[_1] != full[_1] }
+      next if hit.empty?
+
+      if group.size == 1
+        hit.each { found[_1] << group.first.name }
+      else
+        half = group.size / 2
+        search.call(group.first(half), hit)
+        search.call(group.drop(half), hit)
+      end
+    end
+    search.call(contracts, keys)
+    { keys: found.to_h { |k, v| [k, v.uniq] }, complete:, runs: }
   end
 
   def totals(rows)

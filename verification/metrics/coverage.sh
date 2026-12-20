@@ -3,13 +3,15 @@
 # A timeout or a failed comparison must never turn into a zero measurement.
 # The per-method report goes beside the aggregate as NAME-methods.json, for
 # the run's artifact only; it names methods, so it never enters the branch.
+# Finding the contracts behind unclaimed definitions gets 45 seconds, so
+# the whole run stays inside the timeout; the report says if it stopped.
 set -euo pipefail
 destination=$1
 shift
 methods=${destination%.json}-methods.json
 mkdir -p "$(dirname "$destination")"
 rm -f "$methods"
-if timeout 240s bundle exec ruby verification/metrics/verified_rbs.rb --methods "$methods" "$@" 2>"$destination.log" |
+if timeout 240s bundle exec ruby verification/metrics/verified_rbs.rb --methods "$methods" --attribute 45 "$@" 2>"$destination.log" |
    ruby verification/metrics/coverage_summary.rb >"$destination.tmp" 2>>"$destination.log"; then
   mv "$destination.tmp" "$destination"
 else

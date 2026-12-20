@@ -128,6 +128,41 @@ class VerifiedMethodsTest < Minitest::Test
     assert_raises(RuntimeError) { build(report(verified: %w[Order#total Order#find])) }
   end
 
+  # Each fake contract adds the definitions it names to one file of its
+  # own; "both" is written while either of two contracts stands.
+  def fake_emit(contracts)
+    lambda do |removed|
+      kept = contracts - removed
+      files = kept.to_h { |c| [c.name, c.assumed.join(",")] }
+      files["shared"] = "Order#both" if kept.any? { %w[x y].include?(_1.name) }
+      files
+    end
+  end
+
+  def fake_parse = ->(files) { files.values.flat_map { _1.split(",") }.to_h { [_1, [["() -> untyped"]]] } }
+
+  def test_attribute_finds_the_one_contract_a_definition_needs
+    contracts = [Contract.new("a", ["Order#m"]), Contract.new("b", []), Contract.new("x", ["Order#x"]), Contract.new("y", [])]
+    origins = VerifiedMethods.attribute(%w[Order#m Order#x Order#both], contracts, fake_emit(contracts), fake_parse)
+    assert_equal({ "Order#m" => ["a"], "Order#x" => ["x"] }, origins[:keys])
+    assert origins[:complete]
+  end
+
+  def test_attribute_stops_at_the_deadline
+    contracts = [Contract.new("a", ["Order#m"]), Contract.new("b", [])]
+    origins = VerifiedMethods.attribute(%w[Order#m], contracts, fake_emit(contracts), fake_parse, deadline: 0)
+    refute origins[:complete]
+    assert_empty origins[:keys]
+  end
+
+  def test_attributed_rows_name_their_contracts
+    document = VerifiedMethods.build(members:, contract_of: ->(m) { m.contract }, seen:, report:, app: "shop", revision: "abc",
+                                     origins: { keys: { "Order#extra" => ["gem/c"] }, complete: true, runs: 3 })
+    extra = row(document, "Order#extra")
+    assert_equal ["unchecked", ["contract:gem/c"], ["expansion_correspondence"]], extra.values_at("status", "sources", "unmet")
+    assert_equal({ "complete" => true, "runs" => 3 }, document["attribution"])
+  end
+
   def test_failed_measurement_has_no_list_and_no_totals
     document = VerifiedMethods.failed("Lean check failed", app: "shop", revision: "abc")
     refute document["measured"]

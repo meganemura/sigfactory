@@ -18,7 +18,17 @@ module VerifiedGeneration
     def initialize(facts, declarations, outlines, contracts, written: {})
       @writes = written
       @inputs = [facts, declarations, outlines]
+      @given = contracts
       super
+    end
+
+    attr_reader :given
+
+    # The files a run writes without the named contracts, for the
+    # per-method report's attribution (VerifiedMethods.attribute).
+    def files_without(removed)
+      ids = removed.map(&:object_id)
+      Sigfactory::Signatures.of(*@inputs, @given.reject { ids.include?(_1.object_id) }, written: @writes)
     end
 
     def observed_facts = @inputs.first

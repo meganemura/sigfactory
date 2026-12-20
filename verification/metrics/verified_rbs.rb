@@ -17,9 +17,12 @@ end
 
 if $PROGRAM_NAME == __FILE__
   methods = nil
+  budget = nil
   OptionParser.new do |o|
     o.banner = "Usage: bundle exec ruby verification/metrics/verified_rbs.rb [--methods FILE] [APP]"
     o.on("--methods FILE") { methods = _1 }
+    # Seconds to spend finding the contracts that unclaimed definitions stand on.
+    o.on("--attribute SECONDS", Float) { budget = _1 }
   end.parse!
   abort "Usage: bundle exec ruby verification/metrics/verified_rbs.rb [--methods FILE] [APP]" if ARGV.size > 1
   checkout = File.expand_path("../..", __dir__)
@@ -39,8 +42,14 @@ if $PROGRAM_NAME == __FILE__
                                                workspace.contracts, written: workspace.written_variables(checked, facts))
     report, seen = VerifiedGeneration.compare(writer, detail: true)
     if methods
+      origins = if budget
+                  unclaimed = seen.fetch(:all).keys - seen.fetch(:base).keys - writer.members.map(&:method_name)
+                  deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + budget
+                  VerifiedMethods.attribute(unclaimed, writer.given, writer.method(:files_without),
+                                            ->(files) { VerifiedGeneration.definitions(files, nil) }, deadline:)
+                end
       document = VerifiedMethods.build(members: writer.members, contract_of: writer.method(:contract_of),
-                                       seen:, report:, **identity)
+                                       seen:, report:, origins:, **identity)
       File.write(methods, JSON.pretty_generate(document) + "\n")
     end
   rescue StandardError => e
