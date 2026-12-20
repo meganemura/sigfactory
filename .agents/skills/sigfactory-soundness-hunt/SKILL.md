@@ -115,6 +115,13 @@ Tell the author of the rule, with each hole: the case name and file, the source,
 - A case that raises gives `raised`, not `HOLE`. Make the expression return the value the type reads.
 - The checkers solve a block's type from the value its body ends with and read no `next`, bare or with a value, nor a lambda's `return` (`test/probes/next-values`). A rule that types a call with a literal block from the checker's type of it must keep such a block out, or the def is untyped as a whole (`NextValues`). Try `next` and `break` in every block a new rule reads.
 
+- A research switch is set for the run with `--env NAME=1`; the case file names the switch in its header, since CI runs the cases with every switch off. Run each switched case with the switch off too, as the control.
+- In a plain project another rule can hold a method that the rule under test lets go, so a plain case stays `untyped` and hides the hole. Call the rule's own entry point on the same text (as `Redefined.definitions`), or put the case in a `SHOP` file under `app/`.
+- Two switches can read the same shape (a string macro and an interpolated eval both read `class_eval` of an interpolated string). When a hole is fixed in one, run its cases with the other switch on.
+- A writer typed `[Value] (Value) -> Value` prints as `Value`, and `bin/probe` calls that a hole even when it holds. Compare the run-time value with the argument the caller passes.
+- A shop initializer that names a constant of a framework part at boot (`Mail::Message`) can stop the boot; wrap it in `ActiveSupport.on_load(:action_mailer)`. A setter cannot be an endless def (`def x=(v) = ...` does not parse).
+- An action runs without its route too: `Controller.action(:name).call(env)`, `dispatch`, `process`. A rule that reads the routes must count those.
+
 ## Improve this skill
 
 After the hunt, follow [Keep a skill current](../README.md#keep-a-skill-current): add each new family of holes to the premises in step 1, add each shape that `bin/probe-variants` should try to its catalog, and add the traps you hit.
