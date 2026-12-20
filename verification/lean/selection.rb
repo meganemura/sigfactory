@@ -21,6 +21,9 @@ module VerifiedGeneration
       super
     end
 
+    def observed_facts = @inputs.first
+    def observed_namespace(owner) = namespace_of(owner)
+
     def model_for(owner) = @inputs.first.model(owner)
 
     def baseline = Sigfactory::Signatures.of(*@inputs, [], written: @writes)
@@ -164,18 +167,67 @@ module VerifiedGeneration
     "[" + hash.map { |k, v| "(#{k.to_json}, #{v.to_json})" }.join(",\n") + "]"
   end
 
-  ATTRIBUTE_RULES = { "increment" => "increment", "decrement" => "decrement",
-                      "toggle" => "toggle", "toggle!" => "toggleBang" }.freeze
+  SIMPLE_RULES = { "increment" => "increment", "decrement" => "decrement",
+                   "toggle" => "toggle", "toggle!" => "toggleBang",
+                   "increment!" => "incrementBang", "decrement!" => "decrementBang" }.freeze
+  ASSIGNMENTS = { "assign_attributes" => "assign", "update" => "update", "update!" => "updateBang" }.freeze
+
+  # Supply individual writer types, never the assembled keyword or record arms.
+  def assignment_inputs(writer, model)
+    return if ENV["SIGFACTORY_PERMITTED_PARAMS"] == "1"
+
+    attributes = model.attributes + model.virtual_attributes
+    types = attributes.to_h do |attribute|
+      type = attribute.writes || "untyped"
+      type = "(#{type})?" if attribute.null && type != "untyped"
+      [attribute.name, RBS::Parser.parse_type(type, require_eof: true).to_s]
+    end
+    return unless types.size == attributes.size
+
+    associations = model.associations.to_h do |association|
+      target = "::#{association.model}"
+      type = if !association.model
+               "untyped"
+             elsif association.collection
+               "#{target}::ActiveRecord_Associations_CollectionProxy | #{target}::ActiveRecord_Relation | " \
+                 "#{target}::ActiveRecord_AssociationRelation | ::Array[#{target}]"
+             else
+               "#{target}?"
+             end
+      [association.name, type]
+    end
+    return unless associations.size == model.associations.size
+    return unless associations.keys.all? { _1.match?(/\A[A-Za-z_]\w*\z/) }
+
+    public_names = model.generated_methods.select { _1.visibility == "public" }.map(&:name)
+    public_names.concat(model.accessors.map { "#{_1}=" })
+    public_names.concat(writer.observed_namespace(model.name).defined_methods.filter_map do |method|
+      method.name if !method.singleton && method.visibility == "public"
+    end)
+    setters = public_names.filter_map { _1[/\A([A-Za-z_]\w*)=\z/, 1] }
+    "⟨#{table(types)}, #{table(associations)}, #{setters.to_json}⟩"
+  end
+
+  def registry_kind(writer, model, name)
+    return SIMPLE_RULES[name] if SIMPLE_RULES.key?(name)
+    if name == "update_column"
+      major, minor = writer.observed_facts.rails.split(".").map(&:to_i)
+      return "updateColumn #{major > 8 || (major == 8 && minor >= 1)}"
+    end
+    write = ASSIGNMENTS[name] or return
+    inputs = assignment_inputs(writer, model) or return
+    "assignment .#{write} #{inputs}"
+  end
 
   # Supply raw facts in their original order. The Lean model performs
   # alias selection, builds the union and chooses the complete overload list.
-  def attribute_entries(writer, keys)
+  def registry_entries(writer, keys)
     members = writer.members.group_by(&:method_name)
     keys.filter_map do |key|
       owner, name = key.split("#", 2)
-      kind = ATTRIBUTE_RULES[name] or next
       next unless members.fetch(key).all? { _1.registry == name }
       model = writer.model_for(owner) or next
+      kind = registry_kind(writer, model, name) or next
       columns = model.attributes.map(&:name)
       virtuals = model.virtual_attributes.map(&:name)
       aliases = model.aliases.to_h
@@ -211,7 +263,7 @@ module VerifiedGeneration
     raise "Missing direct method" unless (covered - written.keys).empty?
 
     result_keys = (scope & registry).sort - interfaces
-    shapes = attribute_entries(writer, result_keys)
+    shapes = registry_entries(writer, result_keys)
     covered |= shapes.keys
     report = {
       expanded_rows: writer.members.size, initial: keys.size, withdrawn: (keys - states.last).size,
@@ -258,9 +310,9 @@ module VerifiedGeneration
       def resultTypes : List (String × String) := #{table(results)}
       def resultOf : RegistryResults.ResultOf := fun sig => resultTypes.lookup sig
       #guard RegistryResults.checkOn graph evidence resultOf registryScope
-      def attributeEntries : List RegistryShape.Entry := [#{shapes.values.join(",\n")}]
-      #guard attributeEntries.map RegistryShape.key == #{shapes.keys.to_json}
-      #guard RegistryShape.checkAll evidence survivors registryScope attributeEntries
+      def registryEntries : List RegistryShape.Entry := [#{shapes.values.join(",\n")}]
+      #guard registryEntries.map RegistryShape.key == #{shapes.keys.to_json}
+      #guard RegistryShape.checkAll evidence survivors registryScope registryEntries
       #{negative.join("\n")}
     LEAN
     detail = { initial: keys, survivors: states.last, declared:, all:, where:, direct:, registry:, interfaces:,
@@ -315,8 +367,10 @@ module VerifiedGeneration
     LEAN
     Dir.mktmpdir do |dir|
       file = File.join(dir, "Check.lean")
-      models = %w[Withdrawal Emission Candidates RegistryResults RegistryShape RegistryToggle RegistryArguments].map { File.read(File.join(__dir__, "#{_1}.lean")) }
-      File.write(file, models.join("\n").gsub(/^import (Withdrawal|Emission|Candidates|RegistryResults|RegistryShape|RegistryToggle)$/, "") + "\n" + source)
+      names = %w[Withdrawal Emission Candidates RegistryResults RegistryShape RegistryToggle
+                 RegistryColumn RegistryAssignments RegistryArguments]
+      models = names.map { File.read(File.join(__dir__, "#{_1}.lean")) }
+      File.write(file, models.join("\n").gsub(/^import (#{names.join("|")})$/, "") + "\n" + source)
       log, status = Open3.capture2e("lean", file)
       raise log.lines.first(30).join unless status.success?
     end

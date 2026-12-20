@@ -261,7 +261,7 @@ distinguish the model result from the nullable boolean of `toggle!`.
 `checkAll_iff` characterizes acceptance for every supplied entry. Each must
 survive, be undeclared, belong to the result check, and have exactly the
 specified definitions and overloads. Each rule here expects one definition
-and one overload. Multi-overload builders remain open. The bridge supplies
+and one overload. The bridge supplies
 rule association, model facts, scope and RBS parsing. Quoted symbol names,
 nonstandard owner names and interface-only methods stay outside this check.
 
@@ -270,8 +270,25 @@ Remaining Registry keys stay in `registry`. Run
 `bundle exec ruby verification/lean/registry_shape_test.rb` to see a
 same-result argument mutation rejected.
 
+## Column and assignment signatures
+
+[Column rules](../verification/lean/RegistryColumn.lean) use database columns
+and non-shadowing aliases of columns. Virtual attributes cannot enter this
+domain. The bridge supplies the Rails version decision for the optional
+`touch:` keyword of `update_column`. Both counter bang methods take it.
+
+[Assignment arms](../verification/lean/RegistryAssignments.lean) use ordered
+model attributes and aliases, then fill missing names from associations and
+public setters. Ruby supplies canonical write types, association types and
+setter names. Lean assembles the ordered list independently of the Writer's
+templates. For `update`, `update!` and `assign_attributes`, it expects keyword,
+braced record and String-keyed hash arms, omitting only the braced record
+when there are no fields. `assignment_complete` connects the accepted output
+to the expected count and every indexed arm. The experimental permitted
+parameters path and unsupported names remain outside this check.
+
 ## Next experiment
 
+
 Follow the [verification plan](../verification/PLAN.md#verified-rbs-generation).
-Check the column rules, then the ordered keyword, record and hash
-overloads. Track the record interface separately.
+Check the column-value builder for `update_columns`, then the record interface mapping.

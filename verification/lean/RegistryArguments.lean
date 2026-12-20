@@ -1,16 +1,24 @@
 import RegistryResults
 import RegistryToggle
+import RegistryColumn
+import RegistryAssignments
 
 namespace Withdrawal.RegistryShape
 
 inductive Kind where
   | increment | decrement | toggle | toggleBang
+  | incrementBang | decrementBang | updateColumn (touch : Bool)
+  | assignment (write : Write) (inputs : Assignments)
 
 def rule : Kind → Rule
   | .increment => increment
   | .decrement => { increment with name := "decrement" }
   | .toggle => toggle
   | .toggleBang => toggleBang
+  | .incrementBang => incrementBang
+  | .decrementBang => decrementBang
+  | .updateColumn touch => updateColumn touch
+  | .assignment w a => assignment w a
 
 structure Entry where
   model : Model
@@ -32,8 +40,35 @@ theorem checkAll_iff (e : Emission.Evidence) (out results : Keys) (xs : List Ent
       e.written (key x) = [(rule x.kind).overloads x.model] := by
   simp only [checkAll, List.all_eq_true, Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq, and_assoc]
 
-open Candidates in
+-- Every accepted assignment entry has all expected arms at their exact
+-- positions. The length excludes extra arms after the last expected one.
+theorem assignment_complete (e : Emission.Evidence) (out results : Keys) (xs : List Entry)
+    (h : checkAll e out results xs = true) (m : Model) (w : Write) (a : Assignments)
+    (mem : ⟨m, .assignment w a⟩ ∈ xs) :
+    ∃ arms, e.written (m.owner ++ "#" ++ (assignment w a).name) = [arms] ∧
+      arms.length = (if (fields m a).isEmpty then 2 else 3) ∧
+      ∀ i : Nat, arms[i]? = ((assignment w a).overloads m)[i]? := by
+  have exactOutput := ((checkAll_iff ..).mp h _ mem).2.2.2
+  refine ⟨(assignment w a).overloads m, exactOutput, ?_, fun _ => rfl⟩
+  cases w <;> apply arm_count
 
+private def acceptsUpdate (arms : List String) :=
+  let e : Emission.Evidence := ⟨fun _ => [], [], fun _ => [arms], fun _ => []⟩
+  let keys := ["Item#update"]
+  let a : Assignments := ⟨[("id", "::Integer")], [], []⟩
+  checkAll e keys keys [⟨⟨"Item", ["id"], [], []⟩, .assignment .update a⟩]
+
+private def kwArm := "(?id: ::Integer) -> bool?"
+private def recArm := "({ ?id: ::Integer } attributes) -> bool?"
+private def hashArm := "(::Hash[::String, untyped] attributes) -> bool?"
+
+#guard acceptsUpdate [kwArm, recArm, hashArm]
+#guard !acceptsUpdate [kwArm, hashArm]
+#guard !acceptsUpdate [kwArm, recArm, recArm, hashArm]
+#guard !acceptsUpdate [recArm, kwArm, hashArm]
+#guard !acceptsUpdate [kwArm, recArm, "(::Hash[::Symbol, untyped] attributes) -> bool?"]
+
+open Candidates in
 theorem verified (c : Context) (rs : List Row) (g : Graph) (e : Emission.Evidence)
     (initial out direct results : Keys) (result : RegistryResults.ResultOf) (xs : List Entry)
     (h : checks c rs g initial = true)

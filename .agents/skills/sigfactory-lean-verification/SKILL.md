@@ -191,3 +191,7 @@ listed in `registry_shapes` also enters `verified`. Never add
 the two counts. To test return preservation, mutate a later overload while
 leaving the first intact. Dropping one of several overloads with the same
 result tests completeness, which the result projection cannot establish.
+For a multi-arm rule, also remove the middle record arm while keeping the
+first and last returns intact. Expect RegistryShape.checkAll to fail and
+RegistryResults.checkOn to pass. Compare generated keys before and after
+on the same fixture and keep interface-only keys out of the direct check.
