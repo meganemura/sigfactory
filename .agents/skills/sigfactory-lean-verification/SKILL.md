@@ -295,3 +295,7 @@ edits against the recorded source digest without executing target code.
 Report conditional allocation contracts separately from resolved
 dispatch and mandatory matches. Test reuse with String#to_s and check
 Ruby identity independently of internal copy-on-write storage.
+
+For dispatch-dependent ownership, compare definition identities with
+a clean matching interpreter. Label synthetic traces separately from
+application observations and test a singleton override surviving to_s.
