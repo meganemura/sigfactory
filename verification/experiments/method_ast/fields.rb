@@ -61,6 +61,7 @@ module Fields
             #{lean_type(from)} #{lean_type(to)} := preserves (by decide)
         #print axioms field#{id}
       LEAN
+      yield id, row, destinations if block_given?
       row[:result] = :verified
     rescue Constructor::Unsupported
       row[:result] = :unsupported
