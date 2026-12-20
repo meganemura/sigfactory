@@ -205,3 +205,40 @@ For update_columns distinguish a real touch column from the Rails touch
 option. Test an override before another column so moving the field to the
 end is observable. Narrow the keyword arm alone on a record interface:
 the route and result should pass while the ordered shape fails.
+
+For lookup replay, compare remove_method and undef_method on an
+inherited method. Public method enumeration alone misses the blocking
+slot. Replace a body on the same owner to test definition identity.
+
+Materialize a synthetic receiver's singleton class before recording a
+bound Method for reuse. Test rejection and exceptions after an override
+and require an empty cache in both cases.
+
+When replaying static lookup, compare the entire ancestor prefix as
+well as the winning owner. Include both a single multi-argument include
+and separate calls. Keep executable fixtures fixed inside the test.
+
+For shared includes, exercise crossing duplicates and a duplicate in
+the superclass. Check the winner when one branch overrides the shared
+method. Deduplicating an expanded array can silently change that winner.
+
+For mixed include/prepend, test both declaration orders. Compare the
+full prefix including duplicate owners and a synthetic super trace.
+A matching first owner alone cannot establish the continuation.
+
+For super invalidation, hold the first Method fixed. Replace a later
+body on its existing owner, block a continuation and edit a body past
+the terminal one. Only the last edit should preserve that cached path.
+
+For super argument replay, compare ordered values as well as arity.
+Use distinct tokens and include a repeated argument, a permutation,
+bare super and super(). Keep the terminal array in parameter order.
+
+For default forwarding, give parent and child different defaults and
+reverse their keyword declaration order. Include omitted and explicit
+nil values. Separate positional arity, missing and unknown keyword errors.
+
+For dependent initializer defaults, capture parent locals on the call
+event. Compare an untouched fixture with a separately instrumented
+default log. Keep name IDs distinct from local indices and explicit
+nil distinct from omission.
