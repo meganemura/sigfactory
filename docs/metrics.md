@@ -143,6 +143,47 @@ What the gem and `verification/` stand on, read from the sigfactory commit the r
 | `stage_seconds` | The sum of the steps of `run.sh` (`stages.tsv`, without the job's own `job: ` lines after it). Steps that run side by side each count, so it can be more than `job_seconds` |
 | `job_seconds` | From the start of the run to the end of `numbers.rb` |
 
+## Verified RBS Generation coverage
+
+This is a separate, local measurement. Run from the sigfactory checkout
+with the verifier bundle and Lean on PATH.
+
+```sh
+bundle exec ruby verification/metrics/verified_rbs.rb > shop-coverage.json
+bundle exec ruby verification/metrics/verified_rbs.rb /path/to/prepared/app
+```
+
+The default is the invented shop. For another trusted application use
+a checkout with fresh facts from `sigfactory rbs` and its checker
+dependencies available. The command reads existing facts and checked
+sources. It measures a fresh base Writer run with the workspace's
+contracts and writes. It does not replay inference rounds or inspect
+the signatures already on disk. Stale facts give a stale measurement.
+
+The [Lean comparison](verified-rbs-generation.md#current-scope) must pass
+before the command prints JSON. A failed check or unsupported partial
+overload assembly stops the run. A missing measurement must stay missing.
+
+Count distinct keys by owner, instance or singleton, and method name.
+An overload list counts once. Both fractions count the same direct
+survivors whose candidate, withdrawal and exact emitted overloads passed
+the comparison. The `verified` array lists those keys.
+
+| Field | Denominator | Shop at dd1b1f29 |
+|---|---|---|
+| `contract_methods` | Surviving contract keys without an existing direct declaration | 417 / 508 (82.09%) |
+| `generated_methods` | All distinct parsed method definition keys, including interfaces and untyped skeletons | 417 / 11,320 (3.68%) |
+
+The second count excludes attributes and aliases without an explicit
+method definition. Neither fraction measures runtime correctness or
+how often an application calls these methods. A zero denominator yields
+a null percentage. Counts under other proofs do not enter this metric.
+
+The remaining 91 contract keys are listed by path. The 88 registry keys
+include 11 also rendered on a record interface. The remaining 3 interface
+keys appear only in `record_interface`. The two lists never overlap.
+The baseline describes this fixture and commit only.
+
 ## The dashboard
 
 [The pages workflow](../.github/workflows/pages.yml) draws these numbers on [the project page](https://meganemura.github.io/sigfactory/) after each Targets run on main, once a day, and by hand.
