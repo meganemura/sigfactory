@@ -24,8 +24,8 @@ with verification of the rules those applications exercise.
    composes eligibility, the last successful assignment per key, withdrawal
    and emission. Compare premise and row decisions as well as the final table.
    Contract expansion, method lookup and evidence extraction remain inputs.
-5. **Coverage — local measurement available.** [Reproduce the two fractions](../docs/metrics.md#verified-rbs-generation-coverage).
-   Run on a prepared target before adding dashboard values. Keep unsupported runs missing.
+5. **Coverage — scheduled with Targets.** [Reproduce the two fractions](../docs/metrics.md#verified-rbs-generation-coverage).
+   Inspect the first scheduled results per app. Keep failed checks and missing reports distinct from zero coverage.
    Next, check registry return types and the mapping to record interfaces separately.
 6. **Inference.** Pick the next rule from CodeTriage losses. Start with
    overload agreement if it explains them. Specify possible calls, prove what

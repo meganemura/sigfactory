@@ -145,7 +145,19 @@ What the gem and `verification/` stand on, read from the sigfactory commit the r
 
 ## Verified RBS Generation coverage
 
-This is a separate, local measurement. Run from the sigfactory checkout
+The Targets workflow checks the prepared application in each kept
+shipped-off gem job and the shop in the CodeTriage pipeline job.
+The numbers job adds only aggregate counts to `kpi.verified_rbs` and
+`kpi.shop_rbs`. The targets branch keeps these in `kpi.jsonl`. The
+[overview](https://meganemura.github.io/sigfactory/#verified) shows
+the latest successful reviewed shop result, or the dated reference
+measurement in `verification/metrics/shop_reference.json` until one exists.
+The verification badge divides by all generated shop methods. A failed
+latest reviewed comparison makes that badge unavailable. History labels
+pending runs and failures, and includes up to 30 measurements per app.
+Apps with no report have no coverage value.
+
+To reproduce a measurement, run from the sigfactory checkout
 with the verifier bundle and Lean on PATH.
 
 ```sh
@@ -161,7 +173,7 @@ contracts and writes. It does not replay inference rounds or inspect
 the signatures already on disk. Stale facts give a stale measurement.
 
 The [Lean comparison](verified-rbs-generation.md#current-scope) must pass
-before the command prints JSON. A failed check or unsupported partial
+before the command prints JSON. A failed check, four-minute workflow timeout or unsupported partial
 overload assembly stops the run. A missing measurement must stay missing.
 
 Count distinct keys by owner, instance or singleton, and method name.
