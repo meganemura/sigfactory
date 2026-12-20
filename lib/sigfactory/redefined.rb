@@ -623,7 +623,8 @@ module Sigfactory
     # name of a template class in it is ERB::Util, whose helpers escape
     # text and run none, or a `new` whose template is the receiver of a
     # call or the value of a local that is read only as the receiver of
-    # calls. Any other mention, as a subclass, a constant held in a value,
+    # calls, where the write is a statement whose value nothing takes. Any
+    # other mention, as a subclass, a constant held in a value,
     # or the class's name in a string or a comment, may hand a template to
     # any receiver.
     # @rbs trees: Array[[String, Prism::Node]]
@@ -640,6 +641,7 @@ module Sigfactory
         next if total.zero?
 
         seen = 0
+        dropped = dropped_writes(tree)
         locals = [] #: Array[Symbol]
         reads = [] #: Array[[Prism::LocalVariableReadNode, Prism::Node?]]
         stack = [[tree, nil, nil]] #: Array[[Prism::Node, Prism::Node?, Prism::Node?]]
@@ -654,7 +656,7 @@ module Sigfactory
 
             if above.is_a?(Prism::CallNode) && above.receiver.equal?(parent) && template_use?(above)
               found[path] ||= []
-            elsif above.is_a?(Prism::LocalVariableWriteNode) && above.value.equal?(parent)
+            elsif above.is_a?(Prism::LocalVariableWriteNode) && above.value.equal?(parent) && dropped.any? { _1.equal?(above) }
               locals << above.name
               found[path] ||= []
             else
@@ -672,6 +674,32 @@ module Sigfactory
           return nil unless parent.is_a?(Prism::CallNode) && parent.receiver.equal?(read) && template_use?(parent)
         end
         (found[path] ||= []).concat(locals.uniq) unless locals.empty?
+      end
+      found
+    end
+
+    # The local writes of a text whose own value nothing takes: a statement
+    # that is not the last of its body, or any statement at the top of the
+    # file. The last statement of a def, a block, a lambda, a class body, or
+    # a begin is the value of that body, and a write inside another
+    # expression (`other = (t = ERB.new(...))`) is that expression's value,
+    # so the template written there may reach any receiver.
+    # @rbs tree: Prism::Node
+    #: (Prism::Node) -> Array[Prism::LocalVariableWriteNode]
+    def self.dropped_writes(tree)
+      found = [] #: Array[Prism::LocalVariableWriteNode]
+      top = tree.is_a?(Prism::ProgramNode) ? tree.statements : nil
+      nodes = [tree] #: Array[Prism::Node]
+      nodes.each do |node|
+        nodes.concat(node.compact_child_nodes)
+        next unless node.is_a?(Prism::StatementsNode)
+
+        body = node.body
+        body.each_with_index do |statement, index|
+          next unless statement.is_a?(Prism::LocalVariableWriteNode)
+
+          found << statement if node.equal?(top) || index < body.size - 1
+        end
       end
       found
     end
@@ -1023,7 +1051,7 @@ module Sigfactory
     # @rbs trees: Array[[String, Prism::Node]]
     #: (Array[Definition], Array[[String, Prism::Node]]) -> bool
     def self.gem_bin_reopened?(found, trees)
-      return true if found.any? { |each| (each.names.nil? || each.names.include?("bin_path")) && (each.owners.nil? || each.owners.include?("Gem")) }
+      return true if found.any? { |each| (each.names.nil? || each.names.include?("bin_path")) && (each.owners.nil? || each.owners.any? { gem_named?(_1) }) }
 
       trees.any? do |_, tree|
         nodes = [tree] #: Array[Prism::Node]
@@ -1036,6 +1064,11 @@ module Sigfactory
             node.target.name == :Gem
           when Prism::ConstantPathTargetNode
             node.name == :Gem
+          when Prism::ClassNode, Prism::ModuleNode
+            # A class or module named Gem, in any nesting, is what a bare Gem
+            # there names, or reopens RubyGems' own, either of which may
+            # answer bin_path with another body.
+            gem_named?(node.constant_path.slice)
           when Prism::CallNode
             CONSTANT_SETTERS.include?(node.name) && literal_name(node.arguments&.arguments&.first).then { _1.nil? || _1 == :Gem }
           else
@@ -1044,6 +1077,11 @@ module Sigfactory
         end
       end
     end
+
+    # Whether an owner a definition names is a Gem, at the top or nested.
+    # @rbs owner: String
+    #: (String) -> bool
+    def self.gem_named?(owner) = owner.delete_prefix("::").split("::").last == "Gem"
 
     # Whether a path argument is `Gem.bin_path` (or `::Gem.bin_path`) of a
     # literal gem name and a literal executable name, with nothing else.
