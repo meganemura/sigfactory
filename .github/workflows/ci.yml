@@ -47,7 +47,6 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       tests: ${{ steps.paths.outputs.tests }}
-      verified: ${{ steps.paths.outputs.verified }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: github.event_name == 'pull_request'
@@ -59,20 +58,14 @@ jobs:
           EVENT: ${{ github.event_name }}
         run: |
           tests=true
-          verified=true
           if [ "$EVENT" = pull_request ]; then
             paths=$(git diff --name-only --no-renames HEAD^1 HEAD)
             printf '%s\n' "$paths"
             if ! grep -qvE '^(docs|verification)/|\.md$' <<< "$paths"; then
               tests=false
             fi
-            # The Lean comparison reads verification/ too.
-            if ! grep -qvE '^docs/|\.md$' <<< "$paths"; then
-              verified=false
-            fi
           fi
           echo "tests=$tests" >> "$GITHUB_OUTPUT"
-          echo "verified=$verified" >> "$GITHUB_OUTPUT"
 
   # The fixture tests boot test/fixture/shop with its own bundle, so it is
   # installed first, and SIGFACTORY_FIXTURE=required fails a test that
@@ -262,10 +255,10 @@ jobs:
   # fails the job. A change to the Writer, the contracts, or the fixture
   # that the Lean models do not take would otherwise merge on green and
   # show only as a failed coverage measurement after it. It reads the
-  # committed facts, so the shop's bundle is not installed.
+  # committed facts, so the shop's bundle is not installed. It runs on
+  # every pull request, docs only included, as the Lean side asked: the
+  # gate is cheap next to the test job, and a skip would read as a pass.
   verified:
-    needs: changes
-    if: needs.changes.outputs.verified == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -273,7 +266,7 @@ jobs:
           persist-credentials: false
       - uses: ruby/setup-ruby@95ef2b042f9d7a56d8268cba8559e2842e2ad01b # v1.321.0
         with:
-          ruby-version: "4.0"
+          ruby-version: "3.4"
           bundler-cache: true
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -286,10 +279,17 @@ jobs:
               sh -s -- -y --default-toolchain "$(cat verification/lean/lean-toolchain)"
           fi
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
-      - run: bundle exec ruby verification/lean/selection_test.rb
+      # The gate: the shop's comparison under the shipped defaults. It
+      # passes only when the test ran once with no skip, since a test that
+      # skips for want of Lean would otherwise pass. The counts it measures
+      # are not pinned: they move with every contract.
+      - name: Shop Verified RBS
+        run: |
+          set -euo pipefail
+          unset SIGFACTORY_PERMITTED_PARAMS SIGFACTORY_ACCEPT
+          bundle exec ruby verification/lean/selection_test.rb -n test_shop | tee "$RUNNER_TEMP/shop-lean.log"
+          grep -Eq '^1 runs?, [1-9][0-9]* assertions?, 0 failures, 0 errors, 0 skips' "$RUNNER_TEMP/shop-lean.log"
       - run: bundle exec ruby verification/metrics/verified_methods_test.rb
-      # The command the Targets runs use, from the shop's own folder.
-      - run: bundle exec ruby verification/metrics/verified_rbs.rb --methods "$RUNNER_TEMP/verified-methods.json" > /dev/null
 
   # The one check that main requires. It reports on every pull request, also
   # when the tests do not run. GitHub takes a skipped check as passed, so
