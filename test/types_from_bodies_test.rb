@@ -181,8 +181,8 @@ class TypesFromBodiesTest < Minitest::Test
   # app's, so the rounds decide nothing for it.
   # A concern's included block runs on each class that includes it, so a
   # delegate line there makes the method on the class. The booted app says
-  # which classes those are; a class that defines the name itself keeps
-  # its own def.
+  # which classes those are; a class that also defines the name leaves it
+  # untyped.
   CONTACTED = <<~RUBY
     module Contacted
       extend ActiveSupport::Concern
@@ -207,7 +207,9 @@ class TypesFromBodiesTest < Minitest::Test
       assert_equal 0, status, err
       placed = File.read(File.join(dir, "sig/sigfactory/order.rbs"))
       assert_match(/\A%a\{pure\} def contact_email: .*-> ::String\?\z/, line_of(placed, "contact_email"))
-      assert_match(/def contact_name: .*-> ::Integer\z/, line_of(placed, "contact_name"))
+      # Which of the def and the delegate Ruby keeps turns on the order of
+      # the include and the def, so the name stays untyped.
+      assert_match(/def contact_name: .*-> untyped\z/, line_of(placed, "contact_name"))
     end
   end
 
