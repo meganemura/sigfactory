@@ -153,10 +153,17 @@ module Sigfactory
     # on, nil when it reads them or every switch is off.
     attr_reader :tests_unread #: String?
 
+    # Research (SIGFACTORY_MODIFIER_ENDS=1): whether an exit that reached
+    # only Kernel#raise or fail counts as no value. The caller sets it
+    # only where no text of the app may define raise or fail again, since
+    # the checker would still name Kernel's method for a call of the new one.
+    attr_accessor :raising_exits #: bool
+
     # @rbs root: String
     def initialize(root) #: void
       @plain_inference = false
       @generic_tails = false
+      @raising_exits = false
       @root = File.expand_path(root)
       raise NoSteepfile, "there is no Steepfile in #{@root}" unless File.file?(File.join(@root, "Steepfile"))
 
@@ -825,6 +832,7 @@ module Sigfactory
       @held_at = other.held_notes
       @guarded_at = other.guarded_notes
       @templates = other.templates
+      @raising_exits = other.raising_exits
       @service = nil
       reread
       self
@@ -2422,6 +2430,10 @@ module Sigfactory
         rhs = node.children[1]
         return !!rhs && !untyped_value?(rhs, typing) && untyped_part?(rhs, typing)
       end
+      # Research (SIGFACTORY_MODIFIER_ENDS=1): an exit that reached only
+      # Kernel#raise or fail never returns, so its bot leaves no value out
+      # of the type the checker joins (`raise X if c` ends with nil).
+      return false if @raising_exits && raising?(node, typing)
       return true if %w[bot untyped].include?(type_of(node, typing))
       return false unless %i[send csend block numblock itblock].include?(node.type)
 

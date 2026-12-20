@@ -608,6 +608,8 @@ module Sigfactory
       entries = [range_of(call), range_of(n)].uniq.flat_map { calls[[_1, call.children[1].to_s]] || [] }
       # Kernel#raise never returns, so its bot hides no value (RAISING).
       return entries.any? { _1["return_type"] == "bot" && !raising_entry?(_1) } if bottom
+      # As Project#partial_call? (SIGFACTORY_MODIFIER_ENDS=1).
+      return false if @raising_exits && !entries.empty? && entries.all? { raising_entry?(_1) }
 
       entries.empty? || entries.any? { |entry|
         entry["kind"] != "typed" || !entry["return_type"] || %w[bot untyped].include?(entry["return_type"])

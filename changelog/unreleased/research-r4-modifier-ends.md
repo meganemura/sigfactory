@@ -1,0 +1,1 @@
+- Research switch `SIGFACTORY_MODIFIER_ENDS=1`: an exit that reached only `Kernel#raise` or `fail` gives no value, so a def that ends with `raise X if condition` (or `unless`) ends with nil, where no checked text may define raise or fail again.

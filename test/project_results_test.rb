@@ -244,6 +244,44 @@
     end
   end
 
+  # A body that ends with a raise under a modifier ends with nil where the
+  # raise does not run (raising_exits, which SIGFACTORY_MODIFIER_ENDS=1
+  # sets); off, it stays untyped.
+  # A call typed bot that is not Kernel#raise still holds it.
+  def test_a_raise_under_a_modifier_ends_with_nil_under_the_switch
+    Dir.mktmpdir do |dir|
+      FileUtils.mkdir_p(File.join(dir, "app/models"))
+      FileUtils.mkdir_p(File.join(dir, "sig"))
+      File.write(File.join(dir, "Steepfile"), "target :app do\n  check %(app)\n  signature %(sig)\nend\n")
+      File.write(File.join(dir, "sig/probe_guard.rbs"), "class ProbeGuard\n  def hidden: () -> untyped\n  def refused: (untyped) -> untyped\n  def stopped: (untyped) -> untyped\n  def halt: () -> bot\nend\n")
+      File.write(File.join(dir, PATH), <<~CODE)
+        class ProbeGuard
+          def hidden
+            raise "no" if @hidden
+          end
+          def refused(x)
+            fail ArgumentError unless x
+          end
+          def stopped(x)
+            halt if x
+          end
+          def halt = raise("stop")
+        end
+      CODE
+      checkers = [Sigfactory::Project]
+      checkers << Sigfactory::ScarpProject if Sigfactory::ScarpProject.results_supported?
+      { false => %w[untyped untyped untyped], true => %w[nil nil untyped] }.each do |raising, expected|
+        checkers.each do |checker|
+          project = checker.new(dir)
+          project.reading([])
+          project.raising_exits = raising
+          bodies = project.results([PATH]).to_h { [_1.name, _1.body] }
+          assert_equal expected, bodies.values_at("hidden", "refused", "stopped"), "#{checker.name} #{raising}"
+        end
+      end
+    end
+  end
+
   def test_a_literal_of_only_untyped_calls_leaves_nothing_out
     Dir.mktmpdir do |dir|
       FileUtils.mkdir_p(File.join(dir, "app/models"))
