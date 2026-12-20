@@ -381,3 +381,8 @@ generated CodeTriage tree now has three verified inference keys.
 
 The [string-expression replay](research/plan-6-inference.md#string-expressions-and-assignment)
 raised that count to nine, with unchanged trace and generated RBS digests.
+
+The [native join experiment](research/plan-6-inference.md#native-join-calls)
+adds one conditional method, bringing the research count to ten. The
+proof assumes the native normal-return contract and checks dispatch
+against a Rails execution.

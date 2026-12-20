@@ -283,3 +283,43 @@ The remaining seven String methods need additional reasoning about
 calls or parameters. Measure File.join and Array#join separately before
 admitting library calls. Require evidence of the reached implementation
 and its normal return type.
+
+## Native join calls
+
+The [ten-key measurement](2026-12/20-join-returns.json) adds
+GithubUrlFromBasePathLine#to_github. Its generated digest matches the
+nine-key run. The trace now records join sites. Run the earlier witness
+command with a fresh app and TRACE, then use these commands in place of
+the final checker invocation. PROBE and REPORT are unused absolute paths.
+
+```sh
+root=$PWD
+(cd "$APP" && RAILS_ENV=test SIGFACTORY_JOIN_TRACE="$TRACE" \
+  SIGFACTORY_JOIN_PROBE="$PROBE" bundle exec rails runner \
+  "$root/verification/targets/join_probe.rb")
+bundle exec ruby verification/targets/check_constructor.rb "$TRACE" "$APP" "$REPORT" "$PROBE"
+```
+
+The optional probe file is bound to the trace digest. Without it the
+replay does not credit join sites. The [comparison](../../verification/targets/join_returns.rb)
+requires the pinned tail expression, one typed checker target, an exact
+core RBS declaration, native entry and return at the source location,
+a string result, stable rounds and unique RBS emission.
+
+[JoinReturns.verified](../../verification/lean/JoinReturns.lean) transfers
+the native normal-result contract through a tail call. The contract and
+continued dispatch to that implementation are explicit assumptions.
+RBS 4.2.0 declares File.join as returning String for path operands. Some
+arguments here are untyped. We assume the stronger normal-return property
+for the native implementation. This does not prove operand validity,
+termination or the C code itself. The probe samples one input.
+
+| Site | Observed outcome |
+| --- | --- |
+| GithubUrlFromBasePathLine#to_github | File.join returned a string at line 13 |
+| Repo#repo_path | Missing path before dispatch |
+| DocsDoctor::Loader#path | Missing extension before dispatch |
+
+The two missing reads apply to the tested objects. Both rows remain
+unchecked. The parameter of RepoBasedController#name_from_params is
+untyped, so its Array#join does not qualify for a whole-method proof.
