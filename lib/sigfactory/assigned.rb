@@ -56,6 +56,12 @@ module Sigfactory
     # stops once the controller has performed or raised.
     HALTS = (ENDS | %i[render redirect_to redirect_back redirect_back_or_to head]).freeze #: Set[Symbol]
 
+    # Whether the research allowlist for a before_action whose def a
+    # module holds is on: the def at the place the booted app names for
+    # the callback's method counts, not only one the superclasses hold.
+    #: () -> bool
+    def self.placed_callbacks? = ENV["SIGFACTORY_EARLY_EXIT_RENDERS"] == "1"
+
     # @rbs files: Hash[String, String]
     # @rbs controllers: Array[Facts::Controller]
     # @rbs plain: bool
@@ -678,6 +684,20 @@ module Sigfactory
         nil
       end
 
+      # The def written at a place, in a class body or a module body, with
+      # the class or module whose body holds it.
+      #: (String, Integer) -> [String, Def]?
+      def placed(path, line)
+        [@classes, @modules].each do |table|
+          table.each do |owner, body|
+            body.defs.each_value do |found|
+              return [owner, found] if found.path == path && found.node.location.start_line == line
+            end
+          end
+        end
+        nil
+      end
+
       #: (Prism::Node) -> Array[Symbol]
       def self.writes(node)
         names = [] #: Array[Symbol]
@@ -916,12 +936,19 @@ module Sigfactory
         return @memo.fetch(key) if @memo.key?(key)
 
         @memo[key] = false
-        found = @code.find(klass, name) or return false
+        found = @code.find(klass, name)
         if halts
           controller = @controllers.find { _1.name == klass } or return false
           place = controller.defined[name.to_s] or return false
-          return false unless place.path == found.last.path && place.line == found.last.node.location.start_line
+          unless found && place.path == found.last.path && place.line == found.last.node.location.start_line
+            # The superclass chain misses a def that a module the class
+            # includes holds, as a concern's before_action does. Ruby's own
+            # lookup in the booted app named the place, so the def written
+            # there is the one that runs, whichever module holds it.
+            found = (@code.placed(place.path, place.line) if Assigned.placed_callbacks?) or return false
+          end
         end
+        return false unless found
 
         # A return ends this method but its caller can still read the
         # variable. The paths that reach the last statement are not enough.
