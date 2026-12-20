@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "show"
+require_relative "reader_audit"
 
 module Columns
   module_function
@@ -8,7 +9,7 @@ module Columns
   Unsupported = Lifetime::Unsupported
   TARGETS = { "users" => "github", "doc_methods" => "path" }.freeze
 
-  def declarations(text)
+  def declarations(text, targets: TARGETS)
     parsed = Prism.parse(text)
     top = parsed.value.statements.body
     root = top.first
@@ -27,7 +28,7 @@ module Columns
       end
       tables[name.unescaped] = stmt.block
     end
-    TARGETS.map do |table, column|
+    targets.map do |table, column|
       block = tables[table]
       raise Unsupported, "missing table" unless block && block.parameters&.slice == "|t|"
       matches = block.body.body.select do |stmt|
@@ -51,6 +52,8 @@ module Columns
   end
 
   def report(root)
+    issues = ReaderAudit.issues(root)
+    raise Unsupported, issues.inspect unless issues.empty?
     users, docs = declarations(File.read(File.join(root, "db/schema.rb")))
     proof, user, path = ShowCall.certificate(root)
     proof = "import Columns\n" + proof + <<~LEAN

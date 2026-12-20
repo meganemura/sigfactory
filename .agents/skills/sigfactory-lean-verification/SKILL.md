@@ -268,3 +268,7 @@ without using that declaration as evidence for the expression.
 For column proofs, separate absent rows, SQL NULL and decoder failure.
 Check the actual catalog and exercise the model reader on synthetic
 projections inside a read-only test transaction.
+
+For proof impact tests, keep RBS fixed during source mutations and
+include a changed candidate that verifies again. Explain invalidation
+separately from evidence of a changed runtime result.
