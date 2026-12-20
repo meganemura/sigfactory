@@ -14,6 +14,8 @@ and environment. A production request reaching it is a separate question.
 
 ## Why does Issue.new.repo_name fail?
 
+[Change 1](verified-changes.md) compares this method with the safe navigation edit.
+
 [Issue declares belongs_to :repo](https://github.com/codetriage/CodeTriage/blob/b1041cb92c9dba6f7fc07f15d1bd1b6a8f429d80/app/models/issue.rb#L9).
 Its [repo_name method](https://github.com/codetriage/CodeTriage/blob/b1041cb92c9dba6f7fc07f15d1bd1b6a8f429d80/app/models/issue.rb#L59-L61)
 calls `repo.name`. On a fresh Issue, the association reader returned

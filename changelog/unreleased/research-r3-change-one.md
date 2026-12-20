@@ -1,0 +1,1 @@
+- The gem description and both READMEs now introduce Verified Ruby Development and explain which Lean checks are research tools. The CLI and generated signatures are unchanged.

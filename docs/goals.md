@@ -2,9 +2,13 @@
 
 ## The goal
 
+[Verified Ruby Development](research/verified-ruby-development.md) is our long-term goal. We want to prove what existing Ruby code does, where it can fail and which edits preserve its behavior. Our [findings](research/verified-findings.md) and [first change experiment](research/verified-changes.md) address specific calls under explicit assumptions.
+
+## Rails tooling goals
+
 A person who develops a Rails application adds sigfactory, and the application can be type checked and refactored with almost no signature written by hand.
 
-Two things must be true for that, and they are the goal:
+We measure progress toward two practical goals.
 
 1. **The check tells the truth.** `sigfactory check` runs on the application with Steep or scarp, and every line it prints is a real fault of the code or a real gap in what the application states. A type sigfactory writes is exact or `untyped`, never close. A false "may be nil" is a bug of sigfactory, even when the type that caused it is right.
 2. **Almost nothing is left for a person to write.** A refactoring tool that renames a method only where the types prove every call that reaches it can rename nine of ten of the application's methods, with the signatures sigfactory wrote and nothing else. What stays `untyped` is listed with its reason, and the few types a person can add are listed in the order of how much they settle.

@@ -1,13 +1,19 @@
 # sigfactory
 
-**Verified RBS Generation ｜ Ruby と Rails のための RBS 生成と形式検証**
+**Verified Ruby Development**
 
-起動した Rails アプリから RBS を生成し、Steep でクエリやメソッド呼び出しの誤りを見つけます。
-ライブラリの一部の型契約について、候補を選び、根拠を失った型を撤回し、出力したシグネチャを検査する規則を Lean 4 で証明しています。
+既存の Ruby コードがどう動くのか、どんな条件で失敗するのか、どの変更が振る舞いを保つのかを証明することが目標です。
 
-[証明の範囲](docs/verified-rbs-generation.md)に、前提と開発時の検査をまとめています。
-利用者が Lean をインストールする必要はありません。
-実行時の情報収集、RBS のパース、その他の生成経路はこの証明の対象外です。
+sigfactory は起動した Rails アプリから RBS を生成します。手書きの型を最小限に抑えながら、Steep や scarp でクエリやメソッド呼び出しを検査できます。gem の利用に Lean は不要です。
+
+[研究の全体像](docs/research/verified-ruby-development.md)を、4つの問いに分けています。
+
+- [Verified RBS Generation](docs/verified-rbs-generation.md) ｜ なぜこの型を書けるのか。型の選択、根拠を失った型の撤回、出力した RBS の照合について、一部の規則を Lean 4 で検証しています。
+- [Verified Findings](docs/research/verified-findings.md) ｜ どんな条件で失敗するのか。CodeTriage の2例で、Rails 上の再現実験と条件付きの証明を照合しました。
+- [Verified Changes](docs/research/verified-changes.md) ｜ 変更で何が変わり、何が保たれるのか。`repo.name` と `repo&.name` を5通りの条件で比較し、安全呼び出しの局所的な性質を証明しました。
+- **Verified Refactoring** ｜ 名前を変えても呼び出し元が観測する振る舞いを保てるか。今後の研究目標です。
+
+証明と再検証のツールはこのリポジトリで開発しています。Ruby や Rails の動作について明示した前提のもとで検証します。[現在の成果と検証範囲](https://meganemura.github.io/sigfactory/)もご覧ください。
 
 [![Verified share of all generated shop methods](https://img.shields.io/endpoint?url=https://meganemura.github.io/sigfactory/badge-verified.json)](https://meganemura.github.io/sigfactory/#verified)
 [![Methods with a type](https://img.shields.io/endpoint?url=https://meganemura.github.io/sigfactory/badge-typed-methods.json)](https://meganemura.github.io/sigfactory/)

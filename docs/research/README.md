@@ -1,6 +1,6 @@
 # Research journal
 
-Start with [Verified Ruby Development](verified-ruby-development.md) for the project goal, the four research areas and the next proposed experiment.
+Start with [Verified Ruby Development](verified-ruby-development.md) for the project goal, the four research areas and the first [Verified Changes experiment](verified-changes.md).
 
 We track how [the goals](../goals.md) translate into application signatures and safe edits. Each entry records what changed our understanding, including failed hypotheses. A fixture result alone does not establish a change in a released version.
 

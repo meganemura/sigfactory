@@ -85,7 +85,7 @@ module Dashboard
       <nav class="directions" aria-label="Research areas">
         <a href="#verified"><small>Today</small>Verified RBS Generation</a>
         <a href="#finding"><small>Today</small>Verified Findings</a>
-        <a href="#changes"><small>Next experiment</small>Verified Changes</a>
+        <a href="#changes"><small>First experiment</small>Verified Changes</a>
         <a href="#refactoring"><small>Long-term goal</small>Verified Refactoring</a>
       </nav>
       <section id="verified" class="overview">
@@ -128,15 +128,17 @@ module Dashboard
         <a href="#{REPOSITORY}/blob/main/docs/research/verified-findings.md">Reproduce both findings</a>
       </section>
       <section class="overview" id="changes">
-        <p class="eyebrow">Verified Changes · Proposed experiment</p>
-        <h2>What would one extra character change?</h2>
+        <p class="eyebrow">Verified Changes · CodeTriage experiment 1</p>
+        <h2>What changed when we added &amp;?</h2>
         <div class="finding-example">
           <code>repo.name → repo<mark>&amp;</mark>.name</code>
-          <p>With no repository, Ruby would return nil instead of raising here. Can we prove what stays the same when a repository exists, and identify callers that now need to handle nil?</p>
+          <p>On a fresh Issue, the exception became a nil return. With a Repo, both versions still called <code>name</code> once. Errors from reading <code>repo</code> or calling <code>name</code> still propagated.</p>
         </div>
+        <p>Lean proves the local rule under explicit assumptions. We checked five scenarios in Rails. Whether callers can handle the new nil result remains open.</p>
+        <a href="#{REPOSITORY}/blob/main/docs/research/verified-changes.md">Compare all five scenarios</a>
         <h3 id="refactoring">Verified Refactoring · Long-term goal</h3>
         <p>For a rename, we want to show that callers still reach the intended method and observe the same results, exceptions and side effects. The edit above deliberately changes an outcome.</p>
-        <a href="#{VISION}#from-a-reproduced-failure-to-a-change-proof">Explore the proposed proofs</a>
+        <a href="#{VISION}#from-a-reproduced-failure-to-a-change-proof">Read the research goals</a>
       </section>
       <section class="overview" id="proofs"><h2>How we check generated RBS</h2>
       <p>Suppose a method gets its return type from another method. If the second definition changes, which types can we still keep?</p>

@@ -1,5 +1,7 @@
 # Verification plan
 
+Start with [Verified Ruby Development](../docs/research/verified-ruby-development.md) and [Verified Changes](../docs/research/verified-changes.md) for the wider research direction.
+
 Read [the research goals](../docs/goals.md) for the destination and [the repository skill](../.agents/skills/sigfactory-lean-verification/SKILL.md) for the procedure.
 
 ## Verified RBS Generation

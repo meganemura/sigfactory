@@ -1,10 +1,19 @@
 # sigfactory
 
-**Verified RBS Generation for Ruby and Rails**
+**Verified Ruby Development**
 
-Generate RBS from a running Rails app and use Steep to catch mistakes in queries and method calls. For selected library contracts, Lean 4 proofs connect the rules for choosing types, withdrawing unsupported ones and checking the signatures that sigfactory emits.
+Our goal is to prove what existing Ruby code does, where it can fail, and which changes preserve its behavior.
 
-[What the proofs cover](docs/verified-rbs-generation.md) explains the assumptions and the checks we run during development. You can use sigfactory without installing Lean. The proofs cover specific generation rules and leave reflection, RBS parsing and other generation paths outside their scope.
+Today, sigfactory generates RBS from a running Rails app. Use Steep or scarp to check queries and method calls with little hand-written RBS. You can use the gem without installing Lean.
+
+[Our research](docs/research/verified-ruby-development.md) connects four questions.
+
+- [Verified RBS Generation](docs/verified-rbs-generation.md) · Why is this signature justified? Lean 4 checks selected rules for choosing types, withdrawing unsupported ones and checking emitted RBS.
+- [Verified Findings](docs/research/verified-findings.md) · Why does a particular call fail? Two CodeTriage examples pair a Rails reproduction with a conditional proof.
+- [Verified Changes](docs/research/verified-changes.md) · What does one edit change? We compared `repo.name` with `repo&.name` in five test scenarios and proved a local rule for safe navigation.
+- **Verified Refactoring** · Can we prove a rename preserves the behavior callers observe? This is a longer-term goal.
+
+The proofs and replay tools live in this repository. They rely on explicit assumptions about Ruby and Rails. [See the results and limits](https://meganemura.github.io/sigfactory/).
 
 [![Verified share of all generated shop methods](https://img.shields.io/endpoint?url=https://meganemura.github.io/sigfactory/badge-verified.json)](https://meganemura.github.io/sigfactory/#verified)
 [![Methods with a type](https://img.shields.io/endpoint?url=https://meganemura.github.io/sigfactory/badge-typed-methods.json)](https://meganemura.github.io/sigfactory/)

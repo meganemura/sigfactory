@@ -20,10 +20,10 @@ to `repo&.name`. The following questions have different proof obligations.
 | --- | --- | --- |
 | [Verified RBS Generation](../verified-rbs-generation.md) | Which values can the method return normally? Does the emitted signature reflect the evidence? | Lean checks selected generation paths. Coverage is measured per application. |
 | [Verified Findings](verified-findings.md) | Under which conditions does evaluation fail, and where? | Two conditional findings reproduced on a pinned CodeTriage test checkout. |
-| Verified Changes | Which guarantees survive this edit? Which callers now need to handle nil? | Proposed experiment below. |
+| [Verified Changes](verified-changes.md) | Which guarantees survive this edit? Which callers now need to handle nil? | One local change checked in five scenarios. Caller impact remains open. |
 | Verified Refactoring | Can a coordinated rename preserve the agreed observations at every relevant call site? | Long-term goal. Existing rename metrics measure edits and checks. |
 
-The first two rows describe capabilities of the project. The table
+The first three rows describe current research results. The table
 does not claim a verified RBS signature for this particular method.
 A return type constrains successful returns. It cannot by itself prove
 that the method returns normally.
@@ -36,9 +36,8 @@ unsaved Repo to the same Issue made the call return `"sample"`. The
 foreign key stayed nil. A rule that consults only the database column
 would give the same prediction in both cases.
 
-Here is the first proposed **Verified Changes** experiment. This diff is
-a research example. The application owner must decide whether a missing
-repository should be allowed.
+The first [Verified Changes experiment](verified-changes.md) compares
+these two expressions in the pinned Rails test application.
 
 ```diff
  def repo_name
@@ -47,23 +46,11 @@ repository should be allowed.
  end
 ```
 
-1. Evaluate both versions from the same initial state. Require the same
-   association read, including cache effects. If the reader raises,
-   safe navigation does not rescue it.
-2. For a non-nil result, show that both versions dispatch the same
-   message with the same arguments. Preserve the callee's result,
-   exception and modeled effects, even if the result itself is nil.
-3. For a nil result under the recorded lookup assumptions, show that
-   the original raises and the proposed edit returns nil without sending
-   name. Replay both states against Ruby and try a counterexample with a
-   custom method on nil.
-4. Trace the new nil path to callers, including those outside the
-   analyzed set. Report unresolved callers explicitly. A successful
-   local proof cannot justify declaring the whole patch safe.
-
-The [current Lean model](../../verification/lean/NilAssociation.lean)
-distinguishes a skipped send from dispatch. It does not yet compare
-two program executions or verify the impact on callers.
+Lean proves local preservation when reading repo raises or yields a
+non-nil receiver. For the fresh Issue with ordinary nil lookup, the
+NoMethodError becomes a nil return. The next question is whether a
+caller reaches this expression and can handle the new result. The
+application owner decides whether that change is desirable.
 
 For **Verified Refactoring**, start with a coordinated method rename.
 Define the observations to preserve before attempting the proof. Include

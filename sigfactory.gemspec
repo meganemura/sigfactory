@@ -6,8 +6,8 @@ Gem::Specification.new do |spec|
   spec.name = "sigfactory"
   spec.version = Sigfactory::VERSION
   spec.authors = ["meganemura"]
-  spec.summary = "Generate RBS signatures and JSON facts from Rails models."
-  spec.description = "Generate RBS signatures and JSON facts from Rails models. Steep checks your app against the signatures. Lean 4 experiments use both outputs to check enum types."
+  spec.summary = "Verified Ruby Development with RBS generation for Rails."
+  spec.description = "Generate RBS signatures and JSON facts from Rails models for Steep and scarp. The sigfactory project uses Lean 4 to study type generation, failures and code changes under explicit assumptions."
   spec.homepage = "https://github.com/meganemura/sigfactory"
   spec.license = "MIT"
   spec.metadata = {

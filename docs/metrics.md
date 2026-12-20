@@ -1,6 +1,6 @@
 # Metrics
 
-These are the numbers that say how far sigfactory is from [the goal](goals.md#the-goal).
+These metrics track [Rails tooling goals](goals.md#rails-tooling-goals) within [Verified Ruby Development](research/verified-ruby-development.md). We report conditional findings and individual change proofs separately from signature coverage.
 Each run of [the Targets workflow](../.github/workflows/targets.yml) writes them for each target application, under `kpi` in the target's document (`verification/targets/numbers.rb`, from `verification/targets/kpi.rb`).
 `keep_runs.rb` copies `kpi` into the row of the target in `index.json` on the `targets` branch, so a chart reads one file.
 

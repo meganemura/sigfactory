@@ -1,8 +1,8 @@
 <!-- The roadmap section of the project page. verification/metrics/dashboard.rb puts it above the KPIs. -->
 <section id="roadmap">
 <h2>Roadmap</h2>
-<p>Goal: type every method of an ordinary Rails app from the booted app and its source, with no hand-written app signatures, and never print a wrong type. Then use those types for safe refactoring.</p>
-<p>We aim to justify each generated type under explicit assumptions. Next, check the argument types built by the registry and the methods moved to record interfaces.</p>
+<p>Verified Ruby Development starts with the code a team already has. We aim to type every Rails method without hand-written application signatures, explain failures and check which behavior survives an edit.</p>
+<p>The <a href="#changes">first change experiment</a> compares one expression. Next we want to follow new nil results into callers. The milestones below track the tooling needed for safe refactoring.</p>
 <h3>Layers</h3>
 <ol start="0">
 <li>L0 axioms: the RBS of Ruby's core and standard library, and specs of C extensions and runtime-defined methods.</li>

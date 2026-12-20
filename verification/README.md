@@ -1,5 +1,7 @@
 # Verification
 
+The [Verified Ruby Development program](../docs/research/verified-ruby-development.md) connects generation, findings, changes and refactoring. See [the first change proof](../docs/research/verified-changes.md) for a reproducible comparison.
+
 Lean models, Ruby conformances, and the pipelines that join them. None of it ships in the gem.
 See [the research goals](../docs/goals.md), [the current plan](PLAN.md), and [the project skill](../.agents/skills/sigfactory-lean-verification/SKILL.md) for the workflow and a first fixture run.
 
