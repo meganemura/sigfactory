@@ -374,3 +374,7 @@ is CodeTriage's GitBranchnameGenerator#initialize. This conditional result
 uses a switch-on run, an independent source scan, a final round comparison
 and the actual generated RBS tree. The public Shop coverage calculation
 remains separate.
+
+The [case-return replay](research/plan-6-inference.md#one-theorem-for-two-more-methods)
+adds Repo#color and Repo#weight with a single Lean theorem. The same
+generated CodeTriage tree now has three verified inference keys.

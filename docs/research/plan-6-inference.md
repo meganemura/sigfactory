@@ -222,3 +222,35 @@ even for this inferred constructor. The compact record retains the totals,
 the verified row, assumptions and digests. Keep these counts separate
 from the base Writer and Shop metrics. Next test a second constructor
 without hard-coding its name in the theorem.
+
+## One theorem for two more methods
+
+The [second measurement](2026-12/20-case-returns.json) verified three
+keys on the same 17,288-key output tree. The generated digest matches the
+first run. Other constructors still had untyped inputs, so we tested
+reuse on two no-argument methods with inferred results. Repo#color and
+Repo#weight both use [CaseReturns.verified](../../verification/lean/CaseReturns.lean).
+Neither the theorem nor [the extractor](../../verification/targets/case_returns.rb)
+names either method.
+
+Use the same replay commands above with a fresh trace. The witness now
+captures typed method results on both sides of the terminating comparison.
+An old parameter-only trace still covers the constructor alone. The
+extractor reads direct instance methods of top-level classes with a single
+case expression, a simple selector, supported literal or range tests,
+string literal arms and an explicit string fallback. The subset excludes
+method parameters, yields and nonlocal exits. The exact generated arm
+must permit an optional block and return String. A missing or different
+settled result prevents certification.
+
+The proof permits any sequence of Boolean test outcomes and selects the
+first hit. In that abstract model every normal result is a string iff
+every arm and the fallback are strings. It does not prove that a particular
+Ruby condition can be true, that the method terminates, or that runtime
+dispatch always selects the scanned definition. The replay still uses
+the pinned CodeTriage tree and its constructor checks. The public Shop
+metric remains unchanged.
+
+Next measure how many settled methods have a single literal or interpolated
+string result. Check interpolation for early returns, yields and overriding
+dispatch before accepting it.
