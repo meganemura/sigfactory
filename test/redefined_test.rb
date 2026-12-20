@@ -293,6 +293,11 @@ class RedefinedTest < Minitest::Test
     "result of a template held in an instance variable" => "class Box\n  def x = 1\nend\n@t = ERB.new(code)\ndef go = @t.result\n",
     "result of a template a local hands on" => "class Box\n  def x = 1\nend\nt = ERB.new(code)\nkeep(t)\ndef go(other) = other.result\n",
     "result of a template copied" => "class Box\n  def x = 1\nend\nt = ERB.new(code).dup\nt.result\n",
+    "result of a template a lambda's write gives" => "class Box\n  def x = 1\nend\n-> { t = ERB.new(code) }.call.result\n",
+    "result of a template a chained write hands on" => "class Box\n  def x = 1\nend\nother = (t = ERB.new(code))\nother.result\n",
+    "result of a template a def's last write returns" => "class Box\n  def x = 1\nend\ndef make(code)\n  t = ERB.new(code)\nend\nmake(code).result\n",
+    "load of a gem executable where a nested Gem answers" => "class Box\n  def x = 1\n  module Gem\n    def self.bin_path(*) = path\n  end\n  load Gem.bin_path(\"rake\", \"rake\")\nend\n",
+    "load of a gem executable where a nested Gem is opened" => "class Box\n  def x = 1\n  class Gem < Finder\n  end\n  load Gem.bin_path(\"rake\", \"rake\")\nend\n",
     "result where a template class is a value" => "class Box\n  def x = 1\nend\nk = Erubi::Engine\nrender_with(k).run\n",
     "result where a string names a template class" => "class Box\n  def x = 1\nend\nObject.const_get(\"ERB\").new(code)\nview.result\n"
   }.freeze

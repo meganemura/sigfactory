@@ -822,6 +822,13 @@ module Sigfactory
       # : (String) -> Hash[String, Symbol]
       def self_results: (String) -> Hash[String, Symbol]
 
+      # The overloads of the methods self_results names that the library
+      # signatures write in one piece, nil for one Ruby keeps private
+      # (Declarations#instance_overloads), the first ancestor's first.
+      # @rbs model: String
+      # : (String) -> Hash[String, String?]
+      def self_overloads: (String) -> Hash[String, String?]
+
       # The first namespace of the facts with the name, nil when there is
       # none. The writer asks for names thousands of times, and a walk of
       # the list for each took a fifth of a check of the shop, so the list
@@ -1655,6 +1662,11 @@ module Sigfactory
       # : (String) -> Hash[String, Symbol]
       def self_results: (String) -> Hash[String, Symbol]
 
+      # (Writer#self_overloads)
+      # @rbs model: String
+      # : (String) -> Hash[String, String?]
+      def self_overloads: (String) -> Hash[String, String?]
+
       # What the modules that take this model's record interface as self
       # can call on it (Writer#record_calls).
       # : () -> Set[String]?
@@ -2208,6 +2220,15 @@ module Sigfactory
     # @rbs classes: Array[String]?
     # : (Array[String]?) -> String
     def self.implemented_by: (Array[String]?) -> String
+
+    # Whether a record's dup gives a new record with no id: dup is Ruby's
+    # own, and every initialize_dup that super reaches is Active Record's,
+    # Active Model's, or Ruby's, with ActiveRecord::Core's among them
+    # (Unsaved#copiers). Any other owner, of the app or of a gem, may give
+    # something else.
+    # @rbs copiers: Hash[String, Array[String]]
+    # : (Hash[String, Array[String]]) -> bool
+    def self.copies_unsaved?: (Hash[String, Array[String]]) -> bool
 
     # The type of a record of the model whose row may not be written yet.
     # @rbs model: String

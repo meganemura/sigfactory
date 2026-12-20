@@ -385,6 +385,11 @@ end
     ["label; super", "$seen = self; super", "return if $f; super", "super if $f", "[1].each { super }"].each do |body|
       refute Sigfactory::Assigned.variables({ "c.rb" => format(through, body) }, []).find { _1.name == "@label" }.settled?, body
     end
+    # A default value runs before the body, so a read there comes first.
+    ["class C; def initialize(v = leak(@label)); @label = 1; end; def label = @label; def leak(v) = v; end",
+     "class C; def initialize; @label = 1; end; def label = @label; def leak(v) = v; end; class D < C; def initialize(v = leak(@label)); super(); end; end"].each do |src|
+      refute Sigfactory::Assigned.variables({ "c.rb" => src }, []).find { _1.name == "@label" }.settled?, src
+    end
     inherited = "class C; def initialize; @label = 1; end; def label = @label; end; class D < C; end"
     assert Sigfactory::Assigned.variables({ "c.rb" => inherited }, []).fetch(0).settled?
     ["class Child < C; attr_reader :label; end", "module M; attr_reader :label; end"].each do |extra|

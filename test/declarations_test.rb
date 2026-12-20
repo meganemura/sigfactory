@@ -106,6 +106,46 @@ class DeclarationsTest < Minitest::Test
     end
   end
 
+  # A record's interface gives a method that hands its receiver on the
+  # overloads a declaration at the top writes, with its names made
+  # absolute, the overloads of the method an alias copies, and nothing for
+  # a private method, which no interface can hold. The cache keeps them.
+  def test_overloads_of_methods_that_hand_the_receiver_on
+    Dir.mktmpdir do |dir|
+      collection(dir, "1.0")
+      Probe.write(dir, ".gem_rbs_collection/lantern_ledger/1.0/entries.rbs", <<~RBS)
+        module Lamp
+          def shine: () { (self) -> void } -> self
+          def wrap: (Wick wick) -> self
+          alias glow shine
+          private def kindle: () -> self
+          def initialize_copy: (self other) -> self
+          private
+          def snuff: () -> self
+        end
+        class Wick
+        end
+        class LanternLedger
+          include Lamp
+          def cord: (Hold hold) -> self
+          class Hold
+          end
+        end
+      RBS
+      2.times do
+        declared = read(dir)
+        lamp = declared.instance_overloads("Lamp")
+        assert_equal "() { (self) -> void } -> self", lamp["shine"]
+        assert_equal "(::Wick wick) -> self", lamp["wrap"]
+        assert_equal lamp["shine"], lamp["glow"]
+        %w[kindle initialize_copy snuff].each { |name| assert lamp.key?(name) && lamp[name].nil?, name }
+        ledger = declared.instance_overloads("LanternLedger")
+        assert ledger.key?("cord") && ledger["cord"].nil?, "Hold may mean LanternLedger::Hold"
+        assert_equal lamp["shine"], ledger["shine"]
+      end
+    end
+  end
+
   def test_a_changed_lock_reads_the_libraries_again
     Dir.mktmpdir do |dir|
       collection(dir, "1.0")

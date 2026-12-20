@@ -983,19 +983,31 @@ module Sigfactory
     end
 
     # What runs on a model's record before its row is written: the
-    # callbacks the booted class holds, and where the app's code defines
-    # each instance method, so a call on self in that code finds its def.
+    # callbacks the booted class holds, where the app's code defines
+    # each instance method, so a call on self in that code finds its def,
+    # and the owners of each method a dup of the record runs (dup and
+    # initialize_dup), by name, in the order super reaches them.
     class Unsaved < Data
       attr_reader callbacks(): Array[Callback]
 
       attr_reader defined(): Hash[String, Place]
 
-      def self.new: (Array[Callback] callbacks, Hash[String, Place] defined) -> instance
-                  | (callbacks: Array[Callback], defined: Hash[String, Place]) -> instance
+      attr_reader copiers(): Hash[String, Array[String]]
 
-      def self.members: () -> [ :callbacks, :defined ]
+      def self.new: (Array[Callback] callbacks, Hash[String, Place] defined, Hash[String, Array[String]] copiers) -> instance
+                  | (callbacks: Array[Callback], defined: Hash[String, Place], copiers: Hash[String, Array[String]]) -> instance
 
-      def members: () -> [ :callbacks, :defined ]
+      def self.members: () -> [ :callbacks, :defined, :copiers ]
+
+      def members: () -> [ :callbacks, :defined, :copiers ]
+    end
+
+    class Unsaved
+      # @rbs callbacks: Array[Callback]
+      # @rbs defined: Hash[String, Place]
+      # @rbs copiers: Hash[String, Array[String]]
+      # : (callbacks: Array[Callback], defined: Hash[String, Place], ?copiers: Hash[String, Array[String]]) -> void
+      def initialize: (callbacks: Array[Callback], defined: Hash[String, Place], ?copiers: Hash[String, Array[String]]) -> void
     end
 
     # A before_action of a controller, as the chain holds it: the method

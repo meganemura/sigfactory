@@ -390,8 +390,11 @@ module Sigfactory
     # booted app shows including it (Outline.included_delegations), where
     # that class's own methods hold the name, so Ruby defined it on the
     # class, no checked text defines the name on the class itself, no
-    # module is prepended to it, and no other delegate line makes the name
-    # there: then the delegate's def is the one Ruby answers with.
+    # module is prepended to it, no other delegate line makes the name
+    # there, and no checked text may define the name inside a block, as a
+    # def in another concern's included block does on its includer
+    # (Outline.block_names): then the delegate's def is the one Ruby
+    # answers with.
     # @rbs checked: Array[String]
     # @rbs facts: Facts
     # @rbs known: Array[Results::Delegation]

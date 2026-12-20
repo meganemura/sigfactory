@@ -35,6 +35,7 @@ require_relative "results"
 require_relative "signatures"
 require_relative "view_variables"
 require_relative "writer_calls"
+require_relative "accessor_callers"
 require_relative "mattr_writers"
 require_relative "memo_ends"
 
@@ -970,8 +971,11 @@ module Sigfactory
     # booted app shows including it (Outline.included_delegations), where
     # that class's own methods hold the name, so Ruby defined it on the
     # class, no checked text defines the name on the class itself, no
-    # module is prepended to it, and no other delegate line makes the name
-    # there: then the delegate's def is the one Ruby answers with.
+    # module is prepended to it, no other delegate line makes the name
+    # there, and no checked text may define the name inside a block, as a
+    # def in another concern's included block does on its includer
+    # (Outline.block_names): then the delegate's def is the one Ruby
+    # answers with.
     # @rbs checked: Array[String]
     # @rbs facts: Facts
     # @rbs known: Array[Results::Delegation]
@@ -981,6 +985,19 @@ module Sigfactory
       made = texts.values.flat_map { Outline.included_delegations(_1) }
       return [] if made.empty?
 
+      # The names a block may define on any class, and those an included
+      # block defines on the classes that mix its module in. A module the
+      # facts do not name may be any class's.
+      named = facts.namespaces.to_set { _1.name.delete_prefix("::") }
+      anywhere = Set.new #: Set[String]
+      mixed = Hash.new { |hash, key| hash[key] = Set.new } #: Hash[String, Set[String]]
+      texts.each_value do |text|
+        names, by_module, unspelled = Outline.block_names(text)
+        return [] if unspelled
+
+        anywhere.merge(names)
+        by_module.each { |mixer, defined| named.include?(mixer) ? mixed[mixer].merge(defined) : anywhere.merge(defined) }
+      end
       defined = Set.new #: Set[[String, String]]
       texts.each_value do |text|
         Outline.of(text, hooks: HOOKS).each do |namespace|
@@ -994,7 +1011,7 @@ module Sigfactory
         own = namespace.defined_methods.reject(&:singleton).to_set(&:name)
         made.filter_map do |concern, name, method, to, allow_nil|
           next unless namespace.includes.include?(concern) && own.include?(name)
-          next if defined.include?([namespace.name, name]) || taken.include?([namespace.name, name])
+          next if defined.include?([namespace.name, name]) || taken.include?([namespace.name, name]) || anywhere.include?(name) || namespace.includes.any? { mixed.fetch(_1.delete_prefix("::"), nil)&.include?(name) }
 
           Results::Delegation.new(owner: "::#{namespace.name}", name:, method:, to:, allow_nil:)
         end
@@ -1610,6 +1627,9 @@ module Sigfactory
       reassigned = checked.to_h { |path| [path, Reassigned.scan(File.read(File.join(@root, path), encoding: "UTF-8"))] }
       reads = checked.flat_map { |path| Outline.variable_reads(File.read(File.join(@root, path), encoding: "UTF-8")).map { |line, written, read| [path, line, written, read] } } #: Array[[String, Integer, String, String]]
       texts = checked.to_h { |path| [path, File.read(File.join(@root, path), encoding: "UTF-8")] }
+      accessor_sites = if ENV["SIGFACTORY_ACCESSOR_CALLERS"] == "1" && project.failed.empty?
+                         AccessorCallers.sites(texts, attributes, facts, closed_world_unread(checked))
+                       end
       hierarchy = receivers(texts.values, facts)
       # Research (SIGFACTORY_MACRO_SENDS=1): a send whose name is a
       # parameter every call of its method passes a literal for sends only
@@ -1753,6 +1773,10 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
         if ENV["SIGFACTORY_WRITER_READS"] == "1"
           stored, counted = WriterCalls.decide(texts, reached, attributes)
           assignments += stored.map { unfollowed_lines.include?([_1.path, _1.line]) ? _1.with(type: "untyped") : _1 }
+        elsif accessor_sites && !accessor_sites.empty?
+          direct = AccessorCallers.normalize(accessor_sites, reached)
+          stored, counted = WriterCalls.decide(texts, direct, accessor_sites.keys)
+          assignments += stored
         end
         seen = [results, reached, assignments]
         unchecked = Parameters.words(project.failed.keys.select { checked.include?(_1) }.to_h { [_1, File.read(File.join(@root, _1), encoding: "UTF-8")] })
@@ -2022,6 +2046,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       SIGFACTORY_ATTRIBUTE_WRITER SIGFACTORY_BARE_ENDS SIGFACTORY_BRANCH_ENDS SIGFACTORY_CALL_SHAPES SIGFACTORY_CLASS_METHODS SIGFACTORY_CLOSED_WORLD SIGFACTORY_CONTROLLER_RENDERS SIGFACTORY_CORE_CHECKER SIGFACTORY_CORE_HYPOTHESES SIGFACTORY_CORE_ITERATOR_BLOCKS SIGFACTORY_CORE_IVAR SIGFACTORY_CORE_RESULTS SIGFACTORY_CURRENT_ATTRIBUTES SIGFACTORY_EARLY_EXIT_RENDERS SIGFACTORY_FILLED_COLLECTIONS SIGFACTORY_FOREIGN_IVARS SIGFACTORY_GENERIC_TAIL
       SIGFACTORY_CLEAR_EXITS SIGFACTORY_HELPER_RENDERS SIGFACTORY_HELPER_WRITE_CALLS SIGFACTORY_INDEX_WRITE_VALUE SIGFACTORY_INITIALIZE_ARGUMENTS SIGFACTORY_INTERPOLATED_EVAL SIGFACTORY_IVAR_MEMO SIGFACTORY_LAST_STATEMENT SIGFACTORY_LEDGER SIGFACTORY_LITERAL_EXIT SIGFACTORY_MACRO_SENDS SIGFACTORY_MAILER_PARAMETERS SIGFACTORY_MATTR_WRITER SIGFACTORY_MODULE_VARIABLES SIGFACTORY_NEW_SHAPE SIGFACTORY_OVERRIDES_ALIASES
       SIGFACTORY_PERMITTED_PARAMS SIGFACTORY_RELATION_READS SIGFACTORY_RENDER_CALLERS SIGFACTORY_RESPOND_TO SIGFACTORY_RESPONSE_BLOCKS SIGFACTORY_RESULT_FLOW SIGFACTORY_SEND_ARITY SIGFACTORY_STATIC_HYPOTHESIS SIGFACTORY_STRING_MACROS SIGFACTORY_SUPER_RESULT SIGFACTORY_TEST_SELF SIGFACTORY_WRITER_CALLS
+      SIGFACTORY_ACCESSOR_CALLERS
       SIGFACTORY_UNSAVED_BODIES SIGFACTORY_UNSAVED_TO_PARAM SIGFACTORY_WRITER_READS SIGFACTORY_ATTACHMENT_SENDS
     ].freeze #: Array[String]
 

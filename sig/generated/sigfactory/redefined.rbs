@@ -369,12 +369,23 @@ module Sigfactory
     # name of a template class in it is ERB::Util, whose helpers escape
     # text and run none, or a `new` whose template is the receiver of a
     # call or the value of a local that is read only as the receiver of
-    # calls. Any other mention, as a subclass, a constant held in a value,
+    # calls, where the write is a statement whose value nothing takes. Any
+    # other mention, as a subclass, a constant held in a value,
     # or the class's name in a string or a comment, may hand a template to
     # any receiver.
     # @rbs trees: Array[[String, Prism::Node]]
     # : (Array[[String, Prism::Node]]) -> Hash[String, Array[Symbol]]?
     def self.templates: (Array[[ String, Prism::Node ]]) -> Hash[String, Array[Symbol]]?
+
+    # The local writes of a text whose own value nothing takes: a statement
+    # that is not the last of its body, or any statement at the top of the
+    # file. The last statement of a def, a block, a lambda, a class body, or
+    # a begin is the value of that body, and a write inside another
+    # expression (`other = (t = ERB.new(...))`) is that expression's value,
+    # so the template written there may reach any receiver.
+    # @rbs tree: Prism::Node
+    # : (Prism::Node) -> Array[Prism::LocalVariableWriteNode]
+    def self.dropped_writes: (Prism::Node) -> Array[Prism::LocalVariableWriteNode]
 
     # The names each send of a computed name may send, by path and line,
     # where the name is a parameter of the method the send is written in
@@ -606,6 +617,11 @@ module Sigfactory
     # @rbs trees: Array[[String, Prism::Node]]
     # : (Array[Definition], Array[[String, Prism::Node]]) -> bool
     def self.gem_bin_reopened?: (Array[Definition], Array[[ String, Prism::Node ]]) -> bool
+
+    # Whether an owner a definition names is a Gem, at the top or nested.
+    # @rbs owner: String
+    # : (String) -> bool
+    def self.gem_named?: (String) -> bool
 
     # Whether a path argument is `Gem.bin_path` (or `::Gem.bin_path`) of a
     # literal gem name and a literal executable name, with nothing else.

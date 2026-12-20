@@ -294,8 +294,9 @@ module Sigfactory
     # @rbs entry: Hash[Symbol, untyped]
     # @rbs member: untyped
     # @rbs namespace: RBS::Namespace
-    # : (Hash[Symbol, untyped], untyped, RBS::Namespace) -> void
-    def member: (Hash[Symbol, untyped], untyped, RBS::Namespace) -> void
+    # @rbs section: Symbol
+    # : (Hash[Symbol, untyped], untyped, RBS::Namespace, ?Symbol) -> void
+    def member: (Hash[Symbol, untyped], untyped, RBS::Namespace, ?Symbol) -> void
 
     # Whether an instance method can hand its receiver on, as `tap` and
     # Active Record's `reload` say with `self`: :returns_self where every
@@ -329,5 +330,26 @@ module Sigfactory
     # @rbs seen: Set[String]
     # : (String, ?Set[String]) -> Hash[String, Symbol]
     def instance_results: (String, ?Set[String]) -> Hash[String, Symbol]
+
+    # The overloads of each instance method of instance_results that a
+    # declaration writes in one piece, as RBS prints them, and nil for a
+    # method Ruby keeps private: a private one is no method an interface
+    # can hold, and Ruby makes initialize_copy and its kin private
+    # whatever a declaration says. The first declaration of a name is the
+    # one Ruby reaches.
+    # @rbs name: String
+    # @rbs seen: Set[String]
+    # : (String, ?Set[String]) -> Hash[String, String?]
+    def instance_overloads: (String, ?Set[String]) -> Hash[String, String?]
+
+    # The overloads a declaration of owner writes, with each relative name
+    # made absolute where it can only mean the class at the top: owner is
+    # at the top, and nothing declares the name inside owner. nil where a
+    # name may mean another class, or RBS does not read the text, so the
+    # method is written as taking anything.
+    # @rbs text: String
+    # @rbs owner: String
+    # : (String, String) -> String?
+    def absolute: (String, String) -> String?
   end
 end

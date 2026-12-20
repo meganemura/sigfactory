@@ -263,17 +263,15 @@ interface ::GiftCoupon::_Unsaved
   def increment: (:id | :code | :percent | :expires_on | :type | ::String attribute, ?untyped by) -> (::GiftCoupon & ::GiftCoupon::_Unsaved)
   def increment!: (:id | :code | :percent | :expires_on | :type | ::String attribute, ?untyped by, ?touch: untyped) -> (::GiftCoupon & ::GiftCoupon::_Unsaved)
   def toggle: (:id | :code | :percent | :expires_on | :type | ::String attribute) -> (::GiftCoupon & ::GiftCoupon::_Unsaved)
-  def clone: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> (::GiftCoupon & ::GiftCoupon::_Unsaved)
-  def define_singleton_method: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> untyped
-  def extend: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> (::GiftCoupon & ::GiftCoupon::_Unsaved)
-  def itself: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> (::GiftCoupon & ::GiftCoupon::_Unsaved)
-  def tap: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> (::GiftCoupon & ::GiftCoupon::_Unsaved)
-  def yield_self: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> untyped
-  def then: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> untyped
-  def initialize_copy: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> (::GiftCoupon & ::GiftCoupon::_Unsaved)
-  def initialize_clone: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> (::GiftCoupon & ::GiftCoupon::_Unsaved)
-  def instance_eval: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> untyped
-  def instance_exec: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> untyped
+  def clone: (?freeze: bool?) -> (::GiftCoupon & ::GiftCoupon::_Unsaved)
+  def define_singleton_method: (::interned name, ::Method | ::UnboundMethod | ::Proc method) -> ::Symbol | (::interned name) { (?) [self: ::GiftCoupon & ::GiftCoupon::_Unsaved] -> untyped } -> ::Symbol
+  def extend: (::Module module, *::Module other_modules) -> (::GiftCoupon & ::GiftCoupon::_Unsaved)
+  def itself: () -> (::GiftCoupon & ::GiftCoupon::_Unsaved)
+  def tap: () { (::GiftCoupon & ::GiftCoupon::_Unsaved) -> void } -> (::GiftCoupon & ::GiftCoupon::_Unsaved)
+  def yield_self: () -> ::Enumerator[::GiftCoupon & ::GiftCoupon::_Unsaved, untyped] | [T] () { (::GiftCoupon & ::GiftCoupon::_Unsaved) -> T } -> T
+  def then: () -> ::Enumerator[::GiftCoupon & ::GiftCoupon::_Unsaved, untyped] | [T] () { (::GiftCoupon & ::GiftCoupon::_Unsaved) -> T } -> T
+  def instance_eval: (::string code, ?::string filename, ?::int lineno) -> untyped | [U] () { (::GiftCoupon & ::GiftCoupon::_Unsaved) [self: ::GiftCoupon & ::GiftCoupon::_Unsaved] -> U } -> U
+  def instance_exec: [U] (*untyped, **untyped) { (?) [self: ::GiftCoupon & ::GiftCoupon::_Unsaved] -> U } -> U
 end
 
 class ::GiftCoupon::ActiveRecord_Relation < ::ActiveRecord::Relation

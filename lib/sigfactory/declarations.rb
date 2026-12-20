@@ -38,7 +38,8 @@ module Sigfactory
     # module or an interface the declaration includes or extends, by the
     # name written.
     KINDS = { "instance" => :instance, "singleton" => :singleton, "constant" => :constant, "type" => :type, "include" => :include, "extend" => :extend,
-              "prepend" => :prepend, "variable" => :variable, "returns_self" => :returns_self, "mentions_self" => :mentions_self, "alias" => :alias }.freeze #: Hash[String, Symbol]
+              "prepend" => :prepend, "variable" => :variable, "returns_self" => :returns_self, "mentions_self" => :mentions_self, "alias" => :alias,
+              "overloads" => :overloads, "private" => :private }.freeze #: Hash[String, Symbol]
 
     # The app's own signature files under the app root, in path order.
     # @rbs root: String
@@ -539,7 +540,12 @@ module Sigfactory
         entry[:superclass] ||= decl.is_a?(RBS::AST::Declarations::Class) && !decl.super_class.nil?
         entry[:self_type] ||= decl.is_a?(RBS::AST::Declarations::Module) && !decl.self_types.empty?
         entry[:module] ||= decl.is_a?(RBS::AST::Declarations::Module)
-        decl.members.each { member(entry, _1, name.to_namespace) }
+        section = :public
+        decl.members.each do |member|
+          section = :private if member.is_a?(RBS::AST::Members::Private)
+          section = :public if member.is_a?(RBS::AST::Members::Public)
+          member(entry, member, name.to_namespace, section)
+        end
       when RBS::AST::Declarations::Interface
         name = decl.name.with_prefix(namespace)
         decl.members.each { member(entry(name), _1, name.to_namespace) }
@@ -559,8 +565,9 @@ module Sigfactory
     # @rbs entry: Hash[Symbol, untyped]
     # @rbs member: untyped
     # @rbs namespace: RBS::Namespace
-    #: (Hash[Symbol, untyped], untyped, RBS::Namespace) -> void
-    def member(entry, member, namespace)
+    # @rbs section: Symbol
+    #: (Hash[Symbol, untyped], untyped, RBS::Namespace, ?Symbol) -> void
+    def member(entry, member, namespace, section = :public)
       members = entry[:members] #: Set[[Symbol, String]]
       case member
       when RBS::AST::Members::MethodDefinition
@@ -568,6 +575,12 @@ module Sigfactory
         kinds.each { members << [_1, member.name.to_s] }
         selfish = member.kind == :singleton ? nil : self_result(member)
         members << [selfish, member.name.to_s] if selfish
+        # The overloads as written, so a record's interface can give the
+        # method its own parameters with the receiver read as the record:
+        # RBS::Test asks that Ruby's parameter list can take each overload.
+        members << [:overloads, "#{member.name} #{member.overloads.map(&:method_type).join("\n | ")}"] if selfish && !member.overloading? && member.kind == :instance
+        visibility = member.visibility || (member.kind == :singleton ? :public : section)
+        members << [:private, member.name.to_s] if visibility == :private && member.kind != :singleton
       when RBS::AST::Members::AttrReader, RBS::AST::Members::AttrWriter, RBS::AST::Members::AttrAccessor
         name = member.name.to_s
         members << [member.kind, name] unless member.is_a?(RBS::AST::Members::AttrWriter)
@@ -653,5 +666,71 @@ module Sigfactory
       end
       found
     end
+
+    # The overloads of each instance method of instance_results that a
+    # declaration writes in one piece, as RBS prints them, and nil for a
+    # method Ruby keeps private: a private one is no method an interface
+    # can hold, and Ruby makes initialize_copy and its kin private
+    # whatever a declaration says. The first declaration of a name is the
+    # one Ruby reaches.
+    # @rbs name: String
+    # @rbs seen: Set[String]
+    #: (String, ?Set[String]) -> Hash[String, String?]
+    def instance_overloads(name, seen = Set.new)
+      return {} unless seen.add?(name)
+
+      members = @entries.dig(name, :members) || Set.new #: Set[[Symbol, String]]
+      found = {} #: Hash[String, String?]
+      members.each do |kind, text|
+        next unless kind == :overloads
+
+        method, type = text.split(" ", 2)
+        found[method.to_s] = absolute(type.to_s, name)
+      end
+      members.each { |kind, method| found[method] = nil if kind == :private || PRIVATE_BY_NAME.include?(method) }
+      members.select { _1.first == :include }.reverse_each do |_, written|
+        mixin = mixin_name(name, written) or next
+        instance_overloads(mixin, seen).each { |method, type| found[method] = type unless found.key?(method) }
+      end
+      # An alias takes the overloads of the method it copies, its own or a
+      # module's, as instance_results reads it.
+      members.each do |kind, pair|
+        next unless kind == :alias
+
+        new_name, old_name = pair.split(" ", 2)
+        found[new_name.to_s] = found[old_name.to_s] if found.key?(old_name.to_s) && !found.key?(new_name.to_s)
+      end
+      found
+    end
+
+    # The overloads a declaration of owner writes, with each relative name
+    # made absolute where it can only mean the class at the top: owner is
+    # at the top, and nothing declares the name inside owner. nil where a
+    # name may mean another class, or RBS does not read the text, so the
+    # method is written as taking anything.
+    # @rbs text: String
+    # @rbs owner: String
+    #: (String, String) -> String?
+    def absolute(text, owner)
+      return nil if owner.include?("::")
+
+      types = text.split(/\n \| /).map do |overload|
+        type = RBS::Parser.parse_method_type(overload) or return nil
+        type.map_type do |part|
+          next part unless part.respond_to?(:map_type_name)
+
+          part.map_type_name do |name, _, _|
+            next name if name.absolute?
+            return nil if declared?("#{owner}::#{name}")
+
+            name.absolute!
+          end
+        end
+      end
+      types.join("\n | ")
+    rescue RBS::ParsingError
+      nil
+    end
+
   end
 end

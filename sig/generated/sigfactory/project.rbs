@@ -1230,14 +1230,25 @@ module Sigfactory
     # : (untyped, untyped) -> bool
     def untyped_argument?: (untyped, untyped) -> bool
 
-    # Whether a splatted Array or Hash holds untyped values: the checker
-    # matches each value against the parameter it may fill, and an untyped
+    # Whether a splatted value may hold an untyped member: the checker
+    # matches each member against the parameter it may fill, and an untyped
     # one fits any overload, as `**options` of a `Hash[Symbol, untyped]`
-    # fits a `status: ::Integer` keyword whatever the hash holds.
+    # fits a `status: ::Integer` keyword whatever the hash holds. A record
+    # (`{ status: untyped }`), a tuple (`[untyped]`), and a union with such
+    # an arm do the same, so the value counts as known only where its type
+    # is an Array, a Hash, a record, a tuple, nil, or a union of them, with
+    # no untyped anywhere in it. Any other type (an alias, an interface, a
+    # class whose to_a or to_hash the checker reads) counts as unknown.
     # @rbs node: untyped
     # @rbs typing: untyped
     # : (untyped, untyped) -> bool
     def untyped_members?: (untyped, untyped) -> bool
+
+    # Whether a Steep type of a splatted value is fully known
+    # (Project#untyped_members?).
+    # @rbs type: untyped
+    # : (untyped) -> bool
+    def self.known_splat?: (untyped) -> bool
 
     # Whether Steep gave the value untyped. A node Steep kept no type for,
     # such as a literal in the keywords of a call, is not one.
