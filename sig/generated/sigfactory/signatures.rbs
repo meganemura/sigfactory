@@ -2629,7 +2629,7 @@ module Sigfactory
       # : (Registry::Entry) -> String
       def block: (Registry::Entry) -> String
 
-      # Research (SIGFACTORY_PERMITTED_PARAMS=1): Active Model's mass
+      # Unless SIGFACTORY_PERMITTED_PARAMS=0, Active Model's mass
       # assignment takes the parameters of a request, as
       # ForbiddenAttributesProtection#sanitize_for_mass_assignment reads
       # them: permitted ones become a hash of their keys, and unpermitted

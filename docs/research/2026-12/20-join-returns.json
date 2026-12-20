@@ -1,0 +1,342 @@
+{
+  "format": "inference-witness-v1",
+  "app": "codetriage",
+  "app_revision": "b1041cb92c9dba6f7fc07f15d1bd1b6a8f429d80",
+  "revision": "bc9d5c157fceb1579e057f25abc07665f4c2abcf",
+  "switch": "SIGFACTORY_NEW_SHAPE=1",
+  "generated_sha256": "628c100dddbaec6c87fd2aebe2fdf1c191ce0296d9bf6ccf5e6a57a3ca64cc27",
+  "trace_sha256": "c1fdef1fdc093a01a8e202ea8b48129927201f63221f17ea2d07da899b27811d",
+  "totals": {
+    "generated": 17288,
+    "verified": 10,
+    "by_status": {
+      "verified": 10,
+      "checked": 0,
+      "unchecked": 17278,
+      "failed": 0,
+      "unknown_origin": 0
+    }
+  },
+  "join_probe_sha256": "ad3074f73f520c11c62dc8df0b3472205146decbb3ed59ad0ea36040c783497e",
+  "blocked_joins": {
+    "Repo#repo_path": "no_native_return",
+    "DocsDoctor::Loader#path": "no_native_return"
+  },
+  "verified_rows": [
+    {
+      "key": "EmailRateLimit#frequency_of_send_rate",
+      "emitted_key": "EmailRateLimit#frequency_of_send_rate",
+      "output": "sig/sigfactory/email_rate_limit.rbs:5",
+      "definitions": 1,
+      "sources": [
+        "inference:case_string"
+      ],
+      "in_scope": false,
+      "status": "verified",
+      "unmet": [],
+      "evidence": {
+        "theorem": "Sigfactory.CaseReturns.verified",
+        "instance": "verifiedResult2",
+        "source": "app/models/email_rate_limit.rb:62",
+        "revision": "bc9d5c157fceb1579e057f25abc07665f4c2abcf",
+        "checkers": [
+          "CaseReturns.scan",
+          "Results.settled?",
+          "VerifiedGeneration.definitions"
+        ],
+        "overloads": [
+          "() ?{ (?) -> untyped } -> ::String"
+        ],
+        "assumptions": [
+          "Faithful extraction of the effective Ruby definition and generated RBS",
+          "Ordinary string, case and assignment semantics on normal return",
+          "Faithful final round trace and generated files"
+        ]
+      }
+    },
+    {
+      "key": "GitBranchnameGenerator#initialize",
+      "emitted_key": "GitBranchnameGenerator#initialize",
+      "output": "sig/sigfactory/git_branchname_generator.rbs:6",
+      "definitions": 1,
+      "sources": [
+        "inference:new_shape"
+      ],
+      "in_scope": false,
+      "status": "verified",
+      "unmet": [],
+      "evidence": {
+        "theorem": "Sigfactory.ConstructorMethod.verified",
+        "instance": "verifiedConstructor",
+        "checkers": [
+          "ConstructorInventory",
+          "ConstructorPath",
+          "ConstructorSource",
+          "Results.settled?",
+          "VerifiedGeneration.definitions"
+        ],
+        "revision": "bc9d5c157fceb1579e057f25abc07665f4c2abcf",
+        "overloads": [
+          "(username: ::String | nil, doc_path: ::String | nil) ?{ (?) -> untyped } -> void"
+        ],
+        "assumptions": [
+          "Pinned explicit new sites only, faithful Prism and RBS extraction",
+          "Ordinary construction without external or reflective interference",
+          "Normal Rails reader semantics and stable values through argument evaluation",
+          "Faithful final round trace and generated files"
+        ]
+      }
+    },
+    {
+      "key": "GithubUrlFromBasePathLine#to_github",
+      "emitted_key": "GithubUrlFromBasePathLine#to_github",
+      "output": "sig/sigfactory/github_url_from_base_path_line.rbs:5",
+      "definitions": 1,
+      "sources": [
+        "inference:tail_call",
+        "core:::File.join"
+      ],
+      "in_scope": false,
+      "status": "verified",
+      "unmet": [],
+      "evidence": {
+        "theorem": "Sigfactory.JoinReturns.verified",
+        "instance": "verifiedResult8",
+        "source": "app/models/github_url_from_base_path_line.rb:13",
+        "revision": "bc9d5c157fceb1579e057f25abc07665f4c2abcf",
+        "checkers": [
+          "JoinReturns.check",
+          "JoinProbe.observe",
+          "Results.settled?",
+          "VerifiedGeneration.definitions"
+        ],
+        "overloads": [
+          "() ?{ (?) -> untyped } -> ::String"
+        ],
+        "assumptions": [
+          "Pinned tail expression and faithful RBS, trace and source extraction",
+          "The observed native join remains the effective target on all normal paths",
+          "Native join returns a String on success, including calls with untyped operands"
+        ],
+        "core_signature": "(*path) -> String"
+      }
+    },
+    {
+      "key": "Issue#public_url",
+      "emitted_key": "Issue#public_url",
+      "output": "sig/sigfactory/issue.rbs:321",
+      "definitions": 1,
+      "sources": [
+        "inference:string_bare"
+      ],
+      "in_scope": false,
+      "status": "verified",
+      "unmet": [],
+      "evidence": {
+        "theorem": "Sigfactory.StringReturns.verified",
+        "instance": "verifiedResult3",
+        "source": "app/models/issue.rb:67",
+        "revision": "bc9d5c157fceb1579e057f25abc07665f4c2abcf",
+        "checkers": [
+          "CaseReturns.scan",
+          "Results.settled?",
+          "VerifiedGeneration.definitions"
+        ],
+        "overloads": [
+          "() ?{ (?) -> untyped } -> ::String"
+        ],
+        "assumptions": [
+          "Faithful extraction of the effective Ruby definition and generated RBS",
+          "Ordinary string, case and assignment semantics on normal return",
+          "Faithful final round trace and generated files"
+        ]
+      }
+    },
+    {
+      "key": "Repo#color",
+      "emitted_key": "Repo#color",
+      "output": "sig/sigfactory/repo.rbs:405",
+      "definitions": 1,
+      "sources": [
+        "inference:case_string"
+      ],
+      "in_scope": false,
+      "status": "verified",
+      "unmet": [],
+      "evidence": {
+        "theorem": "Sigfactory.CaseReturns.verified",
+        "instance": "verifiedResult4",
+        "source": "app/models/repo.rb:101",
+        "revision": "bc9d5c157fceb1579e057f25abc07665f4c2abcf",
+        "checkers": [
+          "CaseReturns.scan",
+          "Results.settled?",
+          "VerifiedGeneration.definitions"
+        ],
+        "overloads": [
+          "() ?{ (?) -> untyped } -> ::String"
+        ],
+        "assumptions": [
+          "Faithful extraction of the effective Ruby definition and generated RBS",
+          "Ordinary string, case and assignment semantics on normal return",
+          "Faithful final round trace and generated files"
+        ]
+      }
+    },
+    {
+      "key": "Repo#weight",
+      "emitted_key": "Repo#weight",
+      "output": "sig/sigfactory/repo.rbs:422",
+      "definitions": 1,
+      "sources": [
+        "inference:case_string"
+      ],
+      "in_scope": false,
+      "status": "verified",
+      "unmet": [],
+      "evidence": {
+        "theorem": "Sigfactory.CaseReturns.verified",
+        "instance": "verifiedResult5",
+        "source": "app/models/repo.rb:114",
+        "revision": "bc9d5c157fceb1579e057f25abc07665f4c2abcf",
+        "checkers": [
+          "CaseReturns.scan",
+          "Results.settled?",
+          "VerifiedGeneration.definitions"
+        ],
+        "overloads": [
+          "() ?{ (?) -> untyped } -> ::String"
+        ],
+        "assumptions": [
+          "Faithful extraction of the effective Ruby definition and generated RBS",
+          "Ordinary string, case and assignment semantics on normal return",
+          "Faithful final round trace and generated files"
+        ]
+      }
+    },
+    {
+      "key": "ReposController#default_format",
+      "emitted_key": "ReposController#default_format",
+      "output": "sig/sigfactory/repos_controller.rbs:24",
+      "definitions": 1,
+      "sources": [
+        "inference:string_writer"
+      ],
+      "in_scope": false,
+      "status": "verified",
+      "unmet": [],
+      "evidence": {
+        "theorem": "Sigfactory.StringReturns.verified",
+        "instance": "verifiedResult0",
+        "source": "app/controllers/repos_controller.rb:101",
+        "revision": "bc9d5c157fceb1579e057f25abc07665f4c2abcf",
+        "checkers": [
+          "CaseReturns.scan",
+          "Results.settled?",
+          "VerifiedGeneration.definitions"
+        ],
+        "overloads": [
+          "() ?{ (?) -> untyped } -> ::String"
+        ],
+        "assumptions": [
+          "Faithful extraction of the effective Ruby definition and generated RBS",
+          "Ordinary string, case and assignment semantics on normal return",
+          "Faithful final round trace and generated files"
+        ]
+      }
+    },
+    {
+      "key": "UniversityController#index",
+      "emitted_key": "UniversityController#index",
+      "output": "sig/sigfactory/university_controller.rbs:21",
+      "definitions": 1,
+      "sources": [
+        "inference:string_ivar"
+      ],
+      "in_scope": false,
+      "status": "verified",
+      "unmet": [],
+      "evidence": {
+        "theorem": "Sigfactory.StringReturns.verified",
+        "instance": "verifiedResult1",
+        "source": "app/controllers/university_controller.rb:6",
+        "revision": "bc9d5c157fceb1579e057f25abc07665f4c2abcf",
+        "checkers": [
+          "CaseReturns.scan",
+          "Results.settled?",
+          "VerifiedGeneration.definitions"
+        ],
+        "overloads": [
+          "() ?{ (?) -> untyped } -> ::String"
+        ],
+        "assumptions": [
+          "Faithful extraction of the effective Ruby definition and generated RBS",
+          "Ordinary string, case and assignment semantics on normal return",
+          "Faithful final round trace and generated files"
+        ]
+      }
+    },
+    {
+      "key": "User#default_avatar_url",
+      "emitted_key": "User#default_avatar_url",
+      "output": "sig/sigfactory/user.rbs:770",
+      "definitions": 1,
+      "sources": [
+        "inference:string_bare"
+      ],
+      "in_scope": false,
+      "status": "verified",
+      "unmet": [],
+      "evidence": {
+        "theorem": "Sigfactory.StringReturns.verified",
+        "instance": "verifiedResult6",
+        "source": "app/models/user.rb:114",
+        "revision": "bc9d5c157fceb1579e057f25abc07665f4c2abcf",
+        "checkers": [
+          "CaseReturns.scan",
+          "Results.settled?",
+          "VerifiedGeneration.definitions"
+        ],
+        "overloads": [
+          "() ?{ (?) -> untyped } -> ::String"
+        ],
+        "assumptions": [
+          "Faithful extraction of the effective Ruby definition and generated RBS",
+          "Ordinary string, case and assignment semantics on normal return",
+          "Faithful final round trace and generated files"
+        ]
+      }
+    },
+    {
+      "key": "User#github_url",
+      "emitted_key": "User#github_url",
+      "output": "sig/sigfactory/user.rbs:778",
+      "definitions": 1,
+      "sources": [
+        "inference:string_bare"
+      ],
+      "in_scope": false,
+      "status": "verified",
+      "unmet": [],
+      "evidence": {
+        "theorem": "Sigfactory.StringReturns.verified",
+        "instance": "verifiedResult7",
+        "source": "app/models/user.rb:164",
+        "revision": "bc9d5c157fceb1579e057f25abc07665f4c2abcf",
+        "checkers": [
+          "CaseReturns.scan",
+          "Results.settled?",
+          "VerifiedGeneration.definitions"
+        ],
+        "overloads": [
+          "() ?{ (?) -> untyped } -> ::String"
+        ],
+        "assumptions": [
+          "Faithful extraction of the effective Ruby definition and generated RBS",
+          "Ordinary string, case and assignment semantics on normal return",
+          "Faithful final round trace and generated files"
+        ]
+      }
+    }
+  ]
+}

@@ -16,16 +16,26 @@ module VerifiedRbs
 end
 
 if $PROGRAM_NAME == __FILE__
+  started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
   methods = nil
+  deadline = nil
+  app = nil
   OptionParser.new do |o|
     o.banner = "Usage: bundle exec ruby verification/metrics/verified_rbs.rb [--methods FILE] [APP]"
     o.on("--methods FILE") { methods = _1 }
+    # Seconds to spend finding the contracts that unclaimed definitions stand on.
+    o.on("--attribute SECONDS", Float) { deadline = [:from_now, _1] }
+    # The same, ending that many seconds after the command started, so a
+    # caller with a timeout gives the search whatever the comparison left.
+    o.on("--attribute-until SECONDS", Float) { deadline = [:from_start, _1] }
+    # The app's name in the report, where the folder's name is not it.
+    o.on("--app NAME") { app = _1 }
   end.parse!
   abort "Usage: bundle exec ruby verification/metrics/verified_rbs.rb [--methods FILE] [APP]" if ARGV.size > 1
   checkout = File.expand_path("../..", __dir__)
   shop = ARGV.empty?
   root = File.expand_path(ARGV.first || File.join(checkout, "test/fixture/shop"))
-  identity = { app: File.basename(root), revision: VerifiedRbs.revision(checkout),
+  identity = { app: app || (shop ? "shop" : File.basename(root)), revision: VerifiedRbs.revision(checkout),
                app_revision: shop ? nil : VerifiedRbs.revision(root),
                fixture: shop ? VerifiedRbs.revision(checkout, "test/fixture/shop") : nil }
   begin
@@ -39,8 +49,15 @@ if $PROGRAM_NAME == __FILE__
                                                workspace.contracts, written: workspace.written_variables(checked, facts))
     report, seen = VerifiedGeneration.compare(writer, detail: true)
     if methods
+      origins = if deadline
+                  unclaimed = seen.fetch(:all).keys - seen.fetch(:base).keys - writer.members.map(&:method_name)
+                  from, seconds = deadline
+                  until_at = (from == :from_start ? started : Process.clock_gettime(Process::CLOCK_MONOTONIC)) + seconds
+                  VerifiedMethods.attribute(unclaimed, writer.given, writer.method(:files_without),
+                                            ->(files) { VerifiedGeneration.definitions(files, nil) }, deadline: until_at)
+                end
       document = VerifiedMethods.build(members: writer.members, contract_of: writer.method(:contract_of),
-                                       seen:, report:, **identity)
+                                       seen:, report:, origins:, **identity)
       File.write(methods, JSON.pretty_generate(document) + "\n")
     end
   rescue StandardError => e

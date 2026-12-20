@@ -128,6 +128,41 @@ class VerifiedMethodsTest < Minitest::Test
     assert_raises(RuntimeError) { build(report(verified: %w[Order#total Order#find])) }
   end
 
+  # Each fake contract adds the definitions it names to one file of its
+  # own; "both" is written while either of two contracts stands.
+  def fake_emit(contracts)
+    lambda do |removed|
+      kept = contracts - removed
+      files = kept.to_h { |c| [c.name, c.assumed.join(",")] }
+      files["shared"] = "Order#both" if kept.any? { %w[x y].include?(_1.name) }
+      files
+    end
+  end
+
+  def fake_parse = ->(files) { files.values.flat_map { _1.split(",") }.to_h { [_1, [["() -> untyped"]]] } }
+
+  def test_attribute_finds_the_one_contract_a_definition_needs
+    contracts = [Contract.new("a", ["Order#m"]), Contract.new("b", []), Contract.new("x", ["Order#x"]), Contract.new("y", [])]
+    origins = VerifiedMethods.attribute(%w[Order#m Order#x Order#both], contracts, fake_emit(contracts), fake_parse)
+    assert_equal({ "Order#m" => ["a"], "Order#x" => ["x"] }, origins[:keys])
+    assert origins[:complete]
+  end
+
+  def test_attribute_stops_at_the_deadline
+    contracts = [Contract.new("a", ["Order#m"]), Contract.new("b", [])]
+    origins = VerifiedMethods.attribute(%w[Order#m], contracts, fake_emit(contracts), fake_parse, deadline: 0)
+    refute origins[:complete]
+    assert_empty origins[:keys]
+  end
+
+  def test_attributed_rows_name_their_contracts
+    document = VerifiedMethods.build(members:, contract_of: ->(m) { m.contract }, seen:, report:, app: "shop", revision: "abc",
+                                     origins: { keys: { "Order#extra" => ["gem/c"] }, complete: true, runs: 3 })
+    extra = row(document, "Order#extra")
+    assert_equal ["unchecked", ["contract:gem/c"], ["expansion_correspondence"]], extra.values_at("status", "sources", "unmet")
+    assert_equal({ "complete" => true, "runs" => 3 }, document["attribution"])
+  end
+
   def test_failed_measurement_has_no_list_and_no_totals
     document = VerifiedMethods.failed("Lean check failed", app: "shop", revision: "abc")
     refute document["measured"]
@@ -144,6 +179,28 @@ class VerifiedMethodsTest < Minitest::Test
     report, seen = VerifiedGeneration.compare(writer, detail: true)
     document = VerifiedMethods.build(members: writer.members, contract_of: writer.method(:contract_of), seen:, report:,
                                      app: "shop", revision: nil)
+    rows = document.fetch("methods").to_h { [_1.fetch("key"), _1] }
+    increment = rows.fetch("Comment#increment")
+    assert_equal "verified", increment["status"]
+    assert_equal "Withdrawal.RegistryShape.verified", increment.dig("evidence", "theorem")
+    assert_includes increment.dig("evidence", "checkers"), "Withdrawal.RegistryShape.checkAll"
+    %w[increment! decrement! update_column update_columns update update! assign_attributes].each do |name|
+      row = rows.fetch("Comment##{name}")
+      assert_equal "verified", row["status"]
+      assert_equal "Withdrawal.RegistryShape.verified", row.dig("evidence", "theorem")
+    end
+    assert_equal 4, rows.fetch("Comment#update").dig("evidence", "overloads").size
+    assert_equal 3, rows.fetch("Comment#update_columns").dig("evidence", "overloads").size
+    %w[save increment update update_columns].each do |name|
+      routed = rows.fetch("Order##{name}")
+      assert_equal "verified", routed["status"]
+      assert_equal "Order::_Record##{name}", routed["emitted_key"]
+      assert_equal "Withdrawal.RecordEmission.verified", routed.dig("evidence", "theorem")
+      assert_includes routed.dig("evidence", "checkers"), "Withdrawal.RecordEmission.checkOn"
+      assert_equal seen[:all].fetch(routed["emitted_key"]).first, routed.dig("evidence", "overloads")
+      refute rows.key?(routed["emitted_key"])
+    end
+    assert_equal 3, rows.fetch("Order#update_columns").dig("evidence", "overloads").size
     assert_equal report.dig(:generated_methods, :total), document.dig("totals", "generated")
     assert_equal report[:verified].sort,
                  document["methods"].select { _1["status"] == "verified" }.map { VerifiedMethods.internal(_1["key"]) }.sort

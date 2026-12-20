@@ -232,7 +232,157 @@ only after the Lean checks pass. Inspect the uncovered keys before choosing
 the next proof. The shop baseline leaves 88 registry keys and 3 additional
 record-interface keys outside direct emission.
 
+## Registry results
+
+[RegistryResults.verified_on](../verification/lean/RegistryResults.lean)
+preserves the greatest surviving set and links each checked, undeclared
+survivor to an authorized row. There must be exactly one emitted definition
+with at least one overload. Every overload must have the same parsed result
+as the row. The Ruby bridge supplies the scope, canonical RBS method types
+and their return projections. An open overload tail has no projection and
+fails the check. This compares syntax after parsing, without proving that
+the contract describes runtime behavior.
+
+The report lists these keys under `registry_results`. This check alone
+cannot detect a missing overload if another remains with the right result.
+
+## Complete attribute signatures
+
+[RegistryShape.verified](../verification/lean/RegistryArguments.lean)
+combines that result with exact nested-list equality for four instance
+methods. [The model](../verification/lean/RegistryShape.lean) takes ordered
+columns, virtual attributes and aliases from Ruby. It keeps aliases pointing
+to existing attributes unless the alias shadows an existing name. It forms
+the union of literal symbols and String, with bot for an empty symbol list.
+Both `increment` and `decrement` take an optional positional `by`.
+[The toggle rules](../verification/lean/RegistryToggle.lean) omit it and
+distinguish the model result from the nullable boolean of `toggle!`.
+
+`checkAll_iff` characterizes acceptance for every supplied entry. Each must
+survive, be undeclared, belong to the result check, and have exactly the
+specified definitions and overloads. Each rule here expects one definition
+and one overload. The bridge supplies
+rule association, model facts, scope and RBS parsing. Quoted symbol names
+and nonstandard owner names stay outside this check.
+
+`registry_shapes` is the part of `registry_results` that counts as verified.
+Remaining Registry keys stay in `registry`. Run
+`bundle exec ruby verification/lean/registry_shape_test.rb` to see a
+same-result argument mutation rejected.
+
+## Column and assignment signatures
+
+[Column rules](../verification/lean/RegistryColumn.lean) use database columns
+and non-shadowing aliases of columns. Virtual attributes cannot enter this
+domain. The bridge supplies the Rails version decision for the optional
+`touch:` keyword of `update_column`. Both counter bang methods take it.
+
+[Assignment arms](../verification/lean/RegistryAssignments.lean) use ordered
+model attributes and aliases, then fill missing names from associations and
+public setters. Ruby supplies canonical write types, association types and
+setter names. Lean assembles the ordered list independently of the Writer's
+templates. For `update`, `update!` and `assign_attributes`, it expects keyword,
+braced record and String-keyed hash arms, omitting only the braced record
+when there are no fields. `assignment_complete` connects the accepted output
+to the expected count and every indexed arm. The experimental permitted
+parameters path and unsupported names remain outside this check.
+
+## Record interface correspondence
+
+A contract may name `Order#save` while the generated declaration lives at
+`Order::_Record#save`. A matching name alone cannot establish that the
+class includes that interface. The bridge reads the class includes,
+interface declarations and physical method definitions from the very
+same generated RBS that supplies the coverage denominator.
+
+[RecordEmission.correspondence](../verification/lean/RecordEmission.lean)
+checks each routed surviving instance key. Its class must directly include
+its own absolute, argument-free `_Record` exactly once. There must be one
+non-generic interface declaration, one physical definition with the same
+method name, no competing direct definition and exactly the overloads
+passed to the logical contract check. The bridge supplies the parsed
+layout, model identity, route scope and key encoding.
+
+`RecordEmission.verified` composes that link with candidate selection,
+greatest-set withdrawal and the ordinary or Registry output theorem.
+A route alone earns no coverage. The report keeps `key` logical and
+`emitted_key` physical. Neither projection adds a generated definition.
+This is a structural check on the generated declarations. It does not
+prove general RBS lookup through ancestors, alias resolution, Ruby dispatch
+or the decision about which methods a module needs on its self type.
+
+## Column-value overloads on both paths
+
+[RegistryColumnValues](../verification/lean/RegistryColumnValues.lean)
+uses stored columns and aliases of stored columns. Virtual attributes and
+association writers do not contribute. Ruby supplies canonical write types
+and whether this Rails version accepts the touch option. Lean replaces an
+existing touch field in place or appends it when enabled, then constructs
+the exact ordered keyword, optional record and String-keyed hash arms.
+All must return bool.
+
+`RegistryShape.verified` covers direct output. For `_Record`,
+`RecordEmission.verified` checks the same rule against the physical
+definition. Its corollary `routed_column_values` gives the physical arm
+list and its length. The Shop regression narrows just the first touch
+keyword. The result and routing checks still pass, but the shape check
+rejects the output.
+
 ## Next experiment
 
 Follow the [verification plan](../verification/PLAN.md#verified-rbs-generation).
-Check that registry-generated overloads preserve the authorized result type. Track the record interface separately, including the methods shared by both paths.
+Measure gaps on other applications and connect inference evidence to
+the emitted definitions. Complete contract coverage on one fixture says
+nothing about unverified methods outside that denominator.
+
+## Take a verification task
+
+Each issue in [the verification queue](https://github.com/meganemura/sigfactory/issues?q=is%3Aissue+is%3Aopen+label%3A%22queue%3A+verified-rbs%22)
+includes the base, allowed edits, statement or behavior, examples and checks.
+Use Ruby 3.4 and an authenticated GitHub CLI with issue comment access.
+Read [AGENTS.md](../AGENTS.md) and the issue. No separate coordination
+service is needed. Use a unique name and keep it for the whole assignment.
+
+```sh
+export GITHUB_REPOSITORY=meganemura/sigfactory
+name="verify-$(ruby -rsecurerandom -e 'puts SecureRandom.hex(8)')"
+bin/queue verified-rbs next --claim --as "$name"
+```
+
+Exit 3 means no free work. To choose a specific free issue instead, use
+`bin/queue verified-rbs claim NUMBER --as "$name"`. Only work after a
+successful claim. Use a separate branch and check for an existing PR.
+Read the issue's pinned dependencies before choosing the branch base.
+Keep the theorem statement, assumptions, shared checker and counters fixed.
+If a counterexample invalidates the specification, post it on the issue
+and release the task instead of weakening the statement.
+
+Open a PR with `Closes #NUMBER` and the observed test results. Replace
+NUMBER and PR with the two actual numbers. A PR keeps its issue held until
+merge. If stopping without a PR, release the claim with a short reason.
+
+```sh
+bin/queue verified-rbs done NUMBER --as "$name" --pr PR
+# Or, when stopping without a PR:
+bin/queue verified-rbs release NUMBER --as "$name" --note "Reason and next step"
+```
+
+### Settled inference experiment
+
+The first [verified inferred method](research/plan-6-inference.md#first-verified-inference-method)
+is CodeTriage's GitBranchnameGenerator#initialize. This conditional result
+uses a switch-on run, an independent source scan, a final round comparison
+and the actual generated RBS tree. The public Shop coverage calculation
+remains separate.
+
+The [case-return replay](research/plan-6-inference.md#one-theorem-for-two-more-methods)
+adds Repo#color and Repo#weight with a single Lean theorem. The same
+generated CodeTriage tree now has three verified inference keys.
+
+The [string-expression replay](research/plan-6-inference.md#string-expressions-and-assignment)
+raised that count to nine, with unchanged trace and generated RBS digests.
+
+The [native join experiment](research/plan-6-inference.md#native-join-calls)
+adds one conditional method, bringing the research count to ten. The
+proof assumes the native normal-return contract and checks dispatch
+against a Rails execution.

@@ -1240,7 +1240,10 @@ def self.spec_constants = @spec_constants
         views = Dir.glob("app/{views,helpers}/**/*.*", base: root).sort.select { File.file?(File.join(root, _1)) }
           .to_h { [_1, File.read(File.join(root, _1), encoding: "UTF-8").scrub] }
         summary = RouteReach.summary(texts)
-        reads = RouteReach.held(summary, observed, RouteReach.controller_calls(views))
+        # Code under lib/ may run an action outside the router too.
+        libraries = Dir.glob("lib/**/*.rb", base: root).sort.to_h { [_1, File.read(File.join(root, _1), encoding: "UTF-8")] }
+        direct = RouteReach.runs_actions?(texts) || RouteReach.runs_actions?(libraries)
+        reads = RouteReach.held(summary, observed, RouteReach.controller_calls(views), direct:)
         reads = reads.transform_values { |list| list.map { (_1.fetch("key") || "").match?(KEY) || _1["reason"] ? _1 : _1.merge("reason" => "the key is no plain name") } }
         parents = owners.to_h { [_1, parent(_1, root)] } #: Hash[String, String?]
         classes = summary.fetch("classes")
