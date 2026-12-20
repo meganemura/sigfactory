@@ -49,6 +49,6 @@ class BangTest < Minitest::Test
 
   def test_lean
     Constructor.verify("import Bang\n#print axioms Bang.verified_change\n",
-                       models: Constructor::MODELS + %w[Fields Lifetime Branch Show Columns Bang])
+                       models: Constructor::MODELS + %w[Fields Lifetime Branch Show Columns Substitution Bang])
   end
 end

@@ -1,3 +1,4 @@
+import Substitution
 import Columns
 
 namespace Bang
@@ -14,8 +15,11 @@ def bang (frozen : Bool) (s : String) : Option Value :=
 
 theorem mandatory (a b : String) :
     (a ++ ("-update-docs-" ++ (b ++ "-for-pr"))).toList.any hit = true := by
-  have fixed : "-update-docs-".toList.any hit = true := by decide
-  simp only [String.toList_append, List.any_append, fixed, Bool.true_or, Bool.or_true]
+  have fixed := Substitution.mandatory hit
+    [.hole 0, .literal "-update-docs-".toList, .hole 1, .literal "-for-pr".toList]
+    (fun i => if i = 0 then a.toList else b.toList) (by decide)
+  simpa only [String.toList_append, Substitution.render, List.append_nil,
+    ↓reduceIte, Nat.one_ne_zero] using fixed
 
 -- Model the receiver write separately from the returned text.
 abbrev Heap := Nat → String

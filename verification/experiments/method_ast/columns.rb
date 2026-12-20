@@ -63,7 +63,7 @@ module Columns
     LEAN
     models = Constructor::MODELS + %w[Fields Lifetime Branch Show Columns]
     if destructive
-      models << "Bang"
+      models.concat(%w[Substitution Bang])
       proof = "import Bang\n" + proof + <<~LEAN
         def checkedChange := Bang.verified_change stable#{user} stable#{path}
           (by decide) #{users} #{docs} rfl rfl
