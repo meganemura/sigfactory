@@ -117,3 +117,8 @@ A rule types a shape only where every way the code can run is one you listed and
 ## Improve this skill
 
 After the work, follow [Keep a skill current](../README.md#keep-a-skill-current): add each way into the code a review found that step 3 does not list, each refusal that was too wide, and each trap with its way out.
+
+### Fresh model writers
+
+- Check a booted model before treating a missing store as an untyped argument. A fresh record can have the intersection type `(::Parcel & ::Parcel::_Unsaved)`. Match the exact reached writer and every source location before interpreting that type. A plain probe cannot exercise the reflection flag. Pair it with a booted probe for the read before and after a write.
+- Check which variables Rails itself initializes before assuming an unset reader returns nil. A drop in the undecided-reader cause can also be a move to an untyped written value. Compare the original slots by owner and subject.
