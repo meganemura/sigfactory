@@ -501,6 +501,8 @@ class RedefinedTest < Minitest::Test
   def test_a_string_macro_the_texts_may_reach_otherwise_defines_any_name
     box = "class Box < Base\n  def x = 1\n  has_note :body\nend\n"
     {
+      "a call in a string an eval runs" => "#{box}eval(\"Box.has_note(:x)\")\n#{MACRO}",
+      "a call in a string class_eval runs" => "#{box}Box.class_eval(\"has_note(:x)\")\n#{MACRO}",
       "a computed argument" => "#{box}class Crate < Base\n  has_note field\nend\n#{MACRO}",
       "a send of its name" => "#{box}Crate.send(:has_note, :title)\n#{MACRO}",
       "a send of a computed name with one argument" => "#{box}Crate.public_send(op, value)\n#{MACRO}",
