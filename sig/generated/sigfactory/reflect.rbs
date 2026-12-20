@@ -386,6 +386,35 @@ module Sigfactory
     # : (untyped) -> bool
     def self.tabled?: (untyped) -> bool
 
+    # The names of the attachments every Active Record class of the booted
+    # app declares, as attachment_reflections holds them: Active Storage's
+    # add_attachment_reflection merges each name, made a String, into the
+    # class attribute of the class that ran has_one_attached or
+    # has_many_attached, and a subclass starts from its parent's hash. So
+    # what attachment_reflections gives on any class or record is a hash
+    # whose keys are among these, where the reader that answers it is the
+    # class attribute's own on every class and module the process holds:
+    # one a class or a module defines, or one a singleton holds, may give
+    # any hash. nil where that is not so, where a key is no plain name,
+    # and where no class declares an attachment.
+    module Attachments
+      NAME: Regexp
+
+      # : () -> Array[String]?
+      def self.names: () -> Array[String]?
+
+      # Whether every reader of attachment_reflections in the process is
+      # the one class_attribute wrote on Active Record's base class: the
+      # instance reader there, and the class reader on its singleton. A
+      # module that defines another, as the method cache Active Support
+      # builds the reader in, counts only where some class or object mixes
+      # it in. Ancestors are compared by identity, since a module such as
+      # XPath answers == with a value of its own.
+      # @rbs base: untyped
+      # : (untyped) -> bool
+      def self.own?: (untyped) -> bool
+    end
+
     # Whether every template a controller's render can reach ends its
     # compiled method with Action View's buffer, which Template#render
     # makes a String: each file under each view path of every controller
