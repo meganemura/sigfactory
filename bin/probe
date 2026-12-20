@@ -301,7 +301,7 @@ module ProbeTool
   SHOPS_LOCK = Mutex.new
 
   def run_shop(kase, checker, sigfactory:, config:, env:)
-    results, failure = shop_results(kase.source["shop"], checker, sigfactory, config, env)
+    results, failure, root = shop_results(kase.source["shop"], checker, sigfactory, config, env)
     return Row.new(name: kase.name, checker: checker, verdict: "error", detail: failure) if failure
 
     row = shop_row(results, kase.target) or
@@ -309,7 +309,7 @@ module ProbeTool
     type = row["type"]
     return Row.new(name: kase.name, checker: checker, verdict: "untyped", type: "untyped", detail: row["reason"]) if type.nil? || type == "untyped"
 
-    input = JSON.generate("type" => type, "expression" => kase.expression)
+    input = JSON.generate("type" => type, "expression" => kase.expression, "root" => root)
     out, err, = Open3.capture3(RbConfig.ruby, SELF, "--check-literal", stdin_data: input)
     found = JSON.parse(out.lines.last.to_s) rescue { "verdict" => "error", "detail" => err.lines.last.to_s.strip }
     Row.new(name: kase.name, checker: checker, verdict: found["verdict"], type: type, value: found["value"], detail: found["detail"])
@@ -329,9 +329,9 @@ module ProbeTool
         child_env = env.merge("SIGFACTORY_CHECKER" => checker)
         out, status = Open3.capture2e(child_env, RbConfig.ruby, "-I", File.join(sigfactory, "lib"), "-I", File.join(ROOT, "test"), SELF, "--shop-run", stdin_data: input)
         if status.success?
-          [JSON.parse(File.read(File.join(root, ".sigfactory/results.json")))]
+          [JSON.parse(File.read(File.join(root, ".sigfactory/results.json"))), nil, root]
         else
-          [nil, out.lines.last(3).join(" ").strip[0, 200]]
+          [nil, out.lines.last(3).join(" ").strip[0, 200], nil]
         end
       end
     end
@@ -383,20 +383,49 @@ module ProbeTool
     def inspect = "#<#{ancestors.first}>"
   end
 
+  # A shop value that also records the public methods the object answers,
+  # each with Method#parameters, so an interface member of a type can be
+  # checked the way RBS::Test checks it.
+  Answered = Data.define(:ancestors, :methods) do
+    def inspect = "#<#{ancestors.first}>"
+  end
+
   # Whether a type holds such a value: a class or module member holds it
   # when its name is an ancestor, whatever its type arguments. An interface
-  # needs the methods the object answers, which the case does not record,
-  # so an intersection holds on its classes and modules alone, and a miss
-  # there is a miss, never a HOLE.
-  def instance_holds?(value, type)
+  # needs the methods the object answers. Instance does not record them,
+  # so an intersection with an interface holds on its classes and modules
+  # alone. Answered records them, and a miss is a HOLE.
+  def instance_holds?(value, type, checker = nil)
     case type
     when RBS::Types::Bases::Any, RBS::Types::Bases::Top then true
-    when RBS::Types::Optional then instance_holds?(value, type.type)
-    when RBS::Types::Union then type.types.any? { instance_holds?(value, _1) }
-    when RBS::Types::Intersection then type.types.all? { _1.is_a?(RBS::Types::Interface) || instance_holds?(value, _1) }
+    when RBS::Types::Optional then instance_holds?(value, type.type, checker)
+    when RBS::Types::Union then type.types.any? { instance_holds?(value, _1, checker) }
+    when RBS::Types::Intersection then type.types.all? { instance_holds?(value, _1, checker) }
     when RBS::Types::ClassInstance then value.ancestors.include?(type.name.to_s.delete_prefix("::"))
+    when RBS::Types::Interface
+      return true unless value.is_a?(Answered)
+      return false unless checker
+
+      interface_holds?(value, type, checker)
     else false
     end
+  end
+
+  # RBS::Test asks that the object answer each method of the interface in
+  # public, and that the Ruby parameter list can take the overload.
+  def interface_holds?(value, type, checker)
+    definition = checker.builder.build_interface(type.name.absolute!)
+    definition.methods.all? do |method_name, method|
+      params = value.methods[method_name.to_s] or next false
+
+      method.defs.all? do |type_def|
+        type_def.member.overloads.all? do |overload|
+          checker.send(:callable_argument?, params.map(&:dup), overload.method_type)
+        end
+      end
+    end
+  rescue StandardError, NameError
+    false
   end
 
   # Child side of a shop case's check: the value is a literal of Ruby's own
@@ -408,16 +437,23 @@ module ProbeTool
     require "rbs"
     require "rbs/test"
     type = RBS::Parser.parse_type(input["type"])
-    env = RBS::Environment.from_loader(RBS::EnvironmentLoader.new).resolve_type_names
+    loader = RBS::EnvironmentLoader.new
+    if (root = input["root"])
+      loader.add(path: Pathname(File.join(root, "sig")))
+      factory = File.join(root, "sig", "sigfactory")
+      loader.add(path: Pathname(factory)) if File.directory?(factory)
+    end
+    env = RBS::Environment.from_loader(loader).resolve_type_names
     checker = RBS::Test::TypeCheck.new(self_class: Object, builder: RBS::DefinitionBuilder.new(env: env), sample_size: 100, unchecked_classes: [])
     Object.const_set(:Instance, Instance) unless Object.const_defined?(:Instance)
+    Object.const_set(:Answered, Answered) unless Object.const_defined?(:Answered)
     value =
       begin
         TOPLEVEL_BINDING.eval(input["expression"])
       rescue Exception => e # rubocop:disable Lint/RescueException
         return emit("raised", detail: "#{e.class}: #{e.message[0, 80]}")
       end
-    return emit(instance_holds?(value, type) ? "ok" : "HOLE", value: value.inspect[0, 60]) if value.is_a?(Instance)
+    return emit(instance_holds?(value, type, checker) ? "ok" : "HOLE", value: value.inspect[0, 60]) if value.is_a?(Instance) || value.is_a?(Answered)
 
     members = type.is_a?(RBS::Types::Union) ? type.types : [type]
     holds = members.any? do |member|
