@@ -1,0 +1,1 @@
+- Research switch `SIGFACTORY_MACRO_SENDS=1`: a send whose method name is a parameter of the method it is written in, where every call of that method passes a literal there, names only those literals, so it no longer leaves the parameters of every private method untyped.

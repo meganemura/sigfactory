@@ -512,6 +512,33 @@ class RedefinedTest < Minitest::Test
     end
   end
 
+  # A send of a computed name sends only the literals every call of its
+  # method passes for that parameter, positional or keyword.
+  SENDS_MACRO = <<~RUBY
+    class Base
+      def self.within(parent, via:)
+        define_method(:up) { send(parent) }
+        define_method(:all) { up.public_send(via) }
+      end
+    end
+    class Leaf < Base
+      within :book, via: :leaves
+    end
+  RUBY
+
+  def test_a_send_of_a_macro_parameter_sends_the_literals_its_calls_pass
+    assert_equal({ [PATH, 3] => ["book"], [PATH, 4] => ["leaves"] }, Sigfactory::Redefined.macro_sends({ PATH => SENDS_MACRO }))
+    {
+      "a computed argument" => "#{SENDS_MACRO}class Twig < Base\n  within field, via: :twigs\nend\n",
+      "a missing keyword" => "#{SENDS_MACRO}class Twig < Base\n  within :x, **opts\nend\n",
+      "a binding" => "#{SENDS_MACRO}binding\n",
+      "the parameter written" => SENDS_MACRO.sub("define_method(:up)", "parent = other\n    define_method(:up)"),
+      "the name as a value" => "#{SENDS_MACRO}Leaf.send(:within, :x, via: :y)\n"
+    }.each do |label, text|
+      assert_nil Sigfactory::Redefined.macro_sends({ PATH => text })[[PATH, 3]], label
+    end
+  end
+
   INTERPOLATED = <<~RUBY
     class Box
       def self.has_markup(name)
