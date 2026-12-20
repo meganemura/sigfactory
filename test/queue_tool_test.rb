@@ -159,6 +159,20 @@ class QueueToolTest < Minitest::Test
     end
   end
 
+  def test_the_stated_risk_comes_from_a_label_or_the_description
+    assert_equal "high", WorkQueue.declared_risk({ "labels" => [{ "name" => "risk: high" }], "body" => "Risk: low" })
+    assert_equal "high", WorkQueue.declared_risk({ "body" => "Types x. Risk: high. The probes did not change." })
+    assert_equal "medium", WorkQueue.declared_risk({ "body" => "## Risk\n\nMedium: the switch is off by default." })
+    assert_equal "medium", WorkQueue.declared_risk({ "body" => "- **Risk:** `medium` (soundness)" })
+    assert_nil WorkQueue.declared_risk({ "body" => "No word on it." })
+  end
+
+  def test_the_higher_risk_wins
+    assert_equal "high", WorkQueue.higher("medium", "high")
+    assert_equal "medium", WorkQueue.higher(nil, "medium")
+    assert_nil WorkQueue.higher(nil, nil)
+  end
+
   def test_the_footer_goes_under_the_comment
     with_github do |comments|
       WorkQueue.claim("o/r", 7, by: "r6", now: T0, footer: "---\nfoot")
