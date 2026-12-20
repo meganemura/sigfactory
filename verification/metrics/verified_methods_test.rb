@@ -189,7 +189,7 @@ class VerifiedMethodsTest < Minitest::Test
       assert_equal "verified", row["status"]
       assert_equal "Withdrawal.RegistryShape.verified", row.dig("evidence", "theorem")
     end
-    assert_equal 3, rows.fetch("Comment#update").dig("evidence", "overloads").size
+    assert_equal 4, rows.fetch("Comment#update").dig("evidence", "overloads").size
     assert_equal 3, rows.fetch("Comment#update_columns").dig("evidence", "overloads").size
     %w[save increment update update_columns].each do |name|
       routed = rows.fetch("Order##{name}")
