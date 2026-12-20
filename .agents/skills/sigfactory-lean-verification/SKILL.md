@@ -245,3 +245,6 @@ nil distinct from omission.
 
 For constructor contracts, check each default source against its destination.
 Use args.length in Ruby witnesses. Array#one? drops nil and false from its count.
+
+Count generated signature matches, supported source shapes and checked
+certificates separately. Keep renderer controls outside app totals.
