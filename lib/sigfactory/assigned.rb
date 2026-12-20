@@ -901,7 +901,7 @@ module Sigfactory
           unless others.all? { |at, found| found == constructor || through_super?(at, found, constructor) }
             return verdict(nil, nil, "a subclass can skip the write in initialize")
           end
-          flow.run(constructor.node.parameters, false) if reader?
+          flow.run(constructor.node.parameters, false)
           after = flow.run(constructor.node.body, false)
           return verdict(nil, nil, nil) if flow.unsettled.empty? && !flow.early_return && after == true
         end
@@ -985,7 +985,7 @@ module Sigfactory
         return false unless above(at, :initialize)&.last == constructor
 
         flow = Flow.new(self, @owner, @name, halts: false, inline: Set[found.node], at:, super_writes: constructor.node)
-        flow.run(found.node.parameters, false) if reader?
+        flow.run(found.node.parameters, false)
         after = flow.run(found.node.body, false)
         flow.unsettled.empty? && !flow.early_return && after == true
       end
