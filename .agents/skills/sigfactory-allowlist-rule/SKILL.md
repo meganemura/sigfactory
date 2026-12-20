@@ -137,3 +137,8 @@ After the work, follow [Keep a skill current](../README.md#keep-a-skill-current)
 
 - Compare the source and compiled form before counting template writes. A compiler's output buffer is a different shape from a scalar set and printed on one page. A page setting a variable a layout reads needs a proof across renders.
 - The normal assignment pass excludes virtual template paths. Check a compiled source separately and require the path, view, method, line and type to agree. Keep a booted control for a read before a store and one for a conditional store.
+
+### When a previous refusal moved
+
+- Match the scheduled slots to both sides of the current comparison by owner and subject. Report those slots separately from ones that reached this cause after another rule changed its default. The typed gain may come entirely from the second group.
+- For a forwarding helper, count actual callers before studying the forwarded arguments. Check indirect calls and unread templates too. An uncalled helper that inspects an argument and one reached by a computed send need different controls.
