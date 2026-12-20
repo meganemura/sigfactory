@@ -4359,6 +4359,19 @@ module Sigfactory
       classes.nil? || classes.empty? ? "" : "%a{implemented_by: #{classes.join(", ")}}\n"
     end
 
+    # Whether a record's dup gives a new record with no id: dup is Ruby's
+    # own, and every initialize_dup that super reaches is Active Record's,
+    # Active Model's, or Ruby's, with ActiveRecord::Core's among them
+    # (Unsaved#copiers). Any other owner, of the app or of a gem, may give
+    # something else.
+    # @rbs copiers: Hash[String, Array[String]]
+    #: (Hash[String, Array[String]]) -> bool
+    def self.copies_unsaved?(copiers)
+      chain = copiers["initialize_dup"] || []
+      copiers["dup"] == ["Kernel"] && chain.include?("ActiveRecord::Core") &&
+        chain.all? { _1 == "Kernel" || _1.start_with?("ActiveRecord::", "ActiveModel::") }
+    end
+
     # The type of a record of the model whose row may not be written yet.
     # @rbs model: String
     #: (String) -> String
@@ -4785,11 +4798,11 @@ module Sigfactory
           record.unshift("def class: () -> singleton(#{@name})") unless own_class
           # Active Record's dup gives a new record with no id, whatever
           # the state of the one copied, where Kernel's says self.
-          # A dup the booted model reaches in the app's files, from a module
-          # it includes or prepends or from a superclass of the app's, is
-          # not Active Record's (Unsaved#defined holds every name the model
-          # answers from an app file).
-          own_dup = @skeleton.defines?(false, "dup") || @model.unsaved.defined.key?("dup") ||
+          # Only Ruby's dup with Active Record's initialize_dup does: the
+          # booted record must answer each from that owner (Unsaved#copiers),
+          # not from a module of the app or of a gem, nor from a superclass
+          # of the app's.
+          own_dup = @skeleton.defines?(false, "dup") || !Signatures.copies_unsaved?(@model.unsaved.copiers) ||
                     (kept + record).any? { _1[DECLARED, 1] == "dup" || _1.start_with?("private def dup:", "alias dup ") }
           record << "def dup: () -> (#{Signatures.unsaved(@model.name)})" unless own_dup
           record.concat(moved)

@@ -433,7 +433,7 @@ def self.spec_constants = @spec_constants
       expansions = expansions(asked["typed_methods"], asked["expansions"])
       object = application_object
       facts = {
-        sigfactory: 76,
+        sigfactory: 77,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
@@ -2421,7 +2421,7 @@ def self.spec_constants = @spec_constants
         class_method_owners: class_method_owners(klass, (relation_methods + proxy_methods).map { _1.fetch(:name) }),
         generated_methods: model_generated(klass, dirs),
         accessors: accessors(klass, untyped),
-        unsaved: { callbacks: callbacks(klass, root), defined: defined(klass, root) },
+        unsaved: { callbacks: callbacks(klass, root), defined: defined(klass, root), copiers: copiers(klass) },
         untyped: untyped,
         supers: supers(klass, root)
       }
@@ -3194,6 +3194,27 @@ def self.spec_constants = @spec_constants
         # A callback whose code cannot be found is taken to be the app's.
         location.nil? || !place(location, root).nil?
       end
+    end
+
+    # The owners of each method a record's dup runs, by name, in the order
+    # super reaches them: Ruby's own dup, which calls initialize_dup on the
+    # copy, and the initialize_dup chain, where Active Record's takes the id
+    # and the new-record state away. A module of the app or of a gem that
+    # defines either shows here. An owner with no name is "".
+    # @rbs klass: untyped
+    #: (untyped) -> Hash[String, Array[String]]
+    def self.copiers(klass)
+      %w[dup initialize_dup].filter_map do |name|
+        owners = [] #: Array[String]
+        method = klass.instance_method(name)
+        while method && owners.size < 64
+          owners << method.owner.name.to_s
+          method = method.super_method
+        end
+        [name, owners]
+      rescue StandardError
+        nil
+      end.to_h
     end
 
     # Where each instance method of the class is defined, for a method
