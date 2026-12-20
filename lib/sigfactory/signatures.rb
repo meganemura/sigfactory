@@ -190,7 +190,7 @@ module Sigfactory
                          "(ActionController.add_renderer), or a template under a controller's view paths may end with another value than its buffer " \
                          "(a handler other than Action View's ERB, Builder, and Raw, a `return`, or a write of the buffer), " \
                          "or a file of the app's own may move where a render looks a template up after boot " \
-                         "(prepend_view_path, append_view_path, or lookup_context where a def, a block, or a lambda runs it), so render stays untyped"
+                         "(it names a method of ActionView::ViewPaths or lookup_context, or sends a name it computes), so render stays untyped"
     }.freeze #: Hash[String, String]
     # The values of the controller renders expansion, none where
     # SIGFACTORY_CONTROLLER_RENDERS=0 turns them off.
