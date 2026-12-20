@@ -970,8 +970,11 @@ module Sigfactory
     # booted app shows including it (Outline.included_delegations), where
     # that class's own methods hold the name, so Ruby defined it on the
     # class, no checked text defines the name on the class itself, no
-    # module is prepended to it, and no other delegate line makes the name
-    # there: then the delegate's def is the one Ruby answers with.
+    # module is prepended to it, no other delegate line makes the name
+    # there, and no checked text may define the name inside a block, as a
+    # def in another concern's included block does on its includer
+    # (Outline.block_names): then the delegate's def is the one Ruby
+    # answers with.
     # @rbs checked: Array[String]
     # @rbs facts: Facts
     # @rbs known: Array[Results::Delegation]
@@ -981,6 +984,19 @@ module Sigfactory
       made = texts.values.flat_map { Outline.included_delegations(_1) }
       return [] if made.empty?
 
+      # The names a block may define on any class, and those an included
+      # block defines on the classes that mix its module in. A module the
+      # facts do not name may be any class's.
+      named = facts.namespaces.to_set { _1.name.delete_prefix("::") }
+      anywhere = Set.new #: Set[String]
+      mixed = Hash.new { |hash, key| hash[key] = Set.new } #: Hash[String, Set[String]]
+      texts.each_value do |text|
+        names, by_module, unspelled = Outline.block_names(text)
+        return [] if unspelled
+
+        anywhere.merge(names)
+        by_module.each { |mixer, defined| named.include?(mixer) ? mixed[mixer].merge(defined) : anywhere.merge(defined) }
+      end
       defined = Set.new #: Set[[String, String]]
       texts.each_value do |text|
         Outline.of(text, hooks: HOOKS).each do |namespace|
@@ -994,7 +1010,7 @@ module Sigfactory
         own = namespace.defined_methods.reject(&:singleton).to_set(&:name)
         made.filter_map do |concern, name, method, to, allow_nil|
           next unless namespace.includes.include?(concern) && own.include?(name)
-          next if defined.include?([namespace.name, name]) || taken.include?([namespace.name, name])
+          next if defined.include?([namespace.name, name]) || taken.include?([namespace.name, name]) || anywhere.include?(name) || namespace.includes.any? { mixed.fetch(_1.delete_prefix("::"), nil)&.include?(name) }
 
           Results::Delegation.new(owner: "::#{namespace.name}", name:, method:, to:, allow_nil:)
         end

@@ -1,0 +1,1 @@
+- A `delegate` line in a concern's `included` block no longer types the method on an including class where any checked text may define the same name inside a block, such as a def in another concern's `included` block, which replaces the delegated method at run time.

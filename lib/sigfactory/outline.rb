@@ -1969,6 +1969,80 @@ module Sigfactory
       found
     end
 
+    # The instance method names a text may define on whatever class a
+    # block runs on, and whether it may define a name it does not spell.
+    # of reads no def in a block, so a caller that takes the methods of a
+    # class from of withholds what it decides from them where one of these
+    # names may be defined after all: a def, an attr_*, alias,
+    # alias_method, or define_method inside a block, and a def in a string
+    # an eval call runs. The names an included or prepended block of a
+    # module defines, which Active Support runs on each class that mixes
+    # the module in, are kept by the module's name as written in its
+    # nesting; the others may land on any class. A text that does not
+    # parse may define anything.
+    # @rbs text: String
+    #: (String) -> [Array[String], Hash[String, Array[String]], bool]
+    def self.block_names(text)
+      result = Prism.parse(text)
+      return [[], {}, true] unless result.success?
+
+      anywhere = [] #: Array[String]
+      mixed = Hash.new { |hash, key| hash[key] = [] } #: Hash[String, Array[String]]
+      unspelled = false
+      # Each node with the names of its nesting, whether it is in a block,
+      # and the module whose included block holds it.
+      queue = [[result.value, [], false, nil]] #: Array[[Prism::Node, Array[String], bool, String?]]
+      while (node, nesting, inside, mixer = queue.shift)
+        found = [] #: Array[String]
+        case node
+        when Prism::ModuleNode, Prism::ClassNode
+          written = node.constant_path.slice
+          nesting = written.start_with?("::") ? [written.delete_prefix("::")] : [*nesting, written]
+        when Prism::DefNode
+          found << node.name.to_s if inside && node.receiver.nil?
+        when Prism::AliasMethodNode
+          found << node.new_name.slice.delete_prefix(":") if inside
+        when Prism::CallNode
+          arguments = node.arguments&.arguments || []
+          if inside && node.receiver.nil? && BLOCK_DEFINERS.include?(node.name)
+            spelled = arguments.reject { _1.is_a?(Prism::KeywordHashNode) || _1.is_a?(Prism::BlockArgumentNode) }
+            spelled = spelled.take(1) if %i[alias_method define_method].include?(node.name)
+            spelled.each do |argument|
+              case argument
+              when Prism::SymbolNode, Prism::StringNode
+                name = argument.unescaped
+                found.concat(node.name == :attr_writer ? ["#{name}="] : node.name == :attr_accessor ? [name, "#{name}="] : [name])
+              else unspelled = true
+              end
+            end
+          end
+          if EVALS.include?(node.name)
+            arguments.each do |argument|
+              next unless argument.is_a?(Prism::StringNode) || argument.is_a?(Prism::InterpolatedStringNode)
+
+              source = argument.slice
+              unspelled = true if source.match?(/\bdef\s+(?:self\.)?[^\s(;]*#\{/)
+              source.scan(/\bdef\s+(?!self\.)([A-Za-z_][\w]*[?!=]?)/) { found << Regexp.last_match(1).to_s }
+            end
+          end
+          # The included block of a module, read as written in the module's body.
+          if node.receiver.nil? && arguments.empty? && %i[included prepended].include?(node.name) && !inside && mixer.nil? && node.block.is_a?(Prism::BlockNode) && !nesting.empty?
+            node.compact_child_nodes.each { queue << [_1, nesting, true, nesting.join("::")] }
+            next
+          end
+        end
+        mixer ? mixed[mixer].concat(found) : anywhere.concat(found)
+        within = inside || node.is_a?(Prism::BlockNode) || node.is_a?(Prism::LambdaNode)
+        node.compact_child_nodes.each { queue << [_1, nesting, within, mixer] }
+      end
+      [anywhere.uniq.sort, mixed.transform_values { _1.uniq.sort }.reject { |_, names| names.empty? }, unspelled]
+    end
+
+    # The calls that define methods of the names they are given.
+    BLOCK_DEFINERS = %i[attr_reader attr_writer attr_accessor alias_method define_method].freeze #: Array[Symbol]
+    # The calls that may run a string as code that defines methods.
+    EVALS = %i[eval class_eval module_eval instance_eval class_exec module_exec].freeze #: Array[Symbol]
+
     # What one class or module has gathered so far. Methods are keyed by
     # whether they are singleton and by name, so a later definition
     # replaces an earlier one, as it does when Ruby loads the text.
