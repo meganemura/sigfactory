@@ -594,4 +594,25 @@ end
       assert_match(/renders before ParcelsController#show writes @parcel, #{LEFT}\z/, found.fetch([VIEW, "@parcel"]).last)
     end
   end
+
+  # The caller's literal is what render gets only where the helper hands
+  # on its first parameter untouched, and every way into the helper is a
+  # call of its own name. Each of these keeps the page untyped.
+  HANDED_ON = {
+    "a later parameter" => ["  def draw_card(title, name)\n    render(name)\n  end\n", "draw_card(\"index\", params[:view])\n"],
+    "a reassigned parameter" => ["  def draw_card(name)\n    name = params[:view]\n    render(name)\n  end\n", "draw_card(\"index\")\n"],
+    "a block parameter of the same name" => ["  def draw_card(name)\n    [params[:view]].each { |name| render(name) }\n  end\n", "draw_card(\"index\")\n"],
+    "an alias" => ["  def draw_card(*args)\n    render(*args)\n  end\n  alias draw draw_card\n", "draw_card(\"index\")\ndraw(params[:view])\n"],
+    "alias_method" => ["  def draw_card(*args)\n    render(*args)\n  end\n  alias_method :draw, :draw_card\n", "draw_card(\"index\")\ndraw(params[:view])\n"]
+  }.freeze
+
+  HANDED_ON.each do |shape, (body, index)|
+    define_method("test_with_the_helper_switch_on_#{shape.tr(" ", "_")}_stays_untyped") do
+      files = { "app/helpers/parcel_cards.rb" => "module ParcelCards\n#{body}end\n" }
+      with_helper_renders(true) do
+        found = decide(helper_pages(index), files:)
+        assert_match(/renders a template the text does not name, #{LEFT}\z/, found.fetch([VIEW, "@parcel"]).last)
+      end
+    end
+  end
 end

@@ -776,7 +776,7 @@ module Sigfactory
         # helper_callers sees a call only when the call's name is the
         # helper. send, public_send, __send__, and method do not carry
         # that name, so a reach through them is not an enumerated caller.
-        return nil if helper_opaque_reach?(method)
+        return nil if helper_opaque_reach?(method) || helper_named_elsewhere?(method)
 
         callers = helper_callers(method)
         # No call of the name, and no send or method that can reach the
@@ -852,14 +852,18 @@ module Sigfactory
         return false unless arguments.size == 1
 
         first = arguments.fetch(0)
-        names = helper_param_names(node)
-        rest = helper_rest_name(node)
+        # The caller's first argument is the one render gets only where
+        # the def hands on its first positional parameter, or a rest
+        # parameter with nothing before it, and nothing in the body can
+        # give that local another value first.
+        names = helper_param_names(node).first(1)
+        rest = names.empty? && helper_param_names(node, all: true).empty? ? helper_rest_name(node) : nil
         if first.is_a?(Prism::SplatNode)
           read = first.expression
-          return read.is_a?(Prism::LocalVariableReadNode) && rest == read.name
+          return read.is_a?(Prism::LocalVariableReadNode) && rest == read.name && helper_param_kept?(node, read.name)
         end
         if first.is_a?(Prism::LocalVariableReadNode)
-          return names.include?(first.name)
+          return names.include?(first.name) && helper_param_kept?(node, first.name)
         end
         return false unless first.is_a?(Prism::KeywordHashNode) || first.is_a?(Prism::HashNode)
 
@@ -871,17 +875,44 @@ module Sigfactory
         return false unless %w[template action].include?(assoc.key.unescaped)
 
         value = assoc.value
-        value.is_a?(Prism::LocalVariableReadNode) && names.include?(value.name)
+        value.is_a?(Prism::LocalVariableReadNode) && names.include?(value.name) && helper_param_kept?(node, value.name)
       end
 
+      # Whether the body of the def leaves the parameter as the caller
+      # passed it: no write of the local, no block or lambda parameter
+      # that shadows it, and no binding or eval that could set it.
       # @rbs node: Prism::DefNode
-      #: (Prism::DefNode) -> Array[Symbol]
-      def helper_param_names(node)
+      # @rbs name: Symbol
+      #: (Prism::DefNode, Symbol) -> bool
+      def helper_param_kept?(node, name)
+        pending = [node.body].compact #: Array[Prism::Node]
+        until pending.empty?
+          child = pending.pop or break
+          pending.concat(child.compact_child_nodes)
+          return false if child.is_a?(Prism::CallNode) && %i[binding eval local_variable_set].include?(child.name)
+          case child
+          when Prism::LocalVariableWriteNode, Prism::LocalVariableOperatorWriteNode, Prism::LocalVariableAndWriteNode, Prism::LocalVariableOrWriteNode,
+               Prism::LocalVariableTargetNode, Prism::RequiredParameterNode, Prism::OptionalParameterNode, Prism::RequiredKeywordParameterNode,
+               Prism::OptionalKeywordParameterNode, Prism::RestParameterNode, Prism::KeywordRestParameterNode, Prism::BlockParameterNode,
+               Prism::BlockLocalVariableNode
+            return false if child.name == name
+          end
+        end
+        true
+      end
+
+      # The names of the def's positional parameters before any rest
+      # parameter, or with all, every positional one.
+      # @rbs node: Prism::DefNode
+      # @rbs all: bool
+      #: (Prism::DefNode, ?all: bool) -> Array[Symbol]
+      def helper_param_names(node, all: false)
         params = node.parameters
         return [] unless params.is_a?(Prism::ParametersNode)
 
         names = [] #: Array[Symbol]
-        [*params.requireds, *params.optionals, *params.posts].each do |param|
+        posts = all ? params.posts : [] #: Array[Prism::Node]
+        [*params.requireds, *params.optionals, *posts].each do |param|
           case param
           when Prism::RequiredParameterNode, Prism::OptionalParameterNode
             names << param.name
@@ -1245,6 +1276,25 @@ module Sigfactory
       def helper_opaque_reach?(method)
         @texts.any? { |path, text| helper_view_path?(path) && opaque_in?(text, method, view_send: true) } ||
           @templates.any? { |template| opaque_in?(template.code.to_s, method, view_send: true) }
+      end
+
+      # Whether any text or template names the helper other than by
+      # calling it: an alias, alias_method, delegate, or any symbol or
+      # string of the name can hand the helper on under a name the
+      # caller walk does not count, so the callers are not all shown.
+      # @rbs method: Symbol
+      #: (Symbol) -> bool
+      def helper_named_elsewhere?(method)
+        [*@texts.values, *@templates.map { _1.code.to_s }].any? do |text|
+          pending = [Prism.parse(text).value] #: Array[Prism::Node]
+          found = false
+          until pending.empty? || found
+            child = pending.pop or break
+            pending.concat(child.compact_child_nodes)
+            found = (child.is_a?(Prism::SymbolNode) || child.is_a?(Prism::StringNode)) && child.unescaped == method.to_s
+          end
+          found
+        end
       end
 
       # Whether this path is a controller or a helper, whose self in a
