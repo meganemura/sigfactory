@@ -1,0 +1,574 @@
+# frozen_string_literal: true
+# rbs_inline: enabled
+
+# Which reads of `params[:key]` in the application's controllers only run
+# in a request whose route gives that key as a required path segment. A
+# read stands for every route that reaches its method: as an action,
+# through a filter, a helper method, a name in a class body, a hook that a
+# library calls by name, a name that a view calls on its controller, or a
+# call on self from a method that one of those reaches.
+#
+# Pure: the application's texts and what the booted application says of its
+# routes in, the reads that hold out. It knows Prism and nothing of Steep,
+# files, or Rails.
+
+require "prism"
+
+module Sigfactory
+  module RouteReach
+    # The calls on params, or on the parameters of the request, that change
+    # what a later read finds.
+    WRITERS = %i[[]= merge! delete reverse_merge! deep_merge! update replace clear delete_if keep_if select! reject!
+      transform_values! transform_keys! deep_transform_keys! extract! slice! except! compact! compact_blank! store
+      params= path_parameters= parameters=].freeze #: Array[Symbol]
+    REQUEST = %i[params parameters path_parameters request_parameters query_parameters].freeze #: Array[Symbol]
+    # A call that runs a method whose name the text does not give.
+    SENDS = %i[send public_send __send__].freeze #: Array[Symbol]
+    DISPATCH = %i[process process_action dispatch instance_exec instance_eval class_exec class_eval].freeze #: Array[Symbol]
+    FILTER = /\A(?:prepend_|append_|skip_)?(?:before|after|around)_action\z/ #: Regexp
+    # Calls in a class body whose symbols name actions, not methods to run.
+    ACTION_NAMES = %i[caches_page caches_action].freeze #: Array[Symbol]
+
+    # What each class and module of the controllers' files holds, by its
+    # full name: its methods and the names each calls, its reads and writes
+    # of params, its filters, and the names its body hands to Rails.
+    #: (Hash[String, String]) -> Hash[String, Hash[String, Hash[String, untyped]]]
+    def self.summary(files)
+      classes = {} #: Hash[String, Hash[String, untyped]]
+      modules = {} #: Hash[String, Hash[String, untyped]]
+      files.sort.each do |path, text|
+        walk(Prism.parse(text).value, [], path, classes, modules)
+      end
+      { "classes" => classes, "modules" => modules }
+    end
+
+    # Whether any of the texts runs an action outside the router (`direct?`).
+    #: (Hash[String, String]) -> bool
+    def self.runs_actions?(files) = files.each_value.any? { direct?(Prism.parse(_1).value) }
+
+    # Calls that run a controller's action with an env of the caller's own,
+    # outside the router, whose path parameters may hold any value:
+    # `Controller.action(:name)`, `Controller.dispatch(...)`, and `process`
+    # or `dispatch` on a controller that the code makes with `new`. The
+    # receiver is a constant as written; a call on another value names no
+    # controller the text shows, and is read as some other class's method.
+    DIRECT = %i[action dispatch].freeze #: Array[Symbol]
+    DIRECT_ON_NEW = %i[process process_action dispatch].freeze #: Array[Symbol]
+
+    #: (Prism::Node) -> bool
+    def self.direct?(tree)
+      constant = ->(node) { node.is_a?(Prism::ConstantReadNode) || node.is_a?(Prism::ConstantPathNode) }
+      stack = [tree] #: Array[Prism::Node]
+      while (current = stack.pop)
+        if current.is_a?(Prism::CallNode)
+          receiver = current.receiver
+          return true if DIRECT.include?(current.name) && constant.(receiver)
+          return true if DIRECT_ON_NEW.include?(current.name) && receiver.is_a?(Prism::CallNode) && receiver.name == :new &&
+            constant.(receiver.receiver)
+        end
+        stack.concat(current.compact_child_nodes)
+      end
+      false
+    end
+
+    #: (Prism::Node, Array[String], String, Hash[String, Hash[String, untyped]], Hash[String, Hash[String, untyped]]) -> void
+    def self.walk(node, nesting, path, classes, modules)
+      case node
+      when Prism::ClassNode
+        name = [*nesting, node.constant_path.slice.delete_prefix("::")].join("::")
+        entry = classes[name] ||= { "paths" => [], "methods" => {}, "reads" => [], "writes" => [], "filters" => [],
+          "names" => [], "dynamic" => false } #: Hash[String, untyped]
+        entry["paths"] |= [path]
+        read_class(node, entry)
+        inner(node.body, [*nesting, node.constant_path.slice.delete_prefix("::")], path, classes, modules)
+      when Prism::ModuleNode
+        name = [*nesting, node.constant_path.slice.delete_prefix("::")].join("::")
+        entry = modules[name] ||= { "paths" => [], "names" => [], "writes" => [], "dynamic" => false } #: Hash[String, untyped]
+        entry["paths"] |= [path]
+        statements(node.body).each do |statement|
+          next if statement.is_a?(Prism::ClassNode) || statement.is_a?(Prism::ModuleNode)
+          entry["names"] |= names_in(statement)
+          entry["writes"] |= writes_in(statement)
+          entry["dynamic"] ||= dynamic?(statement)
+        end
+        inner(node.body, [*nesting, node.constant_path.slice.delete_prefix("::")], path, classes, modules)
+      else
+        node.compact_child_nodes.each { walk(_1, nesting, path, classes, modules) }
+      end
+    end
+
+    #: (Prism::Node?, Array[String], String, Hash[String, Hash[String, untyped]], Hash[String, Hash[String, untyped]]) -> void
+    def self.inner(body, nesting, path, classes, modules)
+      statements(body).each do |statement|
+        walk(statement, nesting, path, classes, modules) if statement.is_a?(Prism::ClassNode) || statement.is_a?(Prism::ModuleNode)
+      end
+    end
+
+
+    # The statements of a class or module body; a body with a rescue gives
+    # none, so its class reads as one with no methods.
+    #: (Prism::Node?) -> Array[Prism::Node]
+    def self.statements(body) = body.is_a?(Prism::StatementsNode) ? body.body : []
+
+    #: (Prism::ClassNode, Hash[String, untyped]) -> void
+    def self.read_class(node, entry)
+      private = false
+      statements(node.body).each do |statement|
+        case statement
+        when Prism::DefNode
+          # A method of the class's singleton runs outside a request's
+          # instance, so its reads are of no controller's params.
+          next if statement.receiver
+          name = statement.name.to_s
+          calls = [] #: Array[String]
+          method = entry["methods"][name] ||= { "calls" => calls, "line" => statement.location.start_line, "private" => private } #: Hash[String, untyped]
+          method["calls"] |= names_in(statement.body)
+          entry["writes"] |= writes_in(statement.body)
+          entry["dynamic"] ||= dynamic?(statement.body)
+          reads(statement.body).each { entry["reads"] << { "method" => name, "key" => _1, "line" => _2 } }
+        when Prism::CallNode
+          if %i[private protected].include?(statement.name) && !statement.receiver && !statement.arguments
+            private = true
+          elsif statement.name == :public && !statement.receiver && !statement.arguments
+            private = false
+          elsif !statement.receiver && statement.name.match?(FILTER)
+            filter(statement, entry)
+          else
+            entry["names"] |= body_names(statement)
+          end
+          entry["writes"] |= writes_in(statement)
+          entry["dynamic"] ||= dynamic?(statement)
+        else
+          entry["names"] |= names_in(statement)
+          entry["writes"] |= writes_in(statement)
+          entry["dynamic"] ||= dynamic?(statement)
+        end
+      end
+    end
+
+    # A filter runs the methods it names, and the calls of its block, for
+    # the actions its only: and except: leave; its other options, such as
+    # if:, run for every action. A skip_ filter runs nothing, but what it
+    # names may still run, so its names count as any filter's.
+    #: (Prism::CallNode, Hash[String, untyped]) -> void
+    def self.filter(call, entry)
+      arguments = call.arguments&.arguments || []
+      options = [] #: Array[Prism::AssocNode]
+      arguments.each do |argument|
+        next unless argument.is_a?(Prism::KeywordHashNode)
+
+        argument.elements.each { options << _1 if _1.is_a?(Prism::AssocNode) }
+      end
+      by_key = {} #: Hash[String, Prism::Node]
+      options.each do |pair|
+        key = pair.key
+        by_key[key.unescaped] = pair.value if key.is_a?(Prism::SymbolNode)
+      end
+      only = actions(by_key["only"])
+      except = actions(by_key["except"])
+      # An only: or except: that is no literal list of names leaves the
+      # filter on every action.
+      only = nil if by_key.key?("only") && only.nil?
+      except = Array.new(0, "") if by_key.key?("except") && except.nil?
+      run = arguments.reject { _1.is_a?(Prism::KeywordHashNode) }.flat_map { names_in(_1) }
+      run |= names_in(call.block&.body) if call.block.is_a?(Prism::BlockNode)
+      run.each { entry["filters"] << [_1, only, except] }
+      by_key.except("only", "except").each_value { entry["names"] |= names_in(_1) }
+    end
+
+    #: (Prism::Node?) -> Array[String]?
+    def self.actions(node)
+      items = node.is_a?(Prism::ArrayNode) ? node.elements : [node].compact
+      names = items.map { literal(_1) }
+      found = names.compact
+      found.size == names.size && found.any? ? found : nil
+    end
+
+    # The names a call in a class body may run for any action.
+    #: (Prism::CallNode) -> Array[String]
+    def self.body_names(call)
+      names = [] #: Array[String]
+      stack = call.compact_child_nodes.dup
+      action_names = ACTION_NAMES.include?(call.name)
+      while (node = stack.pop)
+        next if node.is_a?(Prism::AssocNode) && node.key.is_a?(Prism::SymbolNode) && %w[only except].include?(node.key.unescaped)
+        names << node.unescaped if node.is_a?(Prism::SymbolNode) && !action_names
+        names << node.unescaped if node.is_a?(Prism::StringNode) && !action_names && node.unescaped.match?(/\A[a-z_]\w*[?!]?\z/)
+        names << node.name.to_s if node.is_a?(Prism::CallNode) && self_call?(node)
+        stack.concat(node.compact_child_nodes)
+      end
+      names.uniq
+    end
+
+    # The names of the methods a node may call on self: each call with no
+    # receiver or self as receiver, and each symbol, which `method(:name)`,
+    # `send(:name)`, or a callback option may turn into a call.
+    #: (Prism::Node?) -> Array[String]
+    def self.names_in(node)
+      return [] unless node
+      names = [] #: Array[String]
+      stack = [[node, false]] #: Array[[Prism::Node, bool]]
+      while (pair = stack.pop)
+        current, quiet = pair
+        names << current.name.to_s if current.is_a?(Prism::CallNode) && self_call?(current)
+        names << current.unescaped if current.is_a?(Prism::SymbolNode) && !quiet
+        quiet = naming?(current) if current.is_a?(Prism::CallNode)
+        # A key of a hash names no method: `redirect_to(show: 1)`.
+        children = current.compact_child_nodes
+        children -= [current.key] if current.is_a?(Prism::AssocNode) && current.key.is_a?(Prism::SymbolNode)
+        stack.concat(children.map { [_1, quiet] })
+      end
+      names.uniq
+    end
+
+    # Calls whose symbols name a template, a status, a route, or a key of
+    # params, and run no method: `render :show`, `head :ok`,
+    # `redirect_to action: :index`, `params[:show]`. The calls in their
+    # arguments still run.
+    NAMING = %i[render render_to_string head redirect_to redirect_back respond_with url_for].freeze #: Array[Symbol]
+
+    #: (Prism::CallNode) -> bool
+    def self.naming?(call) = NAMING.include?(call.name) || call.name.end_with?("_path", "_url") ||
+      (call.name == :[] && params_call?(call.receiver))
+
+    #: (Prism::Node?) -> bool
+    def self.self_call?(node)
+      node.is_a?(Prism::CallNode) && (node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode))
+    end
+
+    #: (Prism::Node?) -> bool
+    def self.params_call?(node)
+      node.is_a?(Prism::CallNode) && node.name == :params && (node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)) &&
+        !node.arguments && !node.block
+    end
+
+    #: (Prism::Node?) -> String?
+    def self.literal(node)
+      node.unescaped if node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode)
+    end
+
+    # Each read of params[key] under a node, with its key (nil where the key
+    # is no literal) and its line.
+    #: (Prism::Node?) -> Array[[String?, Integer]]
+    def self.reads(node)
+      found = [] #: Array[[String?, Integer]]
+      stack = [node].compact
+      while (current = stack.pop)
+        if current.is_a?(Prism::CallNode) && current.name == :[] && params_call?(current.receiver)
+          arguments = current.arguments&.arguments || []
+          key = arguments.one? ? literal(arguments.first) : nil
+          found << [key, current.location.start_line]
+        end
+        stack.concat(current.compact_child_nodes)
+      end
+      found.sort_by(&:last)
+    end
+
+    # The keys a node writes on params, or "*" for a write of any key: an
+    # assignment to params or to the request's parameters, a call that
+    # changes them, and any way to them that is not on the list below. The
+    # list is of shapes whose run is known not to write the parameters a
+    # later read finds, so a shape nobody looked at, such as a local that
+    # holds params or the request's env, counts as a write.
+    #: (Prism::Node?) -> Array[String]
+    def self.writes_in(node)
+      written = [] #: Array[String]
+      stack = [[node, nil]] #: Array[[Prism::Node?, Prism::Node?]]
+      while (pair = stack.pop)
+        current, parent = pair
+        next unless current
+
+        if current.is_a?(Prism::CallNode)
+          if current.name == :[]= && params_call?(current.receiver)
+            key = literal(current.arguments&.arguments&.first)
+            written << (key || "*")
+          elsif current.name == :params= && (current.receiver.nil? || current.receiver.is_a?(Prism::SelfNode))
+            written << "*"
+          elsif WRITERS.include?(current.name) && (params_call?(current.receiver) || request_parameters?(current.receiver))
+            written << "*"
+          elsif !reached_as_read?(current, parent)
+            written << "*"
+          end
+        end
+        current.compact_child_nodes.each { stack << [_1, current] }
+      end
+      written.uniq
+    end
+
+    # Calls on params that read it or give a new object, never params
+    # itself (as `permit!` and `presence` do) nor the hash under it.
+    PARAMS_READS = %i[[] require permit expect fetch key? has_key? include? member? dig to_unsafe_h to_unsafe_hash
+      to_h to_hash slice except without merge reverse_merge with_defaults permitted? empty? any? keys values
+      each each_pair each_value each_key values_at extract_value to_query to_param blank? present? nil?
+      inspect to_s as_json].freeze #: Array[Symbol]
+    # The same for the hashes the request hands out, whose to_h is itself.
+    HASH_READS = %i[[] fetch key? has_key? include? member? dig slice except merge reverse_merge with_defaults
+      empty? any? keys values each each_pair each_value each_key values_at to_query to_param blank? present?
+      nil? inspect to_s as_json].freeze #: Array[Symbol]
+    # The request's query and body parameters: Action Dispatch merges the
+    # path parameters over them (Http::Parameters#parameters), so whatever
+    # is done to them gives no value to a key that is a path segment.
+    QUERY_AND_BODY = %i[query_parameters request_parameters].freeze #: Array[Symbol]
+    # The calls on the request that reach its env, where Action Dispatch
+    # keeps the path parameters ("action_dispatch.request.path_parameters")
+    # and the parameters params is built from: `headers` reads and writes
+    # env by a key that is not a header's name as it is.
+    ENV_HANDLES = %i[env headers].freeze #: Array[Symbol]
+    HEADER_CALLS = %i[get_header fetch_header has_header? key? set_header add_header delete_header].freeze #: Array[Symbol]
+    ENV_CALLS = %i[[] []= fetch key? has_key? include?].freeze #: Array[Symbol]
+
+    # Whether a call that leads to the parameters is used only on the list
+    # of `writes_in`: params or the request's parameters as the receiver of
+    # a read or of a writer that `writes_in` counts itself, the request as the receiver of any other call, and the
+    # request's env only through a literal key outside Action Dispatch's.
+    # A call that leads nowhere near them is read as harmless.
+    #: (Prism::CallNode, Prism::Node?) -> bool
+    def self.reached_as_read?(call, parent)
+      if params_call?(call)
+        # A write through a call on params itself is counted where it is.
+        receiver_of?(call, parent) && (PARAMS_READS + WRITERS).include?(parent_name(parent))
+      elsif request_parameters?(call) && QUERY_AND_BODY.include?(call.name)
+        true
+      elsif request_parameters?(call)
+        reads = %i[params parameters].include?(call.name) ? PARAMS_READS : HASH_READS
+        receiver_of?(call, parent) && (reads + WRITERS).include?(parent_name(parent))
+      elsif request_call?(call)
+        receiver_of?(call, parent)
+      elsif request_call?(call.receiver) && ENV_HANDLES.include?(call.name)
+        receiver_of?(call, parent) && ENV_CALLS.include?(parent_name(parent)) && outside_action_dispatch?(parent)
+      elsif request_call?(call.receiver) && HEADER_CALLS.include?(call.name)
+        outside_action_dispatch?(call)
+      else
+        true
+      end
+    end
+
+    #: (Prism::Node?) -> bool
+    def self.request_call?(node)
+      node.is_a?(Prism::CallNode) && node.name == :request && self_call?(node) && !node.arguments && !node.block
+    end
+
+    #: (Prism::Node, Prism::Node?) -> bool
+    def self.receiver_of?(node, parent) = parent.is_a?(Prism::CallNode) && parent.receiver.equal?(node)
+
+    #: (Prism::Node?) -> Symbol?
+    def self.parent_name(parent) = parent.is_a?(Prism::CallNode) ? parent.name : nil
+
+    # Whether a call's first argument is a literal key of env that is not
+    # one of Action Dispatch's own.
+    #: (Prism::Node?) -> bool
+    def self.outside_action_dispatch?(call)
+      return false unless call.is_a?(Prism::CallNode)
+
+      key = call.arguments&.arguments&.first
+      key.is_a?(Prism::StringNode) && !key.unescaped.start_with?("action_dispatch.")
+    end
+
+    #: (Prism::Node?) -> bool
+    def self.request_parameters?(node)
+      node.is_a?(Prism::CallNode) && REQUEST.include?(node.name) && node.receiver.is_a?(Prism::CallNode) &&
+        node.receiver.name == :request
+    end
+
+    # Whether a node calls a method whose name its text does not give.
+    #: (Prism::Node?) -> bool
+    def self.dynamic?(node)
+      stack = [node].compact
+      while (current = stack.pop)
+        # A send on another object runs that object's method, not one of
+        # the controller's.
+        if current.is_a?(Prism::CallNode) && self_call?(current)
+          return true if DISPATCH.include?(current.name)
+          if SENDS.include?(current.name) || current.name == :method
+            first = current.arguments&.arguments&.first
+            return true unless first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)
+          end
+        end
+        stack.concat(current.compact_child_nodes)
+      end
+      false
+    end
+
+    # The names that a view or a helper calls on its controller, and
+    # whether one calls one whose name its text does not give.
+    #: (Hash[String, String]) -> Hash[String, untyped]
+    def self.controller_calls(texts)
+      names = [] #: Array[String]
+      dynamic = false
+      texts.each_value do |text|
+        text.scan(/\bcontroller\s*\.\s*([a-z_]\w*[?!]?)/) { names << Regexp.last_match(1).to_s }
+        dynamic ||= text.match?(/\bcontroller\s*\.\s*(?:send|public_send|__send__|method|instance_exec|instance_eval)\b/)
+      end
+      { "names" => names.uniq.sort, "dynamic" => dynamic }
+    end
+
+    # The reads of each class with the reason each one does not hold, nil
+    # where it holds, and the routes that reach it. `observed` is what the
+    # conformance saw: the routes, each dispatched class with the classes
+    # and modules of the application among its ancestors, the hooks, and
+    # the key params wrapping writes.
+    #: (Hash[String, Hash[String, Hash[String, untyped]]], Hash[String, untyped], Hash[String, untyped], ?direct: bool) -> Hash[String, Array[Hash[String, untyped]]]
+    def self.held(summary, observed, views, direct: false)
+      classes = summary.fetch("classes")
+      modules = summary.fetch("modules")
+      dispatched = observed.fetch("classes")
+      routes = observed.fetch("routes")
+      hooks = observed.fetch("hooks")
+      chain = ->(klass) { dispatched.fetch(klass).fetch("ancestors") }
+      defines = ->(klass, name) { chain.(klass).find { classes.dig(_1, "methods", name) } }
+      routed = Hash.new { |hash, key| hash[key] = [] }
+      routes.each { routed[_1.fetch("class")] |= [_1.fetch("action")] }
+      reach = Hash.new { |hash, key| hash[key] = [] }
+      grown = false
+      add = lambda do |owner, name, reachers|
+        key = [owner, name]
+        before = reach[key].size
+        reach[key] |= reachers
+        grown ||= reach[key].size != before
+      end
+      # What every action of a dispatched class may run, besides the action
+      # itself: the names a body, a module, a hook, or a view hands on.
+      dispatched.each do |klass, facts|
+        actions = routed[klass].map { [klass, _1] }
+        names = views.fetch("names").dup #: Array[String]
+        chain.(klass).each do |owner|
+          entry = classes[owner]
+          names |= entry["names"] if entry
+          names |= hooks.fetch(owner, nil) || []
+        end
+        facts.fetch("modules").each { names |= modules.dig(_1, "names") || [] }
+        names.each do |name|
+          owner = defines.(klass, name)
+          add.(owner, name, actions) if owner
+        end
+        routed[klass].each do |action|
+          owner = defines.(klass, action)
+          if owner
+            add.(owner, action, [[klass, action]])
+          else
+            # An action the class does not define runs action_missing or
+            # method_missing where the application defines one.
+            %w[action_missing method_missing].each do |name|
+              found = defines.(klass, name)
+              add.(found, name, [[klass, action]]) if found
+            end
+          end
+        end
+        chain.(klass).each do |owner|
+          (classes.dig(owner, "filters") || []).each do |name, only, except|
+            ran = routed[klass].select { |action| (only.nil? || only.include?(action)) && (except.nil? || !except.include?(action)) }
+            found = defines.(klass, name)
+            add.(found, name, ran.map { [klass, _1] }) if found
+          end
+        end
+      end
+      loop do
+        grown = false
+        reach.keys.each do |(owner, name)|
+          callees = classes.dig(owner, "methods", name, "calls") || []
+          reach[[owner, name]].group_by(&:first).each do |klass, reachers|
+            callees.each do |callee|
+              found = defines.(klass, callee)
+              add.(found, callee, reachers) if found
+            end
+          end
+        end
+        break unless grown
+      end
+      by_action = routes.group_by { [_1.fetch("class"), _1.fetch("action")] }
+      everywhere = direct ? "the application's code runs an action outside the router" : everywhere(observed, views)
+      result = {} #: Hash[String, Array[Hash[String, untyped]]]
+      classes.each do |owner, entry|
+        next if entry.fetch("reads").empty?
+        result[owner] = entry.fetch("reads").map do |read|
+          key = read.fetch("key")
+          reachers = reach[[owner, read.fetch("method")]].sort
+          met = reachers.flat_map { by_action.fetch(_1, nil) || [] }
+          # What keeps the read wide whatever its routes give, apart from
+          # what its routes give.
+          block = everywhere || (key.nil? ? "the key is no literal" : blocked(reachers, key, dispatched, classes, modules))
+          missing = met.find { !_1.fetch("required").include?(key) }
+          reason = block ||
+            if reachers.empty? then "no route reaches #{read.fetch('method')}"
+            elsif missing then "#{missing.fetch('class')}##{missing.fetch('action')} has a route with no :#{key} segment"
+            end
+          read.merge("reason" => reason, "cleared" => block.nil?, "routes" => met.map { _1.fetch("required") }.uniq.sort)
+        end
+      end
+      result
+    end
+
+    # The reason no read holds in this application, or nil.
+    #: (Hash[String, untyped], Hash[String, untyped]) -> String?
+    def self.everywhere(observed, views)
+      if observed.fetch("dynamic") then "a route takes its controller or its action from the path"
+      elsif observed.fetch("blocks").positive? then "a route runs a block or a Rack application that may run a controller"
+      elsif views.fetch("dynamic") then "a view calls its controller by a name its text does not give"
+      end
+    end
+
+    # The reason a read in a method that these actions reach does not hold
+    # whatever the routes, or nil: something on the way writes params, runs
+    # a name it does not give, or wraps the key.
+    #: (Array[[String, String]], String, Hash[String, Hash[String, untyped]], Hash[String, Hash[String, untyped]], Hash[String, Hash[String, untyped]]) -> String?
+    def self.blocked(reachers, key, dispatched, classes, modules)
+      reachers.map(&:first).uniq.each do |klass|
+        facts = dispatched.fetch(klass)
+        return "#{klass} wraps the parameters in :#{key}" if facts["wrapper"] == key
+        facts.fetch("ancestors").each do |owner|
+          entry = classes[owner] or next
+          return "#{owner} writes params" if entry.fetch("writes").include?("*") || entry.fetch("writes").include?(key)
+          return "#{owner} calls a method by a name its text does not give" if entry.fetch("dynamic")
+        end
+        facts.fetch("modules").each do |name|
+          entry = modules.fetch(name, nil) #: Hash[String, untyped]?
+          return "#{klass} includes #{name}, which the contract does not read" unless entry
+          return "#{name} writes params" if entry.fetch("writes").include?("*") || entry.fetch("writes").include?(key)
+          return "#{name} calls a method by a name its text does not give" if entry.fetch("dynamic")
+        end
+      end
+      nil
+    end
+
+    # The keys each class's params types, for the classes the contract may
+    # write on: a key that every read of it under that params holds. The
+    # params of a class is its own where it has typed keys, and the nearest
+    # ancestor's otherwise, so a key of a class must hold in each
+    # descendant that keeps its params.
+    #: (Hash[String, Array[Hash[String, untyped]]], Hash[String, String?], Array[String]) -> Hash[String, Array[String]]
+    def self.typed(reads, parents, writable)
+      own = reads.to_h do |owner, list|
+        keys = list.group_by { _1.fetch("key") }.select { |key, found| key && found.all? { _1.fetch("reason").nil? } }.keys.sort
+        [owner, writable.include?(owner) ? keys : []]
+      end
+      ancestors = lambda do |owner|
+        found = [] #: Array[String]
+        while (owner = parents[owner])
+          found << owner
+        end
+        found
+      end
+      keys = own.select { _2.any? }
+      loop do
+        holder = ->(owner) { [owner, *ancestors.(owner)].find { keys.key?(_1) } }
+        narrowed = keys.to_h do |owner, typed|
+          kept = typed.select do |key|
+            reads.all? { |other, list| holder.(other) != owner || list.none? { _1.fetch("key") == key && _1.fetch("reason") } }
+          end
+          [owner, kept]
+        end.select { _2.any? }
+        break if narrowed == keys
+        keys = narrowed
+      end
+      keys
+    end
+
+    # The class whose params a read in this class's methods reaches.
+    #: (String?, Hash[String, Array[String]], Hash[String, String?]) -> String?
+    def self.holder(owner, keys, parents)
+      return nil unless owner
+
+      keys.key?(owner) ? owner : holder(parents[owner], keys, parents)
+    end
+  end
+end

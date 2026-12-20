@@ -1,0 +1,1 @@
+- An instance variable that a class writes in `initialize` is typed without nil again where a subclass's own `initialize` calls that one through `super` on every path, before it reads the variable, hands on self, or returns.

@@ -1305,7 +1305,694 @@ theorem havoc_yields_exhausted (lib : LibStep) (p : Program) (self : ObjId) (rea
     Eval lib p self (.havoc reason) s s .exhausted :=
   Eval.havoc
 
+/-! ## Method Return Type Rule (`inferResultType`) -/
+
+/-- All method definitions named `m` across classes/modules in `p` that satisfy
+`reach c cls.name`. -/
+def Program.reachableDefs (reach : Reach) (c : ClassId) (m : MethodName) (p : Program) :
+    List (ClassId × Expr) :=
+  (p.classes.filter (fun cls => reach c cls.name)).flatMap fun cls =>
+    (cls.methods.filter (fun md => md.name == m)).map fun md => (cls.name, md.body)
+
+/-- Decidable check that `m` has a unique definition in `reach c`, owned by `c`
+itself (no subclass override, no mixin method of the same name, no reopened
+duplicate `def`). -/
+def Program.uniqueMethodBody (reach : Reach) (c : ClassId) (m : MethodName) (p : Program) :
+    Option Expr :=
+  match p.reachableDefs reach c m with
+  | [(owner, body)] => if owner == c then some body else none
+  | _ => none
+
+/-- A state's method table is exact for `p` when every entry `s.methods owner m = some body`
+corresponds to a `MethodDef` with name `m` and body `body` in `p.classes` for `owner`. -/
+def State.methodsExact (p : Program) (s : State) : Prop :=
+  ∀ owner m body, s.methods owner m = some body →
+    ∃ cls ∈ p.classes, cls.name = owner ∧ ∃ md ∈ cls.methods, md.name = m ∧ md.body = body
+
+theorem uniqueMethodBody_spec {reach : Reach} {c : ClassId} {m : MethodName}
+    {p : Program} {body : Expr}
+    (hu : p.uniqueMethodBody reach c m = some body)
+    {owner : ClassId} {body' : Expr}
+    (hreach : reach c owner = true)
+    (hcls : ∃ cls ∈ p.classes, cls.name = owner ∧ ∃ md ∈ cls.methods, md.name = m ∧ md.body = body') :
+    owner = c ∧ body' = body := by
+  simp only [Program.uniqueMethodBody] at hu
+  cases hdefs : p.reachableDefs reach c m with
+  | nil => simp [hdefs] at hu
+  | cons pair rest =>
+    cases rest with
+    | cons _ _ => simp [hdefs] at hu
+    | nil =>
+      obtain ⟨ow, bd⟩ := pair
+      simp only [hdefs] at hu
+      split at hu
+      · rename_i heq
+        simp only [Option.some.injEq] at hu
+        subst hu
+        have how : ow = c := beq_iff_eq.mp heq
+        subst how
+        obtain ⟨cls, hclsMem, hclsName, md, hmdMem, hmdName, hmdBody⟩ := hcls
+        have hmem : (owner, body') ∈ p.reachableDefs reach ow m := by
+          simp only [Program.reachableDefs, List.mem_flatMap, List.mem_filter, List.mem_map]
+          refine ⟨cls, ⟨hclsMem, hclsName.symm ▸ hreach⟩, md, ⟨hmdMem, beq_iff_eq.mpr hmdName⟩, ?_⟩
+          exact Prod.ext hclsName hmdBody
+        rw [hdefs] at hmem
+        simp only [List.mem_singleton, Prod.mk.injEq] at hmem
+        exact hmem
+      · simp at hu
+
+mutual
+  /-- Decidable check that every `aliasMethod` inside `e` copies a method on a
+  class or module outside `reach c`, where no call the result rule reads can
+  dispatch to the copy. -/
+  def Expr.aliasesOutside (reach : Reach) (c : ClassId) : Expr → Bool
+    | .aliasMethod target _ _ => !reach c target
+    | .ivarWrite _ rhs => rhs.aliasesOutside reach c
+    | .seq e1 e2 => e1.aliasesOutside reach c && e2.aliasesOutside reach c
+    | .branch cond t e =>
+        cond.aliasesOutside reach c && t.aliasesOutside reach c && e.aliasesOutside reach c
+    | .loop cond b => cond.aliasesOutside reach c && b.aliasesOutside reach c
+    | .call recv _ args blk =>
+        Expr.optAliasesOutside reach c recv && Expr.listAliasesOutside reach c args &&
+        Expr.optAliasesOutside reach c blk
+    | .singletonDef _ _ b => b.aliasesOutside reach c
+    | .singletonCall _ _ args => Expr.listAliasesOutside reach c args
+    | .ext _ recv args blk =>
+        Expr.optAliasesOutside reach c recv && Expr.listAliasesOutside reach c args &&
+        Expr.optAliasesOutside reach c blk
+    | .given _ _ inner => inner.aliasesOutside reach c
+    | .mixin _ _ | .constAlias _ _ | .lit _ | .ivarRead _ | .havocAt _ _ | .havoc _ => true
+
+  def Expr.optAliasesOutside (reach : Reach) (c : ClassId) : Option Expr → Bool
+    | some e => e.aliasesOutside reach c
+    | none => true
+
+  def Expr.listAliasesOutside (reach : Reach) (c : ClassId) : List Expr → Bool
+    | [] => true
+    | e :: es => e.aliasesOutside reach c && Expr.listAliasesOutside reach c es
+end
+
+/-- Every `aliasMethod` of the program copies a method outside `reach c`. -/
+def Program.aliasesOutside (reach : Reach) (c : ClassId) (p : Program) : Bool :=
+  p.classes.all (fun cls => cls.methods.all (fun md => md.body.aliasesOutside reach c)) &&
+  p.topLevel.all (Expr.aliasesOutside reach c)
+
+mutual
+  /-- Allowlist-only result type inference for a method body expression under
+  the named hypotheses `Γ`, with bounded recursion depth `fuel` (cycles are
+  rejected when `fuel = 0`):
+  - `.lit t` -> `[t']` when `exprTy` types the literal as `t'` (so a literal the
+    translator could not read, `unknown`, is refused as the ivar rule refuses it)
+  - `.ivarRead x` -> `inferIvarType Γ exprTy reach sub p c x`
+  - `.seq _ e2` -> result type of `e2`
+  - `.branch _ t e` -> union of result types of `t` and `e`
+  - `.call none m' [] none` -> recursive `inferResultTypeFuel` on same-class `m'`
+  - all other expressions (including `.ext`, `.given`, `.havocAt`) -> `none`. -/
+  def inferExprResultTy (fuel : Nat) (Γ : List String) (exprTy : Expr → Option Ty)
+      (reach sub : Reach) (p : Program) (c : ClassId) : Expr → Option (List Ty)
+    | .lit t =>
+        match exprTy (.lit t) with
+        | some t' => some [t']
+        | none => none
+    | .ivarRead x => inferIvarType Γ exprTy reach sub p c x
+    | .seq _ e2 => inferExprResultTy fuel Γ exprTy reach sub p c e2
+    | .branch _ t e =>
+        match inferExprResultTy fuel Γ exprTy reach sub p c t,
+              inferExprResultTy fuel Γ exprTy reach sub p c e with
+        | some ts1, some ts2 => some (ts1 ++ ts2)
+        | _, _ => none
+    | .call none m' [] none =>
+        match fuel with
+        | 0 => none
+        | fuel' + 1 => inferResultTypeFuel fuel' Γ exprTy reach sub p c m'
+    | _ => none
+
+  /-- Bounded-depth method return type inference. Refuses like `inferIvarType`
+  (havoc, a hypothesis outside `Γ`, `Class`, an unclosed `reach`/`sub`) and on
+  an `aliasMethod` on a class or module in `reach c`, which could replace the
+  body a call reads. -/
+  def inferResultTypeFuel (fuel : Nat) (Γ : List String) (exprTy : Expr → Option Ty)
+      (reach sub : Reach) (p : Program) (c : ClassId) (m : MethodName) : Option (List Ty) :=
+    if p.hasHavoc || !p.hypsIn Γ || !p.aliasesOutside reach c || c == "Class" || !p.reachClosed reach sub c then
+      none
+    else
+      match p.uniqueMethodBody reach c m with
+      | none => none
+      | some body => inferExprResultTy fuel Γ exprTy reach sub p c body
+end
+
+/-- Public method return type rule with fuel = `p.classes.length + 1` (rejects
+recursive call cycles in v1). -/
+def inferResultType (Γ : List String) (exprTy : Expr → Option Ty) (reach sub : Reach)
+    (p : Program) (c : ClassId) (m : MethodName) : Option (List Ty) :=
+  inferResultTypeFuel (p.classes.length + 1) Γ exprTy reach sub p c m
+
+/-- Library steps under hypotheses in `Γ` leave the method tables alone: the
+frame `LibSound`'s note already names (external code adds no methods or
+singleton methods to app classes), stated on the tables themselves because the
+result rule reads which body a call dispatches to. -/
+def LibFrame (lib : LibStep) (Γ : List String) : Prop :=
+  ∀ hyps s1 s2 v, hyps.all (fun h => Γ.contains h) = true → lib hyps s1 s2 v →
+    s2.methods = s1.methods ∧ s2.singletonMethods = s1.singletonMethods
+
+/-- Every singleton method body copies methods only outside `reach c` and uses
+only hypotheses in `Γ`. -/
+def State.singletonsPlain (Γ : List String) (reach : Reach) (c : ClassId) (s : State) : Prop :=
+  ∀ target m body, s.singletonMethods target m = some body →
+    body.aliasesOutside reach c = true ∧ body.hypsIn Γ = true
+
+/-- The method table is exact on `reach c`: every entry of an owner in `reach c`
+is that owner's own `def` of that name. An alias outside `reach c` may add an
+entry under another name elsewhere, which `methodsFrom` still covers. -/
+def State.methodsExactOn (p : Program) (reach : Reach) (c : ClassId) (s : State) : Prop :=
+  ∀ owner m body, reach c owner = true → s.methods owner m = some body →
+    ∃ cls ∈ p.classes, cls.name = owner ∧ ∃ md ∈ cls.methods, md.name = m ∧ md.body = body
+
+/-- Owners in `reach c` keep their method tables from `s1` to `s2`. -/
+def MethodsKept (reach : Reach) (c : ClassId) (s1 s2 : State) : Prop :=
+  ∀ k, reach c k = true → s2.methods k = s1.methods k
+
+/-- Combined state invariant for method return typing: the structure `IvarInv`
+keeps, an exact method table, plain singleton bodies, and every ivar typed by
+`inferIvarType Γ` holding its type. -/
+def ResultStateInv (Γ : List String) (p : Program) (reach sub : Reach)
+    (exprTy : Expr → Option Ty) (c : ClassId) (s : State) : Prop :=
+  s.methodsFrom p ∧
+  s.methodsExactOn p reach c ∧
+  s.ancestorsWithin reach c ∧
+  s.subWithin sub c ∧
+  s.singletonsClean Γ reach sub c ∧
+  (∀ k, sub c k = true → reach c k = true) ∧
+  (∀ k, sub c k = true → ∃ cls ∈ p.classes, cls.name = k) ∧
+  s.singletonsPlain Γ reach c ∧
+  (∀ x txs, inferIvarType Γ exprTy reach sub p c x = some txs →
+    ∀ oid o, s.heap oid = some o → sub c o.klass = true → (o.ivars x).inUnion txs)
+
+private theorem resultStateInv_to_ivarInv {Γ p reach sub exprTy c s x txs}
+    (hr : ResultStateInv Γ p reach sub exprTy c s)
+    (hx : inferIvarType Γ exprTy reach sub p c x = some txs) :
+    IvarInv Γ p reach sub c x txs s :=
+  ⟨hr.2.2.2.2.2.2.2.2 x txs hx, hr.1, hr.2.2.1, hr.2.2.2.1, hr.2.2.2.2.1,
+   hr.2.2.2.2.2.1, hr.2.2.2.2.2.2.1⟩
+
+private theorem prog_hasHavoc_false {p : Program} (h : p.hasHavoc = false) :
+    (∀ cls ∈ p.classes, ∀ md ∈ cls.methods, md.body.hasHavoc = false) ∧
+    (∀ e ∈ p.topLevel, e.hasHavoc = false) := by
+  simp only [Program.hasHavoc, Bool.or_eq_false_iff, List.any_eq_false, Bool.not_eq_true] at h
+  exact ⟨fun cls hcls md hmd => h.1 cls hcls md hmd, fun e he => h.2 e he⟩
+
+private theorem prog_aliasesOutside_true {p : Program} {reach : Reach} {c : ClassId}
+    (h : p.aliasesOutside reach c = true) :
+    (∀ cls ∈ p.classes, ∀ md ∈ cls.methods, md.body.aliasesOutside reach c = true) ∧
+    (∀ e ∈ p.topLevel, e.aliasesOutside reach c = true) := by
+  simp only [Program.aliasesOutside, Bool.and_eq_true, List.all_eq_true] at h
+  exact ⟨fun cls hcls md hmd => h.1 cls hcls md hmd, fun e he => h.2 e he⟩
+
+private theorem prog_hypsIn_true {Γ : List String} {p : Program} (h : p.hypsIn Γ = true) :
+    (∀ cls ∈ p.classes, ∀ md ∈ cls.methods, md.body.hypsIn Γ = true) ∧
+    (∀ e ∈ p.topLevel, e.hypsIn Γ = true) := by
+  simp only [Program.hypsIn, Bool.and_eq_true, List.all_eq_true] at h
+  exact ⟨fun cls hcls md hmd => h.1 cls hcls md hmd, fun e he => h.2 e he⟩
+
+private theorem prog_reachClosed_true {p : Program} {reach sub : Reach} {c : ClassId}
+    (h : p.reachClosed reach sub c = true) :
+    sub c "Class" = false ∧
+    sub c c = true ∧
+    (∀ cls ∈ p.classes, ∀ md ∈ cls.methods, md.body.mixinsClosed reach sub c = true) ∧
+    (∀ e ∈ p.topLevel, e.mixinsClosed reach sub c = true) := by
+  simp only [Program.reachClosed, Bool.and_eq_true, List.all_eq_true, Bool.not_eq_true'] at h
+  refine ⟨h.1.1.1.1.1.2, h.1.1.1.1.1.1.2, ?_, h.2⟩
+  intro cls hcls md hmd
+  exact (h.1.2 cls hcls).2 md hmd
+
+private theorem methodsKept_trans {reach : Reach} {c : ClassId} {s1 s2 s3 : State}
+    (h12 : MethodsKept reach c s1 s2) (h23 : MethodsKept reach c s2 s3) : MethodsKept reach c s1 s3 :=
+  fun k hk => (h23 k hk).trans (h12 k hk)
+
+private theorem methodsFrom_of_eq {p : Program} {s1 s2 : State}
+    (h : s2.methods = s1.methods) (hm : s1.methodsFrom p) : s2.methodsFrom p := by
+  intro ow m bd hm'; rw [h] at hm'; exact hm ow m bd hm'
+
+private theorem methodsExactOn_of_kept {p : Program} {reach : Reach} {c : ClassId} {s1 s2 : State}
+    (h : MethodsKept reach c s1 s2) (hm : s1.methodsExactOn p reach c) : s2.methodsExactOn p reach c := by
+  intro ow m bd hr hm'; rw [h ow hr] at hm'; exact hm ow m bd hr hm'
+
+mutual
+  private theorem eval_methods_on {lib Γ p reach c self e s1 s2 out}
+      (hframe : LibFrame lib Γ)
+      (hal : p.aliasesOutside reach c = true)
+      (hhypsP : p.hypsIn Γ = true)
+      (heAl : e.aliasesOutside reach c = true)
+      (heHyps : e.hypsIn Γ = true)
+      (hfrom : s1.methodsFrom p)
+      (hsing : s1.singletonsPlain Γ reach c)
+      (heval : Eval lib p self e s1 s2 out) :
+      MethodsKept reach c s1 s2 ∧ s2.methodsFrom p ∧ s2.singletonsPlain Γ reach c := by
+    have hpAl := (prog_aliasesOutside_true hal).1
+    have hpHy := (prog_hypsIn_true hhypsP).1
+    match heval with
+    | .lit _ | .ivarRead _ | .mixin | .constAlias | .havoc =>
+      exact ⟨fun _ _ => rfl, hfrom, hsing⟩
+    | .aliasMethod (target := target) (newName := newName) (oldName := oldName) =>
+      simp only [Expr.aliasesOutside, Bool.not_eq_true'] at heAl
+      refine ⟨?_, ?_, hsing⟩
+      · intro k hk
+        funext n
+        simp only [State.copyMethod]
+        rw [if_neg]
+        rintro ⟨rfl, _⟩
+        rw [hk] at heAl
+        cases heAl
+      · intro owner m body hmeth
+        simp only [State.copyMethod] at hmeth
+        by_cases htm : owner = target ∧ m = newName
+        · simp only [if_pos htm] at hmeth
+          obtain ⟨rfl, rfl⟩ := htm
+          exact hfrom owner oldName body hmeth
+        · simp only [if_neg htm] at hmeth
+          exact hfrom owner m body hmeth
+    | .singletonDef =>
+      simp only [Expr.aliasesOutside] at heAl
+      simp only [Expr.hypsIn] at heHyps
+      refine ⟨fun _ _ => rfl, hfrom, ?_⟩
+      intro t m b hb
+      simp only [State.defineSingleton] at hb
+      split at hb
+      · cases hb; exact ⟨heAl, heHyps⟩
+      · exact hsing t m b hb
+    | .ivarWrite hrhs =>
+      simp only [Expr.aliasesOutside] at heAl
+      simp only [Expr.hypsIn] at heHyps
+      obtain ⟨hk1, hf1, hs1⟩ := eval_methods_on hframe hal hhypsP heAl heHyps hfrom hsing hrhs
+      exact ⟨hk1, hf1, hs1⟩
+    | .given hinner =>
+      simp only [Expr.aliasesOutside] at heAl
+      simp only [Expr.hypsIn, Bool.and_eq_true] at heHyps
+      exact eval_methods_on hframe hal hhypsP heAl heHyps.2 hfrom hsing hinner
+    | .havocAt hstep =>
+      refine ⟨fun k _ => by rw [hstep.1], methodsFrom_of_eq hstep.1 hfrom, ?_⟩
+      intro t m b hb
+      rw [hstep.2.1] at hb
+      exact hsing t m b hb
+    | .seq he1 he2 =>
+      simp only [Expr.aliasesOutside, Bool.and_eq_true] at heAl
+      simp only [Expr.hypsIn, Bool.and_eq_true] at heHyps
+      obtain ⟨hk1, hf1, hs1⟩ := eval_methods_on hframe hal hhypsP heAl.1 heHyps.1 hfrom hsing he1
+      obtain ⟨hk2, hf2, hs2⟩ := eval_methods_on hframe hal hhypsP heAl.2 heHyps.2 hf1 hs1 he2
+      exact ⟨methodsKept_trans hk1 hk2, hf2, hs2⟩
+    | .seqExhausted he1 =>
+      simp only [Expr.aliasesOutside, Bool.and_eq_true] at heAl
+      simp only [Expr.hypsIn, Bool.and_eq_true] at heHyps
+      exact eval_methods_on hframe hal hhypsP heAl.1 heHyps.1 hfrom hsing he1
+    | .branchTrue hc ht =>
+      simp only [Expr.aliasesOutside, Bool.and_eq_true] at heAl
+      simp only [Expr.hypsIn, Bool.and_eq_true] at heHyps
+      obtain ⟨hk1, hf1, hs1⟩ := eval_methods_on hframe hal hhypsP heAl.1.1 heHyps.1.1 hfrom hsing hc
+      obtain ⟨hk2, hf2, hs2⟩ := eval_methods_on hframe hal hhypsP heAl.1.2 heHyps.1.2 hf1 hs1 ht
+      exact ⟨methodsKept_trans hk1 hk2, hf2, hs2⟩
+    | .branchFalse hc he =>
+      simp only [Expr.aliasesOutside, Bool.and_eq_true] at heAl
+      simp only [Expr.hypsIn, Bool.and_eq_true] at heHyps
+      obtain ⟨hk1, hf1, hs1⟩ := eval_methods_on hframe hal hhypsP heAl.1.1 heHyps.1.1 hfrom hsing hc
+      obtain ⟨hk2, hf2, hs2⟩ := eval_methods_on hframe hal hhypsP heAl.2 heHyps.2 hf1 hs1 he
+      exact ⟨methodsKept_trans hk1 hk2, hf2, hs2⟩
+    | .loopDone hc =>
+      simp only [Expr.aliasesOutside, Bool.and_eq_true] at heAl
+      simp only [Expr.hypsIn, Bool.and_eq_true] at heHyps
+      exact eval_methods_on hframe hal hhypsP heAl.1 heHyps.1 hfrom hsing hc
+    | .loopStep hc hb hloop =>
+      have heAl0 := heAl
+      have heHyps0 := heHyps
+      simp only [Expr.aliasesOutside, Bool.and_eq_true] at heAl
+      simp only [Expr.hypsIn, Bool.and_eq_true] at heHyps
+      obtain ⟨hk1, hf1, hs1⟩ := eval_methods_on hframe hal hhypsP heAl.1 heHyps.1 hfrom hsing hc
+      obtain ⟨hk2, hf2, hs2⟩ := eval_methods_on hframe hal hhypsP heAl.2 heHyps.2 hf1 hs1 hb
+      obtain ⟨hk3, hf3, hs3⟩ := eval_methods_on hframe hal hhypsP heAl0 heHyps0 hf2 hs2 hloop
+      exact ⟨methodsKept_trans (methodsKept_trans hk1 hk2) hk3, hf3, hs3⟩
+    | .callRecv hrecv hargs hblk _ _ hm hbody =>
+      simp only [Expr.aliasesOutside, Bool.and_eq_true] at heAl
+      simp only [Expr.hypsIn, Bool.and_eq_true] at heHyps
+      obtain ⟨hk1, hf1, hs1⟩ := eval_methods_on hframe hal hhypsP heAl.1.1 heHyps.1.1 hfrom hsing hrecv
+      obtain ⟨hk2, hf2, hs2⟩ := evalList_methods_on hframe hal hhypsP heAl.1.2 heHyps.1.2 hf1 hs1 hargs
+      obtain ⟨hk3, hf3, hs3⟩ := evalOpt_methods_on hframe hal hhypsP heAl.2 heHyps.2 hf2 hs2 hblk
+      obtain ⟨cls, hcls, _, md, hmd, hbd⟩ := hf3 _ _ _ hm
+      obtain ⟨hk4, hf4, hs4⟩ := eval_methods_on hframe hal hhypsP (hbd ▸ hpAl cls hcls md hmd)
+        (hbd ▸ hpHy cls hcls md hmd) hf3 hs3 hbody
+      exact ⟨methodsKept_trans (methodsKept_trans (methodsKept_trans hk1 hk2) hk3) hk4, hf4, hs4⟩
+    | .callSelf hargs hblk _ _ hm hbody =>
+      simp only [Expr.aliasesOutside, Bool.and_eq_true] at heAl
+      simp only [Expr.hypsIn, Bool.and_eq_true] at heHyps
+      obtain ⟨hk1, hf1, hs1⟩ := evalList_methods_on hframe hal hhypsP heAl.1.2 heHyps.1.2 hfrom hsing hargs
+      obtain ⟨hk2, hf2, hs2⟩ := evalOpt_methods_on hframe hal hhypsP heAl.2 heHyps.2 hf1 hs1 hblk
+      obtain ⟨cls, hcls, _, md, hmd, hbd⟩ := hf2 _ _ _ hm
+      obtain ⟨hk3, hf3, hs3⟩ := eval_methods_on hframe hal hhypsP (hbd ▸ hpAl cls hcls md hmd)
+        (hbd ▸ hpHy cls hcls md hmd) hf2 hs2 hbody
+      exact ⟨methodsKept_trans (methodsKept_trans hk1 hk2) hk3, hf3, hs3⟩
+    | .singletonCall hargs _ _ hm hbody =>
+      simp only [Expr.aliasesOutside] at heAl
+      simp only [Expr.hypsIn] at heHyps
+      obtain ⟨hk1, hf1, hs1⟩ := evalList_methods_on hframe hal hhypsP heAl heHyps hfrom hsing hargs
+      obtain ⟨hbA, hbH⟩ := hs1 _ _ _ hm
+      obtain ⟨hk2, hf2, hs2⟩ := eval_methods_on hframe hal hhypsP hbA hbH hf1 hs1 hbody
+      exact ⟨methodsKept_trans hk1 hk2, hf2, hs2⟩
+    | .ext (hyps := hyps) hrecv hargs hblk hstep =>
+      simp only [Expr.aliasesOutside, Bool.and_eq_true] at heAl
+      simp only [Expr.hypsIn, Bool.and_eq_true] at heHyps
+      obtain ⟨hk1, hf1, hs1⟩ := evalOpt_methods_on hframe hal hhypsP heAl.1.1 heHyps.1.1.2 hfrom hsing hrecv
+      obtain ⟨hk2, hf2, hs2⟩ := evalList_methods_on hframe hal hhypsP heAl.1.2 heHyps.1.2 hf1 hs1 hargs
+      obtain ⟨hk3, hf3, hs3⟩ := evalOpt_methods_on hframe hal hhypsP heAl.2 heHyps.2 hf2 hs2 hblk
+      obtain ⟨hm4, hsm4⟩ := hframe hyps _ _ _ heHyps.1.1.1 hstep
+      refine ⟨methodsKept_trans (methodsKept_trans (methodsKept_trans hk1 hk2) hk3)
+        (fun k _ => by rw [hm4]), methodsFrom_of_eq hm4 hf3, ?_⟩
+      intro t m b hb
+      rw [hsm4] at hb
+      exact hs3 t m b hb
+
+  private theorem evalList_methods_on {lib Γ p reach c self es s1 s2 vs}
+      (hframe : LibFrame lib Γ)
+      (hal : p.aliasesOutside reach c = true)
+      (hhypsP : p.hypsIn Γ = true)
+      (heAl : Expr.listAliasesOutside reach c es = true)
+      (heHyps : Expr.listHypsIn Γ es = true)
+      (hfrom : s1.methodsFrom p)
+      (hsing : s1.singletonsPlain Γ reach c)
+      (heval : EvalList lib p self es s1 s2 vs) :
+      MethodsKept reach c s1 s2 ∧ s2.methodsFrom p ∧ s2.singletonsPlain Γ reach c := by
+    match heval with
+    | .nil => exact ⟨fun _ _ => rfl, hfrom, hsing⟩
+    | .cons he hes =>
+      simp only [Expr.listAliasesOutside, Bool.and_eq_true] at heAl
+      simp only [Expr.listHypsIn, Bool.and_eq_true] at heHyps
+      obtain ⟨hk1, hf1, hs1⟩ := eval_methods_on hframe hal hhypsP heAl.1 heHyps.1 hfrom hsing he
+      obtain ⟨hk2, hf2, hs2⟩ := evalList_methods_on hframe hal hhypsP heAl.2 heHyps.2 hf1 hs1 hes
+      exact ⟨methodsKept_trans hk1 hk2, hf2, hs2⟩
+
+  private theorem evalOpt_methods_on {lib Γ p reach c self oe s1 s2 v}
+      (hframe : LibFrame lib Γ)
+      (hal : p.aliasesOutside reach c = true)
+      (hhypsP : p.hypsIn Γ = true)
+      (heAl : Expr.optAliasesOutside reach c oe = true)
+      (heHyps : Expr.optHypsIn Γ oe = true)
+      (hfrom : s1.methodsFrom p)
+      (hsing : s1.singletonsPlain Γ reach c)
+      (heval : EvalOpt lib p self oe s1 s2 v) :
+      MethodsKept reach c s1 s2 ∧ s2.methodsFrom p ∧ s2.singletonsPlain Γ reach c := by
+    match heval with
+    | .none => exact ⟨fun _ _ => rfl, hfrom, hsing⟩
+    | .some he =>
+      simp only [Expr.optAliasesOutside] at heAl
+      simp only [Expr.optHypsIn] at heHyps
+      exact eval_methods_on hframe hal hhypsP heAl heHyps hfrom hsing he
+end
+
+/-- What the result theorem assumes of the library and the checker, gathered:
+`ExprTySound` for the typer, `GivenSound` for each ivar's write sites, the
+structural `LibSound` (any ivar at `untyped`), `LibSound` for every ivar the
+rule types, and `LibFrame`. -/
+structure ResultPremises (lib : LibStep) (Γ : List String) (p : Program) (reach sub : Reach)
+    (c : ClassId) (exprTy : Expr → Option Ty) : Prop where
+  exprTy_sound : ExprTySound lib Γ p reach sub c exprTy
+  given_sound : ∀ x, GivenSound lib Γ p reach sub c x
+  lib_structural : LibSound lib Γ p reach sub c "" [Ty.untyped]
+  lib_typed : ∀ x txs, inferIvarType Γ exprTy reach sub p c x = some txs →
+    LibSound lib Γ p reach sub c x txs
+  lib_frame : LibFrame lib Γ
+
+private theorem eval_preserves_resultStateInv {lib Γ p reach sub exprTy c self e s1 s2 out}
+    (hpre : ResultPremises lib Γ p reach sub c exprTy)
+    (hnoHavoc : p.hasHavoc = false)
+    (hhypsP : p.hypsIn Γ = true)
+    (hal : p.aliasesOutside reach c = true)
+    (hrc : p.reachClosed reach sub c = true)
+    (hinv : ResultStateInv Γ p reach sub exprTy c s1)
+    (heNoHavoc : e.hasHavoc = false)
+    (heHyps : e.hypsIn Γ = true)
+    (heAl : e.aliasesOutside reach c = true)
+    (heMC : e.mixinsClosed reach sub c = true)
+    (hsub_writes : ∀ x rhs, rhs ∈ e.writesTo x → rhs ∈ p.writesReachable reach c x)
+    (heval : Eval lib p self e s1 s2 out) :
+    ResultStateInv Γ p reach sub exprTy c s2 ∧ HeapClassStable s1 s2 ∧ out ≠ .exhausted := by
+  obtain ⟨hkept, hfrom2, hsing2⟩ :=
+    eval_methods_on hpre.lib_frame hal hhypsP heAl heHyps hinv.1 hinv.2.2.2.2.2.2.2.1 heval
+  have hexact2 : s2.methodsExactOn p reach c := methodsExactOn_of_kept hkept hinv.2.1
+  have hbodies : ∀ cls ∈ p.classes, ∀ md ∈ cls.methods,
+      md.body.hasHavoc = false ∧ md.body.hypsIn Γ = true ∧ md.body.mixinsClosed reach sub c = true :=
+    fun cls hcls md hmd =>
+      ⟨(prog_hasHavoc_false hnoHavoc).1 cls hcls md hmd, (prog_hypsIn_true hhypsP).1 cls hcls md hmd,
+       (prog_reachClosed_true hrc).2.2.1 cls hcls md hmd⟩
+  -- Structural preservation, HeapClassStable and out ≠ .exhausted from `go_eval` at `untyped`.
+  have hGammaTop : ExprTySound lib Γ p reach sub c (fun _ => some Ty.untyped) := by
+    intro _ _ _ _ _ _ _ _ h _ _
+    cases h
+    simp [Val.hasTy]
+  have hpgTop : ProgGood Γ p reach sub (fun _ => some Ty.untyped) c "" [Ty.untyped] := by
+    refine ⟨(prog_reachClosed_true hrc).1, (prog_reachClosed_true hrc).2.1, hbodies, ?_⟩
+    intro _ _ _ _ _ _ _; exact ⟨Ty.untyped, List.Mem.head _, rfl⟩
+  have hinvTop : IvarInv Γ p reach sub c "" [Ty.untyped] s1 :=
+    ⟨fun _ _ _ _ => ⟨Ty.untyped, List.Mem.head _, by simp [Val.hasTy]⟩, hinv.1,
+     hinv.2.2.1, hinv.2.2.2.1, hinv.2.2.2.2.1, hinv.2.2.2.2.2.1, hinv.2.2.2.2.2.2.1⟩
+  have hwsTop : WritesSafe sub c "" [Ty.untyped] (fun _ => some Ty.untyped) self e s1 := by
+    intro _ _ _ _ _; exact ⟨Ty.untyped, List.Mem.head _, rfl⟩
+  obtain ⟨hinvTop2, hstab, _, hne⟩ :=
+    go_eval hGammaTop hpre.lib_structural hpgTop heval hinvTop heNoHavoc heHyps heMC hwsTop
+  refine ⟨⟨hfrom2, hexact2, hinvTop2.2.2.1, hinvTop2.2.2.2.1, hinvTop2.2.2.2.2.1, hinvTop2.2.2.2.2.2.1,
+    hinvTop2.2.2.2.2.2.2, hsing2, ?_⟩, hstab, hne⟩
+  intro x txs hx oid o ho hsubK
+  have hx0 := hx
+  simp only [inferIvarType, hnoHavoc, hhypsP, hrc, Bool.false_or, Bool.not_true, Bool.or_false] at hx
+  split at hx
+  · simp at hx
+  · cases hmap : mapOption (exprTyWithGiven exprTy) (p.writesReachable reach c x) with
+    | none => simp [hmap] at hx
+    | some ws =>
+      simp only [hmap, Option.some.injEq] at hx
+      subst hx
+      have hpg : ProgGood Γ p reach sub (exprTyIn exprTy (p.writesReachable reach c x)) c x (Ty.nil :: ws) := by
+        refine ⟨(prog_reachClosed_true hrc).1, (prog_reachClosed_true hrc).2.1, hbodies, ?_⟩
+        intro cls hcls hrcCls md hmd rhs hrhs
+        have hmem : rhs ∈ p.writesReachable reach c x := by
+          simp only [Program.writesReachable, List.mem_append, List.mem_flatMap]
+          left
+          exact ⟨cls, List.mem_filter.mpr ⟨hcls, hrcCls⟩, md, hmd, hrhs⟩
+        obtain ⟨t, ht, hft⟩ := mapOption_mem hmap rhs hmem
+        exact ⟨t, List.Mem.tail _ ht, by simp only [exprTyIn, if_pos hmem]; exact hft⟩
+      have hws : WritesSafe sub c x (Ty.nil :: ws) (exprTyIn exprTy (p.writesReachable reach c x)) self e s1 := by
+        intro _ _ _ rhs hrhs
+        have hmem := hsub_writes x rhs hrhs
+        obtain ⟨t, ht, hft⟩ := mapOption_mem hmap rhs hmem
+        exact ⟨t, List.Mem.tail _ ht, by simp only [exprTyIn, if_pos hmem]; exact hft⟩
+      obtain ⟨hinv2, _, _, _⟩ :=
+        go_eval (exprTyIn_sound hpre.exprTy_sound (hpre.given_sound x)) (hpre.lib_typed x _ hx0) hpg heval
+          (resultStateInv_to_ivarInv hinv hx0) heNoHavoc heHyps heMC hws
+      exact hinv2.1 oid o ho hsubK
+
+private theorem eval_exprResult_sound {fuel : Nat} {lib : LibStep} {Γ : List String}
+    {exprTy : Expr → Option Ty} {reach sub : Reach} {p : Program} {c : ClassId}
+    (hpre : ResultPremises lib Γ p reach sub c exprTy)
+    (hnoHavoc : p.hasHavoc = false)
+    (hhypsP : p.hypsIn Γ = true)
+    (hal : p.aliasesOutside reach c = true)
+    (hrc : p.reachClosed reach sub c = true)
+    (e : Expr) {ts self o s1 s2 out}
+    (hty : inferExprResultTy fuel Γ exprTy reach sub p c e = some ts)
+    (hnh : e.hasHavoc = false)
+    (hhy : e.hypsIn Γ = true)
+    (hna : e.aliasesOutside reach c = true)
+    (hmc : e.mixinsClosed reach sub c = true)
+    (hwr : ∀ x rhs, rhs ∈ e.writesTo x → rhs ∈ p.writesReachable reach c x)
+    (hinv : ResultStateInv Γ p reach sub exprTy c s1)
+    (ho : s1.heap self = some o)
+    (hsub : sub c o.klass = true)
+    (heval : Eval lib p self e s1 s2 out) :
+    out ≠ .exhausted ∧ ∀ v, out = .val v → v.inUnion ts := by
+  match e with
+  | .lit t =>
+    simp only [inferExprResultTy] at hty
+    cases hlt : exprTy (.lit t) with
+    | none => simp [hlt] at hty
+    | some t' =>
+      simp only [hlt, Option.some.injEq] at hty
+      subst hty
+      have hinvTop : IvarInv Γ p reach sub c "" [Ty.untyped] s1 :=
+        ⟨fun _ _ _ _ => ⟨Ty.untyped, List.Mem.head _, by simp [Val.hasTy]⟩, hinv.1,
+         hinv.2.2.1, hinv.2.2.2.1, hinv.2.2.2.2.1, hinv.2.2.2.2.2.1, hinv.2.2.2.2.2.2.1⟩
+      cases hlit : heval with
+      | lit _ =>
+        refine ⟨by simp, ?_⟩
+        intro v hvEq; cases hvEq
+        exact ⟨t', List.Mem.head _, hpre.exprTy_sound "" [Ty.untyped] self _ s1 s1 _ t' hlt hinvTop heval⟩
+  | .ivarRead x =>
+    simp only [inferExprResultTy] at hty
+    cases heval with
+    | ivarRead ho' =>
+      rw [ho] at ho'; cases ho'
+      refine ⟨by simp, ?_⟩
+      intro v hvEq; cases hvEq
+      exact hinv.2.2.2.2.2.2.2.2 x ts hty self o ho hsub
+  | .seq e1 e2 =>
+    simp only [inferExprResultTy] at hty
+    simp only [Expr.hasHavoc, Bool.or_eq_false_iff] at hnh
+    simp only [Expr.hypsIn, Bool.and_eq_true] at hhy
+    simp only [Expr.aliasesOutside, Bool.and_eq_true] at hna
+    simp only [Expr.mixinsClosed, Bool.and_eq_true] at hmc
+    have hwr1 : ∀ x rhs, rhs ∈ e1.writesTo x → rhs ∈ p.writesReachable reach c x := by
+      intro x rhs hr; exact hwr x rhs (by simp [Expr.writesTo, hr])
+    have hwr2 : ∀ x rhs, rhs ∈ e2.writesTo x → rhs ∈ p.writesReachable reach c x := by
+      intro x rhs hr; exact hwr x rhs (by simp [Expr.writesTo, hr])
+    cases heval with
+    | seq he1 he2 =>
+      obtain ⟨hinv2, hstab, _⟩ :=
+        eval_preserves_resultStateInv hpre hnoHavoc hhypsP hal hrc hinv hnh.1 hhy.1 hna.1 hmc.1 hwr1 he1
+      obtain ⟨o2, ho2, hk2⟩ := hstab self o ho
+      exact eval_exprResult_sound hpre hnoHavoc hhypsP hal hrc e2 hty hnh.2 hhy.2 hna.2 hmc.2 hwr2
+        hinv2 ho2 (hk2 ▸ hsub) he2
+    | seqExhausted he1 =>
+      obtain ⟨_, _, hne⟩ :=
+        eval_preserves_resultStateInv hpre hnoHavoc hhypsP hal hrc hinv hnh.1 hhy.1 hna.1 hmc.1 hwr1 he1
+      exact absurd rfl hne
+  | .branch cond t e2 =>
+    simp only [inferExprResultTy] at hty
+    cases ht : inferExprResultTy fuel Γ exprTy reach sub p c t with
+    | none => simp [ht] at hty
+    | some ts1 =>
+      cases he : inferExprResultTy fuel Γ exprTy reach sub p c e2 with
+      | none => simp [ht, he] at hty
+      | some ts2 =>
+        simp only [ht, he, Option.some.injEq] at hty
+        subst hty
+        simp only [Expr.hasHavoc, Bool.or_eq_false_iff] at hnh
+        simp only [Expr.hypsIn, Bool.and_eq_true] at hhy
+        simp only [Expr.aliasesOutside, Bool.and_eq_true] at hna
+        simp only [Expr.mixinsClosed, Bool.and_eq_true] at hmc
+        have hwrC : ∀ x rhs, rhs ∈ cond.writesTo x → rhs ∈ p.writesReachable reach c x := by
+          intro x rhs hr; exact hwr x rhs (by simp [Expr.writesTo, hr])
+        have hwrT : ∀ x rhs, rhs ∈ t.writesTo x → rhs ∈ p.writesReachable reach c x := by
+          intro x rhs hr; exact hwr x rhs (by simp [Expr.writesTo, hr])
+        have hwrE : ∀ x rhs, rhs ∈ e2.writesTo x → rhs ∈ p.writesReachable reach c x := by
+          intro x rhs hr; exact hwr x rhs (by simp [Expr.writesTo, hr])
+        cases heval with
+        | branchTrue hcond htEval =>
+          obtain ⟨hinv2, hstab, _⟩ :=
+            eval_preserves_resultStateInv hpre hnoHavoc hhypsP hal hrc hinv hnh.1.1 hhy.1.1 hna.1.1
+              hmc.1.1 hwrC hcond
+          obtain ⟨o2, ho2, hk2⟩ := hstab self o ho
+          obtain ⟨hne, hv⟩ :=
+            eval_exprResult_sound hpre hnoHavoc hhypsP hal hrc t ht hnh.1.2 hhy.1.2 hna.1.2 hmc.1.2
+              hwrT hinv2 ho2 (hk2 ▸ hsub) htEval
+          refine ⟨hne, fun v hveq => ?_⟩
+          obtain ⟨ty, htyMem, hvt⟩ := hv v hveq
+          exact ⟨ty, List.mem_append_left ts2 htyMem, hvt⟩
+        | branchFalse hcond heEval =>
+          obtain ⟨hinv2, hstab, _⟩ :=
+            eval_preserves_resultStateInv hpre hnoHavoc hhypsP hal hrc hinv hnh.1.1 hhy.1.1 hna.1.1
+              hmc.1.1 hwrC hcond
+          obtain ⟨o2, ho2, hk2⟩ := hstab self o ho
+          obtain ⟨hne, hv⟩ :=
+            eval_exprResult_sound hpre hnoHavoc hhypsP hal hrc e2 he hnh.2 hhy.2 hna.2 hmc.2
+              hwrE hinv2 ho2 (hk2 ▸ hsub) heEval
+          refine ⟨hne, fun v hveq => ?_⟩
+          obtain ⟨ty, htyMem, hvt⟩ := hv v hveq
+          exact ⟨ty, List.mem_append_right ts1 htyMem, hvt⟩
+  | .call recv m' args blk =>
+    cases recv with
+    | some _ => simp [inferExprResultTy] at hty
+    | none =>
+      cases args with
+      | cons _ _ => simp [inferExprResultTy] at hty
+      | nil =>
+        cases blk with
+        | some _ => simp [inferExprResultTy] at hty
+        | none =>
+          cases fuel with
+          | zero => simp [inferExprResultTy] at hty
+          | succ fuel' =>
+            simp only [inferExprResultTy, inferResultTypeFuel, hnoHavoc, hhypsP, hal, hrc,
+              Bool.false_or, Bool.not_true, Bool.or_false] at hty
+            split at hty
+            · simp at hty
+            · cases hu : p.uniqueMethodBody reach c m' with
+              | none => simp [hu] at hty
+              | some ubody =>
+                simp only [hu] at hty
+                cases heval with
+                | callSelf hargs hblk ho' hancM hmeth hbodyEval =>
+                  cases hargs
+                  cases hblk
+                  rw [ho] at ho'; cases ho'
+                  have hreachAnc : reach c _ = true :=
+                    ancTrans_within hinv.2.2.1 hancM (hinv.2.2.2.2.2.1 _ hsub)
+                  obtain ⟨cls, hcls, hclsName, md, hmd, hmdName, hmdBody⟩ := hinv.2.1 _ _ _ hreachAnc hmeth
+                  obtain ⟨_, hbdEq⟩ :=
+                    uniqueMethodBody_spec hu hreachAnc ⟨cls, hcls, hclsName, md, hmd, hmdName, hmdBody⟩
+                  subst hbdEq
+                  have hnhB := (prog_hasHavoc_false hnoHavoc).1 cls hcls md hmd
+                  have hhyB := (prog_hypsIn_true hhypsP).1 cls hcls md hmd
+                  have hnaB := (prog_aliasesOutside_true hal).1 cls hcls md hmd
+                  have hmcB := (prog_reachClosed_true hrc).2.2.1 cls hcls md hmd
+                  have hwrB : ∀ x rhs, rhs ∈ md.body.writesTo x → rhs ∈ p.writesReachable reach c x := by
+                    intro x rhs hr
+                    simp only [Program.writesReachable, List.mem_append, List.mem_flatMap]
+                    left
+                    exact ⟨cls, List.mem_filter.mpr ⟨hcls, hclsName.symm ▸ hreachAnc⟩, md, hmd, hr⟩
+                  rw [← hmdBody] at hty hbodyEval
+                  exact eval_exprResult_sound (fuel := fuel') hpre hnoHavoc hhypsP hal hrc
+                    md.body hty hnhB hhyB hnaB hmcB hwrB hinv ho hsub hbodyEval
+  | .ivarWrite _ _ | .loop _ _ | .mixin _ _ | .singletonDef _ _ _ | .singletonCall _ _ _
+  | .constAlias _ _ | .aliasMethod _ _ _ | .ext _ _ _ _ | .given _ _ _ | .havocAt _ _ | .havoc _ =>
+    simp [inferExprResultTy] at hty
+termination_by (fuel, sizeOf e)
+
+/-- Soundness of `inferResultType` under named hypotheses `Γ`:
+if `inferResultType Γ exprTy reach sub p c m = some ts` and the premises hold
+(`ResultPremises`: a sound typer, sound checker-supplied write sites, library
+steps that keep the ivar invariant and the method tables), then for any object
+`o` whose class has `c` as a transitive ancestor, calling `o.m(...)`
+(dispatching to any ancestor `anc` with `s1.methods anc m = some body`) never
+reaches `.exhausted`, and if it returns `.val v`, then `v.inUnion ts`. -/
+theorem inferResultType_sound {lib Γ exprTy reach sub p c m ts}
+    (hinfer : inferResultType Γ exprTy reach sub p c m = some ts)
+    (hpre : ResultPremises lib Γ p reach sub c exprTy)
+    {oid o anc body s1 s2 out}
+    (hinv : ResultStateInv Γ p reach sub exprTy c s1)
+    (ho : s1.heap oid = some o)
+    (hancC : AncTrans s1.ancestors o.klass c)
+    (hancM : AncTrans s1.ancestors o.klass anc)
+    (hmeth : s1.methods anc m = some body)
+    (heval : Eval lib p oid body s1 s2 out) :
+    out ≠ .exhausted ∧ ∀ v, out = .val v → v.inUnion ts := by
+  simp only [inferResultType, inferResultTypeFuel] at hinfer
+  split at hinfer
+  · simp at hinfer
+  · rename_i hcond
+    simp only [Bool.or_eq_true, Bool.not_eq_true', not_or, Bool.not_eq_true, Bool.not_eq_false] at hcond
+    obtain ⟨⟨⟨⟨hnoHavoc, hhypsP⟩, hal⟩, _⟩, hrc⟩ := hcond
+    have hsubSelf : sub c c = true := (prog_reachClosed_true hrc).2.1
+    have hsub : sub c o.klass = true := ancTrans_sub hinv.2.2.2.1 hancC hsubSelf
+    have hreachAnc : reach c anc = true :=
+      ancTrans_within hinv.2.2.1 hancM (hinv.2.2.2.2.2.1 _ hsub)
+    cases hu : p.uniqueMethodBody reach c m with
+    | none => simp [hu] at hinfer
+    | some ubody =>
+      simp only [hu] at hinfer
+      obtain ⟨cls, hcls, hclsName, md, hmd, hmdName, hmdBody⟩ := hinv.2.1 anc m body hreachAnc hmeth
+      obtain ⟨_, hbdEq⟩ :=
+        uniqueMethodBody_spec hu hreachAnc ⟨cls, hcls, hclsName, md, hmd, hmdName, hmdBody⟩
+      subst hbdEq
+      have hnhB := (prog_hasHavoc_false hnoHavoc).1 cls hcls md hmd
+      have hhyB := (prog_hypsIn_true hhypsP).1 cls hcls md hmd
+      have hnaB := (prog_aliasesOutside_true hal).1 cls hcls md hmd
+      have hmcB := (prog_reachClosed_true hrc).2.2.1 cls hcls md hmd
+      have hwrB : ∀ x rhs, rhs ∈ md.body.writesTo x → rhs ∈ p.writesReachable reach c x := by
+        intro x rhs hr
+        simp only [Program.writesReachable, List.mem_append, List.mem_flatMap]
+        left
+        exact ⟨cls, List.mem_filter.mpr ⟨hcls, hclsName.symm ▸ hreachAnc⟩, md, hmd, hr⟩
+      rw [← hmdBody] at hinfer heval
+      exact eval_exprResult_sound hpre hnoHavoc hhypsP hal hrc
+        md.body hinfer hnhB hhyB hnaB hmcB hwrB hinv ho hsub heval
+
 #print axioms inferIvarType_sound
+#print axioms inferResultType_sound
 #print axioms havoc_refuses
 #print axioms havoc_yields_exhausted
 

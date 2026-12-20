@@ -1,0 +1,1 @@
+- A variable a layout reads is now typed only where every controller writes it in a callback that runs for every action, and no render outside an action can run first: a controller that skipped that callback rendered the layout around its page while the variable was still nil.

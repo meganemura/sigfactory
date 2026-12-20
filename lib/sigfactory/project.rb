@@ -4,6 +4,7 @@
 require "set"
 require "steep"
 require_relative "asserted"
+require_relative "generic_tails"
 require_relative "implements"
 require_relative "parameters"
 require_relative "diagnosis"
@@ -65,6 +66,8 @@ module Sigfactory
   # the one place that touches it. ScarpProject answers the same from scarp.
   class Project
     # @rbs @plain_inference: bool
+    # @rbs @generic_tails: bool
+    # @rbs @raise_ends: bool
     # @rbs @steepfile: String
     # @rbs @libraries: Array[String]
     # @rbs @tests: bool
@@ -154,6 +157,8 @@ module Sigfactory
     # @rbs root: String
     def initialize(root) #: void
       @plain_inference = false
+      @generic_tails = false
+      @raise_ends = false
       @root = File.expand_path(root)
       raise NoSteepfile, "there is no Steepfile in #{@root}" unless File.file?(File.join(@root, "Steepfile"))
 
@@ -406,6 +411,7 @@ module Sigfactory
 
       # sigfactory's own notes go in after, so they stay.
       text = Asserted.blank(text) if @plain_inference
+      text = GenericTails.rewrite(text).text if @generic_tails
       notes = @unsaved_at[path]
       text = Implements.noted(text, notes) if notes
       guarded = @guarded_at[path]
@@ -719,6 +725,21 @@ module Sigfactory
       checked_sources(paths).flat_map { source_assignments(_1) }
     end
 
+    # Compiled templates have virtual paths. Keep their stores separate
+    # from assignments, whose owners are classes of the app.
+    #: () -> Array[Results::Assignment]
+    def template_assignments
+      load unless @loaded
+      @templates.keys.flat_map do |name|
+        path = Pathname(name)
+        target = @steep.target_for_source_path(path)
+        next [] unless target && service.source_files.key?(path)
+
+        typecheck(path, target)
+        @failed.key?(name) ? [] : source_assignments(path)
+      end
+    end
+
     # Every write to a local variable Steep type checked in the given files,
     # or in every file the Steepfile checks, with the type of the written
     # value, untyped where an untyped part made it. Reassigned reads them to
@@ -841,6 +862,27 @@ module Sigfactory
       @plain_inference = on
       @service = nil
       reread
+    end
+
+    # Body inference reads the last statement of a listed def as a write to
+    # a local (GenericTails), so a generic call there is solved from its
+    # block and not from the skeleton's `-> untyped`. A research switch
+    # (SIGFACTORY_GENERIC_TAIL=1); a check reads the text as written.
+    #: (bool) -> void
+    def generic_tails(on)
+      return if @generic_tails == on
+
+      @generic_tails = on
+      @service = nil
+      reread
+    end
+
+    # Whether an exit the checker reached as Kernel#raise or fail gives no
+    # value (Workspace#raise_ends?). It changes what the results say, not
+    # what the checker reads.
+    #: (bool) -> void
+    def raise_ends(on)
+      @raise_ends = on
     end
 
     protected
@@ -1382,7 +1424,12 @@ module Sigfactory
         if source && receiver
           unknown_input(source, evidence) || "receiver `#{one_line(source)}` on line #{source.location.line}"
         else
-          "result of `#{call.children[1]}` on line #{call.location.line}"
+          # A method that gives back its block's value, as transaction and
+          # tap's kin do, is untyped when the block's value is, so the
+          # input that made the block's value untyped is the one to name.
+          # Naming the call would blame a library method that has a type.
+          block_input = node.type == :send || node.type == :csend ? nil : unknown_input(node.children.last, evidence)
+          block_input || "result of `#{call.children[1]}` on line #{call.location.line}"
         end
       end
     end
@@ -2400,6 +2447,12 @@ module Sigfactory
         rhs = node.children[1]
         return !!rhs && !untyped_value?(rhs, typing) && untyped_part?(rhs, typing)
       end
+      # Research (SIGFACTORY_BRANCH_ENDS=1, raise_ends): an exit that
+      # reached only Kernel#raise or fail ends no run with a value, so the
+      # checker's join of the other exits, which drops its bot, leaves
+      # nothing out. Any other bot call, such as loop or a library's, can
+      # still give one.
+      return false if @raise_ends && type_of(node, typing) == "bot" && raising?(node, typing)
       return true if %w[bot untyped].include?(type_of(node, typing))
       return false unless %i[send csend block numblock itblock].include?(node.type)
 
@@ -2837,9 +2890,49 @@ module Sigfactory
     #: (untyped, untyped) -> bool
     def untyped_argument?(node, typing)
       return false unless node.is_a?(::Parser::AST::Node)
-      return node.children.any? { _1.is_a?(::Parser::AST::Node) && _1.type == :pair && untyped_value?(_1.children[1], typing) } if %i[hash kwargs].include?(node.type)
+      if %i[hash kwargs].include?(node.type)
+        return node.children.any? do |child|
+          next false unless child.is_a?(::Parser::AST::Node)
 
-      untyped_value?(%i[splat block_pass kwsplat].include?(node.type) ? node.children[0] : node, typing)
+          child.type == :pair ? untyped_value?(child.children[1], typing) : untyped_argument?(child, typing)
+        end
+      end
+      return untyped_value?(node.children[0], typing) || untyped_members?(node.children[0], typing) if %i[splat kwsplat].include?(node.type)
+
+      untyped_value?(node.type == :block_pass ? node.children[0] : node, typing)
+    end
+
+    # Whether a splatted value may hold an untyped member: the checker
+    # matches each member against the parameter it may fill, and an untyped
+    # one fits any overload, as `**options` of a `Hash[Symbol, untyped]`
+    # fits a `status: ::Integer` keyword whatever the hash holds. A record
+    # (`{ status: untyped }`), a tuple (`[untyped]`), and a union with such
+    # an arm do the same, so the value counts as known only where its type
+    # is an Array, a Hash, a record, a tuple, nil, or a union of them, with
+    # no untyped anywhere in it. Any other type (an alias, an interface, a
+    # class whose to_a or to_hash the checker reads) counts as unknown.
+    # @rbs node: untyped
+    # @rbs typing: untyped
+    #: (untyped, untyped) -> bool
+    def untyped_members?(node, typing)
+      !Project.known_splat?(typing.type_of(node: node))
+    rescue Steep::Typing::UnknownNodeError
+      false
+    end
+
+    # Whether a Steep type of a splatted value is fully known
+    # (Project#untyped_members?).
+    # @rbs type: untyped
+    #: (untyped) -> bool
+    def self.known_splat?(type)
+      return false if type.to_s.match?(/\buntyped\b/)
+
+      case type
+      when ::Steep::AST::Types::Union then type.types.all? { known_splat?(_1) }
+      when ::Steep::AST::Types::Record, ::Steep::AST::Types::Tuple, ::Steep::AST::Types::Nil then true
+      when ::Steep::AST::Types::Name::Instance then %w[::Array ::Hash].include?(type.name.to_s)
+      else false
+      end
     end
 
     # Whether Steep gave the value untyped. A node Steep kept no type for,

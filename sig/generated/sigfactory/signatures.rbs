@@ -90,6 +90,15 @@ module Sigfactory
     # the relation is grouped.
     GROUPED_READS: Array[String]
 
+    # The registry's methods whose result a group changes, or whose
+    # argument is a relation a grouped one may not fit, which the grouped
+    # relation's class declares untyped.
+    GROUPED_UNKEPT: Array[String]
+
+    # Research: whether group gives the model's grouped relation.
+    # : () -> bool
+    def self.grouped_relations?: () -> bool
+
     # The self of a helper module, which Rails mixes into every view.
     VIEW: String
 
@@ -119,6 +128,12 @@ module Sigfactory
     # Why the booted app gave no class to fill a type with, by the name of
     # the values (Reflect::EXPANSIONS).
     UNFILLED: Hash[String, String]
+
+    # The values of the controller renders expansion, none where
+    # SIGFACTORY_CONTROLLER_RENDERS=0 turns them off.
+    # @rbs expansions: Hash[String, Array[Hash[String, String]]]?
+    # : (Hash[String, Array[Hash[String, String]]]?) -> Array[Hash[String, String]]
+    def self.controller_renders: (Hash[String, Array[Hash[String, String]]]?) -> Array[Hash[String, String]]
 
     # How a contract names the object of a module or class, whose methods
     # the skeleton writes with `self.`: the reviewed list keys a def of
@@ -275,6 +290,10 @@ module Sigfactory
     # Where the singleton class of Rails.application is declared, for an
     # application object with methods of its own.
     APPLICATION_OBJECT_PATH: String
+
+    # Where the params of each controller with keys its routes give as
+    # text is declared.
+    ROUTE_PARAMETERS_PATH: String
 
     # Where the class the checker reads a Rake file's top level as is
     # declared (RakeFiles).
@@ -579,67 +598,71 @@ module Sigfactory
     # Writes every file and gathers what it leaves untyped, in one pass, so
     # the two never disagree.
     class Writer
-      @standard: Array[Facts::Outside]
-
-      @outside: Set[String]
-
-      @library: Hash[String, Facts::Outside]
-
-      @facts: Facts
-
-      @models: Hash[String, Model]
-
-      @shared: Hash[String, Array[String]]
-
-      @model_class_methods: Array[[ String, String ]]?
-
-      @before_enumerable: Hash[String, Array[[ String, String ]]]
-
-      @contracted: Hash[[ String, String ], String]
-
-      @answered: Array[[ String, String ]]
-
-      @registered: Hash[[ String, String ], String]
-
-      @answered_names: Hash[String, Array[[ String, String ]]]
-
-      @guard_types: Hash[String, String]
-
-      @written: Hash[String, String]
+      @patches_by_name: Hash[String, Facts::Patch]?
 
       @module_calls: Hash[String, Array[String]?]?
 
-      @hypotheses: Array[String]
+      @written: Hash[String, String]
 
-      @results: Hash[[ String, bool, String ], Results::Decision]
+      @guard_types: Hash[String, String]
 
-      @variables: Hash[String, Array[Results::Variable]]
+      @answered_names: Hash[String, Array[[ String, String ]]]
 
-      @from_body: Hash[[ String, bool, String ], Facts::Method]?
+      @registered: Hash[[ String, String ], String]
 
-      @from_calls: Hash[[ String, String ], Facts::Method]?
+      @answered: Array[[ String, String ]]
 
-      @parameters: Hash[[ String, String ], Hash[String, String]]
+      @contracted: Hash[[ String, String ], String]
 
-      @writer_chains: Array[[ Array[String], Array[String] ]]?
+      @before_enumerable: Hash[String, Array[[ String, String ]]]
 
-      @record_hosts: Set[String]?
+      @model_class_methods: Array[[ String, String ]]?
 
-      @column_tags: Hash[bool, Hash[String, Integer]]
+      @shared: Hash[String, Array[String]]
 
-      @tested: Hash[String, String]
+      @models: Hash[String, Model]
 
-      @mailer_forwards: bool
+      @facts: Facts
 
-      @delegates: bool
+      @library: Hash[String, Facts::Outside]
 
-      @string_ids: bool
+      @outside: Set[String]
 
-      @relation_forwards: bool
+      @standard: Array[Facts::Outside]
+
+      @relation_names: Array[String]?
 
       @namespaces_by_name: Hash[String, Facts::Namespace]?
 
-      @patches_by_name: Hash[String, Facts::Patch]?
+      @relation_forwards: bool
+
+      @string_ids: bool
+
+      @delegates: bool
+
+      @mailer_redelivers: bool
+
+      @mailer_forwards: bool
+
+      @tested: Hash[String, String]
+
+      @column_tags: Hash[bool, Hash[String, Integer]]
+
+      @record_hosts: Set[String]?
+
+      @writer_chains: Array[[ Array[String], Array[String] ]]?
+
+      @parameters: Hash[[ String, String ], Hash[String, String]]
+
+      @from_calls: Hash[[ String, String ], Facts::Method]?
+
+      @from_body: Hash[[ String, bool, String ], Facts::Method]?
+
+      @variables: Hash[String, Array[Results::Variable]]
+
+      @results: Hash[[ String, bool, String ], Results::Decision]
+
+      @hypotheses: Array[String]
 
       attr_reader files: Hash[String, String]
 
@@ -682,6 +705,17 @@ module Sigfactory
       # @rbs files: bool
       # @rbs hypotheses: Array[String]
       def initialize: (Facts facts, Declarations declared, ?Array[Outline::Namespace] outlines, ?Array[Contracts::Contract] contracts, ?Results::Decisions decisions, ?written: untyped, ?calls: untyped, ?files: bool, ?hypotheses: Array[String]) -> void
+
+      # Rewrites the signature files for new body and parameter decisions,
+      # reusing everything initialize computed from facts, declarations,
+      # outlines, and contracts. Model memoizes its rendered parts, so
+      # @models is cleared before writing, and so is @shared: a module's
+      # shared interface copies its includers' method lines, which a
+      # decision can change.
+      # @rbs decisions: Results::Decisions
+      # @rbs hypotheses: Array[String]
+      # : (Results::Decisions, ?hypotheses: Array[String]) -> Hash[String, String]
+      def files_for: (Results::Decisions, ?hypotheses: Array[String]) -> Hash[String, String]
 
       # Whether the signatures the app reads, sigfactory's own among them,
       # know the class or module.
@@ -784,6 +818,27 @@ module Sigfactory
       # : (String) -> Model
       def model_of: (String) -> Model
 
+      # The instance methods a record of the model answers from an ancestor
+      # whose result can be the record itself, each with :returns_self where
+      # it is always the receiver and :mentions_self where it may be. A
+      # signature says so with `self`, as Kernel's tap and Active Record's
+      # reload do; a body the checker typed says so by naming the class it
+      # is written in, or one of its ancestors, as `self` in a def gives.
+      # The checker reads such a result on the model's class, so a call on
+      # a record whose row may not be written yet would give a saved one.
+      # The first ancestor that answers a name is the one Ruby reaches, and
+      # a library's def with no signature is untyped already.
+      # @rbs model: String
+      # : (String) -> Hash[String, Symbol]
+      def self_results: (String) -> Hash[String, Symbol]
+
+      # The overloads of the methods self_results names that the library
+      # signatures write in one piece, nil for one Ruby keeps private
+      # (Declarations#instance_overloads), the first ancestor's first.
+      # @rbs model: String
+      # : (String) -> Hash[String, String?]
+      def self_overloads: (String) -> Hash[String, String?]
+
       # The first namespace of the facts with the name, nil when there is
       # none. The writer asks for names thousands of times, and a walk of
       # the list for each took a fifth of a check of the shop, so the list
@@ -859,6 +914,25 @@ module Sigfactory
       # @rbs owner: String
       # : (String) -> Array[[String, String]]
       def answered_on: (String) -> Array[[ String, String ]]
+
+      # Whether the booted app holds keys that the controller's params reads
+      # as text (Reflect::RouteSegments), so the route parameters contract
+      # gives the controller a params of its own.
+      # @rbs owner: String
+      # : (String) -> bool
+      def route_parameters?: (String) -> bool
+
+      # Whether the booted app lists the controller as one whose renders
+      # reach only templates that end with their buffer
+      # (Reflect::PlainTemplates.controllers), so the controller renders
+      # contract gives the controller a render of its own.
+      # @rbs owner: String
+      # : (String) -> bool
+      def controller_renders?: (String) -> bool
+
+      # The values of the route parameters expansion.
+      # : () -> Array[Hash[String, String]]
+      def route_parameters: () -> Array[Hash[String, String]]
 
       # The application inherits configure. The signature belongs to
       # this receiver alone, since a different railtie can change self.
@@ -979,6 +1053,19 @@ module Sigfactory
       # : (Array[String]) -> Array[Parameters::Method]
       def own_class_publics: (Array[String]) -> Array[Parameters::Method]
 
+      # Research (SIGFACTORY_MAILER_PARAMETERS=1): the public actions of
+      # the app's own mailers, as Parameters takes them. Rails runs an
+      # action by name, but only from a delivery that a class call of the
+      # action's name built, with the arguments of that call: deliver_now
+      # hands them on as they came, and deliver_later hands them through
+      # Active Job, which gives back a plain value or a record as the same
+      # class only where Reflect says so (delivered_later) and the contract
+      # of the delivery job stands. So the class call, or the call on the
+      # mailer that `with` gives, counts as a call of the action; every
+      # other reason a public method stays open holds here too.
+      # : () -> Array[Parameters::Method]
+      def own_mailer_actions: () -> Array[Parameters::Method]
+
       # Why something other than a call of new that the checker sees may run
       # the initialize of the class or module named, nil when nothing can.
       # callers are the classes that inherit it.
@@ -1071,6 +1158,16 @@ module Sigfactory
       # @rbs name: String
       # : (String) -> Array[[String, String]]
       def before_enumerable: (String) -> Array[[ String, String ]]
+
+      # Research (SIGFACTORY_GROUPED_RELATIONS=1): the public instance
+      # methods a relation or an association relation answers, as the
+      # signatures the app reads (with the module of query methods a
+      # collection declares for every relation) and the booted app's classes
+      # outside it say, past Enumerable's and Object's.
+      # A grouped relation answers each of them, so its class declares every
+      # one, untyped where its type is not one a group keeps.
+      # : () -> Array[String]
+      def relation_names: () -> Array[String]
 
       # The classes and modules named and every one Ruby looks in after
       # them, as far as the booted app described them: the modules each
@@ -1346,6 +1443,14 @@ module Sigfactory
       # : () -> String?
       def guard_interfaces: () -> String?
 
+      # For each controller whose params holds keys its routes give as
+      # text, the class that params returns where the route parameters
+      # contract stands: a Parameters whose [] gives a String for those
+      # keys, in either form a read passes them, and what Parameters#[]
+      # gives for any other.
+      # : () -> String?
+      def route_parameter_classes: () -> String?
+
       # The singleton class of Rails.application, for an object with
       # methods of its own: a subclass of the object's class in RBS alone,
       # with each method of its own untyped, which replaces the class's
@@ -1396,10 +1501,11 @@ module Sigfactory
       # Where something answers a method the member's bodies call on self
       # ahead of its owner, or the owner's def is not the one the contract
       # read: the signatures declare the method on the owner, so the type
-      # would read through a def nobody checked. A module ahead counts only
-      # where by: names its own def of the same name, which the contract
-      # read; a module that by: names for another method, as an app that
-      # reopens ActionController::Instrumentation to define
+      # would read through a def nobody checked. A class or module ahead is
+      # passed only where by: names its own def of the same name, which the
+      # contract read, as a library subclass that answers the name with a
+      # def of its own; one that by: names for another method, as an app
+      # that reopens ActionController::Instrumentation to define
       # _extract_redirect_to_status there, holds a def nobody read.
       # @rbs member: Contracts::Member
       # @rbs answers: Array[Facts::TypedMethod]?
@@ -1570,6 +1676,17 @@ module Sigfactory
       # : () -> bool
       def record_host?: () -> bool
 
+      # The methods of an ancestor whose result can be the receiver
+      # (Writer#self_results).
+      # @rbs model: String
+      # : (String) -> Hash[String, Symbol]
+      def self_results: (String) -> Hash[String, Symbol]
+
+      # (Writer#self_overloads)
+      # @rbs model: String
+      # : (String) -> Hash[String, String?]
+      def self_overloads: (String) -> Hash[String, String?]
+
       # What the modules that take this model's record interface as self
       # can call on it (Writer#record_calls).
       # : () -> Set[String]?
@@ -1725,6 +1842,10 @@ module Sigfactory
       # @rbs name: String
       # : (String) -> Array[[String, String]]
       def before_enumerable: (String) -> Array[[ String, String ]]
+
+      # The names a relation answers (Writer#relation_names).
+      # : () -> Array[String]
+      def relation_names: () -> Array[String]
 
       # Whether the signatures the app reads know the class or module.
       # @rbs name: String
@@ -2124,10 +2245,38 @@ module Sigfactory
     # : (Array[String]?) -> String
     def self.implemented_by: (Array[String]?) -> String
 
+    # Whether a record's dup gives a new record with no id: dup is Ruby's
+    # own, and every initialize_dup that super reaches is Active Record's,
+    # Active Model's, or Ruby's, with ActiveRecord::Core's among them
+    # (Unsaved#copiers). Any other owner, of the app or of a gem, may give
+    # something else.
+    # @rbs copiers: Hash[String, Array[String]]
+    # : (Hash[String, Array[String]]) -> bool
+    def self.copies_unsaved?: (Hash[String, Array[String]]) -> bool
+
     # The type of a record of the model whose row may not be written yet.
     # @rbs model: String
     # : (String) -> String
     def self.unsaved: (String) -> String
+
+    # The overloads of a method of the model with each place that names
+    # the model, or self, read as the record whose row may not be written
+    # yet, or nil where none names it. The text is read as RBS rather than
+    # matched, since a column or a parameter may be named self. A text RBS
+    # does not read gives untyped for all of it.
+    # @rbs text: String
+    # @rbs model: String
+    # : (String, String) -> String?
+    def self.handed_on: (String, String) -> String?
+
+    # Any arguments and a block of any kind, and untyped back.
+    UNTYPED_METHOD: String
+
+    # @rbs type: RBS::Types::t
+    # @rbs model: String
+    # @rbs unsaved: RBS::Types::t
+    # : (RBS::Types::t, String, RBS::Types::t) -> RBS::Types::t
+    def self.handed_type: (RBS::Types::t, String, RBS::Types::t) -> RBS::Types::t
 
     # The readers that can be nil only until the row is written: the key
     # and each column that is NOT NULL, with the aliases of those. The
@@ -2180,6 +2329,8 @@ module Sigfactory
 
       @associated: String
 
+      @grouped: String
+
       @either: String
 
       @joinless: bool
@@ -2199,6 +2350,10 @@ module Sigfactory
       @scope_interfaces: Hash[String, String]
 
       @overloads: Hash[String, Hash[Registry::Entry, Array[String]]]
+
+      @supered: Hash[String, Array[String]]
+
+      @supered_unsaved: Array[String]
 
       @parts: [ Array[String], Array[String], Array[String], Array[String] ]?
 
@@ -2240,6 +2395,35 @@ module Sigfactory
 
       private
 
+      # Research (SIGFACTORY_SUPER_RESULT=1): Rails keeps a model's column
+      # and association methods in modules of the model's own,
+      # GeneratedAttributeMethods and GeneratedAssociationMethods, which
+      # the class includes when it is made, so a def of the class body
+      # that replaces one reaches it with super. Where the booted class
+      # says that the next method is that one (Facts::Model#supers), the
+      # module is declared with the type Rails gives the method, and the
+      # checker types super from it. Every other def keeps the method's
+      # type off the model. A name the record interface holds stays
+      # untyped: the checker reads the interface's method there, and an
+      # interface's method has no super.
+      # @rbs shared: Array[String]
+      # : (Array[String]) -> Hash[String, Array[String]]
+      def generated_modules: (Array[String]) -> Hash[String, Array[String]]
+
+      # The readers the model's own defs replace whose saved type has no
+      # nil, untyped on the unsaved record's interface, where no line of it
+      # names them already.
+      # @rbs written: Array[String]
+      # : (Array[String]) -> Array[String]
+      def supered_unsaved: (Array[String]) -> Array[String]
+
+      # Keeps the line of a generated method that the model's own def
+      # replaces, where its super reaches Rails' own.
+      # @rbs name: String
+      # @rbs line: String
+      # : (String, String) -> void
+      def supered: (String, String) -> void
+
       # Research (SIGFACTORY_UNSAVED_TO_PARAM=1): the model's own to_param
       # on a record that may not be saved, as the record interface reads a
       # column that is NOT NULL only once the row is written. A body that
@@ -2249,6 +2433,20 @@ module Sigfactory
       # It is not marked pure: the body may compute more than a column.
       # : () -> Array[String]
       def unsaved_to_param: () -> Array[String]
+
+      # The methods whose result can be the record itself, again on the
+      # unsaved interface with that record unsaved. The checker gives a
+      # call on the model's type joined with the interface the
+      # interface's method, so without these a record from `new` that
+      # passed through `tap`, `increment`, or a def of the app that
+      # returns self would read its id as never nil. A line the model
+      # declares keeps its parameters, with the model's own type read as
+      # the unsaved record: wider, as a record of either state fits it. A
+      # method of an ancestor takes anything, and gives the unsaved record
+      # where it always returns its receiver and untyped where it may.
+      # @rbs record: Array[String]
+      # : (Array[String]) -> Array[String]
+      def unsaved_results: (Array[String]) -> Array[String]
 
       # The lines of the record that the model's interface keeps: all of
       # them when the modules that take it may call any name, else the
@@ -2369,6 +2567,34 @@ module Sigfactory
       # : (Symbol) -> String
       def relation_of: (Symbol) -> String
 
+      # Research (SIGFACTORY_GROUPED_RELATIONS=1): group gives the model's
+      # grouped relation, where the receiver's queries give a relation class
+      # the signatures name. A collection with disable_joins makes none.
+      # Only names of the model's columns, as Symbols, surely add a group
+      # value: group drops blank arguments (check_if_method_has_arguments!
+      # runs compact_blank! on them), so `group("")` leaves the relation
+      # ungrouped and its count an Integer. Any other argument, a String, an
+      # Arel node, or a list, keeps the result untyped.
+      # @rbs entry: Registry::Entry
+      # @rbs receiver: Symbol
+      # : (Registry::Entry, Symbol) -> Array[String]?
+      def grouping: (Registry::Entry, Symbol) -> Array[String]?
+
+      # Research (SIGFACTORY_GROUPED_RELATIONS=1): the class of a relation
+      # that group made, which Rails keeps through every query method after
+      # it. Its count gives a Hash by the group's values (Calculations#count
+      # reaches execute_grouped_calculation while group_values holds any, and
+      # a NullRelation gives an empty Hash), and with a block it counts the
+      # records. The query methods the registry types on a relation give the
+      # grouped class again, and its finders give records as the relation's
+      # do. where with no argument is untyped: its chain's methods give the
+      # plain relation. Every other name a relation answers is declared
+      # untyped, so a type a library signature gives the plain relation, such
+      # as a count of Integer, never reaches a grouped one, and the class has
+      # no superclass to inherit one from.
+      # : () -> String
+      def grouped_class: () -> String
+
       # The class a receiver's methods are written in.
       # @rbs receiver: Symbol
       # : (Symbol) -> String
@@ -2394,6 +2620,13 @@ module Sigfactory
       # first.
       # : () -> bool
       def extended_scope?: () -> bool
+
+      # The modules named and each module they include or prepend, as far
+      # as the facts hold them: Ruby looks for a method of an extended
+      # module in those too.
+      # @rbs names: Array[String]
+      # : (Array[String]) -> Array[Facts::Namespace]
+      def mixed: (Array[String]) -> Array[Facts::Namespace]
 
       # Whether a file of the app defines all on the namespace, on itself or
       # on its instances. A library's own all, as Active Record's in a module
@@ -2501,7 +2734,7 @@ module Sigfactory
       # : (Registry::Entry) -> String
       def block: (Registry::Entry) -> String
 
-      # Research (SIGFACTORY_PERMITTED_PARAMS=1): Active Model's mass
+      # Unless SIGFACTORY_PERMITTED_PARAMS=0, Active Model's mass
       # assignment takes the parameters of a request, as
       # ForbiddenAttributesProtection#sanitize_for_mass_assignment reads
       # them: permitted ones become a hash of their keys, and unpermitted

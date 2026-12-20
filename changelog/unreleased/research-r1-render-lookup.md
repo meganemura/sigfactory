@@ -1,0 +1,1 @@
+- A controller's render keeps its String type only where the app's own code names no method of Action View's view paths (`view_paths=` among them) or its lookup context, and sends no name it computes. A callback that replaced the view paths, or reached them through a computed send, could hand a render a template the boot did not read.

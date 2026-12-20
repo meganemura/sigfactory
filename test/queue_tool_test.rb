@@ -14,27 +14,28 @@ load File.expand_path("../bin/queue", __dir__)
 class QueueToolTest < Minitest::Test
   T0 = Time.parse("2026-12-19T12:00:00Z")
 
-  def marker(event, by, at, till = nil)
-    data = { "event" => event, "by" => by, "at" => at.utc.iso8601 }
+  def marker(event, by, at, till = nil, pr: nil)
+    data = { "event" => event, "by" => WorkQueue.tag(by), "at" => at.utc.iso8601 }
     data["until"] = till.utc.iso8601 if till
+    data["pr"] = pr if pr
     { "id" => rand(1_000_000), "body" => "<!-- bin/queue #{JSON.generate(data)} -->\ntext" }
   end
 
   def test_the_earlier_of_two_claims_holds_the_item
     comments = [marker("claim", "a", T0, T0 + 3600), marker("claim", "b", T0 + 1, T0 + 3601)]
-    assert_equal "a", WorkQueue.holder(comments, T0 + 60).by
+    assert_equal WorkQueue.tag("a"), WorkQueue.holder(comments, T0 + 60).by
   end
 
   def test_a_claim_runs_out_and_another_agent_may_take_it
     comments = [marker("claim", "a", T0, T0 + 3600)]
     assert_nil WorkQueue.holder(comments, T0 + 3601)
     comments << marker("claim", "b", T0 + 4000, T0 + 7600)
-    assert_equal "b", WorkQueue.holder(comments, T0 + 4001).by
+    assert_equal WorkQueue.tag("b"), WorkQueue.holder(comments, T0 + 4001).by
   end
 
   def test_done_by_the_holder_frees_the_item_and_done_by_another_does_not
     comments = [marker("claim", "a", T0, T0 + 3600), marker("done", "b", T0 + 10)]
-    assert_equal "a", WorkQueue.holder(comments, T0 + 20).by
+    assert_equal WorkQueue.tag("a"), WorkQueue.holder(comments, T0 + 20).by
     comments << marker("done", "a", T0 + 30)
     assert_nil WorkQueue.holder(comments, T0 + 40)
   end
@@ -85,9 +86,9 @@ class QueueToolTest < Minitest::Test
   def test_claim_posts_a_marker_and_the_label
     with_github do |comments, labels|
       held = WorkQueue.claim("o/r", 7, by: "r6", minutes: 30, now: T0)
-      assert_equal "r6", held.by
+      assert_equal WorkQueue.tag("r6"), held.by
       assert_equal T0 + 1800, held.until
-      assert_match(/Taken by r6 until 2026-12-19T12:30Z/, comments.last["body"])
+      assert_match(/^Taken until 2026-12-19T12:30Z\.\z/, comments.last["body"])
       assert_equal ["claimed"], labels
     end
   end
@@ -95,7 +96,7 @@ class QueueToolTest < Minitest::Test
   def test_claim_refuses_an_item_someone_else_holds
     with_github(comments: [marker("claim", "r7", T0, T0 + 3600)]) do |comments|
       error = assert_raises(WorkQueue::Taken) { WorkQueue.claim("o/r", 7, by: "r6", now: T0 + 60) }
-      assert_match(/held by r7 until 2026-12-19T13:00Z/, error.message)
+      assert_match(/held by another agent until 2026-12-19T13:00Z/, error.message)
       assert_equal 1, comments.size
     end
   end
@@ -104,8 +105,8 @@ class QueueToolTest < Minitest::Test
     with_github do |comments, labels|
       comments << marker("claim", "r7", T0, T0 + 3600)
       error = assert_raises(WorkQueue::Taken) { WorkQueue.claim("o/r", 7, by: "r6", now: T0 - 1) }
-      assert_match(/held by r7/, error.message)
-      assert_equal ["r7"], WorkQueue.events(comments).map { _1["by"] }
+      assert_match(/held by another agent/, error.message)
+      assert_equal [WorkQueue.tag("r7")], WorkQueue.events(comments).map { _1["by"] }
       assert_empty labels
     end
   end
@@ -119,8 +120,8 @@ class QueueToolTest < Minitest::Test
         original.call(*args, **kw)
       end
       error = assert_raises(WorkQueue::Taken) { WorkQueue.claim("o/r", 7, by: "r6", now: T0 + 1) }
-      assert_match(/taken by r7 at the same moment/, error.message)
-      assert_equal ["r7"], WorkQueue.events(comments).map { _1["by"] }
+      assert_match(/taken by another agent at the same moment/, error.message)
+      assert_equal [WorkQueue.tag("r7")], WorkQueue.events(comments).map { _1["by"] }
       assert_empty labels
     ensure
       WorkQueue.define_singleton_method(:comment, original)
@@ -132,9 +133,44 @@ class QueueToolTest < Minitest::Test
       assert_raises(WorkQueue::Taken) { WorkQueue.finish("o/r", 7, by: "r7", event: "done", now: T0 + 60) }
       WorkQueue.finish("o/r", 7, by: "r6", event: "done", remove: ["review: soundness"], note: "No new hole.", now: T0 + 60)
       assert_empty labels
-      assert_match(/Done by r6\. Removed `review: soundness`\.\n\nNo new hole\./, comments.last["body"])
+      assert_match(/^Done\. Removed `review: soundness`\.\n\nNo new hole\./, comments.last["body"])
       assert_nil WorkQueue.holder(comments, T0 + 61)
     end
+  end
+
+  def test_a_done_with_a_pull_request_holds_the_item_until_the_issue_closes
+    with_github(comments: [marker("claim", "r6", T0, T0 + 3600)], labels: ["claimed"]) do |comments, labels|
+      WorkQueue.finish("o/r", 7, by: "r6", event: "done", close: true, pr: 12, now: T0 + 60)
+      assert_match(/^Done in #12; this issue closes when it merges\./, comments.last["body"])
+      refute_includes labels, :closed
+      held = WorkQueue.holder(comments, T0 + (400 * 86_400))
+      assert_equal [WorkQueue.tag("r6"), 12], [held.by, held.pr]
+      assert_raises(WorkQueue::Taken) { WorkQueue.claim("o/r", 7, by: "r7", now: T0 + 120) }
+      WorkQueue.finish("o/r", 7, by: "r6", event: "release", note: "PR closed unmerged", now: T0 + 180)
+      assert_nil WorkQueue.holder(comments, T0 + 181)
+    end
+  end
+
+  def test_a_hold_lasts_a_day_and_names_no_agent
+    with_github do |comments|
+      held = WorkQueue.claim("o/r", 7, by: "R&D1", now: T0)
+      assert_equal T0 + 86_400, held.until
+      refute_includes comments.last["body"], "R&D1"
+    end
+  end
+
+  def test_the_stated_risk_comes_from_a_label_or_the_description
+    assert_equal "high", WorkQueue.declared_risk({ "labels" => [{ "name" => "risk: high" }], "body" => "Risk: low" })
+    assert_equal "high", WorkQueue.declared_risk({ "body" => "Types x. Risk: high. The probes did not change." })
+    assert_equal "medium", WorkQueue.declared_risk({ "body" => "## Risk\n\nMedium: the switch is off by default." })
+    assert_equal "medium", WorkQueue.declared_risk({ "body" => "- **Risk:** `medium` (soundness)" })
+    assert_nil WorkQueue.declared_risk({ "body" => "No word on it." })
+  end
+
+  def test_the_higher_risk_wins
+    assert_equal "high", WorkQueue.higher("medium", "high")
+    assert_equal "medium", WorkQueue.higher(nil, "medium")
+    assert_nil WorkQueue.higher(nil, nil)
   end
 
   def test_the_footer_goes_under_the_comment
@@ -201,7 +237,7 @@ class QueueToolTest < Minitest::Test
         original.call(*args)
       end
       _, err = capture_io do
-        assert_equal "fork", WorkQueue.claim("o/r", 7, by: "fork", now: T0).by
+        assert_equal WorkQueue.tag("fork"), WorkQueue.claim("o/r", 7, by: "fork", now: T0).by
         WorkQueue.finish("o/r", 7, by: "fork", event: "done", remove: ["review: soundness"], close: true, now: T0 + 60)
       end
       assert_match(/not allowed to label #7 claimed; the comment stands/, err)

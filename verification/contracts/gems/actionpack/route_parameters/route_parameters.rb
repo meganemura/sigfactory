@@ -21,16 +21,21 @@ module Contracts
 
     stands_on "actionpack",
       "lib/action_dispatch/journey/router.rb" => [
-        "path_parameters = req_params.merge r.defaults", "if val = match_data[index]",
-        "CGI.unescapeURIComponent(val)", "path_parameters[name.to_sym] = val"
+        "ActionDispatch::Journey::Router#recognize: path_parameters = req_params.merge r.defaults",
+        "ActionDispatch::Journey::Router#recognize: if val = match_data[index]",
+        "ActionDispatch::Journey::Router#recognize: CGI.unescapeURIComponent(val)",
+        "ActionDispatch::Journey::Router#recognize: path_parameters[name.to_sym] = val"
       ],
       "lib/action_dispatch/http/parameters.rb" => [
-        "def parameters", "request_parameters.merge(query_parameters)", "params.merge!(path_parameters)"
+        "ActionDispatch::Http::Parameters#parameters: request_parameters.merge(query_parameters)",
+        "ActionDispatch::Http::Parameters#parameters: params.merge!(path_parameters)"
       ],
-      "lib/action_controller/metal/params_wrapper.rb" => ["request.parameters.merge! wrapped_hash"],
+      "lib/action_controller/metal/params_wrapper.rb" => ["ActionController::ParamsWrapper#_perform_parameter_wrapping: request.parameters.merge! wrapped_hash"],
       "lib/action_controller/metal/strong_parameters.rb" => [
-        "def params", "Parameters.new(request.parameters, context)", "def [](key)",
-        "convert_hashes_to_parameters(key, @parameters[key])"
+        "ActionController::StrongParameters#params: Parameters.new(request.parameters, context)",
+        "ActionController::Parameters#[]: convert_hashes_to_parameters(key, @parameters[key])",
+        "ActionController::Parameters#convert_hashes_to_parameters: converted = convert_value_to_parameters(value)",
+        "ActionController::Parameters#convert_value_to_parameters: value"
       ]
     at_run_time "the routes the application draws", guarded: "the conformance reads the routes of the booted application and of each engine it mounts"
     at_run_time "the classes a route dispatches to", guarded: "the conformance reads the ancestors of each dispatched class in the booted application"
@@ -42,6 +47,17 @@ module Contracts
       "a controller of a gem that inherits a controller of the application defines the actions its routes name",
       "a Rack application mounted in the routes that is no engine runs no controller of the application",
       "no code outside the controllers, their views, and the modules the controllers include writes the parameters of a request"
+
+    # The gem gives each controller whose params holds typed keys a params
+    # of its own, a Parameters whose [] gives a String for those keys, as
+    # `write` does; the booted app decides the keys (Reflect's
+    # RouteSegments, with RouteReach over the app's files), and Signatures
+    # declares the class each value names.
+    BY = ["ActionController::StrongParameters#params", "ActionController::Parameters#[]",
+          "ActionController::Parameters#convert_hashes_to_parameters", "ActionController::Parameters#convert_value_to_parameters",
+          "ActionDispatch::Http::Parameters#parameters", "ActionDispatch::Journey::Router#recognize",
+          "ActionController::ParamsWrapper#_perform_parameter_wrapping"].freeze
+    gives "%{controller}#params", "() -> ::%{parameters}", by: BY, expands: "route_parameters", answered_by: "ActionController::StrongParameters"
 
     # The names that a view or a helper calls on its controller.
     asks("app/{views,helpers}/**/*.*") { |texts| RouteReach.controller_calls(texts) }
@@ -55,8 +71,11 @@ module Contracts
       page.stop("no controller") if rows.empty?
       observed = page.observed
       views = page.asked.fetch("app/{views,helpers}/**/*.*") || { "names" => [], "dynamic" => false }
-      summary = RouteReach.summary(page.files.select { |path, _| path.start_with?("app/") })
-      reads = RouteReach.held(summary, observed, views)
+      code = page.files.select { |path, _| path.start_with?("app/") }
+      summary = RouteReach.summary(code)
+      # Code that runs an action outside the router may give it any path parameters.
+      direct = RouteReach.runs_actions?(page.files.select { |path, _| path.start_with?("app/", "lib/") && path.end_with?(".rb") })
+      reads = RouteReach.held(summary, observed, views, direct:)
       parents = rows.to_h { [_1[:owner], _1[:parent]] }
       # A class that defines params itself keeps its own; a key that is no
       # plain name has no symbol literal to write.

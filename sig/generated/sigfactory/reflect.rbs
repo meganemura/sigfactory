@@ -386,6 +386,35 @@ module Sigfactory
     # : (untyped) -> bool
     def self.tabled?: (untyped) -> bool
 
+    # The names of the attachments every Active Record class of the booted
+    # app declares, as attachment_reflections holds them: Active Storage's
+    # add_attachment_reflection merges each name, made a String, into the
+    # class attribute of the class that ran has_one_attached or
+    # has_many_attached, and a subclass starts from its parent's hash. So
+    # what attachment_reflections gives on any class or record is a hash
+    # whose keys are among these, where the reader that answers it is the
+    # class attribute's own on every class and module the process holds:
+    # one a class or a module defines, or one a singleton holds, may give
+    # any hash. nil where that is not so, where a key is no plain name,
+    # and where no class declares an attachment.
+    module Attachments
+      NAME: Regexp
+
+      # : () -> Array[String]?
+      def self.names: () -> Array[String]?
+
+      # Whether every reader of attachment_reflections in the process is
+      # the one class_attribute wrote on Active Record's base class: the
+      # instance reader there, and the class reader on its singleton. A
+      # module that defines another, as the method cache Active Support
+      # builds the reader in, counts only where some class or object mixes
+      # it in. Ancestors are compared by identity, since a module such as
+      # XPath answers == with a value of its own.
+      # @rbs base: untyped
+      # : (untyped) -> bool
+      def self.own?: (untyped) -> bool
+    end
+
     # Whether every template a controller's render can reach ends its
     # compiled method with Action View's buffer, which Template#render
     # makes a String: each file under each view path of every controller
@@ -404,8 +433,66 @@ module Sigfactory
       # spell, so a template that names one is not read as ending with it.
       UNSPELLED: Array[String]
 
+      # A literal that names a template or a partial in a render, as the
+      # literal types of RBS write it: a name of word characters only.
+      NAME: Regexp
+
+      # The templates a layout can be: Action View looks a layout up under
+      # `layouts/` unless its name matches this, and then by that name
+      # alone (Layouts#_normalize_layout, Layouts#_write_layout_method).
+      LAYOUTS: Regexp
+
       # : () -> bool
       def self.hold?: () -> bool
+
+      # Each named controller class whose renders reach only templates
+      # that end with the buffer, where some template under the view
+      # paths does not (where every one does, the gate of hold? types
+      # every render): with the names a render may give a template or a
+      # partial by, as unions of literal types, or `bot` for none.
+      # A render on an object of the class runs on an object of the class
+      # or of a subclass, and looks a template it names without a `/` up
+      # under that class's prefixes (Rendering#_normalize_args,
+      # Rendering#_process_render_template_options,
+      # PartialRenderer#find_template), and its layout under a name that
+      # LAYOUTS matches, so the class is listed where every file under
+      # the prefixes of it and of each subclass, and every file whose path
+      # LAYOUTS matches, ends with the buffer. A name with a `/` looks a
+      # template up anywhere, so the names are literals without one, of
+      # the files under those prefixes.
+      # : () -> Array[Hash[String, String]]
+      def self.controllers: () -> Array[Hash[String, String]]
+
+      # : () -> bool
+      def self.ready?: () -> bool
+
+      # Each file under each view path of the controllers, by its path
+      # inside the view path, with whether it ends with the buffer (a file
+      # with no handler is no template); nil for a view path that is no
+      # folder of files, which holds templates nobody can list.
+      # @rbs controllers: Array[untyped]
+      # : (Array[untyped]) -> Hash[untyped, Hash[String, bool]?]
+      def self.files: (Array[untyped]) -> Hash[untyped, Hash[String, bool]?]
+
+      # Whether every file a render on an object of the class itself can
+      # reach ends with the buffer: under its prefixes, or a layout.
+      # @rbs klass: untyped
+      # @rbs table: Hash[untyped, Hash[String, bool]?]
+      # : (untyped, Hash[untyped, Hash[String, bool]?]) -> bool
+      def self.local_hold?: (untyped, Hash[untyped, Hash[String, bool]?]) -> bool
+
+      # The name of each file right under one of the class's prefixes,
+      # with whether it is a partial.
+      # @rbs klass: untyped
+      # @rbs table: Hash[untyped, Hash[String, bool]?]
+      # @rbs parser: untyped
+      # : (untyped, Hash[untyped, Hash[String, bool]?], untyped) -> Array[[String, bool]]
+      def self.named: (untyped, Hash[untyped, Hash[String, bool]?], untyped) -> Array[[ String, bool ]]
+
+      # The literal types of the names, as a union, or `bot` for none.
+      # @rbs names: Array[String]
+      # : (Array[String]) -> String
+      def self.union: (Array[String]) -> String
 
       # @rbs file: String
       # @rbs parsed: untyped
@@ -413,12 +500,97 @@ module Sigfactory
       # : (String, untyped, Symbol) -> bool
       def self.plain?: (String, untyped, Symbol) -> bool
 
+      # Action View's lookup details that the lookup context also answers
+      # through ViewPaths (its delegate line). They pick among the files of
+      # a name by format and locale, and every file under a prefix is read
+      # whatever its format or locale, so they move nothing the gates read;
+      # `locale` is also I18n's, which most apps call.
+      DETAILS: Array[String]
+
+      # The lookup context itself, which holds the view paths every lookup
+      # reads and the prefixes a partial reads (PartialRenderer#find_template),
+      # the variable ViewPaths#lookup_context keeps it in, and the methods
+      # and variables of LookupContext that move them, since a send of a
+      # computed name with no argument may hand the lookup context on, as
+      # `send(k).prepend_view_paths(path)` does. Its other methods (find,
+      # exists?, any?, the details) move nothing, and are names apps call.
+      LOOKUP: Array[String]
+
+      # Calls that run a method, or code, by a name or a text the call
+      # computes: such a call may run any method of ViewPaths.
+      SENDS: Array[String]
+
+      # Of SENDS, the ones that run a text as code: any argument is one.
+      # Of SENDS, the ones that call the name they compute with the rest of
+      # their arguments. Every method of ViewPaths that moves the lookup
+      # takes an argument (view_paths=, prepend_view_path, append_view_path,
+      # _view_paths=), so such a send moves it only with an argument after
+      # the name, as ClosedWorld reads a send that may be a mixer: `send(k)`
+      # on a record reads a value. One with none may give the lookup
+      # context, and LOOKUP names each way to move it.
+      CALLERS: Array[String]
+
+      EVALS: Array[String]
+
+      # Folders of the app's root that hold no code of the app's own.
+      UNREAD: Array[String]
+
+      # The names that may move where a render looks a template up after
+      # the boot read the view paths and the prefixes: every method of
+      # ActionView::ViewPaths and of its ClassMethods but the DETAILS, as
+      # the booted app defines them (view_paths=, prepend_view_path,
+      # append_view_path, _prefixes, ...), a writer also by its name
+      # without `=`, as an assignment spells it, and the LOOKUP. An
+      # allowlist: the gates hold only where the app's own code names none
+      # of them, so a method a later Action View adds counts at once.
+      # : () -> Array[String]
+      def self.lookup_names: () -> Array[String]
+
+      # Whether a Ruby or Rake file of the app's own may move where a
+      # render looks a template up after boot: it names one of the
+      # lookup_names anywhere, as a call, a symbol, a string, or a
+      # variable, or it may send a name it computes (computed_first?). A call a class body runs while it loads
+      # counts too: an allowlist reads no order of runs. What a gem calls
+      # is assumed. A file that does not parse counts.
+      # @rbs root: String
+      # : (String) -> bool
+      def self.moved?: (String) -> bool
+
+      # Whether a Ripper tree names one of the names, or sends a computed
+      # one.
+      # @rbs node: untyped
+      # @rbs names: Array[String]
+      # : (untyped, Array[String]) -> bool
+      def self.lookup_moved?: (untyped, Array[String]) -> bool
+
+      # Whether the head of a call with parentheses names one of SENDS.
+      # @rbs head: untyped
+      # : (untyped) -> bool
+      def self.sent?: (untyped) -> bool
+
+      # @rbs name: untyped
+      # : (untyped) -> bool
+      def self.send_name?: (untyped) -> bool
+
+      # Whether a call of one of SENDS may run a name it computes: its first
+      # argument is no plain Symbol or String literal, whose name
+      # lookup_moved? reads as a token, and, for one of CALLERS, an
+      # argument follows it. A call with none sends nothing
+      # (`request.method`, `class_eval do`); one of EVALS with any runs code
+      # the tree does not hold.
+      # @rbs args: untyped
+      # @rbs name: untyped
+      # : (untyped, untyped) -> bool
+      def self.computed_first?: (untyped, untyped) -> bool
+
       # Whether a Ripper tree holds none of what may end the method with
       # another value. A def and a lambda are methods and blocks of their
-      # own, where a `return` ends only them.
+      # own, where a `return` ends only them (inner); a write of the
+      # buffer in one still writes the template's buffer when it runs.
       # @rbs node: untyped
-      # : (untyped) -> bool
-      def self.ends_with_buffer?: (untyped) -> bool
+      # @rbs inner: bool
+      # : (untyped, ?bool) -> bool
+      def self.ends_with_buffer?: (untyped, ?bool) -> bool
     end
 
     # The fixture sets of an app, as `fixtures :all` names them, each with
@@ -454,6 +626,61 @@ module Sigfactory
       # @rbs set: String
       # : (String) -> String?
       def self.model: (String) -> String?
+    end
+
+    # The keys a controller's params reads as text: a key that every route
+    # reaching each read of it gives as a required segment of its path,
+    # which the router puts into the path parameters as a String, merged
+    # over the body and the query (the route parameters contract). Each
+    # value names the controller whose params holds the keys, the keys in
+    # the forms a read passes them, and the class Signatures declares for
+    # that params. RouteReach decides which reads hold, from the app's
+    # files under app/ and the routes the booted app draws.
+    module RouteSegments
+      # Where Signatures declares the params of each controller.
+      PARAMETERS: String
+
+      KEY: Regexp
+
+      # @rbs root: String
+      # : (String) -> Array[Hash[String, String]]
+      def self.read: (String) -> Array[Hash[String, String]]
+
+      # Each route that dispatches to a controller, in this route set and
+      # in the route set of each engine it mounts; whether a route takes
+      # its controller or action from the path; and how many run a block,
+      # a method, or a controller's action that the routes do not name.
+      # Any other Rack application runs no controller of the app.
+      # @rbs set: untyped
+      # @rbs seen: Array[untyped]
+      # @rbs root: String
+      # : (untyped, Array[untyped], String) -> Hash[String, untyped]
+      def self.routes: (untyped, Array[untyped], String) -> Hash[String, untyped]
+
+      # @rbs mod: untyped
+      # @rbs root: String
+      # : (untyped, String) -> bool
+      def self.own?: (untyped, String) -> bool
+
+      # The classes and modules of the app among a dispatched class's
+      # ancestors, and the key params wrapping writes for it.
+      # @rbs name: String
+      # @rbs root: String
+      # : (String, String) -> Hash[String, untyped]
+      def self.dispatch: (String, String) -> Hash[String, untyped]
+
+      # The methods each class of the app defines that a library ancestor
+      # of it defines too: a library may call one by its name.
+      # @rbs names: Array[String]
+      # @rbs root: String
+      # : (Array[String], String) -> Hash[String, Array[String]]
+      def self.hooks: (Array[String], String) -> Hash[String, Array[String]]
+
+      # The superclass of an app class, where it is the app's too.
+      # @rbs name: String
+      # @rbs root: String
+      # : (String, String) -> String?
+      def self.parent: (String, String) -> String?
     end
 
     # Whether the count of rows that update_all and delete_all give is
@@ -847,6 +1074,11 @@ module Sigfactory
     # : (String) -> String?
     def self.real: (String) -> String?
 
+    # The name a sentence gives a module, or what it is when it has none.
+    # @rbs value: untyped
+    # : (untyped) -> String
+    def self.module_text: (untyped) -> String
+
     # A class the app defines in its own files: under app/models, or
     # elsewhere under the root, such as a model in lib/ that extends a
     # library's namespace. vendor/ holds gems, whose models are the gems'.
@@ -886,6 +1118,16 @@ module Sigfactory
     # @rbs dirs: Array[String]
     # : (untyped, String, Array[untyped], Array[untyped], Array[String]) -> Hash[Symbol, untyped]
     def self.model: (untyped, String, Array[untyped], Array[untyped], Array[String]) -> Hash[Symbol, untyped]
+
+    # The instance methods the model's own class body defines in the app
+    # whose super, as the booted class looks it up, is the method Rails
+    # generates for a column or an association: its owner is the model's
+    # own generated module, so no module the class includes and no prepend
+    # comes between. Each with the kind of that module.
+    # @rbs klass: untyped
+    # @rbs root: String
+    # : (untyped, String) -> Hash[String, String]
+    def self.supers: (untyped, String) -> Hash[String, String]
 
     # The chains whose callbacks can run while the row does not exist
     # yet, or holds other values than the record, and the kinds of each
@@ -1172,6 +1414,15 @@ module Sigfactory
     # @rbs root: String
     # : (untyped, String) -> bool
     def self.after_raise?: (untyped, String) -> bool
+
+    # The owners of each method a record's dup runs, by name, in the order
+    # super reaches them: Ruby's own dup, which calls initialize_dup on the
+    # copy, and the initialize_dup chain, where Active Record's takes the id
+    # and the new-record state away. A module of the app or of a gem that
+    # defines either shows here. An owner with no name is "".
+    # @rbs klass: untyped
+    # : (untyped) -> Hash[String, Array[String]]
+    def self.copiers: (untyped) -> Hash[String, Array[String]]
 
     # Where each instance method of the class is defined, for a method
     # whose definition is in the app's code: a call on self finds its def
@@ -1881,6 +2132,18 @@ module Sigfactory
       # @rbs mod: untyped
       # : (untyped) -> Array[Hash[Symbol, untyped]]
       def forwarded: (untyped) -> Array[Hash[Symbol, untyped]]
+
+      # deliver_later hands an action's arguments to the mailer's delivery
+      # job through Active Job's serializers, and the job calls the class
+      # method again with what they give back. That is the same class for a
+      # plain value, and the record the default Global ID locator finds for
+      # a record, only where the job is Action Mailer's own, the app
+      # registers no locator, and every serializer is Active Job's own,
+      # since a serializer of the app may claim a subclass of String.
+      # "exact" then, else why not; nil for a class that is not a mailer.
+      # @rbs mod: untyped
+      # : (untyped) -> String?
+      def delivered_later: (untyped) -> String?
 
       # Only Rails knows the lookup order, including inherited views.
       # : (untyped) -> Array[String]

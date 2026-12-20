@@ -8,7 +8,8 @@
 #   bin/queue QUEUE list                          every item, with who holds it
 #   bin/queue QUEUE next [--claim --as NAME]      the oldest item nobody holds
 #   bin/queue QUEUE claim NUMBER --as NAME [--for 60]
-#   bin/queue QUEUE done NUMBER --as NAME [--note TEXT]
+#   bin/queue QUEUE done NUMBER --as NAME --pr N [--note TEXT]   held until PR N merges and closes it
+#   bin/queue QUEUE done NUMBER --as NAME [--note TEXT]          a review that needs no change: closes it
 #   bin/queue QUEUE release NUMBER --as NAME [--note TEXT]
 #   bin/queue QUEUE add --title TEXT --body-file FILE    open an issue in an issue queue
 #   bin/queue contract fill CAUSES.json... [--top 10] [--min 5] [--only a,b] [--open]
@@ -23,11 +24,20 @@
 #   contract   open issues labelled `queue: contract`
 #   NAME       any other name, such as rule: open issues labelled `queue: NAME`
 #
-# `done` closes the issue. The Reviews workflow runs `review open` on each
+# An issue closes when the pull request that does its work merges, by its
+# "Closes #N", never before: `done --pr N` keeps the item held until then.
+# Only a review, which can end with nothing to change, closes its issue with
+# a plain `done`. A hold lasts a day. The comments name no agent: the name
+# given with --as is kept as a digest, so each agent knows its own holds.
+#
+# The Reviews workflow runs `review open` on each
 # push to main: a change that gives or changes a type (in test/probes, the
 # fixture's signatures, or the shipped contracts) is high risk and gets a
 # soundness and a run-time issue, one that only takes types away is medium
-# and gets a soundness issue, and one that changes no type gets none.
+# and gets a soundness issue, and one that changes no type gets none. A new
+# switch in lib/ counts as medium, and the risk the pull request states
+# (declared_risk) raises it, since a rule behind a switch that is off types
+# nothing the probes see.
 #
 # An item enters an issue queue when someone opens an issue with its label,
 # one issue per piece of work; `add` opens one unless an issue of that title
@@ -64,6 +74,8 @@ require "open3"
 require "optparse"
 require "time"
 require "erb"
+require "set"
+require "digest"
 
 module WorkQueue
   # What each named queue holds: the open issues with one of these labels.
@@ -82,9 +94,17 @@ module WorkQueue
   TYPED = %w[ok HOLE typed raised].freeze
   CLAIMED = "claimed"
   MARKER = %r{<!-- bin/queue (\{.*?\}) -->}
-  DEFAULT_MINUTES = 60
+  # A day: an item of work takes hours, and a hold that ran out mid-work let
+  # another agent take the same item.
+  DEFAULT_MINUTES = 24 * 60
+  # A hold that ends with a pull request lasts until that pull request merges
+  # and its "Closes #N" closes the issue, so nobody takes the item meanwhile.
+  UNTIL_MERGED = Time.utc(9999)
+  # The queues whose work can end without a change to merge: a review that
+  # found nothing ends there, so its done closes the issue.
+  REVIEW_LABELS = ["queue: soundness", "queue: runtime"].freeze
 
-  Hold = Struct.new(:by, :at, :until, :comment_id, keyword_init: true) do
+  Hold = Struct.new(:by, :at, :until, :comment_id, :pr, keyword_init: true) do
     def active?(now) = self.until > now
   end
 
@@ -157,7 +177,11 @@ module WorkQueue
         next if current && current.by != event["by"]
 
         current = Hold.new(by: event["by"], at: at, until: Time.parse(event["until"]), comment_id: event["comment_id"])
-      when "done", "release"
+      when "done"
+        next unless current&.by == event["by"]
+
+        current = event["pr"] ? Hold.new(by: event["by"], at: at, until: UNTIL_MERGED, comment_id: event["comment_id"], pr: event["pr"]) : nil
+      when "release"
         current = nil if current&.by == event["by"]
       end
     end
@@ -187,22 +211,29 @@ module WorkQueue
 
   # A date and a time, since a hold can run past midnight or be read a day
   # later.
-  def clock(time) = time.utc.strftime("%Y-%m-%dT%H:%MZ")
+  def clock(time) = time == UNTIL_MERGED ? "its pull request merges" : time.utc.strftime("%Y-%m-%dT%H:%MZ")
+
+  # The name an agent gives with --as, as the comments keep it: a digest, so
+  # the public record names no agent or role, while each agent still tells
+  # its own holds from another's.
+  def tag(name) = "h#{Digest::SHA256.hexdigest(name)[0, 12]}"
 
   # WorkQueue the item for `by`, or raises when someone else holds it. The
   # comments are read again after the claim is posted, since another agent
   # may have posted at the same moment.
   def claim(repo, number, by:, minutes: DEFAULT_MINUTES, now: Time.now, footer: nil)
+    by = tag(by)
     held = holder(comments(repo, number), now)
-    raise Taken, "##{number} is held by #{held.by} until #{clock(held.until)}" if held && held.by != by
+    raise Taken, "##{number} is held by another agent until #{clock(held.until)}" if held && held.by != by
+    raise Taken, "##{number} waits for its pull request ##{held.pr} to merge" if held&.pr
 
     till = now + (minutes * 60)
     posted = comment(repo, number, { "event" => "claim", "by" => by, "at" => now.utc.iso8601, "until" => till.utc.iso8601 },
-                     "Taken by #{by} until #{clock(till)}.", footer)
+                     "Taken until #{clock(till)}.", footer)
     held = holder(comments(repo, number), now)
     unless held && held.by == by
       gh("-X", "DELETE", "repos/#{repo}/issues/comments/#{posted["id"]}")
-      raise Taken, "##{number} was taken by #{held&.by || "someone else"} at the same moment"
+      raise Taken, "##{number} was taken by another agent at the same moment"
     end
     if_allowed("label ##{number} #{CLAIMED}") { gh("-X", "POST", "repos/#{repo}/issues/#{number}/labels", "-f", "labels[]=#{CLAIMED}") }
     held
@@ -211,16 +242,23 @@ module WorkQueue
   # Ends the hold of `by`: the label `claimed` and each label in `remove`
   # come off, and the note says what was found. Refuses when `by` does not
   # hold the item, so a finished review never lands on someone else's.
-  def finish(repo, number, by:, event:, remove: [], close: false, note: nil, now: Time.now, footer: nil)
+  # A done with a pull request keeps the item held until that pull request
+  # merges, and the issue closes then, by its "Closes #N"; never before, since
+  # an unmerged change has not done the work. A done with none closes the
+  # issue, which only a review may do: it can end with nothing to change.
+  def finish(repo, number, by:, event:, remove: [], close: false, pr: nil, note: nil, now: Time.now, footer: nil)
+    by = tag(by)
     held = holder(comments(repo, number), now)
-    raise Taken, "##{number} is not held by #{by}#{held ? " (#{held.by} holds it)" : ""}; claim it first" unless held&.by == by
+    raise Taken, "##{number} is not held by you#{held ? " (another agent holds it)" : ""}; claim it first" unless held&.by == by
 
-    word = event == "done" ? "Done" : "Released"
-    text = "#{word} by #{by}.#{remove.empty? ? "" : " Removed #{remove.map { "`#{_1}`" }.join(", ")}."}"
+    word = event == "release" ? "Released" : pr ? "Done in ##{pr}; this issue closes when it merges" : "Done"
+    text = "#{word}.#{remove.empty? ? "" : " Removed #{remove.map { "`#{_1}`" }.join(", ")}."}"
     text += "\n\n#{note}" if note && !note.empty?
-    comment(repo, number, { "event" => event, "by" => by, "at" => now.utc.iso8601 }, text, footer)
+    marker = { "event" => event, "by" => by, "at" => now.utc.iso8601 }
+    marker["pr"] = pr if pr && event == "done"
+    comment(repo, number, marker, text, footer)
     ([CLAIMED] + remove).each { unlabel(repo, number, _1) }
-    if_allowed("close ##{number}") { gh("-X", "PATCH", "repos/#{repo}/issues/#{number}", "-f", "state=closed") } if close
+    if_allowed("close ##{number}") { gh("-X", "PATCH", "repos/#{repo}/issues/#{number}", "-f", "state=closed") } if close && !pr
   end
 
 def unlabel(repo, number, label)
@@ -356,6 +394,39 @@ end
     [kind, gained, lost]
   end
 
+  RANK = { nil => 0, "low" => 0, "medium" => 1, "high" => 2 }.freeze
+
+  # The higher of two risks, as REVIEWS names them (nil for none).
+  def higher(a, b) = RANK.fetch(a) >= RANK.fetch(b) ? a : b
+
+  # The risk the pull request itself states: a label `risk: high` or
+  # `risk: medium`, or its description's "Risk: high" line or "## Risk"
+  # section. A change can type a shape the probes and the fixture do not
+  # hold, such as a rule behind a switch that is off by default, so the
+  # lane its author and the integrator gave it opens reviews too; the type
+  # changes stay the floor, which nobody has to remember.
+  def declared_risk(pull)
+    labelled = Array(pull["labels"]).filter_map { _1["name"][/\Arisk: (high|medium|low)\z/, 1] }
+    return labelled.max_by { RANK.fetch(_1) } unless labelled.empty?
+
+    body = pull["body"].to_s
+    section = body[/^#+\s*Risk\b[^\n]*\n+\s*[*_`]*\s*(high|medium|low)\b/i, 1]
+    stated = body[/\bRisk[\s*_]*:[\s*_`]*(high|medium|low)\b/i, 1]
+    (stated || section)&.downcase
+  end
+
+  # The switches (SIGFACTORY_NAME) that lib/ reads at head and did not read
+  # at base: a new rule behind a switch types shapes once the switch is on,
+  # which the probes, run with every switch off, never see: at least
+  # medium. Whether its run-time review is due too is the stated lane's call.
+  def new_switches(base, head)
+    read = lambda do |ref|
+      out, status = Open3.capture2("git", "grep", "-h", "-o", "-E", "SIGFACTORY_[A-Z0-9_]+", ref, "--", "lib")
+      status.success? || status.exitstatus == 1 ? out.lines.map { _1.strip.sub(/\A[^:]*:/, "") }.to_set : raise("git grep #{ref} failed")
+    end
+    (read.(head) - read.(base)).sort
+  end
+
   # The merged pull requests a push brings, from the commits of its range;
   # a commit pushed with no pull request stands for itself.
   def merged_in(repo, base, head)
@@ -368,15 +439,16 @@ end
   # issue's first line refers to the pull request (or the commit), so
   # bin/review-pending finds its merge commit, and a release waits while it
   # is open. An issue that is already there is left as it is.
-  def open_reviews(repo, change, kind, gained: [], lost: [])
+  def open_reviews(repo, change, kind, gained: [], lost: [], why: nil)
     ref = change["number"] ? "##{change["number"]}" : change["sha"]
     shown = ->(lines) { lines.first(20).map { "- `#{_1.gsub("`", "'")}`" }.join("\n") + (lines.size > 20 ? "\n- and #{lines.size - 20} more" : "") }
     REVIEWS.fetch(kind).map do |queue_name|
       what = queue_name == "runtime" ? "Run-time" : "Soundness"
-      body = +"Refs #{ref}\n\n#{ref} merged, and what it did to the written types makes it #{kind} risk, so its #{what.downcase} review comes after the merge. A release waits while this issue is open.\n"
+      because = why || "what it did to the written types makes it #{kind} risk"
+      body = +"Refs #{ref}\n\n#{ref} merged, and #{because}, so its #{what.downcase} review comes after the merge. A release waits while this issue is open.\n"
       body << "\n## Types it gave or changed\n\n#{shown.(gained)}\n" if gained.any?
       body << "\n## Types it took away\n\n#{shown.(lost)}\n" if lost.any?
-      body << "\n## Take it\n\n`bin/queue #{queue_name} next --claim --as NAME`, and when the review is done, `bin/queue #{queue_name} done NUMBER --as NAME --note \"...\"`, which closes this issue.\n"
+      body << "\n## Take it\n\n`bin/queue #{queue_name} next --claim --as NAME`, and when the review is done, `bin/queue #{queue_name} done NUMBER --as NAME --note \"...\"`, which closes this issue, or, when the review needs a change, `done NUMBER --as NAME --pr N` with \"Closes #NUMBER\" in that pull request, which closes this issue when it merges.\n"
       issue, fresh = add(repo, queue(queue_name), title: "#{what} review of #{ref}: #{change["title"]}", body: body)
       [queue_name, issue, fresh]
     end
@@ -408,6 +480,7 @@ if $PROGRAM_NAME == __FILE__
     o.on("--claim", "with next: claim the item it finds") { options[:claim] = true }
     o.on("--remove LABEL", "with done: also take this label off (repeatable)") { options[:remove] |= [_1] }
     o.on("--note TEXT", "with done or release: what was found") { options[:note] = _1 }
+    o.on("--pr NUMBER", Integer, "with done: the pull request that does the work; the issue closes when it merges") { options[:pr] = _1 }
     o.on("--footer TEXT", "added under each comment") { options[:footer] = _1 }
     o.on("--json", "print JSON") { options[:json] = true }
     o.on("--title TEXT", "with add: the issue's title") { options[:title] = _1 }
@@ -428,7 +501,7 @@ if $PROGRAM_NAME == __FILE__
   need_name = -> { options[:as] or abort "#{command} needs --as NAME" }
   number = -> { Integer(ARGV.shift || abort("#{command} needs a NUMBER")) }
   show = lambda do |row|
-    held = row["holder"] ? "held by #{row["holder"].by} until #{WorkQueue.clock(row["holder"].until)}" : "free"
+    held = row["holder"] ? "held #{row["holder"].by == (options[:as] && WorkQueue.tag(options[:as])) ? "by you" : "by another agent"} until #{WorkQueue.clock(row["holder"].until)}" : "free"
     "##{row["number"]} #{row["title"]} [#{row["labels"].join(", ")}] #{held} #{row["url"]}"
   end
 
@@ -446,7 +519,7 @@ if $PROGRAM_NAME == __FILE__
       who = options[:as]
       need_name.() if options[:claim]
       taken = nil
-      WorkQueue.board(repo, queue).select { _1["holder"].nil? || _1["holder"].by == who }.each do |row|
+      WorkQueue.board(repo, queue).select { _1["holder"].nil? || (who && !_1["holder"].pr && _1["holder"].by == WorkQueue.tag(who)) }.each do |row|
         unless options[:claim]
           taken = row
           break
@@ -501,13 +574,24 @@ if $PROGRAM_NAME == __FILE__
         end
         diff, status = Open3.capture2("git", "diff", base, options[:head], "--", "test/fixture/shop/sig/sigfactory", "test/fixture/collection/facts.json", "lib/sigfactory/contracts.json")
         abort "git diff #{base} #{options[:head]} failed" unless status.success?
-        kind, gained, lost = WorkQueue.risk(probe_changes: changes, signature_diff: diff)
-        puts "#{base[0, 8]}..#{options[:head][0, 8]}: #{kind || "no"} risk (#{gained.size} gained or changed, #{lost.size} taken away)"
-        exit if kind.nil?
+        typed, gained, lost = WorkQueue.risk(probe_changes: changes, signature_diff: diff)
+        switches = WorkQueue.new_switches(base, options[:head])
+        puts "#{base[0, 8]}..#{options[:head][0, 8]}: #{typed || "no"} risk from the types (#{gained.size} gained or changed, #{lost.size} taken away); new switches: #{switches.empty? ? "none" : switches.join(", ")}"
 
         WorkQueue.merged_in(repo, base, options[:head]).each do |change|
-          WorkQueue.open_reviews(repo, change, kind, gained: gained, lost: lost).each do |queue_name, issue, fresh|
-            puts "#{fresh ? "opened" : "already there"}: ##{issue["number"]} #{queue_name} review of #{change["number"] ? "##{change["number"]}" : change["sha"]}"
+          stated = change["number"] ? WorkQueue.declared_risk(change) : nil
+          kind = WorkQueue.higher(WorkQueue.higher(typed, switches.empty? ? nil : "medium"), stated)
+          ref = change["number"] ? "##{change["number"]}" : change["sha"]
+          if kind.nil? || kind == "low"
+            puts "#{ref}: no review (types unchanged, no new switch, stated risk #{stated || "none"})"
+            next
+          end
+          reasons = []
+          reasons << "what it did to the written types makes it #{typed} risk" if typed
+          reasons << "it adds #{switches.map { "`#{_1}`" }.join(", ")}, which types new shapes when on, so its soundness is reviewed at least" unless switches.empty?
+          reasons << "it states #{stated} risk" if stated && stated != "low"
+          WorkQueue.open_reviews(repo, change, kind, gained: gained, lost: lost, why: reasons.join(", and ")).each do |queue_name, issue, fresh|
+            puts "#{fresh ? "opened" : "already there"}: ##{issue["number"]} #{queue_name} review of #{ref}"
           end
         end
       else
@@ -525,12 +609,19 @@ if $PROGRAM_NAME == __FILE__
     when "claim"
       n = number.()
       held = WorkQueue.claim(repo, n, by: need_name.(), minutes: options[:minutes], footer: options[:footer])
-      puts "##{n} held by #{held.by} until #{WorkQueue.clock(held.until)}"
+      puts "##{n} held by you until #{WorkQueue.clock(held.until)}"
     when "done", "release"
       n = number.()
       done = command == "done"
-      WorkQueue.finish(repo, n, by: need_name.(), event: command, remove: done ? options[:remove] : [], close: done, note: options[:note], footer: options[:footer])
-      puts "##{n} #{command}"
+      if done && !options[:pr] && !(queue[:issues] - WorkQueue::REVIEW_LABELS).empty?
+        abort "done in the #{name} queue needs --pr N: the issue closes when that pull request merges, by its \"Closes ##{n}\""
+      end
+      if done && options[:pr]
+        body = WorkQueue.gh("repos/#{repo}/pulls/#{options[:pr]}")["body"].to_s
+        warn "##{options[:pr]} does not say \"Closes ##{n}\"; add it, or the issue stays open after the merge" unless body.match?(/\b(close[sd]?|fix(e[sd])?|resolve[sd]?) +##{n}\b/i)
+      end
+      WorkQueue.finish(repo, n, by: need_name.(), event: command, remove: done ? options[:remove] : [], close: done, pr: done ? options[:pr] : nil, note: options[:note], footer: options[:footer])
+      puts "##{n} #{command}#{done && options[:pr] ? ", held until ##{options[:pr]} merges" : ""}"
     else
       abort usage
     end

@@ -1,14 +1,21 @@
 # sigfactory
 
+**Verified RBS Generation for Ruby and Rails**
+
+Generate RBS from a running Rails app and use Steep to catch mistakes in queries and method calls. For selected library contracts, Lean 4 proofs connect the rules for choosing types, withdrawing unsupported ones and checking the signatures that sigfactory emits.
+
+[What the proofs cover](docs/verified-rbs-generation.md) explains the assumptions and the checks we run during development. You can use sigfactory without installing Lean. The proofs cover specific generation rules and leave reflection, RBS parsing and other generation paths outside their scope.
+
+[![Verified share of all generated shop methods](https://img.shields.io/endpoint?url=https://meganemura.github.io/sigfactory/badge-verified.json)](https://meganemura.github.io/sigfactory/#verified)
 [![Methods with a type](https://img.shields.io/endpoint?url=https://meganemura.github.io/sigfactory/badge-typed-methods.json)](https://meganemura.github.io/sigfactory/)
 [![False findings](https://img.shields.io/endpoint?url=https://meganemura.github.io/sigfactory/badge-false-lines.json)](https://meganemura.github.io/sigfactory/)
 [![Lean theorems](https://img.shields.io/endpoint?url=https://meganemura.github.io/sigfactory/badge-theorems.json)](https://meganemura.github.io/sigfactory/)
 
-The badges and [the dashboard](https://meganemura.github.io/sigfactory/) come from the scheduled runs on the [target applications](docs/goals.md#target-applications), each at a pinned commit; the badges show CodeTriage, the first of them. [docs/metrics.md](docs/metrics.md) defines each number.
+The verification badge counts directly checked signatures among all generated methods in the shop fixture. The other badges and [the dashboard](https://meganemura.github.io/sigfactory/) come from the scheduled runs on the [target applications](docs/goals.md#target-applications), each at a pinned commit; the badges show CodeTriage, the first of them. [docs/metrics.md](docs/metrics.md) defines each number.
 
 sigfactory reads the models of a booted Rails app and generates RBS signatures (and JSON facts) for their columns and associations. With those signatures, plain Steep refuses a misspelled column, a misspelled association, a value of the wrong type, and the id of another table. `sigfactory check` runs Steep and rewrites each of those refusals in the model's own words.
 
-It also writes a skeleton of every other class and module the app defines—exact in shape and `untyped` in everything else—so the first check of an app with no signatures of its own reports calls that cannot work, not undeclared classes. Lean 4 experiments also use both outputs to verify Rails type contracts.
+It also writes a skeleton of every other class and module the app defines—exact in shape and `untyped` in everything else—so the first check of an app with no signatures of its own reports calls that cannot work, not undeclared classes.
 
 ## Documentation
 

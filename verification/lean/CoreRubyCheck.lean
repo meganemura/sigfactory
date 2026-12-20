@@ -6,11 +6,13 @@ Executable decision procedure for Core Ruby instance-variable typing.
 
 Responsibility: parse a JSON plan emitted by `verification/semantics/translator.rb`
 and `verification/semantics/ivar_checker.rb`, and judge every `(class, ivar)` query
-using `Sigfactory.CoreRuby.inferIvarType` — the exact same function proved sound by
-`Sigfactory.CoreRuby.inferIvarType_sound` in `CoreRuby.lean`.
+using `Sigfactory.CoreRuby.inferIvarType`, and every `(class, method)` query of a
+`"rule": "result"` plan using `Sigfactory.CoreRuby.inferResultType`: the same
+functions `inferIvarType_sound` and `inferResultType_sound` prove sound in
+`CoreRuby.lean`.
 
 Boundary: handles JSON I/O and literal type mapping only; all typing semantics
-come directly from `Sigfactory.CoreRuby.inferIvarType`.
+come directly from those two functions.
 -/
 
 namespace Sigfactory.CoreRubyCheck
@@ -106,6 +108,11 @@ partial def parseExpr (j : Json) : Except String Expr := do
     let name ← getStr j "name"
     let target ← getStr j "target"
     pure (.constAlias name target)
+  | "alias_method" =>
+    let target ← getStr j "target"
+    let newName ← getStr j "new_name"
+    let oldName ← getStr j "old_name"
+    pure (.aliasMethod target newName oldName)
   | "ext" =>
     let hypsArr ← getArr j "hyps"
     let hyps ← hypsArr.toList.mapM fun h => match h with
@@ -237,6 +244,52 @@ private def runIvarPlan (j : Json) : Except String Json := do
     ]
   pure (Json.mkObj [("rule", .str "ivar"), ("results", .arr outResults.toArray)])
 
+private structure ResultQuery where
+  klass  : String
+  canon  : String
+  method : String
+
+private def parseResultQuery (j : Json) : Except String ResultQuery := do
+  pure {
+    klass  := ← getStr j "klass"
+    canon  := ← getStr j "canon"
+    method := ← getStr j "method"
+  }
+
+private def resultProvenance (usedHyps : List String) (usedSites : List String) : Json :=
+  Json.mkObj [
+    ("rule", .str "result"),
+    ("theorem", .str "Sigfactory.CoreRuby.inferResultType_sound"),
+    ("axioms", .arr #[.str "propext", .str "Classical.choice", .str "Quot.sound"]),
+    ("hypotheses", .arr (usedHyps.map Json.str).toArray),
+    ("sites", .arr (usedSites.map Json.str).toArray)
+  ]
+
+private def runResultPlan (j : Json) : Except String Json := do
+  let prog ← parseProgram (← j.getObjVal? "program")
+  let reach ← parseReach (← j.getObjVal? "reach")
+  let sub ← match j.getObjVal? "sub" with
+    | .ok sj => parseReach sj
+    | .error _ => pure (fun c k => c == k)
+  let gamma ← parseHypotheses j
+  let usedHyps := dedupSort prog.usedHyps
+  let usedSites := dedupSort prog.usedSites
+  let queriesArr ← getArr j "queries"
+  let queries ← queriesArr.toList.mapM parseResultQuery
+  let outResults : List Json := queries.map fun q =>
+    let res := Sigfactory.CoreRuby.inferResultType gamma literalExprTy reach sub prog q.canon q.method
+    let (typesJson, rowHyps, rowSites) : Json × List String × List String := match res with
+      | none => (.null, [], [])
+      | some ts => (.arr ((dedupSort (ts.map tyToString)).map Json.str).toArray, usedHyps, usedSites)
+    Json.mkObj [
+      ("rule", .str "result"),
+      ("klass", .str q.klass),
+      ("method", .str q.method),
+      ("types", typesJson),
+      ("provenance", resultProvenance rowHyps rowSites)
+    ]
+  pure (Json.mkObj [("rule", .str "result"), ("results", .arr outResults.toArray)])
+
 /-- Shared rule dispatcher: every typing rule enters `CoreRubyCheck` through
 this single entry point keyed by the plan's `"rule"` field. -/
 private def dispatchRule (j : Json) : Except String Json := do
@@ -245,6 +298,7 @@ private def dispatchRule (j : Json) : Except String Json := do
     | _ => "ivar"
   match rule with
   | "ivar" => runIvarPlan j
+  | "result" => runResultPlan j
   | other => throw s!"unknown rule: {other}"
 
 def runFile (content : String) : Except String Json := do

@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Keep raw method names and failure logs off the public targets branch.
+# A timeout or a failed comparison must never turn into a zero measurement.
+# The per-method report goes beside the aggregate as NAME-methods.json, for
+# the run's artifact only; it names methods, so it never enters the branch.
+# Finding the contracts behind unclaimed definitions runs until 200 seconds
+# after the start, so the whole run stays inside the timeout whatever the
+# comparison took; the report says if it stopped. TARGET names the app.
+set -euo pipefail
+destination=$1
+shift
+methods=${destination%.json}-methods.json
+mkdir -p "$(dirname "$destination")"
+rm -f "$methods"
+if timeout 240s bundle exec ruby verification/metrics/verified_rbs.rb --methods "$methods" --attribute-until 200 ${TARGET:+--app "$TARGET"} "$@" 2>"$destination.log" |
+   ruby verification/metrics/coverage_summary.rb >"$destination.tmp" 2>>"$destination.log"; then
+  mv "$destination.tmp" "$destination"
+else
+  echo "::warning::Verified RBS comparison failed or timed out"
+  echo '{"status":"failed"}' >"$destination"
+  # A timeout kills the run before it writes its failure.
+  if [[ ! -s $methods ]]; then
+    echo '{"format":1,"measured":false,"failure":"the comparison timed out or did not start"}' >"$methods"
+  fi
+fi

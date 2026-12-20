@@ -433,7 +433,7 @@ def self.spec_constants = @spec_constants
       expansions = expansions(asked["typed_methods"], asked["expansions"])
       object = application_object
       facts = {
-        sigfactory: 74,
+        sigfactory: 77,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
@@ -853,7 +853,9 @@ def self.spec_constants = @spec_constants
       "listed" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "singular" => /\A[a-z_]\w*\z/,
       "application" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "accessor" => /\A[a-z_]\w*\z/,
       "names" => /\A(?::[a-z_]\w*|"[a-z_]\w*")(?: \| (?::[a-z_]\w*|"[a-z_]\w*"))*\z/,
-      "statement" => /\A[a-z_]\w*[?!]?\z/, "strategy" => /\A[a-z_]\w*\z/, "definition" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "table" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/
+      "templates" => /\A(?:bot|(?::[a-z_]\w*|"[a-z_]\w*")(?: \| (?::[a-z_]\w*|"[a-z_]\w*"))*)\z/,
+      "partials" => /\A(?:bot|(?::[a-z_]\w*|"[a-z_]\w*")(?: \| (?::[a-z_]\w*|"[a-z_]\w*"))*)\z/,
+      "statement" => /\A[a-z_]\w*[?!]?\z/, "controller" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "parameters" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "strategy" => /\A[a-z_]\w*\z/, "definition" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "table" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/
     }.freeze #: Hash[String, Regexp]
 
     # The keys each value of an expansion fills, which a template of it
@@ -877,13 +879,16 @@ def self.spec_constants = @spec_constants
       "factory_called_back_traited" => %w[model names strategy],
       "migration_statements" => %w[statement],
       "migration_tables" => %w[definition table],
-      "plain_renders" => [] #: Array[String]
+      "route_parameters" => %w[controller names parameters],
+      "plain_renders" => [], #: Array[String]
+      "controller_renders" => %w[controller partials templates],
+      "attachment_names" => %w[names]
     }.freeze #: Hash[String, Array[String]]
 
     # The keys the first overload of a controller's render takes, as the
     # controller renders contract writes them, and the template it names
     # first.
-    RENDER_KEYS = %w[action template partial plain html inline body status layout formats content_type locals location].freeze #: Array[String]
+    RENDER_KEYS = %w[action template partial plain html body status layout formats content_type locals location].freeze #: Array[String]
 
     # The values a template of a shipped contract is filled with, by the
     # name the template gives (its `expands`), each read from the booted
@@ -983,6 +988,8 @@ def self.spec_constants = @spec_constants
       # ActiveSupport::TestCase, which rails/test_help.rb starts with
       # test/fixtures, and a test reads a set by the name with `/` made
       # `_` (FixtureSets.read).
+      # The keys each controller's params reads as text (RouteSegments).
+      "route_parameters" => -> { RouteSegments.read(File.realpath(Rails.root.to_s)) },
       "fixture_sets" => -> { FixtureSets.read(Rails.root.to_s).select { _1.key?("names") } },
       "unsettled_fixture_sets" => -> { FixtureSets.read(Rails.root.to_s).reject { _1.key?("names") } },
       # FactoryBot's definition proxy answers any name it does not define
@@ -1024,6 +1031,32 @@ def self.spec_constants = @spec_constants
         (added & RENDER_KEYS).empty? && PlainTemplates.hold? ? [{}] : [] #: Array[Hash[String, String]]
       rescue NameError
         [] #: Array[Hash[String, String]]
+      end,
+      # Where some template does not end with the buffer, a render still
+      # gives the String body in each controller whose renders reach none
+      # of them, with a template named by a literal that holds no `/`
+      # (PlainTemplates.controllers).
+      "controller_renders" => lambda do
+        next [] unless Object.const_defined?(:ActionController)
+
+        controller = Object.const_get(:ActionController) #: untyped
+        next [] unless controller.const_defined?(:Renderers)
+
+        %i[Base API].each { controller.const_get(_1) if controller.const_defined?(_1) }
+        added = controller.const_get(:Renderers).const_get(:RENDERERS).map(&:to_s) #: Array[String]
+        (added & RENDER_KEYS).empty? ? PlainTemplates.controllers : [] #: Array[Hash[String, String]]
+      rescue NameError
+        [] #: Array[Hash[String, String]]
+      end,
+      # The keys of attachment_reflections that any object of the booted
+      # app may give: the name of each has_one_attached and
+      # has_many_attached of every Active Record class, as Active Storage
+      # merges it into the class attribute (Attachments.names). One value
+      # where every reader of the name is the class attribute's own, none
+      # where not.
+      "attachment_names" => lambda do
+        names = Attachments.names
+        names ? [{ "names" => names.map { %("#{_1}") }.join(" | ") }] : [] #: Array[Hash[String, String]]
       end
     }.freeze #: Hash[String, ^() -> Array[Hash[String, String]]]
 
@@ -1035,6 +1068,65 @@ def self.spec_constants = @spec_constants
       !klass.abstract_class? && klass.table_exists?
     rescue StandardError
       false
+    end
+
+    # The names of the attachments every Active Record class of the booted
+    # app declares, as attachment_reflections holds them: Active Storage's
+    # add_attachment_reflection merges each name, made a String, into the
+    # class attribute of the class that ran has_one_attached or
+    # has_many_attached, and a subclass starts from its parent's hash. So
+    # what attachment_reflections gives on any class or record is a hash
+    # whose keys are among these, where the reader that answers it is the
+    # class attribute's own on every class and module the process holds:
+    # one a class or a module defines, or one a singleton holds, may give
+    # any hash. nil where that is not so, where a key is no plain name,
+    # and where no class declares an attachment.
+    module Attachments
+      NAME = /\A[a-z_]\w*\z/ #: Regexp
+
+      #: () -> Array[String]?
+      def self.names
+        return nil unless Object.const_defined?(:ActiveRecord) && ActiveRecord.const_defined?(:Base)
+
+        base = ActiveRecord::Base #: untyped
+        return nil unless base.respond_to?(:attachment_reflections) && own?(base)
+
+        classes = [base, *base.descendants] #: Array[untyped]
+        names = classes.flat_map { _1.attachment_reflections.keys }.uniq
+        return nil if names.empty? || !names.all? { _1.is_a?(String) && _1.match?(NAME) }
+
+        names.sort
+      rescue NameError, NoMethodError
+        nil
+      end
+
+      # Whether every reader of attachment_reflections in the process is
+      # the one class_attribute wrote on Active Record's base class: the
+      # instance reader there, and the class reader on its singleton. A
+      # module that defines another, as the method cache Active Support
+      # builds the reader in, counts only where some class or object mixes
+      # it in. Ancestors are compared by identity, since a module such as
+      # XPath answers == with a value of its own.
+      # @rbs base: untyped
+      #: (untyped) -> bool
+      def self.own?(base)
+        instance = base.instance_method(:attachment_reflections).owner
+        singleton = base.method(:attachment_reflections).owner
+        return false unless instance.equal?(base) && singleton.equal?(base.singleton_class)
+
+        others = [] #: Array[Module]
+        ObjectSpace.each_object(Module) do |mod|
+          next unless mod.method_defined?(:attachment_reflections) || mod.private_method_defined?(:attachment_reflections)
+
+          owner = mod.instance_method(:attachment_reflections).owner
+          others << owner unless owner.equal?(instance) || owner.equal?(singleton)
+        end
+        others.uniq!
+        return true if others.empty?
+        return false if others.any? { _1.is_a?(Class) }
+
+        ObjectSpace.each_object(Module).none? { |mod| others.any? { |other| !mod.equal?(other) && mod.ancestors.any? { _1.equal?(other) } } }
+      end
     end
 
     # Whether every template a controller's render can reach ends its
@@ -1054,30 +1146,133 @@ def self.spec_constants = @spec_constants
       # spell, so a template that names one is not read as ending with it.
       UNSPELLED = %w[output_buffer= instance_variable_set eval instance_eval instance_exec class_eval module_eval binding send public_send __send__ define_method].freeze #: Array[String]
 
+      # A literal that names a template or a partial in a render, as the
+      # literal types of RBS write it: a name of word characters only.
+      NAME = /\A[a-z_]\w*\z/ #: Regexp
+      # The templates a layout can be: Action View looks a layout up under
+      # `layouts/` unless its name matches this, and then by that name
+      # alone (Layouts#_normalize_layout, Layouts#_write_layout_method).
+      LAYOUTS = /\blayouts/ #: Regexp
+
       #: () -> bool
       def self.hold?
-        return false unless defined?(ActionView::Template) && defined?(ActionView::Resolver::PathParser) && defined?(ActionView::FileSystemResolver)
+        return false unless ready? && !moved?(Rails.root.to_s)
+
+        base = Object.const_get(:ActionController).const_get(:Base) #: untyped
+        files([base, *base.descendants]).values.all? { _1&.values&.all? }
+      rescue StandardError, ScriptError
+        false
+      end
+
+      # Each named controller class whose renders reach only templates
+      # that end with the buffer, where some template under the view
+      # paths does not (where every one does, the gate of hold? types
+      # every render): with the names a render may give a template or a
+      # partial by, as unions of literal types, or `bot` for none.
+      # A render on an object of the class runs on an object of the class
+      # or of a subclass, and looks a template it names without a `/` up
+      # under that class's prefixes (Rendering#_normalize_args,
+      # Rendering#_process_render_template_options,
+      # PartialRenderer#find_template), and its layout under a name that
+      # LAYOUTS matches, so the class is listed where every file under
+      # the prefixes of it and of each subclass, and every file whose path
+      # LAYOUTS matches, ends with the buffer. A name with a `/` looks a
+      # template up anywhere, so the names are literals without one, of
+      # the files under those prefixes.
+      #: () -> Array[Hash[String, String]]
+      def self.controllers
+        return [] unless ready? && !moved?(Rails.root.to_s)
+
+        base = Object.const_get(:ActionController).const_get(:Base) #: untyped
+        classes = base.descendants #: Array[untyped]
+        table = files([base, *classes])
+        return [] if table.values.all? { _1&.values&.all? }
 
         parser = ActionView::Resolver::PathParser.new
-        base = Object.const_get(:ActionController).const_get(:Base) #: untyped
+        local = classes.to_h { [_1, local_hold?(_1, table)] }
+        classes.filter_map do |klass|
+          name = klass.name
+          next unless name.is_a?(String) && name.match?(/\A[A-Z]\w*(?:::[A-Z]\w*)*\z/)
+
+          family = [klass, *klass.descendants] #: Array[untyped]
+          next unless family.all? { local.fetch(_1, false) }
+
+          found = family.flat_map { named(_1, table, parser) }.uniq
+          templates = found.flat_map { |file, partial| partial ? ["_#{file}"] : [file] }.uniq.grep(NAME).sort
+          partials = found.filter_map { |file, partial| file if partial }.uniq.grep(NAME).sort
+          { "controller" => name, "templates" => union(templates), "partials" => union(partials) }
+        end.sort_by { _1.fetch("controller") }
+      rescue StandardError, ScriptError
+        [] #: Array[Hash[String, String]]
+      end
+
+      #: () -> bool
+      def self.ready?
+        !!(defined?(ActionView::Template) && defined?(ActionView::Resolver::PathParser) && defined?(ActionView::FileSystemResolver))
+      end
+
+      # Each file under each view path of the controllers, by its path
+      # inside the view path, with whether it ends with the buffer (a file
+      # with no handler is no template); nil for a view path that is no
+      # folder of files, which holds templates nobody can list.
+      # @rbs controllers: Array[untyped]
+      #: (Array[untyped]) -> Hash[untyped, Hash[String, bool]?]
+      def self.files(controllers)
+        parser = ActionView::Resolver::PathParser.new
         resolver_class = Object.const_get(:ActionView).const_get(:FileSystemResolver) #: untyped
-        controllers = [base, *base.descendants] #: Array[untyped]
-        resolvers = controllers.flat_map { _1.view_paths.to_a }.uniq
-        resolvers.all? do |resolver|
-          next false unless resolver.is_a?(resolver_class)
+        controllers.flat_map { _1.view_paths.to_a }.uniq.to_h do |resolver|
+          next [resolver, nil] unless resolver.is_a?(resolver_class)
 
           root = resolver.path.to_s
-          Dir.glob("**/*", base: root).all? do |inside|
+          read = Dir.glob("**/*", base: root).filter_map do |inside|
             file = File.join(root, inside)
-            next true unless File.file?(file)
+            next unless File.file?(file)
 
             parsed = parser.parse(inside)
             handler_name = parsed.details.handler
-            handler_name.nil? || plain?(file, parsed, handler_name)
+            [inside, handler_name.nil? || plain?(file, parsed, handler_name)]
+          end
+          [resolver, read.to_h]
+        end
+      end
+
+      # Whether every file a render on an object of the class itself can
+      # reach ends with the buffer: under its prefixes, or a layout.
+      # @rbs klass: untyped
+      # @rbs table: Hash[untyped, Hash[String, bool]?]
+      #: (untyped, Hash[untyped, Hash[String, bool]?]) -> bool
+      def self.local_hold?(klass, table)
+        prefixes = klass._prefixes.map { "#{_1}/" } #: Array[String]
+        klass.view_paths.to_a.all? do |resolver|
+          read = table[resolver] or next false
+          read.all? { |inside, plain| plain || !(inside.match?(LAYOUTS) || prefixes.any? { inside.start_with?(_1) }) }
+        end
+      end
+
+      # The name of each file right under one of the class's prefixes,
+      # with whether it is a partial.
+      # @rbs klass: untyped
+      # @rbs table: Hash[untyped, Hash[String, bool]?]
+      # @rbs parser: untyped
+      #: (untyped, Hash[untyped, Hash[String, bool]?], untyped) -> Array[[String, bool]]
+      def self.named(klass, table, parser)
+        prefixes = klass._prefixes #: Array[String]
+        klass.view_paths.to_a.flat_map do |resolver|
+          (table[resolver] || {}).keys.filter_map do |inside|
+            folder, _, rest = inside.rpartition("/")
+            next unless prefixes.include?(folder) && !rest.empty?
+
+            path = parser.parse(inside).path
+            [path.name.to_s, path.partial? ? true : false]
           end
         end
-      rescue StandardError, ScriptError
-        false
+      end
+
+      # The literal types of the names, as a union, or `bot` for none.
+      # @rbs names: Array[String]
+      #: (Array[String]) -> String
+      def self.union(names)
+        names.empty? ? "bot" : names.flat_map { [":#{_1}", "\"#{_1}\""] }.join(" | ")
       end
 
       # @rbs file: String
@@ -1103,17 +1298,160 @@ def self.spec_constants = @spec_constants
         !body.nil? && ends_with_buffer?(body)
       end
 
+      # Action View's lookup details that the lookup context also answers
+      # through ViewPaths (its delegate line). They pick among the files of
+      # a name by format and locale, and every file under a prefix is read
+      # whatever its format or locale, so they move nothing the gates read;
+      # `locale` is also I18n's, which most apps call.
+      DETAILS = %w[template_exists? any_templates? formats formats= locale locale=].freeze #: Array[String]
+      # The lookup context itself, which holds the view paths every lookup
+      # reads and the prefixes a partial reads (PartialRenderer#find_template),
+      # the variable ViewPaths#lookup_context keeps it in, and the methods
+      # and variables of LookupContext that move them, since a send of a
+      # computed name with no argument may hand the lookup context on, as
+      # `send(k).prepend_view_paths(path)` does. Its other methods (find,
+      # exists?, any?, the details) move nothing, and are names apps call.
+      LOOKUP = %w[lookup_context @_lookup_context prefixes prefixes= append_view_paths prepend_view_paths @view_paths @prefixes].freeze #: Array[String]
+      # Calls that run a method, or code, by a name or a text the call
+      # computes: such a call may run any method of ViewPaths.
+      SENDS = %w[send public_send __send__ try try! method public_method instance_method define_method alias_method
+                 instance_variable_set eval instance_eval class_eval module_eval].freeze #: Array[String]
+      # Of SENDS, the ones that run a text as code: any argument is one.
+      # Of SENDS, the ones that call the name they compute with the rest of
+      # their arguments. Every method of ViewPaths that moves the lookup
+      # takes an argument (view_paths=, prepend_view_path, append_view_path,
+      # _view_paths=), so such a send moves it only with an argument after
+      # the name, as ClosedWorld reads a send that may be a mixer: `send(k)`
+      # on a record reads a value. One with none may give the lookup
+      # context, and LOOKUP names each way to move it.
+      CALLERS = %w[send public_send __send__ try try!].freeze #: Array[String]
+      EVALS = %w[eval instance_eval class_eval module_eval].freeze #: Array[String]
+      # Folders of the app's root that hold no code of the app's own.
+      UNREAD = %w[vendor node_modules tmp log storage .git].freeze #: Array[String]
+
+      # The names that may move where a render looks a template up after
+      # the boot read the view paths and the prefixes: every method of
+      # ActionView::ViewPaths and of its ClassMethods but the DETAILS, as
+      # the booted app defines them (view_paths=, prepend_view_path,
+      # append_view_path, _prefixes, ...), a writer also by its name
+      # without `=`, as an assignment spells it, and the LOOKUP. An
+      # allowlist: the gates hold only where the app's own code names none
+      # of them, so a method a later Action View adds counts at once.
+      #: () -> Array[String]
+      def self.lookup_names
+        view_paths = Object.const_get(:ActionView).const_get(:ViewPaths) #: untyped
+        owners = [view_paths, view_paths.const_get(:ClassMethods)] #: Array[untyped]
+        own = owners.flat_map { _1.instance_methods(false) + _1.private_instance_methods(false) }.map(&:to_s) - DETAILS
+        (own + own.map { _1.delete_suffix("=") } + LOOKUP).uniq.sort
+      end
+
+      # Whether a Ruby or Rake file of the app's own may move where a
+      # render looks a template up after boot: it names one of the
+      # lookup_names anywhere, as a call, a symbol, a string, or a
+      # variable, or it may send a name it computes (computed_first?). A call a class body runs while it loads
+      # counts too: an allowlist reads no order of runs. What a gem calls
+      # is assumed. A file that does not parse counts.
+      # @rbs root: String
+      #: (String) -> bool
+      def self.moved?(root)
+        names = lookup_names
+        pattern = Regexp.union(names + SENDS)
+        Dir.glob("**/*.{rb,rake}", base: root).any? do |inside|
+          next false if UNREAD.include?(inside.split("/").first)
+
+          text = File.read(File.join(root, inside), encoding: "UTF-8")
+          next false unless text.valid_encoding? && text.match?(pattern)
+
+          tree = Ripper.sexp(text)
+          tree.nil? || lookup_moved?(tree, names)
+        end
+      rescue SystemCallError, NameError
+        true
+      end
+
+      # Whether a Ripper tree names one of the names, or sends a computed
+      # one.
+      # @rbs node: untyped
+      # @rbs names: Array[String]
+      #: (untyped, Array[String]) -> bool
+      def self.lookup_moved?(node, names)
+        return false unless node.is_a?(Array)
+
+        case node.first
+        when :@ident, :@ivar, :@tstring_content
+          return names.include?(node[1])
+        when :method_add_arg
+          return true if sent?(node[1]) && computed_first?(node[2], node[1].first == :fcall ? node[1][1] : node[1][3])
+        when :command
+          return true if send_name?(node[1]) && computed_first?(node[2], node[1])
+        when :command_call
+          return true if send_name?(node[3]) && computed_first?(node[4], node[3])
+        end
+        node.any? { lookup_moved?(_1, names) }
+      end
+
+      # Whether the head of a call with parentheses names one of SENDS.
+      # @rbs head: untyped
+      #: (untyped) -> bool
+      def self.sent?(head)
+        return false unless head.is_a?(Array)
+
+        case head.first
+        when :fcall then send_name?(head[1])
+        when :call then send_name?(head[3])
+        else false
+        end
+      end
+
+      # @rbs name: untyped
+      #: (untyped) -> bool
+      def self.send_name?(name)
+        name.is_a?(Array) && name.first == :@ident && SENDS.include?(name[1])
+      end
+
+      # Whether a call of one of SENDS may run a name it computes: its first
+      # argument is no plain Symbol or String literal, whose name
+      # lookup_moved? reads as a token, and, for one of CALLERS, an
+      # argument follows it. A call with none sends nothing
+      # (`request.method`, `class_eval do`); one of EVALS with any runs code
+      # the tree does not hold.
+      # @rbs args: untyped
+      # @rbs name: untyped
+      #: (untyped, untyped) -> bool
+      def self.computed_first?(args, name)
+        args = args[1] if args.is_a?(Array) && args.first == :arg_paren
+        args = args[1] if args.is_a?(Array) && args.first == :args_add_block
+        return false unless args.is_a?(Array)
+        # A splat or a forwarded list: Ripper heads it with its own name.
+        return true if args.first.is_a?(Symbol)
+
+        first = args.first
+        return false unless first.is_a?(Array)
+        return true if EVALS.include?(name[1])
+        return false if CALLERS.include?(name[1]) && args.length < 2
+
+        case first.first
+        when :symbol_literal then false
+        when :string_literal
+          content = first[1]
+          !(content.is_a?(Array) && content.drop(1).all? { _1.is_a?(Array) && _1.first == :@tstring_content })
+        else true
+        end
+      end
+
       # Whether a Ripper tree holds none of what may end the method with
       # another value. A def and a lambda are methods and blocks of their
-      # own, where a `return` ends only them.
+      # own, where a `return` ends only them (inner); a write of the
+      # buffer in one still writes the template's buffer when it runs.
       # @rbs node: untyped
-      #: (untyped) -> bool
-      def self.ends_with_buffer?(node)
+      # @rbs inner: bool
+      #: (untyped, ?bool) -> bool
+      def self.ends_with_buffer?(node, inner = false)
         return true unless node.is_a?(Array)
 
         case node.first
-        when :def, :defs, :lambda then return true
-        when :return, :return0 then return false
+        when :def, :defs, :lambda then return node.all? { ends_with_buffer?(_1, true) }
+        when :return, :return0 then return inner
         when :var_field
           target = node[1]
           return false if target.is_a?(Array) && ((target.first == :@ivar && target[1] == "@output_buffer") || (target.first == :@ident && target[1] == "output_buffer"))
@@ -1123,7 +1461,7 @@ def self.spec_constants = @spec_constants
         when :@ident
           return false if UNSPELLED.include?(node[1])
         end
-        node.all? { ends_with_buffer?(_1) }
+        node.all? { ends_with_buffer?(_1, inner) }
       end
     end
 
@@ -1203,6 +1541,158 @@ def self.spec_constants = @spec_constants
         typed = name #: untyped
         found = typed.safe_constantize #: untyped
         found.is_a?(Class) && found < base && found.name == name ? name : nil
+      end
+    end
+
+    # The keys a controller's params reads as text: a key that every route
+    # reaching each read of it gives as a required segment of its path,
+    # which the router puts into the path parameters as a String, merged
+    # over the body and the query (the route parameters contract). Each
+    # value names the controller whose params holds the keys, the keys in
+    # the forms a read passes them, and the class Signatures declares for
+    # that params. RouteReach decides which reads hold, from the app's
+    # files under app/ and the routes the booted app draws.
+    module RouteSegments
+      # Where Signatures declares the params of each controller.
+      PARAMETERS = "Sigfactory::RouteParameters" #: String
+      KEY = /\A[a-z_][a-z0-9_]*\z/ #: Regexp
+
+      # @rbs root: String
+      #: (String) -> Array[Hash[String, String]]
+      def self.read(root)
+        return [] unless defined?(Rails) && defined?(ActionController::Base)
+
+        require_relative "route_reach"
+        app = Rails.application #: untyped
+        # Rails 8 draws the routes of an app that loads lazily, as the
+        # test environment does, at the first request.
+        app.reload_routes_unless_loaded if app.respond_to?(:reload_routes_unless_loaded)
+        found = routes(app.routes, [], root)
+        dispatched = found.fetch("routes").map { _1.fetch("class") }.uniq.sort.to_h { [_1, dispatch(_1, root)] }
+        owners = dispatched.values.flat_map { _1.fetch("ancestors") }.uniq
+        observed = found.merge("classes" => dispatched, "hooks" => hooks(owners, root))
+        texts = Dir.glob("app/**/*.rb", base: root).sort.to_h { [_1, File.read(File.join(root, _1), encoding: "UTF-8")] }
+        views = Dir.glob("app/{views,helpers}/**/*.*", base: root).sort.select { File.file?(File.join(root, _1)) }
+          .to_h { [_1, File.read(File.join(root, _1), encoding: "UTF-8").scrub] }
+        summary = RouteReach.summary(texts)
+        # Code under lib/ may run an action outside the router too.
+        libraries = Dir.glob("lib/**/*.rb", base: root).sort.to_h { [_1, File.read(File.join(root, _1), encoding: "UTF-8")] }
+        direct = RouteReach.runs_actions?(texts) || RouteReach.runs_actions?(libraries)
+        reads = RouteReach.held(summary, observed, RouteReach.controller_calls(views), direct:)
+        reads = reads.transform_values { |list| list.map { (_1.fetch("key") || "").match?(KEY) || _1["reason"] ? _1 : _1.merge("reason" => "the key is no plain name") } }
+        parents = owners.to_h { [_1, parent(_1, root)] } #: Hash[String, String?]
+        classes = summary.fetch("classes")
+        # A class that defines params itself keeps its own.
+        writable = parents.keys.reject { classes.dig(_1, "methods")&.key?("params") || classes.dig(_1, "methods")&.key?("params=") }
+        RouteReach.typed(reads, parents, writable).sort.map do |owner, keys|
+          { "controller" => owner, "names" => keys.sort.flat_map { [":#{_1}", "\"#{_1}\""] }.join(" | "),
+            "parameters" => "#{PARAMETERS}::#{owner.gsub("::", "_")}" }
+        end
+      rescue StandardError, ScriptError
+        []
+      end
+
+      # Each route that dispatches to a controller, in this route set and
+      # in the route set of each engine it mounts; whether a route takes
+      # its controller or action from the path; and how many run a block,
+      # a method, or a controller's action that the routes do not name.
+      # Any other Rack application runs no controller of the app.
+      # @rbs set: untyped
+      # @rbs seen: Array[untyped]
+      # @rbs root: String
+      #: (untyped, Array[untyped], String) -> Hash[String, untyped]
+      def self.routes(set, seen, root)
+        rows = [] #: Array[Hash[String, untyped]]
+        dynamic = false
+        blocks = 0
+        set.routes.each do |route|
+          app = route.app
+          inner = app.respond_to?(:app) ? app.app : app #: untyped
+          if route.dispatcher?
+            defaults = route.defaults
+            names = route.path.names
+            dynamic ||= names.include?("controller") || names.include?("action")
+            controller = defaults[:controller]
+            action = defaults[:action]
+            unless controller && action
+              dynamic = true
+              next
+            end
+            klass = begin
+              Object.const_get("#{controller.camelize}Controller")
+            rescue NameError
+              nil
+            end #: untyped
+            # A controller that does not load runs no request either.
+            next unless klass.is_a?(Class)
+
+            rows << { "class" => klass.name, "action" => action.to_s, "required" => route.required_parts.map(&:to_s).sort }
+          elsif (inner.is_a?(Class) && inner < Rails::Engine) || inner.is_a?(Rails::Engine)
+            engine = inner.is_a?(Class) ? inner.public_send(:instance) : inner
+            next if seen.include?(engine)
+
+            nested = routes(engine.routes, [*seen, engine], root)
+            rows.concat(nested.fetch("routes"))
+            dynamic ||= nested.fetch("dynamic")
+            blocks += nested.fetch("blocks")
+          elsif inner.is_a?(ActionDispatch::Routing::Redirect)
+            next
+          elsif inner.is_a?(Proc) || inner.is_a?(Method) || (inner.is_a?(Class) && inner < Object.const_get("ActionController::Metal"))
+            blocks += 1
+          end
+        end
+        { "routes" => rows.uniq, "dynamic" => dynamic, "blocks" => blocks }
+      end
+
+      # @rbs mod: untyped
+      # @rbs root: String
+      #: (untyped, String) -> bool
+      def self.own?(mod, root)
+        name = Module.instance_method(:name).bind_call(mod)
+        return false unless name
+
+        path = Object.const_source_location(name)&.first
+        !!path&.start_with?(File.join(root, "app", ""))
+      rescue NameError
+        false
+      end
+
+      # The classes and modules of the app among a dispatched class's
+      # ancestors, and the key params wrapping writes for it.
+      # @rbs name: String
+      # @rbs root: String
+      #: (String, String) -> Hash[String, untyped]
+      def self.dispatch(name, root)
+        klass = Object.const_get(name) #: untyped
+        ancestors = klass.ancestors.select { _1.is_a?(Class) && own?(_1, root) }.map(&:name)
+        modules = klass.ancestors.select { !_1.is_a?(Class) && own?(_1, root) }.map(&:name).sort
+        options = klass.respond_to?(:_wrapper_options) ? klass._wrapper_options : nil #: untyped
+        wrapper = options && options.format.any? ? options.name&.to_s : nil
+        { "ancestors" => ancestors, "modules" => modules, "wrapper" => wrapper }
+      end
+
+      # The methods each class of the app defines that a library ancestor
+      # of it defines too: a library may call one by its name.
+      # @rbs names: Array[String]
+      # @rbs root: String
+      #: (Array[String], String) -> Hash[String, Array[String]]
+      def self.hooks(names, root)
+        names.sort.to_h do |name|
+          klass = Object.const_get(name) #: untyped
+          defined = klass.instance_methods(false) + klass.private_instance_methods(false)
+          library = klass.ancestors.drop(1).reject { own?(_1, root) }
+          [name, defined.select { |method| library.any? { _1.method_defined?(method, false) || _1.private_method_defined?(method, false) } }.map(&:to_s).sort]
+        end
+      end
+
+      # The superclass of an app class, where it is the app's too.
+      # @rbs name: String
+      # @rbs root: String
+      #: (String, String) -> String?
+      def self.parent(name, root)
+        klass = Object.const_get(name) #: untyped
+        superclass = klass.superclass
+        superclass && own?(superclass, root) ? superclass.name : nil
       end
     end
 
@@ -2028,6 +2518,15 @@ def self.spec_constants = @spec_constants
       nil
     end
 
+    # The name a sentence gives a module, or what it is when it has none.
+    # @rbs value: untyped
+    #: (untyped) -> String
+    def self.module_text(value)
+      return value.class.to_s unless value.is_a?(Module)
+
+      Namespaces::MODULE_NAME.bind_call(value) || "a module with no name"
+    end
+
     # A class the app defines in its own files: under app/models, or
     # elsewhere under the root, such as a model in lib/ that extends a
     # library's namespace. vendor/ holds gems, whose models are the gems'.
@@ -2133,9 +2632,47 @@ def self.spec_constants = @spec_constants
         class_method_owners: class_method_owners(klass, (relation_methods + proxy_methods).map { _1.fetch(:name) }),
         generated_methods: model_generated(klass, dirs),
         accessors: accessors(klass, untyped),
-        unsaved: { callbacks: callbacks(klass, root), defined: defined(klass, root) },
-        untyped: untyped
+        unsaved: { callbacks: callbacks(klass, root), defined: defined(klass, root), copiers: copiers(klass) },
+        untyped: untyped,
+        supers: supers(klass, root)
       }
+    end
+
+    # The instance methods the model's own class body defines in the app
+    # whose super, as the booted class looks it up, is the method Rails
+    # generates for a column or an association: its owner is the model's
+    # own generated module, so no module the class includes and no prepend
+    # comes between. Each with the kind of that module.
+    # @rbs klass: untyped
+    # @rbs root: String
+    #: (untyped, String) -> Hash[String, String]
+    def self.supers(klass, root)
+      kinds = {} #: Hash[untyped, String]
+      kinds.compare_by_identity
+      { GeneratedAttributeMethods: "attribute", GeneratedAssociationMethods: "association" }.each do |name, kind|
+        kinds[klass.const_get(name, false)] = kind if klass.const_defined?(name, false)
+      end
+      attribute_names = klass.attribute_names.to_set
+      (klass.public_instance_methods(false) + klass.protected_instance_methods(false)).sort.filter_map do |name|
+        method = klass.instance_method(name)
+        file, = method.source_location
+        next unless method.owner.equal?(klass) && file && File.expand_path(file).start_with?("#{root}/")
+
+        above = method.super_method
+        kind = kinds[above.owner] if above
+        # Rails defines an attribute's reader and writer in that module on
+        # first use, and a def of the class does not stop it, so where no
+        # ancestor answers the name yet, super will reach Rails' own. Defining
+        # them here would change what the rest of the facts read.
+        kind ||= "attribute" if above.nil? && attribute_names.include?(name.to_s.delete_suffix("="))
+        next unless kind
+
+        [name.to_s, kind]
+      end.to_h
+    rescue StandardError, ScriptError
+      # A model whose generated modules fail to build, as one with no table
+      # does, gives no super of Rails' own.
+      {}
     end
 
     # The chains whose callbacks can run while the row does not exist
@@ -2868,6 +3405,27 @@ def self.spec_constants = @spec_constants
         # A callback whose code cannot be found is taken to be the app's.
         location.nil? || !place(location, root).nil?
       end
+    end
+
+    # The owners of each method a record's dup runs, by name, in the order
+    # super reaches them: Ruby's own dup, which calls initialize_dup on the
+    # copy, and the initialize_dup chain, where Active Record's takes the id
+    # and the new-record state away. A module of the app or of a gem that
+    # defines either shows here. An owner with no name is "".
+    # @rbs klass: untyped
+    #: (untyped) -> Hash[String, Array[String]]
+    def self.copiers(klass)
+      %w[dup initialize_dup].filter_map do |name|
+        owners = [] #: Array[String]
+        method = klass.instance_method(name)
+        while method && owners.size < 64
+          owners << method.owner.name.to_s
+          method = method.super_method
+        end
+        [name, owners]
+      rescue StandardError
+        nil
+      end.to_h
     end
 
     # Where each instance method of the class is defined, for a method
@@ -4378,6 +4936,7 @@ def self.spec_constants = @spec_constants
           generated_methods: outside ? [] : generated(mod),
           mailer_actions: outside ? [] : mailer_actions(mod),
           mailer_prefixes: outside ? [] : mailer_prefixes(mod),
+          delivered_later: outside ? nil : delivered_later(mod),
           prepends: direct(prepended(mod))
         }
       end
@@ -4482,6 +5041,41 @@ def self.spec_constants = @spec_constants
 
           Reflect.method_fact(name, true, "public", mod.instance_method(name))
         end
+      end
+
+      # deliver_later hands an action's arguments to the mailer's delivery
+      # job through Active Job's serializers, and the job calls the class
+      # method again with what they give back. That is the same class for a
+      # plain value, and the record the default Global ID locator finds for
+      # a record, only where the job is Action Mailer's own, the app
+      # registers no locator, and every serializer is Active Job's own,
+      # since a serializer of the app may claim a subclass of String.
+      # "exact" then, else why not; nil for a class that is not a mailer.
+      # @rbs mod: untyped
+      #: (untyped) -> String?
+      def delivered_later(mod)
+        return nil unless defined?(ActionMailer::Base) && mod < ActionMailer::Base
+        return "Action Mailer's delivery job is not loaded" unless defined?(ActionMailer::MailDeliveryJob)
+
+        job = mod.delivery_job #: untyped
+        return "its delivery_job is #{Reflect.module_text(job)}" unless job.equal?(ActionMailer::MailDeliveryJob)
+
+        owner = job.instance_method(:perform).owner
+        return "#{Reflect.module_text(owner)} defines the delivery job's perform" unless owner.equal?(ActionMailer::MailDeliveryJob)
+        return "Global ID is not loaded" unless defined?(GlobalID::Locator)
+
+        locators = GlobalID::Locator.instance_variable_get(:@locators)
+        return "the app registers a Global ID locator" unless locators.is_a?(Hash) && locators.empty?
+
+        spec = Gem.loaded_specs["activejob"] or return "Active Job is not a gem of the bundle"
+        root = Reflect.real(spec.full_gem_path) or return "Active Job's folder is not there"
+        own = "#{root}/"
+        foreign = ActiveJob::Serializers.serializers.find do |serializer|
+          name = MODULE_NAME.bind_call(serializer.is_a?(Module) ? serializer : serializer.class)
+          file = name && Object.const_source_location(name)&.first
+          !(file && Reflect.real(file)&.start_with?(own))
+        end
+        foreign ? "the app registers the Active Job serializer #{Reflect.module_text(foreign.is_a?(Module) ? foreign : foreign.class)}" : "exact"
       end
 
       # Only Rails knows the lookup order, including inherited views.

@@ -486,4 +486,50 @@ class SemanticsTranslatorTest < Minitest::Test
     assert_includes with["provenance"]["hypotheses"], "H_checker_site"
     assert_nil run.call(%w[H_lib_ivar_frame])["types"]
   end
+  def test_gate_binary_types_results_through_the_proved_rule
+    gate = File.expand_path("../../bin/core-ruby-ivar-gate", __dir__)
+    run = lambda do |src, hyps, site_types = {}|
+      Tempfile.create(["gate", ".json"]) do |f|
+        f.write(JSON.generate({ "rule" => "result", "files" => { "app/models/box.rb" => src },
+                                "hypotheses" => hyps, "site_types" => site_types }))
+        f.close
+        out, status = Open3.capture2(gate, f.path)
+        assert status.success?
+        JSON.parse(out)["results"].to_h { [_1["method"], _1] }
+      end
+    end
+    src = "class Box\n  def size\n    @size = 3\n  end\n  def count\n    @size\n  end\n  def label\n    \"box\"\n  end\n  def tag\n    label\n  end\nend\n"
+    rows = run.call(src, %w[H_lib_ivar_frame])
+    assert_equal ["str"], rows["label"]["types"]
+    assert_equal ["str"], rows["tag"]["types"]
+    assert_includes rows["count"]["types"], "nil"
+    assert_equal "Sigfactory.CoreRuby.inferResultType_sound", rows["label"]["provenance"]["theorem"]
+    # An alias on Box could replace the body a call reads, so the rule refuses.
+    aliased = run.call(src.sub("end\n", "end\n  alias_method :label, :size\n"), %w[H_lib_ivar_frame])
+    assert_nil aliased["label"]["types"]
+    # An alias on a class the rule does not read through leaves Box typed.
+    elsewhere = run.call(src + "class Crate\n  def size\n    1\n  end\n  alias_method :length, :size\nend\n", %w[H_lib_ivar_frame])
+    assert_equal ["str"], elsewhere["label"]["types"]
+    assert_nil elsewhere["length"]
+    # A body whose value the translation does not keep gets no result, nor does a caller of it.
+    flows = run.call("class Gate\n  def early\n    return 1 if @open\n    true\n  end\n  def either\n    @open && \"yes\"\n  end\n  def plain\n    true\n  end\n  def via\n    early\n  end\nend\n", %w[H_lib_ivar_frame])
+    assert_nil flows["early"]["types"]
+    assert_nil flows["either"]["types"]
+    assert_nil flows["via"]["types"]
+    assert_equal ["bool"], flows["plain"]["types"]
+    # A name a class body hands to a call, or a module from outside mixed in below the def, may define the method ahead of it.
+    shadow = run.call("class Base\n  def kind\n    \"base\"\n  end\n  def size\n    1\n  end\n  def mark\n    true\n  end\nend\nclass Child < Base\n  delegate :kind, to: :owner\n  include Sizes\nend\nclass Base\n  include Marks\nend\n", %w[H_lib_ivar_frame])
+    assert_nil shadow["kind"]["types"]
+    assert_nil shadow["size"]["types"]
+    # A module from outside may define any name, so every method of Base loses its result.
+    assert_nil shadow["mark"]["types"]
+    # Included into Base itself, it sits behind Base#mark and changes nothing.
+    own = run.call("class Base\n  include Marks\n  def mark\n    true\n  end\nend\n", %w[H_lib_ivar_frame])
+    assert_equal ["bool"], own["mark"]["types"]
+    # A checker-given write site types the read only under H_checker_site.
+    given = "class Box\n  def fill\n    @item = Item.new\n  end\n  def item\n    @item\n  end\nend\n"
+    sites = { "app/models/box.rb:3:@item" => "::Item" }
+    assert_includes run.call(given, %w[H_lib_ivar_frame H_checker_site], sites)["item"]["types"], "::Item"
+    assert_nil run.call(given, %w[H_lib_ivar_frame], sites)["item"]["types"]
+  end
 end

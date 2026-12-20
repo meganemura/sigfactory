@@ -2,6 +2,7 @@
 
 require "minitest/autorun"
 require "json"
+require "tmpdir"
 require_relative "slots"
 
 # The slots of a results file: each kind counted, a refusal counted as its
@@ -24,6 +25,27 @@ class SlotsTest < Minitest::Test
     ],
   }.freeze
 
+  def test_a_writer_the_signatures_type_alone_counts_as_typed
+    Dir.mktmpdir do |dir|
+      File.write(File.join(dir, "a.rbs"), <<~RBS)
+        class ::A < ::Object
+          def typed: () -> ::Integer
+          def name=: [Value] (Value) ?{ (?) -> untyped } -> Value
+          def made=: [Value] (Value) ?{ (?) -> untyped } -> Value
+          def self.x=: [Value] (Value) -> Value
+        end
+        module ::B
+          %a{pure} def size=: [Value] (Value) -> Value
+        end
+      RBS
+      writers = Slots.signature_writers(dir)
+      assert_equal [["::A", "name="], ["::A", "made="], ["::B", "size="]], writers.map { [_1["owner"], _1["name"]] }
+      results = { "methods" => [{ "owner" => "::A", "name" => "made=", "singleton" => false, "reason" => "r" }] }
+      report = Slots.report(Slots.with_writers(results, writers))
+      assert_equal [3, 2], [report["total"], report["typed"]]
+    end
+  end
+
   def test_counts_and_causes
     report = Slots.report(RESULTS)
     assert_equal 7, report["total"]
@@ -43,11 +65,15 @@ class SlotsTest < Minitest::Test
         { "owner" => "::A", "name" => "m", "singleton" => false, "reason" => "the checker read no def of it, so sigfactory leaves its result untyped" },
         { "owner" => "::B", "name" => "m", "singleton" => false, "reason" => "a local it reads is written again in a block (…), so sigfactory leaves its result untyped" },
         { "owner" => "::C", "name" => "both", "singleton" => false, "reason" => "the value its body ends with (`x.m`) is untyped because the result of `m` on line 2 is untyped (the def at app/c.rb:1), so sigfactory leaves its result untyped" },
+        { "owner" => "::D", "name" => "m", "singleton" => false, "reason" => "a local it reads holds a value the checker typed while a part of it is untyped (the def at app/d.rb:1), so the type the local carries leaves that part out, so sigfactory leaves its result untyped" },
       ],
     }
     causes = Slots.report(results)["causes"].to_h { [_1["cause"], [_1["untyped"], _1["freed_alone"]]] }
     assert_equal [2, 1], causes.fetch("def the checker does not read (define_method, unread file)")
     assert_equal [2, 1], causes.fetch("local written again in a block, loop, or rescue")
+    # A local that holds a partly untyped value is its own cause, and
+    # holds both too, through the call of m.
+    assert_equal [2, 1], causes.fetch("local holding a partly untyped value")
   end
   # With gamma_split.rb's split, a typed method result is unconditional or
   # conditional by its key, and every other typed slot is unsplit.

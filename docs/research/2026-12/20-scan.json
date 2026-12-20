@@ -1,0 +1,110 @@
+[
+  {
+    "site": {
+      "key": "Repo#github_url",
+      "file": "app/models/repo.rb",
+      "digest": "693a4a351e7ccd51daf97ca45519c61f3d5b4126bb011c76c01a46e8b3c4128f",
+      "definition": 183,
+      "line": 184,
+      "join": 184,
+      "arg": "full_name",
+      "prefix": "https://github.com"
+    },
+    "lookup": {
+      "defined": true,
+      "generated": true,
+      "matched": true,
+      "responds": true,
+      "handlers": [
+        "ActiveRecord::AttributeMethods",
+        "ActiveModel::AttributeMethods",
+        "BasicObject"
+      ],
+      "file": true
+    }
+  },
+  {
+    "site": {
+      "key": "Repo#repo_path",
+      "file": "app/models/repo.rb",
+      "digest": "693a4a351e7ccd51daf97ca45519c61f3d5b4126bb011c76c01a46e8b3c4128f",
+      "definition": 216,
+      "line": 217,
+      "join": 217,
+      "arg": "path",
+      "prefix": "repos"
+    },
+    "evidence": {
+      "site": {
+        "key": "Repo#repo_path",
+        "file": "app/models/repo.rb",
+        "digest": "693a4a351e7ccd51daf97ca45519c61f3d5b4126bb011c76c01a46e8b3c4128f",
+        "definition": 216,
+        "line": 217,
+        "join": 217,
+        "arg": "path",
+        "prefix": "repos"
+      },
+      "ruby": "3.4.10",
+      "rails": "8.1.4.1",
+      "digest": "693a4a351e7ccd51daf97ca45519c61f3d5b4126bb011c76c01a46e8b3c4128f",
+      "observed": {
+        "lookup": {
+          "defined": false,
+          "generated": false,
+          "matched": false,
+          "responds": false,
+          "handlers": [
+            "ActiveRecord::AttributeMethods",
+            "ActiveModel::AttributeMethods",
+            "BasicObject"
+          ],
+          "file": true
+        },
+        "events": [
+          [
+            "call",
+            "ActiveRecord::AttributeMethods"
+          ],
+          [
+            "call",
+            "ActiveModel::AttributeMethods"
+          ],
+          [
+            "c_call",
+            "BasicObject"
+          ]
+        ],
+        "outcome": {
+          "exception": "NameError",
+          "name": "path",
+          "receiver": true,
+          "line": 217
+        }
+      },
+      "control": {
+        "lookup": {
+          "defined": true,
+          "generated": false,
+          "matched": false,
+          "responds": true,
+          "handlers": [
+            "ActiveRecord::AttributeMethods",
+            "ActiveModel::AttributeMethods",
+            "BasicObject"
+          ],
+          "file": true
+        },
+        "events": [
+          [
+            "c_call",
+            "join"
+          ]
+        ],
+        "outcome": {
+          "returned": "repos/sample"
+        }
+      }
+    }
+  }
+]

@@ -174,7 +174,10 @@ module Sigfactory
     # The decisions for the methods, from the results of one round.
     # in_blocks holds the places ("path:line") of the defs written in a
     # block, and unfollowed those of the defs that read a local the checker
-    # does not follow (Reassigned).
+    # does not follow (Reassigned). loose holds, of those, the defs whose
+    # only such local is one the checker typed while a part of its value is
+    # untyped (Reassigned.loose), which a reason names apart: that local is
+    # written once, and it is the untyped part that a fix must reach.
     #
     # A family of overrides gets one result type or none: the checker
     # does not hold an override to the method it overrides, so a caller
@@ -216,6 +219,12 @@ module Sigfactory
     # stays untyped.
     # @rbs in_blocks: Array[String]
     # @rbs unfollowed: Array[String]
+    # @rbs loose: Array[String]
+    # memos holds, where the caller gives it (a research switch,
+    # `SIGFACTORY_IVAR_MEMO=1`), the defs ("path:line") whose body ends with
+    # `@x ||= value`, each with the variable and the type the checker gave
+    # that write's value.
+    # @rbs memos: Hash[String, [String, String]]
     # @rbs readers: Hash[[String, String], String]
     # @rbs variables: Array[Variable]
     # @rbs forwards: Hash[[String, String], [String, String]]
@@ -232,16 +241,21 @@ module Sigfactory
     # it copies, where the text settles that (Outline.aliases). It has no
     # def for the checker to read, and returns what that def returns.
     # @rbs aliases: Hash[[String, String, bool], String]
-    #: (Array[Method], Array[Result], ?in_blocks: Array[String], ?unfollowed: Array[String], ?readers: Hash[[String, String], String], ?variables: Array[Variable], ?forwards: Hash[[String, String], [String, String]], ?unforwarded: Hash[[String, String], String], ?class_forwards: Hash[[String, String], [String, String]], ?class_unforwarded: Hash[[String, String], String], ?delegations: Array[Delegation], ?undelegated: String?, ?nil_answers: Set[String], ?written: Hash[[String, String], String], ?aliases: Hash[[String, String, bool], String]) -> Array[Decision]
-    def self.decide(methods, results, in_blocks: [], unfollowed: [], readers: {}, variables: [], forwards: {}, unforwarded: {}, class_forwards: {}, class_unforwarded: {}, delegations: [], undelegated: nil, nil_answers: Set.new, written: {}, aliases: {})
+    # mattr_writers holds the writers Active Support's class-attribute
+    # macros define, where the texts settle that (MattrWriters). Each
+    # returns the argument it stores.
+    # @rbs mattr_writers: Set[[String, String, bool]]
+    #: (Array[Method], Array[Result], ?in_blocks: Array[String], ?unfollowed: Array[String], ?loose: Array[String], ?memos: Hash[String, [String, String]], ?readers: Hash[[String, String], String], ?variables: Array[Variable], ?forwards: Hash[[String, String], [String, String]], ?unforwarded: Hash[[String, String], String], ?class_forwards: Hash[[String, String], [String, String]], ?class_unforwarded: Hash[[String, String], String], ?delegations: Array[Delegation], ?undelegated: String?, ?nil_answers: Set[String], ?written: Hash[[String, String], String], ?aliases: Hash[[String, String, bool], String], ?mattr_writers: Set[[String, String, bool]]) -> Array[Decision]
+    def self.decide(methods, results, in_blocks: [], unfollowed: [], loose: [], memos: {}, readers: {}, variables: [], forwards: {}, unforwarded: {}, class_forwards: {}, class_unforwarded: {}, delegations: [], undelegated: nil, nil_answers: Set.new, written: {}, aliases: {}, mattr_writers: Set.new)
       read = results.group_by { [_1.owner, _1.name, _1.singleton] }
       held = variables.to_h { [[_1.owner, _1.name], _1] } #: Hash[[String, String], Variable]
       blocks = in_blocks.to_set
       reassigned = unfollowed.to_set
+      partial = loose.to_set
       decided = methods.filter_map do |method|
         next if method.declared || method.overloaded || (method.name == "initialize" && !method.singleton)
 
-        type, reason = verdict(method, read.fetch([method.owner, method.name, method.singleton], []), blocks, readers:, variables: held, unfollowed: reassigned)
+        type, reason = verdict(method, read.fetch([method.owner, method.name, method.singleton], []), blocks, readers:, variables: held, unfollowed: reassigned, loose: partial, memos:, mattr_writers:)
         [method, Decision.new(owner: method.owner, name: method.name, singleton: method.singleton, type: type, reason: reason, pure: false)]
       end #: Array[[Method, Decision]]
       types = decided.to_h { |pair| [[pair[0].owner, pair[0].name, pair[0].singleton], pair[1].type] } #: Hash[[String, String, bool], String?]
@@ -431,8 +445,11 @@ module Sigfactory
     # @rbs readers: Hash[[String, String], String]
     # @rbs variables: Hash[[String, String], Variable]
     # @rbs unfollowed: Set[String]
-    #: (Method, Array[Result], Set[String], ?readers: Hash[[String, String], String], ?variables: Hash[[String, String], Variable], ?unfollowed: Set[String]) -> [String?, String?]
-    def self.verdict(method, defs, blocks, readers: {}, variables: {}, unfollowed: Set.new)
+    # @rbs loose: Set[String]
+    # @rbs memos: Hash[String, [String, String]]
+    # @rbs mattr_writers: Set[[String, String, bool]]
+    #: (Method, Array[Result], Set[String], ?readers: Hash[[String, String], String], ?variables: Hash[[String, String], Variable], ?unfollowed: Set[String], ?loose: Set[String], ?memos: Hash[String, [String, String]], ?mattr_writers: Set[[String, String, bool]]) -> [String?, String?]
+    def self.verdict(method, defs, blocks, readers: {}, variables: {}, unfollowed: Set.new, loose: Set.new, memos: {}, mattr_writers: Set.new)
       left = "so sigfactory leaves its result untyped"
       if method.library
         overridden = "#{method.library}#{method.singleton ? "." : "#"}#{method.name}"
@@ -444,13 +461,16 @@ module Sigfactory
         # app's class gets what the body gives. Both hold when every arm
         # of the body's type is one the declaration's result holds, for
         # each overload a caller may pick.
-        type, reason = verdict(method.with(library: nil, bounds: nil), defs, blocks, readers:, variables:, unfollowed:)
+        type, reason = verdict(method.with(library: nil, bounds: nil), defs, blocks, readers:, variables:, unfollowed:, loose:, memos:, mattr_writers:)
         return [type, reason] unless type
         return [type, nil] if bounds.all? { fits?(type, _1) }
 
         return [nil, "its result would be `#{type}`, which the result of #{overridden} does not hold for every overload, #{left}"]
       end
       return reader(method, readers.fetch([method.owner, method.name]), variables) if defs.empty? && !method.singleton && readers.key?([method.owner, method.name])
+      # The generated writer returns the argument it stores. The checker
+      # reads no def of it, so the type stands on the macro the texts wrote.
+      return ["Value", nil] if defs.empty? && mattr_writers.include?([method.owner, method.name, method.singleton])
       return [nil, "the checker read no def of it, as with define_method or a file the check does not read, #{left}"] if defs.empty?
       return [nil, "the app's files define it #{defs.size} times, #{left}"] if defs.size > 1
 
@@ -460,8 +480,11 @@ module Sigfactory
       # The checker keeps a local at the type of its first write past a
       # write in a block, a loop, a rescue, or an ensure, without a word, so
       # the type it gives the body may be wrong.
+      if loose.include?(place)
+        return [nil, "a local it reads holds a value the checker typed while a part of it is untyped (the def at #{place}), so the type the local carries leaves that part out, #{left}"]
+      end
       if unfollowed.include?(place)
-        return [nil, "a local it reads is written again in a block, a lambda, a loop, a rescue, or an ensure (the def at #{place}), a write the checker does not follow, #{left}"]
+        return [nil, "a local it reads is written again in a block, a lambda, a loop, a rescue, or an ensure, or spread from a value that is no array literal (the def at #{place}), a write the checker does not follow, #{left}"]
       end
 
       # The write alone says nothing about a truthy old value. For a
@@ -473,6 +496,18 @@ module Sigfactory
           previous = variables[[method.owner, memo[1].to_s]]&.type
           return ["::Integer", nil] if ["::Integer", "::Integer | nil", "nil | ::Integer", "::Integer?"].include?(previous.to_s)
         end
+      end
+
+      # Research (SIGFACTORY_IVAR_MEMO=1): `@x ||= value` gives the old value
+      # where it is truthy, else the value it writes. The checker types the
+      # write alone, so the body takes the type decided for the variable,
+      # which holds every value its writes store wherever they are, without
+      # nil and false, joined with the write's own type. A variable with no
+      # decided type, as one another class or a reflective write may change,
+      # leaves the body untyped.
+      if !method.singleton && found.body == "untyped" && found.returns.empty? && (memo = memos[place])
+        kept = memo_type(variables[[method.owner, memo[0]]]&.type, memo[1])
+        return typed(kept, "its result", " (the def at #{place}), #{left}") if kept
       end
 
       ending = found.body_text ? "the value its body ends with (`#{found.body_text}`)" : "the value its body ends with"
@@ -490,6 +525,44 @@ module Sigfactory
       return [nil, "its result would be `#{type}`: #{KEYS_LOST} (the def at #{place}), #{left}"] if found.built && keys_lost?(type)
 
       typed(type, "its result", " (the def at #{place}), #{left}")
+    end
+
+    # The type of `@x ||= value` from the variable's decided type and the
+    # type of the value: the variable's arms that are truthy, with the
+    # value's. nil where either is not a type sigfactory writes.
+    # @rbs variable: String?
+    # @rbs value: String
+    #: (String?, String) -> String?
+    def self.memo_type(variable, value)
+      return nil if variable.nil? || unwritten(variable) || unwritten(value)
+
+      joined = arms(union(truthy(variable) + spelled(value)))
+      joined -= %w[true false] if joined.include?("bool")
+      union(joined)
+    end
+
+    # The arms of a type that a value tested as true can be: nil and false
+    # go, bool keeps true, and an optional (`T?`) keeps T's truthy arms.
+    # @rbs type: String
+    #: (String) -> Array[String]
+    def self.truthy(type)
+      spelled(type).flat_map do |arm|
+        next ["true"] if arm == "bool"
+
+        %w[nil false].include?(arm) ? [] : [arm]
+      end
+    end
+
+    # The arms of a type with each optional (`T?`) spelled out as T's arms
+    # and nil, and a predicate's type as bool, so arms can be compared.
+    # @rbs type: String
+    #: (String) -> Array[String]
+    def self.spelled(type)
+      arms(type).flat_map do |arm|
+        arm = arm.gsub(LOGIC, "bool")
+        optional = arm.end_with?("?") && !arm.start_with?("^") && !arm.match?(/\A:[^:]/)
+        optional ? spelled(arm.delete_suffix("?")) + ["nil"] : [arm]
+      end
     end
 
     # The variables of the classes, from the writes of one round. declared
@@ -543,8 +616,14 @@ module Sigfactory
     # in: a def of such a module, or of a module it mixes in, writes on the
     # class's objects, so a class's variable takes those writes too.
     # @rbs mixins: Receivers::Hierarchy?
-    #: (Array[Assignment], ?declared: Array[[String, String]], ?modules: Array[String], ?settled: Array[[String, String]], ?related: Hash[String, Array[String]], ?attributes: Array[[String, String]], ?reads: Array[[String, Integer, String, String]], ?before: Array[Variable], ?unchecked: Hash[String, String], ?ancestors: Hash[String, Array[String]]?, ?hosted: Receivers::Hierarchy?, ?mixins: Receivers::Hierarchy?) -> Array[Variable]
-    def self.variables(assignments, declared: [], modules: [], settled: [], related: {}, attributes: [], reads: [], before: [], unchecked: {}, ancestors: nil, hosted: nil, mixins: nil)
+    # counted, where the caller gives it (a research switch,
+    # `SIGFACTORY_WRITER_READS=1`), holds each variable whose every store
+    # through an attribute writer is a call the checker saw. The writer
+    # then stores no value those calls do not, and the variable is not
+    # left untyped for the writer.
+    # @rbs counted: Array[[String, String]]
+    #: (Array[Assignment], ?declared: Array[[String, String]], ?modules: Array[String], ?settled: Array[[String, String]], ?related: Hash[String, Array[String]], ?attributes: Array[[String, String]], ?reads: Array[[String, Integer, String, String]], ?before: Array[Variable], ?unchecked: Hash[String, String], ?ancestors: Hash[String, Array[String]]?, ?hosted: Receivers::Hierarchy?, ?mixins: Receivers::Hierarchy?, ?counted: Array[[String, String]]) -> Array[Variable]
+    def self.variables(assignments, declared: [], modules: [], settled: [], related: {}, attributes: [], reads: [], before: [], unchecked: {}, ancestors: nil, hosted: nil, mixins: nil, counted: [])
       known = declared.to_set
       within = modules.to_set
       external = attributes.to_set
@@ -609,10 +688,11 @@ module Sigfactory
           writer = mixed.map { "::#{_1}" }.find { external.include?([_1, name]) }
         end
         writer ||= [owner, *related.fetch(owner, [])].find { external.include?([_1, name]) }
+        writer = nil if writer && counted_writer?(owner, name, related, attributes, counted)
         # A file the checker gave no answer for may write it with any value.
         unread = unchecked.fetch(name, nil)
         type, reason = if two_paths
-                         [nil, "a module writes it, and a class may mix the module in along more than one path, where RBS refuses a variable the module declares, so sigfactory leaves it untyped"]
+                         [nil, "a module writes it, and a class may mix the module in along more than one path, or a class outside the app's code mixes it in, where RBS may refuse a variable the module declares, so sigfactory leaves it untyped"]
                        elsif unread
                          [nil, "#{unread} names it, and the checker gave no answer for that file, so sigfactory leaves it untyped"]
                        elsif writer
@@ -627,13 +707,70 @@ module Sigfactory
       end.sort_by { [_1.owner, _1.name] }
     end
 
+    # Whether RBS can hold a variable the module declares. RBS raises
+    # InstanceVariableDuplicationError where a class or a module reaches the
+    # module along two paths, since its ancestors keep both copies where
+    # Ruby keeps one; any number of classes that each reach it once is
+    # fine. Paths count superclasses, includes, prepends, and extends alike,
+    # so a class that both includes and extends the module is refused,
+    # though RBS keeps those two apart. Every class the module lands on must
+    # be one the hierarchy holds: a library class that mixes it in, or a
+    # module that code outside the app may mix in, leaves the paths unknown.
+    # Rails mixes a view's helpers in through modules of its own, so a
+    # module that lands on a view keeps the narrower rule (lone_path?).
+    # @rbs hierarchy: Receivers::Hierarchy
+    # @rbs name: String
+    #: (Receivers::Hierarchy, String) -> bool
+    def self.one_path?(hierarchy, name)
+      landed = Set[name]
+      queue = [name]
+      while (at = queue.pop)
+        return false if hierarchy.open.include?(at)
+
+        hierarchy.hosts.fetch(at, []).each do |host|
+          return lone_path?(hierarchy, name) if hierarchy.views.include?(host)
+
+          if hierarchy.modules.include?(host)
+            queue << host if landed.add?(host)
+          elsif !hierarchy.parents.key?(host)
+            return false
+          end
+        end
+      end
+      counts = {} #: Hash[String, Integer]
+      [*hierarchy.parents.keys, *hierarchy.modules].all? { paths(hierarchy, _1, name, counts, Set.new) <= 1 }
+    end
+
+    # How many paths lead from a class or module to the module named, as
+    # far as the hierarchy holds them. A module that extends itself
+    # (`extend self`) adds no path to another module. Ruby refuses any other
+    # cycle, so one the hierarchy holds counts as two and is refused.
+    # @rbs hierarchy: Receivers::Hierarchy
+    # @rbs from: String
+    # @rbs to: String
+    # @rbs counts: Hash[String, Integer]
+    # @rbs walking: Set[String]
+    #: (Receivers::Hierarchy, String, String, Hash[String, Integer], Set[String]) -> Integer
+    def self.paths(hierarchy, from, to, counts, walking)
+      return 1 if from == to
+      return counts.fetch(from) if counts.key?(from)
+      return 0 unless hierarchy.parents.key?(from) || hierarchy.modules.include?(from)
+      return 2 unless walking.add?(from)
+
+      parent = hierarchy.parents.fetch(from, nil)
+      up = parent ? paths(hierarchy, parent, to, counts, walking) : 0
+      total = up + (hierarchy.mixins.fetch(from, []) - [from]).sum { paths(hierarchy, _1, to, counts, walking) }
+      walking.delete(from)
+      counts[from] = total
+    end
+
     # Whether one class mixes the module in, along one path: one host, a
     # class or a module that is so itself.
     # @rbs hierarchy: Receivers::Hierarchy
     # @rbs name: String
     # @rbs seen: Set[String]
     #: (Receivers::Hierarchy, String, ?Set[String]) -> bool
-    def self.one_path?(hierarchy, name, seen = Set.new)
+    def self.lone_path?(hierarchy, name, seen = Set.new)
       return false unless seen.add?(name)
 
       hosts = hierarchy.hosts.fetch(name, [])
@@ -642,7 +779,7 @@ module Sigfactory
       host = hosts.fetch(0)
       return true if hierarchy.parents.key?(host) || hierarchy.views.include?(host)
 
-      hierarchy.modules.include?(host) && one_path?(hierarchy, host, seen)
+      hierarchy.modules.include?(host) && lone_path?(hierarchy, host, seen)
     end
 
     # The modules the classes mix in, and the modules those mix in.
@@ -674,8 +811,9 @@ module Sigfactory
     # @rbs ancestors: Hash[String, Array[String]]?
     # @rbs reads: Array[[String, Integer, String, String]]
     # @rbs before: Array[Variable]
-    #: (Array[Variable], Array[Assignment], Array[Assigned::Concern], Receivers::Hierarchy, Array[[String, String]], ?attributes: Array[[String, String]], ?unchecked: Hash[String, String], ?ancestors: Hash[String, Array[String]]?, ?reads: Array[[String, Integer, String, String]], ?before: Array[Variable]) -> Array[Variable]
-    def self.with_concerns(decisions, assignments, concerns, hierarchy, declared, attributes: [], unchecked: {}, ancestors: nil, reads: [], before: [])
+    # @rbs counted: Array[[String, String]]
+    #: (Array[Variable], Array[Assignment], Array[Assigned::Concern], Receivers::Hierarchy, Array[[String, String]], ?attributes: Array[[String, String]], ?unchecked: Hash[String, String], ?ancestors: Hash[String, Array[String]]?, ?reads: Array[[String, Integer, String, String]], ?before: Array[Variable], ?counted: Array[[String, String]]) -> Array[Variable]
+    def self.with_concerns(decisions, assignments, concerns, hierarchy, declared, attributes: [], unchecked: {}, ancestors: nil, reads: [], before: [], counted: [])
       return decisions if concerns.empty?
 
       rows = decisions.to_h { |row| [[row.owner, row.name], row] } #: Hash[[String, String], Variable]
@@ -710,7 +848,7 @@ module Sigfactory
         unread = unchecked.fetch(name, nil)
         reason = if unread
                    "#{unread} names it, and the checker gave no answer for that file, so sigfactory leaves it untyped"
-                 elsif writer
+                 elsif writer && !counted.include?([owner, name])
                    "an attribute writer on #{writer.first} can store other values in #{name}, so sigfactory leaves it untyped"
                  end
         reason ||= callbacks.find { _1.reason }&.reason
@@ -783,6 +921,22 @@ module Sigfactory
         [from, seen]
       end
       reached.to_h { |from, seen| [from, seen.select { reached.fetch(_1, Set.new).include?(from) }.to_set] }
+    end
+
+    # Whether every class of the family that has the attribute writer is
+    # one whose writer calls were counted. A related class whose writer
+    # was not counted can store a value the counted calls do not.
+    # @rbs owner: String
+    # @rbs name: String
+    # @rbs related: Hash[String, Array[String]]
+    # @rbs attributes: Array[[String, String]]
+    # @rbs counted: Array[[String, String]]
+    #: (String, String, Hash[String, Array[String]], Array[[String, String]], Array[[String, String]]) -> bool
+    def self.counted_writer?(owner, name, related, attributes, counted)
+      return false unless counted.include?([owner, name])
+
+      held = attributes.to_set
+      [owner, *related.fetch(owner, [])].none? { |klass| held.include?([klass, name]) && !counted.include?([klass, name]) }
     end
 
     # @rbs writes: Array[Assignment]

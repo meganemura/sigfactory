@@ -4,12 +4,17 @@
 # and head give when they return. Action Pack's redirect_to ends by
 # assigning the status it read
 # from the options, and an assignment gives the value assigned: an
-# Integer, since rack_status_code turns a symbol into its code and any
-# other value into an Integer with to_i. The flash's redirect_to and the
-# instrumented one give what the method they call gave, and
-# redirect_back_or_to gives what its redirect_to gave. head ends with
-# true. Both raise where they cannot answer, so a call that returns gives
-# these. README.md beside this file says what it stands on.
+# Integer where the status is an Integer, a Symbol, or not given, since
+# rack_status_code turns a symbol into its code, an Integer into itself,
+# and no status into 302. Any other status answers its own to_i, which an
+# object of the app may make give another value, and a Hash of options
+# may hold such a status: so the Integer overload takes a location that
+# is no Hash and a status of those classes alone, and every other call
+# reaches the second overload, which gives untyped. The flash's
+# redirect_to and the instrumented one give what the method they call
+# gave, and redirect_back_or_to gives what its redirect_to gave. head
+# ends with true. Both raise where they cannot answer, so a call that
+# returns gives these. README.md beside this file says what it stands on.
 #
 # Boundary: this file writes no signature of its own: the gem ships the
 # types. It loads no gem; controller_results_conformance.rb loads Action
@@ -19,7 +24,7 @@ require_relative "../../../contract"
 
 module Contracts
   class ControllerResults < Contract
-    about "A controller's redirect_to and redirect_back_or_to give the Integer status they set, and head gives true."
+    about "A controller's redirect_to and redirect_back_or_to give the Integer status they set when the location is a String, a Proc, or an Array and the status an Integer, a Symbol, or none; any other call is untyped. head gives true."
     after "controller_responses"
 
     stands_on "actionpack",
@@ -46,21 +51,31 @@ module Contracts
     stands_on "rack", "lib/rack/utils.rb" => ["Rack::Utils#status_code: SYMBOL_TO_STATUS_CODE.fetch(status) do", "Rack::Utils#status_code: status.to_i"]
     at_run_time "Rack::Utils::SYMBOL_TO_STATUS_CODE", free: "a symbol it does not hold raises, so a returning call gives an Integer either way"
     observed_by "controller_results_conformance"
-    assumes "no module of the app or a gem defines redirect_to, head, or _extract_redirect_to_status ahead of Action Pack's in a controller; the gem withholds the type where the booted app shows one"
+    assumes "no gem mixes a module into a controller after the app booted that defines redirect_to, head, or _extract_redirect_to_status; what the booted app holds ahead, the gem reads, and what the app's own code may mix in or define later, it asks the checked code on each run (closed: true)"
 
+    # The first overload takes what settles the status: a location that is
+    # no Hash, so it holds no status of its own, and a status that is an
+    # Integer or a Symbol, or none. The flash keys Action Pack defines and
+    # allow_other_host are read before the status and do not change it. A
+    # flash key the app adds, a hash of options, a splat, and a status of
+    # another class reach only the second overload, which gives untyped,
+    # and sigfactory keeps the value of a call with an untyped argument
+    # only where both overloads agree.
+    LOCATION = "::String | ::Proc | ::Array[untyped]"
+    KEYWORDS = "?status: ::Integer | ::Symbol, ?allow_other_host: untyped, ?notice: untyped, ?alert: untyped, ?flash: untyped"
     REDIRECT = ["ActionController::Redirecting#redirect_to", "ActionController::Redirecting#_extract_redirect_to_status"].freeze
-    gives "ActionController::Instrumentation#redirect_to", "(*untyped) -> ::Integer",
+    gives "ActionController::Instrumentation#redirect_to", "(#{LOCATION} options, #{KEYWORDS}) -> ::Integer | (*untyped, **untyped) -> untyped",
       by: ["ActionController::Instrumentation#redirect_to", "ActionController::Flash#redirect_to", *REDIRECT],
       # The status is what _extract_redirect_to_status gives, a private
       # method a controller can override, as one that returns the String
       # "302" does: the signatures do not show a private override.
-      calls: ["ActionController::Redirecting#_extract_redirect_to_status"]
+      calls: ["ActionController::Redirecting#_extract_redirect_to_status"], closed: true
     # redirect_back_or_to ends with a redirect_to on self in both branches,
     # which reaches the instrumented one first.
-    gives "ActionController::Redirecting#redirect_back_or_to", "(untyped fallback_location, ?allow_other_host: untyped, **untyped) -> ::Integer",
+    gives "ActionController::Redirecting#redirect_back_or_to", "(#{LOCATION} fallback_location, #{KEYWORDS}) -> ::Integer | (*untyped, **untyped) -> untyped",
       by: ["ActionController::Redirecting#redirect_back_or_to", "ActionController::Instrumentation#redirect_to", "ActionController::Flash#redirect_to", *REDIRECT],
-      calls: ["ActionController::Instrumentation#redirect_to", "ActionController::Redirecting#_extract_redirect_to_status"]
-    gives "ActionController::Head#head", "(untyped status, ?untyped options) -> true", by: ["ActionController::Head#head"]
+      calls: ["ActionController::Instrumentation#redirect_to", "ActionController::Redirecting#_extract_redirect_to_status"], closed: true
+    gives "ActionController::Head#head", "(untyped status, ?untyped options) -> true", by: ["ActionController::Head#head"], closed: true
 
     # What the conformance must see: the result of each call on a
     # controller of its own, and the status the response got.
@@ -97,11 +112,14 @@ module Contracts
 
     def self.examples(probe, _report)
       rbs = "class Desk\n  include ActionController::Instrumentation\n  include ActionController::Head\nend\n" \
-            "module ActionController\n  module Instrumentation\n    def redirect_to: (*untyped) -> ::Integer\n  end\n" \
+            "module ActionController\n  module Instrumentation\n    def redirect_to: (#{LOCATION} options, #{KEYWORDS}) -> ::Integer | (*untyped, **untyped) -> untyped\n  end\n" \
             "  module Head\n    def head: (untyped status, ?untyped options) -> true\n  end\nend\n"
       probe.with(ruby: "", rbs:)
       probe.accepts "desk.redirect_to(\"/parcels\")", desk: "::Desk", as: "::Integer"
       probe.accepts "desk.redirect_to(\"/parcels\", status: :see_other)", desk: "::Desk", as: "::Integer"
+      probe.accepts "desk.redirect_to(\"/parcels\", status: 303, notice: \"Saved\")", desk: "::Desk", as: "::Integer"
+      probe.accepts "desk.redirect_to({ action: :index, status: 303 })", desk: "::Desk", as: "untyped"
+      probe.accepts "desk.redirect_to(\"/parcels\", status: \"303\")", desk: "::Desk", as: "untyped"
       probe.accepts "desk.head(:ok)", desk: "::Desk", as: "true"
       probe.refuses "desk.redirect_to(\"/parcels\").upcase", desk: "::Desk", because: "Ruby::NoMethod"
     end

@@ -185,6 +185,7 @@ class DashboardTest < Minitest::Test
     assert_includes found, %(parcels.json">50%</a>), "the official value leads"
     assert_includes found, "preliminary <a"
     assert_includes found, "(1 awaiting review)"
+    assert_includes found, %(<polygon class="s2" fill="currentColor")
     assert_includes found, %(class="line early s2")
     assert_includes found, %(class="dot early s2")
     assert_includes page, "Its commit holds 1 merged change awaiting review, so its numbers are preliminary"

@@ -216,6 +216,7 @@ class RedefinedTest < Minitest::Test
     "send of a literal local" => "class Box\n  def x = 1\n  def pick(key, exact)\n    finder = exact ? :[] : :assoc\n    @row.public_send(finder, key)\n  end\nend\n",
     "require of a literal path" => "class Box\n  def x = 1\nend\nrequire \"json\"\n",
     "result with no template" => "class Box\n  def x = 1\nend\nreport.result\n",
+    "load of a gem executable" => "class Box\n  def x = 1\nend\nload Gem.bin_path(\"rake\", \"rake\")\n",
     "load of data" => "class Box\n  def x = 1\nend\nMarshal.load(data)\n",
     "run of an example beside a template escape" => "class Box\n  def x = 1\nend\nERB::Util.html_escape(text)\naround { |example| example.run }\n"
   }.freeze
@@ -271,7 +272,16 @@ class RedefinedTest < Minitest::Test
     "prepend of a new module whose def defines" => "class Box\n  def x = 1\nend\nfns = Module.new do\n  def y\n    def x = 2\n  end\nend\non_load { prepend fns }\n",
     "eval of an instruction sequence" => "class Box\n  def x = 1\nend\nRubyVM::InstructionSequence.compile(code).eval\n",
     "result of a template" => "class Box\n  def x = 1\nend\nERB.new(code).result\n",
+    "to_proc of a definer" => "class Box\n  def x = 1\nend\n:define_method.to_proc.call(Box, :x) { 2 }\n",
+    "block argument of a template runner" => "class Box\n  def x = 1\nend\n[ERB.new(code)].each(&:result)\n",
+    "method object of a definer bound elsewhere" => "class Box\n  def x = 1\nend\nOther.method(:define_method).unbind.bind_call(Box, :x) { 2 }\n",
+    "refinement of the class" => "class Box\n  def x = 1\nend\nmodule Tweak\n  refine(Box) { def x = 2 }\nend\n",
+    "load of a gem executable where Gem gets another bin_path" => "class Box\n  def x = 1\nend\ndef Gem.bin_path(*) = path\nload Gem.bin_path(\"rake\", \"rake\")\n",
+    "load of a gem executable where the constant Gem is set" => "class Box\n  def x = 1\nend\nObject.const_set(:Gem, Finder)\nload Gem.bin_path(\"rake\", \"rake\")\n",
     "load of a computed path" => "class Box\n  def x = 1\nend\nload File.join(dir, name)\n",
+    "load of a gem executable a local names" => "class Box\n  def x = 1\nend\nload Gem.bin_path(name, \"rake\")\n",
+    "load of a gem executable path changed" => "class Box\n  def x = 1\nend\nload Gem.bin_path(\"rake\", \"rake\").sub(\"rake\", other)\n",
+    "load of bin_path of another receiver" => "class Box\n  def x = 1\nend\nload Finder.bin_path(\"rake\", \"rake\")\n",
     "send of load of a computed path" => "class Box\n  def x = 1\nend\nKernel.send(:load, path)\n",
     "def_method of a template" => "class Box\n  def x = 1\nend\nERB.new(code).def_method(Box, :x)\n",
     "send of eval of an instruction sequence" => "class Box\n  def x = 1\nend\nRubyVM::InstructionSequence.compile(code).send(:eval)\n",
@@ -283,6 +293,11 @@ class RedefinedTest < Minitest::Test
     "result of a template held in an instance variable" => "class Box\n  def x = 1\nend\n@t = ERB.new(code)\ndef go = @t.result\n",
     "result of a template a local hands on" => "class Box\n  def x = 1\nend\nt = ERB.new(code)\nkeep(t)\ndef go(other) = other.result\n",
     "result of a template copied" => "class Box\n  def x = 1\nend\nt = ERB.new(code).dup\nt.result\n",
+    "result of a template a lambda's write gives" => "class Box\n  def x = 1\nend\n-> { t = ERB.new(code) }.call.result\n",
+    "result of a template a chained write hands on" => "class Box\n  def x = 1\nend\nother = (t = ERB.new(code))\nother.result\n",
+    "result of a template a def's last write returns" => "class Box\n  def x = 1\nend\ndef make(code)\n  t = ERB.new(code)\nend\nmake(code).result\n",
+    "load of a gem executable where a nested Gem answers" => "class Box\n  def x = 1\n  module Gem\n    def self.bin_path(*) = path\n  end\n  load Gem.bin_path(\"rake\", \"rake\")\nend\n",
+    "load of a gem executable where a nested Gem is opened" => "class Box\n  def x = 1\n  class Gem < Finder\n  end\n  load Gem.bin_path(\"rake\", \"rake\")\nend\n",
     "result where a template class is a value" => "class Box\n  def x = 1\nend\nk = Erubi::Engine\nrender_with(k).run\n",
     "result where a string names a template class" => "class Box\n  def x = 1\nend\nObject.const_get(\"ERB\").new(code)\nview.result\n"
   }.freeze
@@ -290,6 +305,48 @@ class RedefinedTest < Minitest::Test
   def test_a_receiver_the_text_does_not_name_may_hold_any_class
     ANY_OWNER.each do |label, text|
       assert_includes places(text).keys, [PATH, 2], label
+    end
+  end
+
+  # A Bundler binstub loads `bin/bundle` beside it, through a local, and
+  # its gem's executable: both are settled where nothing in the binstub
+  # may set the local another way and `bin/bundle` is one of the texts.
+  BINSTUB = <<~RUBY
+    #!/usr/bin/env ruby
+    ENV["BUNDLE_GEMFILE"] ||= File.expand_path("../Gemfile", __dir__)
+    bundle_binstub = File.expand_path("bundle", __dir__)
+    if File.file?(bundle_binstub)
+      if File.read(bundle_binstub, 300) =~ /This file was generated by Bundler/
+        load(bundle_binstub)
+      else
+        abort("Your `bin/bundle` was not generated by Bundler.")
+      end
+    end
+    require "rubygems"
+    require "bundler/setup"
+    load Gem.bin_path("rake", "rake")
+  RUBY
+
+  def test_a_binstub_loads_only_its_bundle_and_its_gem
+    box = "class Box\n  def x = 1\nend\n"
+    bundle = "#!/usr/bin/env ruby\nrequire \"rubygems\"\n"
+    texts = { PATH => box, "bin/rake" => BINSTUB, "bin/bundle" => bundle }
+    assert_empty Sigfactory::Redefined.places(texts)
+    refused = {
+      "no bundle among the texts" => [BINSTUB, false],
+      "the local written twice" => [BINSTUB.sub("if File.file?", "bundle_binstub = other\nif File.file?"), true],
+      "a path of another directory" => [BINSTUB.sub("__dir__)\nif", "dir)\nif"), true],
+      "a call outside the binstub's own" => [BINSTUB.sub("require \"rubygems\"", "tweak(bundle_binstub)"), true],
+      "a block" => [BINSTUB.sub("require \"rubygems\"", "[1].each { }"), true],
+      "binding" => [BINSTUB.sub("require \"rubygems\"", "binding.local_variable_set(:bundle_binstub, path)"), true],
+      "a def" => [BINSTUB.sub("require \"rubygems\"", "def file? = 1"), true],
+      "an alias of a runner as a call of the binstub's" => [BINSTUB, true, "class File\n  class << self\n    alias read eval\n  end\nend\n"]
+    }
+    refused.each do |label, (text, bundled, extra)|
+      texts = { PATH => box, "bin/rake" => text }
+      texts["bin/bundle"] = bundle if bundled
+      texts["lib/patch.rb"] = extra if extra
+      assert_includes Sigfactory::Redefined.places(texts).keys, [PATH, 2], label
     end
   end
 
@@ -418,5 +475,235 @@ class RedefinedTest < Minitest::Test
   def test_only_a_receiver_that_holds_a_template_runs_one
     labels = Sigfactory::Redefined.definitions({ PATH => "ERB.new(code).result\naround { |example| example.run }\n" }).map(&:label)
     assert_equal ["result of a template"], labels.grep(/template/)
+  end
+
+  # A class_eval of a string a class method interpolates with its
+  # parameter defines what each literal argument of its calls makes of
+  # the string, and nothing else, unless SIGFACTORY_STRING_MACROS=0.
+  MACRO = "class Base\n  def self.has_note(name)\n    class_eval <<-CODE, __FILE__, __LINE__ + 1\n      def \#{name} = notes[:\#{name}]\n      def \#{name}? = !\#{name}.nil?\n    CODE\n  end\nend\n"
+
+  def macro_places(text, switch = nil)
+    ENV["SIGFACTORY_STRING_MACROS"] = switch
+    Sigfactory::Redefined.places({ PATH => text })
+  ensure
+    ENV.delete("SIGFACTORY_STRING_MACROS")
+  end
+
+  # Set to 0, the switch withholds every def of the class again, as a
+  # computed class_eval does.
+  def test_string_macros_turned_off_hold_every_def
+    text = "class Box < Base\n  def x = 1\n  def body? = false\n  has_note :body\nend\n#{MACRO}"
+    assert_includes macro_places(text, "0").keys, [PATH, 2]
+    refute_includes macro_places(text).keys, [PATH, 2]
+  end
+
+  def test_a_string_macro_defines_the_names_its_literal_arguments_make
+    text = "class Box < Base\n  def x = 1\n  def body? = false\n  has_note :body\nend\n#{MACRO}"
+    refute_includes macro_places(text).keys, [PATH, 2]
+    assert_includes macro_places(text).keys, [PATH, 3]
+  end
+
+  def test_a_string_macro_the_texts_may_reach_otherwise_defines_any_name
+    box = "class Box < Base\n  def x = 1\n  has_note :body\nend\n"
+    {
+      "a call in a string an eval runs" => "#{box}eval(\"Box.has_note(:x)\")\n#{MACRO}",
+      "a call in a string class_eval runs" => "#{box}Box.class_eval(\"has_note(:x)\")\n#{MACRO}",
+      "a computed argument" => "#{box}class Crate < Base\n  has_note field\nend\n#{MACRO}",
+      "a send of its name" => "#{box}Crate.send(:has_note, :title)\n#{MACRO}",
+      "a send of a computed name with one argument" => "#{box}Crate.public_send(op, value)\n#{MACRO}",
+      "a method object of a computed name" => "#{box}Crate.method(op)\n#{MACRO}",
+      "a splat" => "#{box}class Crate < Base\n  has_note(*fields)\nend\n#{MACRO}",
+      "another def of the name" => "#{box}class Other\n  def self.has_note(name) = nil\nend\n#{MACRO}",
+      "another interpolation" => "#{box}class Base\n  def self.has_note(name)\n    class_eval \"def \#{name}\#{suffix} = 1\"\n  end\nend\n",
+      "a condition around it" => "#{box}class Base\n  def self.has_note(name)\n    class_eval \"def \#{name} = 1\" if ready\n  end\nend\n",
+      "a parameter written again" => "#{box}class Base\n  def self.has_note(name)\n    name = name.to_s.upcase\n    class_eval \"def \#{name} = 1\"\n  end\nend\n",
+      "a binding that sets the parameter first" => "#{box}class Base\n  def self.has_note(name)\n    binding.local_variable_set(:name, :x)\n    class_eval \"def \#{name} = 1\"\n  end\nend\n",
+      "a to_proc of a computed name" => "#{box}%w[has note].join(\"_\").to_sym.to_proc.call(Box, :x)\n#{MACRO}",
+      "a block argument of a computed name" => "#{box}def run(name) = [Box].each(&name)\n#{MACRO}",
+      "a block parameter the def writes" => "#{box}def run(&block)\n  block = :has_note\n  [Box].each(&block)\nend\n#{MACRO}"
+    }.each do |label, text|
+      assert_includes macro_places(text).keys, [PATH, 2], label
+    end
+  end
+
+  # A send of a computed name sends only the literals every call of its
+  # method passes for that parameter, positional or keyword.
+  SENDS_MACRO = <<~RUBY
+    class Base
+      def self.within(parent, via:)
+        define_method(:up) { send(parent) }
+        define_method(:all) { up.public_send(via) }
+      end
+    end
+    class Leaf < Base
+      within :book, via: :leaves
+    end
+  RUBY
+
+  def test_a_send_of_a_macro_parameter_sends_the_literals_its_calls_pass
+    assert_equal({ [PATH, 3] => ["book"], [PATH, 4] => ["leaves"] }, Sigfactory::Redefined.macro_sends({ PATH => SENDS_MACRO }))
+    {
+      "a computed argument" => "#{SENDS_MACRO}class Twig < Base\n  within field, via: :twigs\nend\n",
+      "a missing keyword" => "#{SENDS_MACRO}class Twig < Base\n  within :x, **opts\nend\n",
+      "a binding" => "#{SENDS_MACRO}binding\n",
+      "the parameter written" => SENDS_MACRO.sub("define_method(:up)", "parent = other\n    define_method(:up)"),
+      "the name as a value" => "#{SENDS_MACRO}Leaf.send(:within, :x, via: :y)\n",
+      "a send in the macro's own body" => SENDS_MACRO.sub("define_method(:up) { send(parent) }", "send(parent)"),
+      "a send in a block that makes no method" => SENDS_MACRO.sub("define_method(:up) { send(parent) }", "[1].each { send(parent) }"),
+      "no call of the macro" => SENDS_MACRO.sub("  within :book, via: :leaves\n", "")
+    }.each do |label, text|
+      assert_nil Sigfactory::Redefined.macro_sends({ PATH => text })[[PATH, 3]], label
+    end
+  end
+
+  ATTACHED_SENDS = <<~RUBY
+    class Leaf < ApplicationRecord
+      def copied(leafable)
+        leafable.dup.tap do |new|
+          leafable.attachment_reflections.each do |name, _|
+            new.send(name).attach(leafable.send(name).blob)
+          end
+        end
+      end
+    end
+  RUBY
+  ATTACHED = { "app/models/picture.rb" => "class Picture < ApplicationRecord\n  has_one_attached :image\nend\n" }.freeze
+
+  def test_a_send_of_a_key_of_attachment_reflections_sends_the_attachment_names
+    names = %w[cover image]
+    assert_equal({ [PATH, 5] => names }, Sigfactory::Redefined.attachment_sends({ PATH => ATTACHED_SENDS, **ATTACHED }, names))
+    assert_equal({ [PATH, 5] => names }, Sigfactory::Redefined.attachment_sends({ PATH => ATTACHED_SENDS.sub(".each do |name, _|", ".each_key do |name|") }, names))
+    assert_equal({ [PATH, 5] => names }, Sigfactory::Redefined.attachment_sends({ PATH => ATTACHED_SENDS.sub(".each do |name, _|", ".keys.each do |name|") }, names))
+    assert_empty Sigfactory::Redefined.attachment_sends({ PATH => ATTACHED_SENDS }, [])
+    plain = "module Finder\n  def found(name) = instance_variable_set(\"@\#{name}\", 1)\nend\n"
+    assert_equal({ [PATH, 5] => names }, Sigfactory::Redefined.attachment_sends({ PATH => ATTACHED_SENDS, "app/x.rb" => plain }, names, Set["Finder"]))
+    {
+      "one parameter, which takes the pair" => { PATH => ATTACHED_SENDS.sub("|name, _|", "|name|") },
+      "the key written" => { PATH => ATTACHED_SENDS.sub("new.send(name)", "name = other\n      new.send(name)") },
+      "another hash" => { PATH => ATTACHED_SENDS.sub("leafable.attachment_reflections.each", "leafable.reflections.each") },
+      "a binding" => { PATH => "#{ATTACHED_SENDS}binding\n" },
+      "a write of the class attribute" => { PATH => "#{ATTACHED_SENDS}Leaf.attachment_reflections = {}\n" },
+      "the hash changed in place" => { PATH => "#{ATTACHED_SENDS}Leaf.attachment_reflections.merge!(\"x\" => 1)\n" },
+      "the hash handed on" => { PATH => "#{ATTACHED_SENDS}keep(Leaf.attachment_reflections)\n" },
+      "the reader named as a value" => { PATH => "#{ATTACHED_SENDS}Leaf.public_send(:attachment_reflections)\n" },
+      "a def of the reader" => { PATH => "#{ATTACHED_SENDS}class Leaf\n  def attachment_reflections = {}\nend\n" },
+      "the record's variable" => { PATH => "#{ATTACHED_SENDS}class Leaf\n  def reset = @attachment_reflections = {}\nend\n" },
+      "a variable set by a computed name" => { PATH => "#{ATTACHED_SENDS}class Leaf\n  def set(name) = instance_variable_set(name, {})\nend\n" },
+      "a computed name on self of a module a record may mix in" => { PATH => ATTACHED_SENDS, "app/x.rb" => "module Finder\n  def found(name) = instance_variable_set(\"@\#{name}\", 1)\nend\n" },
+      "an attachment declared in a method" => { PATH => "#{ATTACHED_SENDS}class Leaf\n  def self.later = has_one_attached(:cover)\nend\n" },
+      "an attachment declared in a block a load does not run" => { PATH => "#{ATTACHED_SENDS}class Leaf\n  after_save { self.class.has_many_attached :files }\nend\n" },
+      "a module that declares one mixed in later" => { PATH => ATTACHED_SENDS, "app/y.rb" => "module Covered\n  extend ActiveSupport::Concern\n  included do\n    has_one_attached :cover\n  end\nend\nclass Box\n  def self.covered = include(Covered)\nend\n" }
+    }.each do |label, texts|
+      assert_nil Sigfactory::Redefined.attachment_sends(texts, names)[[PATH, 5]], label
+    end
+    concern = "module Covered\n  extend ActiveSupport::Concern\n  included do\n    has_one_attached :cover\n  end\nend\n"
+    assert_equal({ [PATH, 5] => names }, Sigfactory::Redefined.attachment_sends({ PATH => ATTACHED_SENDS, "app/y.rb" => concern }, names), "an included block runs as the module is mixed in at load")
+  end
+
+  INTERPOLATED = <<~RUBY
+    class Box
+      def self.has_markup(name)
+        class_eval <<-CODE
+          def \#{name}
+            1
+          end
+          def \#{name}?
+            true
+          end
+        CODE
+      end
+      def x = 1
+      def text = 2
+    end
+    Box.has_markup :text
+  RUBY
+
+  def with_interpolated_eval
+    saved = ENV.delete("SIGFACTORY_INTERPOLATED_EVAL")
+    ENV["SIGFACTORY_INTERPOLATED_EVAL"] = "1"
+    yield
+  ensure
+    saved.nil? ? ENV.delete("SIGFACTORY_INTERPOLATED_EVAL") : ENV["SIGFACTORY_INTERPOLATED_EVAL"] = saved
+  end
+
+  def test_an_interpolated_eval_replaces_any_name_while_the_switches_are_off
+    found = macro_places(INTERPOLATED, "0")
+    assert_equal ["class_eval of a string at lib/box.rb:3 may replace it"], found.values.uniq
+    assert_equal [["lib/box.rb", 2], ["lib/box.rb", 12], ["lib/box.rb", 13]], found.keys.sort
+  end
+
+  # With string macros on, the literal call settles the macro: only the
+  # name its argument makes is replaced.
+  def test_string_macros_read_an_interpolated_heredoc_by_default
+    assert_equal({ ["lib/box.rb", 13] => "a def in a string at lib/box.rb:3 may replace it" }, places(INTERPOLATED))
+  end
+
+  def test_an_interpolated_eval_replaces_only_the_names_the_calls_settle
+    with_interpolated_eval do
+      found = places(INTERPOLATED); warn found.inspect
+      assert_equal({ ["lib/box.rb", 13] => "a def in a string at lib/box.rb:3 may replace it" }, found)
+    end
+  end
+
+  def test_a_computed_call_of_the_macro_leaves_the_eval_open
+    text = INTERPOLATED.sub("Box.has_markup :text", "Box.has_markup key")
+    with_interpolated_eval do
+      found = places(text)
+      assert_equal [["lib/box.rb", 2], ["lib/box.rb", 12], ["lib/box.rb", 13]], found.keys.sort
+    end
+  end
+
+  def test_a_computed_send_with_an_argument_leaves_the_eval_open
+    text = INTERPOLATED.sub("Box.has_markup :text", "Box.public_send(meth, :text)")
+    with_interpolated_eval do
+      found = places(text)
+      assert_equal [["lib/box.rb", 2], ["lib/box.rb", 12], ["lib/box.rb", 13]], found.keys.sort
+    end
+  end
+
+  def test_an_instance_send_of_the_name_alone_does_not_open_the_eval
+    text = INTERPOLATED.sub("Box.has_markup :text", "Box.has_markup :text\nBox.new.public_send(name)")
+    with_interpolated_eval do
+      found = places(text)
+      assert_equal({ ["lib/box.rb", 13] => "a def in a string at lib/box.rb:3 may replace it" }, found)
+    end
+  end
+
+  def test_a_body_interpolation_that_is_not_the_parameter_leaves_the_eval_open
+    text = INTERPOLATED.sub("      def \#{name}\n        1\n      end", "      def \#{name}\n        \#{code}\n      end")
+    with_interpolated_eval do
+      found = places(text)
+      assert_equal [["lib/box.rb", 2], ["lib/box.rb", 12], ["lib/box.rb", 13]], found.keys.sort
+    end
+  end
+
+  def test_an_interpolated_instance_eval_stays_any_name
+    text = INTERPOLATED.sub("    class_eval <<-CODE", "    instance_eval <<-CODE")
+    with_interpolated_eval do
+      found = places(text)
+      assert_equal [["lib/box.rb", 2], ["lib/box.rb", 12], ["lib/box.rb", 13]], found.keys.sort
+    end
+  end
+
+  def test_an_interpolated_eval_the_texts_may_reach_otherwise_stays_any_name
+    {
+      "a computed to_proc" => INTERPOLATED + %(%w[has markup].join("_").to_sym.to_proc.call(Box, :x)\n),
+      "a block argument of a computed name" => INTERPOLATED + %([:x].each(&Box.method(%w[has markup].join("_")))\n),
+      "a binding that sets the parameter first" =>
+        INTERPOLATED.sub("    class_eval <<-CODE", "    binding.local_variable_set(:name, :x)\n    class_eval <<-CODE"),
+      "a parameter the def writes" => INTERPOLATED.sub("    class_eval <<-CODE", "    name = :x if false\n    class_eval <<-CODE")
+    }.each do |shape, text|
+      off = places(text)
+      assert_operator off.size, :>=, 3, shape
+      with_interpolated_eval { assert_equal off, places(text), shape }
+    end
+  end
+
+  def test_class_eval_with_a_file_and_line_still_reads_the_interpolated_string
+    text = INTERPOLATED.sub("    class_eval <<-CODE", "    class_eval <<-CODE, __FILE__, __LINE__ + 1")
+    with_interpolated_eval do
+      found = places(text)
+      assert_equal({ ["lib/box.rb", 13] => "a def in a string at lib/box.rb:3 may replace it" }, found)
+    end
   end
 end

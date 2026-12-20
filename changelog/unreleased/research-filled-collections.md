@@ -1,0 +1,1 @@
+- With `SIGFACTORY_FILLED_COLLECTIONS=1`, a plain class that fills its own empty array or hash with literal strings, integers or symbols can keep the union of those types on the collection and its scalar reads. The switch is off by default. A collection that may escape stays untyped.

@@ -359,6 +359,7 @@ module Sigfactory
             end
           end
         end
+        rows = without_loose_splats(file, rows, root, parents) if root
         rows = with_format_arms(file, rows, root, parents) if root && ENV["SIGFACTORY_RESPOND_TO"] == "1"
         next rows unless root && ENV["SIGFACTORY_INDEX_WRITE_VALUE"] == "1"
 
@@ -422,6 +423,92 @@ module Sigfactory
         end
         found.sort_by(&:line)
       end
+    end
+
+    # A def that makes a call with a splatted value scarp does not know in
+    # full keeps no result type. scarp marks a result chosen by an untyped
+    # argument where the splatted value itself is untyped, and where a
+    # keyword splat's record or union holds untyped, but not where a
+    # positional splat's tuple (`*[untyped]`) does, and its member then
+    # fits whichever overload scarp took. The document does not say which
+    # overloads the call reached could disagree, so every typed call
+    # counts, and a splat counts as known only where Project.known_splat?
+    # would say so of its printed type: no untyped anywhere in it.
+    # @rbs file: Hash[String, untyped]
+    # @rbs rows: Array[Results::Result]
+    # @rbs root: untyped
+    # @rbs parents: Hash[untyped, untyped]
+    #: (Hash[String, untyped], Array[Results::Result], untyped, Hash[untyped, untyped]) -> Array[Results::Result]
+    def without_loose_splats(file, rows, root, parents)
+      loose = (file["calls"] || []).filter_map do |entry|
+        next unless entry["kind"] == "typed" && entry["return_type"] != "untyped"
+
+        splats = (entry["arguments"] || []).select { _1["node"] == "splat" }.map { _1["type"] } + (entry["keyword_splats"] || [])
+        # An untyped splat scarp weighs itself, against the overloads.
+        next unless splats.any? { |type| type != "untyped" && !self.class.known_splat_text?(type) }
+
+        [entry.dig("start", "line"), entry.dig("start", "column"), entry.fetch("method_name")]
+      end
+      return rows if loose.empty?
+
+      defs = [root, *parents.keys].select { %i[def defs].include?(_1.type) }
+      held = {} #: Hash[[Integer, String, bool], String]
+      loose.each do |line, column, name|
+        inner = defs.select { |node| holds_place?(node, line, column) }.min_by { _1.location.expression.size }
+        next unless inner
+
+        singleton = inner.type == :defs
+        held[[inner.location.line, (singleton ? inner.children[1] : inner.children[0]).to_s, singleton]] ||= "splat passed to `#{name}`"
+      end
+      rows.map do |row|
+        input = held[[row.line, row.name, row.singleton]] or next row
+
+        row.with(body: "untyped", input: input, returns: row.returns.map { "untyped" })
+      end
+    end
+
+    # Whether a splat's type as scarp prints it holds no untyped and is an
+    # Array, a Hash, a record, a tuple, nil, or a union of them.
+    # @rbs type: String?
+    #: (String?) -> bool
+    def self.known_splat_text?(type)
+      return false if type.nil? || type.match?(/\buntyped\b/)
+
+      top_arms(type).all? { |arm| arm == "nil" || arm.match?(/\A::(Array|Hash)(\[|\z)/) || arm.start_with?("{", "[") }
+    end
+
+    # The arms of a union as scarp prints it, split only outside brackets,
+    # braces, and parentheses, so `::Hash[::Symbol, (::A | ::B)]` is one
+    # arm. A union wrapped in parentheses whole is read inside them.
+    # @rbs type: String
+    #: (String) -> Array[String]
+    def self.top_arms(type)
+      arms = [] #: Array[String]
+      depth = 0
+      start = 0
+      type.each_char.with_index do |char, index|
+        if "([{".include?(char) then depth += 1
+        elsif ")]}".include?(char) then depth -= 1
+        elsif depth.zero? && type[index - 1, 3] == " | "
+          arms << type[start...(index - 1)].to_s
+          start = index + 2
+        end
+      end
+      arms << type[start..].to_s
+      return top_arms(type[1...-1].to_s) if arms.one? && type.start_with?("(") && type.end_with?(")")
+
+      arms
+    end
+
+    # @rbs node: untyped
+    # @rbs line: Integer
+    # @rbs column: Integer
+    #: (untyped, Integer, Integer) -> bool
+    def holds_place?(node, line, column)
+      expression = node.location.expression
+      after_start = line > expression.line || (line == expression.line && column >= expression.column)
+      before_end = line < expression.last_line || (line == expression.last_line && column <= expression.last_column)
+      after_start && before_end
     end
 
     # An independent terminal literal survives an earlier overload choice.
@@ -511,6 +598,16 @@ module Sigfactory
         root, parents = tree(path)
         file = with_compound_writes(file, root, parents) if root
         self.class.assignments_from(file, built: built_writes_in(root, parents), inputs: write_inputs(file, root, parents))
+      end
+    end
+
+    # Only a typed virtual source can confirm a literal template store.
+    #: () -> Array[Results::Assignment]
+    def template_assignments
+      files = files_with_results
+      @templates.keys.flat_map do |path|
+        file = files[path]
+        file && file["kind"] == "ruby" && file["status"] == "typed" ? self.class.assignments_from(file) : []
       end
     end
 
@@ -608,6 +705,9 @@ module Sigfactory
       entries = [range_of(call), range_of(n)].uniq.flat_map { calls[[_1, call.children[1].to_s]] || [] }
       # Kernel#raise never returns, so its bot hides no value (RAISING).
       return entries.any? { _1["return_type"] == "bot" && !raising_entry?(_1) } if bottom
+      # Research (SIGFACTORY_BRANCH_ENDS=1): an exit that reached only
+      # Kernel#raise or fail gives no value (Project#partial_call?).
+      return false if @raise_ends && !entries.empty? && entries.all? { _1["return_type"] == "bot" && raising_entry?(_1) }
 
       entries.empty? || entries.any? { |entry|
         entry["kind"] != "typed" || !entry["return_type"] || %w[bot untyped].include?(entry["return_type"])

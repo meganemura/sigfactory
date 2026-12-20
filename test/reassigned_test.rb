@@ -19,7 +19,29 @@ class ReassignedTest < Minitest::Test
     RUBY
   end
 
-  def test_a_value_built_from_such_a_local_counts_too
+def test_a_multiple_assignment_from_a_value_that_is_no_array_literal_counts
+  assert_equal [1, 6], defs(<<~RUBY)
+    def sized(text)
+      name, size = text.scan(/(.+)-(\d+)/).first
+      size = size.to_i
+      [name, size]
+    end
+    def nested(pair)
+      (first, *rest), last = pair
+      rest
+    end
+    def swapped(a, b)
+      a, b = b, a
+      [a, b]
+    end
+    def unread(pair)
+      x, y = pair
+      nil
+    end
+  RUBY
+end
+
+def test_a_value_built_from_such_a_local_counts_too
     assert_equal [1], defs(<<~RUBY)
       def counted(items)
         count = 0
@@ -249,5 +271,48 @@ class ReassignedTest < Minitest::Test
     assert_equal [1], found.defs
     assert_equal Set[5], found.lines
     assert_equal %i[data copy again].to_set, Sigfactory::Reassigned.copied(Prism.parse(text).value.statements.body.first.body, [:data]).to_set
+  end
+
+  # An exit that does not read the unsettled local keeps the type of that
+  # exit. An exit that returns the local, or a copy of it, does not.
+  def test_an_exit_that_does_not_read_the_local_is_clear
+    text = <<~RUBY
+      def save(flag)
+        params = flag ? load : fallback
+        redirect_to params
+        true
+      end
+      def keep(items)
+        found = nil
+        items.each { |item| found = item }
+        found
+      end
+      def copy(items)
+        found = nil
+        items.each { |item| found = item }
+        held = found
+        held
+      end
+      def opened(items)
+        found = nil
+        items.each { |item| found = item }
+        binding.local_variable_set(:found, 1)
+        1
+      end
+      def branched(flag, items)
+        found = nil
+        items.each { |item| found = item }
+        unless flag
+          1
+        else
+          found
+        end
+      end
+    RUBY
+    assert Sigfactory::Reassigned.clear_exits?(text, 1, [:params])
+    refute Sigfactory::Reassigned.clear_exits?(text, 6, [:found])
+    refute Sigfactory::Reassigned.clear_exits?(text, 11, [:found])
+    refute Sigfactory::Reassigned.clear_exits?(text, 17, [:found])
+    refute Sigfactory::Reassigned.clear_exits?(text, 23, [:found])
   end
 end

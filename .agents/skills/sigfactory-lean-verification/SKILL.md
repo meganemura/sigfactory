@@ -108,6 +108,9 @@ The machine of a gem user has no Lean. A proof helps that user only when it hold
 - **Copy the parameter contract.** It is the folder `verification/contracts/gems/actionpack/strong_parameters/`: `accepts` in `StrongParameters.lean` is a checker with its two theorems, `certify` in `strong_parameters.rb` decodes the two sides and hands them to Lean without comparing them itself, and `strong_parameters_certificate_test.rb` holds the cases that must fail. The two sides come from two places: the table from the read of the locked source, the alias from the written RBS.
 - **Give a new contract a folder of its own.** `verification/contracts/README.md` has the layout: `gems/<gem name>/<contract>/` or `shapes/<rule>/`, with the contract class, its Lean model, its conformance, and its tests. The README also has the one form of a contract: a class that inherits from `Contracts::Contract`, with a head (`about`, `after`, `stands_on`, `at_run_time`, `observed_by`, `assumes`) and three methods (`write`, `examples`, `certify`). The pipeline finds the folder, so a new contract changes no shared script.
 - **Give a writer a table before you write another.** Each contract came with a certificate writer of its own, and `ls verification/*/*certificate*.rb` listed 44 on 2026-12-14. Before you add one, find a writer whose evidence has the same shape and give it the new contract as a row. That count goes down, not up.
+- **Check that each hypothesis of a theorem can hold.** A premise quantified over every expression, such as "whenever any `given` node's inner expression returns a value, it has the node's type", is false for every program, and the theorem resting on it says nothing while it still compiles with the standard axioms. Quantify a premise over the program's own parts only (`e ∈ p.writesReachable reach c x`), and when the computable checker cannot decide that membership, restrict the function inside the proof with a classical `if e ∈ W` instead. Before you accept a premise, name one run that satisfies it.
+- **Give the checker every node its refusal reads.** A rule that refuses on a shape (an alias, a havoc, a hypothesis outside Γ) proves nothing about a program whose plan leaves that shape out: the refusal check passes on the plan, not on the code. When a rule starts to read a new node kind, check that the Ruby plan builder emits it, and keep a real-checker test where adding that one statement to the source turns a typed row into a refusal. The method result gate shipped first with the translator recording literal aliases and the plan never writing them. A translation made for one rule can also lose what another reads: the Prism translator keeps writes, not values (return, next, and/or, case become their last part), so the result rule takes only bodies on an allowlist of value-exact nodes. Measure the new rule on a real app and read a few types it keeps against the source before you hand it on.
+- **Keep Lean out of the product tests.** The test job of CI installs no Lean. A test under `test/` that runs a Lean checker refuses there, as `checker failed`. Hand the product code a stand-in checker script that answers in the same JSON, and run the real checker on the same case in a test under `verification/`, which runs where Lean is installed.
 
 ## Traps when writing a contract's Lean model
 
@@ -116,6 +119,7 @@ The machine of a gem user has no Lean. A proof helps that user only when it hold
 - **Some String functions stop `decide`.** With `String.toLower`, `toUpper`, or `splitOn` in the computed side, a refused certificate prints that evaluation got stuck instead of "is false", and the test that holds a refusal fails. Map `Char.toLower` over `toList` and write the recursion over the list.
 - **`given`, `show`, `scoped`, `instance`, and `prefix` are keywords** in the Lean the repository pins: name a variable or a def otherwise.
 - **Take the last arrow of a method type** when reading its return in Ruby (`type[/.*-> (.+)\z/, 1]`): a block type has an arrow of its own before it.
+- **A hypothesis the proof cannot drop is a hole in the shipped type.** When a theorem needs one about the app's objects (as `to_i` gives an Integer for every status), prove that it cannot be dropped, run the counterexample in a booted copy, and narrow the type with an overload whose shapes discharge it (`firstOverload` in ControllerResults.lean). Keep the counterexample as a case in `test/probes/`. Do not wait for a decision to ship it as an assumption.
 - **Change `gives` in a test without a mock library.** The bundle has no `minitest/mock`. Define the singleton method on the contract in the test and remove it in an `ensure`, so the inherited one answers again.
 - **`class_methods do` is not a nesting Bodies keeps.** A def inside Active Support's `class_methods` is keyed as `Owner#name`, the enclosing module, not `Owner::ClassMethods#name`. A marker with the ClassMethods owner finds no line, and the premise stays a bare marker.
 - **A conformance on the archives boots no application of the form**, so `database: :memory` is refused. Open a database in memory of the conformance's own. The shop does not load the Active Storage railtie, so an attachments conformance cannot boot the shop.
@@ -173,3 +177,113 @@ Run the pipeline first. A changed body of a contract with `OBSERVED_BY` does not
 - Share the Lean theorem and generated certificate, the recorded Ruby behavior, and the checker results as distinct evidence. Include a passing control and a runnable failure or unsupported case.
 - For an edit, include the actual before-and-after Ruby and RBS. Identify which recovered type premises the receiving validator must check and which runtime observations its preservation claim needs.
 - Report coverage before and after, along with checks that still need evidence. Share the targets' results with the pinned commit. Keep reports on other applications local.
+
+## Check the generator across stages
+
+Run `bundle exec ruby verification/lean/selection_test.rb` after changing
+candidate selection, withdrawal or emission. See the [scope](../../../docs/verified-rbs-generation.md#current-scope).
+A registry overload or a method moved to a model interface may differ
+from the selected type. Account for that path separately before claiming
+direct emission coverage.
+
+When changing the coverage report, run the summary as the scheduled jobs
+do, with `bash verification/metrics/coverage.sh /tmp/shop-summary.json`.
+Check the status in that file. The script deliberately returns successfully
+on a failed measurement so that other KPIs can still publish.
+
+## Read the Registry result check
+
+In the verified RBS report, `registry_results` overlaps `registry`. Only the subset
+listed in `registry_shapes` also enters `verified`. Never add
+the two counts. To test return preservation, mutate a later overload while
+leaving the first intact. Dropping one of several overloads with the same
+result tests completeness, which the result projection cannot establish.
+For a multi-arm rule, also remove the middle record arm while keeping the
+first and last returns intact. Expect RegistryShape.checkAll to fail and
+RegistryResults.checkOn to pass. Compare generated keys before and after
+on the same fixture and keep interface-only keys out of the direct check.
+
+For record interfaces use the freshly measured Writer output. Its call
+inventory may differ from the committed fixture. Change the class include
+without touching any method, confirm the definition inventories still
+match and expect RecordEmission.checkOn to reject the wrong owner.
+
+For update_columns distinguish a real touch column from the Rails touch
+option. Test an override before another column so moving the field to the
+end is observable. Narrow the keyword arm alone on a record interface:
+the route and result should pass while the ordered shape fails.
+
+For lookup replay, compare remove_method and undef_method on an
+inherited method. Public method enumeration alone misses the blocking
+slot. Replace a body on the same owner to test definition identity.
+
+Materialize a synthetic receiver's singleton class before recording a
+bound Method for reuse. Test rejection and exceptions after an override
+and require an empty cache in both cases.
+
+When replaying static lookup, compare the entire ancestor prefix as
+well as the winning owner. Include both a single multi-argument include
+and separate calls. Keep executable fixtures fixed inside the test.
+
+For shared includes, exercise crossing duplicates and a duplicate in
+the superclass. Check the winner when one branch overrides the shared
+method. Deduplicating an expanded array can silently change that winner.
+
+For mixed include/prepend, test both declaration orders. Compare the
+full prefix including duplicate owners and a synthetic super trace.
+A matching first owner alone cannot establish the continuation.
+
+For super invalidation, hold the first Method fixed. Replace a later
+body on its existing owner, block a continuation and edit a body past
+the terminal one. Only the last edit should preserve that cached path.
+
+For super argument replay, compare ordered values as well as arity.
+Use distinct tokens and include a repeated argument, a permutation,
+bare super and super(). Keep the terminal array in parameter order.
+
+For default forwarding, give parent and child different defaults and
+reverse their keyword declaration order. Include omitted and explicit
+nil values. Separate positional arity, missing and unknown keyword errors.
+
+For dependent initializer defaults, capture parent locals on the call
+event. Compare an untouched fixture with a separately instrumented
+default log. Keep name IDs distinct from local indices and explicit
+nil distinct from omission.
+
+For constructor contracts, check each default source against its destination.
+Use args.length in Ruby witnesses. Array#one? drops nil and false from its count.
+
+Count generated signature matches, supported source shapes and checked
+certificates separately. Keep renderer controls outside app totals.
+
+For initializer copies, check the last writer against the entire ordered
+body. Match positional arguments by index and keywords by name. Count
+exit guarantees separately from lifetime invariants.
+
+For post-initialization proofs, reuse the initializer's field indices.
+Separate the proven frame property from the assumption that the effect
+inventory covers all runtime writes on the selected receiver.
+
+When composing reader proofs, share the constructor body and trace
+across all field certificates. Test an unchanged result signature with
+missing input evidence to guard against circular verification.
+
+For a controller prefix, separate failure to reach the call from a
+supplied nil. Check the assignment against the generated field type
+without using that declaration as evidence for the expression.
+
+For column proofs, separate absent rows, SQL NULL and decoder failure.
+Check the actual catalog and exercise the model reader on synthetic
+projections inside a read-only test transaction.
+
+For proof impact tests, keep RBS fixed during source mutations and
+include a changed candidate that verifies again. Explain invalidation
+separately from evidence of a changed runtime result.
+
+For destructive String rewrites, distinguish a match from a content
+change. Check freshness, mutability and alias isolation separately, and
+bind the proof to the exact message token and snapshot inputs.
+
+For one-character substitution, test the empty filling for necessity.
+Keep method-local certificates separate from snapshot proofs and include
+a mixed batch where an unsupported site prevents full certification.

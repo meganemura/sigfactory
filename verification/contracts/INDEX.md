@@ -397,7 +397,7 @@ A read of params[:key] in a controller: a String where every route that reaches 
 
 - Folder: [gems/actionpack/route_parameters](gems/actionpack/route_parameters/)
 - Reads the signatures after: `routes`
-- Stands on actionpack: 12 lines of 4 files
+- Stands on actionpack: 11 lines of 4 files
 - Conformance: runs on the application of the run, booted in its test environment
 - Asks the application: `app/{views,helpers}/**/*.*`
 - Takes for true: a library calls a method of a controller by name only where one of its own modules or classes defines that name
@@ -627,6 +627,19 @@ A missing class method named by action_methods builds a delivery for the instanc
 - Takes for true: The mailer keeps Rails dispatch and its view paths after boot
 - Lean model: [MailerActions.lean](gems/actionmailer/mailer_actions/MailerActions.lean)
 
+### message_delivery
+
+What deliver_now gives: the delivered Mail::Message, the error a rescue_from handler took, false where a callback halted, or nil.
+
+- Folder: [gems/actionmailer/message_delivery](gems/actionmailer/message_delivery/)
+- Reads the signatures after: `mailer_mail`
+- Stands on actionmailer: 7 lines of 4 files
+- Stands on activesupport: 5 lines of 2 files
+- Stands on mail: 1 line of 1 file
+- Conformance: runs on the gems that the conformances share
+- Takes for true: the app does not hand a message delivery another message with __setobj__
+- Lean model: [MessageDelivery.lean](gems/actionmailer/message_delivery/MessageDelivery.lean)
+
 ### definitions
 
 FactoryBot's definition files: the self of the blocks of define, factory, trait, transient, initialize_with, and the callbacks, and each name the definition proxy answers in method_missing, which declares an attribute or an association and refuses any other argument.
@@ -638,6 +651,20 @@ FactoryBot's definition files: the self of the blocks of define, factory, trait,
 - Conformance: runs on the gems that the conformances share
 - Takes for true: no code of the app defines a method on FactoryBot::DefinitionProxy, FactoryBot::Syntax::Default::DSL, or FactoryBot::Evaluator; a name the booted app defines on the proxy is left out, and the gem withholds a type where the app holds another def
 - Lean model: [Definitions.lean](gems/factory_bot/definitions/Definitions.lean)
+
+### delivered_arguments
+
+deliver_later hands a mailer's action the arguments of the class call, with nil, true, false, Integer, Float, Symbol, String, and records of a model's class given back as that class.
+
+- Folder: [gems/actionmailer/delivered_arguments](gems/actionmailer/delivered_arguments/)
+- Reads the signatures after: `mailer_actions`
+- Stands on actionmailer: 3 lines of 2 files
+- Stands on activejob: 8 lines of 2 files
+- Stands on globalid: 3 lines of 1 file
+- Conformance: runs on the gems that the conformances share
+- Takes for true: A model's find, where the app does not define it, gives a record of the model's class
+- Takes for true: The record's primary key has the shape it had when deliver_later was called
+- Lean model: [DeliveredArguments.lean](gems/actionmailer/delivered_arguments/DeliveredArguments.lean)
 
 ### strategies
 
@@ -667,6 +694,7 @@ A controller's head gives true, and a private wrapper whose respond_to arms each
 - Takes for true: archived MIME registrations are active
 - Takes for true: no dynamic overrides of head, redirect_to or respond_to
 - Takes for true: only normal return values
+- Takes for true: no dynamic overrides of the collector's format methods, so a format block is kept and run with call
 - Lean model: [ControllerResponses.lean](gems/actionpack/controller_responses/ControllerResponses.lean)
 
 ### action_callbacks
@@ -684,14 +712,14 @@ A before action runs on the controller. A page cache wrapper can pass its own co
 
 ### controller_results
 
-A controller's redirect_to and redirect_back_or_to give the Integer status they set, and head gives true.
+A controller's redirect_to and redirect_back_or_to give the Integer status they set when the location is a String, a Proc, or an Array and the status an Integer, a Symbol, or none; any other call is untyped. head gives true.
 
 - Folder: [gems/actionpack/controller_results](gems/actionpack/controller_results/)
 - Reads the signatures after: `controller_responses`
 - Stands on actionpack: 12 lines of 4 files
 - Stands on rack: 2 lines of 1 file
 - Conformance: runs on the gems that the conformances share
-- Takes for true: no module of the app or a gem defines redirect_to, head, or _extract_redirect_to_status ahead of Action Pack's in a controller; the gem withholds the type where the booted app shows one
+- Takes for true: no gem mixes a module into a controller after the app booted that defines redirect_to, head, or _extract_redirect_to_status; what the booted app holds ahead, the gem reads, and what the app's own code may mix in or define later, it asks the checked code on each run (closed: true)
 - Lean model: [ControllerResults.lean](gems/actionpack/controller_results/ControllerResults.lean)
 
 ### controller_renders
@@ -701,10 +729,11 @@ A controller's render gives the String body it set when it passes only template 
 - Folder: [gems/actionpack/controller_renders](gems/actionpack/controller_renders/)
 - Reads the signatures after: `controller_results`
 - Stands on actionpack: 8 lines of 5 files
-- Stands on actionview: 6 lines of 6 files
+- Stands on actionview: 15 lines of 9 files
 - Conformance: runs on the gems that the conformances share
-- Takes for true: no module defines render ahead of Action Pack's in a controller where the booted app cannot see it
-- Takes for true: no helper a template calls replaces the view's buffer without putting it back, and no controller adds a view path after the app booted
+- Takes for true: no gem mixes a module into a controller after the app booted that defines render; what the app's own code may mix in or define later, the gem asks the checked code on each run (closed: true)
+- Takes for true: no helper a template calls replaces the view's buffer without putting it back, and no gem adds a view path to a controller or changes its lookup context after the app booted; the app's own Ruby files are read at boot for a call that may (the plain_renders and controller_renders gates)
+- Takes for true: no layout method or Proc of a controller gives a template object of its own in place of a name
 - Lean model: [ControllerRenders.lean](gems/actionpack/controller_renders/ControllerRenders.lean)
 
 ### rate_limit
@@ -1313,6 +1342,18 @@ A class with the mocking methods returns the same instance proxy on each success
 - Conformance: runs on gems installed from the locked archives
 - Takes for true: the library still builds its own instance proxy and no other gem overwrites the variable
 - Lean model: [AnyInstance.lean](gems/mocha/any_instance/AnyInstance.lean)
+
+### attachment_names
+
+The keys of attachment_reflections on an Active Record class or record: the name of an attachment some class of the booted app declares, as a String.
+
+- Folder: [gems/activestorage/attachment_names](gems/activestorage/attachment_names/)
+- Reads the signatures after: `with_application`
+- Stands on activestorage: 1 line of 1 file
+- Stands on activesupport: 7 lines of 2 files
+- Conformance: runs on the gems that the conformances share
+- Takes for true: no code changes the hash attachment_reflections gives in place
+- Lean model: [AttachmentNames.lean](gems/activestorage/attachment_names/AttachmentNames.lean)
 
 ### column_writes
 

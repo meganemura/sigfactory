@@ -3,6 +3,8 @@
 
 require "prism"
 require "set"
+require_relative "assigned"
+require_relative "literal"
 require_relative "closed_world"
 require_relative "facts"
 require_relative "results"
@@ -135,6 +137,67 @@ module Sigfactory
     # rest, and a block stay untyped.
     TYPED_KINDS = %w[req opt keyreq key].freeze #: Array[String]
 
+    # An arity mismatch can exclude a direct new only when every route
+    # to initialize is visible. The same construction proof that protects
+    # an ivar read excludes allocation, revival and class reopening here.
+    # A selector passed as data alone does not invoke a constructor.
+    #: (Array[Method], Assigned::Code, Set[String], Hash[String, String]) -> Array[Method]
+    def self.initializers(methods, code, models, texts)
+      indirect = indirect_construction(texts)
+      methods.map do |method|
+        next method unless method.name == "initialize" && !method.open
+
+        owner = method.owner
+        why = if indirect
+                indirect
+              elsif method.callers != [owner] || code.find(owner, :initialize)&.first != owner
+                "the texts do not show a single class with its own initialize"
+              elsif code.record?(owner, models) || code.bypass?(owner)
+                "allocation can bypass initialize"
+              elsif !code.built_by_new?(owner)
+                "a loader or reflection can build an object without a visible new"
+              end
+        why ? method.with(open: "#{why}, so sigfactory leaves its parameters untyped") : method
+      end
+    end
+
+    # A selector can travel through a method object or a block conversion.
+    # Read the original syntax even for sends on self in another class.
+    #: (Hash[String, String]) -> String?
+    def self.indirect_construction(texts)
+      texts.each do |path, text|
+        found = Prism.parse(text).value.breadth_first_search do |node|
+          case node
+          when Prism::BlockArgumentNode
+            # A forwarded block is already a Proc. A converted value can
+            # be a constructor selector, including a computed symbol.
+            value = node.expression
+            !value.nil? && !(value.is_a?(Prism::SymbolNode) && harmless_selector?(value.unescaped))
+          when Prism::CallNode
+            if BY_NAME.include?(node.name.to_s)
+              case selector = node.arguments&.arguments&.first
+              when Prism::SymbolNode, Prism::StringNode then !harmless_selector?(selector.unescaped)
+              else true
+              end
+            else
+              node.name == :initialize || node.name == :to_proc || ClosedWorld::STRING_EVALS.include?(node.name)
+            end
+          else
+            false
+          end
+        end
+        return "an indirect constructor call is possible at #{path}:#{found.location.start_line}" if found
+      end
+      nil
+    end
+
+    # send(:send, selector, ...) can still call a constructor.
+    #: (String) -> bool
+    def self.harmless_selector?(name)
+      !Assigned::Code::BUILDERS.include?(name) && !BY_NAME.include?(name) &&
+        name != "to_proc" && !ClosedWorld::STRING_EVALS.include?(Literal.symbol(name))
+    end
+
     # The decisions for the parameters of the methods.
     # @rbs methods: Array[Method]
     # @rbs calls: Array[Call]
@@ -201,6 +264,31 @@ module Sigfactory
         types(method, reaching(method, by_name)).map do |parameter, (type, why)|
           Decision.new(owner: method.owner, method: method.name, parameter: parameter, type: type, reason: why)
         end
+      end
+    end
+
+    # The classes Active Job gives back as themselves, or as a class that
+    # the same type holds: nil, true, and false, Integer and Float, which
+    # it keeps; Symbol, which its own serializer writes; and String, which
+    # it gives back as a String for a subclass too. A model's record comes
+    # back as the record of its class that the Global ID locator finds.
+    CARRIED = %w[nil bool true false ::Integer ::Float ::String ::Symbol].freeze #: Array[String]
+
+    # Research (SIGFACTORY_MAILER_PARAMETERS=1): the decisions of a
+    # mailer's actions where deliver_later may run them, with each type
+    # that Active Job could give back as another class left untyped.
+    # records holds the models whose class method find is Active Record's,
+    # which the Global ID locator calls.
+    # @rbs decisions: Array[Decision]
+    # @rbs records: Set[String]
+    #: (Array[Decision], Set[String]) -> Array[Decision]
+    def self.carried(decisions, records)
+      decisions.map do |decision|
+        type = decision.type or next decision
+        lost = Results.arms(type).find { !CARRIED.include?(_1) && !records.include?(_1) }
+        next decision unless lost
+
+        decision.with(type: nil, reason: "deliver_later hands it through Active Job, which may give back #{lost} as another class, so sigfactory leaves it untyped")
       end
     end
 

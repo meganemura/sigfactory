@@ -18,8 +18,8 @@ module Sigfactory
   # one in another controller of the template's full name keep the
   # variable untyped, with the reason.
   #
-  # SIGFACTORY_RENDER_CALLERS=1 turns on two further shapes, both off by
-  # default so a run without the switch writes what it writes today. A
+  # Two further shapes are on by default, and off with
+  # SIGFACTORY_RENDER_CALLERS=0. A
   # `respond_to` whose block the text settles, and whose every arm
   # performs a response that renders no template, is no render of any
   # page: an arm with no block, or a block that returns without
@@ -29,13 +29,17 @@ module Sigfactory
   # the chain, that def is an action or an unconditional symbol
   # callback, and Assigned's flow shows the variable written before
   # that call on every path. A call in a class-body block, a module
-  # def, a lambda, or another class keeps the variable untyped. Any
-  # other render outside an action stays untyped with the same reason.
+  # def, a lambda, or another class keeps the variable untyped. A
+  # `send`, `public_send`, `__send__`, or `method` in a controller or
+  # a mailer can reach that method, including a send whose name is
+  # not a literal, so those keep the variable untyped too. A send on
+  # a model, or on a helper's other receiver, cannot call a
+  # controller method. Any other render outside an action stays
+  # untyped with the same reason.
   #
-  # SIGFACTORY_HELPER_RENDERS=1 turns on one further shape, off by
-  # default so a run without the switch writes what it writes today. A
-  # helper whose `render` the text does not name is typed only when the
-  # helper forwards its parameters to that `render`, every call of the
+  # One further shape is on by default, and SIGFACTORY_HELPER_RENDERS=0
+  # turns it off. A helper whose `render` the text does not name is
+  # typed only when the helper forwards its parameters to that `render`, every call of the
   # helper in the texts and the templates is one this decision can see,
   # and every such call passes a literal template name. A splat, a
   # variable, a computed name, or a call the texts and the templates
@@ -73,6 +77,10 @@ module Sigfactory
 
     # Where the view folder of a template's path starts.
     VIEWS: String
+
+    # The templates Action View may take as a layout: one looked up under
+    # `layouts/`, or named by a path this matches (Layouts#_normalize_layout).
+    LAYOUT: Regexp
 
     # Macros whose symbol argument names a callback Rails runs. A
     # `skip_*` does not call the method; it still names it, so a symbol
@@ -146,14 +154,20 @@ module Sigfactory
     # : (Prism::Node) -> String?
     def self.literal: (Prism::Node) -> String?
 
-    # Whether the research allowlist for renders outside an action is on.
+    # Whether the allowlist for renders outside an action is on: by
+    # default, and off with SIGFACTORY_RENDER_CALLERS=0.
     # : () -> bool
     def self.render_callers?: () -> bool
 
-    # Whether the research allowlist for a helper `render` the text does
-    # not name is on.
+    # Whether the allowlist for a helper `render` the text does not name is
+    # on: by default, and off with SIGFACTORY_HELPER_RENDERS=0.
     # : () -> bool
     def self.helper_renders?: () -> bool
+
+    # Whether the research allowlist for a helper's write that no call on
+    # the view runs is on.
+    # : () -> bool
+    def self.helper_write_calls?: () -> bool
 
     # Whether a `respond_to` on self is a block the text settles, whose
     # every arm performs a response that renders no template. A missing
@@ -221,6 +235,13 @@ module Sigfactory
     # : (String) -> [Set[String], Set[String]]
     def self.variables_of: (String) -> [ Set[String], Set[String] ]
 
+    # Only a page whose first statement sets a scalar and whose remaining
+    # statements print that value and static markup. A read in a layout,
+    # partial or branch would need a proof about the paths to that read.
+    # @rbs template: Facts::Template
+    # : (Facts::Template) -> [String, Integer, String]?
+    def self.page_store: (Facts::Template) -> [ String, Integer, String ]?
+
     # The decision for one run: what every template, controller, and
     # module the texts hold says, read once.
     class Decision
@@ -270,12 +291,56 @@ module Sigfactory
       # : (String, Array[Facts::Template], String) -> [String?, String?]
       def decide: (String, Array[Facts::Template], String) -> [ String?, String? ]
 
+      # The checker must have seen exactly this compiled assignment.
+      # A second template or an app write could introduce another value.
+      # @rbs view: String
+      # @rbs members: Array[Facts::Template]
+      # @rbs name: String
+      # : (String, Array[Facts::Template], String) -> String?
+      def page_value: (String, Array[Facts::Template], String) -> String?
+
       # The first helper of a view that the members run in which writes
       # the variable.
       # @rbs members: Array[Facts::Template]
       # @rbs name: String
-      # : (Array[Facts::Template], String) -> String?
-      def helper_writing: (Array[Facts::Template], String) -> String?
+      # @rbs stores: Array[String]
+      # : (Array[Facts::Template], String, Array[String]) -> String?
+      def helper_writing: (Array[Facts::Template], String, Array[String]) -> String?
+
+      # Accept one complete helper file. A reopened module could hide an
+      # earlier body in the method index. A second use of the constant
+      # could install the same writer elsewhere, even through an alias.
+      # @rbs helper: String
+      # @rbs name: String
+      # : (String, String) -> Array[String]?
+      def helper_values: (String, String) -> Array[String]?
+
+      # Reflection from another file or template can install a writer
+      # without spelling the helper's name or an assignment to the ivar.
+      INDIRECT_WRITES: Array[Symbol]
+
+      # : () -> bool
+      def open_helper_writes?: () -> bool
+
+      # Whether no call on a view of these owners can run the helper
+      # method (SIGFACTORY_HELPER_WRITE_CALLS=1), so its writes never land
+      # on that view. Every call of the name the texts and the templates
+      # hold must be settled: one on self or with no receiver in a
+      # template whose owners are none of these, or in a helper def that
+      # is itself unreached. A call with another receiver, one in a
+      # controller or any other class, one in a template with no owner,
+      # a second def of the name, a send or method that can reach it, and
+      # any symbol or string of the name keep the write. A cycle keeps it.
+      # Action View calls a route helper by a name it builds
+      # (polymorphic_url), and Ruby calls the methods every object has, so
+      # a name ending in _path or _url, or one Object answers, keeps it.
+      # Like the helper renders, this stands on Action View calling no
+      # other method of the app's helpers by a name of its own.
+      # @rbs method: Symbol
+      # @rbs owners: Array[String]
+      # @rbs seen: Set[Symbol]
+      # : (Symbol, Array[String], ?Set[Symbol]) -> bool
+      def unreached?: (Symbol, Array[String], ?Set[Symbol]) -> bool
 
       # The controllers whose views run the template on a path that wrote
       # the variable first, or nil and why a render can come first.
@@ -298,6 +363,30 @@ module Sigfactory
       # @rbs name: String
       # : (Facts::Template, String) -> [Array[String]?, String?]
       def safe_page: (Facts::Template, String) -> [ Array[String]?, String? ]
+
+      # A layout runs around a page that any controller of its kind renders,
+      # when the page's action ends or when a render in it runs, and around
+      # a render outside an action, as a callback's or a rescue handler's:
+      # any controller may name it (`layout`, `render layout:`), and one that
+      # inherits it renders it with no site of its own. So its variable is
+      # typed only where every controller of the app of the kind writes the
+      # variable before any action runs (always_entered?), and no render
+      # outside an action and a template can run before that.
+      # @rbs template: Facts::Template
+      # @rbs name: String
+      # @rbs owner: String
+      # @rbs mailer: bool
+      # : (Facts::Template, String, String, bool) -> [Array[String]?, String?]
+      def safe_layout: (Facts::Template, String, String, bool) -> [ Array[String]?, String? ]
+
+      # Whether every request the controller handles writes the variable
+      # before its action runs, whatever the action: its initialize does, or
+      # a before_action with no condition, no only:, and no except: does, so
+      # an action Rails runs for a template with no def is covered too.
+      # @rbs controller: Facts::Controller
+      # @rbs name: String
+      # : (Facts::Controller, String) -> bool
+      def always_entered?: (Facts::Controller, String) -> bool
 
       # The render sites within one action that can render the template:
       # `render` by its name, or with options alone in its own action,
@@ -388,9 +477,25 @@ module Sigfactory
       # : (Prism::DefNode, Prism::CallNode) -> bool
       def forwarded_render?: (Prism::DefNode, Prism::CallNode) -> bool
 
+      # Whether the body of the def leaves the parameter as the caller
+      # passed it: the render call reads the local and nothing else does,
+      # so no call can change the value in place (an index write on the
+      # rest array, a `<<`, a bang method, or a method it is passed to);
+      # no write of the local, no block or lambda parameter that shadows
+      # it, no `super` that hands it on implicitly, and no binding or eval
+      # that could reach it. An allowlist of the one read, since the ways
+      # to change an object in place cannot be listed.
       # @rbs node: Prism::DefNode
-      # : (Prism::DefNode) -> Array[Symbol]
-      def helper_param_names: (Prism::DefNode) -> Array[Symbol]
+      # @rbs read: Prism::LocalVariableReadNode
+      # : (Prism::DefNode, Prism::LocalVariableReadNode) -> bool
+      def helper_param_kept?: (Prism::DefNode, Prism::LocalVariableReadNode) -> bool
+
+      # The names of the def's positional parameters before any rest
+      # parameter, or with all, every positional one.
+      # @rbs node: Prism::DefNode
+      # @rbs all: bool
+      # : (Prism::DefNode, ?all: bool) -> Array[Symbol]
+      def helper_param_names: (Prism::DefNode, ?all: bool) -> Array[Symbol]
 
       # @rbs node: Prism::DefNode
       # : (Prism::DefNode) -> Symbol?
@@ -503,11 +608,40 @@ module Sigfactory
       # : (Symbol) -> Array[[Facts::Controller, Facts::ActionCallback]]
       def callback_hosts: (Symbol) -> Array[[ Facts::Controller, Facts::ActionCallback ]]
 
-      # Whether a send, a method object, or a call of the name outside
-      # the class family can reach the method.
+      # Whether a send, a method object, or a call of the name can
+      # reach a controller or mailer method. A send in a controller or
+      # a mailer can. A send on a controller or mailer constant from
+      # anywhere can. A send on a model, or on a helper's other
+      # receiver, cannot.
       # @rbs method: Symbol
       # : (Symbol) -> bool
       def opaque_reach?: (Symbol) -> bool
+
+      # Whether this path is a controller or a mailer, whose self can
+      # call the method.
+      # @rbs path: String
+      # : (String) -> bool
+      def controller_path?: (String) -> bool
+
+      # The controller and mailer names a send's receiver can name.
+      # @rbs return: Set[String]
+      # : () -> Set[String]
+      def controller_names: () -> Set[String]
+
+      # Whether a send or a method object in this text names a
+      # controller or mailer constant as its receiver, and can call
+      # the method.
+      # @rbs text: String
+      # @rbs method: Symbol
+      # @rbs names: Set[String]
+      # : (String, Symbol, Set[String]) -> bool
+      def opaque_controller_receiver?: (String, Symbol, Set[String]) -> bool
+
+      # Whether the receiver is a controller or mailer constant.
+      # @rbs receiver: Prism::Node?
+      # @rbs names: Set[String]
+      # : (Prism::Node?, Set[String]) -> bool
+      def controller_constant?: (Prism::Node?, Set[String]) -> bool
 
       # Whether a controller, a helper, or a template can reach the
       # helper through send, public_send, __send__, or method on self
@@ -517,6 +651,14 @@ module Sigfactory
       # @rbs method: Symbol
       # : (Symbol) -> bool
       def helper_opaque_reach?: (Symbol) -> bool
+
+      # Whether any text or template names the helper other than by
+      # calling it: an alias, alias_method, delegate, or any symbol or
+      # string of the name can hand the helper on under a name the
+      # caller walk does not count, so the callers are not all shown.
+      # @rbs method: Symbol
+      # : (Symbol) -> bool
+      def helper_named_elsewhere?: (Symbol) -> bool
 
       # Whether this path is a controller or a helper, whose self in a
       # view or an action can be the view that calls the helper.

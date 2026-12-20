@@ -16,6 +16,7 @@ module Sigfactory
     # @rbs @patterns: Hash[String, Array[[String, String, String]]]
     # @rbs @ends: Hash[[String, Integer], Integer]
     # @rbs @passed: Set[Integer]
+    # @rbs @aliases: Hash[Symbol | Regexp, Symbol]
 
     # The calls that change which body answers a name of their receiver,
     # under the name of their first argument.
@@ -44,6 +45,9 @@ module Sigfactory
     # A text that names none of these defines nothing PlainShadows reads.
     MENTIONS = Regexp.union(*(DEFINERS + EVALS + SENDS + REFLECTS + %i[eval new]).map(&:to_s)) #: Regexp
 
+    # A text that names none of these makes no alias of a runner.
+    ALIASING = /\balias|define_method/ #: Regexp
+
     # @rbs texts: Hash[String, String]
     # @rbs hierarchy: Receivers::Hierarchy
     #: (Hash[String, String], Receivers::Hierarchy) -> void
@@ -70,8 +74,13 @@ module Sigfactory
       @patterns = {} #: Hash[String, Array[[String, String, String]]]
       @ends = {} #: Hash[[String, Integer], Integer]
       @passed = Set.new #: Set[Integer]
+      # A name the texts make an alias of a runner is that runner, as
+      # Redefined reads it (`class << self; alias zz_def define_method;
+      # end`), and a text that calls it defines what the runner would.
+      @aliases = texts.values.any? { _1.match?(ALIASING) } ? Redefined.runner_aliases(texts) : {}
+      mentions = @aliases.empty? ? MENTIONS : aliased_mentions
       texts.each do |path, text|
-        next unless text.match?(MENTIONS)
+        next unless text.match?(mentions)
 
         bounded = {} #: Hash[Integer, Array[String]]
         queue = [[Prism.parse(text).value, ""]] #: Array[[Prism::Node, String]]
@@ -170,6 +179,29 @@ module Sigfactory
       end
     end
 
+    # The runner a called name is by the aliases, the name itself where it
+    # is no alias, and nil where it may be any runner, which reads as an
+    # eval that may define any name on any owner.
+    # @rbs name: Symbol
+    #: (Symbol) -> Symbol?
+    def runner(name)
+      return name if @aliases.empty?
+
+      found = Redefined.lookup(@aliases, name)
+      return name if found.nil?
+
+      found == Redefined::WILD ? nil : found
+    end
+
+    # The pattern of a text that names a runner or one of its aliases.
+    #: () -> Regexp
+    def aliased_mentions
+      keys = @aliases.keys
+      return /./ if keys.any? { _1 == Redefined::WILD || _1.is_a?(Regexp) }
+
+      Regexp.union(MENTIONS, *keys.map { /\b#{Regexp.escape(_1.to_s)}/ })
+    end
+
     # The method a call reaches and its arguments, through send by a
     # literal name. A send by a name the text does not spell may reach
     # define_method, with a name the text does not spell either.
@@ -177,14 +209,25 @@ module Sigfactory
     #: (Prism::CallNode) -> [Symbol, Array[Prism::Node]]
     def called(node)
       args = node.arguments&.arguments || []
-      return [node.name, args] unless SENDS.include?(node.name)
+      name = runner(node.name) or return [:eval, args.empty? ? [node] : args]
+      # A block an alias of class_eval runs is a class body the outlines
+      # never read as one (Implements notes only the runners' own names),
+      # so its defs may give the receiver any name.
+      return [:define_method, []] if name != node.name && EVALS.include?(name)
+      return [name, args] unless SENDS.include?(name)
 
       # method_missing passing the missed call on as it came: the call is
       # in the texts, where it counts on any owner, as Redefined reads it.
       return [node.name, args] if @passed.include?(node.location.start_offset)
 
       first, *rest = args
-      return [Literal.symbol(first.unescaped), rest] if first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)
+      if first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)
+        literal = Literal.symbol(first.unescaped)
+        sent = runner(literal) or return [:eval, rest.empty? ? [node] : rest]
+        return [:define_method, []] if sent != literal && EVALS.include?(sent)
+
+        return [sent, rest]
+      end
       # With no argument but the name and no block, the call passes the
       # method it reaches nothing: every name PlainShadows reads (BARE_INERT)
       # then raises or defines nothing, so the call reaches none of them.

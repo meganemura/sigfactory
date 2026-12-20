@@ -65,6 +65,36 @@ class SignaturesTest < Minitest::Test
     assert_includes order, "| ::String | ::Arel::Nodes::t column) -> untyped\n"
   end
 
+  # Research (SIGFACTORY_GROUPED_RELATIONS=1): group gives the model's
+  # grouped relation, whose query methods keep it, whose count gives a
+  # Hash, and which declares every other name a relation answers untyped,
+  # with no superclass a type could come from, with or without a
+  # collection. Without the switch, group stays untyped.
+  def test_a_grouped_relation_keeps_its_group_and_counts_by_it
+    refute_includes order, "ActiveRecord_GroupedRelation"
+    ENV["SIGFACTORY_GROUPED_RELATIONS"] = "1"
+    plain = Sigfactory::Signatures.of(Shop.facts, Shop.declarations, Shop.outlines)
+    [plain, Sigfactory::Signatures.of(Shop::Collection.facts, Shop::Collection.declarations, Shop.outlines)].each do |rbs|
+      grouped = rbs.fetch("order.rbs")
+      RBS::Parser.parse_signature(grouped)
+      body = grouped[/^class ::Order::ActiveRecord_Grouped[^\n]*\n.*?^end$/m] || flunk("no grouped class")
+      assert_includes body, "class ::Order::ActiveRecord_GroupedRelation\n  include ::Enumerable[::Order]\n"
+      assert_match(/^  def count: \(\) -> ::Hash\[untyped, ::Integer\]\n +\| \(::Symbol \| ::String column_name\) -> ::Hash\[untyped, ::Integer\]\n +\| \(\) \{ \(::Order\) -> boolish \} -> ::Integer$/, body)
+      assert_match(/^  def where: \(\) -> untyped\n/, body)
+      assert_match(/^  def order: .*-> ::Order::ActiveRecord_GroupedRelation$/, body)
+      assert_match(/^  def first: \(\) -> ::Order\?/, body)
+      # The shop names limit through the booted app; the stand-in for a
+      # collection declares few of a relation's methods.
+      [*%w[size sum minimum maximum or each], *(rbs.equal?(plain) ? %w[limit distinct merge] : [])].each do |name|
+        assert_match(/^  def #{name}: \(\*untyped, \*\*untyped\) [^\n]*-> untyped$/, body)
+      end
+      # Only column names surely group: a blank String is dropped.
+      assert_match(/^  def (self\.)?group: \(:id \| [^\n]* column, \*\(:id \| [^\n]*\) columns\) -> ::Order::ActiveRecord_GroupedRelation\n +\| \(\*\(:id \| [^\n]*::String[^\n]*\)\) -> untyped$/, grouped)
+    end
+  ensure
+    ENV.delete("SIGFACTORY_GROUPED_RELATIONS")
+  end
+
   def test_the_committed_signatures_are_what_the_facts_give
     committed = Dir.glob("**/*.rbs", base: File.join(Shop::DIR, "sig/sigfactory")).sort.to_h do |path|
       [path, File.read(File.join(Shop::DIR, "sig/sigfactory", path))]
@@ -220,11 +250,36 @@ class SignaturesTest < Minitest::Test
         %a{pure} def total: () -> ::Money?
         %a{pure} def created_at: () -> ::ActiveSupport::TimeWithZone?
         %a{pure} def updated_at: () -> ::ActiveSupport::TimeWithZone?
-      end
     RBS
     assert_match(/^  def self\.new: .* -> \(::Order & ::Order::_Unsaved\)$/, order)
     assert_match(/^  def self\.find_or_initialize_by: .* -> \(::Order & ::Order::_Unsaved\)$/, order)
     assert_match(/^  def build: .* -> \(::Order & ::Order::_Unsaved\)$/, order)
+  end
+
+  # The checker gives a call on the model joined with the interface the
+  # interface's method, so a method that hands the record on is declared
+  # there again, or tap and increment would give a saved record. A method
+  # a library declares in one piece keeps its own parameters, which Ruby's
+  # run-time check asks for, and a private one is left out.
+  def test_a_record_from_new_stays_unsaved_through_a_method_that_returns_it
+    unsaved = order[/^interface ::Order::_Unsaved\n.*?^end\n/m]
+    assert_includes unsaved, "  def tap: () { (::Order & ::Order::_Unsaved) -> void } -> (::Order & ::Order::_Unsaved)\n"
+    assert_includes unsaved, "  def then: () -> ::Enumerator[::Order & ::Order::_Unsaved, untyped] | [T] () { (::Order & ::Order::_Unsaved) -> T } -> T\n"
+    refute_includes unsaved, "def initialize_copy:"
+    assert_match(/^  def increment: \(.*\) -> \(::Order & ::Order::_Unsaved\)$/, unsaved)
+  end
+
+  # A record's dup gives a new record with no id only through Ruby's dup
+  # and Active Record's initialize_dup chain. A module of the app or of a
+  # gem anywhere on either chain leaves dup as its library declares it.
+  def test_dup_is_unsaved_only_through_active_records_own_chain
+    chain = ["ActiveRecord::Associations", "ActiveModel::Dirty", "ActiveRecord::Core", "Kernel"]
+    assert Sigfactory::Signatures.copies_unsaved?({ "dup" => ["Kernel"], "initialize_dup" => chain })
+    refute Sigfactory::Signatures.copies_unsaved?({ "dup" => ["CustomDup", "Kernel"], "initialize_dup" => chain })
+    refute Sigfactory::Signatures.copies_unsaved?({ "dup" => ["Kernel"], "initialize_dup" => ["PaperTrail::Copy", *chain] })
+    refute Sigfactory::Signatures.copies_unsaved?({ "dup" => ["Kernel"], "initialize_dup" => ["", *chain] })
+    refute Sigfactory::Signatures.copies_unsaved?({ "dup" => ["Kernel"], "initialize_dup" => ["Kernel"] })
+    refute Sigfactory::Signatures.copies_unsaved?({})
   end
 
   # first_or_initialize gives new's record when the query finds none, and
@@ -658,5 +713,38 @@ class SignaturesTest < Minitest::Test
     assert_equal "(*untyped, **untyped)", Sigfactory::Signatures.parameters([parameter.("rest", "*"), parameter.("keyrest", "**"), parameter.("block", "&")])
     assert_equal "(untyped a, **untyped)", Sigfactory::Signatures.parameters([parameter.("req", "a"), parameter.("keyreq", "not a name")])
     assert_equal "(untyped, ?untyped end)", Sigfactory::Signatures.parameters([parameter.("req"), parameter.("opt", "end")])
+  end
+  # Rails keeps a column's and an association's methods in modules of the
+  # model's own, so the model's def of the name reaches them with super.
+  # With SIGFACTORY_SUPER_RESULT, where the booted class says the super
+  # of the def is that method, the module is declared with Rails' type.
+  # A model whose record interface holds the name keeps it untyped.
+  def test_a_def_that_replaces_a_generated_method_reaches_it_with_super_behind_the_switch
+    defs = ->(*names) { names.map { Sigfactory::Facts::Method.new(name: _1, singleton: false, visibility: "public", parameters: [], attribute_writer: false) } }
+    owned = { "LineItem" => defs.("sku", "order", "quantity"), "Order" => defs.("note") }
+    supers = { "LineItem" => { "sku" => "attribute", "order" => "association" }, "Order" => { "note" => "attribute" } }
+    facts = Shop.facts.with(
+      models: Shop.facts.models.map { supers.key?(_1.name) ? _1.with(supers: supers.fetch(_1.name)) : _1 },
+      namespaces: Shop.facts.namespaces.map { owned.key?(_1.name) ? _1.with(defined_methods: _1.defined_methods + owned.fetch(_1.name)) : _1 }
+    )
+    previous = ENV["SIGFACTORY_SUPER_RESULT"]
+    ENV.delete("SIGFACTORY_SUPER_RESULT")
+    off = Sigfactory::Signatures.of(facts, Shop.declarations, Shop.outlines)
+    ENV["SIGFACTORY_SUPER_RESULT"] = "1"
+    on = Sigfactory::Signatures.of(facts, Shop.declarations, Shop.outlines)
+
+    refute_match(/Generated(Attribute|Association)Methods/, off.fetch("line_item.rbs"))
+    item = on.fetch("line_item.rbs")
+    assert_match(/^class ::LineItem < ::ApplicationRecord\n  include ::LineItem::GeneratedAttributeMethods\n  include ::LineItem::GeneratedAssociationMethods\n/, item)
+    assert_match(/^module ::LineItem::GeneratedAttributeMethods\n  (%a\{pure\} )?def sku: \(\) -> ::String\nend\n/, item)
+    assert_match(/^module ::LineItem::GeneratedAssociationMethods\n  (%a\{pure\} )?def order: \(\) -> ::Order\nend\n/, item)
+    unsaved = item[/^interface ::LineItem::_Unsaved\n.*?^end\n/m]
+    assert_includes unsaved, "  def sku: () -> untyped\n"
+    assert_includes unsaved, "  def order: () -> untyped\n"
+    # quantity has no super fact, and Order's record interface holds note.
+    refute_match(/^  def quantity: \(\) -> ::Integer/, item)
+    refute_match(/Generated(Attribute|Association)Methods/, on.fetch("order.rbs"))
+  ensure
+    previous.nil? ? ENV.delete("SIGFACTORY_SUPER_RESULT") : ENV["SIGFACTORY_SUPER_RESULT"] = previous
   end
 end

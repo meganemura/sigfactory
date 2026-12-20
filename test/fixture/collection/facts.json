@@ -1,5 +1,5 @@
 {
-  "sigfactory": 74,
+  "sigfactory": 77,
   "read_from": "app",
   "ruby": "4.0",
   "rails": "8.1.4.1",
@@ -205,7 +205,8 @@
       "mailer_actions": [],
       "mailer_prefixes": [],
       "prepends": [],
-      "gem_methods": []
+      "gem_methods": [],
+      "delivered_later": null
     },
     {
       "name": "ApplicationCable",
@@ -222,7 +223,8 @@
       "mailer_actions": [],
       "mailer_prefixes": [],
       "prepends": [],
-      "gem_methods": []
+      "gem_methods": [],
+      "delivered_later": null
     },
     {
       "name": "ApplicationCable::Channel",
@@ -246,7 +248,8 @@
       "mailer_actions": [],
       "mailer_prefixes": [],
       "prepends": [],
-      "gem_methods": []
+      "gem_methods": [],
+      "delivered_later": null
     },
     {
       "name": "ApplicationCable::Connection",
@@ -280,7 +283,8 @@
       "mailer_actions": [],
       "mailer_prefixes": [],
       "prepends": [],
-      "gem_methods": []
+      "gem_methods": [],
+      "delivered_later": null
     },
     {
       "name": "ApplicationRecord",
@@ -297,7 +301,8 @@
       "mailer_actions": [],
       "mailer_prefixes": [],
       "prepends": [],
-      "gem_methods": []
+      "gem_methods": [],
+      "delivered_later": null
     },
     {
       "name": "BlankErrors",
@@ -326,7 +331,8 @@
       "mailer_actions": [],
       "mailer_prefixes": [],
       "prepends": [],
-      "gem_methods": []
+      "gem_methods": [],
+      "delivered_later": null
     },
     {
       "name": "Checkout",
@@ -392,7 +398,8 @@
       "mailer_actions": [],
       "mailer_prefixes": [],
       "prepends": [],
-      "gem_methods": []
+      "gem_methods": [],
+      "delivered_later": null
     },
     {
       "name": "Comment",
@@ -409,7 +416,8 @@
       "mailer_actions": [],
       "mailer_prefixes": [],
       "prepends": [],
-      "gem_methods": []
+      "gem_methods": [],
+      "delivered_later": null
     },
     {
       "name": "Coupon",
@@ -430,7 +438,8 @@
       "mailer_actions": [],
       "mailer_prefixes": [],
       "prepends": [],
-      "gem_methods": []
+      "gem_methods": [],
+      "delivered_later": null
     },
     {
       "name": "Coupon::OrdersAssociationExtension",
@@ -454,7 +463,8 @@
       "mailer_actions": [],
       "mailer_prefixes": [],
       "prepends": [],
-      "gem_methods": []
+      "gem_methods": [],
+      "delivered_later": null
     },
     {
       "name": "Current",
@@ -524,7 +534,8 @@
       "mailer_actions": [],
       "mailer_prefixes": [],
       "prepends": [],
-      "gem_methods": []
+      "gem_methods": [],
+      "delivered_later": null
     },
     {
       "name": "Customer",
@@ -545,7 +556,8 @@
       "mailer_actions": [],
       "mailer_prefixes": [],
       "prepends": [],
-      "gem_methods": []
+      "gem_methods": [],
+      "delivered_later": null
     },
     {
       "name": "Customer::Id",
@@ -562,7 +574,8 @@
       "mailer_actions": [],
       "mailer_prefixes": [],
       "prepends": [],
-      "gem_methods": []
+      "gem_methods": [],
+      "delivered_later": null
     },
     {
       "name": "DeliveryStatus",
@@ -624,7 +637,8 @@
       "mailer_actions": [],
       "mailer_prefixes": [],
       "prepends": [],
-      "gem_methods": []
+      "gem_methods": [],
+      "delivered_later": null
     },
     {
       "name": "Dimensions",
@@ -655,7 +669,8 @@
       "mailer_actions": [],
       "mailer_prefixes": [],
       "prepends": [],
-      "gem_methods": []
+      "gem_methods": [],
+      "delivered_later": null
     },
     {
       "name": "DistinctMessages",
@@ -679,7 +694,8 @@
       "mailer_actions": [],
       "mailer_prefixes": [],
       "prepends": [],
-      "gem_methods": []
+      "gem_methods": [],
+      "delivered_later": null
     },
     {
       "name": "ErrorSummary",
@@ -703,7 +719,8 @@
       "mailer_actions": [],
       "mailer_prefixes": [],
       "prepends": [],
-      "gem_methods": []
+      "gem_methods": [],
+      "delivered_later": null
     },
     {
       "name": "GiftCoupon",
@@ -720,7 +737,8 @@
       "mailer_actions": [],
       "mailer_prefixes": [],
       "prepends": [],
-      "gem_methods": []
+      "gem_methods": [],
+      "delivered_later": null
     },
     {
       "name": "Labelled",
@@ -746,7 +764,8 @@
       "mailer_actions": [],
       "mailer_prefixes": [],
       "prepends": [],
-      "gem_methods": []
+      "gem_methods": [],
+      "delivered_later": null
     },
     {
       "name": "Labelled::ClassMethods",
@@ -770,7 +789,8 @@
       "mailer_actions": [],
       "mailer_prefixes": [],
       "prepends": [],
-      "gem_methods": []
+      "gem_methods": [],
+      "delivered_later": null
     },
     {
       "name": "LineItem",
@@ -805,7 +825,8 @@
       "mailer_actions": [],
       "mailer_prefixes": [],
       "prepends": [],
-      "gem_methods": []
+      "gem_methods": [],
+      "delivered_later": null
     },
     {
       "name": "ListSentence",
@@ -829,7 +850,8 @@
       "mailer_actions": [],
       "mailer_prefixes": [],
       "prepends": [],
-      "gem_methods": []
+      "gem_methods": [],
+      "delivered_later": null
     },
     {
       "name": "Money",
@@ -886,7 +908,8 @@
       "mailer_actions": [],
       "mailer_prefixes": [],
       "prepends": [],
-      "gem_methods": []
+      "gem_methods": [],
+      "delivered_later": null
     },
     {
       "name": "Money::Type",
@@ -943,7 +966,8 @@
       "mailer_actions": [],
       "mailer_prefixes": [],
       "prepends": [],
-      "gem_methods": []
+      "gem_methods": [],
+      "delivered_later": null
     },
     {
       "name": "MoneyHelper",
@@ -972,7 +996,8 @@
       "mailer_actions": [],
       "mailer_prefixes": [],
       "prepends": [],
-      "gem_methods": []
+      "gem_methods": [],
+      "delivered_later": null
     },
     {
       "name": "Order",
@@ -1019,7 +1044,8 @@
       "mailer_actions": [],
       "mailer_prefixes": [],
       "prepends": [],
-      "gem_methods": []
+      "gem_methods": [],
+      "delivered_later": null
     },
     {
       "name": "Order::Id",
@@ -1036,7 +1062,8 @@
       "mailer_actions": [],
       "mailer_prefixes": [],
       "prepends": [],
-      "gem_methods": []
+      "gem_methods": [],
+      "delivered_later": null
     },
     {
       "name": "Order::Printable",
@@ -1068,7 +1095,8 @@
       "mailer_actions": [],
       "mailer_prefixes": [],
       "prepends": [],
-      "gem_methods": []
+      "gem_methods": [],
+      "delivered_later": null
     },
     {
       "name": "Order::Printable::ClassMethods",
@@ -1092,7 +1120,8 @@
       "mailer_actions": [],
       "mailer_prefixes": [],
       "prepends": [],
-      "gem_methods": []
+      "gem_methods": [],
+      "delivered_later": null
     },
     {
       "name": "OrderChannel",
@@ -1123,7 +1152,8 @@
       "mailer_actions": [],
       "mailer_prefixes": [],
       "prepends": [],
-      "gem_methods": []
+      "gem_methods": [],
+      "delivered_later": null
     },
     {
       "name": "OrderListing",
@@ -1147,7 +1177,8 @@
       "mailer_actions": [],
       "mailer_prefixes": [],
       "prepends": [],
-      "gem_methods": []
+      "gem_methods": [],
+      "delivered_later": null
     },
     {
       "name": "OrderMention",
@@ -1176,7 +1207,8 @@
       "mailer_actions": [],
       "mailer_prefixes": [],
       "prepends": [],
-      "gem_methods": []
+      "gem_methods": [],
+      "delivered_later": null
     },
     {
       "name": "Parcel",
@@ -1222,7 +1254,8 @@
       "mailer_actions": [],
       "mailer_prefixes": [],
       "prepends": [],
-      "gem_methods": []
+      "gem_methods": [],
+      "delivered_later": null
     },
     {
       "name": "ParcelLabel",
@@ -1288,7 +1321,8 @@
       "mailer_actions": [],
       "mailer_prefixes": [],
       "prepends": [],
-      "gem_methods": []
+      "gem_methods": [],
+      "delivered_later": null
     },
     {
       "name": "Payments",
@@ -1305,7 +1339,8 @@
       "mailer_actions": [],
       "mailer_prefixes": [],
       "prepends": [],
-      "gem_methods": []
+      "gem_methods": [],
+      "delivered_later": null
     },
     {
       "name": "Payments::CardCharge",
@@ -1340,7 +1375,8 @@
       "mailer_actions": [],
       "mailer_prefixes": [],
       "prepends": [],
-      "gem_methods": []
+      "gem_methods": [],
+      "delivered_later": null
     },
     {
       "name": "Payments::Declined",
@@ -1357,7 +1393,8 @@
       "mailer_actions": [],
       "mailer_prefixes": [],
       "prepends": [],
-      "gem_methods": []
+      "gem_methods": [],
+      "delivered_later": null
     },
     {
       "name": "ReceiptFooter",
@@ -1383,7 +1420,8 @@
       "mailer_actions": [],
       "mailer_prefixes": [],
       "prepends": [],
-      "gem_methods": []
+      "gem_methods": [],
+      "delivered_later": null
     },
     {
       "name": "ReceiptLink",
@@ -1483,7 +1521,8 @@
       "mailer_actions": [],
       "mailer_prefixes": [],
       "prepends": [],
-      "gem_methods": []
+      "gem_methods": [],
+      "delivered_later": null
     },
     {
       "name": "ReceiptMailer",
@@ -1553,7 +1592,8 @@
         "receipt_mailer"
       ],
       "prepends": [],
-      "gem_methods": []
+      "gem_methods": [],
+      "delivered_later": "exact"
     },
     {
       "name": "ReceiptMailer::HelperMethods",
@@ -1594,7 +1634,8 @@
       "mailer_actions": [],
       "mailer_prefixes": [],
       "prepends": [],
-      "gem_methods": []
+      "gem_methods": [],
+      "delivered_later": null
     },
     {
       "name": "ReceiptStamp",
@@ -1620,7 +1661,8 @@
       "mailer_actions": [],
       "mailer_prefixes": [],
       "prepends": [],
-      "gem_methods": []
+      "gem_methods": [],
+      "delivered_later": null
     },
     {
       "name": "ReceiptsHelper",
@@ -1671,7 +1713,8 @@
       "mailer_actions": [],
       "mailer_prefixes": [],
       "prepends": [],
-      "gem_methods": []
+      "gem_methods": [],
+      "delivered_later": null
     },
     {
       "name": "Report",
@@ -1688,7 +1731,8 @@
       "mailer_actions": [],
       "mailer_prefixes": [],
       "prepends": [],
-      "gem_methods": []
+      "gem_methods": [],
+      "delivered_later": null
     },
     {
       "name": "Restock",
@@ -1740,7 +1784,8 @@
       "mailer_actions": [],
       "mailer_prefixes": [],
       "prepends": [],
-      "gem_methods": []
+      "gem_methods": [],
+      "delivered_later": null
     },
     {
       "name": "RoundedPrice",
@@ -1759,7 +1804,8 @@
       "mailer_actions": [],
       "mailer_prefixes": [],
       "prepends": [],
-      "gem_methods": []
+      "gem_methods": [],
+      "delivered_later": null
     },
     {
       "name": "ShippingQuote",
@@ -1859,7 +1905,8 @@
       "prepends": [
         "RoundedPrice"
       ],
-      "gem_methods": []
+      "gem_methods": [],
+      "delivered_later": null
     },
     {
       "name": "SupportNote",
@@ -1883,7 +1930,8 @@
       "mailer_actions": [],
       "mailer_prefixes": [],
       "prepends": [],
-      "gem_methods": []
+      "gem_methods": [],
+      "delivered_later": null
     },
     {
       "name": "Tracking",
@@ -1914,7 +1962,8 @@
       "prepends": [],
       "gem_methods": [
         "tracking_number"
-      ]
+      ],
+      "delivered_later": null
     },
     {
       "name": "Tracking::Route",
@@ -1949,7 +1998,8 @@
       "mailer_actions": [],
       "mailer_prefixes": [],
       "prepends": [],
-      "gem_methods": []
+      "gem_methods": [],
+      "delivered_later": null
     },
     {
       "name": "TypedId",
@@ -2035,7 +2085,8 @@
       "mailer_actions": [],
       "mailer_prefixes": [],
       "prepends": [],
-      "gem_methods": []
+      "gem_methods": [],
+      "delivered_later": null
     },
     {
       "name": "TypedId::Type",
@@ -2109,7 +2160,8 @@
       "mailer_actions": [],
       "mailer_prefixes": [],
       "prepends": [],
-      "gem_methods": []
+      "gem_methods": [],
+      "delivered_later": null
     },
     {
       "name": "UpcaseString",
@@ -2138,7 +2190,8 @@
       "mailer_actions": [],
       "mailer_prefixes": [],
       "prepends": [],
-      "gem_methods": []
+      "gem_methods": [],
+      "delivered_later": null
     }
   ],
   "constants": [],
@@ -2271,7 +2324,22 @@
             "method": "autosave_associated_records_for_commentable"
           }
         ],
-        "defined": {}
+        "defined": {},
+        "copiers": {
+          "dup": [
+            "Kernel"
+          ],
+          "initialize_dup": [
+            "ActiveRecord::Associations",
+            "ActiveRecord::Timestamp",
+            "ActiveRecord::Locking::Optimistic",
+            "ActiveModel::Dirty",
+            "ActiveRecord::Inheritance",
+            "ActiveRecord::Core",
+            "ActiveModel::Validations",
+            "Kernel"
+          ]
+        }
       },
       "untyped": [
         {
@@ -2284,7 +2352,8 @@
           "reason": "the target is not an association to one model, so sigfactory cannot know the methods the model hands it, and a call to one is an error",
           "fix": "declare the methods Comment hands to commentable in a signature file under sig/"
         }
-      ]
+      ],
+      "supers": {}
     },
     {
       "name": "Coupon",
@@ -2562,6 +2631,21 @@
             "path": "app/models/concerns/labelled.rb",
             "line": 15
           }
+        },
+        "copiers": {
+          "dup": [
+            "Kernel"
+          ],
+          "initialize_dup": [
+            "ActiveRecord::Associations",
+            "ActiveRecord::Timestamp",
+            "ActiveRecord::Locking::Optimistic",
+            "ActiveModel::Dirty",
+            "ActiveRecord::Inheritance",
+            "ActiveRecord::Core",
+            "ActiveModel::Validations",
+            "Kernel"
+          ]
         }
       },
       "untyped": [
@@ -2570,7 +2654,8 @@
           "reason": "UpcaseString is a type sigfactory does not know",
           "fix": "add to config/sigfactory.rb: Sigfactory.attribute_type \"UpcaseString\", reads: <class a read returns>, writes: [<classes an assignment accepts>]"
         }
-      ]
+      ],
+      "supers": {}
     },
     {
       "name": "Customer",
@@ -2891,6 +2976,21 @@
             "path": "app/models/concerns/labelled.rb",
             "line": 15
           }
+        },
+        "copiers": {
+          "dup": [
+            "Kernel"
+          ],
+          "initialize_dup": [
+            "ActiveRecord::Associations",
+            "ActiveRecord::Timestamp",
+            "ActiveRecord::Locking::Optimistic",
+            "ActiveModel::Dirty",
+            "ActiveRecord::Inheritance",
+            "ActiveRecord::Core",
+            "ActiveModel::Validations",
+            "Kernel"
+          ]
         }
       },
       "untyped": [
@@ -2909,7 +3009,8 @@
           "reason": "the store settings declares no type for its keys",
           "fix": null
         }
-      ]
+      ],
+      "supers": {}
     },
     {
       "name": "GiftCoupon",
@@ -3131,6 +3232,21 @@
             "path": "app/models/concerns/labelled.rb",
             "line": 15
           }
+        },
+        "copiers": {
+          "dup": [
+            "Kernel"
+          ],
+          "initialize_dup": [
+            "ActiveRecord::Associations",
+            "ActiveRecord::Timestamp",
+            "ActiveRecord::Locking::Optimistic",
+            "ActiveModel::Dirty",
+            "ActiveRecord::Inheritance",
+            "ActiveRecord::Core",
+            "ActiveModel::Validations",
+            "Kernel"
+          ]
         }
       },
       "untyped": [
@@ -3139,7 +3255,8 @@
           "reason": "UpcaseString is a type sigfactory does not know",
           "fix": "add to config/sigfactory.rb: Sigfactory.attribute_type \"UpcaseString\", reads: <class a read returns>, writes: [<classes an assignment accepts>]"
         }
-      ]
+      ],
+      "supers": {}
     },
     {
       "name": "LineItem",
@@ -4845,9 +4962,25 @@
             "path": "app/models/line_item.rb",
             "line": 23
           }
+        },
+        "copiers": {
+          "dup": [
+            "Kernel"
+          ],
+          "initialize_dup": [
+            "ActiveRecord::Associations",
+            "ActiveRecord::Timestamp",
+            "ActiveRecord::Locking::Optimistic",
+            "ActiveModel::Dirty",
+            "ActiveRecord::Inheritance",
+            "ActiveRecord::Core",
+            "ActiveModel::Validations",
+            "Kernel"
+          ]
         }
       },
-      "untyped": []
+      "untyped": [],
+      "supers": {}
     },
     {
       "name": "Order",
@@ -5555,9 +5688,25 @@
             "path": "app/models/order/printable.rb",
             "line": 22
           }
+        },
+        "copiers": {
+          "dup": [
+            "Kernel"
+          ],
+          "initialize_dup": [
+            "ActiveRecord::Associations",
+            "ActiveRecord::Timestamp",
+            "ActiveRecord::Locking::Optimistic",
+            "ActiveModel::Dirty",
+            "ActiveRecord::Inheritance",
+            "ActiveRecord::Core",
+            "ActiveModel::Validations",
+            "Kernel"
+          ]
         }
       },
-      "untyped": []
+      "untyped": [],
+      "supers": {}
     },
     {
       "name": "Tracking::Scan",
@@ -5641,9 +5790,25 @@
             "method": "autosave_associated_records_for_shipment"
           }
         ],
-        "defined": {}
+        "defined": {},
+        "copiers": {
+          "dup": [
+            "Kernel"
+          ],
+          "initialize_dup": [
+            "ActiveRecord::Associations",
+            "ActiveRecord::Timestamp",
+            "ActiveRecord::Locking::Optimistic",
+            "ActiveModel::Dirty",
+            "ActiveRecord::Inheritance",
+            "ActiveRecord::Core",
+            "ActiveModel::Validations",
+            "Kernel"
+          ]
+        }
       },
-      "untyped": []
+      "untyped": [],
+      "supers": {}
     },
     {
       "name": "Tracking::Shipment",
@@ -5737,9 +5902,25 @@
             "method": "around_save_collection_association"
           }
         ],
-        "defined": {}
+        "defined": {},
+        "copiers": {
+          "dup": [
+            "Kernel"
+          ],
+          "initialize_dup": [
+            "ActiveRecord::Associations",
+            "ActiveRecord::Timestamp",
+            "ActiveRecord::Locking::Optimistic",
+            "ActiveModel::Dirty",
+            "ActiveRecord::Inheritance",
+            "ActiveRecord::Core",
+            "ActiveModel::Validations",
+            "Kernel"
+          ]
+        }
       },
-      "untyped": []
+      "untyped": [],
+      "supers": {}
     }
   ],
   "tableless": [
@@ -5815,7 +5996,8 @@
         "mailer_actions": [],
         "mailer_prefixes": [],
         "prepends": [],
-        "gem_methods": []
+        "gem_methods": [],
+        "delivered_later": null
       },
       "app_methods": []
     },
@@ -5838,7 +6020,8 @@
         "mailer_actions": [],
         "mailer_prefixes": [],
         "prepends": [],
-        "gem_methods": []
+        "gem_methods": [],
+        "delivered_later": null
       },
       "app_methods": []
     },
@@ -5871,7 +6054,8 @@
         "mailer_actions": [],
         "mailer_prefixes": [],
         "prepends": [],
-        "gem_methods": []
+        "gem_methods": [],
+        "delivered_later": null
       },
       "app_methods": []
     },
@@ -6128,7 +6312,8 @@
         "mailer_actions": [],
         "mailer_prefixes": [],
         "prepends": [],
-        "gem_methods": []
+        "gem_methods": [],
+        "delivered_later": null
       },
       "app_methods": []
     },
@@ -6225,7 +6410,8 @@
         "mailer_actions": [],
         "mailer_prefixes": [],
         "prepends": [],
-        "gem_methods": []
+        "gem_methods": [],
+        "delivered_later": null
       },
       "app_methods": []
     },
@@ -6268,7 +6454,8 @@
         "mailer_actions": [],
         "mailer_prefixes": [],
         "prepends": [],
-        "gem_methods": []
+        "gem_methods": [],
+        "delivered_later": null
       },
       "app_methods": []
     },
@@ -6574,7 +6761,8 @@
         "mailer_actions": [],
         "mailer_prefixes": [],
         "prepends": [],
-        "gem_methods": []
+        "gem_methods": [],
+        "delivered_later": null
       },
       "app_methods": []
     },
@@ -6784,7 +6972,8 @@
         "mailer_actions": [],
         "mailer_prefixes": [],
         "prepends": [],
-        "gem_methods": []
+        "gem_methods": [],
+        "delivered_later": null
       },
       "app_methods": []
     },
@@ -6805,7 +6994,8 @@
         "mailer_actions": [],
         "mailer_prefixes": [],
         "prepends": [],
-        "gem_methods": []
+        "gem_methods": [],
+        "delivered_later": null
       },
       "app_methods": []
     },
@@ -6851,7 +7041,8 @@
         "mailer_actions": [],
         "mailer_prefixes": [],
         "prepends": [],
-        "gem_methods": []
+        "gem_methods": [],
+        "delivered_later": null
       },
       "app_methods": []
     },
@@ -7055,7 +7246,8 @@
         "mailer_actions": [],
         "mailer_prefixes": [],
         "prepends": [],
-        "gem_methods": []
+        "gem_methods": [],
+        "delivered_later": null
       },
       "app_methods": []
     },
@@ -7431,7 +7623,8 @@
         "mailer_actions": [],
         "mailer_prefixes": [],
         "prepends": [],
-        "gem_methods": []
+        "gem_methods": [],
+        "delivered_later": null
       },
       "app_methods": []
     },
@@ -7454,7 +7647,8 @@
         "mailer_actions": [],
         "mailer_prefixes": [],
         "prepends": [],
-        "gem_methods": []
+        "gem_methods": [],
+        "delivered_later": null
       },
       "app_methods": []
     },
@@ -7505,7 +7699,8 @@
         "mailer_actions": [],
         "mailer_prefixes": [],
         "prepends": [],
-        "gem_methods": []
+        "gem_methods": [],
+        "delivered_later": null
       },
       "app_methods": []
     },
@@ -7533,7 +7728,8 @@
         "mailer_actions": [],
         "mailer_prefixes": [],
         "prepends": [],
-        "gem_methods": []
+        "gem_methods": [],
+        "delivered_later": null
       },
       "app_methods": []
     },
@@ -7554,7 +7750,8 @@
         "mailer_actions": [],
         "mailer_prefixes": [],
         "prepends": [],
-        "gem_methods": []
+        "gem_methods": [],
+        "delivered_later": null
       },
       "app_methods": []
     },
@@ -7604,7 +7801,8 @@
         "mailer_actions": [],
         "mailer_prefixes": [],
         "prepends": [],
-        "gem_methods": []
+        "gem_methods": [],
+        "delivered_later": null
       },
       "app_methods": []
     },
@@ -7627,7 +7825,8 @@
         "mailer_actions": [],
         "mailer_prefixes": [],
         "prepends": [],
-        "gem_methods": []
+        "gem_methods": [],
+        "delivered_later": null
       },
       "app_methods": []
     },
@@ -7660,7 +7859,8 @@
         "mailer_actions": [],
         "mailer_prefixes": [],
         "prepends": [],
-        "gem_methods": []
+        "gem_methods": [],
+        "delivered_later": null
       },
       "app_methods": []
     },
@@ -7693,7 +7893,8 @@
         "mailer_actions": [],
         "mailer_prefixes": [],
         "prepends": [],
-        "gem_methods": []
+        "gem_methods": [],
+        "delivered_later": null
       },
       "app_methods": []
     },
@@ -7726,7 +7927,8 @@
         "mailer_actions": [],
         "mailer_prefixes": [],
         "prepends": [],
-        "gem_methods": []
+        "gem_methods": [],
+        "delivered_later": null
       },
       "app_methods": []
     },
@@ -7782,7 +7984,8 @@
         "mailer_actions": [],
         "mailer_prefixes": [],
         "prepends": [],
-        "gem_methods": []
+        "gem_methods": [],
+        "delivered_later": null
       },
       "app_methods": []
     },
@@ -7911,7 +8114,8 @@
         "mailer_actions": [],
         "mailer_prefixes": [],
         "prepends": [],
-        "gem_methods": []
+        "gem_methods": [],
+        "delivered_later": null
       },
       "app_methods": []
     },
@@ -8079,7 +8283,8 @@
         "mailer_actions": [],
         "mailer_prefixes": [],
         "prepends": [],
-        "gem_methods": []
+        "gem_methods": [],
+        "delivered_later": null
       },
       "app_methods": []
     },
@@ -8107,7 +8312,8 @@
         "mailer_actions": [],
         "mailer_prefixes": [],
         "prepends": [],
-        "gem_methods": []
+        "gem_methods": [],
+        "delivered_later": null
       },
       "app_methods": []
     }
@@ -8640,6 +8846,51 @@
     {
       "gem": "actionmailer",
       "version": "8.1.4.1",
+      "path": "lib/action_mailer/base.rb",
+      "key": "ActionMailer::Base::NullMail#method_missing@0",
+      "digest": "fdeb91c35dfe5dd436b408c26abd2a5c3941e0c2e80297c5b02fb23189b221df",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "actionmailer",
+      "version": "8.1.4.1",
+      "path": "lib/action_mailer/mail_delivery_job.rb",
+      "key": "ActionMailer::MailDeliveryJob#perform@0",
+      "digest": "7ed76626872bbe618bbfae2b303a4a2b0cf70544909e1a8539bd3cda21da38a8",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "actionmailer",
+      "version": "8.1.4.1",
+      "path": "lib/action_mailer/message_delivery.rb",
+      "key": "ActionMailer::MessageDelivery#__getobj__@0",
+      "digest": "4cf9b02e8d1616ac4499ea5c1e89cd12c7f4e2d1e541ab880426e0c7def641fa",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "actionmailer",
+      "version": "8.1.4.1",
+      "path": "lib/action_mailer/message_delivery.rb",
+      "key": "ActionMailer::MessageDelivery#deliver_now@0",
+      "digest": "2f11d0dfa8f5e6e776fb85204850f85aa1bd774c38719defc5ddea3a23546da7",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "actionmailer",
+      "version": "8.1.4.1",
+      "path": "lib/action_mailer/message_delivery.rb",
+      "key": "ActionMailer::MessageDelivery#enqueue_delivery@0",
+      "digest": "ea1b8f767731a58a5448529d55f166b8ead20de345afaaeca79e96769b77151a",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "actionmailer",
+      "version": "8.1.4.1",
       "path": "lib/action_mailer/message_delivery.rb",
       "key": "ActionMailer::MessageDelivery#initialize@0",
       "digest": "baee83dea51b31727b86bfc9c57202037e44ff18d7ede788063acea69e910ea8",
@@ -8650,8 +8901,35 @@
       "gem": "actionmailer",
       "version": "8.1.4.1",
       "path": "lib/action_mailer/message_delivery.rb",
+      "key": "ActionMailer::MessageDelivery#message@0",
+      "digest": "326a33b60f77a0dbfa2c05fa55ac11436c76ab5003a1ab580a34cf0ba03a5c25",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "actionmailer",
+      "version": "8.1.4.1",
+      "path": "lib/action_mailer/message_delivery.rb",
       "key": "ActionMailer::MessageDelivery#processed_mailer@0",
       "digest": "b2d4a0dfed620e96aba0df3a20da6e17c0db9681fe1f64bbfba2f458df4157d1",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "actionmailer",
+      "version": "8.1.4.1",
+      "path": "lib/action_mailer/parameterized.rb",
+      "key": "ActionMailer::Parameterized::MessageDelivery#processed_mailer@0",
+      "digest": "88d87b0bfa2604c75a2f955e264f165367569d3463efdcb3dc5b699ded6125f9",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "actionmailer",
+      "version": "8.1.4.1",
+      "path": "lib/action_mailer/rescuable.rb",
+      "key": "ActionMailer::Rescuable#handle_exceptions@0",
+      "digest": "c83a9e99ada680b51c31c71c571af5d32142672370bbe039ada88be5fcffc99a",
       "state": "active",
       "detail": null
     },
@@ -8688,6 +8966,15 @@
       "path": "lib/abstract_controller/callbacks.rb",
       "key": "ActionController process_action terminator",
       "digest": "a0e79a86c6acf10a017fbdcc7748005a06bd755f9334572068c9a139c39df79b",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "actionpack",
+      "version": "8.1.4.1",
+      "path": "lib/abstract_controller/collector.rb",
+      "key": "AbstractController::Collector.generate_method_for_mime@0",
+      "digest": "432696c9ed64111c689585a473387bdbee080b8a937e424f533f3b05287a7cd2",
       "state": "active",
       "detail": null
     },
@@ -8856,6 +9143,42 @@
     {
       "gem": "actionpack",
       "version": "8.1.4.1",
+      "path": "lib/action_controller/metal/mime_responds.rb",
+      "key": "ActionController::MimeResponds#respond_to@0",
+      "digest": "1612ba28037749c68d75b10f75a67e7daf328b7cde3439a059d3c281241ac5f7",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "actionpack",
+      "version": "8.1.4.1",
+      "path": "lib/action_controller/metal/mime_responds.rb",
+      "key": "ActionController::MimeResponds::Collector#custom@0",
+      "digest": "860818cf300cca7dcc1a014f29a0b070210c988e3d425fe20850c2aa718c9180",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "actionpack",
+      "version": "8.1.4.1",
+      "path": "lib/action_controller/metal/mime_responds.rb",
+      "key": "ActionController::MimeResponds::Collector#response@0",
+      "digest": "07feb55828ff7ef540f5bdbe4e71d1235c0b0add2107f2b9f9f0b9c357390a32",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "actionpack",
+      "version": "8.1.4.1",
+      "path": "lib/action_controller/metal/params_wrapper.rb",
+      "key": "ActionController::ParamsWrapper#_perform_parameter_wrapping@0",
+      "digest": "638e1cda4b82ffb329e99998f6743ef5edb7d9dfceee1dda8ec07ee58f54bce4",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "actionpack",
+      "version": "8.1.4.1",
       "path": "lib/action_controller/metal/redirecting.rb",
       "key": "ActionController::Redirecting#_extract_redirect_to_status@0",
       "digest": "2187f4e47b315f6552e9bd29287403c30cbab22b94479b96c9922fc05122d461",
@@ -8913,6 +9236,33 @@
       "path": "lib/action_controller/metal/streaming.rb",
       "key": "ActionController::Streaming#_render_template@0",
       "digest": "2fb2a88c86ff47b1b13277335679c57eaf2da048558a9f0f6019bd8eb0a30993",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "actionpack",
+      "version": "8.1.4.1",
+      "path": "lib/action_controller/metal/strong_parameters.rb",
+      "key": "ActionController::Parameters#[]@0",
+      "digest": "67c452d445ec81d32c79f3bf5143149cb8798be33fd380e3afb01b3ae7fcc24d",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "actionpack",
+      "version": "8.1.4.1",
+      "path": "lib/action_controller/metal/strong_parameters.rb",
+      "key": "ActionController::Parameters#convert_hashes_to_parameters@0",
+      "digest": "dea64ef9af9be2d532be13eaf4874c3d644d5a4f0ebb2d34473de8c12b5d8b44",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "actionpack",
+      "version": "8.1.4.1",
+      "path": "lib/action_controller/metal/strong_parameters.rb",
+      "key": "ActionController::Parameters#convert_value_to_parameters@0",
+      "digest": "91dd6c5eae8040f57b358d5f812bb4feb75e6a3c8b01db5e260a2ac6b4282d51",
       "state": "active",
       "detail": null
     },
@@ -9027,9 +9377,27 @@
     {
       "gem": "actionpack",
       "version": "8.1.4.1",
+      "path": "lib/action_dispatch/http/parameters.rb",
+      "key": "ActionDispatch::Http::Parameters#parameters@0",
+      "digest": "17fc91a040db15fd2159f2622e03b5120b28d1b8ff4de2a55501459b478e28a8",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "actionpack",
+      "version": "8.1.4.1",
       "path": "lib/action_dispatch/http/request.rb",
       "key": "ActionDispatch::Request#default_session@0",
       "digest": "8fb31bada2cc291e3b39b3b8f0e32bab7f8de7f3a7e2e278420dcdccb4cee680",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "actionpack",
+      "version": "8.1.4.1",
+      "path": "lib/action_dispatch/journey/router.rb",
+      "key": "ActionDispatch::Journey::Router#recognize@0",
+      "digest": "cedebd7bef48cc69ec3fa05420970e120a0c144dbb5a0adeda0ee39cda78ea4a",
       "state": "active",
       "detail": null
     },
@@ -9147,6 +9515,33 @@
       "path": "lib/action_view/helpers/rendering_helper.rb",
       "key": "ActionView::Helpers::RenderingHelper#render@0",
       "digest": "dd3264aa9c781f9b9b8d30ec2f1a457fa46c132c443d279c11c5a98dee8ea8d4",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "actionview",
+      "version": "8.1.4.1",
+      "path": "lib/action_view/layouts.rb",
+      "key": "ActionView::Layouts#_default_layout@0",
+      "digest": "824c39b1bec32c8d6e758adc5d040f96a3c313d5a464aa3258249a0ce72eb37d",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "actionview",
+      "version": "8.1.4.1",
+      "path": "lib/action_view/layouts.rb",
+      "key": "ActionView::Layouts#_layout_for_option@0",
+      "digest": "9e8e0a7ffdff31b115037c83dea3f49433b13c16d8766d87b67b4614c64e486b",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "actionview",
+      "version": "8.1.4.1",
+      "path": "lib/action_view/layouts.rb",
+      "key": "ActionView::Layouts#_normalize_layout@0",
+      "digest": "1691921b0cd3ab9a03be31348c4d584685c737fa84ab9321976d9a1a98002ac8",
       "state": "active",
       "detail": null
     },
@@ -9273,6 +9668,24 @@
       "path": "lib/action_view/renderer/renderer.rb",
       "key": "ActionView::Renderer#render_to_object@0",
       "digest": "4aaf8f898274bab91504ab39af7afab1eb8ce073369fee0808982c105bc67f82",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "actionview",
+      "version": "8.1.4.1",
+      "path": "lib/action_view/rendering.rb",
+      "key": "ActionView::Rendering#_normalize_args@0",
+      "digest": "908a7f992bcbc4abb0e3b974b44b998125e9a2855ff78115a497a3c3d03bebe2",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "actionview",
+      "version": "8.1.4.1",
+      "path": "lib/action_view/rendering.rb",
+      "key": "ActionView::Rendering#_process_render_template_options@0",
+      "digest": "2bf4d7a75bda384171a0013b54c8d134a7d6e7c2f757eb01cfdede175fb5d278",
       "state": "active",
       "detail": null
     },
@@ -9408,6 +9821,51 @@
       "path": "lib/action_view/view_paths.rb",
       "key": "ActionView::ViewPaths::ClassMethods#local_prefixes@0",
       "digest": "ddcca9f944a13e25b2a1dd80a01584c82786d79a8cbf4c569b72798dcb905b29",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activejob",
+      "version": "8.1.4.1",
+      "path": "lib/active_job/arguments.rb",
+      "key": "ActiveJob::Arguments#convert_to_global_id_hash@0",
+      "digest": "cb019cb0c3f0f56ca2e7fe1226369b1bf1412678216712302e935c9194c1d634",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activejob",
+      "version": "8.1.4.1",
+      "path": "lib/active_job/arguments.rb",
+      "key": "ActiveJob::Arguments#deserialize_argument@0",
+      "digest": "050541a5d5f79cbabd82a27a27f07f131520ffb785ef0c3c16e1be8100317970",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activejob",
+      "version": "8.1.4.1",
+      "path": "lib/active_job/arguments.rb",
+      "key": "ActiveJob::Arguments#deserialize_global_id@0",
+      "digest": "258c9d35509851b6fd026d88f886f7335cfb35a976c7fbcac6af41ecb2d855fb",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activejob",
+      "version": "8.1.4.1",
+      "path": "lib/active_job/arguments.rb",
+      "key": "ActiveJob::Arguments#serialize_argument@0",
+      "digest": "4d2e9fb4a31778f8137596cb2fac4ee4a703aca6c49151751635c0cc4816c219",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activejob",
+      "version": "8.1.4.1",
+      "path": "lib/active_job/serializers/symbol_serializer.rb",
+      "key": "ActiveJob::Serializers::SymbolSerializer#deserialize@0",
+      "digest": "4a412542298dfcec47a66385fb2e271b906a409303f55c4d7ca3702a2ccf2f42",
       "state": "active",
       "detail": null
     },
@@ -10933,11 +11391,47 @@
       "detail": "the bundle has no such gem"
     },
     {
+      "gem": "activestorage",
+      "version": "8.1.4.1",
+      "path": "lib/active_storage/reflection.rb",
+      "key": "ActiveStorage::Reflection::ReflectionExtension#add_attachment_reflection@0",
+      "digest": "d05e345afcb68ba7118563deb781821b1705eab8bad78f4d8e0cd560eb6ecfed",
+      "state": "unloaded",
+      "detail": "the app cannot load ActiveStorage::Reflection::ReflectionExtension"
+    },
+    {
+      "gem": "activesupport",
+      "version": "8.1.4.1",
+      "path": "lib/active_support/callbacks.rb",
+      "key": "ActiveSupport::Callbacks#run_callbacks@0",
+      "digest": "faf7b825cf8bbd76abdcefc170b1dca1abe30f2507965da0ae240d22b60cd12d",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activesupport",
+      "version": "8.1.4.1",
+      "path": "lib/active_support/class_attribute.rb",
+      "key": "ActiveSupport::ClassAttribute::<<self#redefine@0",
+      "digest": "b6b440db3c2aa4b47e41e788ed8cc536a27cf00cf8a23ec51443a58e18a96ce0",
+      "state": "active",
+      "detail": null
+    },
+    {
       "gem": "activesupport",
       "version": "8.1.4.1",
       "path": "lib/active_support/concern.rb",
       "key": "ActiveSupport::Concern#append_features@0",
       "digest": "1fe7baac4dfe1214ab1867c4c0f1279666ab7547d4ed3d44427fb78662d44ea1",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activesupport",
+      "version": "8.1.4.1",
+      "path": "lib/active_support/core_ext/class/attribute.rb",
+      "key": "Class#class_attribute@0",
+      "digest": "9b7eeeb14b45e8d6bb7c62e1d59a8ec81835290f58893863b16611c8a6aed793",
       "state": "active",
       "detail": null
     },
@@ -11046,6 +11540,24 @@
       "path": "lib/active_support/notifications/instrumenter.rb",
       "key": "ActiveSupport::Notifications::Instrumenter#instrument@0",
       "digest": "b1d9b4ed0c2ac75ffe8271afab0d8f912bd09456062061adb9fa00b23de4990c",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activesupport",
+      "version": "8.1.4.1",
+      "path": "lib/active_support/rescuable.rb",
+      "key": "ActiveSupport::Rescuable#rescue_with_handler@0",
+      "digest": "da074f38faba9245d8915f285d29dbf7217dbf280b94cedd0e39e2fb89d8935d",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activesupport",
+      "version": "8.1.4.1",
+      "path": "lib/active_support/rescuable.rb",
+      "key": "ActiveSupport::Rescuable::ClassMethods#rescue_with_handler@0",
+      "digest": "00815b94afd6888affcdcf83aa66b5509165c3eed7bafb2dc131b4f47dac2fc6",
       "state": "active",
       "detail": null
     },
@@ -11509,11 +12021,47 @@
       "detail": null
     },
     {
+      "gem": "globalid",
+      "version": "1.4.0",
+      "path": "lib/global_id/locator.rb",
+      "key": "GlobalID::Locator::<<self#locate@0",
+      "digest": "75ab72d4a005ff0fe6e57c67d280a1b8d891d7049eb67e61133c3dd63fcc5e83",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "globalid",
+      "version": "1.4.0",
+      "path": "lib/global_id/locator.rb",
+      "key": "GlobalID::Locator::<<self#locator_for@0",
+      "digest": "9bf207400bd9ce1fc0df8da50aec066d59f26d6b9e402b783f5c8e2965b1ca00",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "globalid",
+      "version": "1.4.0",
+      "path": "lib/global_id/locator.rb",
+      "key": "GlobalID::Locator::BaseLocator#locate@0",
+      "digest": "a8df2027c4d01d4345a36647048e678388aba251b0d3130df582644e7a14ca7d",
+      "state": "active",
+      "detail": null
+    },
+    {
       "gem": "mail",
       "version": "2.9.1",
       "path": "lib/mail/mail.rb",
       "key": "Mail.new@0",
       "digest": "89177dfdd741b97f17bb8df035475930e7c3ded910cc926b43b0cf335058fd61",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "mail",
+      "version": "2.9.1",
+      "path": "lib/mail/message.rb",
+      "key": "Mail::Message#deliver@0",
+      "digest": "3aaf2c17a8231e7077265336cac5d322dd8e23e5f421d4fd08e31a30ffb0e431",
       "state": "active",
       "detail": null
     },
@@ -16549,6 +17097,630 @@
         [
           "block",
           "&"
+        ]
+      ]
+    },
+    {
+      "owner": "Comment::ActiveRecord_AssociationRelation",
+      "name": "find_each",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/relation/batches.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "key",
+          "start"
+        ],
+        [
+          "key",
+          "finish"
+        ],
+        [
+          "key",
+          "batch_size"
+        ],
+        [
+          "key",
+          "error_on_ignore"
+        ],
+        [
+          "key",
+          "cursor"
+        ],
+        [
+          "key",
+          "order"
+        ],
+        [
+          "block",
+          "block"
+        ]
+      ]
+    },
+    {
+      "owner": "Coupon::ActiveRecord_AssociationRelation",
+      "name": "find_each",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/relation/batches.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "key",
+          "start"
+        ],
+        [
+          "key",
+          "finish"
+        ],
+        [
+          "key",
+          "batch_size"
+        ],
+        [
+          "key",
+          "error_on_ignore"
+        ],
+        [
+          "key",
+          "cursor"
+        ],
+        [
+          "key",
+          "order"
+        ],
+        [
+          "block",
+          "block"
+        ]
+      ]
+    },
+    {
+      "owner": "Customer::ActiveRecord_AssociationRelation",
+      "name": "find_each",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/relation/batches.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "key",
+          "start"
+        ],
+        [
+          "key",
+          "finish"
+        ],
+        [
+          "key",
+          "batch_size"
+        ],
+        [
+          "key",
+          "error_on_ignore"
+        ],
+        [
+          "key",
+          "cursor"
+        ],
+        [
+          "key",
+          "order"
+        ],
+        [
+          "block",
+          "block"
+        ]
+      ]
+    },
+    {
+      "owner": "GiftCoupon::ActiveRecord_AssociationRelation",
+      "name": "find_each",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/relation/batches.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "key",
+          "start"
+        ],
+        [
+          "key",
+          "finish"
+        ],
+        [
+          "key",
+          "batch_size"
+        ],
+        [
+          "key",
+          "error_on_ignore"
+        ],
+        [
+          "key",
+          "cursor"
+        ],
+        [
+          "key",
+          "order"
+        ],
+        [
+          "block",
+          "block"
+        ]
+      ]
+    },
+    {
+      "owner": "LineItem::ActiveRecord_AssociationRelation",
+      "name": "find_each",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/relation/batches.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "key",
+          "start"
+        ],
+        [
+          "key",
+          "finish"
+        ],
+        [
+          "key",
+          "batch_size"
+        ],
+        [
+          "key",
+          "error_on_ignore"
+        ],
+        [
+          "key",
+          "cursor"
+        ],
+        [
+          "key",
+          "order"
+        ],
+        [
+          "block",
+          "block"
+        ]
+      ]
+    },
+    {
+      "owner": "Order::ActiveRecord_AssociationRelation",
+      "name": "find_each",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/relation/batches.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "key",
+          "start"
+        ],
+        [
+          "key",
+          "finish"
+        ],
+        [
+          "key",
+          "batch_size"
+        ],
+        [
+          "key",
+          "error_on_ignore"
+        ],
+        [
+          "key",
+          "cursor"
+        ],
+        [
+          "key",
+          "order"
+        ],
+        [
+          "block",
+          "block"
+        ]
+      ]
+    },
+    {
+      "owner": "Tracking::Scan::ActiveRecord_AssociationRelation",
+      "name": "find_each",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/relation/batches.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "key",
+          "start"
+        ],
+        [
+          "key",
+          "finish"
+        ],
+        [
+          "key",
+          "batch_size"
+        ],
+        [
+          "key",
+          "error_on_ignore"
+        ],
+        [
+          "key",
+          "cursor"
+        ],
+        [
+          "key",
+          "order"
+        ],
+        [
+          "block",
+          "block"
+        ]
+      ]
+    },
+    {
+      "owner": "Tracking::Shipment::ActiveRecord_AssociationRelation",
+      "name": "find_each",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/relation/batches.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "key",
+          "start"
+        ],
+        [
+          "key",
+          "finish"
+        ],
+        [
+          "key",
+          "batch_size"
+        ],
+        [
+          "key",
+          "error_on_ignore"
+        ],
+        [
+          "key",
+          "cursor"
+        ],
+        [
+          "key",
+          "order"
+        ],
+        [
+          "block",
+          "block"
+        ]
+      ]
+    },
+    {
+      "owner": "Comment::ActiveRecord_AssociationRelation",
+      "name": "find_in_batches",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/relation/batches.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "key",
+          "start"
+        ],
+        [
+          "key",
+          "finish"
+        ],
+        [
+          "key",
+          "batch_size"
+        ],
+        [
+          "key",
+          "error_on_ignore"
+        ],
+        [
+          "key",
+          "cursor"
+        ],
+        [
+          "key",
+          "order"
+        ]
+      ]
+    },
+    {
+      "owner": "Coupon::ActiveRecord_AssociationRelation",
+      "name": "find_in_batches",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/relation/batches.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "key",
+          "start"
+        ],
+        [
+          "key",
+          "finish"
+        ],
+        [
+          "key",
+          "batch_size"
+        ],
+        [
+          "key",
+          "error_on_ignore"
+        ],
+        [
+          "key",
+          "cursor"
+        ],
+        [
+          "key",
+          "order"
+        ]
+      ]
+    },
+    {
+      "owner": "Customer::ActiveRecord_AssociationRelation",
+      "name": "find_in_batches",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/relation/batches.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "key",
+          "start"
+        ],
+        [
+          "key",
+          "finish"
+        ],
+        [
+          "key",
+          "batch_size"
+        ],
+        [
+          "key",
+          "error_on_ignore"
+        ],
+        [
+          "key",
+          "cursor"
+        ],
+        [
+          "key",
+          "order"
+        ]
+      ]
+    },
+    {
+      "owner": "GiftCoupon::ActiveRecord_AssociationRelation",
+      "name": "find_in_batches",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/relation/batches.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "key",
+          "start"
+        ],
+        [
+          "key",
+          "finish"
+        ],
+        [
+          "key",
+          "batch_size"
+        ],
+        [
+          "key",
+          "error_on_ignore"
+        ],
+        [
+          "key",
+          "cursor"
+        ],
+        [
+          "key",
+          "order"
+        ]
+      ]
+    },
+    {
+      "owner": "LineItem::ActiveRecord_AssociationRelation",
+      "name": "find_in_batches",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/relation/batches.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "key",
+          "start"
+        ],
+        [
+          "key",
+          "finish"
+        ],
+        [
+          "key",
+          "batch_size"
+        ],
+        [
+          "key",
+          "error_on_ignore"
+        ],
+        [
+          "key",
+          "cursor"
+        ],
+        [
+          "key",
+          "order"
+        ]
+      ]
+    },
+    {
+      "owner": "Order::ActiveRecord_AssociationRelation",
+      "name": "find_in_batches",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/relation/batches.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "key",
+          "start"
+        ],
+        [
+          "key",
+          "finish"
+        ],
+        [
+          "key",
+          "batch_size"
+        ],
+        [
+          "key",
+          "error_on_ignore"
+        ],
+        [
+          "key",
+          "cursor"
+        ],
+        [
+          "key",
+          "order"
+        ]
+      ]
+    },
+    {
+      "owner": "Tracking::Scan::ActiveRecord_AssociationRelation",
+      "name": "find_in_batches",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/relation/batches.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "key",
+          "start"
+        ],
+        [
+          "key",
+          "finish"
+        ],
+        [
+          "key",
+          "batch_size"
+        ],
+        [
+          "key",
+          "error_on_ignore"
+        ],
+        [
+          "key",
+          "cursor"
+        ],
+        [
+          "key",
+          "order"
+        ]
+      ]
+    },
+    {
+      "owner": "Tracking::Shipment::ActiveRecord_AssociationRelation",
+      "name": "find_in_batches",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/relation/batches.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "key",
+          "start"
+        ],
+        [
+          "key",
+          "finish"
+        ],
+        [
+          "key",
+          "batch_size"
+        ],
+        [
+          "key",
+          "error_on_ignore"
+        ],
+        [
+          "key",
+          "cursor"
+        ],
+        [
+          "key",
+          "order"
         ]
       ]
     },
@@ -21783,6 +22955,88 @@
       "ahead": []
     },
     {
+      "owner": "ActionMailer::Base::NullMail",
+      "name": "method_missing",
+      "state": "defined",
+      "gem": "actionmailer",
+      "path": "lib/action_mailer/base.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": []
+    },
+    {
+      "owner": "ActionMailer::MessageDelivery",
+      "name": "__getobj__",
+      "state": "defined",
+      "gem": "actionmailer",
+      "path": "lib/action_mailer/message_delivery.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": []
+    },
+    {
+      "owner": "ActionMailer::MessageDelivery",
+      "name": "deliver_now",
+      "state": "defined",
+      "gem": "actionmailer",
+      "path": "lib/action_mailer/message_delivery.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": []
+    },
+    {
+      "owner": "ActionMailer::MessageDelivery",
+      "name": "message",
+      "state": "defined",
+      "gem": "actionmailer",
+      "path": "lib/action_mailer/message_delivery.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": []
+    },
+    {
+      "owner": "ActionMailer::MessageDelivery",
+      "name": "processed_mailer",
+      "state": "defined",
+      "gem": "actionmailer",
+      "path": "lib/action_mailer/message_delivery.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [
+        {
+          "name": "ActionMailer::Parameterized::MessageDelivery",
+          "kind": "class"
+        }
+      ]
+    },
+    {
+      "owner": "ActionMailer::Parameterized::MessageDelivery",
+      "name": "processed_mailer",
+      "state": "defined",
+      "gem": "actionmailer",
+      "path": "lib/action_mailer/parameterized.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": []
+    },
+    {
+      "owner": "ActionMailer::Rescuable",
+      "name": "handle_exceptions",
+      "state": "defined",
+      "gem": "actionmailer",
+      "path": "lib/action_mailer/rescuable.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": []
+    },
+    {
       "owner": "ActionView::Helpers::ControllerHelper",
       "name": "flash",
       "state": "defined",
@@ -22019,6 +23273,39 @@
       "ahead": []
     },
     {
+      "owner": "ActiveSupport::Callbacks",
+      "name": "run_callbacks",
+      "state": "defined",
+      "gem": "activesupport",
+      "path": "lib/active_support/callbacks.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": []
+    },
+    {
+      "owner": "ActiveSupport::Rescuable",
+      "name": "rescue_with_handler",
+      "state": "defined",
+      "gem": "activesupport",
+      "path": "lib/active_support/rescuable.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": []
+    },
+    {
+      "owner": "ActiveSupport::Rescuable::ClassMethods",
+      "name": "rescue_with_handler",
+      "state": "defined",
+      "gem": "activesupport",
+      "path": "lib/active_support/rescuable.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": []
+    },
+    {
       "owner": "FactoryBot::DefinitionProxy",
       "name": "after",
       "state": "defined",
@@ -22151,6 +23438,17 @@
       "ahead": []
     },
     {
+      "owner": "Mail::Message",
+      "name": "deliver",
+      "state": "defined",
+      "gem": "mail",
+      "path": "lib/mail/message.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": []
+    },
+    {
       "owner": "Mocha::ClassMethods",
       "name": "any_instance",
       "state": "unloaded",
@@ -22251,7 +23549,9 @@
     }
   ],
   "expansions": {
+    "attachment_names": [],
     "configured_application": [],
+    "controller_renders": [],
     "delegated_types": [],
     "devise_mappings": [],
     "factory_attributes": [],
@@ -23222,6 +24522,7 @@
         "application": "Shop::Application"
       }
     ],
+    "route_parameters": [],
     "sqlite_models": [
       {
         "model": "Comment"

@@ -70,10 +70,10 @@ Set up first, in a new folder, and stop and tell me what is missing if any step 
 Then work in a loop:
 - Take the next issue: `ruby bin/queue contract next --claim --as NAME`. Exit 3 means the queue is empty: stop and tell me.
 - Do the work the skill describes for it, put it on the open pull request, and add `Closes #NUMBER` with the slots it frees to the description.
-- End the hold: `ruby bin/queue contract done NUMBER --as NAME --note "PR #N: ..."`. Then take the next issue.
+- Hand it to the pull request: `ruby bin/queue contract done NUMBER --as NAME --pr N --note "..."`. The issue stays open, held for you, until that pull request merges and closes it. Then take the next issue.
 
 Rules for the whole run:
-- Work only on an item you claimed. If `bin/queue ... next --claim` fails for any reason other than exit 3 (the queue is empty), stop and tell me the error; never start an item whose claim did not succeed. Claim again (`claim NUMBER --as NAME`) before the hold of 60 minutes runs out.
+- Work only on an item you claimed. If `bin/queue ... next --claim` fails for any reason other than exit 3 (the queue is empty), stop and tell me the error; never start an item whose claim did not succeed. Claim again (`claim NUMBER --as NAME`) before the hold of a day runs out.
 - Keep one open pull request at a time: put each item's work on it as its own commits, and list every issue it closes in its description (`Closes #N`). Open a new pull request only after that one merges.
 - Follow AGENTS.md: English only, invented names only, no code or names from a real app.
 - Before you push each item's work, improve the skill from what the item taught, as the skill's last section says.
@@ -101,10 +101,10 @@ Then work in a loop:
 - Take the next issue: `ruby bin/queue rule next --claim --as NAME`. Exit 3 means the queue is empty: stop and tell me.
 - Group the sites of its cause and post the grouping on the issue, write the rule as an allowlist behind a default-off switch, attack it with bin/probe-variants, and measure the slots with the switch off and on, as the skill says.
 - Put it on the open pull request, and add `Closes #NUMBER` with the numbers and the next cause the freed slots stop at to the description.
-- End the hold: `ruby bin/queue rule done NUMBER --as NAME --note "PR #N: ..."`. Then take the next issue.
+- Hand it to the pull request: `ruby bin/queue rule done NUMBER --as NAME --pr N --note "..."`. The issue stays open, held for you, until that pull request merges and closes it. Then take the next issue.
 
 Rules for the whole run:
-- Work only on an item you claimed. If `bin/queue ... next --claim` fails for any reason other than exit 3 (the queue is empty), stop and tell me the error; never start an item whose claim did not succeed. Claim again (`claim NUMBER --as NAME`) before the hold of 60 minutes runs out.
+- Work only on an item you claimed. If `bin/queue ... next --claim` fails for any reason other than exit 3 (the queue is empty), stop and tell me the error; never start an item whose claim did not succeed. Claim again (`claim NUMBER --as NAME`) before the hold of a day runs out.
 - Keep one open pull request at a time: put each item's work on it as its own commits, and list every issue it closes in its description (`Closes #N`). Open a new pull request only after that one merges.
 - Follow AGENTS.md: English only, invented names only, no code or names from a real app.
 - Before you push each item's work, improve the skill from what the item taught, as the skill's last section says.
@@ -131,10 +131,10 @@ Set up first, in a new folder, and stop and tell me what is missing if any step 
 Then work in a loop:
 - Take the next merged change: `ruby bin/queue soundness next --claim --as NAME`. When it exits 3, attack main itself as the skill says.
 - Attack the change, keep every counterexample as a case in test/probes/, and put the new cases on the open pull request.
-- Say on the merged pull request what you found, and end the hold as the skill says: `done` when no hole is left, `release` with a note naming the hole otherwise. Without write access, `done` cannot take the label off; the comment is enough, and a maintainer ends the review. Then take the next change.
+- Say on the merged pull request what you found, and end the hold as the skill says: `done` when no hole is left (with `--pr N` when your cases are on a pull request, so the issue closes when it merges), `release` with a note naming the hole otherwise. Without write access, `done` cannot close the issue; the comment is enough, and a maintainer ends the review. Then take the next change.
 
 Rules for the whole run:
-- Work only on an item you claimed. If `bin/queue ... next --claim` fails for any reason other than exit 3 (the queue is empty), stop and tell me the error; never start an item whose claim did not succeed. Claim again (`claim NUMBER --as NAME`) before the hold of 60 minutes runs out.
+- Work only on an item you claimed. If `bin/queue ... next --claim` fails for any reason other than exit 3 (the queue is empty), stop and tell me the error; never start an item whose claim did not succeed. Claim again (`claim NUMBER --as NAME`) before the hold of a day runs out.
 - Keep one open pull request at a time: put each item's work on it as its own commits, and list every issue it closes in its description (`Closes #N`). Open a new pull request only after that one merges.
 - Follow AGENTS.md: English only, invented names only, no code or names from a real app.
 - Before you push each item's work, improve the skill from what the item taught, as the skill's last section says.

@@ -59,7 +59,7 @@ module Sigfactory
 
   class Facts
     # The facts format. A change that an older sigfactory cannot read raises it.
-    FORMAT = 74 #: Integer
+    FORMAT = 77 #: Integer
 
     # A route either names a call at its source line or says why it cannot.
     Route = Data.define(
@@ -137,7 +137,9 @@ module Sigfactory
     # main_app, as an engine's controller does.
     # generated_methods are what Rails gives a class that is not a model and
     # no library signature can know, and mailer_actions are a mailer's
-    # actions, which the class answers too.
+    # actions, which the class answers too. delivered_later is, for a
+    # mailer, "exact" where deliver_later gives its action the arguments
+    # of the class call as Active Job gives them back, else why not.
     Namespace = Data.define(
       :name, #: String
       :kind, #: String
@@ -153,10 +155,33 @@ module Sigfactory
       :mailer_actions, #: Array[Method]
       :mailer_prefixes, #: Array[String]
       :prepends, #: Array[String]
-      :gem_methods #: Array[String]
+      :gem_methods, #: Array[String]
+      :delivered_later #: String?
     )
 
     class Namespace
+      # @rbs name: String
+      # @rbs kind: String
+      # @rbs superclass: String?
+      # @rbs includes: Array[String]
+      # @rbs extends: Array[String]
+      # @rbs self_type: String?
+      # @rbs constants: Array[String]
+      # @rbs defined_methods: Array[Method]
+      # @rbs record: Record?
+      # @rbs url_helpers: String?
+      # @rbs generated_methods: Array[Method]
+      # @rbs mailer_actions: Array[Method]
+      # @rbs mailer_prefixes: Array[String]
+      # @rbs prepends: Array[String]
+      # @rbs gem_methods: Array[String]
+      # @rbs delivered_later: String?
+      #: (name: String, kind: String, superclass: String?, includes: Array[String], extends: Array[String], self_type: String?, constants: Array[String], defined_methods: Array[Method], record: Record?, url_helpers: String?, generated_methods: Array[Method], mailer_actions: Array[Method], mailer_prefixes: Array[String], prepends: Array[String], gem_methods: Array[String], ?delivered_later: String?) -> void
+      def initialize(name:, kind:, superclass:, includes:, extends:, self_type:, constants:, defined_methods:, record:, url_helpers:, generated_methods:, mailer_actions:, mailer_prefixes:,
+                     prepends:, gem_methods:, delivered_later: nil)
+        super
+      end
+
       # gem_methods are, for a gem's module that the app opens, the
       # methods of defined_methods that no file of the app defines, as
       # "name" or "self.name".
@@ -403,7 +428,10 @@ module Sigfactory
       "listed" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "singular" => /\A[a-z_]\w*\z/,
       "application" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "accessor" => /\A[a-z_]\w*\z/,
       "names" => /\A(?::[a-z_]\w*|"[a-z_]\w*")(?: \| (?::[a-z_]\w*|"[a-z_]\w*"))*\z/,
-      "statement" => /\A[a-z_]\w*[?!]?\z/, "strategy" => /\A[a-z_]\w*\z/, "definition" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "table" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/
+      "statement" => /\A[a-z_]\w*[?!]?\z/, "strategy" => /\A[a-z_]\w*\z/, "definition" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "table" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/,
+      "templates" => /\A(?:bot|(?::[a-z_]\w*|"[a-z_]\w*")(?: \| (?::[a-z_]\w*|"[a-z_]\w*"))*)\z/,
+      "partials" => /\A(?:bot|(?::[a-z_]\w*|"[a-z_]\w*")(?: \| (?::[a-z_]\w*|"[a-z_]\w*"))*)\z/,
+      "controller" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "parameters" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/
     }.freeze #: Hash[String, Regexp]
 
     # A class or module that answers a name ahead of another. name is nil
@@ -636,12 +664,23 @@ end
     )
 
     # What runs on a model's record before its row is written: the
-    # callbacks the booted class holds, and where the app's code defines
-    # each instance method, so a call on self in that code finds its def.
+    # callbacks the booted class holds, where the app's code defines
+    # each instance method, so a call on self in that code finds its def,
+    # and the owners of each method a dup of the record runs (dup and
+    # initialize_dup), by name, in the order super reaches them.
     Unsaved = Data.define(
       :callbacks, #: Array[Callback]
-      :defined #: Hash[String, Place]
+      :defined, #: Hash[String, Place]
+      :copiers #: Hash[String, Array[String]]
     )
+
+    class Unsaved
+      # @rbs callbacks: Array[Callback]
+      # @rbs defined: Hash[String, Place]
+      # @rbs copiers: Hash[String, Array[String]]
+      #: (callbacks: Array[Callback], defined: Hash[String, Place], ?copiers: Hash[String, Array[String]]) -> void
+      def initialize(callbacks:, defined:, copiers: {}) = super
+    end
 
     # A before_action of a controller, as the chain holds it: the method
     # it names, or nil for a block; the actions Rails resolved only: to,
@@ -782,10 +821,21 @@ end
       :generated_methods, #: Array[Method]
       :accessors, #: Array[String]
       :unsaved, #: Unsaved
-      :untyped #: Array[Untyped]
+      :untyped, #: Array[Untyped]
+      :supers #: Hash[String, String]
     )
 
     class Model
+      # supers: the app's defs on the model whose super is a method Rails
+      # generates for a column ("attribute") or an association
+      # ("association"), by name, as the booted class's lookup says. A
+      # model built without it, as a test's is, holds none.
+      #: (name: String, superclass: String, table: String, primary_key: String | Array[String] | nil, path: String, attributes: Array[Attribute], virtual_attributes: Array[Attribute], aliases: Hash[String, String], associations: Array[Association], enums: Array[Enum], scopes: Array[String], scope_extensions: Array[ScopeExtension], relation_methods: Array[Method], proxy_methods: Array[Method], class_method_owners: Hash[String, MethodOwner], generated_methods: Array[Method], accessors: Array[String], unsaved: Unsaved, untyped: Array[Untyped], ?supers: Hash[String, String]) -> void
+      def initialize(name:, superclass:, table:, primary_key:, path:, attributes:, virtual_attributes:, aliases:, associations:, enums:, scopes:, scope_extensions:, relation_methods:, proxy_methods:,
+                     class_method_owners:, generated_methods:, accessors:, unsaved:, untyped:, supers: {})
+        super
+      end
+
       #: () -> Attribute?
       def key_attribute
         key = primary_key
@@ -846,7 +896,7 @@ end
             proxy_methods: model.proxy_methods.map(&:to_json_value),
             class_method_owners: model.class_method_owners.transform_values(&:to_h),
             generated_methods: model.generated_methods.map(&:to_json_value),
-            unsaved: { callbacks: model.unsaved.callbacks.map { _1.to_h.compact }, defined: model.unsaved.defined.transform_values(&:to_h) },
+            unsaved: { callbacks: model.unsaved.callbacks.map { _1.to_h.compact }, defined: model.unsaved.defined.transform_values(&:to_h), copiers: model.unsaved.copiers },
             untyped: model.untyped.map { _1.to_h.except(:library) }
           )
         end,
@@ -1047,7 +1097,8 @@ end
           mailer_actions: each("mailer_actions") { _1.defined_method },
           mailer_prefixes: each("mailer_prefixes") { _1.as(String) },
           prepends: each("prepends") { _1.as(String) },
-          gem_methods: each("gem_methods") { _1.as(String) }
+          gem_methods: each("gem_methods") { _1.as(String) },
+          delivered_later: optional("delivered_later", String)
         )
       end
 
@@ -1136,12 +1187,13 @@ end
           generated_methods: each("generated_methods") { _1.defined_method },
           accessors: each("accessors") { _1.as(String) },
           unsaved: self["unsaved"].unsaved,
-          untyped: each("untyped") { Untyped.new(subject: _1.fetch("subject", String), reason: _1.fetch("reason", String), fix: _1.optional("fix", String), library: nil) }
+          untyped: each("untyped") { Untyped.new(subject: _1.fetch("subject", String), reason: _1.fetch("reason", String), fix: _1.optional("fix", String), library: nil) },
+          supers: fetch("supers", Hash).to_h { |name, kind| [name, Reader.new(kind, "#{@at}.supers.#{name}").as(String)] }
         )
       end
 
       #: () -> Unsaved
-      def unsaved = Unsaved.new(callbacks: each("callbacks") { _1.callback }, defined: places)
+      def unsaved = Unsaved.new(callbacks: each("callbacks") { _1.callback }, defined: places, copiers: fetch("copiers", Hash).keys.to_h { |name| [name, self["copiers"].names(name)] })
 
       # A settled route supplies a path in the output folder and a
       # line of generated Ruby. Check both before writing either.
