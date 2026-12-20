@@ -302,9 +302,9 @@ module Sigfactory
       # runners: an alias or a method object of one runs code too.
       templates = templates(trees)
       code = CODE_RUNNERS + (templates.nil? || !templates.empty? ? TEMPLATE_RUNNERS : [])
-      # Behind SIGFACTORY_STRING_MACROS, the literal arguments of each
+      # Unless SIGFACTORY_STRING_MACROS=0 turns it off, the literal arguments of each
       # method a string macro may be.
-      macros = ENV["SIGFACTORY_STRING_MACROS"] == "1" ? macro_calls(trees) : nil
+      macros = ENV["SIGFACTORY_STRING_MACROS"] != "0" ? macro_calls(trees) : nil
       # The interpolated strings read only for the methods macro_calls
       # allows: the same refusals as a string macro (a computed proc, a
       # method object or send of a name the texts do not give, a second
@@ -799,7 +799,8 @@ module Sigfactory
     # of every call of its name, where the texts show every way to reach
     # it: one def of the name, every call passes plain positional
     # arguments, no text names the method as a value (a symbol or a string
-    # of its name, as a send, a method object, or an alias needs), no
+    # of its name, as a send, a method object, or an alias needs) or holds
+    # its name as a word in a string an eval may run, no
     # method object takes a name the text does not give, and no send of a
     # name the text does not give passes a count of arguments the method
     # takes (Ruby refuses any other count before the body runs). A method
@@ -824,8 +825,14 @@ module Sigfactory
           when Prism::DefNode
             defs[node.name] += 1
             arities[node.name] = arity(node)
-          when Prism::SymbolNode, Prism::StringNode
+          when Prism::SymbolNode
             named << node.unescaped
+          when Prism::StringNode
+            # A string may be code an eval runs (`eval("C.mk(:x)")`,
+            # `class_eval("mk(:x)")`), whose calls of the macro no tree
+            # shows: a name a string holds as a word counts as named.
+            named << node.unescaped
+            node.unescaped.scrub.scan(/[A-Za-z_]\w*[?!=]?/).each { named << _1 if _1.is_a?(String) }
           when Prism::CallNode
             arguments = node.arguments&.arguments || []
             first = arguments.first

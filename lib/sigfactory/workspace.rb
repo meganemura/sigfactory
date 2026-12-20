@@ -1275,6 +1275,21 @@ module Sigfactory
       end
     end
 
+    # The hierarchy with the library classes and modules that the booted app
+    # shows mixing in a module (Facts#patches) as its hosts too, so a module
+    # of the app that lands on a library class is seen to land where the
+    # hierarchy cannot count its paths (Results.one_path?).
+    # @rbs hierarchy: Receivers::Hierarchy
+    # @rbs facts: Facts
+    #: (Receivers::Hierarchy, Facts) -> Receivers::Hierarchy
+    def self.patched(hierarchy, facts)
+      hosts = hierarchy.hosts.transform_values(&:dup)
+      [*facts.patches, *facts.test_patches].each do |patch|
+        (patch.includes | patch.extends | patch.prepends).each { (hosts[_1.delete_prefix("::")] ||= []) << patch.name.delete_prefix("::") }
+      end
+      hierarchy.with(hosts:)
+    end
+
     # A module's def that a text mixes in where no static mixin says so
     # (Outline.dynamic_mixins) writes its variables on an object of any
     # class, so a variable such a module writes gets no type on any class.
@@ -1341,7 +1356,7 @@ module Sigfactory
       # A core iterator's block writes on the caller's self where no text
       # gives the iterator another body on its class.
       none = [] #: Array[String]
-      iterators = ENV["SIGFACTORY_CORE_ITERATOR_BLOCKS"] == "1" ? ClosedWorld.core_answers(texts, Outline::CORE_ITERATORS) : none
+      iterators = ENV["SIGFACTORY_CORE_ITERATOR_BLOCKS"] != "0" ? ClosedWorld.core_answers(texts, Outline::CORE_ITERATORS) : none
       names = {} #: Hash[String, String]
       all = nil #: String?
       own = {} #: Hash[[String, String], String]
@@ -1704,7 +1719,7 @@ module Sigfactory
         concerns.each { |row| written << [row.owner, row.name] }
         known = written.select { |owner, name| !owner.empty? && writer.declares_variable?(owner.delete_prefix("::"), name) }
         variables = Results.variables(assignments, declared: known, modules: modules, settled: settled, related: related, attributes: attributes, reads: reads, before: decisions.variables, unchecked: unchecked,
-                                      ancestors: ancestors, hosted: (hierarchy if ENV["SIGFACTORY_MODULE_VARIABLES"] == "1"), mixins: hierarchy, counted: counted)
+                                      ancestors: ancestors, hosted: (Workspace.patched(hierarchy, facts) if ENV["SIGFACTORY_MODULE_VARIABLES"] == "1"), mixins: hierarchy, counted: counted)
         variables = Results.with_concerns(variables, assignments, concerns, hierarchy, known, attributes:, unchecked:, ancestors:, reads:, before: decisions.variables, counted: counted)
         # A view's variable takes its controllers' types, so the writes the
         # checker does not see withhold the controllers' rows first.
@@ -2040,13 +2055,14 @@ module Sigfactory
     SHAPED_TYPE = "::ActionController::Parameters"
 
     # The defs of the checked files whose one exit is a call shape, keyed by
-    # path and line, where the direct or local switch is on and a shipped contract
+    # path and line, where the direct shapes (on unless SIGFACTORY_CALL_SHAPES=0)
+    # or the local ones (SIGFACTORY_BARE_ENDS=1) are on and a shipped contract
     # that types permit stands in the app.
     # @rbs texts: Hash[String, String]
     # @rbs facts: Facts
     #: (Hash[String, String], Facts) -> Hash[[String, Integer], CallShapes::Found]
     def call_shapes(texts, facts)
-      direct = ENV["SIGFACTORY_CALL_SHAPES"] == "1"
+      direct = ENV["SIGFACTORY_CALL_SHAPES"] != "0"
       bare = ENV["SIGFACTORY_BARE_ENDS"] == "1"
       return {} unless direct || bare
 

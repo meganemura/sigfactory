@@ -67,7 +67,7 @@ class CallShapesTest < Minitest::Test
     end
   end
 
-  def test_a_controller_def_ending_in_a_shape_returns_parameters_with_the_switch
+  def test_a_controller_def_ending_in_a_shape_returns_parameters_unless_the_switch_is_off
     bare = ENV.delete("SIGFACTORY_BARE_ENDS")
     old = ENV["SIGFACTORY_CALL_SHAPES"]
     Dir.mktmpdir do |dir|
@@ -111,7 +111,7 @@ class CallShapesTest < Minitest::Test
           end
         end
       APP
-      arms = %w[0 1 0].each_with_index.map do |mode, index|
+      arms = ["0", nil, "0"].each_with_index.map do |mode, index|
         ENV["SIGFACTORY_BARE_ENDS"] = index == 2 ? "1" : "0"
         ENV["SIGFACTORY_CALL_SHAPES"] = mode
         status, out, err = Shop.sigfactory(dir, "rbs")

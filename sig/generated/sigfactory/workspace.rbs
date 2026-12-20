@@ -553,6 +553,15 @@ module Sigfactory
     # : (Array[Results::Variable], [Hash[String, String], String?, Hash[[String, String], String]], ?Hash[String, Array[String]]) -> Array[Results::Variable]
     def self.set_writes: (Array[Results::Variable], [ Hash[String, String], String?, Hash[[ String, String ], String] ], ?Hash[String, Array[String]]) -> Array[Results::Variable]
 
+    # The hierarchy with the library classes and modules that the booted app
+    # shows mixing in a module (Facts#patches) as its hosts too, so a module
+    # of the app that lands on a library class is seen to land where the
+    # hierarchy cannot count its paths (Results.one_path?).
+    # @rbs hierarchy: Receivers::Hierarchy
+    # @rbs facts: Facts
+    # : (Receivers::Hierarchy, Facts) -> Receivers::Hierarchy
+    def self.patched: (Receivers::Hierarchy, Facts) -> Receivers::Hierarchy
+
     # A module's def that a text mixes in where no static mixin says so
     # (Outline.dynamic_mixins) writes its variables on an object of any
     # class, so a variable such a module writes gets no type on any class.
@@ -745,7 +754,8 @@ module Sigfactory
     SHAPED_TYPE: ::String
 
     # The defs of the checked files whose one exit is a call shape, keyed by
-    # path and line, where the direct or local switch is on and a shipped contract
+    # path and line, where the direct shapes (on unless SIGFACTORY_CALL_SHAPES=0)
+    # or the local ones (SIGFACTORY_BARE_ENDS=1) are on and a shipped contract
     # that types permit stands in the app.
     # @rbs texts: Hash[String, String]
     # @rbs facts: Facts

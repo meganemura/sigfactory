@@ -107,13 +107,13 @@ end
     refute_empty Sigfactory::ClosedWorld.replaceable_defs(texts)
   end
 
-  # Behind SIGFACTORY_CORE_ITERATOR_BLOCKS, a block that a literal's own
-  # core iterator yields to writes on the caller's self; any other block
-  # may run with another self.
+  # A block that a literal's own core iterator yields to writes on the
+  # caller's self, unless SIGFACTORY_CORE_ITERATOR_BLOCKS=0; any other
+  # block may run with another self.
   def test_a_core_iterator_block_on_a_literal_writes_on_self
     box = ->(body) { "class Box\n  def run\n    #{body}\n  end\nend\n" }
     sets = lambda do |texts, on|
-      ENV["SIGFACTORY_CORE_ITERATOR_BLOCKS"] = "1" if on
+      ENV["SIGFACTORY_CORE_ITERATOR_BLOCKS"] = "0" unless on
       Sigfactory::Workspace.variable_sets(texts).first.keys
     ensure
       ENV.delete("SIGFACTORY_CORE_ITERATOR_BLOCKS")

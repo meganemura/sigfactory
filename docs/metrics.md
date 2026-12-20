@@ -225,7 +225,10 @@ halving the group while the definition goes away or changes, and names
 each contract it ends on under `sources`. A definition that any one of
 several contracts writes stays `unknown_origin`. `attribution` says how
 many runs it took and whether it finished before the time ran out
-(`coverage.sh` gives it 45 seconds); the shop needs 53 runs.
+(`--attribute-until SECONDS` ends it that long after the command started;
+`coverage.sh` ends it at 200 seconds, inside its timeout). The shop needs
+53 runs. `--app NAME` names the app where the folder's name is not it, as
+`coverage.sh` does with the Targets target.
 
 The run stops when the totals or the verified keys differ from the
 aggregate report. Slot counts stay in `slots.json`; a page may join the

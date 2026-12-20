@@ -24,6 +24,23 @@ module Sigfactory
     # : (Hash[String, String]) -> Hash[String, Hash[String, Hash[String, untyped]]]
     def self.summary: (Hash[String, String]) -> Hash[String, Hash[String, Hash[String, untyped]]]
 
+    # Whether any of the texts runs an action outside the router (`direct?`).
+    # : (Hash[String, String]) -> bool
+    def self.runs_actions?: (Hash[String, String]) -> bool
+
+    # Calls that run a controller's action with an env of the caller's own,
+    # outside the router, whose path parameters may hold any value:
+    # `Controller.action(:name)`, `Controller.dispatch(...)`, and `process`
+    # or `dispatch` on a controller that the code makes with `new`. The
+    # receiver is a constant as written; a call on another value names no
+    # controller the text shows, and is read as some other class's method.
+    DIRECT: Array[Symbol]
+
+    DIRECT_ON_NEW: Array[Symbol]
+
+    # : (Prism::Node) -> bool
+    def self.direct?: (Prism::Node) -> bool
+
     # : (Prism::Node, Array[String], String, Hash[String, Hash[String, untyped]], Hash[String, Hash[String, untyped]]) -> void
     def self.walk: (Prism::Node, Array[String], String, Hash[String, Hash[String, untyped]], Hash[String, Hash[String, untyped]]) -> void
 
@@ -82,10 +99,52 @@ module Sigfactory
     def self.reads: (Prism::Node?) -> Array[[ String?, Integer ]]
 
     # The keys a node writes on params, or "*" for a write of any key: an
-    # assignment to params or to the request's parameters, and a call that
-    # changes them.
+    # assignment to params or to the request's parameters, a call that
+    # changes them, and any way to them that is not on the list below. The
+    # list is of shapes whose run is known not to write the parameters a
+    # later read finds, so a shape nobody looked at, such as a local that
+    # holds params or the request's env, counts as a write.
     # : (Prism::Node?) -> Array[String]
     def self.writes_in: (Prism::Node?) -> Array[String]
+
+    # Calls on params that read it or give a new object, never params
+    # itself (as `permit!` and `presence` do) nor the hash under it.
+    PARAMS_READS: Array[Symbol]
+
+    # The same for the hashes the request hands out, whose to_h is itself.
+    HASH_READS: Array[Symbol]
+
+    # The calls on the request that reach its env, where Action Dispatch
+    # keeps the path parameters ("action_dispatch.request.path_parameters")
+    # and the parameters params is built from: `headers` reads and writes
+    # env by a key that is not a header's name as it is.
+    ENV_HANDLES: Array[Symbol]
+
+    HEADER_CALLS: Array[Symbol]
+
+    ENV_CALLS: Array[Symbol]
+
+    # Whether a call that leads to the parameters is used only on the list
+    # of `writes_in`: params or the request's parameters as the receiver of
+    # a read or of a writer that `writes_in` counts itself, the request as the receiver of any other call, and the
+    # request's env only through a literal key outside Action Dispatch's.
+    # A call that leads nowhere near them is read as harmless.
+    # : (Prism::CallNode, Prism::Node?) -> bool
+    def self.reached_as_read?: (Prism::CallNode, Prism::Node?) -> bool
+
+    # : (Prism::Node?) -> bool
+    def self.request_call?: (Prism::Node?) -> bool
+
+    # : (Prism::Node, Prism::Node?) -> bool
+    def self.receiver_of?: (Prism::Node, Prism::Node?) -> bool
+
+    # : (Prism::Node?) -> Symbol?
+    def self.parent_name: (Prism::Node?) -> Symbol?
+
+    # Whether a call's first argument is a literal key of env that is not
+    # one of Action Dispatch's own.
+    # : (Prism::Node?) -> bool
+    def self.outside_action_dispatch?: (Prism::Node?) -> bool
 
     # : (Prism::Node?) -> bool
     def self.request_parameters?: (Prism::Node?) -> bool
@@ -104,8 +163,8 @@ module Sigfactory
     # conformance saw: the routes, each dispatched class with the classes
     # and modules of the application among its ancestors, the hooks, and
     # the key params wrapping writes.
-    # : (Hash[String, Hash[String, Hash[String, untyped]]], Hash[String, untyped], Hash[String, untyped]) -> Hash[String, Array[Hash[String, untyped]]]
-    def self.held: (Hash[String, Hash[String, Hash[String, untyped]]], Hash[String, untyped], Hash[String, untyped]) -> Hash[String, Array[Hash[String, untyped]]]
+    # : (Hash[String, Hash[String, Hash[String, untyped]]], Hash[String, untyped], Hash[String, untyped], ?direct: bool) -> Hash[String, Array[Hash[String, untyped]]]
+    def self.held: (Hash[String, Hash[String, Hash[String, untyped]]], Hash[String, untyped], Hash[String, untyped], ?direct: bool) -> Hash[String, Array[Hash[String, untyped]]]
 
     # The reason no read holds in this application, or nil.
     # : (Hash[String, untyped], Hash[String, untyped]) -> String?

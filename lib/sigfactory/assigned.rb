@@ -892,13 +892,16 @@ module Sigfactory
           return verdict(nil, nil, "a loader or reflection in the program can build or fill the object without initialize") unless @code.built_by_new?(@owner)
 
           flow = Flow.new(self, @owner, @name, halts: false, inline: Set[constructor.node], at: @code.find(@owner, :initialize)&.first)
-          if reader?
-            # A descendant can expose the reader without running this initializer.
-            unless @code.family(@owner).all? { @code.find(_1, :initialize)&.last == constructor }
-              return verdict(nil, nil, "a subclass can skip the write in initialize")
-            end
-            flow.run(constructor.node.parameters, false)
+          # A descendant whose own initialize runs instead of this one may
+          # never write the variable, yet every method of the class reads
+          # it on that object, a generated reader or not. Its initialize
+          # stands only where it calls this one through super on every
+          # path before anything can read the variable.
+          others = @code.family(@owner).filter_map { @code.find(_1, :initialize) }.uniq { _1.last }
+          unless others.all? { |at, found| found == constructor || through_super?(at, found, constructor) }
+            return verdict(nil, nil, "a subclass can skip the write in initialize")
           end
+          flow.run(constructor.node.parameters, false) if reader?
           after = flow.run(constructor.node.body, false)
           return verdict(nil, nil, nil) if flow.unsettled.empty? && !flow.early_return && after == true
         end
@@ -972,6 +975,20 @@ module Sigfactory
 
       #: () -> bool
       def reader? = @code.reader?(@owner, @name)
+
+      # Whether a subclass's own initialize settles the variable by running
+      # the one that writes it: its super must reach that def directly, and
+      # the flow, which counts that super as the write, must see no read
+      # first and the variable written at every end.
+      #: (String, Def, Def) -> bool
+      def through_super?(at, found, constructor)
+        return false unless above(at, :initialize)&.last == constructor
+
+        flow = Flow.new(self, @owner, @name, halts: false, inline: Set[found.node], at:, super_writes: constructor.node)
+        flow.run(found.node.parameters, false) if reader?
+        after = flow.run(found.node.body, false)
+        flow.unsettled.empty? && !flow.early_return && after == true
+      end
 
       # Whether a def of the class's family or ancestors, a module, a
       # generated reader, or a fetch by name may read the variable.
@@ -1136,15 +1153,19 @@ module Sigfactory
       # @rbs @probes: Set[Integer]
       # @rbs @inline: Set[Prism::DefNode]?
       # @rbs @at: String
+      # @rbs @super_writes: Prism::DefNode?
 
       # With inline, the flow follows every call on self that runs while the
       # variable is unset into each def it may reach, and counts that def's
       # reads at the state of the call: the constructor settles the variable
       # only when nothing it runs before the write reads it. `at` is the
       # class whose body holds the def the flow reads, where super starts.
-      #: (Verdict, String, Symbol, halts: bool, ?probes: Set[Integer], ?inline: Set[Prism::DefNode]?, ?at: String?) -> void
-      def initialize(verdict, klass, name, halts:, probes: Set.new, inline: nil, at: nil)
+      # super_writes is the def that writes the variable on every path; a
+      # super that reaches it from the def the flow reads counts as the write.
+      #: (Verdict, String, Symbol, halts: bool, ?probes: Set[Integer], ?inline: Set[Prism::DefNode]?, ?at: String?, ?super_writes: Prism::DefNode?) -> void
+      def initialize(verdict, klass, name, halts:, probes: Set.new, inline: nil, at: nil, super_writes: nil)
         @verdict = verdict
+        @super_writes = super_writes
         @klass = klass
         @inline = inline
         @at = at || klass
@@ -1241,7 +1262,7 @@ module Sigfactory
           @unsettled << node.location if !state && @verdict.reader?
           after = node.compact_child_nodes.inject(state) { |at, child| step(child, at) }
           inline_super(node, after)
-          after
+          after == false && writes_through?(node) ? true : after
         when Prism::SelfNode, Prism::YieldNode
           @unsettled << node.location if !state && @verdict.reader?
           # Self handed on before the write lets any def that reads the
@@ -1328,6 +1349,15 @@ module Sigfactory
         method = @verdict.enclosing(node) or return
         above = @verdict.above(@at, method) or return
         inline_def(above.first, above.last.node, inline)
+      end
+
+      # Whether the super reaches the def that writes the variable.
+      #: (Prism::Node) -> bool
+      def writes_through?(node)
+        return false unless @super_writes
+
+        method = @verdict.enclosing(node) or return false
+        @verdict.above(@at, method)&.last&.node == @super_writes
       end
 
       #: (String, Prism::DefNode, Set[Prism::DefNode]) -> void
