@@ -6,7 +6,7 @@
 # classes, as `.sigfactory/results.json` holds them after a run with
 # types_from_bodies on.
 #
-#   ruby verification/targets/slots.rb <results.json> <output folder> [--ledger LEDGER_TSV] [--gamma SPLIT_JSON] [--roles FILE]
+#   ruby verification/targets/slots.rb <results.json> <output folder> [--ledger LEDGER_TSV] [--gamma SPLIT_JSON] [--roles FILE] [--signatures SIG_DIR]
 #
 # It writes slots.json (the shape of the KPI group) and slots.tsv (one row
 # a cause). --roles names a tab-separated file of cause and owner, which
@@ -29,6 +29,13 @@
 # variable, and a method its run did not see typed, is counted as
 # unsplit, and the three add up to typed. Without the file gamma is null
 # with the reason, and never zero.
+#
+# A switch can type a method in the signatures with no decision of the
+# rounds, as SIGFACTORY_ATTRIBUTE_WRITER does for Ruby's own writer
+# (`[Value] (Value) -> Value`); results.json then holds no row for it, and
+# the slot would leave the total instead of counting as typed. With
+# --signatures (the app's sig/sigfactory), each such writer that
+# results.json does not hold counts as a typed result.
 require "json"
 require "fileutils"
 require "optparse"
@@ -97,6 +104,34 @@ module Slots
   end
 
   def self.typed?(row) = !row["type"].nil? && row["type"] != "untyped"
+
+  WRITER = /\A\s*(?:%a\{[^}]*\}\s*)*def ([a-z_]\w*=): \[Value\] \(Value\) (?:\?\{[^}]*\}\s*)?-> Value\s*\z/
+  OWNER = /\A\s*(?:class|module) (::[\w:]+)/
+
+  # The instance writers the written signatures type `[Value] (Value) ->
+  # Value`, each as a typed method row. The writer declares every class
+  # and module by its full name, so a name line sets the owner of the defs
+  # under it.
+  def self.signature_writers(dir)
+    Dir.glob(File.join(dir, "**", "*.rbs")).sort.flat_map do |path|
+      owner = nil
+      File.foreach(path).filter_map do |line|
+        if (found = line.match(OWNER))
+          owner = found[1]
+          next
+        end
+        name = line[WRITER, 1]
+        { "owner" => owner, "name" => name, "singleton" => false, "type" => "[Value] (Value) -> Value" } if owner && name
+      end
+    end
+  end
+
+  # results.json with the typed writers of the signatures it does not hold.
+  def self.with_writers(results, writers)
+    held = results.fetch("methods", []).to_set { [_1["owner"], _1["name"], _1["singleton"] == true] }
+    added = writers.reject { held.include?([_1["owner"], _1["name"], false]) }.uniq { [_1["owner"], _1["name"]] }
+    results.merge("methods" => results.fetch("methods", []) + added)
+  end
 
   # The cause a reason names itself, or the name it lost its type to.
   def self.read(reason)
@@ -229,16 +264,18 @@ end
 if $PROGRAM_NAME == __FILE__
   roles = {}
   split = nil
+  writers = []
   ledger = nil
   OptionParser.new do |o|
-    o.banner = "usage: ruby verification/targets/slots.rb RESULTS_JSON OUTPUT_FOLDER [--ledger LEDGER_TSV] [--gamma SPLIT_JSON] [--roles FILE]"
+    o.banner = "usage: ruby verification/targets/slots.rb RESULTS_JSON OUTPUT_FOLDER [--ledger LEDGER_TSV] [--gamma SPLIT_JSON] [--roles FILE] [--signatures SIG_DIR]"
     o.on("--ledger FILE") { |file| ledger = Slots.ledger(File.read(file)) }
     o.on("--gamma FILE") { |file| split = JSON.parse(File.read(file)) }
+    o.on("--signatures DIR") { |dir| writers = Slots.signature_writers(dir) }
     o.on("--roles FILE") { |file| File.readlines(file, chomp: true).each { cause, role = _1.split("\t", 2); roles[cause] = role.to_s } }
   end.parse!(ARGV)
-  abort "usage: ruby verification/targets/slots.rb RESULTS_JSON OUTPUT_FOLDER [--ledger LEDGER_TSV] [--gamma SPLIT_JSON] [--roles FILE]" unless ARGV.size == 2
+  abort "usage: ruby verification/targets/slots.rb RESULTS_JSON OUTPUT_FOLDER [--ledger LEDGER_TSV] [--gamma SPLIT_JSON] [--roles FILE] [--signatures SIG_DIR]" unless ARGV.size == 2
   results, out = ARGV
-  report = Slots.report(JSON.parse(File.read(results)), split, ledger)
+  report = Slots.report(Slots.with_writers(JSON.parse(File.read(results)), writers), split, ledger)
   FileUtils.mkdir_p(out)
   File.write(File.join(out, "slots.json"), "#{JSON.pretty_generate(report)}\n")
   File.write(File.join(out, "slots.tsv"), Slots.tsv(report, roles))
