@@ -31,14 +31,18 @@ module VerifiedChanges
       GeneratedConstructors.walk(tree.value) do |node, _|
         next unless node.is_a?(Prism::DefNode) && node.body.is_a?(Prism::StatementsNode)
         @method = node.name
-        # A captured writer can run later, even in another statement.
-        next if node.body.breadth_first_search do |n|
-          (n.is_a?(Prism::CallNode) && %i[binding eval local_variable_set].include?(n.name)) ||
-            ((n.is_a?(Prism::BlockNode) || n.is_a?(Prism::LambdaNode)) && !writes(n).empty?)
-        end
+        next if unsafe_scope?(node)
         visit(node.body, {})
       end
       @rows
+    end
+
+    def unsafe_scope?(node)
+      # A captured writer can run later, even in another statement.
+      node.body.breadth_first_search do |n|
+        (n.is_a?(Prism::CallNode) && %i[binding eval local_variable_set].include?(n.name)) ||
+          ((n.is_a?(Prism::BlockNode) || n.is_a?(Prism::LambdaNode)) && !writes(n).empty?)
+      end
     end
 
     def writes(node)
@@ -82,9 +86,18 @@ module VerifiedChanges
         # inspecting the expression, including earlier argument writes.
         writes(node).each { |key| env[key] = ENTRY }
         inspect_calls(node, env)
-        contract = DirectInputs.producer(node)
-        store(prior, contract ? contract.first : 0, node.location.start_line)
+        producer_fact(node, prior)
       end
+    end
+
+    def producer_fact(node, prior)
+      contract = DirectInputs.producer(node)
+      store(prior, contract ? contract.first : 0, node.location.start_line)
+    end
+
+    def argument_fact(arg, env)
+      return ENTRY unless arg.is_a?(Prism::LocalVariableReadNode) && arg.depth.zero?
+      env.fetch(arg.name, ENTRY)
     end
 
     def inspect_calls(node, env)
@@ -96,10 +109,10 @@ module VerifiedChanges
         unless args.any? { _1.is_a?(Prism::SplatNode) || _1.is_a?(Prism::KeywordHashNode) ||
                            _1.is_a?(Prism::ForwardingArgumentsNode) }
           args.each_with_index do |arg, i|
-            next unless arg.is_a?(Prism::LocalVariableReadNode) && arg.depth.zero?
-            fact = env.fetch(arg.name, ENTRY)
+            fact = argument_fact(arg, env)
             next unless fact.known
-            @rows << { caller: @method, callee: node.name, local: arg.name, line: arg.location.start_line,
+            @rows << { caller: @method, callee: node.name, local: (arg.name if arg.is_a?(Prism::LocalVariableReadNode)),
+                       line: arg.location.start_line,
                        position: i, offsets: args.map { _1.location.start_offset }, offset: arg.location.start_offset,
                        flow: fact.term, sources: fact.sources, type: "String" }
           end
