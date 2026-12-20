@@ -164,3 +164,79 @@ trace=$(mktemp -d)/change.json
   "$root/verification/targets/safe_navigation_probe.rb")
 bundle exec ruby verification/targets/check_safe_navigation.rb "$APP" "$trace"
 ```
+
+## Change 2 — defer incomplete GitHub lookups
+
+The [candidate patch](../../verification/targets/skip_missing_repo.patch)
+targets CodeTriage b1041cb in a disposable checkout. It starts from the
+original source. Direct calls to `repo_name` and `owner_name` are unchanged.
+Resolve each missing component from the association, respecting explicit
+overrides and independent memoized clients. Before updating, online
+validation checks that **both** clients can be obtained. In seven of 64
+online validation setups the old code could update the issue before
+comment lookup failed. A guard on each request alone permits that write.
+
+The new result for insufficient information is nil. At the assignment
+boundary true queues an issue and false records delivery. Neither is a
+safe representation of “unknown”. Nil writes neither record. The proposed
+caller continues the current batch and suppresses recursive refill for a
+batch with deferrals, since an unwritten issue remains selectable. This
+may underfill the batch or repeatedly delay other issues across runs.
+
+[Lean](../../verification/lean/SkipMissingRepo.lean) proves that each
+repaired endpoint yields exactly the old successful path or none
+(`endpoint`), and that the preflight is equivalent to having both paths
+(`preflight`). For every modeled input and mode, `preserve_success`
+preserves the observed event list, including normal rejection.
+`no_request_or_write` limits a failed case to skip or selection followed
+by completion. The [paired Rails traces](2026-12/20-skip.json) agree
+with both sides of the model on all 768 runs.
+
+| Entry point | Same normal trace | Exception removed |
+|---|---:|---:|
+| Update | 50 | 14 |
+| Commenters | 50 | 14 |
+| Online validation | 43 | 21 |
+| Offline validation | 64 | 0 |
+| Assignment, non-commenter | 43 | 21 |
+| Assignment, commenter | 43 | 21 |
+
+These are 384 paired scenarios, not production frequencies. The six bits
+are local owner, local name, supplied owner, supplied name, cached issue
+client and cached comments client. Two absent fields represent an absent
+object. The fixture uses stable nonempty strings, open issue 7, fixed
+responses, one subscription with limit one, one candidate and an empty
+refill. The trace observes API paths, update attempts, sorted commenters,
+validation outcomes, selections and assignment actions. Assignment
+completion means normal return. Rails runs the constructors and caller
+code. Transport, persistence and candidate selection are doubles.
+No live GitHub or database effects are proved. Source translation is
+reviewed manually. Repeated association reads, cache freshness, blank
+strings, changing state, arbitrary batches and other consumers of the
+new nullable results remain outside the guarantee.
+
+Replay from the sigfactory root with the pinned submodule checked out.
+The checker applies the patch in a temporary directory, verifies source
+digests and checks every trace by Lean reduction.
+
+```sh
+bundle exec ruby verification/targets/check_skip_missing_repo.rb \
+  verification/targets/codetriage docs/research/2026-12/20-skip.json
+```
+
+To record fresh observations, prepare two identical disposable test
+checkouts with the test schema and bundle as above, then run each once.
+
+```sh
+root=$PWD
+out=$(mktemp -d)
+git -C "$AFTER" apply "$root/verification/targets/skip_missing_repo.patch"
+for version in before after; do
+  app=$BEFORE
+  if [ "$version" = after ]; then app=$AFTER; fi
+  (cd "$app" && RAILS_ENV=test SIGFACTORY_REPAIR="$out/$version.json" bundle exec rails runner \
+    "$root/verification/targets/skip_missing_repo_probe.rb")
+done
+ruby -rjson -e 'puts JSON.generate(%w[before after].to_h { |v| [v, JSON.load_file("#{ARGV.first}/#{v}.json")] })' "$out" > "$out/pair.json"
+bundle exec ruby verification/targets/check_skip_missing_repo.rb "$BEFORE" "$out/pair.json"
+```

@@ -1,0 +1,97 @@
+--- a/app/models/issue.rb
++++ b/app/models/issue.rb
+@@ -10,8 +10,13 @@
+
+   def valid_for_user?(user, can_access_network: !Rails.env.test?, repo: nil)
+     if can_access_network
++      # A nil verdict defers this issue. Check both requests before starting either.
++      return nil unless (@fetcher && @comments_fetcher) || github_coordinates(repo)
++
+       update_issue!(repo)
+-      return false if commenting_users(repo).include?(user.github)
++      users = commenting_users(repo)
++      return nil if users.nil?
++      return false if users.include?(user.github)
+     end
+     return false if closed?
+     return false if pr_attached? && user.skip_issues_with_pr?
+@@ -19,23 +24,31 @@
+   end
+
+   def fetcher(repo = nil)
+-    @fetcher ||= GithubFetcher::Issue.new(
+-      owner_name: repo.try(:user_name) || owner_name,
+-      repo_name: repo.try(:name) || repo_name,
+-      number: number
+-    )
++    @fetcher ||= github_fetcher_for(GithubFetcher::Issue, repo)
+   end
+
+   def comments_fetcher(repo = nil)
+-    @comments_fetcher ||= GithubFetcher::IssueComments.new(
+-      owner_name: repo.try(:user_name) || owner_name,
+-      repo_name: repo.try(:name) || repo_name,
+-      number: number
+-    )
++    @comments_fetcher ||= github_fetcher_for(GithubFetcher::IssueComments, repo)
++  end
++
++  private def github_coordinates(override)
++    owner = override.try(:user_name) || repo&.user_name
++    return unless owner
++
++    name = override.try(:name) || repo&.name
++    [owner, name] if name
++  end
++
++  private def github_fetcher_for(klass, override)
++    coordinates = github_coordinates(override)
++    return unless coordinates
++
++    klass.new(owner_name: coordinates.first, repo_name: coordinates.last, number: number)
+   end
+
+   def update_issue!(repo = nil)
+     fetch = fetcher(repo)
++    return unless fetch
+     fetch.call(retry_on_bad_token: 3)
+     update_from_github_hash!(fetch.as_json)
+   end
+@@ -70,6 +83,7 @@
+
+   def commenting_users(repo = nil)
+     fetch = comments_fetcher(repo)
++    return unless fetch
+     fetch.call(retry_on_bad_token: 3)
+     fetch.commenters.sort
+   end
+--- a/app/models/issue_assigner.rb
++++ b/app/models/issue_assigner.rb
+@@ -37,10 +37,16 @@
+
+     return if issues.empty?
+
++    deferred = false
+     issues.each do |issue|
+       next if stop?(sub)
+
+-      if issue.valid_for_user?(user, can_access_network: @can_access_network, repo: sub.repo)
++      verdict = issue.valid_for_user?(user, can_access_network: @can_access_network, repo: sub.repo)
++      if verdict.nil?
++        deferred = true
++        next
++      end
++      if verdict
+         sub.issue_assignments.create(issue_id: issue.id)
+         @assigned_count_hash[sub] += 1
+       else
+@@ -49,7 +55,8 @@
+       end
+     end
+
+-    assign_issues_for_sub(sub) unless stop?(sub)
++    # A deferred row remains selectable. Do not retry this batch indefinitely.
++    assign_issues_for_sub(sub) unless deferred || stop?(sub)
+   end
+
+   private def issues_for_sub(sub)
