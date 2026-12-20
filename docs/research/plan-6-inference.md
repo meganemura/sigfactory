@@ -90,7 +90,7 @@ same generated RBS tree as the ordinary enabled run.
 
 Run the following from the repository. APP is a fresh initialized target
 with body inference enabled, no cached results and the app environment
-from gem_app.sh. TRACE is an unused absolute path.
+from gem_app.sh. TRACE and REPORT are unused absolute paths.
 
 ```sh
 bundle exec ruby verification/lean/new_binding_test.rb
@@ -98,7 +98,7 @@ SIGFACTORY_NEW_SHAPE=1 bin/probe --ref HEAD test/probes/new-shape
 root=$PWD
 (cd "$APP" && SIGFACTORY_CHECKER=scarp SIGFACTORY_NEW_SHAPE=1 bundle exec ruby \
   "$root/verification/targets/constructor_witness.rb" "$TRACE")
-ruby verification/targets/check_constructor.rb "$TRACE" "$APP"
+bundle exec ruby verification/targets/check_constructor.rb "$TRACE" "$APP" "$REPORT"
 ```
 
 The 7 × 7 × 6 × 4 grid compares Ruby entry with the product and Lean.
@@ -192,5 +192,33 @@ between Rails and the abstract cells remains conditional on ordinary
 reader dispatch, correct loading and casting, and the absence of writes
 that change the selected values. Neither a successful presence check nor
 a successful query is required on paths that never reach the call.
-The next check is the complete emitted method, including definition
-uniqueness, block and result semantics and stability at the round limit.
+
+## First verified inference method
+
+[GitBranchnameGenerator#initialize](2026-12/20-constructor.json) passed
+the [method theorem](../../verification/lean/ConstructorMethod.lean)
+on CodeTriage b1041cb with scarp 0.3.3 and SIGFACTORY_NEW_SHAPE=1.
+The replay above writes an inference-only report for the settled tree.
+Generate a fresh trace with the updated witness script. Earlier traces
+lack the final round comparison and are rejected.
+
+The proof connects the 45-site inventory, construction path and caller
+bounds to a two-write body. Supplying a block is optional. The body never
+invokes it. Its last assignment evaluates to doc_path and the RBS void
+result discards that value. The abstract argument domain is exact for
+independent nullable string cells. This does not assert that every pair
+can occur in a deployed database.
+
+The comparison requires the actual Results.settled? decision, identical
+parameter rows on its two sides and in saved results, one parsed definition
+across the generated tree and exactly one complete overload. A cached run
+without a trace or a run stopped by the iteration limit cannot qualify.
+This is a check of one converged run, not a convergence theorem.
+
+The recorded run settled in five rounds. One key is verified and 17,287
+are unchecked in this scope. The report uses the same key convention as
+VerifiedMethods. Its in_scope field denotes contract scope, so it is false
+even for this inferred constructor. The compact record retains the totals,
+the verified row, assumptions and digests. Keep these counts separate
+from the base Writer and Shop metrics. Next test a second constructor
+without hard-coding its name in the theorem.

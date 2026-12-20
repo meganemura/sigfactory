@@ -35,7 +35,8 @@ with verification of the rules those applications exercise.
    shapes and conditional coverage of the supplied sites. For explicit new sites, see
    [the independent inventory](lean/ConstructorInventory.lean). See the [restricted forwarding audit](lean/ConstructorPath.lean). The
    [caller model](lean/ConstructorSource.lean) supplies the input bounds.
-   Check the full emitted method before counting it. Before
+   The [first complete constructor](lean/ConstructorMethod.lean) passed on
+   CodeTriage with SIGFACTORY_NEW_SHAPE=1. Before
    composing rounds of Workspace#settle, state what holds at the iteration limit.
 
 For each step publish premises, theorem, comparison test, remaining trusted
