@@ -209,3 +209,7 @@ the route and result should pass while the ordered shape fails.
 For lookup replay, compare remove_method and undef_method on an
 inherited method. Public method enumeration alone misses the blocking
 slot. Replace a body on the same owner to test definition identity.
+
+Materialize a synthetic receiver's singleton class before recording a
+bound Method for reuse. Test rejection and exceptions after an override
+and require an empty cache in both cases.
