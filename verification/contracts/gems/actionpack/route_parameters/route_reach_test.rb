@@ -136,7 +136,8 @@ class RouteReachTest < Minitest::Test
     [
       "params.require(:parcel).permit(:note)", "params.fetch(:page, 1)", "params.to_unsafe_h", "params.key?(:id)",
       "request.path_parameters[:id]", 'request.env["HTTP_ACCEPT"]', 'request.headers["X-Depot"]',
-      'request.get_header("HTTP_ACCEPT")', "request.remote_ip"
+      'request.get_header("HTTP_ACCEPT")', "request.remote_ip",
+      "log(query: request.query_parameters, body: request.request_parameters)"
     ].each do |shape|
       quiet = PARCELS.sub("def edit = nil", "def edit\n  #{shape}\nend")
       held = reads({ "app/controllers/parcels_controller.rb" => quiet }).fetch("ParcelsController")
