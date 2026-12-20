@@ -247,6 +247,24 @@ interface ::Comment::_Unsaved
   %a{pure} def commentable_id: () -> ::Integer?
   %a{pure} def body: () -> ::String?
   %a{pure} def created_at: () -> ::ActiveSupport::TimeWithZone?
+  def decrement: (:id | :commentable_type | :commentable_id | :body | :created_at | ::String attribute, ?untyped by) -> (::Comment & ::Comment::_Unsaved)
+  def decrement!: (:id | :commentable_type | :commentable_id | :body | :created_at | ::String attribute, ?untyped by, ?touch: untyped) -> (::Comment & ::Comment::_Unsaved)
+  def destroy!: () -> ((::Comment & ::Comment::_Unsaved) | true)
+  def increment: (:id | :commentable_type | :commentable_id | :body | :created_at | ::String attribute, ?untyped by) -> (::Comment & ::Comment::_Unsaved)
+  def increment!: (:id | :commentable_type | :commentable_id | :body | :created_at | ::String attribute, ?untyped by, ?touch: untyped) -> (::Comment & ::Comment::_Unsaved)
+  def toggle: (:id | :commentable_type | :commentable_id | :body | :created_at | ::String attribute) -> (::Comment & ::Comment::_Unsaved)
+  def clone: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> (::Comment & ::Comment::_Unsaved)
+  def define_singleton_method: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> untyped
+  def dup: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> (::Comment & ::Comment::_Unsaved)
+  def extend: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> (::Comment & ::Comment::_Unsaved)
+  def itself: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> (::Comment & ::Comment::_Unsaved)
+  def tap: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> (::Comment & ::Comment::_Unsaved)
+  def yield_self: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> untyped
+  def then: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> untyped
+  def initialize_copy: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> (::Comment & ::Comment::_Unsaved)
+  def initialize_clone: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> (::Comment & ::Comment::_Unsaved)
+  def instance_eval: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> untyped
+  def instance_exec: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> untyped
 end
 
 class ::Comment::ActiveRecord_Relation < ::ActiveRecord::Relation

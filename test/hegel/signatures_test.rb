@@ -464,13 +464,21 @@ class SignaturesPropertyTest < Minitest::Test
         record, unsaved = %w[_Record _Unsaved].map { |name| decls.find { _1.name.to_s == "::#{model.name}::#{name}" } }
         record ||= decls.find { _1.name.to_s == "::#{model.name}" }
         saved = readers(record)
-        readers(unsaved).each do |name, type|
+        # The other methods hand the record on, and give it unsaved or
+        # untyped.
+        pure = unsaved.members.select { |member| member.annotations.any? { _1.string == "pure" } }.map(&:name).to_set
+        nils, handed = readers(unsaved).partition { |name, _| pure.include?(name) }
+        nils.each do |name, type|
           assert_kind_of RBS::Types::Optional, type, "#{model.name}##{name}"
           assert_equal saved.fetch(name), type.type, "#{model.name}##{name}"
         end
+        handed.each do |name, type|
+          method = unsaved.members.find { _1.respond_to?(:overloads) && _1.name == name }
+          assert type.is_a?(RBS::Types::Bases::Any) || method.overloads.any? { _1.method_type.to_s.include?("::#{model.name}::_Unsaved") }, "#{model.name}##{name}: #{type}"
+        end
         columns = model.attributes.reject { _1.null || _1.reads.nil? }.map { _1.name.to_sym }
         held = model.associations.select(&:held).map { _1.name.to_sym }
-        assert_empty readers(unsaved).keys - columns - model.aliases.keys.map(&:to_sym) - held, model.name
+        assert_empty nils.map(&:first) - columns - model.aliases.keys.map(&:to_sym) - held, model.name
       end
     end
   end
