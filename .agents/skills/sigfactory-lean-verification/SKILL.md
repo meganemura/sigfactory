@@ -315,3 +315,7 @@ the Enumerator overload of gsub and shifted argument positions.
 For local_inputs.rb compare direct and local sites with identical
 producer filters. Separate observed branch merges from fixture cases
 and check that an unknown overwrite kills an earlier fact.
+
+For method_inputs.rb, report normal return summaries separately from
+new positional arguments. Rebuild after changing a callee and check that
+its dependent proofs disappear when one return arm becomes unknown.
