@@ -433,7 +433,7 @@ def self.spec_constants = @spec_constants
       expansions = expansions(asked["typed_methods"], asked["expansions"])
       object = application_object
       facts = {
-        sigfactory: 75,
+        sigfactory: 76,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
@@ -2305,6 +2305,15 @@ def self.spec_constants = @spec_constants
       resolved[path] ||= File.realpath(path)
     rescue SystemCallError
       nil
+    end
+
+    # The name a sentence gives a module, or what it is when it has none.
+    # @rbs value: untyped
+    #: (untyped) -> String
+    def self.module_text(value)
+      return value.class.to_s unless value.is_a?(Module)
+
+      Namespaces::MODULE_NAME.bind_call(value) || "a module with no name"
     end
 
     # A class the app defines in its own files: under app/models, or
@@ -4695,6 +4704,7 @@ def self.spec_constants = @spec_constants
           generated_methods: outside ? [] : generated(mod),
           mailer_actions: outside ? [] : mailer_actions(mod),
           mailer_prefixes: outside ? [] : mailer_prefixes(mod),
+          delivered_later: outside ? nil : delivered_later(mod),
           prepends: direct(prepended(mod))
         }
       end
@@ -4799,6 +4809,41 @@ def self.spec_constants = @spec_constants
 
           Reflect.method_fact(name, true, "public", mod.instance_method(name))
         end
+      end
+
+      # deliver_later hands an action's arguments to the mailer's delivery
+      # job through Active Job's serializers, and the job calls the class
+      # method again with what they give back. That is the same class for a
+      # plain value, and the record the default Global ID locator finds for
+      # a record, only where the job is Action Mailer's own, the app
+      # registers no locator, and every serializer is Active Job's own,
+      # since a serializer of the app may claim a subclass of String.
+      # "exact" then, else why not; nil for a class that is not a mailer.
+      # @rbs mod: untyped
+      #: (untyped) -> String?
+      def delivered_later(mod)
+        return nil unless defined?(ActionMailer::Base) && mod < ActionMailer::Base
+        return "Action Mailer's delivery job is not loaded" unless defined?(ActionMailer::MailDeliveryJob)
+
+        job = mod.delivery_job #: untyped
+        return "its delivery_job is #{Reflect.module_text(job)}" unless job.equal?(ActionMailer::MailDeliveryJob)
+
+        owner = job.instance_method(:perform).owner
+        return "#{Reflect.module_text(owner)} defines the delivery job's perform" unless owner.equal?(ActionMailer::MailDeliveryJob)
+        return "Global ID is not loaded" unless defined?(GlobalID::Locator)
+
+        locators = GlobalID::Locator.instance_variable_get(:@locators)
+        return "the app registers a Global ID locator" unless locators.is_a?(Hash) && locators.empty?
+
+        spec = Gem.loaded_specs["activejob"] or return "Active Job is not a gem of the bundle"
+        root = Reflect.real(spec.full_gem_path) or return "Active Job's folder is not there"
+        own = "#{root}/"
+        foreign = ActiveJob::Serializers.serializers.find do |serializer|
+          name = MODULE_NAME.bind_call(serializer.is_a?(Module) ? serializer : serializer.class)
+          file = name && Object.const_source_location(name)&.first
+          !(file && Reflect.real(file)&.start_with?(own))
+        end
+        foreign ? "the app registers the Active Job serializer #{Reflect.module_text(foreign.is_a?(Module) ? foreign : foreign.class)}" : "exact"
       end
 
       # Only Rails knows the lookup order, including inherited views.

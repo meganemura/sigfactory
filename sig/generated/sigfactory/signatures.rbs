@@ -642,6 +642,8 @@ module Sigfactory
 
       @mailer_forwards: bool
 
+      @mailer_redelivers: bool
+
       @delegates: bool
 
       @string_ids: bool
@@ -1033,6 +1035,19 @@ module Sigfactory
       # @rbs own: Array[String]
       # : (Array[String]) -> Array[Parameters::Method]
       def own_class_publics: (Array[String]) -> Array[Parameters::Method]
+
+      # Research (SIGFACTORY_MAILER_PARAMETERS=1): the public actions of
+      # the app's own mailers, as Parameters takes them. Rails runs an
+      # action by name, but only from a delivery that a class call of the
+      # action's name built, with the arguments of that call: deliver_now
+      # hands them on as they came, and deliver_later hands them through
+      # Active Job, which gives back a plain value or a record as the same
+      # class only where Reflect says so (delivered_later) and the contract
+      # of the delivery job stands. So the class call, or the call on the
+      # mailer that `with` gives, counts as a call of the action; every
+      # other reason a public method stays open holds here too.
+      # : () -> Array[Parameters::Method]
+      def own_mailer_actions: () -> Array[Parameters::Method]
 
       # Why something other than a call of new that the checker sees may run
       # the initialize of the class or module named, nil when nothing can.

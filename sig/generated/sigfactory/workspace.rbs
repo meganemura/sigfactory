@@ -553,6 +553,14 @@ module Sigfactory
     # : (Array[Results::Variable], [Hash[String, String], String?, Hash[[String, String], String]], ?Hash[String, Array[String]]) -> Array[Results::Variable]
     def self.set_writes: (Array[Results::Variable], [ Hash[String, String], String?, Hash[[ String, String ], String] ], ?Hash[String, Array[String]]) -> Array[Results::Variable]
 
+    # The models whose records Active Job gives back as a record of their
+    # class: the Global ID locator calls the class's find, so a model with
+    # a find of the app's own, on itself or a superclass of the app's, is
+    # left out.
+    # @rbs facts: Facts
+    # : (Facts) -> Set[String]
+    def self.found_records: (Facts) -> Set[String]
+
     # The hierarchy with the library classes and modules that the booted app
     # shows mixing in a module (Facts#patches) as its hosts too, so a module
     # of the app that lands on a library class is seen to land where the
