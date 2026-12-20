@@ -1,0 +1,69 @@
+--- a/app/models/issue_assigner.rb
++++ b/app/models/issue_assigner.rb
+@@ -33,33 +33,29 @@
+   end
+
+   private def assign_issues_for_sub(sub)
+-    issues = issues_for_sub(sub)
+-
+-    return if issues.empty?
+-
+-    deferred = false
+-    issues.each do |issue|
+-      next if stop?(sub)
+-
+-      verdict = issue.valid_for_user?(user, can_access_network: @can_access_network, repo: sub.repo)
+-      if verdict.nil?
+-        deferred = true
+-        next
+-      end
+-      if verdict
+-        sub.issue_assignments.create(issue_id: issue.id)
+-        @assigned_count_hash[sub] += 1
+-      else
+-        # prevent selecting this issue again and try to find another one
+-        sub.issue_assignments.create(issue_id: issue.id, delivered: true)
++    seen = []
++    until stop?(sub)
++      issues = issues_for_sub(sub, seen)
++      break if issues.empty?
++
++      issues.each do |issue|
++        break if stop?(sub)
++
++        seen << issue.id
++        verdict = issue.valid_for_user?(user, can_access_network: @can_access_network, repo: sub.repo)
++        next if verdict.nil?
++
++        if verdict
++          sub.issue_assignments.create(issue_id: issue.id)
++          @assigned_count_hash[sub] += 1
++        else
++          sub.issue_assignments.create(issue_id: issue.id, delivered: true)
++        end
+       end
+     end
+-
+-    # A deferred row remains selectable. Do not retry this batch indefinitely.
+-    assign_issues_for_sub(sub) unless deferred || stop?(sub)
+   end
+
+-  private def issues_for_sub(sub)
++  private def issues_for_sub(sub, seen)
+     sql = <<~SQL
+       SELECT
+         *
+@@ -76,11 +72,12 @@
+           WHERE
+             repo_subscription_id = :sub_id
+         )
++        #{seen.empty? ? "" : "AND id NOT IN (:seen)"}
+       ORDER BY
+         random()
+       LIMIT
+         :email_limit
+     SQL
+-    Issue.find_by_sql([sql, {sub_id: sub.id, issue_state: Issue::OPEN, repo_id: sub.repo_id, email_limit: sub.email_limit}]).first(sub.email_limit)
++    Issue.find_by_sql([sql, {seen: seen, sub_id: sub.id, issue_state: Issue::OPEN, repo_id: sub.repo_id, email_limit: sub.email_limit}]).first(sub.email_limit)
+   end
+ end

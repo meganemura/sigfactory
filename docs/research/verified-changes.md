@@ -240,3 +240,44 @@ done
 ruby -rjson -e 'puts JSON.generate(%w[before after].to_h { |v| [v, JSON.load_file("#{ARGV.first}/#{v}.json")] })' "$out" > "$out/pair.json"
 bundle exec ruby verification/targets/check_skip_missing_repo.rb "$BEFORE" "$out/pair.json"
 ```
+
+## Change 3 — refill after deferrals
+
+Limit one, first candidate unknown, second candidate eligible. Change 2
+stops after the first page and queues nothing. The [follow-up patch](../../verification/targets/batch_refill.patch)
+applies on top of Change 2. Within each subscription pass it excludes
+visited IDs from later queries, including deferred IDs with no assignment
+record. A fresh pass can retry them. The loop stops at quota or exhaustion.
+This changes selection traces even for a single deferred candidate by
+allowing one final empty query.
+
+[BatchRefill.lean](../../verification/lean/BatchRefill.lean) starts at the
+nullable validation boundary. For any finite ordering of distinct candidates
+with fixed verdicts, split into arbitrary pages, `pages` reduces the batch
+loop to a single scan. By `erase_deferred`, removing unknowns preserves
+the entire sequence of queued and delivered writes for that order.
+By `exact`, the queue is precisely the first eligible IDs up to quota.
+`fills` gives the smaller of quota and eligible count. `order_count`
+preserves that count under permutations, even though random selection
+may change the winners. `page_bound` bounds nonempty pages by candidate
+count when the selector supplies disjoint pages from a finite snapshot.
+
+This requires a complete selector while capacity remains, successful
+writes, a stable subscription key, and no concurrent changes. Unread
+pages after quota are a hypothetical continuation. SQL semantics, random
+sampling probabilities, validation side effects, and fairness between
+passes remain outside the proof. The growing exclusion list and repeated
+queries for many deferred rows need measurement before adoption.
+
+From the repository root run the [replay](../../verification/targets/check_batch_refill.rb).
+
+```sh
+bundle exec ruby verification/targets/check_batch_refill.rb verification/targets/codetriage
+```
+
+It applies both edits in a temporary copy, checks assigner digests,
+reproduces the old counterexample, then runs the patched Ruby assigner
+with doubles for SQL selection, validation and writes. All 605 combinations
+of zero through four ternary verdicts and limits zero through four check
+visit order and queued IDs independently. Lean reduces each observed
+page sequence to the exact Ruby assignment writes, including delivery flags.
