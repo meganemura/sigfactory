@@ -179,15 +179,16 @@ module Sigfactory
                                 "(its database configurations name several, its migration strategy is not Active Record's own, or its adapter picks a compatibility behavior of its own), so sigfactory declares none of them",
       "plain_renders" => "sigfactory types a render that passes only template options and Strings, and here a renderer was added under one of those keys " \
                          "(ActionController.add_renderer), or a template under a controller's view paths may end with another value than its buffer " \
-                         "(a handler other than Action View's ERB, Builder, and Raw, a `return`, or a write of the buffer), so render stays untyped"
+                         "(a handler other than Action View's ERB, Builder, and Raw, a `return`, or a write of the buffer), " \
+                         "or a file of the app's own may move where a render looks a template up after boot " \
+                         "(prepend_view_path, append_view_path, or lookup_context where a def, a block, or a lambda runs it), so render stays untyped"
     }.freeze #: Hash[String, String]
-    # The values of the controller renders expansion where
-    # SIGFACTORY_CONTROLLER_RENDERS=1, none otherwise: a research switch,
-    # off by default.
+    # The values of the controller renders expansion, none where
+    # SIGFACTORY_CONTROLLER_RENDERS=0 turns them off.
     # @rbs expansions: Hash[String, Array[Hash[String, String]]]?
     #: (Hash[String, Array[Hash[String, String]]]?) -> Array[Hash[String, String]]
     def self.controller_renders(expansions)
-      return [] unless ENV["SIGFACTORY_CONTROLLER_RENDERS"] == "1"
+      return [] if ENV["SIGFACTORY_CONTROLLER_RENDERS"] == "0"
 
       expansions&.fetch("controller_renders", nil) || []
     end
