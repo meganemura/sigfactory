@@ -49,7 +49,7 @@ Find the rule that the change adds or widens. For each type it now writes, write
 - Which calls the rule counts: a call through `send`, `public_send`, `method(...).call`, `bind_call`, `Symbol#to_proc`, a constant alias (`D = C`, `::Object::C`), or a class found by name.
 - How `self` or a receiver reaches another call: a local alias (`me = self; allow(me)`), `itself`, `tap { |o| ... }`, `binding.receiver`, or `eval` inside a hook, which bypass checks that look only for a literal `self` node or a list of dynamic method names.
 - Which control flow it follows: `break` and `next` in a block, `rescue`, `ensure`, `retry`, an early `return`, a callback that rolls back.
-- Which library behavior it takes as given: the type a library method returns for each argument (including an `untyped` parameter matching a narrower overload when the library accepts another shape at run time, such as passing an `Array` to `first_or_create`, `create`, `new`, or `build` and getting an `Array` back), a hook that runs first, a value the library replaces.
+- Which library behavior it takes as given: the type a library method returns for each argument (including an `untyped` parameter matching a narrower overload when the library accepts another shape at run time, such as passing an `Array` to `first_or_create`, `create`, `new`, or `build` and getting an `Array` back, or splatting a `Record` `{ status: untyped }`, `Tuple` `[untyped]`, or `Union` `Hash[Symbol, untyped] | Hash[Symbol, Integer]` past an `Array`/`Hash`-only untyped-member check), a hook that runs first, a value the library replaces.
 
 A rule that types only a listed set of shapes (an allowlist) is easier to check: check that every shape outside the list stays `untyped`, then attack the shapes on it.
 
