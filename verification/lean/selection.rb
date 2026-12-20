@@ -25,6 +25,7 @@ module VerifiedGeneration
 
     def contracted(standing, answers)
       @standing_rows = standing
+      @contract_of = standing.flat_map { |stood| stood.contract.typed.map { [_1.object_id, stood.contract] } }.to_h
       @decisions = {}
       @members = standing.flat_map { _1.contract.typed }
       @answers = answers || []
@@ -73,6 +74,9 @@ module VerifiedGeneration
         #guard initial.isEmpty || !Candidates.checks contextData candidates { graph with signature := fun _ => "" } initial
       LEAN
     end
+
+    # The contract whose typed list holds the member, for the per-method report.
+    def contract_of(member) = @contract_of.fetch(member.object_id)
 
     def option(value) = value.nil? ? "none" : "some #{value.to_json}"
 
@@ -124,15 +128,16 @@ module VerifiedGeneration
 
   # Read every generated file, preserving duplicate definitions and the
   # order of overloads. No matching against the expected type happens here.
-  def definitions(files, keys)
+  # where, when given, receives the file and line of each key's first definition.
+  def definitions(files, keys, where = nil)
     found = {}
-    visit = lambda do |decl, parent|
+    visit = lambda do |decl, parent, file|
       next unless decl.respond_to?(:members)
 
       owner = (decl.name.absolute? ? "" : parent) + decl.name.to_s.delete_prefix("::")
       decl.members.each do |member|
         unless member.is_a?(RBS::AST::Members::MethodDefinition)
-          visit.call(member, "#{owner}::")
+          visit.call(member, "#{owner}::", file)
           next
         end
         kinds = member.kind == :singleton_instance ? [:instance, :singleton] : [member.kind]
@@ -143,11 +148,12 @@ module VerifiedGeneration
           types = member.overloads.map { _1.method_type.to_s }
           types << "..." if member.overloading?
           (found[key] ||= []) << types
+          where[key] ||= "#{file}:#{member.location&.start_line}" if where
         end
       end
     end
-    files.each_value do |text|
-      RBS::Parser.parse_signature(text).last.each { visit.call(_1, "") }
+    files.each do |file, text|
+      RBS::Parser.parse_signature(text).last.each { visit.call(_1, "", file) }
     end
     found
   end
@@ -167,7 +173,8 @@ module VerifiedGeneration
       [type, definitions({ sample: text }, ["Sample#sample"]).fetch("Sample#sample").fetch(0)]
     end
     files = writer.files
-    all = definitions(files, nil)
+    where = {}
+    all = definitions(files, nil, where)
     written = all.slice(*keys)
     # Registry overloads and methods emitted on a separate interface
     # need a different correspondence theorem. Keep these gaps explicit.
@@ -214,7 +221,9 @@ module VerifiedGeneration
       #guard Emission.checkOn graph evidence initial survivors direct
       #{negative.join("\n")}
     LEAN
-    [source, report]
+    detail = { initial: keys, survivors: states.last, declared:, all:, where:, direct:, registry:, interfaces:,
+               scope:, covered:, base: definitions(writer.baseline, nil) }
+    [source, report, detail]
   end
 
   def ratio(verified, population)
@@ -222,7 +231,9 @@ module VerifiedGeneration
       percent: population.empty? ? nil : (100.0 * verified.size / population.size).round(2) }
   end
 
-  def compare(writer, mutations: [])
+  # detail: true also returns what the per-method report reads, after the
+  # same Lean check, so it never describes a run the check refused.
+  def compare(writer, mutations: [], detail: false)
     initial = writer.rounds.first || writer.result
     raise "Partial overload assembly needs its own model" if writer.members.any?(&:partial)
     keys = writer.members.group_by(&:method_name)
@@ -245,7 +256,7 @@ module VerifiedGeneration
     checks = states.each_cons(2).map do |before, after|
       "#guard round graph #{before.to_json} == #{after.to_json}"
     end
-    output, report = emission(writer, initial, states, mutations)
+    output, report, seen = emission(writer, initial, states, mutations)
     source = <<~LEAN
       open Withdrawal
       def rows : List (String × Keys × List Ahead × String) := [
@@ -267,6 +278,6 @@ module VerifiedGeneration
       log, status = Open3.capture2e("lean", file)
       raise log.lines.first(30).join unless status.success?
     end
-    report
+    detail ? [report, seen] : report
   end
 end
