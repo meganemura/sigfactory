@@ -1153,6 +1153,7 @@ module Sigfactory
       # @rbs @probes: Set[Integer]
       # @rbs @inline: Set[Prism::DefNode]?
       # @rbs @at: String
+      # @rbs @super_writes: Prism::DefNode?
 
       # With inline, the flow follows every call on self that runs while the
       # variable is unset into each def it may reach, and counts that def's

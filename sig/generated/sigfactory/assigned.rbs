@@ -557,6 +557,8 @@ module Sigfactory
 
       attr_reader probed: Hash[Integer, state]
 
+      @super_writes: Prism::DefNode?
+
       @at: String
 
       @inline: Set[Prism::DefNode]?
