@@ -2055,13 +2055,14 @@ module Sigfactory
     SHAPED_TYPE = "::ActionController::Parameters"
 
     # The defs of the checked files whose one exit is a call shape, keyed by
-    # path and line, where the direct or local switch is on and a shipped contract
+    # path and line, where the direct shapes (on unless SIGFACTORY_CALL_SHAPES=0)
+    # or the local ones (SIGFACTORY_BARE_ENDS=1) are on and a shipped contract
     # that types permit stands in the app.
     # @rbs texts: Hash[String, String]
     # @rbs facts: Facts
     #: (Hash[String, String], Facts) -> Hash[[String, Integer], CallShapes::Found]
     def call_shapes(texts, facts)
-      direct = ENV["SIGFACTORY_CALL_SHAPES"] == "1"
+      direct = ENV["SIGFACTORY_CALL_SHAPES"] != "0"
       bare = ENV["SIGFACTORY_BARE_ENDS"] == "1"
       return {} unless direct || bare
 
