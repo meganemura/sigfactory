@@ -23,6 +23,7 @@ class SelectionTest < Minitest::Test
     assert_includes covered, "Order#save"
     assert_includes covered, "Order#increment"
     shapes = report.fetch(:registry_shapes)
+    assert_includes shapes, "Comment#update"
     assert_includes shapes, "Comment#increment"
     assert_includes shapes, "Comment#toggle!"
     assert_includes shapes, "Comment#update_columns"
