@@ -159,6 +159,129 @@
       "routed_tests": []
     },
     {
+      "name": "actionmailer/delivered_arguments: forwards ActionMailer::MailDeliveryJob#perform",
+      "premises": [
+        {
+          "gem": "actionmailer",
+          "path": "lib/action_mailer/mail_delivery_job.rb",
+          "key": "ActionMailer::MailDeliveryJob#perform@0",
+          "bodies": [
+            "7ed76626872bbe618bbfae2b303a4a2b0cf70544909e1a8539bd3cda21da38a8"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionmailer",
+          "path": "lib/action_mailer/message_delivery.rb",
+          "key": "ActionMailer::MessageDelivery#enqueue_delivery@0",
+          "bodies": [
+            "ea1b8f767731a58a5448529d55f166b8ead20de345afaaeca79e96769b77151a"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activejob",
+          "path": "lib/active_job/arguments.rb",
+          "key": "ActiveJob::Arguments#serialize_argument@0",
+          "bodies": [
+            "4d2e9fb4a31778f8137596cb2fac4ee4a703aca6c49151751635c0cc4816c219"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activejob",
+          "path": "lib/active_job/arguments.rb",
+          "key": "ActiveJob::Arguments#deserialize_argument@0",
+          "bodies": [
+            "050541a5d5f79cbabd82a27a27f07f131520ffb785ef0c3c16e1be8100317970"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activejob",
+          "path": "lib/active_job/arguments.rb",
+          "key": "ActiveJob::Arguments#deserialize_global_id@0",
+          "bodies": [
+            "258c9d35509851b6fd026d88f886f7335cfb35a976c7fbcac6af41ecb2d855fb"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activejob",
+          "path": "lib/active_job/arguments.rb",
+          "key": "ActiveJob::Arguments#convert_to_global_id_hash@0",
+          "bodies": [
+            "cb019cb0c3f0f56ca2e7fe1226369b1bf1412678216712302e935c9194c1d634"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activejob",
+          "path": "lib/active_job/serializers/symbol_serializer.rb",
+          "key": "ActiveJob::Serializers::SymbolSerializer#deserialize@0",
+          "bodies": [
+            "4a412542298dfcec47a66385fb2e271b906a409303f55c4d7ca3702a2ccf2f42"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "globalid",
+          "path": "lib/global_id/locator.rb",
+          "key": "GlobalID::Locator::<<self#locate@0",
+          "bodies": [
+            "75ab72d4a005ff0fe6e57c67d280a1b8d891d7049eb67e61133c3dd63fcc5e83"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "globalid",
+          "path": "lib/global_id/locator.rb",
+          "key": "GlobalID::Locator::<<self#locator_for@0",
+          "bodies": [
+            "9bf207400bd9ce1fc0df8da50aec066d59f26d6b9e402b783f5c8e2965b1ca00"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "globalid",
+          "path": "lib/global_id/locator.rb",
+          "key": "GlobalID::Locator::BaseLocator#locate@0",
+          "bodies": [
+            "a8df2027c4d01d4345a36647048e678388aba251b0d3130df582644e7a14ca7d"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "A model's find, where the app does not define it, gives a record of the model's class",
+        "The record's primary key has the shape it had when deliver_later was called"
+      ],
+      "string_ids": false,
+      "forwards": [
+        "ActionMailer::MailDeliveryJob#perform"
+      ],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
       "name": "actionmailer/mailer_actions: forwards ActionMailer::Base::<<self#method_missing",
       "premises": [
         {

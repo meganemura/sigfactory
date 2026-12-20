@@ -652,6 +652,20 @@ FactoryBot's definition files: the self of the blocks of define, factory, trait,
 - Takes for true: no code of the app defines a method on FactoryBot::DefinitionProxy, FactoryBot::Syntax::Default::DSL, or FactoryBot::Evaluator; a name the booted app defines on the proxy is left out, and the gem withholds a type where the app holds another def
 - Lean model: [Definitions.lean](gems/factory_bot/definitions/Definitions.lean)
 
+### delivered_arguments
+
+deliver_later hands a mailer's action the arguments of the class call, with nil, true, false, Integer, Float, Symbol, String, and records of a model's class given back as that class.
+
+- Folder: [gems/actionmailer/delivered_arguments](gems/actionmailer/delivered_arguments/)
+- Reads the signatures after: `mailer_actions`
+- Stands on actionmailer: 3 lines of 2 files
+- Stands on activejob: 8 lines of 2 files
+- Stands on globalid: 3 lines of 1 file
+- Conformance: runs on the gems that the conformances share
+- Takes for true: A model's find, where the app does not define it, gives a record of the model's class
+- Takes for true: The record's primary key has the shape it had when deliver_later was called
+- Lean model: [DeliveredArguments.lean](gems/actionmailer/delivered_arguments/DeliveredArguments.lean)
+
 ### strategies
 
 FactoryBot's build, create, and build_stubbed with the name of a factory: a record of the factory's build class, saved by create where the factory keeps FactoryBot's own constructor, to_create, and no callback after the save, for the call with traits only where no trait changes them.

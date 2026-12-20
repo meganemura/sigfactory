@@ -902,6 +902,11 @@ module Sigfactory
     # : (String) -> String?
     def self.real: (String) -> String?
 
+    # The name a sentence gives a module, or what it is when it has none.
+    # @rbs value: untyped
+    # : (untyped) -> String
+    def self.module_text: (untyped) -> String
+
     # A class the app defines in its own files: under app/models, or
     # elsewhere under the root, such as a model in lib/ that extends a
     # library's namespace. vendor/ holds gems, whose models are the gems'.
@@ -1946,6 +1951,18 @@ module Sigfactory
       # @rbs mod: untyped
       # : (untyped) -> Array[Hash[Symbol, untyped]]
       def forwarded: (untyped) -> Array[Hash[Symbol, untyped]]
+
+      # deliver_later hands an action's arguments to the mailer's delivery
+      # job through Active Job's serializers, and the job calls the class
+      # method again with what they give back. That is the same class for a
+      # plain value, and the record the default Global ID locator finds for
+      # a record, only where the job is Action Mailer's own, the app
+      # registers no locator, and every serializer is Active Job's own,
+      # since a serializer of the app may claim a subclass of String.
+      # "exact" then, else why not; nil for a class that is not a mailer.
+      # @rbs mod: untyped
+      # : (untyped) -> String?
+      def delivered_later: (untyped) -> String?
 
       # Only Rails knows the lookup order, including inherited views.
       # : (untyped) -> Array[String]

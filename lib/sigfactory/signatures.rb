@@ -779,7 +779,7 @@ module Sigfactory
         name: outline.name, kind: outline.kind, superclass: superclass,
         includes: includes, extends: outline.extends.map { resolve(_1, known) }.uniq,
         self_type: nil, constants: (outline.constants | outline.private_constants).sort, defined_methods: outline.defined_methods, record: record,
-        url_helpers: routes ? "paths" : nil, generated_methods: [], mailer_prefixes: [], mailer_actions: [], prepends: [], gem_methods: []
+        url_helpers: routes ? "paths" : nil, generated_methods: [], mailer_prefixes: [], mailer_actions: [], prepends: [], gem_methods: [], delivered_later: nil
       )
     end
 
@@ -990,6 +990,7 @@ module Sigfactory
       # @rbs @column_tags: Hash[bool, Hash[String, Integer]]
       # @rbs @tested: Hash[String, String]
       # @rbs @mailer_forwards: bool
+      # @rbs @mailer_redelivers: bool
       # @rbs @delegates: bool
       # @rbs @string_ids: bool
       # @rbs @relation_forwards: bool
@@ -1046,6 +1047,7 @@ module Sigfactory
         held = Contracts.standing(group_rules, libraries.flat_map(&:group_bodies)).select(&:stands?).map(&:contract)
         untested = Contracts.untested(contracts, facts.bodies, VIEW_TEST_CASE)
         @mailer_forwards = Contracts.unforwarded(contracts, facts.bodies, "ActionMailer::Base::<<self#method_missing").nil?
+        @mailer_redelivers = Contracts.unforwarded(contracts, facts.bodies, "ActionMailer::MailDeliveryJob#perform").nil?
         @delegates = Contracts.unforwarded(contracts, facts.bodies, "Module#delegate").nil?
         @string_ids = Contracts.standing(contracts.select(&:string_ids), facts.bodies).any?(&:stands?)
         @relation_forwards = Contracts.unforwarded(contracts, facts.bodies, RELATION_FORWARD).nil?
@@ -1395,7 +1397,7 @@ module Sigfactory
       def namespace_of(name)
         namespace_named(name) || Facts::Namespace.new(
           name: name, kind: "class", superclass: @facts.model(name)&.superclass, includes: [], extends: [], self_type: nil,
-          constants: [], defined_methods: [], record: nil, url_helpers: nil, generated_methods: [], mailer_prefixes: [], mailer_actions: [], prepends: [], gem_methods: []
+          constants: [], defined_methods: [], record: nil, url_helpers: nil, generated_methods: [], mailer_prefixes: [], mailer_actions: [], prepends: [], gem_methods: [], delivered_later: nil
         )
       end
 
@@ -1718,6 +1720,44 @@ module Sigfactory
                       forwarders.map { _1.split("#").fetch(0) } + %w[::Class ::Module]
             Parameters::Method.new(owner: "::#{owner}", name: "self.#{name}", parameters: method.parameters,
                                    callers: callers.sort, open: reason, forwarders: forwarders.sort)
+          end
+        end
+      end
+
+      # Research (SIGFACTORY_MAILER_PARAMETERS=1): the public actions of
+      # the app's own mailers, as Parameters takes them. Rails runs an
+      # action by name, but only from a delivery that a class call of the
+      # action's name built, with the arguments of that call: deliver_now
+      # hands them on as they came, and deliver_later hands them through
+      # Active Job, which gives back a plain value or a record as the same
+      # class only where Reflect says so (delivered_later) and the contract
+      # of the delivery job stands. So the class call, or the call on the
+      # mailer that `with` gives, counts as a call of the action; every
+      # other reason a public method stays open holds here too.
+      #: () -> Array[Parameters::Method]
+      def own_mailer_actions
+        return [] unless @mailer_forwards
+
+        own = @facts.namespaces.reject { outside?(_1.name) }.map(&:name)
+        reach = own.to_h { |name| [name, lineage([name]) | lineage(namespace_of(name).extends)] }
+        own.sort.flat_map do |owner|
+          namespace = namespace_of(owner)
+          next [] if namespace.mailer_actions.empty? || model?(owner)
+
+          namespace.mailer_actions.filter_map do |action|
+            name = action.name
+            method = namespace.defined_methods.find { !_1.singleton && _1.visibility == "public" && _1.name == name } or next
+            callers = own.select { reach.fetch(_1).include?(owner) }
+            late = callers.map { namespace_of(_1) }.find { _1.delivered_later != "exact" }
+            reason = if !name.match?(/\A[a-z_][a-zA-Z0-9_]*[?!]?\z/) then "Ruby or a library calls #{name} by its form"
+                     elsif @declared.method_named?(name) then "a signature declares a method #{name}, which a library may call"
+                     elsif !@mailer_redelivers then "the contract of Action Mailer's delivery job does not stand, so deliver_later may hand the action other arguments"
+                     elsif late then "#{late.delivered_later || "Reflect did not read the delivery"} for #{late.name}, so deliver_later may hand the action other arguments"
+                     else overridden(owner, name, callers)
+                     end
+            forwarders = callers.flat_map { ["::#{_1}.#{name}", "::#{_1}::_Parameterized##{name}"] }
+            Parameters::Method.new(owner: "::#{owner}", name: name, parameters: method.parameters,
+                                   callers: callers.flat_map { ["::#{_1}", "singleton(::#{_1})"] }.sort, open: reason, forwarders: forwarders.sort)
           end
         end
       end
