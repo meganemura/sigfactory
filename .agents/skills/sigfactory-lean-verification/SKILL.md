@@ -213,3 +213,7 @@ slot. Replace a body on the same owner to test definition identity.
 Materialize a synthetic receiver's singleton class before recording a
 bound Method for reuse. Test rejection and exceptions after an override
 and require an empty cache in both cases.
+
+When replaying static lookup, compare the entire ancestor prefix as
+well as the winning owner. Include both a single multi-argument include
+and separate calls. Keep executable fixtures fixed inside the test.
