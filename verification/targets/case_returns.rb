@@ -2,6 +2,7 @@
 
 require "prism"
 require "json"
+require_relative "string_returns"
 
 # Extract only the syntax covered by CaseReturns. Unknown selectors and
 # tests may contain nonlocal exits, so even a literal tail is insufficient.
@@ -31,9 +32,10 @@ module CaseReturns
     return unless method.body.body.one?
 
     node = method.body.body.first
-    return unless node.is_a?(Prism::CaseNode) && node.else_clause
+    return StringReturns.extract(node) unless node.is_a?(Prism::CaseNode)
+    return unless node.else_clause
     selector = node.predicate
-    return unless selector.is_a?(Prism::CallNode) && !selector.receiver && !selector.arguments && !selector.block
+    return unless StringReturns.read?(selector)
 
     arms = node.conditions.map do |arm|
       return unless arm.conditions.all? { test?(_1) }
@@ -41,7 +43,7 @@ module CaseReturns
       literal(arm.statements)
     end
     fallback = literal(node.else_clause.statements)
-    [arms, fallback] if fallback && !arms.include?(nil)
+    { arms: arms, fallback: fallback } if fallback && !arms.include?(nil)
   end
 
   def scan(files)
@@ -61,7 +63,7 @@ module CaseReturns
           key = "#{klass.name}##{method.name}"
           data = extract(method)
           found[key] = if !found.key?(key) && data
-                         { arms: data.first, fallback: data.last, source: "#{path}:#{method.location.start_line}" }
+                         data.merge(source: "#{path}:#{method.location.start_line}")
                        end
         end
       end
@@ -99,17 +101,29 @@ module CaseReturns
     end
   end
 
+  def rule(data)
+    data.key?(:arms) ? "CaseReturns" : "StringReturns"
+  end
+
   def lean(cases, all)
     cases.map.with_index do |(key, data), i|
-      arms = data.fetch(:arms).map { ".text #{_1.to_json}" }.join(", ")
+      model = "Sigfactory.#{rule(data)}"
+      if data.key?(:arms)
+        arms = data.fetch(:arms).map { ".text #{_1.to_json}" }.join(", ")
+        expression = "[#{arms}], .text #{data.fetch(:fallback).to_json}"
+        checks = "rfl rfl rfl rfl"
+      else
+        expression = ".#{data.fetch(:context)}, [#{data.fetch(:chunks).join(', ')}]"
+        checks = "rfl rfl rfl"
+      end
       before, after, saved = data.fetch(:results).map { "(#{key.to_json}, #{_1.to_json})" }
       <<~LEAN
-        def caseEvidence#{i} : Sigfactory.CaseReturns.Evidence :=
-          ⟨#{key.to_json}, [#{arms}], .text #{data.fetch(:fallback).to_json},
+        def resultEvidence#{i} : #{model}.Evidence :=
+          ⟨#{key.to_json}, #{expression},
             [#{before}, #{after}], #{saved}, [(#{key.to_json}, #{all.fetch(key).first.to_json})]⟩
-        theorem verifiedCase#{i} : Sigfactory.CaseReturns.Verified caseEvidence#{i} :=
-          Sigfactory.CaseReturns.verified _ rfl rfl rfl rfl
-        #print axioms verifiedCase#{i}
+        theorem verifiedResult#{i} : #{model}.Verified resultEvidence#{i} :=
+          #{model}.verified _ #{checks}
+        #print axioms verifiedResult#{i}
       LEAN
     end.join
   end

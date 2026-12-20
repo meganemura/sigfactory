@@ -4,6 +4,7 @@
 # contract denominators and the Shop report are deliberately unchanged.
 require_relative "../lean/selection"
 require_relative "verified_methods"
+require_relative "../targets/case_returns"
 require "digest"
 
 module ConstructorMethod
@@ -54,16 +55,16 @@ module ConstructorMethod
     cases.each_with_index do |(key, data), i|
       verified[key] = {
         "key" => key, "emitted_key" => key, "output" => where.fetch(key),
-        "definitions" => all.fetch(key).size, "sources" => ["inference:case_string"],
+        "definitions" => all.fetch(key).size, "sources" => [data.key?(:arms) ? "inference:case_string" : "inference:string_#{data.fetch(:context)}"],
         "in_scope" => false, "status" => "verified", "unmet" => [],
         "evidence" => {
-          "theorem" => "Sigfactory.CaseReturns.verified", "instance" => "verifiedCase#{i}",
+          "theorem" => "Sigfactory.#{CaseReturns.rule(data)}.verified", "instance" => "verifiedResult#{i}",
           "source" => data.fetch(:source), "revision" => revision,
           "checkers" => %w[CaseReturns.scan Results.settled? VerifiedGeneration.definitions],
           "overloads" => all.fetch(key).first,
           "assumptions" => [
             "Faithful extraction of the effective Ruby definition and generated RBS",
-            "Ordinary literal and case semantics on normal return",
+            "Ordinary string, case and assignment semantics on normal return",
             "Faithful final round trace and generated files"
           ]
         }

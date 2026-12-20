@@ -63,14 +63,14 @@ names = slots | inventory.flat_map(&:last)
 located = inventory.each_with_index.map { |row, i| "⟨#{i}, #{site(row[2], row[3])}⟩" }
 cases = CaseReturns.candidates(app, trace, all)
 Dir.mktmpdir do |dir|
-  %w[Positionals NewBinding ConstructorWitness ArgumentBinding ConstructorInventory ConstructorPath ConstructorSource ConstructorMethod CaseReturns].each do |name|
+  %w[Positionals NewBinding ConstructorWitness ArgumentBinding ConstructorInventory ConstructorPath ConstructorSource ConstructorMethod CaseReturns StringReturns].each do |name|
     FileUtils.cp(File.expand_path("../lean/#{name}.lean", __dir__), dir)
   end
   file = File.join(dir, "Observed.lean")
   observed = sites.map { |row| site(row[2], row[3]) }
   File.write(file, <<~LEAN)
     import ConstructorMethod
-    import CaseReturns
+    import StringReturns
     open Sigfactory.ConstructorWitness Sigfactory.ConstructorInventory Sigfactory.ConstructorPath
     example : caller = #{site(expected[2], inputs.keys)} := rfl
     example : other = [#{observed.join(", ")}] := rfl
@@ -90,7 +90,7 @@ Dir.mktmpdir do |dir|
   LEAN
   runner = File.expand_path("../../bin/lean-run", __dir__)
   log, status = Open3.capture2e({ "SIGFACTORY_LEAN_CACHE" => dir }, runner, "--check", file)
-  proofs = ["verifiedConstructor"] + cases.keys.each_index.map { "verifiedCase#{_1}" }
+  proofs = ["verifiedConstructor"] + cases.keys.each_index.map { "verifiedResult#{_1}" }
   standard = %w[propext Classical.choice Quot.sound]
   accepted = proofs.all? do |name|
     dependencies = log[/^'#{name}' depends on axioms: \[([^\]]+)\]$/, 1]
