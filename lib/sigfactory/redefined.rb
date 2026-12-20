@@ -676,6 +676,125 @@ module Sigfactory
       found
     end
 
+    # The names each send of a computed name may send, by path and line,
+    # where the name is a parameter of the method the send is written in
+    # and every call of that method passes a literal there, as the macro
+    # table reads them (Redefined.macro_calls): `def self.within(parent) =
+    # define_method(:up) { send(parent) }` with `within :book` sends only
+    # book. A line where any such send is not settled so is left out. The
+    # parameter must be one the method never writes, and no text may make
+    # a binding, which could give it another value.
+    # @rbs texts: Hash[String, String]
+    #: (Hash[String, String]) -> Hash[[String, Integer], Array[String]]
+    def self.macro_sends(texts)
+      trees = [] #: Array[[String, Prism::Node]]
+      texts.each do |path, text|
+        result = Prism.parse(text)
+        trees << [path, result.value] if result.success?
+      end
+      return {} if trees.any? { |_, tree| binds?(tree) }
+
+      macros = macro_calls(trees)
+      return {} if macros.empty?
+
+      found = {} #: Hash[[String, Integer], Array[String]]
+      open = Set.new #: Set[[String, Integer]]
+      trees.each { |path, tree| sends_in(tree, path, nil, 0, macros, found, open, false) }
+      found.reject { |key, _| open.include?(key) }.transform_values(&:uniq)
+    end
+
+    # @rbs node: Prism::Node
+    # @rbs path: String
+    # @rbs definition: Prism::DefNode?
+    # @rbs level: Integer
+    # @rbs macros: Hash[Symbol, Array[Array[Prism::Node]]]
+    # @rbs found: Hash[[String, Integer], Array[String]]
+    # @rbs open: Set[[String, Integer]]
+    # @rbs made: bool
+    #: (Prism::Node, String, Prism::DefNode?, Integer, Hash[Symbol, Array[Array[Prism::Node]]], Hash[[String, Integer], Array[String]], Set[[String, Integer]], bool) -> void
+    def self.sends_in(node, path, definition, level, macros, found, open, made)
+      case node
+      when Prism::DefNode
+        definition = node
+        level = 0
+        made = false
+      when Prism::BlockNode, Prism::LambdaNode
+        level += 1
+      when Prism::CallNode
+        first = node.arguments&.arguments&.first
+        if SENDS.include?(node.name) && !first.nil? && !first.is_a?(Prism::SymbolNode) && !first.is_a?(Prism::StringNode)
+          key = [path, node.location.start_line] #: [String, Integer]
+          # Only in the body of a method the macro makes: a send in the
+          # macro's own body runs on whatever its caller passes.
+          names = made ? sent_values(first, definition, level, macros) : nil
+          names ? (found[key] ||= []).concat(names) : open << key
+        end
+        if MADE_BY.include?(node.name) && node.block.is_a?(Prism::BlockNode)
+          node.compact_child_nodes.each { sends_in(_1, path, definition, level, macros, found, open, made || _1.equal?(node.block)) }
+          return
+        end
+      end
+      node.compact_child_nodes.each { sends_in(_1, path, definition, level, macros, found, open, made) }
+    end
+
+    # The definers whose block is the body of the method they make.
+    MADE_BY = %i[define_method define_singleton_method].freeze #: Array[Symbol]
+
+    # The calls that hand out a binding or set a local by name.
+    BINDERS = %w[binding local_variable_set].freeze #: Array[String]
+
+    # Whether a text calls one of BINDERS or names one as a value (an
+    # alias, a send, a method object of it).
+    # The value a call passes for a keyword, where its last argument is a
+    # hash of literal keys that names it.
+    # @rbs arguments: Array[Prism::Node]
+    # @rbs name: Symbol
+    #: (Array[Prism::Node], Symbol) -> Prism::Node?
+    def self.keyword_value(arguments, name)
+      last = arguments.last
+      return unless last.is_a?(Prism::KeywordHashNode)
+
+      pair = last.elements.find { _1.is_a?(Prism::AssocNode) && _1.key.is_a?(Prism::SymbolNode) && _1.key.unescaped == name.to_s }
+      pair.value if pair.is_a?(Prism::AssocNode)
+    end
+
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> bool
+    def self.binds?(node)
+      case node
+      when Prism::CallNode then return true if BINDERS.include?(node.name.to_s)
+      when Prism::SymbolNode, Prism::StringNode then return true if BINDERS.include?(node.unescaped)
+      end
+      node.compact_child_nodes.any? { binds?(_1) }
+    end
+
+    # The literal names a parameter read may hold: every call of its method
+    # passes a symbol or a string there. nil where that is not so.
+    # @rbs read: Prism::Node
+    # @rbs definition: Prism::DefNode?
+    # @rbs level: Integer
+    # @rbs macros: Hash[Symbol, Array[Array[Prism::Node]]]
+    #: (Prism::Node, Prism::DefNode?, Integer, Hash[Symbol, Array[Array[Prism::Node]]]) -> Array[String]?
+    def self.sent_values(read, definition, level, macros)
+      return unless definition && read.is_a?(Prism::LocalVariableReadNode) && read.depth == level
+
+      parameters = definition.parameters
+      requireds = parameters&.requireds || []
+      index = requireds.index { _1.is_a?(Prism::RequiredParameterNode) && _1.name == read.name }
+      keyword = (parameters&.keywords || []).any? { _1.is_a?(Prism::RequiredKeywordParameterNode) && _1.name == read.name }
+      calls = macros[definition.name]
+      return unless (index || keyword) && calls && !calls.empty? && !writes?(definition, read.name)
+
+      values = calls.map { |arguments| index ? arguments[index] : keyword_value(arguments, read.name) }
+      return unless values.all? { _1.is_a?(Prism::SymbolNode) || _1.is_a?(Prism::StringNode) }
+
+      values.filter_map do |value|
+        case value
+        when Prism::SymbolNode, Prism::StringNode then value.unescaped
+        end
+      end
+    end
+
     # For each method a def of the texts makes, the positional arguments
     # of every call of its name, where the texts show every way to reach
     # it: one def of the name, every call passes plain positional

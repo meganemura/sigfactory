@@ -1,0 +1,1 @@
+- Research switch `SIGFACTORY_MACRO_SENDS=1`: a send inside a `define_method` block of a macro, whose method name is a parameter of the macro, where every call of that method passes a literal there, names only those literals, so it no longer leaves the parameters of every private method untyped.

@@ -1556,6 +1556,16 @@ module Sigfactory
       reads = checked.flat_map { |path| Outline.variable_reads(File.read(File.join(@root, path), encoding: "UTF-8")).map { |line, written, read| [path, line, written, read] } } #: Array[[String, Integer, String, String]]
       texts = checked.to_h { |path| [path, File.read(File.join(@root, path), encoding: "UTF-8")] }
       hierarchy = receivers(texts.values, facts)
+      # Research (SIGFACTORY_MACRO_SENDS=1): a send whose name is a
+      # parameter every call of its method passes a literal for sends only
+      # those names, so it names them as those literals would.
+      macro_sends = ENV["SIGFACTORY_MACRO_SENDS"] == "1" ? Redefined.macro_sends(texts) : {} #: Hash[[String, Integer], Array[String]]
+      unless macro_sends.empty?
+        names = names.flat_map do |name|
+          sent = %w[dynamic public].include?(name.how) ? macro_sends.fetch([name.path, name.line], nil) : nil
+          sent ? sent.map { name.with(name: _1, how: "symbol", passes: nil) } : [name]
+        end
+      end
       # Research: the defs whose body ends with `@x ||= value` (MemoEnds),
       # which Results types from the variable's decision.
       memo_ends = ENV["SIGFACTORY_IVAR_MEMO"] == "1" ? texts.flat_map { |path, text| MemoEnds.scan(text).map { [path, _1] } } : [] #: Array[[String, MemoEnds::Found]]
@@ -1655,6 +1665,13 @@ module Sigfactory
           end
         end
         reached = reached.map { collections.arguments(_1) }
+        unless macro_sends.empty?
+          reached = reached.map do |call|
+            first = call.arguments.first
+            by_macro = ClosedWorld::SENDS.include?(call.name.to_sym) && first && !%w[sym str].include?(first[0]) && macro_sends.key?([call.path, call.line])
+            by_macro && first ? call.with(arguments: [["sym", first[1]], *call.arguments.drop(1)]) : call
+          end
+        end
         # Research: a call of Ruby's own writer stores its argument, and
         # the checker reports no `@name =` for it (SIGFACTORY_WRITER_READS=1).
         if ENV["SIGFACTORY_WRITER_READS"] == "1"
@@ -1926,7 +1943,7 @@ module Sigfactory
     
     KEYED_SWITCHES = %w[
       SIGFACTORY_ATTRIBUTE_WRITER SIGFACTORY_CALL_SHAPES SIGFACTORY_CLASS_METHODS SIGFACTORY_CLOSED_WORLD SIGFACTORY_CORE_CHECKER SIGFACTORY_CORE_HYPOTHESES SIGFACTORY_CORE_ITERATOR_BLOCKS SIGFACTORY_CORE_IVAR SIGFACTORY_CORE_RESULTS SIGFACTORY_CURRENT_ATTRIBUTES SIGFACTORY_EARLY_EXIT_RENDERS SIGFACTORY_FOREIGN_IVARS SIGFACTORY_GENERIC_TAIL
-      SIGFACTORY_CLEAR_EXITS SIGFACTORY_HELPER_RENDERS SIGFACTORY_INDEX_WRITE_VALUE SIGFACTORY_INTERPOLATED_EVAL SIGFACTORY_IVAR_MEMO SIGFACTORY_LAST_STATEMENT SIGFACTORY_LEDGER SIGFACTORY_LITERAL_EXIT SIGFACTORY_MATTR_WRITER SIGFACTORY_MODULE_VARIABLES SIGFACTORY_NEW_SHAPE SIGFACTORY_OVERRIDES_ALIASES
+      SIGFACTORY_CLEAR_EXITS SIGFACTORY_HELPER_RENDERS SIGFACTORY_INDEX_WRITE_VALUE SIGFACTORY_INTERPOLATED_EVAL SIGFACTORY_IVAR_MEMO SIGFACTORY_LAST_STATEMENT SIGFACTORY_LEDGER SIGFACTORY_LITERAL_EXIT SIGFACTORY_MACRO_SENDS SIGFACTORY_MATTR_WRITER SIGFACTORY_MODULE_VARIABLES SIGFACTORY_NEW_SHAPE SIGFACTORY_OVERRIDES_ALIASES
       SIGFACTORY_PERMITTED_PARAMS SIGFACTORY_RELATION_READS SIGFACTORY_RENDER_CALLERS SIGFACTORY_RESPOND_TO SIGFACTORY_RESPONSE_BLOCKS SIGFACTORY_RESULT_FLOW SIGFACTORY_SEND_ARITY SIGFACTORY_STATIC_HYPOTHESIS SIGFACTORY_STRING_MACROS SIGFACTORY_TEST_SELF SIGFACTORY_WRITER_CALLS
       SIGFACTORY_UNSAVED_BODIES SIGFACTORY_UNSAVED_TO_PARAM SIGFACTORY_WRITER_READS
     ].freeze #: Array[String]
