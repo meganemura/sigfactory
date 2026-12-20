@@ -77,22 +77,28 @@ module VerifiedChanges
       end
     end
 
-    def inventory(root)
+    def inventory(root, control: false)
       @index.clear
       defs = index(root)
-      old = closure(defs, nil)
-      gains = RULES.to_h { |rule| [rule, (closure(defs, rule) - old).size] }
-      baseline = MethodInputs.new(rules: []).report(root)
+      rules = control ? %i[redirect text] : []
+      baseline = MethodInputs.new(rules: rules).report(root)
+      if control
+        old = baseline[:summaries].map { _1[:key] }
+        gains = {}
+      else
+        old = closure(defs, nil)
+        gains = RULES.to_h { |rule| [rule, (closure(defs, rule) - old).size] }
+      end
       current = MethodInputs.new.report(root)
       raise "baseline drift" unless baseline[:summaries].map { _1[:key] }.sort_by(&:inspect) == old.sort_by(&:inspect)
       by_node = @index.values.flatten.to_h { [_1.node, _1] }
       types = current[:summaries].to_h { [_1[:key], _1[:type]] }
-      raise "lost proof" unless (old - types.keys).empty?
+      raise "lost or changed proof" unless baseline[:summaries].all? { types[_1[:key]] == _1[:type] }
       rows = @inventory.map do |file, node|
         d = by_node[node]
         why = reason(d, node)
         { file: file, line: node.location.start_line, offset: node.location.start_offset,
-          name: node.name, before: old.include?(d&.key) ? :proved : (why == :redirect_preconditions ? :redirect_to : why),
+          name: node.name, before: old.include?(d&.key) ? :proved : (!control && why == :redirect_preconditions ? :redirect_to : why),
           after: types.key?(d&.key) ? :proved : why, type: types[d&.key],
           selector: (node.body.body.last.name if why == :unresolved_call &&
                      node.body.body.last.is_a?(Prism::CallNode)) }
@@ -106,8 +112,9 @@ module VerifiedChanges
 end
 
 if $PROGRAM_NAME == __FILE__
-  abort "Usage: ruby return_gaps.rb APP ..." if ARGV.empty?
-  reports = ARGV.map { VerifiedChanges::ReturnGaps.new.inventory(_1) }
+  control = !!ARGV.delete("--control")
+  abort "Usage: ruby return_gaps.rb [--control] APP ..." if ARGV.empty?
+  reports = ARGV.map { VerifiedChanges::ReturnGaps.new.inventory(_1, control: control) }
   totals = %i[before after types hypothetical_gains].to_h do |field|
     counts = Hash.new(0)
     reports.each { |r| r[field].each { |k, n| counts[k] += n } }
