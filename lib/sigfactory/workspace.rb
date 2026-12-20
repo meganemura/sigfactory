@@ -1736,7 +1736,7 @@ module Sigfactory
                    CurrentAttributes.decide(current, reached, names, unchecked, read_only: hash_reads),
           variables: variables,
           parameters: Parameters.decide(takers, reached, names, unchecked: unchecked, arity: ENV["SIGFACTORY_SEND_ARITY"] == "1",
-                                                                     new_shape: ENV["SIGFACTORY_NEW_SHAPE"] == "1") +
+                                                                     new_shape: ENV["SIGFACTORY_NEW_SHAPE"] != "0") +
                       (@closed_world ? Parameters.decide_public(writer.own_publics, reached, names, closed_world_unread(checked).merge(unchecked)) : [])
         )
         unless reasons.empty?

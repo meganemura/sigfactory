@@ -1,0 +1,1 @@
+- A call of `new` the checker cannot resolve no longer keeps an `initialize` untyped by default when its arguments cannot bind to that `initialize`'s parameters (too few or too many values, a keyword it does not name, a required keyword left out), since Ruby raises before the body runs. `SIGFACTORY_NEW_SHAPE=0` turns this off.

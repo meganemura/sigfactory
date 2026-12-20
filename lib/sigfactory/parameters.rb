@@ -413,7 +413,7 @@ module Sigfactory
         # call of the name is not this method.
         next unless initialize || any_receiver || on_self
         next if initialize && builds_another?(call, callers)
-        # Research (SIGFACTORY_NEW_SHAPE): a new the checker did not resolve
+        # Unless SIGFACTORY_NEW_SHAPE=0: a new the checker did not resolve
         # runs an initialize only if its arguments bind to its parameters.
         # Signatures#built has already kept open every initialize that a
         # new of its own, of a class below, or of an extended module may
