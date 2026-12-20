@@ -283,8 +283,24 @@ module Sigfactory
       # the variable.
       # @rbs members: Array[Facts::Template]
       # @rbs name: String
-      # : (Array[Facts::Template], String) -> String?
-      def helper_writing: (Array[Facts::Template], String) -> String?
+      # @rbs stores: Array[String]
+      # : (Array[Facts::Template], String, Array[String]) -> String?
+      def helper_writing: (Array[Facts::Template], String, Array[String]) -> String?
+
+      # Accept one complete helper file. A reopened module could hide an
+      # earlier body in the method index. A second use of the constant
+      # could install the same writer elsewhere, even through an alias.
+      # @rbs helper: String
+      # @rbs name: String
+      # : (String, String) -> Array[String]?
+      def helper_values: (String, String) -> Array[String]?
+
+      # Reflection from another file or template can install a writer
+      # without spelling the helper's name or an assignment to the ivar.
+      INDIRECT_WRITES: Array[Symbol]
+
+      # : () -> bool
+      def open_helper_writes?: () -> bool
 
       # Whether no call on a view of these owners can run the helper
       # method (SIGFACTORY_HELPER_WRITE_CALLS=1), so its writes never land

@@ -127,3 +127,8 @@ After the work, follow [Keep a skill current](../README.md#keep-a-skill-current)
 
 - Group a write that the reason calls `instance_variable_set` by its enclosing calls. One nested response format block can account for many more slots than an iterator. Check the receiver in the source before assuming a constant in an invented example needs a new rule.
 - Check the current default before dispatching. When a previously experimental switch now defaults on, compare explicit zero and one at the same commit. Add the second switch separately and follow the original slots by owner and subject through all three runs.
+
+### Helper writes on views
+
+- Count the views a helper reaches separately from the types of its stores. Follow the same slots after changing reachability. An earlier render outside an action can become the next refusal for many views at once.
+- For a positive Rails control, inspect the booted helper modules on the view and the corresponding controller's HelperMethods. Confirm a decided controller variable first. A computed mixin elsewhere can already withhold it. Read the variable on a real view before and after invoking the helper, and keep both values as probes.
