@@ -260,3 +260,7 @@ inventory covers all runtime writes on the selected receiver.
 When composing reader proofs, share the constructor body and trace
 across all field certificates. Test an unchanged result signature with
 missing input evidence to guard against circular verification.
+
+For a controller prefix, separate failure to reach the call from a
+supplied nil. Check the assignment against the generated field type
+without using that declaration as evidence for the expression.
