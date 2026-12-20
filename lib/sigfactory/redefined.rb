@@ -699,7 +699,7 @@ module Sigfactory
 
       found = {} #: Hash[[String, Integer], Array[String]]
       open = Set.new #: Set[[String, Integer]]
-      trees.each { |path, tree| sends_in(tree, path, nil, 0, macros, found, open) }
+      trees.each { |path, tree| sends_in(tree, path, nil, 0, macros, found, open, false) }
       found.reject { |key, _| open.include?(key) }.transform_values(&:uniq)
     end
 
@@ -710,24 +710,35 @@ module Sigfactory
     # @rbs macros: Hash[Symbol, Array[Array[Prism::Node]]]
     # @rbs found: Hash[[String, Integer], Array[String]]
     # @rbs open: Set[[String, Integer]]
-    #: (Prism::Node, String, Prism::DefNode?, Integer, Hash[Symbol, Array[Array[Prism::Node]]], Hash[[String, Integer], Array[String]], Set[[String, Integer]]) -> void
-    def self.sends_in(node, path, definition, level, macros, found, open)
+    # @rbs made: bool
+    #: (Prism::Node, String, Prism::DefNode?, Integer, Hash[Symbol, Array[Array[Prism::Node]]], Hash[[String, Integer], Array[String]], Set[[String, Integer]], bool) -> void
+    def self.sends_in(node, path, definition, level, macros, found, open, made)
       case node
       when Prism::DefNode
         definition = node
         level = 0
+        made = false
       when Prism::BlockNode, Prism::LambdaNode
         level += 1
       when Prism::CallNode
         first = node.arguments&.arguments&.first
         if SENDS.include?(node.name) && !first.nil? && !first.is_a?(Prism::SymbolNode) && !first.is_a?(Prism::StringNode)
           key = [path, node.location.start_line] #: [String, Integer]
-          names = sent_values(first, definition, level, macros)
+          # Only in the body of a method the macro makes: a send in the
+          # macro's own body runs on whatever its caller passes.
+          names = made ? sent_values(first, definition, level, macros) : nil
           names ? (found[key] ||= []).concat(names) : open << key
         end
+        if MADE_BY.include?(node.name) && node.block.is_a?(Prism::BlockNode)
+          node.compact_child_nodes.each { sends_in(_1, path, definition, level, macros, found, open, made || _1.equal?(node.block)) }
+          return
+        end
       end
-      node.compact_child_nodes.each { sends_in(_1, path, definition, level, macros, found, open) }
+      node.compact_child_nodes.each { sends_in(_1, path, definition, level, macros, found, open, made) }
     end
+
+    # The definers whose block is the body of the method they make.
+    MADE_BY = %i[define_method define_singleton_method].freeze #: Array[Symbol]
 
     # The calls that hand out a binding or set a local by name.
     BINDERS = %w[binding local_variable_set].freeze #: Array[String]
@@ -772,7 +783,7 @@ module Sigfactory
       index = requireds.index { _1.is_a?(Prism::RequiredParameterNode) && _1.name == read.name }
       keyword = (parameters&.keywords || []).any? { _1.is_a?(Prism::RequiredKeywordParameterNode) && _1.name == read.name }
       calls = macros[definition.name]
-      return unless (index || keyword) && calls && !writes?(definition, read.name)
+      return unless (index || keyword) && calls && !calls.empty? && !writes?(definition, read.name)
 
       values = calls.map { |arguments| index ? arguments[index] : keyword_value(arguments, read.name) }
       return unless values.all? { _1.is_a?(Prism::SymbolNode) || _1.is_a?(Prism::StringNode) }

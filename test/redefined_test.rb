@@ -533,7 +533,10 @@ class RedefinedTest < Minitest::Test
       "a missing keyword" => "#{SENDS_MACRO}class Twig < Base\n  within :x, **opts\nend\n",
       "a binding" => "#{SENDS_MACRO}binding\n",
       "the parameter written" => SENDS_MACRO.sub("define_method(:up)", "parent = other\n    define_method(:up)"),
-      "the name as a value" => "#{SENDS_MACRO}Leaf.send(:within, :x, via: :y)\n"
+      "the name as a value" => "#{SENDS_MACRO}Leaf.send(:within, :x, via: :y)\n",
+      "a send in the macro's own body" => SENDS_MACRO.sub("define_method(:up) { send(parent) }", "send(parent)"),
+      "a send in a block that makes no method" => SENDS_MACRO.sub("define_method(:up) { send(parent) }", "[1].each { send(parent) }"),
+      "no call of the macro" => SENDS_MACRO.sub("  within :book, via: :leaves\n", "")
     }.each do |label, text|
       assert_nil Sigfactory::Redefined.macro_sends({ PATH => text })[[PATH, 3]], label
     end

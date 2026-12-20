@@ -395,8 +395,12 @@ module Sigfactory
     # @rbs macros: Hash[Symbol, Array[Array[Prism::Node]]]
     # @rbs found: Hash[[String, Integer], Array[String]]
     # @rbs open: Set[[String, Integer]]
-    # : (Prism::Node, String, Prism::DefNode?, Integer, Hash[Symbol, Array[Array[Prism::Node]]], Hash[[String, Integer], Array[String]], Set[[String, Integer]]) -> void
-    def self.sends_in: (Prism::Node, String, Prism::DefNode?, Integer, Hash[Symbol, Array[Array[Prism::Node]]], Hash[[ String, Integer ], Array[String]], Set[[ String, Integer ]]) -> void
+    # @rbs made: bool
+    # : (Prism::Node, String, Prism::DefNode?, Integer, Hash[Symbol, Array[Array[Prism::Node]]], Hash[[String, Integer], Array[String]], Set[[String, Integer]], bool) -> void
+    def self.sends_in: (Prism::Node, String, Prism::DefNode?, Integer, Hash[Symbol, Array[Array[Prism::Node]]], Hash[[ String, Integer ], Array[String]], Set[[ String, Integer ]], bool) -> void
+
+    # The definers whose block is the body of the method they make.
+    MADE_BY: Array[Symbol]
 
     # The calls that hand out a binding or set a local by name.
     BINDERS: Array[String]
