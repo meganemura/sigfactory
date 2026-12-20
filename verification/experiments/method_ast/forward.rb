@@ -5,29 +5,47 @@ require_relative "source_lookup"
 # Project one expression per body. A terminal array exposes the exact
 # positional values bound by that method, in declaration order.
 class Forwarding
-  Frame = Data.define(:arity, :action, :indices)
+  Frame = Data.define(:arity, :action, :indices, :defaults, :keywords, :named)
+  REQUIRED = :required
   Unsupported = SourceLookup::Unsupported
 
-  attr_reader :lookup, :inputs, :frames
+  attr_reader :lookup, :inputs, :frames, :keywords
 
-  def initialize(source, target, selector, inputs)
-    raise Unsupported, "expected nonnegative integer tokens" unless inputs.all? { _1.is_a?(Integer) && _1 >= 0 }
+  def initialize(source, target, selector, inputs, keywords = {})
+    unless keywords.keys.all?(Symbol) && (inputs + keywords.values).all? { _1.nil? || (_1.is_a?(Integer) && _1 >= 0) }
+      raise Unsupported, "expected symbol keys and nil or nonnegative integer tokens"
+    end
     @inputs = inputs.dup.freeze
+    @keywords = keywords.dup.freeze
     @lookup = SourceLookup.read(source, target, selector)
     @frames = lookup.prefix.filter_map { project(_1.definition) if _1.definition }.freeze
   end
 
   def reusable?(fresh)
-    inputs == fresh.inputs && frames == fresh.frames && lookup.reusable?(fresh.lookup)
+    inputs == fresh.inputs && keywords == fresh.keywords && frames == fresh.frames && lookup.reusable?(fresh.lookup)
   end
 
   def outcome
     values = inputs
+    named = keywords
     frames.each do |frame|
-      return [:arity_error, frame.arity, values.length] unless frame.arity == values.length
+      if frame.keywords.empty? && !named.empty?
+        raise Unsupported, "implicit keyword-to-hash conversion"
+      end
+      unless values.length.between?(frame.arity, frame.arity + frame.defaults.size)
+        return [:arity_error, frame.arity, values.length] if frame.defaults.empty?
+        return [:arity_error, frame.arity..(frame.arity + frame.defaults.size), values.length]
+      end
+      return [:missing_keyword] if frame.keywords.any? { |k, d| d == REQUIRED && !named.key?(k) }
+      return [:unknown_keyword] unless (named.keys - frame.keywords.keys).empty?
+      values += frame.defaults.drop(values.size - frame.arity)
+      named = frame.keywords.merge(named)
+      locals = values + named.values
       case frame.action
-      when :finish then return [:returned, values]
-      when :explicit then values = frame.indices.map { values.fetch(_1) }
+      when :finish then return [:returned, locals]
+      when :explicit
+        values = frame.indices.map { locals.fetch(_1) }
+        named = frame.named.transform_values { locals.fetch(_1) }
       end
     end
     [:missing]
@@ -43,24 +61,52 @@ class Forwarding
       raise Unsupported, "expected a single expression"
     end
     params = node.parameters
-    if params && !params.compact_child_nodes.all? { _1.is_a?(Prism::RequiredParameterNode) }
-      raise Unsupported, "expected required positional arguments"
+    if params && (params.rest || params.keyword_rest || params.block || params.posts.any? ||
+                  !params.requireds.all?(Prism::RequiredParameterNode))
+      raise Unsupported, "unsupported parameter shape"
     end
-    names = params ? params.requireds.map(&:name) : []
+    required = params ? params.requireds.map(&:name) : []
+    optional = params ? params.optionals : []
+    defaults = optional.map { literal(_1.value) }.freeze
+    keys = (params ? params.keywords : []).to_h do |kw|
+      [kw.name, kw.is_a?(Prism::RequiredKeywordParameterNode) ? REQUIRED : literal(kw.value)]
+    end.freeze
+    names = required + optional.map(&:name) + keys.keys
+    frame = ->(action, indices = [], named = {}) do
+      Frame.new(required.size, action, indices.freeze, defaults, keys, named.freeze)
+    end
     raise Unsupported, "duplicate argument name" unless names.uniq == names
     expr = node.body.body.first
     case expr
     when Prism::ForwardingSuperNode, Prism::SuperNode
       raise Unsupported, "block" if expr.block
-      return Frame.new(names.size, :forward, nil) if expr.is_a?(Prism::ForwardingSuperNode)
-      indices = positions(expr.arguments&.arguments || [], names)
-      Frame.new(names.size, :explicit, indices.freeze)
+      return frame.call(:forward) if expr.is_a?(Prism::ForwardingSuperNode)
+      args = (expr.arguments&.arguments || []).dup
+      named = {}
+      if args.last.is_a?(Prism::KeywordHashNode)
+        args.pop.elements.each do |pair|
+          unless pair.is_a?(Prism::AssocNode) && pair.key.is_a?(Prism::SymbolNode)
+            raise Unsupported, "expected literal keyword"
+          end
+          key = pair.key.unescaped.to_sym
+          raise Unsupported, "duplicate keyword" if named.key?(key)
+          value = pair.value.is_a?(Prism::ImplicitNode) ? pair.value.value : pair.value
+          named[key] = positions([value], names).first
+        end
+      end
+      frame.call(:explicit, positions(args, names), named)
     when Prism::ArrayNode
       raise Unsupported, "expected ordered argument array" unless positions(expr.elements, names) == names.each_index.to_a
-      Frame.new(names.size, :finish, nil)
+      frame.call(:finish)
     else
       raise Unsupported, "expected super or an argument array"
     end
+  end
+
+  def literal(node)
+    return nil if node.is_a?(Prism::NilNode)
+    return node.value if node.is_a?(Prism::IntegerNode) && node.value >= 0
+    raise Unsupported, "expected nil or nonnegative integer default"
   end
 
   def positions(nodes, names)

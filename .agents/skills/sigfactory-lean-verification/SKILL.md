@@ -233,3 +233,7 @@ the terminal one. Only the last edit should preserve that cached path.
 For super argument replay, compare ordered values as well as arity.
 Use distinct tokens and include a repeated argument, a permutation,
 bare super and super(). Keep the terminal array in parameter order.
+
+For default forwarding, give parent and child different defaults and
+reverse their keyword declaration order. Include omitted and explicit
+nil values. Separate positional arity, missing and unknown keyword errors.

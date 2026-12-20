@@ -104,10 +104,10 @@ class ForwardTest < Minitest::Test
   end
 
   def test_boundaries
-    ["super(*x)", "super(x: x)", "super(x) { y }", "super(x, 1)", "super(x + y)", "x = y; super"].each do |action|
+    ["super(*x)", "super(**x)", "super(x) { y }", "super(x, 1)", "super(x + y)", "x = y; super"].each do |action|
       assert_raises(SourceLookup::Unsupported) { Forwarding.new(fixture(action, 2), "Child", :label, [1, 2]) }
     end
-    ["x = 1", "x:", "*x", "x, &block"].each do |params|
+    ["x = compute", "x: compute", "*x", "x, &block"].each do |params|
       source = "class Child; def label(#{params}) = super; end"
       assert_raises(SourceLookup::Unsupported) { Forwarding.new(source, "Child", :label, []) }
     end
