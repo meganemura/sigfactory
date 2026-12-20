@@ -1,11 +1,22 @@
 # sigfactory
 
+**Verified RBS Generation ｜ Ruby と Rails のための RBS 生成と形式検証**
+
+起動した Rails アプリから RBS を生成し、Steep でクエリやメソッド呼び出しの誤りを見つけます。
+ライブラリの一部の型契約について、候補を選び、根拠を失った型を撤回し、出力したシグネチャを検査する規則を Lean 4 で証明しています。
+
+[証明の範囲](docs/verified-rbs-generation.md)に、前提と開発時の検査をまとめています。
+利用者が Lean をインストールする必要はありません。
+実行時の情報収集、RBS のパース、その他の生成経路はこの証明の対象外です。
+
+[![Verified share of all generated shop methods](https://img.shields.io/endpoint?url=https://meganemura.github.io/sigfactory/badge-verified.json)](https://meganemura.github.io/sigfactory/#verified)
 [![Methods with a type](https://img.shields.io/endpoint?url=https://meganemura.github.io/sigfactory/badge-typed-methods.json)](https://meganemura.github.io/sigfactory/)
 [![False findings](https://img.shields.io/endpoint?url=https://meganemura.github.io/sigfactory/badge-false-lines.json)](https://meganemura.github.io/sigfactory/)
 [![Lean theorems](https://img.shields.io/endpoint?url=https://meganemura.github.io/sigfactory/badge-theorems.json)](https://meganemura.github.io/sigfactory/)
 
-バッジと[ダッシュボード](https://meganemura.github.io/sigfactory/)の数値は、コミットを固定した[対象アプリ](docs/goals.md#target-applications)で定期的に計測した結果です。
-バッジは 1 つ目の対象アプリの CodeTriage の値です。
+検証率のバッジは、サンプルの shop で生成した全メソッドのうち、直接出力まで検証した割合です。
+その他のバッジと[ダッシュボード](https://meganemura.github.io/sigfactory/)の数値は、コミットを固定した[対象アプリ](docs/goals.md#target-applications)で定期的に計測した結果です。
+その他のバッジは 1 つ目の対象アプリの CodeTriage の値です。
 各指標の定義は [docs/metrics.md](docs/metrics.md) にあります。
 
 sigfactory は、起動した Rails アプリからモデルを読み取り、カラムや関連の RBS シグネチャと JSON 形式のメタデータ（facts）を生成します。
@@ -14,7 +25,6 @@ sigfactory は、起動した Rails アプリからモデルを読み取り、�
 
 また、アプリ内のその他のクラスやモジュールについても、構造を正確に反映し型を `untyped` としたスケルトンを生成します。
 そのため、独自の RBS がないアプリでも、初回からクラス未宣言のエラーに埋もれず、実行できない呼び出しを見つけられます。
-Lean 4 の検証実験でも、これらの出力を使って Rails の型契約を検証しています。
 
 ## ドキュメント
 

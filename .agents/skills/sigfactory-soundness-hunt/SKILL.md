@@ -44,7 +44,7 @@ ruby bin/queue soundness done NUMBER --as NAME --note "No new hole; cases in tes
 
 Find the rule that the change adds or widens. For each type it now writes, write down its premises: what must be true at run time for the type to hold. Typical premises:
 
-- Who can replace the method that the type reads: a reopening, `define_method`, an alias (including aliasing `class_eval`/`module_eval` onto a method-object maker name such as `method` or `instance_method` and calling it with no argument), `prepend`, `extend` on one object, a singleton method, a refinement, a string given to `eval`, `class_eval`, or `instance_eval`, or a hook that reaches the receiver indirectly without naming `self` (such as `config.before { extend M }`, `config.before { define_singleton_method(...) }`, or `example.example_group_instance` in RSpec).
+- Who can replace the method that the type reads: a reopening, `define_method`, an alias (including aliasing `class_eval`/`module_eval` onto a method-object maker name such as `method` or `instance_method` and calling it with no argument), `prepend`, `include` or an app superclass overriding a method guarded only by an own-class check (such as `own_dup` on a model), `extend` on one object, a singleton method, a refinement, a string given to `eval`, `class_eval`, or `instance_eval`, or a hook that reaches the receiver indirectly without naming `self` (such as `config.before { extend M }`, `config.before { define_singleton_method(...) }`, or `example.example_group_instance` in RSpec).
 - Who can write the instance variable: another method, a module mixed in later, `instance_variable_set` and its spellings, a block that runs on the object (including a `def` or `lambda` inside a template when the scanner skips those subtrees), a revived object (`Marshal`, `YAML`), a subclass.
 - Which calls the rule counts: a call through `send`, `public_send`, `method(...).call`, `bind_call`, `Symbol#to_proc`, a constant alias (`D = C`, `::Object::C`), or a class found by name.
 - How `self` or a receiver reaches another call: a local alias (`me = self; allow(me)`), `itself`, `tap { |o| ... }`, `binding.receiver`, or `eval` inside a hook, which bypass checks that look only for a literal `self` node or a list of dynamic method names.
@@ -110,6 +110,7 @@ Tell the author of the rule, with each hole: the case name and file, the source,
 - A `SHOP` file runs all its cases in one copy of the shop, so one case that triggers a whole-suite bailout (such as `@__memoized` in a spec file) turns every other case in that file `untyped`. Keep suite-wide bailout checks in a separate file.
 - A case that raises gives `raised`, not `HOLE`. Make the expression return the value the type reads.
 - The checkers solve a block's type from the value its body ends with and read no `next`, bare or with a value, nor a lambda's `return` (`test/probes/next-values`). A rule that types a call with a literal block from the checker's type of it must keep such a block out, or the def is untyped as a whole (`NextValues`). Try `next` and `break` in every block a new rule reads.
+- `bin/probe --base main` reports `HOLE` and `error` together in its summary (`base has N HOLE or error`). Always run `bin/probe` without `--base` once on a new file so a bad `SHOP` anchor or other `error` is not mistaken for a `HOLE`.
 
 ## Improve this skill
 

@@ -2,6 +2,40 @@
 
 Read [the research goals](../docs/goals.md) for the destination and [the repository skill](../.agents/skills/sigfactory-lean-verification/SKILL.md) for the procedure.
 
+## Verified RBS Generation
+
+Read the [shared overview and first proof](../docs/verified-rbs-generation.md)
+before changing a generation rule. Pair work on the target applications below
+with verification of the rules those applications exercise.
+
+1. **Dependency withdrawal — proved in Lean.** Keep the general theorem and
+   Ruby comparison tests green. The result covers dependency-only rounds.
+2. **Full withdrawal loop — proved in Lean.** Given the initial type table,
+   fixed class lookups and all expanded member rows, removals preserve every
+   valid subset. [The comparison](lean/selection_test.rb) checks real Writer
+   rounds on shop and synthetic cases. Keep the initial eligibility checks
+   and choice among duplicate types outside this claim.
+3. **Emission — checker proved in Lean.** [Emission.verified](lean/Emission.lean)
+   combines the greatest-set result with exact parsed overloads, suppression
+   of direct declarations and comparison with the contract-free fallback.
+   Keep the shop and altered-output tests in [selection_test.rb](lean/selection_test.rb)
+   green. See the [scope and trust boundary](../docs/verified-rbs-generation.md#third-result--from-withdrawal-to-generated-rbs).
+4. **Initial selection — checker proved in Lean.** [Candidates.verified](lean/Candidates.lean)
+   composes eligibility, the last successful assignment per key, withdrawal
+   and emission. Compare premise and row decisions as well as the final table.
+   Contract expansion, method lookup and evidence extraction remain inputs.
+5. **Coverage — scheduled with Targets.** [Reproduce the two fractions](../docs/metrics.md#verified-rbs-generation-coverage).
+   Inspect the first scheduled results per app. Keep failed checks and missing reports distinct from zero coverage.
+   Next, check registry return types and the mapping to record interfaces separately.
+6. **Inference.** Pick the next rule from CodeTriage losses. Start with
+   overload agreement if it explains them. Specify possible calls, prove what
+   a retained result covers and compare both checkers. Before composing rounds
+   of Workspace#settle, state what remains true at the iteration limit.
+
+For each step publish premises, theorem, comparison test, remaining trusted
+code and any change in false lines and rename coverage when output changes.
+Keep the existing target order and contract work below.
+
 ## Current decision
 
 Take the targets in the order of [the research goals](../docs/goals.md#target-applications): CodeTriage at `b1041cb`, then Writebook at `45422f2`, Lobsters, Fizzy, and Campfire at `8a58768`. The current milestone is on CodeTriage; Writebook is paused where [its section](#writebook) ends. Keep the shop smoke run as the regression fixture, and keep every shop conformance passing.
