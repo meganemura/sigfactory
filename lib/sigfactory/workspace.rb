@@ -1594,6 +1594,7 @@ module Sigfactory
       # parameter every call of its method passes a literal for sends only
       # those names, so it names them as those literals would.
       macro_sends = ENV["SIGFACTORY_MACRO_SENDS"] == "1" ? Redefined.macro_sends(texts) : {} #: Hash[[String, Integer], Array[String]]
+      ENV.fetch("UB_SENDS", "").split(";").each { |e| k, v = e.split("="); pth, ln = k.split(":"); macro_sends[[pth, ln.to_i]] = v.split(",") }
       unless macro_sends.empty?
         names = names.flat_map do |name|
           sent = %w[dynamic public].include?(name.how) ? macro_sends.fetch([name.path, name.line], nil) : nil
