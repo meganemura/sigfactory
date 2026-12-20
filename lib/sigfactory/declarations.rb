@@ -38,7 +38,7 @@ module Sigfactory
     # module or an interface the declaration includes or extends, by the
     # name written.
     KINDS = { "instance" => :instance, "singleton" => :singleton, "constant" => :constant, "type" => :type, "include" => :include, "extend" => :extend,
-              "prepend" => :prepend, "variable" => :variable }.freeze #: Hash[String, Symbol]
+              "prepend" => :prepend, "variable" => :variable, "returns_self" => :returns_self, "mentions_self" => :mentions_self, "alias" => :alias }.freeze #: Hash[String, Symbol]
 
     # The app's own signature files under the app root, in path order.
     # @rbs root: String
@@ -566,6 +566,8 @@ module Sigfactory
       when RBS::AST::Members::MethodDefinition
         kinds = member.kind == :singleton_instance ? %i[instance singleton] : [member.kind]
         kinds.each { members << [_1, member.name.to_s] }
+        selfish = member.kind == :singleton ? nil : self_result(member)
+        members << [selfish, member.name.to_s] if selfish
       when RBS::AST::Members::AttrReader, RBS::AST::Members::AttrWriter, RBS::AST::Members::AttrAccessor
         name = member.name.to_s
         members << [member.kind, name] unless member.is_a?(RBS::AST::Members::AttrWriter)
@@ -577,6 +579,7 @@ module Sigfactory
         members << [:variable, member.name.to_s]
       when RBS::AST::Members::Alias
         members << [member.kind, member.new_name.to_s]
+        members << [:alias, "#{member.new_name} #{member.old_name}"] if member.kind == :instance
       when RBS::AST::Members::Include
         members << [:include, member.name.to_s]
       when RBS::AST::Members::Extend
@@ -589,6 +592,66 @@ module Sigfactory
       when RBS::AST::Declarations::Base
         walk(member, namespace)
       end
+    end
+
+    # Whether an instance method can hand its receiver on, as `tap` and
+    # Active Record's `reload` say with `self`: :returns_self where every
+    # overload returns exactly the receiver, :mentions_self where some
+    # overload names it otherwise, as `self?` does or a block that takes
+    # it, as `then` does, and nil where none does. An overload that
+    # extends another declaration's (`...`) may stand beside one that does
+    # not name it, so it counts as naming it otherwise. A type that names
+    # the receiver's class by its name is read as another object of the
+    # class, which is what it says.
+    # @rbs member: RBS::AST::Members::MethodDefinition
+    #: (RBS::AST::Members::MethodDefinition) -> Symbol?
+    def self_result(member)
+      types = member.overloads.map(&:method_type)
+      return unless types.any? { |type| type.each_type.any? { names_receiver?(_1) } }
+      return :mentions_self if member.overloading?
+
+      types.all? { receiver?(_1.type.return_type) } ? :returns_self : :mentions_self
+    end
+
+    # @rbs type: RBS::Types::t
+    #: (RBS::Types::t) -> bool
+    def receiver?(type) = type.is_a?(RBS::Types::Bases::Self) || type.is_a?(RBS::Types::Bases::Instance)
+
+    # @rbs type: RBS::Types::t
+    #: (RBS::Types::t) -> bool
+    def names_receiver?(type) = receiver?(type) || type.each_type.any? { names_receiver?(_1) }
+
+    public
+
+    # The instance methods the class or module declares, then those of the
+    # modules its declarations include, latest first as Ruby looks there,
+    # each with whether its result can be the receiver (Declarations#self_result):
+    # :returns_self, :mentions_self, or :other. The first declaration of a
+    # name is the one Ruby reaches.
+    # @rbs name: String
+    # @rbs seen: Set[String]
+    #: (String, ?Set[String]) -> Hash[String, Symbol]
+    def instance_results(name, seen = Set.new)
+      return {} unless seen.add?(name)
+
+      members = @entries.dig(name, :members) || Set.new #: Set[[Symbol, String]]
+      found = {} #: Hash[String, Symbol]
+      members.each { |kind, method| found[method] = :other if kind == :instance }
+      members.each { |kind, method| found[method] = :mentions_self if kind == :mentions_self }
+      members.each { |kind, method| found[method] = :returns_self if kind == :returns_self && found[method] == :other }
+      members.select { _1.first == :include }.reverse_each do |_, written|
+        mixin = mixin_name(name, written) or next
+        instance_results(mixin, seen).each { |method, kind| found[method] ||= kind }
+      end
+      # An alias answers what the method it copies answers where it is
+      # declared, its own or a module's.
+      members.each do |kind, pair|
+        next unless kind == :alias
+
+        new_name, old_name = pair.split(" ", 2)
+        found[new_name.to_s] = found.fetch(old_name.to_s, :other)
+      end
+      found
     end
   end
 end

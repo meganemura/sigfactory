@@ -214,6 +214,24 @@ end
 interface ::Tracking::Shipment::_Unsaved
   %a{pure} def id: () -> ::Integer?
   %a{pure} def number: () -> ::String?
+  def decrement: (:id | :number | :carrier | ::String attribute, ?untyped by) -> (::Tracking::Shipment & ::Tracking::Shipment::_Unsaved)
+  def decrement!: (:id | :number | :carrier | ::String attribute, ?untyped by, ?touch: untyped) -> (::Tracking::Shipment & ::Tracking::Shipment::_Unsaved)
+  def destroy!: () -> ((::Tracking::Shipment & ::Tracking::Shipment::_Unsaved) | true)
+  def increment: (:id | :number | :carrier | ::String attribute, ?untyped by) -> (::Tracking::Shipment & ::Tracking::Shipment::_Unsaved)
+  def increment!: (:id | :number | :carrier | ::String attribute, ?untyped by, ?touch: untyped) -> (::Tracking::Shipment & ::Tracking::Shipment::_Unsaved)
+  def toggle: (:id | :number | :carrier | ::String attribute) -> (::Tracking::Shipment & ::Tracking::Shipment::_Unsaved)
+  def clone: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> (::Tracking::Shipment & ::Tracking::Shipment::_Unsaved)
+  def define_singleton_method: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> untyped
+  def dup: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> (::Tracking::Shipment & ::Tracking::Shipment::_Unsaved)
+  def extend: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> (::Tracking::Shipment & ::Tracking::Shipment::_Unsaved)
+  def itself: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> (::Tracking::Shipment & ::Tracking::Shipment::_Unsaved)
+  def tap: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> (::Tracking::Shipment & ::Tracking::Shipment::_Unsaved)
+  def yield_self: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> untyped
+  def then: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> untyped
+  def initialize_copy: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> (::Tracking::Shipment & ::Tracking::Shipment::_Unsaved)
+  def initialize_clone: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> (::Tracking::Shipment & ::Tracking::Shipment::_Unsaved)
+  def instance_eval: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> untyped
+  def instance_exec: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> untyped
 end
 
 class ::Tracking::Shipment::ActiveRecord_Relation < ::ActiveRecord::Relation

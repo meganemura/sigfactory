@@ -393,9 +393,20 @@ module Sigfactory
       # : (Prism::DefNode, Prism::CallNode) -> bool
       def forwarded_render?: (Prism::DefNode, Prism::CallNode) -> bool
 
+      # Whether the body of the def leaves the parameter as the caller
+      # passed it: no write of the local, no block or lambda parameter
+      # that shadows it, and no binding or eval that could set it.
       # @rbs node: Prism::DefNode
-      # : (Prism::DefNode) -> Array[Symbol]
-      def helper_param_names: (Prism::DefNode) -> Array[Symbol]
+      # @rbs name: Symbol
+      # : (Prism::DefNode, Symbol) -> bool
+      def helper_param_kept?: (Prism::DefNode, Symbol) -> bool
+
+      # The names of the def's positional parameters before any rest
+      # parameter, or with all, every positional one.
+      # @rbs node: Prism::DefNode
+      # @rbs all: bool
+      # : (Prism::DefNode, ?all: bool) -> Array[Symbol]
+      def helper_param_names: (Prism::DefNode, ?all: bool) -> Array[Symbol]
 
       # @rbs node: Prism::DefNode
       # : (Prism::DefNode) -> Symbol?
@@ -551,6 +562,14 @@ module Sigfactory
       # @rbs method: Symbol
       # : (Symbol) -> bool
       def helper_opaque_reach?: (Symbol) -> bool
+
+      # Whether any text or template names the helper other than by
+      # calling it: an alias, alias_method, delegate, or any symbol or
+      # string of the name can hand the helper on under a name the
+      # caller walk does not count, so the callers are not all shown.
+      # @rbs method: Symbol
+      # : (Symbol) -> bool
+      def helper_named_elsewhere?: (Symbol) -> bool
 
       # Whether this path is a controller or a helper, whose self in a
       # view or an action can be the view that calls the helper.

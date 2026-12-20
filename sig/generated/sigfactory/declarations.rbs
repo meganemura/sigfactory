@@ -296,5 +296,38 @@ module Sigfactory
     # @rbs namespace: RBS::Namespace
     # : (Hash[Symbol, untyped], untyped, RBS::Namespace) -> void
     def member: (Hash[Symbol, untyped], untyped, RBS::Namespace) -> void
+
+    # Whether an instance method can hand its receiver on, as `tap` and
+    # Active Record's `reload` say with `self`: :returns_self where every
+    # overload returns exactly the receiver, :mentions_self where some
+    # overload names it otherwise, as `self?` does or a block that takes
+    # it, as `then` does, and nil where none does. An overload that
+    # extends another declaration's (`...`) may stand beside one that does
+    # not name it, so it counts as naming it otherwise. A type that names
+    # the receiver's class by its name is read as another object of the
+    # class, which is what it says.
+    # @rbs member: RBS::AST::Members::MethodDefinition
+    # : (RBS::AST::Members::MethodDefinition) -> Symbol?
+    def self_result: (RBS::AST::Members::MethodDefinition) -> Symbol?
+
+    # @rbs type: RBS::Types::t
+    # : (RBS::Types::t) -> bool
+    def receiver?: (RBS::Types::t) -> bool
+
+    # @rbs type: RBS::Types::t
+    # : (RBS::Types::t) -> bool
+    def names_receiver?: (RBS::Types::t) -> bool
+
+    public
+
+    # The instance methods the class or module declares, then those of the
+    # modules its declarations include, latest first as Ruby looks there,
+    # each with whether its result can be the receiver (Declarations#self_result):
+    # :returns_self, :mentions_self, or :other. The first declaration of a
+    # name is the one Ruby reaches.
+    # @rbs name: String
+    # @rbs seen: Set[String]
+    # : (String, ?Set[String]) -> Hash[String, Symbol]
+    def instance_results: (String, ?Set[String]) -> Hash[String, Symbol]
   end
 end
