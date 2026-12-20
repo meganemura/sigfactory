@@ -378,3 +378,6 @@ remains separate.
 The [case-return replay](research/plan-6-inference.md#one-theorem-for-two-more-methods)
 adds Repo#color and Repo#weight with a single Lean theorem. The same
 generated CodeTriage tree now has three verified inference keys.
+
+The [string-expression replay](research/plan-6-inference.md#string-expressions-and-assignment)
+raised that count to nine, with unchanged trace and generated RBS digests.

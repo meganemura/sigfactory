@@ -254,3 +254,32 @@ metric remains unchanged.
 Next measure how many settled methods have a single literal or interpolated
 string result. Check interpolation for early returns, yields and overriding
 dispatch before accepting it.
+
+## String expressions and assignment
+
+Replaying the same trace and generated RBS as the three-key experiment
+produced [nine verified methods](2026-12/20-string-returns.json). Both
+SHA-256 digests match. Eight of the 15 inferred String method results
+passed, plus the constructor. These are still switch-on research counts.
+
+| Additional key | Evidence |
+| --- | --- |
+| EmailRateLimit#frequency_of_send_rate | Literal case arms with an instance variable selector |
+| Issue#public_url, User#github_url | Interpolation with simple reads |
+| User#default_avatar_url | Literal |
+| UniversityController#index | Instance variable assignment |
+| ReposController#default_format | Ordinary attribute assignment |
+
+[StringReturns.normal](../../verification/lean/StringReturns.lean) proves
+that a normal result equals the rendered right-hand side even when a
+setter returns something else. Each splice may produce a different string
+or fail. We assume Ruby's normal string conversion and ordinary assignment
+semantics. The [extractor](../../verification/targets/string_returns.rb)
+restricts splices to reads and excludes safe writes, early returns and
+blocks. The theorem establishes the result type, not the exact set of
+rendered strings or the absence of exceptions.
+
+The remaining seven String methods need additional reasoning about
+calls or parameters. Measure File.join and Array#join separately before
+admitting library calls. Require evidence of the reached implementation
+and its normal return type.
