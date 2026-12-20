@@ -2115,7 +2115,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
         next unless reached.add?(name)
 
         namespace = by_name[name] or next
-        queue.concat([*namespace.includes, *namespace.prepends, *namespace.extends, *namespace.superclass].map { _1.delete_prefix("::") })
+        queue.concat([*namespace.includes, *namespace.prepends, *namespace.extends, namespace.superclass].compact.map { _1.delete_prefix("::") })
       end
       by_name.keys.to_set - reached
     end

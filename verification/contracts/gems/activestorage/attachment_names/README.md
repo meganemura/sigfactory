@@ -11,13 +11,13 @@ The keys of `attachment_reflections` on an Active Record class or record: `recor
 
 The type is shipped (`gives`), with the readers made by the statement `class_attribute :attachment_reflections, instance_writer: false, default: {}` in Active Storage's reflection.rb (`defined_by:`), closed over the name (`closed: true`).
 
-- `has_one_attached` and `has_many_attached` end by handing the name to `add_attachment_reflection` on the class they run on.
+- `add_attachment_reflection` is the writer the names reach the hash through. No premise is taken on `has_one_attached` and `has_many_attached`: Active Storage writes them in a `class_methods` block, so the booted app holds them on a module the body keys do not name, and the names come from the booted app's own hash instead.
 - `add_attachment_reflection` writes the class's `attachment_reflections` as the hash it read merged with the name made a String.
 - `class_attribute` writes a class reader that gives the value of the class or of the nearest class above it that wrote one, a writer that writes it on the class it runs on, and an instance reader that gives the class reader's value where the record holds no variable of the name.
 
 ## What it stands on
 
-- The marker lines of `stands_on` in the locked Active Storage and Active Support: the last statement of `has_one_attached` and `has_many_attached`, the merge in `add_attachment_reflection`, and the readers, the writer, and the redefinition of `class_attribute`.
+- The marker lines of `stands_on` in the locked Active Storage and Active Support: the merge in `add_attachment_reflection`, and the readers, the writer, and the redefinition of `class_attribute`.
 - `attachment_names_conformance.rb` runs on the booted application. Where the application does not load Active Storage's engine, it mixes into Active Record what the engine's load hook mixes in. It declares two attachments on a class of its own and one on a subclass, and reads the keys of each class and of a record: the class's names, the subclass's names after its parent's, the parent's names unchanged, and the record's as its class's, each a String, with the readers in the locked reflection.rb. The contract writes only when the gems give the keys in `SEEN`.
 
 ## What it assumes

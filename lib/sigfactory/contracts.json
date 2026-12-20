@@ -13937,28 +13937,6 @@
           "where_written": false
         },
         {
-          "gem": "activestorage",
-          "path": "lib/active_storage/attached/model.rb",
-          "key": "ActiveStorage::Attached::Model#has_one_attached@0",
-          "bodies": [
-            "4ef4ad28dcbc2207dc1a18ef51221d70395c8bcd92275e3e9997ee3414675598",
-            "eab5b8348a235160df26d307721d45eb36670040722caa6664f8cd4463f2c685"
-          ],
-          "where_loaded": false,
-          "where_written": false
-        },
-        {
-          "gem": "activestorage",
-          "path": "lib/active_storage/attached/model.rb",
-          "key": "ActiveStorage::Attached::Model#has_many_attached@0",
-          "bodies": [
-            "2978d2a299371aadfe59d424f248f25deb4171c7fdb160286f4913185fe83702",
-            "ca0440acc98ded6d61c3959abc1a216fe2bed29e01b5c65db5ce6caff3b61fa7"
-          ],
-          "where_loaded": false,
-          "where_written": false
-        },
-        {
           "gem": "activesupport",
           "path": "lib/active_support/core_ext/class/attribute.rb",
           "key": "Class#class_attribute@0",
@@ -13999,8 +13977,6 @@
           "answered_by": null,
           "by": [
             "ActiveStorage::Reflection::ReflectionExtension#add_attachment_reflection",
-            "ActiveStorage::Attached::Model#has_one_attached",
-            "ActiveStorage::Attached::Model#has_many_attached",
             "Class#class_attribute",
             "ActiveSupport::ClassAttribute::<<self#redefine"
           ],
@@ -14035,28 +14011,6 @@
           "key": "ActiveStorage::Reflection::ReflectionExtension#add_attachment_reflection@0",
           "bodies": [
             "d05e345afcb68ba7118563deb781821b1705eab8bad78f4d8e0cd560eb6ecfed"
-          ],
-          "where_loaded": false,
-          "where_written": false
-        },
-        {
-          "gem": "activestorage",
-          "path": "lib/active_storage/attached/model.rb",
-          "key": "ActiveStorage::Attached::Model#has_one_attached@0",
-          "bodies": [
-            "4ef4ad28dcbc2207dc1a18ef51221d70395c8bcd92275e3e9997ee3414675598",
-            "eab5b8348a235160df26d307721d45eb36670040722caa6664f8cd4463f2c685"
-          ],
-          "where_loaded": false,
-          "where_written": false
-        },
-        {
-          "gem": "activestorage",
-          "path": "lib/active_storage/attached/model.rb",
-          "key": "ActiveStorage::Attached::Model#has_many_attached@0",
-          "bodies": [
-            "2978d2a299371aadfe59d424f248f25deb4171c7fdb160286f4913185fe83702",
-            "ca0440acc98ded6d61c3959abc1a216fe2bed29e01b5c65db5ce6caff3b61fa7"
           ],
           "where_loaded": false,
           "where_written": false
@@ -14102,8 +14056,6 @@
           "answered_by": null,
           "by": [
             "ActiveStorage::Reflection::ReflectionExtension#add_attachment_reflection",
-            "ActiveStorage::Attached::Model#has_one_attached",
-            "ActiveStorage::Attached::Model#has_many_attached",
             "Class#class_attribute",
             "ActiveSupport::ClassAttribute::<<self#redefine"
           ],

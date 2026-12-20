@@ -88996,24 +88996,6 @@
     {
       "gem": "activestorage",
       "version": "8.1.4.1",
-      "path": "lib/active_storage/attached/model.rb",
-      "key": "ActiveStorage::Attached::Model#has_many_attached@0",
-      "digest": "2978d2a299371aadfe59d424f248f25deb4171c7fdb160286f4913185fe83702",
-      "state": "unloaded",
-      "detail": "the app cannot load ActiveStorage::Attached::Model"
-    },
-    {
-      "gem": "activestorage",
-      "version": "8.1.4.1",
-      "path": "lib/active_storage/attached/model.rb",
-      "key": "ActiveStorage::Attached::Model#has_one_attached@0",
-      "digest": "eab5b8348a235160df26d307721d45eb36670040722caa6664f8cd4463f2c685",
-      "state": "unloaded",
-      "detail": "the app cannot load ActiveStorage::Attached::Model"
-    },
-    {
-      "gem": "activestorage",
-      "version": "8.1.4.1",
       "path": "lib/active_storage/reflection.rb",
       "key": "ActiveStorage::Reflection::ReflectionExtension#add_attachment_reflection@0",
       "digest": "d05e345afcb68ba7118563deb781821b1705eab8bad78f4d8e0cd560eb6ecfed",

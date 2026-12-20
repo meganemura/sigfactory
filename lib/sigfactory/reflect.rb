@@ -1105,7 +1105,8 @@ def self.spec_constants = @spec_constants
       # instance reader there, and the class reader on its singleton. A
       # module that defines another, as the method cache Active Support
       # builds the reader in, counts only where some class or object mixes
-      # it in.
+      # it in. Ancestors are compared by identity, since a module such as
+      # XPath answers == with a value of its own.
       # @rbs base: untyped
       #: (untyped) -> bool
       def self.own?(base)
@@ -1124,7 +1125,7 @@ def self.spec_constants = @spec_constants
         return true if others.empty?
         return false if others.any? { _1.is_a?(Class) }
 
-        ObjectSpace.each_object(Module).none? { |mod| others.any? { |other| !mod.equal?(other) && mod.ancestors.include?(other) } }
+        ObjectSpace.each_object(Module).none? { |mod| others.any? { |other| !mod.equal?(other) && mod.ancestors.any? { _1.equal?(other) } } }
       end
     end
 

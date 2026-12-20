@@ -1337,7 +1337,7 @@ The keys of attachment_reflections on an Active Record class or record: the name
 
 - Folder: [gems/activestorage/attachment_names](gems/activestorage/attachment_names/)
 - Reads the signatures after: `with_application`
-- Stands on activestorage: 3 lines of 2 files
+- Stands on activestorage: 1 line of 1 file
 - Stands on activesupport: 7 lines of 2 files
 - Conformance: runs on the gems that the conformances share
 - Takes for true: no code changes the hash attachment_reflections gives in place

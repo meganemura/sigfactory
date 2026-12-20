@@ -400,10 +400,15 @@ module Sigfactory
     # attachment_reflections other keys after the boot (attachments_moved?)
     # or makes a binding. A line where any send is not settled so is left
     # out.
+    # A computed instance_variable_set on self counts only outside plain:
+    # the names of the classes and modules no Active Record object is an
+    # instance of or mixes in, whose own variables no reader of
+    # attachment_reflections reads.
     # @rbs texts: Hash[String, String]
     # @rbs names: Array[String]
-    # : (Hash[String, String], Array[String]) -> Hash[[String, Integer], Array[String]]
-    def self.attachment_sends: (Hash[String, String], Array[String]) -> Hash[[ String, Integer ], Array[String]]
+    # @rbs plain: Set[String]
+    # : (Hash[String, String], Array[String], ?Set[String]) -> Hash[[String, Integer], Array[String]]
+    def self.attachment_sends: (Hash[String, String], Array[String], ?Set[String]) -> Hash[[ String, Integer ], Array[String]]
 
     # The reads of the hash attachment_reflections gives that change
     # nothing, so a call on it that is none of them may change its keys.
@@ -421,6 +426,9 @@ module Sigfactory
     # boot's.
     AT_LOAD: Array[Symbol]
 
+    # The calls whose block runs on another self.
+    REBINDS: Array[Symbol]
+
     # The last names of the modules whose text calls one of ATTACHING, so a
     # mix-in of one after the boot adds an attachment.
     # @rbs node: Prism::Node
@@ -436,13 +444,17 @@ module Sigfactory
     # nothing, a call of ATTACHING in a def, a lambda, or a block a load
     # does not run, a mix-in of a module that calls one in a def, and
     # instance_variable_set or remove_instance_variable by a name the text
-    # does not give.
+    # does not give, unless on self in a def of a class or module of plain
+    # (nesting is the one the text is in) where no block may have given
+    # self another object.
     # @rbs node: Prism::Node
     # @rbs parent: Prism::Node?
     # @rbs late: bool
     # @rbs attaching: Set[String]
-    # : (Prism::Node, Prism::Node?, bool, Set[String]) -> bool
-    def self.attachments_moved?: (Prism::Node, Prism::Node?, bool, Set[String]) -> bool
+    # @rbs plain: Set[String]
+    # @rbs nesting: String?
+    # : (Prism::Node, Prism::Node?, bool, Set[String], Set[String], String?) -> bool
+    def self.attachments_moved?: (Prism::Node, Prism::Node?, bool, Set[String], Set[String], String?) -> bool
 
     # @rbs node: Prism::Node
     # @rbs path: String

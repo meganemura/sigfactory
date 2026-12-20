@@ -18,10 +18,6 @@ module Contracts
     stands_on "activestorage",
       "lib/active_storage/reflection.rb" => [
         "ActiveStorage::Reflection::ReflectionExtension#add_attachment_reflection: model.attachment_reflections = model.attachment_reflections.merge(name.to_s => reflection)"
-      ],
-      "lib/active_storage/attached/model.rb" => [
-        "ActiveStorage::Attached::Model#has_one_attached: ActiveRecord::Reflection.add_attachment_reflection(self, name, reflection)",
-        "ActiveStorage::Attached::Model#has_many_attached: ActiveRecord::Reflection.add_attachment_reflection(self, name, reflection)"
       ]
     stands_on "activesupport",
       "lib/active_support/core_ext/class/attribute.rb" => [
@@ -45,8 +41,7 @@ module Contracts
     assumes "no code changes the hash attachment_reflections gives in place"
 
     BY = [
-      "ActiveStorage::Reflection::ReflectionExtension#add_attachment_reflection", "ActiveStorage::Attached::Model#has_one_attached",
-      "ActiveStorage::Attached::Model#has_many_attached", "Class#class_attribute", "ActiveSupport::ClassAttribute::<<self#redefine"
+      "ActiveStorage::Reflection::ReflectionExtension#add_attachment_reflection", "Class#class_attribute", "ActiveSupport::ClassAttribute::<<self#redefine"
     ].freeze
     STATEMENT = "class_attribute :attachment_reflections, instance_writer: false, default: {}"
     TYPE = "() -> ::Hash[%{names}, untyped]"

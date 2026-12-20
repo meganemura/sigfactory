@@ -763,6 +763,13 @@ module Sigfactory
     # are the app's attachment names.
     ATTACHMENT_MEMBER: [ String, String ]
 
+    # The names of the classes and modules of the facts that no model is,
+    # inherits from, or mixes in, by inclusion, prepending, or extension:
+    # an instance variable of their own objects is no record's.
+    # @rbs facts: Facts
+    # : (Facts) -> Set[String]
+    def unrecorded: (Facts) -> Set[String]
+
     # The names of the attachments the booted app declares, where
     # SIGFACTORY_ATTACHMENT_SENDS=1 and a shipped contract that types
     # attachment_reflections with them stands in the app; none otherwise.
