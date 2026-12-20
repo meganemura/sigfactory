@@ -91,12 +91,13 @@ module Lifetime
     sites
   end
 
-  def report(root)
+  def certificate(root)
     owners, audit = scan(root)
     sigs = GeneratedConstructors.signatures(root)
     proofs = []
     rows = []
     certificates = []
+    ids = {}
     owners.each do |name, node|
       methods = node.body.body
       unless methods.all? { |m| m.is_a?(Prism::DefNode) && !m.receiver }
@@ -111,14 +112,20 @@ module Lifetime
           def stable#{id} := Lifetime.stable (sites := [#{sites.join(', ')}]) field#{id} (by decide)
           #print axioms stable#{id}
         LEAN
+        ids[[name, row[:field]]] = [id, row[:argument]]
         row[:lifetime] = :conditional
       end
     end
-    unless certificates.empty?
-      src = "import Lifetime\nopen Fields\n" + proofs.join + certificates.join
-      Constructor.verify(src, models: Constructor::MODELS + %w[Fields Lifetime])
+    result = audit.merge(checked: certificates.length, fields: rows.select { _1[:lifetime] })
+    [result, "open Fields\n" + proofs.join + certificates.join, owners, sigs, ids]
+  end
+
+  def report(root)
+    result, src = certificate(root)
+    if result[:checked].positive?
+      Constructor.verify("import Lifetime\n" + src, models: Constructor::MODELS + %w[Fields Lifetime])
     end
-    audit.merge(checked: certificates.length, fields: rows.select { _1[:lifetime] })
+    result
   end
 end
 
