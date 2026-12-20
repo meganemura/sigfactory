@@ -33,8 +33,13 @@ module ChangesReplay
         original = File.read(file)
         edit(copy, *spec)
         report = checker.compare(copy)
-        raise "missed #{name}" unless report[:status] == :invalidated && report[:changes].keys == [spec.last]
+        expected = name == :destructive ? :verified_change : :invalidated
+        raise "missed #{name}" unless report[:status] == expected && report[:changes].keys == [spec.last]
         puts JSON.generate(name => report)
+        if name == :destructive
+          edit(copy, GENERATOR, "-update-docs-", "update")
+          raise "unexpected reuse" unless checker.compare(copy)[:status] == :invalidated
+        end
         File.write(file, original)
       end
       edit(copy, GENERATOR, "@username = username\n    @doc_path = doc_path",
