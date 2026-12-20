@@ -299,3 +299,7 @@ Ruby identity independently of internal copy-on-write storage.
 For dispatch-dependent ownership, compare definition identities with
 a clean matching interpreter. Label synthetic traces separately from
 application observations and test a singleton override surviving to_s.
+
+For authorized Lobsters runtime replay, use runtime_dispatch.rb with
+two fresh test exports. Capture core identities before RubyGems and
+reject incomplete traces even when another gsub occurs on the same line.
