@@ -205,3 +205,7 @@ For update_columns distinguish a real touch column from the Rails touch
 option. Test an override before another column so moving the field to the
 end is observable. Narrow the keyword arm alone on a record interface:
 the route and result should pass while the ordered shape fails.
+
+For lookup replay, compare remove_method and undef_method on an
+inherited method. Public method enumeration alone misses the blocking
+slot. Replace a body on the same owner to test definition identity.
