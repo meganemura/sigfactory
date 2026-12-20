@@ -35,6 +35,13 @@ class GenericTailsTest < Minitest::Test
     assert_equal "w=[v].map { _1 };w\n", found.text.lines[1]
   end
 
+  def test_a_name_the_def_calls_is_not_taken
+    # `v=Box.within { v }` would read the method v in the block as the new
+    # local.
+    found = rewrite("def get\n  Box.within { v + @w + w2 }\nend\n")
+    assert_equal "w=Box.within { v + @w + w2 };w\n", found.text.lines[1]
+  end
+
   def test_the_shapes_outside_the_list_are_read_as_written
     [
       "def get = Box.within { 1 }\n",
