@@ -2,9 +2,10 @@
 
 # Holds the certificate of the attachments contract to what it is for:
 # Lean accepts the observation the macros gave, and refuses a nil
-# reader, a filled attach that stayed empty, and a written reader that
-# still admits nil. Each case runs `certify` and Lean on a made-up
-# output folder, so it needs `lean` and no application.
+# reader, a filled attach that stayed empty, a written reader that
+# still admits nil, and a reader written with the other macro's proxy.
+# Each case runs `certify` and Lean on a made-up output folder, so it
+# needs `lean` and no application.
 
 require "minitest/autorun"
 require_relative "../../../contract_case"
@@ -14,7 +15,8 @@ class AttachmentsCertificateTest < Minitest::Test
   include Contracts::ContractCase
 
   SEEN = Contracts::Attachments::SEEN.transform_keys(&:to_s)
-  ROWS = [{ "owner" => "Portrait", "name" => "avatar", "kind" => "one" }].freeze
+  ROWS = [{ "owner" => "Portrait", "name" => "avatar", "kind" => "one" },
+          { "owner" => "Portrait", "name" => "photos", "kind" => "many" }].freeze
   SIGNATURES = <<~RBS
     class ::ActiveStorage::Attached::One
       def attached?: () -> bool
@@ -24,6 +26,7 @@ class AttachmentsCertificateTest < Minitest::Test
     end
     class ::Portrait
       def avatar: () -> ::ActiveStorage::Attached::One
+      def photos: () -> ::ActiveStorage::Attached::Many
     end
   RBS
 
@@ -37,6 +40,9 @@ class AttachmentsCertificateTest < Minitest::Test
       "an attach after which attached? stayed false" => { seen: SEEN.merge("filled_one" => false) },
       "a written reader that still admits nil" => {
         signatures: SIGNATURES.sub("() -> ::ActiveStorage::Attached::One", "() -> ::ActiveStorage::Attached::One?")
+      },
+      "a has_many_attached reader written as One" => {
+        signatures: SIGNATURES.sub("def photos: () -> ::ActiveStorage::Attached::Many", "def photos: () -> ::ActiveStorage::Attached::One")
       },
       "attached? written as a String" => {
         signatures: SIGNATURES.sub("def attached?: () -> bool", "def attached?: () -> ::String")

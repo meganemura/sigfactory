@@ -44,7 +44,8 @@ module Contracts
     at_run_time "the attachment associations", assumed: "name_attachment and name_attachments are the associations has_one_attached and has_many_attached declare"
     observed_by "attachments_conformance", on: :archives
     assumes "no file of the application defines the reader again on a model that calls the macro",
-      "ActiveStorage::Attached::Model is included in the model's ancestors, as Active Record loads it"
+      "ActiveStorage::Attached::Model is included in the model's ancestors, as Active Record loads it",
+      "the Active Storage tables hold the columns of Active Storage's own migration, as the methods the proxies forward are read from such tables"
 
     ONE = "::ActiveStorage::Attached::One"
     MANY = "::ActiveStorage::Attached::Many"
@@ -100,19 +101,17 @@ module Contracts
         filledOne: seen.fetch("filled_one"),
         filledMany: seen.fetch("filled_many")
       ), about: "Each reader gave its proxy and was not nil, and attached? followed whether a blob was there."
+      # Each written thing gets the checker of its own shape, so the
+      # certificate reads as what it holds: attachedWritten for the two
+      # attached? methods, readerWritten for each typed reader.
       one_attached = signatures.returns("ActiveStorage::Attached::One", "attached?", kind: :instance) == "bool"
       many_attached = signatures.returns("ActiveStorage::Attached::Many", "attached?", kind: :instance) == "bool"
-      lean.decide "agrees", lean.record(
-        oneIsOne: one_attached, manyIsMany: many_attached, oneMissing: false, manyMissing: false,
-        emptyOne: false, emptyMany: false, filledOne: true, filledMany: true
-      ), about: "Each written attached? is a bool."
+      lean.decide "attachedWritten", one_attached, many_attached, about: "Each written attached? is a bool."
       report.fetch("rows").each do |row|
         type = RETURNS.fetch(row.fetch("kind"))
         written = signatures.returns("::#{row.fetch('owner')}", row.fetch("name"), kind: :instance).to_s
-        lean.decide "agrees", lean.record(
-          oneIsOne: written == type, manyIsMany: true, oneMissing: written.end_with?("?"), manyMissing: false,
-          emptyOne: false, emptyMany: false, filledOne: true, filledMany: true
-        ), about: "The written reader of #{row.fetch('owner')}##{row.fetch('name')} is #{type}."
+        lean.decide "readerWritten", written == type, written.end_with?("?"),
+          about: "The written reader of #{row.fetch('owner')}##{row.fetch('name')} is #{type}, with no nil."
       end
     end
 

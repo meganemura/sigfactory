@@ -32,11 +32,12 @@ attachment associations, and `with_attached_*` stay untyped.
 
 `Attachments.lean` says the reader of each macro is that macro's
 proxy and is never missing, and that `attached?` is presence for one
-and any for many. `certify` hands Lean what the conformance saw, and
-holds each written reader and each `attached?` to those types.
+and any for many. `certify` hands Lean what the conformance saw
+(`agrees`), each written `attached?` (`attachedWritten`), and each
+written reader (`readerWritten`).
 `attachments_certificate_test.rb` shows that Lean refuses a nil
-reader, a filled attach that stayed empty, and a written reader that
-still admits nil.
+reader, a filled attach that stayed empty, a written reader that still
+admits nil, and a reader written with the other macro's proxy.
 
 ## What it assumes
 
@@ -44,3 +45,6 @@ still admits nil.
   the macro.
 - `ActiveStorage::Attached::Model` is among the model's ancestors.
 - The generated reader keeps the proxy in `@active_storage_attached`.
+- The Active Storage tables hold the columns of Active Storage's own
+  migration. The conformance reads the methods the proxies forward from
+  such tables, so a column an app adds there is not declared.

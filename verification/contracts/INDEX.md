@@ -1295,6 +1295,7 @@ The reader has_one_attached makes is an ActiveStorage::Attached::One, the reader
 - Conformance: runs on gems installed from the locked archives
 - Takes for true: no file of the application defines the reader again on a model that calls the macro
 - Takes for true: ActiveStorage::Attached::Model is included in the model's ancestors, as Active Record loads it
+- Takes for true: the Active Storage tables hold the columns of Active Storage's own migration, as the methods the proxies forward are read from such tables
 - Lean model: [Attachments.lean](gems/activestorage/attachments/Attachments.lean)
 
 ### capybara

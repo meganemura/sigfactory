@@ -85,4 +85,26 @@ theorem a_false_attach_is_refused :
     agrees ⟨true, true, false, false, false, false, false, true⟩ = false := by
   decide
 
+/-- The checker of the written `attached?` of the two proxies: each is
+    `bool`. -/
+def attachedWritten (oneBool manyBool : Bool) : Bool :=
+  oneBool && manyBool
+
+theorem a_written_attached_that_is_not_bool_is_refused :
+    attachedWritten true false = false := by
+  decide
+
+/-- The checker of one written reader: it names its macro's proxy and
+    admits no nil. -/
+def readerWritten (namesProxy admitsNil : Bool) : Bool :=
+  namesProxy && !admitsNil
+
+theorem accepted_reader_names_its_proxy_without_nil (namesProxy admitsNil : Bool)
+    (h : readerWritten namesProxy admitsNil = true) :
+    namesProxy = true ∧ admitsNil = false := by
+  cases namesProxy <;> cases admitsNil <;> simp_all [readerWritten]
+
+theorem a_reader_that_admits_nil_is_refused : readerWritten false true = false := by
+  decide
+
 end Sigfactory.Attachments
