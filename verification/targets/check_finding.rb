@@ -24,7 +24,7 @@ module CheckFinding
     snapshot = sample.fetch("lookup")
     flags = snapshot.values_at("defined", "generated", "matched", "responds")
     raise "invalid lookup flags" unless flags.all? { _1 == true || _1 == false }
-    raise "unexpected File binding" unless snapshot.fetch("file") == true
+    raise "receiver not ready" unless snapshot.fetch(snapshot.key?("ready") ? "ready" : "file") == true
     flags.take(3) + [flags.last || snapshot.fetch("handlers") != FALLBACK.map(&:last)]
   end
 
@@ -40,8 +40,15 @@ module CheckFinding
     control = evidence.fetch("control")
     flags = lookup(observed)
     raise "lookup can resolve" if flags.any?
-    unless control.dig("lookup", "defined") == true && control.fetch("events") == [%w[c_call join]] &&
-           control.fetch("outcome") == { "returned" => File.join(prefix, "sample") }
+    if prefix.nil?
+      unless observed.dig("lookup", "ready") == true && control.dig("lookup", "ready") == true &&
+             control.dig("lookup", "defined") == true && control.fetch("intercepted") == arg
+        raise "argument control failed"
+      end
+    elsif observed.dig("lookup", "file") != true
+      raise "unexpected File binding"
+    elsif !(control.dig("lookup", "defined") == true && control.fetch("events") == [%w[c_call join]] &&
+           control.fetch("outcome") == { "returned" => File.join(prefix, "sample") })
       raise "control did not reach join"
     end
     expected = { "exception" => "NameError", "name" => arg, "receiver" => true, "line" => line }
@@ -58,8 +65,6 @@ module CheckFinding
             evaluate true #{arg.to_json} #{outer.to_json} observed = .missing #{arg.to_json} ∧
             ∀ name, evaluate true #{arg.to_json} #{outer.to_json} observed ≠ .dispatch name :=
           before_dispatch _ _ _ _ rfl rfl
-        example : evaluate true #{arg.to_json} "File.join" { observed with definedMethod := true } =
-            .dispatch "File.join" := rfl
         #print axioms missingRead
       LEAN
       runner = File.expand_path("../../bin/lean-run", __dir__)

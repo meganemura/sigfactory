@@ -104,3 +104,50 @@ aborts replay. The source digest covers the candidate file only.
 The trace, loaded code, database schema, parser and probe remain
 trusted inputs. Replay cannot establish that a different deployment
 has the same lookup behavior.
+
+## General calls
+
+Use the same isolated Rails test setup above with SIGFACTORY_SCAN=general
+instead of 1. The replay command accepts both trace formats. For static
+discovery alone, run the following from the project root after initializing
+the four target submodules.
+
+```sh
+bundle exec ruby verification/targets/finding_candidates.rb \
+  verification/targets/{campfire,codetriage,lobsters,writebook}
+bundle exec ruby verification/targets/scan_findings.rb \
+  verification/targets/codetriage docs/research/2026-12/20-general.json
+bundle exec ruby verification/targets/scan_findings.rb \
+  verification/targets/fixtures/argument verification/targets/fixtures/argument/trace.json
+```
+
+The scanner accepts an ordinary call on implicit or explicit self or a
+simple constant. It checks the first bare positional read following zero
+or more simple literals. The enclosing method still takes no parameters
+and contains one expression. Safe navigation, blocks, splats, computed
+receivers and earlier nonliteral arguments are outside this fragment.
+
+The same Lean theorem applies to any outer name given an evaluated
+receiver and prefix. Prism classification, stable ordinary constant
+resolution, lookup snapshots and observed runtime behavior are assumptions.
+The control installs a singleton reader that throws a private token.
+Catching that token demonstrates that the argument was reached. It says
+nothing about the success of later arguments or the enclosing call.
+The real probe runs application code. Use only isolated disposable apps.
+
+| Pinned app | Static sites | Evidence |
+| --- | ---: | --- |
+| CodeTriage b1041cb | 4 | Rails replay verified Repo#repo_path again. Readers exist for full_name, id and email. |
+| Lobsters 264d589 | 10 | Static review found nine matching schema columns and ShortId's klass accessor. |
+| Writebook 45422f2 | 1 | Page defines html_preview. |
+| Campfire 8a58768 | 0 | No matching syntax. |
+
+Only CodeTriage ran under Rails in this sweep. Static review cannot
+certify the other applications. No additional real finding was verified.
+
+For a positive example with a different outer call, the synthetic
+ArgumentExample model uses the CodeTriage repos table. To regenerate
+its trace, copy its model file into the disposable CodeTriage app/models
+directory, run the general probe and retain only the ArgumentExample#preview
+row under the general key. Both the later argument and render_preview
+raise if reached. This case is excluded from the application counts.

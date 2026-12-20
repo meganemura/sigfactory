@@ -1,0 +1,152 @@
+{
+  "general": [
+    {
+      "site": {
+        "key": "Repo#github_url",
+        "file": "app/models/repo.rb",
+        "digest": "693a4a351e7ccd51daf97ca45519c61f3d5b4126bb011c76c01a46e8b3c4128f",
+        "definition": 183,
+        "line": 184,
+        "outer": "File.join",
+        "index": 1,
+        "arg": "full_name"
+      },
+      "lookup": {
+        "defined": true,
+        "generated": true,
+        "matched": true,
+        "responds": true,
+        "handlers": [
+          "ActiveRecord::AttributeMethods",
+          "ActiveModel::AttributeMethods",
+          "BasicObject"
+        ],
+        "ready": true
+      }
+    },
+    {
+      "site": {
+        "key": "Repo#repo_path",
+        "file": "app/models/repo.rb",
+        "digest": "693a4a351e7ccd51daf97ca45519c61f3d5b4126bb011c76c01a46e8b3c4128f",
+        "definition": 216,
+        "line": 217,
+        "outer": "File.join",
+        "index": 1,
+        "arg": "path"
+      },
+      "evidence": {
+        "site": {
+          "key": "Repo#repo_path",
+          "file": "app/models/repo.rb",
+          "digest": "693a4a351e7ccd51daf97ca45519c61f3d5b4126bb011c76c01a46e8b3c4128f",
+          "definition": 216,
+          "line": 217,
+          "outer": "File.join",
+          "index": 1,
+          "arg": "path"
+        },
+        "ruby": "3.4.10",
+        "rails": "8.1.4.1",
+        "digest": "693a4a351e7ccd51daf97ca45519c61f3d5b4126bb011c76c01a46e8b3c4128f",
+        "observed": {
+          "lookup": {
+            "defined": false,
+            "generated": false,
+            "matched": false,
+            "responds": false,
+            "handlers": [
+              "ActiveRecord::AttributeMethods",
+              "ActiveModel::AttributeMethods",
+              "BasicObject"
+            ],
+            "ready": true
+          },
+          "events": [
+            [
+              "call",
+              "ActiveRecord::AttributeMethods"
+            ],
+            [
+              "call",
+              "ActiveModel::AttributeMethods"
+            ],
+            [
+              "c_call",
+              "BasicObject"
+            ]
+          ],
+          "outcome": {
+            "exception": "NameError",
+            "name": "path",
+            "receiver": true,
+            "line": 217
+          }
+        },
+        "control": {
+          "lookup": {
+            "defined": true,
+            "generated": false,
+            "matched": false,
+            "responds": true,
+            "handlers": [
+              "ActiveRecord::AttributeMethods",
+              "ActiveModel::AttributeMethods",
+              "BasicObject"
+            ],
+            "ready": true
+          },
+          "intercepted": "path"
+        }
+      }
+    },
+    {
+      "site": {
+        "key": "User#enqueue_inactive_email",
+        "file": "app/models/user.rb",
+        "digest": "cfebb9977bc9ad3cffddba21ec9c322f504e635771612808eb452c5f80c4cd00",
+        "definition": 127,
+        "line": 128,
+        "outer": "self.background_inactive_email",
+        "index": 0,
+        "arg": "id"
+      },
+      "lookup": {
+        "defined": true,
+        "generated": true,
+        "matched": true,
+        "responds": true,
+        "handlers": [
+          "ActiveRecord::AttributeMethods",
+          "ActiveModel::AttributeMethods",
+          "BasicObject"
+        ],
+        "ready": true
+      }
+    },
+    {
+      "site": {
+        "key": "User#valid_email?",
+        "file": "app/models/user.rb",
+        "digest": "cfebb9977bc9ad3cffddba21ec9c322f504e635771612808eb452c5f80c4cd00",
+        "definition": 168,
+        "line": 169,
+        "outer": "ValidateEmail.valid?",
+        "index": 0,
+        "arg": "email"
+      },
+      "lookup": {
+        "defined": true,
+        "generated": true,
+        "matched": true,
+        "responds": true,
+        "handlers": [
+          "ActiveRecord::AttributeMethods",
+          "ActiveModel::AttributeMethods",
+          "BasicObject"
+        ],
+        "ready": true
+      }
+    }
+  ]
+}
