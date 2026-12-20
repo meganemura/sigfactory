@@ -120,6 +120,13 @@ module Sigfactory
     # the values (Reflect::EXPANSIONS).
     UNFILLED: Hash[String, String]
 
+    # The values of the controller renders expansion where
+    # SIGFACTORY_CONTROLLER_RENDERS=1, none otherwise: a research switch,
+    # off by default.
+    # @rbs expansions: Hash[String, Array[Hash[String, String]]]?
+    # : (Hash[String, Array[Hash[String, String]]]?) -> Array[Hash[String, String]]
+    def self.controller_renders: (Hash[String, Array[Hash[String, String]]]?) -> Array[Hash[String, String]]
+
     # How a contract names the object of a module or class, whose methods
     # the skeleton writes with `self.`: the reviewed list keys a def of
     # `class << self` the same way.
@@ -895,6 +902,14 @@ module Sigfactory
       # @rbs owner: String
       # : (String) -> bool
       def route_parameters?: (String) -> bool
+
+      # Whether the booted app lists the controller as one whose renders
+      # reach only templates that end with their buffer
+      # (Reflect::PlainTemplates.controllers), so the controller renders
+      # contract gives the controller a render of its own.
+      # @rbs owner: String
+      # : (String) -> bool
+      def controller_renders?: (String) -> bool
 
       # The values of the route parameters expansion.
       # : () -> Array[Hash[String, String]]

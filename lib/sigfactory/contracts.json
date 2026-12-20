@@ -666,6 +666,251 @@
       "routed_tests": []
     },
     {
+      "name": "actionpack/controller_renders: %{controller}#render",
+      "premises": [
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/instrumentation.rb",
+          "key": "ActionController::Instrumentation#render@0",
+          "bodies": [
+            "00fe0e52530b0a02e57d09e93f226aaea830deddf17e86e4bdd510a0d7611604"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/rendering.rb",
+          "key": "ActionController::Rendering#render@0",
+          "bodies": [
+            "667e2ed945e34a9fd46afc528cdc01ee443cb57d67141a921dec52e17e00d1ad"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/abstract_controller/rendering.rb",
+          "key": "AbstractController::Rendering#render@0",
+          "bodies": [
+            "0786584f146cc20a0c953e32cc733d0cff39d3c64e41d27c547e66d615c3e3b3",
+            "a08c2dc5480f8d69c785eab3f21777edf1dadedb23117d909c1a74977c90cb2c"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/rendering.rb",
+          "key": "ActionController::Rendering#render_to_body@0",
+          "bodies": [
+            "bb7d72d4a088c86dd0914f1f0c64c77c84b7b26f59cccd5a25072e7941ac9699"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/renderers.rb",
+          "key": "ActionController::Renderers#render_to_body@0",
+          "bodies": [
+            "57afd7d35985ddd334d98361f3464ca94ab33a460785eab459b55a0480f62826"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/rendering.rb",
+          "key": "ActionView::Rendering#render_to_body@0",
+          "bodies": [
+            "1ef18d9be75f7bea4470f48cdf58ad7db50ada268e74e80c8d6efcc3159763de",
+            "9b4f23af6d19fa1399faa86a79556cd34fd44aa5f96e41195c56024342dc30e2"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/rendering.rb",
+          "key": "ActionView::Rendering#_render_template@0",
+          "bodies": [
+            "55afda497afba5a97c41bdc53c61b3c9cf6d46273db1027d2e5312ded52c2971",
+            "6ece129c60122b686fe7431db76355c074d1e8fe3d4a4dd4bf8ca7bc64242d1e"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/streaming.rb",
+          "key": "ActionController::Streaming#_render_template@0",
+          "bodies": [
+            "2fb2a88c86ff47b1b13277335679c57eaf2da048558a9f0f6019bd8eb0a30993"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/template.rb",
+          "key": "ActionView::Template#render@0",
+          "bodies": [
+            "08ee175c26a88c541e6981c9d29638bbd9bb88d4642a52841b256e1b16a67aa1",
+            "1ed9efa2052b0682e0c3d87006f71e920b3938de9bb3945853fe1ab048dd5edb"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/rendering.rb",
+          "key": "ActionView::Rendering#_normalize_args@0",
+          "bodies": [
+            "16692ee879c658eb29abd857cd4ba04635dd4636670bd41e315e08abbc5ddd89",
+            "908a7f992bcbc4abb0e3b974b44b998125e9a2855ff78115a497a3c3d03bebe2"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/rendering.rb",
+          "key": "ActionView::Rendering#_process_render_template_options@0",
+          "bodies": [
+            "26dd9d1c7bb087d34fe98918e56e28841f0ed4e5bc2ef369ef69ea7aff5764e4",
+            "2bf4d7a75bda384171a0013b54c8d134a7d6e7c2f757eb01cfdede175fb5d278"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/view_paths.rb",
+          "key": "ActionView::ViewPaths#_prefixes@0",
+          "bodies": [
+            "20bf778c97c9a5af5f39283270ad946188df9535b2f416912028b8463d9637cb"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/view_paths.rb",
+          "key": "ActionView::ViewPaths#lookup_context@0",
+          "bodies": [
+            "8e43a2f86e21707569b69e6fbbc1241a49c239665c4790f35e23b66b183999ee"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/renderer/partial_renderer.rb",
+          "key": "ActionView::PartialRenderer#find_template@0",
+          "bodies": [
+            "0458080932323b1e2d616b6f622032d232edb995ae6db9fcc7a88e1df65cdb74",
+            "0e569be0593499d3881ecb474f95f4b787f327a6212d6333fbe1515f558d19e1"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/layouts.rb",
+          "key": "ActionView::Layouts#_layout_for_option@0",
+          "bodies": [
+            "9e8e0a7ffdff31b115037c83dea3f49433b13c16d8766d87b67b4614c64e486b"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/layouts.rb",
+          "key": "ActionView::Layouts#_normalize_layout@0",
+          "bodies": [
+            "1691921b0cd3ab9a03be31348c4d584685c737fa84ab9321976d9a1a98002ac8"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/layouts.rb",
+          "key": "ActionView::Layouts#_default_layout@0",
+          "bodies": [
+            "824c39b1bec32c8d6e758adc5d040f96a3c313d5a464aa3258249a0ce72eb37d"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "%{controller}",
+          "name": "render",
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/instrumentation.rb",
+          "shape": "(*untyped)",
+          "type": "(?(%{templates}) template, ?action: (%{templates}), ?partial: (%{partials}), ?plain: ::String, ?html: ::String, ?body: ::String?, ?status: untyped, ?layout: (::String | bool | :default | nil), ?formats: untyped, ?content_type: untyped, ?locals: untyped, ?location: untyped) -> ::String | (*untyped, **untyped) -> untyped",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": "controller_renders",
+          "answered_by": "ActionController::Instrumentation",
+          "by": [
+            "ActionController::Instrumentation#render",
+            "ActionController::Rendering#render",
+            "AbstractController::Rendering#render",
+            "ActionController::Rendering#render_to_body",
+            "ActionController::Renderers#render_to_body",
+            "ActionView::Rendering#render_to_body",
+            "ActionView::Rendering#_render_template",
+            "ActionController::Streaming#_render_template",
+            "ActionView::Template#render",
+            "ActionView::Rendering#_normalize_args",
+            "ActionView::Rendering#_process_render_template_options",
+            "ActionView::ViewPaths#_prefixes",
+            "ActionView::ViewPaths#lookup_context",
+            "ActionView::PartialRenderer#find_template",
+            "ActionView::Layouts#_layout_for_option",
+            "ActionView::Layouts#_normalize_layout",
+            "ActionView::Layouts#_default_layout"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [
+            "ActionView::ViewPaths#_prefixes",
+            "ActionView::ViewPaths#lookup_context",
+            "ActionView::Layouts#_layout_for_option",
+            "ActionView::Layouts#_normalize_layout",
+            "ActionView::Layouts#_default_layout"
+          ],
+          "closed": true
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "no gem mixes a module into a controller after the app booted that defines render; what the app's own code may mix in or define later, the gem asks the checked code on each run (closed: true)",
+        "no helper a template calls replaces the view's buffer without putting it back, and no controller adds a view path after the app booted",
+        "no layout method or Proc of a controller gives a template object of its own in place of a name"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
       "name": "actionpack/controller_renders: ActionController::Instrumentation#render",
       "premises": [
         {
@@ -800,7 +1045,8 @@
       "answered": [],
       "assumed": [
         "no gem mixes a module into a controller after the app booted that defines render; what the app's own code may mix in or define later, the gem asks the checked code on each run (closed: true)",
-        "no helper a template calls replaces the view's buffer without putting it back, and no controller adds a view path after the app booted"
+        "no helper a template calls replaces the view's buffer without putting it back, and no controller adds a view path after the app booted",
+        "no layout method or Proc of a controller gives a template object of its own in place of a name"
       ],
       "string_ids": false,
       "forwards": [],

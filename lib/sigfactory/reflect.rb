@@ -853,6 +853,8 @@ def self.spec_constants = @spec_constants
       "listed" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "singular" => /\A[a-z_]\w*\z/,
       "application" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "accessor" => /\A[a-z_]\w*\z/,
       "names" => /\A(?::[a-z_]\w*|"[a-z_]\w*")(?: \| (?::[a-z_]\w*|"[a-z_]\w*"))*\z/,
+      "templates" => /\A(?:bot|(?::[a-z_]\w*|"[a-z_]\w*")(?: \| (?::[a-z_]\w*|"[a-z_]\w*"))*)\z/,
+      "partials" => /\A(?:bot|(?::[a-z_]\w*|"[a-z_]\w*")(?: \| (?::[a-z_]\w*|"[a-z_]\w*"))*)\z/,
       "statement" => /\A[a-z_]\w*[?!]?\z/, "controller" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "parameters" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "strategy" => /\A[a-z_]\w*\z/, "definition" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "table" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/
     }.freeze #: Hash[String, Regexp]
 
@@ -878,7 +880,8 @@ def self.spec_constants = @spec_constants
       "migration_statements" => %w[statement],
       "migration_tables" => %w[definition table],
       "route_parameters" => %w[controller names parameters],
-      "plain_renders" => [] #: Array[String]
+      "plain_renders" => [], #: Array[String]
+      "controller_renders" => %w[controller partials templates]
     }.freeze #: Hash[String, Array[String]]
 
     # The keys the first overload of a controller's render takes, as the
@@ -1027,6 +1030,22 @@ def self.spec_constants = @spec_constants
         (added & RENDER_KEYS).empty? && PlainTemplates.hold? ? [{}] : [] #: Array[Hash[String, String]]
       rescue NameError
         [] #: Array[Hash[String, String]]
+      end,
+      # Where some template does not end with the buffer, a render still
+      # gives the String body in each controller whose renders reach none
+      # of them, with a template named by a literal that holds no `/`
+      # (PlainTemplates.controllers).
+      "controller_renders" => lambda do
+        next [] unless Object.const_defined?(:ActionController)
+
+        controller = Object.const_get(:ActionController) #: untyped
+        next [] unless controller.const_defined?(:Renderers)
+
+        %i[Base API].each { controller.const_get(_1) if controller.const_defined?(_1) }
+        added = controller.const_get(:Renderers).const_get(:RENDERERS).map(&:to_s) #: Array[String]
+        (added & RENDER_KEYS).empty? ? PlainTemplates.controllers : [] #: Array[Hash[String, String]]
+      rescue NameError
+        [] #: Array[Hash[String, String]]
       end
     }.freeze #: Hash[String, ^() -> Array[Hash[String, String]]]
 
@@ -1057,30 +1076,133 @@ def self.spec_constants = @spec_constants
       # spell, so a template that names one is not read as ending with it.
       UNSPELLED = %w[output_buffer= instance_variable_set eval instance_eval instance_exec class_eval module_eval binding send public_send __send__ define_method].freeze #: Array[String]
 
+      # A literal that names a template or a partial in a render, as the
+      # literal types of RBS write it: a name of word characters only.
+      NAME = /\A[a-z_]\w*\z/ #: Regexp
+      # The templates a layout can be: Action View looks a layout up under
+      # `layouts/` unless its name matches this, and then by that name
+      # alone (Layouts#_normalize_layout, Layouts#_write_layout_method).
+      LAYOUTS = /\blayouts/ #: Regexp
+
       #: () -> bool
       def self.hold?
-        return false unless defined?(ActionView::Template) && defined?(ActionView::Resolver::PathParser) && defined?(ActionView::FileSystemResolver)
+        return false unless ready?
+
+        base = Object.const_get(:ActionController).const_get(:Base) #: untyped
+        files([base, *base.descendants]).values.all? { _1&.values&.all? }
+      rescue StandardError, ScriptError
+        false
+      end
+
+      # Each named controller class whose renders reach only templates
+      # that end with the buffer, where some template under the view
+      # paths does not (where every one does, the gate of hold? types
+      # every render): with the names a render may give a template or a
+      # partial by, as unions of literal types, or `bot` for none.
+      # A render on an object of the class runs on an object of the class
+      # or of a subclass, and looks a template it names without a `/` up
+      # under that class's prefixes (Rendering#_normalize_args,
+      # Rendering#_process_render_template_options,
+      # PartialRenderer#find_template), and its layout under a name that
+      # LAYOUTS matches, so the class is listed where every file under
+      # the prefixes of it and of each subclass, and every file whose path
+      # LAYOUTS matches, ends with the buffer. A name with a `/` looks a
+      # template up anywhere, so the names are literals without one, of
+      # the files under those prefixes.
+      #: () -> Array[Hash[String, String]]
+      def self.controllers
+        return [] unless ready?
+
+        base = Object.const_get(:ActionController).const_get(:Base) #: untyped
+        classes = base.descendants #: Array[untyped]
+        table = files([base, *classes])
+        return [] if table.values.all? { _1&.values&.all? }
 
         parser = ActionView::Resolver::PathParser.new
-        base = Object.const_get(:ActionController).const_get(:Base) #: untyped
+        local = classes.to_h { [_1, local_hold?(_1, table)] }
+        classes.filter_map do |klass|
+          name = klass.name
+          next unless name.is_a?(String) && name.match?(/\A[A-Z]\w*(?:::[A-Z]\w*)*\z/)
+
+          family = [klass, *klass.descendants] #: Array[untyped]
+          next unless family.all? { local.fetch(_1, false) }
+
+          found = family.flat_map { named(_1, table, parser) }.uniq
+          templates = found.flat_map { |file, partial| partial ? ["_#{file}"] : [file] }.uniq.grep(NAME).sort
+          partials = found.filter_map { |file, partial| file if partial }.uniq.grep(NAME).sort
+          { "controller" => name, "templates" => union(templates), "partials" => union(partials) }
+        end.sort_by { _1.fetch("controller") }
+      rescue StandardError, ScriptError
+        [] #: Array[Hash[String, String]]
+      end
+
+      #: () -> bool
+      def self.ready?
+        !!(defined?(ActionView::Template) && defined?(ActionView::Resolver::PathParser) && defined?(ActionView::FileSystemResolver))
+      end
+
+      # Each file under each view path of the controllers, by its path
+      # inside the view path, with whether it ends with the buffer (a file
+      # with no handler is no template); nil for a view path that is no
+      # folder of files, which holds templates nobody can list.
+      # @rbs controllers: Array[untyped]
+      #: (Array[untyped]) -> Hash[untyped, Hash[String, bool]?]
+      def self.files(controllers)
+        parser = ActionView::Resolver::PathParser.new
         resolver_class = Object.const_get(:ActionView).const_get(:FileSystemResolver) #: untyped
-        controllers = [base, *base.descendants] #: Array[untyped]
-        resolvers = controllers.flat_map { _1.view_paths.to_a }.uniq
-        resolvers.all? do |resolver|
-          next false unless resolver.is_a?(resolver_class)
+        controllers.flat_map { _1.view_paths.to_a }.uniq.to_h do |resolver|
+          next [resolver, nil] unless resolver.is_a?(resolver_class)
 
           root = resolver.path.to_s
-          Dir.glob("**/*", base: root).all? do |inside|
+          read = Dir.glob("**/*", base: root).filter_map do |inside|
             file = File.join(root, inside)
-            next true unless File.file?(file)
+            next unless File.file?(file)
 
             parsed = parser.parse(inside)
             handler_name = parsed.details.handler
-            handler_name.nil? || plain?(file, parsed, handler_name)
+            [inside, handler_name.nil? || plain?(file, parsed, handler_name)]
+          end
+          [resolver, read.to_h]
+        end
+      end
+
+      # Whether every file a render on an object of the class itself can
+      # reach ends with the buffer: under its prefixes, or a layout.
+      # @rbs klass: untyped
+      # @rbs table: Hash[untyped, Hash[String, bool]?]
+      #: (untyped, Hash[untyped, Hash[String, bool]?]) -> bool
+      def self.local_hold?(klass, table)
+        prefixes = klass._prefixes.map { "#{_1}/" } #: Array[String]
+        klass.view_paths.to_a.all? do |resolver|
+          read = table[resolver] or next false
+          read.all? { |inside, plain| plain || !(inside.match?(LAYOUTS) || prefixes.any? { inside.start_with?(_1) }) }
+        end
+      end
+
+      # The name of each file right under one of the class's prefixes,
+      # with whether it is a partial.
+      # @rbs klass: untyped
+      # @rbs table: Hash[untyped, Hash[String, bool]?]
+      # @rbs parser: untyped
+      #: (untyped, Hash[untyped, Hash[String, bool]?], untyped) -> Array[[String, bool]]
+      def self.named(klass, table, parser)
+        prefixes = klass._prefixes #: Array[String]
+        klass.view_paths.to_a.flat_map do |resolver|
+          (table[resolver] || {}).keys.filter_map do |inside|
+            folder, _, rest = inside.rpartition("/")
+            next unless prefixes.include?(folder) && !rest.empty?
+
+            path = parser.parse(inside).path
+            [path.name.to_s, path.partial? ? true : false]
           end
         end
-      rescue StandardError, ScriptError
-        false
+      end
+
+      # The literal types of the names, as a union, or `bot` for none.
+      # @rbs names: Array[String]
+      #: (Array[String]) -> String
+      def self.union(names)
+        names.empty? ? "bot" : names.flat_map { [":#{_1}", "\"#{_1}\""] }.join(" | ")
       end
 
       # @rbs file: String
@@ -1108,15 +1230,17 @@ def self.spec_constants = @spec_constants
 
       # Whether a Ripper tree holds none of what may end the method with
       # another value. A def and a lambda are methods and blocks of their
-      # own, where a `return` ends only them.
+      # own, where a `return` ends only them (inner); a write of the
+      # buffer in one still writes the template's buffer when it runs.
       # @rbs node: untyped
-      #: (untyped) -> bool
-      def self.ends_with_buffer?(node)
+      # @rbs inner: bool
+      #: (untyped, ?bool) -> bool
+      def self.ends_with_buffer?(node, inner = false)
         return true unless node.is_a?(Array)
 
         case node.first
-        when :def, :defs, :lambda then return true
-        when :return, :return0 then return false
+        when :def, :defs, :lambda then return node.all? { ends_with_buffer?(_1, true) }
+        when :return, :return0 then return inner
         when :var_field
           target = node[1]
           return false if target.is_a?(Array) && ((target.first == :@ivar && target[1] == "@output_buffer") || (target.first == :@ident && target[1] == "output_buffer"))
@@ -1126,7 +1250,7 @@ def self.spec_constants = @spec_constants
         when :@ident
           return false if UNSPELLED.include?(node[1])
         end
-        node.all? { ends_with_buffer?(_1) }
+        node.all? { ends_with_buffer?(_1, inner) }
       end
     end
 
