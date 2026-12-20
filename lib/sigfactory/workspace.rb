@@ -1630,6 +1630,10 @@ module Sigfactory
       sets = Workspace.variable_sets(texts, responders: responders(texts, facts))
       mixins = texts.sort.flat_map { |path, text| Outline.dynamic_mixins(text).map { |name, line| [name, "#{path}:#{line}"] } } #: Array[[String?, String]]
       code = Assigned::Code.new(texts)
+      strict_construction = ENV["SIGFACTORY_INITIALIZE_ARGUMENTS"] == "1"
+      if strict_construction
+        takers = Parameters.initializers(takers, code, facts.models.to_set { _1.name.delete_prefix("::") }, texts)
+      end
       # A variable an attribute reader hands out, or one the texts read by
       # reflection, may hold a collection that code outside changes.
       exposed = { CollectionFlow::ANY_OWNER => CollectionFlow.reflected(texts.values) } #: Hash[String, Set[String]]
@@ -1736,7 +1740,7 @@ module Sigfactory
                    CurrentAttributes.decide(current, reached, names, unchecked, read_only: hash_reads),
           variables: variables,
           parameters: Parameters.decide(takers, reached, names, unchecked: unchecked, arity: ENV["SIGFACTORY_SEND_ARITY"] == "1",
-                                                                     new_shape: ENV["SIGFACTORY_NEW_SHAPE"] == "1") +
+                                                                     new_shape: strict_construction || ENV["SIGFACTORY_NEW_SHAPE"] == "1") +
                       (@closed_world ? Parameters.decide_public(writer.own_publics, reached, names, closed_world_unread(checked).merge(unchecked)) : [])
         )
         unless reasons.empty?
@@ -1977,7 +1981,7 @@ module Sigfactory
     
     KEYED_SWITCHES = %w[
       SIGFACTORY_ATTRIBUTE_WRITER SIGFACTORY_BARE_ENDS SIGFACTORY_BRANCH_ENDS SIGFACTORY_CALL_SHAPES SIGFACTORY_CLASS_METHODS SIGFACTORY_CLOSED_WORLD SIGFACTORY_CORE_CHECKER SIGFACTORY_CORE_HYPOTHESES SIGFACTORY_CORE_ITERATOR_BLOCKS SIGFACTORY_CORE_IVAR SIGFACTORY_CORE_RESULTS SIGFACTORY_CURRENT_ATTRIBUTES SIGFACTORY_EARLY_EXIT_RENDERS SIGFACTORY_FOREIGN_IVARS SIGFACTORY_GENERIC_TAIL
-      SIGFACTORY_CLEAR_EXITS SIGFACTORY_HELPER_RENDERS SIGFACTORY_INDEX_WRITE_VALUE SIGFACTORY_INTERPOLATED_EVAL SIGFACTORY_IVAR_MEMO SIGFACTORY_LAST_STATEMENT SIGFACTORY_LEDGER SIGFACTORY_LITERAL_EXIT SIGFACTORY_MACRO_SENDS SIGFACTORY_MATTR_WRITER SIGFACTORY_MODULE_VARIABLES SIGFACTORY_NEW_SHAPE SIGFACTORY_OVERRIDES_ALIASES
+      SIGFACTORY_CLEAR_EXITS SIGFACTORY_HELPER_RENDERS SIGFACTORY_INDEX_WRITE_VALUE SIGFACTORY_INITIALIZE_ARGUMENTS SIGFACTORY_INTERPOLATED_EVAL SIGFACTORY_IVAR_MEMO SIGFACTORY_LAST_STATEMENT SIGFACTORY_LEDGER SIGFACTORY_LITERAL_EXIT SIGFACTORY_MACRO_SENDS SIGFACTORY_MATTR_WRITER SIGFACTORY_MODULE_VARIABLES SIGFACTORY_NEW_SHAPE SIGFACTORY_OVERRIDES_ALIASES
       SIGFACTORY_PERMITTED_PARAMS SIGFACTORY_RELATION_READS SIGFACTORY_RENDER_CALLERS SIGFACTORY_RESPOND_TO SIGFACTORY_RESPONSE_BLOCKS SIGFACTORY_RESULT_FLOW SIGFACTORY_SEND_ARITY SIGFACTORY_STATIC_HYPOTHESIS SIGFACTORY_STRING_MACROS SIGFACTORY_SUPER_RESULT SIGFACTORY_TEST_SELF SIGFACTORY_WRITER_CALLS
       SIGFACTORY_UNSAVED_BODIES SIGFACTORY_UNSAVED_TO_PARAM SIGFACTORY_WRITER_READS
     ].freeze #: Array[String]
