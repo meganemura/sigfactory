@@ -519,6 +519,18 @@ jobs:
 
           if-no-files-found: warn
           retention-days: 7
+      # The per-method report of Verified RBS Generation beside each
+      # coverage count (coverage.sh). It names methods, so it stays in the
+      # artifact and never reaches the targets branch.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && matrix.mode == 'shipped-off' && inputs.results == 'kept'
+        with:
+          name: verified-methods-${{ inputs.target }}-${{ matrix.part }}
+          path: |
+            ${{ runner.temp }}/verified_rbs-methods.json
+            ${{ runner.temp }}/shop_rbs-methods.json
+          if-no-files-found: ignore
+          retention-days: 7
       # The gem's signatures of the target and its untyped reasons, with
       # the target's switches and with both switches on (keep_signatures).
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
