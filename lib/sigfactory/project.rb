@@ -2859,9 +2859,30 @@ module Sigfactory
     #: (untyped, untyped) -> bool
     def untyped_argument?(node, typing)
       return false unless node.is_a?(::Parser::AST::Node)
-      return node.children.any? { _1.is_a?(::Parser::AST::Node) && _1.type == :pair && untyped_value?(_1.children[1], typing) } if %i[hash kwargs].include?(node.type)
+      if %i[hash kwargs].include?(node.type)
+        return node.children.any? do |child|
+          next false unless child.is_a?(::Parser::AST::Node)
 
-      untyped_value?(%i[splat block_pass kwsplat].include?(node.type) ? node.children[0] : node, typing)
+          child.type == :pair ? untyped_value?(child.children[1], typing) : untyped_argument?(child, typing)
+        end
+      end
+      return untyped_value?(node.children[0], typing) || untyped_members?(node.children[0], typing) if %i[splat kwsplat].include?(node.type)
+
+      untyped_value?(node.type == :block_pass ? node.children[0] : node, typing)
+    end
+
+    # Whether a splatted Array or Hash holds untyped values: the checker
+    # matches each value against the parameter it may fill, and an untyped
+    # one fits any overload, as `**options` of a `Hash[Symbol, untyped]`
+    # fits a `status: ::Integer` keyword whatever the hash holds.
+    # @rbs node: untyped
+    # @rbs typing: untyped
+    #: (untyped, untyped) -> bool
+    def untyped_members?(node, typing)
+      type = typing.type_of(node: node)
+      %w[::Array ::Hash].include?(type.respond_to?(:name) ? type.name.to_s : nil) && type.args.last.to_s == "untyped"
+    rescue Steep::Typing::UnknownNodeError
+      false
     end
 
     # Whether Steep gave the value untyped. A node Steep kept no type for,

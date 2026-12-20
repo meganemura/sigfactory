@@ -153,6 +153,56 @@ theorem a_to_i_of_its_own_breaks_it :
       (redirectTo false (extractStatus (rackStatusCode id [] [] (fun _ => .returns (.other 1))) (.inOptions (.other 0))))
       = false := by decide
 
+/-- The statuses the shipped type's first overload lets through: its
+    location is a String, a Proc, or an Array, never a Hash, so no status
+    sits among the options, and the status keyword is an Integer, a
+    Symbol, or not given. Every other call reaches the second overload,
+    which gives untyped. -/
+def firstOverload : StatusOption → Bool
+  | .inOptions _ => false
+  | .inResponseOptions (.integer _) => true
+  | .inResponseOptions (.symbol _) => true
+  | .inResponseOptions _ => false
+  | .absent => true
+
+/-- Through the first overload a returning redirect gives an Integer,
+    with no hypothesis on the to_i of the app's objects: only an
+    Integer's own to_i is called, and core Ruby's gives the Integer
+    back (`integer_to_i`, an axiom of the core layer). -/
+theorem first_overload_gives_an_integer (chain : List Bool) (stops : Bool) (rename : Nat → Nat)
+    (table obsolete : List (Nat × Int)) (toI : Value → Outcome)
+    (integer_to_i : ∀ code, toI (.integer code) = .returns (.integer code))
+    (option : StatusOption) (shown : firstOverload option = true) :
+    integerWhenReturns
+      (forwards chain (redirectTo stops (extractStatus (rackStatusCode rename table obsolete toI) option))) = true := by
+  cases h : forwards chain (redirectTo stops (extractStatus (rackStatusCode rename table obsolete toI) option)) with
+  | raises => rfl
+  | returns value =>
+    have inner := forwards_give_the_inner_result chain _ value h
+    have proposed : extractStatus (rackStatusCode rename table obsolete toI) option = .returns value := by
+      cases stops <;> simp [redirectTo] at inner
+      exact inner
+    rw [← proposed]
+    cases option with
+    | absent => rfl
+    | inOptions v => simp [firstOverload] at shown
+    | inResponseOptions v =>
+      cases v with
+      | integer code => simp only [extractStatus, rackStatusCode, statusCode, integer_to_i]; rfl
+      | symbol name =>
+        simp only [extractStatus, rackStatusCode, statusCode]
+        cases table.lookup (rename name) with
+        | some code => rfl
+        | none => cases obsolete.lookup (rename name) <;> rfl
+      | true_ => simp [firstOverload] at shown
+      | other id => simp [firstOverload] at shown
+
+/-- The counterexample of `a_to_i_of_its_own_breaks_it` is outside the
+    first overload, so the shipped type does not claim it. -/
+theorem the_counterexample_is_outside_the_first_overload :
+    firstOverload (.inOptions (.other 0)) = false ∧ firstOverload (.inResponseOptions (.other 0)) = false := by
+  decide
+
 /-- What the conformance saw on one run: each redirect gave the status
     it set, an Integer; each head gave true; and a redirect with no
     status gave the default the model gives. -/

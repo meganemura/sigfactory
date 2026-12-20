@@ -698,7 +698,7 @@ A before action runs on the controller. A page cache wrapper can pass its own co
 
 ### controller_results
 
-A controller's redirect_to and redirect_back_or_to give the Integer status they set, and head gives true.
+A controller's redirect_to and redirect_back_or_to give the Integer status they set when the location is a String, a Proc, or an Array and the status an Integer, a Symbol, or none; any other call is untyped. head gives true.
 
 - Folder: [gems/actionpack/controller_results](gems/actionpack/controller_results/)
 - Reads the signatures after: `controller_responses`

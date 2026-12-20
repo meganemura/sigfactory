@@ -1222,6 +1222,15 @@ module Sigfactory
     # : (untyped, untyped) -> bool
     def untyped_argument?: (untyped, untyped) -> bool
 
+    # Whether a splatted Array or Hash holds untyped values: the checker
+    # matches each value against the parameter it may fill, and an untyped
+    # one fits any overload, as `**options` of a `Hash[Symbol, untyped]`
+    # fits a `status: ::Integer` keyword whatever the hash holds.
+    # @rbs node: untyped
+    # @rbs typing: untyped
+    # : (untyped, untyped) -> bool
+    def untyped_members?: (untyped, untyped) -> bool
+
     # Whether Steep gave the value untyped. A node Steep kept no type for,
     # such as a literal in the keywords of a call, is not one.
     # @rbs node: untyped
