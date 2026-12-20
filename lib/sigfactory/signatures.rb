@@ -341,6 +341,11 @@ module Sigfactory
                       "mounted" => [ROUTE_MOUNTED] }.freeze #: Hash[String, Array[String]]
     ROUTE_HELPERS_PATH = "_route_helpers.rbs" #: String
 
+    # The module, declared in RBS alone and with no methods, that the
+    # relations of a model nothing extends include, so a merge can take
+    # them by name without one file listing every model.
+    UNEXTENDED = "::Sigfactory::Unextended" #: String
+
     # The view classes the checker reads the app's templates in.
     VIEWS_PATH = "_views.rbs" #: String
 
@@ -986,7 +991,7 @@ module Sigfactory
     # the two never disagree.
     class Writer
       # @rbs @relation_names: Array[String]?
-      # @rbs @unextended_relations: Array[String]?
+      # @rbs @unextended: bool?
       # @rbs @standard: Array[Facts::Outside]
       # @rbs @outside: Set[String]
       # @rbs @library: Hash[String, Facts::Outside]
@@ -2019,15 +2024,13 @@ module Sigfactory
         end
       end
 
-      # The relation classes, of every model no extension reaches
-      # (Model#unextended?), that a merge takes and gives the receiver's
-      # relation back for.
-      #: () -> Array[String]
-      def unextended_relations
-        @unextended_relations ||= @facts.models.map(&:name).sort.flat_map do |name|
-          model = model_of(name)
-          model.unextended? ? model.merged_relations : []
-        end
+      # Whether the relations of some model carry no extension into a merge
+      # (Model#unextended?), so that the marker module they include is
+      # declared and a merge can name it.
+      #: () -> bool
+      def unextended?
+        @unextended = @facts.models.any? { model_of(_1.name).unextended? } if @unextended.nil?
+        !!@unextended
       end
 
       # The classes and modules named and every one Ruby looks in after
@@ -3601,10 +3604,10 @@ module Sigfactory
       #: () -> Array[String]
       def relation_names = @writer.relation_names
 
-      # The relation classes a merge takes without an extension coming in
-      # with them (Writer#unextended_relations).
-      #: () -> Array[String]
-      def unextended_relations = @writer.unextended_relations
+      # Whether some model's relations can carry no extension into a merge
+      # (Writer#unextended?).
+      #: () -> bool
+      def unextended? = @writer.unextended?
 
       # Whether the signatures the app reads know the class or module.
       # @rbs name: String
@@ -4609,7 +4612,8 @@ module Sigfactory
       #: () -> Array[String]
       def relation_mixins
         methods = @skeleton.rails?(RELATION_METHODS) ? ["include ::#{RELATION_METHODS}[#{@name}, #{@key_reads}]"] : [] #: Array[String]
-        ["include ::Enumerable[#{@name}]", *methods]
+        # A relation of a model nothing extends is one a merge takes (Model#unextended?).
+        ["include ::Enumerable[#{@name}]", *methods, *(unextended? ? ["include #{UNEXTENDED}"] : [])]
       end
 
       # The class the model's declaration stands on. The facts name the
@@ -4665,7 +4669,7 @@ module Sigfactory
           #{indent(unsaved)}
           end
 
-          class #{@relation} < ::#{RELATION}
+          #{"module ::Sigfactory\nend\n\nmodule #{UNEXTENDED}\nend\n\n" if unextended?}class #{@relation} < ::#{RELATION}
           #{indent(relation_mixins)}
 
           #{indent(query(:relation).compact)}
@@ -4706,10 +4710,6 @@ module Sigfactory
           end
         end
       end
-
-      # The relation classes of the model that a merge may take.
-      #: () -> Array[String]
-      def merged_relations = [@relation, @associated, @proxy]
 
       private
 
@@ -5616,8 +5616,7 @@ module Sigfactory
         # argument stays untyped: a Hash or a Proc may change anything, and
         # an Array gives the records both hold.
         when :merged
-          merged = @skeleton.unextended_relations
-            merged.empty? ? ["(untyped other) -> untyped"] : ["(#{merged.join(" | ")} other) -> #{returns}", "(untyped other) -> untyped"]
+          @skeleton.unextended? ? ["(#{UNEXTENDED} other) -> #{returns}", "(untyped other) -> untyped"] : ["(untyped other) -> untyped"]
         when :key
           key = Signatures.group(@key_writes)
           single = string_id ? "(::Integer | ::String)" : key

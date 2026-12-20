@@ -260,6 +260,11 @@ module Sigfactory
 
     ROUTE_HELPERS_PATH: String
 
+    # The module, declared in RBS alone and with no methods, that the
+    # relations of a model nothing extends include, so a merge can take
+    # them by name without one file listing every model.
+    UNEXTENDED: String
+
     # The view classes the checker reads the app's templates in.
     VIEWS_PATH: String
 
@@ -628,7 +633,7 @@ module Sigfactory
 
       @standard: Array[Facts::Outside]
 
-      @unextended_relations: Array[String]?
+      @unextended: bool?
 
       @relation_names: Array[String]?
 
@@ -1171,11 +1176,11 @@ module Sigfactory
       # : () -> Array[String]
       def relation_names: () -> Array[String]
 
-      # The relation classes, of every model no extension reaches
-      # (Model#unextended?), that a merge takes and gives the receiver's
-      # relation back for.
-      # : () -> Array[String]
-      def unextended_relations: () -> Array[String]
+      # Whether the relations of some model carry no extension into a merge
+      # (Model#unextended?), so that the marker module they include is
+      # declared and a merge can name it.
+      # : () -> bool
+      def unextended?: () -> bool
 
       # The classes and modules named and every one Ruby looks in after
       # them, as far as the booted app described them: the modules each
@@ -1855,10 +1860,10 @@ module Sigfactory
       # : () -> Array[String]
       def relation_names: () -> Array[String]
 
-      # The relation classes a merge takes without an extension coming in
-      # with them (Writer#unextended_relations).
-      # : () -> Array[String]
-      def unextended_relations: () -> Array[String]
+      # Whether some model's relations can carry no extension into a merge
+      # (Writer#unextended?).
+      # : () -> bool
+      def unextended?: () -> bool
 
       # Whether the signatures the app reads know the class or module.
       # @rbs name: String
@@ -2413,10 +2418,6 @@ module Sigfactory
       # with disable_joins, whose relation is not one the types name.
       # : () -> bool
       def unextended?: () -> bool
-
-      # The relation classes of the model that a merge may take.
-      # : () -> Array[String]
-      def merged_relations: () -> Array[String]
 
       private
 

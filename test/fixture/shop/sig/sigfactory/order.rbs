@@ -283,7 +283,7 @@ class ::Order < ::ApplicationRecord
   def self.update_all: (untyped) -> ::Integer
   def self.find_signed: (untyped signed_id, ?purpose: untyped, ?on_rotation: untyped) -> ::Order?
   def self.or: ((::Order::ActiveRecord_Relation | ::Order::ActiveRecord_AssociationRelation)) -> (::Order::ActiveRecord_Relation | ::Order::ActiveRecord_AssociationRelation)
-  def self.merge: (::Comment::ActiveRecord_Relation | ::Comment::ActiveRecord_AssociationRelation | ::Comment::ActiveRecord_Associations_CollectionProxy | ::Coupon::ActiveRecord_Relation | ::Coupon::ActiveRecord_AssociationRelation | ::Coupon::ActiveRecord_Associations_CollectionProxy | ::Customer::ActiveRecord_Relation | ::Customer::ActiveRecord_AssociationRelation | ::Customer::ActiveRecord_Associations_CollectionProxy | ::GiftCoupon::ActiveRecord_Relation | ::GiftCoupon::ActiveRecord_AssociationRelation | ::GiftCoupon::ActiveRecord_Associations_CollectionProxy | ::LineItem::ActiveRecord_Relation | ::LineItem::ActiveRecord_AssociationRelation | ::LineItem::ActiveRecord_Associations_CollectionProxy | ::Tracking::Scan::ActiveRecord_Relation | ::Tracking::Scan::ActiveRecord_AssociationRelation | ::Tracking::Scan::ActiveRecord_Associations_CollectionProxy | ::Tracking::Shipment::ActiveRecord_Relation | ::Tracking::Shipment::ActiveRecord_AssociationRelation | ::Tracking::Shipment::ActiveRecord_Associations_CollectionProxy other) -> (::Order::ActiveRecord_Relation | ::Order::ActiveRecord_AssociationRelation)
+  def self.merge: (::Sigfactory::Unextended other) -> (::Order::ActiveRecord_Relation | ::Order::ActiveRecord_AssociationRelation)
                 | (untyped other) -> untyped
   def self.none: () -> (::Order::ActiveRecord_Relation | ::Order::ActiveRecord_AssociationRelation)
   def self.where: () -> (::Object & ::Order::_WhereChain)
@@ -461,7 +461,7 @@ class ::Order::ActiveRecord_Relation < ::ActiveRecord::Relation
   def update_all: (untyped) -> ::Integer
   def find_signed: (untyped signed_id, ?purpose: untyped, ?on_rotation: untyped) -> ::Order?
   def or: ((::Order::ActiveRecord_Relation | ::Order::ActiveRecord_AssociationRelation)) -> ::Order::ActiveRecord_Relation
-  def merge: (::Comment::ActiveRecord_Relation | ::Comment::ActiveRecord_AssociationRelation | ::Comment::ActiveRecord_Associations_CollectionProxy | ::Coupon::ActiveRecord_Relation | ::Coupon::ActiveRecord_AssociationRelation | ::Coupon::ActiveRecord_Associations_CollectionProxy | ::Customer::ActiveRecord_Relation | ::Customer::ActiveRecord_AssociationRelation | ::Customer::ActiveRecord_Associations_CollectionProxy | ::GiftCoupon::ActiveRecord_Relation | ::GiftCoupon::ActiveRecord_AssociationRelation | ::GiftCoupon::ActiveRecord_Associations_CollectionProxy | ::LineItem::ActiveRecord_Relation | ::LineItem::ActiveRecord_AssociationRelation | ::LineItem::ActiveRecord_Associations_CollectionProxy | ::Tracking::Scan::ActiveRecord_Relation | ::Tracking::Scan::ActiveRecord_AssociationRelation | ::Tracking::Scan::ActiveRecord_Associations_CollectionProxy | ::Tracking::Shipment::ActiveRecord_Relation | ::Tracking::Shipment::ActiveRecord_AssociationRelation | ::Tracking::Shipment::ActiveRecord_Associations_CollectionProxy other) -> ::Order::ActiveRecord_Relation
+  def merge: (::Sigfactory::Unextended other) -> ::Order::ActiveRecord_Relation
            | (untyped other) -> untyped
   def none: () -> ::Order::ActiveRecord_Relation
   def where: () -> (::Object & ::Order::_WhereChain)
@@ -626,7 +626,7 @@ class ::Order::ActiveRecord_AssociationRelation < ::ActiveRecord::AssociationRel
   def update_all: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
   def find_signed: (untyped signed_id, ?purpose: untyped, ?on_rotation: untyped) -> ::Order?
   def or: ((::Order::ActiveRecord_Relation | ::Order::ActiveRecord_AssociationRelation)) -> ::Order::ActiveRecord_AssociationRelation
-  def merge: (::Comment::ActiveRecord_Relation | ::Comment::ActiveRecord_AssociationRelation | ::Comment::ActiveRecord_Associations_CollectionProxy | ::Coupon::ActiveRecord_Relation | ::Coupon::ActiveRecord_AssociationRelation | ::Coupon::ActiveRecord_Associations_CollectionProxy | ::Customer::ActiveRecord_Relation | ::Customer::ActiveRecord_AssociationRelation | ::Customer::ActiveRecord_Associations_CollectionProxy | ::GiftCoupon::ActiveRecord_Relation | ::GiftCoupon::ActiveRecord_AssociationRelation | ::GiftCoupon::ActiveRecord_Associations_CollectionProxy | ::LineItem::ActiveRecord_Relation | ::LineItem::ActiveRecord_AssociationRelation | ::LineItem::ActiveRecord_Associations_CollectionProxy | ::Tracking::Scan::ActiveRecord_Relation | ::Tracking::Scan::ActiveRecord_AssociationRelation | ::Tracking::Scan::ActiveRecord_Associations_CollectionProxy | ::Tracking::Shipment::ActiveRecord_Relation | ::Tracking::Shipment::ActiveRecord_AssociationRelation | ::Tracking::Shipment::ActiveRecord_Associations_CollectionProxy other) -> ::Order::ActiveRecord_AssociationRelation
+  def merge: (::Sigfactory::Unextended other) -> ::Order::ActiveRecord_AssociationRelation
            | (untyped other) -> untyped
   def none: () -> ::Order::ActiveRecord_AssociationRelation
   def where: () -> (::Object & ::Order::_WhereChain)
@@ -790,7 +790,7 @@ class ::Order::ActiveRecord_Associations_CollectionProxy < ::ActiveRecord::Assoc
   def update_all: (untyped) -> ::Integer
   def find_signed: (untyped signed_id, ?purpose: untyped, ?on_rotation: untyped) -> ::Order?
   def or: ((::Order::ActiveRecord_Relation | ::Order::ActiveRecord_AssociationRelation)) -> ::Order::ActiveRecord_AssociationRelation
-  def merge: (::Comment::ActiveRecord_Relation | ::Comment::ActiveRecord_AssociationRelation | ::Comment::ActiveRecord_Associations_CollectionProxy | ::Coupon::ActiveRecord_Relation | ::Coupon::ActiveRecord_AssociationRelation | ::Coupon::ActiveRecord_Associations_CollectionProxy | ::Customer::ActiveRecord_Relation | ::Customer::ActiveRecord_AssociationRelation | ::Customer::ActiveRecord_Associations_CollectionProxy | ::GiftCoupon::ActiveRecord_Relation | ::GiftCoupon::ActiveRecord_AssociationRelation | ::GiftCoupon::ActiveRecord_Associations_CollectionProxy | ::LineItem::ActiveRecord_Relation | ::LineItem::ActiveRecord_AssociationRelation | ::LineItem::ActiveRecord_Associations_CollectionProxy | ::Tracking::Scan::ActiveRecord_Relation | ::Tracking::Scan::ActiveRecord_AssociationRelation | ::Tracking::Scan::ActiveRecord_Associations_CollectionProxy | ::Tracking::Shipment::ActiveRecord_Relation | ::Tracking::Shipment::ActiveRecord_AssociationRelation | ::Tracking::Shipment::ActiveRecord_Associations_CollectionProxy other) -> ::Order::ActiveRecord_AssociationRelation
+  def merge: (::Sigfactory::Unextended other) -> ::Order::ActiveRecord_AssociationRelation
            | (untyped other) -> untyped
   def none: () -> ::Order::ActiveRecord_AssociationRelation
   def where: () -> (::Object & ::Order::_WhereChain)

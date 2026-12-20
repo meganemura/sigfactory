@@ -99,11 +99,13 @@ class SignaturesTest < Minitest::Test
   # the shop's orders are extended by a scope's block and two associations.
   def test_merge_takes_a_relation_of_a_model_nothing_extends
     comment = written.fetch("comment.rbs")
-    line = comment[/^  def merge: [^\n]*-> ::Comment::ActiveRecord_Relation\n +\| \(untyped other\) -> untyped$/] || flunk("no merge on the relation")
-    assert_includes line, "::Customer::ActiveRecord_Relation | ::Customer::ActiveRecord_AssociationRelation | ::Customer::ActiveRecord_Associations_CollectionProxy"
-    assert_includes line, "::Comment::ActiveRecord_Relation"
-    refute_includes line, "::Order::"
-    assert_match(/^  def merge: [^\n]* other\) -> ::Comment::ActiveRecord_AssociationRelation$/, comment)
+    assert_match(/^  def merge: \(::Sigfactory::Unextended other\) -> ::Comment::ActiveRecord_Relation\n +\| \(untyped other\) -> untyped$/, comment)
+    assert_match(/^  def merge: \(::Sigfactory::Unextended other\) -> ::Comment::ActiveRecord_AssociationRelation$/, comment)
+    relations = comment.scan(/^class ::Comment::ActiveRecord_\w+ < [^\n]*\n(?:  [^\n]*\n)*?  include ::Sigfactory::Unextended$/)
+    assert_equal 3, relations.size
+    order = written.fetch("order.rbs")
+    refute_includes order, "include ::Sigfactory::Unextended"
+    assert_includes order, "def merge: (::Sigfactory::Unextended other) -> ::Order::ActiveRecord_Relation"
   end
 
   def test_the_committed_signatures_are_what_the_facts_give
