@@ -742,8 +742,9 @@ module Sigfactory
     end
 
     # How many paths lead from a class or module to the module named, as
-    # far as the hierarchy holds them. A cycle counts as two, so it is
-    # refused.
+    # far as the hierarchy holds them. A module that extends itself
+    # (`extend self`) adds no path to another module. Ruby refuses any other
+    # cycle, so one the hierarchy holds counts as two and is refused.
     # @rbs hierarchy: Receivers::Hierarchy
     # @rbs from: String
     # @rbs to: String
@@ -758,7 +759,7 @@ module Sigfactory
 
       parent = hierarchy.parents.fetch(from, nil)
       up = parent ? paths(hierarchy, parent, to, counts, walking) : 0
-      total = up + hierarchy.mixins.fetch(from, []).sum { paths(hierarchy, _1, to, counts, walking) }
+      total = up + (hierarchy.mixins.fetch(from, []) - [from]).sum { paths(hierarchy, _1, to, counts, walking) }
       walking.delete(from)
       counts[from] = total
     end

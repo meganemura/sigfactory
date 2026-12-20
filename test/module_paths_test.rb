@@ -22,8 +22,10 @@ class ModulePathsTest < Minitest::Test
   def test_classes_that_each_mix_the_module_in_once_hold_one_variable
     assert R.one_path?(hierarchy(parents: { "Parcel" => nil, "Crate" => nil }, mixins: { "Parcel" => ["Signed"], "Crate" => ["Signed"] }), "Signed")
     assert R.one_path?(hierarchy(parents: { "Parcel" => nil, "Letter" => "Parcel" }, mixins: { "Parcel" => ["Signed"] }), "Signed")
-    # A module that extends itself is its own host, once.
+    # A module that extends itself is its own host, once, and another
+    # module that extends itself adds no path.
     assert R.one_path?(hierarchy(mixins: { "Signed" => ["Signed"] }), "Signed")
+    assert R.one_path?(hierarchy(parents: { "Parcel" => nil }, modules: Set["Signed", "Digest"], mixins: { "Parcel" => ["Signed"], "Digest" => ["Digest"] }), "Signed")
   end
 
   def test_a_second_path_is_refused
@@ -61,9 +63,10 @@ class ModulePathsTest < Minitest::Test
       [*CLASSES, *MODULES].each do |name|
         # A module mixes in only modules after it, so there is no cycle,
         # as Ruby refuses one.
-        choices = CLASSES.include?(name) ? MODULES : MODULES.drop(MODULES.index(name).to_i + 1)
+        # A module may extend itself.
+        choices = CLASSES.include?(name) ? MODULES : [name, *MODULES.drop(MODULES.index(name).to_i + 1)]
         picked = choices.select { tc.draw(booleans) }
-        picked.each { kinds[[name, _1]] = tc.draw(sampled_from(%i[include extend prepend])) }
+        picked.each { kinds[[name, _1]] = _1 == name ? :extend : tc.draw(sampled_from(%i[include extend prepend])) }
         mixins[name] = picked
       end
       found = R.one_path?(hierarchy(parents:, modules: MODULES.to_set, mixins:), "Signed")
