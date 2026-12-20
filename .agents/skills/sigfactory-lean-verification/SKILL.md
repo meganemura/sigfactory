@@ -178,3 +178,8 @@ candidate selection, withdrawal or emission. See the [scope](../../../docs/verif
 A registry overload or a method moved to a model interface may differ
 from the selected type. Account for that path separately before claiming
 direct emission coverage.
+
+When changing the coverage report, run the summary as the scheduled jobs
+do, with `bash verification/metrics/coverage.sh /tmp/shop-summary.json`.
+Check the status in that file. The script deliberately returns successfully
+on a failed measurement so that other KPIs can still publish.

@@ -1,0 +1,51 @@
+.viz-root { --ink:#113d39; --mint:#006c5c; --wash:#ecf6f2; padding:24px clamp(16px,4vw,52px) 48px }
+@media(prefers-color-scheme:dark){
+  .viz-root { --ink:#def5ec; --mint:#72dec4; --wash:#1d322e }
+  body { background:#191919 }
+}
+.intro nav,.aims,.scores,.steps,.gaps {display:flex;gap:20px;flex-wrap:wrap}
+.intro nav {align-items:center; font-size:.9rem; border-bottom:1px solid var(--grid); padding-bottom:14px}
+.intro nav strong {display:flex;align-items:center;gap:9px;margin-right:auto; font-size:1.3rem; letter-spacing:-.05em}
+.intro nav a {text-decoration:none}
+.intro nav a:hover {text-decoration:underline}
+.intro {padding-bottom:32px}
+.intro h1 {font-size:clamp(2.5rem,6vw,4.7rem); line-height:1.04; letter-spacing:-.065em; color:var(--ink)}
+.eyebrow,.steps small {font:600 .75rem/1.4 ui-monospace,monospace; text-transform:uppercase; letter-spacing:.075em; color:var(--mint)}
+.intro .eyebrow {margin:48px 0 14px}
+.mission {font-size:clamp(1.1rem,2.3vw,1.45rem);max-width:760px;letter-spacing:-.02em;line-height:1.45;margin:18px 0}
+.intro>a,.overview a {color:var(--mint);text-underline-offset:3px}
+.aims {border-block:1px solid var(--grid);padding:18px 0;color:var(--text-secondary)}
+.aims div,.steps li {flex:1 1 180px}
+.aims strong,.steps strong,.steps a {display:block;color:var(--ink);font-size:1.04rem}
+.overview h2,#roadmap h2,#kpis {font-size:clamp(1.5rem,3vw,2.1rem);letter-spacing:-.04em;line-height:1.2;color:var(--ink)}
+.overview p {max-width:78ch}
+#verified {background:var(--wash);border-radius:18px;padding:clamp(18px,3vw,34px)}
+#verified .eyebrow {margin-top:0}
+.scores {gap:6%; margin:24px 0}
+.fraction {flex:1 1 230px;font-variant-numeric:tabular-nums;color:var(--mint)}
+.fraction span {font-weight:600;color:var(--ink)}
+.fraction strong {display:block; font-size:clamp(2.4rem,5vw,3.7rem);line-height:1.25;letter-spacing:-.055em;color:var(--ink)}
+.track {height:8px;border-radius:6px;overflow:hidden;background:color-mix(in srgb,var(--mint) 15%,transparent); margin:6px 0}
+.track i {display:block;background:var(--mint);height:100%}
+.gaps,.steps {list-style:none;padding:0}
+.gaps li {border-bottom:1px solid var(--mint);padding-bottom:5px}
+.gaps strong {margin-left:1em;color:var(--mint)}
+.steps li {border-top:2px solid var(--mint);padding:14px 0}
+.steps li:first-child {border-color:var(--text-secondary)}
+.steps a,.steps strong {margin:8px 0;font-weight:650}
+.overview td,.overview th {padding:10px 8px;white-space:nowrap}
+.overview .wide table {font-variant-numeric:tabular-nums}
+.trend summary {font-weight:600;color:var(--mint)}
+#roadmap,#kpis {margin-top:48px;border-top:1px solid var(--grid);padding-top:28px}
+@media(max-width:650px){
+ .intro nav {gap:12px}
+ .intro nav strong {width:100%}
+ .aims,.scores {gap:14px}
+ .steps {display:block}
+ .intro .eyebrow {margin-top:32px}
+ #roadmap table {display:block;overflow-x:auto}
+}
+@media(max-width:650px){
+  figure, .hero {min-width:0;overflow-x:auto}
+  .viz-root table {display:block;max-width:100%;overflow-x:auto}
+}

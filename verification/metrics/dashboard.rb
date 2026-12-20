@@ -18,13 +18,15 @@ require "fileutils"
 
 module Dashboard
   REPOSITORY = "https://github.com/meganemura/sigfactory"
+  require_relative "progress"
+  PROGRESS_STYLE = File.read(File.join(__dir__, "progress.css"))
   # The roadmap is prose the owner edits, kept as HTML beside the docs, so
   # one page shows where the project is going and what it measures now.
   ROADMAP = File.read(File.expand_path("../../docs/roadmap.html", __dir__))
   # Each target keeps its color on every chart, in the order of
   # docs/goals.md, so a color names one app wherever it is.
   TARGETS = %w[codetriage lobsters writebook campfire].freeze
-  NAMES = { "codetriage" => "CodeTriage", "lobsters" => "Lobsters", "writebook" => "Writebook", "campfire" => "Campfire",
+  NAMES = { "codetriage" => "CodeTriage", "lobsters" => "Lobsters", "writebook" => "Writebook", "campfire" => "Campfire", "fizzy" => "Fizzy",
             "sigfactory" => "sigfactory" }.freeze
   DAY = 24 * 60 * 60
 
@@ -320,6 +322,7 @@ module Dashboard
     runs = runs(text)
     runs = standing(runs, pending, ancestor:) if pending
     FileUtils.mkdir_p(folder)
+    FileUtils.cp(File.expand_path("../../docs/sigfactory.svg", __dir__), folder)
     File.write(File.join(folder, "index.html"), page(runs))
     badges(runs).each { |name, badge| File.write(File.join(folder, name), "#{JSON.generate(badge)}\n") }
   end
@@ -339,15 +342,15 @@ module Dashboard
       <head>
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width, initial-scale=1">
-      <title>sigfactory: roadmap and KPIs</title>
-      <style>#{STYLE}</style>
+      <link rel="icon" type="image/svg+xml" href="./sigfactory.svg">
+      <title>sigfactory · Verified RBS Generation</title>
+      <style>#{STYLE}#{PROGRESS_STYLE}</style>
       </head>
       <body>
       <main class="viz-root">
-      <h1>sigfactory</h1>
-      <p><a href="#{REPOSITORY}">#{REPOSITORY.delete_prefix("https://")}</a></p>
+      #{progress(runs, targets)}
       #{ROADMAP}
-      <h2 id="kpis">KPIs</h2>
+      <h2 id="kpis">Detailed KPIs</h2>
       <p class="note">sigfactory writes RBS for a Rails app from the booted app. These charts show how much of each target app it types, whether its check tells the truth, and what the types stand on. The numbers come from the scheduled runs of the Targets workflow on main, as <a href="#{REPOSITORY}/blob/main/docs/metrics.md">docs/metrics.md</a> defines them. A missing number shows its reason. It is never shown as 0.</p>
       #{body}
       #{related}
@@ -371,6 +374,7 @@ module Dashboard
   # it meets sigfactory. Only public repositories go here, since the page is
   # public.
   RELATED = [
+    ["Rattle", "https://github.com/anthropics/rattle", "Research on verified compilation. Its separation of trusted inputs from proved transformations informs our verification plan."],
     ["tydy", "https://github.com/meganemura/tydy",
      "Refactors Ruby code and RBS signatures together, where the types prove that the change is safe. The rename goal measures what it can rename with sigfactory's signatures."],
     ["scarp", "https://github.com/meganemura/scarp",
@@ -773,6 +777,7 @@ module Dashboard
     rename = find(runs, targets, at("rename", "share_of_free"))
     theorems = find(runs, targets, at("trust", "lean_theorems"), shared: true)
     {
+      "badge-verified.json" => shop_badge(runs),
       "badge-typed-methods.json" => badge("methods with a type", typed && say(typed, :share), "blue"),
       "badge-false-lines.json" => badge("false findings", false_lines&.to_s, false_lines&.zero? ? "brightgreen" : "orange"),
       "badge-rename.json" => badge("rename (free names)", rename && say(rename, :share), rename && rename >= 0.9 ? "brightgreen" : "orange"),

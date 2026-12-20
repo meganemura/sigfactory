@@ -145,7 +145,19 @@ What the gem and `verification/` stand on, read from the sigfactory commit the r
 
 ## Verified RBS Generation coverage
 
-This is a separate, local measurement. Run from the sigfactory checkout
+The Targets workflow checks the prepared application in each kept
+shipped-off gem job and the shop in the CodeTriage pipeline job.
+The numbers job adds only aggregate counts to `kpi.verified_rbs` and
+`kpi.shop_rbs`. The targets branch keeps these in `kpi.jsonl`. The
+[overview](https://meganemura.github.io/sigfactory/#verified) shows
+the latest successful reviewed shop result, or the dated reference
+measurement in `verification/metrics/shop_reference.json` until one exists.
+The verification badge divides by all generated shop methods. A failed
+latest reviewed comparison makes that badge unavailable. History labels
+pending runs and failures, and includes up to 30 measurements per app.
+Apps with no report have no coverage value.
+
+To reproduce a measurement, run from the sigfactory checkout
 with the verifier bundle and Lean on PATH.
 
 ```sh
@@ -161,7 +173,7 @@ contracts and writes. It does not replay inference rounds or inspect
 the signatures already on disk. Stale facts give a stale measurement.
 
 The [Lean comparison](verified-rbs-generation.md#current-scope) must pass
-before the command prints JSON. A failed check or unsupported partial
+before the command prints JSON. A failed check, four-minute workflow timeout or unsupported partial
 overload assembly stops the run. A missing measurement must stay missing.
 
 Count distinct keys by owner, instance or singleton, and method name.
@@ -197,7 +209,7 @@ The page draws at most ten charts, chosen to say what sigfactory gives an app, w
 - Evidence: the shipped contracts and the Lean theorems (`trust`), which are the same for every target, each with the latest count split by gem or by part.
 - Rename (goal 2): the two renamable shares of free names, folded under the charts.
 
-The type slots and the false findings are also big numbers at the top.
+The detailed charts open with type slots and false findings. The page opens with the project goals and the two verification coverage measures above.
 A run whose commit holds a merged change whose soundness or run-time review issue is still open is preliminary. The pages workflow asks `bin/review-pending --json --all` when it builds the page, since a review that ends later makes the run official, and stops when it cannot read the list, so the published page stays. The page leads with the newest official value and shows a preliminary one beside it, with the number of changes it awaits, dashed and hollow in the charts.
 Each chart has a table with the last value of each target and its change over a day. Hover a run to see each target's value there.
 A failed run is not drawn: a line goes on from the run before, a value from an earlier run says its time, and the folded health table lists the last twenty runs.
