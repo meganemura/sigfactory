@@ -76,7 +76,7 @@ module Dashboard
     <<~HTML
       <header class="intro">
         <nav><strong><img src="./sigfactory.svg" alt="" width="36" height="36">sigfactory</strong><a href="#verified">Coverage</a><a href="#apps">Apps</a><a href="#roadmap">Roadmap</a><a href="#kpis">KPIs</a><a href="#{REPOSITORY}">GitHub</a></nav>
-        <p class="eyebrow">Ruby on Rails &nbsp; / &nbsp; Lean 4</p>
+        <img class="hero-mark" src="./sigfactory.svg" alt="" width="256" height="256">
         <h1>Verified RBS Generation</h1>
         <p class="mission">Our goal is to generate types for every Rails method, prove why each type holds and let developers refactor safely without writing signatures by hand.</p>
         <a href="#{REPOSITORY}#quick-start">Try sigfactory</a> &nbsp; <a href="#{RESEARCH}">Read the proofs</a>
@@ -109,6 +109,7 @@ module Dashboard
   end
 
   def self.applications(runs, targets)
+    labels = ["Typed", "Verified", "Rename", "False findings", "Run"]
     body = (targets | TARGETS | ["fizzy"]).map do |target|
       run = runs.reverse.find { _1.official? && _1.targets.key?(target) }
       record = run&.targets&.fetch(target)
@@ -123,7 +124,7 @@ module Dashboard
                else day(run.at)
                end
       cells = [typed && say(typed, :share), verified, rename && say(rename, :share), kpi.dig("everything_on", "check_false"), status]
-      "<tr><th scope=\"row\">#{h(NAMES.fetch(target, target))}</th>#{cells.map { |v| "<td>#{h(v || '—')}</td>" }.join}</tr>"
+      "<tr><th scope=\"row\">#{h(NAMES.fetch(target, target))}</th>#{labels.zip(cells).map { |label, v| %(<td data-label="#{label}">#{h(v || '—')}</td>) }.join}</tr>"
     end
     history = targets.filter_map do |target|
       rows = coverage_rows(runs, target)
@@ -134,7 +135,7 @@ module Dashboard
     <<~HTML
       <section id="apps" class="overview"><h2>Real-world applications</h2>
       <p>Latest reviewed run per app. Typed measures the app’s own methods. Verified measures all generated methods. Rename covers names that can change freely.</p>
-      <div class="wide"><table><thead><tr><th>Application</th><th>Typed</th><th>Verified</th><th>Rename</th><th>False findings</th><th>Run</th></tr></thead><tbody>#{body.join}</tbody></table></div>
+      <div class="wide"><table class="applications"><thead><tr><th>Application</th>#{labels.map { "<th>#{_1}</th>" }.join}</tr></thead><tbody>#{body.join}</tbody></table></div>
       <p class="note">A dash means no measurement. Pending reviews and recent failures appear in the detailed KPIs.</p>#{history.join}</section>
     HTML
   end
