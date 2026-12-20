@@ -692,7 +692,7 @@ module Sigfactory
         # A file the checker gave no answer for may write it with any value.
         unread = unchecked.fetch(name, nil)
         type, reason = if two_paths
-                         [nil, "a module writes it, and a class may mix the module in along more than one path, where RBS refuses a variable the module declares, so sigfactory leaves it untyped"]
+                         [nil, "a module writes it, and a class may mix the module in along more than one path, or a class outside the app's code mixes it in, where RBS may refuse a variable the module declares, so sigfactory leaves it untyped"]
                        elsif unread
                          [nil, "#{unread} names it, and the checker gave no answer for that file, so sigfactory leaves it untyped"]
                        elsif writer
@@ -707,13 +707,69 @@ module Sigfactory
       end.sort_by { [_1.owner, _1.name] }
     end
 
+    # Whether RBS can hold a variable the module declares. RBS raises
+    # InstanceVariableDuplicationError where a class or a module reaches the
+    # module along two paths, since its ancestors keep both copies where
+    # Ruby keeps one; any number of classes that each reach it once is
+    # fine. Paths count superclasses, includes, prepends, and extends alike,
+    # so a class that both includes and extends the module is refused,
+    # though RBS keeps those two apart. Every class the module lands on must
+    # be one the hierarchy holds: a library class that mixes it in, or a
+    # module that code outside the app may mix in, leaves the paths unknown.
+    # Rails mixes a view's helpers in through modules of its own, so a
+    # module that lands on a view keeps the narrower rule (lone_path?).
+    # @rbs hierarchy: Receivers::Hierarchy
+    # @rbs name: String
+    #: (Receivers::Hierarchy, String) -> bool
+    def self.one_path?(hierarchy, name)
+      landed = Set[name]
+      queue = [name]
+      while (at = queue.pop)
+        return false if hierarchy.open.include?(at)
+
+        hierarchy.hosts.fetch(at, []).each do |host|
+          return lone_path?(hierarchy, name) if hierarchy.views.include?(host)
+
+          if hierarchy.modules.include?(host)
+            queue << host if landed.add?(host)
+          elsif !hierarchy.parents.key?(host)
+            return false
+          end
+        end
+      end
+      counts = {} #: Hash[String, Integer]
+      [*hierarchy.parents.keys, *hierarchy.modules].all? { paths(hierarchy, _1, name, counts, Set.new) <= 1 }
+    end
+
+    # How many paths lead from a class or module to the module named, as
+    # far as the hierarchy holds them. A cycle counts as two, so it is
+    # refused.
+    # @rbs hierarchy: Receivers::Hierarchy
+    # @rbs from: String
+    # @rbs to: String
+    # @rbs counts: Hash[String, Integer]
+    # @rbs walking: Set[String]
+    #: (Receivers::Hierarchy, String, String, Hash[String, Integer], Set[String]) -> Integer
+    def self.paths(hierarchy, from, to, counts, walking)
+      return 1 if from == to
+      return counts.fetch(from) if counts.key?(from)
+      return 0 unless hierarchy.parents.key?(from) || hierarchy.modules.include?(from)
+      return 2 unless walking.add?(from)
+
+      parent = hierarchy.parents.fetch(from, nil)
+      up = parent ? paths(hierarchy, parent, to, counts, walking) : 0
+      total = up + hierarchy.mixins.fetch(from, []).sum { paths(hierarchy, _1, to, counts, walking) }
+      walking.delete(from)
+      counts[from] = total
+    end
+
     # Whether one class mixes the module in, along one path: one host, a
     # class or a module that is so itself.
     # @rbs hierarchy: Receivers::Hierarchy
     # @rbs name: String
     # @rbs seen: Set[String]
     #: (Receivers::Hierarchy, String, ?Set[String]) -> bool
-    def self.one_path?(hierarchy, name, seen = Set.new)
+    def self.lone_path?(hierarchy, name, seen = Set.new)
       return false unless seen.add?(name)
 
       hosts = hierarchy.hosts.fetch(name, [])
@@ -722,7 +778,7 @@ module Sigfactory
       host = hosts.fetch(0)
       return true if hierarchy.parents.key?(host) || hierarchy.views.include?(host)
 
-      hierarchy.modules.include?(host) && one_path?(hierarchy, host, seen)
+      hierarchy.modules.include?(host) && lone_path?(hierarchy, host, seen)
     end
 
     # The modules the classes mix in, and the modules those mix in.

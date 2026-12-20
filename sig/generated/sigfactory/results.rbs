@@ -456,13 +456,40 @@ module Sigfactory
     # : (Array[Assignment], ?declared: Array[[String, String]], ?modules: Array[String], ?settled: Array[[String, String]], ?related: Hash[String, Array[String]], ?attributes: Array[[String, String]], ?reads: Array[[String, Integer, String, String]], ?before: Array[Variable], ?unchecked: Hash[String, String], ?ancestors: Hash[String, Array[String]]?, ?hosted: Receivers::Hierarchy?, ?mixins: Receivers::Hierarchy?, ?counted: Array[[String, String]]) -> Array[Variable]
     def self.variables: (Array[Assignment], ?declared: Array[[ String, String ]], ?modules: Array[String], ?settled: Array[[ String, String ]], ?related: Hash[String, Array[String]], ?attributes: Array[[ String, String ]], ?reads: Array[[ String, Integer, String, String ]], ?before: Array[Variable], ?unchecked: Hash[String, String], ?ancestors: Hash[String, Array[String]]?, ?hosted: Receivers::Hierarchy?, ?mixins: Receivers::Hierarchy?, ?counted: Array[[ String, String ]]) -> Array[Variable]
 
+    # Whether RBS can hold a variable the module declares. RBS raises
+    # InstanceVariableDuplicationError where a class or a module reaches the
+    # module along two paths, since its ancestors keep both copies where
+    # Ruby keeps one; any number of classes that each reach it once is
+    # fine. Paths count superclasses, includes, prepends, and extends alike,
+    # so a class that both includes and extends the module is refused,
+    # though RBS keeps those two apart. Every class the module lands on must
+    # be one the hierarchy holds: a library class that mixes it in, or a
+    # module that code outside the app may mix in, leaves the paths unknown.
+    # Rails mixes a view's helpers in through modules of its own, so a
+    # module that lands on a view keeps the narrower rule (lone_path?).
+    # @rbs hierarchy: Receivers::Hierarchy
+    # @rbs name: String
+    # : (Receivers::Hierarchy, String) -> bool
+    def self.one_path?: (Receivers::Hierarchy, String) -> bool
+
+    # How many paths lead from a class or module to the module named, as
+    # far as the hierarchy holds them. A cycle counts as two, so it is
+    # refused.
+    # @rbs hierarchy: Receivers::Hierarchy
+    # @rbs from: String
+    # @rbs to: String
+    # @rbs counts: Hash[String, Integer]
+    # @rbs walking: Set[String]
+    # : (Receivers::Hierarchy, String, String, Hash[String, Integer], Set[String]) -> Integer
+    def self.paths: (Receivers::Hierarchy, String, String, Hash[String, Integer], Set[String]) -> Integer
+
     # Whether one class mixes the module in, along one path: one host, a
     # class or a module that is so itself.
     # @rbs hierarchy: Receivers::Hierarchy
     # @rbs name: String
     # @rbs seen: Set[String]
     # : (Receivers::Hierarchy, String, ?Set[String]) -> bool
-    def self.one_path?: (Receivers::Hierarchy, String, ?Set[String]) -> bool
+    def self.lone_path?: (Receivers::Hierarchy, String, ?Set[String]) -> bool
 
     # The modules the classes mix in, and the modules those mix in.
     # @rbs hierarchy: Receivers::Hierarchy
