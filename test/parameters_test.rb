@@ -171,9 +171,12 @@ end
       P.initializers([target, method], Sigfactory::Assigned::Code.new(texts), models, texts)
     end
     assert_equal [target, method], guard.call("Crate.new(1)")
+    assert_equal [target, method], guard.call('render :new; state == "new"; only = %i[new edit]')
+    assert_nil P.indirect_construction(PATH => "items.map(&:size)")
     assert_match(/allocation/, guard.call("", Set["Crate"]).first.open)
     [
-      "Crate.allocate", "Marshal.load(bytes)", "YAML.unsafe_load(bytes)",
+      "classes.map(&:new)", "classes.map(&selector)", "selector.to_proc",
+      "Crate.send(:send, selector, 2)", "Crate.allocate", "Marshal.load(bytes)", "YAML.unsafe_load(bytes)",
       "Crate.send(:new, 2)", "Crate.public_send(name, 2)", "Crate.method(:new)",
       "Crate.public_method(selector)", "Crate.__send__(*names)", "Crate.new(1).send(:initialize, 2)",
       "class Other; def go = send(name, 2); end", "class Crate; def again = initialize(2); end"

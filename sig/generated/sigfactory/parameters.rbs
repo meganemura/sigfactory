@@ -182,7 +182,7 @@ module Sigfactory
     # An arity mismatch can exclude a direct new only when every route
     # to initialize is visible. The same construction proof that protects
     # an ivar read excludes allocation, revival and class reopening here.
-    # A literal :new can also escape as a callable, even on another class.
+    # A selector passed as data alone does not invoke a constructor.
     # : (Array[Method], Assigned::Code, Set[String], Hash[String, String]) -> Array[Method]
     def self.initializers: (Array[Method], Assigned::Code, Set[String], Hash[String, String]) -> Array[Method]
 
@@ -190,6 +190,10 @@ module Sigfactory
     # Read the original syntax even for sends on self in another class.
     # : (Hash[String, String]) -> String?
     def self.indirect_construction: (Hash[String, String]) -> String?
+
+    # send(:send, selector, ...) can still call a constructor.
+    # : (String) -> bool
+    def self.harmless_selector?: (String) -> bool
 
     # The decisions for the parameters of the methods.
     # @rbs methods: Array[Method]

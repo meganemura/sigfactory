@@ -4,6 +4,7 @@
 require "prism"
 require "set"
 require_relative "assigned"
+require_relative "literal"
 require_relative "closed_world"
 require_relative "facts"
 require_relative "results"
@@ -139,7 +140,7 @@ module Sigfactory
     # An arity mismatch can exclude a direct new only when every route
     # to initialize is visible. The same construction proof that protects
     # an ivar read excludes allocation, revival and class reopening here.
-    # A literal :new can also escape as a callable, even on another class.
+    # A selector passed as data alone does not invoke a constructor.
     #: (Array[Method], Assigned::Code, Set[String], Hash[String, String]) -> Array[Method]
     def self.initializers(methods, code, models, texts)
       indirect = indirect_construction(texts)
@@ -167,18 +168,19 @@ module Sigfactory
       texts.each do |path, text|
         found = Prism.parse(text).value.breadth_first_search do |node|
           case node
-          when Prism::SymbolNode, Prism::StringNode
-            Assigned::Code::BUILDERS.include?(node.unescaped)
+          when Prism::BlockArgumentNode
+            # A forwarded block is already a Proc. A converted value can
+            # be a constructor selector, including a computed symbol.
+            value = node.expression
+            !value.nil? && !(value.is_a?(Prism::SymbolNode) && harmless_selector?(value.unescaped))
           when Prism::CallNode
-            selector = node.arguments&.arguments&.first
             if BY_NAME.include?(node.name.to_s)
-              # send(:send, selector, ...) can still call a constructor.
-              case selector
-              when Prism::SymbolNode, Prism::StringNode then BY_NAME.include?(selector.unescaped)
+              case selector = node.arguments&.arguments&.first
+              when Prism::SymbolNode, Prism::StringNode then !harmless_selector?(selector.unescaped)
               else true
               end
             else
-              node.name == :initialize || ClosedWorld::STRING_EVALS.include?(node.name)
+              node.name == :initialize || node.name == :to_proc || ClosedWorld::STRING_EVALS.include?(node.name)
             end
           else
             false
@@ -187,6 +189,13 @@ module Sigfactory
         return "an indirect constructor call is possible at #{path}:#{found.location.start_line}" if found
       end
       nil
+    end
+
+    # send(:send, selector, ...) can still call a constructor.
+    #: (String) -> bool
+    def self.harmless_selector?(name)
+      !Assigned::Code::BUILDERS.include?(name) && !BY_NAME.include?(name) &&
+        name != "to_proc" && !ClosedWorld::STRING_EVALS.include?(Literal.symbol(name))
     end
 
     # The decisions for the parameters of the methods.
