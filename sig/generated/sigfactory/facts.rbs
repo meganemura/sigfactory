@@ -1183,15 +1183,24 @@ module Sigfactory
 
       attr_reader untyped(): Array[Untyped]
 
-      def self.new: (String name, String superclass, String table, String | Array[String] | nil primary_key, String path, Array[Attribute] attributes, Array[Attribute] virtual_attributes, Hash[String, String] aliases, Array[Association] associations, Array[Enum] enums, Array[String] scopes, Array[ScopeExtension] scope_extensions, Array[Method] relation_methods, Array[Method] proxy_methods, Hash[String, MethodOwner] class_method_owners, Array[Method] generated_methods, Array[String] accessors, Unsaved unsaved, Array[Untyped] untyped) -> instance
-                  | (name: String, superclass: String, table: String, primary_key: String | Array[String] | nil, path: String, attributes: Array[Attribute], virtual_attributes: Array[Attribute], aliases: Hash[String, String], associations: Array[Association], enums: Array[Enum], scopes: Array[String], scope_extensions: Array[ScopeExtension], relation_methods: Array[Method], proxy_methods: Array[Method], class_method_owners: Hash[String, MethodOwner], generated_methods: Array[Method], accessors: Array[String], unsaved: Unsaved, untyped: Array[Untyped]) -> instance
+      attr_reader supers(): Hash[String, String]
 
-      def self.members: () -> [ :name, :superclass, :table, :primary_key, :path, :attributes, :virtual_attributes, :aliases, :associations, :enums, :scopes, :scope_extensions, :relation_methods, :proxy_methods, :class_method_owners, :generated_methods, :accessors, :unsaved, :untyped ]
+      def self.new: (String name, String superclass, String table, String | Array[String] | nil primary_key, String path, Array[Attribute] attributes, Array[Attribute] virtual_attributes, Hash[String, String] aliases, Array[Association] associations, Array[Enum] enums, Array[String] scopes, Array[ScopeExtension] scope_extensions, Array[Method] relation_methods, Array[Method] proxy_methods, Hash[String, MethodOwner] class_method_owners, Array[Method] generated_methods, Array[String] accessors, Unsaved unsaved, Array[Untyped] untyped, Hash[String, String] supers) -> instance
+                  | (name: String, superclass: String, table: String, primary_key: String | Array[String] | nil, path: String, attributes: Array[Attribute], virtual_attributes: Array[Attribute], aliases: Hash[String, String], associations: Array[Association], enums: Array[Enum], scopes: Array[String], scope_extensions: Array[ScopeExtension], relation_methods: Array[Method], proxy_methods: Array[Method], class_method_owners: Hash[String, MethodOwner], generated_methods: Array[Method], accessors: Array[String], unsaved: Unsaved, untyped: Array[Untyped], supers: Hash[String, String]) -> instance
 
-      def members: () -> [ :name, :superclass, :table, :primary_key, :path, :attributes, :virtual_attributes, :aliases, :associations, :enums, :scopes, :scope_extensions, :relation_methods, :proxy_methods, :class_method_owners, :generated_methods, :accessors, :unsaved, :untyped ]
+      def self.members: () -> [ :name, :superclass, :table, :primary_key, :path, :attributes, :virtual_attributes, :aliases, :associations, :enums, :scopes, :scope_extensions, :relation_methods, :proxy_methods, :class_method_owners, :generated_methods, :accessors, :unsaved, :untyped, :supers ]
+
+      def members: () -> [ :name, :superclass, :table, :primary_key, :path, :attributes, :virtual_attributes, :aliases, :associations, :enums, :scopes, :scope_extensions, :relation_methods, :proxy_methods, :class_method_owners, :generated_methods, :accessors, :unsaved, :untyped, :supers ]
     end
 
     class Model
+      # supers: the app's defs on the model whose super is a method Rails
+      # generates for a column ("attribute") or an association
+      # ("association"), by name, as the booted class's lookup says. A
+      # model built without it, as a test's is, holds none.
+      # : (name: String, superclass: String, table: String, primary_key: String | Array[String] | nil, path: String, attributes: Array[Attribute], virtual_attributes: Array[Attribute], aliases: Hash[String, String], associations: Array[Association], enums: Array[Enum], scopes: Array[String], scope_extensions: Array[ScopeExtension], relation_methods: Array[Method], proxy_methods: Array[Method], class_method_owners: Hash[String, MethodOwner], generated_methods: Array[Method], accessors: Array[String], unsaved: Unsaved, untyped: Array[Untyped], ?supers: Hash[String, String]) -> void
+      def initialize: (name: String, superclass: String, table: String, primary_key: String | Array[String] | nil, path: String, attributes: Array[Attribute], virtual_attributes: Array[Attribute], aliases: Hash[String, String], associations: Array[Association], enums: Array[Enum], scopes: Array[String], scope_extensions: Array[ScopeExtension], relation_methods: Array[Method], proxy_methods: Array[Method], class_method_owners: Hash[String, MethodOwner], generated_methods: Array[Method], accessors: Array[String], unsaved: Unsaved, untyped: Array[Untyped], ?supers: Hash[String, String]) -> void
+
       # : () -> Attribute?
       def key_attribute: () -> Attribute?
     end

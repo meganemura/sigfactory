@@ -4394,6 +4394,7 @@ module Sigfactory
       # @rbs @unsaved: Hash[String, String]
       # @rbs @scope_interfaces: Hash[String, String]
       # @rbs @overloads: Hash[String, Hash[Registry::Entry, Array[String]]]
+      # @rbs @supered: Hash[String, Array[String]]
       # @rbs @parts: [Array[String], Array[String], Array[String], Array[String]]?
 
 
@@ -4437,6 +4438,9 @@ module Sigfactory
         # Each receiver answers most entries, with the same overloads.
         # Keyed by the relation class the receiver's queries give.
         @overloads = {} #: Hash[String, Hash[Registry::Entry, Array[String]]]
+        # The generated methods the model's own defs replace and reach with
+        # super, by the kind of Rails' module that holds them.
+        @supered = {} #: Hash[String, Array[String]]
       end
 
       # The methods of the model's record interface.
@@ -4491,8 +4495,9 @@ module Sigfactory
         host = @skeleton.record_host?
         none = [] #: Array[String]
         shared = host ? on_interface(record) : none
+        generated = generated_modules(shared)
         sections = [
-          [*class_methods, *@skeleton.mixins, *(host ? ["include #{interface}"] : none)],
+          [*generated.keys.map { "include #{_1}" }, *class_methods, *@skeleton.mixins, *(host ? ["include #{interface}"] : none)],
           # The copies of the methods of the modules the model includes
           # stand for the modules on the interface alone: on the class, a
           # call reaches the module's own declaration.
@@ -4505,7 +4510,7 @@ module Sigfactory
           #{sections.map { indent(_1) }.join("\n\n")}
           end
 
-          #{"interface #{interface}\n#{indent(shared)}\nend\n\n" if host}#{Signatures.implemented_by(["::#{@model.name}"])}interface #{Signatures.unsaved_interface(@model.name)}
+          #{generated.map { |mod, lines| "module #{mod}\n#{indent(lines)}\nend\n\n" }.join}#{"interface #{interface}\n#{indent(shared)}\nend\n\n" if host}#{Signatures.implemented_by(["::#{@model.name}"])}interface #{Signatures.unsaved_interface(@model.name)}
           #{indent(unsaved)}
           end
 
@@ -4534,6 +4539,44 @@ module Sigfactory
       end
 
       private
+
+      # Research (SIGFACTORY_SUPER_RESULT=1): Rails keeps a model's column
+      # and association methods in modules of the model's own,
+      # GeneratedAttributeMethods and GeneratedAssociationMethods, which
+      # the class includes when it is made, so a def of the class body
+      # that replaces one reaches it with super. Where the booted class
+      # says that the next method is that one (Facts::Model#supers), the
+      # module is declared with the type Rails gives the method, and the
+      # checker types super from it. Every other def keeps the method's
+      # type off the model. A name the record interface holds stays
+      # untyped: the checker reads the interface's method there, and an
+      # interface's method has no super.
+      # @rbs shared: Array[String]
+      #: (Array[String]) -> Hash[String, Array[String]]
+      def generated_modules(shared)
+        held = shared.filter_map { _1[DECLARED, 1] }.to_set
+        @supered.filter_map do |kind, lines|
+          kept = lines.reject { held.include?(_1[DECLARED, 1]) }
+          ["#{@name}::Generated#{kind.capitalize}Methods", kept] unless kept.empty?
+        end.to_h
+      end
+
+      # Keeps the line of a generated method that the model's own def
+      # replaces, where its super reaches Rails' own.
+      # @rbs name: String
+      # @rbs line: String
+      #: (String, String) -> void
+      def supered(name, line)
+        return unless ENV["SIGFACTORY_SUPER_RESULT"] == "1"
+
+        kind = @model.supers[name] or return
+        # The def's result stands for a record that may not be saved too,
+        # whose column or association can be nil until the row is written,
+        # so a reader's type takes nil.
+        reader = line.match(/\A(def [^:]+: \(\) -> )(.+)\z/m)
+        line = "#{reader[1]}#{Signatures.optional(reader[2].to_s)}" if reader && !name.end_with?("?")
+        (@supered[kind] ||= []) << line
+      end
 
       # Research (SIGFACTORY_UNSAVED_TO_PARAM=1): the model's own to_param
       # on a record that may not be saved, as the record interface reads a
@@ -4717,12 +4760,18 @@ module Sigfactory
       def define(name, overloads, singleton: false, owner: @model.name)
         # RBS refuses a second declaration of one method, and the first
         # source to name it, such as a column, keeps it.
-        return nil if @written.include?([owner, singleton, name]) || taken?(owner, singleton ? :singleton : :instance, name)
+        return nil if @written.include?([owner, singleton, name])
 
-        @written << [owner, singleton, name]
         head = "def #{"self." if singleton}#{Signatures.method_name(name)}:"
         pad = " " * (head.size - 1)
-        "#{head} #{overloads.first}#{overloads.drop(1).map { "\n#{pad}| #{_1}" }.join}"
+        line = "#{head} #{overloads.first}#{overloads.drop(1).map { "\n#{pad}| #{_1}" }.join}"
+        if taken?(owner, singleton ? :singleton : :instance, name)
+          supered(name, line) if owner == @model.name && !singleton && !@skeleton.declares?(owner, :instance, name)
+          return nil
+        end
+
+        @written << [owner, singleton, name]
+        line
       end
 
       # @rbs owner: String

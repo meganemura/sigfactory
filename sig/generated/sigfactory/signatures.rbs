@@ -2272,6 +2272,8 @@ module Sigfactory
 
       @overloads: Hash[String, Hash[Registry::Entry, Array[String]]]
 
+      @supered: Hash[String, Array[String]]
+
       @parts: [ Array[String], Array[String], Array[String], Array[String] ]?
 
       # @rbs model: Facts::Model
@@ -2311,6 +2313,28 @@ module Sigfactory
       def to_rbs: () -> String
 
       private
+
+      # Research (SIGFACTORY_SUPER_RESULT=1): Rails keeps a model's column
+      # and association methods in modules of the model's own,
+      # GeneratedAttributeMethods and GeneratedAssociationMethods, which
+      # the class includes when it is made, so a def of the class body
+      # that replaces one reaches it with super. Where the booted class
+      # says that the next method is that one (Facts::Model#supers), the
+      # module is declared with the type Rails gives the method, and the
+      # checker types super from it. Every other def keeps the method's
+      # type off the model. A name the record interface holds stays
+      # untyped: the checker reads the interface's method there, and an
+      # interface's method has no super.
+      # @rbs shared: Array[String]
+      # : (Array[String]) -> Hash[String, Array[String]]
+      def generated_modules: (Array[String]) -> Hash[String, Array[String]]
+
+      # Keeps the line of a generated method that the model's own def
+      # replaces, where its super reaches Rails' own.
+      # @rbs name: String
+      # @rbs line: String
+      # : (String, String) -> void
+      def supered: (String, String) -> void
 
       # Research (SIGFACTORY_UNSAVED_TO_PARAM=1): the model's own to_param
       # on a record that may not be saved, as the record interface reads a
