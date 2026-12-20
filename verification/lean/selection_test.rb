@@ -25,6 +25,11 @@ class SelectionTest < Minitest::Test
     shapes = report.fetch(:registry_shapes)
     assert_includes shapes, "Comment#increment"
     assert_includes shapes, "Comment#toggle!"
+    assert_includes shapes, "Comment#update_columns"
+    assert_includes shapes, "Order#update_columns"
+    assert_empty registry
+    assert_empty interface
+    assert_equal report[:contract_methods][:total], covered.size
     assert_empty shapes - covered
     assert_empty shapes - results
     assert_empty results - shapes - registry

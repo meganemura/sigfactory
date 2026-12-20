@@ -149,14 +149,14 @@ class VerifiedMethodsTest < Minitest::Test
     assert_equal "verified", increment["status"]
     assert_equal "Withdrawal.RegistryShape.verified", increment.dig("evidence", "theorem")
     assert_includes increment.dig("evidence", "checkers"), "Withdrawal.RegistryShape.checkAll"
-    %w[increment! decrement! update_column update update! assign_attributes].each do |name|
+    %w[increment! decrement! update_column update_columns update update! assign_attributes].each do |name|
       row = rows.fetch("Comment##{name}")
       assert_equal "verified", row["status"]
       assert_equal "Withdrawal.RegistryShape.verified", row.dig("evidence", "theorem")
     end
     assert_equal 3, rows.fetch("Comment#update").dig("evidence", "overloads").size
-    assert_equal %w[argument_shape overload_completeness], rows.fetch("Comment#update_columns")["unmet"]
-    %w[save increment update].each do |name|
+    assert_equal 3, rows.fetch("Comment#update_columns").dig("evidence", "overloads").size
+    %w[save increment update update_columns].each do |name|
       routed = rows.fetch("Order##{name}")
       assert_equal "verified", routed["status"]
       assert_equal "Order::_Record##{name}", routed["emitted_key"]
@@ -165,7 +165,7 @@ class VerifiedMethodsTest < Minitest::Test
       assert_equal seen[:all].fetch(routed["emitted_key"]).first, routed.dig("evidence", "overloads")
       refute rows.key?(routed["emitted_key"])
     end
-    assert_equal "checked", rows.fetch("Order#update_columns")["status"]
+    assert_equal 3, rows.fetch("Order#update_columns").dig("evidence", "overloads").size
     assert_equal report.dig(:generated_methods, :total), document.dig("totals", "generated")
     assert_equal report[:verified].sort,
                  document["methods"].select { _1["status"] == "verified" }.map { VerifiedMethods.internal(_1["key"]) }.sort

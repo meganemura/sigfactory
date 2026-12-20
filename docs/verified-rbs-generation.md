@@ -311,12 +311,29 @@ This is a structural check on the generated declarations. It does not
 prove general RBS lookup through ancestors, alias resolution, Ruby dispatch
 or the decision about which methods a module needs on its self type.
 
+## Column-value overloads on both paths
+
+[RegistryColumnValues](../verification/lean/RegistryColumnValues.lean)
+uses stored columns and aliases of stored columns. Virtual attributes and
+association writers do not contribute. Ruby supplies canonical write types
+and whether this Rails version accepts the touch option. Lean replaces an
+existing touch field in place or appends it when enabled, then constructs
+the exact ordered keyword, optional record and String-keyed hash arms.
+All must return bool.
+
+`RegistryShape.verified` covers direct output. For `_Record`,
+`RecordEmission.verified` checks the same rule against the physical
+definition. Its corollary `routed_column_values` gives the physical arm
+list and its length. The Shop regression narrows just the first touch
+keyword. The result and routing checks still pass, but the shape check
+rejects the output.
+
 ## Next experiment
 
-
-
 Follow the [verification plan](../verification/PLAN.md#verified-rbs-generation).
-Connect the column-value builder for `update_columns` on both output paths.
+Measure gaps on other applications and connect inference evidence to
+the emitted definitions. Complete contract coverage on one fixture says
+nothing about unverified methods outside that denominator.
 
 ## Take a verification task
 

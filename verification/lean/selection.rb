@@ -184,16 +184,19 @@ module VerifiedGeneration
   ASSIGNMENTS = { "assign_attributes" => "assign", "update" => "update", "update!" => "updateBang" }.freeze
 
   # Supply individual writer types, never the assembled keyword or record arms.
-  def assignment_inputs(writer, model)
-    return if ENV["SIGFACTORY_PERMITTED_PARAMS"] == "1"
-
-    attributes = model.attributes + model.virtual_attributes
+  def write_types(attributes)
     types = attributes.to_h do |attribute|
       type = attribute.writes || "untyped"
       type = "(#{type})?" if attribute.null && type != "untyped"
       [attribute.name, RBS::Parser.parse_type(type, require_eof: true).to_s]
     end
-    return unless types.size == attributes.size
+    types if types.size == attributes.size
+  end
+
+  def assignment_inputs(writer, model)
+    return if ENV["SIGFACTORY_PERMITTED_PARAMS"] == "1"
+
+    types = write_types(model.attributes + model.virtual_attributes) or return
 
     associations = model.associations.to_h do |association|
       target = "::#{association.model}"
@@ -221,9 +224,15 @@ module VerifiedGeneration
 
   def registry_kind(writer, model, name)
     return SIMPLE_RULES[name] if SIMPLE_RULES.key?(name)
-    if name == "update_column"
+    if %w[update_column update_columns].include?(name)
       major, minor = writer.observed_facts.rails.split(".").map(&:to_i)
-      return "updateColumn #{major > 8 || (major == 8 && minor >= 1)}"
+      touch = major > 8 || (major == 8 && minor >= 1)
+      return "updateColumn #{touch}" if name == "update_column"
+
+      # Only stored columns supply write types. Lean resolves aliases
+      # and the Rails touch override before constructing all arms.
+      types = write_types(model.attributes) or return
+      return "updateColumns #{table(types)} #{touch}"
     end
     write = ASSIGNMENTS[name] or return
     inputs = assignment_inputs(writer, model) or return
@@ -402,7 +411,7 @@ module VerifiedGeneration
     Dir.mktmpdir do |dir|
       file = File.join(dir, "Check.lean")
       names = %w[Withdrawal Emission Candidates RegistryResults RegistryShape RegistryToggle
-                 RegistryColumn RegistryAssignments RegistryArguments RecordEmission]
+                 RegistryColumn RegistryAssignments RegistryColumnValues RegistryArguments RecordEmission]
       models = names.map { File.read(File.join(__dir__, "#{_1}.lean")) }
       File.write(file, models.join("\n").gsub(/^import (#{names.join("|")})$/, "") + "\n" + source)
       log, status = Open3.capture2e("lean", file)

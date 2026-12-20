@@ -26,6 +26,27 @@ class RegistryShapeTest < Minitest::Test
     refute_includes error.message, "RegistryResults.checkOn"
   end
 
+  def test_routed_column_values_reject_a_narrower_touch_keyword
+    writer = Observed.new(Shop.facts, Shop.declarations, Shop.outlines, C.shipped)
+    key = "Order::_Record#update_columns"
+    files = writer.files
+    altered = files.transform_values do |text|
+      next text unless text.match?(/^interface ::Order::_Record$/)
+
+      text.sub(/^(  def update_columns: [^\n]*\?touch: )untyped/) { "#{$1}bool" }
+    end
+    before = definitions(files, [key]).fetch(key).fetch(0)
+    after = definitions(altered, [key]).fetch(key).fetch(0)
+    assert_equal 3, before.size
+    refute_equal before.first, after.first
+    assert_equal [before.first.sub("?touch: untyped", "?touch: bool"), *before.drop(1)], after
+    writer.define_singleton_method(:files) { altered }
+    error = assert_raises(RuntimeError) { compare(writer) }
+    assert_includes error.message, "RegistryShape.checkAll"
+    refute_includes error.message, "RegistryResults.checkOn"
+    refute_includes error.message, "RecordEmission.checkOn"
+  end
+
   def test_shop_rejects_changed_registry_shape
     writer = Observed.new(Shop.facts, Shop.declarations, Shop.outlines, C.shipped)
     files = writer.files

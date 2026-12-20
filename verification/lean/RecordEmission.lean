@@ -71,6 +71,25 @@ theorem verified (c : Context) (rs : List Row) (g : Graph) (e : Emission.Evidenc
     rw [key] at output name
     exact ⟨row, hr, ok, name, .inr ⟨x, member, key, same.symm.trans output, evidence⟩⟩
 
+-- The arm count from the column-value model applies to the physical
+-- definition, even though the contract key belongs to the class.
+open RegistryShape in
+theorem routed_column_values (l : Layout) (e : Emission.Evidence) (routes : List Route)
+    (out results : Keys) (xs : List Entry) (m : Model)
+    (types : List (String × String)) (touch : Bool)
+    (links : checkOn l e routes = true)
+    (shapes : checkAll e out results xs = true)
+    (route : ⟨m.owner, "update_columns"⟩ ∈ routes)
+    (entry : ⟨m, .updateColumns types touch⟩ ∈ xs) :
+    ∃ arms, l.raw (m.owner ++ "::_Record#update_columns") = [arms] ∧
+      arms = assignmentArms (columnValueFields m types touch) "bool" ∧
+      arms.length = (if (columnValueFields m types touch).isEmpty then 2 else 3) := by
+  have same := (correspondence l e routes links _ route).2.1
+  have exactOutput := ((checkAll_iff ..).mp shapes _ entry).2.2.2
+  refine ⟨(updateColumns types touch).overloads m, ?_, rfl, updateColumns_arm_count m types touch⟩
+  simpa [physical, target, logical, key, rule, updateColumns, String.append_assoc] using
+    same.symm.trans exactOutput
+
 -- Even identical signatures are insufficient if the edge is wrong.
 private def exampleOK (includes interfaces : List String)
     (direct emitted : List Emission.Overloads) : Bool :=

@@ -28,7 +28,8 @@ with verification of the rules those applications exercise.
    Inspect the first scheduled results per app. Keep failed checks and missing reports distinct from zero coverage.
    Registry results and exact attribute, column and assignment shapes are checked.
    Record interface output is checked against the parsed include and definition.
-   Next, check column-value overloads on both paths.
+   Column-value overloads are checked on both paths. Compare the remaining
+   gaps across applications before generalizing the Shop result.
 6. **Inference.** Pick the next rule from CodeTriage losses. Start with
    overload agreement if it explains them. Specify possible calls, prove what
    a retained result covers and compare both checkers. Before composing rounds

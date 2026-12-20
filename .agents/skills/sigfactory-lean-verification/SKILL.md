@@ -200,3 +200,8 @@ For record interfaces use the freshly measured Writer output. Its call
 inventory may differ from the committed fixture. Change the class include
 without touching any method, confirm the definition inventories still
 match and expect RecordEmission.checkOn to reject the wrong owner.
+
+For update_columns distinguish a real touch column from the Rails touch
+option. Test an override before another column so moving the field to the
+end is observable. Narrow the keyword arm alone on a record interface:
+the route and result should pass while the ordered shape fails.

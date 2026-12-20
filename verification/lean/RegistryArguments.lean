@@ -1,13 +1,14 @@
 import RegistryResults
 import RegistryToggle
 import RegistryColumn
-import RegistryAssignments
+import RegistryColumnValues
 
 namespace Withdrawal.RegistryShape
 
 inductive Kind where
   | increment | decrement | toggle | toggleBang
   | incrementBang | decrementBang | updateColumn (touch : Bool)
+  | updateColumns (types : List (String × String)) (touch : Bool)
   | assignment (write : Write) (inputs : Assignments)
 
 def rule : Kind → Rule
@@ -18,6 +19,7 @@ def rule : Kind → Rule
   | .incrementBang => incrementBang
   | .decrementBang => decrementBang
   | .updateColumn touch => updateColumn touch
+  | .updateColumns types touch => updateColumns types touch
   | .assignment w a => assignment w a
 
 structure Entry where

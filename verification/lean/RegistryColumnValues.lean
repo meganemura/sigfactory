@@ -60,4 +60,9 @@ theorem updateColumns_arm_count (m : Model) (types : List (String × String)) (t
     [("id", "::Integer"), ("touch", "::Time?")] true !=
   [("id", "::Integer"), ("touch", "::Time?"), ("touch", "untyped")]
 
+-- An override in the middle must keep its position, as in Ruby Hash.
+#guard columnValueFields ⟨"Item", ["touch", "id"], [], []⟩
+    [("touch", "::Time?"), ("id", "::Integer")] true ==
+  [("touch", "untyped"), ("id", "::Integer")]
+
 end Withdrawal.RegistryShape
