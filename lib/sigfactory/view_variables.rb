@@ -28,8 +28,8 @@ module Sigfactory
   # one in another controller of the template's full name keep the
   # variable untyped, with the reason.
   #
-  # SIGFACTORY_RENDER_CALLERS=1 turns on two further shapes, both off by
-  # default so a run without the switch writes what it writes today. A
+  # Two further shapes are on by default, and off with
+  # SIGFACTORY_RENDER_CALLERS=0. A
   # `respond_to` whose block the text settles, and whose every arm
   # performs a response that renders no template, is no render of any
   # page: an arm with no block, or a block that returns without
@@ -181,9 +181,10 @@ module Sigfactory
       end
     end
 
-    # Whether the research allowlist for renders outside an action is on.
+    # Whether the allowlist for renders outside an action is on: by
+    # default, and off with SIGFACTORY_RENDER_CALLERS=0.
     #: () -> bool
-    def self.render_callers? = ENV["SIGFACTORY_RENDER_CALLERS"] == "1"
+    def self.render_callers? = ENV["SIGFACTORY_RENDER_CALLERS"] != "0"
 
     # Whether the allowlist for a helper `render` the text does not name is
     # on: by default, and off with SIGFACTORY_HELPER_RENDERS=0.
@@ -822,7 +823,6 @@ module Sigfactory
 
         found = helper_host(site) or return nil
         method, node = found
-        return nil unless forwarded_render?(node, site.call)
         return nil unless unique_helper?(method, site)
         return nil if @facts.templates.any? { _1.code.nil? }
         # helper_callers sees a call only when the call's name is the
@@ -832,8 +832,10 @@ module Sigfactory
 
         callers = helper_callers(method)
         # No call of the name, and no send or method that can reach the
-        # helper: the render does not run, so it is no render of this page.
+        # helper: the render does not run, so it is no render of this page,
+        # whatever the body does with its parameters before it.
         return [] if callers.empty?
+        return nil unless forwarded_render?(node, site.call)
         return nil unless callers.all? { |caller| settled_helper_caller?(caller) }
 
         targets = callers.map { |caller| caller_target(node, site.call, caller.fetch(:call)) }

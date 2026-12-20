@@ -18,8 +18,8 @@ module Sigfactory
   # one in another controller of the template's full name keep the
   # variable untyped, with the reason.
   #
-  # SIGFACTORY_RENDER_CALLERS=1 turns on two further shapes, both off by
-  # default so a run without the switch writes what it writes today. A
+  # Two further shapes are on by default, and off with
+  # SIGFACTORY_RENDER_CALLERS=0. A
   # `respond_to` whose block the text settles, and whose every arm
   # performs a response that renders no template, is no render of any
   # page: an arm with no block, or a block that returns without
@@ -150,7 +150,8 @@ module Sigfactory
     # : (Prism::Node) -> String?
     def self.literal: (Prism::Node) -> String?
 
-    # Whether the research allowlist for renders outside an action is on.
+    # Whether the allowlist for renders outside an action is on: by
+    # default, and off with SIGFACTORY_RENDER_CALLERS=0.
     # : () -> bool
     def self.render_callers?: () -> bool
 
