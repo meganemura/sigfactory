@@ -6,6 +6,7 @@
 require "json"
 require "tmpdir"
 require "fileutils"
+require_relative "constructor_inventory"
 
 trace = JSON.load_file(ARGV.fetch(0))
 app = ARGV.fetch(1)
@@ -49,22 +50,41 @@ def site(n, keys)
   "⟨#{n}, #{keys.inspect}, false⟩"
 end
 
+inventory = ConstructorInventory.read(app)
+target = [*expected.take(3), inputs.keys]
+([target] + sites.map { _1.take(4) }).each do |row|
+  abort "trace and source disagree at #{row.take(2)}" unless inventory.count(row) == 1
+end
+names = slots | inventory.flat_map(&:last)
+located = inventory.each_with_index.map { |row, i| "⟨#{i}, #{site(row[2], row[3])}⟩" }
 Dir.mktmpdir do |dir|
-  %w[Positionals NewBinding ConstructorWitness].each do |name|
+  %w[Positionals NewBinding ConstructorWitness ArgumentBinding ConstructorInventory].each do |name|
     FileUtils.cp(File.expand_path("../lean/#{name}.lean", __dir__), dir)
   end
   file = File.join(dir, "Observed.lean")
   observed = sites.map { |row| site(row[2], row[3]) }
   File.write(file, <<~LEAN)
-    import ConstructorWitness
-    open Sigfactory.ConstructorWitness
+    import ConstructorInventory
+    open Sigfactory.ConstructorWitness Sigfactory.ConstructorInventory
     example : caller = #{site(expected[2], inputs.keys)} := rfl
     example : other = [#{observed.join(", ")}] := rfl
     example : pos = ⟨0, 0, false, 0⟩ := rfl
     example : kw = .named #{slots.inspect} [] false := rfl
-    #print axioms Sigfactory.ConstructorWitness.inputs
+    def scanned : List Located := [#{located.join(", ")}]
+    def dictionary : List String := #{names.inspect}
+    def resolved : Located := #{located.fetch(inventory.index(target))}
+    theorem fromSource {V : Type} (p : V → Prop) (enters : Located → V → V → Prop)
+        (entry : ∀ c u d, enters c u d →
+          ArgumentBinding.Binds params (encode dictionary c) ∨
+          Sigfactory.NewBinding.Binds pos kw c.args.count c.args.keys)
+        (source : ∀ u d, enters resolved u d → p u ∧ p d)
+        (c : Located) (hc : c ∈ scanned) (u d : V) (h : enters c u d) :
+        c = resolved ∧ p u ∧ p d :=
+      Sigfactory.ConstructorInventory.inputs scanned dictionary resolved (by rfl) (by rfl)
+        p enters entry source c hc u d h
+    #print axioms fromSource
   LEAN
   runner = File.expand_path("../../bin/lean-run", __dir__)
   abort "Lean inventory mismatch" unless system({ "SIGFACTORY_LEAN_CACHE" => dir }, runner, "--check", file)
 end
-puts "Constructor inputs agree under the supplied inventory and source types"
+puts "Both binding models retain one of #{inventory.size} explicit new sites under ordinary construction"

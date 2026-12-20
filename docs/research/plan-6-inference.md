@@ -112,5 +112,30 @@ covers both inputs given ordinary construction, a complete inventory and
 the resolved source types. The comparison pins the file text separately.
 It does not establish global definition uniqueness, the source types,
 all routes through custom constructors, block semantics or round stability.
-No additional verified method is counted. Next audit the construction
-guards and independently recover the call inventory for this witness.
+No additional verified method is counted. The next experiment checks the
+explicit call inventory independently.
+
+## Independent source inventory
+
+The same replay now scans all 70 Ruby files under app and lib with Prism.
+The checker pins their relative paths and content digests to b1041cb.
+It includes nested and implicit-receiver calls named new, regardless of
+the receiver, and refuses unknown argument shapes. Each occurrence gets
+its own index. The four unresolved sites and the resolved site in the
+trace must each match a source occurrence by path, line and arguments.
+
+[ConstructorInventory](../../verification/lean/ConstructorInventory.lean)
+uses both [ArgumentBinding](../../verification/lean/ArgumentBinding.lean)
+and [NewBinding](../../verification/lean/NewBinding.lean). Lean checks
+the actual list produced by the scan. Both filters select only
+app/controllers/doc_methods_controller.rb:12 among 45 sites. Adding a
+second matching occurrence after the digest check breaks both singleton
+equalities even if the trace stays unchanged.
+
+This replaces the five-site inventory assumption for explicit new calls
+in the pinned Ruby files under ordinary argument-preserving construction.
+Prism and the translation into Lean remain trusted. The proof quantifies
+over scanned occurrences. Dynamic sends, callbacks from other code,
+templates and argument-changing forwarding remain outside that scope.
+Next establish which construction paths preserve arguments and which
+source type facts justify the two nullable strings.

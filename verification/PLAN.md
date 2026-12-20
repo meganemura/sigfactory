@@ -32,8 +32,9 @@ with verification of the rules those applications exercise.
    gaps across applications before generalizing the Shop result.
 6. **Inference.** [Start with constructor binding](../docs/research/plan-6-inference.md).
    [NewBinding](lean/NewBinding.lean) proves exact binding on normalized
-   shapes and conditional coverage of the supplied sites. Next check the
-   inventory and forwarding guards before certifying any parameter. Before
+   shapes and conditional coverage of the supplied sites. For explicit new sites, see
+   [the independent inventory](lean/ConstructorInventory.lean). Check forwarding
+   guards and source types before certifying any parameter. Before
    composing rounds of Workspace#settle, state what holds at the iteration limit.
 
 For each step publish premises, theorem, comparison test, remaining trusted
