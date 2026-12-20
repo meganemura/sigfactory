@@ -305,6 +305,10 @@ module Sigfactory
     HASH_READS = %i[[] fetch key? has_key? include? member? dig slice except merge reverse_merge with_defaults
       empty? any? keys values each each_pair each_value each_key values_at to_query to_param blank? present?
       nil? inspect to_s as_json].freeze #: Array[Symbol]
+    # The request's query and body parameters: Action Dispatch merges the
+    # path parameters over them (Http::Parameters#parameters), so whatever
+    # is done to them gives no value to a key that is a path segment.
+    QUERY_AND_BODY = %i[query_parameters request_parameters].freeze #: Array[Symbol]
     # The calls on the request that reach its env, where Action Dispatch
     # keeps the path parameters ("action_dispatch.request.path_parameters")
     # and the parameters params is built from: `headers` reads and writes
@@ -323,6 +327,8 @@ module Sigfactory
       if params_call?(call)
         # A write through a call on params itself is counted where it is.
         receiver_of?(call, parent) && (PARAMS_READS + WRITERS).include?(parent_name(parent))
+      elsif request_parameters?(call) && QUERY_AND_BODY.include?(call.name)
+        true
       elsif request_parameters?(call)
         reads = %i[params parameters].include?(call.name) ? PARAMS_READS : HASH_READS
         receiver_of?(call, parent) && (reads + WRITERS).include?(parent_name(parent))
