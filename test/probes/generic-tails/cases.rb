@@ -36,6 +36,10 @@ SRC = {
       def inner(c = true)
         [1].map { |x| [x].map { |y| next "s" if c; y } }
       end
+      def v = "s"
+      def called
+        Box.within { v }
+      end
       def rescued
         1.then { Integer("x") }
       rescue ArgumentError
@@ -53,5 +57,6 @@ CASES = [
   ["GT6 fetch with a default block", SRC, "Q.new.fetched", "Q#fetched"],
   ["GT7 each_with_object returns its memo", SRC, "Q.new.memo", "Q#memo"],
   ["GT8 next in an inner block", SRC, "Q.new.inner", "Q#inner"],
-  ["GT9 a rescue gives the def another value", SRC, "Q.new.rescued", "Q#rescued"]
+  ["GT9 a rescue gives the def another value", SRC, "Q.new.rescued", "Q#rescued"],
+  ["GT10 the block calls a method named like the written local", SRC, "Q.new.called", "Q#called"]
 ].freeze

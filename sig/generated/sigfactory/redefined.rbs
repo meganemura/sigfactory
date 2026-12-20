@@ -389,6 +389,18 @@ module Sigfactory
     # : (Array[[String, Prism::Node]]) -> Hash[Symbol, Array[Array[Prism::Node]]]
     def self.macro_calls: (Array[[ String, Prism::Node ]]) -> Hash[Symbol, Array[Array[Prism::Node]]]
 
+    # Whether a node makes a proc of a name the text does not give, which
+    # calls that method on whatever the proc gets (`name.to_proc.call(Box,
+    # :x)`, `each(&name)`): a to_proc on anything but a literal symbol, or
+    # a block argument that is not a literal symbol, a lambda, or the
+    # block parameter of the def it is passed in, which the def never
+    # writes (block, its name, read from level blocks inside the def).
+    # @rbs node: Prism::Node
+    # @rbs block: Symbol?
+    # @rbs level: Integer
+    # : (Prism::Node, Symbol?, ?Integer) -> bool
+    def self.computed_proc?: (Prism::Node, Symbol?, ?Integer) -> bool
+
     # The fewest and the most positional arguments a def takes, nil for no
     # bound. A keyword parameter takes only a trailing hash, which the
     # counts of a call already allow for (Redefined.counts).
