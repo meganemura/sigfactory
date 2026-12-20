@@ -729,10 +729,11 @@ A controller's render gives the String body it set when it passes only template 
 - Folder: [gems/actionpack/controller_renders](gems/actionpack/controller_renders/)
 - Reads the signatures after: `controller_results`
 - Stands on actionpack: 8 lines of 5 files
-- Stands on actionview: 6 lines of 6 files
+- Stands on actionview: 15 lines of 9 files
 - Conformance: runs on the gems that the conformances share
 - Takes for true: no gem mixes a module into a controller after the app booted that defines render; what the app's own code may mix in or define later, the gem asks the checked code on each run (closed: true)
 - Takes for true: no helper a template calls replaces the view's buffer without putting it back, and no controller adds a view path after the app booted
+- Takes for true: no layout method or Proc of a controller gives a template object of its own in place of a name
 - Lean model: [ControllerRenders.lean](gems/actionpack/controller_renders/ControllerRenders.lean)
 
 ### rate_limit

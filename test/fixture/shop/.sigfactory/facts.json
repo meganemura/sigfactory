@@ -87120,6 +87120,33 @@
     {
       "gem": "actionview",
       "version": "8.1.4.1",
+      "path": "lib/action_view/layouts.rb",
+      "key": "ActionView::Layouts#_default_layout@0",
+      "digest": "824c39b1bec32c8d6e758adc5d040f96a3c313d5a464aa3258249a0ce72eb37d",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "actionview",
+      "version": "8.1.4.1",
+      "path": "lib/action_view/layouts.rb",
+      "key": "ActionView::Layouts#_layout_for_option@0",
+      "digest": "9e8e0a7ffdff31b115037c83dea3f49433b13c16d8766d87b67b4614c64e486b",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "actionview",
+      "version": "8.1.4.1",
+      "path": "lib/action_view/layouts.rb",
+      "key": "ActionView::Layouts#_normalize_layout@0",
+      "digest": "1691921b0cd3ab9a03be31348c4d584685c737fa84ab9321976d9a1a98002ac8",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "actionview",
+      "version": "8.1.4.1",
       "path": "lib/action_view/renderer/collection_renderer.rb",
       "key": "ActionView::CollectionRenderer#collection_into_buffer@0",
       "digest": null,
@@ -87240,6 +87267,24 @@
       "path": "lib/action_view/renderer/renderer.rb",
       "key": "ActionView::Renderer#render_to_object@0",
       "digest": "4aaf8f898274bab91504ab39af7afab1eb8ce073369fee0808982c105bc67f82",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "actionview",
+      "version": "8.1.4.1",
+      "path": "lib/action_view/rendering.rb",
+      "key": "ActionView::Rendering#_normalize_args@0",
+      "digest": "908a7f992bcbc4abb0e3b974b44b998125e9a2855ff78115a497a3c3d03bebe2",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "actionview",
+      "version": "8.1.4.1",
+      "path": "lib/action_view/rendering.rb",
+      "key": "ActionView::Rendering#_process_render_template_options@0",
+      "digest": "2bf4d7a75bda384171a0013b54c8d134a7d6e7c2f757eb01cfdede175fb5d278",
       "state": "active",
       "detail": null
     },
@@ -101077,6 +101122,7 @@
   ],
   "expansions": {
     "configured_application": [],
+    "controller_renders": [],
     "delegated_types": [],
     "devise_mappings": [],
     "factory_attributes": [],

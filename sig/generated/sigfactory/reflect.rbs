@@ -404,8 +404,66 @@ module Sigfactory
       # spell, so a template that names one is not read as ending with it.
       UNSPELLED: Array[String]
 
+      # A literal that names a template or a partial in a render, as the
+      # literal types of RBS write it: a name of word characters only.
+      NAME: Regexp
+
+      # The templates a layout can be: Action View looks a layout up under
+      # `layouts/` unless its name matches this, and then by that name
+      # alone (Layouts#_normalize_layout, Layouts#_write_layout_method).
+      LAYOUTS: Regexp
+
       # : () -> bool
       def self.hold?: () -> bool
+
+      # Each named controller class whose renders reach only templates
+      # that end with the buffer, where some template under the view
+      # paths does not (where every one does, the gate of hold? types
+      # every render): with the names a render may give a template or a
+      # partial by, as unions of literal types, or `bot` for none.
+      # A render on an object of the class runs on an object of the class
+      # or of a subclass, and looks a template it names without a `/` up
+      # under that class's prefixes (Rendering#_normalize_args,
+      # Rendering#_process_render_template_options,
+      # PartialRenderer#find_template), and its layout under a name that
+      # LAYOUTS matches, so the class is listed where every file under
+      # the prefixes of it and of each subclass, and every file whose path
+      # LAYOUTS matches, ends with the buffer. A name with a `/` looks a
+      # template up anywhere, so the names are literals without one, of
+      # the files under those prefixes.
+      # : () -> Array[Hash[String, String]]
+      def self.controllers: () -> Array[Hash[String, String]]
+
+      # : () -> bool
+      def self.ready?: () -> bool
+
+      # Each file under each view path of the controllers, by its path
+      # inside the view path, with whether it ends with the buffer (a file
+      # with no handler is no template); nil for a view path that is no
+      # folder of files, which holds templates nobody can list.
+      # @rbs controllers: Array[untyped]
+      # : (Array[untyped]) -> Hash[untyped, Hash[String, bool]?]
+      def self.files: (Array[untyped]) -> Hash[untyped, Hash[String, bool]?]
+
+      # Whether every file a render on an object of the class itself can
+      # reach ends with the buffer: under its prefixes, or a layout.
+      # @rbs klass: untyped
+      # @rbs table: Hash[untyped, Hash[String, bool]?]
+      # : (untyped, Hash[untyped, Hash[String, bool]?]) -> bool
+      def self.local_hold?: (untyped, Hash[untyped, Hash[String, bool]?]) -> bool
+
+      # The name of each file right under one of the class's prefixes,
+      # with whether it is a partial.
+      # @rbs klass: untyped
+      # @rbs table: Hash[untyped, Hash[String, bool]?]
+      # @rbs parser: untyped
+      # : (untyped, Hash[untyped, Hash[String, bool]?], untyped) -> Array[[String, bool]]
+      def self.named: (untyped, Hash[untyped, Hash[String, bool]?], untyped) -> Array[[ String, bool ]]
+
+      # The literal types of the names, as a union, or `bot` for none.
+      # @rbs names: Array[String]
+      # : (Array[String]) -> String
+      def self.union: (Array[String]) -> String
 
       # @rbs file: String
       # @rbs parsed: untyped
@@ -415,10 +473,12 @@ module Sigfactory
 
       # Whether a Ripper tree holds none of what may end the method with
       # another value. A def and a lambda are methods and blocks of their
-      # own, where a `return` ends only them.
+      # own, where a `return` ends only them (inner); a write of the
+      # buffer in one still writes the template's buffer when it runs.
       # @rbs node: untyped
-      # : (untyped) -> bool
-      def self.ends_with_buffer?: (untyped) -> bool
+      # @rbs inner: bool
+      # : (untyped, ?bool) -> bool
+      def self.ends_with_buffer?: (untyped, ?bool) -> bool
     end
 
     # The fixture sets of an app, as `fixtures :all` names them, each with

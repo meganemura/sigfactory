@@ -181,6 +181,17 @@ module Sigfactory
                          "(ActionController.add_renderer), or a template under a controller's view paths may end with another value than its buffer " \
                          "(a handler other than Action View's ERB, Builder, and Raw, a `return`, or a write of the buffer), so render stays untyped"
     }.freeze #: Hash[String, String]
+    # The values of the controller renders expansion where
+    # SIGFACTORY_CONTROLLER_RENDERS=1, none otherwise: a research switch,
+    # off by default.
+    # @rbs expansions: Hash[String, Array[Hash[String, String]]]?
+    #: (Hash[String, Array[Hash[String, String]]]?) -> Array[Hash[String, String]]
+    def self.controller_renders(expansions)
+      return [] unless ENV["SIGFACTORY_CONTROLLER_RENDERS"] == "1"
+
+      expansions&.fetch("controller_renders", nil) || []
+    end
+
     # How a contract names the object of a module or class, whose methods
     # the skeleton writes with `self.`: the reviewed list keys a def of
     # `class << self` the same way.
@@ -1463,7 +1474,7 @@ module Sigfactory
       #: (String) -> Array[[String, String]]
       def answered_on(owner)
         names = @answered_names.fetch(owner, [])
-        configured_application?(owner) || route_parameters?(owner) ? names + answered(owner) : names
+        configured_application?(owner) || route_parameters?(owner) || controller_renders?(owner) ? names + answered(owner) : names
       end
 
       # Whether the booted app holds keys that the controller's params reads
@@ -1472,6 +1483,14 @@ module Sigfactory
       # @rbs owner: String
       #: (String) -> bool
       def route_parameters?(owner) = route_parameters.any? { _1["controller"] == owner }
+
+      # Whether the booted app lists the controller as one whose renders
+      # reach only templates that end with their buffer
+      # (Reflect::PlainTemplates.controllers), so the controller renders
+      # contract gives the controller a render of its own.
+      # @rbs owner: String
+      #: (String) -> bool
+      def controller_renders?(owner) = Signatures.controller_renders(@facts.expansions).any? { _1["controller"] == owner }
 
       # The values of the route parameters expansion.
       #: () -> Array[Hash[String, String]]
@@ -2339,7 +2358,7 @@ module Sigfactory
             singleton = owner != member.owner
             answer = answers&.find { _1.owner == member.owner && _1.name == member.name }
             if member.answered_by
-              next unless model_made?(owner, singleton) || (!singleton && (configured_application?(owner) || route_parameters?(owner)))
+              next unless model_made?(owner, singleton) || (!singleton && (configured_application?(owner) || route_parameters?(owner) || controller_renders?(owner)))
 
               # The model's class answers with a def its facts do not list,
               # so the app's answer gives the def's parameters.
@@ -2491,6 +2510,7 @@ module Sigfactory
       # @rbs outlines: Array[Outline::Namespace]
       #: (Hash[String, Array[Hash[String, String]]]?, Array[Outline::Namespace]) -> Hash[String, Array[Hash[String, String]]]?
       def checked_expansions(expansions, outlines)
+        expansions = expansions.merge("controller_renders" => Signatures.controller_renders(expansions)) if expansions&.key?("controller_renders")
         called = expansions&.fetch("predicate_matchers", nil) or return expansions
 
         names = known_methods(outlines)
