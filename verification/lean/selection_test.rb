@@ -17,7 +17,11 @@ class SelectionTest < Minitest::Test
     covered, registry, interface = report.values_at(:verified, :registry, :record_interface)
     results = report.fetch(:registry_results)
     assert_includes results, "Comment#update"
-    refute_includes results, "Order#increment"
+    assert_includes results, "Order#increment"
+    assert_equal "Order::_Record#increment", report[:record_routes].fetch("Order#increment")
+    assert_equal "Order::_Record#save", report[:record_routes].fetch("Order#save")
+    assert_includes covered, "Order#save"
+    assert_includes covered, "Order#increment"
     shapes = report.fetch(:registry_shapes)
     assert_includes shapes, "Comment#increment"
     assert_includes shapes, "Comment#toggle!"
@@ -29,6 +33,18 @@ class SelectionTest < Minitest::Test
     assert_equal report[:contract_methods][:total], (covered + registry + interface).uniq.size
     assert_equal covered.size, report[:generated_methods][:verified]
     assert_operator report[:generated_methods][:total], :>=, covered.size
+  end
+
+  def test_record_include_must_belong_to_the_same_model
+    writer = Observed.new(Shop.facts, Shop.declarations, Shop.outlines, C.shipped)
+    files = writer.files
+    altered = files.transform_values { _1.sub("include ::Order::_Record", "include ::Coupon::_Record") }
+    refute_equal files, altered
+    # The method inventory alone cannot detect this change.
+    assert_equal definitions(files, nil), definitions(altered, nil)
+    writer.define_singleton_method(:files) { altered }
+    error = assert_raises(RuntimeError) { compare(writer) }
+    assert_includes error.message, "RecordEmission.checkOn"
   end
 
   def test_registry_rejects_a_changed_later_overload

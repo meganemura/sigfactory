@@ -134,12 +134,23 @@ module VerifiedGeneration
   # Read every generated file, preserving duplicate definitions and the
   # order of overloads. No matching against the expected type happens here.
   # where, when given, receives the file and line of each key's first definition.
-  def definitions(files, keys, where = nil)
+  def definitions(files, keys, where = nil, layout: nil)
     found = {}
     visit = lambda do |decl, parent, file|
       next unless decl.respond_to?(:members)
 
       owner = (decl.name.absolute? ? "" : parent) + decl.name.to_s.delete_prefix("::")
+      if layout
+        case decl
+        when RBS::AST::Declarations::Class
+          decl.members.grep(RBS::AST::Members::Include).each do |inc|
+            next unless inc.name.absolute? && inc.args.empty?
+            (layout[:includes][owner] ||= []) << inc.name.to_s.delete_prefix("::")
+          end
+        when RBS::AST::Declarations::Interface
+          layout[:interfaces] << owner if decl.type_params.empty?
+        end
+      end
       decl.members.each do |member|
         unless member.is_a?(RBS::AST::Members::MethodDefinition)
           visit.call(member, "#{owner}::", file)
@@ -251,18 +262,27 @@ module VerifiedGeneration
     end
     files = writer.files
     where = {}
-    all = definitions(files, nil, where)
+    layout = { includes: {}, interfaces: [] }
+    all = definitions(files, nil, where, layout: layout)
     written = all.slice(*keys)
-    # Registry overloads and methods emitted on a separate interface
-    # need a different correspondence theorem. Keep these gaps explicit.
     registry = writer.members.select(&:registry).map(&:method_name)
-    interfaces = keys.select { !written.key?(_1) && all.key?(_1.sub("#", "::_Record#")) }
-    direct = keys - registry - interfaces
     scope = states.last - declared
+    # Preserve physical definitions for the denominator. Only the existing
+    # contract checks see a logical view of routed instance methods.
+    # Route even when a duplicate direct definition appears: checkOn must
+    # reject the ambiguity instead of silently falling back to direct output.
+    interfaces = keys.select { all.key?(_1.sub("#", "::_Record#")) && (scope.include?(_1) || !written.key?(_1)) }
+    routes = (scope & interfaces).to_h do |key|
+      owner = key.split("#", 2).first
+      raise "Not a model instance method: #{key}" unless writer.model_for(owner)
+      [key, key.sub("#", "::_Record#")]
+    end
+    routes.each { |key, physical| written[key] = all.fetch(physical) }
+    direct = keys - registry - (interfaces - routes.keys)
     covered = scope & direct
     raise "Missing direct method" unless (covered - written.keys).empty?
 
-    result_keys = (scope & registry).sort - interfaces
+    result_keys = (scope & registry).sort
     shapes = registry_entries(writer, result_keys)
     covered |= shapes.keys
     report = {
@@ -270,7 +290,8 @@ module VerifiedGeneration
       survivors: states.last.size, declared: (states.last & declared).size,
       contract_methods: ratio(covered, scope), generated_methods: ratio(covered, all.keys),
       verified: covered.sort, registry: (scope & registry).sort - shapes.keys,
-      record_interface: ((scope & interfaces) - registry).sort
+      record_interface: ((scope & interfaces) - registry - covered).sort,
+      record_routes: routes
     }
     report[:registry_results] = result_keys
     report[:registry_shapes] = shapes.keys
@@ -293,6 +314,11 @@ module VerifiedGeneration
       end
       guard
     end
+    route_rows = routes.keys.map do |key|
+      owner, name = key.split("#", 2)
+      "⟨#{owner.to_json}, #{name.to_json}⟩"
+    end
+    owners = routes.keys.map { _1.split("#", 2).first }.uniq
     source = <<~LEAN
       def initial : Keys := #{keys.to_json}
       def survivors : Keys := #{states.last.to_json}
@@ -304,6 +330,14 @@ module VerifiedGeneration
         declared := #{declared.to_json}
         written := readDefs #{table(written)}
         fallback := readDefs #{table(fallback)}
+      def recordLayout : RecordEmission.Layout where
+        includes k := (#{table(layout[:includes].slice(*owners))} : List (String × Keys)).lookup k |>.getD []
+        interfaces := #{layout[:interfaces].select { _1.end_with?("::_Record") }.to_json}
+        raw := readDefs #{table(all.slice(*routes.keys, *routes.values))}
+      def recordRoutes : List RecordEmission.Route := [#{route_rows.join(", ")}]
+      #guard recordRoutes.map RecordEmission.logical == #{routes.keys.to_json}
+      #guard recordRoutes.map RecordEmission.physical == #{routes.values.to_json}
+      #guard RecordEmission.checkOn recordLayout evidence recordRoutes
       def direct : Keys := #{direct.to_json}
       #guard Emission.checkOn graph evidence initial survivors direct
       def registryScope : Keys := #{result_keys.to_json}
@@ -316,7 +350,7 @@ module VerifiedGeneration
       #{negative.join("\n")}
     LEAN
     detail = { initial: keys, survivors: states.last, declared:, all:, where:, direct:, registry:, interfaces:,
-               scope:, covered:, registry_shapes: shapes.keys, registry_results: result_keys, base: definitions(writer.baseline, nil) }
+               scope:, covered:, record_routes: routes, registry_shapes: shapes.keys, registry_results: result_keys, base: definitions(writer.baseline, nil) }
     [source, report, detail]
   end
 
@@ -368,7 +402,7 @@ module VerifiedGeneration
     Dir.mktmpdir do |dir|
       file = File.join(dir, "Check.lean")
       names = %w[Withdrawal Emission Candidates RegistryResults RegistryShape RegistryToggle
-                 RegistryColumn RegistryAssignments RegistryArguments]
+                 RegistryColumn RegistryAssignments RegistryArguments RecordEmission]
       models = names.map { File.read(File.join(__dir__, "#{_1}.lean")) }
       File.write(file, models.join("\n").gsub(/^import (#{names.join("|")})$/, "") + "\n" + source)
       log, status = Open3.capture2e("lean", file)

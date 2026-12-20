@@ -195,3 +195,8 @@ For a multi-arm rule, also remove the middle record arm while keeping the
 first and last returns intact. Expect RegistryShape.checkAll to fail and
 RegistryResults.checkOn to pass. Compare generated keys before and after
 on the same fixture and keep interface-only keys out of the direct check.
+
+For record interfaces use the freshly measured Writer output. Its call
+inventory may differ from the committed fixture. Change the class include
+without touching any method, confirm the definition inventories still
+match and expect RecordEmission.checkOn to reject the wrong owner.

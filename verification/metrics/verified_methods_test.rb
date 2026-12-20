@@ -156,7 +156,16 @@ class VerifiedMethodsTest < Minitest::Test
     end
     assert_equal 3, rows.fetch("Comment#update").dig("evidence", "overloads").size
     assert_equal %w[argument_shape overload_completeness], rows.fetch("Comment#update_columns")["unmet"]
-    assert_equal "checked", rows.fetch("Order#increment")["status"]
+    %w[save increment update].each do |name|
+      routed = rows.fetch("Order##{name}")
+      assert_equal "verified", routed["status"]
+      assert_equal "Order::_Record##{name}", routed["emitted_key"]
+      assert_equal "Withdrawal.RecordEmission.verified", routed.dig("evidence", "theorem")
+      assert_includes routed.dig("evidence", "checkers"), "Withdrawal.RecordEmission.checkOn"
+      assert_equal seen[:all].fetch(routed["emitted_key"]).first, routed.dig("evidence", "overloads")
+      refute rows.key?(routed["emitted_key"])
+    end
+    assert_equal "checked", rows.fetch("Order#update_columns")["status"]
     assert_equal report.dig(:generated_methods, :total), document.dig("totals", "generated")
     assert_equal report[:verified].sort,
                  document["methods"].select { _1["status"] == "verified" }.map { VerifiedMethods.internal(_1["key"]) }.sort

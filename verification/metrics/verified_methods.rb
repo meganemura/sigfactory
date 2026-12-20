@@ -82,12 +82,18 @@ module VerifiedMethods
     sources << "interface:_Record" if all.key?(interface)
     status, unmet = contract_status(key, seen)
     evidence = if status == "verified"
-                 definitions = all.fetch(key)
+                 definitions = all.fetch(emitted)
                  raise "Verified key #{key} has #{definitions.size} definitions" unless definitions.size == 1
 
                  shape = seen.fetch(:registry_shapes, []).include?(key)
                  checkers = shape ? CHECKERS + %w[Withdrawal.RegistryResults.checkOn Withdrawal.RegistryShape.checkAll] : CHECKERS
-                 { "theorem" => shape ? "Withdrawal.RegistryShape.verified" : THEOREM,
+                 theorem = shape ? "Withdrawal.RegistryShape.verified" : THEOREM
+                 if seen.fetch(:record_routes, {}).key?(key)
+                   raise "Wrong record target for #{key}" unless seen.fetch(:record_routes).fetch(key) == emitted
+                   theorem = "Withdrawal.RecordEmission.verified"
+                   checkers = CHECKERS + %w[Withdrawal.RegistryResults.checkOn Withdrawal.RegistryShape.checkAll Withdrawal.RecordEmission.checkOn]
+                 end
+                 { "theorem" => theorem,
                    "checkers" => checkers, "revision" => revision,
                    "overloads" => definitions.first,
                    "assumptions" => contracts.flat_map { |c| c.assumed.each_index.map { "#{c.name}.assumed.#{_1}" } } }

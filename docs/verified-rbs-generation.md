@@ -262,8 +262,8 @@ distinguish the model result from the nullable boolean of `toggle!`.
 survive, be undeclared, belong to the result check, and have exactly the
 specified definitions and overloads. Each rule here expects one definition
 and one overload. The bridge supplies
-rule association, model facts, scope and RBS parsing. Quoted symbol names,
-nonstandard owner names and interface-only methods stay outside this check.
+rule association, model facts, scope and RBS parsing. Quoted symbol names
+and nonstandard owner names stay outside this check.
 
 `registry_shapes` is the part of `registry_results` that counts as verified.
 Remaining Registry keys stay in `registry`. Run
@@ -287,11 +287,36 @@ when there are no fields. `assignment_complete` connects the accepted output
 to the expected count and every indexed arm. The experimental permitted
 parameters path and unsupported names remain outside this check.
 
+## Record interface correspondence
+
+A contract may name `Order#save` while the generated declaration lives at
+`Order::_Record#save`. A matching name alone cannot establish that the
+class includes that interface. The bridge reads the class includes,
+interface declarations and physical method definitions from the very
+same generated RBS that supplies the coverage denominator.
+
+[RecordEmission.correspondence](../verification/lean/RecordEmission.lean)
+checks each routed surviving instance key. Its class must directly include
+its own absolute, argument-free `_Record` exactly once. There must be one
+non-generic interface declaration, one physical definition with the same
+method name, no competing direct definition and exactly the overloads
+passed to the logical contract check. The bridge supplies the parsed
+layout, model identity, route scope and key encoding.
+
+`RecordEmission.verified` composes that link with candidate selection,
+greatest-set withdrawal and the ordinary or Registry output theorem.
+A route alone earns no coverage. The report keeps `key` logical and
+`emitted_key` physical. Neither projection adds a generated definition.
+This is a structural check on the generated declarations. It does not
+prove general RBS lookup through ancestors, alias resolution, Ruby dispatch
+or the decision about which methods a module needs on its self type.
+
 ## Next experiment
 
 
+
 Follow the [verification plan](../verification/PLAN.md#verified-rbs-generation).
-Check the column-value builder for `update_columns`, then the record interface mapping.
+Connect the column-value builder for `update_columns` on both output paths.
 
 ## Take a verification task
 
