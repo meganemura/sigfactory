@@ -375,6 +375,16 @@ end
       src = "class C; def initialize; @label = 1; end; def label = @label; end; class D < C; #{init}; end"
       refute Sigfactory::Assigned.variables({ "c.rb" => src }, []).fetch(0).settled?, init
     end
+    # A subclass's initialize that reaches the write through super on every
+    # path first settles it; one that can read, hand on self, return, or
+    # skip super before it does not.
+    through = "class C; def initialize; @label = 1; end; def label = @label; end; class D < C; def initialize; %s; end; end"
+    ["super", "@other = 2; super", "super(); @other = 2"].each do |body|
+      assert Sigfactory::Assigned.variables({ "c.rb" => format(through, body) }, []).find { _1.name == "@label" }.settled?, body
+    end
+    ["label; super", "$seen = self; super", "return if $f; super", "super if $f", "[1].each { super }"].each do |body|
+      refute Sigfactory::Assigned.variables({ "c.rb" => format(through, body) }, []).find { _1.name == "@label" }.settled?, body
+    end
     inherited = "class C; def initialize; @label = 1; end; def label = @label; end; class D < C; end"
     assert Sigfactory::Assigned.variables({ "c.rb" => inherited }, []).fetch(0).settled?
     ["class Child < C; attr_reader :label; end", "module M; attr_reader :label; end"].each do |extra|
