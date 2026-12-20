@@ -1,0 +1,91 @@
+{
+  "ruby": "3.4.10",
+  "rails": "8.1.4.1",
+  "active_record": "8.1.4.1",
+  "app": {
+    "app/models/issue.rb": "85a0cd0f758c66f7ac7edd534fc076e606e6cab3602472d931456e9f9af754a9",
+    "app/models/repo.rb": "693a4a351e7ccd51daf97ca45519c61f3d5b4126bb011c76c01a46e8b3c4128f",
+    "db/schema.rb": "a4bf6621c27154d5066ee79d89f79ea8dbff166ef613accf4b8fceae26972859"
+  },
+  "implementation": {
+    "singular_association.rb": "412000fdcc69c30c776196fd3732fa67aad07779675adce98692e37bf03344b8",
+    "belongs_to_association.rb": "a217b081062ba9b698714d29d2ee7d21739d133a6eb3d2fecfd4f92da75b70d5",
+    "association.rb": "6ec210a4732532a7d1e09341bf9bfae58f9c0101d94df83dbb92c1edf9f65918"
+  },
+  "observed": {
+    "before": {
+      "fresh": true,
+      "key": null,
+      "cached": false,
+      "loaded": null,
+      "stale": null,
+      "assigned": false,
+      "generated": true,
+      "defined_on_nil": false,
+      "fallback": "BasicObject"
+    },
+    "events": [
+      [
+        "repo_name",
+        "Issue"
+      ],
+      [
+        "repo",
+        "Issue::GeneratedAssociationMethods"
+      ],
+      [
+        "reload"
+      ],
+      [
+        "find_target?",
+        false
+      ],
+      [
+        "target",
+        "nil"
+      ],
+      [
+        "raise",
+        "NoMethodError"
+      ]
+    ],
+    "outcome": {
+      "exception": "NoMethodError",
+      "name": "name",
+      "nil_receiver": true,
+      "file": "app/models/issue.rb",
+      "line": 60,
+      "method": "repo_name"
+    }
+  },
+  "control": {
+    "before": {
+      "fresh": true,
+      "key": null,
+      "cached": true,
+      "loaded": true,
+      "stale": false,
+      "assigned": true,
+      "generated": true,
+      "defined_on_nil": false,
+      "fallback": "BasicObject"
+    },
+    "events": [
+      [
+        "repo_name",
+        "Issue"
+      ],
+      [
+        "repo",
+        "Issue::GeneratedAssociationMethods"
+      ],
+      [
+        "target",
+        "assigned"
+      ]
+    ],
+    "outcome": {
+      "returned": "sample"
+    }
+  }
+}

@@ -1,5 +1,93 @@
 # Verified Findings
 
+A Verified Finding explains when a particular call fails. We reproduce
+it, change one condition to check the explanation, and use Lean to verify
+the reasoning from explicit assumptions. The scope is the stated call
+and environment. A production request reaching it is a separate question.
+
+| Finding | Direct call in CodeTriage b1041cb | Failure |
+| --- | --- | --- |
+| 1 | [Repo.new.repo_path](#what-fails-before-filejoin) | NameError before File.join |
+| 2 | [Issue.new.repo_name](#why-does-issuenewrepo_name-fail) | NoMethodError on nil.name |
+
+## Why does Issue.new.repo_name fail?
+
+[Issue declares belongs_to :repo](https://github.com/codetriage/CodeTriage/blob/b1041cb92c9dba6f7fc07f15d1bd1b6a8f429d80/app/models/issue.rb#L9).
+Its [repo_name method](https://github.com/codetriage/CodeTriage/blob/b1041cb92c9dba6f7fc07f15d1bd1b6a8f429d80/app/models/issue.rb#L59-L61)
+calls `repo.name`. On a fresh Issue, the association reader returned
+nil and Ruby raised NoMethodError for name at line 60.
+
+```ruby
+issue = Issue.new
+issue.repo_name                     # raises NoMethodError
+# After rescuing on the same object
+issue.repo = Repo.new(name: "sample")
+issue.repo_name                     # => "sample"
+```
+
+**The foreign key was nil in both calls.** The second call used the
+unsaved object already held by the association. Even a presence
+validation at save time cannot establish a non-nil result for every
+call on an unsaved instance.
+
+| Pre-call evidence | Observed path | Result |
+| --- | --- | --- |
+| Fresh Issue, no cached association, nil key | Generated repo reader reloads, find_target? returns false, target is nil | nil.name raises |
+| Same Issue, loaded non-stale target, nil key | Generated reader returns the exact assigned Repo | name returns "sample" |
+
+Two runs on separate fresh instances produced identical
+[traces](2026-12/20-nil-association.json) in the disposable CodeTriage
+test checkout with PostgreSQL, Ruby 3.4.10 and Rails 8.1.4.1.
+The control is an experiment. Whether the application should reject a
+missing repo, allow nil, or require callers to supply one depends on the
+intended contract. No failure on a production request or persisted row
+has been demonstrated.
+
+### What Lean checks for finding 2
+
+[NilAssociation.lean](../../verification/lean/NilAssociation.lean)
+models a single-key belongs_to reader and the subsequent Ruby send.
+nil_iff and failure_iff characterize when this model can conclude nil
+and NoMethodError respectively. fresh_failure uses the cold cache, nil
+key, ordinary dot syntax, absent name on nil and BasicObject fallback.
+assigned proves dispatch on a loaded object with the same key. The
+returned string is observed. The model makes no prediction about a
+database lookup or custom fallback.
+
+The [checker](../../verification/targets/check_nil_association.rb)
+matches the pinned model and schema digests and the parser's call site.
+Only syntax and pre-call facts feed the two Lean instances. Replay
+also requires the exact runtime events, error receiver, name, source
+location and successful control. The trusted boundary includes the
+probe, source-to-model translation, stable ordinary Ruby lookup, and
+the correspondence of the Rails reader model to the recorded version.
+The trace pins three Active Record source files. Lean does not execute
+Rails or verify the entire Ruby VM.
+
+### Reproduce finding 2
+
+From the sigfactory root with the pinned CodeTriage submodule, project
+bundle and Lean installed, replay the captured evidence offline.
+
+```sh
+bundle exec ruby verification/targets/check_nil_association.rb \
+  verification/targets/codetriage docs/research/2026-12/20-nil-association.json
+bundle exec ruby verification/targets/check_nil_association_test.rb
+```
+
+To collect new evidence, use a trusted disposable test copy at the
+pinned revision with its bundle and PostgreSQL test schema prepared.
+Set APP to its absolute path. The probe uses fresh in-memory objects
+and never saves them.
+
+```sh
+root=$PWD
+trace=$(mktemp -d)/issue.json
+(cd "$APP" && RAILS_ENV=test SIGFACTORY_FINDING="$trace" bundle exec rails runner \
+  "$root/verification/targets/nil_association_probe.rb")
+bundle exec ruby verification/targets/check_nil_association.rb "$APP" "$trace"
+```
+
 ## What fails before File.join?
 
 [CodeTriage at b1041cb](https://github.com/codetriage/CodeTriage/blob/b1041cb92c9dba6f7fc07f15d1bd1b6a8f429d80/app/models/repo.rb#L216-L218)
@@ -325,10 +413,6 @@ including the repo_name column, and loads no CodeTriage code. These are
 hypotheses for a direct call on a fresh object, with no claim about
 persisted data, user requests or a second verified finding.
 
-Prioritize Issue#repo_name. Establish the actual reader dispatch, normal
-return of nil on the fresh object, association target and cache state,
-and absence of a handler for name on nil. Check the exact NoMethodError
-receiver, name and source line against the unsaved-object control. Reject
-safe navigation and any intervening assignment. Count only after an
-application-specific trace and Lean replay agree. Apply the same rule to
-owner_name as a replication.
+The subsequent [application replay](#why-does-issuenewrepo_name-fail)
+established finding 2 for repo_name. The owner_name case remains a
+candidate and is excluded from the count.
