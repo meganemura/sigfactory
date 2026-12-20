@@ -1386,6 +1386,19 @@ module Sigfactory
         found
       end
 
+      # The overloads of the methods self_results names that the library
+      # signatures write in one piece, nil for one Ruby keeps private
+      # (Declarations#instance_overloads), the first ancestor's first.
+      # @rbs model: String
+      #: (String) -> Hash[String, String?]
+      def self_overloads(model)
+        found = {} #: Hash[String, String?]
+        ancestors_of(model, false).map(&:first).each do |name|
+          @declared.instance_overloads(name).each { |method, type| found[method] = type unless found.key?(method) }
+        end
+        found
+      end
+
       # The first namespace of the facts with the name, nil when there is
       # none. The writer asks for names thousands of times, and a walk of
       # the list for each took a fifth of a check of the shop, so the list
@@ -3317,6 +3330,11 @@ module Sigfactory
       #: (String) -> Hash[String, Symbol]
       def self_results(model) = @writer.self_results(model)
 
+      # (Writer#self_overloads)
+      # @rbs model: String
+      #: (String) -> Hash[String, String?]
+      def self_overloads(model) = @writer.self_overloads(model)
+
       # What the modules that take this model's record interface as self
       # can call on it (Writer#record_calls).
       #: () -> Set[String]?
@@ -4707,11 +4725,19 @@ module Sigfactory
           written << new_name
           lines << "def #{new_name}: #{selfish[old_name]}" if selfish.key?(old_name)
         end
-        @skeleton.self_results(@model.name).each do |name, kind|
-          name = Signatures.method_name(name)
+        # RBS::Test asks the record to answer each method of the interface
+        # in public, with a parameter list that takes each overload, so a
+        # method Ruby keeps private is left out, and one a library
+        # signature writes in one piece keeps its overloads, with the
+        # receiver read as the record. Any other takes anything.
+        overloads = @skeleton.self_overloads(@model.name)
+        @skeleton.self_results(@model.name).each do |raw, kind|
+          name = Signatures.method_name(raw)
+          next if Declarations::PRIVATE_BY_NAME.include?(raw) || (overloads.key?(raw) && overloads[raw].nil?)
           next unless written.add?(name)
 
-          lines << "def #{name}: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> #{kind == :returns_self ? unsaved : "untyped"}"
+          declared = overloads[raw] && Signatures.handed_on(overloads.fetch(raw).to_s, @model.name)
+          lines << (declared ? "def #{name}: #{declared}" : "def #{name}: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> #{kind == :returns_self ? unsaved : "untyped"}")
         end
         lines
       end
@@ -4759,7 +4785,12 @@ module Sigfactory
           record.unshift("def class: () -> singleton(#{@name})") unless own_class
           # Active Record's dup gives a new record with no id, whatever
           # the state of the one copied, where Kernel's says self.
-          own_dup = @skeleton.defines?(false, "dup") || (kept + record).any? { _1[DECLARED, 1] == "dup" || _1.start_with?("private def dup:", "alias dup ") }
+          # A dup the booted model reaches in the app's files, from a module
+          # it includes or prepends or from a superclass of the app's, is
+          # not Active Record's (Unsaved#defined holds every name the model
+          # answers from an app file).
+          own_dup = @skeleton.defines?(false, "dup") || @model.unsaved.defined.key?("dup") ||
+                    (kept + record).any? { _1[DECLARED, 1] == "dup" || _1.start_with?("private def dup:", "alias dup ") }
           record << "def dup: () -> (#{Signatures.unsaved(@model.name)})" unless own_dup
           record.concat(moved)
           copies = module_methods(record)

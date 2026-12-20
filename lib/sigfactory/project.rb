@@ -2887,18 +2887,37 @@ module Sigfactory
       untyped_value?(node.type == :block_pass ? node.children[0] : node, typing)
     end
 
-    # Whether a splatted Array or Hash holds untyped values: the checker
-    # matches each value against the parameter it may fill, and an untyped
+    # Whether a splatted value may hold an untyped member: the checker
+    # matches each member against the parameter it may fill, and an untyped
     # one fits any overload, as `**options` of a `Hash[Symbol, untyped]`
-    # fits a `status: ::Integer` keyword whatever the hash holds.
+    # fits a `status: ::Integer` keyword whatever the hash holds. A record
+    # (`{ status: untyped }`), a tuple (`[untyped]`), and a union with such
+    # an arm do the same, so the value counts as known only where its type
+    # is an Array, a Hash, a record, a tuple, nil, or a union of them, with
+    # no untyped anywhere in it. Any other type (an alias, an interface, a
+    # class whose to_a or to_hash the checker reads) counts as unknown.
     # @rbs node: untyped
     # @rbs typing: untyped
     #: (untyped, untyped) -> bool
     def untyped_members?(node, typing)
-      type = typing.type_of(node: node)
-      %w[::Array ::Hash].include?(type.respond_to?(:name) ? type.name.to_s : nil) && type.args.last.to_s == "untyped"
+      !Project.known_splat?(typing.type_of(node: node))
     rescue Steep::Typing::UnknownNodeError
       false
+    end
+
+    # Whether a Steep type of a splatted value is fully known
+    # (Project#untyped_members?).
+    # @rbs type: untyped
+    #: (untyped) -> bool
+    def self.known_splat?(type)
+      return false if type.to_s.match?(/\buntyped\b/)
+
+      case type
+      when ::Steep::AST::Types::Union then type.types.all? { known_splat?(_1) }
+      when ::Steep::AST::Types::Record, ::Steep::AST::Types::Tuple, ::Steep::AST::Types::Nil then true
+      when ::Steep::AST::Types::Name::Instance then %w[::Array ::Hash].include?(type.name.to_s)
+      else false
+      end
     end
 
     # Whether Steep gave the value untyped. A node Steep kept no type for,

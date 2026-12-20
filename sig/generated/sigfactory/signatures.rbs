@@ -822,6 +822,13 @@ module Sigfactory
       # : (String) -> Hash[String, Symbol]
       def self_results: (String) -> Hash[String, Symbol]
 
+      # The overloads of the methods self_results names that the library
+      # signatures write in one piece, nil for one Ruby keeps private
+      # (Declarations#instance_overloads), the first ancestor's first.
+      # @rbs model: String
+      # : (String) -> Hash[String, String?]
+      def self_overloads: (String) -> Hash[String, String?]
+
       # The first namespace of the facts with the name, nil when there is
       # none. The writer asks for names thousands of times, and a walk of
       # the list for each took a fifth of a check of the shop, so the list
@@ -1654,6 +1661,11 @@ module Sigfactory
       # @rbs model: String
       # : (String) -> Hash[String, Symbol]
       def self_results: (String) -> Hash[String, Symbol]
+
+      # (Writer#self_overloads)
+      # @rbs model: String
+      # : (String) -> Hash[String, String?]
+      def self_overloads: (String) -> Hash[String, String?]
 
       # What the modules that take this model's record interface as self
       # can call on it (Writer#record_calls).

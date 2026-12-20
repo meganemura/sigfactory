@@ -228,11 +228,14 @@ class SignaturesTest < Minitest::Test
 
   # The checker gives a call on the model joined with the interface the
   # interface's method, so a method that hands the record on is declared
-  # there again, or tap and increment would give a saved record.
+  # there again, or tap and increment would give a saved record. A method
+  # a library declares in one piece keeps its own parameters, which Ruby's
+  # run-time check asks for, and a private one is left out.
   def test_a_record_from_new_stays_unsaved_through_a_method_that_returns_it
     unsaved = order[/^interface ::Order::_Unsaved\n.*?^end\n/m]
-    assert_includes unsaved, "  def tap: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> (::Order & ::Order::_Unsaved)\n"
-    assert_includes unsaved, "  def then: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> untyped\n"
+    assert_includes unsaved, "  def tap: () { (::Order & ::Order::_Unsaved) -> void } -> (::Order & ::Order::_Unsaved)\n"
+    assert_includes unsaved, "  def then: () -> ::Enumerator[::Order & ::Order::_Unsaved, untyped] | [T] () { (::Order & ::Order::_Unsaved) -> T } -> T\n"
+    refute_includes unsaved, "def initialize_copy:"
     assert_match(/^  def increment: \(.*\) -> \(::Order & ::Order::_Unsaved\)$/, unsaved)
   end
 
