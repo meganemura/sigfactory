@@ -126,15 +126,19 @@ module Constructor
   def check(source, rbs)
     types = project(source, rbs)
     src, failures = certificate(types)
+    verify(src)
+    { status: failures.empty? ? "verified" : "incompatible", types: types.map(&:to_s), failures: failures }
+  end
+
+  def verify(src, models: MODELS)
     Dir.mktmpdir do |dir|
-      MODELS.each { FileUtils.cp(File.join(__dir__, "#{_1}.lean"), dir) }
+      models.each { FileUtils.cp(File.join(__dir__, "#{_1}.lean"), dir) }
       path = File.join(dir, "Certificate.lean")
       File.write(path, src)
       runner = File.expand_path("../../../bin/lean-run", __dir__)
       log, status = Open3.capture2e({ "SIGFACTORY_LEAN_CACHE" => dir }, runner, "--check", path)
       raise "Lean rejected certificate: #{log[-1500..] || log}" unless status.success? && !log.include?("sorryAx")
     end
-    { status: failures.empty? ? "verified" : "incompatible", types: types.map(&:to_s), failures: failures }
   end
 end
 
