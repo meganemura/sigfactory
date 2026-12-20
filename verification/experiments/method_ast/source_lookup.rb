@@ -34,6 +34,8 @@ class SourceLookup
     @selector = selector
     @classes = {}
     @modules = {}
+    @prepends = {}
+    @shared = {}
     nodes.each { declare(_1) }
   end
 
@@ -46,6 +48,23 @@ class SourceLookup
   def constant(node)
     raise Unsupported, "expected simple constant" unless node.is_a?(Prism::ConstantReadNode)
     node.name.to_s
+  end
+
+  # An include merges one module chain at a time. A local duplicate
+  # advances the cursor but never moves it backwards. A duplicate across a superclass
+  # boundary is skipped without moving the insertion point there.
+  def include_chain(host, back, inherited_size, chain)
+    cursor = 0
+    chain.each do |slot|
+      existing = back.index { _1.owner == slot.owner }
+      if existing
+        @shared[host] = true
+        cursor = existing + 1 if existing >= cursor && existing < back.size - inherited_size
+      else
+        back.insert(cursor, slot)
+        cursor += 1
+      end
+    end
   end
 
   def declare(node)
@@ -82,11 +101,15 @@ class SourceLookup
         raise Unsupported, "dynamic call" if stmt.receiver || stmt.block || !args
         case stmt.name
         when :include, :prepend
-          group = args.flat_map do |arg|
-            @modules.fetch(constant(arg)) { raise Unsupported, "unknown module" }
+          args.reverse_each do |arg|
+            chain = @modules.fetch(constant(arg)) { raise Unsupported, "unknown module" }
+            if stmt.name == :include
+              include_chain(name, back, inherited.size, chain)
+            else
+              @prepends[name] = true
+              front.unshift(*chain)
+            end
           end
-          # Ruby processes arguments right to left within one call.
-          (stmt.name == :prepend ? front : back).unshift(*group)
         when :undef_method, :remove_method
           unless args.one? && args.first.is_a?(Prism::SymbolNode) && args.first.unescaped == @selector.to_s
             raise Unsupported, "expected one literal selector"
@@ -106,7 +129,10 @@ class SourceLookup
       end
     end
     slots = front + [own] + back
-    raise Unsupported, "shared ancestor" unless slots.uniq(&:owner).size == slots.size
+    if slots.uniq(&:owner).size != slots.size ||
+       (slots.any? { @prepends[_1.owner] } && slots.any? { @shared[_1.owner] })
+      raise Unsupported, "shared ancestor combined with prepend"
+    end
     table[name] = slots.freeze
   end
 end

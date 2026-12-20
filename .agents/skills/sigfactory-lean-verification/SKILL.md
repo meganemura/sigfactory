@@ -217,3 +217,7 @@ and require an empty cache in both cases.
 When replaying static lookup, compare the entire ancestor prefix as
 well as the winning owner. Include both a single multi-argument include
 and separate calls. Keep executable fixtures fixed inside the test.
+
+For shared includes, exercise crossing duplicates and a duplicate in
+the superclass. Check the winner when one branch overrides the shared
+method. Deduplicating an expanded array can silently change that winner.
