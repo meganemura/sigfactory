@@ -108,6 +108,8 @@ A rule types a shape only where every way the code can run is one you listed and
 
 - For a bare name at the end of a def, read the Prism node at the exit. A keyword can match the same text pattern as a local, and a slot can keep the same untyped result while its reason changes from an untyped body to a multiple assignment. Compare by owner and subject across runs. A field edit can rebind its receiver inside the value (`box[:key] = (box = 1)`), so inspect the whole expression. Test a local switch with the direct-call switch off in the same fixture to catch either switch enabling the other.
 
+- For an initializer, join the write to its parameter by owner and name, then check the reader separately. Count a store only when the subject is the variable itself. The reader repeats the write reason. Probe a known call together with an unrelated call of incompatible arity and an indirect call from a third class. A literal `:new` is a public constructor selector even though `initialize` is private. Include a method object, a send through a send, allocation and revival. The argument count alone cannot exclude those paths.
+
 ## Improve this skill
 
 After the work, follow [Keep a skill current](../README.md#keep-a-skill-current): add each way into the code a review found that step 3 does not list, each refusal that was too wide, and each trap with its way out.

@@ -179,6 +179,18 @@ module Sigfactory
     # rest, and a block stay untyped.
     TYPED_KINDS: Array[String]
 
+    # An arity mismatch can exclude a direct new only when every route
+    # to initialize is visible. The same construction proof that protects
+    # an ivar read excludes allocation, revival and class reopening here.
+    # A literal :new can also escape as a callable, even on another class.
+    # : (Array[Method], Assigned::Code, Set[String], Hash[String, String]) -> Array[Method]
+    def self.initializers: (Array[Method], Assigned::Code, Set[String], Hash[String, String]) -> Array[Method]
+
+    # A selector can travel through a method object or a block conversion.
+    # Read the original syntax even for sends on self in another class.
+    # : (Hash[String, String]) -> String?
+    def self.indirect_construction: (Hash[String, String]) -> String?
+
     # The decisions for the parameters of the methods.
     # @rbs methods: Array[Method]
     # @rbs calls: Array[Call]

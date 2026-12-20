@@ -157,6 +157,39 @@ end
                  decide(found, calls))
   end
 
+  def test_constructor_proof_keeps_every_other_entry_open
+    source = <<~'RUBY'
+      class Crate
+        def initialize(item)
+          @item = item
+        end
+      end
+    RUBY
+    target = method("initialize")
+    guard = lambda do |extra, models = Set.new|
+      texts = { PATH => source, "other.rb" => extra }
+      P.initializers([target, method], Sigfactory::Assigned::Code.new(texts), models, texts)
+    end
+    assert_equal [target, method], guard.call("Crate.new(1)")
+    assert_match(/allocation/, guard.call("", Set["Crate"]).first.open)
+    [
+      "Crate.allocate", "Marshal.load(bytes)", "YAML.unsafe_load(bytes)",
+      "Crate.send(:new, 2)", "Crate.public_send(name, 2)", "Crate.method(:new)",
+      "Crate.public_method(selector)", "Crate.__send__(*names)", "Crate.new(1).send(:initialize, 2)",
+      "class Other; def go = send(name, 2); end", "class Crate; def again = initialize(2); end"
+    ].each do |extra|
+      checked, other = guard.call(extra)
+      assert_match(/untyped/, checked.open, extra)
+      assert_equal method, other
+    end
+    texts = { PATH => source }
+    code = Sigfactory::Assigned::Code.new(texts)
+    child = target.with(callers: ["::Crate", "::Parcel"])
+    assert_match(/single class/, P.initializers([child], code, Set.new, texts).first.open)
+    opened = target.with(open: "custom new")
+    assert_equal [opened], P.initializers([opened], code, Set.new, texts)
+  end
+
   def test_an_unresolved_new_whose_arguments_cannot_bind_leaves_initialize_closed
     found = method("initialize", [parameter("req", "base"), parameter("req", "step")])
     typed = call("new", [["int", "::Integer"], ["int", "::Integer"]], reached: ["::Crate.new"], receiver: "const")
