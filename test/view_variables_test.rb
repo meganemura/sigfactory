@@ -232,11 +232,7 @@ end
 
   def with_render_callers(flag)
     previous = ENV["SIGFACTORY_RENDER_CALLERS"]
-    if flag
-      ENV["SIGFACTORY_RENDER_CALLERS"] = "1"
-    else
-      ENV.delete("SIGFACTORY_RENDER_CALLERS")
-    end
+    ENV["SIGFACTORY_RENDER_CALLERS"] = flag ? "1" : "0"
     yield
   ensure
     previous.nil? ? ENV.delete("SIGFACTORY_RENDER_CALLERS") : ENV["SIGFACTORY_RENDER_CALLERS"] = previous
