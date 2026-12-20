@@ -725,6 +725,21 @@ module Sigfactory
       checked_sources(paths).flat_map { source_assignments(_1) }
     end
 
+    # Compiled templates have virtual paths. Keep their stores separate
+    # from assignments, whose owners are classes of the app.
+    #: () -> Array[Results::Assignment]
+    def template_assignments
+      load unless @loaded
+      @templates.keys.flat_map do |name|
+        path = Pathname(name)
+        target = @steep.target_for_source_path(path)
+        next [] unless target && service.source_files.key?(path)
+
+        typecheck(path, target)
+        @failed.key?(name) ? [] : source_assignments(path)
+      end
+    end
+
     # Every write to a local variable Steep type checked in the given files,
     # or in every file the Steepfile checks, with the type of the written
     # value, untyped where an untyped part made it. Reassigned reads them to

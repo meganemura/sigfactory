@@ -429,6 +429,11 @@ module Sigfactory
     # : (?Array[String]) -> Array[Results::Assignment]
     def assignments: (?Array[String]) -> Array[Results::Assignment]
 
+    # Compiled templates have virtual paths. Keep their stores separate
+    # from assignments, whose owners are classes of the app.
+    # : () -> Array[Results::Assignment]
+    def template_assignments: () -> Array[Results::Assignment]
+
     # Every write to a local variable Steep type checked in the given files,
     # or in every file the Steepfile checks, with the type of the written
     # value, untyped where an untyped part made it. Reassigned reads them to
