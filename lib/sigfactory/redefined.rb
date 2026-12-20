@@ -302,9 +302,9 @@ module Sigfactory
       # runners: an alias or a method object of one runs code too.
       templates = templates(trees)
       code = CODE_RUNNERS + (templates.nil? || !templates.empty? ? TEMPLATE_RUNNERS : [])
-      # Behind SIGFACTORY_STRING_MACROS, the literal arguments of each
+      # Unless SIGFACTORY_STRING_MACROS=0 turns it off, the literal arguments of each
       # method a string macro may be.
-      macros = ENV["SIGFACTORY_STRING_MACROS"] == "1" ? macro_calls(trees) : nil
+      macros = ENV["SIGFACTORY_STRING_MACROS"] != "0" ? macro_calls(trees) : nil
       # The interpolated strings read only for the methods macro_calls
       # allows: the same refusals as a string macro (a computed proc, a
       # method object or send of a name the texts do not give, a second
