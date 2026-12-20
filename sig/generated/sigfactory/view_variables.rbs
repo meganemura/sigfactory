@@ -37,10 +37,9 @@ module Sigfactory
   # controller method. Any other render outside an action stays
   # untyped with the same reason.
   #
-  # SIGFACTORY_HELPER_RENDERS=1 turns on one further shape, off by
-  # default so a run without the switch writes what it writes today. A
-  # helper whose `render` the text does not name is typed only when the
-  # helper forwards its parameters to that `render`, every call of the
+  # One further shape is on by default, and SIGFACTORY_HELPER_RENDERS=0
+  # turns it off. A helper whose `render` the text does not name is
+  # typed only when the helper forwards its parameters to that `render`, every call of the
   # helper in the texts and the templates is one this decision can see,
   # and every such call passes a literal template name. A splat, a
   # variable, a computed name, or a call the texts and the templates
@@ -155,8 +154,8 @@ module Sigfactory
     # : () -> bool
     def self.render_callers?: () -> bool
 
-    # Whether the research allowlist for a helper `render` the text does
-    # not name is on.
+    # Whether the allowlist for a helper `render` the text does not name is
+    # on: by default, and off with SIGFACTORY_HELPER_RENDERS=0.
     # : () -> bool
     def self.helper_renders?: () -> bool
 
