@@ -160,6 +160,11 @@ module Sigfactory
     # : () -> bool
     def self.helper_renders?: () -> bool
 
+    # Whether the research allowlist for a helper's write that no call on
+    # the view runs is on.
+    # : () -> bool
+    def self.helper_write_calls?: () -> bool
+
     # Whether a `respond_to` on self is a block the text settles, whose
     # every arm performs a response that renders no template. A missing
     # block, an arm with no block, a variant arm, a statement that is no
@@ -281,6 +286,26 @@ module Sigfactory
       # @rbs name: String
       # : (Array[Facts::Template], String) -> String?
       def helper_writing: (Array[Facts::Template], String) -> String?
+
+      # Whether no call on a view of these owners can run the helper
+      # method (SIGFACTORY_HELPER_WRITE_CALLS=1), so its writes never land
+      # on that view. Every call of the name the texts and the templates
+      # hold must be settled: one on self or with no receiver in a
+      # template whose owners are none of these, or in a helper def that
+      # is itself unreached. A call with another receiver, one in a
+      # controller or any other class, one in a template with no owner,
+      # a second def of the name, a send or method that can reach it, and
+      # any symbol or string of the name keep the write. A cycle keeps it.
+      # Action View calls a route helper by a name it builds
+      # (polymorphic_url), and Ruby calls the methods every object has, so
+      # a name ending in _path or _url, or one Object answers, keeps it.
+      # Like the helper renders, this stands on Action View calling no
+      # other method of the app's helpers by a name of its own.
+      # @rbs method: Symbol
+      # @rbs owners: Array[String]
+      # @rbs seen: Set[Symbol]
+      # : (Symbol, Array[String], ?Set[Symbol]) -> bool
+      def unreached?: (Symbol, Array[String], ?Set[Symbol]) -> bool
 
       # The controllers whose views run the template on a path that wrote
       # the variable first, or nil and why a render can come first.
