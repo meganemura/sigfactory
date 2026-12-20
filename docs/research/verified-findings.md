@@ -197,3 +197,53 @@ Writebook Page#plain_text assigns the result of rendered_html(markdown_source)
 before converting it to text. Page defines markdown_source in the same
 file at line 50. This is no evidence of an absent method. No new OSS
 finding was counted.
+
+## Earlier calls that preserve lookup
+
+The readers mode extends the multiple-statement experiment to calls on
+implicit or explicit self. Each reader must have a unique zero-parameter
+definition directly in the same class body and return a literal or
+an instance variable. An unset instance variable returning nil is still
+a normal return. A result type alone cannot establish that a call returns
+or that the next identifier still resolves the same way.
+
+In MissingArgument.lean, reader_returns proves normal return with the
+original lookup in this fragment. erase_readers lifts it by induction to
+a list of calls interleaved with local steps. readers_equivalent proves
+that evaluating the read using the post-call lookup has the same outcome
+as replacing those calls with their local result steps. readers_missing
+combines this with the ordered initialization proof for any continuation.
+Raising and installing a method for the missing name illustrate why
+normal return and unchanged lookup are separate obligations.
+
+Ruby checks the owner and source location before invoking the model.
+TracePoint checks the same receiver, actual definition and return order.
+After each return the probe samples the later name again without
+regenerating attribute methods. Replay requires every snapshot to match
+the original, including the fallback chain. The theorem concerns the
+modeled lookup of one name. It assumes faithful parsing and dispatch,
+ordinary literal and instance-variable semantics on the test object,
+stable runtime hooks and no concurrent changes. Snapshots alone cannot
+establish these assumptions or rule out arbitrary Ruby effects.
+
+From the repository root with the Shop bundle installed, run
+
+```sh
+app=verification/targets/fixtures/readers
+out=$(mktemp -d)
+(cd test/fixture/shop && SIGFACTORY_FINDING="$out/run.json" bundle exec ruby "../../../$app/run.rb")
+bundle exec ruby verification/targets/scan_findings.rb "$app" "$out/run.json"
+(cd test/fixture/shop && READER_OVERRIDE=1 SIGFACTORY_FINDING="$out/override.json" bundle exec ruby "../../../$app/run.rb")
+bundle exec ruby verification/targets/scan_findings.rb "$app" "$out/override.json"
+bundle exec ruby verification/targets/finding_candidates.rb --readers \
+  verification/targets/{campfire,codetriage,lobsters,writebook}
+```
+
+ReaderExample#preview calls default_label, copies the result and calls
+caption before missing_title fails on line 8. The override run prepends
+another caption and must skip the site before invoking that implementation.
+The fixture uses an isolated in-memory database. Replay its saved trace
+with the same scan_findings.rb command and "$app/trace.json". For a trusted
+disposable test application use SIGFACTORY_SCAN=readers. This mode reports
+only sites that require the new rule. None matched in the four pinned
+applications. The synthetic example does not increase the OSS count.

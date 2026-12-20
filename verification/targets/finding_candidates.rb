@@ -21,9 +21,33 @@ module FindingCandidates
     end
   end
 
+  def reader_bodies(owner)
+    methods = owner.body.body.grep(Prism::DefNode).reject(&:receiver)
+    methods.group_by(&:name).filter_map do |name, defs|
+      next unless defs.one? && name.to_s.match?(/\A[a-z_]\w*\z/)
+      method = defs.first
+      next if method.parameters || !method.body.is_a?(Prism::StatementsNode)
+      nodes = method.body.body
+      next unless nodes.one?
+      expr = nodes.first
+      body = if literal?(expr)
+               ["literal"]
+             elsif expr.is_a?(Prism::InstanceVariableReadNode) && expr.name.to_s.match?(/\A@\w+\z/)
+               ["ivar", expr.name.to_s]
+             end
+      [name, { "name" => name.to_s, "definition" => method.location.start_line, "body" => body }] if body
+    end.to_h
+  end
+
+  def reader(node, bodies)
+    return unless node.is_a?(Prism::CallNode) && !node.arguments && !node.block && !node.safe_navigation?
+    return unless node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)
+    bodies[node.name]
+  end
+
   # Translate only straight-line, effect-free expressions. Prism distinguishes
   # a local read from a bare call even when both have the same spelling.
-  def steps_for(statements, args)
+  def steps_for(statements, args, bodies = {}, readers = [])
     bound = []
     steps = []
     (statements + args).each_with_index do |node, i|
@@ -33,7 +57,10 @@ module FindingCandidates
         return unless dst.match?(/\A[a-z_]\w*\z/)
         node = node.value
       end
-      if literal?(node)
+      if (info = reader(node, bodies))
+        readers << info.merge("step" => steps.size)
+        steps << (dst ? ["bind", dst] : ["literal"])
+      elsif literal?(node)
         steps << (dst ? ["bind", dst] : ["literal"])
       elsif node.is_a?(Prism::LocalVariableReadNode) && bound.include?(node.name.to_s)
         steps << (dst ? ["copy", dst, node.name.to_s] : ["read", node.name.to_s])
@@ -51,16 +78,17 @@ module FindingCandidates
     parsed.value.statements.body.grep(Prism::ClassNode).flat_map do |owner|
       next [] unless owner.constant_path.is_a?(Prism::ConstantReadNode) && owner.body.is_a?(Prism::StatementsNode)
 
+      bodies = general == :readers ? reader_bodies(owner) : {}
       owner.body.body.grep(Prism::DefNode).filter_map do |method|
         next if method.receiver || method.parameters || !method.body.is_a?(Prism::StatementsNode)
         nodes = method.body.body
         call = nodes.first
         if general
-          if general == :sequence
+          if general == :sequence || general == :readers
             next if nodes.one?
             position = nodes.index do |node|
-              node.is_a?(Prism::CallNode) ||
-                (node.is_a?(Prism::LocalVariableWriteNode) && node.value.is_a?(Prism::CallNode))
+              expr = node.is_a?(Prism::LocalVariableWriteNode) ? node.value : node
+              expr.is_a?(Prism::CallNode) && !reader(expr, bodies)
             end
             next unless position
             call = nodes[position]
@@ -79,10 +107,13 @@ module FindingCandidates
           index = args.index { _1.is_a?(Prism::CallNode) && _1.variable_call? }
           next unless index
           extra = {}
-          if general == :sequence
-            steps = steps_for(nodes.take(position), args.take(index))
+          if general == :sequence || general == :readers
+            readers = []
+            steps = steps_for(nodes.take(position), args.take(index), bodies, readers)
+            next if general == :readers && readers.empty?
             next unless steps
             extra = { "steps" => steps, "position" => position, "following" => nodes.size - position - 1 }
+            extra["readers"] = readers unless readers.empty?
           else
             next unless args.take(index).all? { literal?(_1) }
           end
@@ -114,6 +145,7 @@ end
 if $PROGRAM_NAME == __FILE__
   require "json"
   mode = ARGV.delete("--sequence") ? :sequence : true
+  mode = :readers if ARGV.delete("--readers")
   abort "supply Rails application roots" if ARGV.empty?
   puts JSON.pretty_generate(ARGV.to_h do |root|
     abort "missing models in #{root}" unless File.directory?(File.join(root, "app/models"))

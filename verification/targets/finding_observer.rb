@@ -7,9 +7,9 @@ require "digest"
 module MissingArgumentProbe
   module_function
 
-  def snapshot(repo, arg, outer = nil)
+  def snapshot(repo, arg, outer = nil, prepare: true)
     klass = repo.class
-    klass.define_attribute_methods
+    klass.define_attribute_methods if prepare
     defined_method = repo.singleton_class.ancestors.any? do |owner|
       [owner.public_instance_methods(false), owner.protected_instance_methods(false),
        owner.private_instance_methods(false)].any? { _1.include?(arg.to_sym) }
@@ -45,10 +45,28 @@ module MissingArgumentProbe
     { lookup: facts, intercepted: arg }
   end
 
-  def observe(repo, path, method, line, facts, outer = nil)
+  def observe(repo, path, method, line, facts, outer = nil, readers = [], arg = nil)
     events = []
-    observer = TracePoint.new(:call, :c_call) do |tp|
+    returns = []
+    active = nil
+    observer = TracePoint.new(:call, :c_call, :return, :raise) do |tp|
+      if active
+        raise "unexpected event in reader" unless tp.event == :return && tp.self.equal?(repo) &&
+          tp.method_id.to_s == active.fetch("name") && tp.defined_class == repo.class
+        returns << { name: active.fetch("name"), definition: active.fetch("definition"),
+                     lookup: snapshot(repo, arg, outer, prepare: false) }
+        active = nil
+        next
+      end
+      next if tp.event == :return || tp.event == :raise
+      if (expected = readers[returns.size]) && tp.self.equal?(repo) && tp.callee_id.to_s == expected.fetch("name")
+        raise "reader dispatch mismatch" unless tp.event == :call && tp.defined_class == repo.class &&
+          tp.method_id == tp.callee_id && tp.path == path && tp.lineno == expected.fetch("definition")
+        active = expected
+        next
+      end
       if tp.self.equal?(repo) && tp.method_id == :method_missing
+        raise "missing reader return" unless returns.size == readers.size
         events << [tp.event, tp.defined_class.to_s]
       elsif outer && tp.callee_id.to_s == outer.split(".").last
         raise "unexpected outer call"
@@ -64,7 +82,9 @@ module MissingArgumentProbe
       frame = e.backtrace_locations.find { |loc| loc.absolute_path == path }
       outcome = { exception: e.class.name, name: e.name, receiver: e.receiver.equal?(repo), line: frame&.lineno }
     end
-    { lookup: facts, events: events, outcome: outcome }
+    result = { lookup: facts, events: events, outcome: outcome }
+    result[:returns] = returns unless readers.empty?
+    result
   end
 
 end

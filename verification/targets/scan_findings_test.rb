@@ -123,3 +123,41 @@ class SequenceScanTest < Minitest::Test
                  scan("x = false; render(1, x, title); later").first.fetch("steps")
   end
 end
+
+class ReaderScanTest < Minitest::Test
+  APP = File.join(__dir__, "fixtures/readers")
+
+  def trace
+    JSON.load_file(File.join(APP, "trace.json"))
+  end
+
+  def test_returns_preserve_lookup
+    result = ScanFindings.replay(APP, trace)
+    assert_equal ["Sigfactory.MissingArgument.readers_missing"], result[:findings].map { _1[:theorem] }
+    site = trace.fetch("readers").first.fetch("site")
+    assert_equal [0, 2], site.fetch("readers").map { _1.fetch("step") }
+    assert_equal [["literal"], ["ivar", "@caption"]], site.fetch("readers").map { _1.fetch("body") }
+  end
+
+  def test_both_returns_are_required_in_order_with_the_original_lookup
+    [->(rs) { rs.reverse! }, ->(rs) { rs.pop }, ->(rs) { rs.first["definition"] += 1 },
+     ->(rs) { rs.first["lookup"]["defined"] = true },
+     ->(rs) { rs.last["lookup"]["handlers"] << "Custom" }].each do |edit|
+      rows = trace
+      edit.call(rows["readers"].first["evidence"]["observed"]["returns"])
+      error = assert_raises(RuntimeError) { ScanFindings.replay(APP, rows) }
+      assert_equal "reader order or lookup changed", error.message
+    end
+  end
+
+  def test_cannot_erase_an_unknown_or_effectful_call
+    source = File.read(File.join(APP, "app/models/reader_example.rb"))
+    ["raise", "define_singleton_method(:missing_title) { 1 }", "@caption = 1",
+     "fetch_caption", "super", "yield", "1 if ready"].each do |body|
+      assert_empty FindingCandidates.extract(source.sub("@caption", body), "reader.rb", general: :readers), body
+    end
+    ["def caption(x)", "def self.caption", "def caption; end; def caption"].each do |signature|
+      assert_empty FindingCandidates.extract(source.sub("def caption", signature), "reader.rb", general: :readers)
+    end
+  end
+end

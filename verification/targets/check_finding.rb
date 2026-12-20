@@ -35,13 +35,33 @@ module CheckFinding
       target: "CodeTriage b1041cb", location: "app/models/repo.rb:#{line}")
   end
 
-  def sequence_proof(steps, arg, outer)
+  def sequence_proof(steps, arg, outer, readers)
     bound = []
     terms = steps.map do |kind, *names|
       arity = { "bind" => 1, "copy" => 2, "literal" => 0, "read" => 1 }.fetch(kind)
       raise "invalid step" unless names.size == arity && names.all? { _1.match?(/\A[a-z_]\w*\z/) }
       bound.unshift(names.first) if %w[bind copy].include?(kind)
       [".#{kind}", *names.map(&:to_json)].join(" ")
+    end
+    if readers
+      actions = terms.map { |step| "⟨none, #{step}⟩" }
+      readers.each do |info|
+        i = info.fetch("step")
+        kind, name = info.fetch("body")
+        body = case kind
+               when "literal" then ".literal"
+               when "ivar" then "(.ivar #{name.to_json})"
+               else raise "unsupported reader"
+               end
+        actions[i] = "⟨some #{body}, #{terms.fetch(i)}⟩"
+      end
+      return <<~LEAN
+        def actions : List Action := [#{actions.join(", ")}]
+        theorem missingRead :
+            actions.foldlM execute ([], observed) = some (#{bound.to_json}, observed) ∧
+            ∀ rest, runReaders actions #{arg.to_json} #{outer.to_json} observed rest = .missing #{arg.to_json} :=
+          readers_missing _ _ _ _ #{bound.to_json} rfl rfl rfl rfl
+      LEAN
     end
     <<~LEAN
       def steps : List Step := [#{terms.join(", ")}]
@@ -50,9 +70,13 @@ module CheckFinding
     LEAN
   end
 
-  def check(arg, outer, line, prefix, evidence, steps: nil)
+  def check(arg, outer, line, prefix, evidence, steps: nil, readers: nil)
     observed = evidence.fetch("observed")
     control = evidence.fetch("control")
+    if readers
+      expected = readers.map { _1.slice("name", "definition").merge("lookup" => observed.fetch("lookup")) }
+      raise "reader order or lookup changed" unless observed.fetch("returns") == expected
+    end
     flags = lookup(observed)
     raise "lookup can resolve" if flags.any?
     if prefix.nil?
@@ -73,7 +97,7 @@ module CheckFinding
       FileUtils.cp(File.expand_path("../lean/MissingArgument.lean", __dir__), dir)
       file = File.join(dir, "Finding.lean")
       proof = if steps
-                sequence_proof(steps, arg, outer)
+                sequence_proof(steps, arg, outer, readers)
               else
                 <<~LEAN
                   theorem missingRead :
@@ -93,8 +117,10 @@ module CheckFinding
       log, status = Open3.capture2e({ "SIGFACTORY_LEAN_CACHE" => dir }, runner, "--check", file)
       raise log unless status.success? && !log.include?("sorryAx")
     end
+    theorem = steps ? "sequence_missing" : "before_dispatch"
+    theorem = "readers_missing" if readers
     { status: "verified", before: outer,
-      theorem: steps ? "Sigfactory.MissingArgument.sequence_missing" : "Sigfactory.MissingArgument.before_dispatch", evidence: evidence,
+      theorem: "Sigfactory.MissingArgument.#{theorem}", evidence: evidence,
       scope: "Direct invocation on a fresh test object with the observed stable lookup and ordinary bare-call semantics" }
   end
 end

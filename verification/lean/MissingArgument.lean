@@ -100,3 +100,93 @@ theorem sequence_missing (steps : List Step) (arg outer : String) (l : Lookup)
 #guard ([Step.unsupported, .bind "x"].foldlM advance []).isNone
 
 end Sigfactory.MissingArgument
+
+namespace Sigfactory.MissingArgument
+
+-- The parser and dispatch witness identify the actual zero-argument body.
+-- Lookup describes only the later bare identifier on this same receiver.
+inductive Body where
+  | literal
+  | ivar (name : String)
+  | raises
+  | definesTarget
+
+def invoke (l : Lookup) : Body → Option Lookup
+  | .literal | .ivar _ => some l
+  | .raises => none
+  | .definesTarget => some { l with definedMethod := true }
+
+def readonlyBody : Body → Bool
+  | .literal | .ivar _ => true
+  | _ => false
+
+theorem reader_returns (b : Body) (safe : readonlyBody b = true) (l : Lookup) :
+    invoke l b = some l := by
+  cases b <;> simp_all [readonlyBody, invoke]
+
+structure Action where
+  body : Option Body
+  localStep : Step
+
+def execute (state : List String × Lookup) (a : Action) : Option (List String × Lookup) := do
+  let l ← match a.body with
+    | none => some state.2
+    | some b => invoke state.2 b
+  let env ← advance state.1 a.localStep
+  return (env, l)
+
+def safeAction (a : Action) := a.body.all readonlyBody
+
+-- Erasing the calls to their local result steps preserves both termination
+-- and the later lookup, for every initial environment and lookup.
+theorem erase_readers (xs : List Action) (env : List String) (l : Lookup)
+    (safe : xs.all safeAction = true) :
+    xs.foldlM execute (env, l) =
+      (((xs.map Action.localStep).foldlM advance env).map fun final => (final, l)) := by
+  induction xs generalizing env with
+  | nil => rfl
+  | cons a xs ih =>
+    simp only [List.all_cons, Bool.and_eq_true] at safe
+    have one : execute (env, l) a = (advance env a.localStep).map (fun e => (e, l)) := by
+      obtain ⟨b, s⟩ := a
+      have ok := safe.1
+      cases b with
+      | none => cases h : advance env s <;> simp [execute, h]
+      | some b =>
+        have eq := reader_returns b (by simpa [safeAction] using ok) l
+        cases h : advance env s <;> simp [execute, eq, h]
+    cases h : advance env a.localStep with
+    | none => simp [List.foldlM, one, h]
+    | some e => simp [List.foldlM, one, h, ih e safe.2]
+
+-- Feed the actual post-call lookup, including any changes, into the read.
+def runReaders (xs : List Action) (arg outer : String) (l : Lookup)
+    (rest : List String → String → Outcome) : Outcome :=
+  match xs.foldlM execute ([], l) with
+  | none => .earlierExit
+  | some (env, after) =>
+    match evaluate (!(env.contains arg)) arg outer after with
+    | .dispatch name => rest env name
+    | other => other
+
+theorem readers_equivalent (xs : List Action) (arg outer : String) (l : Lookup)
+    (safe : xs.all safeAction = true) (rest : List String → String → Outcome) :
+    runReaders xs arg outer l rest = run (xs.map Action.localStep) arg outer l rest := by
+  rw [runReaders, erase_readers xs [] l safe, run, sequence_spec]
+  cases (xs.map Action.localStep).foldlM advance ([] : List String) <;> rfl
+
+theorem readers_missing (xs : List Action) (arg outer : String) (l : Lookup)
+    (env : List String) (safe : xs.all safeAction = true)
+    (done : (xs.map Action.localStep).foldlM advance [] = some env)
+    (bare : env.contains arg = false) (absent : l = ⟨false, false, false, false⟩) :
+    xs.foldlM execute ([], l) = some (env, l) ∧
+    ∀ rest, runReaders xs arg outer l rest = .missing arg := by
+  refine ⟨by rw [erase_readers xs [] l safe, done]; rfl, ?_⟩
+  intro rest
+  rw [readers_equivalent xs arg outer l safe rest]
+  exact sequence_missing _ _ _ _ env done bare absent rest
+
+#guard (invoke ⟨false, false, false, false⟩ .raises).isNone
+#guard (invoke ⟨false, false, false, false⟩ .definesTarget).any Lookup.definedMethod
+
+end Sigfactory.MissingArgument

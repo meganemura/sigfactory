@@ -1,0 +1,192 @@
+{
+  "readers": [
+    {
+      "site": {
+        "key": "ReaderExample#preview",
+        "file": "app/models/reader_example.rb",
+        "digest": "9f0845712f64442c26050ae115d16f65027bbcfa219a8c18547bce7b230e026d",
+        "definition": 4,
+        "line": 8,
+        "outer": "self.render_preview",
+        "index": 1,
+        "arg": "missing_title",
+        "steps": [
+          [
+            "bind",
+            "label"
+          ],
+          [
+            "copy",
+            "format",
+            "label"
+          ],
+          [
+            "literal"
+          ],
+          [
+            "read",
+            "format"
+          ]
+        ],
+        "position": 3,
+        "following": 1,
+        "readers": [
+          {
+            "name": "default_label",
+            "definition": 12,
+            "body": [
+              "literal"
+            ],
+            "step": 0
+          },
+          {
+            "name": "caption",
+            "definition": 16,
+            "body": [
+              "ivar",
+              "@caption"
+            ],
+            "step": 2
+          }
+        ]
+      },
+      "evidence": {
+        "site": {
+          "key": "ReaderExample#preview",
+          "file": "app/models/reader_example.rb",
+          "digest": "9f0845712f64442c26050ae115d16f65027bbcfa219a8c18547bce7b230e026d",
+          "definition": 4,
+          "line": 8,
+          "outer": "self.render_preview",
+          "index": 1,
+          "arg": "missing_title",
+          "steps": [
+            [
+              "bind",
+              "label"
+            ],
+            [
+              "copy",
+              "format",
+              "label"
+            ],
+            [
+              "literal"
+            ],
+            [
+              "read",
+              "format"
+            ]
+          ],
+          "position": 3,
+          "following": 1,
+          "readers": [
+            {
+              "name": "default_label",
+              "definition": 12,
+              "body": [
+                "literal"
+              ],
+              "step": 0
+            },
+            {
+              "name": "caption",
+              "definition": 16,
+              "body": [
+                "ivar",
+                "@caption"
+              ],
+              "step": 2
+            }
+          ]
+        },
+        "ruby": "3.4.10",
+        "rails": "8.1.4.1",
+        "digest": "9f0845712f64442c26050ae115d16f65027bbcfa219a8c18547bce7b230e026d",
+        "observed": {
+          "lookup": {
+            "defined": false,
+            "generated": false,
+            "matched": false,
+            "responds": false,
+            "handlers": [
+              "ActiveRecord::AttributeMethods",
+              "ActiveModel::AttributeMethods",
+              "BasicObject"
+            ],
+            "ready": true
+          },
+          "events": [
+            [
+              "call",
+              "ActiveRecord::AttributeMethods"
+            ],
+            [
+              "call",
+              "ActiveModel::AttributeMethods"
+            ],
+            [
+              "c_call",
+              "BasicObject"
+            ]
+          ],
+          "outcome": {
+            "exception": "NameError",
+            "name": "missing_title",
+            "receiver": true,
+            "line": 8
+          },
+          "returns": [
+            {
+              "name": "default_label",
+              "definition": 12,
+              "lookup": {
+                "defined": false,
+                "generated": false,
+                "matched": false,
+                "responds": false,
+                "handlers": [
+                  "ActiveRecord::AttributeMethods",
+                  "ActiveModel::AttributeMethods",
+                  "BasicObject"
+                ],
+                "ready": true
+              }
+            },
+            {
+              "name": "caption",
+              "definition": 16,
+              "lookup": {
+                "defined": false,
+                "generated": false,
+                "matched": false,
+                "responds": false,
+                "handlers": [
+                  "ActiveRecord::AttributeMethods",
+                  "ActiveModel::AttributeMethods",
+                  "BasicObject"
+                ],
+                "ready": true
+              }
+            }
+          ]
+        },
+        "control": {
+          "lookup": {
+            "defined": true,
+            "generated": false,
+            "matched": false,
+            "responds": true,
+            "handlers": [
+              "ActiveRecord::AttributeMethods",
+              "ActiveModel::AttributeMethods",
+              "BasicObject"
+            ],
+            "ready": true
+          },
+          "intercepted": "missing_title"
+        }
+      }
+    }
+  ]
+}

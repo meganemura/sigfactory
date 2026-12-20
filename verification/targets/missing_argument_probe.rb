@@ -17,9 +17,14 @@ module MissingArgumentProbe
     target = repo.public_method(method)
     return unless target.owner == klass && target.source_location == [path, site.fetch("definition")]
     outer = site["outer"]
+    readers = site.fetch("readers", [])
+    readers.each do |info|
+      impl = repo.method(info.fetch("name"))
+      raise "reader dispatch mismatch" unless impl.owner == klass && impl.source_location == [path, info.fetch("definition")]
+    end
     facts = snapshot(repo, arg, outer)
     return { skipped: facts } if CheckFinding.lookup(JSON.parse(JSON.generate(lookup: facts))).any?
-    observed = observe(repo, path, method, site["join"], facts, outer)
+    observed = observe(repo, path, method, site["join"], facts, outer, readers, arg)
     control = if outer
                 intercept(repo, method, arg, outer)
               else
@@ -33,8 +38,9 @@ module MissingArgumentProbe
   def run
     raise "test app required" unless Rails.env.test?
     mode = ENV["SIGFACTORY_SCAN"]
-    sites = FindingCandidates.scan(Rails.root, general: mode == "sequence" ? :sequence : mode == "general")
-    unless %w[1 general sequence].include?(mode)
+    general = { "sequence" => :sequence, "readers" => :readers, "general" => true }
+    sites = FindingCandidates.scan(Rails.root, general: general[mode])
+    unless mode == "1" || general.key?(mode)
       site = sites.find { _1["key"] == "Repo#repo_path" && _1["digest"] == CheckFinding::PIN }
       result = probe(site)
       raise "expected unresolved path" unless result&.key?(:observed)
