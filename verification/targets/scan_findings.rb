@@ -6,7 +6,9 @@ module ScanFindings
   module_function
 
   def replay(root, rows)
-    sites = FindingCandidates.scan(root)
+    general = rows.is_a?(Hash)
+    rows = rows.fetch("general") if general
+    sites = FindingCandidates.scan(root, general: general)
     raise "stale or incomplete scan" unless rows.map { _1.fetch("site") } == sites
 
     findings = []
@@ -25,7 +27,7 @@ module ScanFindings
         next
       end
       raise "mismatched observation" unless data.fetch("site") == site && data.fetch("digest") == site.fetch("digest")
-      result = CheckFinding.check(site.fetch("arg"), "File.join", site.fetch("line"), site.fetch("prefix"), data)
+      result = CheckFinding.check(site.fetch("arg"), site.fetch("outer", "File.join"), site.fetch("line"), site["prefix"], data)
       findings << result.merge(key: key, location: location)
     end
     { candidates: sites.size, findings: findings, skipped: skipped }

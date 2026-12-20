@@ -54,16 +54,23 @@ theorem assignment_complete (e : Emission.Evidence) (out results : Keys) (xs : L
   refine ⟨(assignment w a).overloads m, exactOutput, ?_, fun _ => rfl⟩
   cases w <;> simp only [assignment, List.length_append, arm_count, permittedArm_length]
 
-private def acceptsUpdate (arms : List String) :=
+private def acceptsUpdate (arms : List String) (permitted := false) :=
   let e : Emission.Evidence := ⟨fun _ => [], [], fun _ => [arms], fun _ => []⟩
   let keys := ["Item#update"]
-  let a : Assignments := ⟨[("id", "::Integer")], [], [], false⟩
+  let a : Assignments := ⟨[("id", "::Integer")], [], [], permitted⟩
   checkAll e keys keys [⟨⟨"Item", ["id"], [], []⟩, .assignment .update a⟩]
 
 private def kwArm := "(?id: ::Integer) -> bool?"
 private def recArm := "({ ?id: ::Integer } attributes) -> bool?"
 private def hashArm := "(::Hash[::String, untyped] attributes) -> bool?"
 
+private def paramsArm := "(::ActionController::Parameters attributes) -> bool?"
+
+#guard acceptsUpdate [kwArm, recArm, hashArm, paramsArm] true
+#guard !acceptsUpdate [kwArm, recArm, hashArm] true
+#guard !acceptsUpdate [kwArm, recArm, hashArm, paramsArm] false
+#guard !acceptsUpdate [kwArm, recArm, paramsArm, hashArm] true
+#guard !acceptsUpdate [kwArm, recArm, hashArm, paramsArm, paramsArm] true
 #guard acceptsUpdate [kwArm, recArm, hashArm]
 #guard !acceptsUpdate [kwArm, hashArm]
 #guard !acceptsUpdate [kwArm, recArm, recArm, hashArm]
