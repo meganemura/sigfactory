@@ -34,7 +34,10 @@
 # push to main: a change that gives or changes a type (in test/probes, the
 # fixture's signatures, or the shipped contracts) is high risk and gets a
 # soundness and a run-time issue, one that only takes types away is medium
-# and gets a soundness issue, and one that changes no type gets none.
+# and gets a soundness issue, and one that changes no type gets none. A new
+# switch in lib/ counts as medium, and the risk the pull request states
+# (declared_risk) raises it, since a rule behind a switch that is off types
+# nothing the probes see.
 #
 # An item enters an issue queue when someone opens an issue with its label,
 # one issue per piece of work; `add` opens one unless an issue of that title
@@ -71,6 +74,7 @@ require "open3"
 require "optparse"
 require "time"
 require "erb"
+require "set"
 require "digest"
 
 module WorkQueue
@@ -390,6 +394,39 @@ end
     [kind, gained, lost]
   end
 
+  RANK = { nil => 0, "low" => 0, "medium" => 1, "high" => 2 }.freeze
+
+  # The higher of two risks, as REVIEWS names them (nil for none).
+  def higher(a, b) = RANK.fetch(a) >= RANK.fetch(b) ? a : b
+
+  # The risk the pull request itself states: a label `risk: high` or
+  # `risk: medium`, or its description's "Risk: high" line or "## Risk"
+  # section. A change can type a shape the probes and the fixture do not
+  # hold, such as a rule behind a switch that is off by default, so the
+  # lane its author and the integrator gave it opens reviews too; the type
+  # changes stay the floor, which nobody has to remember.
+  def declared_risk(pull)
+    labelled = Array(pull["labels"]).filter_map { _1["name"][/\Arisk: (high|medium|low)\z/, 1] }
+    return labelled.max_by { RANK.fetch(_1) } unless labelled.empty?
+
+    body = pull["body"].to_s
+    section = body[/^#+\s*Risk\b[^\n]*\n+\s*[*_`]*\s*(high|medium|low)\b/i, 1]
+    stated = body[/\bRisk[\s*_]*:[\s*_`]*(high|medium|low)\b/i, 1]
+    (stated || section)&.downcase
+  end
+
+  # The switches (SIGFACTORY_NAME) that lib/ reads at head and did not read
+  # at base: a new rule behind a switch types shapes once the switch is on,
+  # which the probes, run with every switch off, never see: at least
+  # medium. Whether its run-time review is due too is the stated lane's call.
+  def new_switches(base, head)
+    read = lambda do |ref|
+      out, status = Open3.capture2("git", "grep", "-h", "-o", "-E", "SIGFACTORY_[A-Z0-9_]+", ref, "--", "lib")
+      status.success? || status.exitstatus == 1 ? out.lines.map { _1.strip.sub(/\A[^:]*:/, "") }.to_set : raise("git grep #{ref} failed")
+    end
+    (read.(head) - read.(base)).sort
+  end
+
   # The merged pull requests a push brings, from the commits of its range;
   # a commit pushed with no pull request stands for itself.
   def merged_in(repo, base, head)
@@ -402,12 +439,13 @@ end
   # issue's first line refers to the pull request (or the commit), so
   # bin/review-pending finds its merge commit, and a release waits while it
   # is open. An issue that is already there is left as it is.
-  def open_reviews(repo, change, kind, gained: [], lost: [])
+  def open_reviews(repo, change, kind, gained: [], lost: [], why: nil)
     ref = change["number"] ? "##{change["number"]}" : change["sha"]
     shown = ->(lines) { lines.first(20).map { "- `#{_1.gsub("`", "'")}`" }.join("\n") + (lines.size > 20 ? "\n- and #{lines.size - 20} more" : "") }
     REVIEWS.fetch(kind).map do |queue_name|
       what = queue_name == "runtime" ? "Run-time" : "Soundness"
-      body = +"Refs #{ref}\n\n#{ref} merged, and what it did to the written types makes it #{kind} risk, so its #{what.downcase} review comes after the merge. A release waits while this issue is open.\n"
+      because = why || "what it did to the written types makes it #{kind} risk"
+      body = +"Refs #{ref}\n\n#{ref} merged, and #{because}, so its #{what.downcase} review comes after the merge. A release waits while this issue is open.\n"
       body << "\n## Types it gave or changed\n\n#{shown.(gained)}\n" if gained.any?
       body << "\n## Types it took away\n\n#{shown.(lost)}\n" if lost.any?
       body << "\n## Take it\n\n`bin/queue #{queue_name} next --claim --as NAME`, and when the review is done, `bin/queue #{queue_name} done NUMBER --as NAME --note \"...\"`, which closes this issue, or, when the review needs a change, `done NUMBER --as NAME --pr N` with \"Closes #NUMBER\" in that pull request, which closes this issue when it merges.\n"
@@ -536,13 +574,24 @@ if $PROGRAM_NAME == __FILE__
         end
         diff, status = Open3.capture2("git", "diff", base, options[:head], "--", "test/fixture/shop/sig/sigfactory", "test/fixture/collection/facts.json", "lib/sigfactory/contracts.json")
         abort "git diff #{base} #{options[:head]} failed" unless status.success?
-        kind, gained, lost = WorkQueue.risk(probe_changes: changes, signature_diff: diff)
-        puts "#{base[0, 8]}..#{options[:head][0, 8]}: #{kind || "no"} risk (#{gained.size} gained or changed, #{lost.size} taken away)"
-        exit if kind.nil?
+        typed, gained, lost = WorkQueue.risk(probe_changes: changes, signature_diff: diff)
+        switches = WorkQueue.new_switches(base, options[:head])
+        puts "#{base[0, 8]}..#{options[:head][0, 8]}: #{typed || "no"} risk from the types (#{gained.size} gained or changed, #{lost.size} taken away); new switches: #{switches.empty? ? "none" : switches.join(", ")}"
 
         WorkQueue.merged_in(repo, base, options[:head]).each do |change|
-          WorkQueue.open_reviews(repo, change, kind, gained: gained, lost: lost).each do |queue_name, issue, fresh|
-            puts "#{fresh ? "opened" : "already there"}: ##{issue["number"]} #{queue_name} review of #{change["number"] ? "##{change["number"]}" : change["sha"]}"
+          stated = change["number"] ? WorkQueue.declared_risk(change) : nil
+          kind = WorkQueue.higher(WorkQueue.higher(typed, switches.empty? ? nil : "medium"), stated)
+          ref = change["number"] ? "##{change["number"]}" : change["sha"]
+          if kind.nil? || kind == "low"
+            puts "#{ref}: no review (types unchanged, no new switch, stated risk #{stated || "none"})"
+            next
+          end
+          reasons = []
+          reasons << "what it did to the written types makes it #{typed} risk" if typed
+          reasons << "it adds #{switches.map { "`#{_1}`" }.join(", ")}, which types new shapes when on, so its soundness is reviewed at least" unless switches.empty?
+          reasons << "it states #{stated} risk" if stated && stated != "low"
+          WorkQueue.open_reviews(repo, change, kind, gained: gained, lost: lost, why: reasons.join(", and ")).each do |queue_name, issue, fresh|
+            puts "#{fresh ? "opened" : "already there"}: ##{issue["number"]} #{queue_name} review of #{ref}"
           end
         end
       else

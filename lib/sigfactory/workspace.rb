@@ -867,6 +867,24 @@ module Sigfactory
       found
     end
 
+    # Whether a call the checker reached as Kernel#raise or fail is Ruby's
+    # own at run time, so an exit that ends with one gives no value
+    # (SIGFACTORY_BRANCH_ENDS=1). The checker resolves the name from the
+    # signatures, which miss a def of the app's own that a module, a
+    # prepend, or a computed name puts ahead of Kernel's, and a method a
+    # file outside Ruby defines on Kernel or Object. Where any of those may
+    # be there, no exit is read that way.
+    # @rbs checked: Array[String]
+    # @rbs facts: Facts
+    #: (Array[String], Facts) -> bool
+    def raise_ends?(checked, facts)
+      names = %w[raise fail]
+      texts = checked.to_h { |path| [path, File.read(File.join(@root, path), encoding: "UTF-8")] }
+      return false if names.any? { ClosedWorld.may_answer_ahead?(texts, _1) }
+
+      facts.patches.none? { |patch| %w[Kernel Object BasicObject].include?(patch.name) && patch.defined_methods.any? { names.include?(_1.name) } }
+    end
+
     # What each module of the checked files can call on its self
     # (Outline.module_calls), over every file that opens it: nil for a
     # module one of them sends a name it does not spell.
@@ -1471,6 +1489,7 @@ module Sigfactory
       project.plain_inference(true) if plain?
       project.generic_tails(true) if ENV["SIGFACTORY_GENERIC_TAIL"] == "1"
       checked = project.checked_files.select { _1.end_with?(".rb") }
+      project.raise_ends(raise_ends?(checked, facts)) if ENV["SIGFACTORY_BRANCH_ENDS"] == "1"
       key = results_key(facts, checked + project.dependency_signatures)
       writes = written_variables(project.checked_files, facts)
       calls = module_calls(project.checked_files)
@@ -1942,7 +1961,7 @@ module Sigfactory
     end
     
     KEYED_SWITCHES = %w[
-      SIGFACTORY_ATTRIBUTE_WRITER SIGFACTORY_BARE_ENDS SIGFACTORY_CALL_SHAPES SIGFACTORY_CLASS_METHODS SIGFACTORY_CLOSED_WORLD SIGFACTORY_CORE_CHECKER SIGFACTORY_CORE_HYPOTHESES SIGFACTORY_CORE_ITERATOR_BLOCKS SIGFACTORY_CORE_IVAR SIGFACTORY_CORE_RESULTS SIGFACTORY_CURRENT_ATTRIBUTES SIGFACTORY_EARLY_EXIT_RENDERS SIGFACTORY_FOREIGN_IVARS SIGFACTORY_GENERIC_TAIL
+      SIGFACTORY_ATTRIBUTE_WRITER SIGFACTORY_BARE_ENDS SIGFACTORY_BRANCH_ENDS SIGFACTORY_CALL_SHAPES SIGFACTORY_CLASS_METHODS SIGFACTORY_CLOSED_WORLD SIGFACTORY_CORE_CHECKER SIGFACTORY_CORE_HYPOTHESES SIGFACTORY_CORE_ITERATOR_BLOCKS SIGFACTORY_CORE_IVAR SIGFACTORY_CORE_RESULTS SIGFACTORY_CURRENT_ATTRIBUTES SIGFACTORY_EARLY_EXIT_RENDERS SIGFACTORY_FOREIGN_IVARS SIGFACTORY_GENERIC_TAIL
       SIGFACTORY_CLEAR_EXITS SIGFACTORY_HELPER_RENDERS SIGFACTORY_INDEX_WRITE_VALUE SIGFACTORY_INTERPOLATED_EVAL SIGFACTORY_IVAR_MEMO SIGFACTORY_LAST_STATEMENT SIGFACTORY_LEDGER SIGFACTORY_LITERAL_EXIT SIGFACTORY_MACRO_SENDS SIGFACTORY_MATTR_WRITER SIGFACTORY_MODULE_VARIABLES SIGFACTORY_NEW_SHAPE SIGFACTORY_OVERRIDES_ALIASES
       SIGFACTORY_PERMITTED_PARAMS SIGFACTORY_RELATION_READS SIGFACTORY_RENDER_CALLERS SIGFACTORY_RESPOND_TO SIGFACTORY_RESPONSE_BLOCKS SIGFACTORY_RESULT_FLOW SIGFACTORY_SEND_ARITY SIGFACTORY_STATIC_HYPOTHESIS SIGFACTORY_STRING_MACROS SIGFACTORY_SUPER_RESULT SIGFACTORY_TEST_SELF SIGFACTORY_WRITER_CALLS
       SIGFACTORY_UNSAVED_BODIES SIGFACTORY_UNSAVED_TO_PARAM SIGFACTORY_WRITER_READS

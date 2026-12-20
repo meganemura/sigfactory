@@ -196,6 +196,30 @@ include 11 also rendered on a record interface. The remaining 3 interface
 keys appear only in `record_interface`. The two lists never overlap.
 The baseline describes this fixture and commit only.
 
+### The per-method report
+
+`verified_rbs.rb --methods FILE` also writes `verified-methods.json`, one
+row per method key, after the same Lean check. `coverage.sh` writes it
+beside each count as `NAME-methods.json`, and the Targets run keeps it in
+the `verified-methods-<target>-<part>` artifact only, since it names methods.
+
+| Field | Meaning |
+|---|---|
+| `format` | 1 |
+| `app`, `revision`, `app_revision`, `fixture` | The app, the sigfactory commit that measured, the app's commit, and the shop fixture's tree |
+| `measured`, `failure` | A run that did not finish says why and has no `methods` and no `totals`, never zeros |
+| `methods[].key` | `Owner#name`, or `Owner.name` for a singleton method; an overload list is one key |
+| `methods[].emitted_key`, `output`, `definitions` | The definition written for it (the key itself, or `Owner::_Record#name` when only the record interface has it), its file and line, and how many definitions have that key; `null` when nothing is written |
+| `methods[].sources` | Every rule that gave it: `contract:<name>`, `registry:<kind>`, `interface:_Record`, `writer:base` (the Writer without contracts gives it), or `writer:with_contracts` (only a run with contracts gives it, and no typed row claims it) |
+| `methods[].status` | `verified`, `checked`, `unchecked`, `failed`, or `unknown_origin` |
+| `methods[].unmet` | The obligations left: `registry_correspondence`, `interface_correspondence`, `not_eligible`, `withdrawn`, `declared_by_app`, `no_contract`, `origin`; empty only when verified |
+| `methods[].evidence` | For a verified key: the theorem (`Withdrawal.Candidates.verified_on`), the checkers it stands on, the sigfactory revision, the overloads in order, and the contract's assumptions as `<contract>.assumed.<n>` |
+| `totals` | `generated`, `contract`, and `verified`, equal to the two fractions above, and the rows by status |
+
+The run stops when the totals or the verified keys differ from the
+aggregate report. Slot counts stay in `slots.json`; a page may join the
+two on `app`, `revision`, and `key`.
+
 ## The dashboard
 
 [The pages workflow](../.github/workflows/pages.yml) draws these numbers on [the project page](https://meganemura.github.io/sigfactory/) after each Targets run on main, once a day, and by hand.
