@@ -223,7 +223,16 @@ maps observations to keys. These inputs and the accuracy of reflection
 remain assumptions. The theorem does not establish that a contract itself
 describes all runtime behavior.
 
+## Coverage
+
+[Measure both denominators](metrics.md#verified-rbs-generation-coverage)
+with `bundle exec ruby verification/metrics/verified_rbs.rb`. The
+[comparison bridge](../verification/lean/selection.rb) returns a report
+only after the Lean checks pass. Inspect the uncovered keys before choosing
+the next proof. The shop baseline leaves 88 registry keys and 3 additional
+record-interface keys outside direct emission.
+
 ## Next experiment
 
 Follow the [verification plan](../verification/PLAN.md#verified-rbs-generation).
-Measure direct emission coverage and report the unverified paths separately. Then use target losses to choose the next rule.
+Check that registry-generated overloads preserve the authorized result type. Track the record interface separately, including the methods shared by both paths.
