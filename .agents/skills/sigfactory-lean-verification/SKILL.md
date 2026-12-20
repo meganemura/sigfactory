@@ -323,3 +323,7 @@ its dependent proofs disappear when one return arm becomes unknown.
 Use return_gaps.rb to count all app/lib DefNodes and compare hypothetical
 gains with Lean-checked summaries. Keep status overrides outside the
 default redirect rule and test mixed-type branch rejection.
+
+Use return_gaps.rb --control for a paired early-exit comparison. Keep
+only live environments at joins. Test missing fallthrough coverage in
+Lean and compare every previous method key and type after the scan.

@@ -1,13 +1,15 @@
 # frozen_string_literal: true
 
 require_relative "local_inputs"
+require_relative "early_exit"
 
 module VerifiedChanges
   class MethodInputs < LocalInputs
+    include EarlyExit
     Definition = Data.define(:key, :file, :node, :id)
 
-    MODELS = (DirectInputs::MODELS | Constructor::MODELS) + %w[Fields Lifetime Branch LocalInput MethodInput]
-    RULES = %i[redirect text].freeze
+    MODELS = (DirectInputs::MODELS | Constructor::MODELS) + %w[Fields Lifetime Branch LocalInput MethodInput EarlyExit]
+    RULES = %i[redirect text control].freeze
 
     def initialize(rules: RULES)
       @rules = rules
@@ -109,6 +111,9 @@ module VerifiedChanges
       bad_exit = body.breadth_first_search do |n|
         n.is_a?(Prism::BreakNode) || (n.is_a?(Prism::ReturnNode) && !(explicit && n.equal?(tail)))
       end
+      if @rules.include?(:control) && (bad_exit || tail.is_a?(Prism::CaseNode))
+        return early_result(body)
+      end
       env = {}
       fact = ENTRY
       body.body.each do |stmt|
@@ -123,7 +128,7 @@ module VerifiedChanges
       @proofs.clear
       @index.clear
       defs = index(root)
-      code = +"import MethodInput\nopen MethodInput\n"
+      code = +"import EarlyExit\nopen MethodInput\n"
       summaries = []
       loop do
         count = @proofs.size
