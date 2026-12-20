@@ -832,7 +832,7 @@ module Sigfactory
             # `class_eval("mk(:x)")`), whose calls of the macro no tree
             # shows: a name a string holds as a word counts as named.
             named << node.unescaped
-            node.unescaped.scan(/[A-Za-z_]\w*[?!=]?/).each { named << _1 if _1.is_a?(String) }
+            node.unescaped.scrub.scan(/[A-Za-z_]\w*[?!=]?/).each { named << _1 if _1.is_a?(String) }
           when Prism::CallNode
             arguments = node.arguments&.arguments || []
             first = arguments.first
