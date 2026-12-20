@@ -68,7 +68,7 @@ module ShowCall
     raise Unsupported, "unexpected @branch" unless field.type.to_s == "::String"
   end
 
-  def report(root)
+  def certificate(root)
     source(File.read(File.join(root, "app/controllers/doc_methods_controller.rb")))
     contracts(root)
     proof, user, path = Branch.certificate(root)
@@ -76,6 +76,11 @@ module ShowCall
       def checkedAssignment := ShowCall.show_to_branch stable#{user} stable#{path} (by decide)
       #print axioms checkedAssignment
     LEAN
+    [proof, user, path]
+  end
+
+  def report(root)
+    proof, = certificate(root)
     Constructor.verify(proof, models: Constructor::MODELS + %w[Fields Lifetime Branch Show])
     { site: "DocMethodsController#show", assignment: "@branch", result: "::String", status: "conditional" }
   end

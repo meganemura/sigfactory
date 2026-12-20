@@ -264,3 +264,7 @@ missing input evidence to guard against circular verification.
 For a controller prefix, separate failure to reach the call from a
 supplied nil. Check the assignment against the generated field type
 without using that declaration as evidence for the expression.
+
+For column proofs, separate absent rows, SQL NULL and decoder failure.
+Check the actual catalog and exercise the model reader on synthetic
+projections inside a read-only test transaction.
