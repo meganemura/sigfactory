@@ -4395,6 +4395,7 @@ module Sigfactory
       # @rbs @scope_interfaces: Hash[String, String]
       # @rbs @overloads: Hash[String, Hash[Registry::Entry, Array[String]]]
       # @rbs @supered: Hash[String, Array[String]]
+      # @rbs @supered_unsaved: Array[String]
       # @rbs @parts: [Array[String], Array[String], Array[String], Array[String]]?
 
 
@@ -4441,6 +4442,7 @@ module Sigfactory
         # The generated methods the model's own defs replace and reach with
         # super, by the kind of Rails' module that holds them.
         @supered = {} #: Hash[String, Array[String]]
+        @supered_unsaved = [] #: Array[String]
       end
 
       # The methods of the model's record interface.
@@ -4488,6 +4490,7 @@ module Sigfactory
         unsaved = @unsaved.map { |name, reads| Signatures.pure("def #{Signatures.method_name(name)}: () -> #{reads}") }
         unsaved.concat(unsaved_to_param)
         unsaved.concat(unsaved_results(record + members))
+        unsaved.concat(supered_unsaved(unsaved))
         # A model declares its record methods on itself, where a call reaches
         # their def, but for the ones a module that takes the model's record
         # interface as self can call: those stay on the interface, which the
@@ -4561,6 +4564,19 @@ module Sigfactory
         end.to_h
       end
 
+      # The readers the model's own defs replace whose saved type has no
+      # nil, untyped on the unsaved record's interface, where no line of it
+      # names them already.
+      # @rbs written: Array[String]
+      #: (Array[String]) -> Array[String]
+      def supered_unsaved(written)
+        names = written.filter_map { _1[DECLARED, 1] }.to_set
+        @supered_unsaved.filter_map do |name|
+          method = Signatures.method_name(name)
+          "def #{method}: () -> untyped" unless names.include?(method)
+        end
+      end
+
       # Keeps the line of a generated method that the model's own def
       # replaces, where its super reaches Rails' own.
       # @rbs name: String
@@ -4570,11 +4586,12 @@ module Sigfactory
         return unless ENV["SIGFACTORY_SUPER_RESULT"] == "1"
 
         kind = @model.supers[name] or return
-        # The def's result stands for a record that may not be saved too,
-        # whose column or association can be nil until the row is written,
-        # so a reader's type takes nil.
+        # A saved record's column or association reader keeps its type, but
+        # one that may not be saved can read nil before the row is written,
+        # and the def may give anything from that nil, so the unsaved
+        # record's interface takes the name untyped.
         reader = line.match(/\A(def [^:]+: \(\) -> )(.+)\z/m)
-        line = "#{reader[1]}#{Signatures.optional(reader[2].to_s)}" if reader && !name.end_with?("?")
+        @supered_unsaved << name if reader && !name.end_with?("?") && reader[2] != Signatures.optional(reader[2].to_s)
         (@supered[kind] ||= []) << line
       end
 

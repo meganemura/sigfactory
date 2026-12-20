@@ -690,8 +690,11 @@ class SignaturesTest < Minitest::Test
     refute_match(/Generated(Attribute|Association)Methods/, off.fetch("line_item.rbs"))
     item = on.fetch("line_item.rbs")
     assert_match(/^class ::LineItem < ::ApplicationRecord\n  include ::LineItem::GeneratedAttributeMethods\n  include ::LineItem::GeneratedAssociationMethods\n/, item)
-    assert_match(/^module ::LineItem::GeneratedAttributeMethods\n  (%a\{pure\} )?def sku: \(\) -> ::String\?\nend\n/, item)
-    assert_match(/^module ::LineItem::GeneratedAssociationMethods\n  (%a\{pure\} )?def order: \(\) -> ::Order\?\nend\n/, item)
+    assert_match(/^module ::LineItem::GeneratedAttributeMethods\n  (%a\{pure\} )?def sku: \(\) -> ::String\nend\n/, item)
+    assert_match(/^module ::LineItem::GeneratedAssociationMethods\n  (%a\{pure\} )?def order: \(\) -> ::Order\nend\n/, item)
+    unsaved = item[/^interface ::LineItem::_Unsaved\n.*?^end\n/m]
+    assert_includes unsaved, "  def sku: () -> untyped\n"
+    assert_includes unsaved, "  def order: () -> untyped\n"
     # quantity has no super fact, and Order's record interface holds note.
     refute_match(/^  def quantity: \(\) -> ::Integer/, item)
     refute_match(/Generated(Attribute|Association)Methods/, on.fetch("order.rbs"))
