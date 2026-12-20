@@ -44,6 +44,29 @@ class ResultsTest < Minitest::Test
     assert_nil R.decide([method], [memo.with(returns: ["::String"])], variables: [variable]).first.type
   end
 
+  # SIGFACTORY_IVAR_MEMO=1: `@x ||= value` gives the truthy old value or the
+  # value, so the body takes the variable's decided type without nil and
+  # false, joined with the type of the value written there.
+  def test_a_memo_takes_the_truthy_part_of_its_variable
+    method = method_of("label")
+    memo = result("label", "untyped", body_text: "@label ||= name")
+    memos = { "app/models/parcel.rb:3" => ["@label", "::String"] }
+    variable = R::Variable.new(owner: OWNER, name: "@label", type: "::String | nil", reason: nil)
+    assert_nil R.decide([method], [memo], variables: [variable]).first.type, "off without the memos"
+    assert_equal "::String", R.decide([method], [memo], memos:, variables: [variable]).first.type
+    assert_equal "::Integer | ::String", R.decide([method], [memo], memos:, variables: [variable.with(type: "::Integer | ::String | nil")]).first.type
+    assert_equal "::String | true", R.decide([method], [memo], memos:, variables: [variable.with(type: "::String | bool")]).first.type
+    assert_equal "::Integer | ::String", R.decide([method], [memo], memos:, variables: [variable.with(type: "(::Integer | ::String)?")]).first.type
+    assert_equal "::String | nil", R.decide([method], [memo], memos: { "app/models/parcel.rb:3" => ["@label", "::String?"] }, variables: [variable]).first.type
+    # No decided type, an untyped value, a return, or a singleton def keep it untyped.
+    assert_nil R.decide([method], [memo], memos:).first.type
+    assert_nil R.decide([method], [memo], memos:, variables: [variable.with(type: nil, reason: "written elsewhere")]).first.type
+    assert_nil R.decide([method], [memo], memos: { "app/models/parcel.rb:3" => ["@label", "untyped"] }, variables: [variable]).first.type
+    assert_nil R.decide([method], [memo.with(returns: ["::Integer"])], memos:, variables: [variable]).first.type
+    single = method_of("label", singleton: true)
+    assert_nil R.decide([single], [memo.with(singleton: true)], memos:, variables: [variable]).first.type
+  end
+
   def test_a_method_gets_the_union_of_its_body_and_its_returns
     assert_equal [["weight", "::Integer", nil], ["label", "::String | ::Symbol | nil", nil], ["lookup", "::Parcel", nil]],
                  decide([method_of("weight"), method_of("label"), method_of("lookup", singleton: true)],
@@ -551,6 +574,20 @@ end
     RBS
     entries = writer.untyped.select { |owner, _| owner == "OrderChannel" }.map { [_2.subject, _2.reason] }
     assert_equal [["method subscribed", "the checker read no def of it"], ["instance variable @stream", "a module writes it"]], entries
+  end
+
+  # A module that models alone include copies their common method lines into
+  # its shared interface, so a later round's decision rewrites it too.
+  def test_a_later_rounds_decision_rewrites_the_shared_interface_of_the_includers_module
+    outlines = Shop.outlines + Sigfactory::Outline.of("class Coupon\n  def badge = 1\nend\nclass Customer\n  def badge = 1\nend\n")
+    badge = ->(text) { text.lines.grep(/def badge:/).map(&:strip) }
+    writer = Sigfactory::Signatures::Writer.new(Shop.facts, Shop.declarations, outlines, [])
+    assert_equal ["def badge: () ?{ (?) -> untyped } -> untyped"], badge.(writer.files.fetch("labelled.rbs"))
+    typed = %w[::Coupon ::Customer].map { R::Decision.new(owner: _1, name: "badge", singleton: false, type: "::Integer", reason: nil, pure: false) }
+    decisions = R::Decisions.new(methods: typed, variables: [], parameters: [])
+    files = writer.files_for(decisions)
+    assert_equal ["def badge: () ?{ (?) -> untyped } -> ::Integer"], badge.(files.fetch("labelled.rbs"))
+    assert_equal Sigfactory::Signatures.of(Shop.facts, Shop.declarations, outlines, [], decisions), files
   end
 
   def test_a_variable_a_file_the_checker_gave_no_answer_for_names_stays_untyped

@@ -1,0 +1,2 @@
+- A controller's `redirect_to` and `redirect_back_or_to` return `Integer` only where the location is a String, a Proc, or an Array and the status is an Integer, a Symbol, or not given. A status whose own `to_i` gives another value, or a status inside a Hash of options, made them return that value under the `Integer` type before; such a call is now untyped.
+- A call that splats an Array or a Hash of untyped values into an overloaded method keeps a type only where every overload its shape reaches gives the same one, as a call with an untyped argument does.

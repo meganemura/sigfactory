@@ -220,11 +220,20 @@ class SignaturesTest < Minitest::Test
         %a{pure} def total: () -> ::Money?
         %a{pure} def created_at: () -> ::ActiveSupport::TimeWithZone?
         %a{pure} def updated_at: () -> ::ActiveSupport::TimeWithZone?
-      end
     RBS
     assert_match(/^  def self\.new: .* -> \(::Order & ::Order::_Unsaved\)$/, order)
     assert_match(/^  def self\.find_or_initialize_by: .* -> \(::Order & ::Order::_Unsaved\)$/, order)
     assert_match(/^  def build: .* -> \(::Order & ::Order::_Unsaved\)$/, order)
+  end
+
+  # The checker gives a call on the model joined with the interface the
+  # interface's method, so a method that hands the record on is declared
+  # there again, or tap and increment would give a saved record.
+  def test_a_record_from_new_stays_unsaved_through_a_method_that_returns_it
+    unsaved = order[/^interface ::Order::_Unsaved\n.*?^end\n/m]
+    assert_includes unsaved, "  def tap: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> (::Order & ::Order::_Unsaved)\n"
+    assert_includes unsaved, "  def then: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> untyped\n"
+    assert_match(/^  def increment: \(.*\) -> \(::Order & ::Order::_Unsaved\)$/, unsaved)
   end
 
   # first_or_initialize gives new's record when the query finds none, and

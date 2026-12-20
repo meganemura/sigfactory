@@ -214,6 +214,7 @@ class ::Customer < ::ApplicationRecord
   def theme_change: () ?{ (?) -> untyped } -> untyped
   def theme_changed?: () ?{ (?) -> untyped } -> untyped
   def theme_was: () ?{ (?) -> untyped } -> untyped
+  def dup: () -> (::Customer & ::Customer::_Unsaved)
 
   def self.has_many: (:orders, ^() [self: ::Order::ActiveRecord_Relation] -> untyped, **untyped) ?{ () -> untyped } -> void
                    | ...
@@ -339,6 +340,23 @@ interface ::Customer::_Unsaved
   %a{pure} def name: () -> ::String?
   %a{pure} def created_at: () -> ::ActiveSupport::TimeWithZone?
   %a{pure} def updated_at: () -> ::ActiveSupport::TimeWithZone?
+  def decrement: (:id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String attribute, ?untyped by) -> (::Customer & ::Customer::_Unsaved)
+  def decrement!: (:id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String attribute, ?untyped by, ?touch: untyped) -> (::Customer & ::Customer::_Unsaved)
+  def destroy!: () -> ((::Customer & ::Customer::_Unsaved) | true)
+  def increment: (:id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String attribute, ?untyped by) -> (::Customer & ::Customer::_Unsaved)
+  def increment!: (:id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String attribute, ?untyped by, ?touch: untyped) -> (::Customer & ::Customer::_Unsaved)
+  def toggle: (:id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String attribute) -> (::Customer & ::Customer::_Unsaved)
+  def clone: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> (::Customer & ::Customer::_Unsaved)
+  def define_singleton_method: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> untyped
+  def extend: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> (::Customer & ::Customer::_Unsaved)
+  def itself: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> (::Customer & ::Customer::_Unsaved)
+  def tap: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> (::Customer & ::Customer::_Unsaved)
+  def yield_self: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> untyped
+  def then: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> untyped
+  def initialize_copy: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> (::Customer & ::Customer::_Unsaved)
+  def initialize_clone: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> (::Customer & ::Customer::_Unsaved)
+  def instance_eval: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> untyped
+  def instance_exec: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> untyped
 end
 
 class ::Customer::ActiveRecord_Relation < ::ActiveRecord::Relation

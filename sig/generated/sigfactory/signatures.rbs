@@ -690,7 +690,9 @@ module Sigfactory
       # Rewrites the signature files for new body and parameter decisions,
       # reusing everything initialize computed from facts, declarations,
       # outlines, and contracts. Model memoizes its rendered parts, so
-      # @models is cleared before writing.
+      # @models is cleared before writing, and so is @shared: a module's
+      # shared interface copies its includers' method lines, which a
+      # decision can change.
       # @rbs decisions: Results::Decisions
       # @rbs hypotheses: Array[String]
       # : (Results::Decisions, ?hypotheses: Array[String]) -> Hash[String, String]
@@ -796,6 +798,20 @@ module Sigfactory
       # @rbs name: String
       # : (String) -> Model
       def model_of: (String) -> Model
+
+      # The instance methods a record of the model answers from an ancestor
+      # whose result can be the record itself, each with :returns_self where
+      # it is always the receiver and :mentions_self where it may be. A
+      # signature says so with `self`, as Kernel's tap and Active Record's
+      # reload do; a body the checker typed says so by naming the class it
+      # is written in, or one of its ancestors, as `self` in a def gives.
+      # The checker reads such a result on the model's class, so a call on
+      # a record whose row may not be written yet would give a saved one.
+      # The first ancestor that answers a name is the one Ruby reaches, and
+      # a library's def with no signature is untyped already.
+      # @rbs model: String
+      # : (String) -> Hash[String, Symbol]
+      def self_results: (String) -> Hash[String, Symbol]
 
       # The first namespace of the facts with the name, nil when there is
       # none. The writer asks for names thousands of times, and a walk of
@@ -1603,6 +1619,12 @@ module Sigfactory
       # : () -> bool
       def record_host?: () -> bool
 
+      # The methods of an ancestor whose result can be the receiver
+      # (Writer#self_results).
+      # @rbs model: String
+      # : (String) -> Hash[String, Symbol]
+      def self_results: (String) -> Hash[String, Symbol]
+
       # What the modules that take this model's record interface as self
       # can call on it (Writer#record_calls).
       # : () -> Set[String]?
@@ -2162,6 +2184,25 @@ module Sigfactory
     # : (String) -> String
     def self.unsaved: (String) -> String
 
+    # The overloads of a method of the model with each place that names
+    # the model, or self, read as the record whose row may not be written
+    # yet, or nil where none names it. The text is read as RBS rather than
+    # matched, since a column or a parameter may be named self. A text RBS
+    # does not read gives untyped for all of it.
+    # @rbs text: String
+    # @rbs model: String
+    # : (String, String) -> String?
+    def self.handed_on: (String, String) -> String?
+
+    # Any arguments and a block of any kind, and untyped back.
+    UNTYPED_METHOD: String
+
+    # @rbs type: RBS::Types::t
+    # @rbs model: String
+    # @rbs unsaved: RBS::Types::t
+    # : (RBS::Types::t, String, RBS::Types::t) -> RBS::Types::t
+    def self.handed_type: (RBS::Types::t, String, RBS::Types::t) -> RBS::Types::t
+
     # The readers that can be nil only until the row is written: the key
     # and each column that is NOT NULL, with the aliases of those. The
     # database holds such a column to a value, and only once the row is
@@ -2282,6 +2323,20 @@ module Sigfactory
       # It is not marked pure: the body may compute more than a column.
       # : () -> Array[String]
       def unsaved_to_param: () -> Array[String]
+
+      # The methods whose result can be the record itself, again on the
+      # unsaved interface with that record unsaved. The checker gives a
+      # call on the model's type joined with the interface the
+      # interface's method, so without these a record from `new` that
+      # passed through `tap`, `increment`, or a def of the app that
+      # returns self would read its id as never nil. A line the model
+      # declares keeps its parameters, with the model's own type read as
+      # the unsaved record: wider, as a record of either state fits it. A
+      # method of an ancestor takes anything, and gives the unsaved record
+      # where it always returns its receiver and untyped where it may.
+      # @rbs record: Array[String]
+      # : (Array[String]) -> Array[String]
+      def unsaved_results: (Array[String]) -> Array[String]
 
       # The lines of the record that the model's interface keeps: all of
       # them when the modules that take it may call any name, else the
@@ -2427,6 +2482,13 @@ module Sigfactory
       # first.
       # : () -> bool
       def extended_scope?: () -> bool
+
+      # The modules named and each module they include or prepend, as far
+      # as the facts hold them: Ruby looks for a method of an extended
+      # module in those too.
+      # @rbs names: Array[String]
+      # : (Array[String]) -> Array[Facts::Namespace]
+      def mixed: (Array[String]) -> Array[Facts::Namespace]
 
       # Whether a file of the app defines all on the namespace, on itself or
       # on its instances. A library's own all, as Active Record's in a module

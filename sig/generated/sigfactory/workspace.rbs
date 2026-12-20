@@ -374,6 +374,18 @@ module Sigfactory
 
     TAG_PARAMETERS: Array[Facts::Parameter]
 
+    # The delegations a concern's included block makes on each class the
+    # booted app shows including it (Outline.included_delegations), where
+    # that class's own methods hold the name, so Ruby defined it on the
+    # class, no checked text defines the name on the class itself, no
+    # module is prepended to it, and no other delegate line makes the name
+    # there: then the delegate's def is the one Ruby answers with.
+    # @rbs checked: Array[String]
+    # @rbs facts: Facts
+    # @rbs known: Array[Results::Delegation]
+    # : (Array[String], Facts, Array[Results::Delegation]) -> Array[Results::Delegation]
+    def included_delegations: (Array[String], Facts, Array[Results::Delegation]) -> Array[Results::Delegation]
+
     # The library method that writes the defs of helper_forwards.
     HELPER_METHOD: String
 
@@ -618,13 +630,15 @@ module Sigfactory
     # "path:line", and the lines around its reads, by path: each local of
     # Reassigned's, but those whose writes the checker typed at the type of
     # the first one, in a def it reports nothing in. The diagnostics are
-    # asked for only in the files that hold such a local.
+    # asked for only in the files that hold such a local. The third value
+    # holds those defs whose only such local is a loose one
+    # (Reassigned.loose), for their own reason.
     # @rbs project: Project | ScarpProject
     # @rbs reassigned: Hash[String, Reassigned::Found]
     # @rbs typed: Array[String]
     # @rbs literal_exits: Set[String]
-    # : (Project | ScarpProject, Hash[String, Reassigned::Found], Array[String], Set[String]) -> [Array[String], Set[[String, Integer]]]
-    def unfollowed_locals: (Project | ScarpProject, Hash[String, Reassigned::Found], Array[String], Set[String]) -> [ Array[String], Set[[ String, Integer ]] ]
+    # : (Project | ScarpProject, Hash[String, Reassigned::Found], Array[String], Set[String]) -> [Array[String], Set[[String, Integer]], Array[String]]
+    def unfollowed_locals: (Project | ScarpProject, Hash[String, Reassigned::Found], Array[String], Set[String]) -> [ Array[String], Set[[ String, Integer ]], Array[String] ]
 
     # Whether every exit of the def at place leaves unread each local this
     # cause would otherwise refuse the def for.
@@ -675,6 +689,14 @@ module Sigfactory
     # The name a type that stands on the static hypothesis carries, in the
     # signatures (`%a{hypothesis: H_static}`) and in the kept decisions.
     STATIC_HYPOTHESIS: String
+
+    # For each def whose body ends with `@x ||= value`, by "path:line", the
+    # variable and the type the checker gave the value written there, or
+    # untyped where it reported no such write.
+    # @rbs found: Array[[String, MemoEnds::Found]]
+    # @rbs assignments: Array[Results::Assignment]
+    # : (Array[[String, MemoEnds::Found]], Array[Results::Assignment]) -> Hash[String, [String, String]]
+    def self.memos: (Array[[ String, MemoEnds::Found ]], Array[Results::Assignment]) -> Hash[String, [ String, String ]]
 
     KEYED_SWITCHES: Array[String]
 

@@ -112,6 +112,7 @@ class ::Tracking::Scan < ::Tracking::Record
   def update_columns: (?id: ::Integer, ?shipment_id: ::Integer, ?place: ::String, ?scanned_at: (::ActiveSupport::TimeWithZone | ::Time)?, ?touch: untyped) -> bool
                     | ({ ?id: ::Integer, ?shipment_id: ::Integer, ?place: ::String, ?scanned_at: (::ActiveSupport::TimeWithZone | ::Time)?, ?touch: untyped } attributes) -> bool
                     | (::Hash[::String, untyped] attributes) -> bool
+  def dup: () -> (::Tracking::Scan & ::Tracking::Scan::_Unsaved)
   def _run_save_callbacks: () ?{ (untyped) -> untyped } -> untyped
   def autosave_associated_records_for_shipment: (*untyped args) ?{ (untyped) -> untyped } -> untyped
 
@@ -239,6 +240,23 @@ interface ::Tracking::Scan::_Unsaved
   %a{pure} def id: () -> ::Integer?
   %a{pure} def shipment_id: () -> ::Integer?
   %a{pure} def place: () -> ::String?
+  def decrement: (:id | :shipment_id | :place | :scanned_at | ::String attribute, ?untyped by) -> (::Tracking::Scan & ::Tracking::Scan::_Unsaved)
+  def decrement!: (:id | :shipment_id | :place | :scanned_at | ::String attribute, ?untyped by, ?touch: untyped) -> (::Tracking::Scan & ::Tracking::Scan::_Unsaved)
+  def destroy!: () -> ((::Tracking::Scan & ::Tracking::Scan::_Unsaved) | true)
+  def increment: (:id | :shipment_id | :place | :scanned_at | ::String attribute, ?untyped by) -> (::Tracking::Scan & ::Tracking::Scan::_Unsaved)
+  def increment!: (:id | :shipment_id | :place | :scanned_at | ::String attribute, ?untyped by, ?touch: untyped) -> (::Tracking::Scan & ::Tracking::Scan::_Unsaved)
+  def toggle: (:id | :shipment_id | :place | :scanned_at | ::String attribute) -> (::Tracking::Scan & ::Tracking::Scan::_Unsaved)
+  def clone: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> (::Tracking::Scan & ::Tracking::Scan::_Unsaved)
+  def define_singleton_method: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> untyped
+  def extend: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> (::Tracking::Scan & ::Tracking::Scan::_Unsaved)
+  def itself: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> (::Tracking::Scan & ::Tracking::Scan::_Unsaved)
+  def tap: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> (::Tracking::Scan & ::Tracking::Scan::_Unsaved)
+  def yield_self: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> untyped
+  def then: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> untyped
+  def initialize_copy: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> (::Tracking::Scan & ::Tracking::Scan::_Unsaved)
+  def initialize_clone: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> (::Tracking::Scan & ::Tracking::Scan::_Unsaved)
+  def instance_eval: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> untyped
+  def instance_exec: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> untyped
 end
 
 class ::Tracking::Scan::ActiveRecord_Relation < ::ActiveRecord::Relation

@@ -969,6 +969,12 @@ def test_a_local_written_again_in_a_block_is_typed_as_its_first_write
     assert_nil decision.type
     assert_equal "a local it reads is written again in a block, a lambda, a loop, a rescue, or an ensure, or spread from a value that is no array literal (the def at #{PATH}:2), " \
                  "a write the checker does not follow, so sigfactory leaves its result untyped", decision.reason
+    # A def whose local holds a partly untyped value is named apart, since
+    # the fix lies in that untyped part, not in a write the checker misses.
+    partly = Sigfactory::Results.decide([method], results, unfollowed: unfollowed, loose: unfollowed).fetch(0)
+    assert_nil partly.type
+    assert_equal "a local it reads holds a value the checker typed while a part of it is untyped (the def at #{PATH}:2), " \
+                 "so the type the local carries leaves that part out, so sigfactory leaves its result untyped", partly.reason
     # The checker typed the write in the block, as a String, which its
     # type of the local, nil, leaves out: the def stays as it is.
     writes = project.local_writes([PATH]).sort_by { [_1.line, _1.column] }

@@ -618,6 +618,20 @@ class RedefinedTest < Minitest::Test
     end
   end
 
+  def test_an_interpolated_eval_the_texts_may_reach_otherwise_stays_any_name
+    {
+      "a computed to_proc" => INTERPOLATED + %(%w[has markup].join("_").to_sym.to_proc.call(Box, :x)\n),
+      "a block argument of a computed name" => INTERPOLATED + %([:x].each(&Box.method(%w[has markup].join("_")))\n),
+      "a binding that sets the parameter first" =>
+        INTERPOLATED.sub("    class_eval <<-CODE", "    binding.local_variable_set(:name, :x)\n    class_eval <<-CODE"),
+      "a parameter the def writes" => INTERPOLATED.sub("    class_eval <<-CODE", "    name = :x if false\n    class_eval <<-CODE")
+    }.each do |shape, text|
+      off = places(text)
+      assert_operator off.size, :>=, 3, shape
+      with_interpolated_eval { assert_equal off, places(text), shape }
+    end
+  end
+
   def test_class_eval_with_a_file_and_line_still_reads_the_interpolated_string
     text = INTERPOLATED.sub("    class_eval <<-CODE", "    class_eval <<-CODE, __FILE__, __LINE__ + 1")
     with_interpolated_eval do

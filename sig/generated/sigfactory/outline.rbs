@@ -769,6 +769,17 @@ module Sigfactory
     # : (String, ?hooks: Array[String]) -> Array[[String, String, String, String, bool?]]
     def self.delegations: (String, ?hooks: Array[String]) -> Array[[ String, String, String, String, bool? ]]
 
+    # Each delegate line in the included block of a module that extends
+    # ActiveSupport::Concern, as delegations gives it, with the module's
+    # name as written in its nesting in place of the owner. Active Support
+    # runs that block on each class that includes the module, so the
+    # method is the includer's own; which classes those are, only the
+    # booted app says. A block that is not the module's included block at
+    # its top, or a module that is not plainly a concern, gives nothing.
+    # @rbs text: String
+    # : (String) -> Array[[String, String, String, String, bool?]]
+    def self.included_delegations: (String) -> Array[[ String, String, String, String, bool? ]]
+
     # What one class or module has gathered so far. Methods are keyed by
     # whether they are singleton and by name, so a later definition
     # replaces an earlier one, as it does when Ruby loads the text.

@@ -1926,6 +1926,49 @@ module Sigfactory
       reader.delegations
     end
 
+    # Each delegate line in the included block of a module that extends
+    # ActiveSupport::Concern, as delegations gives it, with the module's
+    # name as written in its nesting in place of the owner. Active Support
+    # runs that block on each class that includes the module, so the
+    # method is the includer's own; which classes those are, only the
+    # booted app says. A block that is not the module's included block at
+    # its top, or a module that is not plainly a concern, gives nothing.
+    # @rbs text: String
+    #: (String) -> Array[[String, String, String, String, bool?]]
+    def self.included_delegations(text)
+      return [] unless text.include?("included") && text.include?("delegate")
+
+      result = Prism.parse(text)
+      return [] unless result.success?
+
+      found = [] #: Array[[String, String, String, String, bool?]]
+      queue = [[result.value, []]] #: Array[[Prism::Node, Array[String]]]
+      while (node, nesting = queue.shift)
+        if node.is_a?(Prism::ModuleNode) || node.is_a?(Prism::ClassNode)
+          inner = [*nesting, node.constant_path.slice]
+          statements = node.body.is_a?(Prism::StatementsNode) ? node.body.body : [] #: Array[Prism::Node]
+          concern = statements.any? do
+            _1.is_a?(Prism::CallNode) && _1.receiver.nil? && _1.name == :extend &&
+              _1.arguments&.arguments&.map(&:slice) == ["ActiveSupport::Concern"]
+          end
+          if node.is_a?(Prism::ModuleNode) && concern
+            statements.each do |statement|
+              next unless statement.is_a?(Prism::CallNode) && statement.receiver.nil? && statement.name == :included && statement.arguments.nil?
+              next unless (block = statement.block).is_a?(Prism::BlockNode) && block.parameters.nil? && (body = block.body)
+
+              delegations("class SigfactoryIncluded\n#{body.slice}\nend\n").each do |_owner, name, method, to, allow_nil|
+                found << [inner.join("::"), name, method, to, allow_nil]
+              end
+            end
+          end
+          statements.each { queue << [_1, inner] }
+        else
+          node.compact_child_nodes.each { queue << [_1, nesting] } if node.is_a?(Prism::ProgramNode) || node.is_a?(Prism::StatementsNode)
+        end
+      end
+      found
+    end
+
     # What one class or module has gathered so far. Methods are keyed by
     # whether they are singleton and by name, so a later definition
     # replaces an earlier one, as it does when Ruby loads the text.
