@@ -35,7 +35,7 @@ module Branch
     end
   end
 
-  def report(root)
+  def certificate(root)
     _, src, owners, sigs, ids = Lifetime.certificate(root)
     check_body(owners.fetch(OWNER))
     decls = sigs[OWNER]
@@ -59,6 +59,11 @@ module Branch
       def checkedBranch := Branch.constructed stable#{user} stable#{path} (by decide)
       #print axioms checkedBranch
     LEAN
+    [proof, user, path]
+  end
+
+  def report(root)
+    proof, = certificate(root)
     Constructor.verify(proof, models: Constructor::MODELS + %w[Fields Lifetime Branch])
     { method: "#{OWNER}#branchname", result: "::String", status: "conditional" }
   end
