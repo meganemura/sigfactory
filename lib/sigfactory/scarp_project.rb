@@ -601,6 +601,16 @@ module Sigfactory
       end
     end
 
+    # Only a typed virtual source can confirm a literal template store.
+    #: () -> Array[Results::Assignment]
+    def template_assignments
+      files = files_with_results
+      @templates.keys.flat_map do |path|
+        file = files[path]
+        file && file["kind"] == "ruby" && file["status"] == "typed" ? self.class.assignments_from(file) : []
+      end
+    end
+
     # The writes of locals, from the document's `locals`, which a scarp
     # that does not report them leaves out: Reassigned then keeps every
     # such local's def untyped.

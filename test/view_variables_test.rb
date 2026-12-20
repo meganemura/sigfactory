@@ -232,11 +232,7 @@ end
 
   def with_render_callers(flag)
     previous = ENV["SIGFACTORY_RENDER_CALLERS"]
-    if flag
-      ENV["SIGFACTORY_RENDER_CALLERS"] = "1"
-    else
-      ENV.delete("SIGFACTORY_RENDER_CALLERS")
-    end
+    ENV["SIGFACTORY_RENDER_CALLERS"] = flag ? "1" : "0"
     yield
   ensure
     previous.nil? ? ENV.delete("SIGFACTORY_RENDER_CALLERS") : ENV["SIGFACTORY_RENDER_CALLERS"] = previous
@@ -752,4 +748,93 @@ def test_with_the_switch_a_helper_write_some_call_on_the_view_can_run_still_coun
     assert_equal reason, stamped("1\n", helper: STAMP.gsub("as_clerk", "display"))
   end
 end
+  def with_view_stores
+    old = ENV["SIGFACTORY_HELPER_VIEW_WRITES"]
+    ENV["SIGFACTORY_HELPER_VIEW_WRITES"] = "1"
+    yield
+  ensure
+    ENV["SIGFACTORY_HELPER_VIEW_WRITES"] = old
+  end
+
+  def helper_source(body)
+    "module ParcelStamp\n  def stamp\n    #{body}\n  end\nend\n"
+  end
+
+  def test_view_stores_require_every_value
+    off = [nil, "the helper ::ParcelStamp writes it on the view, #{LEFT}"]
+    assert_equal off, stamped("stamp", helper: helper_source("@parcel = 1"))
+    with_view_stores do
+      assert_equal ["::Integer | ::Parcel", nil], stamped("stamp", helper: helper_source("@parcel = 1"))
+      [STAMP, helper_source("@parcel = nil"), helper_source("@parcel = value"),
+       helper_source("@parcel = 1; @parcel = []"), helper_source("@parcel ||= 1"),
+       helper_source("@parcel = 1") + "class Clerk; include ParcelStamp; end",
+       helper_source("@parcel = 1") + "module ParcelStamp; end"].each do |source|
+        assert_equal off, stamped("stamp", helper: source)
+      end
+      %w[instance_variable_set(key,1) send(key,1) method(key).call(1) instance_eval(code)].each do |call|
+        assert_equal off, stamped(call, helper: helper_source("@parcel = 1"))
+      end
+    end
+  end
+
+  def test_view_stores_keep_the_union_in_any_order
+    with_view_stores do
+      Hegel.test(test_cases: 20, seed: 71) do |tc|
+        types = { "1" => "::Integer", '"north"' => "::String", ":small" => "::Symbol" }
+        values = tc.draw(arrays(sampled_from(types.keys), min_size: 1, max_size: 4))
+        expected = ["::Parcel", *values.map { types.fetch(_1) }].uniq.sort.join(" | ")
+        [values, values.reverse].each do |order|
+          body = order.map { "@parcel = #{_1}" }.join("\n")
+          assert_equal [expected, nil], stamped("stamp", helper: helper_source(body))
+        end
+      end
+    end
+  end
+  def compiled_page(value = '"West"')
+    template("app/views/parcels/show.html.erb", "@heading = #{value}; @output_buffer.append=( @heading ); @output_buffer")
+  end
+
+  def test_page_store_requires_the_whole_print_sequence
+    Hegel.test(test_cases: 20, seed: 31) do |tc|
+      literals = { '"West"' => "::String", "1" => "::Integer", ":label" => "::Symbol" }
+      literal = tc.draw(sampled_from(literals.keys))
+      page = compiled_page(literal)
+      markup = "@output_buffer.safe_append='abc'.freeze; " * tc.draw(integers(min_value: 0, max_value: 5))
+      code = page.code.sub("@output_buffer.append", "#{markup}@output_buffer.append")
+      assert_equal ["@heading", 1, literals.fetch(literal)], Sigfactory::ViewVariables.page_store(page.with(code: code))
+      assert_nil Sigfactory::ViewVariables.page_store(page.with(code: "@heading; #{code}"))
+    end
+  end
+
+  def test_page_store_exclusions
+    page = compiled_page
+    [page.with(owners: []), page.with(owners: ["::Left", "::Right"]),
+     page.with(path: "app/views/parcels/_show.html.erb"), page.with(path: "app/views/layouts/show.html.erb"),
+     page.with(handler: "slim"), page.with(code: nil), compiled_page("nil"), compiled_page("unknown"),
+     compiled_page("1 if ready"), compiled_page("1; @heading = 2"),
+     page.with(code: page.code.gsub("@heading", "@output_buffer"))].each do |other|
+      assert_nil Sigfactory::ViewVariables.page_store(other)
+    end
+  end
+
+  def test_only_checked_page_writes
+    previous = ENV["SIGFACTORY_TEMPLATE_WRITES"]
+    ENV["SIGFACTORY_TEMPLATE_WRITES"] = "1"
+    page = compiled_page
+    entry = Sigfactory::Results::Assignment.new(path: "#{page.path}.rb", line: 1, owner: VIEW, name: "@heading",
+                                                type: "::String", within: "template", singleton: false, input: nil, built: false)
+    run = lambda do |enabled, pages, stores|
+      info = facts([]).with(templates: pages, check_templates: enabled)
+      Sigfactory::ViewVariables.decide({}, info, pages, [], stores).find { _1.name == "@heading" }.type
+    end
+    assert_equal "::String", run.call(true, [page], [entry])
+    assert_nil run.call(false, [page], [entry])
+    assert_nil run.call(true, [page], [])
+    assert_nil run.call(true, [page], [entry.with(type: "untyped")])
+    assert_nil run.call(true, [page], [entry.with(owner: "::Other")])
+    assert_nil run.call(true, [page, page.with(path: "app/views/parcels/_badge.html.erb")], [entry])
+    assert_nil run.call(true, [page, page.with(path: "other.slim", code: nil, unread: "unknown")], [entry])
+  ensure
+    ENV["SIGFACTORY_TEMPLATE_WRITES"] = previous
+  end
 end
