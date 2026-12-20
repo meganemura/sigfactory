@@ -433,7 +433,7 @@ def self.spec_constants = @spec_constants
       expansions = expansions(asked["typed_methods"], asked["expansions"])
       object = application_object
       facts = {
-        sigfactory: 74,
+        sigfactory: 75,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
@@ -2286,8 +2286,46 @@ def self.spec_constants = @spec_constants
         generated_methods: model_generated(klass, dirs),
         accessors: accessors(klass, untyped),
         unsaved: { callbacks: callbacks(klass, root), defined: defined(klass, root) },
-        untyped: untyped
+        untyped: untyped,
+        supers: supers(klass, root)
       }
+    end
+
+    # The instance methods the model's own class body defines in the app
+    # whose super, as the booted class looks it up, is the method Rails
+    # generates for a column or an association: its owner is the model's
+    # own generated module, so no module the class includes and no prepend
+    # comes between. Each with the kind of that module.
+    # @rbs klass: untyped
+    # @rbs root: String
+    #: (untyped, String) -> Hash[String, String]
+    def self.supers(klass, root)
+      kinds = {} #: Hash[untyped, String]
+      kinds.compare_by_identity
+      { GeneratedAttributeMethods: "attribute", GeneratedAssociationMethods: "association" }.each do |name, kind|
+        kinds[klass.const_get(name, false)] = kind if klass.const_defined?(name, false)
+      end
+      attribute_names = klass.attribute_names.to_set
+      (klass.public_instance_methods(false) + klass.protected_instance_methods(false)).sort.filter_map do |name|
+        method = klass.instance_method(name)
+        file, = method.source_location
+        next unless method.owner.equal?(klass) && file && File.expand_path(file).start_with?("#{root}/")
+
+        above = method.super_method
+        kind = kinds[above.owner] if above
+        # Rails defines an attribute's reader and writer in that module on
+        # first use, and a def of the class does not stop it, so where no
+        # ancestor answers the name yet, super will reach Rails' own. Defining
+        # them here would change what the rest of the facts read.
+        kind ||= "attribute" if above.nil? && attribute_names.include?(name.to_s.delete_suffix("="))
+        next unless kind
+
+        [name.to_s, kind]
+      end.to_h
+    rescue StandardError, ScriptError
+      # A model whose generated modules fail to build, as one with no table
+      # does, gives no super of Rails' own.
+      {}
     end
 
     # The chains whose callbacks can run while the row does not exist

@@ -668,4 +668,37 @@ class SignaturesTest < Minitest::Test
     assert_equal "(untyped a, **untyped)", Sigfactory::Signatures.parameters([parameter.("req", "a"), parameter.("keyreq", "not a name")])
     assert_equal "(untyped, ?untyped end)", Sigfactory::Signatures.parameters([parameter.("req"), parameter.("opt", "end")])
   end
+  # Rails keeps a column's and an association's methods in modules of the
+  # model's own, so the model's def of the name reaches them with super.
+  # With SIGFACTORY_SUPER_RESULT, where the booted class says the super
+  # of the def is that method, the module is declared with Rails' type.
+  # A model whose record interface holds the name keeps it untyped.
+  def test_a_def_that_replaces_a_generated_method_reaches_it_with_super_behind_the_switch
+    defs = ->(*names) { names.map { Sigfactory::Facts::Method.new(name: _1, singleton: false, visibility: "public", parameters: [], attribute_writer: false) } }
+    owned = { "LineItem" => defs.("sku", "order", "quantity"), "Order" => defs.("note") }
+    supers = { "LineItem" => { "sku" => "attribute", "order" => "association" }, "Order" => { "note" => "attribute" } }
+    facts = Shop.facts.with(
+      models: Shop.facts.models.map { supers.key?(_1.name) ? _1.with(supers: supers.fetch(_1.name)) : _1 },
+      namespaces: Shop.facts.namespaces.map { owned.key?(_1.name) ? _1.with(defined_methods: _1.defined_methods + owned.fetch(_1.name)) : _1 }
+    )
+    previous = ENV["SIGFACTORY_SUPER_RESULT"]
+    ENV.delete("SIGFACTORY_SUPER_RESULT")
+    off = Sigfactory::Signatures.of(facts, Shop.declarations, Shop.outlines)
+    ENV["SIGFACTORY_SUPER_RESULT"] = "1"
+    on = Sigfactory::Signatures.of(facts, Shop.declarations, Shop.outlines)
+
+    refute_match(/Generated(Attribute|Association)Methods/, off.fetch("line_item.rbs"))
+    item = on.fetch("line_item.rbs")
+    assert_match(/^class ::LineItem < ::ApplicationRecord\n  include ::LineItem::GeneratedAttributeMethods\n  include ::LineItem::GeneratedAssociationMethods\n/, item)
+    assert_match(/^module ::LineItem::GeneratedAttributeMethods\n  (%a\{pure\} )?def sku: \(\) -> ::String\nend\n/, item)
+    assert_match(/^module ::LineItem::GeneratedAssociationMethods\n  (%a\{pure\} )?def order: \(\) -> ::Order\nend\n/, item)
+    unsaved = item[/^interface ::LineItem::_Unsaved\n.*?^end\n/m]
+    assert_includes unsaved, "  def sku: () -> untyped\n"
+    assert_includes unsaved, "  def order: () -> untyped\n"
+    # quantity has no super fact, and Order's record interface holds note.
+    refute_match(/^  def quantity: \(\) -> ::Integer/, item)
+    refute_match(/Generated(Attribute|Association)Methods/, on.fetch("order.rbs"))
+  ensure
+    previous.nil? ? ENV.delete("SIGFACTORY_SUPER_RESULT") : ENV["SIGFACTORY_SUPER_RESULT"] = previous
+  end
 end

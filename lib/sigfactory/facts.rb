@@ -59,7 +59,7 @@ module Sigfactory
 
   class Facts
     # The facts format. A change that an older sigfactory cannot read raises it.
-    FORMAT = 74 #: Integer
+    FORMAT = 75 #: Integer
 
     # A route either names a call at its source line or says why it cannot.
     Route = Data.define(
@@ -783,10 +783,21 @@ end
       :generated_methods, #: Array[Method]
       :accessors, #: Array[String]
       :unsaved, #: Unsaved
-      :untyped #: Array[Untyped]
+      :untyped, #: Array[Untyped]
+      :supers #: Hash[String, String]
     )
 
     class Model
+      # supers: the app's defs on the model whose super is a method Rails
+      # generates for a column ("attribute") or an association
+      # ("association"), by name, as the booted class's lookup says. A
+      # model built without it, as a test's is, holds none.
+      #: (name: String, superclass: String, table: String, primary_key: String | Array[String] | nil, path: String, attributes: Array[Attribute], virtual_attributes: Array[Attribute], aliases: Hash[String, String], associations: Array[Association], enums: Array[Enum], scopes: Array[String], scope_extensions: Array[ScopeExtension], relation_methods: Array[Method], proxy_methods: Array[Method], class_method_owners: Hash[String, MethodOwner], generated_methods: Array[Method], accessors: Array[String], unsaved: Unsaved, untyped: Array[Untyped], ?supers: Hash[String, String]) -> void
+      def initialize(name:, superclass:, table:, primary_key:, path:, attributes:, virtual_attributes:, aliases:, associations:, enums:, scopes:, scope_extensions:, relation_methods:, proxy_methods:,
+                     class_method_owners:, generated_methods:, accessors:, unsaved:, untyped:, supers: {})
+        super
+      end
+
       #: () -> Attribute?
       def key_attribute
         key = primary_key
@@ -1137,7 +1148,8 @@ end
           generated_methods: each("generated_methods") { _1.defined_method },
           accessors: each("accessors") { _1.as(String) },
           unsaved: self["unsaved"].unsaved,
-          untyped: each("untyped") { Untyped.new(subject: _1.fetch("subject", String), reason: _1.fetch("reason", String), fix: _1.optional("fix", String), library: nil) }
+          untyped: each("untyped") { Untyped.new(subject: _1.fetch("subject", String), reason: _1.fetch("reason", String), fix: _1.optional("fix", String), library: nil) },
+          supers: fetch("supers", Hash).to_h { |name, kind| [name, Reader.new(kind, "#{@at}.supers.#{name}").as(String)] }
         )
       end
 
