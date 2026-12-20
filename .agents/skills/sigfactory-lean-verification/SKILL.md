@@ -276,3 +276,7 @@ separately from evidence of a changed runtime result.
 For destructive String rewrites, distinguish a match from a content
 change. Check freshness, mutability and alias isolation separately, and
 bind the proof to the exact message token and snapshot inputs.
+
+For one-character substitution, test the empty filling for necessity.
+Keep method-local certificates separate from snapshot proofs and include
+a mixed batch where an unsupported site prevents full certification.
