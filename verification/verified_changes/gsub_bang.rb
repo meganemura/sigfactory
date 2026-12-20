@@ -8,10 +8,11 @@ module VerifiedChanges
     module_function
 
     RULE = {
-      id: "gsub_to_gsub_bang/v1",
+      id: "gsub_to_gsub_bang/v2",
       theorem: "Substitution.verified",
-      scope: "method_return_contents",
-      premises: ["fresh mutable interpolation", "ordinary String dispatch", "compatible Unicode encodings"]
+      scope: "method_return_contents unless site specifies expression_contents",
+      receiver_theorem: "Owned.change",
+      premises: ["fresh interpolation or modeled allocator without publication", "ordinary String dispatch", "compatible Unicode encodings"]
     }.freeze
 
     def visit(node, tail = nil, &block)

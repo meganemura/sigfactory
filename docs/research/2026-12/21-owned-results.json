@@ -1,0 +1,168 @@
+[
+  {
+    "rule": {
+      "id": "gsub_to_gsub_bang/v2",
+      "theorem": "Substitution.verified",
+      "scope": "method_return_contents unless site specifies expression_contents",
+      "receiver_theorem": "Owned.change",
+      "premises": [
+        "fresh interpolation or modeled allocator without publication",
+        "ordinary String dispatch",
+        "compatible Unicode encodings"
+      ]
+    },
+    "apps": [
+      {
+        "receivers": {
+          "total": 0,
+          "conditional_ownership": {},
+          "unresolved": {}
+        },
+        "app": "codetriage",
+        "files": 70,
+        "calls": 1,
+        "skipped": {},
+        "candidates": [
+          {
+            "method": "branchname",
+            "line": 11,
+            "status": "verified_change",
+            "match_codepoint": 45,
+            "file": "app/models/git_branchname_generator.rb",
+            "sha256": "b1de48776ff8edf91207a194950ff51073cda2a2cbb8514fb6fc9f57c97178d5",
+            "edit": {
+              "byte_offset": 323,
+              "insert": "!"
+            }
+          }
+        ]
+      },
+      {
+        "receivers": {
+          "total": 6,
+          "conditional_ownership": {
+            "gsub": 3
+          },
+          "unresolved": {
+            "[]": 2,
+            "email_address": 1
+          }
+        },
+        "app": "campfire",
+        "files": 190,
+        "calls": 25,
+        "skipped": {
+          "block": 15,
+          "local_receiver": 4,
+          "unresolved_result": 3,
+          "no_match_proof": 3
+        },
+        "candidates": []
+      },
+      {
+        "receivers": {
+          "total": 15,
+          "conditional_ownership": {
+            "deleteSuffix": 1,
+            "gsub": 2,
+            "slice": 1,
+            "strip": 1,
+            "join": 1,
+            "regexpText": 2
+          },
+          "unresolved": {
+            "hat": 1,
+            "to_s": 2,
+            "username": 1,
+            "quote_string": 1,
+            "markeddown_description": 1,
+            "parameterize": 1
+          }
+        },
+        "app": "lobsters",
+        "files": 139,
+        "calls": 16,
+        "skipped": {
+          "local_receiver": 1,
+          "unresolved_result": 7,
+          "no_match_proof": 5
+        },
+        "candidates": [
+          {
+            "method": "title=",
+            "line": 1001,
+            "file": "app/models/story.rb",
+            "sha256": "5890f4292b35313b4af138340d70dc91de0772be1bb894213c6cce474d3dbbaa",
+            "edit": {
+              "byte_offset": 32918,
+              "insert": "!"
+            },
+            "status": "verified_change",
+            "theorem": "Owned.change",
+            "scope": "expression_contents",
+            "assumes": "String#strip",
+            "match": "punctuationEnd"
+          },
+          {
+            "method": "username_regex_s",
+            "line": 44,
+            "file": "app/models/username.rb",
+            "sha256": "5bb91cdee359c4184c573372a78443606a3141030858b33eac1324865a8d87a9",
+            "edit": {
+              "byte_offset": 1281,
+              "insert": "!"
+            },
+            "status": "verified_change",
+            "theorem": "Owned.change",
+            "scope": "expression_contents",
+            "assumes": "Regexp#to_s",
+            "match": "regexpWrapper",
+            "dependency": {
+              "file": "app/models/concerns/username_attribute.rb",
+              "sha256": "f1549a0f9377a0098f6add4b99d0d5bdb68802304c22340fda8508488d1ce348",
+              "constant": "UsernameAttribute::VALID_USERNAME"
+            }
+          },
+          {
+            "method": "username_regex_html",
+            "line": 48,
+            "file": "app/models/username.rb",
+            "sha256": "5bb91cdee359c4184c573372a78443606a3141030858b33eac1324865a8d87a9",
+            "edit": {
+              "byte_offset": 1378,
+              "insert": "!"
+            },
+            "status": "verified_change",
+            "theorem": "Owned.change",
+            "scope": "expression_contents",
+            "assumes": "Regexp#to_s",
+            "match": "regexpWrapper",
+            "dependency": {
+              "file": "app/models/concerns/username_attribute.rb",
+              "sha256": "f1549a0f9377a0098f6add4b99d0d5bdb68802304c22340fda8508488d1ce348",
+              "constant": "UsernameAttribute::VALID_USERNAME"
+            }
+          }
+        ]
+      },
+      {
+        "receivers": {
+          "total": 1,
+          "conditional_ownership": {},
+          "unresolved": {
+            "email_address": 1
+          }
+        },
+        "app": "writebook",
+        "files": 117,
+        "calls": 4,
+        "skipped": {
+          "block": 2,
+          "local_receiver": 1,
+          "unresolved_result": 1
+        },
+        "candidates": []
+      }
+    ]
+  }
+]

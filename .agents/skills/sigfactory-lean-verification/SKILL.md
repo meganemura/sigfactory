@@ -291,3 +291,7 @@ a mixed batch where an unsupported site prevents full certification.
 For change discovery, reconcile syntax-level call counts with mutually
 exclusive exclusions and Lean-certified sites. Replay proposed byte
 edits against the recorded source digest without executing target code.
+
+Report conditional allocation contracts separately from resolved
+dispatch and mandatory matches. Test reuse with String#to_s and check
+Ruby identity independently of internal copy-on-write storage.
