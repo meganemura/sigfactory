@@ -134,8 +134,8 @@ module Dashboard
           <code>repo.name → repo<mark>&amp;</mark>.name</code>
           <p>On a fresh Issue, the exception became a nil return. With a Repo, both versions still called <code>name</code> once. Errors from reading <code>repo</code> or calling <code>name</code> still propagated.</p>
         </div>
-        <p>Lean proves the local rule under explicit assumptions. We checked five scenarios in Rails. Whether callers can handle the new nil result remains open.</p>
-        <a href="#{REPOSITORY}/blob/main/docs/research/verified-changes.md">Compare all five scenarios</a>
+        <p>We also checked two callers in 32 paired setups. In two pairs, the new nil reached <code>File.join</code> and raised <code>TypeError</code>. No failing pair became successful. Lean checks these paths under the modeled conditions.</p>
+        <a href="#{REPOSITORY}/blob/main/docs/research/verified-changes.md">Compare the five local cases and both callers</a>
         <h3 id="refactoring">Verified Refactoring · Long-term goal</h3>
         <p>For a rename, we want to show that callers still reach the intended method and observe the same results, exceptions and side effects. The edit above deliberately changes an outcome.</p>
         <a href="#{VISION}#from-a-reproduced-failure-to-a-change-proof">Read the research goals</a>

@@ -20,7 +20,7 @@ to `repo&.name`. The following questions have different proof obligations.
 | --- | --- | --- |
 | [Verified RBS Generation](../verified-rbs-generation.md) | Which values can the method return normally? Does the emitted signature reflect the evidence? | Lean checks selected generation paths. Coverage is measured per application. |
 | [Verified Findings](verified-findings.md) | Under which conditions does evaluation fail, and where? | Two conditional findings reproduced on a pinned CodeTriage test checkout. |
-| [Verified Changes](verified-changes.md) | Which guarantees survive this edit? Which callers now need to handle nil? | One local change checked in five scenarios. Caller impact remains open. |
+| [Verified Changes](verified-changes.md) | Which guarantees survive this edit? Which callers now need to handle nil? | One local proof and [two caller comparisons](verified-changes.md#caller-impact). |
 | Verified Refactoring | Can a coordinated rename preserve the agreed observations at every relevant call site? | Long-term goal. Existing rename metrics measure edits and checks. |
 
 The first three rows describe current research results. The table
@@ -48,8 +48,8 @@ these two expressions in the pinned Rails test application.
 
 Lean proves local preservation when reading repo raises or yields a
 non-nil receiver. For the fresh Issue with ordinary nil lookup, the
-NoMethodError becomes a nil return. The next question is whether a
-caller reaches this expression and can handle the new result. The
+NoMethodError becomes a nil return. In two fetcher methods the new nil can reach File.join and raise TypeError.
+The [caller experiment](verified-changes.md#caller-impact) checks the conditions for that path. The
 application owner decides whether that change is desirable.
 
 For **Verified Refactoring**, start with a coordinated method rename.

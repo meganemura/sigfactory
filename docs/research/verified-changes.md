@@ -55,16 +55,93 @@ the parser, probe and translation into the model. Both executions assume
 the same receiver evaluation and send semantics. Nontermination and
 concurrent changes are outside the model.
 
-## Caller impact remains open
+## Caller impact
 
-In [fetcher and comments_fetcher](https://github.com/codetriage/CodeTriage/blob/b1041cb92c9dba6f7fc07f15d1bd1b6a8f429d80/app/models/issue.rb#L21-L35)
-the fallback expression is `repo.try(:name) || repo_name`. An earlier
-argument evaluates `repo.try(:user_name) || owner_name`. On a fresh
-issue the earlier fallback may already fail at `repo.user_name`. Prove
-that the edited call is reached before attributing a change to either
-caller. Elsewhere a caller expecting a string might now call a method on
-nil. No application-wide safety, production reachability or refactoring
-equivalence is claimed. The upstream application was left unchanged.
+**The local exception disappears, but neither caller gains a successful
+result in the 32 paired setups.** The same edit moves two failures into
+File.join. These are two callers of one change. The counts describe an
+enumerated experiment and give no estimate of production frequency.
+
+[Issue#fetcher and Issue#comments_fetcher](https://github.com/codetriage/CodeTriage/blob/b1041cb92c9dba6f7fc07f15d1bd1b6a8f429d80/app/models/issue.rb#L21-L35)
+both memoize the result of a constructor. The local parameter `repo`
+can differ from the association read inside `owner_name` and `repo_name`.
+Ruby evaluates these keyword arguments in order.
+
+```ruby
+owner_name: repo.try(:user_name) || owner_name,
+repo_name: repo.try(:name) || repo_name,
+number: number
+```
+
+1. A cached fetcher bypasses the whole argument list.
+2. With no argument and no association, the first fallback calls
+   `repo.user_name` on nil at line 64. Neither version reaches the edit.
+3. Pass `Repo.new(user_name: "explicit")` to a fresh Issue with no
+   association. The explicit owner is truthy. The missing argument name
+   leads to the second fallback. Before the edit, `nil.name` raises at
+   line 60. After it, nil reaches the constructor. Both
+   [Issue](https://github.com/codetriage/CodeTriage/blob/b1041cb/app/models/github_fetcher/issue.rb#L6)
+   and [IssueComments](https://github.com/codetriage/CodeTriage/blob/b1041cb/app/models/github_fetcher/issue_comments.rb#L6)
+   call File.join with that nil path component and raise TypeError.
+   Neither stores a fetcher.
+4. With a complete associated Repo, either fallback can read from it.
+   A truthy explicit name bypasses repo_name entirely.
+
+| Disjoint path | Pairs per caller | Before and after |
+| --- | ---: | --- |
+| Cached fetcher | 8 | Same cached object within each run |
+| First fallback fails | 2 | NoMethodError for user_name |
+| Explicit name used | 3 | Same API path |
+| Fallback reads attached Repo | 2 | Same API path |
+| Fallback reads nil | 1 | NoMethodError for name becomes TypeError in File.join |
+
+The [Lean model](../../verification/lean/ChangeCallers.lean) reuses
+Change 1's finish function. reaches_iff proves when the fallback runs.
+changed_iff proves that the traces differ exactly when the cache is cold,
+the Issue has no associated Repo, and the argument supplies an owner
+but no name. failure_moves identifies both failure sites.
+cache_success_preserved proves the same success flag in all cases.
+
+The four input flags in the [record](2026-12/20-callers.json) are a
+warm fetcher cache, an attached complete unsaved Repo, an explicit owner
+and an explicit name. Neither explicit value means the parameter is
+omitted. Otherwise a separate unsaved Repo supplies fixed strings and
+nil for missing fields. Issue number is 7. A warm cache comes from a
+prior successful call. The [probe](../../verification/targets/change_callers_probe.rb)
+only builds fetchers. It never invokes the network operation.
+Two complete runs produced identical records.
+
+The [checker](../../verification/targets/check_change_callers.rb)
+pins the source and edit and compares 64 recorded observations with Lean.
+They cover selected method entries, the API path or failure site, and
+memoization. The exception labels name the observed failure site rather
+than a complete backtrace. The model assumes standard try, string and nil
+truthiness, ordinary Rails dispatch, the specified association states
+and constructor behavior. It does not settle other callers, incomplete
+attached objects, persistence or request reachability.
+
+Before proposing a fix, decide whether an incomplete repository should
+be rejected explicitly or should cause the fetch to be skipped. Either
+decision affects callers of the fetchers, including update_issue! and
+commenting_users. Extending safe navigation alone does not answer it.
+
+### Replay the callers
+
+```sh
+bundle exec ruby verification/targets/check_change_callers.rb \
+  verification/targets/codetriage docs/research/2026-12/20-callers.json
+bundle exec ruby verification/targets/check_change_callers_test.rb
+```
+
+To collect the grid again use the same isolated APP setup described below.
+
+```sh
+root=$PWD
+trace=$(mktemp -d)/callers.json
+(cd "$APP" && RAILS_ENV=test SIGFACTORY_CHANGE="$trace" bundle exec rails runner \
+  "$root/verification/targets/change_callers_probe.rb")
+bundle exec ruby verification/targets/check_change_callers.rb "$APP" "$trace"
+```
 
 ## Replay
 

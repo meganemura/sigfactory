@@ -1,0 +1,926 @@
+{
+  "ruby": "3.4.10",
+  "rails": "8.1.4.1",
+  "files": {
+    "issue.rb": "85a0cd0f758c66f7ac7edd534fc076e606e6cab3602472d931456e9f9af754a9",
+    "repo.rb": "693a4a351e7ccd51daf97ca45519c61f3d5b4126bb011c76c01a46e8b3c4128f",
+    "github_fetcher/issue.rb": "f07781f06a95b7502d463c3dba041dc179a70de30ae2118bf28cf2c519b0400e",
+    "github_fetcher/issue_comments.rb": "83666795601d892a9fe8481e1efa64fce3aaf585bb4979a56396ff0175cd82f1",
+    "github_fetcher/resource.rb": "130e34e65f7bf72adf82f94a4624806c1d3a0045f7777ec9b2fb782b0171e2d7"
+  },
+  "edit": "  def repo_name\n    repo&.name\n  end\n",
+  "before": {
+    "fetcher": [
+      {
+        "inputs": [
+          false,
+          false,
+          false,
+          false
+        ],
+        "events": [
+          "owner_name",
+          "repo"
+        ],
+        "result": "user_name@64",
+        "cached": false
+      },
+      {
+        "inputs": [
+          false,
+          false,
+          false,
+          true
+        ],
+        "events": [
+          "user_name",
+          "owner_name",
+          "repo"
+        ],
+        "result": "user_name@64",
+        "cached": false
+      },
+      {
+        "inputs": [
+          false,
+          false,
+          true,
+          false
+        ],
+        "events": [
+          "user_name",
+          "name",
+          "repo_name",
+          "repo"
+        ],
+        "result": "name@60",
+        "cached": false
+      },
+      {
+        "inputs": [
+          false,
+          false,
+          true,
+          true
+        ],
+        "events": [
+          "user_name",
+          "name",
+          "number",
+          "init",
+          "join"
+        ],
+        "result": "repos/explicit/override/issues/7",
+        "cached": true
+      },
+      {
+        "inputs": [
+          false,
+          true,
+          false,
+          false
+        ],
+        "events": [
+          "owner_name",
+          "repo",
+          "repo_name",
+          "repo",
+          "number",
+          "init",
+          "join"
+        ],
+        "result": "repos/local/project/issues/7",
+        "cached": true
+      },
+      {
+        "inputs": [
+          false,
+          true,
+          false,
+          true
+        ],
+        "events": [
+          "user_name",
+          "owner_name",
+          "repo",
+          "name",
+          "number",
+          "init",
+          "join"
+        ],
+        "result": "repos/local/override/issues/7",
+        "cached": true
+      },
+      {
+        "inputs": [
+          false,
+          true,
+          true,
+          false
+        ],
+        "events": [
+          "user_name",
+          "name",
+          "repo_name",
+          "repo",
+          "number",
+          "init",
+          "join"
+        ],
+        "result": "repos/explicit/project/issues/7",
+        "cached": true
+      },
+      {
+        "inputs": [
+          false,
+          true,
+          true,
+          true
+        ],
+        "events": [
+          "user_name",
+          "name",
+          "number",
+          "init",
+          "join"
+        ],
+        "result": "repos/explicit/override/issues/7",
+        "cached": true
+      },
+      {
+        "inputs": [
+          true,
+          false,
+          false,
+          false
+        ],
+        "events": [],
+        "result": "repos/cached/old/issues/7",
+        "cached": true
+      },
+      {
+        "inputs": [
+          true,
+          false,
+          false,
+          true
+        ],
+        "events": [],
+        "result": "repos/cached/old/issues/7",
+        "cached": true
+      },
+      {
+        "inputs": [
+          true,
+          false,
+          true,
+          false
+        ],
+        "events": [],
+        "result": "repos/cached/old/issues/7",
+        "cached": true
+      },
+      {
+        "inputs": [
+          true,
+          false,
+          true,
+          true
+        ],
+        "events": [],
+        "result": "repos/cached/old/issues/7",
+        "cached": true
+      },
+      {
+        "inputs": [
+          true,
+          true,
+          false,
+          false
+        ],
+        "events": [],
+        "result": "repos/cached/old/issues/7",
+        "cached": true
+      },
+      {
+        "inputs": [
+          true,
+          true,
+          false,
+          true
+        ],
+        "events": [],
+        "result": "repos/cached/old/issues/7",
+        "cached": true
+      },
+      {
+        "inputs": [
+          true,
+          true,
+          true,
+          false
+        ],
+        "events": [],
+        "result": "repos/cached/old/issues/7",
+        "cached": true
+      },
+      {
+        "inputs": [
+          true,
+          true,
+          true,
+          true
+        ],
+        "events": [],
+        "result": "repos/cached/old/issues/7",
+        "cached": true
+      }
+    ],
+    "comments_fetcher": [
+      {
+        "inputs": [
+          false,
+          false,
+          false,
+          false
+        ],
+        "events": [
+          "owner_name",
+          "repo"
+        ],
+        "result": "user_name@64",
+        "cached": false
+      },
+      {
+        "inputs": [
+          false,
+          false,
+          false,
+          true
+        ],
+        "events": [
+          "user_name",
+          "owner_name",
+          "repo"
+        ],
+        "result": "user_name@64",
+        "cached": false
+      },
+      {
+        "inputs": [
+          false,
+          false,
+          true,
+          false
+        ],
+        "events": [
+          "user_name",
+          "name",
+          "repo_name",
+          "repo"
+        ],
+        "result": "name@60",
+        "cached": false
+      },
+      {
+        "inputs": [
+          false,
+          false,
+          true,
+          true
+        ],
+        "events": [
+          "user_name",
+          "name",
+          "number",
+          "init",
+          "join"
+        ],
+        "result": "repos/explicit/override/issues/7/comments",
+        "cached": true
+      },
+      {
+        "inputs": [
+          false,
+          true,
+          false,
+          false
+        ],
+        "events": [
+          "owner_name",
+          "repo",
+          "repo_name",
+          "repo",
+          "number",
+          "init",
+          "join"
+        ],
+        "result": "repos/local/project/issues/7/comments",
+        "cached": true
+      },
+      {
+        "inputs": [
+          false,
+          true,
+          false,
+          true
+        ],
+        "events": [
+          "user_name",
+          "owner_name",
+          "repo",
+          "name",
+          "number",
+          "init",
+          "join"
+        ],
+        "result": "repos/local/override/issues/7/comments",
+        "cached": true
+      },
+      {
+        "inputs": [
+          false,
+          true,
+          true,
+          false
+        ],
+        "events": [
+          "user_name",
+          "name",
+          "repo_name",
+          "repo",
+          "number",
+          "init",
+          "join"
+        ],
+        "result": "repos/explicit/project/issues/7/comments",
+        "cached": true
+      },
+      {
+        "inputs": [
+          false,
+          true,
+          true,
+          true
+        ],
+        "events": [
+          "user_name",
+          "name",
+          "number",
+          "init",
+          "join"
+        ],
+        "result": "repos/explicit/override/issues/7/comments",
+        "cached": true
+      },
+      {
+        "inputs": [
+          true,
+          false,
+          false,
+          false
+        ],
+        "events": [],
+        "result": "repos/cached/old/issues/7/comments",
+        "cached": true
+      },
+      {
+        "inputs": [
+          true,
+          false,
+          false,
+          true
+        ],
+        "events": [],
+        "result": "repos/cached/old/issues/7/comments",
+        "cached": true
+      },
+      {
+        "inputs": [
+          true,
+          false,
+          true,
+          false
+        ],
+        "events": [],
+        "result": "repos/cached/old/issues/7/comments",
+        "cached": true
+      },
+      {
+        "inputs": [
+          true,
+          false,
+          true,
+          true
+        ],
+        "events": [],
+        "result": "repos/cached/old/issues/7/comments",
+        "cached": true
+      },
+      {
+        "inputs": [
+          true,
+          true,
+          false,
+          false
+        ],
+        "events": [],
+        "result": "repos/cached/old/issues/7/comments",
+        "cached": true
+      },
+      {
+        "inputs": [
+          true,
+          true,
+          false,
+          true
+        ],
+        "events": [],
+        "result": "repos/cached/old/issues/7/comments",
+        "cached": true
+      },
+      {
+        "inputs": [
+          true,
+          true,
+          true,
+          false
+        ],
+        "events": [],
+        "result": "repos/cached/old/issues/7/comments",
+        "cached": true
+      },
+      {
+        "inputs": [
+          true,
+          true,
+          true,
+          true
+        ],
+        "events": [],
+        "result": "repos/cached/old/issues/7/comments",
+        "cached": true
+      }
+    ]
+  },
+  "after": {
+    "fetcher": [
+      {
+        "inputs": [
+          false,
+          false,
+          false,
+          false
+        ],
+        "events": [
+          "owner_name",
+          "repo"
+        ],
+        "result": "user_name@64",
+        "cached": false
+      },
+      {
+        "inputs": [
+          false,
+          false,
+          false,
+          true
+        ],
+        "events": [
+          "user_name",
+          "owner_name",
+          "repo"
+        ],
+        "result": "user_name@64",
+        "cached": false
+      },
+      {
+        "inputs": [
+          false,
+          false,
+          true,
+          false
+        ],
+        "events": [
+          "user_name",
+          "name",
+          "repo_name",
+          "repo",
+          "number",
+          "init",
+          "join"
+        ],
+        "result": "TypeError@join",
+        "cached": false
+      },
+      {
+        "inputs": [
+          false,
+          false,
+          true,
+          true
+        ],
+        "events": [
+          "user_name",
+          "name",
+          "number",
+          "init",
+          "join"
+        ],
+        "result": "repos/explicit/override/issues/7",
+        "cached": true
+      },
+      {
+        "inputs": [
+          false,
+          true,
+          false,
+          false
+        ],
+        "events": [
+          "owner_name",
+          "repo",
+          "repo_name",
+          "repo",
+          "number",
+          "init",
+          "join"
+        ],
+        "result": "repos/local/project/issues/7",
+        "cached": true
+      },
+      {
+        "inputs": [
+          false,
+          true,
+          false,
+          true
+        ],
+        "events": [
+          "user_name",
+          "owner_name",
+          "repo",
+          "name",
+          "number",
+          "init",
+          "join"
+        ],
+        "result": "repos/local/override/issues/7",
+        "cached": true
+      },
+      {
+        "inputs": [
+          false,
+          true,
+          true,
+          false
+        ],
+        "events": [
+          "user_name",
+          "name",
+          "repo_name",
+          "repo",
+          "number",
+          "init",
+          "join"
+        ],
+        "result": "repos/explicit/project/issues/7",
+        "cached": true
+      },
+      {
+        "inputs": [
+          false,
+          true,
+          true,
+          true
+        ],
+        "events": [
+          "user_name",
+          "name",
+          "number",
+          "init",
+          "join"
+        ],
+        "result": "repos/explicit/override/issues/7",
+        "cached": true
+      },
+      {
+        "inputs": [
+          true,
+          false,
+          false,
+          false
+        ],
+        "events": [],
+        "result": "repos/cached/old/issues/7",
+        "cached": true
+      },
+      {
+        "inputs": [
+          true,
+          false,
+          false,
+          true
+        ],
+        "events": [],
+        "result": "repos/cached/old/issues/7",
+        "cached": true
+      },
+      {
+        "inputs": [
+          true,
+          false,
+          true,
+          false
+        ],
+        "events": [],
+        "result": "repos/cached/old/issues/7",
+        "cached": true
+      },
+      {
+        "inputs": [
+          true,
+          false,
+          true,
+          true
+        ],
+        "events": [],
+        "result": "repos/cached/old/issues/7",
+        "cached": true
+      },
+      {
+        "inputs": [
+          true,
+          true,
+          false,
+          false
+        ],
+        "events": [],
+        "result": "repos/cached/old/issues/7",
+        "cached": true
+      },
+      {
+        "inputs": [
+          true,
+          true,
+          false,
+          true
+        ],
+        "events": [],
+        "result": "repos/cached/old/issues/7",
+        "cached": true
+      },
+      {
+        "inputs": [
+          true,
+          true,
+          true,
+          false
+        ],
+        "events": [],
+        "result": "repos/cached/old/issues/7",
+        "cached": true
+      },
+      {
+        "inputs": [
+          true,
+          true,
+          true,
+          true
+        ],
+        "events": [],
+        "result": "repos/cached/old/issues/7",
+        "cached": true
+      }
+    ],
+    "comments_fetcher": [
+      {
+        "inputs": [
+          false,
+          false,
+          false,
+          false
+        ],
+        "events": [
+          "owner_name",
+          "repo"
+        ],
+        "result": "user_name@64",
+        "cached": false
+      },
+      {
+        "inputs": [
+          false,
+          false,
+          false,
+          true
+        ],
+        "events": [
+          "user_name",
+          "owner_name",
+          "repo"
+        ],
+        "result": "user_name@64",
+        "cached": false
+      },
+      {
+        "inputs": [
+          false,
+          false,
+          true,
+          false
+        ],
+        "events": [
+          "user_name",
+          "name",
+          "repo_name",
+          "repo",
+          "number",
+          "init",
+          "join"
+        ],
+        "result": "TypeError@join",
+        "cached": false
+      },
+      {
+        "inputs": [
+          false,
+          false,
+          true,
+          true
+        ],
+        "events": [
+          "user_name",
+          "name",
+          "number",
+          "init",
+          "join"
+        ],
+        "result": "repos/explicit/override/issues/7/comments",
+        "cached": true
+      },
+      {
+        "inputs": [
+          false,
+          true,
+          false,
+          false
+        ],
+        "events": [
+          "owner_name",
+          "repo",
+          "repo_name",
+          "repo",
+          "number",
+          "init",
+          "join"
+        ],
+        "result": "repos/local/project/issues/7/comments",
+        "cached": true
+      },
+      {
+        "inputs": [
+          false,
+          true,
+          false,
+          true
+        ],
+        "events": [
+          "user_name",
+          "owner_name",
+          "repo",
+          "name",
+          "number",
+          "init",
+          "join"
+        ],
+        "result": "repos/local/override/issues/7/comments",
+        "cached": true
+      },
+      {
+        "inputs": [
+          false,
+          true,
+          true,
+          false
+        ],
+        "events": [
+          "user_name",
+          "name",
+          "repo_name",
+          "repo",
+          "number",
+          "init",
+          "join"
+        ],
+        "result": "repos/explicit/project/issues/7/comments",
+        "cached": true
+      },
+      {
+        "inputs": [
+          false,
+          true,
+          true,
+          true
+        ],
+        "events": [
+          "user_name",
+          "name",
+          "number",
+          "init",
+          "join"
+        ],
+        "result": "repos/explicit/override/issues/7/comments",
+        "cached": true
+      },
+      {
+        "inputs": [
+          true,
+          false,
+          false,
+          false
+        ],
+        "events": [],
+        "result": "repos/cached/old/issues/7/comments",
+        "cached": true
+      },
+      {
+        "inputs": [
+          true,
+          false,
+          false,
+          true
+        ],
+        "events": [],
+        "result": "repos/cached/old/issues/7/comments",
+        "cached": true
+      },
+      {
+        "inputs": [
+          true,
+          false,
+          true,
+          false
+        ],
+        "events": [],
+        "result": "repos/cached/old/issues/7/comments",
+        "cached": true
+      },
+      {
+        "inputs": [
+          true,
+          false,
+          true,
+          true
+        ],
+        "events": [],
+        "result": "repos/cached/old/issues/7/comments",
+        "cached": true
+      },
+      {
+        "inputs": [
+          true,
+          true,
+          false,
+          false
+        ],
+        "events": [],
+        "result": "repos/cached/old/issues/7/comments",
+        "cached": true
+      },
+      {
+        "inputs": [
+          true,
+          true,
+          false,
+          true
+        ],
+        "events": [],
+        "result": "repos/cached/old/issues/7/comments",
+        "cached": true
+      },
+      {
+        "inputs": [
+          true,
+          true,
+          true,
+          false
+        ],
+        "events": [],
+        "result": "repos/cached/old/issues/7/comments",
+        "cached": true
+      },
+      {
+        "inputs": [
+          true,
+          true,
+          true,
+          true
+        ],
+        "events": [],
+        "result": "repos/cached/old/issues/7/comments",
+        "cached": true
+      }
+    ]
+  }
+}

@@ -72,6 +72,8 @@ class ProgressTest < Minitest::Test
     assert_includes page, "docs/research/verified-ruby-development.md"
     assert_includes page, "Verified Changes · CodeTriage experiment 1"
     assert_includes page, "docs/research/verified-changes.md"
+    assert_includes page, "32 paired setups"
+    assert_includes page, "No failing pair became successful"
     assert_includes page, "Verified Refactoring · Long-term goal"
     %w[verified finding changes refactoring].each do |id|
       assert_includes page, %Q[href="##{id}"]
