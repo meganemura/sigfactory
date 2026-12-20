@@ -67,6 +67,23 @@ class CallShapesTest < Minitest::Test
     end
   end
 
+  def test_a_shape_on_a_controllers_route_parameters_gives_parameters
+    result = Sigfactory::Results::Result.new(path: "app/controllers/boxes_controller.rb", line: 2, owner: "::BoxesController",
+      name: "box_params", singleton: false, body: "untyped", input: nil, body_text: nil, returns: [], built: false)
+    found = Sigfactory::CallShapes::Found.new(line: 2, call: 3, name: "require")
+    call = ->(type) do
+      Sigfactory::Parameters::Call.new(path: result.path, line: 3, name: "require", kind: "send", receiver: "params",
+        receiver_type: type, reached: [], arguments: [], keywords: {}, spread: nil)
+    end
+    workspace = Sigfactory::Workspace.allocate
+    shaped = ->(type) { workspace.shaped([result], { [result.path, 2] => found }, [call.(type)]).first.body }
+    assert_equal "::ActionController::Parameters", shaped.("::ActionController::Parameters")
+    assert_equal "::ActionController::Parameters", shaped.("::Sigfactory::RouteParameters::BoxesController")
+    assert_equal "untyped", shaped.("::Sigfactory::RouteParameters::BoxesController | nil")
+    assert_equal "untyped", shaped.("::Hash[::Symbol, untyped]")
+    assert_equal "untyped", shaped.(nil)
+  end
+
   def test_a_controller_def_ending_in_a_shape_returns_parameters_unless_the_switch_is_off
     bare = ENV.delete("SIGFACTORY_BARE_ENDS")
     old = ENV["SIGFACTORY_CALL_SHAPES"]
