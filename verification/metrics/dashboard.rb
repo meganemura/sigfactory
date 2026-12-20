@@ -506,6 +506,8 @@ module Dashboard
         next if shown.size < 2
 
         path = shown.map { "#{x.(_1.run.at).round(1)},#{y.(_1.value).round(1)}" }.join(" ")
+        base = HEIGHT - BOTTOM
+        parts << %(<polygon class="#{klass}" fill="currentColor" opacity=".07" points="#{x.(shown.first.run.at).round(1)},#{base} #{path} #{x.(shown.last.run.at).round(1)},#{base}"/>)
         parts << "<polyline class=\"line #{klass}\" points=\"#{path}\"/>"
       end
       point = current(points)
@@ -829,15 +831,12 @@ module Dashboard
   # Text in backticks as code, the rest escaped.
   def self.code(text) = h(text).gsub(/`([^`]+)`/, '<code>\1</code>')
 
-  # Slots 1 to 4 of a validated categorical palette, a step for each mode.
   STYLE = <<~CSS
-    .viz-root { color-scheme: light; --surface-1: #ffffff; --text-primary: #191919; --text-secondary: #666666; --grid: #ececec;
-      --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --bad: #c62828; }
-    @media (prefers-color-scheme: dark) { .viz-root { color-scheme: dark; --surface-1: #191919; --text-primary: #efefef;
-      --text-secondary: #9c9c9c; --grid: #2c2c2c; --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --bad: #ef6c6c; } }
+    .viz-root { color-scheme: light; --surface-1: #ffffff; --bad: #c62828; }
+    @media (prefers-color-scheme: dark) { .viz-root { color-scheme: dark; --bad: #ef6c6c; } }
     html, body { margin: 0; }
     body { background: var(--surface-1, #fff); }
-    .viz-root { background: var(--surface-1); color: var(--text-primary); max-width: 1040px; margin: 0 auto; padding: 16px;
+    .viz-root { color: var(--text-primary); max-width: 1040px; margin: 0 auto;
       font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
     h1 { font-size: 1.6rem; margin: 0 0 8px; }
     h2 { font-size: 1.25rem; margin: 0; }
@@ -876,7 +875,7 @@ module Dashboard
     .why { color: var(--text-secondary); font-size: 0.85rem; }
     .bad { color: var(--bad); }
     .empty { color: var(--text-secondary); padding: 12px 0; }
-    .wide { overflow-x: auto; }
+
     .wide table { font-size: 0.85rem; }
     th[scope=row] { white-space: nowrap; font-weight: normal; }
     summary { cursor: pointer; }
@@ -902,11 +901,10 @@ module Dashboard
     .parts { margin-top: 8px; }
     .parts summary { font-size: 0.9rem; }
     .parts th[scope=row] { width: 40%; }
-    th.cause { white-space: normal; min-width: 14em; }
+
     .foot { margin: 56px auto 8px; text-align: center; }
     .foot .rule { display: flex; align-items: center; gap: 10px; width: 80%; margin: 0 auto 18px; color: var(--text-secondary); }
-    .foot .line { flex: 1; height: 1px; background: linear-gradient(90deg, transparent, currentColor 75%); }
-    .foot .gem ~ .line { background: linear-gradient(90deg, currentColor 25%, transparent); }
+    .foot .line { flex: 1; height: 1px; background: var(--grid); }
     .foot .dot { flex: none; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
     .foot .gem { flex: none; width: 9px; height: 9px; margin: 0 4px; border: 1px solid currentColor; transform: rotate(45deg); }
     .foot p { margin: 0; font-size: 0.85rem; letter-spacing: 0.08em; }
