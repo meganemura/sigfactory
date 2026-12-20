@@ -1,0 +1,1 @@
+- A helper whose `render` the text does not name now keeps a view's instance variable typed only where its parameter is read by that `render` alone. An index write on its rest array, a change in place, passing it to another method, or an implicit `super` keeps the variable untyped, since the template it renders may then not be the one its caller named.

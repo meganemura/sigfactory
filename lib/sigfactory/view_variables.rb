@@ -912,10 +912,10 @@ module Sigfactory
         rest = names.empty? && helper_param_names(node, all: true).empty? ? helper_rest_name(node) : nil
         if first.is_a?(Prism::SplatNode)
           read = first.expression
-          return read.is_a?(Prism::LocalVariableReadNode) && rest == read.name && helper_param_kept?(node, read.name)
+          return read.is_a?(Prism::LocalVariableReadNode) && rest == read.name && helper_param_kept?(node, read)
         end
         if first.is_a?(Prism::LocalVariableReadNode)
-          return names.include?(first.name) && helper_param_kept?(node, first.name)
+          return names.include?(first.name) && helper_param_kept?(node, first)
         end
         return false unless first.is_a?(Prism::KeywordHashNode) || first.is_a?(Prism::HashNode)
 
@@ -927,22 +927,31 @@ module Sigfactory
         return false unless %w[template action].include?(assoc.key.unescaped)
 
         value = assoc.value
-        value.is_a?(Prism::LocalVariableReadNode) && names.include?(value.name) && helper_param_kept?(node, value.name)
+        value.is_a?(Prism::LocalVariableReadNode) && names.include?(value.name) && helper_param_kept?(node, value)
       end
 
       # Whether the body of the def leaves the parameter as the caller
-      # passed it: no write of the local, no block or lambda parameter
-      # that shadows it, and no binding or eval that could set it.
+      # passed it: the render call reads the local and nothing else does,
+      # so no call can change the value in place (an index write on the
+      # rest array, a `<<`, a bang method, or a method it is passed to);
+      # no write of the local, no block or lambda parameter that shadows
+      # it, no `super` that hands it on implicitly, and no binding or eval
+      # that could reach it. An allowlist of the one read, since the ways
+      # to change an object in place cannot be listed.
       # @rbs node: Prism::DefNode
-      # @rbs name: Symbol
-      #: (Prism::DefNode, Symbol) -> bool
-      def helper_param_kept?(node, name)
+      # @rbs read: Prism::LocalVariableReadNode
+      #: (Prism::DefNode, Prism::LocalVariableReadNode) -> bool
+      def helper_param_kept?(node, read)
+        name = read.name
         pending = [node.body].compact #: Array[Prism::Node]
         until pending.empty?
           child = pending.pop or break
           pending.concat(child.compact_child_nodes)
           return false if child.is_a?(Prism::CallNode) && %i[binding eval local_variable_set].include?(child.name)
+          return false if child.is_a?(Prism::ForwardingSuperNode)
           case child
+          when Prism::LocalVariableReadNode
+            return false if child.name == name && child.location.start_offset != read.location.start_offset
           when Prism::LocalVariableWriteNode, Prism::LocalVariableOperatorWriteNode, Prism::LocalVariableAndWriteNode, Prism::LocalVariableOrWriteNode,
                Prism::LocalVariableTargetNode, Prism::RequiredParameterNode, Prism::OptionalParameterNode, Prism::RequiredKeywordParameterNode,
                Prism::OptionalKeywordParameterNode, Prism::RestParameterNode, Prism::KeywordRestParameterNode, Prism::BlockParameterNode,
