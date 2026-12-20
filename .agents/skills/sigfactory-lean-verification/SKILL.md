@@ -272,3 +272,7 @@ projections inside a read-only test transaction.
 For proof impact tests, keep RBS fixed during source mutations and
 include a changed candidate that verifies again. Explain invalidation
 separately from evidence of a changed runtime result.
+
+For destructive String rewrites, distinguish a match from a content
+change. Check freshness, mutability and alias isolation separately, and
+bind the proof to the exact message token and snapshot inputs.

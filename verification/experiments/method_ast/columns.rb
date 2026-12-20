@@ -51,7 +51,7 @@ module Columns
     end
   end
 
-  def report(root)
+  def report(root, destructive: false)
     issues = ReaderAudit.issues(root)
     raise Unsupported, issues.inspect unless issues.empty?
     users, docs = declarations(File.read(File.join(root, "db/schema.rb")))
@@ -61,7 +61,17 @@ module Columns
         (by decide) #{users} #{docs} rfl rfl
       #print axioms checkedColumns
     LEAN
-    Constructor.verify(proof, models: Constructor::MODELS + %w[Fields Lifetime Branch Show Columns])
+    models = Constructor::MODELS + %w[Fields Lifetime Branch Show Columns]
+    if destructive
+      models << "Bang"
+      proof = "import Bang\n" + proof + <<~LEAN
+        def checkedChange := Bang.verified_change stable#{user} stable#{path}
+          (by decide) #{users} #{docs} rfl rfl
+        #print axioms checkedChange
+        #print axioms Bang.receiver_effect
+      LEAN
+    end
+    Constructor.verify(proof, models: models)
     { columns: TARGETS, readers: ["User#github", "DocMethod#path"], assignment: "@branch",
       result: "::String", status: "conditional" }
   end
