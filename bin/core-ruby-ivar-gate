@@ -49,7 +49,11 @@ translator = Sigfactory::Semantics::Translator.new(
 )
 checker = Sigfactory::Semantics::IvarChecker.new
 program = translator.translate(combined)
-plan = rule == "result" ? checker.build_result_plan(program, hypotheses: hypotheses) : checker.build_plan(program, hypotheses: hypotheses)
+plan = if rule == "result"
+         checker.build_result_plan(program, hypotheses: hypotheses, translator: translator)
+       else
+         checker.build_plan(program, hypotheses: hypotheses)
+       end
 if plan["queries"].empty?
   puts JSON.generate({ "rule" => rule, "results" => [] })
   exit 0
