@@ -7,30 +7,34 @@ So a whole role can go to another coding agent, such as Codex, Grok Build, or Cl
 Each prompt is complete on its own. It names the repository, sets the checkout up, names the skill and the queue, and says what to do when the queue is empty and where the skill does not reach yet.
 The rules every role shares are in each prompt too: work only on an item whose claim succeeded, keep one open pull request, write in English with invented names, and improve the skill after each item.
 
-| Role | Skill | Queue | Model, effort | Ready to hand over |
+| Role | Skill | Queue | Tier | Ready to hand over |
 |---|---|---|---|---|
-| [Typing rules](#typing-rules) | [sigfactory-allowlist-rule](../.agents/skills/sigfactory-allowlist-rule/SKILL.md) | `rule` | strongest, high | Yes, while the queue has items. Finding the next cause when it is empty is not a skill yet. |
-| [Library contracts](#library-contracts) | [sigfactory-rails-contracts](../.agents/skills/sigfactory-rails-contracts/SKILL.md) | `contract` | strongest, high | Yes. `bin/queue contract fill` refills the queue. |
-| [Soundness hunt](#soundness-hunt) | [sigfactory-soundness-hunt](../.agents/skills/sigfactory-soundness-hunt/SKILL.md) | `soundness` | strongest, xhigh | Yes. With the queue empty it attacks `main`. |
-| [Runtime review](#runtime-review) | [sigfactory-runtime-review](../.agents/skills/sigfactory-runtime-review/SKILL.md) | `runtime` | middle, medium | Yes, on a machine that can boot the target apps. Which apps to run, and their setup, live in another skill. |
-| [Lean verification](#lean-verification) | [sigfactory-lean-verification](../.agents/skills/sigfactory-lean-verification/SKILL.md) | none | strongest, xhigh | Partly. The skill covers one iteration; choosing the next one comes from `verification/PLAN.md`, and nothing holds an item for one agent. |
-| [CI speed](#ci-speed) | [sigfactory-ci-speed](../.agents/skills/sigfactory-ci-speed/SKILL.md) | none | middle, medium | Yes. The slowest job is the next item. |
+| [Typing rules](#typing-rules) | [sigfactory-allowlist-rule](../.agents/skills/sigfactory-allowlist-rule/SKILL.md) | `rule` | upper | Yes, while the queue has items. Finding the next cause when it is empty is not a skill yet. |
+| [Library contracts](#library-contracts) | [sigfactory-rails-contracts](../.agents/skills/sigfactory-rails-contracts/SKILL.md) | `contract` | upper | Yes. `bin/queue contract fill` refills the queue. |
+| [Soundness hunt](#soundness-hunt) | [sigfactory-soundness-hunt](../.agents/skills/sigfactory-soundness-hunt/SKILL.md) | `soundness` | top | Yes. With the queue empty it attacks `main`. |
+| [Runtime review](#runtime-review) | [sigfactory-runtime-review](../.agents/skills/sigfactory-runtime-review/SKILL.md) | `runtime` | middle | Yes, on a machine that can boot the target apps. Which apps to run, and their setup, live in another skill. |
+| [Lean verification](#lean-verification) | [sigfactory-lean-verification](../.agents/skills/sigfactory-lean-verification/SKILL.md) | none | top | Partly. The skill covers one iteration; choosing the next one comes from `verification/PLAN.md`, and nothing holds an item for one agent. |
+| [CI speed](#ci-speed) | [sigfactory-ci-speed](../.agents/skills/sigfactory-ci-speed/SKILL.md) | none | middle | Yes. The slowest job is the next item. |
 
 ## Choose the model and the effort
 
-The column "Model, effort" says how strong a model a role needs and how much it should think, in terms every agent offers:
+The column "Tier" says how strong a model a role needs and how much it should think. Each tier is a model and an effort, in terms every agent offers:
 
-- Model: *strongest* is the most capable model the agent has (in Claude Code, Opus; in Codex or Grok Build, the top model they list). *Middle* is the next one down (in Claude Code, Sonnet). No role here runs well on the smallest models.
-- Effort: the reasoning effort or thinking budget the agent lets you set (the effort setting in Claude Code, the reasoning effort setting in Codex): *medium*, *high*, or *xhigh*, the level above high where the agent has one, else its highest.
+| Tier | Model | Effort |
+|---|---|---|
+| top | the most capable model the agent has (in Claude Code, Opus; in Codex or Grok Build, the top model they list) | xhigh, the level above high, or the agent's highest |
+| upper | the most capable model at high effort, or the next model down at xhigh | high |
+| middle | the next model down (in Claude Code, Sonnet) | medium |
+
+The effort is the reasoning effort or thinking budget the agent lets you set (the effort setting in Claude Code, the reasoning effort setting in Codex). No role here runs well on the smallest models.
 
 Why each role sits where it does:
 
-- Typing rules and library contracts write the types users get. A missed caller or an unread premise is a soundness hole, so they need the strongest model with high effort. Their queues are long, so the cost adds up: run one agent per queue, not several.
-- The soundness hunt is adversarial: it has to think of code the rule's author did not. Give it the strongest model and the most effort, and, where you can, a different model family from the one that wrote the rules it attacks, since two runs of one model tend to miss the same case.
-- Lean verification writes proofs and decides what a proof holds for. It needs the strongest model with xhigh effort; a weaker model spends its time on proofs that do not close.
-- The runtime review and CI speed follow fixed steps and compare numbers, so a middle model with medium effort does them. Raise the effort to high for the step that reads a new finding of the runtime review, or that profiles a slow job, when the agent lets you change it during a run.
+- Top: the soundness hunt and Lean verification. The hunt is adversarial: it has to think of code that the rule's author did not, and nothing checks it after it. Where you can, run it on a different model family from the one that wrote the rules it attacks, since two runs of one model tend to miss the same case. Lean verification writes proofs and decides what each proof holds for; a weaker model spends its time on proofs that do not close.
+- Upper: typing rules and library contracts. They write the types users get, so a missed caller or an unread premise is a hole. But the work is reading and listing, which the skill lays out step by step, and the known counterexamples in CI and the soundness hunt after the merge catch what slips through. Their queues are long, so the cost adds up: run one agent per queue.
+- Middle: the runtime review and CI speed. They follow fixed steps and compare numbers. Raise to upper for the step that reads a new finding of the runtime review, or that profiles a slow job, when the agent lets you change it during a run.
 
-When a role keeps getting sent back in review, or stops on items it should finish, raise the model before the effort.
+When a role keeps getting sent back in review, or stops on items it should finish, move it up a tier, and raise the model before the effort.
 
 Merging and official measurement stay with a maintainer: they need rights on `main` and judgment across every role. Hand those over to no agent.
 
