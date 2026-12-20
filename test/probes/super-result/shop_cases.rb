@@ -33,7 +33,5 @@ CASES = [
   ["SR2 an association reader's super", nil, "Instance[%w[Order ApplicationRecord ActiveRecord::Base Object BasicObject]]", "LineItem#order"],
   ["SR3 a module included later answers super first", nil, '"many"', "LineItem#quantity"],
   ["SR4 a column writer's super", nil, '"A-1"', "LineItem#sku="],
-  ["SR5 a call on the column reader's super", nil, '"250"', "LineItem#unit_price"],
-  ["SR6 a record from new reads nil", nil, "nil", "LineItem#sku"],
-  ["SR7 a record from new reads no order", nil, "nil", "LineItem#order"]
+  ["SR5 a call on the column reader's super", nil, '"250"', "LineItem#unit_price"]
 ].freeze

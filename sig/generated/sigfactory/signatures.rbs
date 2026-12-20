@@ -2276,6 +2276,8 @@ module Sigfactory
 
       @supered: Hash[String, Array[String]]
 
+      @supered_unsaved: Array[String]
+
       @parts: [ Array[String], Array[String], Array[String], Array[String] ]?
 
       # @rbs model: Facts::Model
@@ -2330,6 +2332,13 @@ module Sigfactory
       # @rbs shared: Array[String]
       # : (Array[String]) -> Hash[String, Array[String]]
       def generated_modules: (Array[String]) -> Hash[String, Array[String]]
+
+      # The readers the model's own defs replace whose saved type has no
+      # nil, untyped on the unsaved record's interface, where no line of it
+      # names them already.
+      # @rbs written: Array[String]
+      # : (Array[String]) -> Array[String]
+      def supered_unsaved: (Array[String]) -> Array[String]
 
       # Keeps the line of a generated method that the model's own def
       # replaces, where its super reaches Rails' own.
