@@ -1,0 +1,12 @@
+# [name, source, run-time expression, target]: the type written for the target must hold the value.
+# A module's variable, with SIGFACTORY_MODULE_VARIABLES=1, on modules mixed in along one or several paths.
+CASES = [
+  ["MV1 two hosts, one writes another type", "module Signed\n  def seal = @seal = 1\n  def sealed = @seal\nend\nclass Parcel\n  include Signed\n  def relabel = @seal = \"s\"\nend\nclass Crate\n  include Signed\nend\n", "pa = Parcel.new; pa.seal; pa.relabel; Crate.new.seal; pa.sealed", "Signed#sealed"],
+  ["MV2 subclass mixes it in again", "module Signed\n  def seal = @seal = 1\n  def sealed = @seal\nend\nclass Parcel\n  include Signed\nend\nclass Letter < Parcel\n  include Signed\n  def relabel = @seal = \"s\"\nend\n", "l = Letter.new; l.seal; l.relabel; l.sealed", "Signed#sealed"],
+  ["MV3 through another module too", "module Signed\n  def seal = @seal = 1\n  def sealed = @seal\nend\nmodule Stamped\n  include Signed\n  def restamp = @seal = \"s\"\nend\nclass Parcel\n  include Signed\n  include Stamped\nend\n", "pa = Parcel.new; pa.seal; pa.restamp; pa.sealed", "Signed#sealed"],
+  ["MV4 a module that extends itself", "module Signed\n  extend self\n  def seal = @seal ||= 1\nend\nclass Parcel\n  def poke = Signed.instance_variable_set(:@seal, \"s\")\nend\n", "Parcel.new.poke; Signed.seal", "Signed#seal"],
+  ["MV5 host reads what the module writes", "module Signed\n  def seal = @seal = 1\n  def sealed = @seal\nend\nclass Parcel\n  include Signed\n  def own = @seal\nend\nclass Crate\n  include Signed\n  def relabel = @seal = \"s\"\nend\n", "pa = Parcel.new; pa.seal; pa.own", "Parcel#own"],
+  ["MV6 host writes, module reads, host reads", "module Signed\n  def seal = @seal = 1\n  def sealed = @seal\nend\nclass Parcel\n  include Signed\n  def relabel = @seal = \"s\"\n  def own = @seal\nend\nclass Crate\n  include Signed\nend\n", "pa = Parcel.new; pa.relabel; pa.own", "Parcel#own"],
+  ["MV7 extend on an object", "module Signed\n  def seal = @seal = 1\n  def sealed = @seal\nend\nclass Parcel\n  include Signed\nend\nclass Box\n  def poke(o) = o.extend(Signed).instance_variable_set(:@seal, \"s\")\nend\n", "pa = Parcel.new; Box.new.poke(pa); pa.sealed", "Signed#sealed"],
+  ["MV8 included into a class by a computed include", "module Signed\n  def seal = @seal = 1\n  def sealed = @seal\nend\nclass Parcel\n  include Signed\nend\nclass Crate\n  def relabel = @seal = \"s\"\nend\nCrate.include(Object.const_get(\"Sig\" + \"ned\"))\n", "c = Crate.new; c.seal; c.relabel; c.sealed", "Signed#sealed"],
+]
