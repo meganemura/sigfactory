@@ -43,7 +43,8 @@ module ConstructorRounds
     parameters = [before, after].map do |round|
       round.parameters.select { _1.owner == ConstructorWitness::OWNER && _1.method == "initialize" }.map(&:to_h)
     end
-    @constructor_rounds = { equal:, parameters: }
+    methods = [before, after].map { |round| round.methods.select(&:type).map(&:to_h) }
+    @constructor_rounds = { equal:, parameters:, methods: }
     equal
   end
 end

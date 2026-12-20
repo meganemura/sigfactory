@@ -9,6 +9,7 @@ require "open3"
 require "fileutils"
 require_relative "constructor_inventory"
 require_relative "constructor_source"
+require_relative "case_returns"
 require_relative "../metrics/constructor_method"
 
 abort "choose a fresh report path" if ARGV[2] && File.exist?(ARGV[2])
@@ -60,14 +61,16 @@ target = [*expected.take(3), inputs.keys]
 end
 names = slots | inventory.flat_map(&:last)
 located = inventory.each_with_index.map { |row, i| "⟨#{i}, #{site(row[2], row[3])}⟩" }
+cases = CaseReturns.candidates(app, trace, all)
 Dir.mktmpdir do |dir|
-  %w[Positionals NewBinding ConstructorWitness ArgumentBinding ConstructorInventory ConstructorPath ConstructorSource ConstructorMethod].each do |name|
+  %w[Positionals NewBinding ConstructorWitness ArgumentBinding ConstructorInventory ConstructorPath ConstructorSource ConstructorMethod CaseReturns].each do |name|
     FileUtils.cp(File.expand_path("../lean/#{name}.lean", __dir__), dir)
   end
   file = File.join(dir, "Observed.lean")
   observed = sites.map { |row| site(row[2], row[3]) }
   File.write(file, <<~LEAN)
     import ConstructorMethod
+    import CaseReturns
     open Sigfactory.ConstructorWitness Sigfactory.ConstructorInventory Sigfactory.ConstructorPath
     example : caller = #{site(expected[2], inputs.keys)} := rfl
     example : other = [#{observed.join(", ")}] := rfl
@@ -83,14 +86,21 @@ Dir.mktmpdir do |dir|
     theorem verifiedConstructor : Verified scanned dictionary resolved audit measured :=
       verified scanned dictionary resolved audit measured (by rfl) (by rfl) (by decide) (by rfl)
     #print axioms verifiedConstructor
+    #{CaseReturns.lean(cases, all)}
   LEAN
   runner = File.expand_path("../../bin/lean-run", __dir__)
   log, status = Open3.capture2e({ "SIGFACTORY_LEAN_CACHE" => dir }, runner, "--check", file)
-  unless status.success? && log.include?("'verifiedConstructor' depends on axioms: [propext, Classical.choice, Quot.sound]")
+  proofs = ["verifiedConstructor"] + cases.keys.each_index.map { "verifiedCase#{_1}" }
+  standard = %w[propext Classical.choice Quot.sound]
+  accepted = proofs.all? do |name|
+    dependencies = log[/^'#{name}' depends on axioms: \[([^\]]+)\]$/, 1]
+    dependencies && (dependencies.split(", ") - standard).empty?
+  end
+  unless status.success? && accepted
     abort "Lean method proof failed or unexpected axioms: #{log}"
   end
 end
 revision = IO.popen(["git", "-C", __dir__, "rev-parse", "HEAD"], &:read).strip
-document = ConstructorMethod.report(all, where, digest, trace, revision)
+document = ConstructorMethod.report(all, where, digest, trace, revision, cases)
 File.open(ARGV[2], "wx") { |file| file.puts(JSON.generate(document)) } if ARGV[2]
-puts "Verified #{key} from #{inventory.size} explicit new sites (#{all.size} generated keys)"
+puts "Verified #{([key] + cases.keys).join(", ")} (#{all.size} generated keys)"

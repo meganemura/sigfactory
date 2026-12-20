@@ -33,7 +33,7 @@ module ConstructorMethod
     "⟨true, [#{pair.join(', ')}], #{slots.call(rows)}, [(#{KEY.to_json}, #{definitions.first.to_json})]⟩"
   end
 
-  def report(all, where, digest, trace, revision)
+  def report(all, where, digest, trace, revision, cases = {})
     row = {
       "key" => KEY, "emitted_key" => KEY, "output" => where.fetch(KEY),
       "definitions" => all.fetch(KEY).size, "sources" => ["inference:new_shape"],
@@ -50,8 +50,27 @@ module ConstructorMethod
         ]
       }
     }
+    verified = { KEY => row }
+    cases.each_with_index do |(key, data), i|
+      verified[key] = {
+        "key" => key, "emitted_key" => key, "output" => where.fetch(key),
+        "definitions" => all.fetch(key).size, "sources" => ["inference:case_string"],
+        "in_scope" => false, "status" => "verified", "unmet" => [],
+        "evidence" => {
+          "theorem" => "Sigfactory.CaseReturns.verified", "instance" => "verifiedCase#{i}",
+          "source" => data.fetch(:source), "revision" => revision,
+          "checkers" => %w[CaseReturns.scan Results.settled? VerifiedGeneration.definitions],
+          "overloads" => all.fetch(key).first,
+          "assumptions" => [
+            "Faithful extraction of the effective Ruby definition and generated RBS",
+            "Ordinary literal and case semantics on normal return",
+            "Faithful final round trace and generated files"
+          ]
+        }
+      }
+    end
     methods = all.keys.sort.map do |key|
-      next row if key == KEY
+      next verified.fetch(key) if verified.key?(key)
 
       public_key = VerifiedMethods.public_key(key)
       { "key" => public_key, "emitted_key" => public_key, "output" => where.fetch(key),
@@ -59,7 +78,7 @@ module ConstructorMethod
         "status" => "unchecked", "unmet" => ["outside_inference_witness"], "evidence" => nil }
     end
     totals = VerifiedMethods.totals(methods).slice("generated", "verified", "by_status")
-    raise "inference inventory mismatch" unless totals["generated"] == all.size && totals["verified"] == 1
+    raise "inference inventory mismatch" unless totals["generated"] == all.size && totals["verified"] == verified.size
 
     { "format" => "inference-witness-v1", "app" => "codetriage",
       "app_revision" => "b1041cb92c9dba6f7fc07f15d1bd1b6a8f429d80",
