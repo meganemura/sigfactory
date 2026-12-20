@@ -34,9 +34,27 @@ module ConstructorWitness
   attr_reader :witness
 end
 
+# Observe the comparison that actually terminates Workspace#settle.
+module ConstructorRounds
+  attr_reader :constructor_rounds
+
+  def settled?(before, after)
+    equal = super
+    parameters = [before, after].map do |round|
+      round.parameters.select { _1.owner == ConstructorWitness::OWNER && _1.method == "initialize" }.map(&:to_h)
+    end
+    @constructor_rounds = { equal:, parameters: }
+    equal
+  end
+end
+
+Sigfactory::Results.singleton_class.prepend ConstructorRounds
 Sigfactory::Parameters.singleton_class.prepend ConstructorWitness
+
 path = ARGV.fetch(0)
 abort "choose a fresh trace path" if File.exist?(path)
 exit_code = Sigfactory::CLI.new.run(["rbs"])
 exit exit_code unless exit_code.zero?
-File.write(path, JSON.pretty_generate(Sigfactory::Parameters.witness || abort("no new-shape evidence")))
+trace = Sigfactory::Parameters.witness || abort("no new-shape evidence")
+rounds = Sigfactory::Results.constructor_rounds || abort("no settlement evidence")
+File.write(path, JSON.pretty_generate(trace.merge(rounds: rounds)))

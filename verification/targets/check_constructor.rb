@@ -5,10 +5,13 @@
 # a cached generation that never ran the filter.
 require "json"
 require "tmpdir"
+require "open3"
 require "fileutils"
 require_relative "constructor_inventory"
 require_relative "constructor_source"
+require_relative "../metrics/constructor_method"
 
+abort "choose a fresh report path" if ARGV[2] && File.exist?(ARGV[2])
 trace = JSON.load_file(ARGV.fetch(0))
 app = ARGV.fetch(1)
 owner = "::GitBranchnameGenerator"
@@ -35,16 +38,14 @@ abort "decisions" unless trace.fetch("decisions") == rows
 saved = JSON.load_file(File.join(app, ".sigfactory/results.json")).fetch("parameters")
 abort "settled decisions" unless saved.select { _1["owner"] == owner && _1["method"] == "initialize" } == rows
 
-# Exact text pins owner, both required keywords, block and result. Do not
-# infer uniqueness across other files from this single-file comparison.
-text = File.read(File.join(app, "sig/sigfactory/git_branchname_generator.rbs"))
+all, where, digest = ConstructorMethod.inventory(app)
+key = ConstructorMethod::KEY
 args = slots.map { "#{_1}: #{type}" }.join(", ")
-signature = "  def initialize: (#{args}) ?{ (?) -> untyped } -> void"
-body = text.lines(chomp: true).reject { _1.start_with?("#") }
-abort "emission" unless body == [
-  "class #{owner}", "  @doc_path: #{type}", "  @username: #{type}",
-  "  def branchname: () ?{ (?) -> untyped } -> ::String", signature, "end"
-]
+signature = "(#{args}) ?{ (?) -> untyped } -> void"
+evidence = ConstructorMethod.evidence(trace, rows, all.fetch(key), signature)
+abort "owner file" unless where.fetch(key).start_with?("sig/sigfactory/git_branchname_generator.rbs:")
+text = File.read(File.join(app, "sig/sigfactory/git_branchname_generator.rbs"))
+abort "owner declaration" unless text.lines.reject { _1.start_with?("#") }.first.chomp == "class #{owner}"
 
 def site(n, keys)
   abort "unexpected shape" unless n.is_a?(Integer) && n >= 0 && keys.all? { /\A[a-z_]+\z/.match?(_1) }
@@ -60,13 +61,13 @@ end
 names = slots | inventory.flat_map(&:last)
 located = inventory.each_with_index.map { |row, i| "⟨#{i}, #{site(row[2], row[3])}⟩" }
 Dir.mktmpdir do |dir|
-  %w[Positionals NewBinding ConstructorWitness ArgumentBinding ConstructorInventory ConstructorPath ConstructorSource].each do |name|
+  %w[Positionals NewBinding ConstructorWitness ArgumentBinding ConstructorInventory ConstructorPath ConstructorSource ConstructorMethod].each do |name|
     FileUtils.cp(File.expand_path("../lean/#{name}.lean", __dir__), dir)
   end
   file = File.join(dir, "Observed.lean")
   observed = sites.map { |row| site(row[2], row[3]) }
   File.write(file, <<~LEAN)
-    import ConstructorSource
+    import ConstructorMethod
     open Sigfactory.ConstructorWitness Sigfactory.ConstructorInventory Sigfactory.ConstructorPath
     example : caller = #{site(expected[2], inputs.keys)} := rfl
     example : other = [#{observed.join(", ")}] := rfl
@@ -77,20 +78,19 @@ Dir.mktmpdir do |dir|
     def resolved : Located := #{located.fetch(inventory.index(target))}
     def audit : List Event := [#{events.join(", ")}]
     open Sigfactory.ConstructorSource
-    theorem fromSource (rewrite : Frame Value → Frame Value)
-        (values : Located → Value × Value) (present : Bool) (github pathCell : Cell)
-        (normal : arguments present github pathCell = some (values resolved))
-        (c : Located) (hc : c ∈ scanned) (f : Frame Value)
-        (path : audit.foldl (transfer rewrite)
-          ⟨encode dictionary c, (values c).1, (values c).2⟩ = f)
-        {S : Type} (body : S → S) (before after : S)
-        (ran : ArgumentBinding.callStep params f.shape body before = .ran after) :
-        c = resolved ∧ nullable f.username ∧ nullable f.docPath :=
-      selectedInputs scanned dictionary resolved (by rfl) (by rfl) audit (by decide)
-        rewrite nullable values (bounds present github pathCell _ normal) c hc f path body before after ran
-    #print axioms fromSource
+    open Sigfactory.ConstructorMethod
+    def measured : Evidence := #{evidence}
+    theorem verifiedConstructor : Verified scanned dictionary resolved audit measured :=
+      verified scanned dictionary resolved audit measured (by rfl) (by rfl) (by decide) (by rfl)
+    #print axioms verifiedConstructor
   LEAN
   runner = File.expand_path("../../bin/lean-run", __dir__)
-  abort "Lean inventory mismatch" unless system({ "SIGFACTORY_LEAN_CACHE" => dir }, runner, "--check", file)
+  log, status = Open3.capture2e({ "SIGFACTORY_LEAN_CACHE" => dir }, runner, "--check", file)
+  unless status.success? && log.include?("'verifiedConstructor' depends on axioms: [propext, Classical.choice, Quot.sound]")
+    abort "Lean method proof failed or unexpected axioms: #{log}"
+  end
 end
-puts "Both binding models retain one of #{inventory.size} explicit new sites under ordinary construction"
+revision = IO.popen(["git", "-C", __dir__, "rev-parse", "HEAD"], &:read).strip
+document = ConstructorMethod.report(all, where, digest, trace, revision)
+File.open(ARGV[2], "wx") { |file| file.puts(JSON.generate(document)) } if ARGV[2]
+puts "Verified #{key} from #{inventory.size} explicit new sites (#{all.size} generated keys)"
