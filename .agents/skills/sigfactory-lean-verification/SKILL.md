@@ -170,3 +170,11 @@ Run the pipeline first. A changed body of a contract with `OBSERVED_BY` does not
 - Share the Lean theorem and generated certificate, the recorded Ruby behavior, and the checker results as distinct evidence. Include a passing control and a runnable failure or unsupported case.
 - For an edit, include the actual before-and-after Ruby and RBS. Identify which recovered type premises the receiving validator must check and which runtime observations its preservation claim needs.
 - Report coverage before and after, along with checks that still need evidence. Share the targets' results with the pinned commit. Keep reports on other applications local.
+
+## Check the generator across stages
+
+Run `bundle exec ruby verification/lean/selection_test.rb` after changing
+candidate selection, withdrawal or emission. See the [scope](../../../docs/verified-rbs-generation.md#current-scope).
+A registry overload or a method moved to a model interface may differ
+from the selected type. Account for that path separately before claiming
+direct emission coverage.
