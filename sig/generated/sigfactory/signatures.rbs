@@ -120,9 +120,8 @@ module Sigfactory
     # the values (Reflect::EXPANSIONS).
     UNFILLED: Hash[String, String]
 
-    # The values of the controller renders expansion where
-    # SIGFACTORY_CONTROLLER_RENDERS=1, none otherwise: a research switch,
-    # off by default.
+    # The values of the controller renders expansion, none where
+    # SIGFACTORY_CONTROLLER_RENDERS=0 turns them off.
     # @rbs expansions: Hash[String, Array[Hash[String, String]]]?
     # : (Hash[String, Array[Hash[String, String]]]?) -> Array[Hash[String, String]]
     def self.controller_renders: (Hash[String, Array[Hash[String, String]]]?) -> Array[Hash[String, String]]

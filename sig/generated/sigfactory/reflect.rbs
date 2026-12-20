@@ -500,6 +500,39 @@ module Sigfactory
       # : (String, untyped, Symbol) -> bool
       def self.plain?: (String, untyped, Symbol) -> bool
 
+      # Calls that move where an object's render looks a template up after
+      # the boot read the view paths and the prefixes: a view path the
+      # instance prepends or appends (ViewPaths#prepend_view_path,
+      # #append_view_path), and its lookup context, whose view paths every
+      # lookup reads and whose prefixes a partial reads
+      # (PartialRenderer#find_template).
+      MOVERS: Array[String]
+
+      # Folders of the app's root that hold no code of the app's own.
+      UNREAD: Array[String]
+
+      # Whether a Ruby or Rake file of the app's own names a mover where it
+      # may run after boot: anywhere but as the method of a call that a
+      # class body or a file's top runs while it loads, as a class's own
+      # `prepend_view_path` does, which the boot's view paths already hold.
+      # A call in a def, a block, or a lambda, a symbol or a string that a
+      # send may take, and the variable count. What a gem calls is assumed.
+      # @rbs root: String
+      # : (String) -> bool
+      def self.moved?: (String) -> bool
+
+      # Whether a Ripper tree names a mover other than as the method of a
+      # call that runs while the file loads (late: inside a def, a block,
+      # or a lambda).
+      # @rbs node: untyped
+      # @rbs late: bool
+      # : (untyped, bool) -> bool
+      def self.late_mover?: (untyped, bool) -> bool
+
+      # @rbs name: untyped
+      # : (untyped) -> bool
+      def self.mover_name?: (untyped) -> bool
+
       # Whether a Ripper tree holds none of what may end the method with
       # another value. A def and a lambda are methods and blocks of their
       # own, where a `return` ends only them (inner); a write of the
