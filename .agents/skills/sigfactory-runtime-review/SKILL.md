@@ -48,7 +48,7 @@ For each app, in a copy of it per side, never in the app itself (`bin/worktree R
 bundle exec ruby -I<checkout>/lib <checkout>/exe/sigfactory rbs
 ~~~
 
-with `Sigfactory.types_from_bodies = true` in the copy's `config/sigfactory.rb`, and the switches the change's PR names turned on in both copies. Keep `.sigfactory/results.json` of each side: `bin/typediff BASE_RESULTS NEW_RESULTS` lists the slots the change gained, lost, or changed, which tells you where to look in step 4 and whether to add `--ivars`.
+with `Sigfactory.types_from_bodies = true` in the copy's `config/sigfactory.rb`, and the switches the change's PR names turned on in both copies. Boot the copy in the test environment, so a Postgres app uses the test database the suite uses. Keep `.sigfactory/results.json` of each side: `bin/typediff BASE_RESULTS NEW_RESULTS` lists the slots the change gained, lost, or changed, which tells you where to look in step 4 and whether to add `--ivars`. Also compare the files under `sig/sigfactory/`. A change can rewrite a signature that Signatures writes from the model, such as `dup`, while `results.json` stays the same. `bin/typediff` then lists no names, and `--only` would watch nothing.
 
 ## 3. Run the suite under sigtap
 
@@ -65,7 +65,7 @@ bundle exec ruby -I<sigtap>/lib <sigtap>/exe/sigtap diff tap-BASE tap-NEW
 
 1. Open the method's source and the call site the row names. Check the value's class against the written type, with `nil` and subclasses.
    A row `expected Model & Model::_Unsaved, given Model` can be a record whose row is not written, while `_Unsaved` lists a method RBS::Test will not accept: a private method (`initialize_copy`), or `(*untyped)` against a method that takes no rest (`dup`, `tap`). Read the interface and the record's public methods before you call the value saved.
-2. A row whose method the change did not touch (not in the typediff) is noise from test order or sampling: run that test file again on both sides before you report it.
+2. A row whose method the change did not touch (not in the typediff and not in the signature diff) is noise from test order or sampling: run that test file again on both sides before you report it.
 3. A real hole goes into `test/probes/` as a case too (the [soundness hunt](../sigfactory-soundness-hunt/SKILL.md) has the form), so CI keeps it from coming back.
 
 ## Traps
@@ -73,6 +73,9 @@ bundle exec ruby -I<sigtap>/lib <sigtap>/exe/sigtap diff tap-BASE tap-NEW
 - The app's Steepfile is the app's own. sigtap reads the one it finds in the copy: keep the Steepfile that names `sig/sigfactory/` and the app's own `sig/`, and put it back if another tool replaced it.
 - A suite that needs a database needs the server running in the container, and its own database names per copy, so two copies never share one.
 - A `DATABASE_URL` left from a Postgres app makes a SQLite app load the postgresql adapter and crash. Unset it before the next app.
+- Write signatures with `RAILS_ENV=test`. Without it a Postgres copy looks for the development database, and `sigfactory rbs` stops when that database is missing.
+- After you point a reused copy at a new checkout, install its bundle and write the signatures again. Files left from the last review are not this comparison.
+- A boot that watches files can hang after it writes the facts, waiting for the watch children to exit. The test environment completed where the development boot hung.
 - Campfire's suite needs `ffmpeg` and `ffprobe` on `PATH`. Without them the video tests error, and a failed suite is not a comparison.
 - Writebook runs on Ruby 3.4. A shell that stays on Ruby 4.0 rewrites its lock.
 - `RAILS_ENV=test` left from an app suite makes the shop fixture load a test database it does not have. Unset it before `bin/probe`.
