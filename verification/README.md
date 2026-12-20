@@ -3,6 +3,8 @@
 Lean models, Ruby conformances, and the pipelines that join them. None of it ships in the gem.
 See [the research goals](../docs/goals.md), [the current plan](PLAN.md), and [the project skill](../.agents/skills/sigfactory-lean-verification/SKILL.md) for the workflow and a first fixture run.
 
+[Verified Changes discovery](verified_changes/README.md) scans Rails source for edits with a method-local Lean certificate.
+
 ## Layout
 
 A file goes in the directory of the Ruby or Rails behavior its contract describes, not by the code under study (gem or app) and not by the pipeline that runs it.

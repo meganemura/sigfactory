@@ -1,0 +1,68 @@
+[
+  {
+    "rule": {
+      "id": "gsub_to_gsub_bang/v1",
+      "theorem": "Substitution.verified",
+      "scope": "method_return_contents",
+      "premises": [
+        "fresh mutable interpolation",
+        "ordinary String dispatch",
+        "compatible Unicode encodings"
+      ]
+    },
+    "apps": [
+      {
+        "app": "codetriage",
+        "files": 70,
+        "calls": 1,
+        "skipped": {},
+        "candidates": [
+          {
+            "method": "branchname",
+            "line": 11,
+            "status": "verified_change",
+            "match_codepoint": 45,
+            "file": "app/models/git_branchname_generator.rb",
+            "sha256": "b1de48776ff8edf91207a194950ff51073cda2a2cbb8514fb6fc9f57c97178d5",
+            "edit": {
+              "byte_offset": 323,
+              "insert": "!"
+            }
+          }
+        ]
+      },
+      {
+        "app": "campfire",
+        "files": 190,
+        "calls": 25,
+        "skipped": {
+          "method_result_receiver": 6,
+          "block": 15,
+          "local_receiver": 4
+        },
+        "candidates": []
+      },
+      {
+        "app": "lobsters",
+        "files": 139,
+        "calls": 16,
+        "skipped": {
+          "method_result_receiver": 15,
+          "local_receiver": 1
+        },
+        "candidates": []
+      },
+      {
+        "app": "writebook",
+        "files": 117,
+        "calls": 4,
+        "skipped": {
+          "block": 2,
+          "local_receiver": 1,
+          "method_result_receiver": 1
+        },
+        "candidates": []
+      }
+    ]
+  }
+]
