@@ -311,3 +311,7 @@ handoff and test an intervening copy with equal contents.
 Use direct_inputs.rb for conditional positional propagation. Count
 argument occurrences separately from observed runtime handoffs. Check
 the Enumerator overload of gsub and shifted argument positions.
+
+For local_inputs.rb compare direct and local sites with identical
+producer filters. Separate observed branch merges from fixture cases
+and check that an unknown overwrite kills an earlier fact.

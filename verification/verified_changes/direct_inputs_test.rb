@@ -32,6 +32,7 @@ class DirectInputsTest < Minitest::Test
         def render(parts)
           deliver(42, parts.join, "abc".strip)
           deliver(File.join("dir", "file"))
+          deliver(Rails.root.join("dir"))
           deliver(parts&.join)
           deliver(*parts, parts.join)
           deliver(parts.join.dup)

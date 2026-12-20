@@ -12,6 +12,25 @@ module VerifiedChanges
                   gsub: [4, "String#gsub"] }.freeze
     MODELS = DispatchAudit::MODELS + ["CallerInput"]
 
+    def producer(arg)
+      return nil unless arg.is_a?(Prism::CallNode) && arg.receiver && !arg.safe_navigation?
+      return nil if arg.receiver.is_a?(Prism::ConstantReadNode) || arg.receiver.is_a?(Prism::ConstantPathNode)
+      # Rails path helpers return Pathname, whose join has a different contract.
+      if arg.name == :join && arg.receiver.is_a?(Prism::CallNode) &&
+         %i[root public_path].include?(arg.receiver.name) && %w[Rails ::Rails].include?(arg.receiver.receiver&.slice)
+        return nil
+      end
+      contract = CONTRACTS[arg.name]
+      return nil unless contract
+      # A single pattern without a block returns an Enumerator.
+      if arg.name == :gsub
+        values = arg.arguments&.arguments || []
+        return nil unless values.size == 2 || (values.one? && arg.block.is_a?(Prism::BlockNode))
+        return nil if values.any? { _1.is_a?(Prism::SplatNode) || _1.is_a?(Prism::ForwardingArgumentsNode) }
+      end
+      contract
+    end
+
     def scan(file)
       tree = Prism.parse_file(file)
       raise "parse failure in #{file}" unless tree.success?
@@ -24,16 +43,8 @@ module VerifiedChanges
         next if args.any? { _1.is_a?(Prism::SplatNode) || _1.is_a?(Prism::KeywordHashNode) ||
                             _1.is_a?(Prism::ForwardingArgumentsNode) }
         args.each_with_index do |arg, index|
-          next unless arg.is_a?(Prism::CallNode) && arg.receiver && !arg.safe_navigation?
-          next if arg.receiver.is_a?(Prism::ConstantReadNode) || arg.receiver.is_a?(Prism::ConstantPathNode)
-          contract = CONTRACTS[arg.name]
+          contract = producer(arg)
           next unless contract
-          # A single pattern without a block returns an Enumerator.
-          if arg.name == :gsub
-            values = arg.arguments&.arguments || []
-            next unless values.size == 2 || (values.one? && arg.block.is_a?(Prism::BlockNode))
-            next if values.any? { _1.is_a?(Prism::SplatNode) || _1.is_a?(Prism::ForwardingArgumentsNode) }
-          end
           rows << { caller: method.name, self_call: call.receiver.is_a?(Prism::SelfNode), callee: call.name, line: arg.message_loc.start_line,
                     offset: arg.message_loc.start_offset, position: index, arity: args.length,
                     argument_offsets: args.map { _1.location.start_offset }, result_offset: arg.location.start_offset,
