@@ -15,10 +15,58 @@ class SelectionTest < Minitest::Test
     refute_empty writer.result
     report = compare(writer)
     covered, registry, interface = report.values_at(:verified, :registry, :record_interface)
+    results = report.fetch(:registry_results)
+    assert_includes results, "Comment#update"
+    assert_includes results, "Order#increment"
+    assert_equal "Order::_Record#increment", report[:record_routes].fetch("Order#increment")
+    assert_equal "Order::_Record#save", report[:record_routes].fetch("Order#save")
+    assert_includes covered, "Order#save"
+    assert_includes covered, "Order#increment"
+    shapes = report.fetch(:registry_shapes)
+    assert_includes shapes, "Comment#increment"
+    assert_includes shapes, "Comment#toggle!"
+    assert_includes shapes, "Comment#update_columns"
+    assert_includes shapes, "Order#update_columns"
+    assert_empty registry
+    assert_empty interface
+    assert_equal report[:contract_methods][:total], covered.size
+    assert_empty shapes - covered
+    assert_empty shapes - results
+    assert_empty results - shapes - registry
+    assert_equal shapes, results & covered
     refute_empty covered
     assert_equal report[:contract_methods][:total], (covered + registry + interface).uniq.size
     assert_equal covered.size, report[:generated_methods][:verified]
     assert_operator report[:generated_methods][:total], :>=, covered.size
+  end
+
+  def test_record_include_must_belong_to_the_same_model
+    writer = Observed.new(Shop.facts, Shop.declarations, Shop.outlines, C.shipped)
+    files = writer.files
+    altered = files.transform_values { _1.sub("include ::Order::_Record", "include ::Coupon::_Record") }
+    refute_equal files, altered
+    # The method inventory alone cannot detect this change.
+    assert_equal definitions(files, nil), definitions(altered, nil)
+    writer.define_singleton_method(:files) { altered }
+    error = assert_raises(RuntimeError) { compare(writer) }
+    assert_includes error.message, "RecordEmission.checkOn"
+  end
+
+  def test_registry_rejects_a_changed_later_overload
+    writer = Observed.new(Shop.facts, Shop.declarations, Shop.outlines, C.shipped)
+    files = writer.files
+    altered = files.transform_values do |text|
+      next text unless text.include?("class ::Comment\n") || text.include?("class ::Comment ")
+      text.sub(/(  def update: .*? -> bool\?\n +\| .*? -> )bool\?/) { "#{$1}::String" }
+    end
+    key = "Comment#update"
+    before = definitions(files, [key]).fetch(key).fetch(0)
+    after = definitions(altered, [key]).fetch(key).fetch(0)
+    assert_equal before.first, after.first
+    refute_equal before.fetch(1), after.fetch(1)
+    writer.define_singleton_method(:files) { altered }
+    error = assert_raises(RuntimeError) { compare(writer) }
+    assert_includes error.message, "RegistryResults.checkOn"
   end
 
   # A depends on B through a repeated row. B needs C as an equal

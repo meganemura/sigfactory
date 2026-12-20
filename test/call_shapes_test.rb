@@ -36,7 +36,39 @@ class CallShapesTest < Minitest::Test
     assert_equal({ 2 => "require", 3 => "require", 4 => "expect", 17 => "require", 22 => "require" }, found)
   end
 
+  def test_only_a_single_unconditional_binding_reaches_the_bare_exit
+    seed = <<~'RUBY'
+      def draft
+        parcel = params.require(:order).permit(:note, labels: [])
+        parcel[:note]&.strip!
+        parcel[:labels] = Shelf.where(id: parcel[:labels] || @order.labels.map(&:id))
+        parcel
+      end
+    RUBY
+    scan = ->(text) { Sigfactory::CallShapes.scan(text, direct: false, bare: true) }
+    assert_empty Sigfactory::CallShapes.scan(seed)
+    assert_equal [[1, 2, "require"]], scan.call(seed).map { [_1.line, _1.call, _1.name] }
+    assert_empty scan.call("def other = params.require(:order).permit(:note)")
+    assert_empty scan.call(seed.sub("parcel =", "parcel ||="))
+    assert_empty scan.call(seed.sub("params.require", "other.require"))
+    assert_empty scan.call(seed.sub("permit(:note", "permit(parcel = :note"))
+    assert_empty scan.call(seed.sub("draft", "draft(parcel)"))
+    assert_empty scan.call(seed.sub("def draft", "def other = 1; def draft"))
+    assert_empty scan.call(seed.sub("labels: [])", "labels: []) if ready?"))
+    assert_empty scan.call(seed.sub("  parcel\n", "  other\n"))
+    assert_empty scan.call(seed.sub("end", "rescue; nil; end"))
+    [
+      "parcel = nil", "parcel, tail = values", "parcel[:note] = (parcel = 1)",
+      "parcel = 1 if ready?", "return 1 if ready?", "yield", "loop { parcel = 1 }",
+      "binding.local_variable_set(:parcel, 1)", 'eval("parcel = 1")',
+      "send(action, :parcel)", "method(:binding).call", "parcel.map { break 1 }"
+    ].each do |edit|
+      assert_empty scan.call(seed.sub("parcel[:note]&.strip!", edit)), edit
+    end
+  end
+
   def test_a_controller_def_ending_in_a_shape_returns_parameters_unless_the_switch_is_off
+    bare = ENV.delete("SIGFACTORY_BARE_ENDS")
     old = ENV["SIGFACTORY_CALL_SHAPES"]
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
@@ -56,6 +88,12 @@ class CallShapesTest < Minitest::Test
             params.require(:order).permit(:note, :count)
           end
 
+          def draft
+            parcel = params.require(:order).permit(:note)
+            parcel[:note] = "ready"
+            parcel
+          end
+
           def item_params
             params.expect(item: [:sku])
           end
@@ -73,17 +111,22 @@ class CallShapesTest < Minitest::Test
           end
         end
       APP
-      arms = ["0", nil].map do |mode|
+      arms = ["0", nil, "0"].each_with_index.map do |mode, index|
+        ENV["SIGFACTORY_BARE_ENDS"] = index == 2 ? "1" : "0"
         ENV["SIGFACTORY_CALL_SHAPES"] = mode
         status, out, err = Shop.sigfactory(dir, "rbs")
         assert_equal 0, status, out + err
         File.read(File.join(dir, "sig/sigfactory/orders_controller.rbs"))
       end
+      arms.take(2).each { assert_match(/def draft: .* -> untyped$/, _1) }
+      assert_match(/def draft: .* -> ::ActionController::Parameters$/, arms.last)
+      assert_match(/def order_params: .* -> untyped$/, arms.last)
       %w[order_params item_params both_params listed_params].each { assert_match(/def #{_1}: .* -> untyped$/, arms.first) }
-      %w[order_params item_params merged_params].each { assert_match(/def #{_1}: .* -> ::ActionController::Parameters$/, arms.last) }
-      %w[both_params listed_params].each { assert_match(/def #{_1}: .* -> untyped$/, arms.last) }
+      %w[order_params item_params merged_params].each { assert_match(/def #{_1}: .* -> ::ActionController::Parameters$/, arms[1]) }
+      %w[both_params listed_params].each { assert_match(/def #{_1}: .* -> untyped$/, arms[1]) }
     end
   ensure
+    ENV["SIGFACTORY_BARE_ENDS"] = bare
     ENV["SIGFACTORY_CALL_SHAPES"] = old
   end
 end

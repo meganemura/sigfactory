@@ -191,10 +191,13 @@ method definition. Neither fraction measures runtime correctness or
 how often an application calls these methods. A zero denominator yields
 a null percentage. Counts under other proofs do not enter this metric.
 
-The remaining 91 contract keys are listed by path. The 88 registry keys
+At that baseline the remaining 91 contract keys are listed by path. The 88 registry keys
 include 11 also rendered on a record interface. The remaining 3 interface
 keys appear only in `record_interface`. The two lists never overlap.
-The baseline describes this fixture and commit only.
+The baseline describes this fixture and commit only. The raw report now
+lists checked logical-to-physical mappings in `record_routes`. This is
+evidence, not another bucket to add to the totals. A routed Registry method
+without a complete argument check remains in `registry`.
 
 ### The per-method report
 
@@ -210,11 +213,19 @@ the `verified-methods-<target>-<part>` artifact only, since it names methods.
 | `measured`, `failure` | A run that did not finish says why and has no `methods` and no `totals`, never zeros |
 | `methods[].key` | `Owner#name`, or `Owner.name` for a singleton method; an overload list is one key |
 | `methods[].emitted_key`, `output`, `definitions` | The definition written for it (the key itself, or `Owner::_Record#name` when only the record interface has it), its file and line, and how many definitions have that key; `null` when nothing is written |
-| `methods[].sources` | Every rule that gave it: `contract:<name>`, `registry:<kind>`, `interface:_Record`, `writer:base` (the Writer without contracts gives it), or `writer:with_contracts` (only a run with contracts gives it, and no typed row claims it) |
+| `methods[].sources` | Every rule that gave it: `contract:<name>`, `registry:<kind>`, `interface:_Record`, `writer:base` (the Writer without contracts gives it), or `writer:with_contracts` (only a run with contracts gives it, no typed row claims it, and `--attribute` did not find the contract) |
 | `methods[].status` | `verified`, `checked`, `unchecked`, `failed`, or `unknown_origin` |
-| `methods[].unmet` | The obligations left: `registry_correspondence`, `interface_correspondence`, `not_eligible`, `withdrawn`, `declared_by_app`, `no_contract`, `origin`; empty only when verified |
-| `methods[].evidence` | For a verified key: the theorem (`Withdrawal.Candidates.verified_on`), the checkers it stands on, the sigfactory revision, the overloads in order, and the contract's assumptions as `<contract>.assumed.<n>` |
+| `methods[].unmet` | The obligations left: `argument_shape`, `overload_completeness`, `registry_correspondence`, `interface_correspondence`, `not_eligible`, `withdrawn`, `declared_by_app`, `no_contract`, `expansion_correspondence` (a definition a contract writes beside its typed rows, such as one per adapter statement, which no Lean check covers yet), `origin`; empty only when verified |
+| `methods[].evidence` | For a verified key: the theorem (`Withdrawal.Candidates.verified_on`, `Withdrawal.RegistryShape.verified` or `Withdrawal.RecordEmission.verified`), the checkers it stands on, the sigfactory revision, the overloads in order, and the contract's assumptions as `<contract>.assumed.<n>` |
 | `totals` | `generated`, `contract`, and `verified`, equal to the two fractions above, and the rows by status |
+
+`--attribute SECONDS` finds the contracts that a definition no typed row
+claims stands on: it writes the signatures without a group of contracts,
+halving the group while the definition goes away or changes, and names
+each contract it ends on under `sources`. A definition that any one of
+several contracts writes stays `unknown_origin`. `attribution` says how
+many runs it took and whether it finished before the time ran out
+(`coverage.sh` gives it 45 seconds); the shop needs 53 runs.
 
 The run stops when the totals or the verified keys differ from the
 aggregate report. Slot counts stay in `slots.json`; a page may join the

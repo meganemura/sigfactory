@@ -38,6 +38,14 @@ class ReviewPendingToolTest < Minitest::Test
     end
   end
 
+  def test_queues_count_open_reviews_and_name_the_oldest
+    found = { "queue: soundness" => [issue(30, "Refs #1", "2026-12-19T12:00:00Z"), issue(31, "Refs #2", "2026-12-19T09:00:00Z")],
+              "queue: runtime" => [] }
+    queues = ReviewPending.queues(found)
+    assert_equal({ "open" => 2, "oldest" => 31, "oldest_opened_at" => "2026-12-19T09:00:00Z" }, queues["queue: soundness"])
+    assert_equal({ "open" => 0, "oldest" => nil, "oldest_opened_at" => nil }, queues["queue: runtime"])
+  end
+
   def test_a_failed_request_raises
     error = assert_raises(RuntimeError) { ReviewPending.gh("repos/meganemura/sigfactory/no-such-endpoint-for-test") }
     assert_match(/gh api/, error.message)
