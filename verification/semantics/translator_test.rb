@@ -504,9 +504,13 @@ class SemanticsTranslatorTest < Minitest::Test
     assert_equal ["str"], rows["tag"]["types"]
     assert_includes rows["count"]["types"], "nil"
     assert_equal "Sigfactory.CoreRuby.inferResultType_sound", rows["label"]["provenance"]["theorem"]
-    # An alias in the program could replace the body a call reads, so the rule refuses.
+    # An alias on Box could replace the body a call reads, so the rule refuses.
     aliased = run.call(src.sub("end\n", "end\n  alias_method :label, :size\n"), %w[H_lib_ivar_frame])
     assert_nil aliased["label"]["types"]
+    # An alias on a class the rule does not read through leaves Box typed.
+    elsewhere = run.call(src + "class Crate\n  def size\n    1\n  end\n  alias_method :length, :size\nend\n", %w[H_lib_ivar_frame])
+    assert_equal ["str"], elsewhere["label"]["types"]
+    assert_nil elsewhere["length"]
     # A checker-given write site types the read only under H_checker_site.
     given = "class Box\n  def fill\n    @item = Item.new\n  end\n  def item\n    @item\n  end\nend\n"
     sites = { "app/models/box.rb:3:@item" => "::Item" }
