@@ -11,6 +11,7 @@ We track how [the goals](../goals.md) translate into application signatures and 
 - [December](2026-12/) · [19 — How should derived library signatures rest on each other?](2026-12/19.md)
 - [December](2026-12/) · [20 — When should a generated overload count as verified?](2026-12/20.md)
 - [December](2026-12/) · [20 — When does Ruby still call the reviewed definition?](2026-12/20.md#when-does-ruby-still-call-the-reviewed-definition)
+- [December](2026-12/) · [21 — Which initializer guarantees survive later calls?](2026-12/21.md)
 
 ## How to add an entry
 

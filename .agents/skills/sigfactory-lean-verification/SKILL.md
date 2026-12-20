@@ -252,3 +252,7 @@ certificates separately. Keep renderer controls outside app totals.
 For initializer copies, check the last writer against the entire ordered
 body. Match positional arguments by index and keywords by name. Count
 exit guarantees separately from lifetime invariants.
+
+For post-initialization proofs, reuse the initializer's field indices.
+Separate the proven frame property from the assumption that the effect
+inventory covers all runtime writes on the selected receiver.
