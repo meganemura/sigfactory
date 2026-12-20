@@ -96,7 +96,7 @@ class DefaultsTest < Minitest::Test
     assert_equal [:returned, [30, 31, 41, 40]], read.call(source.sub("super", "super()"), {}).outcome
     refute original.reusable?(read.call(source, k: nil))
     refute original.reusable?(read.call(source.sub("k: 20", "k: 99"), {}))
-    assert_raises(SourceLookup::Unsupported) { read.call(source.sub("z: 21", "z: k"), {}) }
+    assert_raises(SourceLookup::Unsupported) { read.call(source.sub("z: 21", "z: k + 1"), {}) }
     assert_raises(SourceLookup::Unsupported) { read.call(source.sub("super", "super(**k)"), {}) }
     assert_raises(SourceLookup::Unsupported) { read.call("class Child; def label = []; end", k: 1).outcome }
   end

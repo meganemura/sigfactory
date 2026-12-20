@@ -6,6 +6,7 @@ require_relative "source_lookup"
 # positional values bound by that method, in declaration order.
 class Forwarding
   Frame = Data.define(:arity, :action, :indices, :defaults, :keywords, :named)
+  Reference = Data.define(:name, :index)
   REQUIRED = :required
   Unsupported = SourceLookup::Unsupported
 
@@ -38,9 +39,17 @@ class Forwarding
       end
       return [:missing_keyword] if frame.keywords.any? { |k, d| d == REQUIRED && !named.key?(k) }
       return [:unknown_keyword] unless (named.keys - frame.keywords.keys).empty?
-      values += frame.defaults.drop(values.size - frame.arity)
-      named = frame.keywords.merge(named)
-      locals = values + named.values
+      values = values.dup
+      frame.defaults.drop(values.size - frame.arity).each do |expr|
+        values << evaluate(expr, values)
+      end
+      locals = values.dup
+      bound = {}
+      frame.keywords.each do |key, expr|
+        bound[key] = named.fetch(key) { evaluate(expr, locals) }
+        locals << bound.fetch(key)
+      end
+      named = bound
       case frame.action
       when :finish then return [:returned, locals]
       when :explicit
@@ -67,11 +76,17 @@ class Forwarding
     end
     required = params ? params.requireds.map(&:name) : []
     optional = params ? params.optionals : []
-    defaults = optional.map { literal(_1.value) }.freeze
-    keys = (params ? params.keywords : []).to_h do |kw|
-      [kw.name, kw.is_a?(Prism::RequiredKeywordParameterNode) ? REQUIRED : literal(kw.value)]
+    names = required.dup
+    defaults = optional.map do |param|
+      expr = default_expr(param.value, names)
+      names << param.name
+      expr
     end.freeze
-    names = required + optional.map(&:name) + keys.keys
+    keys = (params ? params.keywords : []).to_h do |kw|
+      expr = kw.is_a?(Prism::RequiredKeywordParameterNode) ? REQUIRED : default_expr(kw.value, names)
+      names << kw.name
+      [kw.name, expr]
+    end.freeze
     frame = ->(action, indices = [], named = {}) do
       Frame.new(required.size, action, indices.freeze, defaults, keys, named.freeze)
     end
@@ -103,10 +118,17 @@ class Forwarding
     end
   end
 
-  def literal(node)
+  def evaluate(expr, locals)
+    expr.is_a?(Reference) ? locals.fetch(expr.index) : expr
+  end
+
+  def default_expr(node, names)
+    if node.is_a?(Prism::LocalVariableReadNode) && (i = names.index(node.name))
+      return Reference.new(node.name, i)
+    end
     return nil if node.is_a?(Prism::NilNode)
     return node.value if node.is_a?(Prism::IntegerNode) && node.value >= 0
-    raise Unsupported, "expected nil or nonnegative integer default"
+    raise Unsupported, "expected nil, nonnegative integer or earlier parameter"
   end
 
   def positions(nodes, names)

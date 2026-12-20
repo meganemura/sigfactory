@@ -237,3 +237,8 @@ bare super and super(). Keep the terminal array in parameter order.
 For default forwarding, give parent and child different defaults and
 reverse their keyword declaration order. Include omitted and explicit
 nil values. Separate positional arity, missing and unknown keyword errors.
+
+For dependent initializer defaults, capture parent locals on the call
+event. Compare an untouched fixture with a separately instrumented
+default log. Keep name IDs distinct from local indices and explicit
+nil distinct from omission.
