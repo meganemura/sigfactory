@@ -322,6 +322,7 @@ module Dashboard
     runs = runs(text)
     runs = standing(runs, pending, ancestor:) if pending
     FileUtils.mkdir_p(folder)
+    FileUtils.cp(File.expand_path("../../docs/sigfactory.svg", __dir__), folder)
     File.write(File.join(folder, "index.html"), page(runs))
     badges(runs).each { |name, badge| File.write(File.join(folder, name), "#{JSON.generate(badge)}\n") }
   end
@@ -341,6 +342,7 @@ module Dashboard
       <head>
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width, initial-scale=1">
+      <link rel="icon" type="image/svg+xml" href="./sigfactory.svg">
       <title>sigfactory · Verified RBS Generation</title>
       <style>#{STYLE}#{PROGRESS_STYLE}</style>
       </head>

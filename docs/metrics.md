@@ -209,7 +209,7 @@ The page draws at most ten charts, chosen to say what sigfactory gives an app, w
 - Evidence: the shipped contracts and the Lean theorems (`trust`), which are the same for every target, each with the latest count split by gem or by part.
 - Rename (goal 2): the two renamable shares of free names, folded under the charts.
 
-The type slots and the false findings are also big numbers at the top.
+The detailed charts open with type slots and false findings. The page opens with the project goals and the two verification coverage measures above.
 A run whose commit holds a merged change whose soundness or run-time review issue is still open is preliminary. The pages workflow asks `bin/review-pending --json --all` when it builds the page, since a review that ends later makes the run official, and stops when it cannot read the list, so the published page stays. The page leads with the newest official value and shows a preliminary one beside it, with the number of changes it awaits, dashed and hollow in the charts.
 Each chart has a table with the last value of each target and its change over a day. Hover a run to see each target's value there.
 A failed run is not drawn: a line goes on from the run before, a value from an earlier run says its time, and the folded health table lists the last twenty runs.

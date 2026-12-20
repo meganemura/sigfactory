@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="sigfactory">
+  <path fill="#c01540" d="M2 25 21 12v10L39 10v11l5-3 1-15h10l1 16 6 9-30 34L2 28Z"/>
+  <path fill="#ff5265" d="M2 25 21 12v16H2Zm19-3 18-12v18H21Z"/>
+  <path fill="#e82b50" d="M39 21 56 19l6 9H39Z"/>
+  <path fill="#990d36" d="M2 28h17l13 34Zm43 0h17L32 62Z"/>
+  <path fill="#750e32" d="M32 62 45 28H32Z"/>
+  <path fill="#fff" d="M15 29h15v5H15Zm17-8 4-3 14 14-14 14-4-4 10-10Z"/>
+</svg>

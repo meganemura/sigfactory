@@ -75,7 +75,7 @@ module Dashboard
     list = gaps.sort_by { |_, count| -count }.map { |name, count| "<li>#{name} <strong>#{count}</strong></li>" }.join
     <<~HTML
       <header class="intro">
-        <nav><strong>sigfactory</strong><a href="#verified">Coverage</a><a href="#apps">Apps</a><a href="#roadmap">Roadmap</a><a href="#kpis">KPIs</a><a href="#{REPOSITORY}">GitHub</a></nav>
+        <nav><strong><img src="./sigfactory.svg" alt="" width="36" height="36">sigfactory</strong><a href="#verified">Coverage</a><a href="#apps">Apps</a><a href="#roadmap">Roadmap</a><a href="#kpis">KPIs</a><a href="#{REPOSITORY}">GitHub</a></nav>
         <p class="eyebrow">Ruby on Rails &nbsp; / &nbsp; Lean 4</p>
         <h1>Verified RBS Generation</h1>
         <p class="mission">Our goal is to generate types for every Rails method, prove why each type holds and let developers refactor safely without writing signatures by hand.</p>

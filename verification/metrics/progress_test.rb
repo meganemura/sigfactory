@@ -53,6 +53,18 @@ class ProgressTest < Minitest::Test
     assert_equal "not measured", Dashboard.shop_badge([checked, failed])["message"]
   end
 
+  def test_page_icon_and_badge
+    Dir.mktmpdir do |folder|
+      Dashboard.build("", folder)
+      html = File.read(File.join(folder, "index.html"))
+      assert_includes html, '<link rel="icon" type="image/svg+xml" href="./sigfactory.svg">'
+      assert_includes html, '<img src="./sigfactory.svg"'
+      assert_equal File.read(File.expand_path("../../docs/sigfactory.svg", __dir__)), File.read(File.join(folder, "sigfactory.svg"))
+      badge = JSON.parse(File.read(File.join(folder, "badge-verified.json")))
+      assert_equal Dashboard.shop_badge([]), badge
+    end
+  end
+
   def test_zero_and_absent
     assert_nil Dashboard.percent({ "status" => "checked", "generated" => 0, "verified" => 0 }, "generated")
     assert_equal "0.00%", Dashboard.percent({ "status" => "checked", "generated" => 3, "verified" => 0 }, "generated")
