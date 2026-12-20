@@ -8,6 +8,9 @@ class SourceLookup
   class Unsupported < StandardError; end
 
   Slot = Data.define(:owner, :kind, :definition)
+  # A module with prepends has two positions during insertion. The
+  # leading marker is hidden when paired with its later definition.
+  Marker = Data.define(:owner, :origin)
   Result = Data.define(:slots) do
     def winner
       slot = slots.find { _1.kind != :miss }
@@ -34,36 +37,59 @@ class SourceLookup
     @selector = selector
     @classes = {}
     @modules = {}
-    @prepends = {}
-    @shared = {}
     nodes.each { declare(_1) }
   end
 
   def lookup(target)
-    Result.new(@classes.fetch(target) { raise Unsupported, "unknown class #{target}" })
+    Result.new(visible(class_chain(target)).freeze)
   end
 
   private
+
+  def class_chain(name)
+    @classes.fetch(name) { raise Unsupported, "unknown class #{name}" }
+  end
+
+  def visible(chain)
+    chain.filter_map do |entry|
+      if entry.is_a?(Marker)
+        Slot.new(entry.owner, :miss, nil) unless entry.origin
+      else
+        entry
+      end
+    end
+  end
 
   def constant(node)
     raise Unsupported, "expected simple constant" unless node.is_a?(Prism::ConstantReadNode)
     node.name.to_s
   end
 
-  # An include merges one module chain at a time. A local duplicate
-  # advances the cursor but never moves it backwards. A duplicate across a superclass
-  # boundary is skipped without moving the insertion point there.
-  def include_chain(host, back, inherited_size, chain)
+  # Include sees both sides of the host and inherited entries. Prepend
+  # scans only the region before the host. Earlier duplicates never
+  # move the insertion cursor backwards.
+  def merge_chain(region, inherited_size, chain, earlier = [])
     cursor = 0
-    chain.each do |slot|
-      existing = back.index { _1.owner == slot.owner }
+    pending = []
+    chain.each do |entry|
+      same = ->(other) { other.class == entry.class && other.owner == entry.owner }
+      next if earlier.any?(&same)
+      existing = region.index(&same)
       if existing
-        @shared[host] = true
-        cursor = existing + 1 if existing >= cursor && existing < back.size - inherited_size
-      else
-        back.insert(cursor, slot)
-        cursor += 1
+        cursor = existing + 1 if existing >= cursor && existing < region.size - inherited_size
+        next
       end
+      if entry.is_a?(Marker) && entry.origin
+        pending << [cursor, entry]
+        region.insert(cursor, Marker.new(entry.owner, nil))
+      else
+        if pending.last && pending.last.last.origin.equal?(entry)
+          index, marker = pending.pop
+          region[index] = marker
+        end
+        region.insert(cursor, entry)
+      end
+      cursor += 1
     end
   end
 
@@ -71,7 +97,7 @@ class SourceLookup
     case node
     when Prism::ClassNode
       table = @classes
-      inherited = node.superclass ? lookup(constant(node.superclass)).slots : []
+      inherited = node.superclass ? class_chain(constant(node.superclass)) : []
     when Prism::ModuleNode
       table = @modules
       inherited = []
@@ -104,10 +130,9 @@ class SourceLookup
           args.reverse_each do |arg|
             chain = @modules.fetch(constant(arg)) { raise Unsupported, "unknown module" }
             if stmt.name == :include
-              include_chain(name, back, inherited.size, chain)
+              merge_chain(back, inherited.size, chain, front)
             else
-              @prepends[name] = true
-              front.unshift(*chain)
+              merge_chain(front, 0, chain)
             end
           end
         when :undef_method, :remove_method
@@ -118,7 +143,7 @@ class SourceLookup
             raise Unsupported, "nothing to remove" unless own.kind == :body
             own = Slot.new(name, :miss, nil)
           else
-            raise Unsupported, "nothing to undefine" unless Result.new(front + [own] + back).winner
+            raise Unsupported, "nothing to undefine" unless Result.new(visible(front + [own] + back)).winner
             own = Slot.new(name, :blocked, nil)
           end
         else
@@ -129,10 +154,7 @@ class SourceLookup
       end
     end
     slots = front + [own] + back
-    if slots.uniq(&:owner).size != slots.size ||
-       (slots.any? { @prepends[_1.owner] } && slots.any? { @shared[_1.owner] })
-      raise Unsupported, "shared ancestor combined with prepend"
-    end
+    slots.unshift(Marker.new(name, own)) if !front.empty? && table.equal?(@modules)
     table[name] = slots.freeze
   end
 end

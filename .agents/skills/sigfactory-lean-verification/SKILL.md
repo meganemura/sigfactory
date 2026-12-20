@@ -221,3 +221,7 @@ and separate calls. Keep executable fixtures fixed inside the test.
 For shared includes, exercise crossing duplicates and a duplicate in
 the superclass. Check the winner when one branch overrides the shared
 method. Deduplicating an expanded array can silently change that winner.
+
+For mixed include/prepend, test both declaration orders. Compare the
+full prefix including duplicate owners and a synthetic super trace.
+A matching first owner alone cannot establish the continuation.

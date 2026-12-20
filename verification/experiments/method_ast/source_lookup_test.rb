@@ -123,12 +123,26 @@ class SourceLookupTest < Minitest::Test
     paths = ["include Shared", "include Shared, Extra", "include Extra, Shared"]
     mixes = ["include Left, Right", "include Left; include Right",
              "include Left; include Right; include Left"]
+    check_paths(paths, ["", "include Shared"], mixes, repeated_count: 0)
+  end
+
+  def test_mixed_diamonds
+    paths = ["include Shared", "prepend Shared", "include Shared; prepend Shared"]
+    mixes = ["include Left; prepend Right", "prepend Right; include Left",
+             "include Left; prepend Left", "prepend Left; prepend Left",
+             "include Left, Right; prepend Right, Left"]
+    check_paths(paths, ["", "include Shared", "prepend Shared"], mixes, repeated_count: 1872)
+  end
+
+  def check_paths(paths, parents, mixes, repeated_count:)
     examples = {}
-    paths.product(paths, ["", "include Shared"], mixes, (0...16).to_a).each do |args|
+    repeated = 0
+    paths.product(paths, parents, mixes, (0...16).to_a).each do |args|
       source = diamond(*args)
       result = SourceLookup.read(source, "Child", :label)
       order, owner, value = oracle(source)
       assert_equal order, result.slots.map(&:owner), source
+      repeated += 1 if order.uniq != order
       assert_equal owner, result.winner&.owner, source
       slots = result.slots.map do |slot|
         slot.definition ? ".body #{Integer(slot.definition.delete_prefix("def label = "))}" : ".miss"
@@ -136,6 +150,7 @@ class SourceLookupTest < Minitest::Test
       assert_equal ".body #{value}", slots.find { _1 != ".miss" }, source
       examples["example : Lookup.resolve [#{slots.join(', ')}] = some #{value} := by decide"] = true
     end
+    assert_equal repeated_count, repeated
     replay(examples.keys)
   end
 
@@ -167,8 +182,41 @@ class SourceLookupTest < Minitest::Test
     assert_equal order, SourceLookup.read(source, "Child", :label).slots.map(&:owner)
   end
 
+  def test_super_visits_both_occurrences
+    { "include M; prepend M" => %w[M Child M Parent],
+      "prepend M; include M" => %w[M Child Parent] }.each do |mix, order|
+      source = <<~RUBY
+        module M
+          def label = [:m, *super]
+        end
+        class Parent
+          def label = [:parent]
+        end
+        class Child < Parent
+          #{mix}
+        end
+      RUBY
+      result = SourceLookup.read(source, "Child", :label)
+      actual, owner, trace = oracle(source)
+      assert_equal order, actual
+      assert_equal actual, result.slots.map(&:owner)
+      assert_equal owner, result.winner.owner
+      assert_equal trace, result.slots.filter_map { _1.owner.downcase.to_sym if _1.definition }
+    end
+  end
+
   def test_include_graphs
+    check_graphs(false)
+  end
+
+  def test_mixed_graphs
+    check_graphs(true)
+  end
+
+  def check_graphs(mixed)
+    repeated = 0
     random = Random.new(123)
+    bodies = Random.new(345)
     10_000.times do
       names = []
       source = +""
@@ -177,14 +225,25 @@ class SourceLookupTest < Minitest::Test
         source << "#{klass ? "class" : "module"} #{name}#{name == "Child" ? " < Parent" : ""}\n"
         random.rand(0..4).times do
           next if names.empty?
+          operation = mixed && random.rand(2).zero? ? "prepend" : "include"
           group = names.sample(random.rand(1..3), random: random)
-          source << "include #{group.join(", ")}\n"
+          source << "#{operation} #{group.join(", ")}\n"
+        end
+        if mixed && bodies.rand(3).zero?
+          source << "def label = #{klass ? (name == "Child" ? 12 : 11) : name.ord}\n"
         end
         names << name unless klass
         source << "end\n"
       end
-      assert_equal oracle(source).first, SourceLookup.read(source, "Child", :label).slots.map(&:owner), source
+      order, owner, value = oracle(source)
+      repeated += 1 if order.uniq != order
+      result = SourceLookup.read(source, "Child", :label)
+      assert_equal order, result.slots.map(&:owner), source
+      if mixed
+        assert_equal [owner, value], [result.winner&.owner, result.winner&.definition&.split&.last&.to_i], source
+      end
     end
+    assert_equal (mixed ? 6797 : 0), repeated
   end
 
   def test_static_invalidation
@@ -198,8 +257,8 @@ class SourceLookupTest < Minitest::Test
   end
 
   def test_unsupported_and_no_execution
-    ["include build_module", "include Left if enabled", "prepend Left; prepend Left",
-     "prepend Wrapper; include Left", "include Wrapper; include Left", "include Missing", "private", "def self.label = 1",
+    ["include build_module", "include Left if enabled", "prepend build_module",
+     "include Wrapper do end", "include Missing", "private", "def self.label = 1",
      "define_method(:label) { 1 }", "include Left; raise 'executed'"].each do |statement|
       assert_raises(SourceLookup::Unsupported, statement) do
         SourceLookup.read(fixture(statement, "", ""), "Child", :label)
