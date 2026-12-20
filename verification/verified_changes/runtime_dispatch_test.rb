@@ -14,10 +14,10 @@ class RuntimeDispatchTest < Minitest::Test
   def test_direct_producer_only
     Dir.mktmpdir do |dir|
       path = File.join(dir, "story.rb")
-      row = { edge: { line: 1, producer: "Array#join", returned: 8, argument: 8 } }
-      File.write(path, "def fix_bogus_chars; self.title = parts.join; end")
+      row = { edge: { caller: :normalize, callee: :label=, line: 1, producer: "Array#join", returned: 8, argument: 8 } }
+      File.write(path, "def normalize; self.label = parts.join; end")
       assert_equal "⟨⟨[.body 6], 0⟩, 8, 8⟩", Guard.edge(row, path)
-      File.write(path, "def fix_bogus_chars; self.title = parts.join.dup; end")
+      File.write(path, "def normalize; self.label = parts.join.dup; end")
       assert_raises(RuntimeError) { Guard.edge(row, path) }
     end
   end

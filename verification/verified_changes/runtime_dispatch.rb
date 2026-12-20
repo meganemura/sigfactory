@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require_relative "dispatch_audit"
+require_relative "direct_inputs"
 require "fileutils"
 
 module VerifiedChanges
@@ -75,16 +75,7 @@ module VerifiedChanges
     end
 
     def edge(row, file)
-      data = row.fetch(:edge)
-      tree = Prism.parse_file(file).value
-      method = tree.breadth_first_search { _1.is_a?(Prism::DefNode) && _1.name == :fix_bogus_chars }
-      assignment = method.body.body.first
-      raise "expected self.title=" unless assignment.is_a?(Prism::CallNode) &&
-        assignment.receiver.is_a?(Prism::SelfNode) && assignment.name == :title=
-      rhs = assignment.arguments.arguments.fetch(0)
-      raise "expected direct join" unless rhs.is_a?(Prism::CallNode) && rhs.name == :join &&
-        rhs.message_loc.start_line == data[:line] && data[:producer] == "Array#join"
-      "⟨⟨[.body 6], 0⟩, #{Integer(data.fetch(:returned))}, #{Integer(data.fetch(:argument))}⟩"
+      DirectInputs.observed(row.fetch(:edge), file).last
     end
 
     def callback(report, original, edited, before, after)
