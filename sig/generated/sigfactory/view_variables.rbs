@@ -78,6 +78,10 @@ module Sigfactory
     # Where the view folder of a template's path starts.
     VIEWS: String
 
+    # The templates Action View may take as a layout: one looked up under
+    # `layouts/`, or named by a path this matches (Layouts#_normalize_layout).
+    LAYOUT: Regexp
+
     # Macros whose symbol argument names a callback Rails runs. A
     # `skip_*` does not call the method; it still names it, so a symbol
     # there is not a hidden caller.
@@ -359,6 +363,30 @@ module Sigfactory
       # @rbs name: String
       # : (Facts::Template, String) -> [Array[String]?, String?]
       def safe_page: (Facts::Template, String) -> [ Array[String]?, String? ]
+
+      # A layout runs around a page that any controller of its kind renders,
+      # when the page's action ends or when a render in it runs, and around
+      # a render outside an action, as a callback's or a rescue handler's:
+      # any controller may name it (`layout`, `render layout:`), and one that
+      # inherits it renders it with no site of its own. So its variable is
+      # typed only where every controller of the app of the kind writes the
+      # variable before any action runs (always_entered?), and no render
+      # outside an action and a template can run before that.
+      # @rbs template: Facts::Template
+      # @rbs name: String
+      # @rbs owner: String
+      # @rbs mailer: bool
+      # : (Facts::Template, String, String, bool) -> [Array[String]?, String?]
+      def safe_layout: (Facts::Template, String, String, bool) -> [ Array[String]?, String? ]
+
+      # Whether every request the controller handles writes the variable
+      # before its action runs, whatever the action: its initialize does, or
+      # a before_action with no condition, no only:, and no except: does, so
+      # an action Rails runs for a template with no def is covered too.
+      # @rbs controller: Facts::Controller
+      # @rbs name: String
+      # : (Facts::Controller, String) -> bool
+      def always_entered?: (Facts::Controller, String) -> bool
 
       # The render sites within one action that can render the template:
       # `render` by its name, or with options alone in its own action,
