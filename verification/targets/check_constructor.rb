@@ -50,7 +50,7 @@ def site(n, keys)
   "⟨#{n}, #{keys.inspect}, false⟩"
 end
 
-inventory = ConstructorInventory.read(app)
+inventory, events = ConstructorInventory.read(app)
 target = [*expected.take(3), inputs.keys]
 ([target] + sites.map { _1.take(4) }).each do |row|
   abort "trace and source disagree at #{row.take(2)}" unless inventory.count(row) == 1
@@ -58,14 +58,14 @@ end
 names = slots | inventory.flat_map(&:last)
 located = inventory.each_with_index.map { |row, i| "⟨#{i}, #{site(row[2], row[3])}⟩" }
 Dir.mktmpdir do |dir|
-  %w[Positionals NewBinding ConstructorWitness ArgumentBinding ConstructorInventory].each do |name|
+  %w[Positionals NewBinding ConstructorWitness ArgumentBinding ConstructorInventory ConstructorPath].each do |name|
     FileUtils.cp(File.expand_path("../lean/#{name}.lean", __dir__), dir)
   end
   file = File.join(dir, "Observed.lean")
   observed = sites.map { |row| site(row[2], row[3]) }
   File.write(file, <<~LEAN)
-    import ConstructorInventory
-    open Sigfactory.ConstructorWitness Sigfactory.ConstructorInventory
+    import ConstructorPath
+    open Sigfactory.ConstructorWitness Sigfactory.ConstructorInventory Sigfactory.ConstructorPath
     example : caller = #{site(expected[2], inputs.keys)} := rfl
     example : other = [#{observed.join(", ")}] := rfl
     example : pos = ⟨0, 0, false, 0⟩ := rfl
@@ -73,15 +73,18 @@ Dir.mktmpdir do |dir|
     def scanned : List Located := [#{located.join(", ")}]
     def dictionary : List String := #{names.inspect}
     def resolved : Located := #{located.fetch(inventory.index(target))}
-    theorem fromSource {V : Type} (p : V → Prop) (enters : Located → V → V → Prop)
-        (entry : ∀ c u d, enters c u d →
-          ArgumentBinding.Binds params (encode dictionary c) ∨
-          Sigfactory.NewBinding.Binds pos kw c.args.count c.args.keys)
-        (source : ∀ u d, enters resolved u d → p u ∧ p d)
-        (c : Located) (hc : c ∈ scanned) (u d : V) (h : enters c u d) :
-        c = resolved ∧ p u ∧ p d :=
-      Sigfactory.ConstructorInventory.inputs scanned dictionary resolved (by rfl) (by rfl)
-        p enters entry source c hc u d h
+    def audit : List Event := [#{events.join(", ")}]
+    theorem fromSource {V : Type} (rewrite : Frame V → Frame V)
+        (p : V → Prop) (values : Located → V × V)
+        (source : p (values resolved).1 ∧ p (values resolved).2)
+        (c : Located) (hc : c ∈ scanned) (f : Frame V)
+        (path : audit.foldl (transfer rewrite)
+          ⟨encode dictionary c, (values c).1, (values c).2⟩ = f)
+        {S : Type} (body : S → S) (before after : S)
+        (ran : ArgumentBinding.callStep params f.shape body before = .ran after) :
+        c = resolved ∧ p f.username ∧ p f.docPath :=
+      selectedInputs scanned dictionary resolved (by rfl) (by rfl) audit (by decide)
+        rewrite p values source c hc f path body before after ran
     #print axioms fromSource
   LEAN
   runner = File.expand_path("../../bin/lean-run", __dir__)

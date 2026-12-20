@@ -2,6 +2,7 @@
 
 require "digest"
 require "prism"
+require_relative "constructor_path"
 
 module ConstructorInventory
   # Paths and file contents in the two checked roots of b1041cb.
@@ -25,10 +26,11 @@ module ConstructorInventory
     [args.size, keys]
   end
 
-  def scan(path, text)
+  def scan(path, text, audit = nil)
     parsed = Prism.parse(text)
     raise "cannot parse #{path}" unless parsed.success?
 
+    audit&.inspect_file(path, text, parsed.value)
     pending = [parsed.value]
     rows = []
     while (node = pending.pop)
@@ -42,14 +44,15 @@ module ConstructorInventory
 
   def read(root)
     files = Dir.glob("{app,lib}/**/*.rb", File::FNM_DOTMATCH, base: root).sort
+    audit = ConstructorPath.new
     digest = Digest::SHA256.new
     sites = files.flat_map do |path|
       text = File.binread(File.join(root, path))
       digest << path << "\0" << Digest::SHA256.hexdigest(text)
-      scan(path, text)
+      scan(path, text, audit)
     end
     raise "CodeTriage source differs from b1041cb" unless digest.hexdigest == PIN
 
-    sites
+    [sites, audit.events]
   end
 end
