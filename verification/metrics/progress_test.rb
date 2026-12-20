@@ -53,6 +53,17 @@ class ProgressTest < Minitest::Test
     assert_equal "not measured", Dashboard.shop_badge([checked, failed])["message"]
   end
 
+  def test_finding_is_scoped_and_separate_from_coverage
+    page = Dashboard.progress([], ["codetriage"])
+    assert_includes page, "Verified RBS Generation"
+    assert_includes page, %q[href="#finding"]
+    section = page.split(%q[id="finding">]).last.split("</section>").first
+    assert_includes section, "Repo.new.repo_path"
+    assert_includes section, "production request reaches it is unknown"
+    assert_includes section, "docs/research/verified-findings.md"
+    refute_includes section, "class=\"scores\""
+  end
+
   def test_page_icon_and_badge
     Dir.mktmpdir do |folder|
       Dashboard.build("", folder)

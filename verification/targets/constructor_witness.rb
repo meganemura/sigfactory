@@ -13,8 +13,10 @@ module ConstructorWitness
     rows = super
     target = methods.find { |m| m.owner == OWNER && m.name == "initialize" }
     if target && options[:new_shape]
+      joins = calls.select { _1.name == "join" }.map(&:to_h)
       reached = reaching(target, calls.group_by(&:name))
       @witness = {
+        joins: joins,
         open: target.open, parameters: target.parameters.map { [_1.kind, _1.name] },
         filtered: @sites, reached: reached.map { |c| [c.path, c.line, c.arguments.size, c.keywords, c.spread] },
         decisions: rows.select { _1.owner == OWNER && _1.method == "initialize" }.map(&:to_h)
@@ -34,9 +36,28 @@ module ConstructorWitness
   attr_reader :witness
 end
 
+# Observe the comparison that actually terminates Workspace#settle.
+module ConstructorRounds
+  attr_reader :constructor_rounds
+
+  def settled?(before, after)
+    equal = super
+    parameters = [before, after].map do |round|
+      round.parameters.select { _1.owner == ConstructorWitness::OWNER && _1.method == "initialize" }.map(&:to_h)
+    end
+    methods = [before, after].map { |round| round.methods.select(&:type).map(&:to_h) }
+    @constructor_rounds = { equal:, parameters:, methods: }
+    equal
+  end
+end
+
+Sigfactory::Results.singleton_class.prepend ConstructorRounds
 Sigfactory::Parameters.singleton_class.prepend ConstructorWitness
+
 path = ARGV.fetch(0)
 abort "choose a fresh trace path" if File.exist?(path)
 exit_code = Sigfactory::CLI.new.run(["rbs"])
 exit exit_code unless exit_code.zero?
-File.write(path, JSON.pretty_generate(Sigfactory::Parameters.witness || abort("no new-shape evidence")))
+trace = Sigfactory::Parameters.witness || abort("no new-shape evidence")
+rounds = Sigfactory::Results.constructor_rounds || abort("no settlement evidence")
+File.write(path, JSON.pretty_generate(trace.merge(rounds: rounds)))

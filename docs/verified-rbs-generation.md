@@ -366,3 +366,23 @@ bin/queue verified-rbs done NUMBER --as "$name" --pr PR
 # Or, when stopping without a PR:
 bin/queue verified-rbs release NUMBER --as "$name" --note "Reason and next step"
 ```
+
+### Settled inference experiment
+
+The first [verified inferred method](research/plan-6-inference.md#first-verified-inference-method)
+is CodeTriage's GitBranchnameGenerator#initialize. This conditional result
+uses a switch-on run, an independent source scan, a final round comparison
+and the actual generated RBS tree. The public Shop coverage calculation
+remains separate.
+
+The [case-return replay](research/plan-6-inference.md#one-theorem-for-two-more-methods)
+adds Repo#color and Repo#weight with a single Lean theorem. The same
+generated CodeTriage tree now has three verified inference keys.
+
+The [string-expression replay](research/plan-6-inference.md#string-expressions-and-assignment)
+raised that count to nine, with unchanged trace and generated RBS digests.
+
+The [native join experiment](research/plan-6-inference.md#native-join-calls)
+adds one conditional method, bringing the research count to ten. The
+proof assumes the native normal-return contract and checks dispatch
+against a Rails execution.

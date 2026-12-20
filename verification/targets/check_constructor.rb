@@ -5,9 +5,15 @@
 # a cached generation that never ran the filter.
 require "json"
 require "tmpdir"
+require "open3"
 require "fileutils"
 require_relative "constructor_inventory"
+require_relative "constructor_source"
+require_relative "case_returns"
+require_relative "join_returns"
+require_relative "../metrics/constructor_method"
 
+abort "choose a fresh report path" if ARGV[2] && File.exist?(ARGV[2])
 trace = JSON.load_file(ARGV.fetch(0))
 app = ARGV.fetch(1)
 owner = "::GitBranchnameGenerator"
@@ -34,16 +40,14 @@ abort "decisions" unless trace.fetch("decisions") == rows
 saved = JSON.load_file(File.join(app, ".sigfactory/results.json")).fetch("parameters")
 abort "settled decisions" unless saved.select { _1["owner"] == owner && _1["method"] == "initialize" } == rows
 
-# Exact text pins owner, both required keywords, block and result. Do not
-# infer uniqueness across other files from this single-file comparison.
-text = File.read(File.join(app, "sig/sigfactory/git_branchname_generator.rbs"))
+all, where, digest = ConstructorMethod.inventory(app)
+key = ConstructorMethod::KEY
 args = slots.map { "#{_1}: #{type}" }.join(", ")
-signature = "  def initialize: (#{args}) ?{ (?) -> untyped } -> void"
-body = text.lines(chomp: true).reject { _1.start_with?("#") }
-abort "emission" unless body == [
-  "class #{owner}", "  @doc_path: #{type}", "  @username: #{type}",
-  "  def branchname: () ?{ (?) -> untyped } -> ::String", signature, "end"
-]
+signature = "(#{args}) ?{ (?) -> untyped } -> void"
+evidence = ConstructorMethod.evidence(trace, rows, all.fetch(key), signature)
+abort "owner file" unless where.fetch(key).start_with?("sig/sigfactory/git_branchname_generator.rbs:")
+text = File.read(File.join(app, "sig/sigfactory/git_branchname_generator.rbs"))
+abort "owner declaration" unless text.lines.reject { _1.start_with?("#") }.first.chomp == "class #{owner}"
 
 def site(n, keys)
   abort "unexpected shape" unless n.is_a?(Integer) && n >= 0 && keys.all? { /\A[a-z_]+\z/.match?(_1) }
@@ -51,20 +55,31 @@ def site(n, keys)
 end
 
 inventory, events = ConstructorInventory.read(app)
+ConstructorSource.check(app)
 target = [*expected.take(3), inputs.keys]
 ([target] + sites.map { _1.take(4) }).each do |row|
   abort "trace and source disagree at #{row.take(2)}" unless inventory.count(row) == 1
 end
 names = slots | inventory.flat_map(&:last)
 located = inventory.each_with_index.map { |row, i| "⟨#{i}, #{site(row[2], row[3])}⟩" }
+cases = CaseReturns.candidates(app, trace, all)
+blocked = {}
+if ARGV[3]
+  probe = JSON.load_file(ARGV[3])
+  abort "probe trace mismatch" unless probe.fetch("trace_sha256") == Digest::SHA256.file(ARGV[0]).hexdigest
+  joins, blocked = JoinReturns.candidates(app, trace, all, probe)
+  cases.merge!(joins)
+end
 Dir.mktmpdir do |dir|
-  %w[Positionals NewBinding ConstructorWitness ArgumentBinding ConstructorInventory ConstructorPath].each do |name|
+  %w[Positionals NewBinding ConstructorWitness ArgumentBinding ConstructorInventory ConstructorPath ConstructorSource ConstructorMethod CaseReturns StringReturns JoinReturns].each do |name|
     FileUtils.cp(File.expand_path("../lean/#{name}.lean", __dir__), dir)
   end
   file = File.join(dir, "Observed.lean")
   observed = sites.map { |row| site(row[2], row[3]) }
   File.write(file, <<~LEAN)
-    import ConstructorPath
+    import ConstructorMethod
+    import StringReturns
+    import JoinReturns
     open Sigfactory.ConstructorWitness Sigfactory.ConstructorInventory Sigfactory.ConstructorPath
     example : caller = #{site(expected[2], inputs.keys)} := rfl
     example : other = [#{observed.join(", ")}] := rfl
@@ -74,20 +89,36 @@ Dir.mktmpdir do |dir|
     def dictionary : List String := #{names.inspect}
     def resolved : Located := #{located.fetch(inventory.index(target))}
     def audit : List Event := [#{events.join(", ")}]
-    theorem fromSource {V : Type} (rewrite : Frame V → Frame V)
-        (p : V → Prop) (values : Located → V × V)
-        (source : p (values resolved).1 ∧ p (values resolved).2)
-        (c : Located) (hc : c ∈ scanned) (f : Frame V)
-        (path : audit.foldl (transfer rewrite)
-          ⟨encode dictionary c, (values c).1, (values c).2⟩ = f)
-        {S : Type} (body : S → S) (before after : S)
-        (ran : ArgumentBinding.callStep params f.shape body before = .ran after) :
-        c = resolved ∧ p f.username ∧ p f.docPath :=
-      selectedInputs scanned dictionary resolved (by rfl) (by rfl) audit (by decide)
-        rewrite p values source c hc f path body before after ran
-    #print axioms fromSource
+    open Sigfactory.ConstructorSource
+    open Sigfactory.ConstructorMethod
+    def measured : Evidence := #{evidence}
+    theorem verifiedConstructor : Verified scanned dictionary resolved audit measured :=
+      verified scanned dictionary resolved audit measured (by rfl) (by rfl) (by decide) (by rfl)
+    #print axioms verifiedConstructor
+    #{CaseReturns.lean(cases, all)}
   LEAN
   runner = File.expand_path("../../bin/lean-run", __dir__)
-  abort "Lean inventory mismatch" unless system({ "SIGFACTORY_LEAN_CACHE" => dir }, runner, "--check", file)
+  log, status = Open3.capture2e({ "SIGFACTORY_LEAN_CACHE" => dir }, runner, "--check", file)
+  proofs = ["verifiedConstructor"] + cases.keys.each_index.map { "verifiedResult#{_1}" }
+  standard = %w[propext Classical.choice Quot.sound]
+  accepted = proofs.all? do |name|
+    next true if log.lines.any? { _1.chomp == "'#{name}' does not depend on any axioms" }
+    dependencies = log[/^'#{name}' depends on axioms: \[([^\]]+)\]$/, 1]
+    dependencies && (dependencies.split(", ") - standard).empty?
+  end
+  unless status.success? && accepted
+    abort "Lean method proof failed or unexpected axioms: #{log}"
+  end
 end
-puts "Both binding models retain one of #{inventory.size} explicit new sites under ordinary construction"
+revision = IO.popen(["git", "-C", __dir__, "rev-parse", "HEAD"], &:read).strip
+document = ConstructorMethod.report(all, where, digest, trace, revision, cases)
+if ARGV[3]
+  document["join_probe_sha256"] = Digest::SHA256.file(ARGV[3]).hexdigest
+  document["methods"].each do |row|
+    reason = blocked[row["key"]]
+    row["unmet"] = [reason] if reason
+  end
+  document["blocked_joins"] = blocked
+end
+File.open(ARGV[2], "wx") { |file| file.puts(JSON.generate(document)) } if ARGV[2]
+puts "Verified #{([key] + cases.keys).join(", ")} (#{all.size} generated keys)"

@@ -35,6 +35,10 @@ class ConstructorPath
                methods.map(&:name) == %i[initialize branchname]
           raise "non-instance definition or class hook"
         end
+        body = methods.first.body
+        unless body.is_a?(Prism::StatementsNode) && body.body.map(&:slice) == ["@username = username", "@doc_path = doc_path"]
+          raise "initializer body changed"
+        end
         args = methods.first.parameters
         unless args && args.compact_child_nodes == args.keywords &&
                args.keywords.all? { _1.is_a?(Prism::RequiredKeywordParameterNode) } &&

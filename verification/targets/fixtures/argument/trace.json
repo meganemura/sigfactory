@@ -1,0 +1,80 @@
+{
+  "general": [
+    {
+      "site": {
+        "key": "ArgumentExample#preview",
+        "file": "app/models/argument_example.rb",
+        "digest": "b5b4f5efed0179f03470b72fb2fee75eb1515e42e48a74cfe340dea2dbca6bc0",
+        "definition": 6,
+        "line": 7,
+        "outer": "self.render_preview",
+        "index": 1,
+        "arg": "missing_title"
+      },
+      "evidence": {
+        "site": {
+          "key": "ArgumentExample#preview",
+          "file": "app/models/argument_example.rb",
+          "digest": "b5b4f5efed0179f03470b72fb2fee75eb1515e42e48a74cfe340dea2dbca6bc0",
+          "definition": 6,
+          "line": 7,
+          "outer": "self.render_preview",
+          "index": 1,
+          "arg": "missing_title"
+        },
+        "ruby": "3.4.10",
+        "rails": "8.1.4.1",
+        "digest": "b5b4f5efed0179f03470b72fb2fee75eb1515e42e48a74cfe340dea2dbca6bc0",
+        "observed": {
+          "lookup": {
+            "defined": false,
+            "generated": false,
+            "matched": false,
+            "responds": false,
+            "handlers": [
+              "ActiveRecord::AttributeMethods",
+              "ActiveModel::AttributeMethods",
+              "BasicObject"
+            ],
+            "ready": true
+          },
+          "events": [
+            [
+              "call",
+              "ActiveRecord::AttributeMethods"
+            ],
+            [
+              "call",
+              "ActiveModel::AttributeMethods"
+            ],
+            [
+              "c_call",
+              "BasicObject"
+            ]
+          ],
+          "outcome": {
+            "exception": "NameError",
+            "name": "missing_title",
+            "receiver": true,
+            "line": 7
+          }
+        },
+        "control": {
+          "lookup": {
+            "defined": true,
+            "generated": false,
+            "matched": false,
+            "responds": true,
+            "handlers": [
+              "ActiveRecord::AttributeMethods",
+              "ActiveModel::AttributeMethods",
+              "BasicObject"
+            ],
+            "ready": true
+          },
+          "intercepted": "missing_title"
+        }
+      }
+    }
+  ]
+}

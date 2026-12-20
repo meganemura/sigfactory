@@ -77,9 +77,9 @@ module Dashboard
       <header class="intro">
         <nav><strong><img src="./sigfactory.svg" alt="" width="36" height="36">sigfactory</strong><a href="#verified">Coverage</a><a href="#apps">Apps</a><a href="#roadmap">Roadmap</a><a href="#kpis">KPIs</a><a href="#{REPOSITORY}">GitHub</a></nav>
         <img class="hero-mark" src="./sigfactory.svg" alt="" width="256" height="256">
-        <h1>Verified RBS Generation</h1>
-        <p class="mission">Our goal is to generate types for every Rails method, prove why each type holds and let developers refactor safely without writing signatures by hand.</p>
-        <a href="#{REPOSITORY}#quick-start">Try sigfactory</a> &nbsp; <a href="#{RESEARCH}">Read the proofs</a>
+        <h1>Find bugs. Change Ruby safely.</h1>
+        <p class="mission">Our goal is to show where Rails code can fail today and which guarantees a change could break. With Verified RBS Generation, sigfactory infers types and checks the reasoning behind them in Lean.</p>
+        <a href="#{REPOSITORY}#quick-start">Try sigfactory</a> &nbsp; <a href="#{RESEARCH}">Read the proofs</a> &nbsp; <a href="#finding">See a finding</a>
       </header>
       <div class="aims"><div><strong>Type every method</strong>100% of application methods</div>
       <div><strong>Verify every signature</strong>100% of generated methods</div>
@@ -94,6 +94,22 @@ module Dashboard
         <h3>Contract methods outside direct verification</h3><ul class="gaps">#{list}</ul>
         <p class="note">Registry entries can generate new argument types. Other methods move to an interface. Each method counts once. <a href="#{REPOSITORY}/blob/main/docs/metrics.md#verified-rbs-generation-coverage">How we count</a></p>
         #{coverage_history(rows)}
+      </section>
+      <section class="overview finding" id="finding">
+        <p class="eyebrow">Verified Finding · CodeTriage at b1041cb</p>
+        <h2>Why does Ruby never reach File.join?</h2>
+        <p>Ruby has to evaluate <code>path</code> before it can call <code>File.join</code>. On a fresh <code>Repo</code> in the Rails test app, Ruby found no method or attribute with that name.</p>
+        <div class="finding-example">
+          <code>File.join "repos", <mark>path</mark></code>
+          <dl>
+            <dt>Calling <code>Repo.new.repo_path</code></dt>
+            <dd><code>NameError</code> at line 217</dd>
+            <dt>Giving the same object a <code>path</code> method that returns <code>"sample"</code></dt>
+            <dd><code>"repos/sample"</code></dd>
+          </dl>
+        </div>
+        <p>Lean proves where evaluation stops under the observed lookup conditions. We reproduced the direct call in a test environment. Whether a production request reaches it is unknown.</p>
+        <a href="#{REPOSITORY}/blob/main/docs/research/verified-findings.md">Read the evidence and reproduce the finding</a>
       </section>
       <section class="overview" id="proofs"><h2>How verification works</h2>
       <p>Suppose a method gets its return type from another method. If the second definition changes, which types can we still keep?</p>

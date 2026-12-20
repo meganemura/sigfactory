@@ -8,6 +8,7 @@ class ConstructorPathTest < Minitest::Test
     class GitBranchnameGenerator
       def initialize(username:, doc_path:)
         @username = username
+        @doc_path = doc_path
       end
       def branchname = @username
     end
@@ -24,6 +25,12 @@ class ConstructorPathTest < Minitest::Test
 
   def test_instance_methods_only
     assert_equal %w[.instanceDef .instanceDef .directNew], audit(MODEL)
+  end
+
+  def test_body_must_write_both_arguments_without_yielding
+    ["yield", "@doc_path = username", "return nil"].each do |replacement|
+      assert_raises(RuntimeError) { audit(MODEL.sub("@doc_path = doc_path", replacement)) }
+    end
   end
 
   def test_subclass_can_turn_a_rejected_shape_into_an_entry

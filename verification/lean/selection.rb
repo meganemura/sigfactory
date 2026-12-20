@@ -204,8 +204,6 @@ module VerifiedGeneration
   end
 
   def assignment_inputs(writer, model)
-    return if ENV["SIGFACTORY_PERMITTED_PARAMS"] == "1"
-
     types = write_types(model.attributes + model.virtual_attributes) or return
 
     associations = model.associations.to_h do |association|
@@ -229,7 +227,11 @@ module VerifiedGeneration
       method.name if !method.singleton && method.visibility == "public"
     end)
     setters = public_names.filter_map { _1[/\A([A-Za-z_]\w*)=\z/, 1] }
-    "⟨#{table(types)}, #{table(associations)}, #{setters.to_json}⟩"
+    # The writers take a request's parameters as Signatures#permitted_parameters
+    # gives them: on unless SIGFACTORY_PERMITTED_PARAMS=0, where a signature
+    # declares the class.
+    permitted = ENV["SIGFACTORY_PERMITTED_PARAMS"] != "0" && writer.known?(Sigfactory::Signatures::PARAMETERS)
+    "⟨#{table(types)}, #{table(associations)}, #{setters.to_json}, #{permitted}⟩"
   end
 
   def registry_kind(writer, model, name)
