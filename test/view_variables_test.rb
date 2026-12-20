@@ -615,4 +615,64 @@ end
       end
     end
   end
+
+  SCOPED = <<~RUBY
+    module ParcelScoped
+      extend ActiveSupport::Concern
+
+      included do
+        before_action :find_parcel
+      end
+
+      private
+
+      def find_parcel
+        @parcel = Parcel.find(params[:parcel_id])
+      end
+    end
+  RUBY
+
+  SCOPED_PATH = "app/controllers/concerns/parcel_scoped.rb"
+
+  # A controller whose before_action is a concern's def, at the place the
+  # booted app gives for it.
+  def scoped(concern = SCOPED, line: nil)
+    text = "class ParcelsController < ApplicationController\n  include ParcelScoped\n\n  def show\n  end\nend\n"
+    line ||= concern.lines.index { _1.include?("def find_parcel") } + 1
+    defined = { "show" => Sigfactory::Facts::Place.new(path: "app/controllers/parcels_controller.rb", line: 4),
+                "find_parcel" => Sigfactory::Facts::Place.new(path: SCOPED_PATH, line:) }
+    callbacks = [Sigfactory::Facts::ActionCallback.new(method: "find_parcel", only: nil, except: [], conditional: false)]
+    current = Sigfactory::Facts::Controller.new(name: "::ParcelsController", actions: %w[show], callbacks:, defined:)
+    show = [template("app/views/parcels/show.html.erb", "@parcel.weight\n")]
+    decide(show, text:, controllers: [current], files: { SCOPED_PATH => concern }).fetch([VIEW, "@parcel"])
+  end
+
+  def with_early_exit_renders(flag)
+    previous = ENV["SIGFACTORY_EARLY_EXIT_RENDERS"]
+    flag ? ENV["SIGFACTORY_EARLY_EXIT_RENDERS"] = "1" : ENV.delete("SIGFACTORY_EARLY_EXIT_RENDERS")
+    yield
+  ensure
+    previous.nil? ? ENV.delete("SIGFACTORY_EARLY_EXIT_RENDERS") : ENV["SIGFACTORY_EARLY_EXIT_RENDERS"] = previous
+  end
+
+  def test_a_before_action_a_concern_defines_counts_with_the_switch
+    with_early_exit_renders(false) do
+      assert_equal [nil, "ParcelsController#show can end before it writes @parcel, #{LEFT}"], scoped
+    end
+    with_early_exit_renders(true) { assert_equal ["::Parcel", nil], scoped }
+  end
+
+  # The def must write on every path, and must be the one Ruby found: a
+  # conditional write, a place where no def is written, and an earlier def
+  # of the name that a later one replaced all keep the variable untyped.
+  def test_a_concern_callback_that_may_not_write_keeps_it_untyped
+    conditional = SCOPED.sub("Parcel.find(params[:parcel_id])", "Parcel.find(params[:parcel_id]) if params[:parcel_id]")
+    replaced = SCOPED.sub("  private\n", "  def find_parcel\n    @parcel = Parcel.find(params[:parcel_id])\n  end\n\n  private\n")
+                     .sub("  def find_parcel\n    @parcel = Parcel.find(params[:parcel_id])\n  end\nend", "  def find_parcel\n  end\nend")
+    with_early_exit_renders(true) do
+      assert_nil scoped(conditional).first
+      assert_nil scoped(line: 2).first
+      assert_nil scoped(replaced, line: replaced.lines.rindex { _1.include?("def find_parcel") } + 1).first
+    end
+  end
 end
