@@ -59,7 +59,7 @@ module Sigfactory
 
   class Facts
     # The facts format. A change that an older sigfactory cannot read raises it.
-    FORMAT = 76 #: Integer
+    FORMAT = 77 #: Integer
 
     # A route either names a call at its source line or says why it cannot.
     Route = Data.define(
@@ -664,12 +664,23 @@ end
     )
 
     # What runs on a model's record before its row is written: the
-    # callbacks the booted class holds, and where the app's code defines
-    # each instance method, so a call on self in that code finds its def.
+    # callbacks the booted class holds, where the app's code defines
+    # each instance method, so a call on self in that code finds its def,
+    # and the owners of each method a dup of the record runs (dup and
+    # initialize_dup), by name, in the order super reaches them.
     Unsaved = Data.define(
       :callbacks, #: Array[Callback]
-      :defined #: Hash[String, Place]
+      :defined, #: Hash[String, Place]
+      :copiers #: Hash[String, Array[String]]
     )
+
+    class Unsaved
+      # @rbs callbacks: Array[Callback]
+      # @rbs defined: Hash[String, Place]
+      # @rbs copiers: Hash[String, Array[String]]
+      #: (callbacks: Array[Callback], defined: Hash[String, Place], ?copiers: Hash[String, Array[String]]) -> void
+      def initialize(callbacks:, defined:, copiers: {}) = super
+    end
 
     # A before_action of a controller, as the chain holds it: the method
     # it names, or nil for a block; the actions Rails resolved only: to,
@@ -885,7 +896,7 @@ end
             proxy_methods: model.proxy_methods.map(&:to_json_value),
             class_method_owners: model.class_method_owners.transform_values(&:to_h),
             generated_methods: model.generated_methods.map(&:to_json_value),
-            unsaved: { callbacks: model.unsaved.callbacks.map { _1.to_h.compact }, defined: model.unsaved.defined.transform_values(&:to_h) },
+            unsaved: { callbacks: model.unsaved.callbacks.map { _1.to_h.compact }, defined: model.unsaved.defined.transform_values(&:to_h), copiers: model.unsaved.copiers },
             untyped: model.untyped.map { _1.to_h.except(:library) }
           )
         end,
@@ -1182,7 +1193,7 @@ end
       end
 
       #: () -> Unsaved
-      def unsaved = Unsaved.new(callbacks: each("callbacks") { _1.callback }, defined: places)
+      def unsaved = Unsaved.new(callbacks: each("callbacks") { _1.callback }, defined: places, copiers: fetch("copiers", Hash).keys.to_h { |name| [name, self["copiers"].names(name)] })
 
       # A settled route supplies a path in the output folder and a
       # line of generated Ruby. Check both before writing either.

@@ -2221,6 +2221,15 @@ module Sigfactory
     # : (Array[String]?) -> String
     def self.implemented_by: (Array[String]?) -> String
 
+    # Whether a record's dup gives a new record with no id: dup is Ruby's
+    # own, and every initialize_dup that super reaches is Active Record's,
+    # Active Model's, or Ruby's, with ActiveRecord::Core's among them
+    # (Unsaved#copiers). Any other owner, of the app or of a gem, may give
+    # something else.
+    # @rbs copiers: Hash[String, Array[String]]
+    # : (Hash[String, Array[String]]) -> bool
+    def self.copies_unsaved?: (Hash[String, Array[String]]) -> bool
+
     # The type of a record of the model whose row may not be written yet.
     # @rbs model: String
     # : (String) -> String

@@ -1,5 +1,5 @@
 {
-  "sigfactory": 76,
+  "sigfactory": 77,
   "read_from": "app",
   "ruby": "4.0",
   "rails": "8.1.4.1",
@@ -2324,7 +2324,22 @@
             "method": "autosave_associated_records_for_commentable"
           }
         ],
-        "defined": {}
+        "defined": {},
+        "copiers": {
+          "dup": [
+            "Kernel"
+          ],
+          "initialize_dup": [
+            "ActiveRecord::Associations",
+            "ActiveRecord::Timestamp",
+            "ActiveRecord::Locking::Optimistic",
+            "ActiveModel::Dirty",
+            "ActiveRecord::Inheritance",
+            "ActiveRecord::Core",
+            "ActiveModel::Validations",
+            "Kernel"
+          ]
+        }
       },
       "untyped": [
         {
@@ -2616,6 +2631,21 @@
             "path": "app/models/concerns/labelled.rb",
             "line": 15
           }
+        },
+        "copiers": {
+          "dup": [
+            "Kernel"
+          ],
+          "initialize_dup": [
+            "ActiveRecord::Associations",
+            "ActiveRecord::Timestamp",
+            "ActiveRecord::Locking::Optimistic",
+            "ActiveModel::Dirty",
+            "ActiveRecord::Inheritance",
+            "ActiveRecord::Core",
+            "ActiveModel::Validations",
+            "Kernel"
+          ]
         }
       },
       "untyped": [
@@ -2946,6 +2976,21 @@
             "path": "app/models/concerns/labelled.rb",
             "line": 15
           }
+        },
+        "copiers": {
+          "dup": [
+            "Kernel"
+          ],
+          "initialize_dup": [
+            "ActiveRecord::Associations",
+            "ActiveRecord::Timestamp",
+            "ActiveRecord::Locking::Optimistic",
+            "ActiveModel::Dirty",
+            "ActiveRecord::Inheritance",
+            "ActiveRecord::Core",
+            "ActiveModel::Validations",
+            "Kernel"
+          ]
         }
       },
       "untyped": [
@@ -3187,6 +3232,21 @@
             "path": "app/models/concerns/labelled.rb",
             "line": 15
           }
+        },
+        "copiers": {
+          "dup": [
+            "Kernel"
+          ],
+          "initialize_dup": [
+            "ActiveRecord::Associations",
+            "ActiveRecord::Timestamp",
+            "ActiveRecord::Locking::Optimistic",
+            "ActiveModel::Dirty",
+            "ActiveRecord::Inheritance",
+            "ActiveRecord::Core",
+            "ActiveModel::Validations",
+            "Kernel"
+          ]
         }
       },
       "untyped": [
@@ -4902,6 +4962,21 @@
             "path": "app/models/line_item.rb",
             "line": 23
           }
+        },
+        "copiers": {
+          "dup": [
+            "Kernel"
+          ],
+          "initialize_dup": [
+            "ActiveRecord::Associations",
+            "ActiveRecord::Timestamp",
+            "ActiveRecord::Locking::Optimistic",
+            "ActiveModel::Dirty",
+            "ActiveRecord::Inheritance",
+            "ActiveRecord::Core",
+            "ActiveModel::Validations",
+            "Kernel"
+          ]
         }
       },
       "untyped": [],
@@ -5613,6 +5688,21 @@
             "path": "app/models/order/printable.rb",
             "line": 22
           }
+        },
+        "copiers": {
+          "dup": [
+            "Kernel"
+          ],
+          "initialize_dup": [
+            "ActiveRecord::Associations",
+            "ActiveRecord::Timestamp",
+            "ActiveRecord::Locking::Optimistic",
+            "ActiveModel::Dirty",
+            "ActiveRecord::Inheritance",
+            "ActiveRecord::Core",
+            "ActiveModel::Validations",
+            "Kernel"
+          ]
         }
       },
       "untyped": [],
@@ -5700,7 +5790,22 @@
             "method": "autosave_associated_records_for_shipment"
           }
         ],
-        "defined": {}
+        "defined": {},
+        "copiers": {
+          "dup": [
+            "Kernel"
+          ],
+          "initialize_dup": [
+            "ActiveRecord::Associations",
+            "ActiveRecord::Timestamp",
+            "ActiveRecord::Locking::Optimistic",
+            "ActiveModel::Dirty",
+            "ActiveRecord::Inheritance",
+            "ActiveRecord::Core",
+            "ActiveModel::Validations",
+            "Kernel"
+          ]
+        }
       },
       "untyped": [],
       "supers": {}
@@ -5797,7 +5902,22 @@
             "method": "around_save_collection_association"
           }
         ],
-        "defined": {}
+        "defined": {},
+        "copiers": {
+          "dup": [
+            "Kernel"
+          ],
+          "initialize_dup": [
+            "ActiveRecord::Associations",
+            "ActiveRecord::Timestamp",
+            "ActiveRecord::Locking::Optimistic",
+            "ActiveModel::Dirty",
+            "ActiveRecord::Inheritance",
+            "ActiveRecord::Core",
+            "ActiveModel::Validations",
+            "Kernel"
+          ]
+        }
       },
       "untyped": [],
       "supers": {}

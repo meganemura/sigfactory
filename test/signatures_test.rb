@@ -239,6 +239,19 @@ class SignaturesTest < Minitest::Test
     assert_match(/^  def increment: \(.*\) -> \(::Order & ::Order::_Unsaved\)$/, unsaved)
   end
 
+  # A record's dup gives a new record with no id only through Ruby's dup
+  # and Active Record's initialize_dup chain. A module of the app or of a
+  # gem anywhere on either chain leaves dup as its library declares it.
+  def test_dup_is_unsaved_only_through_active_records_own_chain
+    chain = ["ActiveRecord::Associations", "ActiveModel::Dirty", "ActiveRecord::Core", "Kernel"]
+    assert Sigfactory::Signatures.copies_unsaved?({ "dup" => ["Kernel"], "initialize_dup" => chain })
+    refute Sigfactory::Signatures.copies_unsaved?({ "dup" => ["CustomDup", "Kernel"], "initialize_dup" => chain })
+    refute Sigfactory::Signatures.copies_unsaved?({ "dup" => ["Kernel"], "initialize_dup" => ["PaperTrail::Copy", *chain] })
+    refute Sigfactory::Signatures.copies_unsaved?({ "dup" => ["Kernel"], "initialize_dup" => ["", *chain] })
+    refute Sigfactory::Signatures.copies_unsaved?({ "dup" => ["Kernel"], "initialize_dup" => ["Kernel"] })
+    refute Sigfactory::Signatures.copies_unsaved?({})
+  end
+
   # first_or_initialize gives new's record when the query finds none, and
   # first_or_create gives create's, which save may not have written, so
   # both may be unsaved. So may first_or_create!: create! raises when save

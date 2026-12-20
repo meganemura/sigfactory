@@ -1,0 +1,1 @@
+- A model's `dup` is written as giving an unsaved record only where the booted record answers `dup` with Ruby's own and every `initialize_dup` it reaches through `super` is Active Record's, Active Model's, or Ruby's. A module of a gem that defines either one now leaves `dup` as its library declares it, as a module of the app already did. The facts record those owners (format 77).

@@ -1303,6 +1303,15 @@ module Sigfactory
     # : (untyped, String) -> bool
     def self.after_raise?: (untyped, String) -> bool
 
+    # The owners of each method a record's dup runs, by name, in the order
+    # super reaches them: Ruby's own dup, which calls initialize_dup on the
+    # copy, and the initialize_dup chain, where Active Record's takes the id
+    # and the new-record state away. A module of the app or of a gem that
+    # defines either shows here. An owner with no name is "".
+    # @rbs klass: untyped
+    # : (untyped) -> Hash[String, Array[String]]
+    def self.copiers: (untyped) -> Hash[String, Array[String]]
+
     # Where each instance method of the class is defined, for a method
     # whose definition is in the app's code: a call on self finds its def
     # through this, across the concerns and superclasses that hold it.
