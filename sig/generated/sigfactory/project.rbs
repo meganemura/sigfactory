@@ -35,6 +35,8 @@ module Sigfactory
 
     @generic_tails: bool
 
+    @raise_ends: bool
+
     @steepfile: String
 
     @libraries: Array[String]
@@ -492,6 +494,12 @@ module Sigfactory
     # (SIGFACTORY_GENERIC_TAIL=1); a check reads the text as written.
     # : (bool) -> void
     def generic_tails: (bool) -> void
+
+    # Whether an exit the checker reached as Kernel#raise or fail gives no
+    # value (Workspace#raise_ends?). It changes what the results say, not
+    # what the checker reads.
+    # : (bool) -> void
+    def raise_ends: (bool) -> void
 
     # : () -> [^(String) -> bool, ^(String) -> String?, ^(String) -> String?]
     def implemented: () -> [ ^(String) -> bool, ^(String) -> String?, ^(String) -> String? ]
