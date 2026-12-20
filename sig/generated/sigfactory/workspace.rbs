@@ -374,6 +374,18 @@ module Sigfactory
 
     TAG_PARAMETERS: Array[Facts::Parameter]
 
+    # The delegations a concern's included block makes on each class the
+    # booted app shows including it (Outline.included_delegations), where
+    # that class's own methods hold the name, so Ruby defined it on the
+    # class, no checked text defines the name on the class itself, no
+    # module is prepended to it, and no other delegate line makes the name
+    # there: then the delegate's def is the one Ruby answers with.
+    # @rbs checked: Array[String]
+    # @rbs facts: Facts
+    # @rbs known: Array[Results::Delegation]
+    # : (Array[String], Facts, Array[Results::Delegation]) -> Array[Results::Delegation]
+    def included_delegations: (Array[String], Facts, Array[Results::Delegation]) -> Array[Results::Delegation]
+
     # The library method that writes the defs of helper_forwards.
     HELPER_METHOD: String
 

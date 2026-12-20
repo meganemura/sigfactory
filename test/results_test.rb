@@ -576,6 +576,20 @@ end
     assert_equal [["method subscribed", "the checker read no def of it"], ["instance variable @stream", "a module writes it"]], entries
   end
 
+  # A module that models alone include copies their common method lines into
+  # its shared interface, so a later round's decision rewrites it too.
+  def test_a_later_rounds_decision_rewrites_the_shared_interface_of_the_includers_module
+    outlines = Shop.outlines + Sigfactory::Outline.of("class Coupon\n  def badge = 1\nend\nclass Customer\n  def badge = 1\nend\n")
+    badge = ->(text) { text.lines.grep(/def badge:/).map(&:strip) }
+    writer = Sigfactory::Signatures::Writer.new(Shop.facts, Shop.declarations, outlines, [])
+    assert_equal ["def badge: () ?{ (?) -> untyped } -> untyped"], badge.(writer.files.fetch("labelled.rbs"))
+    typed = %w[::Coupon ::Customer].map { R::Decision.new(owner: _1, name: "badge", singleton: false, type: "::Integer", reason: nil, pure: false) }
+    decisions = R::Decisions.new(methods: typed, variables: [], parameters: [])
+    files = writer.files_for(decisions)
+    assert_equal ["def badge: () ?{ (?) -> untyped } -> ::Integer"], badge.(files.fetch("labelled.rbs"))
+    assert_equal Sigfactory::Signatures.of(Shop.facts, Shop.declarations, outlines, [], decisions), files
+  end
+
   def test_a_variable_a_file_the_checker_gave_no_answer_for_names_stays_untyped
     unchecked = Sigfactory::Parameters.words({ "app/helpers/parcel_helper.rb" => "def weigh = @weight = 1.5\n" })
     variables = R.variables([write("@weight", "::Integer"), write("@label", "::String")], unchecked: unchecked)

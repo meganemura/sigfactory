@@ -948,6 +948,44 @@ module Sigfactory
       Facts::Parameter.new(kind: "keyrest", name: "options"), Facts::Parameter.new(kind: "block", name: "block")
     ].freeze #: Array[Facts::Parameter]
 
+    # The delegations a concern's included block makes on each class the
+    # booted app shows including it (Outline.included_delegations), where
+    # that class's own methods hold the name, so Ruby defined it on the
+    # class, no checked text defines the name on the class itself, no
+    # module is prepended to it, and no other delegate line makes the name
+    # there: then the delegate's def is the one Ruby answers with.
+    # @rbs checked: Array[String]
+    # @rbs facts: Facts
+    # @rbs known: Array[Results::Delegation]
+    #: (Array[String], Facts, Array[Results::Delegation]) -> Array[Results::Delegation]
+    def included_delegations(checked, facts, known)
+      texts = checked.to_h { |path| [path, File.read(File.join(@root, path), encoding: "UTF-8")] }
+      made = texts.values.flat_map { Outline.included_delegations(_1) }
+      return [] if made.empty?
+
+      defined = Set.new #: Set[[String, String]]
+      texts.each_value do |text|
+        Outline.of(text, hooks: HOOKS).each do |namespace|
+          namespace.defined_methods.each { |method| defined << [namespace.name.delete_prefix("::"), method.name] unless method.singleton }
+        end
+      end
+      taken = known.to_set { [_1.owner.delete_prefix("::"), _1.name] }
+      rows = facts.namespaces.flat_map do |namespace|
+        next [] unless namespace.kind == "class" && namespace.prepends.empty?
+
+        own = namespace.defined_methods.reject(&:singleton).to_set(&:name)
+        made.filter_map do |concern, name, method, to, allow_nil|
+          next unless namespace.includes.include?(concern) && own.include?(name)
+          next if defined.include?([namespace.name, name]) || taken.include?([namespace.name, name])
+
+          Results::Delegation.new(owner: "::#{namespace.name}", name:, method:, to:, allow_nil:)
+        end
+      end
+      # Two concerns that both make a name on one class leave which one
+      # Ruby answers with to the order of their includes.
+      rows.group_by { [_1.owner, _1.name] }.filter_map { |_, same| same.first if same.size == 1 }
+    end
+
     # The library method that writes the defs of helper_forwards.
     HELPER_METHOD = "AbstractController::Helpers::ClassMethods#helper_method" #: String
 
@@ -1475,6 +1513,7 @@ module Sigfactory
           Results::Delegation.new(owner:, name:, method:, to:, allow_nil:)
         end
       end
+      delegations.concat(included_delegations(checked, facts, delegations))
       undelegated = delegations.empty? ? nil : Contracts.unforwarded(@contracts, facts.bodies, DELEGATE)
       nil_methods = nil_answers(facts, declared, delegations.map(&:method).uniq)
       readers_written = written_readers(facts, declared)

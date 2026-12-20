@@ -1,0 +1,1 @@
+- A `delegate` line in a concern's `included` block types the method it makes on each class that includes the concern, as a `delegate` line in the class body does, where the booted app shows the class holds the method and no file defines it on the class itself.
