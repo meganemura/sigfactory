@@ -1306,8 +1306,12 @@ def self.spec_constants = @spec_constants
       DETAILS = %w[template_exists? any_templates? formats formats= locale locale=].freeze #: Array[String]
       # The lookup context itself, which holds the view paths every lookup
       # reads and the prefixes a partial reads (PartialRenderer#find_template),
-      # and the variable ViewPaths#lookup_context keeps it in.
-      LOOKUP = %w[lookup_context @_lookup_context].freeze #: Array[String]
+      # the variable ViewPaths#lookup_context keeps it in, and the methods
+      # and variables of LookupContext that move them, since a send of a
+      # computed name with no argument may hand the lookup context on, as
+      # `send(k).prepend_view_paths(path)` does. Its other methods (find,
+      # exists?, any?, the details) move nothing, and are names apps call.
+      LOOKUP = %w[lookup_context @_lookup_context prefixes prefixes= append_view_paths prepend_view_paths @view_paths @prefixes].freeze #: Array[String]
       # Calls that run a method, or code, by a name or a text the call
       # computes: such a call may run any method of ViewPaths.
       SENDS = %w[send public_send __send__ try try! method public_method instance_method define_method alias_method
@@ -1318,7 +1322,8 @@ def self.spec_constants = @spec_constants
       # takes an argument (view_paths=, prepend_view_path, append_view_path,
       # _view_paths=), so such a send moves it only with an argument after
       # the name, as ClosedWorld reads a send that may be a mixer: `send(k)`
-      # on a record reads a value.
+      # on a record reads a value. One with none may give the lookup
+      # context, and LOOKUP names each way to move it.
       CALLERS = %w[send public_send __send__ try try!].freeze #: Array[String]
       EVALS = %w[eval instance_eval class_eval module_eval].freeze #: Array[String]
       # Folders of the app's root that hold no code of the app's own.
