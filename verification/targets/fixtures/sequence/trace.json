@@ -1,0 +1,114 @@
+{
+  "sequence": [
+    {
+      "site": {
+        "key": "SequenceExample#preview",
+        "file": "app/models/sequence_example.rb",
+        "digest": "b74cb0d50ff03311e6215c809ab2813ff2b6ff4a308881a6be4a1794f156bd0f",
+        "definition": 4,
+        "line": 7,
+        "outer": "self.render_preview",
+        "index": 1,
+        "arg": "missing_title",
+        "steps": [
+          [
+            "bind",
+            "label"
+          ],
+          [
+            "copy",
+            "format",
+            "label"
+          ],
+          [
+            "read",
+            "format"
+          ]
+        ],
+        "position": 2,
+        "following": 1
+      },
+      "evidence": {
+        "site": {
+          "key": "SequenceExample#preview",
+          "file": "app/models/sequence_example.rb",
+          "digest": "b74cb0d50ff03311e6215c809ab2813ff2b6ff4a308881a6be4a1794f156bd0f",
+          "definition": 4,
+          "line": 7,
+          "outer": "self.render_preview",
+          "index": 1,
+          "arg": "missing_title",
+          "steps": [
+            [
+              "bind",
+              "label"
+            ],
+            [
+              "copy",
+              "format",
+              "label"
+            ],
+            [
+              "read",
+              "format"
+            ]
+          ],
+          "position": 2,
+          "following": 1
+        },
+        "ruby": "3.4.10",
+        "rails": "8.1.4.1",
+        "digest": "b74cb0d50ff03311e6215c809ab2813ff2b6ff4a308881a6be4a1794f156bd0f",
+        "observed": {
+          "lookup": {
+            "defined": false,
+            "generated": false,
+            "matched": false,
+            "responds": false,
+            "handlers": [
+              "ActiveRecord::AttributeMethods",
+              "ActiveModel::AttributeMethods",
+              "BasicObject"
+            ],
+            "ready": true
+          },
+          "events": [
+            [
+              "call",
+              "ActiveRecord::AttributeMethods"
+            ],
+            [
+              "call",
+              "ActiveModel::AttributeMethods"
+            ],
+            [
+              "c_call",
+              "BasicObject"
+            ]
+          ],
+          "outcome": {
+            "exception": "NameError",
+            "name": "missing_title",
+            "receiver": true,
+            "line": 7
+          }
+        },
+        "control": {
+          "lookup": {
+            "defined": true,
+            "generated": false,
+            "matched": false,
+            "responds": true,
+            "handlers": [
+              "ActiveRecord::AttributeMethods",
+              "ActiveModel::AttributeMethods",
+              "BasicObject"
+            ],
+            "ready": true
+          },
+          "intercepted": "missing_title"
+        }
+      }
+    }
+  ]
+}

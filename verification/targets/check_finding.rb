@@ -35,7 +35,22 @@ module CheckFinding
       target: "CodeTriage b1041cb", location: "app/models/repo.rb:#{line}")
   end
 
-  def check(arg, outer, line, prefix, evidence)
+  def sequence_proof(steps, arg, outer)
+    bound = []
+    terms = steps.map do |kind, *names|
+      arity = { "bind" => 1, "copy" => 2, "literal" => 0, "read" => 1 }.fetch(kind)
+      raise "invalid step" unless names.size == arity && names.all? { _1.match?(/\A[a-z_]\w*\z/) }
+      bound.unshift(names.first) if %w[bind copy].include?(kind)
+      [".#{kind}", *names.map(&:to_json)].join(" ")
+    end
+    <<~LEAN
+      def steps : List Step := [#{terms.join(", ")}]
+      theorem missingRead : ∀ rest, run steps #{arg.to_json} #{outer.to_json} observed rest = .missing #{arg.to_json} :=
+        sequence_missing _ _ _ _ #{bound.to_json} rfl rfl rfl
+    LEAN
+  end
+
+  def check(arg, outer, line, prefix, evidence, steps: nil)
     observed = evidence.fetch("observed")
     control = evidence.fetch("control")
     flags = lookup(observed)
@@ -57,14 +72,21 @@ module CheckFinding
     Dir.mktmpdir do |dir|
       FileUtils.cp(File.expand_path("../lean/MissingArgument.lean", __dir__), dir)
       file = File.join(dir, "Finding.lean")
+      proof = if steps
+                sequence_proof(steps, arg, outer)
+              else
+                <<~LEAN
+                  theorem missingRead :
+                      evaluate true #{arg.to_json} #{outer.to_json} observed = .missing #{arg.to_json} ∧
+                      ∀ name, evaluate true #{arg.to_json} #{outer.to_json} observed ≠ .dispatch name :=
+                    before_dispatch _ _ _ _ rfl rfl
+                LEAN
+              end
       File.write(file, <<~LEAN)
         import MissingArgument
         open Sigfactory.MissingArgument
         def observed : Lookup := ⟨#{flags.join(", ")}⟩
-        theorem missingRead :
-            evaluate true #{arg.to_json} #{outer.to_json} observed = .missing #{arg.to_json} ∧
-            ∀ name, evaluate true #{arg.to_json} #{outer.to_json} observed ≠ .dispatch name :=
-          before_dispatch _ _ _ _ rfl rfl
+        #{proof}
         #print axioms missingRead
       LEAN
       runner = File.expand_path("../../bin/lean-run", __dir__)
@@ -72,7 +94,7 @@ module CheckFinding
       raise log unless status.success? && !log.include?("sorryAx")
     end
     { status: "verified", before: outer,
-      theorem: "Sigfactory.MissingArgument.before_dispatch", evidence: evidence,
+      theorem: steps ? "Sigfactory.MissingArgument.sequence_missing" : "Sigfactory.MissingArgument.before_dispatch", evidence: evidence,
       scope: "Direct invocation on a fresh test object with the observed stable lookup and ordinary bare-call semantics" }
   end
 end

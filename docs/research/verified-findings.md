@@ -151,3 +151,49 @@ its trace, copy its model file into the disposable CodeTriage app/models
 directory, run the general probe and retain only the ArgumentExample#preview
 row under the general key. Both the later argument and render_preview
 raise if reached. This case is excluded from the application counts.
+
+## Multiple statements
+
+The opt-in sequence scan only considers methods with multiple statements.
+It follows an initial stretch of literal expressions, local assignments,
+copies and reads of previously initialized locals. The target call may
+stand alone or supply the right hand side of a local assignment. Literal
+and initialized local arguments may precede the bare read. The first
+unsupported statement blocks the scan. The scanner never searches past
+an earlier call, branch, return or exception handler.
+
+In MissingArgument.lean, sequence_spec proves by induction that evaluating
+the steps in source order agrees with folding the initialization check
+over them. A failed check means no certificate. The sequence_missing
+theorem takes a successful fold, a name outside the initialized locals
+and an absent lookup. It proves the same missing outcome for **every**
+continuation representing later arguments, dispatch, assignment of the
+result and subsequent statements. The replay constructs the intermediate
+environment from the source and Lean checks the actual step order.
+Prism's translation, stable lookup, ordinary receiver resolution and
+effect-free literal/local evaluation remain premises. The proof does
+not model arbitrary Ruby statements or prove request reachability.
+
+Run from the repo root with the Shop bundle installed. The synthetic
+Rails app uses its own in-memory SQLite database. The later argument,
+outer method and following statement would each raise if reached.
+
+```sh
+app=verification/targets/fixtures/sequence
+trace=$(mktemp -d)/sequence.json
+(cd test/fixture/shop && SIGFACTORY_FINDING="$trace" bundle exec ruby "../../../$app/run.rb")
+bundle exec ruby verification/targets/scan_findings.rb "$app" "$trace"
+bundle exec ruby verification/targets/scan_findings_test.rb
+bundle exec ruby verification/targets/finding_candidates.rb --sequence \
+  verification/targets/{campfire,codetriage,lobsters,writebook}
+```
+
+For an isolated trusted test application use SIGFACTORY_SCAN=sequence
+with the earlier probe command. Replay requires a matching sequence
+trace. Single-expression traces keep their original interpretation.
+
+The four pinned apps above produced one additional static candidate.
+Writebook Page#plain_text assigns the result of rendered_html(markdown_source)
+before converting it to text. Page defines markdown_source in the same
+file at line 50. This is no evidence of an absent method. No new OSS
+finding was counted.

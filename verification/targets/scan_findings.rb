@@ -7,7 +7,11 @@ module ScanFindings
 
   def replay(root, rows)
     general = rows.is_a?(Hash)
-    rows = rows.fetch("general") if general
+    if general
+      raise "unexpected scan format" unless rows.keys == ["sequence"] || rows.keys == ["general"]
+      general = :sequence if rows.key?("sequence")
+      rows = rows.values.first
+    end
     sites = FindingCandidates.scan(root, general: general)
     raise "stale or incomplete scan" unless rows.map { _1.fetch("site") } == sites
 
@@ -27,7 +31,7 @@ module ScanFindings
         next
       end
       raise "mismatched observation" unless data.fetch("site") == site && data.fetch("digest") == site.fetch("digest")
-      result = CheckFinding.check(site.fetch("arg"), site.fetch("outer", "File.join"), site.fetch("line"), site["prefix"], data)
+      result = CheckFinding.check(site.fetch("arg"), site.fetch("outer", "File.join"), site.fetch("line"), site["prefix"], data, steps: site["steps"])
       findings << result.merge(key: key, location: location)
     end
     { candidates: sites.size, findings: findings, skipped: skipped }

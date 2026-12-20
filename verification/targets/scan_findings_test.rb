@@ -80,3 +80,46 @@ class GeneralScanTest < Minitest::Test
     assert_equal 3, result[:skipped].length
   end
 end
+
+class SequenceScanTest < Minitest::Test
+  APP = File.join(__dir__, "fixtures/sequence")
+
+  def trace
+    JSON.load_file(File.join(APP, "trace.json"))
+  end
+
+  def scan(body)
+    FindingCandidates.extract("class Item; def preview; #{body}; end; end", "item.rb", general: :sequence)
+  end
+
+  def test_sequence_replay
+    site = trace.fetch("sequence").first.fetch("site")
+    assert_equal [2, 1], site.values_at("position", "following")
+    assert_equal [["bind", "label"], ["copy", "format", "label"], ["read", "format"]], site.fetch("steps")
+    result = ScanFindings.replay(APP, trace)
+    assert_equal ["Sigfactory.MissingArgument.sequence_missing"], result[:findings].map { _1[:theorem] }
+    changed = trace
+    changed["sequence"].first["site"]["steps"].reverse!
+    assert_raises(RuntimeError) { ScanFindings.replay(APP, changed) }
+  end
+
+  def test_lean_rejects_a_copy_before_its_source
+    evidence = trace["sequence"].first["evidence"]
+    error = assert_raises(RuntimeError) do
+      CheckFinding.check("missing_title", "self.render_preview", 7, nil, evidence,
+                         steps: [["copy", "format", "label"], ["bind", "label"]])
+    end
+    assert_includes error.message, "Finding.lean"
+  end
+
+  def test_exclude_unproven_prefixes_and_shadowed_locals
+    ["return; render(title)", "raise; render(title)", "x = fetch(); render(x, title)",
+     "x = @value; render(x, title)", "title = nil; render(title)",
+     "x = 1 if flag; render(x, title)", "x = 1; render(title) rescue nil",
+     "x = 1; render(title); ensure; cleanup", "render(title)"].each do |body|
+      assert_empty scan(body), body
+    end
+    assert_equal [["bind", "x"], ["literal"], ["read", "x"]],
+                 scan("x = false; render(1, x, title); later").first.fetch("steps")
+  end
+end

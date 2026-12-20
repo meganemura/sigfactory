@@ -32,8 +32,9 @@ module MissingArgumentProbe
 
   def run
     raise "test app required" unless Rails.env.test?
-    sites = FindingCandidates.scan(Rails.root, general: ENV["SIGFACTORY_SCAN"] == "general")
-    unless %w[1 general].include?(ENV["SIGFACTORY_SCAN"])
+    mode = ENV["SIGFACTORY_SCAN"]
+    sites = FindingCandidates.scan(Rails.root, general: mode == "sequence" ? :sequence : mode == "general")
+    unless %w[1 general sequence].include?(mode)
       site = sites.find { _1["key"] == "Repo#repo_path" && _1["digest"] == CheckFinding::PIN }
       result = probe(site)
       raise "expected unresolved path" unless result&.key?(:observed)
@@ -49,7 +50,7 @@ module MissingArgumentProbe
     rescue StandardError => e
       { site: site, error: e.class.name }
     end
-    ENV["SIGFACTORY_SCAN"] == "general" ? { general: rows } : rows
+    mode == "1" ? rows : { mode => rows }
   end
 end
 
