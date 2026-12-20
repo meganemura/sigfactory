@@ -370,6 +370,13 @@ end
     end
     child = "class C; attr_reader :label; def initialize; @label = 1; end; end; class D < C; def initialize; end; end"
     refute Sigfactory::Assigned.variables({ "c.rb" => child }, []).fetch(0).settled?
+    # A def reads the variable on a subclass object as a generated reader does.
+    ["def initialize; end", "def initialize(f); super() if f; end"].each do |init|
+      src = "class C; def initialize; @label = 1; end; def label = @label; end; class D < C; #{init}; end"
+      refute Sigfactory::Assigned.variables({ "c.rb" => src }, []).fetch(0).settled?, init
+    end
+    inherited = "class C; def initialize; @label = 1; end; def label = @label; end; class D < C; end"
+    assert Sigfactory::Assigned.variables({ "c.rb" => inherited }, []).fetch(0).settled?
     ["class Child < C; attr_reader :label; end", "module M; attr_reader :label; end"].each do |extra|
       src = "class C; def put; @label = 1; end; end; #{extra}"
       refute Sigfactory::Assigned.variables({ "c.rb" => src }, []).fetch(0).settled?

@@ -892,13 +892,13 @@ module Sigfactory
           return verdict(nil, nil, "a loader or reflection in the program can build or fill the object without initialize") unless @code.built_by_new?(@owner)
 
           flow = Flow.new(self, @owner, @name, halts: false, inline: Set[constructor.node], at: @code.find(@owner, :initialize)&.first)
-          if reader?
-            # A descendant can expose the reader without running this initializer.
-            unless @code.family(@owner).all? { @code.find(_1, :initialize)&.last == constructor }
-              return verdict(nil, nil, "a subclass can skip the write in initialize")
-            end
-            flow.run(constructor.node.parameters, false)
+          # A descendant whose own initialize runs instead of this one
+          # never writes the variable, yet every method of the class reads
+          # it on that object, a generated reader or not.
+          unless @code.family(@owner).all? { @code.find(_1, :initialize)&.last == constructor }
+            return verdict(nil, nil, "a subclass can skip the write in initialize")
           end
+          flow.run(constructor.node.parameters, false) if reader?
           after = flow.run(constructor.node.body, false)
           return verdict(nil, nil, nil) if flow.unsettled.empty? && !flow.early_return && after == true
         end

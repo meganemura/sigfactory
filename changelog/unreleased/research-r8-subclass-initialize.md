@@ -1,0 +1,1 @@
+- An instance variable that a class writes in `initialize` keeps nil in its type where a subclass defines an `initialize` of its own, since that one runs in its place and may skip the write. Before, only a variable with a generated reader kept nil there, and a def that read it was typed without nil.
