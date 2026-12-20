@@ -39,6 +39,10 @@ class MethodInputsTest < Minitest::Test
       assert_equal [1, 0], report[:sites].map { _1[:position] }
       File.write(path, source.sub("xs.join", "nil"))
       changed = scan.report(root)
+      assert_equal ["String?", "String?"], changed[:summaries].map { _1[:type] }
+      assert_equal ["String?", "String?"], changed[:sites].map { _1[:type] }
+      File.write(path, source.sub("xs.join", "unknown_result"))
+      changed = scan.report(root)
       assert_empty changed[:summaries]
       assert_empty changed[:sites]
     end
@@ -66,8 +70,8 @@ class MethodInputsTest < Minitest::Test
         end
       CODE
       report = VerifiedChanges::MethodInputs.new.report(root)
-      assert_equal 1, report[:methods]
-      assert_empty report[:sites]
+      assert_equal 2, report[:methods]
+      assert_equal [[1, "String?"]], report[:sites].map { _1.values_at(:position, :type) }
     end
   end
 end
