@@ -116,6 +116,7 @@ The machine of a gem user has no Lean. A proof helps that user only when it hold
 - **Some String functions stop `decide`.** With `String.toLower`, `toUpper`, or `splitOn` in the computed side, a refused certificate prints that evaluation got stuck instead of "is false", and the test that holds a refusal fails. Map `Char.toLower` over `toList` and write the recursion over the list.
 - **`given`, `show`, `scoped`, `instance`, and `prefix` are keywords** in the Lean the repository pins: name a variable or a def otherwise.
 - **Take the last arrow of a method type** when reading its return in Ruby (`type[/.*-> (.+)\z/, 1]`): a block type has an arrow of its own before it.
+- **A hypothesis the proof cannot drop is a hole in the shipped type.** When a theorem needs one about the app's objects (as `to_i` gives an Integer for every status), prove that it cannot be dropped, run the counterexample in a booted copy, and narrow the type with an overload whose shapes discharge it (`firstOverload` in ControllerResults.lean). Keep the counterexample as a case in `test/probes/`. Do not wait for a decision to ship it as an assumption.
 - **Change `gives` in a test without a mock library.** The bundle has no `minitest/mock`. Define the singleton method on the contract in the test and remove it in an `ensure`, so the inherited one answers again.
 
 ## Tie a contract to the code by premises
