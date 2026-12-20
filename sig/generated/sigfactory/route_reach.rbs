@@ -114,6 +114,11 @@ module Sigfactory
     # The same for the hashes the request hands out, whose to_h is itself.
     HASH_READS: Array[Symbol]
 
+    # The request's query and body parameters: Action Dispatch merges the
+    # path parameters over them (Http::Parameters#parameters), so whatever
+    # is done to them gives no value to a key that is a path segment.
+    QUERY_AND_BODY: Array[Symbol]
+
     # The calls on the request that reach its env, where Action Dispatch
     # keeps the path parameters ("action_dispatch.request.path_parameters")
     # and the parameters params is built from: `headers` reads and writes
