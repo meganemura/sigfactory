@@ -770,6 +770,16 @@ module Sigfactory
     # : (Array[Results::Result], Hash[[String, Integer], CallShapes::Found], Array[Parameters::Call]) -> Array[Results::Result]
     def shaped: (Array[Results::Result], Hash[[ String, Integer ], CallShapes::Found], Array[Parameters::Call]) -> Array[Results::Result]
 
+    # The class of a controller's params that the route parameters contract
+    # gives is a subclass of Parameters that Signatures writes in RBS alone,
+    # with only [] of its own; at run time params is a Parameters, so a
+    # shape that starts on it gives what the shape gives on Parameters.
+    ROUTE_PARAMETERS: ::String
+
+    # @rbs type: String?
+    # : (String?) -> bool
+    def shaped_receiver?: (String?) -> bool
+
     # @rbs facts: Facts
     # @rbs checked: Array[String]
     # : (Facts, Array[String]) -> String

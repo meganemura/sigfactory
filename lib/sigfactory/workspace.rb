@@ -2091,10 +2091,24 @@ module Sigfactory
         next result unless found && result.body == "untyped" && result.returns.empty?
 
         seen = starts.fetch([result.path, found.call, found.name], [])
-        next result unless !seen.empty? && seen.all? { _1.receiver_type == SHAPED_TYPE }
+        next result unless !seen.empty? && seen.all? { shaped_receiver?(_1.receiver_type) }
 
         result.with(body: SHAPED_TYPE, input: nil)
       end
+    end
+
+    # The class of a controller's params that the route parameters contract
+    # gives is a subclass of Parameters that Signatures writes in RBS alone,
+    # with only [] of its own; at run time params is a Parameters, so a
+    # shape that starts on it gives what the shape gives on Parameters.
+    ROUTE_PARAMETERS = "::Sigfactory::RouteParameters::"
+
+    # @rbs type: String?
+    #: (String?) -> bool
+    def shaped_receiver?(type)
+      return false unless type
+
+      type == SHAPED_TYPE || (type.start_with?(ROUTE_PARAMETERS) && type.delete_prefix(ROUTE_PARAMETERS).match?(/\A\w+\z/))
     end
 
     # @rbs facts: Facts
