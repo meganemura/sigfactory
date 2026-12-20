@@ -7,7 +7,7 @@ require "digest"
 module MissingArgumentProbe
   module_function
 
-  def snapshot(repo, arg)
+  def snapshot(repo, arg, outer = nil)
     klass = repo.class
     klass.define_attribute_methods
     defined_method = repo.singleton_class.ancestors.any? do |owner|
@@ -24,21 +24,41 @@ module MissingArgumentProbe
       facts[:handlers] << handler.owner.to_s
       handler = handler.super_method
     end
-    facts[:file] = klass.const_get(:File).equal?(File)
+    if outer
+      receiver = outer.split(".").first
+      facts[:ready] = receiver == "self" ||
+        (klass.const_defined?(receiver) && !klass.autoload?(receiver) && !!klass.const_get(receiver))
+    else
+      facts[:file] = klass.const_get(:File).equal?(File)
+    end
+
     facts
   end
 
-  def observe(repo, path, method, line, facts)
+  # Stop at the argument, before any later arguments or the outer operation.
+  def intercept(repo, method, arg, outer)
+    token = Object.new
+    repo.define_singleton_method(arg) { throw token, token }
+    facts = snapshot(repo, arg, outer)
+    hit = catch(token) { repo.public_send(method); nil }
+    raise "argument not reached" unless hit.equal?(token)
+    { lookup: facts, intercepted: arg }
+  end
+
+  def observe(repo, path, method, line, facts, outer = nil)
     events = []
     observer = TracePoint.new(:call, :c_call) do |tp|
       if tp.self.equal?(repo) && tp.method_id == :method_missing
         events << [tp.event, tp.defined_class.to_s]
-      elsif tp.method_id == :join && File.expand_path(tp.path) == path && tp.lineno == line
+      elsif outer && tp.callee_id.to_s == outer.split(".").last
+        raise "unexpected outer call"
+      elsif !outer && tp.method_id == :join && File.expand_path(tp.path) == path && tp.lineno == line
         events << [tp.event, "join"]
       end
     end
     begin
       result = observer.enable { repo.public_send(method) }
+      raise "expected argument failure" if outer
       outcome = { returned: result }
     rescue NameError => e
       frame = e.backtrace_locations.find { |loc| loc.absolute_path == path }

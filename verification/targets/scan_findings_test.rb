@@ -39,3 +39,44 @@ class ScanFindingsTest < Minitest::Test
     end
   end
 end
+
+class GeneralScanTest < Minitest::Test
+  APP = File.join(__dir__, "fixtures/argument")
+
+  def trace
+    JSON.load_file(File.join(APP, "trace.json"))
+  end
+
+  def test_intercept_before_later_argument_and_dispatch
+    result = ScanFindings.replay(APP, trace)
+    assert_equal ["self.render_preview"], result[:findings].map { _1[:before] }
+    assert_equal "verified", result[:findings].first[:status]
+    data = trace
+    evidence = data.fetch("general").first.fetch("evidence")
+    evidence["control"]["intercepted"] = "later"
+    assert_raises(RuntimeError) { ScanFindings.replay(APP, data) }
+    evidence["control"]["intercepted"] = "missing_title"
+    evidence["observed"]["lookup"]["ready"] = false
+    assert_raises(RuntimeError) { ScanFindings.replay(APP, data) }
+  end
+
+  def test_shapes
+    scan = lambda do |call|
+      FindingCandidates.extract("class Item; def url; #{call}; end; end", "item.rb", general: true)
+    end
+    assert_equal ["Printer.format", 1, "title"], scan.call("Printer.format(1, title)").first.values_at("outer", "index", "arg")
+    assert_equal "self.display", scan.call("self.display(title)").first["outer"]
+    ["self&.display(title)", "printer.display(title)", "display(prepare(), title)",
+     "display(*titles, title)", "display(title) {}", "display(@title)", "display(self.title)",
+     "display(title())", "display(url)"].each { |call| assert_empty scan.call(call), call }
+  end
+
+  def test_codetriage
+    skip "CodeTriage submodule unavailable" unless File.file?(File.join(ScanFindingsTest::ROOT, "app/models/repo.rb"))
+    saved = JSON.load_file(File.join(__dir__, "../../docs/research/2026-12/20-general.json"))
+    result = ScanFindings.replay(ScanFindingsTest::ROOT, saved)
+    assert_equal 4, result[:candidates]
+    assert_equal ["Repo#repo_path"], result[:findings].map { _1[:key] }
+    assert_equal 3, result[:skipped].length
+  end
+end
