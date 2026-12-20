@@ -74,3 +74,29 @@ Discovery reports independent candidates, so a file may contain both
 certified sites and skipped calls. The comparison checker requires every
 submitted edit to pass. Missing sources, syntax errors and failed proof
 checks abort discovery. See the [four-app measurement](../../docs/research/2026-12/21-owned-results.json).
+
+## Check dispatch premises for the three Lobsters sites
+
+Supply a trusted clean CRuby executable matching the target's
+.ruby-version. The executable runs only the synthetic core probe with
+gems disabled. The target is read as source. This is an audit of
+reference prefixes, not a trace of a running Rails process.
+
+```sh
+bundle exec ruby verification/verified_changes/dispatch_audit.rb \
+  verification/targets/lobsters "$MATCHING_RUBY"
+bundle exec ruby verification/verified_changes/dispatch_audit_test.rb
+```
+
+[OwnedDispatch](../experiments/method_ast/OwnedDispatch.lean) checks
+definition IDs in order. IDs 1 through 5 are String#to_s, String#strip,
+Regexp#to_s, String#gsub and String#gsub! respectively. Zero is a miss,
+a negative slot blocks lookup and 9 is unreviewed. The four positions
+represent conversion, producer, original substitution and edited
+substitution. Regexp#to_s fills the first two roles with a single call.
+
+The isolated replay checks the reference definitions. Applying the
+theorem to a different runtime requires that all four lookup prefixes
+still agree. For the title setter it also requires the plain String
+input path. The source audit rejects selected conflicting declarations
+but cannot rule out patches supplied by gems or runtime loading.

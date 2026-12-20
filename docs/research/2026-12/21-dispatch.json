@@ -1,0 +1,44 @@
+{
+  "ruby": "4.0.10",
+  "scanned_files": 179,
+  "source": "static",
+  "trace": "isolated_core",
+  "reference_prefixes": {
+    "punctuationEnd": [
+      "1",
+      "2",
+      "4",
+      "5"
+    ],
+    "regexpWrapper": [
+      "3",
+      "3",
+      "4",
+      "5"
+    ]
+  },
+  "condition": "same lookup prefixes as the clean runtime, ordinary constant lookup and core contracts",
+  "sites": [
+    {
+      "method": "title=",
+      "file": "app/models/story.rb",
+      "line": 1001,
+      "producer": "String#strip",
+      "receiver": "requires_plain_string_input"
+    },
+    {
+      "method": "username_regex_s",
+      "file": "app/models/username.rb",
+      "line": 44,
+      "producer": "Regexp#to_s",
+      "receiver": "regexp_literal_via_include"
+    },
+    {
+      "method": "username_regex_html",
+      "file": "app/models/username.rb",
+      "line": 48,
+      "producer": "Regexp#to_s",
+      "receiver": "regexp_literal_via_include"
+    }
+  ]
+}
