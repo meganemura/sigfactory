@@ -256,3 +256,7 @@ exit guarantees separately from lifetime invariants.
 For post-initialization proofs, reuse the initializer's field indices.
 Separate the proven frame property from the assumption that the effect
 inventory covers all runtime writes on the selected receiver.
+
+When composing reader proofs, share the constructor body and trace
+across all field certificates. Test an unchanged result signature with
+missing input evidence to guard against circular verification.
