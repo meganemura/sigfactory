@@ -568,15 +568,6 @@ module Sigfactory
     # shows mixing in a module (Facts#patches) as its hosts too, so a module
     # of the app that lands on a library class is seen to land where the
     # hierarchy cannot count its paths (Results.one_path?).
-    #
-    # A library class is counted as a class of the hierarchy, with the app's
-    # modules its patch mixes in, where it is the only class or module among
-    # its booted ancestors whose patch reaches a module of the app. Its
-    # library signature mixes in no module of the app, so its patch's mixins
-    # are every path RBS can take from it to one, and the paths are counted
-    # as for a class of the app. Where another patched ancestor reaches one,
-    # its library signature may add a path the hierarchy does not hold, and
-    # the class stays unknown, as before.
     # @rbs hierarchy: Receivers::Hierarchy
     # @rbs facts: Facts
     # : (Receivers::Hierarchy, Facts) -> Receivers::Hierarchy

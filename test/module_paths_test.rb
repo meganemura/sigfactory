@@ -5,8 +5,6 @@ require "rbs"
 require "hegel"
 require "sigfactory/results"
 require "sigfactory/receivers"
-require "sigfactory/facts"
-require "sigfactory/workspace"
 
 # Results.one_path? decides where a module's variable can be declared on
 # the module (SIGFACTORY_MODULE_VARIABLES=1). RBS refuses the declaration
@@ -49,34 +47,6 @@ class ModulePathsTest < Minitest::Test
     views = Set["Views::Parcels", "Views::Crates"]
     assert R.one_path?(hierarchy(mixins: { "Views::Parcels" => ["Signed"] }, views:), "Signed")
     refute R.one_path?(hierarchy(mixins: { "Views::Parcels" => ["Signed"], "Views::Crates" => ["Signed"] }, views:), "Signed")
-  end
-
-  Booted = Struct.new(:patches, :test_patches)
-
-  # @rbs name: String
-  # @rbs includes: Array[String]
-  # @rbs ancestors: Array[String]
-  def patch(name, includes, ancestors, kind: "class")
-    Sigfactory::Facts::Patch.new(name:, kind:, library: "storage", includes:, extends: [], prepends: [], defined_methods: [], library_methods: [], ruby: false, ancestors:, superclasses: [], extended: [])
-  end
-
-  def test_a_library_class_whose_patch_alone_reaches_the_app_counts_its_paths
-    base = hierarchy(parents: { "Parcel" => nil }, modules: Set["Signed", "Stamped", "Sealed"], mixins: { "Parcel" => ["Stamped"], "Stamped" => %w[Signed Sealed] })
-    # The library class mixes in Stamped, which mixes in Signed: one path.
-    one = Sigfactory::Workspace.patched(base, Booted.new([patch("Storage::Disk", ["Stamped"], %w[Storage::Disk Stamped Signed Sealed Storage::Base Object])], []))
-    assert R.one_path?(one, "Signed")
-    # Mixing in Sealed again beside Stamped is a second path to Sealed.
-    two = Sigfactory::Workspace.patched(base, Booted.new([patch("Storage::Disk", %w[Stamped Sealed], %w[Storage::Disk Sealed Stamped Signed Storage::Base Object])], []))
-    refute R.one_path?(two, "Sealed")
-    assert R.one_path?(two, "Signed")
-    # A patched library ancestor that reaches the app too may add a path
-    # the hierarchy does not hold.
-    above = Sigfactory::Workspace.patched(base, Booted.new([patch("Storage::Disk", ["Stamped"], %w[Storage::Disk Stamped Signed Sealed Storage::Base Object]),
-                                                           patch("Storage::Base", ["Sealed"], %w[Storage::Base Sealed Object])], []))
-    refute R.one_path?(above, "Signed")
-    # A library module the app patches is no class of the hierarchy.
-    held = Sigfactory::Workspace.patched(base, Booted.new([patch("Storage::Helpers", ["Stamped"], %w[Storage::Helpers Stamped Signed Sealed], kind: "module")], []))
-    refute R.one_path?(held, "Signed")
   end
 
   CLASSES = %w[Parcel Letter Crate Box].freeze
