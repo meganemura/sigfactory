@@ -26,7 +26,8 @@ with verification of the rules those applications exercise.
    Contract expansion, method lookup and evidence extraction remain inputs.
 5. **Coverage — scheduled with Targets.** [Reproduce the two fractions](../docs/metrics.md#verified-rbs-generation-coverage).
    Inspect the first scheduled results per app. Keep failed checks and missing reports distinct from zero coverage.
-   Registry results are checked separately. Next, check argument construction, overload completeness and the mapping to record interfaces.
+   Registry results and complete attribute shapes are checked. Next, check
+   column arguments, multi-overload builders and record interfaces.
 6. **Inference.** Pick the next rule from CodeTriage losses. Start with
    overload agreement if it explains them. Specify possible calls, prove what
    a retained result covers and compare both checkers. Before composing rounds

@@ -18,8 +18,13 @@ class SelectionTest < Minitest::Test
     results = report.fetch(:registry_results)
     assert_includes results, "Comment#update"
     refute_includes results, "Order#increment"
-    assert_empty results - registry
-    assert_empty results & covered
+    shapes = report.fetch(:registry_shapes)
+    assert_includes shapes, "Comment#increment"
+    assert_includes shapes, "Comment#toggle!"
+    assert_empty shapes - covered
+    assert_empty shapes - results
+    assert_empty results - shapes - registry
+    assert_equal shapes, results & covered
     refute_empty covered
     assert_equal report[:contract_methods][:total], (covered + registry + interface).uniq.size
     assert_equal covered.size, report[:generated_methods][:verified]

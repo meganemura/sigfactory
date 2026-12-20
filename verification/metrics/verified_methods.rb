@@ -85,7 +85,10 @@ module VerifiedMethods
                  definitions = all.fetch(key)
                  raise "Verified key #{key} has #{definitions.size} definitions" unless definitions.size == 1
 
-                 { "theorem" => THEOREM, "checkers" => CHECKERS, "revision" => revision,
+                 shape = seen.fetch(:registry_shapes, []).include?(key)
+                 checkers = shape ? CHECKERS + %w[Withdrawal.RegistryResults.checkOn Withdrawal.RegistryShape.checkAll] : CHECKERS
+                 { "theorem" => shape ? "Withdrawal.RegistryShape.verified" : THEOREM,
+                   "checkers" => checkers, "revision" => revision,
                    "overloads" => definitions.first,
                    "assumptions" => contracts.flat_map { |c| c.assumed.each_index.map { "#{c.name}.assumed.#{_1}" } } }
                end
@@ -99,6 +102,8 @@ module VerifiedMethods
   # withdrawn key gets the fallback; no contract type stands on either.
   def contract_status(key, seen)
     if seen.fetch(:covered).include?(key) then ["verified", []]
+    elsif seen.fetch(:registry_results, []).include?(key)
+      ["checked", %w[argument_shape overload_completeness]]
     elsif !seen.fetch(:initial).include?(key) then ["checked", ["not_eligible"]]
     elsif seen.fetch(:scope).include?(key)
       seen.fetch(:registry).include?(key) ? ["checked", ["registry_correspondence"]] : ["checked", ["interface_correspondence"]]

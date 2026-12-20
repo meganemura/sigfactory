@@ -21,6 +21,8 @@ module VerifiedGeneration
       super
     end
 
+    def model_for(owner) = @inputs.first.model(owner)
+
     def baseline = Sigfactory::Signatures.of(*@inputs, [], written: @writes)
 
     def contracted(standing, answers)
@@ -162,6 +164,29 @@ module VerifiedGeneration
     "[" + hash.map { |k, v| "(#{k.to_json}, #{v.to_json})" }.join(",\n") + "]"
   end
 
+  ATTRIBUTE_RULES = { "increment" => "increment", "decrement" => "decrement",
+                      "toggle" => "toggle", "toggle!" => "toggleBang" }.freeze
+
+  # Supply raw facts in their original order. The Lean model performs
+  # alias selection, builds the union and chooses the complete overload list.
+  def attribute_entries(writer, keys)
+    members = writer.members.group_by(&:method_name)
+    keys.filter_map do |key|
+      owner, name = key.split("#", 2)
+      kind = ATTRIBUTE_RULES[name] or next
+      next unless members.fetch(key).all? { _1.registry == name }
+      model = writer.model_for(owner) or next
+      columns = model.attributes.map(&:name)
+      virtuals = model.virtual_attributes.map(&:name)
+      aliases = model.aliases.to_h
+      next unless (columns + virtuals + aliases.keys).all? { _1.match?(/\A[a-z_][A-Za-z0-9_]*\z/) }
+      next unless owner.match?(/\A[A-Z]\w*(?:::[A-Z]\w*)*\z/)
+
+      facts = "⟨#{owner.to_json}, #{columns.to_json}, #{virtuals.to_json}, #{table(aliases)}⟩"
+      [key, "⟨#{facts}, .#{kind}⟩"]
+    end.to_h
+  end
+
   def emission(writer, initial, states, mutations)
     keys = states.first
     declared = initial.keys.filter_map do |owner, name|
@@ -185,17 +210,18 @@ module VerifiedGeneration
     covered = scope & direct
     raise "Missing direct method" unless (covered - written.keys).empty?
 
+    result_keys = (scope & registry).sort - interfaces
+    shapes = attribute_entries(writer, result_keys)
+    covered |= shapes.keys
     report = {
       expanded_rows: writer.members.size, initial: keys.size, withdrawn: (keys - states.last).size,
       survivors: states.last.size, declared: (states.last & declared).size,
       contract_methods: ratio(covered, scope), generated_methods: ratio(covered, all.keys),
-      verified: covered.sort, registry: (scope & registry).sort,
+      verified: covered.sort, registry: (scope & registry).sort - shapes.keys,
       record_interface: ((scope & interfaces) - registry).sort
     }
-    # Check only the result of each overload. This scope remains outside
-    # both verified numerators until we can check the argument builders.
-    result_keys = report[:registry] - interfaces
     report[:registry_results] = result_keys
+    report[:registry_shapes] = shapes.keys
     inputs = initial.filter_map { |key, type| type if result_keys.include?(key.join("#")) }
     signatures = parsed.slice(*inputs).values + written.slice(*result_keys).values
     results = signatures.flatten.uniq.reject { _1 == "..." }.to_h do |signature|
@@ -232,10 +258,13 @@ module VerifiedGeneration
       def resultTypes : List (String × String) := #{table(results)}
       def resultOf : RegistryResults.ResultOf := fun sig => resultTypes.lookup sig
       #guard RegistryResults.checkOn graph evidence resultOf registryScope
+      def attributeEntries : List RegistryShape.Entry := [#{shapes.values.join(",\n")}]
+      #guard attributeEntries.map RegistryShape.key == #{shapes.keys.to_json}
+      #guard RegistryShape.checkAll evidence survivors registryScope attributeEntries
       #{negative.join("\n")}
     LEAN
     detail = { initial: keys, survivors: states.last, declared:, all:, where:, direct:, registry:, interfaces:,
-               scope:, covered:, base: definitions(writer.baseline, nil) }
+               scope:, covered:, registry_shapes: shapes.keys, registry_results: result_keys, base: definitions(writer.baseline, nil) }
     [source, report, detail]
   end
 
@@ -286,8 +315,8 @@ module VerifiedGeneration
     LEAN
     Dir.mktmpdir do |dir|
       file = File.join(dir, "Check.lean")
-      models = %w[Withdrawal Emission Candidates RegistryResults].map { File.read(File.join(__dir__, "#{_1}.lean")) }
-      File.write(file, models.join("\n").gsub(/^import (Withdrawal|Emission|Candidates)$/, "") + "\n" + source)
+      models = %w[Withdrawal Emission Candidates RegistryResults RegistryShape RegistryToggle RegistryArguments].map { File.read(File.join(__dir__, "#{_1}.lean")) }
+      File.write(file, models.join("\n").gsub(/^import (Withdrawal|Emission|Candidates|RegistryResults|RegistryShape|RegistryToggle)$/, "") + "\n" + source)
       log, status = Open3.capture2e("lean", file)
       raise log.lines.first(30).join unless status.success?
     end

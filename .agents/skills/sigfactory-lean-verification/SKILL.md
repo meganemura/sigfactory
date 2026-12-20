@@ -186,7 +186,8 @@ on a failed measurement so that other KPIs can still publish.
 
 ## Read the Registry result check
 
-In the verified RBS report, `registry_results` overlaps `registry`. Never add
+In the verified RBS report, `registry_results` overlaps `registry`. Only the subset
+listed in `registry_shapes` also enters `verified`. Never add
 the two counts. To test return preservation, mutate a later overload while
 leaving the first intact. Dropping one of several overloads with the same
 result tests completeness, which the result projection cannot establish.

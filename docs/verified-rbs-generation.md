@@ -243,13 +243,35 @@ and their return projections. An open overload tail has no projection and
 fails the check. This compares syntax after parsing, without proving that
 the contract describes runtime behavior.
 
-The report lists these keys under `registry_results`, a subset of
-`registry`. The check cannot detect a missing overload if another remains
-with the right result. Neither coverage numerator gains a method until
-argument construction and overload completeness are checked as well.
+The report lists these keys under `registry_results`. This check alone
+cannot detect a missing overload if another remains with the right result.
+
+## Complete attribute signatures
+
+[RegistryShape.verified](../verification/lean/RegistryArguments.lean)
+combines that result with exact nested-list equality for four instance
+methods. [The model](../verification/lean/RegistryShape.lean) takes ordered
+columns, virtual attributes and aliases from Ruby. It keeps aliases pointing
+to existing attributes unless the alias shadows an existing name. It forms
+the union of literal symbols and String, with bot for an empty symbol list.
+Both `increment` and `decrement` take an optional positional `by`.
+[The toggle rules](../verification/lean/RegistryToggle.lean) omit it and
+distinguish the model result from the nullable boolean of `toggle!`.
+
+`checkAll_iff` characterizes acceptance for every supplied entry. Each must
+survive, be undeclared, belong to the result check, and have exactly the
+specified definitions and overloads. Each rule here expects one definition
+and one overload. Multi-overload builders remain open. The bridge supplies
+rule association, model facts, scope and RBS parsing. Quoted symbol names,
+nonstandard owner names and interface-only methods stay outside this check.
+
+`registry_shapes` is the part of `registry_results` that counts as verified.
+Remaining Registry keys stay in `registry`. Run
+`bundle exec ruby verification/lean/registry_shape_test.rb` to see a
+same-result argument mutation rejected.
 
 ## Next experiment
 
-
 Follow the [verification plan](../verification/PLAN.md#verified-rbs-generation).
-Check the arguments and completeness of registry-generated overloads. Track the record interface separately, including the methods shared by both paths.
+Check the column rules, then the ordered keyword, record and hash
+overloads. Track the record interface separately.

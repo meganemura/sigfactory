@@ -144,6 +144,13 @@ class VerifiedMethodsTest < Minitest::Test
     report, seen = VerifiedGeneration.compare(writer, detail: true)
     document = VerifiedMethods.build(members: writer.members, contract_of: writer.method(:contract_of), seen:, report:,
                                      app: "shop", revision: nil)
+    rows = document.fetch("methods").to_h { [_1.fetch("key"), _1] }
+    increment = rows.fetch("Comment#increment")
+    assert_equal "verified", increment["status"]
+    assert_equal "Withdrawal.RegistryShape.verified", increment.dig("evidence", "theorem")
+    assert_includes increment.dig("evidence", "checkers"), "Withdrawal.RegistryShape.checkAll"
+    assert_equal %w[argument_shape overload_completeness], rows.fetch("Comment#update")["unmet"]
+    assert_equal "checked", rows.fetch("Order#increment")["status"]
     assert_equal report.dig(:generated_methods, :total), document.dig("totals", "generated")
     assert_equal report[:verified].sort,
                  document["methods"].select { _1["status"] == "verified" }.map { VerifiedMethods.internal(_1["key"]) }.sort
