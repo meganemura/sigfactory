@@ -220,6 +220,11 @@ module Sigfactory
     # @rbs in_blocks: Array[String]
     # @rbs unfollowed: Array[String]
     # @rbs loose: Array[String]
+    # memos holds, where the caller gives it (a research switch,
+    # `SIGFACTORY_IVAR_MEMO=1`), the defs ("path:line") whose body ends with
+    # `@x ||= value`, each with the variable and the type the checker gave
+    # that write's value.
+    # @rbs memos: Hash[String, [String, String]]
     # @rbs readers: Hash[[String, String], String]
     # @rbs variables: Array[Variable]
     # @rbs forwards: Hash[[String, String], [String, String]]
@@ -240,8 +245,8 @@ module Sigfactory
     # macros define, where the texts settle that (MattrWriters). Each
     # returns the argument it stores.
     # @rbs mattr_writers: Set[[String, String, bool]]
-    #: (Array[Method], Array[Result], ?in_blocks: Array[String], ?unfollowed: Array[String], ?loose: Array[String], ?readers: Hash[[String, String], String], ?variables: Array[Variable], ?forwards: Hash[[String, String], [String, String]], ?unforwarded: Hash[[String, String], String], ?class_forwards: Hash[[String, String], [String, String]], ?class_unforwarded: Hash[[String, String], String], ?delegations: Array[Delegation], ?undelegated: String?, ?nil_answers: Set[String], ?written: Hash[[String, String], String], ?aliases: Hash[[String, String, bool], String], ?mattr_writers: Set[[String, String, bool]]) -> Array[Decision]
-    def self.decide(methods, results, in_blocks: [], unfollowed: [], loose: [], readers: {}, variables: [], forwards: {}, unforwarded: {}, class_forwards: {}, class_unforwarded: {}, delegations: [], undelegated: nil, nil_answers: Set.new, written: {}, aliases: {}, mattr_writers: Set.new)
+    #: (Array[Method], Array[Result], ?in_blocks: Array[String], ?unfollowed: Array[String], ?loose: Array[String], ?memos: Hash[String, [String, String]], ?readers: Hash[[String, String], String], ?variables: Array[Variable], ?forwards: Hash[[String, String], [String, String]], ?unforwarded: Hash[[String, String], String], ?class_forwards: Hash[[String, String], [String, String]], ?class_unforwarded: Hash[[String, String], String], ?delegations: Array[Delegation], ?undelegated: String?, ?nil_answers: Set[String], ?written: Hash[[String, String], String], ?aliases: Hash[[String, String, bool], String], ?mattr_writers: Set[[String, String, bool]]) -> Array[Decision]
+    def self.decide(methods, results, in_blocks: [], unfollowed: [], loose: [], memos: {}, readers: {}, variables: [], forwards: {}, unforwarded: {}, class_forwards: {}, class_unforwarded: {}, delegations: [], undelegated: nil, nil_answers: Set.new, written: {}, aliases: {}, mattr_writers: Set.new)
       read = results.group_by { [_1.owner, _1.name, _1.singleton] }
       held = variables.to_h { [[_1.owner, _1.name], _1] } #: Hash[[String, String], Variable]
       blocks = in_blocks.to_set
@@ -250,7 +255,7 @@ module Sigfactory
       decided = methods.filter_map do |method|
         next if method.declared || method.overloaded || (method.name == "initialize" && !method.singleton)
 
-        type, reason = verdict(method, read.fetch([method.owner, method.name, method.singleton], []), blocks, readers:, variables: held, unfollowed: reassigned, loose: partial, mattr_writers:)
+        type, reason = verdict(method, read.fetch([method.owner, method.name, method.singleton], []), blocks, readers:, variables: held, unfollowed: reassigned, loose: partial, memos:, mattr_writers:)
         [method, Decision.new(owner: method.owner, name: method.name, singleton: method.singleton, type: type, reason: reason, pure: false)]
       end #: Array[[Method, Decision]]
       types = decided.to_h { |pair| [[pair[0].owner, pair[0].name, pair[0].singleton], pair[1].type] } #: Hash[[String, String, bool], String?]
@@ -441,9 +446,10 @@ module Sigfactory
     # @rbs variables: Hash[[String, String], Variable]
     # @rbs unfollowed: Set[String]
     # @rbs loose: Set[String]
+    # @rbs memos: Hash[String, [String, String]]
     # @rbs mattr_writers: Set[[String, String, bool]]
-    #: (Method, Array[Result], Set[String], ?readers: Hash[[String, String], String], ?variables: Hash[[String, String], Variable], ?unfollowed: Set[String], ?loose: Set[String], ?mattr_writers: Set[[String, String, bool]]) -> [String?, String?]
-    def self.verdict(method, defs, blocks, readers: {}, variables: {}, unfollowed: Set.new, loose: Set.new, mattr_writers: Set.new)
+    #: (Method, Array[Result], Set[String], ?readers: Hash[[String, String], String], ?variables: Hash[[String, String], Variable], ?unfollowed: Set[String], ?loose: Set[String], ?memos: Hash[String, [String, String]], ?mattr_writers: Set[[String, String, bool]]) -> [String?, String?]
+    def self.verdict(method, defs, blocks, readers: {}, variables: {}, unfollowed: Set.new, loose: Set.new, memos: {}, mattr_writers: Set.new)
       left = "so sigfactory leaves its result untyped"
       if method.library
         overridden = "#{method.library}#{method.singleton ? "." : "#"}#{method.name}"
@@ -455,7 +461,7 @@ module Sigfactory
         # app's class gets what the body gives. Both hold when every arm
         # of the body's type is one the declaration's result holds, for
         # each overload a caller may pick.
-        type, reason = verdict(method.with(library: nil, bounds: nil), defs, blocks, readers:, variables:, unfollowed:, loose:, mattr_writers:)
+        type, reason = verdict(method.with(library: nil, bounds: nil), defs, blocks, readers:, variables:, unfollowed:, loose:, memos:, mattr_writers:)
         return [type, reason] unless type
         return [type, nil] if bounds.all? { fits?(type, _1) }
 
@@ -492,6 +498,18 @@ module Sigfactory
         end
       end
 
+      # Research (SIGFACTORY_IVAR_MEMO=1): `@x ||= value` gives the old value
+      # where it is truthy, else the value it writes. The checker types the
+      # write alone, so the body takes the type decided for the variable,
+      # which holds every value its writes store wherever they are, without
+      # nil and false, joined with the write's own type. A variable with no
+      # decided type, as one another class or a reflective write may change,
+      # leaves the body untyped.
+      if !method.singleton && found.body == "untyped" && found.returns.empty? && (memo = memos[place])
+        kept = memo_type(variables[[method.owner, memo[0]]]&.type, memo[1])
+        return typed(kept, "its result", " (the def at #{place}), #{left}") if kept
+      end
+
       ending = found.body_text ? "the value its body ends with (`#{found.body_text}`)" : "the value its body ends with"
       ends = found.body == "bot" ? [] : [[ending, found.body]] #: Array[[String, String]]
       values = ends + found.returns.map { ["a value it returns", _1] } #: Array[[String, String]]
@@ -507,6 +525,44 @@ module Sigfactory
       return [nil, "its result would be `#{type}`: #{KEYS_LOST} (the def at #{place}), #{left}"] if found.built && keys_lost?(type)
 
       typed(type, "its result", " (the def at #{place}), #{left}")
+    end
+
+    # The type of `@x ||= value` from the variable's decided type and the
+    # type of the value: the variable's arms that are truthy, with the
+    # value's. nil where either is not a type sigfactory writes.
+    # @rbs variable: String?
+    # @rbs value: String
+    #: (String?, String) -> String?
+    def self.memo_type(variable, value)
+      return nil if variable.nil? || unwritten(variable) || unwritten(value)
+
+      joined = arms(union(truthy(variable) + spelled(value)))
+      joined -= %w[true false] if joined.include?("bool")
+      union(joined)
+    end
+
+    # The arms of a type that a value tested as true can be: nil and false
+    # go, bool keeps true, and an optional (`T?`) keeps T's truthy arms.
+    # @rbs type: String
+    #: (String) -> Array[String]
+    def self.truthy(type)
+      spelled(type).flat_map do |arm|
+        next ["true"] if arm == "bool"
+
+        %w[nil false].include?(arm) ? [] : [arm]
+      end
+    end
+
+    # The arms of a type with each optional (`T?`) spelled out as T's arms
+    # and nil, and a predicate's type as bool, so arms can be compared.
+    # @rbs type: String
+    #: (String) -> Array[String]
+    def self.spelled(type)
+      arms(type).flat_map do |arm|
+        arm = arm.gsub(LOGIC, "bool")
+        optional = arm.end_with?("?") && !arm.start_with?("^") && !arm.match?(/\A:[^:]/)
+        optional ? spelled(arm.delete_suffix("?")) + ["nil"] : [arm]
+      end
     end
 
     # The variables of the classes, from the writes of one round. declared
