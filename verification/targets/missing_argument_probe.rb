@@ -1,56 +1,48 @@
 # frozen_string_literal: true
 
-# Run with rails runner in a disposable CodeTriage test app.
-require "json"
-require "digest"
+require_relative "finding_observer"
+require_relative "finding_candidates"
+require_relative "check_finding"
 
 module MissingArgumentProbe
   module_function
 
-  def observe(repo, path)
-    Repo.define_attribute_methods
-    defined_method = repo.singleton_class.ancestors.any? do |owner|
-      [owner.public_instance_methods(false), owner.protected_instance_methods(false),
-       owner.private_instance_methods(false)].any? { _1.include?(:path) }
-    end
-    facts = {
-      defined: defined_method, generated: Repo.attribute_names.include?("path"),
-      matched: !!repo.send(:matched_attribute_method, "path"), responds: repo.respond_to?(:path, true)
-    }
-    handler = repo.method(:method_missing)
-    facts[:handlers] = []
-    while handler
-      facts[:handlers] << handler.owner.to_s
-      handler = handler.super_method
-    end
-    facts[:file] = Repo.const_get(:File).equal?(File)
-    events = []
-    observer = TracePoint.new(:call, :c_call) do |tp|
-      if tp.self.equal?(repo) && tp.method_id == :method_missing
-        events << [tp.event, tp.defined_class.to_s]
-      elsif tp.method_id == :join && File.expand_path(tp.path) == path && tp.lineno == 217
-        events << [tp.event, "join"]
-      end
-    end
-    begin
-      result = observer.enable { repo.repo_path }
-      outcome = { returned: result }
-    rescue NameError => e
-      frame = e.backtrace_locations.find { |loc| loc.absolute_path == path }
-      outcome = { exception: e.class.name, name: e.name, receiver: e.receiver.equal?(repo), line: frame&.lineno }
-    end
-    { lookup: facts, events: events, outcome: outcome }
+  def probe(site)
+    owner, method = site.fetch("key").split("#")
+    klass = Object.const_get(owner, false)
+    return unless klass.is_a?(Class) && klass < ActiveRecord::Base && !klass.abstract_class?
+    path = Rails.root.join(site.fetch("file")).to_s
+    arg = site.fetch("arg")
+    repo = klass.new
+    target = repo.public_method(method)
+    return unless target.owner == klass && target.source_location == [path, site.fetch("definition")]
+    facts = snapshot(repo, arg)
+    return { skipped: facts } if CheckFinding.lookup(JSON.parse(JSON.generate(lookup: facts))).any?
+    observed = observe(repo, path, method, site.fetch("join"), facts)
+    repo.define_singleton_method(arg) { "sample" }
+    { site: site, ruby: RUBY_VERSION, rails: Rails.version, digest: site.fetch("digest"),
+      observed: observed, control: observe(repo, path, method, site.fetch("join"), snapshot(repo, arg)) }
   end
 
   def run
     raise "test app required" unless Rails.env.test?
-    path = Rails.root.join("app/models/repo.rb").to_s
-    raise "unexpected target" unless Repo.instance_method(:repo_path).source_location == [path, 216]
-    repo = Repo.new
-    observed = observe(repo, path)
-    repo.define_singleton_method(:path) { "sample" }
-    { ruby: RUBY_VERSION, rails: Rails.version, digest: Digest::SHA256.file(path).hexdigest,
-      observed: observed, control: observe(repo, path) }
+    sites = FindingCandidates.scan(Rails.root)
+    unless ENV["SIGFACTORY_SCAN"] == "1"
+      site = sites.find { _1["key"] == "Repo#repo_path" && _1["digest"] == CheckFinding::PIN }
+      result = probe(site)
+      raise "expected unresolved path" unless result&.key?(:observed)
+      return result
+    end
+    sites.map do |site|
+      evidence = probe(site)
+      if evidence&.key?(:skipped)
+        { site: site, lookup: evidence.fetch(:skipped) }
+      else
+        { site: site, evidence: evidence }
+      end
+    rescue StandardError => e
+      { site: site, error: e.class.name }
+    end
   end
 end
 

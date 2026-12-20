@@ -3,7 +3,7 @@
 require "digest"
 require "json"
 require "open3"
-require "prism"
+require_relative "finding_candidates"
 require "tmpdir"
 require "fileutils"
 
@@ -14,24 +14,9 @@ module CheckFinding
   module_function
 
   def expression(text)
-    parsed = Prism.parse(text)
-    raise "invalid Ruby" unless parsed.success?
-    owner = parsed.value.statements.body.grep(Prism::ClassNode).find { _1.name == :Repo }
-    methods = owner.body.body.grep(Prism::DefNode).select { !_1.receiver && _1.name == :repo_path }
-    raise "expected one repo_path" unless methods.one?
-    nodes = methods.first.body.body
-    call = nodes.first
-    unless nodes.one? && call.is_a?(Prism::CallNode) && call.name == :join && !call.block &&
-           call.receiver.is_a?(Prism::ConstantReadNode) && call.receiver.name == :File && !call.safe_navigation?
-      raise "unexpected outer call"
-    end
-    args = call.arguments.arguments
-    read = args.last
-    unless args.size == 2 && args.first.is_a?(Prism::StringNode) && args.first.unescaped == "repos" &&
-           read.is_a?(Prism::CallNode) && read.variable_call? && read.name == :path
-      raise "expected bare path as second argument"
-    end
-    [read.name.to_s, "File.#{call.name}", read.location.start_line]
+    sites = FindingCandidates.extract(text, "").select { _1["key"] == "Repo#repo_path" }
+    raise "expected bare path" unless sites.one? && sites.first.values_at("prefix", "arg") == %w[repos path]
+    ["path", "File.join", sites.first.fetch("line")]
   end
 
   # Derive the lookup independently of the exception name and backtrace.
@@ -46,12 +31,17 @@ module CheckFinding
   def verify(text, evidence)
     arg, outer, line = expression(text)
     raise "wrong pinned source" unless Digest::SHA256.hexdigest(text) == PIN && evidence.fetch("digest") == PIN
+    check(arg, outer, line, "repos", evidence).merge(key: "Repo#repo_path", call: "Repo.new.repo_path",
+      target: "CodeTriage b1041cb", location: "app/models/repo.rb:#{line}")
+  end
+
+  def check(arg, outer, line, prefix, evidence)
     observed = evidence.fetch("observed")
     control = evidence.fetch("control")
     flags = lookup(observed)
     raise "lookup can resolve" if flags.any?
     unless control.dig("lookup", "defined") == true && control.fetch("events") == [%w[c_call join]] &&
-           control.fetch("outcome") == { "returned" => "repos/sample" }
+           control.fetch("outcome") == { "returned" => File.join(prefix, "sample") }
       raise "control did not reach join"
     end
     expected = { "exception" => "NameError", "name" => arg, "receiver" => true, "line" => line }
@@ -64,20 +54,19 @@ module CheckFinding
         import MissingArgument
         open Sigfactory.MissingArgument
         def observed : Lookup := ⟨#{flags.join(", ")}⟩
-        theorem repoPath :
+        theorem missingRead :
             evaluate true #{arg.to_json} #{outer.to_json} observed = .missing #{arg.to_json} ∧
             ∀ name, evaluate true #{arg.to_json} #{outer.to_json} observed ≠ .dispatch name :=
           before_dispatch _ _ _ _ rfl rfl
-        example : evaluate true "path" "File.join" { observed with definedMethod := true } =
+        example : evaluate true #{arg.to_json} "File.join" { observed with definedMethod := true } =
             .dispatch "File.join" := rfl
-        #print axioms repoPath
+        #print axioms missingRead
       LEAN
       runner = File.expand_path("../../bin/lean-run", __dir__)
       log, status = Open3.capture2e({ "SIGFACTORY_LEAN_CACHE" => dir }, runner, "--check", file)
       raise log unless status.success? && !log.include?("sorryAx")
     end
-    { status: "verified", key: "Repo#repo_path", call: "Repo.new.repo_path",
-      target: "CodeTriage b1041cb", location: "app/models/repo.rb:#{line}", before: outer,
+    { status: "verified", before: outer,
       theorem: "Sigfactory.MissingArgument.before_dispatch", evidence: evidence,
       scope: "Direct invocation on a fresh test object with the observed stable lookup and ordinary bare-call semantics" }
   end

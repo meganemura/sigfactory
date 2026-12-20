@@ -67,3 +67,40 @@ The earlier loader probe bypassed initialization with allocate. Calling
 DocsDoctor::Loader.new("ruby/rdoc", "4.0.0") in this test environment
 instead raised NameError for DocsDoctor::Loader::Ruby in load_parser.
 We have no ordinary construction path to the missing extension read.
+
+## Scan a Rails app
+
+The first scanner searches app/models recursively for zero-parameter
+instance methods on top-level classes whose only expression calls
+File.join with a literal ASCII string followed by a bare identifier.
+The probe requires a concrete Active Record model, a public method at
+the parsed definition and the supported lookup chain. It constructs
+fresh instances and runs application code, including callbacks. Use a
+trusted disposable test app with isolated services and no production
+credentials. Set APP and an unused absolute TRACE path as above.
+
+```sh
+root=$PWD
+(cd "$APP" && RAILS_ENV=test SIGFACTORY_SCAN=1 SIGFACTORY_FINDING="$TRACE" \
+  bundle exec rails runner "$root/verification/targets/missing_argument_probe.rb")
+bundle exec ruby verification/targets/scan_findings.rb "$APP" "$TRACE"
+```
+
+To replay only the recorded CodeTriage scan with the pinned submodule
+and Lean installed, run
+
+```sh
+bundle exec ruby verification/targets/scan_findings.rb \
+  verification/targets/codetriage docs/research/2026-12/20-scan.json
+```
+
+Two candidates were found at b1041cb. Repo#github_url was skipped
+before invocation because full_name has a generated reader. Repo#repo_path
+passed the missing lookup, runtime, control and Lean checks. This
+rediscovers the original finding and counts it once. Skipped sites
+include unsupported receivers and probe errors and carry no guarantee.
+A stale candidate list, mismatched evidence or failed verification
+aborts replay. The source digest covers the candidate file only.
+The trace, loaded code, database schema, parser and probe remain
+trusted inputs. Replay cannot establish that a different deployment
+has the same lookup behavior.

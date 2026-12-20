@@ -1,0 +1,37 @@
+# frozen_string_literal: true
+
+require_relative "check_finding"
+
+module ScanFindings
+  module_function
+
+  def replay(root, rows)
+    sites = FindingCandidates.scan(root)
+    raise "stale or incomplete scan" unless rows.map { _1.fetch("site") } == sites
+
+    findings = []
+    skipped = []
+    rows.each do |row|
+      site = row.fetch("site")
+      key = site.fetch("key")
+      location = "#{site.fetch("file")}:#{site.fetch("line")}"
+      unless (data = row["evidence"])
+        reason = if row["lookup"] && CheckFinding.lookup(row).any?
+                   "lookup not proven absent"
+                 else
+                   row["error"] || "unsupported receiver"
+                 end
+        skipped << { key: key, location: location, reason: reason }
+        next
+      end
+      raise "mismatched observation" unless data.fetch("site") == site && data.fetch("digest") == site.fetch("digest")
+      result = CheckFinding.check(site.fetch("arg"), "File.join", site.fetch("line"), site.fetch("prefix"), data)
+      findings << result.merge(key: key, location: location)
+    end
+    { candidates: sites.size, findings: findings, skipped: skipped }
+  end
+end
+
+if $PROGRAM_NAME == __FILE__
+  puts JSON.pretty_generate(ScanFindings.replay(ARGV.fetch(0), JSON.load_file(ARGV.fetch(1))))
+end
