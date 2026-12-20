@@ -26,6 +26,16 @@ module Sigfactory
     # : (Hash[String, String]) -> Set[[String, String, bool]]
     def self.decide: (Hash[String, String]) -> Set[[ String, String, bool ]]
 
+    # Whether another definition of the texts may give the writer a body:
+    # one whose names may hold it (a computed `define_method`, a string
+    # eval, a send of a definer) on an owner that may be this one. The
+    # macros themselves are left out; a thread macro refuses its owner.
+    # @rbs definitions: Array[Redefined::Definition]
+    # @rbs owner: String
+    # @rbs name: String
+    # : (Array[Redefined::Definition], String, String) -> bool
+    def self.replaced?: (Array[Redefined::Definition], String, String) -> bool
+
     # @rbs text: String
     # : (String) -> bool
     def self.replaced_macro?: (String) -> bool
