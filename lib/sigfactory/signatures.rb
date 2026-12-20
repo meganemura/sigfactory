@@ -5234,13 +5234,21 @@ module Sigfactory
       # Research (SIGFACTORY_GROUPED_RELATIONS=1): group gives the model's
       # grouped relation, where the receiver's queries give a relation class
       # the signatures name. A collection with disable_joins makes none.
+      # Only names of the model's columns, as Symbols, surely add a group
+      # value: group drops blank arguments (check_if_method_has_arguments!
+      # runs compact_blank! on them), so `group("")` leaves the relation
+      # ungrouped and its count an Integer. Any other argument, a String, an
+      # Arel node, or a list, keeps the result untyped.
       # @rbs entry: Registry::Entry
       # @rbs receiver: Symbol
       #: (Registry::Entry, Symbol) -> Array[String]?
       def grouping(entry, receiver)
         return nil unless Signatures.grouped_relations? && relation_of(receiver) != "untyped"
 
-        overloads_of(entry.with(returns: :relation), false, @grouped)
+        named = columns
+        return nil if named.empty?
+
+        ["(#{named} column, *(#{named}) columns) -> #{@grouped}", "(*(#{named} | #{expression})) -> untyped"]
       end
 
       # Research (SIGFACTORY_GROUPED_RELATIONS=1): the class of a relation
