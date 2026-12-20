@@ -292,3 +292,35 @@ parameters path and unsupported names remain outside this check.
 
 Follow the [verification plan](../verification/PLAN.md#verified-rbs-generation).
 Check the column-value builder for `update_columns`, then the record interface mapping.
+
+## Take a verification task
+
+Each issue in [the verification queue](https://github.com/meganemura/sigfactory/issues?q=is%3Aissue+is%3Aopen+label%3A%22queue%3A+verified-rbs%22)
+includes the base, allowed edits, statement or behavior, examples and checks.
+Use Ruby 3.4 and an authenticated GitHub CLI with issue comment access.
+Read [AGENTS.md](../AGENTS.md) and the issue. No separate coordination
+service is needed. Use a unique name and keep it for the whole assignment.
+
+```sh
+export GITHUB_REPOSITORY=meganemura/sigfactory
+name="verify-$(ruby -rsecurerandom -e 'puts SecureRandom.hex(8)')"
+bin/queue verified-rbs next --claim --as "$name"
+```
+
+Exit 3 means no free work. To choose a specific free issue instead, use
+`bin/queue verified-rbs claim NUMBER --as "$name"`. Only work after a
+successful claim. Use a separate branch and check for an existing PR.
+Read the issue's pinned dependencies before choosing the branch base.
+Keep the theorem statement, assumptions, shared checker and counters fixed.
+If a counterexample invalidates the specification, post it on the issue
+and release the task instead of weakening the statement.
+
+Open a PR with `Closes #NUMBER` and the observed test results. Replace
+NUMBER and PR with the two actual numbers. A PR keeps its issue held until
+merge. If stopping without a PR, release the claim with a short reason.
+
+```sh
+bin/queue verified-rbs done NUMBER --as "$name" --pr PR
+# Or, when stopping without a PR:
+bin/queue verified-rbs release NUMBER --as "$name" --note "Reason and next step"
+```
