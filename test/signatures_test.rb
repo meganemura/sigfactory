@@ -65,6 +65,35 @@ class SignaturesTest < Minitest::Test
     assert_includes order, "| ::String | ::Arel::Nodes::t column) -> untyped\n"
   end
 
+  # Research (SIGFACTORY_GROUPED_RELATIONS=1): group gives the model's
+  # grouped relation, whose query methods keep it, whose count gives a
+  # Hash, and which declares every other name a relation answers untyped,
+  # with no superclass a type could come from, with or without a
+  # collection. Without the switch, group stays untyped.
+  def test_a_grouped_relation_keeps_its_group_and_counts_by_it
+    refute_includes order, "ActiveRecord_GroupedRelation"
+    ENV["SIGFACTORY_GROUPED_RELATIONS"] = "1"
+    plain = Sigfactory::Signatures.of(Shop.facts, Shop.declarations, Shop.outlines)
+    [plain, Sigfactory::Signatures.of(Shop::Collection.facts, Shop::Collection.declarations, Shop.outlines)].each do |rbs|
+      grouped = rbs.fetch("order.rbs")
+      RBS::Parser.parse_signature(grouped)
+      body = grouped[/^class ::Order::ActiveRecord_Grouped[^\n]*\n.*?^end$/m] || flunk("no grouped class")
+      assert_includes body, "class ::Order::ActiveRecord_GroupedRelation\n  include ::Enumerable[::Order]\n"
+      assert_match(/^  def count: \(\) -> ::Hash\[untyped, ::Integer\]\n +\| \(::Symbol \| ::String column_name\) -> ::Hash\[untyped, ::Integer\]\n +\| \(\) \{ \(::Order\) -> boolish \} -> ::Integer$/, body)
+      assert_match(/^  def where: \(\) -> untyped\n/, body)
+      assert_match(/^  def order: .*-> ::Order::ActiveRecord_GroupedRelation$/, body)
+      assert_match(/^  def first: \(\) -> ::Order\?/, body)
+      # The shop names limit through the booted app; the stand-in for a
+      # collection declares few of a relation's methods.
+      [*%w[size sum minimum maximum or each], *(rbs.equal?(plain) ? %w[limit distinct merge] : [])].each do |name|
+        assert_match(/^  def #{name}: \(\*untyped, \*\*untyped\) [^\n]*-> untyped$/, body)
+      end
+      assert_match(/^  def (self\.)?group: [^\n]*-> ::Order::ActiveRecord_GroupedRelation$/, grouped)
+    end
+  ensure
+    ENV.delete("SIGFACTORY_GROUPED_RELATIONS")
+  end
+
   def test_the_committed_signatures_are_what_the_facts_give
     committed = Dir.glob("**/*.rbs", base: File.join(Shop::DIR, "sig/sigfactory")).sort.to_h do |path|
       [path, File.read(File.join(Shop::DIR, "sig/sigfactory", path))]

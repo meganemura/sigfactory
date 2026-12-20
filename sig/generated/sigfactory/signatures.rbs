@@ -90,6 +90,15 @@ module Sigfactory
     # the relation is grouped.
     GROUPED_READS: Array[String]
 
+    # The registry's methods whose result a group changes, or whose
+    # argument is a relation a grouped one may not fit, which the grouped
+    # relation's class declares untyped.
+    GROUPED_UNKEPT: Array[String]
+
+    # Research: whether group gives the model's grouped relation.
+    # : () -> bool
+    def self.grouped_relations?: () -> bool
+
     # The self of a helper module, which Rails mixes into every view.
     VIEW: String
 
@@ -590,69 +599,71 @@ module Sigfactory
     # Writes every file and gathers what it leaves untyped, in one pass, so
     # the two never disagree.
     class Writer
-      @standard: Array[Facts::Outside]
-
-      @outside: Set[String]
-
-      @library: Hash[String, Facts::Outside]
-
-      @facts: Facts
-
-      @models: Hash[String, Model]
-
-      @shared: Hash[String, Array[String]]
-
-      @model_class_methods: Array[[ String, String ]]?
-
-      @before_enumerable: Hash[String, Array[[ String, String ]]]
-
-      @contracted: Hash[[ String, String ], String]
-
-      @answered: Array[[ String, String ]]
-
-      @registered: Hash[[ String, String ], String]
-
-      @answered_names: Hash[String, Array[[ String, String ]]]
-
-      @guard_types: Hash[String, String]
-
-      @written: Hash[String, String]
+      @patches_by_name: Hash[String, Facts::Patch]?
 
       @module_calls: Hash[String, Array[String]?]?
 
-      @hypotheses: Array[String]
+      @written: Hash[String, String]
 
-      @results: Hash[[ String, bool, String ], Results::Decision]
+      @guard_types: Hash[String, String]
 
-      @variables: Hash[String, Array[Results::Variable]]
+      @answered_names: Hash[String, Array[[ String, String ]]]
 
-      @from_body: Hash[[ String, bool, String ], Facts::Method]?
+      @registered: Hash[[ String, String ], String]
 
-      @from_calls: Hash[[ String, String ], Facts::Method]?
+      @answered: Array[[ String, String ]]
 
-      @parameters: Hash[[ String, String ], Hash[String, String]]
+      @contracted: Hash[[ String, String ], String]
 
-      @writer_chains: Array[[ Array[String], Array[String] ]]?
+      @before_enumerable: Hash[String, Array[[ String, String ]]]
 
-      @record_hosts: Set[String]?
+      @model_class_methods: Array[[ String, String ]]?
 
-      @column_tags: Hash[bool, Hash[String, Integer]]
+      @shared: Hash[String, Array[String]]
 
-      @tested: Hash[String, String]
+      @models: Hash[String, Model]
 
-      @mailer_forwards: bool
+      @facts: Facts
 
-      @mailer_redelivers: bool
+      @library: Hash[String, Facts::Outside]
 
-      @delegates: bool
+      @outside: Set[String]
 
-      @string_ids: bool
+      @standard: Array[Facts::Outside]
 
-      @relation_forwards: bool
+      @relation_names: Array[String]?
 
       @namespaces_by_name: Hash[String, Facts::Namespace]?
 
-      @patches_by_name: Hash[String, Facts::Patch]?
+      @relation_forwards: bool
+
+      @string_ids: bool
+
+      @delegates: bool
+
+      @mailer_redelivers: bool
+
+      @mailer_forwards: bool
+
+      @tested: Hash[String, String]
+
+      @column_tags: Hash[bool, Hash[String, Integer]]
+
+      @record_hosts: Set[String]?
+
+      @writer_chains: Array[[ Array[String], Array[String] ]]?
+
+      @parameters: Hash[[ String, String ], Hash[String, String]]
+
+      @from_calls: Hash[[ String, String ], Facts::Method]?
+
+      @from_body: Hash[[ String, bool, String ], Facts::Method]?
+
+      @variables: Hash[String, Array[Results::Variable]]
+
+      @results: Hash[[ String, bool, String ], Results::Decision]
+
+      @hypotheses: Array[String]
 
       attr_reader files: Hash[String, String]
 
@@ -1148,6 +1159,16 @@ module Sigfactory
       # @rbs name: String
       # : (String) -> Array[[String, String]]
       def before_enumerable: (String) -> Array[[ String, String ]]
+
+      # Research (SIGFACTORY_GROUPED_RELATIONS=1): the public instance
+      # methods a relation or an association relation answers, as the
+      # signatures the app reads (with the module of query methods a
+      # collection declares for every relation) and the booted app's classes
+      # outside it say, past Enumerable's and Object's.
+      # A grouped relation answers each of them, so its class declares every
+      # one, untyped where its type is not one a group keeps.
+      # : () -> Array[String]
+      def relation_names: () -> Array[String]
 
       # The classes and modules named and every one Ruby looks in after
       # them, as far as the booted app described them: the modules each
@@ -1823,6 +1844,10 @@ module Sigfactory
       # : (String) -> Array[[String, String]]
       def before_enumerable: (String) -> Array[[ String, String ]]
 
+      # The names a relation answers (Writer#relation_names).
+      # : () -> Array[String]
+      def relation_names: () -> Array[String]
+
       # Whether the signatures the app reads know the class or module.
       # @rbs name: String
       # : (String) -> bool
@@ -2305,6 +2330,8 @@ module Sigfactory
 
       @associated: String
 
+      @grouped: String
+
       @either: String
 
       @joinless: bool
@@ -2540,6 +2567,29 @@ module Sigfactory
       # @rbs receiver: Symbol
       # : (Symbol) -> String
       def relation_of: (Symbol) -> String
+
+      # Research (SIGFACTORY_GROUPED_RELATIONS=1): group gives the model's
+      # grouped relation, where the receiver's queries give a relation class
+      # the signatures name. A collection with disable_joins makes none.
+      # @rbs entry: Registry::Entry
+      # @rbs receiver: Symbol
+      # : (Registry::Entry, Symbol) -> Array[String]?
+      def grouping: (Registry::Entry, Symbol) -> Array[String]?
+
+      # Research (SIGFACTORY_GROUPED_RELATIONS=1): the class of a relation
+      # that group made, which Rails keeps through every query method after
+      # it. Its count gives a Hash by the group's values (Calculations#count
+      # reaches execute_grouped_calculation while group_values holds any, and
+      # a NullRelation gives an empty Hash), and with a block it counts the
+      # records. The query methods the registry types on a relation give the
+      # grouped class again, and its finders give records as the relation's
+      # do. where with no argument is untyped: its chain's methods give the
+      # plain relation. Every other name a relation answers is declared
+      # untyped, so a type a library signature gives the plain relation, such
+      # as a count of Integer, never reaches a grouped one, and the class has
+      # no superclass to inherit one from.
+      # : () -> String
+      def grouped_class: () -> String
 
       # The class a receiver's methods are written in.
       # @rbs receiver: Symbol
