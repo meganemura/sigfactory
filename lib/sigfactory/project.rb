@@ -67,6 +67,7 @@ module Sigfactory
   class Project
     # @rbs @plain_inference: bool
     # @rbs @generic_tails: bool
+    # @rbs @raise_ends: bool
     # @rbs @steepfile: String
     # @rbs @libraries: Array[String]
     # @rbs @tests: bool
@@ -157,6 +158,7 @@ module Sigfactory
     def initialize(root) #: void
       @plain_inference = false
       @generic_tails = false
+      @raise_ends = false
       @root = File.expand_path(root)
       raise NoSteepfile, "there is no Steepfile in #{@root}" unless File.file?(File.join(@root, "Steepfile"))
 
@@ -858,6 +860,14 @@ module Sigfactory
       @generic_tails = on
       @service = nil
       reread
+    end
+
+    # Whether an exit the checker reached as Kernel#raise or fail gives no
+    # value (Workspace#raise_ends?). It changes what the results say, not
+    # what the checker reads.
+    #: (bool) -> void
+    def raise_ends(on)
+      @raise_ends = on
     end
 
     protected
@@ -2422,6 +2432,12 @@ module Sigfactory
         rhs = node.children[1]
         return !!rhs && !untyped_value?(rhs, typing) && untyped_part?(rhs, typing)
       end
+      # Research (SIGFACTORY_BRANCH_ENDS=1, raise_ends): an exit that
+      # reached only Kernel#raise or fail ends no run with a value, so the
+      # checker's join of the other exits, which drops its bot, leaves
+      # nothing out. Any other bot call, such as loop or a library's, can
+      # still give one.
+      return false if @raise_ends && type_of(node, typing) == "bot" && raising?(node, typing)
       return true if %w[bot untyped].include?(type_of(node, typing))
       return false unless %i[send csend block numblock itblock].include?(node.type)
 
