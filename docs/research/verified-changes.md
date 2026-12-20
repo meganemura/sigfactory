@@ -281,3 +281,70 @@ with doubles for SQL selection, validation and writes. All 605 combinations
 of zero through four ternary verdicts and limits zero through four check
 visit order and queued IDs independently. Lean reduces each observed
 page sequence to the exact Ruby assignment writes, including delivery flags.
+
+## Change 4 — PostgreSQL selection and NULL
+
+At CodeTriage b1041cb, `issue_assignments.issue_id` is nullable. With
+three open issues, no seen IDs and limit four, one assignment with NULL
+issue_id for the subscription made Change 3 return **zero** rows in
+PostgreSQL 17.12. SQL WHERE accepts only TRUE. Comparing an unmatched
+primary key to NULL inside NOT IN yields UNKNOWN. The [patch](../../verification/targets/sql_selection.patch)
+adds `AND issue_id IS NOT NULL` inside the subquery. It treats a missing
+reference as blocking no issue. Schema permissibility and a constructed
+witness leave production reachability open.
+
+[SqlSelection.lean](../../verification/lean/SqlSelection.lean) models the
+WHERE acceptance predicate over non-null natural-number issue IDs after
+repo, state and subscription filtering. `poisoned` proves the original
+failure. `unchanged` preserves the candidate list when the scoped subquery
+has no NULL. `corrected` characterizes membership exactly by the absence
+of a matching assignment and prior visit. `next_pool` and `remaining`
+connect a new query to the unconsumed suffix of a permutation. With
+unique keys and positive limit, `progress` gives strict decrease.
+`run_exists` constructs a finite drain for any permutation chooser.
+`complete` proves its flattened pages permute the initial pool, hence
+no repeats or omissions. `sql_fills` then applies Change 3 to any such
+stream with stable verdicts. Pages beyond quota are hypothetical.
+Limit zero returns no rows and requires no drain.
+
+### PostgreSQL evidence
+
+The [Rails probe](../../verification/targets/sql_selection_probe.rb)
+loads both patched assigners in separate namespaces and calls the real
+`issues_for_sub` through Active Record with query caching disabled. It
+shadows both tables with temporary copies of the test table shapes and
+indexes, rolls back, and uses synthetic records. Three matching issues,
+out-of-scope and NULL data, all eight assigned subsets, two NULL states,
+eight visited subsets and limits 0–4 give **640 paired cases**.
+In each of two runs, 148 previously empty results gained candidates.
+46 pairs differed between runs due to random selection. The
+[recorded run](2026-12/20-sql.json) stores assigned IDs, scoped NULL
+flag, visited IDs, limit, old page and new page per row.
+
+The [checker](../../verification/targets/check_sql_selection.rb) applies
+the three patches in order, checks assigner digests and grid completeness
+and asks Lean to check every returned page. `witness` proves that a passing
+page is the exact LIMIT prefix of some permutation of the modeled pool.
+This checks observed IDs after Rails' own first(limit). The correspondence
+of SQL text to the model is reviewed manually. PostgreSQL internals,
+transaction isolation across pages, concurrent changes, probabilistic
+fairness and production data are outside the proof. IDs and scope are
+stable and other writes must not alter the unseen pool.
+
+Offline replay from the sigfactory root uses the pinned submodule.
+
+```sh
+bundle exec ruby verification/targets/check_sql_selection_test.rb
+```
+
+For a fresh run, set APP to an unmodified disposable b1041cb test copy
+with Rails 8.1.4.1, the test schema on PostgreSQL 17.12 and temporary
+table privileges. The probe applies patches only to temporary source copies.
+
+```sh
+root=$PWD
+trace=$(mktemp -d)/sql.json
+(cd "$APP" && RAILS_ENV=test SIGFACTORY_SQL="$trace" bundle exec rails runner \
+  "$root/verification/targets/sql_selection_probe.rb")
+bundle exec ruby verification/targets/check_sql_selection.rb "$APP" "$trace"
+```

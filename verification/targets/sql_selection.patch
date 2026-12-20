@@ -1,0 +1,10 @@
+--- a/app/models/issue_assigner.rb
++++ b/app/models/issue_assigner.rb
+@@ -71,6 +71,7 @@
+             issue_assignments
+           WHERE
+             repo_subscription_id = :sub_id
++            AND issue_id IS NOT NULL
+         )
+         #{seen.empty? ? "" : "AND id NOT IN (:seen)"}
+       ORDER BY
