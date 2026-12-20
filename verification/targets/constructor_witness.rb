@@ -13,8 +13,10 @@ module ConstructorWitness
     rows = super
     target = methods.find { |m| m.owner == OWNER && m.name == "initialize" }
     if target && options[:new_shape]
+      joins = calls.select { _1.name == "join" }.map(&:to_h)
       reached = reaching(target, calls.group_by(&:name))
       @witness = {
+        joins: joins,
         open: target.open, parameters: target.parameters.map { [_1.kind, _1.name] },
         filtered: @sites, reached: reached.map { |c| [c.path, c.line, c.arguments.size, c.keywords, c.spread] },
         decisions: rows.select { _1.owner == OWNER && _1.method == "initialize" }.map(&:to_h)

@@ -10,6 +10,7 @@ require "fileutils"
 require_relative "constructor_inventory"
 require_relative "constructor_source"
 require_relative "case_returns"
+require_relative "join_returns"
 require_relative "../metrics/constructor_method"
 
 abort "choose a fresh report path" if ARGV[2] && File.exist?(ARGV[2])
@@ -62,8 +63,15 @@ end
 names = slots | inventory.flat_map(&:last)
 located = inventory.each_with_index.map { |row, i| "⟨#{i}, #{site(row[2], row[3])}⟩" }
 cases = CaseReturns.candidates(app, trace, all)
+blocked = {}
+if ARGV[3]
+  probe = JSON.load_file(ARGV[3])
+  abort "probe trace mismatch" unless probe.fetch("trace_sha256") == Digest::SHA256.file(ARGV[0]).hexdigest
+  joins, blocked = JoinReturns.candidates(app, trace, all, probe)
+  cases.merge!(joins)
+end
 Dir.mktmpdir do |dir|
-  %w[Positionals NewBinding ConstructorWitness ArgumentBinding ConstructorInventory ConstructorPath ConstructorSource ConstructorMethod CaseReturns StringReturns].each do |name|
+  %w[Positionals NewBinding ConstructorWitness ArgumentBinding ConstructorInventory ConstructorPath ConstructorSource ConstructorMethod CaseReturns StringReturns JoinReturns].each do |name|
     FileUtils.cp(File.expand_path("../lean/#{name}.lean", __dir__), dir)
   end
   file = File.join(dir, "Observed.lean")
@@ -71,6 +79,7 @@ Dir.mktmpdir do |dir|
   File.write(file, <<~LEAN)
     import ConstructorMethod
     import StringReturns
+    import JoinReturns
     open Sigfactory.ConstructorWitness Sigfactory.ConstructorInventory Sigfactory.ConstructorPath
     example : caller = #{site(expected[2], inputs.keys)} := rfl
     example : other = [#{observed.join(", ")}] := rfl
@@ -93,6 +102,7 @@ Dir.mktmpdir do |dir|
   proofs = ["verifiedConstructor"] + cases.keys.each_index.map { "verifiedResult#{_1}" }
   standard = %w[propext Classical.choice Quot.sound]
   accepted = proofs.all? do |name|
+    next true if log.lines.any? { _1.chomp == "'#{name}' does not depend on any axioms" }
     dependencies = log[/^'#{name}' depends on axioms: \[([^\]]+)\]$/, 1]
     dependencies && (dependencies.split(", ") - standard).empty?
   end
@@ -102,5 +112,13 @@ Dir.mktmpdir do |dir|
 end
 revision = IO.popen(["git", "-C", __dir__, "rev-parse", "HEAD"], &:read).strip
 document = ConstructorMethod.report(all, where, digest, trace, revision, cases)
+if ARGV[3]
+  document["join_probe_sha256"] = Digest::SHA256.file(ARGV[3]).hexdigest
+  document["methods"].each do |row|
+    reason = blocked[row["key"]]
+    row["unmet"] = [reason] if reason
+  end
+  document["blocked_joins"] = blocked
+end
 File.open(ARGV[2], "wx") { |file| file.puts(JSON.generate(document)) } if ARGV[2]
 puts "Verified #{([key] + cases.keys).join(", ")} (#{all.size} generated keys)"

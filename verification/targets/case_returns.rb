@@ -102,13 +102,19 @@ module CaseReturns
   end
 
   def rule(data)
+    return "JoinReturns" if data.key?(:join)
+
     data.key?(:arms) ? "CaseReturns" : "StringReturns"
   end
 
   def lean(cases, all)
     cases.map.with_index do |(key, data), i|
       model = "Sigfactory.#{rule(data)}"
-      if data.key?(:arms)
+      if data.key?(:join)
+        expression = ".#{data.fetch(:join)}, #{data.fetch(:reached).to_json}, " \
+                     "#{data.fetch(:declaration).to_json}, #{data.fetch(:events).to_json}"
+        checks = "rfl rfl rfl rfl rfl rfl"
+      elsif data.key?(:arms)
         arms = data.fetch(:arms).map { ".text #{_1.to_json}" }.join(", ")
         expression = "[#{arms}], .text #{data.fetch(:fallback).to_json}"
         checks = "rfl rfl rfl rfl"

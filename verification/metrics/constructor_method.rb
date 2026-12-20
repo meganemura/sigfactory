@@ -53,9 +53,16 @@ module ConstructorMethod
     }
     verified = { KEY => row }
     cases.each_with_index do |(key, data), i|
+      sources = if data.key?(:join)
+                  ["inference:tail_call", "core:#{data[:reached].first}"]
+                elsif data.key?(:arms)
+                  ["inference:case_string"]
+                else
+                  ["inference:string_#{data.fetch(:context)}"]
+                end
       verified[key] = {
         "key" => key, "emitted_key" => key, "output" => where.fetch(key),
-        "definitions" => all.fetch(key).size, "sources" => [data.key?(:arms) ? "inference:case_string" : "inference:string_#{data.fetch(:context)}"],
+        "definitions" => all.fetch(key).size, "sources" => sources,
         "in_scope" => false, "status" => "verified", "unmet" => [],
         "evidence" => {
           "theorem" => "Sigfactory.#{CaseReturns.rule(data)}.verified", "instance" => "verifiedResult#{i}",
@@ -69,6 +76,16 @@ module ConstructorMethod
           ]
         }
       }
+      if data.key?(:join)
+        evidence = verified[key]["evidence"]
+        evidence["checkers"] = %w[JoinReturns.check JoinProbe.observe Results.settled? VerifiedGeneration.definitions]
+        evidence["core_signature"] = data[:declaration]
+        evidence["assumptions"] = [
+          "Pinned tail expression and faithful RBS, trace and source extraction",
+          "The observed native join remains the effective target on all normal paths",
+          "Native join returns a String on success, including calls with untyped operands"
+        ]
+      end
     end
     methods = all.keys.sort.map do |key|
       next verified.fetch(key) if verified.key?(key)
