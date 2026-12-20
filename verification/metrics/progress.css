@@ -113,3 +113,21 @@ svg .dot:not(.early) {filter:drop-shadow(0 0 3px currentColor)}
 .finding-example dt {color:var(--text-secondary)}
 .finding-example dd {margin:4px 0 0;font-weight:650}
 .finding-example dd+dt {margin-top:14px}
+
+.directions {
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px;
+  padding:18px 0;border-block:1px solid var(--grid)
+}
+.directions a {color:var(--ink);font-weight:650;text-decoration:none;letter-spacing:-.025em}
+.directions a:hover {text-decoration:underline;text-underline-offset:4px}
+.directions small {display:block;font-weight:500;color:var(--text-secondary);letter-spacing:0}
+.directions a:nth-child(-n+2) small {color:var(--mint)}
+#changes .finding-example code {font-size:clamp(.94rem,1.8vw,1.25rem)}
+#changes .finding-example p {margin:0}
+@media(max-width:900px) {
+  .directions {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:480px) {
+  .directions {gap:14px;font-size:.93rem}
+  .intro h1 {font-size:8.6vw}
+}

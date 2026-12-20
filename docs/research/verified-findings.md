@@ -1,5 +1,7 @@
 # Verified Findings
 
+[Verified Ruby Development](verified-ruby-development.md) connects these findings to type generation, change analysis and refactoring.
+
 A Verified Finding explains when a particular call fails. We reproduce
 it, change one condition to check the explanation, and use Lean to verify
 the reasoning from explicit assumptions. The scope is the stated call

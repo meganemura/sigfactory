@@ -4,6 +4,7 @@
 # Shop is a fixture. Never substitute its result for an application.
 module Dashboard
   RESEARCH = "#{REPOSITORY}/blob/main/docs/verified-rbs-generation.md"
+  VISION = "#{REPOSITORY}/blob/main/docs/research/verified-ruby-development.md"
   SHOP_REFERENCE = JSON.parse(File.read(File.join(__dir__, "shop_reference.json"))).freeze
 
   def self.coverage_rows(runs, target)
@@ -77,16 +78,20 @@ module Dashboard
       <header class="intro">
         <nav><strong><img src="./sigfactory.svg" alt="" width="36" height="36">sigfactory</strong><a href="#verified">Coverage</a><a href="#apps">Apps</a><a href="#roadmap">Roadmap</a><a href="#kpis">KPIs</a><a href="#{REPOSITORY}">GitHub</a></nav>
         <img class="hero-mark" src="./sigfactory.svg" alt="" width="256" height="256">
-        <h1>Find bugs. Change Ruby safely.</h1>
-        <p class="mission">Our goal is to show where Rails code can fail today and which guarantees a change could break. With Verified RBS Generation, sigfactory infers types and checks the reasoning behind them in Lean.</p>
-        <a href="#{REPOSITORY}#quick-start">Try sigfactory</a> &nbsp; <a href="#{RESEARCH}">Read the proofs</a> &nbsp; <a href="#finding">See a finding</a>
+        <h1>Verified Ruby Development</h1>
+        <p class="mission">Our goal is to prove what existing Ruby code does, where it can fail, and which changes preserve its behavior.</p>
+        <a href="#{REPOSITORY}#quick-start">Try sigfactory</a> &nbsp; <a href="#{VISION}">Research plan</a> &nbsp; <a href="#finding">See two findings</a>
       </header>
-      <div class="aims"><div><strong>Type every method</strong>100% of application methods</div>
-      <div><strong>Verify every signature</strong>100% of generated methods</div>
-      <div><strong>Earn trust</strong>Zero false findings</div></div>
+      <nav class="directions" aria-label="Research areas">
+        <a href="#verified"><small>Today</small>Verified RBS Generation</a>
+        <a href="#finding"><small>Today</small>Verified Findings</a>
+        <a href="#changes"><small>Next experiment</small>Verified Changes</a>
+        <a href="#refactoring"><small>Long-term goal</small>Verified Refactoring</a>
+      </nav>
       <section id="verified" class="overview">
-        <p class="eyebrow">Shop · example Rails application</p>
+        <p class="eyebrow">Verified RBS Generation · Shop example app</p>
         <h2>How far do the proofs reach?</h2>
+        <p>sigfactory infers types from Rails code. Lean checks the reasoning behind selected signatures, and we compare the result with the RBS that developers receive.</p>
         <p>#{stamp}</p><p class="bad">#{notices.join(' ')}</p>
         <div class="scores">#{coverage_number(report, 'generated', 'All generated methods')}
         #{coverage_number(report, 'contracts', 'Contract-derived methods')}</div>
@@ -96,7 +101,7 @@ module Dashboard
         #{coverage_history(rows)}
       </section>
       <section class="overview finding" id="finding">
-        <p class="eyebrow">Verified Finding · CodeTriage at b1041cb</p>
+        <p class="eyebrow">Verified Findings · CodeTriage at b1041cb</p>
         <h2>Why does Ruby never reach File.join?</h2>
         <p>Ruby has to evaluate <code>path</code> before it can call <code>File.join</code>. On a fresh <code>Repo</code> in the Rails test app, Ruby found no method or attribute with that name.</p>
         <div class="finding-example">
@@ -108,10 +113,32 @@ module Dashboard
             <dd><code>"repos/sample"</code></dd>
           </dl>
         </div>
-        <p>Lean proves where evaluation stops under the observed lookup conditions. We reproduced the direct call in a test environment. Whether a production request reaches it is unknown.</p>
-        <a href="#{REPOSITORY}/blob/main/docs/research/verified-findings.md">Read the evidence and reproduce the finding</a>
+        <h2>Why can the same foreign key give two results?</h2>
+        <p>In <code>Issue#repo_name</code>, Rails can return an unsaved repository even while <code>repo_id</code> is nil. The difference is which object the association holds.</p>
+        <div class="finding-example">
+          <code><mark>repo</mark>.name</code>
+          <dl>
+            <dt>Calling <code>Issue.new.repo_name</code></dt>
+            <dd><code>NoMethodError</code> on nil at line 60</dd>
+            <dt>Assigning an unsaved <code>Repo</code> named <code>"sample"</code> to the same issue</dt>
+            <dd><code>"sample"</code> with <code>repo_id</code> still nil</dd>
+          </dl>
+        </div>
+        <p>We reproduced both direct calls in a Rails test environment. Lean checks why each fails under the recorded conditions. Whether a production request reaches either failure is unknown.</p>
+        <a href="#{REPOSITORY}/blob/main/docs/research/verified-findings.md">Reproduce both findings</a>
       </section>
-      <section class="overview" id="proofs"><h2>How verification works</h2>
+      <section class="overview" id="changes">
+        <p class="eyebrow">Verified Changes · Proposed experiment</p>
+        <h2>What would one extra character change?</h2>
+        <div class="finding-example">
+          <code>repo.name → repo<mark>&amp;</mark>.name</code>
+          <p>With no repository, Ruby would return nil instead of raising here. Can we prove what stays the same when a repository exists, and identify callers that now need to handle nil?</p>
+        </div>
+        <h3 id="refactoring">Verified Refactoring · Long-term goal</h3>
+        <p>For a rename, we want to show that callers still reach the intended method and observe the same results, exceptions and side effects. The edit above deliberately changes an outcome.</p>
+        <a href="#{VISION}#from-a-reproduced-failure-to-a-change-proof">Explore the proposed proofs</a>
+      </section>
+      <section class="overview" id="proofs"><h2>How we check generated RBS</h2>
       <p>Suppose a method gets its return type from another method. If the second definition changes, which types can we still keep?</p>
       <ol class="steps">
       <li><small>Trusted input</small><strong>Observe Rails</strong>Read definitions, method lookup and writes.</li>
@@ -120,6 +147,9 @@ module Dashboard
       <li><small>Checked per run</small><a href="#{RESEARCH}#third-result--from-withdrawal-to-generated-rbs">Read back RBS</a>Match each direct definition and its overloads against the plan.</li>
       </ol>
       <p>Lean proves properties of these checks. We rely on Ruby to collect evidence and parse RBS. The proof does not cover all generator paths or the type checker itself.</p></section>
+      <div class="aims"><div><strong>Type every method</strong>100% of application methods</div>
+      <div><strong>Verify every signature</strong>100% of generated methods</div>
+      <div><strong>Earn trust</strong>Zero false findings</div></div>
       #{applications(runs, targets)}
     HTML
   end

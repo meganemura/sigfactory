@@ -59,9 +59,23 @@ class ProgressTest < Minitest::Test
     assert_includes page, %q[href="#finding"]
     section = page.split(%q[id="finding">]).last.split("</section>").first
     assert_includes section, "Repo.new.repo_path"
-    assert_includes section, "production request reaches it is unknown"
+    assert_includes section, "Issue.new.repo_name"
+    assert_includes section, "NoMethodError"
+    assert_includes section, "production request reaches either failure is unknown"
     assert_includes section, "docs/research/verified-findings.md"
     refute_includes section, "class=\"scores\""
+  end
+
+  def test_project_goal_and_future_work
+    page = Dashboard.progress([], ["codetriage"])
+    assert_includes page, "<h1>Verified Ruby Development</h1>"
+    assert_includes page, "docs/research/verified-ruby-development.md"
+    assert_includes page, "Verified Changes · Proposed experiment"
+    assert_includes page, "Verified Refactoring · Long-term goal"
+    %w[verified finding changes refactoring].each do |id|
+      assert_includes page, %Q[href="##{id}"]
+      assert_equal 1, page.scan(%Q[id="#{id}"]).length
+    end
   end
 
   def test_page_icon_and_badge

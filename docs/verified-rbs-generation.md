@@ -1,5 +1,7 @@
 # Verified RBS Generation
 
+This is one part of [Verified Ruby Development](research/verified-ruby-development.md), our research into existing Ruby code and safe changes.
+
 Start here when changing how sigfactory decides which types to write.
 The [research goals](goals.md) measure how much Rails code a developer can check
 and rename with confidence. This work asks what justifies each generated type
