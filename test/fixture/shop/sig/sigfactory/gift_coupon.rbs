@@ -127,6 +127,7 @@ class ::GiftCoupon < ::Coupon
   def update_columns: (?id: ::Integer, ?code: untyped, ?percent: ::Integer, ?expires_on: ::Date?, ?type: ::String?, ?touch: untyped) -> bool
                     | ({ ?id: ::Integer, ?code: untyped, ?percent: ::Integer, ?expires_on: ::Date?, ?type: ::String?, ?touch: untyped } attributes) -> bool
                     | (::Hash[::String, untyped] attributes) -> bool
+  def dup: () -> (::GiftCoupon & ::GiftCoupon::_Unsaved)
 
   def self.has_many: (:orders, ?untyped, **untyped) ?{ () -> untyped } -> void
                    | ...
@@ -247,6 +248,23 @@ end
 interface ::GiftCoupon::_Unsaved
   %a{pure} def id: () -> ::Integer?
   %a{pure} def percent: () -> ::Integer?
+  def decrement: (:id | :code | :percent | :expires_on | :type | ::String attribute, ?untyped by) -> (::GiftCoupon & ::GiftCoupon::_Unsaved)
+  def decrement!: (:id | :code | :percent | :expires_on | :type | ::String attribute, ?untyped by, ?touch: untyped) -> (::GiftCoupon & ::GiftCoupon::_Unsaved)
+  def destroy!: () -> ((::GiftCoupon & ::GiftCoupon::_Unsaved) | true)
+  def increment: (:id | :code | :percent | :expires_on | :type | ::String attribute, ?untyped by) -> (::GiftCoupon & ::GiftCoupon::_Unsaved)
+  def increment!: (:id | :code | :percent | :expires_on | :type | ::String attribute, ?untyped by, ?touch: untyped) -> (::GiftCoupon & ::GiftCoupon::_Unsaved)
+  def toggle: (:id | :code | :percent | :expires_on | :type | ::String attribute) -> (::GiftCoupon & ::GiftCoupon::_Unsaved)
+  def clone: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> (::GiftCoupon & ::GiftCoupon::_Unsaved)
+  def define_singleton_method: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> untyped
+  def extend: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> (::GiftCoupon & ::GiftCoupon::_Unsaved)
+  def itself: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> (::GiftCoupon & ::GiftCoupon::_Unsaved)
+  def tap: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> (::GiftCoupon & ::GiftCoupon::_Unsaved)
+  def yield_self: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> untyped
+  def then: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> untyped
+  def initialize_copy: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> (::GiftCoupon & ::GiftCoupon::_Unsaved)
+  def initialize_clone: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> (::GiftCoupon & ::GiftCoupon::_Unsaved)
+  def instance_eval: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> untyped
+  def instance_exec: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> untyped
 end
 
 class ::GiftCoupon::ActiveRecord_Relation < ::ActiveRecord::Relation

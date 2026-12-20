@@ -378,6 +378,7 @@ class ::LineItem < ::ApplicationRecord
   def will_save_change_to_remark?: (**untyped options) ?{ (?) -> untyped } -> untyped
   def will_save_change_to_status?: (**untyped options) ?{ (?) -> untyped } -> untyped
   def will_save_change_to_total?: (**untyped options) ?{ (?) -> untyped } -> untyped
+  def dup: () -> (::LineItem & ::LineItem::_Unsaved)
 
   private def quantity_text=: (untyped text) ?{ (?) -> untyped } -> untyped
   private def upcase_sku: () ?{ (?) -> untyped } -> untyped
@@ -509,6 +510,23 @@ interface ::LineItem::_Unsaved
   %a{pure} def created_at: () -> ::ActiveSupport::TimeWithZone?
   %a{pure} def updated_at: () -> ::ActiveSupport::TimeWithZone?
   %a{pure} def order: () -> ::Order?
+  def decrement: (:id | :order_id | :sku | :quantity | :unit_price | :created_at | :updated_at | ::String attribute, ?untyped by) -> (::LineItem & ::LineItem::_Unsaved)
+  def decrement!: (:id | :order_id | :sku | :quantity | :unit_price | :created_at | :updated_at | ::String attribute, ?untyped by, ?touch: untyped) -> (::LineItem & ::LineItem::_Unsaved)
+  def destroy!: () -> ((::LineItem & ::LineItem::_Unsaved) | true)
+  def increment: (:id | :order_id | :sku | :quantity | :unit_price | :created_at | :updated_at | ::String attribute, ?untyped by) -> (::LineItem & ::LineItem::_Unsaved)
+  def increment!: (:id | :order_id | :sku | :quantity | :unit_price | :created_at | :updated_at | ::String attribute, ?untyped by, ?touch: untyped) -> (::LineItem & ::LineItem::_Unsaved)
+  def toggle: (:id | :order_id | :sku | :quantity | :unit_price | :created_at | :updated_at | ::String attribute) -> (::LineItem & ::LineItem::_Unsaved)
+  def clone: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> (::LineItem & ::LineItem::_Unsaved)
+  def define_singleton_method: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> untyped
+  def extend: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> (::LineItem & ::LineItem::_Unsaved)
+  def itself: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> (::LineItem & ::LineItem::_Unsaved)
+  def tap: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> (::LineItem & ::LineItem::_Unsaved)
+  def yield_self: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> untyped
+  def then: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> untyped
+  def initialize_copy: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> (::LineItem & ::LineItem::_Unsaved)
+  def initialize_clone: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> (::LineItem & ::LineItem::_Unsaved)
+  def instance_eval: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> untyped
+  def instance_exec: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> untyped
 end
 
 class ::LineItem::ActiveRecord_Relation < ::ActiveRecord::Relation

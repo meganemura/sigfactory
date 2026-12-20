@@ -45,6 +45,7 @@ module Slots
     [/checker read no def of it/, "def the checker does not read (define_method, unread file)"],
     [/instance_variable_set at /, "instance_variable_set on an object the checker does not follow"],
     [/a local it reads is written again/, "local written again in a block, loop, or rescue"],
+    [/a local it reads holds a value the checker typed while a part of it is untyped/, "local holding a partly untyped value"],
     [/attribute reader of @\w+, for which sigfactory decides no type/, "attribute reader with no decided variable type"],
     [/the helper \S+ writes it on the view/, "instance variable a helper writes on the view"],
     [/renders a template the text does not name/, "render of a template the text does not name"],

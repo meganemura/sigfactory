@@ -16,7 +16,7 @@ module Sigfactory
   # reads only what the texts write; it knows no load order, so another
   # file's definition always counts.
   module Redefined
-    # @rbs self.@read: [[Integer, String?], [Array[Definition], Hash[Symbol | Regexp, Symbol]]]?
+    # @rbs self.@read: [[Integer, String?, String?], [Array[Definition], Hash[Symbol | Regexp, Symbol]]]?
 
     # Calls that define the names their arguments give.
     DEFINERS = %i[define_method attr_reader attr_writer attr_accessor attr alias_method remove_method undef_method].freeze #: Array[Symbol]
@@ -280,7 +280,7 @@ module Sigfactory
     # @rbs texts: Hash[String, String]
     #: (Hash[String, String]) -> [Array[Definition], Hash[Symbol | Regexp, Symbol]]
     def self.read(texts)
-      key = [texts.hash, ENV["SIGFACTORY_STRING_MACROS"]] #: [Integer, String?]
+      key = [texts.hash, ENV["SIGFACTORY_STRING_MACROS"], ENV["SIGFACTORY_INTERPOLATED_EVAL"]] #: [Integer, String?, String?]
       cached = @read
       return [cached.last.first.dup, cached.last.last.dup] if cached && cached.first == key
 
@@ -305,7 +305,16 @@ module Sigfactory
       # Behind SIGFACTORY_STRING_MACROS, the literal arguments of each
       # method a string macro may be.
       macros = ENV["SIGFACTORY_STRING_MACROS"] == "1" ? macro_calls(trees) : nil
-      interpolated = interpolated_eval? ? interpolated_calls(trees.map(&:last)) : {} #: Hash[String, Hash[Symbol, Array[String]?]]
+      # The interpolated strings read only for the methods macro_calls
+      # allows: the same refusals as a string macro (a computed proc, a
+      # method object or send of a name the texts do not give, a second
+      # def, a name the texts mention).
+      interpolated = if interpolated_eval?
+                       allowed = macro_calls(trees).keys.map(&:to_s)
+                       interpolated_calls(trees.map(&:last)).slice(*allowed)
+                     else
+                       {}
+                     end #: Hash[String, Hash[Symbol, Array[String]?]]
       # A walk reads the aliases of runners the walk before it found, until
       # a walk finds no new one.
       aliases = {} #: Hash[Symbol | Regexp, Symbol]
@@ -1736,7 +1745,7 @@ end
             owners, side = called == :eval ? [Redefined.here(nesting), false] : body_owners(called, receiver, scope)
             # `eval` runs its text where it stands, the others on their receiver.
             inner = called == :eval ? nesting : nesting + [entry(owners)]
-            parsed, rewrite = eval_source(text, called)
+            parsed, rewrite = eval_source(text, called, node)
             if parsed&.success?
               evaluated = called == :eval ? scope.with(settled: false) : scope.with(nesting: inner, singleton: side, settled: false, instance: false, own: nil, space: "module")
               place = @at || node
@@ -2546,12 +2555,21 @@ end
       # rewrite is nil when the walk needs no rewrite of placeholder names.
       # Only class_eval and module_eval are read: instance_eval and eval
       # run the text on another owner, and the issue's shape is the first two.
+      # An interpolated string is read only as the first statement of the
+      # def, outside another eval, so no code of the body runs before it
+      # that may give a parameter another value (`binding.local_variable_set`)
+      # or change its string in place.
       # @rbs text: Prism::Node
       # @rbs called: Symbol
-      #: (Prism::Node, Symbol) -> [Prism::ParseResult?, Array[Array[String]]?]
-      def eval_source(text, called)
+      # @rbs node: Prism::CallNode
+      #: (Prism::Node, Symbol, Prism::CallNode) -> [Prism::ParseResult?, Array[Array[String]]?]
+      def eval_source(text, called, node)
         return [Prism.parse(text.unescaped), nil] if text.is_a?(Prism::StringNode)
         return [nil, nil] unless Redefined.interpolated_eval? && %i[class_eval module_eval].include?(called) && text.is_a?(Prism::InterpolatedStringNode)
+
+        definition = @def
+        statements = definition&.body
+        return [nil, nil] unless @at.nil? && statements.is_a?(Prism::StatementsNode) && statements.body.first.equal?(node)
 
         source, slots = Redefined.interpolated_template(text)
         parsed = Prism.parse(source)
@@ -2580,7 +2598,8 @@ end
       #: (Prism::Node) -> Array[String]?
       def slot_values(slot)
         local = Redefined.slot_local(slot) or return
-        return unless @def_params.include?(local) && @def_name
+        definition = @def
+        return unless @def_params.include?(local) && @def_name && definition && !Redefined.writes?(definition, local)
 
         @interpolated.dig(@def_name, local)
       end
