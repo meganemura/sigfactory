@@ -15,7 +15,7 @@ class ::ActiveSupport::TimeWithZone
   def as_json: (?untyped options) ?{ (untyped) -> untyped } -> untyped
   def before?: (untyped) ?{ (untyped) -> untyped } -> untyped
   def between?: (untyped min, untyped max) ?{ (untyped) -> untyped } -> untyped
-  def blank?: () ?{ (untyped) -> untyped } -> untyped
+  def blank?: () -> false
   def change: (untyped options) ?{ (untyped) -> untyped } -> untyped
   def comparable_time: () ?{ (untyped) -> untyped } -> untyped
   def day: () ?{ (untyped) -> untyped } -> untyped
@@ -59,7 +59,7 @@ class ::ActiveSupport::TimeWithZone
   def nsec: () ?{ (untyped) -> untyped } -> untyped
   def past?: () ?{ (untyped) -> untyped } -> untyped
   def period: () ?{ (untyped) -> untyped } -> untyped
-  def present?: () ?{ (untyped) -> untyped } -> untyped
+  def present?: () -> true
   def prev_day?: () ?{ (untyped) -> untyped } -> untyped
   def respond_to?: (untyped sym, ?untyped include_priv) ?{ (untyped) -> untyped } -> untyped
   private def respond_to_missing?: (untyped sym, untyped include_priv) ?{ (untyped) -> untyped } -> untyped

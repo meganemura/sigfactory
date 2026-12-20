@@ -18,7 +18,7 @@ class ::DateTime
   def beginning_of_day: () ?{ (untyped) -> untyped } -> untyped
   def beginning_of_hour: () ?{ (untyped) -> untyped } -> untyped
   def beginning_of_minute: () ?{ (untyped) -> untyped } -> untyped
-  def blank?: () ?{ (untyped) -> untyped } -> untyped
+  def blank?: () -> false
   def change: (untyped options) ?{ (untyped) -> untyped } -> untyped
   def default_inspect: () ?{ (untyped) -> untyped } -> untyped
   def end_of_day: () ?{ (untyped) -> untyped } -> untyped
@@ -36,7 +36,7 @@ class ::DateTime
   def midnight: () ?{ (untyped) -> untyped } -> untyped
   def noon: () ?{ (untyped) -> untyped } -> untyped
   def nsec: () ?{ (untyped) -> untyped } -> untyped
-  def present?: () ?{ (untyped) -> untyped } -> untyped
+  def present?: () -> true
   def readable_inspect: () ?{ (untyped) -> untyped } -> untyped
   def seconds_since_midnight: () ?{ (untyped) -> untyped } -> untyped
   def seconds_until_end_of_day: () ?{ (untyped) -> untyped } -> untyped

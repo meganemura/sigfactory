@@ -19,7 +19,7 @@ class ::Time
   def beginning_of_day: () ?{ (untyped) -> untyped } -> untyped
   def beginning_of_hour: () ?{ (untyped) -> untyped } -> untyped
   def beginning_of_minute: () ?{ (untyped) -> untyped } -> untyped
-  def blank?: () ?{ (untyped) -> untyped } -> untyped
+  def blank?: () -> false
   def change: (untyped options) ?{ (untyped) -> untyped } -> untyped
   def compare_with_coercion: (untyped other) ?{ (untyped) -> untyped } -> untyped
   def compare_without_coercion: (untyped) ?{ (untyped) -> untyped } -> untyped
@@ -43,7 +43,7 @@ class ::Time
   def noon: () ?{ (untyped) -> untyped } -> untyped
   def plus_with_duration: (untyped other) ?{ (untyped) -> untyped } -> untyped
   def plus_without_duration: (untyped) ?{ (untyped) -> untyped } -> untyped
-  def present?: () ?{ (untyped) -> untyped } -> untyped
+  def present?: () -> true
   def prev_day: (?untyped days) ?{ (untyped) -> untyped } -> untyped
   def prev_month: (?untyped months) ?{ (untyped) -> untyped } -> untyped
   def prev_year: (?untyped years) ?{ (untyped) -> untyped } -> untyped

@@ -1,0 +1,1 @@
+- `blank?` and `present?` of `Numeric`, `Time`, `Date`, `DateTime`, and `ActiveSupport::TimeWithZone` give the literals `false` and `true` that Active Support's bodies are, so `x.present?` on a nilable date or time column is `bool` and a guard with it drops nil.
