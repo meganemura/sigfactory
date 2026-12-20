@@ -1582,7 +1582,7 @@ module Sigfactory
         results = results.map do |row|
           collections.defs.include?([row.path, row.line]) ? row.with(body: "untyped", input: "mutable array") : row
         end
-        unfollowed, unfollowed_lines = unfollowed_locals(project, reassigned, typed, literal_exits)
+        unfollowed, unfollowed_lines, loose = unfollowed_locals(project, reassigned, typed, literal_exits)
         unfollowed_lines.merge(collections.lines)
         unfollowed_lines.merge(early_lines)
         observed = project.calls(typed)
@@ -1635,7 +1635,7 @@ module Sigfactory
         variables = Workspace.set_writes(variables, sets, related)
         variables = Workspace.mixed_writes(variables, assignments, mixins, modules)
         found = Results::Decisions.new(
-          methods: Results.decide(methods, results, in_blocks: in_blocks, unfollowed: unfollowed, readers: readers, variables: variables, forwards: forwards, unforwarded: unforwarded,
+          methods: Results.decide(methods, results, in_blocks: in_blocks, unfollowed: unfollowed, loose: loose, readers: readers, variables: variables, forwards: forwards, unforwarded: unforwarded,
                                    class_forwards: class_forwards, class_unforwarded: class_unforwarded,
                                    delegations: delegations, undelegated: undelegated, nil_answers: nil_methods, written: readers_written, aliases: aliases,
                                    mattr_writers: ENV["SIGFACTORY_MATTR_WRITER"] == "1" ? MattrWriters.decide(texts) : Set.new) +
@@ -1706,12 +1706,14 @@ module Sigfactory
     # "path:line", and the lines around its reads, by path: each local of
     # Reassigned's, but those whose writes the checker typed at the type of
     # the first one, in a def it reports nothing in. The diagnostics are
-    # asked for only in the files that hold such a local.
+    # asked for only in the files that hold such a local. The third value
+    # holds those defs whose only such local is a loose one
+    # (Reassigned.loose), for their own reason.
     # @rbs project: Project | ScarpProject
     # @rbs reassigned: Hash[String, Reassigned::Found]
     # @rbs typed: Array[String]
     # @rbs literal_exits: Set[String]
-    #: (Project | ScarpProject, Hash[String, Reassigned::Found], Array[String], Set[String]) -> [Array[String], Set[[String, Integer]]]
+    #: (Project | ScarpProject, Hash[String, Reassigned::Found], Array[String], Set[String]) -> [Array[String], Set[[String, Integer]], Array[String]]
     def unfollowed_locals(project, reassigned, typed, literal_exits)
       found = reassigned.select { |path, each| typed.include?(path) && !each.checks.empty? }
       none = {} #: Hash[[Integer, Integer], Reassigned::LocalWrite]
@@ -1730,13 +1732,17 @@ module Sigfactory
       end
       # A local whose write the checker typed while a part of the value is
       # untyped carries the smaller type to every read (Reassigned.loose).
+      checked = defs.to_set
+      loose = [] #: Array[String]
       places = {} #: Hash[String, Set[[Integer, Integer]]]
       project.local_writes(typed).each { (places[_1.path] ||= Set.new) << [_1.line, _1.column] if _1.loose }
       places.each do |path, at|
         held = Reassigned.loose(File.read(File.join(@root, path), encoding: "UTF-8"), at)
         # A proven terminal literal does not take its type from the loose
         # local. Keep every call and ivar hold, and every earlier hold.
-        defs.concat(held.defs.map { "#{path}:#{_1}" }.reject { literal_exits.include?(_1) })
+        loosened = held.defs.map { "#{path}:#{_1}" }.reject { literal_exits.include?(_1) }
+        loose.concat(loosened)
+        defs.concat(loosened)
         held.lines.each { lines << [path, _1] }
       end
       # Research: a def whose every exit leaves the unsettled local unread
@@ -1744,7 +1750,7 @@ module Sigfactory
       if ENV["SIGFACTORY_CLEAR_EXITS"] == "1"
         defs = defs.reject { |place| clear_exit?(place, reassigned, kept, places) }
       end
-      [defs.uniq, lines]
+      [defs.uniq, lines, (loose - checked.to_a).uniq & defs]
     end
 
     # Whether every exit of the def at place leaves unread each local this

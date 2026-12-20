@@ -174,7 +174,10 @@ module Sigfactory
     # The decisions for the methods, from the results of one round.
     # in_blocks holds the places ("path:line") of the defs written in a
     # block, and unfollowed those of the defs that read a local the checker
-    # does not follow (Reassigned).
+    # does not follow (Reassigned). loose holds, of those, the defs whose
+    # only such local is one the checker typed while a part of its value is
+    # untyped (Reassigned.loose), which a reason names apart: that local is
+    # written once, and it is the untyped part that a fix must reach.
     #
     # A family of overrides gets one result type or none: the checker
     # does not hold an override to the method it overrides, so a caller
@@ -216,6 +219,7 @@ module Sigfactory
     # stays untyped.
     # @rbs in_blocks: Array[String]
     # @rbs unfollowed: Array[String]
+    # @rbs loose: Array[String]
     # @rbs readers: Hash[[String, String], String]
     # @rbs variables: Array[Variable]
     # @rbs forwards: Hash[[String, String], [String, String]]
@@ -236,16 +240,17 @@ module Sigfactory
     # macros define, where the texts settle that (MattrWriters). Each
     # returns the argument it stores.
     # @rbs mattr_writers: Set[[String, String, bool]]
-    #: (Array[Method], Array[Result], ?in_blocks: Array[String], ?unfollowed: Array[String], ?readers: Hash[[String, String], String], ?variables: Array[Variable], ?forwards: Hash[[String, String], [String, String]], ?unforwarded: Hash[[String, String], String], ?class_forwards: Hash[[String, String], [String, String]], ?class_unforwarded: Hash[[String, String], String], ?delegations: Array[Delegation], ?undelegated: String?, ?nil_answers: Set[String], ?written: Hash[[String, String], String], ?aliases: Hash[[String, String, bool], String], ?mattr_writers: Set[[String, String, bool]]) -> Array[Decision]
-    def self.decide(methods, results, in_blocks: [], unfollowed: [], readers: {}, variables: [], forwards: {}, unforwarded: {}, class_forwards: {}, class_unforwarded: {}, delegations: [], undelegated: nil, nil_answers: Set.new, written: {}, aliases: {}, mattr_writers: Set.new)
+    #: (Array[Method], Array[Result], ?in_blocks: Array[String], ?unfollowed: Array[String], ?loose: Array[String], ?readers: Hash[[String, String], String], ?variables: Array[Variable], ?forwards: Hash[[String, String], [String, String]], ?unforwarded: Hash[[String, String], String], ?class_forwards: Hash[[String, String], [String, String]], ?class_unforwarded: Hash[[String, String], String], ?delegations: Array[Delegation], ?undelegated: String?, ?nil_answers: Set[String], ?written: Hash[[String, String], String], ?aliases: Hash[[String, String, bool], String], ?mattr_writers: Set[[String, String, bool]]) -> Array[Decision]
+    def self.decide(methods, results, in_blocks: [], unfollowed: [], loose: [], readers: {}, variables: [], forwards: {}, unforwarded: {}, class_forwards: {}, class_unforwarded: {}, delegations: [], undelegated: nil, nil_answers: Set.new, written: {}, aliases: {}, mattr_writers: Set.new)
       read = results.group_by { [_1.owner, _1.name, _1.singleton] }
       held = variables.to_h { [[_1.owner, _1.name], _1] } #: Hash[[String, String], Variable]
       blocks = in_blocks.to_set
       reassigned = unfollowed.to_set
+      partial = loose.to_set
       decided = methods.filter_map do |method|
         next if method.declared || method.overloaded || (method.name == "initialize" && !method.singleton)
 
-        type, reason = verdict(method, read.fetch([method.owner, method.name, method.singleton], []), blocks, readers:, variables: held, unfollowed: reassigned, mattr_writers:)
+        type, reason = verdict(method, read.fetch([method.owner, method.name, method.singleton], []), blocks, readers:, variables: held, unfollowed: reassigned, loose: partial, mattr_writers:)
         [method, Decision.new(owner: method.owner, name: method.name, singleton: method.singleton, type: type, reason: reason, pure: false)]
       end #: Array[[Method, Decision]]
       types = decided.to_h { |pair| [[pair[0].owner, pair[0].name, pair[0].singleton], pair[1].type] } #: Hash[[String, String, bool], String?]
@@ -435,9 +440,10 @@ module Sigfactory
     # @rbs readers: Hash[[String, String], String]
     # @rbs variables: Hash[[String, String], Variable]
     # @rbs unfollowed: Set[String]
+    # @rbs loose: Set[String]
     # @rbs mattr_writers: Set[[String, String, bool]]
-    #: (Method, Array[Result], Set[String], ?readers: Hash[[String, String], String], ?variables: Hash[[String, String], Variable], ?unfollowed: Set[String], ?mattr_writers: Set[[String, String, bool]]) -> [String?, String?]
-    def self.verdict(method, defs, blocks, readers: {}, variables: {}, unfollowed: Set.new, mattr_writers: Set.new)
+    #: (Method, Array[Result], Set[String], ?readers: Hash[[String, String], String], ?variables: Hash[[String, String], Variable], ?unfollowed: Set[String], ?loose: Set[String], ?mattr_writers: Set[[String, String, bool]]) -> [String?, String?]
+    def self.verdict(method, defs, blocks, readers: {}, variables: {}, unfollowed: Set.new, loose: Set.new, mattr_writers: Set.new)
       left = "so sigfactory leaves its result untyped"
       if method.library
         overridden = "#{method.library}#{method.singleton ? "." : "#"}#{method.name}"
@@ -449,7 +455,7 @@ module Sigfactory
         # app's class gets what the body gives. Both hold when every arm
         # of the body's type is one the declaration's result holds, for
         # each overload a caller may pick.
-        type, reason = verdict(method.with(library: nil, bounds: nil), defs, blocks, readers:, variables:, unfollowed:, mattr_writers:)
+        type, reason = verdict(method.with(library: nil, bounds: nil), defs, blocks, readers:, variables:, unfollowed:, loose:, mattr_writers:)
         return [type, reason] unless type
         return [type, nil] if bounds.all? { fits?(type, _1) }
 
@@ -468,6 +474,9 @@ module Sigfactory
       # The checker keeps a local at the type of its first write past a
       # write in a block, a loop, a rescue, or an ensure, without a word, so
       # the type it gives the body may be wrong.
+      if loose.include?(place)
+        return [nil, "a local it reads holds a value the checker typed while a part of it is untyped (the def at #{place}), so the type the local carries leaves that part out, #{left}"]
+      end
       if unfollowed.include?(place)
         return [nil, "a local it reads is written again in a block, a lambda, a loop, a rescue, or an ensure, or spread from a value that is no array literal (the def at #{place}), a write the checker does not follow, #{left}"]
       end

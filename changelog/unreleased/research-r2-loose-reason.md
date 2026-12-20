@@ -1,0 +1,1 @@
+- `sigfactory untyped` names a method result left untyped because a local it reads holds a value the checker typed while a part of it is untyped apart from one whose local is written again in a block, a loop, or a rescue, so the reason points at the untyped part a fix must reach. No type changes.
