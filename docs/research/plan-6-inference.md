@@ -1,0 +1,168 @@
+# PLAN 6 · From an unresolved new to one verified signature
+
+Start on CodeTriage at b1041cb. Keep Shop as the regression fixture.
+The earlier experiment reported 7 → 16 typed arguments and 39 → 44 typed
+instance variables with no losses under SIGFACTORY_NEW_SHAPE. Overload
+agreement had an estimated ceiling of seven methods and zero arguments.
+These counts use different units. The constructor rule offers a small
+independent specification and an observable argument gain. Neither
+experiment establishes a gain in verified methods.
+
+## 1. Reproduce and choose a witness
+
+Pin the generator SHA, app SHA, Ruby and checker versions, flags and input
+digest. Run with only SIGFACTORY_NEW_SHAPE changed, using separate caches.
+List gained and lost keys by kind, then trace every gained parameter back
+to the unresolved sites that stopped blocking it. Pick one emitted
+initialize with known callers, no forwarding, no recursive dependencies
+and a simple required argument. If no such witness exists, publish the
+first missing premise per key and rank alternatives by complete signatures
+they could verify. Keep the switch off by default.
+
+## 2. Prove the exclusion decision
+
+Use an independent relation Binds for ordinary Ruby method arguments.
+Reuse [positional bounds](../../verification/lean/Positionals.lean) for
+leading and trailing required, optional and rest arguments. Add required
+and optional keywords, keyword rest, **nil and conversion of nonempty
+keywords to one positional hash when appropriate. Keep braced hashes
+distinct. Compare against [Parameters.takes?](../../lib/sigfactory/parameters.rb).
+
+* Soundness. Under faithful shape extraction, complete candidate inventory,
+  ordinary argument-preserving construction and Ruby's entry binding
+  semantics, every call entering this initializer survives the filter.
+  Separate binding failure before entry from exceptions inside the body.
+* Precision. For exact supported shapes, prove that the filter keeps a
+  pair iff Binds holds. This gives maximal rejection using binding alone.
+  A compatible pair need never dispatch to this class.
+* Keep spreads and uncertain forwarding open. Check the upstream guard
+  for overridden new, including subclasses and extended modules. Missing
+  evidence for a guard must block certification.
+
+Compare Ruby 3.4 entry observations, the production predicate and Lean on
+a 1,176-case grid and [NS1–NS10](../../test/probes/new-shape/cases.rb).
+Record whether the body was entered. NS9 changes arity through super.
+Test it through the whole opening decision. Mutate one rejection, delete
+a reachable site and drop the forwarding guard. Each must lose evidence.
+
+## 3. Certify one whole emitted method
+
+For one witness, check candidate completeness against the source inventory,
+then prove that every reachable bound value is covered by the input type.
+Account for defaults and all other slots, result, overloads, owner and
+physical RBS definition. Change a parameter in emitted RBS and require
+rejection. Record the exact premises and theorem per key. A verified filter
+alone adds zero verified methods. Count each complete method once, retain
+the existing denominator and report partial evidence separately.
+
+## 4. Decide what scales
+
+Recheck the Shop 508 keys on the pinned baseline. Report CodeTriage
+verified method deltas separately from parameter and ivar deltas. Check
+false lines and rename coverage for output changes. Follow a constructor
+write to a reader only after proving initialization, absence of earlier
+escape and coverage of later writes. Revisit overload agreement if the
+remaining losses justify it. Before composing settle rounds, require a
+preserved invariant at the iteration cap or withhold unresolved evidence.
+
+## First measurement and replay
+
+At a7ce5b69 on CodeTriage b1041cb, Ruby 3.4.10 and scarp 0.3.3,
+enable types from bodies in two fresh copies. Use the same test database,
+config and checker. Run `bundle exec sigfactory rbs` with
+`SIGFACTORY_NEW_SHAPE=0` and `=1` respectively. Both runs took five
+rounds and had identical facts (SHA-256
+`a2d4d6214b7ba075dd5f397b2e671b9b926431849175d138026095f8c59d3ac9`).
+The local app bundle targeted x86_64-linux-gnu.
+
+| Typed decisions | Off | On | Old key/type pairs lost |
+| --- | ---: | ---: | ---: |
+| Parameters | 7 | 16 | 0 |
+| Instance variables | 39 | 44 | 0 |
+| Method results | 83 | 85 | 0 |
+
+The single positional gain on GithubUrlFromBasePathLine covered only
+`line`. GitBranchnameGenerator gained both required keyword inputs.
+For that constructor the last round rejected four unresolved sites and
+kept the resolved call at app/controllers/doc_methods_controller.rb:12.
+Both inputs there are String or nil. The instrumented run produced the
+same generated RBS tree as the ordinary enabled run.
+
+Run the following from the repository. APP is a fresh initialized target
+with body inference enabled, no cached results and the app environment
+from gem_app.sh. TRACE is an unused absolute path.
+
+```sh
+bundle exec ruby verification/lean/new_binding_test.rb
+SIGFACTORY_NEW_SHAPE=1 bin/probe --ref HEAD test/probes/new-shape
+root=$PWD
+(cd "$APP" && SIGFACTORY_CHECKER=scarp SIGFACTORY_NEW_SHAPE=1 bundle exec ruby \
+  "$root/verification/targets/constructor_witness.rb" "$TRACE")
+ruby verification/targets/check_constructor.rb "$TRACE" "$APP"
+```
+
+The 7 × 7 × 6 × 4 grid compares Ruby entry with the product and Lean.
+The end-to-end probes produced two typed successes and 18 untyped outcomes
+across scarp and Steep, including conservative NS9 outcomes on both.
+The pinned comparison fails when either inventory loses an entry, when
+a required parameter disappears or when the emitted username loses nil.
+
+[The conditional theorem](../../verification/lean/ConstructorWitness.lean)
+covers both inputs given ordinary construction, a complete inventory and
+the resolved source types. The comparison pins the file text separately.
+It does not establish global definition uniqueness, the source types,
+all routes through custom constructors, block semantics or round stability.
+No additional verified method is counted. The next experiment checks the
+explicit call inventory independently.
+
+## Independent source inventory
+
+The same replay now scans all 70 Ruby files under app and lib with Prism.
+The checker pins their relative paths and content digests to b1041cb.
+It includes nested and implicit-receiver calls named new, regardless of
+the receiver, and refuses unknown argument shapes. Each occurrence gets
+its own index. The four unresolved sites and the resolved site in the
+trace must each match a source occurrence by path, line and arguments.
+
+[ConstructorInventory](../../verification/lean/ConstructorInventory.lean)
+uses both [ArgumentBinding](../../verification/lean/ArgumentBinding.lean)
+and [NewBinding](../../verification/lean/NewBinding.lean). Lean checks
+the actual list produced by the scan. Both filters select only
+app/controllers/doc_methods_controller.rb:12 among 45 sites. Adding a
+second matching occurrence after the digest check breaks both singleton
+equalities even if the trace stays unchanged.
+
+This replaces the five-site inventory assumption for explicit new calls
+in the pinned Ruby files under ordinary argument-preserving construction.
+Prism and the translation into Lean remain trusted. The proof quantifies
+over scanned occurrences. Dynamic sends, callbacks from other code,
+templates and argument-changing forwarding remain outside that scope.
+Next establish which construction paths preserve arguments and which
+source type facts justify the two nullable strings.
+
+## Constructor paths on the pinned source
+
+The replay now also runs [a restricted source audit](../../verification/targets/constructor_path.rb).
+It accepts one top-level class with no explicit parent, the two expected
+instance definitions, the exact required keywords and a single direct
+reference to the constructor. It rejects other textual references to the
+target, including subclasses and aliases, and several dynamic definition
+forms. The restriction can reject harmless edits. It is specific to this
+pinned application.
+
+[ConstructorPath](../../verification/lean/ConstructorPath.lean) models
+ordinary definitions and direct construction as preserving the frame.
+An escape can rewrite both shape and values. When no escape is present,
+the frame survives unchanged. A successful ArgumentBinding.callStep then
+implies binding, so the generated theorem no longer needs a separate
+binding premise per site. The two source value bounds remain premises.
+
+Run `bundle exec ruby verification/targets/constructor_path_test.rb` to
+exercise both arity-changing and value-changing Ruby overrides. Injecting
+an escape after the source audit also makes the Lean replay fail.
+
+The event list summarizes the source audit, not a runtime dispatch trace.
+The translation and correspondence to ordinary Ruby construction remain
+trusted. This does not exclude reflective lookup, external monkey patches,
+code generated by Rails or calls outside the scanned files. Keep this
+method out of published verified counts.
