@@ -48,16 +48,16 @@ theorem assignment_complete (e : Emission.Evidence) (out results : Keys) (xs : L
     (h : checkAll e out results xs = true) (m : Model) (w : Write) (a : Assignments)
     (mem : ⟨m, .assignment w a⟩ ∈ xs) :
     ∃ arms, e.written (m.owner ++ "#" ++ (assignment w a).name) = [arms] ∧
-      arms.length = (if (fields m a).isEmpty then 2 else 3) ∧
+      arms.length = (if (fields m a).isEmpty then 2 else 3) + (if a.permitted then 1 else 0) ∧
       ∀ i : Nat, arms[i]? = ((assignment w a).overloads m)[i]? := by
   have exactOutput := ((checkAll_iff ..).mp h _ mem).2.2.2
   refine ⟨(assignment w a).overloads m, exactOutput, ?_, fun _ => rfl⟩
-  cases w <;> apply arm_count
+  cases w <;> simp only [assignment, List.length_append, arm_count, permittedArm_length]
 
 private def acceptsUpdate (arms : List String) :=
   let e : Emission.Evidence := ⟨fun _ => [], [], fun _ => [arms], fun _ => []⟩
   let keys := ["Item#update"]
-  let a : Assignments := ⟨[("id", "::Integer")], [], []⟩
+  let a : Assignments := ⟨[("id", "::Integer")], [], [], false⟩
   checkAll e keys keys [⟨⟨"Item", ["id"], [], []⟩, .assignment .update a⟩]
 
 private def kwArm := "(?id: ::Integer) -> bool?"

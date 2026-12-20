@@ -18,8 +18,9 @@ class RegistryShapeTest < Minitest::Test
       text.sub(/^(  def update: [^\n]+\n) +\| \(\{ [^\n]+\n/) { $1 }
     end
     before = definitions(files, [key]).fetch(key).fetch(0)
-    assert_equal 3, before.size
-    assert_equal [before.first, before.last], definitions(altered, [key]).fetch(key).fetch(0)
+    # Keywords, record, hash, and the request parameters arm.
+    assert_equal 4, before.size
+    assert_equal [before[0], before[2], before[3]], definitions(altered, [key]).fetch(key).fetch(0)
     writer.define_singleton_method(:files) { altered }
     error = assert_raises(RuntimeError) { compare(writer) }
     assert_includes error.message, "RegistryShape.checkAll"
