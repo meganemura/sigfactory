@@ -888,7 +888,7 @@ def self.spec_constants = @spec_constants
     # The keys the first overload of a controller's render takes, as the
     # controller renders contract writes them, and the template it names
     # first.
-    RENDER_KEYS = %w[action template partial plain html inline body status layout formats content_type locals location].freeze #: Array[String]
+    RENDER_KEYS = %w[action template partial plain html body status layout formats content_type locals location].freeze #: Array[String]
 
     # The values a template of a shipped contract is filled with, by the
     # name the template gives (its `expands`), each read from the booted
@@ -1156,7 +1156,7 @@ def self.spec_constants = @spec_constants
 
       #: () -> bool
       def self.hold?
-        return false unless ready?
+        return false unless ready? && !moved?(Rails.root.to_s)
 
         base = Object.const_get(:ActionController).const_get(:Base) #: untyped
         files([base, *base.descendants]).values.all? { _1&.values&.all? }
@@ -1181,7 +1181,7 @@ def self.spec_constants = @spec_constants
       # the files under those prefixes.
       #: () -> Array[Hash[String, String]]
       def self.controllers
-        return [] unless ready?
+        return [] unless ready? && !moved?(Rails.root.to_s)
 
         base = Object.const_get(:ActionController).const_get(:Base) #: untyped
         classes = base.descendants #: Array[untyped]
@@ -1296,6 +1296,68 @@ def self.spec_constants = @spec_constants
         tree = Ripper.sexp("def __template\n#{handler.call(template, source.dup)}\nend")
         body = tree&.dig(1, 0, 3)
         !body.nil? && ends_with_buffer?(body)
+      end
+
+      # Calls that move where an object's render looks a template up after
+      # the boot read the view paths and the prefixes: a view path the
+      # instance prepends or appends (ViewPaths#prepend_view_path,
+      # #append_view_path), and its lookup context, whose view paths every
+      # lookup reads and whose prefixes a partial reads
+      # (PartialRenderer#find_template).
+      MOVERS = %w[prepend_view_path append_view_path lookup_context @_lookup_context].freeze #: Array[String]
+      # Folders of the app's root that hold no code of the app's own.
+      UNREAD = %w[vendor node_modules tmp log storage .git].freeze #: Array[String]
+
+      # Whether a Ruby or Rake file of the app's own names a mover where it
+      # may run after boot: anywhere but as the method of a call that a
+      # class body or a file's top runs while it loads, as a class's own
+      # `prepend_view_path` does, which the boot's view paths already hold.
+      # A call in a def, a block, or a lambda, a symbol or a string that a
+      # send may take, and the variable count. What a gem calls is assumed.
+      # @rbs root: String
+      #: (String) -> bool
+      def self.moved?(root)
+        pattern = Regexp.union(MOVERS)
+        Dir.glob("**/*.{rb,rake}", base: root).any? do |inside|
+          next false if UNREAD.include?(inside.split("/").first)
+
+          text = File.read(File.join(root, inside), encoding: "UTF-8")
+          next false unless text.valid_encoding? && text.match?(pattern)
+
+          tree = Ripper.sexp(text)
+          tree.nil? || late_mover?(tree, false)
+        end
+      rescue SystemCallError
+        true
+      end
+
+      # Whether a Ripper tree names a mover other than as the method of a
+      # call that runs while the file loads (late: inside a def, a block,
+      # or a lambda).
+      # @rbs node: untyped
+      # @rbs late: bool
+      #: (untyped, bool) -> bool
+      def self.late_mover?(node, late)
+        return false unless node.is_a?(Array)
+
+        head = node.first
+        case head
+        when :def, :defs, :lambda, :brace_block, :do_block
+          return node.any? { late_mover?(_1, true) }
+        when :@ident, :@ivar, :@tstring_content
+          return MOVERS.include?(node[1])
+        when :command, :fcall
+          return node.drop(2).any? { late_mover?(_1, late) } if !late && mover_name?(node[1])
+        when :command_call, :call
+          return [node[1], *node.drop(4)].any? { late_mover?(_1, late) } if !late && mover_name?(node[3])
+        end
+        node.any? { late_mover?(_1, late) }
+      end
+
+      # @rbs name: untyped
+      #: (untyped) -> bool
+      def self.mover_name?(name)
+        name.is_a?(Array) && name.first == :@ident && MOVERS.include?(name[1])
       end
 
       # Whether a Ripper tree holds none of what may end the method with
