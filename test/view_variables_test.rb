@@ -433,7 +433,7 @@ end
     if flag
       ENV["SIGFACTORY_HELPER_RENDERS"] = "1"
     else
-      ENV.delete("SIGFACTORY_HELPER_RENDERS")
+      ENV["SIGFACTORY_HELPER_RENDERS"] = "0"
     end
     yield
   ensure
@@ -456,6 +456,15 @@ end
       assert_match(/renders a template the text does not name, #{LEFT}\z/, found.fetch([VIEW, "@parcel"]).last)
     end
   end
+
+def test_the_helper_renders_are_on_unless_the_switch_says_0
+  pages = helper_pages("draw_card(\"index\")\n")
+  files = { "app/helpers/parcel_cards.rb" => CARDS }
+  previous = ENV.delete("SIGFACTORY_HELPER_RENDERS")
+  assert_equal ["::Parcel", nil], decide(pages, files:).fetch([VIEW, "@parcel"])
+ensure
+  previous.nil? ? ENV.delete("SIGFACTORY_HELPER_RENDERS") : ENV["SIGFACTORY_HELPER_RENDERS"] = previous
+end
 
   def test_with_the_helper_switch_on_every_caller_passing_a_literal_types_the_variable
     pages = helper_pages("draw_card(\"index\")\n")
