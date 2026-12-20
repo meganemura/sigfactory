@@ -4669,7 +4669,7 @@ module Sigfactory
           #{indent(unsaved)}
           end
 
-          #{"module ::Sigfactory\nend\n\nmodule #{UNEXTENDED}\nend\n\n" if unextended?}class #{@relation} < ::#{RELATION}
+          #{"module ::Sigfactory\nend\n\nmodule #{UNEXTENDED}\nend\n\n" if @skeleton.unextended?}class #{@relation} < ::#{RELATION}
           #{indent(relation_mixins)}
 
           #{indent(query(:relation).compact)}

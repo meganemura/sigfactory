@@ -436,6 +436,12 @@ interface ::Order::_Unsaved
   def instance_exec: [U] (*untyped, **untyped) { (?) [self: ::Order & ::Order::_Unsaved] -> U } -> U
 end
 
+module ::Sigfactory
+end
+
+module ::Sigfactory::Unextended
+end
+
 class ::Order::ActiveRecord_Relation < ::ActiveRecord::Relation
   include ::Enumerable[::Order]
 
