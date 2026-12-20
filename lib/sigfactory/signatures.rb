@@ -5433,7 +5433,7 @@ module Sigfactory
       #: (Registry::Entry) -> String
       def block(entry) = entry.block ? " ?{ (#{unsaved}) -> void }" : ""
 
-      # Research (SIGFACTORY_PERMITTED_PARAMS=1): Active Model's mass
+      # Unless SIGFACTORY_PERMITTED_PARAMS=0, Active Model's mass
       # assignment takes the parameters of a request, as
       # ForbiddenAttributesProtection#sanitize_for_mass_assignment reads
       # them: permitted ones become a hash of their keys, and unpermitted
@@ -5445,7 +5445,7 @@ module Sigfactory
       # @rbs returns: String
       #: (Registry::Entry, String) -> Array[String]
       def permitted_parameters(entry, returns)
-        return [] unless ENV["SIGFACTORY_PERMITTED_PARAMS"] == "1" && @skeleton.known?(PARAMETERS)
+        return [] if ENV["SIGFACTORY_PERMITTED_PARAMS"] == "0" || !@skeleton.known?(PARAMETERS)
 
         ["(::#{PARAMETERS} attributes)#{block(entry)} -> #{returns}"]
       end
