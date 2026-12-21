@@ -824,3 +824,23 @@ identity, handler results and generated signatures remain external.
 Recheck on changes to any of these or the dependency version. The
 experimental FormatArms rule needs stronger dispatch guards before use.
 No production change or verified coverage credit.
+
+### Checking a format union against registrations
+
+[FormatOutput.normal](../../verification/lean/FormatOutput.lean) proves
+that a candidate union containing all registered normal result tags
+covers any modeled selection. Duplicate registrations can make this
+sufficient condition stricter than necessary. The [reader](../../verification/lean/format_output.rb)
+screens standalone parameterless instance methods with a single
+respond_to block and direct bare or literal String/nil html, json and
+any registrations. Reject nested registration, arguments, variants,
+reassignment, arbitrary sends and effects. Recheck on edits to the
+body, MIME table, dispatch, variants, controller hooks or dependencies.
+
+The [controller replay](../../verification/lean/format_output_test.rb)
+uses actual FormatArms.type with a supplied respond_to dispatch fact
+and parses its RBS type. This checks the rule's result before emission.
+Trust extraction, resolved APIs and correspondence of literal tags.
+Real Accept negotiation is sampled, not formally verified. The
+experimental rule itself accepts a broader language than the screen.
+Do not enable it or count whole-method verification on this evidence.

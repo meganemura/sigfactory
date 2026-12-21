@@ -32,7 +32,7 @@ module YieldScope
     :other_control_or_binding
   end
 
-  def self.count(text)
+  def self.count(text, classifier: self)
     parsed = Prism.parse(text)
     return unless parsed.success?
     stack = [parsed.value]
@@ -40,12 +40,12 @@ module YieldScope
     until stack.empty?
       node = stack.pop
       stack.concat(node.compact_child_nodes)
-      reasons << reason(node) if node.is_a?(Prism::DefNode)
+      reasons << classifier.reason(node) if node.is_a?(Prism::DefNode)
     end
     reasons.compact.tally
   end
 
-  def self.measure(dir)
+  def self.measure(dir, classifier: self, unit: :yield_definitions)
     revision, status = Open3.capture2("git", "-C", dir, "rev-parse", "HEAD")
     raise "missing revision" unless status.success?
     files, tracked = Open3.capture2("git", "-C", dir, "ls-files", "-z", "--", "app", "lib")
@@ -56,7 +56,7 @@ module YieldScope
     counts = Hash.new(0)
     failures = 0
     paths.each do |path|
-      result = count(File.binread(File.join(dir, path)))
+      result = count(File.binread(File.join(dir, path)), classifier: classifier)
       if result
         result.each { |key, n| counts[key] += n }
       else
@@ -64,7 +64,7 @@ module YieldScope
       end
     end
     {revision: revision.strip, files: paths.size, parse_failures: failures,
-     yield_definitions: counts.values.sum, reasons: counts.sort.to_h}
+     unit => counts.values.sum, reasons: counts.sort.to_h}
   end
 end
 
