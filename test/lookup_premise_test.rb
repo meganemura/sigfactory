@@ -1,31 +1,70 @@
 # frozen_string_literal: true
 
 require_relative "test_helper"
+require "sigfactory/bounded_lookup"
 
 class LookupPremiseTest < Minitest::Test
   Tool = Sigfactory::Redefined
+  Source = <<~RUBY_SOURCE
+    module Feature
+      private
+      def hidden = 9
+    end
+    hook { |target| target.prepend Feature }
+    class Box
+      def hidden = 1
+      def unrelated = 2
+      def self.pick(items, key, n)
+        items.ready.public_send(key, n)
+      end
+    end
+    Box.pick(xs, :first, 1)
+    Box.pick(xs, :last, 2)
+  RUBY_SOURCE
 
-  def definition(**changes)
-    Tool::Definition.new(**{ path: "app/box.rb", offset: 1, line: 2, owners: ["Box"], singleton: false,
-                           names: ["weight"], label: "def", settled: true, def: true }.merge(changes))
+  def evidence
+    method = Struct.new(:name, :singleton).new("hidden", false)
+    space = Struct.new(:kind, :includes, :prepends, :generated_methods, :gem_methods, :defined_methods)
+                  .new("module", [], [], [], [], [method])
+    Struct.new(:read_from, :space) do
+      def namespace(name) = (space if name == "Feature")
+    end.new("app", space)
   end
 
-  def test_both_open_paths_must_be_accounted_for
-    send = definition(def: false, owners: nil, names: nil, settled: false, label: "public_send of a computed name")
-    prepend = send.with(label: "prepend of Feature")
-    rows = [definition, send, prepend]
-    assert_equal 1, Tool.reasons_for(rows).size
-    assert_equal 1, Tool.reasons_for(rows - [send]).size
-    assert_empty Tool.reasons_for(rows, lookup: true)
-    assert_equal 1, Tool.reasons_for(rows).size
+  def reasons(source = Source, facts = evidence)
+    texts = { "app/box.rb" => source }
+    inventory = Tool.definitions(texts)
+    Tool.reasons_for(Sigfactory::BoundedLookup.narrow(inventory, texts, facts))
+  end
+
+  def test_unrelated_methods_can_be_considered_but_observed_private_names_still_collide
+    assert Tool.places({ "app/box.rb" => Source }).key?(["app/box.rb", 8])
+    refute reasons.key?(["app/box.rb", 8])
+    assert reasons.key?(["app/box.rb", 7])
     assert_includes Sigfactory::Workspace::KEYED_SWITCHES, "SIGFACTORY_LOOKUP_PREMISE"
   end
 
-  def test_a_known_dimension_or_a_different_source_of_replacement_still_blocks
-    unknown = definition(def: false, owners: nil, names: nil, settled: false, label: "prepend of Feature")
-    [unknown.with(names: ["weight"]), unknown.with(owners: ["Box"]), unknown.with(label: "eval"),
-     definition(offset: 2, line: 3)].each do |replacement|
-      assert Tool.reasons_for([definition, replacement], lookup: true).key?(["app/box.rb", 2])
+  def test_selector_must_be_forwarded_once_and_all_seen_inputs_literal
+    [Source.sub(":last", "other"), Source.sub(":first", ":define_method"),
+     Source.sub("items.ready", "key = :eval; items.ready"), Source.sub("items.ready", "binding; items.ready"),
+     Source.sub("items.ready", "items.ready.public_send(key, n); items.ready"),
+     Source.sub(":first", "*args"), Source + "Box.send(:pick, xs, :eval, 2)",
+     Source.lines.take(12).join].each do |source|
+      assert reasons(source).key?(["app/box.rb", 8]), source
     end
+  end
+
+  def test_missing_or_open_module_evidence_does_not_discharge_the_prepend
+    %i[includes prepends generated_methods gem_methods].each do |field|
+      facts = evidence
+      facts.space.public_send(field) << "Other"
+      assert reasons(Source, facts).key?(["app/box.rb", 8])
+    end
+    facts = evidence
+    facts.read_from = "text"
+    assert reasons(Source, facts).key?(["app/box.rb", 8])
+    assert reasons(Source.sub("prepend Feature", "prepend feature")).key?(["app/box.rb", 8])
+    assert reasons(Source + "module Feature; def another = 1; end").key?(["app/box.rb", 8])
+    assert reasons(Source + "class Box; def unrelated = 5; end").key?(["app/box.rb", 8])
   end
 end

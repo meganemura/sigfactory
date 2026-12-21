@@ -1704,7 +1704,8 @@ module Sigfactory
       # stands on it, so the signatures and the kept decisions say so.
       @hypotheses = []
       if inventory
-        narrowed = Redefined.reasons_for(inventory, lookup: true)
+        require_relative "bounded_lookup"
+        narrowed = Redefined.reasons_for(BoundedLookup.narrow(inventory, texts, facts))
         @hypotheses = ["H_lookup"] if narrowed.size < redefined.size
         redefined = narrowed
       elsif plain? && ENV["SIGFACTORY_STATIC_HYPOTHESIS"] == "1"

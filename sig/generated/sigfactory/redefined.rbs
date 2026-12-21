@@ -249,11 +249,8 @@ module Sigfactory
     # : (Hash[String, String], ?static: bool) -> Hash[[String, Integer], String]
     def self.places: (Hash[String, String], ?static: bool) -> Hash[[ String, Integer ], String]
 
-    # Experimental sensitivity analysis. Only omit a public_send or
-    # prepend whose owner and name are both missing. All definitions
-    # with either dimension known still participate in invalidation.
-    # : (Array[Definition], ?static: bool, ?lookup: bool) -> Hash[[String, Integer], String]
-    def self.reasons_for: (Array[Definition], ?static: bool, ?lookup: bool) -> Hash[[ String, Integer ], String]
+    # : (Array[Definition], ?static: bool) -> Hash[[String, Integer], String]
+    def self.reasons_for: (Array[Definition], ?static: bool) -> Hash[[ String, Integer ], String]
 
     # The definitions with the names of each prepend: the instance methods
     # the texts define on the module it names, or any name where it names
