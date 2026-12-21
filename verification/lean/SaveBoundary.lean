@@ -153,4 +153,51 @@ theorem jointExact (first sparse : Bool) (a x y : α) :
   cases first <;> cases sparse <;> grind
 
 #print axioms jointExact
+
+structure Versioned (α : Type) where
+  value : α
+  version : Nat
+  deriving DecidableEq
+
+-- No SQL means no version check. A stale SQL update fails.
+def attempt (sparse : Bool) (snapshot db : Versioned α) (v : α) : Option (Versioned α) :=
+  if sparse && snapshot.value == v then some db
+  else if snapshot.version = db.version then some ⟨v, db.version + 1⟩
+  else none
+
+def locked (late sparse : Bool) (start : Versioned α) (x y : α) : Bool × Versioned α :=
+  let result := do
+    let mid ← attempt sparse start start x
+    attempt sparse (if late then mid else start) mid y
+  (result.isNone, result.getD start)
+
+theorem lateSuccess (sparse : Bool) (s : Versioned α) (x y : α) :
+    (locked true sparse s x y).1 = false ∧ (locked true sparse s x y).2.value = y := by
+  by_cases a : s.value = x <;> by_cases b : s.value = y <;> by_cases c : x = y <;>
+    cases sparse <;> simp_all [locked, attempt]
+
+theorem staleRollback (sparse : Bool) (s : Versioned α) (x y : α) :
+    locked false sparse s x y = (true, s) ↔
+      sparse = false ∨ (s.value ≠ x ∧ s.value ≠ y) := by
+  by_cases a : s.value = x <;> by_cases b : s.value = y <;> by_cases c : x = y <;>
+    cases sparse <;> simp_all [locked, attempt]
+
+theorem lockedExact (sparse : Bool) (s : Versioned α) (x y : α) :
+    locked false sparse s x y = locked true sparse s x y ↔
+      sparse = true ∧ s.value = x := by
+  by_cases a : s.value = x <;> by_cases b : s.value = y <;> by_cases c : x = y <;>
+    cases sparse <;> simp_all [locked, attempt]
+
+#print axioms lockedExact
+#print axioms staleRollback
+
+theorem silentDiff (sparse : Bool) (s : Versioned α) (x y : α) :
+    ((locked false sparse s x y).1 = false ∧
+      (locked false sparse s x y).2.value ≠ (locked true sparse s x y).2.value) ↔
+      sparse = true ∧ s.value ≠ x ∧ s.value = y := by
+  by_cases a : s.value = x <;> by_cases b : s.value = y <;> by_cases c : x = y <;>
+    cases sparse <;> simp_all [locked, attempt]
+
+#print axioms lateSuccess
+#print axioms silentDiff
 end Sigfactory.SaveBoundary

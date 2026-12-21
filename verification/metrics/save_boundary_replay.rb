@@ -124,6 +124,48 @@ stale = hidden = changed_rows = changed_flags = flags_only = 0
     flags_only += 1 if early.last != delayed.last && early.first == delayed.first
   end
 end
+# Rescue outside the transaction so stale writes roll back both saves.
+ActiveRecord::Base.connection.create_table(:counters) do |t|
+  t.integer :score
+  t.integer :lock_version, null: false, default: 0
+end
+class Counter < ActiveRecord::Base
+end
+
+rollbacks = silent = equal = 0
+[true, false].product([0, 7]).each do |sparse, version|
+  Counter.partial_updates = sparse
+  values.repeated_permutation(3) do |a, x, y|
+    early, delayed = [false, true].map do |late|
+      left = Counter.create!(score: a, lock_version: version).reload
+      raise unless left.lock_version == version
+      right = late ? nil : Counter.find(left.id)
+      stale_error = false
+      begin
+        Counter.transaction do
+          left.update!(score: x)
+          right ||= Counter.find(left.id)
+          right.update!(score: y)
+        end
+      rescue ActiveRecord::StaleObjectError => error
+        raise unless error.record.equal?(right)
+        stale_error = true
+      end
+      final = Counter.find(left.id)
+      initial = "(⟨#{scalar(a)}, #{version}⟩ : Versioned (Option Nat))"
+      lines << "#guard locked #{late} #{sparse} #{initial} #{scalar(x)} #{scalar(y)} == " \
+               "(#{stale_error}, ⟨#{scalar(final.score)}, #{final.lock_version}⟩)"
+      [stale_error, final.score, final.lock_version]
+    end
+    raise "unexpected delayed failure" if delayed.first
+    raise "unexpected rollback" if early.first && early.drop(1) != [a, version]
+    raise "silent mismatch" unless (!early.first && early[1] != delayed[1]) == (sparse && a != x && a == y)
+    rollbacks += 1 if early.first
+    silent += 1 if !early.first && early != delayed
+    equal += 1 if early == delayed
+  end
+end
+puts "Locked pairs: #{rollbacks} stale, #{silent} both succeeded but differed, #{equal} equal"
 Dir.mktmpdir do |dir|
   FileUtils.cp(File.expand_path("../lean/SaveBoundary.lean", __dir__), dir)
   file = File.join(dir, "Replay.lean")

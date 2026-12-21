@@ -1434,3 +1434,10 @@ A saved predicate describes the receiver, not necessarily final readback.
 [readback and saved predicates together](2026-12/21.md#does-moving-a-load-across-a-write-preserve-the-observation).
 Require read-your-writes and two successful unlocked saves. Equal final
 values alone cannot establish preservation of the callback observation.
+
+### Optimistic locking and load timing
+
+[lockedExact, staleRollback, silentDiff](../../verification/lean/SaveBoundary.lean)
+separate [skipped updates from version checks](2026-12/21.md#does-optimistic-locking-make-a-load-move-safe).
+Require the actual update policy, version column and outer rescue boundary.
+Success alone does not certify final value equality.
