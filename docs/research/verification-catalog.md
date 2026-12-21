@@ -3510,3 +3510,24 @@ environment on each edit. A first trigger can hide later ones. This
 experiment establishes neither a minimal removal set nor construction
 safety. Quiet means only that the global flag stayed clear. No production
 change or coverage credit. Next track dependencies of mixin classification.
+
+### Recheck a protected region after module edits
+
+[ConstructorRecheck.exact and byRows](../../verification/lean/ConstructorRecheck.lean)
+permit replacements and deletions. Start with a closed region. Recheck
+every changed owner inside it for a nonempty definition set, absence of
+hazards and closure of every outgoing edge. If all other protected rows
+retain their membership, success excludes modeled hazards from each
+protected root. The incremental check equals full closure testing for
+this fixed region under unchanged validity outside the edit set. A failure
+can require rebuilding a larger region.
+
+[Eight controls and a Ruby probe](../../verification/metrics/constructor_recheck_test.rb)
+show why the edit set must include callers whose constant resolution changes.
+A plain A::M and a B::M alias to a module defining initialize share a
+terminal name. The synthetic include was quiet in Assigned::Code at this
+revision while Ruby selected the alias target's initializer. This concerns
+one veto, with no generated RBS finding. Require resolved identities,
+invalidate on alias, lexical scope, load or hook changes, and rebuild on
+unknown dependencies. The proof does not establish source extraction,
+actual dispatch coverage or loader safety.
