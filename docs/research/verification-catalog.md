@@ -5634,3 +5634,23 @@ list is empty. A different target inventory failed the join.
 Do not project seven type gains. Prioritize a full Writer run where a reader
 actually exists. The report and facts provenance remain trusted inputs.
 This replay cannot identify runtime receivers or measure a switch delta.
+
+### Which generic tails warrant dispatch proofs?
+
+Run [the replay](../../verification/metrics/tail_replay.rb) with the path to
+generic_tails.rb at c84c285c, target root and trusted historical generated
+project. Repeat with TAIL_LIMIT=1. The disposable project holds signatures
+fixed and compares Scarp body types by file, definition line, owner, name and
+singleton flag. Source inventory and bytes must match.
+
+| Snapshot (generated signature digest prefix) | Files | Full edits | More concrete bodies | map or transaction edits | Retained |
+|---|---:|---:|---:|---:|---:|
+| Lobsters 146ff058b3c2 | 139 | 74 | 6 | 8 | 5 |
+| CodeTriage e9421ba015ed | 70 | 12 | 1 | 1 | 1 |
+
+All six retained changes matched the corresponding full result. Four
+replaced bare untyped and two refined array elements. Diagnostics were
+stable within each pair. This ranks candidates only. The names do not
+establish effective lookup or frame isolation (TailCallee.rewrite).
+Recheck transaction rollback, block effects and inferred intersections
+before considering emission. No signatures were regenerated or verified.
