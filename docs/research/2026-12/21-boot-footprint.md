@@ -83,3 +83,34 @@ Keep the veto and ask Verify about per-owner exclusion evidence
 in sigfactory-1552, comment 712275c2. A falsifying example is an
 unrelated-looking load that restores an instance of the tracked
 class without calling initialize.
+
+Verify's response on the coordination epic points to
+MixinFootprint.safe and boundedCalls. A disjoint receiver alone
+cannot exclude a hook that reopens the target. RestoreEntry.closedExact
+addresses constructor arguments only and RestoreEntry.independent
+separates restoration effects on fields. Even YAML.safe_load with
+no permitted classes can invoke a registered domain type callback.
+Do not weaken the veto on that evidence.
+
+## Constructor argument bottleneck
+
+The seven-round joint run contains 54 initializer parameter decisions.
+All are untyped. For 48 the first reason is the same unresolved new
+with zero arguments. Three are held by a Struct builder, two by an
+Array ancestor and one by an extension. A first reason identifies
+the next check to run. Removing it does not guarantee a gain.
+
+Replay the joint switches with SIGFACTORY_INITIALIZE_ARGUMENTS=1.
+Record the decision inputs locally and compare them under the strict
+and arity-only screens. Only the actual CLI replay can measure a
+fixed point. The arity-only screen cannot account for an indirect
+constructor call, a custom factory or a later class replacement.
+
+On the 213 files, calling Parameters.indirect_construction per file
+found three files. Two forward named block parameters, one for an
+archive reader and one for synchronization. The third uses public_send
+with a computed pagination direction. Named block forwarding may
+preserve an incoming Proc, but its producer and any reassignment
+still matter. The pagination selector requires the receiver and
+effect checks above. Clearing only one file cannot discharge the
+global check. Keep the original guard.
