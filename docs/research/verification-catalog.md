@@ -4175,3 +4175,23 @@ an iteration block, object identity, nested conversions or exceptions.
 each_pair sequences including nil and false, and checked the equivalence
 on 540 pairs per version on Rails 439aad5a and Action Pack 8.1.4.1.
 No application or RBS credit.
+
+### Policy-dependent completion of scalar permit
+
+[PermitPolicy.same](../../verification/lean/PermitPolicy.lean) compares
+filter or strictness changes on a shared ordered input and common merge.
+Compare the ordered rejected keys first. With strict checking, rejection
+contains each input key absent from the filtered output and outside the
+configured exemption set, including non-scalar values dropped by a scalar
+filter. Exemption suppresses rejection without inserting a field.
+The later merge cannot hide an earlier exception. If both error lists
+are empty, PermitPairs.exact reduces pair equality to output key order.
+
+The observation is either UnpermittedParameters with its ordered params
+or the normal pair sequence. Assume ordinary dispatch, accurate input,
+scalar keys and configuration. Only disabled and raise policies are
+covered. Logging, other exceptions and side effects remain outside scope.
+
+[Replay](../../verification/metrics/permit_policy_test.rb) matched 24
+normal sequences and 12 ordered exception payloads per version on Rails
+439aad5a and Action Pack 8.1.4.1. No application coverage credit.
