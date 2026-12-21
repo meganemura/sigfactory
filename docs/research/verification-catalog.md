@@ -2184,3 +2184,26 @@ or a literal one-hash array for insert_all. This screen is syntactic.
 It cannot establish receiver class, options, cardinality through locals
 or whether the result controls an effect. No application credit follows.
 Do not extend the affected-row test to batches without a per-key result.
+
+### Batch claims need key-level evidence
+
+[Outbox.countInsufficient](../../verification/lean/Outbox.lean) rules
+out every predictor of whether key 1 won from the input list and total
+affected rows alone. Inserting [1,2] with either one already present
+gives the same count and opposite answers. Under a single unique key,
+no competing writes and successful conflict skipping, wonExactly and
+uniqueWins characterize the new keys. returnedOnce proves that every
+permutation of those results contains each new key exactly once.
+
+[Adapter replay](../../verification/metrics/insert_guard.rb) checked all
+14 nonempty lists of length at most three over two IDs against four
+initial key sets on each adapter. SQLite and PostgreSQL 17.12 matched
+112 batches including duplicates and mixed conflicts. The prior 64
+comparisons passed. Compare sorted keys without dropping duplicate
+results. Drive effects from returned IDs, never by zipping with inputs
+or repeating an effect for every matching input occurrence.
+
+Returning all inserted keys remains an adapter premise. Multiple unique
+constraints, triggers, partial indexes, concurrent changes and conflicting
+payloads for the same key require separate treatment. No claim about
+input order, payload selection or application coverage follows.

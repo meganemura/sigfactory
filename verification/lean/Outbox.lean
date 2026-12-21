@@ -261,4 +261,58 @@ theorem gatedBound (g returning)
 
 #print axioms guardExact
 #print axioms gatedBound
+
+-- Single unique index, no other writers, successful conflict-skipping insert.
+def batch (seen : List Nat) : List Nat → List Nat
+  | [] => []
+  | k :: rest =>
+    if k ∈ seen then batch seen rest else k :: batch (k :: seen) rest
+
+theorem wonExactly (seen keys : List Nat) (k : Nat) :
+    k ∈ batch seen keys ↔ k ∈ keys ∧ k ∉ seen := by
+  induction keys generalizing seen with
+  | nil => simp [batch]
+  | cons x xs ih =>
+    rw [batch]
+    split <;> simp only [List.mem_cons, ih] <;> grind
+
+theorem uniqueWins (seen keys : List Nat) : (batch seen keys).Nodup := by
+  induction keys generalizing seen with
+  | nil => simp [batch]
+  | cons x xs ih =>
+    rw [batch]
+    split
+    · exact ih _
+    · exact List.nodup_cons.mpr ⟨by simp [wonExactly], ih _⟩
+
+private theorem one (k : Nat) (xs : List Nat) (nd : xs.Nodup) (mem : k ∈ xs) :
+    xs.count k = 1 := by
+  induction xs with
+  | nil => simp at mem
+  | cons x xs ih =>
+    obtain ⟨absent, rest⟩ := List.nodup_cons.mp nd
+    by_cases h : x = k
+    · subst x
+      simp [List.count_eq_zero_of_not_mem absent]
+    · have kept := ih rest ((List.mem_cons.mp mem).resolve_left (Ne.symm h))
+      simp [h, kept]
+
+theorem returnedOnce (seen keys rows : List Nat) (same : rows.Perm (batch seen keys))
+    (k : Nat) : rows.count k = if k ∈ keys ∧ k ∉ seen then 1 else 0 := by
+  have nd := (same.nodup_iff).mpr (uniqueWins seen keys)
+  have mem := same.mem_iff.trans (wonExactly seen keys k)
+  split
+  · rename_i h
+    exact one k rows nd (mem.mpr h)
+  · rename_i h
+    exact List.count_eq_zero_of_not_mem (mt mem.mp h)
+
+theorem countInsufficient (predict : List Nat → Nat → Bool) :
+    ∃ seen, predict [1,2] (batch seen [1,2]).length ≠ (batch seen [1,2]).contains 1 := by
+  cases eq : predict [1,2] 1 with
+  | true => exact ⟨[1], by change predict [1,2] 1 ≠ false; simp [eq]⟩
+  | false => exact ⟨[2], by change predict [1,2] 1 ≠ true; simp [eq]⟩
+
+#print axioms returnedOnce
+#print axioms countInsufficient
 end Sigfactory.Outbox
