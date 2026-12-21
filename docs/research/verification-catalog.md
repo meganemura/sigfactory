@@ -5403,3 +5403,22 @@ to the collector or stored blocks through the entire lifetime. Analyze
 nested blocks independently. Reject a possible transfer even after the
 last registration. The trace extraction and dispatch assumptions remain
 open. This theorem cannot certify an AST guard by itself.
+
+### Hidden collector access inside a registered arm
+
+[ResponseCertificate.receiver](../../verification/lean/ResponseCertificate.lean)
+connects whole-list acceptance to ResponseSelf.direct. Unsupported
+statements and unclassified handler effects admit arbitrary continuations
+in the model. A possible capture invalidates the list even after a valid
+registration. This proof assumes the effect summary includes indirect
+access, and that the actual trace belongs to the modeled relation.
+
+The [extended experiment](../../verification/metrics/response_escape.rb)
+also exercises a handler reading its collector through literal eval.
+The collector name need not occur as a local read in the AST. Both
+receivers were written on Action Pack 8.1.4.1, with no named or global
+veto on ab8099cd. Screening explicit frame observers in addition to
+the whole registration list rejected both fixtures and retained the
+109-block, 44-write approximation above. Eight syntax controls passed.
+The denylist cannot certify absence of indirect effects through arbitrary
+callees. Unknown effects must remain explicit assumptions or be rejected.
