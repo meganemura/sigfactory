@@ -78,3 +78,13 @@ registry omits sole. Exercise it separately with SIGFACTORY_RELATION_READS=1.
 This conservative guard also costs precision for groups selecting full
 rows. It does not prove the absence of partial rows from unmarked
 projections, enumeration or other record-loading APIs.
+
+## Contract evidence
+
+A guard in the renderer alone still left take in the set of answered
+members. The regression against c7d904bd failed on Order's singleton
+object. Move that check into Writer#withheld for answered finder
+contracts. Keep the registry check for missing contracts. Replaying
+the Shop facts again moved the withheld signatures after the standing
+ones in line_item.rbs. The sorted lines were identical and all other
+files matched. The test inspects the writer before rendering files.

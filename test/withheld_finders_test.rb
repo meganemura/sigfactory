@@ -92,6 +92,11 @@ class WithheldFindersTest < Minitest::Test
       end
       RBS::Parser.parse_signature(text)
     end
+    writer = Sigfactory::Signatures::Writer.new(grouped, Shop.declarations, Shop.outlines, FINDERS, files: false)
+    %w[Order::<<self Order::ActiveRecord_Relation Order::ActiveRecord_AssociationRelation Order::ActiveRecord_Associations_CollectionProxy].each do |owner|
+      assert_includes writer.unanswered(owner), "take"
+      refute_includes writer.answered(owner).map(&:first), "take"
+    end
     reasons = Sigfactory::Signatures.untyped(grouped, Shop.declarations, Shop.outlines, FINDERS)
                                     .filter_map { |owner, entry| owner if entry.subject == "method take" }
     assert_includes reasons, "Order::ActiveRecord_AssociationRelation"

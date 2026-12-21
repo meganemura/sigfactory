@@ -2897,6 +2897,17 @@ module Sigfactory
         broken = broken_premise(stood)
         return broken if broken
 
+        # Keep contract evidence consistent with the registry even when
+        # the association scope is active on the model's own class.
+        if member.answered_by && RECORD_FINDERS.include?(member.name)
+          target = member.owner.delete_suffix(SINGLETON).sub(/::ActiveRecord_(?:AssociationRelation|Associations_CollectionProxy|Relation)\z/, "")
+          model = @facts.model(target)
+          if model && model.untyped.any? { _1.subject == "grouped proxy" || _1.subject == "grouped relation" }
+            return ["a scope may group and project partial records, so the finder cannot promise a complete #{target}",
+                    "check which columns the active scope selects"]
+          end
+        end
+
         # The association relation and the proxy write this name untyped
         # when an association may extend them. Keeping the contract type
         # here would claim a signature the file does not write.
@@ -5450,15 +5461,6 @@ module Sigfactory
         unless extended.empty?
           @skeleton.leave_on(owner, "methods #{extended.join(", ")}", "an association that holds #{@model.name} extends its relation, and the extension may answer them in place of the def a contract read")
         end
-        # A grouped projection can omit the primary key. Association
-        # scoping reaches the class and ordinary relations too, even when
-        # the finder body matches a shipped contract.
-        partial = grouped?(:associated) ? RECORD_FINDERS : [] #: Array[String]
-        joinless += names & partial
-        reason = "a scope may group and project partial records, so the finder cannot promise a complete #{@model.name}"
-        (names & partial).each do |name|
-          @skeleton.leave_on(owner, singleton ? "method self.#{name}" : "method #{name}", reason)
-        end
         joinless += extended
         methods += answered.map do |name, type|
           types = joinless.include?(name) ? ["(*untyped, **untyped) #{LIBRARY_BLOCK} -> untyped"] : registered(key, name, receiver, type) || [type]
@@ -5487,10 +5489,13 @@ module Sigfactory
         listed = receiver == :associated ? :relation : receiver
         entries = Registry::METHODS.select { _1.receivers.include?(listed) }
         grouped = grouped?(receiver)
+        # An association scope can reach all four receivers through scoping.
+        partial = grouped?(:associated) ? RECORD_FINDERS : [] #: Array[String]
         methods += entries.map do |entry|
           partial_find = partial.include?(entry.name)
           if partial_find
-            @skeleton.leave_on(owner, singleton ? "method self.#{entry.name}" : "method #{entry.name}", reason)
+            @skeleton.leave_on(owner, singleton ? "method self.#{entry.name}" : "method #{entry.name}",
+                               "a scope may group and project partial records, so the finder cannot promise a complete #{@model.name}")
           end
           types = if partial_find || (grouped && GROUPED_READS.include?(entry.name)) then ["(*untyped, **untyped) #{LIBRARY_BLOCK} -> untyped"]
                   elsif %i[associated proxy].include?(receiver) && extended_relation?([entry.name]) && @skeleton.shipped_contract_name?(owner, entry.name)
