@@ -44,13 +44,13 @@ theorem nonNil (p : Path) (ok : accepted p = true) (v : Values)
 
 theorem narrow (p : Path) (ok : accepted p = true) (v : Values)
     (env value : Nat → Nat) (hit : test v p.negated (env p.slot) = p.taken)
-    (input : v.has ⟨true, false, true⟩ (env p.slot)) :
+    (input : v.has ⟨true, false, true, false⟩ (env p.slot)) :
     v.has .text (runWrites env value p.writes p.slot) := by
   obtain ⟨same, ne⟩ := nonNil p ok v env value hit
   rw [same] at ne ⊢
   exact ((optionalText v _).mp input).resolve_right ne
 
-theorem caller {b} (safe : Safe b ⟨true, false, true⟩) (p : Path) (ok : accepted p = true)
+theorem caller {b} (safe : Safe b ⟨true, false, true, false⟩) (p : Path) (ok : accepted p = true)
     (v : Values) (env value : Nat → Nat) (hit : test v p.negated (env p.slot) = p.taken)
     (run : Returns v b (env p.slot)) :
     v.has .text (runWrites env value p.writes p.slot) :=
