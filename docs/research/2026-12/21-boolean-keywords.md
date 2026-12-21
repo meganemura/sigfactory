@@ -26,3 +26,23 @@ method returning it. The adjacent local and caller result remained
 untyped. Each frozen check passed. Without the reassignment both
 plain and nested controls already inferred bool. No ordinary main
 or real application gain is claimed.
+
+## Paired partial Campfire replay
+
+Campfire 8a58768a, 190 app and lib files, partial test boot, Scarp
+0.3.3, 152f9bde on 50a6797a, types_from_bodies enabled. Two copies
+of the same input regenerated signatures from scratch in three rounds
+with SIGFACTORY_BOOLEAN_KEYWORDS set to 1 then 0. Each ran sigfactory
+rbs, stats --frozen --json and check --json --no-baseline --frozen
+under bundle exec.
+
+Exactly one generated signature changed. The private send_over
+parameter reused went from untyped to bool. Inferred parameters rose
+from 12 to 13. Body-derived results stayed at 3 and inferred instance
+variables at 30. Both runs reported 30/888 typed returns and 3277/5254
+typed calls, including 67 calls classified as errors among all calls.
+Both emitted 97 diagnostics (69 errors and 28 warnings). Comparing
+the ordered JSON objects found only a type variable identifier changing
+from T(46) to T(53) in one message. False findings were not adjudicated.
+No verification evidence was available. This is a local experiment,
+not a main KPI. Keep disabled pending call and formal binding checks.
