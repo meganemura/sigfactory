@@ -1912,3 +1912,27 @@ transaction contended with the writer, so the replay explicitly opens a
 deferred SQLite read transaction. These controls do not establish the
 isolation policy of any application. Check the worker snapshot separately
 even when enqueue runs after commit. Next inspect enqueue timing.
+
+### Combining lookup and yield inference across rounds
+
+[PinnedRelay.compose](../../verification/lean/PinnedRelay.lean) combines
+MixinFootprint.selected and YieldRelay.checkedRelay. For a covered path,
+revalidate effects, the expected body and its lookup chain against the
+current environment. Supply an independently justified producer summary
+for that body, complete callers, block presence and stable bindings.
+The contract concerns one ordinary yielded argument and absent-block
+safety. It says nothing about block results or other exceptions.
+
+stableInputs supplies the subset premise across any finite number of
+rounds if every current caller's possible tags are contained in some prior
+summary. Recheck target selection and block presence even on equal tags.
+On widening, recheck the contract. An uncovered caller yielding 2 defeats
+a retained contract accepting only 1. A cycle cannot justify its own seed.
+This proves conditional reuse, leaving convergence and extraction open.
+
+In experimental revision 0a7786af, YieldInputs.decide filters uses by
+reached target. Results.settled? compares block inputs but does not
+itself validate resolution evidence. Workspace#unsettled clears block
+inputs and retains equal decisions. Recheck dependent decisions after
+withdrawal or invalidate them transitively before verification. No
+individual application decision has been certified by this review.
