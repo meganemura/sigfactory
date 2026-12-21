@@ -168,3 +168,47 @@ effects. Recheck dispatch, mutability, reference lifetimes and statement
 order on edits. A custom setter, an observed intermediate value or a
 write depending on an earlier read needs a richer model. A possible
 distinguishing caller does not establish an actual application change.
+
+### Intermediate reads in caller order
+
+[MemoObservations.exact](../../verification/experiments/method_ast/MemoObservations.lean)
+proves that scanning prior writes per load yields exactly the ordered
+list of differing reads from executing two heaps. Each row contains
+the load label and both values. Repeated labels retain multiplicity.
+The heaps may start with different contents. Require an aligned finite
+event stream, ordinary successful field access, live references and
+the same constant writes on both sides. Revalidate alignment if a read
+feeds control flow or a subsequent write. An empty report covers only
+the listed reads. It says nothing about unobserved final heap contents.
+
+### First divergent caller decision
+
+[MemoBranches.aligned and earliest](../../verification/experiments/method_ast/MemoBranches.lean)
+check a common finite caller tree with paired references, ordinary
+constant field writes and pure predicates over natural-valued fields.
+No split means both independent executions have identical decision
+traces. A split gives the site and both outcomes after a common decision
+prefix. Do not align subsequent events by position. A changed decision
+may still lead to equal outputs. Conversely, equal decisions can conceal
+different values. Keep intermediate reads as a separate observation.
+
+Require actual dispatch implementing each predicate, ordinary field
+access and aligned caller syntax. Invalidate on changed control targets,
+side effects in guards, exceptions or unmodeled writes. The current
+fixtures do not establish these premises for arbitrary Ruby callers.
+
+### Rejoining after different decisions
+
+[MemoRejoin.rejoin and checked](../../verification/experiments/method_ast/MemoRejoin.lean)
+execute each arm independently to a common exit. Compare the field
+values of retained references and the alias relationship of every
+retained pair. Agreement is necessary and sufficient for equal read
+results in **all** shared finite continuations consisting of ordinary
+loads and constant stores on those references. A mismatch has a
+witness of at most two events, a read or a write followed by a read.
+
+Require a complete set of live references, a single mutable natural
+field, unrestricted successful writes, pure guards and a genuine join.
+Recheck on escape, freezing, custom accessors or extra effects. Each
+arm's own visible behavior needs separate verification. A rejected
+universal check may still admit a specific continuation.
