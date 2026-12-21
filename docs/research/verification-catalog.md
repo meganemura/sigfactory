@@ -913,3 +913,13 @@ closure under modeled stores. Shared cycles qualify. A mutable child,
 rebound root or unmodeled read requires new evidence. [Ruby and Lean
 replay](2026-12/21.md#can-frozen-dependencies-replace-a-write-log)
 covers synthetic Array slots only. No encoder or generated method credit.
+
+### Definition and call evidence across edits
+
+[EvidenceBinding.transfer](../../verification/lean/EvidenceBinding.lean)
+requires singleton keys in both snapshots and equal complete dependency
+payloads. Count all definitions including unshaped siblings. Reject
+missing or ambiguous call anchors even if a definition is unique.
+[Eight synthetic checks and four-app scan](2026-12/21.md#can-line-keys-bind-evidence-across-edits)
+exercise the direct scanner. Checker completeness and generated RBS
+correspondence remain open.
