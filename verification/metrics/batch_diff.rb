@@ -73,8 +73,11 @@ module BatchDiff
       end
       table = literal(witness)
       proof = <<~LEAN
-        example : admissible #{table} := by unfold admissible inRange; decide
-        example : ¬ #{statement.gsub('rows', table)} := by decide
+        example : ¬ #{statement.gsub('rows', "(#{literal(witness.reverse)}.foldl accept [])")} := by
+          have valid : admissible #{table} := by unfold admissible inRange; decide
+          have setup : #{literal(witness.reverse)}.foldl accept [] = #{table} := buildTable _ valid
+          rw [setup]
+          decide
       LEAN
       status = witness.empty? ? :changed_on_empty_table : :changed_on_witness
     end
@@ -90,7 +93,9 @@ end
 if $PROGRAM_NAME == __FILE__
   abort "usage: batch_diff.rb BEFORE.rb AFTER.rb [schema.rb]" unless [2, 3].include?(ARGV.size)
   schema = File.read(ARGV.pop) if ARGV.size == 3
-  verdict = BatchDiff.classify(*ARGV.map { File.read(_1) }, schema: schema) { |rows| puts "Initial rows (id, alternate, payload) #{rows.inspect}" }
+  verdict = BatchDiff.classify(*ARGV.map { File.read(_1) }, schema: schema) do |rows|
+    puts "Insert from empty (id, alternate, payload) #{rows.reverse.inspect}"
+  end
   puts "Stored rows under the two-index model: #{verdict}"
   exit(verdict == :preserved_for_all_initial_tables ? 0 : 1)
 end

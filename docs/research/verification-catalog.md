@@ -2293,3 +2293,20 @@ Assume a conventional lowercase plural ending in s, the default primary
 key, matching live schema and standard dispatch. The dump check cannot
 verify application reachability, custom model mappings, trigger behavior
 or schema drift. No multi-table application coverage is claimed.
+
+### Constructing the initial table from empty
+
+[reachable](../../verification/lean/Outbox.lean) characterizes the tables
+constructible by direct, in-range inserts from empty. They are precisely
+the admissible tables in the two-index model. buildTable inserts the
+reversed witness because the model prepends each winner. shortestSetup
+bounds growth by the number of input rows. Thus this construction uses
+the fewest input rows for that exact table. Another distinguishing table
+may be smaller.
+
+The batch diff now prints setup rows in insertion order and checks the
+difference starting with that setup applied to empty. The SQLite schema
+test materializes a generated two-row fixture through Active Record and
+observes different final rows. Three tests passed 25 assertions. Direct
+write access is a premise. Application validations, authorized request
+paths, generated IDs and callbacks may restrict reachable states.

@@ -448,4 +448,42 @@ theorem validAfter (xs rows : List Entry) (valid : admissible rows)
       grind
 
 #print axioms validAfter
+
+-- accept prepends winners. Reversing an admissible table constructs it
+-- without relying on any rejected input.
+theorem buildTable (rows : List Entry) (ok : admissible rows) :
+    rows.reverse.foldl accept [] = rows := by
+  induction rows with
+  | nil => rfl
+  | cons x xs ih =>
+    simp only [admissible, List.map_cons, List.nodup_cons, List.forall_mem_cons] at ok
+    have rest : admissible xs := ⟨ok.1.2, ok.2.1.2, ok.2.2.2⟩
+    have free : ¬ xs.any (conflicts x) = true := by
+      simp only [List.any_eq_true, conflicts, Bool.or_eq_true, beq_iff_eq]
+      simp only [List.mem_map] at ok
+      grind
+    simp [List.reverse_cons, List.foldl_append, ih rest, accept, free]
+
+theorem reachable (rows : List Entry) :
+    admissible rows ↔ ∃ inputs : List Entry, (∀ x ∈ inputs, inRange x) ∧ inputs.foldl accept [] = rows := by
+  constructor
+  · intro ok
+    exact ⟨rows.reverse, fun x hx => ok.2.2 x (List.mem_reverse.mp hx), buildTable rows ok⟩
+  · rintro ⟨xs, rng, rfl⟩
+    exact validAfter xs [] (by simp [admissible]) rng
+
+theorem shortestSetup (inputs rows : List Entry) :
+    (inputs.foldl accept rows).length ≤ rows.length + inputs.length := by
+  induction inputs generalizing rows with
+  | nil => simp
+  | cons a tail ih =>
+    specialize ih (accept rows a)
+    simp only [List.foldl_cons, List.length_cons]
+    have step : (accept rows a).length ≤ rows.length + 1 := by
+      unfold accept
+      split <;> simp
+    omega
+
+#print axioms reachable
+#print axioms shortestSetup
 end Sigfactory.Outbox
