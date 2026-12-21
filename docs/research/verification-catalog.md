@@ -1532,3 +1532,102 @@ preserve a single global check after ordered reconstruction.
 cover dependencies spanning blocks. Require consecutive slices, unchanged
 terms and first-match order. Never union per-block survivors. Recheck the
 Ruby emitter and graph projection on changes to either.
+
+### Exception delivery and persistence
+
+[separateError and phaseReadback](../../verification/lean/SavePredicate.lean)
+distinguish [failure position and durable value](2026-12/21.md#does-the-same-exception-mean-the-same-persisted-result).
+Never infer rollback from the exception class alone. Verify callback
+phase, transaction ownership and whether the caller retries.
+
+### Reload and retry
+
+[retryExact and retryHistory](../../verification/lean/SavePredicate.lean)
+separate [final scalar equality and change-history equality](2026-12/21.md#does-reloading-before-retry-make-callback-phases-interchangeable).
+Check whether a retry recomputes from persisted state, succeeds and exposes
+the saved flag. Idempotence of the value alone is insufficient for that flag.
+
+### Mixed persistence histories
+
+[allRetries](../../verification/lean/SavePredicate.lean) checks
+[scalar idempotence at the starting value](2026-12/21.md#which-retry-histories-preserve-the-scalar-result).
+Invalidate when subsequent attempts use another operation, stale state
+or inputs from concurrent writers.
+
+### Retry under intervening writes
+
+[readbackLimit](../../verification/lean/SavePredicate.lean) shows the
+[limit of scalar-only recovery](2026-12/21.md#can-the-caller-infer-whether-to-retry-from-the-current-value)
+for exactly-once application in commit order. Require independent evidence
+of the attempt outcome or restrict the intervening operations.
+
+### Atomic operation receipts
+
+[serialOrder and receiptExact](../../verification/lean/SavePredicate.lean)
+connect [retry decisions to committed application counts](2026-12/21.md#can-a-durable-receipt-resolve-ambiguous-retry-histories).
+Require a fresh stable operation key, atomic receipt and update,
+receipt-preserving outside writers and serialized attempts. No inference
+or automatic merge eligibility follows.
+
+### Competing receipt claims
+
+[ReceiptClaim.countExact](../../verification/lean/ReceiptClaim.lean)
+requires the [actual unique insert outcome](2026-12/21.md#what-if-both-clients-saw-an-absent-receipt)
+at the serialized write point. Busy is inconclusive. At-most-once does
+not imply a successful commit.
+
+### Nested rollback boundaries
+
+[allRollbacks](../../verification/lean/ReceiptClaim.lean) compares
+[effective rollback paths](2026-12/21.md#which-nested-rollback-boundaries-must-coincide)
+for operations that both execute. Check parent joinability, savepoint
+identity and control flow before applying the rule.
+
+### Reachability before rollback equivalence
+
+[guardedRecovery and exitRecovery](../../verification/lean/ReceiptClaim.lean)
+extend the rollback criterion to [skipped writes](2026-12/21.md#can-an-early-exit-split-writes-in-the-same-transaction).
+Require equal reachability and matching effective boundaries on reached
+paths for arbitrary rollback assignments. Recompute at every changed
+exit or rescue. A shared transaction can commit only the first write.
+This is a retry model with empirical Rails exit semantics, no RBS credit.
+
+### Guard movement and write counts
+
+[Flow.recovery and changedExactly](../../verification/lean/ReceiptFlow.lean)
+derive write counts and isolate a [moved return](2026-12/21.md#which-inputs-change-the-write-trace-when-a-guard-moves).
+Require immutable boolean inputs and successful tagged writes. Reject
+repeated tags for retry analysis. Recheck changed predicates, dispatch
+and rollback boundaries. Matching output types cannot certify this edit.
+
+### Validation failure and rescue placement
+
+[Validation.bangChange and movedHandler](../../verification/lean/ReceiptFlow.lean)
+classify [durable differences](2026-12/21.md#when-does-moving-rescue-change-a-durable-pair)
+for two independent saves. An invalid first row may skip a valid second
+one under save!. Require ignored false returns, a passive RecordInvalid
+handler and a top-level transaction. Retry counts assume a successful
+unmarked retry. No inference about callback effects or database errors.
+
+### Caller views across savepoints
+
+[Validation.callerChange and nestedRetry](../../verification/lean/ReceiptFlow.lean)
+separate [pre-commit observations from persisted effects](2026-12/21.md#can-the-caller-see-a-change-that-a-rollback-erases).
+For a joinable parent and passive outer handler, switching to a savepoint
+can change an existence check even when final rows agree. Require a pure
+projection of same-connection reads. Recheck non-joinable parents.
+
+### Transaction option propagation
+
+[Boundary.inferred, sameFate and toggle](../../verification/lean/ReceiptFlow.lean)
+derive [rollback paths](2026-12/21.md#which-transaction-options-create-rollback-boundaries)
+from the effective parent. Ignore joinable on joined blocks. Require
+distinct occurrence IDs and one connection. Recompute on parent option
+changes. Excludes callback timing, isolation errors and failed commits.
+
+### Early record callback dispatch
+
+[Boundary.firedThenLost](../../verification/lean/ReceiptFlow.lean)
+classifies [commit events without durable rows](2026-12/21.md#can-a-commit-callback-outlive-its-row).
+Include the implicit save boundary under non-joinable parents. One successful
+create and a passive callback only. A fired callback cannot certify durability.
