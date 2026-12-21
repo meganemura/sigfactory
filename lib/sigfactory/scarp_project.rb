@@ -548,6 +548,39 @@ module Sigfactory
       end
     end
 
+    # Scarp may print the selected overload's expected argument type.
+    # Require independent syntax evidence for every input to the final
+    # call, including keywords, even when there is only one method name.
+    #: (untyped, Hash[String, untyped]) -> bool
+    def self.format_evidence?(node, entry)
+      return false unless node.type == :send && node.children.first.nil? && !entry["receiver"]
+      return false unless entry["kind"] == "typed" && entry["method_name"] == node.children[1].to_s
+      declarations = entry["method_decls"]
+      return false unless declarations && declarations.size == 1 && !declarations.first.to_s.empty?
+      return false if entry["chosen_by_untyped"] || entry["untyped_branch"]
+      return false unless entry["keyword_splats"]&.empty? && !entry["return_type"].to_s.empty?
+
+      args = node.children.drop(2)
+      packet = args.pop if args.last&.type == :kwargs
+      positions = entry["arguments"]
+      keys = entry["keywords"]
+      return false unless positions && keys && positions.size == args.size
+      return false unless args.all? { %i[str sym int true false nil].include?(_1.type) }
+
+      labels = [] #: Array[String]
+      if packet
+        packet.children.each do |pair|
+          return false unless pair.type == :pair && pair.children.first.type == :sym
+          return false unless %i[str sym int true false nil].include?(pair.children.last.type)
+
+          labels << pair.children.first.children.first.to_s
+        end
+      end
+      return false unless labels.sort == keys.keys.sort
+
+      (positions.map { _1["type"] } + keys.values).all? { _1.is_a?(String) && !_1.empty? && !_1.include?("untyped") }
+    end
+
     # A research rule, on only with SIGFACTORY_RESPOND_TO=1: a def that
     # ends with a respond_to block takes the union of its arms
     # (FormatArms). It stands on no shipped contract yet.
@@ -557,21 +590,34 @@ module Sigfactory
     # @rbs parents: Hash[untyped, untyped]
     #: (Hash[String, untyped], Array[Results::Result], untyped, Hash[untyped, untyped]) -> Array[Results::Result]
     def with_format_arms(file, rows, root, parents)
+      return rows unless file["calls"]&.any? { _1["method_name"] == "respond_to" }
+
+      nodes = [root, *parents.keys] #: Array[untyped]
+      sends = nodes.select { _1.type == :send }.group_by { FormatArms.place(_1) }
       calls = {} #: Hash[[Integer, Integer, Integer, Integer], [String, Array[String]]]
-      (file["calls"] || []).each do |entry|
-        key = [entry.dig("start", "line"), entry.dig("start", "column"), entry.dig("end", "line"), entry.dig("end", "column")] #: [Integer, Integer, Integer, Integer]
-        calls[key] = [entry["return_type"].to_s, (entry["method_decls"] || []).uniq]
+      records = (file["calls"] || []).group_by do |entry|
+        [entry.dig("start", "line"), entry.dig("start", "column"), entry.dig("end", "line"), entry.dig("end", "column")]
       end
-      defs = {} #: Hash[[Integer, String], untyped]
-      [root, *parents.keys].each do |node|
-        next unless %i[def defs].include?(node.type)
+      sends.each do |key, sites|
+        entries = records[key]
+        next unless sites.one? && entries && entries.one?
 
-        defs[[node.location.line, node.children[node.type == :def ? 0 : 1].to_s]] = node
+        entry = entries.first
+        next unless self.class.format_evidence?(sites.first, entry)
+
+        calls[key] = [entry.fetch("return_type"), entry.fetch("method_decls")]
       end
-      rows.map do |row|
-        node = defs[[row.line, row.name]]
-        next row unless row.body == "untyped" && node
+      defs = nodes.select { _1.type == :def }.group_by { [_1.location.line, _1.children.first.to_s] }
+      rows.each_with_index.map do |row, index|
+        found = defs[[row.line, row.name]]
+        next row unless row.body == "untyped" && !row.singleton && !row.built && found && found.one?
 
+        result = file.fetch("results").fetch(index)
+        # The outer respond_to itself returns untyped in the signature.
+        # Rebuild only this missing result, never a discarded concrete type.
+        next row unless result["body_type"] == "untyped" && !result["chosen_by_untyped"]
+
+        node = found.first
         type = FormatArms.type(node.children.last, ->(key) { calls[key] }, defined_names)
         type ? row.with(body: type, input: nil) : row
       end

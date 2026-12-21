@@ -196,6 +196,12 @@ module Sigfactory
     # : (Hash[String, untyped], Array[Results::Result], untyped, Hash[untyped, untyped], Set[[Integer, String, bool]]) -> Array[Results::Result]
     def with_literal_exits: (Hash[String, untyped], Array[Results::Result], untyped, Hash[untyped, untyped], Set[[ Integer, String, bool ]]) -> Array[Results::Result]
 
+    # Scarp may print the selected overload's expected argument type.
+    # Require independent syntax evidence for every input to the final
+    # call, including keywords, even when there is only one method name.
+    # : (untyped, Hash[String, untyped]) -> bool
+    def self.format_evidence?: (untyped, Hash[String, untyped]) -> bool
+
     # A research rule, on only with SIGFACTORY_RESPOND_TO=1: a def that
     # ends with a respond_to block takes the union of its arms
     # (FormatArms). It stands on no shipped contract yet.
