@@ -2825,3 +2825,27 @@ and compare all five projections with actual SQLite execution. The three
 cases matched. The [tests](../../verification/metrics/reload_source_test.rb)
 also cover a preserved two-read return and eight rejected inputs. No real
 application coverage is claimed. Next trace aliases beyond the return array.
+
+### Can an unchanged method return hide a caller-visible change?
+
+Yes. [RelationFirst.boundaryExact and aliasOnly](../../verification/lean/RelationFirst.lean)
+compose the return projections with later reads through two aliases.
+When the method arrays agree, the caller pair differs exactly when at
+least one external observation is in the difference set. This assumes
+stable state and read-only projections between observations.
+
+[ReloadAlias.compare](../../verification/metrics/reload_alias.rb) checks two
+view definitions and one unchanged caller. The caller assigns record and
+relation aliases before calling view and returns the answer together with
+an array of marker reads. The entire caller must match. Passing an alias
+to another method or duplicating the relation stays unverified. The
+[SQLite fixture](../../verification/metrics/reload_alias_test.rb) parses
+and executes the same fixed methods. The immediate marker agreed in every
+case. After rollback of an insert the later relation read differed.
+Restoring a different marker changed the retained record read. No difference
+appeared with equal markers or with the external reads removed.
+
+This certifies the modeled return pair only. The caller must dispatch to
+the supplied view, held must be the instance memoized by scope, and reads
+must use the assumed Rails implementations. Prism translation and those
+bindings remain external. Next connect lookup evidence to this call edge.

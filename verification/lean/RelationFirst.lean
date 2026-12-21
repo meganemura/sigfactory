@@ -246,4 +246,23 @@ theorem callerEquivalent (reads : List Read) :
     | some n => by_cases e : m = n <;> simp [representative, e]
 
 #print axioms callerEquivalent
+
+-- Caller returns the callee array followed by observations through aliases.
+-- Stable state and read-only projections between these boundaries are required.
+def boundary (r : Result) (inside outside : List Read) :=
+  (inside.map (project r), outside.map (project r))
+
+theorem boundaryExact (m db inside outside) :
+    boundary (viaRelation m db) inside outside = boundary (viaRecord m db) inside outside ↔
+    (inside ++ outside).filter (differs m db) = [] := by
+  simp only [boundary, Prod.mk.injEq, safeReads, List.filter_append, List.append_eq_nil_iff]
+
+theorem aliasOnly (m db) (inside outside : List Read)
+    (same : inside.map (project (viaRelation m db)) = inside.map (project (viaRecord m db))) :
+    boundary (viaRelation m db) inside outside ≠ boundary (viaRecord m db) inside outside ↔
+      ∃ k ∈ outside, differs m db k = true := by
+  simp [boundary, same, exactDiff]
+
+#print axioms boundaryExact
+#print axioms aliasOnly
 end Sigfactory.RelationFirst
