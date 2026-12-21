@@ -78,13 +78,10 @@ module Sigfactory
     # @rbs defined: Enumerable[Symbol]
     #: (untyped, Symbol, ^([Integer, Integer, Integer, Integer]) -> [String, Array[String]]?, Enumerable[Symbol]) -> Array[String]?
     def self.arm(node, format, results, defined)
-      if node.type == :send
-        # An arm given a block with & runs it as written in a block.
-        return nil if node.children.drop(2).any? { _1.is_a?(::Parser::AST::Node) && _1.type == :block_pass }
-
-        return format_call?(node, format) ? ["nil"] : nil
-      end
+      return format_call?(node, format) ? ["nil"] : nil if node.type == :send
       return nil unless node.type == :block && format_call?(node.children[0], format) && node.children[1].children.empty?
+
+      return nil if names?(node.children[2], format)
 
       value(node.children[2], results, defined)
     end
@@ -106,7 +103,7 @@ module Sigfactory
     #: (untyped, Symbol) -> bool
     def self.names?(node, format)
       return false unless node.is_a?(::Parser::AST::Node)
-      return true if node.type == :lvar && node.children[0] == format
+      return true if %i[lvar lvasgn].include?(node.type) && node.children[0] == format
 
       node.children.any? { names?(_1, format) }
     end
@@ -115,7 +112,12 @@ module Sigfactory
     # @rbs format: Symbol
     #: (untyped, Symbol) -> bool
     def self.format_call?(node, format)
-      node.type == :send && node.children[0]&.type == :lvar && node.children[0].children[0] == format
+      # instance_exec can register a different block from the one
+      # supplied to it. Accept only direct, argument-free registrations.
+      # Standard MIME dispatch is still a premise of this experiment.
+      receiver, name = node.children
+      node.type == :send && node.children.size == 2 && receiver&.type == :lvar &&
+        receiver.children[0] == format && %i[html json rss any].include?(name)
     end
 
     # @rbs node: untyped

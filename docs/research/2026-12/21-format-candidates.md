@@ -32,3 +32,24 @@ Inspect renderer selection before expanding the collector rule.
 ControllerResponses.lean covers selection from registered arms.
 Establishing the actual registrations and each renderer's return
 remains necessary.
+
+## Guard experiment
+
+With SIGFACTORY_RESPOND_TO disabled the output is unchanged.
+In the experiment, require a direct registration without arguments
+(html, json, rss or any), reject assignments to the collector and
+reject collector references inside arms. This prevents the instance_exec
+counterexample above. A bare format and an explicit nil both contribute
+nil. A rejected method contributes no result.
+
+Replay all 49 terminal blocks using Steep's parser and FormatArms.type.
+Supply the MimeResponds declaration for the terminal call only and
+untyped for every other call. The control at da81d386 returned the nil
+type four times in Writebook. The guard keeps two and withdraws two.
+The other 45 methods remain unresolved. This replay assumes dispatch
+and measures neither emitted RBS nor a gain in coverage.
+
+FormatOutput.normal at 9218283c covers a subset of registrations.
+It does not certify RSS or arbitrary arm bodies. FormatPrefix.prefix_frame
+at 740aaab0 also needs evidence about the right-hand side of each
+assignment, request state and hooks. Keep the switch off by default.

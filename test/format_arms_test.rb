@@ -27,6 +27,20 @@ class FormatArmsTest < Minitest::Test
     A.type(root.children.last, ->(key) { calls[key] }, defined)
   end
 
+  def test_only_direct_registrations_on_the_original_collector_count
+    [
+      'f.instance_exec { html { 42 }; "x" }',
+      'f.send(:html) { "x" }',
+      'f = other; f.html { "x" }',
+      'f.html { f.json { "x" }; "html" }',
+      'f.any(:html) { "x" }',
+      'f.html(&renderer)'
+    ].each do |arms|
+      assert_nil type("def show; respond_to { |f| #{arms} }; end", {}), arms
+    end
+    assert_equal "::String", type('def show; respond_to { |f| f.any { "ok" } }; end', {})
+  end
+
   def test_the_value_is_the_union_of_the_arms
     source = <<~RUBY
       def index
