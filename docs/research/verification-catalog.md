@@ -2390,3 +2390,31 @@ Writebook 1). None matched the direct read. Three ended a statement list and
 one preceded another statement. All four had dynamic inputs. No application
 proofs were added. Next trace final values through enclosing contexts before
 assuming a standalone call discards its result.
+
+### Does the enclosing expression expose a changed value?
+
+[ResultContext.transport](../../verification/lean/ResultContext.lean) follows
+a normally completed expression through statement lists, selected arms and
+explicit return. The nearest method or block sees equal values exactly when
+the values already agreed or a later statement takes over before return.
+[ResultContext.firstAtBoundary](../../verification/lean/ResultContext.lean)
+composes this with firstAcross. Under equal storage and unordered successful
+IDs, the first ID is stable at that boundary for every result ordering iff
+the context drops it or at most one row wins.
+
+Assume the same reached arm and frames, normal completion of the expression
+and the same suffix completion on both sides. The suffix may return early.
+This excludes changing effects that affect later execution. Recheck on edits
+to control flow, dispatch, state dependencies or the consuming block method.
+The [Prism scanner](../../verification/metrics/result_context.rb) supplies
+frames to Lean. AST extraction, reachability and suffix independence remain
+external. A predicate, argument consumer or nonlocal block return stays open.
+
+Across the same 516 files the four insert_all expressions yielded one discarded
+value and one conditional block result in Lobsters, none in CodeTriage, and
+one implicit method result each in Campfire and Writebook. These are checked
+frame classifications only. None establishes an actual first-ID read or a
+verified application change. [Fixtures](../../verification/metrics/result_context_test.rb)
+show why block results require a second step. Array#each ignores the normal
+block value while Array#map collects it. Next follow the method tails through
+call sites with dispatch evidence.
