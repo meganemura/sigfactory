@@ -942,3 +942,11 @@ single binding. Require an outer block or a dominating presence guard.
 [Memory transport counterexample](2026-12/21.md#what-can-a-conditional-yield-promise)
 shows why request receiver type alone cannot establish HTTPResponse.
 No result or effects claim. Production evidence pending.
+
+### Branch-local writes before forwarding
+
+[YieldSplit.inputs and absent](../../verification/lean/YieldSplit.lean)
+separate stable inputs from missing-block behavior. Permit skipped-arm
+writes under fresh binding, test stability and no reentry. Exclude
+implicit forwarding through ellipsis. [Fixture and measurement](2026-12/21.md#does-a-write-on-the-skipping-branch-matter)
+cover one static candidate and no certified signatures.
