@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "rescue_runtime"
+require_relative "method_origin"
 
 module RescueRuntime
   # Start before loading the trusted target. Only observe its class body.
@@ -9,6 +10,10 @@ module RescueRuntime
       @file = File.realpath(file)
       @name = owner_name
       @selector = selector
+      @digest = Digest::SHA256.file(@file).hexdigest
+      tree = Prism.parse_file(@file)
+      sites = MethodOrigin.sites(tree.value).select { |s| s.owner == @name && s.selector == @selector }
+      @site = sites.first if tree.success? && sites.one?
       @events = []
       @compiled = []
       @trace = TracePoint.new(:script_compiled, :class, :end) do |tp|
@@ -16,17 +21,11 @@ module RescueRuntime
           root = tp.instruction_sequence
           next unless root.absolute_path && File.identical?(@file, root.absolute_path)
 
-          root.each_child do |scope|
-            next unless scope.label == "<class:#{@name}>" && scope.to_a[9] == :class
-
-            scope.each_child do |body|
-              @compiled << body if body.label == @selector.to_s && body.to_a[9] == :method
-            end
-          end
+          @compiled.concat(MethodOrigin.children(root, @site)) if @site
           next
         end
         next unless tp.path && File.identical?(@file, tp.path)
-        next unless tp.self.is_a?(Class) && tp.self.name == @name
+        next unless tp.self.is_a?(Module) && tp.self.name == @name
 
         nesting = tp.binding.eval("::Module.nesting")
         @events << [tp.event, tp.self, nesting, implementation(tp.self)]
@@ -46,9 +45,9 @@ module RescueRuntime
       @trace.enable(&block)
     end
 
-    def capture(owner)
+    def origin(owner)
       missing = { status: :unconfirmed, reason: :lexical }
-      return missing if @failed || @events.size != 2 || @events.map(&:first) != [:class, :end]
+      return missing if !@site || @failed || @events.size != 2 || @events.map(&:first) != [:class, :end]
       return missing unless @events.all? do |_, scope, nesting, _|
         scope.equal?(owner) && nesting.size == 1 && nesting.first.equal?(owner)
       end
@@ -58,7 +57,26 @@ module RescueRuntime
 
       return { status: :unconfirmed, reason: :origin } unless @compiled.one? && @compiled.first.equal?(after)
 
+      current = owner.instance_method(@selector)
+      return missing unless current.original_name == @selector && current.owner.equal?(owner)
+      return missing unless Digest::SHA256.file(@file).hexdigest == @digest
+      compiled = RubyVM::InstructionSequence.compile_file(current.source_location.first)
+      expected = MethodOrigin.children(compiled, @site)
+      return missing unless expected.one? && Marshal.dump(expected.first.to_a) == Marshal.dump(after.to_a)
+      return missing unless implementation(owner).equal?(after)
+
+      { status: :observed, source: @digest, shape: @site.shape, owner: @name, selector: @selector }
+    rescue StandardError, SyntaxError
+      { status: :unconfirmed, reason: :origin }
+    end
+
+    def capture(owner)
+      evidence = origin(owner)
+      return evidence unless evidence[:status] == :observed
+      missing = { status: :unconfirmed, reason: :drift }
+      after = @compiled.first
       report = RescueRuntime.capture(@file, owner, @selector)
+      return missing if report[:status] == :collected && report[:source] != @digest
       return missing unless implementation(owner).equal?(after)
       return report unless report[:status] == :collected
 

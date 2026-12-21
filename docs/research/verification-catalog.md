@@ -5027,3 +5027,26 @@ unconfirmed. Use a fresh process without a bytecode cache. This MRI
 observation depends on faithful tracing and stable objects. Offline
 replay trusts the origin flag. It does not prove the compiler correct
 or exclude all changes to the enclosing environment.
+
+### How often can a direct method be paired with its compiled child?
+
+[MethodOrigin](../../verification/metrics/method_origin.rb) aligns
+Prism definitions with direct MRI children by scope kind, terminal name,
+scope line, selector and definition line. With the same pre-load watcher,
+`pin.origin(owner)` checks provenance independently of rescue syntax.
+A qualified declaration has one lexical scope here. Nested declarations
+need a separate nesting model. Rescue capture retains its narrower rules.
+
+Across 617 files, 2,071 of 2,541 explicit def nodes had a unique static
+match within their file. This includes 1,078 simple class, 576 qualified
+class, 263 simple module and 154 qualified module definitions.
+Lobsters contributed 666/797, CodeTriage 203/322, Campfire 753/874 and
+Writebook 449/548. Explicit receivers accounted for 163 exclusions and
+other contexts for 307. These numbers exclude dynamic definitions and
+do not measure runtime matches, RBS coverage or certified methods.
+
+[Replay](../../verification/metrics/method_origin_test.rb) checked five
+definitions including two same-leaf owners, then rejected a wrong owner,
+a replaced method and a changed file. Require trusted MRI and source,
+quiescent loading and no unobserved changes. Provenance says nothing
+about which receiver dispatches to the definition.
