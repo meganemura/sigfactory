@@ -85,6 +85,21 @@ class LookupPremiseTest < Minitest::Test
     assert_includes Sigfactory::Workspace::KEYED_SWITCHES, "SIGFACTORY_LOOKUP_CONTRACTS"
   end
 
+  def test_computed_wrapper_access_keeps_the_unknown_selector
+    [
+      "Box.try(chosen, xs, :eval, 2)",
+      "Box.try!(chosen, xs, :eval, 2)",
+      "Box.send(:try, chosen, xs, :eval, 2)",
+      "Box.public_method(chosen).call(xs, :eval, 2)",
+      "Box.singleton_method(chosen).call(xs, :eval, 2)",
+      "Box.__send__(:method, chosen).call(xs, :eval, 2)"
+    ].each do |access|
+      assert reasons(Source + access).key?(["app/box.rb", 8]), access
+    end
+    refute reasons(Source + "Box.method(:other)").key?(["app/box.rb", 8])
+    refute reasons(Source + "Box.try(:other)").key?(["app/box.rb", 8])
+  end
+
   def test_super_can_supply_an_unseen_selector
     ["super(items, :eval, n)", "super", "super()"].each do |body|
       override = "class Child < Box; def self.pick(items, key, n); #{body}; end; end"

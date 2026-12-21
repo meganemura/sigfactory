@@ -132,3 +132,26 @@ as a substitute for CLI library loading. At 5c4ffa81 the experimental
 CLI wrote all three contracts before this annotation change. This
 evidence concerns library signatures only. The number of application
 declarations is a separate measurement.
+
+## Indirect wrapper access
+
+A wrapper can be reached through a computed selector even when its
+name never occurs as a literal. A synthetic Active Support control
+invoked a three-argument wrapper around public_send. The visible
+direct call took first(1) from [1, 2] and returned [1]. A call via
+try with a computed wrapper name passed drop and returned [2].
+The earlier test on 4469f1a4 incorrectly accepted this caller set.
+Retain the wildcard for another computed dispatcher, computed method
+object, or a literal that hands off to another dispatcher. A literal
+method object naming a different ordinary method is a positive control.
+
+The focused suite passed 76 assertions in nine tests. The 190-file
+partial Campfire 8a58768a app and lib inventory retained 8 blocked
+keys from 869, as before. This only checks eligibility. No application
+coverage gain follows from this test. Independent paired analysis on
+4469f1a4 reported 45, 210, 45 and 271 typed internal decisions out
+of 1453 for baseline, core, contracts and both. The interaction of 61
+method decisions includes explicit switch dependencies. This is not
+the 1523 declaration population. External callers, aliases outside the
+inventory, mutable method tables and unknown dispatch still require
+independent evidence. Leave the entire hypothesis disabled.

@@ -157,6 +157,19 @@ module Sigfactory
         end
       end
 
+      # A computed method object or Active Support try can invoke this
+      # wrapper without a direct CallNode naming it. A literal dispatcher
+      # can also enter a second dispatch with a computed selector.
+      accessors = ClosedWorld::SENDS + ClosedWorld::METHOD_OBJECTS + %i[try try!]
+      return false if calls.any? do |other|
+        next false if other.equal?(call) || !accessors.include?(other.name)
+
+        key = other.arguments&.arguments&.first
+        next true unless key.is_a?(Prism::SymbolNode) || key.is_a?(Prism::StringNode)
+
+        accessors.any? { _1.to_s == key.unescaped }
+      end
+
       # A symbol or string naming the wrapper can be used for a method
       # object, an alias, or indirect dispatch. The caller rejects these.
       uses = calls.select { _1.name == method.name }
