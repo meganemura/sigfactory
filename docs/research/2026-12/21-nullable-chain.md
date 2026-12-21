@@ -56,3 +56,21 @@ reader contract and matched source and checker inputs. The declaration
 index alone cannot prove these or rule out overrides. The five are
 not additional typed calls or shipped gains. Run the sibling
 nullable_chain_test.rb for five tests and 18 assertions.
+
+## Callers of the conditional results
+
+Arm E starts from C, with no NilClass overlay. In a disposable copy
+of generated RBS, replace only the five private untyped helper results
+from the replay. The four overrides must agree (Results family rule).
+Give all four the union of their two observed result classes, the
+association relation and the collection proxy. Keep the fifth result
+nullable. No parameter, block, or source text changes. Run the same
+Scarp command again.
+
+Concrete calls rise from 1571 to 1574 of 5254, with no existing concrete
+call lost or changed. The gains are two calls to the helpers and one
+subsequent find_by. All 195 diagnostics match by file, code, start
+position and header, including the missing-method warnings. This
+isolates the effect of the five signatures on callers. It does not
+show that normal gem rounds derive those signatures, that every
+override was observed, or that the nil failure assumption holds.
