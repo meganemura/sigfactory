@@ -5464,3 +5464,23 @@ only in a controlled observation. Neither screen proves the baseline,
 absence of intervening mutations, lexical refinement behavior or block
 confinement. Loading Action Pack early may affect initialization order.
 No target boot or generated signature change is claimed.
+
+### Generic tail observer screen
+
+[Observer replay](../../verification/metrics/tail_observers.rb) takes a
+trusted generic_tails.rb path followed by target roots. On c84c285c all
+237 eligible definitions still passed the separate generic_tail_frame.rb
+AST comparison. A computed call to local_variables in a map block exposed
+the inserted local. A returned Proc also exposed the new slot through
+its binding after the method exited, even though calling the Proc returned
+the same value. Its slot referred to the Proc itself. TailFrame.safe
+requires independence over escaping observers as well as immediate reads.
+
+A conservative syntactic screen for reflection and explicit closure
+construction flagged two of 74 Lobsters, one of 12 CodeTriage, two of
+101 Campfire and one of 50 Writebook definitions. The remaining 231 are
+candidates only. An ordinary callee can capture a supplied block or
+inspect its binding without any such token in the caller. Require a
+separate callee guarantee or decline the transformation. The original
+application executes unmodified code. These are counterexamples to
+rewrite equivalence, without a demonstrated RBS error or measured gain.
