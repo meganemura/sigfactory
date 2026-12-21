@@ -36,5 +36,21 @@ end
     next
   end
 end
+samples = rows.map { |ids, dep, slots| [ids, [dep, 0], slots] }
+samples << [stamp, ["iterate", 1], [1]]
+keys = samples.map { _1[1] }
+batch = lambda do |inventory, evidence, expected|
+  term = SelectorEvidence.term([stamp, true, pins, inventory], evidence, contexts: true)
+  lines << "#guard (#{term}) == #{expected}"
+end
+batch.call(keys, samples, true)
+batch.call(keys, samples.reverse, false)
+batch.call(keys, samples.take(4), false)
+batch.call(keys.drop(1), samples.drop(1), true)
+batch.call(keys.drop(2), samples.drop(2), false)
+batch.call(keys + [keys.last], samples + [samples.last], false)
+[[stamp, [99]], [stamp.reverse, [1]], [stamp, [nil, 1]]].each do |ids, slots|
+  batch.call(keys, samples.take(4) + [[ids, keys.last, slots]], false)
+end
 SelectorReplay.verify(lines)
 puts "#{lines.size - 2} checks and five rejected malformed inputs"

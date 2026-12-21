@@ -194,4 +194,40 @@ theorem rowsExact (stamp mayPush pins rows) :
     List.all_eq_true, beq_iff_eq, validatedExact, and_assoc]
 
 #print axioms rowsExact
+
+abbrev Key := Dependency × Nat
+structure Sample where
+  stamp : Stamp
+  key : Key
+  slots : SendLookup.Snapshot
+
+def acceptContexts (s : Stamp) (push : Bool) (pins : Pins) (keys : List Key)
+    (samples : List Sample) :=
+  decide keys.Nodup && decide (samples.map Sample.key = keys) &&
+  (required push).all (fun d => (keys.map Prod.fst).contains d) &&
+  keys.all (fun k => (required push).contains k.1) &&
+  samples.all (fun r => r.stamp == s && winner r.slots == some (pins r.key.1))
+
+theorem contextsSound (s push pins keys samples)
+    (ok : acceptContexts s push pins keys samples = true)
+    (k : Key) (mem : k ∈ keys) :
+    ∃ r ∈ samples, r.key = k ∧ r.stamp = s ∧
+      ∀ actual, Fits r.slots actual → Lookup.resolve actual = some (pins k.1) := by
+  simp only [acceptContexts, Bool.and_eq_true_iff, decide_eq_true_eq,
+    List.all_eq_true, beq_iff_eq, exactWinner] at ok
+  rw [← ok.1.1.1.2] at mem
+  obtain ⟨r, hr, rfl⟩ := List.mem_map.mp mem
+  exact ⟨r, hr, rfl, ok.2 r hr⟩
+
+#print axioms contextsSound
+
+theorem contextDispatch (s push pins keys samples)
+    (ok : acceptContexts s push pins keys samples = true)
+    (k : Key) (mem : k ∈ keys) (actual)
+    (recorded : ∀ r ∈ samples, r.key = k → Fits r.slots actual) :
+    Lookup.resolve actual = some (pins k.1) := by
+  obtain ⟨r, hr, eq, _, hit⟩ := contextsSound _ _ _ _ _ ok k mem
+  exact hit actual (recorded r hr eq)
+
+#print axioms contextDispatch
 end Sigfactory.EachSelector

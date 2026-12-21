@@ -30,23 +30,37 @@ module SelectorEvidence
     end
   end
 
-  def term(manifest, rows)
-    expected, push, pins = tuple(manifest, 3)
+  def key(pair)
+    dep, id = tuple(pair, 2)
+    raise ArgumentError unless DEPS.include?(dep)
+    "(.#{dep}, #{nat(id)})"
+  end
+
+  def term(manifest, rows, contexts: false)
+    expected, push, pins, keys = tuple(manifest, contexts ? 4 : 3)
     raise ArgumentError unless [true, false].include?(push)
-    raise ArgumentError unless rows.is_a?(Array) && rows.size <= 4
+    raise ArgumentError unless rows.is_a?(Array) && rows.size <= (contexts ? 64 : 4)
     cases = DEPS.zip(tuple(pins, 4)).map { |d, n| "| .#{d} => #{nat(n)}" }
     records = rows.map do |row|
       ids, dep, slots = tuple(row, 3)
-      raise ArgumentError unless DEPS.include?(dep) && slots.is_a?(Array) && slots.length <= 256
-      "⟨#{stamp(ids)}, .#{dep}, [#{slots.map { slot(_1) }.join(",")}]⟩"
+      raise ArgumentError unless (contexts || DEPS.include?(dep)) && slots.is_a?(Array) && slots.length <= 256
+      dependency = contexts ? key(dep) : ".#{dep}"
+      "⟨#{stamp(ids)}, #{dependency}, [#{slots.map { slot(_1) }.join(",")}]⟩"
     end
-    "acceptRows #{stamp(expected)} #{push} (fun d => match d with #{cases.join(" ")}) [#{records.join(",")}]"
+    args = "#{stamp(expected)} #{push} (fun d => match d with #{cases.join(" ")})"
+    data = "[#{records.join(",")}]"
+    return "acceptRows #{args} #{data}" unless contexts
+
+    raise ArgumentError unless keys.is_a?(Array) && keys.size <= 64
+    "acceptContexts #{args} [#{keys.map { key(_1) }.join(",")}] #{data}"
   end
 end
 
 if $PROGRAM_NAME == __FILE__
-  abort "usage: selector_evidence.rb MANIFEST.json ROWS.json" unless ARGV.length == 2
-  term = SelectorEvidence.term(*ARGV.map { |path| JSON.parse(File.read(path)) })
+  contexts = ARGV.first == "--contexts"
+  ARGV.shift if contexts
+  abort "usage: selector_evidence.rb [--contexts] MANIFEST.json ROWS.json" unless ARGV.length == 2
+  term = SelectorEvidence.term(*ARGV.map { |path| JSON.parse(File.read(path)) }, contexts: contexts)
   SelectorReplay.verify(["import EachSelector", "open Sigfactory.EachSelector", "#guard #{term}"])
   puts "Required lookup snapshots match the manifest"
 end

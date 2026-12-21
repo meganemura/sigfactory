@@ -1731,3 +1731,20 @@ Agreement does not authenticate observations, establish complete
 receiver coverage or prove stability after sampling. Pass one snapshot
 only when it covers all applicable calls at that site. Keep the remaining
 pinnedDispatch premises separate. No method or KPI credit follows.
+
+### Multiple receiver contexts at one site
+
+Use `ruby verification/lean/selector_evidence.rb --contexts MANIFEST.json ROWS.json`
+when one snapshot cannot describe every receiver. Append an independent
+ordered inventory of unique `[dependency, contextId]` pairs to the previous
+manifest and replace each row's dependency with that pair. Use unsigned
+64-bit IDs. Limit each inventory to 64 pairs, with every required dependency
+represented. Reject larger inventories intact. Keep one stamp per site.
+
+[contextDispatch](../../verification/lean/EachSelector.lean) proves the
+pinned winner for an inventoried call whose actual chain fits its recorded
+snapshot. A second iterator with a different first body invalidates the
+batch. Dropping its row alone fails. Dropping both its key and its row can
+pass if another iterator remains. Generate must justify inventory completeness
+independently of the trace, including aliases and alternate dispatch paths.
+Recheck on inventory, stamp, lookup or pin changes. Coverage remains unmeasured.
