@@ -1112,3 +1112,11 @@ check route reuse only. No runtime key extractor or application credit.
 entered IDs including unresolved prefixes for a supplied delegation map.
 Keep tails after shared unknown slots. [Two of six include edits](2026-12/21.md#does-the-first-handler-determine-the-super-path)
 changed traces despite unchanged first handlers. Synthetic only.
+
+### Input conditions for delegated edits
+
+[GuardedHandler.changed](../../verification/lean/GuardedHandler.lean)
+characterizes trace divergence after a common prefix of exact name and
+arity guards with unchanged forwarding. Reject argument mutation and
+unknown bodies. [Nine of twelve synthetic inputs](2026-12/21.md#which-inputs-expose-a-deeper-handler-edit)
+changed the log while returning the same symbol.
