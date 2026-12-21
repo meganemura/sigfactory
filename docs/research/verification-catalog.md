@@ -5518,3 +5518,27 @@ but the returned Method can receive one later. Mark that route unknown.
 [Runtime controls](../../verification/lean/selector_relay_test.rb) exercise both
 cases. Path extraction, alias tracking, gem integration and RBS impact remain
 unchecked. Measure the corrected rule separately from direct zero-tail pruning.
+
+### Which effects survive a failed class_eval?
+
+[EvalPrefix.bounded](../../verification/lean/EvalPrefix.lean) uses DispatchEffects
+to check every possible installation prefix against one write hazard. Include the
+hook for the last installed method even when it raises. A synthetic inherited
+method_added writes twice and raises on the second definition, leaving two
+methods installed. Missing hook summaries fail closed.
+
+[Static probe](../../verification/metrics/eval_prefix.rb) on the Writebook
+markdown template with the supplied identifier body found seven substitutions,
+three ordinary definitions, zero ivar nodes and six deferred calls. The probe
+never runs application code. It does not establish input completeness or
+callback safety. Require stable interpolation conversion and class_eval dispatch,
+exact parsed definitions for every possible expansion, ordinary unwrapped
+installation, and complete hook effects at each intermediate lookup state.
+Recheck name collisions, redefinitions, later calls, default argument evaluation
+and surrounding association macros separately. A bare ActiveRecord 8.1.4.1
+Base resolves method_added to Module. Booted subclass lookup remains unknown.
+No generated RBS gain measured.
+
+To reproduce the Lean check, stage verification/lean/*.lean together with
+Lookup.lean and PartialLookup.lean from verification/experiments/method_ast
+in a temporary directory and run bin/lean-run --check on the staged EvalPrefix.lean.
