@@ -292,3 +292,26 @@ fact only. Require complete fresh snapshots, matching receiver and
 selector identities, pinned send semantics, faithful handler summaries
 and independent treatment of other effects. Changed or uncovered paths
 require reanalysis. No runtime monitor or production coverage credit.
+
+### Private caller argument positions
+
+[ParameterPositions.greedy and match_exact](../../verification/lean/ParameterPositions.lean)
+refine Positionals.bounds. Arity acceptance only shows some distribution
+exists. Reserve the trailing required values first. Fill as many optionals
+as possible before giving extras to rest. For every such split the offsets
+in Parameters.match select exactly the leading, supplied optional and
+trailing values. An omitted optional has no caller value.
+
+* For f(a = nil, *xs, z), f(1) binds z alone. f(1, 2, 3) binds a to 1
+  and z to 3. Assigning the first argument unconditionally to a is unsound.
+* Require ordinary distinct named slots, valid Ruby parameter order and
+  positional values after expansion. Exclude forwarding, spreads, keyword
+  conversion, destructuring and default evaluation from this bridge.
+* The positional rule is implemented in lib/sigfactory/parameters.rb.
+  The [replay](../../verification/lean/parameter_positions_test.rb) compares
+  that implementation with Ruby and Lean on bounded inputs. It trusts
+  parameter extraction and argument order. It does not verify emitted RBS.
+* Recompute on any changed call, signature or dispatch edge. Private
+  visibility alone cannot close the caller set. A reflective send or a
+  callback can supply a different type. Require exhaustive caller evidence
+  and sound argument types before certifying a union. No measured gain.
