@@ -4424,3 +4424,22 @@ parent binding and its observation remain open.
 synthetic packets and rejected four unsupported forms. Of 300 unordered
 comparisons, 30 differed as arrays while agreeing on the last element.
 No application execution or RBS credit.
+
+### Conditional field write before array forwarding
+
+[SuperOrWrite.reaches, packet and edit](../../verification/lean/SuperOrWrite.lean)
+model a conditional ivar write followed by a single array send. The
+screened arm reads the assigned field in position two. A truthy old
+field skips evaluation and storage. Otherwise the RHS must return and
+the receiver must be mutable at the write. Check mutability after the
+RHS, as shown by freezeDuring. The stored field distinguishes undefined
+from present nil. The observation includes RHS entry, frozen failure,
+field state and the argument packet at parent entry.
+
+[Replay](../../verification/metrics/super_or_write_test.rb) matched 75
+synthetic paths. 42 entered the parent, 24 reached a frozen write and
+nine raised in the RHS before the write. Assume normal packet construction
+and parent lookup. Supply the RHS outcome and write-time frozen flag.
+The model excludes other mutations, exception details and effects after
+entry. Equal observations on a frozen write do not imply equivalent RHS
+effects. No target or generated RBS credit.
