@@ -765,3 +765,19 @@ boundary may leave a known island that this prefix model cannot express.
 Recompute on dispatch, alias, input or write changes. Trust standard
 Array operations, complete writes, stable tags and normal execution.
 No negative indices, coercions, implementation or RBS coverage claim.
+
+### Replacing yield with yield nil
+
+[YieldNilDiff.exact and all_callers](../../verification/lean/YieldNilDiff.lean)
+classify block entry for zero arguments versus one explicit nil.
+Ordinary ignored arguments, one ordinary parameter and a pure nil default
+have equal bindings. A missing block fails in both cases. A rest parameter
+sees [] versus [nil]. A non-nil default changes the binding. Strict zero
+and one parameter lambdas reverse acceptance in opposite directions.
+
+This is a binding and error-category comparison only. Require known
+consumer shapes and a complete set of reachable receivers before applying
+a universal claim. Reject unknown blocks, destructuring, keywords and
+unmodeled effects. Recheck after changes to the block, defaults, call
+graph or dispatch. Prove purity or compare effects separately before
+using equal bindings to justify a change. No merge authorization.
