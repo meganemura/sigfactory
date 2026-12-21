@@ -19,6 +19,22 @@ module CoverageSummary
       "registry" => registry, "interface" => interface, "withdrawn" => report.fetch("withdrawn") }
   end
 
+  # Called only for kept shipped-off runs, after both halves are attached.
+  def self.missing(document)
+    required = %w[verified_rbs]
+    required << "shop_rbs" if document.fetch("target") == "codetriage"
+    required.reject do |key|
+      row = document.fetch("kpi")[key]
+      next false unless row.is_a?(Hash) && row["status"] == "checked"
+      next false unless %w[verified generated contracts registry interface withdrawn].all? do |field|
+        row[field].is_a?(Integer) && row[field] >= 0
+      end
+
+      row["generated"].positive? && row["verified"] <= row["generated"] &&
+        row["verified"] + row["registry"] + row["interface"] == row["contracts"]
+    end
+  end
+
   def self.attach(path, folder)
     document = JSON.parse(File.read(path))
     %w[verified_rbs shop_rbs].each do |key|
@@ -32,7 +48,12 @@ module CoverageSummary
 end
 
 if $PROGRAM_NAME == __FILE__
-  if ARGV.first == "attach"
+  if ARGV.first == "check"
+    document = JSON.parse(File.read(ARGV.fetch(1)))
+    missing = CoverageSummary.missing(document)
+    missing.each { |key| warn "#{document.fetch("target")}: missing, failed or inconsistent #{key}" }
+    exit missing.empty?
+  elsif ARGV.first == "attach"
     CoverageSummary.attach(*ARGV.drop(1))
   else
     puts JSON.generate(CoverageSummary.of(JSON.parse(STDIN.read)))
