@@ -184,6 +184,12 @@ module Sigfactory
     # : (String, Call) -> Hash[String, String]
     def self.held_string_keywords: (String, Call) -> Hash[String, String]
 
+    # A later default can overwrite an earlier keyword before the body
+    # runs. Match one same-file instance definition with only named
+    # keywords and literal defaults. No positional hash conversion.
+    # : (Prism::ProgramNode, Call) -> bool
+    def self.literal_formals?: (Prism::ProgramNode, Call) -> bool
+
     # An arity mismatch can exclude a direct new only when every route
     # to initialize is visible. The same construction proof that protects
     # an ivar read excludes allocation, revival and class reopening here.

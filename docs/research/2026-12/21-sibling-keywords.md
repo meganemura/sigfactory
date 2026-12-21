@@ -69,3 +69,38 @@ exclude a later default overwriting a parameter. Keep the rule off.
 
 Both checkers retained the table above and passed 135 assertions each.
 The focused Steep check of Project also passed.
+
+## Matching the formal parameters
+
+P2 follow-up on f0e3571a. The call-site checks on b3e17c33 retained
+String for pack(label: "ok") even with this definition.
+
+```ruby
+def pack(label:, extra: (label = 1)) = label
+```
+
+The supplied value is a String at call entry. Ruby evaluates the omitted
+default before running the body, which sees an Integer. The experiment
+must not reuse evidence about the supplied value as evidence of the
+body's initial binding. A unit test confirmed the runtime value 1 and
+the old screen failed to withhold the type. This is a counterexample to
+the local screen, not an observed main signature.
+
+Following SiblingFormal.retained, require a single checker target and
+one matching direct instance definition in a top-level class in the same
+file. Require keywords only, all required labels supplied, no extra
+labels, and only scalar literal defaults. This excludes effectful
+defaults, keyword rest, block parameters and positional hash conversion.
+The checker target still depends on dispatch and complete caller evidence.
+Keep both switches off.
+
+A local projection used the source of BadgesController at CodeTriage
+b1041cb with a synthetic checker row for make_shield at line 13. The
+screen retained name as String and held count and color_b. Replacing
+one literal default with a write to name in memory held all three.
+The projection assumes an exact checker target. It does not measure
+the app or prove that the real checker emitted that row.
+
+Parameter tests passed 37 cases and 377 assertions. Each checker passed
+135 assertions in the off/on matrix including frozen validation. The
+focused Steep check passed. Synthetic recovery remained 0/2/0/4/0.

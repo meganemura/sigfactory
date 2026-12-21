@@ -145,7 +145,7 @@ module Sigfactory
       return held unless call.kind == "typed" && !call.spread && call.keywords.value?("::String")
 
       parsed = Prism.parse(text)
-      return held unless parsed.success?
+      return held unless parsed.success? && literal_formals?(parsed.value, call)
 
       sites = [] #: Array[Prism::CallNode]
       parsed.value.breadth_first_search do |node|
@@ -167,6 +167,46 @@ module Sigfactory
         name
       end
       labels.size == packet.elements.size && labels.sort == call.keywords.keys.sort ? kept : held
+    end
+
+    # A later default can overwrite an earlier keyword before the body
+    # runs. Match one same-file instance definition with only named
+    # keywords and literal defaults. No positional hash conversion.
+    #: (Prism::ProgramNode, Call) -> bool
+    def self.literal_formals?(tree, call)
+      return false unless call.arguments.empty? && call.reached.one?
+
+      definitions = [] #: Array[Prism::DefNode]
+      tree.statements.body.each do |node|
+        next unless node.is_a?(Prism::ClassNode) && node.constant_path.is_a?(Prism::ConstantReadNode)
+        next unless call.reached.first == "::#{node.constant_path.slice}##{call.name}"
+
+        body = node.body
+        next unless body.is_a?(Prism::StatementsNode)
+
+        body.body.each do |member|
+          definitions << member if member.is_a?(Prism::DefNode) && !member.receiver && member.name.to_s == call.name
+        end
+      end
+      return false unless definitions.one?
+
+      params = definitions.first&.parameters
+      return false unless params && params.compact_child_nodes == params.keywords
+
+      remaining = call.keywords.keys
+      params.keywords.each do |key|
+        case key
+        when Prism::RequiredKeywordParameterNode
+          return false unless remaining.delete(key.name.to_s)
+        when Prism::OptionalKeywordParameterNode
+          return false unless %i[integer_node float_node string_node symbol_node true_node false_node nil_node].include?(key.value.type)
+
+          remaining.delete(key.name.to_s)
+        else
+          return false
+        end
+      end
+      remaining.empty?
     end
 
     # An arity mismatch can exclude a direct new only when every route

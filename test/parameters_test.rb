@@ -31,9 +31,27 @@ class ParametersTest < Minitest::Test
 
   def test_held_string_keywords_require_a_unique_literal_and_checker_agreement
     input = call("pack", [], line: 1, keywords: { "label" => "::String" })
-    read = ->(source, sent = input) { P.held_string_keywords(source, sent).fetch("label") }
+    read = lambda do |source, sent = input, parameters = "label:", owner = "Crate"|
+      text = "class #{owner}; def run; #{source}; end; def pack(#{parameters}) = label; end"
+      P.held_string_keywords(text, sent).fetch("label")
+    end
     literal = 'pack(label: "ok")'
     assert_equal "::String", read.call(literal)
+    assert_equal "::String", read.call(literal, input, 'label:, color: "gray", width: 0')
+    sample = Class.new do
+      def pack(label:, extra: (label = 1)) = label
+    end
+    assert_equal 1, sample.new.pack(label: "ok")
+    assert_equal "untyped", read.call(literal, input, "label:, extra: (label = 1)")
+    assert_equal "untyped", read.call(literal, input, "label:, missing:")
+    assert_equal "untyped", read.call(literal, input, "options")
+    assert_equal "untyped", read.call(literal, input, "label:, &block")
+    assert_equal "untyped", read.call(literal, input, "label:, extra: []")
+    assert_equal "untyped", read.call(literal, input, "label:, **rest")
+    assert_equal "untyped", read.call(literal, input, "label:, extra: foo")
+    assert_equal "untyped", read.call(literal, input, "label:", "Other")
+    assert_equal "untyped", read.call(literal, input.with(reached: ["::Crate#pack", "::Other#pack"]))
+    assert_equal "untyped", read.call(literal, input.with(reached: []))
     [literal + "; pack(label: x)", "pack(label: x)", 'pack(label: "ok", **x)',
      'pack(label: "ok", label: x)', 'pack(label: "ok", extra: 1)', 'pack(label: "ok"',
      'pack(**x, label: "ok")', 'pack(label: "#{x}")'].each do |source|
