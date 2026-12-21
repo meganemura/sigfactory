@@ -195,6 +195,15 @@ module Sigfactory
     # : (String) -> bool
     def self.harmless_selector?: (String) -> bool
 
+    # The checker reports keywords separately even when Ruby passes a
+    # single positional Hash. Recover only distinct literal labels on a
+    # unique call. A computed key could overwrite an earlier label.
+    # : (Hash[String, String]) -> Hash[[String, Integer, String], Array[String]]
+    def self.record_sites: (Hash[String, String]) -> Hash[[ String, Integer, String ], Array[String]]
+
+    # : (Method, Call, Hash[[String, Integer, String], Array[String]]) -> Call
+    def self.positional_record: (Method, Call, Hash[[ String, Integer, String ], Array[String]]) -> Call
+
     # The decisions for the parameters of the methods.
     # @rbs methods: Array[Method]
     # @rbs calls: Array[Call]
@@ -202,8 +211,8 @@ module Sigfactory
     # @rbs unchecked: Hash[String, String]
     # @rbs arity: bool
     # @rbs new_shape: bool
-    # : (Array[Method], Array[Call], Array[Name], ?unchecked: Hash[String, String], ?arity: bool, ?new_shape: bool) -> Array[Decision]
-    def self.decide: (Array[Method], Array[Call], Array[Name], ?unchecked: Hash[String, String], ?arity: bool, ?new_shape: bool) -> Array[Decision]
+    # : (Array[Method], Array[Call], Array[Name], ?unchecked: Hash[String, String], ?arity: bool, ?new_shape: bool, ?records: Hash[[String, Integer, String], Array[String]]) -> Array[Decision]
+    def self.decide: (Array[Method], Array[Call], Array[Name], ?unchecked: Hash[String, String], ?arity: bool, ?new_shape: bool, ?records: Hash[[ String, Integer, String ], Array[String]]) -> Array[Decision]
 
     # Research, on only with SIGFACTORY_CLOSED_WORLD=1: the parameters of
     # the app's public methods, from every call of the method's name in the

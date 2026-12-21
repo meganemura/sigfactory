@@ -80,6 +80,25 @@ class ParametersTest < Minitest::Test
     assert_equal({ "size" => reason }, decide(found, [call("pack", [], keywords: { "size" => "::Integer", "other" => "::Integer" })]))
   end
 
+  def test_implicit_keyword_hash_keeps_literal_labels_only
+    sent = call("pack", [], line: 1, keywords: { "code" => "::String", "state" => "untyped" })
+    sites = P.record_sites(PATH => "pack(code: token, state: state)")
+    value = P.decide([method], [sent], [], records: sites).first.type
+    assert_equal "{ code: ::String, state: untyped }", value
+    RBS::Parser.parse_type(value, require_eof: true)
+    assert_nil P.decide([method], [sent], []).first.type
+    assert_nil P.decide([method], [sent.with(spread: "a keyword splat")], [], records: sites).first.type
+    assert_nil P.decide([method], [sent.with(keywords: { "code" => "::String" })], [], records: sites).first.type
+    assert_equal sent, P.positional_record(method("initialize"), sent, sites)
+    assert_equal sent, P.positional_record(method("pack", [parameter("keyreq", "code")]), sent, sites)
+    assert_equal sent, P.positional_record(method("pack", [parameter("nokey", nil)]), sent, sites)
+    [
+      "pack(code: token, **other)", "pack(code: token, code: other)",
+      "pack(code: token, key => other)", "pack(code: token); pack(state: value)",
+      "pack({code: token})", "pack('code' => token)", "pack(code:"
+    ].each { |source| assert_empty P.record_sites(PATH => source), source }
+  end
+
   def test_rests_and_blocks_get_no_decision
     found = method("pack", [parameter("rest", "items"), parameter("keyrest", "options"), parameter("block", "blk")])
     assert_empty P.decide([found], [call], [])

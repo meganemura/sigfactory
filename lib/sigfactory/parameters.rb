@@ -198,6 +198,52 @@ module Sigfactory
         name != "to_proc" && !ClosedWorld::STRING_EVALS.include?(Literal.symbol(name))
     end
 
+    # The checker reports keywords separately even when Ruby passes a
+    # single positional Hash. Recover only distinct literal labels on a
+    # unique call. A computed key could overwrite an earlier label.
+    #: (Hash[String, String]) -> Hash[[String, Integer, String], Array[String]]
+    def self.record_sites(texts)
+      sites = {} #: Hash[[String, Integer, String], Array[String]]
+      texts.each do |path, text|
+        parsed = Prism.parse(text)
+        next unless parsed.success?
+
+        parsed.value.breadth_first_search do |node|
+          next false unless node.is_a?(Prism::CallNode)
+
+          key = [path, node.location.start_line, node.name.to_s] #: [String, Integer, String]
+          args = node.arguments&.arguments || []
+          hash = args.first
+          if sites.key?(key) || args.size != 1 || !hash.is_a?(Prism::KeywordHashNode)
+            sites[key] = []
+          else
+            labels = hash.elements.filter_map do |pair|
+              next unless pair.is_a?(Prism::AssocNode) && pair.key.is_a?(Prism::SymbolNode)
+              next unless pair.key.slice.match?(/\A[a-z_]\w*:\z/)
+
+              pair.key.unescaped
+            end
+            sites[key] = labels.uniq.size == hash.elements.size ? labels.sort : []
+          end
+          false
+        end
+      end
+      sites.reject { |_, labels| labels.empty? }
+    end
+
+    #: (Method, Call, Hash[[String, Integer, String], Array[String]]) -> Call
+    def self.positional_record(method, call, sites)
+      return call if call.spread || !call.arguments.empty? || call.keywords.empty?
+      return call if method.name == "initialize" || method.parameters.map(&:kind) != ["req"]
+      return call unless sites[[call.path, call.line, call.name]] == call.keywords.keys.sort
+
+      fields = call.keywords.sort.map do |name, type|
+        value = %w[::String ::Integer ::Symbol bool nil].include?(type) ? type : "untyped"
+        "#{name}: #{value}"
+      end
+      call.with(arguments: [["hash", "{ #{fields.join(", ")} }"]], keywords: {})
+    end
+
     # The decisions for the parameters of the methods.
     # @rbs methods: Array[Method]
     # @rbs calls: Array[Call]
@@ -205,8 +251,8 @@ module Sigfactory
     # @rbs unchecked: Hash[String, String]
     # @rbs arity: bool
     # @rbs new_shape: bool
-    #: (Array[Method], Array[Call], Array[Name], ?unchecked: Hash[String, String], ?arity: bool, ?new_shape: bool) -> Array[Decision]
-    def self.decide(methods, calls, names, unchecked: {}, arity: false, new_shape: false)
+    #: (Array[Method], Array[Call], Array[Name], ?unchecked: Hash[String, String], ?arity: bool, ?new_shape: bool, ?records: Hash[[String, Integer, String], Array[String]]) -> Array[Decision]
+    def self.decide(methods, calls, names, unchecked: {}, arity: false, new_shape: false, records: {})
       by_name = calls.group_by(&:name)
       methods.flat_map do |method|
         typed = method.parameters.select { TYPED_KINDS.include?(_1.kind) && _1.name }
@@ -220,7 +266,9 @@ module Sigfactory
           next typed.map { Decision.new(owner: method.owner, method: method.name, parameter: _1.name.to_s, type: nil, reason: reason) }
         end
 
-        types(method, reaching(method, by_name)).map do |parameter, (type, why)|
+        matched = reaching(method, by_name)
+        matched = matched.map { positional_record(method, _1, records) } unless records.empty?
+        types(method, matched).map do |parameter, (type, why)|
           Decision.new(owner: method.owner, method: method.name, parameter: parameter, type: type, reason: why)
         end
       end
