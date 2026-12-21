@@ -95,3 +95,11 @@ or variables against tag-exits in the body-enabled joint experiment.
 These decisions are not declaration counts. In the body-disabled
 comparison the extra diagnostic was Ruby::UnresolvedOverloading.
 Both runs had one interrupted file.
+
+The emitted app/lib declaration comparison on the same source files
+confirmed all seven additional returns (236 to 243 of 888). Parameters
+stayed at 24/484 and ivars at 26/151. Total coverage moved from
+286/1523 (18.78%) to 293/1523 (19.24%) in the rejected experiment.
+This is a partial Campfire replay with joint research flags, no
+production gain. Both runs used the same declaration counter from
+the local verification/targets checkout.
