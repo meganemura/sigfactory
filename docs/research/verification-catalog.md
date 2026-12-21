@@ -1025,3 +1025,12 @@ allows branch changes for scalar result comparison. [625 synthetic
 comparisons](2026-12/21.md#when-does-a-preserved-super-path-imply-the-same-result)
 include equal results with different parent calls. Exclude side effects,
 unmodeled reads and identity observations from reuse.
+
+### Effect-sensitive fallback edits
+
+[FallbackEffects.exact and observed](../../verification/lean/FallbackEffects.lean)
+classify truthiness to nil-only edits under stable reads, ordinary nil?
+and a supplied parent outcome. Preserve state and emitted events even
+when callers see the same return. [160 synthetic pairs and a four-app
+zero-match result](2026-12/21.md#when-can-a-nil-only-fallback-hide-a-parent-effect)
+give no application change certificate.
