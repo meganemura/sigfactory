@@ -116,3 +116,27 @@ The latter applies the additional gate to the generated Shop signature
 and inserts a setter in another file as a negative control. No runtime
 gem policy changes. Next distinguish unrelated owners using explicit
 receiver evidence, preserving refusal for ambiguous receiver sets.
+
+## Disjoint receiver evidence
+
+Run `ruby verification/inference/memo_receivers.rb ROOT...` on the same
+roots. Compare the name-only scan with Sigfactory::Receivers.shared?
+for direct statements of ordinary instance methods. The experiment
+assumes distinct class identities, the literal superclass graph, no
+unseen reopenings, and ordinary single inheritance. ActiveRecord::Base
+is rooted at Object in the standalone runtime. Its correspondence to
+the application is a premise. A nested module can qualify a class name.
+A method defined on the module itself has no such unique class owner.
+
+MemoReceivers.keep retains a writer whenever a common instance implies
+comparable class owners. The checker replays the gem decision using the
+supplied ancestry lists and rejects separation on unrooted chains.
+The extractor and the ancestry lists are trusted. Unsupported scopes
+keep their writes. Existing dynamic and setter blockers are unchanged.
+
+The name-only scan left 0, 2, 0, 0 candidates without blockers. Under
+the stated hierarchy premises this becomes 0, 4, 0, 0. Four dynamic
+blockers remain. These are conditional opportunities, with no additions
+to Type, Call or Verified Coverage. Run memo_receivers_test.rb and
+memo_writes_test.rb under bundle for siblings, nested classes, descendants,
+unknown parents, module methods, changed self and reopenings.

@@ -6,7 +6,7 @@ require_relative "../../lib/sigfactory/workspace"
 module MemoWrites
   extend self
 
-  def scan(texts)
+  def scan(texts, receivers = nil)
     names, any, own = Sigfactory::Workspace.variable_sets(texts)
     direct = Hash.new { |h, k| h[k] = [] }
     setters = Set.new
@@ -14,6 +14,7 @@ module MemoWrites
     texts.each do |file, source|
       parsed = Prism.parse(source)
       raise ArgumentError unless parsed.success?
+      receivers&.index(parsed.value)
       MemoConstructor.nodes(parsed.value).each do |n|
         if n.is_a?(Prism::DefNode)
           write = MemoConstructor.shape(n)
@@ -40,6 +41,7 @@ module MemoWrites
       resets = 0
       direct.fetch(write.name).each do |site|
         next if site.equal?(write)
+        next if receivers&.separate?(write, site)
         if site.is_a?(Prism::InstanceVariableWriteNode) && site.value.is_a?(Prism::NilNode)
           resets += 1
         else
