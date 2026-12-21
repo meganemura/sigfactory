@@ -50,3 +50,36 @@ premises. Measure should check runtime scope results and cache
 isolation. Compare local gem runs with body inference disabled first,
 then evaluate parameter propagation separately. No application gain
 is claimed from the SQLite fixture.
+
+## Local Campfire experiment
+
+Use partial Campfire 8a58768a on Ruby 3.4 with scarp and 5712175d
+based on c8958320. Run bundle exec sigfactory rbs in separate copies
+without previous facts or results, varying SIGFACTORY_ENUM_DEPENDENCIES
+from 0 to 1 with types_from_bodies fixed within each pair. Compare
+emitted app and lib declarations against the same source census.
+Use stats --frozen --json and check --json --no-baseline --frozen
+under the matching environment. These are local experimental results.
+
+| Bodies | Enum seed | Returns /888 | Parameters /484 | Ivars /151 | Total /1523 |
+| --- | --- | --- | --- | --- | --- |
+| off | off | 27 | 0 | 0 | 27 |
+| off | on | 27 | 0 | 0 | 27 |
+| on | off | 30 | 12 | 24 | 66 |
+| on | on | 30 | 12 | 26 | 68 |
+
+With bodies off, one of 1,029 generated RBS files changed after
+normalizing the facts path. Two dependent scopes gained eight
+returns across the model and relation surfaces. Those generated
+methods contribute no source declaration slots. Typed calls rose
+from 3,269 to 3,280 of 5,254 with 34 error calls in each run.
+Both checks gave the same 64 diagnostics by location, kind and
+severity including one interruption. False findings remain unclassified.
+
+With bodies on, four additional internal variables include two view
+copies. Count the two controller ivars only. No prior decision lost
+or changed its type. A previously unresolved construction through a
+scope now resolves, but another computed receiver still blocks 48
+initializer parameter decisions. This is a shared first obstacle,
+not a forecast of 48 gains. Compare the existing argument shape
+experiment and stricter construction checks separately.
