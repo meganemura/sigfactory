@@ -1073,3 +1073,11 @@ are conditional heap results only. No generated signature or merge credit.
 requires first-entry public access in addition to a body winner. Invalidate
 on changed visibility even with unchanged body. [48 synthetic cases](2026-12/21.md#can-a-body-certificate-survive-an-access-change)
 exercise delegation. No fallback or emitted RBS guarantee.
+
+### Reusing public dispatch after a visibility edit
+
+[PublicForward.reuse](../../verification/lean/PublicForward.lean) assumes a
+stable underlying winner. Recheck access after ancestor edits, even for
+a repeated public declaration. Compare handler targets on denied paths.
+[27 synthetic triples](2026-12/21.md#when-does-an-inherited-visibility-edit-redirect-a-call)
+cover both directions of redirection. This certifies route identity only.
