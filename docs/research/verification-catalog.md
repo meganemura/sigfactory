@@ -4763,3 +4763,21 @@ never attempts that element. Treat raised errors and effects separately.
 The model takes native String equality and advertisement as inputs,
 assumes normal comparison completion and omits reflection side effects.
 It does not certify MRI internals or application reachability.
+
+### Can a comparison replace the error being handled?
+
+[DelegateError.replaced and masked](../../verification/lean/DelegateError.lean)
+compose the foreign String comparison with a guarded re-raise. A distinct
+error escapes exactly when the advertisement probe raises it or a positive
+probe reaches a reply that raises it. A negative or failing probe masks
+the reply. Keep identity tokens separate from exception classes. The model
+observes entry to the right comparison and the exit token or continuation.
+It assumes standard dispatch and supplied callback outcomes.
+
+[Replay](../../verification/metrics/delegate_error_test.rb) matched 48
+Ruby outcomes. Sixteen continued, 18 propagated the original object,
+12 replaced it during reflection and two during delegated equality.
+Seven replacements shared the original class. All 14 fresh exceptions
+had the original as cause in this fixture. Cause linkage was tested in
+Ruby only. Existing causes, explicit cause options, backtraces and other
+callback effects remain outside this proof. No application credit.
