@@ -245,3 +245,50 @@ theorem sameFate (data receipt : List Block) :
 
 #print axioms sameFate
 end Sigfactory.ReceiptClaim.Boundary
+
+namespace Sigfactory.ReceiptClaim.Boundary
+
+-- A successful create! opens an implicit transaction if it cannot join.
+-- Track a single record's event during unwinding.
+inductive Event where
+  | pending | fired | cancelled
+  deriving DecidableEq, BEq
+
+def event (rb : Nat → Bool) (parent : Bool) : List Block → Event
+  | [] => if parent then .pending else .fired
+  | b :: bs =>
+    match event rb (nextParent parent b) bs with
+    | .pending =>
+      if opens parent b && rb b.id then .cancelled
+      else if parent then .pending else .fired
+    | other => other
+
+-- A successful suffix below a non-joinable frame has already dispatched.
+def early (rb : Nat → Bool) (parent : Bool) : List Block → Bool
+  | [] => false
+  | b :: bs =>
+    let child := nextParent parent b
+    (!child && unwind rb child bs) || early rb child bs
+
+theorem eventExact (rb : Nat → Bool) (parent : Bool) (bs : List Block) :
+    event rb parent bs =
+      if early rb parent bs then .fired
+      else if unwind rb parent bs then (if parent then .pending else .fired)
+      else .cancelled := by
+  induction bs generalizing parent with
+  | nil => simp [event, early, unwind]
+  | cons b bs ih =>
+    rw [event, ih, early, unwind]
+    cases e : early rb (nextParent parent b) bs <;>
+      cases u : unwind rb (nextParent parent b) bs <;>
+      cases c : nextParent parent b <;>
+      cases parent <;> cases h : b.fresh <;> cases r : rb b.id <;> simp [opens, h]
+
+theorem firedThenLost (rb : Nat → Bool) (bs : List Block) :
+    (event rb false bs = .fired ∧ retained rb (path false bs) = false) ↔
+      early rb false bs = true ∧ unwind rb false bs = false := by
+  rw [eventExact, ← inferred]
+  cases early rb false bs <;> cases unwind rb false bs <;> decide
+
+#print axioms firedThenLost
+end Sigfactory.ReceiptClaim.Boundary

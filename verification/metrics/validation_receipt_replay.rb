@@ -10,6 +10,8 @@ ActiveRecord::Base.connection.create_table(:effects) do |t|
 end
 
 class Effect < ActiveRecord::Base
+  EVENTS = []
+  after_create_commit { EVENTS << kind if kind == "2" }
   attr_accessor :allowed
   validates :allowed, inclusion: {in: [true]}
 end
@@ -101,10 +103,19 @@ raise "unexpected caller changes" unless changes == {true => [2, 2, 4, 0], false
       raise ActiveRecord::Rollback if rollback[i]
     end
   end
+  Effect::EVENTS.clear
   visit.call(0)
+  raise "duplicate event" if Effect::EVENTS.size > 1
+  fired = Effect::EVENTS.any?
   kept = Effect.exists?(kind: "2")
   counts[:leaf_kept] += 1 if kept
-  lines << "#guard unwind (fun i => (#{rollback} : List Bool)[i]?.getD false) false [#{blocks.join(",")}] == #{kept}"
+  counts[:fired] += 1 if fired
+  counts[:fired_then_lost] += 1 if fired && !kept
+  rb = "(fun i => (#{rollback} : List Bool)[i]?.getD false)"
+  path = "[#{blocks.join(",")}]"
+  lines << "#guard unwind #{rb} false #{path} == #{kept}"
+  lines << "#guard event #{rb} false #{path} == .#{fired ? 'fired' : 'cancelled'}"
+  lines << "#guard (early #{rb} false #{path} && !unwind #{rb} false #{path}) == #{fired && !kept}"
 end
 SelectorReplay.verify(lines)
 p counts

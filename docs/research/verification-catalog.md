@@ -1615,3 +1615,10 @@ derive [rollback paths](2026-12/21.md#which-transaction-options-create-rollback-
 from the effective parent. Ignore joinable on joined blocks. Require
 distinct occurrence IDs and one connection. Recompute on parent option
 changes. Excludes callback timing, isolation errors and failed commits.
+
+### Early record callback dispatch
+
+[Boundary.firedThenLost](../../verification/lean/ReceiptFlow.lean)
+classifies [commit events without durable rows](2026-12/21.md#can-a-commit-callback-outlive-its-row).
+Include the implicit save boundary under non-joinable parents. One successful
+create and a passive callback only. A fired callback cannot certify durability.
