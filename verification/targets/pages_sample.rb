@@ -44,7 +44,7 @@ module PagesSample
     inventory = DeclarationCoverage.new(files)
     versions = { "ruby" => RUBY_VERSION }
     File.foreach("#{app}/Gemfile.lock") do |line|
-      match = line.match(/\A    (rails|rbs|scarp|steep) \(([0-9.]+)\)/)
+      match = line.match(/\A    (rails|rbs|scarp|steep) \(([0-9][0-9A-Za-z.]*)\)/)
       versions[match[1]] = match[2] if match
     end
     report = { at: Time.now.utc.iso8601, pin:, sha:, files: files.size, versions: }

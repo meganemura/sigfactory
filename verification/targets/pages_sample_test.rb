@@ -8,7 +8,7 @@ class PagesSampleTest < Minitest::Test
   def test_partial_check_retains_default_when_the_experiment_fails
     Dir.mktmpdir do |app|
       %w[app sig/sigfactory config].each { FileUtils.mkdir_p(File.join(app, _1)) }
-      File.write("#{app}/Gemfile.lock", "    steep (2.1.0)\n")
+      File.write("#{app}/Gemfile.lock", "    steep (2.1.0)\n    rails (8.2.0.alpha)\n")
       File.write("#{app}/app/a.rb", "class A; def f(x); end; end")
       File.write("#{app}/sig/sigfactory/a.rbs", "class A\n def f: (untyped) -> String\nend")
       calls = { typed: 2, total: 3, incomplete: false, reason: "private" }
@@ -25,6 +25,7 @@ class PagesSampleTest < Minitest::Test
       sampler.define_singleton_method(:read, responses)
       capture_io { assert_raises(RuntimeError) { sampler.run(app, "a", "b", output) } }
       report = JSON.parse(File.read(output))
+      assert_equal "8.2.0.alpha", report.dig("versions", "rails")
       assert_equal "2.1.0", report.dig("versions", "steep")
       assert_equal true, report.dig("default", "partial")
       assert_equal 1, report.dig("default", "total", "typed")
