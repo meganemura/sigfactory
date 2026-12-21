@@ -933,3 +933,12 @@ rebind on source or checker changes. [Two checker replays and static
 survey](2026-12/21.md#does-the-checker-preserve-the-call-range).
 The production Parameters::Call omits columns. No receiver or output
 type certification follows from this rule alone.
+
+### Conditional block argument forwarding
+
+[YieldBranch.checkedBranch](../../verification/lean/YieldBranch.lean)
+preserves producer tags through skipped and taken visits for a stable
+single binding. Require an outer block or a dominating presence guard.
+[Memory transport counterexample](2026-12/21.md#what-can-a-conditional-yield-promise)
+shows why request receiver type alone cannot establish HTTPResponse.
+No result or effects claim. Production evidence pending.
