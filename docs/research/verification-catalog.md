@@ -1136,3 +1136,11 @@ requires separate guard and second-read lookup evidence for the
 [CommandRecorder pattern](2026-12/21.md#what-does-a-positive-respond_to-guard-guarantee).
 A positive answer can still reach method_missing. Recheck receiver and
 reflection hooks. Four release observations, no application dispatch credit.
+
+### Reflection edits and receiver identity
+
+[ReflectionEdit.reuse](../../verification/lean/ReflectionEdit.lean)
+requires post-guard receiver identity even on a negative answer when
+that state is observable. Invalidate on hook effects and mutable delegate
+reads. [24 combinations and three hook observations](2026-12/21.md#can-a-negative-reflection-answer-still-change-state)
+use a real recorder with synthetic delegates. Hook outcomes remain inputs.
