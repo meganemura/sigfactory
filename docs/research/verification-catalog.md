@@ -4290,3 +4290,23 @@ Ruby bindings against Lean, rejected eight unsupported inputs and
 checked a direct keyword. Separate Lean controls rejected changed
 keyword, positional substitution and source substitution. No gem or
 application verification credit.
+
+### Binding argument proofs to current evidence
+
+[DecisionRevision.current](../../verification/lean/DecisionRevision.lean)
+requires a ticket for each listed origin and normal alternative. The
+ticket must match the current source bytes, dispatch identities, claim
+and proof node. The node must also be derivable from current rules.
+A missing manifest entry fails even if the old proof node survives.
+Regenerate the manifest independently. Token completeness and correct
+source, dispatch and claim extraction remain external obligations.
+
+[Replay](../../verification/metrics/decision_revision_test.rb) keeps
+the Prism offsets and nullable flag fixed. Replacing a one-digit string
+with a letter changes a conversion with exception disabled from Integer
+to nil. Overriding Integer also changes the result with unchanged source.
+The conservative check rejects stale evidence even if a wider type still
+holds. Of 32 synthetic combinations only unchanged context and binding
+with a grounded cycle passed. Missing manifest evidence failed separately.
+Dispatch and claim IDs are supplied by the fixture. No automatic runtime
+invalidation, gem certification or application credit is implied.
