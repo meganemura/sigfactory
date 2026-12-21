@@ -12,7 +12,7 @@ end
 # Screen explicit local uses from allocation through the end of each.
 # Unknown dispatch, ObjectSpace and external access to bindings remain
 # independent obligations even when every lexical read is accounted for.
-def frame_status(statements, allocation, call)
+def frame_status(statements, allocation, call, pushes)
   receiver = call.receiver
   slice = statements[statements.index(allocation)..statements.index(call)]
   allowed = [receiver]
@@ -26,6 +26,7 @@ def frame_status(statements, allocation, call)
       args = candidate.arguments&.arguments
       next unless args&.one? && args.first.is_a?(Prism::KeywordHashNode)
       next unless args.first.elements.all? { |e| e.is_a?(Prism::AssocNode) }
+      pushes << args.first
       allowed << ref
     end
   end
@@ -76,7 +77,13 @@ def guarded_arrays(source)
       end
       next unless match
       refs = nodes(method.body).grep(Prism::LocalVariableReadNode).count { |n| n.name == input.name }
-      [items.grep(Prism::SymbolNode).length, refs, frame_status(statements, writes.first, call)]
+      pushes = []
+      status = frame_status(statements, writes.first, call, pushes)
+      if block_given? && %i[only_each hash_push].include?(status)
+        # Offset tags are local to this source revision and site.
+        yield items, pushes
+      end
+      [items.grep(Prism::SymbolNode).length, refs, status]
     end
   end
 end
@@ -101,10 +108,39 @@ raise unless guarded_arrays(fixture.sub(":a", "*unknown")).empty?
   raise "frame mismatch" unless guarded_arrays(fixture.sub("xs.each", "#{stmt}; xs.each")).first.last == reason
 end
 
+# Distinguish occurrences even if their Ruby classes coincide.
+def inventory_checks(items, pushes)
+  offsets = ->(nodes) { nodes.map { _1.location.start_offset + 1 } }
+  initial = offsets.call(items)
+  alternatives = offsets.call(pushes)
+  tags = initial + alternatives
+  raise "duplicate source tag" unless tags.uniq == tags
+  symbols = offsets.call(items.grep(Prism::SymbolNode))
+  keys = tags.map { |t| "(.#{symbols.include?(t) ? 'symbolTest' : 'hashTest'}, #{t})" }
+  mapping = "(fun t => (if (#{symbols} : List Nat).contains t then .symbolTest else .hashTest, t))"
+  [nil, *keys].map do |removed|
+    inventory = keys.reject { _1 == removed }.join(",")
+    "#guard coversTests [#{inventory}] #{mapping} #{initial} #{alternatives} == #{removed.nil?}"
+  end
+end
+
+checks = []
+two = fixture.sub("xs.each", "xs.push(k: 1) if flag; xs.push(k: 2) if other; xs.each")
+guarded_arrays(two) { |xs, ps| checks.concat(inventory_checks(xs, ps)) }
+raise unless checks.size == 6
+guarded_arrays(two.sub("xs.each", "external(xs); xs.each")) { raise "escaped receiver" }
+
 ARGV.each_with_index do |root, i|
   files = Dir.glob(File.join(root, "{app,lib}/**/*.rb"))
   raise "empty manifest" if files.empty?
-  matches = files.flat_map { |file| guarded_arrays(File.read(file)) }
+  counts = []
+  matches = files.flat_map do |file|
+    guarded_arrays(File.read(file)) do |xs, ps|
+      counts << [xs.size, ps.size]
+      checks.concat(inventory_checks(xs, ps))
+    end
+  end
+  puts "Corpus #{i}: [initial, possible push] #{counts.tally}"
   puts "Corpus #{i}: [symbols, receiver reads, use screen] #{matches.tally}"
 end
 
@@ -167,5 +203,6 @@ end
   events = flag ? "[(1, .push 4)]" : "[]"
   lines << "#guard Sigfactory.ArrayWrites.check (allowed decode [1,2]) 1 [1,2] #{events}"
 end
-SelectorReplay.verify(lines)
+SelectorReplay.verify(lines + checks)
+puts "#{checks.size} inventory checks"
 p results

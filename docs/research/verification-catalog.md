@@ -1766,3 +1766,23 @@ the missing alternate, conflicting body and standard-body control.
 It uses synthetic pins. The contexts CLI alone does not check coversTests.
 Source extraction of alternatives, tag-to-test mapping, actual snapshot
 fit and standard iteration remain obligations. No application count changes.
+
+### Source-derived test inventories
+
+Run `ruby verification/metrics/each_selector_replay.rb ROOT...` on
+local app roots. The Prism screen collects literal Symbol and Hash
+occurrences plus explicit single keyword-hash pushes in the accepted
+statement slice, including conditional pushes. Each tag is the byte
+offset plus one within the file. Scope it to a revision, file and site.
+Recompute after edits. Reject unresolved local uses and direct reflection.
+
+Lobsters 264d589 had two candidates with 12 and 13 initial occurrences
+and one possible append at the second site. CodeTriage b1041cb, Campfire
+8a58768 and Writebook 45422f2 had no matches for this restricted pattern.
+Lean accepted both full inventories and rejected all 26 single omissions.
+Six synthetic checks include two conditional pushes. These are structural
+checks against the same extracted inputs. They cannot detect a missing
+AST occurrence. A source tag may represent several runtime objects.
+Require a common lookup guarantee or split the tag before using it.
+Hidden mutation, extraction fidelity and runtime dispatch remain open.
+No methods are certified by this experiment.
