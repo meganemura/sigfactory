@@ -142,6 +142,13 @@ module Sigfactory
     # parameters or more handed over with `&` gets that warning.
     LIBRARY_BLOCK = "?{ (untyped) -> untyped }" #: String
 
+    # Finders that can load a partial record from the current scope.
+    RECORD_FINDERS = %w[find find_by find_by! find_signed first first! last last! take take! sole].freeze #: Array[String]
+
+    # A block select reads the loaded records. A loaded pluck can read
+    # their nil ids even when the database column cannot store NULL.
+    PARTIAL_READS = (RECORD_FINDERS + %w[select pluck]).freeze #: Array[String]
+
     # The reads of a relation that give a Hash by the group's values where
     # the relation is grouped.
     GROUPED_READS = %w[minimum maximum count size].freeze #: Array[String]
@@ -2895,6 +2902,17 @@ module Sigfactory
         broken = broken_premise(stood)
         return broken if broken
 
+        # Keep contract evidence consistent with the registry even when
+        # the association scope is active on the model's own class.
+        if member.answered_by && PARTIAL_READS.include?(member.name)
+          target = member.owner.delete_suffix(SINGLETON).sub(/::ActiveRecord_(?:AssociationRelation|Associations_CollectionProxy|Relation)\z/, "")
+          model = @facts.model(target)
+          if model && model.untyped.any? { _1.subject == "grouped proxy" || _1.subject == "grouped relation" }
+            return ["a scope may group and project partial records, so this read cannot assume a complete #{target}",
+                    "check which columns the active scope selects"]
+          end
+        end
+
         # The association relation and the proxy write this name untyped
         # when an association may extend them. Keeping the contract type
         # here would claim a signature the file does not write.
@@ -5097,10 +5115,12 @@ module Sigfactory
         unsaved = Signatures.unsaved_readers(@model)
         (@model.attributes + @model.virtual_attributes).flat_map do |attribute|
           reads = attribute.reads || "untyped"
+          # A projected row may lack its id even after persistence.
+          projected_id = attribute.name == "id" && grouped?(:associated)
           held = columns.include?(attribute.name) && unsaved.include?(attribute.name)
           writes = attribute.writes || "untyped"
           types = {
-            reads: Signatures.reads_nil?(attribute) ? Signatures.optional(reads) : Signatures.group(reads),
+            reads: (projected_id || Signatures.reads_nil?(attribute)) ? Signatures.optional(reads) : Signatures.group(reads),
             writes: attribute.null ? Signatures.optional(writes) : Signatures.group(writes),
             compared: Signatures.optional(writes),
             was: Signatures.optional(reads),
@@ -5493,10 +5513,15 @@ module Sigfactory
         listed = receiver == :associated ? :relation : receiver
         entries = Registry::METHODS.select { _1.receivers.include?(listed) }
         grouped = grouped?(receiver)
+        # An association scope can reach all four receivers through scoping.
+        partial = grouped?(:associated) ? PARTIAL_READS : [] #: Array[String]
         methods += entries.map do |entry|
-          # A grouped relation answers these with a Hash by the group's
-          # values, and Reflect could not show that none is grouped.
-          types = if grouped && GROUPED_READS.include?(entry.name) then ["(*untyped, **untyped) #{LIBRARY_BLOCK} -> untyped"]
+          partial_find = partial.include?(entry.name)
+          if partial_find
+            @skeleton.leave_on(owner, singleton ? "method self.#{entry.name}" : "method #{entry.name}",
+                               "a scope may group and project partial records, so this read cannot assume a complete #{@model.name}")
+          end
+          types = if partial_find || (grouped && GROUPED_READS.include?(entry.name)) then ["(*untyped, **untyped) #{LIBRARY_BLOCK} -> untyped"]
                   elsif %i[associated proxy].include?(receiver) && extended_relation?([entry.name]) && @skeleton.shipped_contract_name?(owner, entry.name)
                     ["(*untyped, **untyped) #{LIBRARY_BLOCK} -> untyped"]
                   elsif entry.name == "group" && (kept = grouping(entry, receiver)) then kept

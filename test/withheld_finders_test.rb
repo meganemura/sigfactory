@@ -46,13 +46,26 @@ class WithheldFindersTest < Minitest::Test
   # Without the contract, the registry writes the finders as before.
   def test_with_no_contract_the_registry_types_take
     text = Sigfactory::Signatures.of(Shop.facts, Shop.declarations, Shop.outlines, []).fetch("order.rbs")
+    assert_equal 4, text.lines.grep(/^  def (?:self\.)?find: .* -> ::Order$/).size
     assert_includes text, "  def take: () -> ::Order?\n          | (::Integer) -> ::Array[::Order]\n"
+  end
+
+  def test_a_grouped_default_scope_withholds_find_on_all_receivers
+    grouped = Shop.facts.with(models: Shop.facts.models.map do |model|
+      next model unless model.name == "Order"
+
+      model.with(untyped: model.untyped + [Sigfactory::Facts::Untyped.new(subject: "grouped relation", reason: "grouped default", fix: nil, library: nil)])
+    end)
+    text = Sigfactory::Signatures.of(grouped, Shop.declarations, Shop.outlines, FINDERS).fetch("order.rbs")
+    assert_equal 4, text.lines.grep(/^  def (?:self\.)?find: .* -> untyped$/).size
+    refute_match(/^  def (?:self\.)?find: .* -> ::Order$/, text)
+    RBS::Parser.parse_signature(text)
   end
 
   # A grouped proxy may extend the association relation, so the finder the
   # contract types there stays untyped, and the registry does not put the
-  # type back when the contract is absent. The model's own relation is not
-  # that association, so its finder keeps the contract type.
+  # type back when the contract is absent. Association scoping can also
+  # project partial rows on the class and its ordinary relation.
   def test_a_grouped_proxy_leaves_the_association_finder_untyped
     grouped = Shop.facts.with(models: Shop.facts.models.map do |model|
       next model unless model.name == "Order"
@@ -62,17 +75,36 @@ class WithheldFindersTest < Minitest::Test
     untyped = "(*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped"
     [FINDERS, []].each do |contracts|
       text = Sigfactory::Signatures.of(grouped, Shop.declarations, Shop.outlines, contracts).fetch("order.rbs")
+      assert_match(/def id: \(\) -> \(?::Order::Id\?\)?$/, text.lines.grep(/def id:/).first.to_s)
+      %w[select pluck].each do |read|
+        assert_equal 4, text.lines.grep(/^  def (?:self\.)?#{read}: .* -> untyped$/).size, read
+      end
       associated = text[/^class ::Order::ActiveRecord_AssociationRelation .*?^end$/m]
       proxy = text[/^class ::Order::ActiveRecord_Associations_CollectionProxy .*?^end$/m]
       relation = text[/^class ::Order::ActiveRecord_Relation .*?^end$/m]
+      assert_includes associated, "  def find: #{untyped}\n"
+      assert_includes proxy, "  def find: #{untyped}\n"
+      assert_includes relation, "  def find: #{untyped}\n"
+      assert_includes text, "  def self.find: #{untyped}\n"
       assert_includes associated, "  def take: #{untyped}\n"
       assert_includes proxy, "  def take: #{untyped}\n"
-      refute_includes relation, "  def take: #{untyped}\n"
+      assert_includes relation, "  def take: #{untyped}\n"
+      names = %w[first first! last last! take take! find_by find_by! find_signed]
+      names << "sole" if ENV["SIGFACTORY_RELATION_READS"] == "1"
+      names.each do |name|
+        assert_equal 4, text.lines.grep(/^  def (?:self\.)?#{Regexp.escape(name)}: .* -> untyped$/).size, name
+      end
+      RBS::Parser.parse_signature(text)
+    end
+    writer = Sigfactory::Signatures::Writer.new(grouped, Shop.declarations, Shop.outlines, FINDERS, files: false)
+    %w[Order::<<self Order::ActiveRecord_Relation Order::ActiveRecord_AssociationRelation Order::ActiveRecord_Associations_CollectionProxy].each do |owner|
+      assert_includes writer.unanswered(owner), "take"
+      refute_includes writer.answered(owner).map(&:first), "take"
     end
     reasons = Sigfactory::Signatures.untyped(grouped, Shop.declarations, Shop.outlines, FINDERS)
                                     .filter_map { |owner, entry| owner if entry.subject == "method take" }
     assert_includes reasons, "Order::ActiveRecord_AssociationRelation"
     assert_includes reasons, "Order::ActiveRecord_Associations_CollectionProxy"
-    refute_includes reasons, "Order::ActiveRecord_Relation"
+    assert_includes reasons, "Order::ActiveRecord_Relation"
   end
 end
