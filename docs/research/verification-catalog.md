@@ -800,3 +800,27 @@ cannot both be restored. Do not generalize this shortcut to other tests,
 saved state, external reads, exceptions with payloads or concurrent
 observers. A temporary write may be visible outside the model. No AST
 certificate, application coverage or automatic merge decision.
+
+### Rails format registration and selection
+
+[FormatSelection.fetched and covered](../../verification/lean/FormatSelection.lean)
+model a fresh block-only Collector. Under a fixed negotiated key, the
+first registration for that key wins, otherwise use the first wildcard.
+A selected normal result belongs to the union of registered result tags.
+A bare, untouched variant collector contributes nil even if a wildcard
+has a handler. No matching registration gives no certificate.
+
+Require verified registration dispatch and exhaustive registration
+order, no escaping collector, alias writes, nested registration, variant
+changes, nonlocal exits or argument-taking handlers. Only ordinary
+zero-arity handlers with sound normal-result tags are modeled. Resolve
+actual MIME identities before comparing keys. Reject arbitrary sends.
+An instance_exec returning a string can register an integer handler.
+Do not infer from the registration expression's own result.
+
+The [replay](../../verification/lean/format_selection_test.rb) sets the
+format directly. Negotiation, controller hooks, extraction, receiver
+identity, handler results and generated signatures remain external.
+Recheck on changes to any of these or the dependency version. The
+experimental FormatArms rule needs stronger dispatch guards before use.
+No production change or verified coverage credit.
