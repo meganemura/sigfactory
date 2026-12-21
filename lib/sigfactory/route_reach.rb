@@ -297,13 +297,15 @@ module Sigfactory
 
     # Calls on params that read it or give a new object, never params
     # itself (as `permit!` and `presence` do) nor the hash under it.
+    # each, each_pair, each_key and each_value can return self. Even a
+    # blockless enumerator can later yield the receiver as its result.
     PARAMS_READS = %i[[] require permit expect fetch key? has_key? include? member? dig to_unsafe_h to_unsafe_hash
       to_h to_hash slice except without merge reverse_merge with_defaults permitted? empty? any? keys values
-      each each_pair each_value each_key values_at extract_value to_query to_param blank? present? nil?
+      values_at extract_value to_query to_param blank? present? nil?
       inspect to_s as_json].freeze #: Array[Symbol]
     # The same for the hashes the request hands out, whose to_h is itself.
     HASH_READS = %i[[] fetch key? has_key? include? member? dig slice except merge reverse_merge with_defaults
-      empty? any? keys values each each_pair each_value each_key values_at to_query to_param blank? present?
+      empty? any? keys values values_at to_query to_param blank? present?
       nil? inspect to_s as_json].freeze #: Array[Symbol]
     # The request's query and body parameters: Action Dispatch merges the
     # path parameters over them (Http::Parameters#parameters), so whatever
@@ -330,8 +332,9 @@ module Sigfactory
       elsif request_parameters?(call) && QUERY_AND_BODY.include?(call.name)
         true
       elsif request_parameters?(call)
-        reads = %i[params parameters].include?(call.name) ? PARAMS_READS : HASH_READS
-        receiver_of?(call, parent) && (reads + WRITERS).include?(parent_name(parent))
+        # request.params and request.parameters can be plain Hash values.
+        # Their to_h and to_hash can expose the original parameter store.
+        receiver_of?(call, parent) && (HASH_READS + WRITERS).include?(parent_name(parent))
       elsif request_call?(call)
         receiver_of?(call, parent)
       elsif request_call?(call.receiver) && ENV_HANDLES.include?(call.name)

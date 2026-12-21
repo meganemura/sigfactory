@@ -71,7 +71,19 @@ class RouteParametersTest < Minitest::Test
       config = File.join(dir, "config/application.rb")
       File.write(config, File.read(config).sub('require "rails"', "require \"rails\"\nrequire \"action_controller/railtie\""))
       FileUtils.mkdir_p(File.join(dir, "app/controllers"))
-      File.write(File.join(dir, "config/routes.rb"), "Rails.application.routes.draw do\n  resources :parcels, only: :show\nend\n")
+      File.write(File.join(dir, "config/routes.rb"), <<~'ROUTES')
+        Rails.application.routes.draw do
+          resources :parcels, only: :show
+          resources :stamps, only: :show
+        end
+      ROUTES
+      File.write(File.join(dir, "app/controllers/stamps_controller.rb"), <<~'APP')
+        class StampsController < ActionController::Base
+          before_action { params.each {}[:id] = [] }
+
+          def show = params[:id]
+        end
+      APP
       File.write(File.join(dir, "app/controllers/parcels_controller.rb"), <<~'APP')
         class ParcelsController < ActionController::Base
           before_action { params[:id] = 7 }
@@ -82,6 +94,7 @@ class RouteParametersTest < Minitest::Test
       status, out, err = Shop.sigfactory(dir, "rbs")
       assert_equal 0, status, out + err
       refute_match(/RouteParameters/, File.read(File.join(dir, "sig/sigfactory/parcels_controller.rbs")))
+      refute_match(/RouteParameters/, File.read(File.join(dir, "sig/sigfactory/stamps_controller.rbs")))
       refute File.exist?(File.join(dir, "sig/sigfactory/_route_parameters.rbs"))
     end
   end

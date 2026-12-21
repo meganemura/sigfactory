@@ -109,6 +109,8 @@ module Sigfactory
 
     # Calls on params that read it or give a new object, never params
     # itself (as `permit!` and `presence` do) nor the hash under it.
+    # each, each_pair, each_key and each_value can return self. Even a
+    # blockless enumerator can later yield the receiver as its result.
     PARAMS_READS: Array[Symbol]
 
     # The same for the hashes the request hands out, whose to_h is itself.
