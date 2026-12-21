@@ -36,3 +36,16 @@ parent, a library contract, extra family members and the default
 path. The local experiment should compare the same application with
 the view tag, controller, lookup and relay options fixed. No gain is
 claimed from the candidate census.
+
+## Local result
+
+On partial Campfire 8a58768a, compare 41c2588a to 76cf4486 with
+body inference and the same experimental stack above. App and lib
+returns rose from 231 to 236 of 888. Two results were true or nil,
+two Integer and one true. No existing result changed or disappeared.
+Parameters stayed at 24/484 and ivars at 26/151, taking the total
+from 281 to 286 of 1,523. Both runs had 3,357 typed calls of 5,254,
+92 error calls and the same 121 diagnostics including one interruption.
+The existing tag forwarding warnings require a separate fix. These
+five slots depend on experimental family closure and lookup premises.
+They do not establish a default gain or proof.
