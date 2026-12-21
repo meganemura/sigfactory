@@ -452,8 +452,11 @@ module Pipeline
       # them all and is.
       application, = contracts.stage("model_surface", application, nil,
         open: "a skeleton may name a class that the gem constants declare after this place; application_surface.rbs is validated in its place") { nil }
+      open_surface = application
       application, report[:gem_constants] = PortableGemConstants.render(application, "#{output}/gem_constant_observations.json",
         root, File.binread("#{root}/Gemfile.lock"))
+      raise "Gem constants rewrote the model surface" unless application.start_with?(open_surface)
+      gem_suffix = application.delete_prefix(open_surface)
       if (certificate = report[:gem_constants].delete(:certificate))
         File.write("#{output}/GemConstantChecks.lean", certificate)
       end
@@ -525,7 +528,7 @@ module Pipeline
       # Each probe checks a file of its own against signatures no probe
       # changes, so they run together.
       probes = {
-        contracts: -> { contracts.probes },
+        contracts: -> { contracts.probes(model_surface_suffix: gem_suffix) },
         typed_ids: -> { TypedIdQueries.probe(queries, report.dig(:contracts, :typed_ids)) },
         money: -> { MoneyQueries.probe(queries, report.dig(:contracts, :money), report[:model_queries]) },
         nested_attributes: -> { PortableNestedAttributes.probe(queries, report[:model_queries].fetch(:models, [])) },
