@@ -547,4 +547,71 @@ theorem menuPreserved (menu left right : List Entry) (unique : menu.Nodup)
     (result.trans (preserveSuffix right _ _ same.symm))
 
 #print axioms menuPreserved
+
+-- A canonical list of winners, without a promise of SQL result order.
+def winners (rows : List Entry) : List Entry → List Entry
+  | [] => []
+  | x :: xs =>
+    if rows.any (conflicts x) then winners rows xs
+    else x :: winners (x :: rows) xs
+
+theorem splitWinners (rows xs : List Entry) :
+    xs.foldl accept rows = (winners rows xs).reverse ++ rows := by
+  induction xs generalizing rows with
+  | nil => simp [winners]
+  | cons x xs ih =>
+    cases h : rows.any (conflicts x) <;> simp [accept, winners, h, ih]
+
+theorem sameWinners (rows left right : List Entry) :
+    (left.foldl accept rows).Perm (right.foldl accept rows) ↔
+    (winners rows left).Perm (winners rows right) := by
+  rw [splitWinners, splitWinners, List.perm_append_right_iff]
+  have a := List.reverse_perm (winners rows left)
+  have b := List.reverse_perm (winners rows right)
+  exact ⟨fun h => a.symm.trans (h.trans b), fun h => a.trans (h.trans b.symm)⟩
+
+theorem returningIds (rows left right : List Entry)
+    (same : (left.foldl accept rows).Perm (right.foldl accept rows))
+    (a b : List Nat)
+    (ha : a.Perm ((winners rows left).map Entry.id))
+    (hb : b.Perm ((winners rows right).map Entry.id)) :
+    a.Perm b ∧ a.length = b.length := by
+  have eq := ha.trans ((((sameWinners rows left right).mp same).map Entry.id).trans hb.symm)
+  exact ⟨eq, eq.length_eq⟩
+
+theorem firstStable (ids : List Nat) (unique : ids.Nodup) :
+    (∀ observed, ids.Perm observed → ids.head? = observed.head?) ↔ ids.length ≤ 1 := by
+  match ids with
+  | [] => simp
+  | [x] => simp
+  | x :: y :: tail =>
+    have ne : x ≠ y := by simp at unique; exact unique.1.1
+    constructor
+    · intro all
+      have h := all _ (List.Perm.swap y x tail)
+      simp [ne] at h
+    · simp
+
+#print axioms returningIds
+#print axioms firstStable
+
+theorem firstAcross (rows left right : List Entry) (valid : admissible rows)
+    (bounds : ∀ x ∈ left, inRange x)
+    (same : (left.foldl accept rows).Perm (right.foldl accept rows)) :
+    (∀ a b : List Nat, a.Perm ((winners rows left).map Entry.id) →
+      b.Perm ((winners rows right).map Entry.id) → a.head? = b.head?) ↔
+      (winners rows left).length ≤ 1 := by
+  have unique := (validAfter left rows valid bounds).1
+  rw [splitWinners, List.map_append] at unique
+  have ids := ((List.reverse_perm (winners rows left)).map Entry.id).nodup_iff.mp
+    (List.pairwise_append.mp unique).1
+  have eq := ((sameWinners rows left right).mp same).map Entry.id
+  rw [← List.length_map (f := Entry.id), ← firstStable _ ids]
+  constructor
+  · intro all b hb
+    exact all _ b (.refl _) (hb.symm.trans eq)
+  · intro all a b ha hb
+    exact (all _ ha.symm).symm.trans (all _ (eq.trans hb.symm))
+
+#print axioms firstAcross
 end Sigfactory.Outbox

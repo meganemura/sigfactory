@@ -24,6 +24,7 @@ module InsertGuard
     end
     batches(lines)
     pairs(lines)
+    observations(lines)
     prefix_witness(lines)
   ensure
     ActiveRecord::Base.connection_pool.disconnect!
@@ -39,6 +40,28 @@ module InsertGuard
       raise unless ids == (keys.uniq - seen).sort
       raise unless result.affected_rows == ids.size
       lines << "#guard (batch #{seen} #{keys}).mergeSort == #{ids}"
+    end
+  end
+
+  # Keep adapter order for the caller, require only permutation in Lean.
+  def self.observations(lines)
+    a, b = [1,1,0], [2,2,0]
+    columns = %i[id alternate payload]
+    attrs = ->(xs) { xs.map { |x| columns.zip(x).to_h } }
+    literal = ->(xs) { "[" + xs.map { |x| "⟨#{x.join(",")}⟩" }.join(",") + "]" }
+    [[], [a], [b], [a,b]].each do |initial|
+      results = [[a,b], [b,a]].map do |inputs|
+        ReplayPair.delete_all
+        ReplayPair.insert_all!(attrs.call(initial)) unless initial.empty?
+        result = ReplayPair.insert_all(attrs.call(inputs), returning: [:id])
+        ids = result.rows.map { |row| Integer(row.fetch(0)) }
+        raise unless ReplayPair.order(:id).pluck(*columns) == [a,b]
+        raise unless result.affected_rows == ids.size
+        lines << "#guard decide ((#{ids} : List Nat).Perm ((winners #{literal.call(initial)} #{literal.call(inputs)}).map Entry.id))"
+        ids
+      end
+      raise unless results.map(&:sort).uniq.one?
+      puts "#{ReplayPair.connection.adapter_name} initial=#{initial.size} first differs=#{results.map(&:first).uniq.size > 1}"
     end
   end
 

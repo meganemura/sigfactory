@@ -2345,3 +2345,25 @@ A regression deliberately suppresses the Ruby witness and expects Lean to reject
 the resulting preservation claim. Adding a permitted write can invalidate an
 existing certificate. Recheck whenever either batch, menu or model changes.
 This covers neither RETURNING nor intermediate states or other side effects.
+
+### Does preserving stored rows preserve the first returned ID?
+
+[Outbox.firstAcross](../../verification/lean/Outbox.lean) characterizes the
+guarantee when each result may independently permute successful inserts.
+For the same valid initial table, bounded inputs and equal final rows modulo
+permutation, every pair of first IDs (including absence) agrees exactly when
+at most one row won. `splitWinners` separates old rows from winners.
+`sameWinners` cancels the common initial table and `returningIds` preserves
+the ID multiset and length. This applies directly to `menuPreserved` results.
+
+The [adapter replay](../../verification/metrics/insert_guard.rb) swapped two
+independent writes with explicit IDs and RETURNING id. Both SQLite and
+PostgreSQL changed the first ID on empty and agreed with one or both keys
+already present. All sixteen ID lists passed the permutation check within
+450 total comparisons. These are controlled observations. Actual order is
+not specified by the model. A different first ID is possible, not inevitable.
+Require exactly one returned ID per winner, no other writers or trigger
+effects, and the same two-index semantics. Recheck if projection, adapter,
+schema, inputs or caller change. A caller reading length can reuse the proof.
+A caller reading first needs a cardinality bound or a separate ordering proof.
+No application coverage change.
