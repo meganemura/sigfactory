@@ -2026,3 +2026,29 @@ exit on the writer connection. The fresh worker premise comes from the
 separate visibility model. No worker, application configuration, retries,
 adapter failures or competing writes are covered. Check these independently
 before using the rule for a behavioral diff.
+
+### Adapter failures and a caller retry on false
+
+[EnqueueFailure](../../verification/lean/EnqueueFailure.lean) compares
+one unconditional insert and perform_later inside a transaction with
+one caller retry on false. Observe truthiness of completed calls, adapter
+attempts, accepted count, escaping exception presence and row persistence.
+Hold the adapter script fixed. A normal return, even false from the
+adapter itself, is classified as ok. ActiveJob::EnqueueError is refused.
+An unrelated exception is raised. Acceptance is independent because a
+queue can accept a job before the caller learns of failure.
+
+* All five observations agree exactly when the first adapter call returns
+  normally. This projection deliberately omits timing and job identity.
+* Final counts differ exactly when the first attempt reports refusal
+  and the second is accepted. Immediate submission duplicates delivery
+  to the adapter's queue if both are accepted in that case.
+* Persistence differs exactly when immediate submission encounters an
+  escaping exception on an attempted call. A deferred exception occurs
+  after commit. Deferred refusal cannot trigger this caller retry.
+
+[Replay](../../verification/metrics/job_failure_replay.rb) checked 72
+Active Job and SQLite traces with a scripted adapter. There is no worker,
+queue deduplication, transaction retry, callback interference or production
+adapter evidence. A caller restarting the entire transaction after an
+exception requires a different model.
