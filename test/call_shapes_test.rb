@@ -36,6 +36,16 @@ class CallShapesTest < Minitest::Test
     assert_equal({ 2 => "require", 3 => "require", 4 => "expect", 17 => "require", 22 => "require" }, found)
   end
 
+  def test_a_direct_shape_cannot_lend_evidence_to_another_def_on_the_same_line
+    shape = "def good = params.require(:order).permit(:note)"
+    other = "def other = external_value"
+    [false, true].each do |bare|
+      assert_empty Sigfactory::CallShapes.scan("#{shape}; #{other}", bare:)
+      assert_empty Sigfactory::CallShapes.scan("#{other}; #{shape}", bare:)
+      assert_equal [1], Sigfactory::CallShapes.scan("#{shape}\n#{other}", bare:).map(&:line)
+    end
+  end
+
   def test_only_a_single_unconditional_binding_reaches_the_bare_exit
     seed = <<~'RUBY'
       def draft
