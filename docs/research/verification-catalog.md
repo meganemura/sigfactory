@@ -3900,3 +3900,21 @@ complete alias and write histories, no concurrent effects and unchanged
 patch identity through merge. No application or generated RBS credit.
 Next combine alternative branch histories without assuming all paths
 perform the same writes.
+
+### Branch alternatives before merge
+
+[RecordBranches.mergedPaths](../../verification/lean/RecordBranches.lean)
+joins two histories by union of possible field states and then applies
+common effects. Required on one path and absent on another yields an
+optional field. An unknown path blocks narrowing until a definite common
+write or deletion. For dependency analysis, the set of possible values
+grows with additional feasible branches while a guarantee of presence
+may disappear. Keep these two orders separate.
+
+[Replay](../../verification/metrics/record_branches_test.rb) covers 128
+pairs of Ruby paths and two unknown controls. The result is exact for
+the supplied alternatives and independent base states. Require complete
+normal paths, faithful per-path alias resolution, the same tracked object
+after the join and stable primitive dispatch. Predicate feasibility,
+correlation with the base and Ruby AST extraction are outside this check.
+No application credit.
