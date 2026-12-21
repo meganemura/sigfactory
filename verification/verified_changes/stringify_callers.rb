@@ -52,9 +52,11 @@ module VerifiedChanges
 
     def self.scan(root)
       targets = {}
-      each_transform(root) do |column, node, file, _source, name|
+      owners = {}
+      each_transform(root) do |column, node, file, source, name|
         next unless candidate(column, node)
         targets[[file, name]] = column.fetch(:required)
+        owners[[file, name]] = source.owner
       end
       counts = Hash.new(0)
       observers = []
@@ -70,7 +72,7 @@ module VerifiedChanges
           if !targets.key?([file, call.name]) || (call.receiver && !call.receiver.is_a?(Prism::SelfNode))
             counts[:name_only] += 1
             if by_name.fetch(call.name).one? && keyword?(call, parents, method)
-              yield method, call, parents if block_given?
+              yield method, call, parents, owners.fetch(by_name.fetch(call.name).first) if block_given?
               hypotheses << [:keyword, targets.fetch(by_name.fetch(call.name).first)]
               keyword_methods[[file, method.location.start_offset]] = true
             end
