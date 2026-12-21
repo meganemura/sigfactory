@@ -14,6 +14,7 @@ module CallerDecisions
     tests = nodes.select { |n| n.is_a?(Prism::IfNode) || n.is_a?(Prism::UnlessNode) }
     roots = tests.map(&:predicate).grep(Prism::CallNode)
     zero = roots.reject { |n| n.arguments || n.block || n.safe_navigation? }
+    yield nodes, zero.reject(&:receiver) if block_given?
     {conditions: tests.size, call_roots: roots.size, no_args_block_or_safe_navigation: zero.size,
      implicit_receiver: zero.count { |n| !n.receiver }}
   end
