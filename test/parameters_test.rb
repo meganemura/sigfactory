@@ -29,6 +29,21 @@ class ParametersTest < Minitest::Test
 
   def decide(method, calls, names = []) = P.decide([method], calls, names).to_h { [_1.parameter, _1.type || _1.reason] }
 
+  def test_held_keywords_preserve_only_confirmed_boolean_literals
+    input = call("pack", [], line: 1, keywords: { "flag" => "bool" })
+    read = ->(source, sent = input) { P.held_keywords(source, sent).fetch("flag") }
+    %w[true false].each { |literal| assert_equal "bool", read.call("pack(flag: #{literal})") }
+    ["pack(flag: true); pack(flag: x)", "pack(flag: x)", "pack(flag: true, **x)", "pack(flag: true, flag: x)",
+     "pack(flag: true, extra: false)", "pack(flag: true", "pack(**x, flag: true)", "pack(flag: !x)"].each do |source|
+      assert_equal "untyped", read.call(source), source
+    end
+    assert_equal "untyped", read.call("pack(flag: true)", input.with(kind: "error"))
+    assert_equal "untyped", read.call("pack(flag: true)", input.with(spread: "a splat"))
+    assert_equal "untyped", read.call("pack(flag: true)", input.with(keywords: { "flag" => "untyped" }))
+    both = input.with(keywords: { "flag" => "bool", "other" => "bool" })
+    assert_equal({ "flag" => "bool", "other" => "untyped" }, P.held_keywords("pack(flag: false, other: x)", both))
+  end
+
   def test_a_parameter_gets_the_union_of_what_every_call_passes
     calls = [call, call("pack", [["str", "::String"]], line: 4), call("pack", [["nil", "nil"]], line: 5)]
     assert_equal({ "item" => "::Integer | ::String | nil" }, decide(method, calls))

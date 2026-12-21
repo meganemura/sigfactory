@@ -137,6 +137,38 @@ module Sigfactory
     # rest, and a block stay untyped.
     TYPED_KINDS = %w[req opt keyreq key].freeze #: Array[String]
 
+    # A held local cannot influence a literal true or false in a sibling
+    # keyword. Retain only checker-confirmed bool at a unique source site.
+    #: (String, Call) -> Hash[String, String]
+    def self.held_keywords(text, call)
+      held = call.keywords.transform_values { "untyped" }
+      return held unless call.kind == "typed" && !call.spread && call.keywords.value?("bool")
+
+      parsed = Prism.parse(text)
+      return held unless parsed.success?
+
+      sites = [] #: Array[Prism::CallNode]
+      parsed.value.breadth_first_search do |node|
+        sites << node if node.is_a?(Prism::CallNode) && node.location.start_line == call.line && node.name.to_s == call.name
+        false
+      end
+      return held unless sites.size == 1
+
+      args = sites.first&.arguments&.arguments
+      packet = args&.last
+      return held unless args && args.size == call.arguments.size + 1 && packet.is_a?(Prism::KeywordHashNode)
+
+      kept = held.dup
+      labels = packet.elements.filter_map do |pair|
+        next unless pair.is_a?(Prism::AssocNode) && pair.key.is_a?(Prism::SymbolNode)
+
+        name = pair.key.unescaped
+        kept[name] = "bool" if call.keywords[name] == "bool" && (pair.value.is_a?(Prism::TrueNode) || pair.value.is_a?(Prism::FalseNode))
+        name
+      end
+      labels.size == packet.elements.size && labels.sort == call.keywords.keys.sort ? kept : held
+    end
+
     # An arity mismatch can exclude a direct new only when every route
     # to initialize is visible. The same construction proof that protects
     # an ivar read excludes allocation, revival and class reopening here.
