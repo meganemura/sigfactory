@@ -81,6 +81,46 @@ values.repeated_permutation(4) do |a, b, c, tail|
   end
   lines << "#guard phases ⟨#{scalar(a)}, #{scalar(a)}, #{scalar(b)}⟩ #{scalar(c)} #{scalar(tail)} == [#{expected.join(", ")}]"
 end
+# Use the saved transition for the stable gate. An unsaved assignment
+# before commit can invalidate a gate that uses the live value instead.
+class Gated < ActiveRecord::Base
+  self.table_name = "samples"
+  attr_accessor :counts
+
+  after_save :at_save, if: :prior_present?
+  after_commit :at_commit, if: :prior_present?
+  after_save :live_save, if: :live_one?
+  after_commit :live_commit, if: :live_one?
+
+  def prior_present? = !score_before_last_save.nil?
+  def live_one? = score == 1
+  def at_save = (counts[0] += 1 if counts && saved_change_to_score?)
+  def at_commit = (counts[1] += 1 if counts && saved_change_to_score?)
+  def live_save = (counts[2] += 1 if counts && saved_change_to_score?)
+  def live_commit = (counts[3] += 1 if counts && saved_change_to_score?)
+end
+
+stable_diffs = counterexamples = 0
+values.repeated_permutation(4) do |a, b, c, tail|
+  row = Gated.create!(score: a).reload
+  row.counts = [0, 0, 0, 0]
+  Gated.transaction do
+    row.update!(score: b)
+    row.update!(score: c)
+    row.score = tail
+  end
+  saves, commits, live_saves, live_commits = row.counts
+  first = "hits #{!a.nil?} (matchesPair none none (#{scalar(a)} : Option Nat) #{scalar(b)})"
+  last = "hits #{!b.nil?} (matchesPair none none (#{scalar(b)} : Option Nat) #{scalar(c)})"
+  lines << "#guard #{first} + #{last} == #{saves}"
+  lines << "#guard #{last} == #{commits}"
+  stable_diffs += 1 if saves != commits
+  raise unless live_saves == [(a != b && b == 1), (b != c && c == 1)].count(true)
+  raise unless live_commits == (b != c && tail == 1 ? 1 : 0)
+  counterexamples += 1 if (live_saves != live_commits) != (a != b && b == 1)
+end
+raise unless counterexamples.positive?
+puts "Symbol callbacks: #{stable_diffs} stable differences, #{counterexamples} live gate counterexamples"
 # Independent snapshots of one row, no optimistic locking.
 class Twin < ActiveRecord::Base
   self.table_name = "samples"

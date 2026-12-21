@@ -200,4 +200,19 @@ theorem silentDiff (sparse : Bool) (s : Versioned α) (x y : α) :
 
 #print axioms lateSuccess
 #print axioms silentDiff
+
+-- A conditional registration may suppress a true predicate. The final
+-- save and the commit must share their eligibility and saved observation.
+def hits (eligible matched : Bool) : Nat := if eligible && matched then 1 else 0
+
+theorem gatedDiff (eligible₁ eligible₂ : Bool) (src dst : Option α)
+    (s : State α) (next tail : α) :
+    (let t := trace src dst s next tail
+     hits eligible₁ t[1]!.1 + hits eligible₂ t[3]!.1 ≠ hits eligible₂ t[4]!.1) ↔
+       eligible₁ = true ∧ (observe src dst s).2 = true := by
+  change hits eligible₁ (observe src dst s).2 + hits eligible₂ (matchesPair src dst s.current next) ≠
+    hits eligible₂ (matchesPair src dst s.current next) ↔ _
+  cases eligible₁ <;> cases h : (observe src dst s).2 <;> simp [hits]
+
+#print axioms gatedDiff
 end Sigfactory.SaveBoundary

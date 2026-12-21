@@ -1441,3 +1441,10 @@ values alone cannot establish preservation of the callback observation.
 separate [skipped updates from version checks](2026-12/21.md#does-optimistic-locking-make-a-load-move-safe).
 Require the actual update policy, version column and outer rescue boundary.
 Success alone does not certify final value equality.
+
+### Conditional callback observations
+
+[gatedDiff](../../verification/lean/SaveBoundary.lean) requires
+[stable eligibility at the final save and commit](2026-12/21.md#can-symbol-registrations-identify-dirty-predicate-phases).
+Recheck condition dependencies after in-memory edits. Same-body links are
+candidates only and do not establish dispatch or execution.

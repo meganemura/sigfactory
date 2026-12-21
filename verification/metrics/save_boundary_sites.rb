@@ -6,6 +6,31 @@ require "prism"
 HOOKS = %i[before_validation after_validation before_save after_save before_update after_update
            before_create after_create after_commit after_create_commit after_update_commit].freeze
 
+# Index a single lexical body. Do not merge reopened constants or resolve
+# inherited names. A link describes a possible entry, not execution.
+def registrations(owner)
+  statements = owner.body.is_a?(Prism::StatementsNode) ? owner.body.body : []
+  defs = statements.grep(Prism::DefNode).reject(&:receiver).group_by(&:name)
+  links = Hash.new { |h, k| h[k] = [] }
+  statements.grep(Prism::CallNode).each do |call|
+    next if call.receiver || !HOOKS.include?(call.name)
+    args = call.arguments&.arguments || []
+    args.grep(Prism::SymbolNode).each { links[_1.unescaped.to_sym] << [call.name, :body] }
+    args.grep(Prism::KeywordHashNode).each do |options|
+      options.elements.grep(Prism::AssocNode).each do |kv|
+        next unless kv.key.is_a?(Prism::SymbolNode) && %w[if unless].include?(kv.key.unescaped)
+        next unless kv.value.is_a?(Prism::SymbolNode)
+        links[kv.value.unescaped.to_sym] << [call.name, :condition]
+      end
+    end
+  end
+  defs.each_with_object({}) do |(name, methods), index|
+    next unless links.key?(name)
+    link = methods.one? && links[name].one? ? links[name].first : :ambiguous
+    methods.each { index[_1] = link }
+  end
+end
+
 ARGV.each do |root|
   counts = Hash.new(0)
   Dir.glob("{app,lib}/**/*.rb", base: root).each do |file|
@@ -14,12 +39,16 @@ ARGV.each do |root|
       counts[:unparsed_files] += 1
       next
     end
+    links = {}
     stack = [[parsed.value, nil, nil]]
     until stack.empty?
       node, enclosing, parent = stack.pop
-      hook = if node.is_a?(Prism::CallNode) && !node.receiver && HOOKS.include?(node.name)
+      links.merge!(registrations(node)) if node.is_a?(Prism::ClassNode) || node.is_a?(Prism::ModuleNode)
+      hook = if node.is_a?(Prism::DefNode)
+               links[node]
+             elsif node.is_a?(Prism::CallNode) && !node.receiver && HOOKS.include?(node.name)
                node.name
-             elsif ![Prism::DefNode, Prism::ClassNode, Prism::ModuleNode].any? { node.is_a?(_1) }
+             elsif ![Prism::SingletonClassNode, Prism::ClassNode, Prism::ModuleNode].any? { node.is_a?(_1) }
                enclosing
              end
       node.compact_child_nodes.each { stack << [_1, hook, node] }
@@ -47,7 +76,12 @@ ARGV.each do |root|
                   :other
                 end
               end
-      counts[[match[1], shape, enclosing || :unknown]] += 1
+      receiver = if node.is_a?(Prism::CallNode)
+                   node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode) ? :self : :other
+                 else
+                   :symbol
+                 end
+      counts[[match[1], shape, receiver, enclosing || :unknown]] += 1
     end
   end
   puts "#{File.basename(root)} #{counts.inspect}"
