@@ -16,9 +16,22 @@ class ResponseBlocksTest < Minitest::Test
   end
 
   def test_the_format_blocks_of_respond_to_write_on_the_controller
-    text = controller("respond_to do |format|\n  @a = 1\n  format.html { @b = 2 }\n  format.json do |variant|\n    @c = 3\n  end\nend")
+    text = controller("respond_to do |format|\n  @a = 1\n  format.html { @b = 2 }\n  format.json do\n    @c = 3\n  end\nend")
     assert_empty names(text)
     assert_equal %w[@a @b @c], names(text, responders: Set.new).sort
+  end
+
+  def test_the_collector_must_stay_private_after_registration
+    [
+      "format.html { @x = 1 }; save(format)",
+      "format.html { @x = 1 }; format.format = Mime[:html]; other.singleton_class.define_method(:play, format.response)",
+      "format.html { @x = 1; save(format) }",
+      "format.html { @x = 1 }; format.json { later { save(format) } }",
+      "format.html { @x = 1; save(binding) }",
+      "format.html { |variant| @x = 1 }"
+    ].each do |body|
+      assert_includes names(controller("respond_to { |format| #{body} }")), "@x", body
+    end
   end
 
   def test_other_blocks_keep_their_writes_on_every_class

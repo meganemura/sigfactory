@@ -589,23 +589,27 @@ module Sigfactory
       end
       blocks = [block] #: Array[Prism::Node]
       statements = block.body.is_a?(Prism::StatementsNode) ? block.body.body : [] #: Array[Prism::Node]
-      # Only follow an uninterrupted sequence of known registrations.
-      # Earlier code can rebind the local through eval or pass the
-      # collector to code that replaces its format methods. A direct
-      # literal ivar write cannot do either.
+      # A later escape can expose an earlier registration as a Proc
+      # and let another object execute it with a different self.
+      receivers = Set.new #: Set[Prism::Node]
       statements.each do |statement|
         next if statement.is_a?(Prism::InstanceVariableWriteNode) &&
                 %i[integer_node float_node string_node symbol_node true_node false_node nil_node].include?(statement.value.type)
-        break unless statement.is_a?(Prism::CallNode) && statement.arguments.nil? && formats.include?(statement.name.to_s)
+        return [block] unless statement.is_a?(Prism::CallNode) && statement.arguments.nil? && formats.include?(statement.name.to_s)
 
         receiver = statement.receiver
-        break unless receiver.is_a?(Prism::LocalVariableReadNode) && receiver.name == name && receiver.depth.zero?
+        return [block] unless receiver.is_a?(Prism::LocalVariableReadNode) && receiver.name == name && receiver.depth.zero?
 
+        receivers << receiver
         inner = statement.block
         next unless inner
-        break unless inner.is_a?(Prism::BlockNode)
+        return [block] unless inner.is_a?(Prism::BlockNode) && inner.parameters.nil?
 
         blocks << inner
+      end
+      nodes.each do |node|
+        return [block] if node.is_a?(Prism::LocalVariableReadNode) && node.name == name && !receivers.include?(node)
+        return [block] if node.is_a?(Prism::CallNode) && %i[binding eval].include?(node.name)
       end
       blocks
     end
