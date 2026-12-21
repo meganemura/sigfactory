@@ -3296,3 +3296,24 @@ and effects are justified. Even after restoring a key, independently
 recheck Hash dispatch, normal completion and the identity of the object
 read. The model excludes changed hash defaults, lookup hooks and races.
 No later application read is certified from syntax alone.
+
+### Can a conversion change the enclosing hash?
+
+[KeywordFootprint.stable](../../verification/lean/KeywordFootprint.lean)
+checks a supplied region containing every root and closed under reference
+edges. If it excludes the observed object, writes confined to reachable
+objects preserve the key bit for any finite execution. A reachable hash
+means this certificate cannot decide the effect. It need not be changed.
+
+[Replay](../../verification/metrics/keyword_footprint.rb) varied a callback
+capture and a conversion object's back-reference independently. Either
+could delete the outer key while the explicit iteration receiver was an
+array. The four Ruby cases plus two graph controls passed. The graph
+abstracts the references used by those operations. It was supplied by
+the fixture, not extracted from the VM.
+
+For application use include block captures, self, globals, newly reachable
+objects and any reflection or callback effects for the whole call.
+A block that reads the enclosing hash already has access to it. Analyze
+its actual writes separately before applying isolation to a nested call.
+Opaque effects still invalidate the guarantee. No target coverage credit.
