@@ -111,3 +111,34 @@ example : ¬ (∀ allowed : Nat → Prop,
 #print axioms keyExact
 #print axioms copyLookup
 end Sigfactory.ReceiverTransfer
+
+namespace Sigfactory.ReceiverTransfer
+variable {K Key A : Type}
+
+def reuse [DecidableEq Key] (old new : Option Key) : Bool :=
+  match old, new with
+  | some a, some b => decide (a = b)
+  | _, _ => false
+
+-- Unknown keys must never collide. Only populated buckets require a
+-- semantic invariant, so unrelated unknown states can disagree.
+theorem reuseExact [DecidableEq Key] (obs : K → A → Prop) (key : K → Option Key) :
+    (∀ allowed : A → Prop, Safe (fun k => ∀ a, obs k a → allowed a)
+      (fun x y => reuse (key x) (key y) = true)) ↔
+    ∀ x y v, key x = some v → key y = some v → ∀ a, obs x a ↔ obs y a := by
+  rw [transfer]
+  constructor
+  · intro h x y v hx hy a
+    exact ⟨h y x (by simp [hx, hy, reuse]) a, h x y (by simp [hx, hy, reuse]) a⟩
+  · intro h x y edge a
+    cases hx : key x <;> cases hy : key y <;> simp [hx, hy, reuse] at edge
+    subst_vars
+    exact (h x y _ hx hy a).mpr
+
+#guard !reuse (none : Option Nat) none
+#guard !reuse (some 1) none
+#guard !reuse none (some 1)
+#guard !reuse (some 1) (some 2)
+#guard reuse (some 1) (some 1)
+#print axioms reuseExact
+end Sigfactory.ReceiverTransfer

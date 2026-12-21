@@ -2997,3 +2997,30 @@ filter. Require evidence of the actual target before using that contract.
 Next connect revision changes to dependency extraction and decline reuse
 when lookup is unknown. No completeness of Ruby extraction, runtime
 coverage or generated method gain is implied.
+
+### When can incomplete lookup evidence be reused?
+
+[ReceiverTransfer.reuseExact](../../verification/lean/ReceiverTransfer.lean)
+rejects missing evidence on either side, including two missing keys.
+Bidirectional reuse of all universal observation guarantees is sound iff
+states in each populated bucket agree on possible outcomes. Unknown states
+need no agreement. Five Lean guards cover presence and equality.
+
+The [Prism experiment](../../verification/metrics/lookup_invalidation.rb)
+compares keys from two snapshots. It pins exact ordered source entries,
+selectors and an external revision. Even a clean edit invalidates the key.
+A syntax error, refinement, reflective replacement or other recognized
+hazard can also prevent key construction. The [tests](../../verification/metrics/lookup_invalidation_test.rb)
+include reflective join replacement and mutation of the input buffer.
+Only compare keys produced by this builder. Key extraction, Ruby equality,
+complete dependency inputs and the revision's coverage of runtime state
+remain trusted. A clean scan alone cannot establish dispatch.
+
+With app and lib roots, the compact_blank/reject/join filter found no
+listed hazard in 99/139 Lobsters, 61/70 CodeTriage, 137/190 Campfire
+and 63/117 Writebook files. For image_tag/tag only the first count changed
+to 100/139. Ancestor operations alone flagged 154/516 files. These are
+file counts with overlapping reasons, not verified calls or proof reuse.
+A whole-application veto would reject every checkout. Next isolate the
+lookup dependencies of each receiver while retaining a fallback for
+unknown effects. No application inference rule changed.
