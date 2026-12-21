@@ -1,0 +1,1 @@
+- An experimental switch preserves independent scalar instance variable writes in methods that also use changed collections.

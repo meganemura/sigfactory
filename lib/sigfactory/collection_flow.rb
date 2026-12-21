@@ -15,6 +15,7 @@ module Sigfactory
     # @rbs @hashes: Set[[String, Integer, String, Integer]]
     # @rbs @named: Set[String]
     # @rbs @result_flow: bool
+    # @rbs @unsafe_targets: Set[[String, String]]
 
     MUTATORS = %i[push << append prepend unshift insert concat replace []= fill map! collect! flatten!
                   store merge! update transform_values! transform_keys! default= default_proc=].freeze #: Array[Symbol]
@@ -42,6 +43,40 @@ module Sigfactory
 
     attr_reader :defs #: Set[[String, Integer]]
     attr_reader :lines #: Set[[String, Integer]]
+
+    # A single direct literal assignment cannot read an element of the
+    # changed collection. Reject shared write lines and unsafe destinations.
+    #: (Hash[String, String]) -> Set[[String, Integer, String]]
+    def scalar_writes(texts)
+      found = Set.new #: Set[[String, Integer, String]]
+      return found unless ENV["SIGFACTORY_SCALAR_WRITES"] == "1"
+
+      @lines.map(&:first).uniq.each do |path|
+        text = texts[path] or next
+        parsed = Prism.parse(text)
+        next unless parsed.success?
+
+        seen = Set.new #: Set[Integer]
+        shared = Set.new #: Set[Integer]
+        nodes = [parsed.value] #: Array[Prism::Node]
+        nodes.each do |node|
+          nodes.concat(node.compact_child_nodes)
+          next unless node.is_a?(Prism::InstanceVariableWriteNode) || node.is_a?(Prism::InstanceVariableTargetNode) ||
+                      node.is_a?(Prism::InstanceVariableOperatorWriteNode) || node.is_a?(Prism::InstanceVariableOrWriteNode) ||
+                      node.is_a?(Prism::InstanceVariableAndWriteNode)
+
+          line = node.location.start_line
+          shared << line unless seen.add?(line)
+          next unless node.is_a?(Prism::InstanceVariableWriteNode) && @lines.include?([path, line])
+          next if @unsafe_targets.include?([path, node.name.to_s])
+          next unless %i[integer_node float_node string_node symbol_node true_node false_node nil_node].include?(node.value.type)
+
+          found << [path, line, node.name.to_s]
+        end
+        found.delete_if { |file, line, _| file == path && shared.include?(line) }
+      end
+      found
+    end
 
     # A fresh empty literal contributes no elements. Give its assignment
     # the union of all later stores only when no caller can obtain an alias.
@@ -424,6 +459,7 @@ module Sigfactory
     def initialize(code, exposed = {}, related = {}, named = Set.new, unheld = Set.new, result_flow: false)
       @named = named
       @result_flow = result_flow
+      @unsafe_targets = Set.new
       @defs = Set.new
       @lines = Set.new
       @literal = Set.new #: Set[Prism::Node]
@@ -580,6 +616,9 @@ module Sigfactory
         next if reads.disjoint?(unsafe)
 
         loc = entry.node.location
+        if ENV["SIGFACTORY_SCALAR_WRITES"] == "1"
+          unsafe.each { |name| @unsafe_targets << [entry.path, name] if name.start_with?("@") }
+        end
         body = entry.node.body
         last = body.body.last if body.is_a?(Prism::StatementsNode)
         independent = last && %i[integer_node float_node string_node symbol_node true_node false_node nil_node].include?(last.type) &&

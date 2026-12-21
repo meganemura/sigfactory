@@ -4,6 +4,8 @@ module Sigfactory
   # A container type at construction is not evidence for its contents
   # after mutation. Keep aliases of local and memoized literals together.
   class CollectionFlow
+    @unsafe_targets: Set[[ String, String ]]
+
     @result_flow: bool
 
     @named: Set[String]
@@ -36,6 +38,11 @@ module Sigfactory
     attr_reader defs: Set[[ String, Integer ]]
 
     attr_reader lines: Set[[ String, Integer ]]
+
+    # A single direct literal assignment cannot read an element of the
+    # changed collection. Reject shared write lines and unsafe destinations.
+    # : (Hash[String, String]) -> Set[[String, Integer, String]]
+    def scalar_writes: (Hash[String, String]) -> Set[[ String, Integer, String ]]
 
     # A fresh empty literal contributes no elements. Give its assignment
     # the union of all later stores only when no caller can obtain an alias.
