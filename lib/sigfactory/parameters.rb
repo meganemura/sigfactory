@@ -222,7 +222,8 @@ module Sigfactory
               edges.delete(name)
             elsif choices.size == 1 && method && !method.open && !node.receiver && param.is_a?(Prism::RequiredParameterNode) &&
                   method.parameters.map(&:kind) == ["req"] && method.parameters.first&.name == param.name.to_s &&
-                  node.body && record_reads?(node.body, param.name, deps)
+                  node.body && record_reads?(node.body, param.name, deps) &&
+                  deps.all? { |dep| candidates[dep]&.first&.owner == method.owner }
               edges[name] = deps
             end
           end
@@ -264,7 +265,9 @@ module Sigfactory
       when Prism::LocalVariableReadNode, Prism::LocalVariableWriteNode, Prism::LocalVariableTargetNode,
            Prism::LocalVariableAndWriteNode, Prism::LocalVariableOrWriteNode, Prism::LocalVariableOperatorWriteNode
         return false if node.name == param
-      when Prism::ForwardingSuperNode, Prism::SuperNode, Prism::DefNode
+      # A block can be evaluated with a different self (instance_exec).
+      # A bare call there need not reach the lexical owner's private sink.
+      when Prism::BlockNode, Prism::LambdaNode, Prism::ForwardingSuperNode, Prism::SuperNode, Prism::DefNode
         return false
       when Prism::CallNode
         return false if %i[binding eval local_variable_get local_variable_set].include?(node.name)

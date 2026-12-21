@@ -109,6 +109,15 @@ class ParametersTest < Minitest::Test
      "item.merge(extra: item)", "binding", "super"].each { |body| assert_empty scan.call(body), body }
   end
 
+  def test_record_forwarding_requires_a_stable_self
+    source = "pack(code: 1)\ndef take(item) = item[:code]\ndef pack(item) = "
+    methods = [method, method("take")]
+    ["other.instance_exec { take(item) }", "other.instance_exec(&-> { take(item) })"].each do |body|
+      assert_empty P.record_sites({ PATH => source + body }, methods), body
+    end
+    assert_empty P.record_sites({ PATH => source + "take(item)" }, [method, method("take", owner: "::Other")])
+  end
+
   def test_rests_and_blocks_get_no_decision
     found = method("pack", [parameter("rest", "items"), parameter("keyrest", "options"), parameter("block", "blk")])
     assert_empty P.decide([found], [call], [])

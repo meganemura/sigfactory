@@ -94,3 +94,18 @@ on every possible receiver. Proxies, refinements, generated dispatch,
 missing method handlers and code outside the checked files remain
 assumptions. Keep both switches off. The parameter suite passed
 411 assertions in 39 tests, including a namesake control.
+
+### Receiver changes inside a forwarding chain
+
+A local Ruby control returned nil when a second receiver implemented
+`take(item)` by clearing the hash and the lexical private method only
+read it. In `other.instance_exec { take(item) }; item[:code]` the
+receiver is selected at runtime. Even a unique scanned lexical method
+cannot account for a receiver supplied by external code. Refuse blocks,
+lambdas and forwarding to a different owner. This removes edges before
+the least fixed point described by Verify 5ddb4a8c. Stable dispatch on
+the remaining edges is still an assumption. The 117-file Writebook
+scan found no dispatcher definition veto on bd0fc1a9. The running
+paired generation uses 3abea36f and cannot certify this revision.
+Focused parameter tests passed 417 assertions in 40 tests and Steep
+reported no errors in parameters.rb. No default change.
