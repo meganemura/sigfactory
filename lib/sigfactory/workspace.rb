@@ -716,6 +716,28 @@ module Sigfactory
       end
     end
 
+    # Any alias can reach the boot route set. Reject visible mutation
+    # anywhere in checked code, even when a literal selector is sent
+    # indirectly. This is only a veto under H_routes, not proof of closure.
+    #: (String) -> bool
+    def self.route_inventory_stable?(text)
+      parsed = Prism.parse(text)
+      return false unless parsed.success?
+
+      unsafe = %w[clear! draw named_routes instance_variable_set remove_instance_variable @routes routes= url_helpers=]
+      parsed.value.breadth_first_search do |node|
+        case node
+        when Prism::DefNode then %i[routes url_helpers routes= url_helpers=].include?(node.name)
+        when Prism::CallNode then unsafe.include?(node.name.to_s)
+        when Prism::StringNode, Prism::SymbolNode then unsafe.include?(node.unescaped)
+        when Prism::InstanceVariableWriteNode, Prism::InstanceVariableTargetNode,
+             Prism::InstanceVariableOrWriteNode, Prism::InstanceVariableAndWriteNode,
+             Prism::InstanceVariableOperatorWriteNode then node.name == :@routes
+        else false
+        end
+      end.nil?
+    end
+
     # The instance variables that a contract's reader reads and a checked
     # file writes, and the library's public writers of them that a checked
     # file calls, each with the first such file, from the root. Read on
@@ -746,12 +768,11 @@ module Sigfactory
       # Each member's own modules decide which classes are aside from it,
       # so one member's modules take no class away from another's.
       found = {} #: Hash[String, String]
+      if ENV["SIGFACTORY_ROUTE_CHAIN"] == "1" && !texts.empty? && texts.values.all? { Workspace.route_inventory_stable?(_1) }
+        found["H_routes"] = "no visible route replacement or inventory mutation"
+      end
       # Require a checked source inventory before trusting the memoized
       # builder. Reject even a read or a reflective string naming it.
-      if ENV["SIGFACTORY_ROUTE_CHAIN"] == "1" && !texts.empty? &&
-         texts.values.none? { _1.match?(/\bdef\s+(?:self\.)?(?:routes|url_helpers)\b|\b(?:routes|url_helpers)\s*=[^=>]/) }
-        found["H_routes"] = "no visible route replacement"
-      end
       if ENV["SIGFACTORY_VIEW_TAGS"] == "1" && !texts.empty? &&
          texts.values.none? { _1.include?("tag_builder") || _1.include?("TagBuilder") }
         found["H_view_tags"] = "no builder references"

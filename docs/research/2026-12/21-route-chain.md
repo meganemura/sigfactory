@@ -58,3 +58,19 @@ Duplication, cloning, reloading, method replacement and changes in
 the underlying helper inventory remain open. Returning the base route
 class also loses lazy subclass precision. Keep the experiment off.
 The original local target run uses 998a55c8 and must be kept separate.
+
+## Mutable inventory
+
+Measure replayed e554955b on Shop and confirmed both fresh receivers
+lost the incorrect helper claim. The boot route set can still lose
+its helpers through clear! without changing identity. Replacing
+@routes reflectively also invalidated the observed helper. Both
+operations left a false String claim in that revision.
+
+Veto the experimental route premise across the checked files on
+parse failure or visible inventory mutations. Include aliases, literal
+selectors, reflective setters and parallel writes. This conservative
+screen can also reject unrelated mutations. It cannot establish that
+unchecked hooks, computed selectors, escaped objects and reloads
+preserve the inventory. Keep off pending independent replay. Three
+tests passed 40 assertions including the two mutation shapes.

@@ -298,6 +298,7 @@ module Sigfactory
     # @rbs checked: Array[String]
     # @rbs facts: Facts
     # : (Array[String], Facts) -> Hash[String, String]
+    def self.route_inventory_stable?: (String) -> bool
     def written_variables: (Array[String], Facts) -> Hash[String, String]
 
     # For each name a closed member stands on (Contracts::Member#closed)

@@ -3,6 +3,20 @@
 require_relative "test_helper"
 
 class RouteChainTest < Minitest::Test
+  def test_visible_mutation_invalidates_the_inventory_even_on_aliases
+    stable = Sigfactory::Workspace.method(:route_inventory_stable?)
+    assert stable.call("Rails.application.routes.url_helpers.article_path(1)")
+    assert stable.call("# routes.clear!\nitems.clear")
+    [
+      "s = Rails.application.routes; s.clear!",
+      "s.public_send(:clear!)", 's.send("clear!")', 's.send("clear\x21")',
+      "s.draw { }", "s.named_routes.clear", "def self.routes = other",
+      "Rails.application.instance_variable_set(:@routes, replacement)",
+      "app.remove_instance_variable(selector)", "@routes ||= other",
+      "@routes, other = pair", "self.routes = other", "def broken("
+    ].each { |source| refute stable.call(source), source }
+  end
+
   def test_only_a_surviving_application_contract_can_name_the_route_set
     original = ENV["SIGFACTORY_ROUTE_CHAIN"]
     ENV["SIGFACTORY_ROUTE_CHAIN"] = "1"
