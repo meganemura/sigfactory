@@ -48,7 +48,7 @@ def test_positions(method)
       terms << term
     end
   end
-  terms.each_with_index.to_h
+  terms.each_with_index.to_h { |term, i| [term, [i, terms.size - i - 1]] }
 end
 
 ARGV.each do |root|
@@ -111,5 +111,5 @@ ARGV.each do |root|
     end
   end
   puts "#{File.basename(root)} #{counts.inspect}"
-  puts "Initial predicate [shape, prior OR operands] #{placement.inspect}" unless placement.empty?
+  puts "Initial predicate [shape, [prior, later] OR operands] #{placement.inspect}" unless placement.empty?
 end

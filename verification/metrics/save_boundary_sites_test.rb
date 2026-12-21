@@ -36,7 +36,7 @@ class SaveBoundarySitesTest < Minitest::Test
       assert_includes out, "[:after_save, :condition]]=>1"
       assert_includes out, ":ambiguous]=>1"
       assert_includes out, ":unknown]=>2"
-      [0, 1, 2, :unknown].each { |index| assert_includes out, "[:plain, #{index.inspect}]=>#{index == :unknown ? 2 : 1}" }
+      [[0, 2], [1, 1], [2, 0], :unknown].each { |index| assert_includes out, "[:plain, #{index.inspect}]=>#{index == :unknown ? 2 : 1}" }
     end
   end
 end

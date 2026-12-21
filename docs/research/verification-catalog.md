@@ -1483,3 +1483,10 @@ the effects of evaluating registration conditions.
 requires [a stable prefix and a fresh occurrence](2026-12/21.md#does-entering-a-registered-method-reach-the-dirty-test).
 Reuse only with evidence of normal evaluation and preserved dirty state.
 An initial conditional alone cannot establish reachability of its right operand.
+
+### Equal branches with different calls
+
+[hiddenExact](../../verification/lean/SavePredicate.lean) isolates
+[masked OR and AND suffixes](2026-12/21.md#when-does-a-suffix-hide-an-extra-call).
+Check suffix effects and exceptions separately before treating an equal
+decision as preserved behavior.
