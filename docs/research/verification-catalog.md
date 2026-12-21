@@ -3672,3 +3672,29 @@ the missing distinction. Tickets must originate before collection.
 The wrapper witnesses entry, not successful dispatch. A shared omission
 in both channels, forged ticket associations or TracePoint suppression
 can escape detection. Real load coverage remains unmeasured.
+
+### Required fields of an implicit positional Hash
+
+[KeywordFields.principal](../../verification/lean/KeywordFields.lean)
+specializes KeywordHash.lookup to a nonempty family of calls. For one
+key, inference succeeds with tags contained in an allowed set iff every
+packet has that key and its value tag belongs to the set. Hence the union
+is least by inclusion for the supplied calls. Duplicates do not affect
+containment. Missing is distinct from a present nil. This is a field
+projection, with no theorem about a whole record or caller correlations.
+
+For Generate, require exactly one required positional parameter, no
+keyword formals, zero explicit positional arguments and a nonempty known
+symbol packet. Preserve label identity and final value per key. Reject
+unknown spreads, duplicate source labels without evaluation evidence,
+unknown dispatch, incomplete callers and stale forwarding facts. Explicit
+positional hashes, optional defaults and keyword receivers require separate
+binding evidence. Unknown value types cannot be silently omitted. Recheck
+before reads after mutation. A caller inventory is not a public API bound.
+
+[Replay](../../verification/metrics/keyword_fields_test.rb) checked 62
+field projections for zero through two callers, parsed synthetic positional
+RBS records for successes and distinguished empty double-splat from an
+explicit empty hash. Tag classification, RBS subtyping, actual gem output
+and application coverage remain open. Next check the implicit packet
+against the implementation's positional slot and actual RBS.
