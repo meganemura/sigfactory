@@ -4821,3 +4821,22 @@ instance exception override changed the selected rescue to an escape.
 Lean checked caller projections from supplied hook results against Ruby.
 No runtime hook extraction, message evaluation effects, identity, cause,
 backtrace or whole-application equivalence is claimed.
+
+### Which errors distinguish adjacent rescue clauses?
+
+[RescueOrder.swap](../../verification/lean/RescueOrder.lean) proves an
+exact condition for a fixed error kind. Earlier clauses must all miss,
+both swapped clauses must match, and their observed outputs must differ.
+The suffix is arbitrary. Use stable handler identities for selection or
+caller-visible tokens for projected results. With handler identities,
+`message` connects the ordered selection to RaiseFactory.edit.
+
+[Replay and scan](../../verification/metrics/rescue_order_test.rb) found
+129 Prism BeginNodes with rescue clauses in 617 files. Eleven had multiple
+clauses, up to seven. Modifier rescues are outside this count. Ruby agreed
+on 360 outcomes, with 10 of 180 adjacent swaps changing the observed
+result. The replay supplies pure class membership from is_a?. A separate
+counterexample overrides Module#=== on two objects. Swapping preserved
+the return but removed a log entry. Check evaluation effects, lookup,
+exceptions and handler behavior before using this projection. No
+application swap is certified.
