@@ -414,3 +414,26 @@ sound root tags. A block variable is not itself evidence of yield type.
 No transforming edges or implicit conversions. The theorem establishes
 graph reachability, not concrete execution of each edge. Research only,
 without generated RBS or application coverage credit.
+
+### Single-value block forwarding
+
+[YieldSource.array_wrapper, tap_safe and wrapper_safe](../../verification/lean/YieldSource.lean)
+separate the source of a value from forwarding it unchanged.
+For standard Array#each and Array#map, read index i from the array at
+step i. Require the element invariant at each read. For standard tap,
+use the receiver itself. Only claim a type for yielded arguments,
+without claiming a return, a yield count or termination.
+
+The [reader](../../verification/lean/yield_source.rb) recognizes
+`def relay(xs); xs.each { |x| yield x }; end` and map or tap variants.
+Require fixed dispatch at both calls, a single ordinary receiving
+parameter, the same local binding at yield, no intervening mutation of
+that binding and stable type evidence. Recheck after changes to any of
+these. Reject destructuring, trailing commas, splats, extra statements
+and alternate yield sites. A selector name alone proves no contract.
+For custom iterators supply an independent yield contract. A mutable
+array initially containing strings can yield an integer appended by a
+block via another reference. Freezing the array does not freeze elements.
+
+Extraction, actual method identities, source snapshots and external
+type evidence remain trusted. No gem integration or RBS coverage credit.
