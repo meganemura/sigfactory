@@ -361,3 +361,21 @@ observation of the selected body. Never interpret unknown history as
 empty. Require stable keys, ordinary method lookup, successful generation
 and no external mutation, reentry or concurrent installation. Evidence
 for guards, target dispatch and binding remains separate.
+
+### Observing an installed named delegate
+
+[DelegationObservation](../../verification/lean/DelegationObservation.lean)
+allows an independent check of the effective named method and its
+target. Every cache history consistent with that installation supports
+the same positive reuse decision. The direct proof of symbolic forwarding
+does not require reconstructing any history. A changed winner at either
+lookup invalidates it.
+
+The CRuby fixture retains a reviewed literal def's instruction sequence
+in memory and uses ordinary public lookup on controlled receivers.
+Trust stable model access, scoping, lexical context, visibility,
+selector, reflection and no intervening mutation. Never persist object
+IDs as evidence. Matching file and line are insufficient. Even identical
+instruction sequences do not establish equal captured values for
+define_method blocks. Reject those and unreviewed bodies. Same-source
+recompilation can cause conservative rejection.
