@@ -22,7 +22,7 @@ module VerifiedChanges
             @guards << audit(path, method, node, parents, code)
           end
         end
-        ["NilGuard"]
+        ["NilGuard"] + (block_given? ? yield(code, defs) : [])
       end
       sites = @guards.flat_map { _1[:reads] }
       { app: File.basename(root), methods: result[:methods], guards: @guards.size,
@@ -98,12 +98,19 @@ module VerifiedChanges
       expr = chain.pop if neg
       input, detail = source(method, name, parents)
       row.merge!(source: input, evidence: detail, outcome: :no_live_read)
+      route(row, expr, chain, neg, code)
+    end
+
+    def route(row, expr, chain, required, code)
       # For || the RHS requires false, for && it requires true.
       while chain.last.is_a?(Prism::OrNode) || chain.last.is_a?(Prism::AndNode)
         op = chain.pop
         take = op.is_a?(Prism::AndNode)
-        region(row, op.right, neg, take, code) if op.left.equal?(expr)
-        return row unless take == neg && writes(op).empty?
+        region(row, op.right, required, take, code) if op.left.equal?(expr)
+        # Only the right operand can overwrite an already tested left
+        # value. A write that produced the tested value precedes the test.
+        return row unless take == required
+        return row if op.left.equal?(expr) && writes(op.right).include?(row[:local])
         expr = op
       end
       cond = chain.pop
@@ -113,16 +120,16 @@ module VerifiedChanges
       yes = cond.statements
       no = other&.statements if other.is_a?(Prism::ElseNode)
       yes, no = no, yes if cond.is_a?(Prism::UnlessNode)
-      region(row, yes, neg, true, code)
-      region(row, no, neg, false, code)
-      # Only an actual return establishes that the nil arm cannot resume.
-      stopped, live = neg ? [no, yes] : [yes, no]
+      region(row, yes, required, true, code)
+      region(row, no, required, false, code)
+      # Require a return on the opposite arm before checking later reads.
+      stopped, live = required ? [no, yes] : [yes, no]
       return row unless stopped&.body&.last.is_a?(Prism::ReturnNode) &&
                         chain.last.is_a?(Prism::StatementsNode) && !other.is_a?(Prism::IfNode)
       effects = live ? writes(live) : []
       siblings = chain.last.body
       siblings.drop(siblings.index(cond) + 1).each do |stmt|
-        region(row, stmt, neg, neg, code, effects)
+        region(row, stmt, required, required, code, effects)
         effects += writes(stmt)
         break if stmt.is_a?(Prism::ReturnNode)
       end
@@ -150,21 +157,25 @@ module VerifiedChanges
         next unless read.is_a?(Prism::LocalVariableReadNode) && read.name == row[:local] &&
                     read.depth.zero? && parents.none? { boundary?(_1) }
         next if parents.last.is_a?(Prism::CallNode) && parents.last.name == :nil?
-        path = "⟨#{neg}, #{taken}, 0, [#{Array.new(changes.size, 1).join(', ')}]⟩"
-        term = case row[:source]
-               when :header then "fromText"
-               when :split then "splitField"
-               when :summary
-                 id = row[:evidence]
-                 "caller (reuse #{id} proof#{id})"
-               else "nonNil"
-               end
-        row[:outcome] = row[:source] == :unknown ? :non_nil : :string
-        proof = "NilGuard.#{term} #{path} (by decide)"
-        proof += " (i := #{row[:evidence][:index]})" if row[:source] == :split
-        code << "def guard#{@guards.size}_#{row[:reads].size} := #{proof}\n"
+        emit(row, neg, taken, changes, code)
         row[:reads] << { line: read.location.start_line, offset: read.location.start_offset }
       end
+    end
+
+    def emit(row, neg, taken, changes, code)
+      path = "⟨#{neg}, #{taken}, 0, [#{Array.new(changes.size, 1).join(', ')}]⟩"
+      term = case row[:source]
+             when :header then "fromText"
+             when :split then "splitField"
+             when :summary
+               id = row[:evidence]
+               "caller (reuse #{id} proof#{id})"
+             else "nonNil"
+             end
+      row[:outcome] = row[:source] == :unknown ? :non_nil : :string
+      proof = "NilGuard.#{term} #{path} (by decide)"
+      proof += " (i := #{row[:evidence][:index]})" if row[:source] == :split
+      code << "def guard#{@guards.size}_#{row[:reads].size} := #{proof}\n"
     end
   end
 end
