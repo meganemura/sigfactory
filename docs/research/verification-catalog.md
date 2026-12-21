@@ -4,6 +4,44 @@
 
 [Review behavior, not code.](behavioral-review.md) Let machines prove what stays the same. Let humans decide what should change.
 
+## Verify research program
+
+Generate owns inference and dispatch implementation, Rails and library
+contracts, application coverage and Pages. Verify owns Ruby semantics,
+proof infrastructure, verification tools and measurements, including
+the Change research line. Both use the [transfer protocol](inference-transfer.md#how-to-promote-a-rule).
+Review requests, measured blockers and counterexamples before choosing
+the next experiment. Prioritize corrections to existing claims. Prefer
+reusable semantics and discharged assumptions over raw proof counts.
+
+* Start with [Core Ruby](../../verification/semantics/README.md) and
+  [the plan](../../verification/PLAN.md). The translator accounts for
+  unsupported syntax conservatively. Its coverage is not a proof of
+  faithful translation. CoreRubyPrecision.receiver_reach_sound preserves
+  an ivar invariant for a write given the exact-class reach premise.
+  Establish that premise separately for extracted programs.
+* Reuse [the ledger](../../lib/sigfactory/ledger.rb) and
+  [LedgerCheck](../../verification/lean/LedgerCheck.lean) for withdrawal.
+  A checked graph cannot establish that extraction found every dependency.
+  Recheck against observed reads and mutations before narrowing edges.
+* For each rule record the Lean statement, Ruby comparison, AST boundary,
+  implementation, output replay, application scope and runtime evidence
+  separately. State why each new assumption is needed, where it matters,
+  and how to test or discharge it. Track requested, proved, implemented,
+  connected and measured independently.
+* For [findings](verified-findings.md) separate a possible path, necessary
+  failure under premises, and evidence those premises hold. For
+  [behavioral review](behavioral-review.md) partition by observable and
+  input condition. Equal types can hide different values or effects.
+  A change in behavior needs human intent. Missing evidence stays visible.
+  Future automated acceptance would require complete impact and observation
+  coverage, revision-bound certificates, dependency rechecks and rejection
+  of unresolved obligations. Existing review requirements remain in force.
+* Report rule, method, call, read and change counts separately. For reuse
+  measure reused proofs over affected proofs and elapsed incremental versus
+  full checks on matching inputs. Report unavailable measurements explicitly.
+  Keep a dated journal of hypotheses, failed checks and next work.
+
 ## Working agreement
 
 Generate can ship experimental rules before proof. Verify can explore difficult semantics before an implementation exists. Keep separate records of an open question, a proved statement, an implemented rule, a checked connection to generated output and a measured change. Only mark a method verified when its full obligations and revision-matched evidence pass. An application returning a value of the same type after an edit can still change behavior.
