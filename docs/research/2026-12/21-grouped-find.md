@@ -116,3 +116,28 @@ Steep accepted signatures.rb. Order retains its nominal Order::Id
 with nil added. The registry emits eight additional untyped methods
 per affected model in this fixture, four each for select and pluck.
 The alias writer names the underlying reader directly in RBS.
+
+## The current scope reaches the subclasses of an STI table
+
+Active Record looks up the current scope through the superclasses of a
+model. A block of `scoping` on a relation of the base class is
+therefore in force for each subclass too. On Rails 8.1.4.1, inside
+`order.grouped_coupons.scoping`, where the association groups the base
+class Coupon, `GiftCoupon.first.id` returned nil, `ids` returned
+`[nil]` and `pick(:id)` returned nil. With an association that extends
+the relation of Coupon, `GiftCoupon.active` returned the String of the
+extension.
+
+The marker of a grouped or extended scope is recorded on one model, so
+the first guard left the subclasses typed. The guard now reads the
+whole line of a model: its superclasses and its subclasses. The test
+`test/withheld_finders_test.rb` holds both directions, and a model
+outside the line keeps its types.
+
+## What stays open
+
+A query method such as `where`, called on an association whose
+extension defines `where` itself, still has the type of the registry.
+`test/probes/extended-scopes` keeps this case as a known hole. The
+booted app can list the methods of each extension, so a later change
+can withhold only the names an extension defines.

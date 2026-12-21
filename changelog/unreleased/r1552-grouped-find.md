@@ -1,1 +1,0 @@
-- A grouped association or default scope can omit columns. Generated find signatures now leave the result untyped where a complete record cannot be assumed.
