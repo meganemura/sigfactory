@@ -11,7 +11,7 @@ class FormatArmsTest < Minitest::Test
 
   # The def's body as the checker's parser reads it, and a lookup that
   # answers each call by its method name.
-  def type(source, types, reached: [A::MIME_RESPONDS], defined: [])
+  def type(source, types, reached: [A::MIME_RESPONDS], defined: [], formats: A::BASE_FORMATS)
     root = Steep::Source.new_parser.parse(Parser::Source::Buffer.new("(test)", 1, source: source))
     calls = {}
     walk = ->(node) do
@@ -24,7 +24,7 @@ class FormatArmsTest < Minitest::Test
       node.children.each { walk.(_1) }
     end
     walk.(root)
-    A.type(root.children.last, ->(key) { calls[key] }, defined)
+    A.type(root.children.last, ->(key) { calls[key] }, defined, formats: formats)
   end
 
   def test_the_value_is_the_union_of_the_arms
@@ -37,7 +37,7 @@ class FormatArmsTest < Minitest::Test
         end
       end
     RUBY
-    assert_equal "(::String | ::Integer | nil)", type(source, { render: "::String", redirect_to: "::Integer" })
+    assert_equal "(::String | ::Integer | nil)", type(source, { render: "::String", redirect_to: "::Integer" }, formats: A::BASE_FORMATS + [:rss])
   end
 
   def test_an_arm_that_raises_adds_no_type
@@ -110,7 +110,7 @@ class FormatArmsTest < Minitest::Test
     assert_equal "(::Symbol | nil | ::Time | ::String)", type(source, { fetch: "::Symbol", stamp: "::Time", "name=": "::Integer" })
   end
 
-  def test_a_statement_that_does_not_name_the_format_is_left_out
+  def test_an_extra_statement_invalidates_the_registration_sequence
     source = <<~RUBY
       def check
         respond_to do |format|
@@ -120,7 +120,24 @@ class FormatArmsTest < Minitest::Test
         end
       end
     RUBY
-    assert_equal "::String", type(source, { render: "::String", lookup: "::Integer" })
+    assert_nil type(source, { render: "::String", lookup: "::Integer" })
+  end
+
+  def test_only_direct_registrations_with_known_formats
+    sample = ->(s) { "def show; respond_to { |f| #{s} }; end" }
+    assert_equal "::String", type(sample.call('f.any { "ok" }'), {})
+    assert_nil type(sample.call('f.instance_exec { "ok" }'), {}, formats: [:instance_exec])
+    %w[rss svg].each do |name|
+      source = sample.call("f.#{name} { 'ok' }")
+      assert_nil type(source, {})
+      assert_equal "::String", type(source, {}, formats: [name.to_sym])
+    end
+    ['f.json(:x) { "ok" }', 'f.html(:x)', 'f.any(:xml)', 'f.js { "ok" }',
+     'f.html { f.json; "ok" }', 'f.html { f = nil; "ok" }',
+     'f.instance_exec { "ok" }', 'f.send(:html) { "ok" }', 'f.html { |v| "ok" }',
+     'f = other; f.html { "ok" }'].each do |statement|
+      assert_nil type(sample.call(statement), {}), statement
+    end
   end
 
   def test_a_safe_navigation_call_adds_nil

@@ -18,14 +18,24 @@ module Sigfactory
     # The call that the respond_to block hands its arms to.
     MIME_RESPONDS: ::String
 
+    # The experimental model assumes standard collector dispatch and
+    # stable MIME identities. Additional registrations need separate
+    # evidence from the caller. Syntax cannot establish that premise.
+    BASE_FORMATS: Array[Symbol]
+
+    REVIEWED_FORMATS: Array[Symbol]
+
     # An arm that ends with raise or fail adds no type only where the app
     # defines no method of the name (defined), since a def of its own may
     # be what the call reaches, and it may return.
     # @rbs body: untyped
     # @rbs results: ^([Integer, Integer, Integer, Integer]) -> [String, Array[String]]?
     # @rbs defined: Enumerable[Symbol]
-    # : (untyped, ^([Integer, Integer, Integer, Integer]) -> [String, Array[String]]?, ?Enumerable[Symbol]) -> String?
-    def self.type: (untyped, ^([ Integer, Integer, Integer, Integer ]) -> [ String, Array[String] ]?, ?Enumerable[Symbol]) -> String?
+    # : (untyped, ^([Integer, Integer, Integer, Integer]) -> [String, Array[String]]?, ?Enumerable[Symbol], ?formats: Array[Symbol]) -> String?
+    def self.type: (untyped, ^([ Integer, Integer, Integer, Integer ]) -> [ String, Array[String] ]?, ?Enumerable[Symbol], ?formats: Array[Symbol]) -> String?
+
+    # : (untyped, Symbol, Array[Symbol]) -> bool
+    def self.direct?: (untyped, Symbol, Array[Symbol]) -> bool
 
     # The one plain parameter of a block. The parser's modern builder
     # writes a lone parameter as procarg0, the default one as arg.

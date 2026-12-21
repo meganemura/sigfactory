@@ -1,0 +1,1 @@
+- Restrict the disabled respond_to experiment to direct format registrations with no collector reuse or variant parameters.

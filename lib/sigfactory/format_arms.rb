@@ -19,14 +19,20 @@ module Sigfactory
     # The call that the respond_to block hands its arms to.
     MIME_RESPONDS = "::ActionController::MimeResponds#respond_to"
 
+    # The experimental model assumes standard collector dispatch and
+    # stable MIME identities. Additional registrations need separate
+    # evidence from the caller. Syntax cannot establish that premise.
+    BASE_FORMATS = %i[html json any].freeze #: Array[Symbol]
+    REVIEWED_FORMATS = (BASE_FORMATS + %i[rss svg]).freeze #: Array[Symbol]
+
     # An arm that ends with raise or fail adds no type only where the app
     # defines no method of the name (defined), since a def of its own may
     # be what the call reaches, and it may return.
     # @rbs body: untyped
     # @rbs results: ^([Integer, Integer, Integer, Integer]) -> [String, Array[String]]?
     # @rbs defined: Enumerable[Symbol]
-    #: (untyped, ^([Integer, Integer, Integer, Integer]) -> [String, Array[String]]?, ?Enumerable[Symbol]) -> String?
-    def self.type(body, results, defined = [])
+    #: (untyped, ^([Integer, Integer, Integer, Integer]) -> [String, Array[String]]?, ?Enumerable[Symbol], ?formats: Array[Symbol]) -> String?
+    def self.type(body, results, defined = [], formats: BASE_FORMATS)
       last = body
       last = last.children.last while last.is_a?(::Parser::AST::Node) && last.type == :begin
       return nil unless last.is_a?(::Parser::AST::Node) && last.type == :block
@@ -46,15 +52,28 @@ module Sigfactory
 
       statements = block.type == :begin ? block.children : [block] #: Array[untyped]
 
-      # A statement that never names the format variable registers no arm,
-      # and the block's own value is not what respond_to returns.
-      arms = statements.select { names?(_1, format) }
-      return nil if arms.empty?
+      # Never discard a registration-time statement. It may rebind the
+      # collector, invoke a hook or otherwise change later registrations.
+      return nil if statements.empty?
+      return nil unless statements.all? { direct?(_1, format, formats) }
 
-      types = arms.map { arm(_1, format, results, defined) }
+      types = statements.map { arm(_1, format, results, defined) }
       return nil if types.any?(&:nil?)
 
       join(types.flatten.uniq)
+    end
+
+    #: (untyped, Symbol, Array[Symbol]) -> bool
+    def self.direct?(node, format, formats)
+      call = node
+      if node.type == :block
+        call, args, body = node.children
+        return false unless args.children.empty?
+        return false if names?(body, format)
+      end
+      return false unless format_call?(call, format) && call.children.size == 2
+
+      REVIEWED_FORMATS.include?(call.children[1]) && formats.include?(call.children[1])
     end
 
     # The one plain parameter of a block. The parser's modern builder
@@ -106,7 +125,7 @@ module Sigfactory
     #: (untyped, Symbol) -> bool
     def self.names?(node, format)
       return false unless node.is_a?(::Parser::AST::Node)
-      return true if node.type == :lvar && node.children[0] == format
+      return true if %i[lvar lvasgn].include?(node.type) && node.children[0] == format
 
       node.children.any? { names?(_1, format) }
     end
