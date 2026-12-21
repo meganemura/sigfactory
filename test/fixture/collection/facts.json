@@ -11438,6 +11438,42 @@
     {
       "gem": "activesupport",
       "version": "8.1.4.1",
+      "path": "lib/active_support/core_ext/date/blank.rb",
+      "key": "Date#blank?@0",
+      "digest": "fe1d4c4e9a81f51124d0c76e011d50374f142a4d9370f82eda0d13f371495548",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activesupport",
+      "version": "8.1.4.1",
+      "path": "lib/active_support/core_ext/date/blank.rb",
+      "key": "Date#present?@0",
+      "digest": "999e3916df8648182ed569984d844df72461404c9d8b18ad0f47ef46e74888e5",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activesupport",
+      "version": "8.1.4.1",
+      "path": "lib/active_support/core_ext/date_time/blank.rb",
+      "key": "DateTime#blank?@0",
+      "digest": "fe1d4c4e9a81f51124d0c76e011d50374f142a4d9370f82eda0d13f371495548",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activesupport",
+      "version": "8.1.4.1",
+      "path": "lib/active_support/core_ext/date_time/blank.rb",
+      "key": "DateTime#present?@0",
+      "digest": "999e3916df8648182ed569984d844df72461404c9d8b18ad0f47ef46e74888e5",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activesupport",
+      "version": "8.1.4.1",
       "path": "lib/active_support/core_ext/module/delegation.rb",
       "key": "Module#delegate@0",
       "digest": "8320c6f6a6f35145c42162f18e00cb81e3ec026d7497167cbdbff0b1d8007c91",
@@ -11477,6 +11513,42 @@
       "path": "lib/active_support/core_ext/object/blank.rb",
       "key": "NilClass#present?@0",
       "digest": "8061138d131cfed21d95f71b86186391a995a8836567cbf53acda2b5e03b5841",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activesupport",
+      "version": "8.1.4.1",
+      "path": "lib/active_support/core_ext/object/blank.rb",
+      "key": "Numeric#blank?@0",
+      "digest": "fe1d4c4e9a81f51124d0c76e011d50374f142a4d9370f82eda0d13f371495548",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activesupport",
+      "version": "8.1.4.1",
+      "path": "lib/active_support/core_ext/object/blank.rb",
+      "key": "Numeric#present?@0",
+      "digest": "999e3916df8648182ed569984d844df72461404c9d8b18ad0f47ef46e74888e5",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activesupport",
+      "version": "8.1.4.1",
+      "path": "lib/active_support/core_ext/object/blank.rb",
+      "key": "Time#blank?@0",
+      "digest": "fe1d4c4e9a81f51124d0c76e011d50374f142a4d9370f82eda0d13f371495548",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activesupport",
+      "version": "8.1.4.1",
+      "path": "lib/active_support/core_ext/object/blank.rb",
+      "key": "Time#present?@0",
+      "digest": "999e3916df8648182ed569984d844df72461404c9d8b18ad0f47ef46e74888e5",
       "state": "active",
       "detail": null
     },
@@ -11567,6 +11639,24 @@
       "path": "lib/active_support/testing/constant_lookup.rb",
       "key": "ActiveSupport::Testing::ConstantLookup::ClassMethods#determine_constant_from_test_name@0",
       "digest": "4ce8287e34cbc79dca4542061c0499c671d6cd6a648d55a6e52920767dfba2d6",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activesupport",
+      "version": "8.1.4.1",
+      "path": "lib/active_support/time_with_zone.rb",
+      "key": "ActiveSupport::TimeWithZone#blank?@0",
+      "digest": "fe1d4c4e9a81f51124d0c76e011d50374f142a4d9370f82eda0d13f371495548",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activesupport",
+      "version": "8.1.4.1",
+      "path": "lib/active_support/time_with_zone.rb",
+      "key": "ActiveSupport::TimeWithZone#present?@0",
+      "digest": "999e3916df8648182ed569984d844df72461404c9d8b18ad0f47ef46e74888e5",
       "state": "active",
       "detail": null
     },
@@ -23306,6 +23396,82 @@
       "ahead": []
     },
     {
+      "owner": "ActiveSupport::TimeWithZone",
+      "name": "blank?",
+      "state": "defined",
+      "gem": "activesupport",
+      "path": "lib/active_support/time_with_zone.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": []
+    },
+    {
+      "owner": "ActiveSupport::TimeWithZone",
+      "name": "present?",
+      "state": "defined",
+      "gem": "activesupport",
+      "path": "lib/active_support/time_with_zone.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": []
+    },
+    {
+      "owner": "Date",
+      "name": "blank?",
+      "state": "defined",
+      "gem": "activesupport",
+      "path": "lib/active_support/core_ext/date/blank.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [
+        {
+          "name": "DateTime",
+          "kind": "class"
+        }
+      ]
+    },
+    {
+      "owner": "Date",
+      "name": "present?",
+      "state": "defined",
+      "gem": "activesupport",
+      "path": "lib/active_support/core_ext/date/blank.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [
+        {
+          "name": "DateTime",
+          "kind": "class"
+        }
+      ]
+    },
+    {
+      "owner": "DateTime",
+      "name": "blank?",
+      "state": "defined",
+      "gem": "activesupport",
+      "path": "lib/active_support/core_ext/date_time/blank.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": []
+    },
+    {
+      "owner": "DateTime",
+      "name": "present?",
+      "state": "defined",
+      "gem": "activesupport",
+      "path": "lib/active_support/core_ext/date_time/blank.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": []
+    },
+    {
       "owner": "FactoryBot::DefinitionProxy",
       "name": "after",
       "state": "defined",
@@ -23482,6 +23648,28 @@
       "ahead": []
     },
     {
+      "owner": "Numeric",
+      "name": "blank?",
+      "state": "defined",
+      "gem": "activesupport",
+      "path": "lib/active_support/core_ext/object/blank.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": []
+    },
+    {
+      "owner": "Numeric",
+      "name": "present?",
+      "state": "defined",
+      "gem": "activesupport",
+      "path": "lib/active_support/core_ext/object/blank.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": []
+    },
+    {
       "owner": "Parslet::ClassMethods",
       "name": "rule",
       "state": "unloaded",
@@ -23520,6 +23708,28 @@
       "state": "defined",
       "gem": "railties",
       "path": "lib/rails/application.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": []
+    },
+    {
+      "owner": "Time",
+      "name": "blank?",
+      "state": "defined",
+      "gem": "activesupport",
+      "path": "lib/active_support/core_ext/object/blank.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": []
+    },
+    {
+      "owner": "Time",
+      "name": "present?",
+      "state": "defined",
+      "gem": "activesupport",
+      "path": "lib/active_support/core_ext/object/blank.rb",
       "defined_as": "def",
       "defined_by": null,
       "reads": null,

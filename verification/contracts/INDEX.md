@@ -1202,6 +1202,17 @@ blank? and present? of nil, false, and true give the literal that each body is: 
 - Takes for true: no file of the application defines blank? or present? again on NilClass, FalseClass, or TrueClass
 - Lean model: [BlankLiterals.lean](gems/activesupport/blank_literals/BlankLiterals.lean)
 
+### never_blank
+
+blank? and present? of numbers, times, dates, and zoned times give the literal that each body is: never blank, always present.
+
+- Folder: [gems/activesupport/never_blank](gems/activesupport/never_blank/)
+- Reads the signatures after: `core_ext`
+- Stands on activesupport: 10 lines of 4 files
+- Conformance: runs on the gems that the conformances share
+- Takes for true: no file of the application defines blank? or present? again on Numeric, Time, Date, DateTime, or ActiveSupport::TimeWithZone, or on a subclass of one
+- Lean model: [NeverBlank.lean](gems/activesupport/never_blank/NeverBlank.lean)
+
 ### record_presence
 
 The two Active Record core predicates return opposite literals for every record.
