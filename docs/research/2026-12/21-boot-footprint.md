@@ -57,3 +57,29 @@ only embed_text to String. Returns reached 240/888 and total reached
 stats reported the same 3364 typed, 1805 untyped and 85 error calls
 out of 5254 on both sides. The extra result has no measured call
 coverage benefit. Prioritize evidence for shared inputs next.
+
+## Constructor settlement ceiling
+
+In the same Campfire checkout at 0a5018ab, use Assigned::Code over
+213 Ruby files in app, lib and config/initializers with the saved
+templates. Apply Assigned::Verdict#variable to each written field
+using the boot controllers and model names. In an isolated process
+repeat on the same code object after setting only @loud to false.
+This deliberately removes an obligation and must not ship.
+
+Settled fields moved from 38 to 96. Intersecting the 58 extra
+owner and field pairs with emitted nullable variables leaves nine.
+They comprise two mutexes, four hashes, an array of mutexes, a
+connection and a string. The idle hash also has a later assignment.
+The other 49 have no matching typed field in this output. This
+estimates where a nil refinement might be useful. It gives no
+measured increase in declaration coverage.
+
+Seven individual files set the global veto. They include a computed
+selector, a YAML load and mixins in load hooks. Proving an ordinary
+constructor exit alone does not exclude allocation by a loader,
+reentry before assignment, a changed ancestor or a later write.
+Keep the veto and ask Verify about per-owner exclusion evidence
+in sigfactory-1552, comment 712275c2. A falsifying example is an
+unrelated-looking load that restores an instance of the tracked
+class without calling initialize.
