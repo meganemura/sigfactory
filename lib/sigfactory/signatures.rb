@@ -11,6 +11,7 @@ require_relative "parameters"
 require_relative "current_attributes"
 require_relative "registry"
 require_relative "results"
+require_relative "scope_bodies"
 require_relative "templates"
 
 module Sigfactory
@@ -5407,13 +5408,30 @@ module Sigfactory
         methods = [] #: Array[String?]
         unless %i[record where_chain].include?(receiver)
           unshown = @model.untyped.filter_map { _1.subject.delete_prefix("scope ") if _1.subject.start_with?("scope ") }
-          methods += scope_names.map do |scope|
+          # Even an enum lambda dispatches where on the current relation.
+          # A default extension or a replacement all can change its result.
+          scopes = scope_names
+          uncertain = !scopes.empty? && extended_scope?
+          if uncertain
+            @skeleton.leave_on(owner, "scopes #{scopes.join(", ")}", "the default scope or all may extend the relation and replace methods used by a scope")
+          elsif !scopes.empty? && %i[class associated proxy].include?(receiver)
+            # The association's extension can replace a scope itself or
+            # a query inside it. Collection types are shared. A class
+            # call also uses the association during relation.scoping.
+            # A plain relation carries its own receiver instead.
+            dispatch = scopes + ScopeBodies::RELATION + ScopeBodies::CHAIN + %w[merge _exec_scope]
+            uncertain = extended_relation?(dispatch)
+            if uncertain
+              @skeleton.leave_on(owner, "scopes #{scopes.join(", ")}", "an association may extend the relation and replace methods used by a scope")
+            end
+          end
+          methods += scopes.map do |scope|
             # Rails returns what the body gives, which is the relation only
             # where Reflect saw the body give a relation, nil, or false.
             interface = @scope_interfaces.fetch(scope, nil)
             relation = relation_of(receiver)
             result = interface && relation != "untyped" ? "(#{relation} & #{interface})" : relation
-            result = "untyped" if unshown.include?(scope)
+            result = "untyped" if uncertain || unshown.include?(scope)
             define(scope, ["(*untyped, **untyped) -> #{result}"], singleton: singleton, owner: owner)
           end
         end
