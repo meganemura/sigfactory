@@ -1544,3 +1544,10 @@ the saved flag. Idempotence of the value alone is insufficient for that flag.
 [scalar idempotence at the starting value](2026-12/21.md#which-retry-histories-preserve-the-scalar-result).
 Invalidate when subsequent attempts use another operation, stale state
 or inputs from concurrent writers.
+
+### Retry under intervening writes
+
+[readbackLimit](../../verification/lean/SavePredicate.lean) shows the
+[limit of scalar-only recovery](2026-12/21.md#can-the-caller-infer-whether-to-retry-from-the-current-value)
+for exactly-once application in commit order. Require independent evidence
+of the attempt outcome or restrict the intervening operations.

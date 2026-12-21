@@ -167,6 +167,41 @@ retry_counts = Hash.new(0)
   retry_counts[[kind, :flag_only]] += 1 if before[1] == after[1] && before[2] != after[2]
 end
 puts retry_counts.inspect
+# Independent objects in a fixed serial order, not a concurrent workload.
+observed = Hash.new { |h, k| h[k] = [] }
+matches = Hash.new(0)
+[0, 1, 2].product([false, true], [0, 1, 2], [:add, :set]).each do |a, persisted, arg, kind|
+  other = kind == :add ? ->(x) { x + arg } : ->(_) { arg }
+  term = kind == :add ? "(fun x : Nat => x + #{arg})" : "(fun _ : Nat => #{arg})"
+  # Specify exactly one successful increment in the actual commit order.
+  expected = persisted ? other.call(a + 1) : other.call(a) + 1
+  lines << "#guard onceResult Nat.succ #{term} #{a} #{persisted} == #{expected}"
+  [:frozen, :recompute].each do |policy|
+    row = RaisingCheck.create!(score: a).reload
+    row.trigger = row.prior = true
+    row.armed = persisted ? :committed : :raising
+    target = row.score + 1
+    begin
+      row.update!(score: target)
+      raise "expected injected fault"
+    rescue SuffixError
+      writer = RaisingCheck.find(row.id)
+      writer.update!(score: other.call(writer.score))
+    end
+    fresh = RaisingCheck.find(row.id)
+    input = fresh.score
+    observed[[a, input]] << expected
+    fresh.update!(score: policy == :frozen ? target : input + 1)
+    actual = RaisingCheck.find(row.id).score
+    matches[policy] += 1 if actual == expected
+    expression = "freshInput Nat.succ #{term} #{a} #{persisted}"
+    operation = policy == :frozen ? "Nat.succ #{a}" : "Nat.succ (#{expression})"
+    lines << "#guard (#{expression}, #{operation}) == (#{input}, #{actual})"
+  end
+end
+ambiguous = observed.count { |_, results| results.uniq.size > 1 }
+raise unless ambiguous.positive?
+puts "Intervening writes: #{matches.inspect} of 36, ambiguous inputs #{ambiguous}/#{observed.size}"
 schedules = 0
 (0..3).each do |size|
   [false, true].repeated_permutation(size) do |phases|

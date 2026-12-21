@@ -242,4 +242,57 @@ theorem allRetries {α : Type} (f : α → α) (a : α) :
 
 #print axioms byCommits
 #print axioms allRetries
+
+-- One outside operation is serialized between the failed attempt and
+-- the caller's fresh read. A committed first operation must not be repeated.
+def freshInput {α : Type} (f g : α → α) (a : α) (didCommit : Bool) :=
+  g (reloads f a [didCommit])
+
+def onceResult {α : Type} (f g : α → α) (a : α) (didCommit : Bool) :=
+  let v := freshInput f g a didCommit
+  if didCommit then v else f v
+
+theorem recomputeExact {α : Type} (f g : α → α) (a : α) (b : Bool) :
+    f (freshInput f g a b) = onceResult f g a b ↔
+      b = false ∨ f (g (f a)) = g (f a) := by
+  cases b <;> simp [freshInput, onceResult, reloads]
+
+theorem frozenExact {α : Type} (f g : α → α) (a : α) (b : Bool) :
+    f a = onceResult f g a b ↔
+      if b then f a = g (f a) else f a = f (g a) := by
+  cases b <;> rfl
+
+-- Even knowing the initial input and operation, identical readbacks
+-- need not permit a single decision correct in both histories.
+theorem indistinguishable {α : Type} (f g h : α → α) (a : α)
+    (same : freshInput f g a false = freshInput f h a true)
+    (moves : f (g a) ≠ g a) :
+    ¬ ∃ policy : α → α,
+      policy (freshInput f g a false) = onceResult f g a false ∧
+      policy (freshInput f h a true) = onceResult f h a true := by
+  rintro ⟨policy, left, right⟩
+  simp only [onceResult, Bool.false_eq_true, ↓reduceIte, ← same] at left right
+  exact moves (left.symm.trans right)
+
+#print axioms recomputeExact
+#print axioms frozenExact
+#print axioms indistinguishable
+
+-- Fix the original input and even disclose the outside assignment.
+-- If that assignment can replace the value arbitrarily, readback-only
+-- recovery for every history exists exactly for identity operations.
+theorem readbackLimit {α : Type} (f : α → α) (a : α) :
+    (∀ v : α, ∃ policy : α → α, ∀ b : Bool,
+      policy (freshInput f (fun _ => v) a b) = onceResult f (fun _ => v) a b) ↔
+    ∀ v, f v = v := by
+  constructor
+  · intro h v
+    obtain ⟨policy, correct⟩ := h v
+    exact (correct false).symm.trans (correct true)
+  · intro h v
+    refine ⟨id, ?_⟩
+    intro b
+    cases b <;> simp [onceResult, h]
+
+#print axioms readbackLimit
 end Sigfactory.SavePredicate
