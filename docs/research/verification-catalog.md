@@ -884,3 +884,13 @@ options, input types or any render dependency. A String bypasses to_json.
 A custom to_json returning Array defeats unconditional inference.
 [Evidence and scope](2026-12/21.md#does-a-json-option-imply-a-string).
 No generated signature certified. Keep inference conditional.
+
+### Hash encoder dispatch
+
+[FormatEncoder.hash_normal](../../verification/lean/FormatEncoder.lean)
+covers a selected Hash render under the JSON rule and effective standard
+coder route. Trust normal native dump and final encoding as String.
+Nested as_json need not itself return String. Custom encoders can return
+Array. Invalidate on writer attempts including exceptions, cache or
+method changes and option changes. [Three-route replay](2026-12/21.md#which-encoder-does-a-hash-actually-use)
+is synthetic. Keep the seven static candidates outside verified counts.

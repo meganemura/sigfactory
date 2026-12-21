@@ -14,6 +14,10 @@ module RenderOptions
       key = pair.children.first.children.first
       if key == :json
         value = pair.children.last
+        if value.type == :hash
+          next :json_hash_splat if value.children.any? { _1.type == :kwsplat }
+          next :json_hash_static_keys if value.children.all? { |entry| entry.type == :pair && %i[str sym].include?(entry.children.first.type) }
+        end
         kind = %i[str dstr hash array ivar lvar send].include?(value.type) ? value.type : :other
         next :"json_#{kind}"
       end
