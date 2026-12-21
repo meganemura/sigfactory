@@ -34,6 +34,17 @@ class StaticHypothesisTest < Minitest::Test
       ENV["SIGFACTORY_STATIC_HYPOTHESIS"] = switch
       status, _, err = Shop.sigfactory(root, "rbs")
       assert_equal 0, status, err
+      if source == OPEN && switch == "1"
+        status, _, err = Shop.sigfactory(root, "stats", "--frozen", "--json")
+        assert_equal 0, status, err
+        file = Dir[File.join(root, "sig/sigfactory/**/*.rbs")].find { File.read(_1).include?("H_static") }
+        original = File.read(file)
+        File.write(file, original.sub("H_static", "different"))
+        status, _, err = Shop.sigfactory(root, "stats", "--frozen", "--json")
+        refute_equal 0, status
+        assert_includes err, "does not match"
+        File.write(file, original)
+      end
       kept = JSON.parse(File.read(File.join(root, ".sigfactory/results.json")))
       [Dir[File.join(root, "sig/sigfactory/**/*.rbs")].sum("") { File.read(_1) }, kept.fetch("hypotheses", [])]
     ensure
