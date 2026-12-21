@@ -5654,3 +5654,24 @@ stable within each pair. This ranks candidates only. The names do not
 establish effective lookup or frame isolation (TailCallee.rewrite).
 Recheck transaction rollback, block effects and inferred intersections
 before considering emission. No signatures were regenerated or verified.
+
+### Does a nil transaction result imply a database rollback?
+
+[TransactionResult.rewritten](../../verification/lean/TransactionResult.lean)
+combines TailCallee.rewrite with a rescue boundary. Assume normal block
+results satisfy A, every normal adapter result before rescue comes from a
+block result, and only designated rollback exceptions are swallowed as nil.
+Then the rewritten expression returns A? on normal completion. State at the
+rescue boundary is preserved. Exclude nonlocal exits and recheck wrappers,
+dispatch, frame access, block typing and callback effects independently.
+
+[SQLite controls](../../verification/metrics/transaction_result.rb) passed
+with Active Record 8.1.4.1 and Rails 439aad5ac9b0. A top-level rollback
+removed the insert. A joined inner rollback with successful outer completion
+and a Rollback raised after commit both left inserts visible despite nil.
+False and object identity survived normal completion. ArgumentError escaped.
+
+Both transaction declarations in the historical Lobsters Active Record
+signatures use A?. All four improved transaction body types in the preceding
+replay include nil. This checks consistency only. The adapter implementation,
+block result premises and database semantics remain outside the proof.
