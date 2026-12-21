@@ -1637,3 +1637,11 @@ create and a passive callback only. A fired callback cannot certify durability.
 [lastOption and callbackOnly](../../verification/lean/ReceiptFlow.lean)
 separate [callback presence from equal row survival](2026-12/21.md#can-a-joinability-edit-preserve-rows-but-change-callbacks).
 Require the same rollback decisions and no further explicit children.
+
+### Caller checkpoint equivalence
+
+[Boundary.sampledDiff](../../verification/lean/ReceiptFlow.lean) identifies
+[the first differing checkpoint](2026-12/21.md#when-is-the-first-observable-callback-difference)
+for a last-block joinability edit. Require the same enclosing blocks and
+rollback decisions and one passive create callback. Equal event counts
+cannot justify dropping intermediate observations.

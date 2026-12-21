@@ -307,4 +307,66 @@ theorem lastOption (parent : Bool) (bs : List Block) (i : Nat) (fresh : Bool) :
 
 #print axioms callbackOnly
 #print axioms lastOption
+
+-- First sample immediately after create!, then after each transaction call.
+def samples (rb : Nat → Bool) (parent : Bool) : List Block → List Bool
+  | [] => [!parent]
+  | b :: bs => samples rb (nextParent parent b) bs ++ [event rb parent (b :: bs) == .fired]
+
+def effective (parent : Bool) (bs : List Block) :=
+  bs.foldl nextParent parent
+
+theorem immediate (rb : Nat → Bool) (parent : Bool) (bs : List Block) :
+    (samples rb parent bs).head? = some (!effective parent bs) := by
+  induction bs generalizing parent with
+  | nil => rfl
+  | cons b bs ih =>
+    rw [samples, List.head?_append, ih]
+    rfl
+
+def leaf (bs : List Block) (i : Nat) (fresh joinable : Bool) :=
+  bs ++ [⟨i, fresh, joinable⟩]
+
+theorem immediateDiff (rb : Nat → Bool) (bs : List Block) (i : Nat) (fresh : Bool) :
+    (samples rb false (leaf bs i fresh false)).head? ≠
+      (samples rb false (leaf bs i fresh true)).head? ↔
+    fresh = true ∨ effective false bs = false := by
+  rw [immediate, immediate]
+  unfold leaf effective
+  simp only [List.foldl_append, List.foldl_cons, List.foldl_nil]
+  cases bs.foldl nextParent false <;> cases fresh <;> simp [nextParent, opens]
+
+#print axioms immediateDiff
+
+theorem joinedLeaf (rb : Nat → Bool) (parent : Bool) (bs : List Block) (i : Nat)
+    (joins : effective parent bs = true) :
+    event rb parent (leaf bs i false false) = event rb parent (leaf bs i false true) ∧
+    samples rb parent (leaf bs i false false) = samples rb parent (leaf bs i false true) := by
+  induction bs generalizing parent with
+  | nil =>
+    change parent = true at joins
+    subst parent
+    exact ⟨rfl, rfl⟩
+  | cons b bs ih =>
+    obtain ⟨he, hs⟩ := ih (nextParent parent b) joins
+    change event rb parent (b :: leaf bs i false false) = event rb parent (b :: leaf bs i false true) ∧
+      samples rb parent (b :: leaf bs i false false) = samples rb parent (b :: leaf bs i false true)
+    constructor
+    · rw [event, event, he]
+    · rw [samples, samples, hs, event, event, he]
+
+theorem sampledDiff (rb : Nat → Bool) (bs : List Block) (i : Nat) (fresh : Bool) :
+    samples rb false (leaf bs i fresh false) ≠ samples rb false (leaf bs i fresh true) ↔
+    fresh = true ∨ effective false bs = false := by
+  constructor
+  · intro h
+    cases fresh with
+    | true => exact Or.inl rfl
+    | false =>
+      cases hp : effective false bs with
+      | false => exact Or.inr rfl
+      | true => exact (h (joinedLeaf rb false bs i hp).2).elim
+  · exact fun h eq => (immediateDiff rb bs i fresh).mpr h (congrArg List.head? eq)
+
+#print axioms sampledDiff
 end Sigfactory.ReceiptClaim.Boundary

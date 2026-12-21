@@ -97,12 +97,15 @@ paired = {}
   joinable = bits[2, 3]
   rollback = bits.last(3)
   blocks = 3.times.map { |i| "⟨#{i}, #{fresh[i]}, #{joinable[i]}⟩" }
+  samples = []
   visit = lambda do |i|
     Effect.transaction(requires_new: fresh[i], joinable: joinable[i]) do
       Effect.create!(kind: i.to_s, allowed: true)
+      samples << Effect::EVENTS.any? if i == 2
       visit.call(i + 1) if i < 2
       raise ActiveRecord::Rollback if rollback[i]
     end
+    samples << Effect::EVENTS.any?
   end
   Effect::EVENTS.clear
   visit.call(0)
@@ -111,17 +114,23 @@ paired = {}
   kept = Effect.exists?(kind: "2")
   key = [fresh, joinable.take(2), rollback]
   if joinable.last
-    prior_row, prior_event = paired.fetch(key)
+    prior_row, prior_event, prior_samples = paired.fetch(key)
     raise "row changed" unless prior_row == kept
+    if prior_event && fired
+      counts[:both] += 1
+      counts[:timing_only] += 1 if prior_samples != samples
+    end
+    counts[:first_changed] += 1 if prior_samples.first != samples.first
     counts[:callback_only] += 1 if prior_event != fired
   else
-    paired[key] = [kept, fired]
+    paired[key] = [kept, fired, samples]
   end
   counts[:leaf_kept] += 1 if kept
   counts[:fired] += 1 if fired
   counts[:fired_then_lost] += 1 if fired && !kept
   rb = "(fun i => (#{rollback} : List Bool)[i]?.getD false)"
   path = "[#{blocks.join(",")}]"
+  lines << "#guard samples #{rb} false #{path} == #{samples}"
   lines << "#guard unwind #{rb} false #{path} == #{kept}"
   lines << "#guard event #{rb} false #{path} == .#{fired ? 'fired' : 'cancelled'}"
   lines << "#guard (early #{rb} false #{path} && !unwind #{rb} false #{path}) == #{fired && !kept}"
