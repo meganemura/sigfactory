@@ -368,4 +368,17 @@ theorem preserveSuffix (tail left right : List Entry) (eq : left.Perm right) :
     · exact .cons a eq
 
 #print axioms preserveSuffix
+
+theorem swapAnywhere (before tail : List Entry) (a b : Entry)
+    (free : conflicts a b = false) (rows : List Entry) :
+    ((before ++ a :: b :: tail).foldl accept rows).Perm
+      ((before ++ b :: a :: tail).foldl accept rows) := by
+  simp only [List.foldl_append, List.foldl_cons]
+  apply preserveSuffix
+  exact (swapExact _ _ _).mpr (Or.inr (Or.inr (Or.inl free)))
+
+example : ¬ ([⟨1,1,0⟩,⟨1,2,0⟩].foldl accept []).Perm
+    ([⟨1,2,0⟩,⟨1,1,0⟩].foldl accept []) := by decide
+
+#print axioms swapAnywhere
 end Sigfactory.Outbox

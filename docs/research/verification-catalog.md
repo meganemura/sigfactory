@@ -2229,3 +2229,26 @@ entries on each adapter. All 250 SQLite and PostgreSQL comparisons and
 176 prior controls passed. Input processing order is an experimental
 premise. No guarantee covers triggers, concurrent writes, nullable keys,
 a named conflict target or externally observable ordering.
+
+### Source-pair behavioral diff for adjacent inserts
+
+Run `ruby verification/metrics/batch_diff.rb BEFORE.rb AFTER.rb` on two
+single-expression files. The experimental Prism reader accepts a constant
+receiver and insert_all with 2–24 literal rows, each containing id,
+alternate and payload in that order as unsigned decimal literals of at
+most nine digits. Only one adjacent swap is supported. No source executes.
+
+[swapAnywhere](../../verification/lean/Outbox.lean) proves preservation
+of stored rows modulo permutation for disjoint keys, for all initial
+tables and arbitrary common prefix and suffix. For conflicts the checker
+can instead certify a concrete counterexample on the empty table by
+deciding the full two executions in Lean. A potentially blocking prefix
+remains unverified. Only universal preservation exits zero. A checker
+failure supplies no verdict. Two tests with eleven assertions cover
+preservation, changed count, changed payload and refusal cases.
+
+Trust the source projection, standard dispatch, supplied processing
+order and the two-index model above. The tool does not inspect schema,
+return values, generated columns, triggers, transactions or callbacks.
+A positive judgment covers this observation only and grants no merge
+authority. No application-level proof or coverage gain is claimed.
