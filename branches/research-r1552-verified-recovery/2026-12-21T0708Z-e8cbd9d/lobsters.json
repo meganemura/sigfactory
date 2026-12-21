@@ -1,193 +1,197 @@
 {
   "target": "lobsters",
-  "sigfactory": "6e04a317c52ceb2d2b960ed7abfac00df2cd9592",
+  "sigfactory": "e8cbd9da6a478ebf733f7f783e8c3c0812f30bc9",
   "target_commit": "264d5897677300c3bea944ac4e6aa5fa54bf1d62",
-  "started": "2026-12-20T18:50:17Z",
+  "started": "2026-12-21T07:09:32Z",
   "status": 0,
   "stages": [
     [
       "prepare static copy",
-      0.087
+      0.131
     ],
     [
       "prepare archives",
-      0.208
+      0.295
     ],
     [
       "prepare booted copy",
-      0.002
+      0.003
     ],
     [
       "prepare shop bundle",
-      0.002
+      0.003
     ],
     [
       "reached and inventory",
-      12.131
+      17.63
     ],
     [
       "conformance action_callbacks",
-      5.145
+      9.945
     ],
     [
       "conformance actions",
-      15.478
+      25.387
     ],
     [
       "conformance application_surface",
-      1.605
+      5.81
     ],
     [
       "conformance assertion_calls",
-      3.607
+      7.536
     ],
     [
       "conformance assertions",
-      6.399
+      10.856
     ],
     [
       "conformance association_extensions",
-      0.816
+      8.248
     ],
     [
       "conformance association_macros",
-      0.376
+      6.605
     ],
     [
       "conformance attachment_names",
-      1.057
+      6.484
+    ],
+    [
+      "conformance attachments",
+      218.122
     ],
     [
       "conformance attribute_aliases",
-      1.113
+      7.626
     ],
     [
       "conformance attribute_index",
-      9.427
+      8.19
     ],
     [
       "conformance blank_literals",
-      0.893
+      3.328
     ],
     [
       "conformance cable_assertions",
-      4.438
+      10.487
     ],
     [
       "conformance capybara",
-      0.989
+      5.485
     ],
     [
       "conformance collection_counts",
-      0.786
+      7.897
     ],
     [
       "conformance column_plucks",
-      0.811
+      7.549
     ],
     [
       "conformance column_predicates",
-      3.315
+      7.702
     ],
     [
       "conformance column_writers",
-      3.201
+      10.671
     ],
     [
       "conformance column_writes",
-      1.229
+      7.873
     ],
     [
       "conformance concerns",
-      1.747
+      9.273
     ],
     [
       "conformance configure_block",
-      33.739
+      48.891
     ],
     [
       "conformance constants",
-      1.414
+      3.425
     ],
     [
       "conformance construction",
-      1.204
+      7.471
     ],
     [
       "conformance controller_renders",
-      1.186
+      6.082
     ],
     [
       "conformance controller_responses",
-      1.156
+      5.87
     ],
     [
       "conformance controller_results",
-      1.108
+      6.035
     ],
     [
       "conformance controller_tests",
-      1.117
+      7.777
     ],
     [
       "conformance cookie_writers",
-      0.945
+      5.835
     ],
     [
       "conformance cookies",
-      0.95
+      5.837
     ],
     [
       "conformance cop_base",
-      0.964
+      4.731
     ],
     [
       "conformance core_ext",
-      1.107
+      4.631
     ],
     [
       "conformance current_attributes",
-      1.067
+      5.595
     ],
     [
       "conformance custom_matchers",
-      1.073
+      5.418
     ],
     [
       "conformance data_members",
-      0.404
+      2.051
     ],
     [
       "conformance definitions",
-      1.117
+      5.467
     ],
     [
       "conformance delegated_types",
-      1.138
+      7.683
     ],
     [
       "conformance delegations",
-      1.133
+      5.635
     ],
     [
       "conformance delivered_arguments",
-      1.072
+      8.612
     ],
     [
       "conformance duration",
-      1.165
+      4.325
     ],
     [
       "conformance effects",
-      2.026
+      5.698
     ],
     [
       "conformance enum_members",
-      1.166
+      8.515
     ],
     [
       "conformance error_add",
-      0.933
+      5.767
     ],
     [
       "conformance extended_collections",
@@ -195,127 +199,131 @@
     ],
     [
       "conformance fixture_readers",
-      1.13
+      9.579
     ],
     [
       "conformance flash_and_session",
-      1.157
+      6.101
     ],
     [
       "conformance flow",
-      1.163
+      8.176
     ],
     [
       "conformance global_id",
-      13.417
+      21.614
     ],
     [
       "conformance helper_methods",
-      1.075
+      5.703
     ],
     [
       "conformance helper_tests",
-      26.8
+      43.579
     ],
     [
       "conformance integer_keys",
-      1.675
+      7.853
     ],
     [
       "conformance integration",
-      1.545
+      6.061
     ],
     [
       "conformance integration_readers",
-      1.115
+      5.963
     ],
     [
       "conformance job_concurrency",
-      9.554
+      17.004
     ],
     [
       "conformance joined_relations",
-      1.211
+      8.815
     ],
     [
       "conformance mailbox_mail",
-      6.397
+      11.13
     ],
     [
       "conformance mailer_actions",
-      1.116
+      6.086
     ],
     [
       "conformance mailer_mail",
-      1.196
+      6.875
     ],
     [
       "conformance memoized_helpers",
-      3.629
+      6.064
     ],
     [
       "conformance message_delivery",
-      1.18
+      7.233
     ],
     [
       "conformance migrations",
-      1.297
+      8.119
     ],
     [
       "conformance missing_delegation",
-      1.081
+      7.497
     ],
     [
       "conformance model_errors",
-      1.047
+      7.473
     ],
     [
       "conformance money",
-      1.192
+      7.885
     ],
     [
       "conformance named_scopes",
       0.0
     ],
     [
+      "conformance never_blank",
+      4.164
+    ],
+    [
       "conformance numeric_parsers",
-      1.254
+      3.415
     ],
     [
       "conformance objects",
-      1.334
+      3.588
     ],
     [
       "conformance order_columns",
-      2.338
+      9.862
     ],
     [
       "conformance page_caching",
-      6.235
+      10.236
     ],
     [
       "conformance partial_renders",
-      8.13
+      13.597
     ],
     [
       "conformance perform_all_later",
-      1.071
+      5.727
     ],
     [
       "conformance plucked_columns",
-      1.157
+      7.736
     ],
     [
       "conformance polymorphic_associations",
-      1.156
+      7.827
     ],
     [
       "conformance postgres_timestamps",
-      1.865
+      3.298
     ],
     [
       "conformance predicate_matchers",
-      1.049
+      5.088
     ],
     [
       "conformance predicates",
@@ -323,131 +331,131 @@
     ],
     [
       "conformance primary_abstract_class",
-      1.09
+      6.596
     ],
     [
       "conformance query_conditions",
-      1.191
+      8.398
     ],
     [
       "conformance rate_limit",
-      6.009
+      10.286
     ],
     [
       "conformance reader_expressions",
-      1.078
+      4.274
     ],
     [
       "conformance record_callbacks",
-      1.084
+      7.4
     ],
     [
       "conformance record_finders",
-      1.163
+      7.994
     ],
     [
       "conformance record_persistence",
-      1.088
+      7.973
     ],
     [
       "conformance record_presence",
-      1.184
+      5.003
     ],
     [
       "conformance redirect_assertions",
-      1.138
+      5.886
     ],
     [
       "conformance redirects",
-      1.163
+      6.53
     ],
     [
       "conformance relation_batches",
-      1.22
+      8.764
     ],
     [
       "conformance relation_class_methods",
-      1.153
+      7.915
     ],
     [
       "conformance relation_iteration",
-      1.175
+      8.118
     ],
     [
       "conformance request_and_response",
-      1.145
+      5.512
     ],
     [
       "conformance route_parameters",
-      9.22
+      15.744
     ],
     [
       "conformance routed_tests",
-      27.18
+      43.354
     ],
     [
       "conformance routes",
-      12.821
+      21.843
     ],
     [
       "conformance row_counts",
-      1.256
+      8.204
     ],
     [
       "conformance rule_blocks",
-      3.06
+      5.497
     ],
     [
       "conformance saved_belongs_to_readers",
-      1.208
+      7.784
     ],
     [
       "conformance saved_column_readers",
-      1.283
+      7.909
     ],
     [
       "conformance scalars",
-      2.195
+      8.54
     ],
     [
       "conformance selected_columns",
-      1.212
+      7.547
     ],
     [
       "conformance singular_associations",
-      1.138
+      7.994
     ],
     [
       "conformance spec_groups",
-      46.447
+      78.604
     ],
     [
       "conformance sqlite_datetimes",
-      1.098
+      7.591
     ],
     [
       "conformance store_fields",
-      23.469
+      38.565
     ],
     [
       "conformance strategies",
-      1.156
+      5.225
     ],
     [
       "conformance stream_partials",
-      14.756
+      23.807
     ],
     [
       "conformance strong_parameters",
-      2.216
+      7.521
     ],
     [
       "conformance subqueries",
-      1.19
+      8.07
     ],
     [
       "conformance through_associations",
-      1.176
+      8.132
     ],
     [
       "conformance through_collections",
@@ -455,227 +463,231 @@
     ],
     [
       "conformance transaction",
-      1.188
+      6.619
     ],
     [
       "conformance turbo_test_helper",
-      14.748
+      22.626
     ],
     [
       "conformance typed_ids",
-      1.137
+      7.958
     ],
     [
       "conformance unsaved_callbacks",
-      1.172
+      7.871
     ],
     [
       "conformance updates",
-      1.706
+      8.378
     ],
     [
       "conformance validations",
-      1.587
+      8.388
     ],
     [
       "conformance virtual_attributes",
-      1.182
+      7.614
     ],
     [
       "conformance model queries",
-      1.46
+      2.289
     ],
     [
       "conformance writers",
-      8.414
+      13.895
     ],
     [
       "conformance gem constants",
-      1.589
+      2.392
     ],
     [
       "conformance library surface",
-      5.272
+      9.085
     ],
     [
       "evidence check",
-      0.494
+      0.812
     ],
     [
       "signatures",
-      160.99
+      239.901
     ],
     [
       "validate",
-      10.3
+      16.206
     ],
     [
       "lean gem constants",
-      0.317
+      0.474
     ],
     [
       "validate contracts",
-      23.152
+      43.183
     ],
     [
       "certificate action_callbacks",
-      0.678
+      1.092
     ],
     [
       "certificate actions",
-      0.006
+      0.008
     ],
     [
       "certificate application_surface",
-      1.711
+      2.995
     ],
     [
       "certificate assertion_calls",
-      0.58
+      1.161
     ],
     [
       "certificate assertions",
-      0.664
+      1.03
     ],
     [
       "certificate association_extensions",
-      0.01
+      0.02
     ],
     [
       "certificate association_macros",
-      1.918
+      3.19
     ],
     [
       "certificate attachment_names",
-      0.006
+      0.009
+    ],
+    [
+      "certificate attachments",
+      3.827
     ],
     [
       "certificate attribute_aliases",
-      0.005
+      0.008
     ],
     [
       "certificate attribute_index",
-      5.935
+      10.131
     ],
     [
       "certificate blank_literals",
-      1.365
+      2.377
     ],
     [
       "certificate cable_assertions",
-      0.746
+      1.385
     ],
     [
       "certificate capybara",
-      0.01
+      0.009
     ],
     [
       "certificate collection_counts",
-      1.329
+      2.25
     ],
     [
       "certificate column_plucks",
-      12.415
+      19.106
     ],
     [
       "certificate column_predicates",
-      20.362
+      31.774
     ],
     [
       "certificate column_writers",
-      15.673
+      24.267
     ],
     [
       "certificate column_writes",
-      0.004
+      0.012
     ],
     [
       "certificate concerns",
-      0.499
+      0.72
     ],
     [
       "certificate configure_block",
-      0.003
+      0.005
     ],
     [
       "certificate constants",
-      0.003
+      0.007
     ],
     [
       "certificate construction",
-      0.003
+      0.006
     ],
     [
       "certificate controller_renders",
-      0.003
+      0.006
     ],
     [
       "certificate controller_responses",
-      0.764
+      1.503
     ],
     [
       "certificate controller_results",
-      0.004
+      0.006
     ],
     [
       "certificate controller_tests",
-      0.003
+      0.007
     ],
     [
       "certificate cookie_writers",
-      0.78
+      1.188
     ],
     [
       "certificate cookies",
-      1.072
+      1.658
     ],
     [
       "certificate cop_base",
-      1.152
+      1.955
     ],
     [
       "certificate core_ext",
-      1.162
+      1.863
     ],
     [
       "certificate current_attributes",
-      0.004
+      0.005
     ],
     [
       "certificate custom_matchers",
-      0.003
+      0.005
     ],
     [
       "certificate data_members",
-      1.512
+      2.615
     ],
     [
       "certificate definitions",
-      0.004
+      0.013
     ],
     [
       "certificate delegated_types",
-      0.003
+      0.009
     ],
     [
       "certificate delegations",
-      0.003
+      0.005
     ],
     [
       "certificate delivered_arguments",
-      0.003
+      0.007
     ],
     [
       "certificate duration",
-      1.27
+      1.96
     ],
     [
       "certificate effects",
-      0.005
+      0.01
     ],
     [
       "certificate enum_members",
-      0.005
+      0.011
     ],
     [
       "certificate error_add",
@@ -683,384 +695,388 @@
     ],
     [
       "certificate extended_collections",
-      0.004
+      0.007
     ],
     [
       "certificate fixture_readers",
-      0.003
+      0.005
     ],
     [
       "certificate flash_and_session",
-      1.107
+      1.832
     ],
     [
       "certificate flow",
-      4.123
+      6.332
     ],
     [
       "certificate global_id",
-      7.305
+      11.38
     ],
     [
       "certificate helper_methods",
-      0.007
+      0.006
     ],
     [
       "certificate helper_tests",
-      0.004
+      0.005
     ],
     [
       "certificate integer_keys",
-      0.004
+      0.005
     ],
     [
       "certificate integration",
-      0.008
+      0.007
     ],
     [
       "certificate integration_readers",
-      0.003
+      0.005
     ],
     [
       "certificate job_concurrency",
-      1.264
+      2.255
     ],
     [
       "certificate joined_relations",
-      7.892
+      12.144
     ],
     [
       "certificate mailbox_mail",
-      0.003
+      0.006
     ],
     [
       "certificate mailer_actions",
-      0.003
+      0.006
     ],
     [
       "certificate mailer_mail",
-      0.003
+      0.005
     ],
     [
       "certificate memoized_helpers",
-      0.003
+      0.005
     ],
     [
       "certificate message_delivery",
-      0.003
+      0.006
     ],
     [
       "certificate migrations",
-      0.003
+      0.006
     ],
     [
       "certificate missing_delegation",
-      0.003
+      0.006
     ],
     [
       "certificate model_errors",
-      0.003
+      0.005
     ],
     [
       "certificate money",
-      0.008
+      0.014
     ],
     [
       "certificate named_scopes",
-      2.118
+      3.804
+    ],
+    [
+      "certificate never_blank",
+      2.766
     ],
     [
       "certificate numeric_parsers",
-      0.01
-    ],
-    [
-      "certificate objects",
-      0.006
-    ],
-    [
-      "certificate order_columns",
-      6.584
-    ],
-    [
-      "certificate page_caching",
-      0.742
-    ],
-    [
-      "certificate partial_renders",
-      0.005
-    ],
-    [
-      "certificate perform_all_later",
-      1.27
-    ],
-    [
-      "certificate plucked_columns",
-      1.472
-    ],
-    [
-      "certificate polymorphic_associations",
-      0.644
-    ],
-    [
-      "certificate postgres_timestamps",
-      0.004
-    ],
-    [
-      "certificate predicate_matchers",
-      0.003
-    ],
-    [
-      "certificate predicates",
-      0.003
-    ],
-    [
-      "certificate primary_abstract_class",
-      1.202
-    ],
-    [
-      "certificate query_conditions",
-      13.891
-    ],
-    [
-      "certificate rate_limit",
-      1.101
-    ],
-    [
-      "certificate reader_expressions",
-      0.008
-    ],
-    [
-      "certificate record_callbacks",
-      1.536
-    ],
-    [
-      "certificate record_finders",
-      0.006
-    ],
-    [
-      "certificate record_persistence",
-      0.008
-    ],
-    [
-      "certificate record_presence",
-      1.26
-    ],
-    [
-      "certificate redirect_assertions",
-      0.005
-    ],
-    [
-      "certificate redirects",
-      2.167
-    ],
-    [
-      "certificate relation_batches",
-      5.758
-    ],
-    [
-      "certificate relation_class_methods",
-      15.292
-    ],
-    [
-      "certificate relation_iteration",
-      1.81
-    ],
-    [
-      "certificate request_and_response",
-      1.111
-    ],
-    [
-      "certificate route_parameters",
-      1.486
-    ],
-    [
-      "certificate routed_tests",
-      0.005
-    ],
-    [
-      "certificate routes",
-      0.843
-    ],
-    [
-      "certificate row_counts",
-      0.01
-    ],
-    [
-      "certificate rule_blocks",
-      0.008
-    ],
-    [
-      "certificate saved_belongs_to_readers",
-      1.759
-    ],
-    [
-      "certificate saved_column_readers",
-      2.91
-    ],
-    [
-      "certificate scalars",
-      0.731
-    ],
-    [
-      "certificate selected_columns",
-      10.084
-    ],
-    [
-      "certificate singular_associations",
       0.009
     ],
     [
-      "certificate spec_groups",
-      0.003
+      "certificate objects",
+      0.009
     ],
     [
-      "certificate sqlite_datetimes",
-      0.952
+      "certificate order_columns",
+      10.131
     ],
     [
-      "certificate store_fields",
+      "certificate page_caching",
+      1.053
+    ],
+    [
+      "certificate partial_renders",
+      0.017
+    ],
+    [
+      "certificate perform_all_later",
+      2.443
+    ],
+    [
+      "certificate plucked_columns",
+      2.307
+    ],
+    [
+      "certificate polymorphic_associations",
+      1.084
+    ],
+    [
+      "certificate postgres_timestamps",
+      0.011
+    ],
+    [
+      "certificate predicate_matchers",
+      0.005
+    ],
+    [
+      "certificate predicates",
       0.006
     ],
     [
-      "certificate strategies",
+      "certificate primary_abstract_class",
+      2.04
+    ],
+    [
+      "certificate query_conditions",
+      22.937
+    ],
+    [
+      "certificate rate_limit",
+      1.808
+    ],
+    [
+      "certificate reader_expressions",
+      0.012
+    ],
+    [
+      "certificate record_callbacks",
+      2.983
+    ],
+    [
+      "certificate record_finders",
+      0.009
+    ],
+    [
+      "certificate record_persistence",
       0.007
+    ],
+    [
+      "certificate record_presence",
+      2.39
+    ],
+    [
+      "certificate redirect_assertions",
+      0.012
+    ],
+    [
+      "certificate redirects",
+      3.539
+    ],
+    [
+      "certificate relation_batches",
+      9.936
+    ],
+    [
+      "certificate relation_class_methods",
+      21.984
+    ],
+    [
+      "certificate relation_iteration",
+      3.284
+    ],
+    [
+      "certificate request_and_response",
+      1.809
+    ],
+    [
+      "certificate route_parameters",
+      2.674
+    ],
+    [
+      "certificate routed_tests",
+      0.014
+    ],
+    [
+      "certificate routes",
+      1.516
+    ],
+    [
+      "certificate row_counts",
+      0.015
+    ],
+    [
+      "certificate rule_blocks",
+      0.013
+    ],
+    [
+      "certificate saved_belongs_to_readers",
+      3.311
+    ],
+    [
+      "certificate saved_column_readers",
+      5.179
+    ],
+    [
+      "certificate scalars",
+      1.218
+    ],
+    [
+      "certificate selected_columns",
+      15.477
+    ],
+    [
+      "certificate singular_associations",
+      0.017
+    ],
+    [
+      "certificate spec_groups",
+      0.006
+    ],
+    [
+      "certificate sqlite_datetimes",
+      1.542
+    ],
+    [
+      "certificate store_fields",
+      0.013
+    ],
+    [
+      "certificate strategies",
+      0.011
     ],
     [
       "certificate stream_partials",
-      0.003
+      0.006
     ],
     [
       "certificate strong_parameters",
-      0.973
+      1.593
     ],
     [
       "certificate subqueries",
-      5.762
+      9.517
     ],
     [
       "certificate through_associations",
-      0.008
+      0.015
     ],
     [
       "certificate through_collections",
-      0.004
-    ],
-    [
-      "certificate transaction",
-      1.275
-    ],
-    [
-      "certificate turbo_test_helper",
-      0.627
-    ],
-    [
-      "certificate typed_ids",
-      0.023
-    ],
-    [
-      "certificate unsaved_callbacks",
       0.007
     ],
     [
+      "certificate transaction",
+      2.195
+    ],
+    [
+      "certificate turbo_test_helper",
+      1.191
+    ],
+    [
+      "certificate typed_ids",
+      0.026
+    ],
+    [
+      "certificate unsaved_callbacks",
+      0.012
+    ],
+    [
       "certificate updates",
-      1.322
+      2.044
     ],
     [
       "certificate validations",
-      1.548
+      2.507
     ],
     [
       "certificate virtual_attributes",
-      0.995
+      1.666
     ],
     [
       "certificate skeleton",
-      2.329
+      3.525
     ],
     [
       "certificate model queries",
-      1.497
+      2.209
     ],
     [
       "evidence check again",
-      0.481
+      0.774
     ],
     [
       "job: gem_app",
-      59.089
+      54.217
     ],
     [
       "job: own_results",
-      237.548
+      215.521
     ],
     [
       "job: gamma_split",
-      155.749
+      315.769
     ],
     [
       "job: untyped_default",
-      26.375
+      23.641
     ],
     [
       "job: rename",
-      38.094
+      34.221
     ],
     [
       "job: renamable",
-      365.418
+      291.107
     ],
     [
       "job: refusal_sets",
-      4.053
+      3.637
     ],
     [
       "job: unresolved",
-      88.121
+      78.649
     ],
     [
       "job: full_check",
-      128.102
+      286.466
     ],
     [
       "job: slots",
-      0.185
+      0.175
     ],
     [
       "job: untyped_full",
-      42.535
+      38.704
     ],
     [
       "job: full_check_tests",
-      299.171
+      512.37
     ],
     [
       "job: rename_tests",
-      113.146
+      95.598
     ],
     [
       "job: renamable_tests",
-      361.251
+      296.371
     ]
   ],
-  "conformances_reused": 90,
+  "conformances_reused": 2,
   "gem": {
     "status": 0,
-    "check_lines": 146,
+    "check_lines": 144,
     "check_lines_by_id": {
       "Ruby::ArgumentTypeMismatch": 9,
       "Ruby::NoMethod": 80,
       "Ruby::UnannotatedEmptyCollection": 48,
       "Ruby::UnexpectedPositionalArgument": 1,
-      "Ruby::UnresolvedOverloading": 7,
+      "Ruby::UnresolvedOverloading": 5,
       "Sigfactory::ChangedRead": 1
     },
-    "untyped_calls": 3331,
+    "untyped_calls": 3314,
     "untyped_roots": {
       "nodes": {
         "ivar": 759,
-        "send": 462,
+        "send": 453,
         "lvar": 1616,
-        "const": 277,
+        "const": 271,
         "int": 22,
         "begin": 83,
         "(none)": 17,
@@ -1133,9 +1149,6 @@
         "::SuggestedTagging::ActiveRecord_Relation#group": 2,
         "::SuggestedTitle::ActiveRecord_Relation#group": 2,
         "::Tag.active": 2,
-        "::Topic.base": 2,
-        "::Topic.base_in_index_order": 2,
-        "::Topic.joins": 2,
         "::User#is_new?": 2,
         "self#params": 2,
         "self#request": 2,
@@ -1150,7 +1163,6 @@
         "::Comment#current_flagged?": 1,
         "::Comment#last_edited_at": 1,
         "::Comment#votes": 1,
-        "::Domain#banned_at": 1,
         "::Domain#origins": 1,
         "::FlaggedCommenters#commenters": 1,
         "::HotspotDoc.build_all": 1,
@@ -1167,7 +1179,6 @@
         "::ModMailMessagesController#mod_mail_message_params": 1,
         "::ModNotification#should_display?": 1,
         "::Notification#should_display?": 1,
-        "::Origin#banned_at": 1,
         "::Parslet#any": 1,
         "::PrefillPageCacheJob#paths": 1,
         "::SVG::Graph::Plot#get_y_values": 1,
@@ -1188,7 +1199,6 @@
         "::Story#previewing": 1,
         "::Story#subhead?": 1,
         "::StoryImage#path": 1,
-        "::Topic.hottest": 1,
         "::TopicsController#page": 1,
         "::TopicsController#params": 1,
         "::User#avatar_source": 1,
@@ -1644,14 +1654,6 @@
       },
       {
         "path": "app/models/comment.rb",
-        "line": 89,
-        "column": 17,
-        "severity": "error",
-        "id": "Ruby::UnresolvedOverloading",
-        "message": "Tagging has no column tag_filters. (columns: id, story_id, tag_id)"
-      },
-      {
-        "path": "app/models/comment.rb",
         "line": 138,
         "column": 38,
         "severity": "error",
@@ -2036,14 +2038,6 @@
       },
       {
         "path": "app/models/story.rb",
-        "line": 116,
-        "column": 17,
-        "severity": "error",
-        "id": "Ruby::UnresolvedOverloading",
-        "message": "Tagging has no column tag_filters. (columns: id, story_id, tag_id)"
-      },
-      {
-        "path": "app/models/story.rb",
         "line": 232,
         "column": 13,
         "severity": "error",
@@ -2373,28 +2367,28 @@
     ],
     "own_results": {
       "methods": 778,
-      "methods_typed": 413,
+      "methods_typed": 441,
       "ivars": 225,
       "ivars_typed": 111,
-      "untyped_calls": 3183,
-      "check_lines": 538
+      "untyped_calls": 3166,
+      "check_lines": 536
     },
     "gamma": {
       "measure": "gem",
-      "hypotheses": 119,
-      "methods_typed": 332,
+      "hypotheses": 120,
+      "methods_typed": 355,
       "unconditional": 200,
-      "conditional": 132,
+      "conditional": 155,
       "typed_only_withdrawn": 0
     },
     "slots": {
       "version": 1,
       "total": 1380,
-      "typed": 380,
+      "typed": 418,
       "by_kind": {
         "results": {
           "total": 895,
-          "typed": 332
+          "typed": 355
         },
         "parameters": {
           "total": 44,
@@ -2402,19 +2396,19 @@
         },
         "ivars": {
           "total": 441,
-          "typed": 45
+          "typed": 60
         }
       },
       "gamma": {
         "unconditional": 200,
-        "conditional": 132,
-        "unsplit": 48
+        "conditional": 155,
+        "unsplit": 63
       },
       "causes": [
         {
-          "cause": "render outside an action",
-          "untyped": 166,
-          "freed_alone": 166
+          "cause": "body value the checker typed untyped",
+          "untyped": 106,
+          "freed_alone": 105
         },
         {
           "cause": "def the checker does not read (define_method, unread file)",
@@ -2422,24 +2416,19 @@
           "freed_alone": 98
         },
         {
-          "cause": "body value the checker typed untyped",
-          "untyped": 96,
-          "freed_alone": 95
-        },
-        {
-          "cause": "library method with no type: render",
-          "untyped": 47,
-          "freed_alone": 45
-        },
-        {
           "cause": "value written that the checker typed untyped",
-          "untyped": 42,
-          "freed_alone": 42
+          "untyped": 50,
+          "freed_alone": 50
         },
         {
           "cause": "mutable array the checker widens",
-          "untyped": 40,
-          "freed_alone": 40
+          "untyped": 41,
+          "freed_alone": 41
+        },
+        {
+          "cause": "action that can end before it writes the variable",
+          "untyped": 37,
+          "freed_alone": 37
         },
         {
           "cause": "attribute reader with no decided variable type",
@@ -2448,8 +2437,13 @@
         },
         {
           "cause": "instance_variable_set on an object the checker does not follow",
-          "untyped": 27,
-          "freed_alone": 27
+          "untyped": 29,
+          "freed_alone": 29
+        },
+        {
+          "cause": "value lost after a call to a typed method",
+          "untyped": 28,
+          "freed_alone": 28
         },
         {
           "cause": "local holding a partly untyped value",
@@ -2457,9 +2451,14 @@
           "freed_alone": 23
         },
         {
-          "cause": "value lost after a call to a typed method",
+          "cause": "library method with no type: cache",
           "untyped": 23,
-          "freed_alone": 23
+          "freed_alone": 21
+        },
+        {
+          "cause": "instance variable read before any write the checker follows",
+          "untyped": 21,
+          "freed_alone": 21
         },
         {
           "cause": "instance variable a helper writes on the view",
@@ -2467,39 +2466,34 @@
           "freed_alone": 20
         },
         {
-          "cause": "library method with no type: cache",
-          "untyped": 20,
-          "freed_alone": 19
-        },
-        {
           "cause": "argument the checker typed untyped at a call",
           "untyped": 18,
           "freed_alone": 18
         },
         {
-          "cause": "render of a template the text does not name",
-          "untyped": 18,
-          "freed_alone": 18
-        },
-        {
-          "cause": "instance variable read before any write the checker follows",
-          "untyped": 16,
-          "freed_alone": 16
-        },
-        {
           "cause": "library method with no type: user",
-          "untyped": 16,
-          "freed_alone": 16
+          "untyped": 17,
+          "freed_alone": 17
         },
         {
           "cause": "library method with no type: params",
+          "untyped": 16,
+          "freed_alone": 16
+        },
+        {
+          "cause": "library method with no type: render",
+          "untyped": 16,
+          "freed_alone": 16
+        },
+        {
+          "cause": "local written again in a block, loop, or rescue",
           "untyped": 15,
           "freed_alone": 15
         },
         {
-          "cause": "local written again in a block, loop, or rescue",
-          "untyped": 14,
-          "freed_alone": 14
+          "cause": "render outside an action",
+          "untyped": 12,
+          "freed_alone": 12
         },
         {
           "cause": "unresolved call that may reach the method",
@@ -2508,8 +2502,13 @@
         },
         {
           "cause": "library method with no type: comments",
-          "untyped": 13,
-          "freed_alone": 10
+          "untyped": 14,
+          "freed_alone": 11
+        },
+        {
+          "cause": "other: AboutController can render app/views/layouts/application.html.erb as its layout ",
+          "untyped": 11,
+          "freed_alone": 11
         },
         {
           "cause": "library method with no type: super",
@@ -2522,27 +2521,37 @@
           "freed_alone": 8
         },
         {
+          "cause": "library method with no type: group",
+          "untyped": 7,
+          "freed_alone": 7
+        },
+        {
+          "cause": "other: the action index, which only the template makes, can render it before a write, s",
+          "untyped": 7,
+          "freed_alone": 7
+        },
+        {
+          "cause": "library method with no type: comment",
+          "untyped": 6,
+          "freed_alone": 6
+        },
+        {
+          "cause": "library method with no type: load",
+          "untyped": 6,
+          "freed_alone": 6
+        },
+        {
           "cause": "library method with no type: size",
           "untyped": 8,
           "freed_alone": 5
         },
         {
-          "cause": "instance variable written outside an instance method",
+          "cause": "instance variable a module writes",
           "untyped": 5,
           "freed_alone": 5
         },
         {
           "cause": "library method with no type: concat",
-          "untyped": 5,
-          "freed_alone": 5
-        },
-        {
-          "cause": "library method with no type: group",
-          "untyped": 5,
-          "freed_alone": 5
-        },
-        {
-          "cause": "library method with no type: load",
           "untyped": 5,
           "freed_alone": 5
         },
@@ -2557,6 +2566,16 @@
           "freed_alone": 5
         },
         {
+          "cause": "other: the action list, which only the template makes, can render it before a write, so",
+          "untyped": 5,
+          "freed_alone": 5
+        },
+        {
+          "cause": "other: … renders before CabinetController#index writes @output_buffer, so sigfactory le",
+          "untyped": 5,
+          "freed_alone": 5
+        },
+        {
           "cause": "partial rendered from controller code",
           "untyped": 5,
           "freed_alone": 5
@@ -2567,12 +2586,32 @@
           "freed_alone": 5
         },
         {
-          "cause": "library method with no type: comment",
+          "cause": "instance variable written outside an instance method",
+          "untyped": 4,
+          "freed_alone": 4
+        },
+        {
+          "cause": "library method with no type: helpers",
           "untyped": 4,
           "freed_alone": 4
         },
         {
           "cause": "library method with no type: link_to",
+          "untyped": 4,
+          "freed_alone": 4
+        },
+        {
+          "cause": "library method with no type: message",
+          "untyped": 4,
+          "freed_alone": 4
+        },
+        {
+          "cause": "library method with no type: mod_mail_message",
+          "untyped": 4,
+          "freed_alone": 4
+        },
+        {
+          "cause": "library method with no type: reason",
           "untyped": 4,
           "freed_alone": 4
         },
@@ -2602,9 +2641,19 @@
           "freed_alone": 4
         },
         {
+          "cause": "other: the value its body ends with (`…`) is void, which sigfactory does not write as a",
+          "untyped": 4,
+          "freed_alone": 4
+        },
+        {
           "cause": "override of a method a signature types",
           "untyped": 4,
           "freed_alone": 4
+        },
+        {
+          "cause": "library method with no type: commenters",
+          "untyped": 5,
+          "freed_alone": 3
         },
         {
           "cause": "library method with no type: hydrator",
@@ -2622,22 +2671,17 @@
           "freed_alone": 3
         },
         {
-          "cause": "library method with no type: helpers",
-          "untyped": 3,
-          "freed_alone": 3
-        },
-        {
           "cause": "library method with no type: interval",
           "untyped": 3,
           "freed_alone": 3
         },
         {
-          "cause": "library method with no type: message",
+          "cause": "library method with no type: limit",
           "untyped": 3,
           "freed_alone": 3
         },
         {
-          "cause": "library method with no type: reason",
+          "cause": "library method with no type: mod_mail_messages",
           "untyped": 3,
           "freed_alone": 3
         },
@@ -2647,22 +2691,12 @@
           "freed_alone": 3
         },
         {
-          "cause": "other: the value its body ends with (`…`) is void, which sigfactory does not write as a",
-          "untyped": 4,
-          "freed_alone": 2
-        },
-        {
-          "cause": "library method with no type: commenters",
+          "cause": "other: … renders before Mod::StoriesController#destroy writes @output_buffer, so sigfac",
           "untyped": 3,
-          "freed_alone": 2
+          "freed_alone": 3
         },
         {
           "cause": "attribute writer that may store other values",
-          "untyped": 2,
-          "freed_alone": 2
-        },
-        {
-          "cause": "instance variable a module writes",
           "untyped": 2,
           "freed_alone": 2
         },
@@ -2677,12 +2711,22 @@
           "freed_alone": 2
         },
         {
+          "cause": "library method with no type: COMMENTS_PER_PAGE",
+          "untyped": 2,
+          "freed_alone": 2
+        },
+        {
           "cause": "library method with no type: KINDS",
           "untyped": 2,
           "freed_alone": 2
         },
         {
           "cause": "library method with no type: after?",
+          "untyped": 2,
+          "freed_alone": 2
+        },
+        {
+          "cause": "library method with no type: banner",
           "untyped": 2,
           "freed_alone": 2
         },
@@ -2717,22 +2761,22 @@
           "freed_alone": 2
         },
         {
-          "cause": "library method with no type: limit",
-          "untyped": 2,
-          "freed_alone": 2
-        },
-        {
-          "cause": "library method with no type: mod_mail_message",
-          "untyped": 2,
-          "freed_alone": 2
-        },
-        {
-          "cause": "library method with no type: mod_mail_messages",
+          "cause": "library method with no type: ip",
           "untyped": 2,
           "freed_alone": 2
         },
         {
           "cause": "library method with no type: result",
+          "untyped": 2,
+          "freed_alone": 2
+        },
+        {
+          "cause": "library method with no type: rows",
+          "untyped": 2,
+          "freed_alone": 2
+        },
+        {
+          "cause": "library method with no type: secret",
           "untyped": 2,
           "freed_alone": 2
         },
@@ -2753,6 +2797,11 @@
         },
         {
           "cause": "library method with no type: upsert_all",
+          "untyped": 2,
+          "freed_alone": 2
+        },
+        {
+          "cause": "library method with no type: users",
           "untyped": 2,
           "freed_alone": 2
         },
@@ -2787,6 +2836,16 @@
           "freed_alone": 2
         },
         {
+          "cause": "other: … renders before InboxController#all writes @output_buffer, so sigfactory leaves",
+          "untyped": 2,
+          "freed_alone": 2
+        },
+        {
+          "cause": "other: … renders before Mod::StoriesController#destroy writes @story, so sigfactory lea",
+          "untyped": 2,
+          "freed_alone": 2
+        },
+        {
           "cause": "hash whose keys the checker drops",
           "untyped": 1,
           "freed_alone": 1
@@ -2803,11 +2862,6 @@
         },
         {
           "cause": "library method with no type: ALL_STORY_REASONS",
-          "untyped": 1,
-          "freed_alone": 1
-        },
-        {
-          "cause": "library method with no type: COMMENTS_PER_PAGE",
           "untyped": 1,
           "freed_alone": 1
         },
@@ -2843,16 +2897,6 @@
         },
         {
           "cause": "library method with no type: bad_properties",
-          "untyped": 1,
-          "freed_alone": 1
-        },
-        {
-          "cause": "library method with no type: banner",
-          "untyped": 1,
-          "freed_alone": 1
-        },
-        {
-          "cause": "library method with no type: blank?",
           "untyped": 1,
           "freed_alone": 1
         },
@@ -2943,11 +2987,6 @@
         },
         {
           "cause": "library method with no type: instance_name",
-          "untyped": 1,
-          "freed_alone": 1
-        },
-        {
-          "cause": "library method with no type: ip",
           "untyped": 1,
           "freed_alone": 1
         },
@@ -3047,17 +3086,7 @@
           "freed_alone": 1
         },
         {
-          "cause": "library method with no type: rows",
-          "untyped": 1,
-          "freed_alone": 1
-        },
-        {
           "cause": "library method with no type: rss_token",
-          "untyped": 1,
-          "freed_alone": 1
-        },
-        {
-          "cause": "library method with no type: secret",
           "untyped": 1,
           "freed_alone": 1
         },
@@ -3122,11 +3151,6 @@
           "freed_alone": 1
         },
         {
-          "cause": "library method with no type: users",
-          "untyped": 1,
-          "freed_alone": 1
-        },
-        {
           "cause": "library method with no type: verify",
           "untyped": 1,
           "freed_alone": 1
@@ -3148,6 +3172,171 @@
         },
         {
           "cause": "other: the value its body ends with (`…`) is self, which sigfactory does not write as a",
+          "untyped": 1,
+          "freed_alone": 1
+        },
+        {
+          "cause": "other: … renders before AboutController#about writes @output_buffer, so sigfactory leav",
+          "untyped": 1,
+          "freed_alone": 1
+        },
+        {
+          "cause": "other: … renders before BanNotificationMailer#notify writes @output_buffer, so sigfacto",
+          "untyped": 1,
+          "freed_alone": 1
+        },
+        {
+          "cause": "other: … renders before CommentsController#index writes @above, so sigfactory leaves it",
+          "untyped": 1,
+          "freed_alone": 1
+        },
+        {
+          "cause": "other: … renders before CommentsController#index writes @last_read_timestamp, so sigfac",
+          "untyped": 1,
+          "freed_alone": 1
+        },
+        {
+          "cause": "other: … renders before CommentsController#index writes @next_page_params, so sigfactor",
+          "untyped": 1,
+          "freed_alone": 1
+        },
+        {
+          "cause": "other: … renders before CommentsController#user_comments writes @title, so sigfactory l",
+          "untyped": 1,
+          "freed_alone": 1
+        },
+        {
+          "cause": "other: … renders before EmailMessageMailer#notify writes @output_buffer, so sigfactory ",
+          "untyped": 1,
+          "freed_alone": 1
+        },
+        {
+          "cause": "other: … renders before EmailModMailMessageMailer#notify writes @output_buffer, so sigf",
+          "untyped": 1,
+          "freed_alone": 1
+        },
+        {
+          "cause": "other: … renders before EmailReplyMailer#mention writes @output_buffer, so sigfactory l",
+          "untyped": 1,
+          "freed_alone": 1
+        },
+        {
+          "cause": "other: … renders before InboxController#all writes @page, so sigfactory leaves it untyp",
+          "untyped": 1,
+          "freed_alone": 1
+        },
+        {
+          "cause": "other: … renders before InboxController#unread writes @has_more, so sigfactory leaves i",
+          "untyped": 1,
+          "freed_alone": 1
+        },
+        {
+          "cause": "other: … renders before InvitationMailer#invitation writes @output_buffer, so sigfactor",
+          "untyped": 1,
+          "freed_alone": 1
+        },
+        {
+          "cause": "other: … renders before InvitationRequestMailer#invitation_request writes @output_buffe",
+          "untyped": 1,
+          "freed_alone": 1
+        },
+        {
+          "cause": "other: … renders before LoginController#reset_password writes @referer, so sigfactory l",
+          "untyped": 1,
+          "freed_alone": 1
+        },
+        {
+          "cause": "other: … renders before MessagesController#create writes @output_buffer, so sigfactory ",
+          "untyped": 1,
+          "freed_alone": 1
+        },
+        {
+          "cause": "other: … renders before MessagesController#index writes @direction, so sigfactory leave",
+          "untyped": 1,
+          "freed_alone": 1
+        },
+        {
+          "cause": "other: … renders before MessagesController#index writes @new_message, so sigfactory lea",
+          "untyped": 1,
+          "freed_alone": 1
+        },
+        {
+          "cause": "other: … renders before Mod::ModInboxController#unread writes @has_more, so sigfactory ",
+          "untyped": 1,
+          "freed_alone": 1
+        },
+        {
+          "cause": "other: … renders before Mod::StoriesController#destroy writes @merge_story_short_id, so",
+          "untyped": 1,
+          "freed_alone": 1
+        },
+        {
+          "cause": "other: … renders before Mod::TagsController#create writes @tag, so sigfactory leaves it",
+          "untyped": 1,
+          "freed_alone": 1
+        },
+        {
+          "cause": "other: … renders before PasswordResetMailer#password_reset_link writes @output_buffer, ",
+          "untyped": 1,
+          "freed_alone": 1
+        },
+        {
+          "cause": "other: … renders before StoriesController#for_domain writes @below, so sigfactory leave",
+          "untyped": 1,
+          "freed_alone": 1
+        },
+        {
+          "cause": "other: … renders before StoriesController#for_domain writes @last_read_timestamp, so si",
+          "untyped": 1,
+          "freed_alone": 1
+        },
+        {
+          "cause": "other: … renders before StoriesController#for_domain writes @next_page_params, so sigfa",
+          "untyped": 1,
+          "freed_alone": 1
+        },
+        {
+          "cause": "other: … renders before StoriesController#for_domain writes @page, so sigfactory leaves",
+          "untyped": 1,
+          "freed_alone": 1
+        },
+        {
+          "cause": "other: … renders before TagsController#index writes @output_buffer, so sigfactory leave",
+          "untyped": 1,
+          "freed_alone": 1
+        },
+        {
+          "cause": "other: … renders before TopicsController#active writes @below, so sigfactory leaves it ",
+          "untyped": 1,
+          "freed_alone": 1
+        },
+        {
+          "cause": "other: … renders before TopicsController#active writes @page, so sigfactory leaves it u",
+          "untyped": 1,
+          "freed_alone": 1
+        },
+        {
+          "cause": "other: … renders before TopicsController#active writes @root_path, so sigfactory leaves",
+          "untyped": 1,
+          "freed_alone": 1
+        },
+        {
+          "cause": "other: … renders before TopicsController#index writes @above, so sigfactory leaves it u",
+          "untyped": 1,
+          "freed_alone": 1
+        },
+        {
+          "cause": "other: … renders before UsersController#show writes @mod_activities, so sigfactory leav",
+          "untyped": 1,
+          "freed_alone": 1
+        },
+        {
+          "cause": "other: … renders before UsersController#show writes @mod_note, so sigfactory leaves it ",
+          "untyped": 1,
+          "freed_alone": 1
+        },
+        {
+          "cause": "other: … renders before UsersController#show writes @showing_user, so sigfactory leaves",
           "untyped": 1,
           "freed_alone": 1
         }
@@ -3636,24 +3825,24 @@
       "the symbol :username in a file the type checker did not read": 1,
       "the symbol :valid? in a file the type checker did not read": 1
     },
-    "seconds": 358
+    "seconds": 284
   },
   "renamable_tests": {
     "status": 0,
     "asked": 776,
-    "renamable": 239,
+    "renamable": 240,
     "renamable_with_other_assumptions": 160,
-    "refused": 377,
+    "refused": 376,
     "tydy_failed": 0,
     "groups": {
-      "no_type": 290,
+      "no_type": 289,
       "unchecked": 0,
       "interface": 0,
       "fixed": 69,
       "other": 18
     },
     "fixed_names": 135,
-    "free_renamable": 399,
+    "free_renamable": 400,
     "template_lines": 0,
     "unchecked_folders": {
       ".": 1
@@ -3663,7 +3852,7 @@
     },
     "compiled_templates": 133,
     "checked_templates": 133,
-    "noted_files": 154,
+    "noted_files": 158,
     "sources": {
       "instance variable @search of ::Sigfactory::Views::SearchController": {
         "unlocks": 7,
@@ -3717,7 +3906,7 @@
       }
     },
     "refused_by_reason": {
-      "the receiver is untyped, so the call may reach _": 281,
+      "the receiver is untyped, so the call may reach _": 280,
       "_ is declared by a library, which tydy does not change": 43,
       "&:_ calls the method by name": 33,
       "the type checker could not resolve the call (_) on _": 33,
@@ -3775,7 +3964,7 @@
       "this line spells user_comments 2 times, and its routes call user_comments 1 times, 1 of them on _": 1,
       "this line spells user_threads 2 times, and its routes call user_threads 1 times, 1 of them on _": 1
     },
-    "seconds": 351
+    "seconds": 287
   },
   "stage": "with_candidates",
   "errors": 211,
@@ -5267,8 +5456,8 @@
   ],
   "full_check": {
     "status": 0,
-    "places": 175,
-    "lines": 163,
+    "places": 173,
+    "lines": 161,
     "groups": 6
   },
   "full_check_tests": {
@@ -5276,7 +5465,7 @@
     "places": 777,
     "lines": 777,
     "groups": 0,
-    "seconds": 299
+    "seconds": 512
   },
   "kpi": {
     "version": 1,
@@ -5290,15 +5479,15 @@
       "goal_share_of_free": 0.9
     },
     "check": {
-      "lines": 163,
-      "places": 175,
+      "lines": 161,
+      "places": 173,
       "real": 21,
-      "false": 54,
+      "false": 52,
       "unsure": 45,
       "asks": 43,
       "ungraded": 12,
-      "switches_off": 146,
-      "types_from_bodies": 538
+      "switches_off": 144,
+      "types_from_bodies": 536
     },
     "check_tests": {
       "lines": 777,
@@ -5312,10 +5501,10 @@
     "everything_on": {
       "methods": 776,
       "fixed_names": 135,
-      "renamable": 399,
-      "free_renamable": 399,
-      "share_of_all": 0.5142,
-      "share_of_free": 0.6225,
+      "renamable": 400,
+      "free_renamable": 400,
+      "share_of_all": 0.5155,
+      "share_of_free": 0.624,
       "goal_share_of_free": 0.9,
       "switches": [
         "types_from_bodies",
@@ -5323,13 +5512,13 @@
         "check_tests"
       ],
       "check_real": 21,
-      "check_false": 70,
+      "check_false": 68,
       "check_unsure": 60,
       "check_asks": 44,
-      "check_lines": 940,
-      "check_places": 952,
+      "check_lines": 938,
+      "check_places": 950,
       "check_ungraded": 757,
-      "seconds": 474.4,
+      "seconds": 392.0,
       "check_db": null,
       "reasons": {
         "check_db": "no run turns check_db on yet"
@@ -5337,29 +5526,29 @@
     },
     "hand_written": {
       "signature_lines": 0,
-      "methods_typed": 413
+      "methods_typed": 441
     },
     "types": {
       "methods": 778,
-      "methods_typed": 413,
+      "methods_typed": 441,
       "ivars": 225,
       "ivars_typed": 111,
-      "untyped_calls": 3183
+      "untyped_calls": 3166
     },
     "gamma": {
-      "methods_typed": 332,
+      "methods_typed": 355,
       "unconditional": 200,
-      "conditional": 132,
-      "hypotheses": 119,
+      "conditional": 155,
+      "hypotheses": 120,
       "typed_only_withdrawn": 0
     },
     "slots": {
       "total": 1380,
-      "typed": 380,
+      "typed": 418,
       "by_kind": {
         "results": {
           "total": 895,
-          "typed": 332
+          "typed": 355
         },
         "parameters": {
           "total": 44,
@@ -5367,18 +5556,18 @@
         },
         "ivars": {
           "total": 441,
-          "typed": 45
+          "typed": 60
         }
       },
       "gamma": {
         "unconditional": 200,
-        "conditional": 132
+        "conditional": 155
       },
       "causes": [
         {
-          "cause": "render outside an action",
-          "untyped": 166,
-          "freed_alone": 166
+          "cause": "body value the checker typed untyped",
+          "untyped": 106,
+          "freed_alone": 105
         },
         {
           "cause": "def the checker does not read (define_method, unread file)",
@@ -5386,24 +5575,19 @@
           "freed_alone": 98
         },
         {
-          "cause": "body value the checker typed untyped",
-          "untyped": 96,
-          "freed_alone": 95
-        },
-        {
-          "cause": "library method with no type: render",
-          "untyped": 47,
-          "freed_alone": 45
-        },
-        {
           "cause": "value written that the checker typed untyped",
-          "untyped": 42,
-          "freed_alone": 42
+          "untyped": 50,
+          "freed_alone": 50
         },
         {
           "cause": "mutable array the checker widens",
-          "untyped": 40,
-          "freed_alone": 40
+          "untyped": 41,
+          "freed_alone": 41
+        },
+        {
+          "cause": "action that can end before it writes the variable",
+          "untyped": 37,
+          "freed_alone": 37
         },
         {
           "cause": "attribute reader with no decided variable type",
@@ -5412,8 +5596,13 @@
         },
         {
           "cause": "instance_variable_set on an object the checker does not follow",
-          "untyped": 27,
-          "freed_alone": 27
+          "untyped": 29,
+          "freed_alone": 29
+        },
+        {
+          "cause": "value lost after a call to a typed method",
+          "untyped": 28,
+          "freed_alone": 28
         },
         {
           "cause": "local holding a partly untyped value",
@@ -5421,9 +5610,14 @@
           "freed_alone": 23
         },
         {
-          "cause": "value lost after a call to a typed method",
+          "cause": "library method with no type: cache",
           "untyped": 23,
-          "freed_alone": 23
+          "freed_alone": 21
+        },
+        {
+          "cause": "instance variable read before any write the checker follows",
+          "untyped": 21,
+          "freed_alone": 21
         },
         {
           "cause": "instance variable a helper writes on the view",
@@ -5431,39 +5625,34 @@
           "freed_alone": 20
         },
         {
-          "cause": "library method with no type: cache",
-          "untyped": 20,
-          "freed_alone": 19
-        },
-        {
           "cause": "argument the checker typed untyped at a call",
           "untyped": 18,
           "freed_alone": 18
         },
         {
-          "cause": "render of a template the text does not name",
-          "untyped": 18,
-          "freed_alone": 18
-        },
-        {
-          "cause": "instance variable read before any write the checker follows",
-          "untyped": 16,
-          "freed_alone": 16
-        },
-        {
           "cause": "library method with no type: user",
-          "untyped": 16,
-          "freed_alone": 16
+          "untyped": 17,
+          "freed_alone": 17
         },
         {
           "cause": "library method with no type: params",
+          "untyped": 16,
+          "freed_alone": 16
+        },
+        {
+          "cause": "library method with no type: render",
+          "untyped": 16,
+          "freed_alone": 16
+        },
+        {
+          "cause": "local written again in a block, loop, or rescue",
           "untyped": 15,
           "freed_alone": 15
         },
         {
-          "cause": "local written again in a block, loop, or rescue",
-          "untyped": 14,
-          "freed_alone": 14
+          "cause": "render outside an action",
+          "untyped": 12,
+          "freed_alone": 12
         },
         {
           "cause": "unresolved call that may reach the method",
@@ -5472,8 +5661,13 @@
         },
         {
           "cause": "library method with no type: comments",
-          "untyped": 13,
-          "freed_alone": 10
+          "untyped": 14,
+          "freed_alone": 11
+        },
+        {
+          "cause": "other: AboutController can render app/views/layouts/application.html.erb as its layout ",
+          "untyped": 11,
+          "freed_alone": 11
         },
         {
           "cause": "library method with no type: super",
@@ -5486,27 +5680,37 @@
           "freed_alone": 8
         },
         {
+          "cause": "library method with no type: group",
+          "untyped": 7,
+          "freed_alone": 7
+        },
+        {
+          "cause": "other: the action index, which only the template makes, can render it before a write, s",
+          "untyped": 7,
+          "freed_alone": 7
+        },
+        {
+          "cause": "library method with no type: comment",
+          "untyped": 6,
+          "freed_alone": 6
+        },
+        {
+          "cause": "library method with no type: load",
+          "untyped": 6,
+          "freed_alone": 6
+        },
+        {
           "cause": "library method with no type: size",
           "untyped": 8,
           "freed_alone": 5
         },
         {
-          "cause": "instance variable written outside an instance method",
+          "cause": "instance variable a module writes",
           "untyped": 5,
           "freed_alone": 5
         },
         {
           "cause": "library method with no type: concat",
-          "untyped": 5,
-          "freed_alone": 5
-        },
-        {
-          "cause": "library method with no type: group",
-          "untyped": 5,
-          "freed_alone": 5
-        },
-        {
-          "cause": "library method with no type: load",
           "untyped": 5,
           "freed_alone": 5
         },
@@ -5521,6 +5725,16 @@
           "freed_alone": 5
         },
         {
+          "cause": "other: the action list, which only the template makes, can render it before a write, so",
+          "untyped": 5,
+          "freed_alone": 5
+        },
+        {
+          "cause": "other: … renders before CabinetController#index writes @output_buffer, so sigfactory le",
+          "untyped": 5,
+          "freed_alone": 5
+        },
+        {
           "cause": "partial rendered from controller code",
           "untyped": 5,
           "freed_alone": 5
@@ -5531,12 +5745,32 @@
           "freed_alone": 5
         },
         {
-          "cause": "library method with no type: comment",
+          "cause": "instance variable written outside an instance method",
+          "untyped": 4,
+          "freed_alone": 4
+        },
+        {
+          "cause": "library method with no type: helpers",
           "untyped": 4,
           "freed_alone": 4
         },
         {
           "cause": "library method with no type: link_to",
+          "untyped": 4,
+          "freed_alone": 4
+        },
+        {
+          "cause": "library method with no type: message",
+          "untyped": 4,
+          "freed_alone": 4
+        },
+        {
+          "cause": "library method with no type: mod_mail_message",
+          "untyped": 4,
+          "freed_alone": 4
+        },
+        {
+          "cause": "library method with no type: reason",
           "untyped": 4,
           "freed_alone": 4
         },
@@ -5566,9 +5800,19 @@
           "freed_alone": 4
         },
         {
+          "cause": "other: the value its body ends with (`…`) is void, which sigfactory does not write as a",
+          "untyped": 4,
+          "freed_alone": 4
+        },
+        {
           "cause": "override of a method a signature types",
           "untyped": 4,
           "freed_alone": 4
+        },
+        {
+          "cause": "library method with no type: commenters",
+          "untyped": 5,
+          "freed_alone": 3
         },
         {
           "cause": "library method with no type: hydrator",
@@ -5586,22 +5830,17 @@
           "freed_alone": 3
         },
         {
-          "cause": "library method with no type: helpers",
-          "untyped": 3,
-          "freed_alone": 3
-        },
-        {
           "cause": "library method with no type: interval",
           "untyped": 3,
           "freed_alone": 3
         },
         {
-          "cause": "library method with no type: message",
+          "cause": "library method with no type: limit",
           "untyped": 3,
           "freed_alone": 3
         },
         {
-          "cause": "library method with no type: reason",
+          "cause": "library method with no type: mod_mail_messages",
           "untyped": 3,
           "freed_alone": 3
         },
@@ -5611,22 +5850,12 @@
           "freed_alone": 3
         },
         {
-          "cause": "other: the value its body ends with (`…`) is void, which sigfactory does not write as a",
-          "untyped": 4,
-          "freed_alone": 2
-        },
-        {
-          "cause": "library method with no type: commenters",
+          "cause": "other: … renders before Mod::StoriesController#destroy writes @output_buffer, so sigfac",
           "untyped": 3,
-          "freed_alone": 2
+          "freed_alone": 3
         },
         {
           "cause": "attribute writer that may store other values",
-          "untyped": 2,
-          "freed_alone": 2
-        },
-        {
-          "cause": "instance variable a module writes",
           "untyped": 2,
           "freed_alone": 2
         },
@@ -5641,12 +5870,22 @@
           "freed_alone": 2
         },
         {
+          "cause": "library method with no type: COMMENTS_PER_PAGE",
+          "untyped": 2,
+          "freed_alone": 2
+        },
+        {
           "cause": "library method with no type: KINDS",
           "untyped": 2,
           "freed_alone": 2
         },
         {
           "cause": "library method with no type: after?",
+          "untyped": 2,
+          "freed_alone": 2
+        },
+        {
+          "cause": "library method with no type: banner",
           "untyped": 2,
           "freed_alone": 2
         },
@@ -5681,22 +5920,22 @@
           "freed_alone": 2
         },
         {
-          "cause": "library method with no type: limit",
-          "untyped": 2,
-          "freed_alone": 2
-        },
-        {
-          "cause": "library method with no type: mod_mail_message",
-          "untyped": 2,
-          "freed_alone": 2
-        },
-        {
-          "cause": "library method with no type: mod_mail_messages",
+          "cause": "library method with no type: ip",
           "untyped": 2,
           "freed_alone": 2
         },
         {
           "cause": "library method with no type: result",
+          "untyped": 2,
+          "freed_alone": 2
+        },
+        {
+          "cause": "library method with no type: rows",
+          "untyped": 2,
+          "freed_alone": 2
+        },
+        {
+          "cause": "library method with no type: secret",
           "untyped": 2,
           "freed_alone": 2
         },
@@ -5717,6 +5956,11 @@
         },
         {
           "cause": "library method with no type: upsert_all",
+          "untyped": 2,
+          "freed_alone": 2
+        },
+        {
+          "cause": "library method with no type: users",
           "untyped": 2,
           "freed_alone": 2
         },
@@ -5751,6 +5995,16 @@
           "freed_alone": 2
         },
         {
+          "cause": "other: … renders before InboxController#all writes @output_buffer, so sigfactory leaves",
+          "untyped": 2,
+          "freed_alone": 2
+        },
+        {
+          "cause": "other: … renders before Mod::StoriesController#destroy writes @story, so sigfactory lea",
+          "untyped": 2,
+          "freed_alone": 2
+        },
+        {
           "cause": "hash whose keys the checker drops",
           "untyped": 1,
           "freed_alone": 1
@@ -5767,11 +6021,6 @@
         },
         {
           "cause": "library method with no type: ALL_STORY_REASONS",
-          "untyped": 1,
-          "freed_alone": 1
-        },
-        {
-          "cause": "library method with no type: COMMENTS_PER_PAGE",
           "untyped": 1,
           "freed_alone": 1
         },
@@ -5807,16 +6056,6 @@
         },
         {
           "cause": "library method with no type: bad_properties",
-          "untyped": 1,
-          "freed_alone": 1
-        },
-        {
-          "cause": "library method with no type: banner",
-          "untyped": 1,
-          "freed_alone": 1
-        },
-        {
-          "cause": "library method with no type: blank?",
           "untyped": 1,
           "freed_alone": 1
         },
@@ -5907,11 +6146,6 @@
         },
         {
           "cause": "library method with no type: instance_name",
-          "untyped": 1,
-          "freed_alone": 1
-        },
-        {
-          "cause": "library method with no type: ip",
           "untyped": 1,
           "freed_alone": 1
         },
@@ -6011,17 +6245,7 @@
           "freed_alone": 1
         },
         {
-          "cause": "library method with no type: rows",
-          "untyped": 1,
-          "freed_alone": 1
-        },
-        {
           "cause": "library method with no type: rss_token",
-          "untyped": 1,
-          "freed_alone": 1
-        },
-        {
-          "cause": "library method with no type: secret",
           "untyped": 1,
           "freed_alone": 1
         },
@@ -6086,11 +6310,6 @@
           "freed_alone": 1
         },
         {
-          "cause": "library method with no type: users",
-          "untyped": 1,
-          "freed_alone": 1
-        },
-        {
           "cause": "library method with no type: verify",
           "untyped": 1,
           "freed_alone": 1
@@ -6112,6 +6331,171 @@
         },
         {
           "cause": "other: the value its body ends with (`…`) is self, which sigfactory does not write as a",
+          "untyped": 1,
+          "freed_alone": 1
+        },
+        {
+          "cause": "other: … renders before AboutController#about writes @output_buffer, so sigfactory leav",
+          "untyped": 1,
+          "freed_alone": 1
+        },
+        {
+          "cause": "other: … renders before BanNotificationMailer#notify writes @output_buffer, so sigfacto",
+          "untyped": 1,
+          "freed_alone": 1
+        },
+        {
+          "cause": "other: … renders before CommentsController#index writes @above, so sigfactory leaves it",
+          "untyped": 1,
+          "freed_alone": 1
+        },
+        {
+          "cause": "other: … renders before CommentsController#index writes @last_read_timestamp, so sigfac",
+          "untyped": 1,
+          "freed_alone": 1
+        },
+        {
+          "cause": "other: … renders before CommentsController#index writes @next_page_params, so sigfactor",
+          "untyped": 1,
+          "freed_alone": 1
+        },
+        {
+          "cause": "other: … renders before CommentsController#user_comments writes @title, so sigfactory l",
+          "untyped": 1,
+          "freed_alone": 1
+        },
+        {
+          "cause": "other: … renders before EmailMessageMailer#notify writes @output_buffer, so sigfactory ",
+          "untyped": 1,
+          "freed_alone": 1
+        },
+        {
+          "cause": "other: … renders before EmailModMailMessageMailer#notify writes @output_buffer, so sigf",
+          "untyped": 1,
+          "freed_alone": 1
+        },
+        {
+          "cause": "other: … renders before EmailReplyMailer#mention writes @output_buffer, so sigfactory l",
+          "untyped": 1,
+          "freed_alone": 1
+        },
+        {
+          "cause": "other: … renders before InboxController#all writes @page, so sigfactory leaves it untyp",
+          "untyped": 1,
+          "freed_alone": 1
+        },
+        {
+          "cause": "other: … renders before InboxController#unread writes @has_more, so sigfactory leaves i",
+          "untyped": 1,
+          "freed_alone": 1
+        },
+        {
+          "cause": "other: … renders before InvitationMailer#invitation writes @output_buffer, so sigfactor",
+          "untyped": 1,
+          "freed_alone": 1
+        },
+        {
+          "cause": "other: … renders before InvitationRequestMailer#invitation_request writes @output_buffe",
+          "untyped": 1,
+          "freed_alone": 1
+        },
+        {
+          "cause": "other: … renders before LoginController#reset_password writes @referer, so sigfactory l",
+          "untyped": 1,
+          "freed_alone": 1
+        },
+        {
+          "cause": "other: … renders before MessagesController#create writes @output_buffer, so sigfactory ",
+          "untyped": 1,
+          "freed_alone": 1
+        },
+        {
+          "cause": "other: … renders before MessagesController#index writes @direction, so sigfactory leave",
+          "untyped": 1,
+          "freed_alone": 1
+        },
+        {
+          "cause": "other: … renders before MessagesController#index writes @new_message, so sigfactory lea",
+          "untyped": 1,
+          "freed_alone": 1
+        },
+        {
+          "cause": "other: … renders before Mod::ModInboxController#unread writes @has_more, so sigfactory ",
+          "untyped": 1,
+          "freed_alone": 1
+        },
+        {
+          "cause": "other: … renders before Mod::StoriesController#destroy writes @merge_story_short_id, so",
+          "untyped": 1,
+          "freed_alone": 1
+        },
+        {
+          "cause": "other: … renders before Mod::TagsController#create writes @tag, so sigfactory leaves it",
+          "untyped": 1,
+          "freed_alone": 1
+        },
+        {
+          "cause": "other: … renders before PasswordResetMailer#password_reset_link writes @output_buffer, ",
+          "untyped": 1,
+          "freed_alone": 1
+        },
+        {
+          "cause": "other: … renders before StoriesController#for_domain writes @below, so sigfactory leave",
+          "untyped": 1,
+          "freed_alone": 1
+        },
+        {
+          "cause": "other: … renders before StoriesController#for_domain writes @last_read_timestamp, so si",
+          "untyped": 1,
+          "freed_alone": 1
+        },
+        {
+          "cause": "other: … renders before StoriesController#for_domain writes @next_page_params, so sigfa",
+          "untyped": 1,
+          "freed_alone": 1
+        },
+        {
+          "cause": "other: … renders before StoriesController#for_domain writes @page, so sigfactory leaves",
+          "untyped": 1,
+          "freed_alone": 1
+        },
+        {
+          "cause": "other: … renders before TagsController#index writes @output_buffer, so sigfactory leave",
+          "untyped": 1,
+          "freed_alone": 1
+        },
+        {
+          "cause": "other: … renders before TopicsController#active writes @below, so sigfactory leaves it ",
+          "untyped": 1,
+          "freed_alone": 1
+        },
+        {
+          "cause": "other: … renders before TopicsController#active writes @page, so sigfactory leaves it u",
+          "untyped": 1,
+          "freed_alone": 1
+        },
+        {
+          "cause": "other: … renders before TopicsController#active writes @root_path, so sigfactory leaves",
+          "untyped": 1,
+          "freed_alone": 1
+        },
+        {
+          "cause": "other: … renders before TopicsController#index writes @above, so sigfactory leaves it u",
+          "untyped": 1,
+          "freed_alone": 1
+        },
+        {
+          "cause": "other: … renders before UsersController#show writes @mod_activities, so sigfactory leav",
+          "untyped": 1,
+          "freed_alone": 1
+        },
+        {
+          "cause": "other: … renders before UsersController#show writes @mod_note, so sigfactory leaves it ",
+          "untyped": 1,
+          "freed_alone": 1
+        },
+        {
+          "cause": "other: … renders before UsersController#show writes @showing_user, so sigfactory leaves",
           "untyped": 1,
           "freed_alone": 1
         }
@@ -6522,7 +6906,7 @@
       "ruby_files_read": 139
     },
     "trust": {
-      "shipped_contracts": 179,
+      "shipped_contracts": 189,
       "shipped_contracts_by_gem": {
         "actionmailbox": 2,
         "actionmailer": 6,
@@ -6532,7 +6916,7 @@
         "activerecord": 76,
         "activerecord-typedstore": 4,
         "activestorage": 2,
-        "activesupport": 8,
+        "activesupport": 18,
         "devise": 3,
         "factory_bot": 29,
         "mocha": 1,
@@ -6543,9 +6927,9 @@
         "rspec-rails": 4,
         "turbo-rails": 1
       },
-      "contracts": 117,
-      "lean_models": 169,
-      "lean_theorems": 653,
+      "contracts": 119,
+      "lean_models": 231,
+      "lean_theorems": 835,
       "lean_theorems_by_part": {
         "contracts/gems/actioncable": 4,
         "contracts/gems/actionmailbox": 5,
@@ -6557,8 +6941,8 @@
         "contracts/gems/activemodel": 18,
         "contracts/gems/activerecord": 167,
         "contracts/gems/activerecord-typedstore": 3,
-        "contracts/gems/activestorage": 3,
-        "contracts/gems/activesupport": 31,
+        "contracts/gems/activestorage": 16,
+        "contracts/gems/activesupport": 36,
         "contracts/gems/capybara": 10,
         "contracts/gems/devise": 9,
         "contracts/gems/factory_bot": 7,
@@ -6576,7 +6960,7 @@
         "contracts/gems/turbo-rails": 8,
         "contracts/shapes": 14,
         "contracts/shared": 12,
-        "lean": 156
+        "lean": 320
       },
       "lean_sorry": 2,
       "lean_axioms": 0,
@@ -6591,8 +6975,8 @@
       "rbs_cold_seconds": null,
       "rbs_warm_seconds": null,
       "check_seconds": null,
-      "stage_seconds": 830.4,
-      "job_seconds": 1981,
+      "stage_seconds": 1975.1,
+      "job_seconds": 2334,
       "reasons": {
         "rbs_cold_seconds": "the run does not time sigfactory's own commands yet",
         "rbs_warm_seconds": "the run does not time sigfactory's own commands yet",
@@ -6608,5 +6992,5 @@
       "status": "failed"
     }
   },
-  "ref": "research/r5-grouped-relation/with-MODULE_VARIABLES-1-CURRENT_ATTRIBUTES-1"
+  "ref": "research/r1552-verified-recovery"
 }
