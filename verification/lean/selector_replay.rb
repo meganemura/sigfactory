@@ -6,8 +6,8 @@ require "fileutils"
 module SelectorReplay
   def self.verify(lines)
     Dir.mktmpdir do |dir|
-      %w[Positionals NewBinding PublicForward SharedHandlers SelectorRoutes PrimitiveSend SendLookup SelectorBound SelectorBinding MissingBinding MissingRecheck ForwardingSite GeneratedDelegation DelegationTemplate DelegationCache DelegationObservation DelegationBootstrap DispatchEffects MixinFootprint MixinAlias MixinAst MixinBranch].each { |n| FileUtils.cp(File.join(__dir__, "#{n}.lean"), dir) }
-      %w[Lookup PartialLookup].each { |n| FileUtils.cp(File.join(__dir__, "../experiments/method_ast/#{n}.lean"), dir) }
+      %w[Positionals NewBinding PublicForward SharedHandlers HandlerPath SelectorRoutes PrimitiveSend SendLookup SelectorBound SelectorBinding MissingBinding MissingRecheck ForwardingSite GeneratedDelegation DelegationTemplate DelegationCache DelegationObservation DelegationBootstrap DispatchEffects MixinFootprint MixinAlias MixinAst MixinBranch].each { |n| FileUtils.cp(File.join(__dir__, "#{n}.lean"), dir) }
+      %w[Lookup PartialLookup Super].each { |n| FileUtils.cp(File.join(__dir__, "../experiments/method_ast/#{n}.lean"), dir) }
       file = File.join(dir, "Compare.lean")
       File.write(file, lines.join("\n"))
       runner = File.expand_path("../../bin/lean-run", __dir__)

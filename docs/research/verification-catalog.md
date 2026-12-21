@@ -1105,3 +1105,10 @@ permits shared unknown slots across snapshots with independent equality
 evidence. Use fresh keys on uncertainty or redefinition. [Empty prepend
 and replacement controls](2026-12/21.md#can-a-shared-unknown-handler-survive-a-lookup-edit)
 check route reuse only. No runtime key extractor or application credit.
+
+### Handler super dependencies
+
+[HandlerPath.preserved](../../verification/lean/HandlerPath.lean) checks
+entered IDs including unresolved prefixes for a supplied delegation map.
+Keep tails after shared unknown slots. [Two of six include edits](2026-12/21.md#does-the-first-handler-determine-the-super-path)
+changed traces despite unchanged first handlers. Synthetic only.
