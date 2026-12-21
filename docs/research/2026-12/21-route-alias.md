@@ -26,3 +26,13 @@ Absence of direct writes on the controller is insufficient. Verify
 was asked about alias conditions on sigfactory-1552. Next measure the
 downstream upper bound in isolation and determine whether evidence
 can justify the assumption without suppressing real writes.
+
+## Downstream upper bound
+
+The isolated partial Campfire experiment with body inference enabled
+and the shared write veto removed from the in-memory summary produced
+19 controller rows and 28/151 typed app ivars versus 24/151 before.
+Returns stayed 30/888 and parameters stayed 12/484. Total moved from
+66 to 70 of 1523. Measure reproduced mutation through the stored request
+before the first params read. Reject the relaxation. The four potential
+ivars do not justify discarding alias evidence.
