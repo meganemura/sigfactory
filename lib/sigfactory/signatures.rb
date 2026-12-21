@@ -1512,7 +1512,12 @@ module Sigfactory
       # gives the controller a params of its own.
       # @rbs owner: String
       #: (String) -> bool
-      def route_parameters?(owner) = route_parameters.any? { _1["controller"] == owner }
+      def route_parameters?(owner)
+        # This is another route to the same inherited answers as render.
+        return false unless namespace_named(owner)
+
+        route_parameters.any? { _1["controller"] == owner }
+      end
 
       # Whether the booted app lists the controller as one whose renders
       # reach only templates that end with their buffer
