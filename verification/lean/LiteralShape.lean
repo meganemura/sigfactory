@@ -32,5 +32,20 @@ theorem completeShape (rows : List Row) (written : Owner → List Decl × List D
   subst vals
   exact of_decide_eq_true (List.all_eq_true.mp shapes _ member)
 
+theorem observedShape (rows : List Row) (written : Owner → List Decl × List Decl)
+    (ok : check rows written = true) :
+    ∀ owner ∈ owners, ∃ values, (owner, bodies owner, values) ∈ rows ∧
+      written owner = (expected (literal (bodies owner).1), expected (literal (bodies owner).2)) := by
+  intro owner mem
+  have h := (Bool.and_eq_true_iff.mp ok).1
+  have found := List.all_eq_true.mp (Bool.and_eq_true_iff.mp h).1 owner mem
+  obtain ⟨⟨o, obs, vals⟩, member, eq⟩ := List.any_eq_true.mp found
+  have same : o = owner := beq_iff_eq.mp eq
+  subst o
+  have actual : obs = bodies owner := (agrees_sound rows h _ member).1
+  subst obs
+  exact ⟨vals, member, completeShape _ _ ok owner mem⟩
+
+#print axioms observedShape
 #print axioms completeShape
 end Sigfactory.LiteralShape
