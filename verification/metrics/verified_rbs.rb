@@ -9,6 +9,11 @@ require_relative "verified_methods"
 require "optparse"
 
 module VerifiedRbs
+  def self.phase(name)
+    path = ENV["SIGFACTORY_VERIFICATION_PHASE_FILE"]
+    File.write(path, name) if path
+  end
+
   def self.revision(dir, path = nil)
     out, status = Open3.capture2e("git", "-C", dir, "rev-parse", path ? "HEAD:#{path}" : "HEAD")
     status.success? ? out.strip : nil
@@ -39,6 +44,7 @@ if $PROGRAM_NAME == __FILE__
                app_revision: shop ? nil : VerifiedRbs.revision(root),
                fixture: shop ? VerifiedRbs.revision(checkout, "test/fixture/shop") : nil }
   begin
+    VerifiedRbs.phase(:workspace)
     workspace = Sigfactory::Workspace.new(root)
     facts = workspace.facts or raise "Prepare the application with sigfactory rbs first"
     project = Sigfactory::Project.open(root)
@@ -47,8 +53,10 @@ if $PROGRAM_NAME == __FILE__
     declarations = Sigfactory::Declarations.read(root, project.libraries(Sigfactory::CLI::SIGNATURE))
     writer = VerifiedGeneration::Observed.new(facts, declarations, workspace.outlines(facts, checked),
                                                workspace.contracts, written: workspace.written_variables(checked, facts))
+    VerifiedRbs.phase(:compare)
     report, seen = VerifiedGeneration.compare(writer, detail: true)
     if methods
+      VerifiedRbs.phase(:attribution)
       origins = if deadline
                   unclaimed = seen.fetch(:all).keys - seen.fetch(:base).keys - writer.members.map(&:method_name)
                   from, seconds = deadline
@@ -56,6 +64,7 @@ if $PROGRAM_NAME == __FILE__
                   VerifiedMethods.attribute(unclaimed, writer.given, writer.method(:files_without),
                                             ->(files) { VerifiedGeneration.definitions(files, nil) }, deadline: until_at)
                 end
+      VerifiedRbs.phase(:report)
       document = VerifiedMethods.build(members: writer.members, contract_of: writer.method(:contract_of),
                                        seen:, report:, origins:, **identity)
       File.write(methods, JSON.pretty_generate(document) + "\n")
