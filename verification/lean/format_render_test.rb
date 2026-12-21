@@ -7,10 +7,10 @@ require "tmpdir"
 require "fileutils"
 
 Dir.mktmpdir do |dir|
-  files = %w[FormatSelection FormatRender FormatJson FormatEncoder ../contracts/gems/actionpack/controller_renders/ControllerRenders]
+  files = %w[FormatSelection FormatRender FormatJson FormatEncoder EncoderReuse ../contracts/gems/actionpack/controller_renders/ControllerRenders]
   files.each { FileUtils.cp(File.expand_path("#{_1}.lean", __dir__), dir) }
   raise unless system({"SIGFACTORY_LEAN_CACHE" => dir}, File.expand_path("../../bin/lean-run", __dir__),
-                      "--check", File.join(dir, "FormatEncoder.lean"))
+                      "--check", File.join(dir, "EncoderReuse.lean"))
 end
 
 ActionController::Renderers.add(:verify_probe) { |obj, _opts| obj }

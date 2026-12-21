@@ -894,3 +894,13 @@ Nested as_json need not itself return String. Custom encoders can return
 Array. Invalidate on writer attempts including exceptions, cache or
 method changes and option changes. [Three-route replay](2026-12/21.md#which-encoder-does-a-hash-actually-use)
 is synthetic. Keep the seven static candidates outside verified counts.
+
+### Encoder proof reuse
+
+[EncoderReuse.reuse](../../verification/lean/EncoderReuse.lean) preserves
+the standard encoder premise for an unchanged route over a complete
+sequential write trace with matching epochs. Require uninterrupted
+observation and quiescent endpoints. Same-class replacement and failed
+installation both invalidate. [Synthetic replay and missed write](2026-12/21.md#can-a-proof-survive-encoder-replacement)
+show why matching epochs alone cannot authorize reuse in an open app.
+No production or generated RBS connection.
