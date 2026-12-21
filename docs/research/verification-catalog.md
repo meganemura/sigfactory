@@ -5380,3 +5380,26 @@ headers, 37 formats) went from 110 to 109 followed blocks. Both totals
 included 44 write occurrences with nested duplicates. Named veto keys
 and global veto presence agreed. Boot facts and actual slot impact
 require independent replay.
+
+### Response block receiver identity
+
+[ResponseSelf.direct](../../verification/lean/ResponseSelf.lean) uses
+FormatSelection.covered with captured receiver IDs. A trace of ordinary
+registrations and quiet steps from a fresh collector can only select
+the controller as a direct write receiver. Bare registrations contribute
+a conservative possible receiver. The model tracks possible receivers,
+not the number of writes. The existing ControllerResponses result-kind
+theorem alone does not imply this property.
+
+[Six synthetic Rails traces](../../verification/lean/response_self_test.rb)
+compare HTML and JSON selection under normal dispatch, a conditional
+exception after writing, and a transferred Proc. The transferred HTML
+block wrote on another object even when JSON won. Thus reasoning only
+about the negotiated arm misses observable effects.
+
+Require a controller-bound registration site, a fresh standard collector,
+effective registration and Proc invocation methods, and no hidden access
+to the collector or stored blocks through the entire lifetime. Analyze
+nested blocks independently. Reject a possible transfer even after the
+last registration. The trace extraction and dispatch assumptions remain
+open. This theorem cannot certify an AST guard by itself.
