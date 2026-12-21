@@ -18,8 +18,10 @@ if timeout 240s bundle exec ruby verification/metrics/verified_rbs.rb --methods 
 else
   echo "::warning::Verified RBS comparison failed or timed out"
   echo '{"status":"failed"}' >"$destination"
-  # A timeout kills the run before it writes its failure.
-  if [[ ! -s $methods ]]; then
-    echo '{"format":1,"measured":false,"failure":"the comparison timed out or did not start"}' >"$methods"
+  # A timeout can also arrive after the method report was written.
+  # Preserve explicit comparison failures, never a stale success.
+  rm -f "$destination.tmp"
+  if ! ruby -rjson -e 'exit(JSON.parse(File.read(ARGV.fetch(0))).fetch("measured") == false)' "$methods" 2>>"$destination.log"; then
+    echo '{"format":1,"measured":false,"failure":"the comparison failed or timed out"}' >"$methods"
   fi
 fi
