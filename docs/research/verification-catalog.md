@@ -4241,3 +4241,27 @@ The Ruby fixture and proof IDs are manually connected. Require an
 independently complete path inventory, current rule soundness and faithful
 proof-to-slot binding. An omitted path is invisible to this check.
 No automatic extraction, gem certification or RBS coverage credit.
+
+### Independent inventory for direct argument conversions
+
+[Prism scan](../../verification/metrics/decision_inventory.rb) enumerates
+direct implicit-receiver calls to one selector in a fixed source. It
+recognizes a single positional integer literal or a bare Integer call
+on a string literal. An exception flag other than literal true adds a
+possible nil outcome. This overapproximation can include unreachable
+outcomes. Unknown direct forms reject the whole inventory.
+
+[DecisionInventory.required](../../verification/lean/DecisionInventory.lean)
+checks exact row alignment and requires a current derivation per listed
+alternative. The code is injective for byte offset and nil flag within
+one immutable file and slot. Regenerate both inventory and claim binding
+when source changes. [Replay](../../verification/metrics/decision_inventory_test.rb)
+uses three same-line sites after multibyte text, four alternatives, ten
+row or proof mutations and seven unsupported inputs. Proof seeds are
+synthetic. This does not establish parser fidelity, standard Integer
+dispatch, reflective call coverage or Ruby type validity.
+
+Two of four overload fixtures at 32b699ff were representable. Keyword
+and parallel assignment cases were held. The four-app screen found zero
+direct implicit-receiver sole arguments of the supported Integer call
+form in 617 files. No application or RBS credit.
