@@ -352,7 +352,7 @@ module Sigfactory
       asked = current&.referenced
       unasked = referenced && (asked.nil? || !(referenced - asked).empty?)
       known = current&.libraries
-      unread = libraries && (known.nil? || known.read != (known.loaded & reading) || !(Signatures::STANDARD_LIBRARIES - known.asked).empty?)
+      unread = libraries && (known.nil? || known.read != (known.loaded & reading) || known.asked.to_set != Signatures::STANDARD_LIBRARIES)
       helpers = test_requires
       # The facts follow the requires of the test helpers, which no input names.
       unrequired = libraries && current&.test_libraries&.map { [_1.feature, _1.helper] } != helpers

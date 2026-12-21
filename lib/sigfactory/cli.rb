@@ -111,8 +111,9 @@ module Sigfactory
       2
     rescue RBS::EnvironmentLoader::UnknownLibraryError => e
       # A gem that ships its own signatures is found through the bundle
-      # sigfactory runs in, so another bundle than the app's lacks it.
-      @err.puts "sigfactory: #{e.message}; run sigfactory in the app's bundle, with bundle exec sigfactory"
+      # sigfactory runs in, or a Steepfile or stale facts name a standard
+      # library that this rbs version does not ship.
+      @err.puts "sigfactory: #{e.message} (rbs #{RBS::VERSION}); run sigfactory in the app's bundle, or run sigfactory facts (or remove #{Workspace::FACTS}) if the rbs version changed"
       2
     rescue Project::LibraryConflict => e
       @err.puts "sigfactory: #{e.message}"
@@ -215,7 +216,6 @@ module Sigfactory
       project = Project.open(@workspace.root)
       return nil if project.missing_collection
 
-      read_as(project, @workspace.facts)
       [project, declarations(project)]
     end
 
@@ -245,7 +245,7 @@ module Sigfactory
     #: (Project, Facts?) -> bool
     def read_as(project, facts)
       added = project.added_libraries
-      project.reading(facts&.libraries&.loaded || [])
+      project.reading((facts&.libraries&.loaded || []).select { Signatures::STANDARD_LIBRARIES.include?(_1) })
       tests = project.checking_tests(facts&.check_tests || false, apart: facts&.test_patches&.any? || false)
       db = project.checking_db(facts&.check_db || false)
       scripts = project.checking_scripts(facts&.check_scripts || false, tasks: facts&.check_tasks || false, config: facts&.check_config || false)
