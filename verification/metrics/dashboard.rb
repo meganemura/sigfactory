@@ -947,7 +947,9 @@ if $PROGRAM_NAME == __FILE__
   if directory
     Dashboard::APPS.each do |app|
       file = File.join(directory, "#{app}.json")
-      samples[app] = File.file?(file) ? JSON.parse(File.read(file)) : {}
+      # A missing artifact is unmeasured. An empty hash would read as a
+      # failed measurement, which is a different claim.
+      samples[app] = JSON.parse(File.read(file)) if File.file?(file)
     end
   end
   Dashboard.build(File.read(history, encoding: "UTF-8"), folder, pending:, samples:)

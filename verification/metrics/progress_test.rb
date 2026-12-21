@@ -136,4 +136,23 @@ class ProgressTest < Minitest::Test
     assert_includes Dashboard.page([]), "Reference measurement"
     assert_includes Dashboard.applications([], []), "Not measured"
   end
+
+  def test_missing_sample_file_is_not_measured
+    Dir.mktmpdir do |dir|
+      history = File.join(dir, "kpi.jsonl")
+      reviews = File.join(dir, "review.json")
+      samples = File.join(dir, "samples")
+      out = File.join(dir, "site")
+      File.write(history, "")
+      File.write(reviews, '{"pending":[]}')
+      FileUtils.mkdir_p(samples)
+      script = File.expand_path("dashboard.rb", __dir__)
+      assert system("ruby", script, history, out, reviews, samples)
+      html = File.read(File.join(out, "index.html"))
+      section = html.split('id="generation"').last.split("</section>").first
+      assert_includes section, "Not measured"
+      refute_includes section, "Measurement failed"
+      refute_includes section, "0.00%"
+    end
+  end
 end
