@@ -364,6 +364,25 @@ module Sigfactory
       # : (Facts::Template, String) -> [Array[String]?, String?]
       def safe_page: (Facts::Template, String) -> [ Array[String]?, String? ]
 
+      # An inherited page can run in a different controller's view. Check
+      # the actual action definitions and helper sets for every receiver.
+      # @rbs controller: Facts::Controller
+      # @rbs family: Set[String]
+      # @rbs full: String
+      # @rbs action: String
+      # @rbs name: String
+      # : (Facts::Controller, Set[String], String, String, String) -> [Array[String]?, String?]
+      def shared_page: (Facts::Controller, Set[String], String, String, String) -> [ Array[String]?, String? ]
+
+      # @rbs controller: Facts::Controller
+      # @rbs full: String
+      # @rbs action: String
+      # @rbs name: String
+      # @rbs mailer: bool
+      # @rbs path: String
+      # : (Facts::Controller, String, String, String, bool, String) -> [Array[String]?, String?]
+      def page_actions: (Facts::Controller, String, String, String, bool, String) -> [ Array[String]?, String? ]
+
       # A layout runs around a page that any controller of its kind renders,
       # when the page's action ends or when a render in it runs, and around
       # a render outside an action, as a callback's or a rescue handler's:

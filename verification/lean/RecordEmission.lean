@@ -53,10 +53,10 @@ theorem verified (c : Context) (rs : List Row) (g : Graph) (e : Emission.Evidenc
     ∀ r ∈ routes, logical r ∈ out → logical r ∉ e.declared →
       (logical r ∈ direct ∨ ∃ x ∈ xs, RegistryShape.key x = logical r) →
       linked l r ∧ ∃ row ∈ rs, Authorized c row ∧ row.key = logical r ∧
-        (l.raw (physical r) = [e.parse row.signature] ∨
+        (l.raw (physical r) = [e.parse (Candidates.assembled (Candidates.held c rs) (logical r) row.signature)] ∨
          ∃ x ∈ xs, RegistryShape.key x = logical r ∧
            l.raw (physical r) = [(RegistryShape.rule x.kind).overloads x.model] ∧
-           ∃ sig t, e.parse row.signature = [sig] ∧ result sig = some t ∧
+           ∃ sig t, e.parse (Candidates.assembled (Candidates.held c rs) (logical r) row.signature) = [sig] ∧ result sig = some t ∧
              ∀ arm ∈ (RegistryShape.rule x.kind).overloads x.model, result arm = some t) := by
   obtain ⟨best, exactArms⟩ := RegistryShape.verified c rs g e initial out direct results result xs h em reg shapes
   refine ⟨best, ?_⟩
@@ -68,7 +68,7 @@ theorem verified (c : Context) (rs : List Row) (g : Graph) (e : Emission.Evidenc
       (Candidates.verified_on c rs g e initial out direct h em).2.2 _ plain kept own
     exact ⟨row, hr, ok, name, .inl (same.symm.trans output)⟩
   · obtain ⟨_, _, output, row, hr, ok, name, evidence⟩ := exactArms x member
-    rw [key] at output name
+    rw [key] at output name evidence
     exact ⟨row, hr, ok, name, .inr ⟨x, member, key, same.symm.trans output, evidence⟩⟩
 
 -- The arm count from the column-value model applies to the physical

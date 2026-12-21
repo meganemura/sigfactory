@@ -88,7 +88,7 @@ theorem verified (c : Context) (rs : List Row) (g : Graph) (e : Emission.Evidenc
     ∀ x ∈ xs, key x ∈ out ∧ key x ∉ e.declared ∧
       e.written (key x) = [(rule x.kind).overloads x.model] ∧
       ∃ r ∈ rs, Authorized c r ∧ r.key = key x ∧
-        ∃ contract t, e.parse r.signature = [contract] ∧ result contract = some t ∧
+        ∃ contract t, e.parse (Candidates.assembled (Candidates.held c rs) (key x) r.signature) = [contract] ∧ result contract = some t ∧
           ∀ sig ∈ (rule x.kind).overloads x.model, result sig = some t := by
   obtain ⟨best, preserved⟩ := RegistryResults.verified_on c rs g e initial out direct results result h em reg
   refine ⟨best, ?_⟩

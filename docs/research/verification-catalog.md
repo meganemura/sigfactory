@@ -4,6 +4,44 @@
 
 [Review behavior, not code.](behavioral-review.md) Let machines prove what stays the same. Let humans decide what should change.
 
+## Verify research program
+
+Generate owns inference and dispatch implementation, Rails and library
+contracts, application coverage and Pages. Verify owns Ruby semantics,
+proof infrastructure, verification tools and measurements, including
+the Change research line. Both use the [transfer protocol](inference-transfer.md#how-to-promote-a-rule).
+Review requests, measured blockers and counterexamples before choosing
+the next experiment. Prioritize corrections to existing claims. Prefer
+reusable semantics and discharged assumptions over raw proof counts.
+
+* Start with [Core Ruby](../../verification/semantics/README.md) and
+  [the plan](../../verification/PLAN.md). The translator accounts for
+  unsupported syntax conservatively. Its coverage is not a proof of
+  faithful translation. CoreRubyPrecision.receiver_reach_sound preserves
+  an ivar invariant for a write given the exact-class reach premise.
+  Establish that premise separately for extracted programs.
+* Reuse [the ledger](../../lib/sigfactory/ledger.rb) and
+  [LedgerCheck](../../verification/lean/LedgerCheck.lean) for withdrawal.
+  A checked graph cannot establish that extraction found every dependency.
+  Recheck against observed reads and mutations before narrowing edges.
+* For each rule record the Lean statement, Ruby comparison, AST boundary,
+  implementation, output replay, application scope and runtime evidence
+  separately. State why each new assumption is needed, where it matters,
+  and how to test or discharge it. Track requested, proved, implemented,
+  connected and measured independently.
+* For [findings](verified-findings.md) separate a possible path, necessary
+  failure under premises, and evidence those premises hold. For
+  [behavioral review](behavioral-review.md) partition by observable and
+  input condition. Equal types can hide different values or effects.
+  A change in behavior needs human intent. Missing evidence stays visible.
+  Future automated acceptance would require complete impact and observation
+  coverage, revision-bound certificates, dependency rechecks and rejection
+  of unresolved obligations. Existing review requirements remain in force.
+* Report rule, method, call, read and change counts separately. For reuse
+  measure reused proofs over affected proofs and elapsed incremental versus
+  full checks on matching inputs. Report unavailable measurements explicitly.
+  Keep a dated journal of hypotheses, failed checks and next work.
+
 ## Working agreement
 
 Generate can ship experimental rules before proof. Verify can explore difficult semantics before an implementation exists. Keep separate records of an open question, a proved statement, an implemented rule, a checked connection to generated output and a measured change. Only mark a method verified when its full obligations and revision-matched evidence pass. An application returning a value of the same type after an edit can still change behavior.
@@ -484,3 +522,578 @@ local in scope and the same premises as the straight-line reader.
 A predicate call could mutate dispatch and is unsupported. The theorem
 quantifies over both outcomes regardless of feasibility. Recheck both
 paths after any edit. Research only, no generated RBS or coverage claim.
+
+### Private caller argument positions
+
+[ParameterPositions.greedy and match_exact](../../verification/lean/ParameterPositions.lean)
+refine Positionals.bounds. Arity acceptance only shows some distribution
+exists. Reserve the trailing required values first. Fill as many optionals
+as possible before giving extras to rest. For every such split the offsets
+in Parameters.match select exactly the leading, supplied optional and
+trailing values. An omitted optional has no caller value.
+
+* For f(a = nil, *xs, z), f(1) binds z alone. f(1, 2, 3) binds a to 1
+  and z to 3. Assigning the first argument unconditionally to a is unsound.
+* Require ordinary distinct named slots, valid Ruby parameter order and
+  positional values after expansion. Exclude forwarding, spreads, keyword
+  conversion, destructuring and default evaluation from this bridge.
+* The positional rule is implemented in lib/sigfactory/parameters.rb.
+  The [replay](../../verification/lean/parameter_positions_test.rb) compares
+  that implementation with Ruby and Lean on bounded inputs. It trusts
+  parameter extraction and argument order. It does not verify emitted RBS.
+* Recompute on any changed call, signature or dispatch edge. Private
+  visibility alone cannot close the caller set. A reflective send or a
+  callback can supply a different type. Require exhaustive caller evidence
+  and sound argument types before certifying a union. No measured gain.
+
+### Reusing caller unions after adding calls
+
+[CallerUnion.reuse](../../verification/lean/CallerUnion.lean) characterizes
+reuse of an exact set of atomic tags under additions. Every new call must
+supply a nonempty set contained in the old output. Each output tag must
+also have a witness. Recompute after deletion, retargeting or a change
+to earlier evidence. The check concerns tag identity, without subtyping.
+
+* With x already typed String or nil, explicitly supplying nil preserves
+  the set. Supplying Integer requires widening. Omitting x, spreading
+  arguments or passing untyped invalidates the certificate. Omission
+  may execute a default and needs a separate evaluation proof.
+* Use ParameterPositions.match_exact on valid positional splits.
+  CallerUnion.value_covered carries a value from the reference slot to
+  the output under sound input tags and inclusion of that call's evidence.
+  Establish both for every possible dispatch before claiming coverage.
+* Parameters.types already implements this policy for the tested subset.
+  The [replay](../../verification/lean/caller_union_test.rb) parses its
+  output type with RBS for String, Integer and nil. It does not check the
+  final RBS file, normalization of arbitrary types or closed-world discovery.
+  No change to coverage.
+
+### Omission and nil in generated RBS
+
+[CallerOutput.exactInputs](../../verification/lean/CallerOutput.lean)
+connects one emitted positional slot to the exact caller union. A missing
+argument is allowed exactly when the source parameter is optional. A
+supplied nil needs a nil tag in the evidence. A default value is outside
+the supplied argument set. Recheck on any change to parameter kind, caller
+evidence, owner, overloads or type rendering.
+
+The [Shop fixture replay](../../verification/lean/caller_output_test.rb)
+runs Parameters.types and Signatures.of with synthetic private methods,
+then parses checkout.rbs. It accepts only a unique private instance
+declaration with one named positional parameter, no required block,
+and the String or String-plus-nil fragment. The fact injection, calls,
+input types, RBS parser and decoder are trusted. No application-level
+caller closure, body result or published coverage is established.
+
+A required positional after an optional currently yields *untyped.
+The installed RBS parser accepts (?::String x, ::Integer z) with one
+optional and one trailing parameter. Check the type checker's call
+semantics and actual output impact before changing the writer.
+
+### Trailing required parameters as fixed overloads
+
+[TrailingOverloads.complete, uniqueVariant and positions](../../verification/lean/TrailingOverloads.lean)
+cover ordinary positional parameters without rest. For each k from zero
+through the number of optionals, emit the leading required parameters,
+the first k optionals as required, then every trailing required parameter.
+Keep their types in that order. Exactly one alternative has each accepted
+arity. Its offsets agree with greedy Ruby binding. Recompute on any
+signature or evidence change.
+
+For f(x = "", z), use (Integer z) and (String x, Integer z).
+The single RBS spelling (?String x, Integer z) parsed but both tested
+checkers rejected f(1) and missed f(). Keep the production fallback
+pending checks of method definitions, default evaluation, generated
+blocks, forwarding, untyped inputs and downstream overload selection.
+The theorem concerns counts and offsets. The hand-written signatures
+in the [checker experiment](../../verification/lean/trailing_overloads_test.rb)
+do not establish writer correctness. No measured application gain.
+
+### Defaults in a projected return
+
+[TrailingDefaults.body_iff](../../verification/lean/TrailingDefaults.lean)
+characterizes the abstract result of returning an optional parameter
+unchanged across fixed positional alternatives. For zero-based slot i,
+check the supplied type and every normal default result for prefix
+lengths zero through i. A String input does not establish a String
+return for x = nil. Recheck when the default, earlier bindings, slot
+order, input type or body changes. Assume a common supplied domain and
+sound default domains per prefix. No effect or exception claim.
+
+[Definition experiment](../../verification/lean/trailing_definitions_test.rb)
+shows why passing caller tests alone cannot authorize a writer change.
+Keep the overload proposal experimental. No production integration.
+
+### Grounded forwarding cycles
+
+[CallerRoots.exactFlow, nonempty and extend](../../verification/lean/CallerRoots.lean)
+characterize finite reachability per (parameter, atomic alternative).
+Require each fact to be an external root or derived from an earlier
+fact by identity forwarding. Require closure under every edge and every
+root, a nonempty result for each requested slot, and no unresolved
+input in the submitted slice. Emit the derivation in discovery order.
+
+A cycle seeded only with String can propagate String but cannot justify
+Integer. A rootless cycle cannot support a requested slot. With roots
+and targets unchanged, adding edges preserves the certificate exactly
+when the existing facts are closed under them. Rebuild on deletions,
+retargeting, new unknowns or changed seeds.
+
+Trust complete caller discovery, correct slots, stable binding and
+sound root tags. A block variable is not itself evidence of yield type.
+No transforming edges or implicit conversions. The theorem establishes
+graph reachability, not concrete execution of each edge. Research only,
+without generated RBS or application coverage credit.
+
+### Single-value block forwarding
+
+[YieldSource.array_wrapper, tap_safe and wrapper_safe](../../verification/lean/YieldSource.lean)
+separate the source of a value from forwarding it unchanged.
+For standard Array#each and Array#map, read index i from the array at
+step i. Require the element invariant at each read. For standard tap,
+use the receiver itself. Only claim a type for yielded arguments,
+without claiming a return, a yield count or termination.
+
+The [reader](../../verification/lean/yield_source.rb) recognizes
+`def relay(xs); xs.each { |x| yield x }; end` and map or tap variants.
+Require fixed dispatch at both calls, a single ordinary receiving
+parameter, the same local binding at yield, no intervening mutation of
+that binding and stable type evidence. Recheck after changes to any of
+these. Reject destructuring, trailing commas, splats, extra statements
+and alternate yield sites. A selector name alone proves no contract.
+For custom iterators supply an independent yield contract. A mutable
+array initially containing strings can yield an integer appended by a
+block via another reference. Freezing the array does not freeze elements.
+
+Extraction, actual method identities, source snapshots and external
+type evidence remain trusted. No gem integration or RBS coverage credit.
+
+### Block arguments and missing blocks
+
+[YieldOutput.checked](../../verification/lean/YieldOutput.lean)
+requires every possible producer tag to be admitted by the one block
+parameter. A wider type is sufficient here. It also requires a mandatory
+block or independent evidence that no yield site is reached when the
+block is absent. The latter must cover every allowed input. An empty
+array succeeding without a block cannot justify omission for all arrays.
+
+[Replay](../../verification/lean/yield_output_test.rb) uses three synthetic
+Shop methods, injected parameter decisions and Signatures.of. The current
+optional untyped blocks supply no certificate. Replacing only the block
+parameter type still fails when a missing block can reach yield. Requiring
+a block is conservative and can exclude successful empty calls. It is
+not a behavior-preserving change by itself.
+
+Trust producer tags at each yield, standard dispatch, binding identity,
+RBS extraction and trace coverage. A required String block on an array
+relay still needs protection against alias writes during iteration.
+No claims about block results, termination, other exceptions, caller
+compatibility, production integration or application coverage.
+
+### Optional blocks guarded by block_given?
+
+[YieldGuard.exact and direct](../../verification/lean/YieldGuard.lean)
+compute whether execution without a block avoids every yield attempt.
+The direct proof constructs the argument trace for one unchanged formal
+and checks its type against YieldOutput. No externally supplied bound on
+the number of sites is needed for this subset.
+
+[Reader](../../verification/lean/yield_guard.rb) accepts an instance
+method with one required positional parameter, nil, bare return, yield
+of that parameter, sequences and if/unless on bare block_given?.
+A return unless block_given? protects the suffix. A guarded yield
+followed by an unconditional yield fails. Reject ensure, reassignment,
+other predicates, forwarding and argument expansion.
+
+Require standard Kernel#block_given? in this method frame, stable local
+and type evidence through callbacks, faithful extraction and normal
+block continuation for the full trace. Recheck dispatch after overrides
+or mixin changes. No body result, exception freedom, application count
+or production integration claim.
+
+### Guards around iterators
+
+[YieldRelay.universal](../../verification/lean/YieldRelay.lean) proves that
+the outer guard avoids every missing-block yield for arbitrary finite
+producer traces exactly when the absent path skips all invocations.
+One nonempty trace suffices to refute a claim based on empty samples.
+This equivalence quantifies over arbitrary traces. A producer independently
+proved always empty could satisfy a weaker condition.
+
+The arrayRelay and tapRelay theorems combine this guard with the block
+argument contract. The [reader](../../verification/lean/yield_relay.rb)
+allows sequences, bare returns and outer block_given? branches around
+one kind of iterator forwarding a single unchanged argument. Reject mixed
+selectors, direct yields and guards inside the iterator. Trust standard
+dispatch, unchanged binding, correct trace extraction and valid producer
+types throughout the iteration. A guard does not protect element types
+against alias writes. No return or termination guarantee, product change
+or application coverage claim.
+
+### Array writes and concatenation before a yield
+
+[ArrayWrites.preserves_iff, reads_safe and concat_reads](../../verification/lean/ArrayWrites.lean)
+derive the iterator invariant from the initial tags and a complete log
+of writes to resolved identities. A push must add an allowed tag.
+A nonnegative indexed write must also allow nil if the index exceeds
+the current length. At exactly the length there is no gap. A shift or
+clear preserves the invariant. Writes to another array do not change
+this array's slots. Recompute lengths after every edit.
+
+For standard Array#+, require both operands to satisfy the proposed
+element predicate at concatenation. Empty operands contribute no tags.
+A known first element cannot justify an unknown tail. The outer result
+is fresh but referenced elements are shared. Track writes through aliases
+of the result. No claim about mutable element contents or coercion via
+to_ary. Require actual arrays, fixed dispatch, completed operations,
+accurate identity and read coverage. Reject unknown effects. The check
+can refuse a temporary violation even if a later write repairs it before
+the next read. No production integration or RBS coverage credit.
+
+### Reading a known prefix with an unknown suffix
+
+[ArrayPrefix.boundary and result](../../verification/lean/ArrayPrefix.lean)
+show that before edits, a nonnegative index has a fixed tag for every
+possible suffix exactly when it is inside the known prefix. This
+justifies first or [0] on a nonempty prefix, never an all-elements
+contract from the head alone.
+
+After resolved writes, shift consumes one known position, push preserves
+an open prefix, assignment at its boundary extends it, and clear closes
+the array. Unknown and a known nil are distinct. A write beyond the
+boundary may leave a known island that this prefix model cannot express.
+Recompute on dispatch, alias, input or write changes. Trust standard
+Array operations, complete writes, stable tags and normal execution.
+No negative indices, coercions, implementation or RBS coverage claim.
+
+### Replacing yield with yield nil
+
+[YieldNilDiff.exact and all_callers](../../verification/lean/YieldNilDiff.lean)
+classify block entry for zero arguments versus one explicit nil.
+Ordinary ignored arguments, one ordinary parameter and a pure nil default
+have equal bindings. A missing block fails in both cases. A rest parameter
+sees [] versus [nil]. A non-nil default changes the binding. Strict zero
+and one parameter lambdas reverse acceptance in opposite directions.
+
+This is a binding and error-category comparison only. Require known
+consumer shapes and a complete set of reachable receivers before applying
+a universal claim. Reject unknown blocks, destructuring, keywords and
+unmodeled effects. Recheck after changes to the block, defaults, call
+graph or dispatch. Prove purity or compare effects separately before
+using equal bindings to justify a change. No merge authorization.
+
+### Effects of skipping a block default
+
+[YieldDefaultEffects.exact and basis](../../verification/lean/YieldDefaultEffects.lean)
+compare omitted input with explicit nil for a single optional block
+parameter. Observe entry binding or failure before entry, final natural
+number state and ordered event tags. Equality requires normal nil,
+restored state and no events. Any common continuation using only these
+observations then agrees.
+
+Only constant assignments, zero tests, event emission, constant results
+and one failure category are modeled. Zero and two distinct positive
+initial states suffice for the universal comparison. Until assignment,
+all positive states follow the same branch. After a constant assignment
+the original state is inaccessible, so two distinct initial values
+cannot both be restored. Do not generalize this shortcut to other tests,
+saved state, external reads, exceptions with payloads or concurrent
+observers. A temporary write may be visible outside the model. No AST
+certificate, application coverage or automatic merge decision.
+
+### Rails format registration and selection
+
+[FormatSelection.fetched and covered](../../verification/lean/FormatSelection.lean)
+model a fresh block-only Collector. Under a fixed negotiated key, the
+first registration for that key wins, otherwise use the first wildcard.
+A selected normal result belongs to the union of registered result tags.
+A bare, untouched variant collector contributes nil even if a wildcard
+has a handler. No matching registration gives no certificate.
+
+Require verified registration dispatch and exhaustive registration
+order, no escaping collector, alias writes, nested registration, variant
+changes, nonlocal exits or argument-taking handlers. Only ordinary
+zero-arity handlers with sound normal-result tags are modeled. Resolve
+actual MIME identities before comparing keys. Reject arbitrary sends.
+An instance_exec returning a string can register an integer handler.
+Do not infer from the registration expression's own result.
+
+The [replay](../../verification/lean/format_selection_test.rb) sets the
+format directly. Negotiation, controller hooks, extraction, receiver
+identity, handler results and generated signatures remain external.
+Recheck on changes to any of these or the dependency version. The
+experimental FormatArms rule needs stronger dispatch guards before use.
+No production change or verified coverage credit.
+
+### Checking a format union against registrations
+
+[FormatOutput.normal](../../verification/lean/FormatOutput.lean) proves
+that a candidate union containing all registered normal result tags
+covers any modeled selection. Duplicate registrations can make this
+sufficient condition stricter than necessary. The [reader](../../verification/lean/format_output.rb)
+screens standalone parameterless instance methods with a single
+respond_to block and direct bare or literal String/nil html, json and
+any registrations. Reject nested registration, arguments, variants,
+reassignment, arbitrary sends and effects. Recheck on edits to the
+body, MIME table, dispatch, variants, controller hooks or dependencies.
+
+The [controller replay](../../verification/lean/format_output_test.rb)
+uses actual FormatArms.type with a supplied respond_to dispatch fact
+and parses its RBS type. This checks the rule's result before emission.
+Trust extraction, resolved APIs and correspondence of literal tags.
+Real Accept negotiation is sampled, not formally verified. The
+experimental rule itself accepts a broader language than the screen.
+Do not enable it or count whole-method verification on this evidence.
+
+### An ivar assignment before format selection
+
+[FormatPrefix.prefix_frame and normal](../../verification/lean/FormatPrefix.lean)
+reuse CoreRuby.Eval and heapClassStable_writeIvar. On a normal assignment,
+the store preserves heap classes and the modeled dispatch tables. The
+right-hand side must separately preserve those properties. Given a suffix
+contract for every resulting framed state, the selected normal result
+is covered by the checked union. The frame permits changed ivars. It
+cannot establish stable request, variant, response or hook behavior.
+
+The [synthetic test](../../verification/lean/format_prefix_test.rb)
+shows how a singleton override during the RHS invalidates an assumed
+target. Recheck the complete evaluation path, including nonlocal exits
+and all dependencies of the suffix contract. No proof of the AST bridge,
+concrete Rails dispatch or emitted signatures. Keep the rule experimental.
+
+### Render after format selection
+
+[Journal and replay](2026-12/21.md#which-render-sources-matter-after-format-selection).
+[FormatRender.selected_normal](../../verification/lean/FormatRender.lean)
+proves String on normal return under fresh collector selection, faithful
+handler IDs, standard forwarding and assignment, and safe effective
+sources for every registered handler on every relevant input. String
+before stream passes. A winning Array renderer fails. Recheck on changes
+to registrations, reachable control flow, renderer registry, lookup,
+options, view or wrappers. Generate should retain the conservative
+contract until these obligations can be supplied. Model proved, synthetic
+observations only, no new production or RBS connection.
+
+### JSON render without callback
+
+[FormatJson.json_normal](../../verification/lean/FormatJson.lean)
+composes all-JSON selection with the render rule. Verify effective
+renderer, absence of callback, standard kind_of? and either String input
+or safe encoding with fallback. Recheck on changes to encoder dispatch,
+options, input types or any render dependency. A String bypasses to_json.
+A custom to_json returning Array defeats unconditional inference.
+[Evidence and scope](2026-12/21.md#does-a-json-option-imply-a-string).
+No generated signature certified. Keep inference conditional.
+
+### Hash encoder dispatch
+
+[FormatEncoder.hash_normal](../../verification/lean/FormatEncoder.lean)
+covers a selected Hash render under the JSON rule and effective standard
+coder route. Trust normal native dump and final encoding as String.
+Nested as_json need not itself return String. Custom encoders can return
+Array. Invalidate on writer attempts including exceptions, cache or
+method changes and option changes. [Three-route replay](2026-12/21.md#which-encoder-does-a-hash-actually-use)
+is synthetic. Keep the seven static candidates outside verified counts.
+
+### Encoder proof reuse
+
+[EncoderReuse.reuse](../../verification/lean/EncoderReuse.lean) preserves
+the standard encoder premise for an unchanged route over a complete
+sequential write trace with matching epochs. Require uninterrupted
+observation and quiescent endpoints. Same-class replacement and failed
+installation both invalidate. [Synthetic replay and missed write](2026-12/21.md#can-a-proof-survive-encoder-replacement)
+show why matching epochs alone cannot authorize reuse in an open app.
+No production or generated RBS connection.
+
+### Stable reads through frozen graphs
+
+[FrozenReads.stable](../../verification/lean/FrozenReads.lean) permits
+indexed read reuse for a pinned root with a complete frozen reference
+closure under modeled stores. Shared cycles qualify. A mutable child,
+rebound root or unmodeled read requires new evidence. [Ruby and Lean
+replay](2026-12/21.md#can-frozen-dependencies-replace-a-write-log)
+covers synthetic Array slots only. No encoder or generated method credit.
+
+### Definition and call evidence across edits
+
+[EvidenceBinding.transfer](../../verification/lean/EvidenceBinding.lean)
+requires singleton keys in both snapshots and equal complete dependency
+payloads. Count all definitions including unshaped siblings. Reject
+missing or ambiguous call anchors even if a definition is unique.
+[Eight synthetic checks and four-app scan](2026-12/21.md#can-line-keys-bind-evidence-across-edits)
+exercise the direct scanner. Checker completeness and generated RBS
+correspondence remain open.
+
+### Call range consensus
+
+[CallAnchor.consensus](../../verification/lean/CallAnchor.lean) accepts
+one static site with nonempty unanimous observations. Normalize full
+expression spans to character columns. Reject mixed evidence and
+rebind on source or checker changes. [Two checker replays and static
+survey](2026-12/21.md#does-the-checker-preserve-the-call-range).
+The production Parameters::Call omits columns. No receiver or output
+type certification follows from this rule alone.
+
+### Conditional block argument forwarding
+
+[YieldBranch.checkedBranch](../../verification/lean/YieldBranch.lean)
+preserves producer tags through skipped and taken visits for a stable
+single binding. Require an outer block or a dominating presence guard.
+[Memory transport counterexample](2026-12/21.md#what-can-a-conditional-yield-promise)
+shows why request receiver type alone cannot establish HTTPResponse.
+No result or effects claim. Production evidence pending.
+
+### Branch-local writes before forwarding
+
+[YieldSplit.inputs and absent](../../verification/lean/YieldSplit.lean)
+separate stable inputs from missing-block behavior. Permit skipped-arm
+writes under fresh binding, test stability and no reentry. Exclude
+implicit forwarding through ellipsis. [Fixture and measurement](2026-12/21.md#does-a-write-on-the-skipping-branch-matter)
+cover one static candidate and no certified signatures.
+
+### HTTP wrapper output replay
+
+[Dual-checker replay](../../verification/lean/http_output_test.rb)
+links the experimental scanner and decision to emitted Shop fixture RBS,
+Lean block checking and one recheck of the method. Supplied outer
+parameters must remain supported. Invalidate after receiver withdrawal.
+[Results and open premises](2026-12/21.md#does-the-generated-http-block-input-survive-rechecking)
+are conditional on the external Generate revision. No app coverage credit.
+
+### Recheck stability with fixed inputs
+
+[YieldRecheck.uniqueStable](../../verification/lean/YieldRecheck.lean)
+checks both prior block decisions for each fixed environment. Recompute
+after parameter or checker changes. [All eight synthetic tables](2026-12/21.md#is-block-rechecking-independent-of-the-previous-decision)
+stabilized, including the insufficiently constrained request case.
+Keep stability separate from runtime evidence and joint convergence.
+
+### Self-supporting block decisions
+
+[YieldCycle.rootless and selfSupport](../../verification/lean/YieldCycle.lean)
+separate closure from independent support. After removing a seed,
+rebuild derivations before reusing a cyclic set. Only unary implications
+are modeled. [Two-checker experiment](2026-12/21.md#can-a-block-type-support-its-own-receiver)
+against ad0fbfd4 exercises two initial decisions and an independent
+receiver control. No production cache or runtime claim.
+
+### Dynamic definitions and joint support
+
+[DefinitionEffects.excludesThreat](../../verification/lean/DefinitionEffects.lean)
+requires per-context exclusion plus closed hook effects. Invalidate on
+lookup, loading, selector or callback changes. [JointSupport.exactSet](../../verification/lean/JointSupport.lean)
+checks complete positive derivations with conjunctive premises and
+independent alternatives. [Fixtures and four-app census](2026-12/21.md#can-a-definition-be-excluded-without-resolving-both-dimensions)
+do not establish application-specific bounds or enable production rules.
+
+[JointEffects.protectedLookup](../../verification/lean/JointEffects.lean)
+connects the two rules for a supplied inventory under explicit rule
+validity and per-site binding premises. Missing hook evidence blocks
+reuse. [Scope](2026-12/21.md#can-a-joint-certificate-cover-every-supplied-site).
+
+### Loader prepend selector bounds
+
+[PrependSelectors.preserved](../../verification/lean/PrependSelectors.lean)
+preserves first lookup under an added prefix whose complete entry set
+excludes the selector. Recheck on dependency, callback, generation,
+ancestry and method table changes. [Two candidate shapes and loader
+fixtures](2026-12/21.md#can-a-loader-prepend-be-bounded-by-source-selectors).
+No application exclusions verified.
+
+### Observing added lookup layers
+
+[PrefixInventory.allMiss and necessary](../../verification/lean/PrefixInventory.lean)
+use visibility lists and explicit undef observations above a stable
+suffix. Reject missing evidence, reordered ancestors and changed public
+entries. [36 synthetic calls and two invalidation controls](2026-12/21.md#which-runtime-observations-can-rule-out-a-prepend-entry)
+do not establish continuation or runtime behavior equivalence.
+
+### Super across inserted layers
+
+[SuperInventory.insert](../../verification/lean/SuperInventory.lean)
+preserves a fixed-selector continuation path across certified misses
+at any depth. Revalidate definition identities and continuation flags.
+[12 insertion cases and an ancestry counterexample](2026-12/21.md#does-the-same-public-entry-preserve-super)
+separate lookup reuse from result preservation. No application credit.
+
+### Return preservation along super
+
+[SuperResult.preserve](../../verification/lean/SuperResult.lean) requires
+a fixed pure expression grammar, matching potential dispatch and stable
+old reads. [FallbackDiff.exact](../../verification/lean/FallbackDiff.lean)
+allows branch changes for scalar result comparison. [625 synthetic
+comparisons](2026-12/21.md#when-does-a-preserved-super-path-imply-the-same-result)
+include equal results with different parent calls. Exclude side effects,
+unmodeled reads and identity observations from reuse.
+
+### Effect-sensitive fallback edits
+
+[FallbackEffects.exact and observed](../../verification/lean/FallbackEffects.lean)
+classify truthiness to nil-only edits under stable reads, ordinary nil?
+and a supplied parent outcome. Preserve state and emitted events even
+when callers see the same return. [160 synthetic pairs and a four-app
+zero-match result](2026-12/21.md#when-can-a-nil-only-fallback-hide-a-parent-effect)
+give no application change certificate.
+
+### Constructor write order
+
+[ConstructorOrder.exact](../../verification/lean/ConstructorOrder.lean)
+compares a silent assignment before and after super from a Class#new
+caller. Recheck on parent dispatch, field access, assignment effects,
+escape and exception changes. [48 synthetic pairs and nine syntax
+candidates](2026-12/21.md#can-an-initializer-move-a-field-write-across-super)
+give no production safety or type coverage credit.
+
+### Freezing during initialization
+
+[ConstructorFreeze.exact](../../verification/lean/ConstructorFreeze.lean)
+requires post-super writability on normal return and tracks the receiver
+exposed by FrozenError. [96 synthetic pairs and nine parent candidates](2026-12/21.md#what-if-super-freezes-the-new-object)
+do not certify runtime parent dispatch or RHS effects.
+
+### Child dispatch during initialization
+
+[ConstructorDispatch.selected](../../verification/lean/ConstructorDispatch.lean)
+combines a resolved helper with disjoint fixed writes. Invalidate on
+overrides (including private), aliasing effects, freeze, changed arguments
+or observable intermediate states. [Two static write projections](2026-12/21.md#which-initializer-writes-commute-under-child-dispatch)
+passed the commutation check. Actual dispatch remains open.
+
+### Bare super and field retention
+
+[ConstructorDispatch.forwarded](../../verification/lean/ConstructorDispatch.lean)
+checks one unchanged required positional through both bindings and disjoint
+stores, including helper non-overwrite. Reject optional parameters, local
+mutation and uncertain targets. [Two projections](2026-12/21.md#does-the-forwarded-value-survive-the-helper)
+are conditional heap results only. No generated signature or merge credit.
+
+### Public selection through inherited visibility
+
+[PublicForward.certified](../../verification/lean/PublicForward.lean)
+requires first-entry public access in addition to a body winner. Invalidate
+on changed visibility even with unchanged body. [48 synthetic cases](2026-12/21.md#can-a-body-certificate-survive-an-access-change)
+exercise delegation. No fallback or emitted RBS guarantee.
+
+### Reusing public dispatch after a visibility edit
+
+[PublicForward.reuse](../../verification/lean/PublicForward.lean) assumes a
+stable underlying winner. Recheck access after ancestor edits, even for
+a repeated public declaration. Compare handler targets on denied paths.
+[27 synthetic triples](2026-12/21.md#when-does-an-inherited-visibility-edit-redirect-a-call)
+cover both directions of redirection. This certifies route identity only.
+
+### Partial handler chains
+
+[PublicForward.routeComplete](../../verification/lean/PublicForward.lean)
+checks all completions for fixed direct lookup and handler chain length.
+Unknown before a handler blocks certification on fallback. An explicit
+undef barrier proves lookup absence only. [Five computed calls](2026-12/21.md#can-incomplete-fallback-evidence-certify-a-route)
+lack sufficient evidence from syntax. No RBS credit.
+
+### Comparing finite dynamic selectors
+
+[SelectorRoutes.preserved](../../verification/lean/SelectorRoutes.lean)
+checks lookup per name under a common pinned path and stable selector.
+Invalidate on bound, wrapper, target or effective access changes. Matching
+unordered target sets is insufficient. [81 ordered pairs](2026-12/21.md#can-two-computed-calls-reach-the-same-set-but-disagree)
+are synthetic route comparisons only.
