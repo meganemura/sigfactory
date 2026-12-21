@@ -1043,6 +1043,16 @@ module Sigfactory
       %i[send csend].include?(node.type) && Registry::QUERIES.include?(node.children[1].to_s) && node.children.size > 2
     end
 
+    # Steep keeps the typing of a call with a block on the block node, not on
+    # its send child.
+    # @rbs node: untyped
+    # @rbs parents: Hash[untyped, untyped]
+    #: (untyped, Hash[untyped, untyped]) -> untyped
+    def call_holder(node, parents)
+      parent = parents[node]
+      parent && %i[block numblock itblock].include?(parent.type) && parent.children[0].equal?(node) ? parent : node
+    end
+
     # @rbs path: Pathname
     # @rbs node: untyped
     # @rbs typing: untyped
@@ -1050,7 +1060,7 @@ module Sigfactory
     # @rbs context: ^(untyped) -> untyped
     #: (Pathname, untyped, untyped, Hash[untyped, untyped], ^(untyped) -> untyped) -> Query?
     def query_of(path, node, typing, parents, context)
-      receiver = typing.call_of(node: node).receiver_type.to_s
+      receiver = typing.call_of(node: call_holder(node, parents)).receiver_type.to_s
       receiver = context.call(node)&.self_type&.to_s || receiver if receiver == "self"
       subject = node.children[0]
       selector = node.location.selector || node.location.expression
@@ -1673,8 +1683,7 @@ module Sigfactory
     # @rbs parents: Hash[untyped, untyped]
     #: (String, untyped, untyped, Hash[untyped, untyped]) -> Parameters::Call
     def call_site(path, node, typing, parents)
-      parent = parents[node]
-      holder = parent && %i[block numblock itblock].include?(parent.type) && parent.children[0].equal?(node) ? parent : node
+      holder = call_holder(node, parents)
       call = begin
         typing.call_of(node: holder)
       rescue Steep::Typing::UnknownNodeError
@@ -2114,7 +2123,7 @@ module Sigfactory
 
         node = parent
       end
-      node && call(node, typing, self_type)
+      node && call(node, typing, parents, self_type)
     end
 
     # @rbs node: untyped
@@ -2125,15 +2134,16 @@ module Sigfactory
 
     # @rbs node: untyped
     # @rbs typing: untyped
+    # @rbs parents: Hash[untyped, untyped]
     # @rbs self_type: ^(untyped) -> String?
-    #: (untyped, untyped, ^(untyped) -> String?) -> Call?
-    def call(node, typing, self_type)
-      receiver = typing.call_of(node: node).receiver_type.to_s
+    #: (untyped, untyped, Hash[untyped, untyped], ^(untyped) -> String?) -> Call?
+    def call(node, typing, parents, self_type)
+      receiver = typing.call_of(node: call_holder(node, parents)).receiver_type.to_s
       # A call with no receiver reports its receiver as `self`. What self is
       # there, such as the relation a scoped association's lambda runs on,
       # is known only to the context Steep built at that place.
       receiver = self_type.call(node) || receiver if receiver == "self"
-      arguments = node.children.drop(2).flat_map { arguments_of(_1, typing) }
+      arguments = node.children.drop(2).flat_map { arguments_of(_1, typing, parents) }
       Call.new(method: node.children[1].to_s, receiver: receiver, arguments: arguments)
     rescue Steep::Typing::UnknownNodeError
       nil
@@ -2161,8 +2171,9 @@ module Sigfactory
 
     # @rbs node: untyped
     # @rbs typing: untyped
-    #: (untyped, untyped) -> Array[Argument]
-    def arguments_of(node, typing)
+    # @rbs parents: Hash[untyped, untyped]
+    #: (untyped, untyped, Hash[untyped, untyped]) -> Array[Argument]
+    def arguments_of(node, typing, parents)
       case node.type
       when :sym
         [Argument.new(keyword: nil, symbol: node.children[0].to_s, type: "::Symbol", at: place(node), value_at: place(node))]
@@ -2171,11 +2182,36 @@ module Sigfactory
           next unless pair.type == :pair && pair.children[0].type == :sym
 
           key, value = pair.children
-          Argument.new(keyword: key.children[0].to_s, symbol: nil, type: type_of(value, typing), at: place(key), value_at: place(value))
+          Argument.new(keyword: key.children[0].to_s, symbol: nil, type: argument_type(value, typing, parents), at: place(key), value_at: place(value))
         end
       else
-        [Argument.new(keyword: nil, symbol: nil, type: type_of(node, typing), at: place(node), value_at: place(node))]
+        [Argument.new(keyword: nil, symbol: nil, type: argument_type(node, typing, parents), at: place(node), value_at: place(node))]
       end
+    end
+
+    # @rbs value: untyped
+    # @rbs typing: untyped
+    # @rbs parents: Hash[untyped, untyped]
+    #: (untyped, untyped, Hash[untyped, untyped]) -> String
+    def argument_type(value, typing, parents)
+      return "untyped" if overload_by_untyped?(value, typing)
+
+      if value.type == :lvar
+        scope = parents[value]
+        scope = parents[scope] while scope && !LOCAL_SCOPES.include?(scope.type) && parents[scope]
+        name = value.children[0]
+        if scope
+          stack = [scope] #: Array[untyped]
+          while (node = stack.pop)
+            next unless node.is_a?(::Parser::AST::Node)
+            return "untyped" if node.type == :lvasgn && node.children[0] == name && overload_by_untyped?(node.children[1], typing)
+            next if !node.equal?(scope) && LOCAL_SCOPES.include?(node.type)
+
+            stack.concat(node.children)
+          end
+        end
+      end
+      type_of(value, typing)
     end
 
     # @rbs node: untyped
@@ -2724,8 +2760,9 @@ module Sigfactory
     # @rbs node: untyped
     # @rbs typing: untyped
     # @rbs block: bool
-    #: (untyped, untyped, ?block: bool) -> bool
-    def overload_by_untyped?(node, typing, block: false)
+    # @rbs holder: untyped
+    #: (untyped, untyped, ?block: bool, ?holder: untyped) -> bool
+    def overload_by_untyped?(node, typing, block: false, holder: nil)
       return false unless node.is_a?(::Parser::AST::Node)
       return false if LOCAL_SCOPES.include?(node.type) || lambda_block?(node)
       # A statement before the last gives the value nothing of its own: the
@@ -2737,13 +2774,13 @@ module Sigfactory
         return overload_by_untyped?(last, typing) || earlier.any? { writes_local?(_1) && overload_by_untyped?(_1, typing) }
       end
       if %i[block numblock itblock].include?(node.type)
-        return overload_by_untyped?(node.children[0], typing, block: true) || node.children.drop(1).any? { overload_by_untyped?(_1, typing) }
+        return overload_by_untyped?(node.children[0], typing, block: true, holder: node) || node.children.drop(1).any? { overload_by_untyped?(_1, typing) }
       end
 
       arguments = node.children.drop(2)
       if %i[send csend].include?(node.type) && arguments.any? { untyped_argument?(_1, typing) }
         call = begin
-          typing.call_of(node: node)
+          typing.call_of(node: holder || node)
         rescue StandardError
           nil
         end

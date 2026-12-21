@@ -1,0 +1,3 @@
+- Changing the `rbs` version (for example when adding `scarp` to the bundle) no longer stops every command on standard libraries recorded in old `.sigfactory/facts.json`: commands filter old loaded libraries to what the current `rbs` ships and refresh the facts automatically, `sigfactory facts` regenerates facts without reading the old ones, and `UnknownLibraryError` names the `rbs` version and how to refresh.
+- With Steep, `sigfactory unchecked` now counts query calls that take a block (`block`, `numblock`, `itblock`), matching `scarp`.
+- `sigfactory check` no longer reports a false column type mismatch on a value whose type came from an untyped overload choice (`chosen_by_untyped` in `scarp`, `overload_by_untyped?` in Steep).

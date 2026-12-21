@@ -584,6 +584,13 @@ module Sigfactory
     # : (untyped) -> bool
     def query?: (untyped) -> bool
 
+    # Steep keeps the typing of a call with a block on the block node, not on
+    # its send child.
+    # @rbs node: untyped
+    # @rbs parents: Hash[untyped, untyped]
+    # : (untyped, Hash[untyped, untyped]) -> untyped
+    def call_holder: (untyped, Hash[untyped, untyped]) -> untyped
+
     # @rbs path: Pathname
     # @rbs node: untyped
     # @rbs typing: untyped
@@ -972,9 +979,10 @@ module Sigfactory
 
     # @rbs node: untyped
     # @rbs typing: untyped
+    # @rbs parents: Hash[untyped, untyped]
     # @rbs self_type: ^(untyped) -> String?
-    # : (untyped, untyped, ^(untyped) -> String?) -> Call?
-    def call: (untyped, untyped, ^(untyped) -> String?) -> Call?
+    # : (untyped, untyped, Hash[untyped, untyped], ^(untyped) -> String?) -> Call?
+    def call: (untyped, untyped, Hash[untyped, untyped], ^(untyped) -> String?) -> Call?
 
     # What Steep knows at a node: the type of self, the types of the
     # variables, and the method around it. Steep keeps the context of one
@@ -989,8 +997,15 @@ module Sigfactory
 
     # @rbs node: untyped
     # @rbs typing: untyped
-    # : (untyped, untyped) -> Array[Argument]
-    def arguments_of: (untyped, untyped) -> Array[Argument]
+    # @rbs parents: Hash[untyped, untyped]
+    # : (untyped, untyped, Hash[untyped, untyped]) -> Array[Argument]
+    def arguments_of: (untyped, untyped, Hash[untyped, untyped]) -> Array[Argument]
+
+    # @rbs value: untyped
+    # @rbs typing: untyped
+    # @rbs parents: Hash[untyped, untyped]
+    # : (untyped, untyped, Hash[untyped, untyped]) -> String
+    def argument_type: (untyped, untyped, Hash[untyped, untyped]) -> String
 
     # @rbs node: untyped
     # @rbs typing: untyped
@@ -1170,8 +1185,9 @@ module Sigfactory
     # @rbs node: untyped
     # @rbs typing: untyped
     # @rbs block: bool
-    # : (untyped, untyped, ?block: bool) -> bool
-    def overload_by_untyped?: (untyped, untyped, ?block: bool) -> bool
+    # @rbs holder: untyped
+    # : (untyped, untyped, ?block: bool, ?holder: untyped) -> bool
+    def overload_by_untyped?: (untyped, untyped, ?block: bool, ?holder: untyped) -> bool
 
     # Whether the node writes a local variable outside a nested def, class,
     # or module, a write in a block included: the block may run before the

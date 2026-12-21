@@ -214,4 +214,25 @@ class UncheckedTest < Minitest::Test
   def test_names_are_listed_as_a_sentence_lists_them
     assert_equal ["a", "a and b", "a, b, and c"], [%w[a], %w[a b], %w[a b c]].map { Sigfactory::Unchecked.listed(_1) }
   end
+
+  BLOCK_QUERIES = <<~RUBY
+    class Probe
+      def run(target)
+        Customer.find_or_create_by!(email: "a@example.com") do |c|
+          c.name = "A"
+        end
+        target.find_or_create_by!(email: "b@example.com") do |c|
+          c.name = "B"
+        end
+      end
+    end
+  RUBY
+
+  def test_query_call_with_a_block_is_counted
+    report = Probe.unchecked(BLOCK_QUERIES)
+    assert_equal "checked 1 of 2 query calls", report.summary
+    assert_equal [
+      "app/probe.rb:6:11: find_or_create_by! is not checked: target is untyped; target is a parameter of Object#run, which has no signature"
+    ], report.entries.map(&:to_s)
+  end
 end

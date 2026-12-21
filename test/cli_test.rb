@@ -312,4 +312,34 @@ class CLITest < Minitest::Test
     named = { "scarp" => Sigfactory::ScarpProject, "steep" => Sigfactory::Project }[ENV[Sigfactory::ScarpProject::CHECKER]] or skip("no checker is named")
     assert_instance_of named, Sigfactory::Project.open(Shop::DIR)
   end
+
+  def test_facts_refresh_when_old_facts_name_a_library_this_rbs_lacks
+    in_copy do |dir|
+      facts_path = File.join(dir, Sigfactory::Workspace::FACTS)
+      data = JSON.parse(File.read(facts_path, encoding: "UTF-8"))
+      %w[asked loaded read].each { data["libraries"][_1] << "not_a_real_stdlib" }
+      File.write(facts_path, JSON.pretty_generate(data))
+
+      status, _, err = Shop.sigfactory(dir, "rbs")
+      assert_equal 0, status, err
+      refreshed = JSON.parse(File.read(facts_path, encoding: "UTF-8"))
+      %w[asked loaded read].each do |key|
+        refute_includes refreshed["libraries"][key], "not_a_real_stdlib"
+      end
+    end
+  end
+
+  def test_unknown_library_message_names_rbs_version_and_facts
+    in_copy do |dir|
+      steepfile = File.join(dir, "Steepfile")
+      File.write(steepfile, File.read(steepfile).sub('signature "sig"', "signature \"sig\"\n  library \"not_a_real_stdlib\""))
+
+      status, out, err = Shop.sigfactory(dir, "check")
+      assert_equal [2, ""], [status, out]
+      assert_includes err, "not_a_real_stdlib"
+      assert_includes err, "(rbs #{RBS::VERSION})"
+      assert_includes err, "sigfactory facts"
+      assert_includes err, Sigfactory::Workspace::FACTS
+    end
+  end
 end
