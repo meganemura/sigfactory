@@ -844,3 +844,19 @@ Trust extraction, resolved APIs and correspondence of literal tags.
 Real Accept negotiation is sampled, not formally verified. The
 experimental rule itself accepts a broader language than the screen.
 Do not enable it or count whole-method verification on this evidence.
+
+### An ivar assignment before format selection
+
+[FormatPrefix.prefix_frame and normal](../../verification/lean/FormatPrefix.lean)
+reuse CoreRuby.Eval and heapClassStable_writeIvar. On a normal assignment,
+the store preserves heap classes and the modeled dispatch tables. The
+right-hand side must separately preserve those properties. Given a suffix
+contract for every resulting framed state, the selected normal result
+is covered by the checked union. The frame permits changed ivars. It
+cannot establish stable request, variant, response or hook behavior.
+
+The [synthetic test](../../verification/lean/format_prefix_test.rb)
+shows how a singleton override during the RHS invalidates an assumed
+target. Recheck the complete evaluation path, including nonlocal exits
+and all dependencies of the suffix contract. No proof of the AST bridge,
+concrete Rails dispatch or emitted signatures. Keep the rule experimental.

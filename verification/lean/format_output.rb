@@ -40,7 +40,8 @@ module FormatOutput
   def infer(root)
     body = root.children.last
     rule = Sigfactory::FormatArms
-    target = rule.place(body.children.first)
+    terminal = body.type == :begin ? body.children.last : body
+    target = rule.place(terminal.children.first)
     type = rule.type(body, ->(key) { ["untyped", [rule::MIME_RESPONDS]] if key == target })
     return unless type
     parsed = RBS::Parser.parse_type(type, require_eof: true)
