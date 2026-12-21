@@ -3173,3 +3173,28 @@ false OR, one raise send, two formal writes and two other prefixes in
 the six branched tails across 516 files. These are syntax counts. No
 concrete application input or predicate outcome was established.
 Next inspect the two rebinding cases for changes to forwarded values.
+
+### Which binding reaches bare super after reassignment?
+
+[Rebind](../../verification/experiments/method_ast/Rebind.lean) reuses
+Defaults.bindArgs and Constructor tags. For one positional or named slot,
+requiredSafe characterizes parent acceptance by the last executed write,
+or the original binding when there are no writes. For an optional slot
+with an independently skippable assignment, exactCheck requires inclusion
+of the supplied tags, default and replacement tags. This is exact for
+that independent abstraction. Correlated branches can admit tighter types.
+parentSafe connects it to a single required parent slot.
+
+[Replay](../../verification/metrics/super_rebind.rb) passed 50 Ruby
+comparisons including explicit nil versus omission, three ordered write
+cases, three Ruby-only two-keyword controls and three contract checks.
+The two formal-write candidates used one required positional with three
+syntactic writes and two required keywords with one write respectively.
+Both involve calls. Neither execution paths nor RHS tags are established.
+The two-keyword packet is outside the single-slot theorem.
+
+For inference, retain entry evidence separately from the current formal.
+Recompute after changing the default, assignment, guard or parent contract.
+This assumes successful prefix evaluation, distinct names, trusted token
+classification and ordinary dispatch. It does not certify forwarding from
+Ruby source, rest arguments or the full generated signature.
