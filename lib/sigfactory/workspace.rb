@@ -1735,6 +1735,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       # What the last round saw, which the ledger reads its deps from.
       seen = nil #: [Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment]]?
       touched = [] #: Array[String]
+      relay_used = false #: bool
       rounds = 0
       core_hypotheses = {} #: Hash[String, Array[String]]
       bounded = false
@@ -1895,11 +1896,12 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
         if rounds == ROUNDS
           # The types that still moved are not ones the checker accepted
           # the code at, so only the ones two rounds agree on stand.
-          decisions = unsettled(decisions, found)
+          decisions = unsettled(decisions, found, relay_used: relay_used)
           touched |= write_wanted(writer.files_for(decisions, hypotheses: @hypotheses))
           bounded = true
           break
         end
+        relay_used = true unless found.block_inputs.empty?
         decisions = found
       end
       write_decisions(key, decisions)
@@ -2342,8 +2344,21 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
     # with the reason.
     # @rbs before: Results::Decisions
     # @rbs after: Results::Decisions
-    #: (Results::Decisions, Results::Decisions) -> Results::Decisions
-    def unsettled(before, after)
+    #: (Results::Decisions, Results::Decisions, ?relay_used: bool) -> Results::Decisions
+    def unsettled(before, after, relay_used: false)
+      # A relay may already have disappeared from both snapshots while
+      # its parameter and return consequences are still propagating.
+      # Without a dependency proof, keep only independent skeletons.
+      if relay_used || !before.block_inputs.empty? || !after.block_inputs.empty?
+        reason = "block input propagation did not settle after #{ROUNDS} rounds"
+        return Results::Decisions.new(
+          block_inputs: Results::NONE.block_inputs,
+          methods: after.methods.map { _1.type ? _1.with(type: nil, reason: reason) : _1 },
+          variables: after.variables.map { _1.type ? _1.with(type: nil, reason: reason) : _1 },
+          parameters: after.parameters.map { _1.type ? _1.with(type: nil, reason: reason) : _1 }
+        )
+      end
+
       reason = "its type still changed after #{ROUNDS} rounds of writing and checking, so sigfactory leaves it untyped"
       kept = before.methods.to_set
       held = before.variables.to_set

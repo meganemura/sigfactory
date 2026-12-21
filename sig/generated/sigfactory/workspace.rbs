@@ -854,8 +854,8 @@ module Sigfactory
     # with the reason.
     # @rbs before: Results::Decisions
     # @rbs after: Results::Decisions
-    # : (Results::Decisions, Results::Decisions) -> Results::Decisions
-    def unsettled: (Results::Decisions, Results::Decisions) -> Results::Decisions
+    # : (Results::Decisions, Results::Decisions, ?relay_used: bool) -> Results::Decisions
+    def unsettled: (Results::Decisions, Results::Decisions, ?relay_used: bool) -> Results::Decisions
 
     # : () -> Array[String]
     def written_signatures: () -> Array[String]
