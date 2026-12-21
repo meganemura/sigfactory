@@ -1,0 +1,130 @@
+# frozen_string_literal: true
+
+require "json"
+require_relative "../experiments/method_ast/constructor"
+
+module VerifiedChanges
+  # Closed, pure, single-class expression experiment. Never execute the inputs.
+  class BehavioralDiff
+    class Unknown < StandardError; end
+
+    DOMAIN = [nil, false, true].freeze
+    SCOPE = "Normal return on nil, false and true. Assumes faithful Prism projection, exact local dispatch and standard ! and nil?. Excludes other inputs and effects."
+    attr_reader :owner, :methods_by_name
+
+    def initialize(source)
+      tree = Prism.parse(source)
+      raise Unknown, "invalid source" unless tree.success?
+      top = tree.value.statements.body
+      klass = top.first
+      unless top.one? && klass.is_a?(Prism::ClassNode) && !klass.superclass &&
+             klass.constant_path.is_a?(Prism::ConstantReadNode) && klass.body.is_a?(Prism::StatementsNode)
+        raise Unknown, "expected one simple class"
+      end
+      @owner = klass.constant_path.name
+      @methods_by_name = {}
+      klass.body.body.each do |node|
+        unless node.is_a?(Prism::DefNode) && !node.receiver && !@methods_by_name.key?(node.name)
+          raise Unknown, "unsupported declaration or duplicate method"
+        end
+        @methods_by_name[node.name] = node
+      end
+    end
+
+    def method_expr(name, stack = [])
+      @remaining = 512 if stack.empty?
+      raise Unknown, "recursive or deep call" if stack.include?(name) || stack.size >= 16
+      node = @methods_by_name.fetch(name) { raise Unknown, "missing definition" }
+      args = node.parameters&.compact_child_nodes || []
+      unless args.one? && args.first.is_a?(Prism::RequiredParameterNode)
+        raise Unknown, "expected one positional input"
+      end
+      expr(node.body, args.first.name, stack + [name])
+    end
+
+    def expr(node, param, stack)
+      @remaining -= 1
+      raise Unknown, "expression budget exceeded" if @remaining.negative?
+      sub = ->(child) { expr(child, param, stack) }
+      case node
+      when Prism::StatementsNode
+        return sub.call(node.body.first) if node.body.one?
+      when Prism::ParenthesesNode
+        return sub.call(node.body)
+      when Prism::LocalVariableReadNode
+        return [:input] if node.name == param && node.depth.zero?
+      when Prism::NilNode then return [:literal, nil]
+      when Prism::TrueNode then return [:literal, true]
+      when Prism::FalseNode then return [:literal, false]
+      when Prism::OrNode, Prism::AndNode
+        return [node.is_a?(Prism::OrNode) ? :fallback : :both, sub.call(node.left), sub.call(node.right)]
+      when Prism::CallNode
+        raise Unknown, "unsupported send" if node.safe_navigation? || node.block || node.attribute_write?
+        if node.receiver && !node.arguments && %i[! nil?].include?(node.name)
+          return [node.name == :! ? :negate : :isNil, sub.call(node.receiver)]
+        end
+        args = node.arguments&.arguments
+        if (!node.receiver || node.receiver.is_a?(Prism::SelfNode)) && args&.one?
+          return [:call, method_expr(node.name, stack), sub.call(args.first)]
+        end
+      end
+      raise Unknown, "unsupported expression: #{node&.type}"
+    end
+
+    def self.run(term, x)
+      op, a, b = term
+      case op
+      when :input then x
+      when :literal then a
+      when :negate then !run(a, x)
+      when :isNil then run(a, x).nil?
+      when :fallback then run(a, x) || run(b, x)
+      when :both then run(a, x) && run(b, x)
+      when :call then run(a, run(b, x))
+      else raise Unknown, "unknown operator"
+      end
+    end
+
+    def self.value(v)
+      v.nil? ? "none" : "(some #{v})"
+    end
+
+    def self.lean(term)
+      op, *args = term
+      return "(.literal #{value(args.first)})" if op == :literal
+      "(.#{op}#{args.map { |arg| " #{lean(arg)}" }.join})"
+    end
+
+    def self.compare(before, after)
+      a, b = [before, after].map { new(_1) }
+      raise Unknown, "class changed" unless a.owner == b.owner
+      code = +"import BehavioralDiff\nopen BehavioralDiff\n"
+      rows = (a.methods_by_name.keys | b.methods_by_name.keys).map.with_index do |name, i|
+        begin
+          left, right = [a, b].map { _1.method_expr(name) }
+          changes = DOMAIN.filter_map do |x|
+            old = run(left, x)
+            new_value = run(right, x)
+            { input: x, before: old, after: new_value } unless old == new_value
+          end
+          witnesses = changes.map { |w| "(#{w.values.map { value(_1) }.join(', ')})" }
+          code << "def a#{i} : Expr := #{lean(left)}\ndef b#{i} : Expr := #{lean(right)}\n"
+          code << "theorem diff#{i} : delta a#{i} b#{i} = [#{witnesses.join(', ')}] := by decide\n"
+          code << "def same#{i} := preserved a#{i} b#{i} diff#{i}\n" if changes.empty?
+          { method: name, verdict: changes.empty? ? :preserved : :changed, witnesses: changes }
+        rescue Unknown => e
+          { method: name, verdict: :unknown, reason: e.message }
+        end
+      end
+      Constructor.verify(code, models: ["BehavioralDiff"])
+      { scope: SCOPE, owner: a.owner, rows: rows, review: rows.reject { _1[:verdict] == :preserved } }
+    rescue Unknown => e
+      { scope: SCOPE, review: [{ verdict: :unknown, reason: e.message }] }
+    end
+  end
+end
+
+if $PROGRAM_NAME == __FILE__
+  abort "Usage: ruby behavioral_diff.rb BEFORE.rb AFTER.rb" unless ARGV.size == 2
+  puts JSON.pretty_generate(VerifiedChanges::BehavioralDiff.compare(*ARGV.map { File.read(_1) }))
+end

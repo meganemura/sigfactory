@@ -1,0 +1,57 @@
+namespace BehavioralDiff
+
+abbrev Value := Option Bool
+
+inductive Expr where
+  | input
+  | literal (x : Value)
+  | negate (e : Expr)
+  | isNil (e : Expr)
+  | fallback (a b : Expr)
+  | both (a b : Expr)
+  | call (body arg : Expr)
+
+def run : Expr → Value → Value
+  | .input, x => x
+  | .literal v, _ => v
+  | .negate e, x => some (!(run e x).getD false)
+  | .isNil e, x => some (run e x).isNone
+  | .fallback a b, x => if (run a x).getD false then some true else run b x
+  | .both a b, x => if (run a x).getD false then run b x else run a x
+  | .call body arg, x => run body (run arg x)
+
+abbrev Witness := Value × Value × Value
+
+def delta (a b : Expr) : List Witness :=
+  [none, some false, some true].filterMap fun x =>
+    if run a x = run b x then none else some (x, run a x, run b x)
+
+theorem exactDelta (a b : Expr) (x old new : Value) :
+    (x, old, new) ∈ delta a b ↔
+      run a x = old ∧ run b x = new ∧ old ≠ new := by
+  unfold delta
+  rw [List.mem_filterMap]
+  constructor
+  · rintro ⟨y, _, h⟩
+    split at h
+    · contradiction
+    · simp only [Option.some.injEq, Prod.mk.injEq] at h
+      obtain ⟨rfl, rfl, rfl⟩ := h
+      simp_all
+  · rintro ⟨rfl, rfl, h⟩
+    refine ⟨x, ?_, by simp [h]⟩
+    cases x with
+    | none => simp
+    | some v => cases v <;> simp
+
+theorem preserved (a b : Expr) (empty : delta a b = []) :
+    ∀ x, run a x = run b x := by
+  intro x
+  apply Classical.byContradiction
+  intro ne
+  have hit := (exactDelta a b x _ _).mpr ⟨rfl, rfl, ne⟩
+  simp [empty] at hit
+
+#print axioms exactDelta
+#print axioms preserved
+end BehavioralDiff
