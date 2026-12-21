@@ -1201,3 +1201,10 @@ check local listings and handler traces separately.
 require unique live identity and fresh listing evidence. [Four repeated
 module setups](2026-12/21.md#can-stale-origin-offsets-look-valid) show why
 matching listing bits cannot validate an old position.
+
+### Agreement across repeated frames
+
+[OccurrenceAgreement.nextExact](../../verification/lean/OccurrenceAgreement.lean)
+permits one-step super reuse across a complete nonempty set of current
+positions with identical next bodies. [Twelve repeated-module setups](2026-12/21.md#can-repeated-occurrences-agree-without-locating-the-active-frame)
+show that deeper calls can still diverge.
