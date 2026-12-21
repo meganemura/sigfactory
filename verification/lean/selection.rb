@@ -119,7 +119,7 @@ module VerifiedGeneration
       fields = [member.method_name.to_json, member.type.to_json, "[#{premises.join(",")}]",
                 member.gem.to_json, member.path.to_json, option(member.reads), option(member.reaches),
                 member.writers.to_json, option(member.generator), option(member.defined_by),
-                member.shape.to_json, option(shape), C.names([member]).to_json, answer]
+                member.shape.to_json, option(shape), C.names([member]).to_json, answer, member.partial.to_json]
       "⟨#{fields.join(", ")}⟩"
     end
 
@@ -384,7 +384,6 @@ module VerifiedGeneration
   # same Lean check, so it never describes a run the check refused.
   def compare(writer, mutations: [], detail: false)
     initial = writer.rounds.first || writer.result
-    raise "Partial overload assembly needs its own model" if writer.members.any?(&:partial)
     keys = writer.members.group_by(&:method_name)
     raise "Ambiguous key" unless keys.size == writer.members.map { [_1.owner, _1.name] }.uniq.size
     raise "Changed type" unless initial.slice(*writer.result.keys) == writer.result
