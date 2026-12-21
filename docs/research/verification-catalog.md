@@ -5675,3 +5675,28 @@ Both transaction declarations in the historical Lobsters Active Record
 signatures use A?. All four improved transaction body types in the preceding
 replay include nil. This checks consistency only. The adapter implementation,
 block result premises and database semantics remain outside the proof.
+
+### Which reader actually serves a Current attribute?
+
+[CurrentRoute.retained](../../verification/lean/CurrentRoute.lean) composes
+PartialLookup with CurrentCopy.frame. Check the class delegate, instance
+selector, reader on the selected object including singleton methods, and
+store indexing at their respective dispatch times. With exact pinned body
+semantics, a fixed selected store, complete lookup snapshots and disjoint
+intervening writes, a normal read retains its initial value. The model
+allows arbitrary results for a changed winner. It assumes the store is the
+one selected for this execution context. Proving a type additionally needs
+a typed initial slot or absence, all writers and reset effects. Stage Lookup
+and PartialLookup from verification/experiments/method_ast for lean-run.
+
+[Controls](../../verification/metrics/current_route.rb) on Active Support
+8.1.4.1 and Rails 439aad5ac9b0 changed the return through a singleton override
+without changing either class-level reflection result. Replacing a constant
+with a same-named class outside the Rails reloader reused the old instance
+until clear_all. This does not describe a standard Rails reload. Invalidate
+on changes of context, selected object, class identity or store provenance.
+The actual application lookup and generated RBS remain unchecked.
+
+For the earlier generic tail replay, Scarp selected Array#map on the improved
+Lobsters call and Enumerable#map on the CodeTriage range with Time.utc.
+These are declaration observations only. Block and receiver proofs remain open.
