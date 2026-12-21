@@ -156,4 +156,57 @@ theorem undoMiss (loaded memo db transient phase) :
 #print axioms failureDiff
 #print axioms undoStale
 #print axioms undoMiss
+
+-- A caller keeps the instance read inside a transaction. After rollback
+-- the same key has either one restored row or no row. None at the
+-- immediate observation denotes a rescued RecordNotFound.
+structure Result where
+  immediate : Option Nat
+  retained : Nat
+  nextRead : Option Nat
+  sameKey : Bool
+  sameInstance : Bool
+  deriving DecidableEq
+
+def viaRelation (m : Nat) (db : Option Nat) : Result :=
+  let fresh := second false (some m) db .reset
+  ⟨fresh.marker, m, fresh.marker, fresh.marker.isSome, fresh.sameObject⟩
+
+def viaRecord (m : Nat) (db : Option Nat) : Result :=
+  let kept := db.getD m
+  let next := second false (some kept) db .reuse
+  ⟨db, kept, next.marker, db.isSome, db.isSome⟩
+
+inductive Read where
+  | immediate | retained | nextRead | sameKey | sameInstance
+  deriving DecidableEq
+
+def project (r : Result) : Read → Option Nat
+  | .immediate => r.immediate
+  | .retained => some r.retained
+  | .nextRead => r.nextRead
+  | .sameKey => some r.sameKey.toNat
+  | .sameInstance => some r.sameInstance.toNat
+
+def differs (m : Nat) (db : Option Nat) : Read → Bool
+  | .immediate | .sameKey => false
+  | .retained => db.isSome && db != some m
+  | .nextRead => db.isNone
+  | .sameInstance => db.isSome
+
+theorem exactDiff (m db k) :
+    project (viaRelation m db) k ≠ project (viaRecord m db) k ↔ differs m db k = true := by
+  cases db <;> cases k <;> simp [project, viaRelation, viaRecord, second, differs, ne_comm]
+
+theorem safeReads (m db) (reads : List Read) :
+    reads.map (project (viaRelation m db)) = reads.map (project (viaRecord m db)) ↔
+    reads.filter (differs m db) = [] := by
+  induction reads with
+  | nil => simp
+  | cons k ks ih =>
+    have h := exactDiff m db k
+    cases hd : differs m db k <;> simp [hd, ih] at * <;> grind
+
+#print axioms exactDiff
+#print axioms safeReads
 end Sigfactory.RelationFirst

@@ -118,6 +118,38 @@ module RelationFirst
     end
   end
 
+  def retained_reads(lines)
+    [nil, 1, 2].product([false, true], [:reset, :reload, :record]).each do |db, loaded, via|
+      FirstTrial.delete_all
+      FirstTrial.create!(marker: db) if db
+      reader = FirstTrial.order(:id)
+      kept = nil
+      FirstTrial.transaction do
+        if db
+          reader.update_all(marker: 2)
+        else
+          reader.insert_all([{marker: 2}])
+        end
+        reader.load if loaded
+        kept = reader.first!
+        raise unless kept.marker == 2
+        raise ActiveRecord::Rollback
+      end
+      raise unless FirstTrial.order(:id).pick(:marker) == db
+      immediate = begin
+        via == :record ? kept.reload : reader.public_send(via).first!
+      rescue ActiveRecord::RecordNotFound
+        nil
+      end
+      same_key = kept == immediate
+      same_object = kept.equal?(immediate)
+      again = first(reader)
+      model = via == :record ? "viaRecord" : "viaRelation"
+      result = [opt(immediate&.marker), Integer(kept.marker), opt(again&.marker), same_key, same_object]
+      lines << "#guard Sigfactory.RelationFirst.#{model} 2 #{opt(db)} == ⟨#{result.join(",")}⟩"
+    end
+  end
+
   def compare(config, lines)
     FirstTrial.establish_connection(config)
     FirstTrial.connection.create_table(:first_trials) { |t| t.integer :marker, null: false }
@@ -127,6 +159,7 @@ module RelationFirst
       third_reads(lines)
       invalidation(lines)
       rollback_reads(lines)
+      retained_reads(lines)
       [false,true].product([nil,1,3], [nil,1,2], %i[reuse load reset reload]).each do |loaded, memo, db, action|
         FirstTrial.delete_all
         FirstTrial.create!(marker: 1) if memo

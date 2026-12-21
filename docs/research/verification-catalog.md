@@ -2771,3 +2771,33 @@ query, query cache disabled, no concurrent changes or callback resets.
 The position of reset and survival of relation-local state remain Rails
 assumptions. Next check whether explicit reset after rollback suffices
 when callers also retain a separate reference to the returned object.
+
+### Which callers distinguish relation reset from record reload?
+
+[RelationFirst.exactDiff and safeReads](../../verification/lean/RelationFirst.lean)
+classify a finite list of caller observations. A caller retains the instance
+read during a write that later rolls back. Compare relation.reset.first!
+with retained.reload, rescuing RecordNotFound in both paths. All selected
+observations agree iff the filtered list of differences is empty.
+
+| Observation | When it differs |
+| --- | --- |
+| Immediate marker or missing result | Never |
+| Marker on the retained variable | Restored row has a different marker |
+| Next first! marker or absence | Row is absent, failed instance reload left a cached hit |
+| Same model and ID via == | Never |
+| Ruby identity via equal? | Row is present |
+
+Run `ruby verification/metrics/reload_diff.rb 2 1` for a restored marker
+or replace 1 with missing for an undone insert. Append a subset such as
+`immediate nextRead` to restrict the report. Lean checks both lists before
+printing. The tool takes caller observations as input. It does not establish
+that they cover all uses or compare SQL counts and exception details.
+
+The [adapter replay](../../verification/metrics/relation_first.rb) passed
+36 new checks (1,808 combined) on SQLite and PostgreSQL, including relation
+reload as an immediate alternative to reset followed by first!. Assume one
+fixed key, no intervening writes, no key reuse, normal model equality,
+standard instance reload and no other cache resets. A missing row and an
+existing row with a null marker are not interchangeable. The fixture uses
+non-null markers. Next extract observed uses from a restricted Ruby caller.
