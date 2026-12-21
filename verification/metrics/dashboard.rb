@@ -318,16 +318,16 @@ module Dashboard
 
   def self.awaiting(run) = "#{run.pending} merged #{run.pending == 1 ? 'change' : 'changes'} awaiting review"
 
-  def self.build(text, folder, pending: nil, ancestor: method(:git_ancestor))
+  def self.build(text, folder, samples: {}, pending: nil, ancestor: method(:git_ancestor))
     runs = runs(text)
     runs = standing(runs, pending, ancestor:) if pending
     FileUtils.mkdir_p(folder)
     FileUtils.cp(File.expand_path("../../docs/sigfactory.svg", __dir__), folder)
-    File.write(File.join(folder, "index.html"), page(runs))
+    File.write(File.join(folder, "index.html"), page(runs, samples:, preliminary: !Array(pending).empty?))
     badges(runs).each { |name, badge| File.write(File.join(folder, name), "#{JSON.generate(badge)}\n") }
   end
 
-  def self.page(runs)
+  def self.page(runs, samples: {}, preliminary: false)
     targets = targets(runs)
     last = runs.last
     body = if last.nil?
@@ -348,7 +348,7 @@ module Dashboard
       </head>
       <body>
       <main class="viz-root">
-      #{progress(runs, targets)}
+      #{progress(runs, targets, samples:, preliminary:)}
       #{ROADMAP}
       <h2 id="kpis">Detailed KPIs</h2>
       <p class="note">sigfactory writes RBS for a Rails app from the booted app. These charts show how much of each target app it types, whether its check tells the truth, and what the types stand on. The numbers come from the scheduled runs of the Targets workflow on main, as <a href="#{REPOSITORY}/blob/main/docs/metrics.md">docs/metrics.md</a> defines them. A missing number shows its reason. It is never shown as 0.</p>
@@ -937,11 +937,20 @@ module Dashboard
 end
 
 if $PROGRAM_NAME == __FILE__
-  history, folder, reviews = ARGV
+  history, folder, reviews, directory = ARGV
   abort "usage: dashboard.rb <kpi.jsonl> <folder> [<bin/review-pending --json --all>]" unless history && folder
   # The pages workflow always names the list, and a list it names but
   # cannot read stops the build, so no run awaiting review shows as
   # official. Run by hand without it, every run is official.
   pending = reviews && JSON.parse(File.read(reviews)).fetch("pending")
-  Dashboard.build(File.read(history, encoding: "UTF-8"), folder, pending:)
+  samples = {}
+  if directory
+    Dashboard::APPS.each do |app|
+      file = File.join(directory, "#{app}.json")
+      # A missing artifact is unmeasured. An empty hash would read as a
+      # failed measurement, which is a different claim.
+      samples[app] = JSON.parse(File.read(file)) if File.file?(file)
+    end
+  end
+  Dashboard.build(File.read(history, encoding: "UTF-8"), folder, pending:, samples:)
 end

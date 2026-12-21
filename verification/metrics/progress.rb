@@ -2,6 +2,8 @@
 
 # The overview uses the same review status as the detailed charts.
 # Shop is a fixture. Never substitute its result for an application.
+require_relative "generation"
+
 module Dashboard
   RESEARCH = "#{REPOSITORY}/blob/main/docs/verified-rbs-generation.md"
   SHOP_REFERENCE = JSON.parse(File.read(File.join(__dir__, "shop_reference.json"))).freeze
@@ -63,7 +65,7 @@ module Dashboard
 
   DEMO = File.read(File.join(__dir__, "behavior.html")).freeze
 
-  def self.progress(runs, targets)
+  def self.progress(runs, targets, samples: {}, preliminary: false)
     rows = coverage_rows(runs, "shop")
     run, report = rows.reverse.find { |r, data| r.official? && data["status"] == "checked" }
     report ||= SHOP_REFERENCE
@@ -77,17 +79,17 @@ module Dashboard
     list = gaps.sort_by { |_, count| -count }.map { |name, count| "<li>#{name} <strong>#{count}</strong></li>" }.join
     <<~HTML
       <header class="intro">
-        <nav><strong><img src="./sigfactory.svg" alt="" width="36" height="36">sigfactory</strong><a href="#review">Demo</a><a href="#research">Research</a><a href="#verified">Coverage</a><a href="#roadmap">Roadmap</a><a href="#{REPOSITORY}">GitHub</a></nav>
+        <nav><strong><img src="./sigfactory.svg" alt="" width="36" height="36">sigfactory</strong><a href="#generate">Generate</a><a href="#research">Verify</a><a href="#review">Change</a><a href="#roadmap">Roadmap</a><a href="#{REPOSITORY}">GitHub</a></nav>
         <img class="hero-mark" src="./sigfactory.svg" alt="" width="256" height="256">
         <p class="eyebrow">Verified Ruby Development</p>
-        <h1>Review behavior, <span>not code.</span></h1>
-        <p class="mission">Let machines prove what stays the same. <br>Let humans decide what should change.</p>
-        <a href="#review">Try the review demo ↓</a> &nbsp; <a href="#{REPOSITORY}#quick-start">Try sigfactory</a>
+        <h1>Write Ruby. <span>Get types.</span></h1>
+        <p class="mission">Get type checks in your existing Rails app. <br>No handwritten RBS or RBS collection required.</p>
+        <a href="#generate">Install sigfactory ↓</a> &nbsp; <a href="#generation">See real coverage</a>
       </header>
-      #{DEMO}
+      #{generate(samples, preliminary)}
       <section id="research" class="overview">
-        <p class="eyebrow">Research today</p>
-        <h2>What can we prove about Ruby?</h2>
+        <p class="eyebrow">02 / Verify · Research today</p>
+        <h2>Why trust generated types?</h2>
         <a href="#finding">Verified Findings</a> · <a href="#changes">Verified Changes</a>
         <p>sigfactory generates RBS for Rails and uses Lean to check specific claims about types, failures and edits. Each claim depends on evidence from a particular version of the code.</p>
         <div class="research-lines">
@@ -104,15 +106,8 @@ module Dashboard
           <a href="#{REPOSITORY}/blob/main/verification/experiments/method_ast/Substitution.lean">Read the theorem</a></article>
         </div>
       </section>
-      <section class="overview" id="vision">
-        <p class="eyebrow">Future work · No automated merge decisions today</p>
-        <h2>What still needs a human?</h2>
-        <p><strong>Behavioral Diff</strong> would compare what callers observe before and after a change, including return values, exceptions, writes and external events. Reviewers could inspect the smallest remaining set of decisions, reopen any proof and see what is still unknown.</p>
-        <p><strong>Verified Merge</strong> would allow automatic merging only when the combined patch preserves every behavior required by repository policy against the current base. A changed outcome needs a decision. Missing evidence keeps the change in review.</p>
-        <a href="#{REPOSITORY}/blob/main/docs/research/behavioral-review.md">Read the research plan</a> · <a href="#apps">Apps</a> · <a href="#kpis">Detailed KPIs</a>
-      </section>
       <section id="verified" class="overview">
-        <p class="eyebrow">Shop · example Rails application</p>
+        <p class="eyebrow">Shop · sample Rails app · proof coverage only</p>
         <h2>How far do the proofs reach?</h2>
         <p>#{stamp}</p><p class="bad">#{notices.join(' ')}</p>
         <div class="scores">#{coverage_number(report, 'generated', 'All generated methods')}
@@ -131,6 +126,17 @@ module Dashboard
       <li><small>Checked per run</small><a href="#{RESEARCH}#third-result--from-withdrawal-to-generated-rbs">Read back RBS</a>Match supported definitions and overloads against the plan.</li>
       </ol>
       <p>Lean proves properties of these checks. We rely on Ruby to collect evidence and parse RBS. The proof does not cover all generator paths or the type checker itself.</p></section>
+      <section class="overview"><p class="eyebrow">03 / Change · Verified Ruby Development</p>
+      <h2>Review behavior, not code.</h2>
+      <p>Fold edits that preserve behavior. Keep the intended change and every unresolved question in view.</p></section>
+      #{DEMO}
+      <section class="overview" id="vision">
+        <p class="eyebrow">Future work · No automated merge decisions today</p>
+        <h2>What still needs a human?</h2>
+        <p><strong>Behavioral Diff</strong> would compare what callers observe before and after a change, including return values, exceptions, writes and external events. Reviewers could inspect the smallest remaining set of decisions, reopen any proof and see what is still unknown.</p>
+        <p><strong>Verified Merge</strong> would allow automatic merging only when the combined patch preserves every behavior required by repository policy against the current base. A changed outcome needs a decision. Missing evidence keeps the change in review.</p>
+        <a href="#{REPOSITORY}/blob/main/docs/research/behavioral-review.md">Read the research plan</a> · <a href="#apps">Apps</a> · <a href="#kpis">Detailed KPIs</a>
+      </section>
       #{applications(runs, targets)}
     HTML
   end
@@ -160,8 +166,8 @@ module Dashboard
       "<h3>#{h(NAMES.fetch(target, target))}</h3>#{coverage_history(rows)}"
     end
     <<~HTML
-      <section id="apps" class="overview"><h2>Real-world applications</h2>
-      <p>Latest reviewed run per app. Typed measures the app’s own methods. Verified measures all generated methods. Rename covers names that can change freely.</p>
+      <section id="apps" class="overview"><h2>Research benchmarks</h2>
+      <p>Separate research settings. Latest reviewed run per app. Typed measures the app’s own methods. Verified measures all generated methods. Rename covers names that can change freely.</p>
       <div class="wide"><table class="applications"><thead><tr><th>Application</th>#{labels.map { "<th>#{_1}</th>" }.join}</tr></thead><tbody>#{body.join}</tbody></table></div>
       <p class="note">A dash means no measurement. Pending reviews and recent failures appear in the detailed KPIs.</p>#{history.join}</section>
     HTML
