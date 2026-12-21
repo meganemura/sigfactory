@@ -468,3 +468,19 @@ Check the whole run even for writes to other selectors.
   and writes. Recompute on changes to any of these inputs.
 * Research replay only. No gem integration, emitted RBS link or measured
   coverage gain. Establish the region and execution boundary before use.
+
+### Branch-dependent module aliases
+
+[MixinBranch.allSafe](../../verification/lean/MixinBranch.lean) checks
+both outcomes of one local-variable test. Replay the common suffix
+with each branch's own bindings. If either arm saves the installed
+module, a later matching definition through that alias blocks reuse.
+Replacing the alias with a fresh module on **both** paths before the
+write can restore eligibility. A missing binding on either path fails
+even for a different selector.
+
+The [reader](../../verification/lean/mixin_branch.rb) assumes a known
+local in scope and the same premises as the straight-line reader.
+A predicate call could mutate dispatch and is unsupported. The theorem
+quantifies over both outcomes regardless of feasibility. Recheck both
+paths after any edit. Research only, no generated RBS or coverage claim.
