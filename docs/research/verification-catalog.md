@@ -1166,3 +1166,81 @@ illustrate the distinction. No inferred write bound or application credit.
 connect authorized partial rows to one assembled signature used throughout
 withdrawal and emission. [Writer controls](2026-12/21.md#can-a-partial-contract-survive-as-one-verified-method)
 include fallback ordering and whole-key removal. No credit per arm.
+
+### Bounding conditional writes
+
+[ConditionalEdits.preserved](../../verification/lean/ConditionalEdits.lean)
+covers syntactic writes in both branches under pure guards and fixed
+effects. [Nine ordered pairs](2026-12/21.md#can-conditional-writes-be-bounded-without-running-the-branch)
+include two conservative rejections. Template lowering is fixture-specific.
+
+### Propagating a handler guard
+
+[ConditionalEdits.correct and refined](../../verification/lean/ConditionalEdits.lean)
+preserve the modeled edit log and certify prefix stability from a consistent
+initial fact. [Pairs and triples](2026-12/21.md#can-guard-propagation-recover-the-two-withheld-pairs)
+recover both withheld pairs only with evidence of initial absence.
+
+### Joining branch facts
+
+[ConditionalEdits.mergeExact](../../verification/lean/ConditionalEdits.lean)
+keeps only a common known fact. [Six two-start programs](2026-12/21.md#what-survives-a-branch-join)
+exercise handler installation and removal. Local membership remains a
+fixture-specific premise.
+
+### Local membership versus body lookup
+
+[HandlerMembership.impossible and guarded](../../verification/lean/HandlerMembership.lean)
+show why visibility evidence is required and how to retain both branches
+when missing. [24 class variants](2026-12/21.md#can-body-lookup-recover-local-membership)
+exercise public, protected and private entries. No application credit.
+
+### Membership below prepended modules
+
+[HandlerMembership.relocated and hidden](../../verification/lean/HandlerMembership.lean)
+require a refreshed origin offset and stable local entry. A winning
+prefix does not identify that entry. [56 synthetic setups](2026-12/21.md#does-prepending-a-handler-change-the-local-membership-test)
+check local listings and handler traces separately.
+
+### Rechecking cached class offsets
+
+[HandlerMembership.valid and stale](../../verification/lean/HandlerMembership.lean)
+require unique live identity and fresh listing evidence. [Four repeated
+module setups](2026-12/21.md#can-stale-origin-offsets-look-valid) show why
+matching listing bits cannot validate an old position.
+
+### Agreement across repeated frames
+
+[OccurrenceAgreement.nextExact](../../verification/lean/OccurrenceAgreement.lean)
+permits one-step super reuse across a complete nonempty set of current
+positions with identical next bodies. [Twelve repeated-module setups](2026-12/21.md#can-repeated-occurrences-agree-without-locating-the-active-frame)
+show that deeper calls can still diverge.
+
+### Replaying a complete super continuation
+
+[OccurrenceResult.replayAt](../../verification/lean/OccurrenceResult.lean)
+requires a common path and unchanged previously read values. [18 route
+setups and 32 pure calls](2026-12/21.md#when-do-repeated-frames-share-a-complete-continuation)
+separate next-body agreement from suffix and result preservation.
+
+### Unexecuted super suffixes
+
+[ExecutedSuper.preserve](../../verification/lean/ExecutedSuper.lean)
+allows changed suffixes behind a truthy read with stable executed body IDs
+and read values. [64 paired inputs](2026-12/21.md#can-an-unexecuted-super-suffix-change)
+distinguish path reuse from accidental return equality.
+
+### Guard-only reads
+
+[ExecutedSuper.changeExact](../../verification/lean/ExecutedSuper.lean)
+permits falsey substitutions before the final returned read under the
+same old-input path. [256 synthetic comparisons](2026-12/21.md#which-read-values-must-stay-equal)
+recover eight additional result-and-read traces. Excludes field observers.
+
+### Branch-only callers
+
+[CallerDecision.exact](../../verification/lean/CallerDecision.lean)
+requires successful pure evaluations and compares Ruby truthiness.
+[256 comparisons and four static inventories](2026-12/21.md#what-can-a-caller-observe-through-a-predicate)
+separate caller observations from source opportunities. Never use this
+criterion for callers that return the value.
