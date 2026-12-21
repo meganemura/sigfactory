@@ -35,13 +35,25 @@ module VerifiedChanges
       "[#{entries.join(', ')}]"
     end
 
-    def self.check_pairs(pairs)
+    def self.check_pairs(pairs, recheck: false)
       return [] if pairs.empty?
-      code = +"import RouteSnapshot\nopen RouteSnapshot\n"
+      code = +"import RouteRecheck\nopen RouteSnapshot RouteRecheck\n"
       verdicts = pairs.each_with_index.map do |(source, live), i|
         ids = {}
         before = encode(source || [], ids)
         after = live ? "(some #{encode(live, ids)})" : "none"
+        if recheck
+          original = source ? "(some #{before})" : "none"
+          result = if !live then :unavailable
+                   elsif live.empty? || live.any? { |_, rows| rows.empty? || rows.any? { _1.last != :scalar } }
+                     :insufficient
+                   elsif source == live then :reused
+                   else :renewed
+                   end
+          code << "def proof#{i} := accepted #{original} #{after}\n"
+          code << "example : review #{original} #{after} = .#{result} := by decide\n"
+          next result
+        end
         status = if !source then :unsupported
                  elsif !live then :unavailable
                  elsif source.map(&:first) != live.map(&:first) then :actions
@@ -54,17 +66,17 @@ module VerifiedChanges
         code << "example : reuse #{before} #{after} = #{status == :reusable} := by decide\n"
         status
       end
-      Constructor.verify(code, models: ReaderContracts::MODELS + %w[CallbackRoot FinderCallback RouteCapture RouteFamily ResourceProjection RouteSnapshot])
+      Constructor.verify(code, models: ReaderContracts::MODELS + %w[CallbackRoot FinderCallback RouteCapture RouteFamily ResourceProjection RouteSnapshot RouteRecheck])
       verdicts
     end
 
-    def self.audit(root, live: nil)
+    def self.audit(root, live: nil, recheck: false)
       source = routes(File.read(File.join(root, "config/routes.rb")))
       pairs = []
       each_request(root) do |*args|
         pairs << [table(source, *args), table(live, *args)]
       end
-      { app: File.basename(root), reads: pairs.size, results: check_pairs(pairs).tally }
+      { app: File.basename(root), reads: pairs.size, results: check_pairs(pairs, recheck: recheck).tally }
     end
   end
 end

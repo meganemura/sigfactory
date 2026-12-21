@@ -38,5 +38,7 @@ class RouteSnapshotTest < Minitest::Test
     pairs.concat([[alias_path, alias_path], [[], []], [nil, same]])
     assert_equal %i[reusable actions reusable alternatives alternatives alternatives unavailable
                     insufficient insufficient unsupported], Rules.check_pairs(pairs)
+    assert_equal %i[reused insufficient reused insufficient renewed renewed unavailable
+                    insufficient insufficient renewed], Rules.check_pairs(pairs, recheck: true)
   end
 end
