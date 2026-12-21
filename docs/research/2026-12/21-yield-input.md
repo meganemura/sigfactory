@@ -65,3 +65,11 @@ The input itself is outside the slot denominator. The six new slots
 are downstream argument declarations. The change in total is 0.394
 percentage points. This is a local partial sample. CI observed a
 different control and must be compared to its own baseline.
+
+A frozen rerun at 45e547ab produced the same required-block signatures.
+Typed calls rose from 3277 to 3286 out of 5254. Both runs had 67 error
+calls. The no-baseline checks each produced 97 diagnostics including
+one interrupted check. The multisets of file, line, column, diagnostic
+ID and severity matched. This provides no count of adjudicated false
+findings. A caller without a block and a nonstandard request remain
+independent gates for adoption.
