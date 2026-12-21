@@ -273,3 +273,22 @@ parameter extraction and represented symbol keys. Invalidate on handler
 or target changes, uncertain array edits, conversions, explicit keywords
 or other forwarding forms. Retain arbitrary routes in those cases.
 Never infer that a rejected target makes the handler itself unreachable.
+
+### Rechecking an excluded missing-call route
+
+[MissingRecheck](../../verification/lean/MissingRecheck.lean) checks
+three lookup chains on each represented path. The original selector
+must still miss, the handler and forwarded target must still resolve
+to the definitions supporting the transform and binding evidence, and
+the current forwarded shape must still fail to bind. A new direct body
+can bypass both pins. An unknown slot before a winner invalidates the
+lookup evidence. A hole after an effective winner or undef barrier need
+not. An empty path inventory never authorizes reuse.
+
+Recompute current routes, argument counts and tail evidence. With the
+same count and pinned definitions, a rejection covering an unknown
+tail also covers any refinement of that tail. This reuses a binding
+fact only. Require complete fresh snapshots, matching receiver and
+selector identities, pinned send semantics, faithful handler summaries
+and independent treatment of other effects. Changed or uncovered paths
+require reanalysis. No runtime monitor or production coverage credit.
