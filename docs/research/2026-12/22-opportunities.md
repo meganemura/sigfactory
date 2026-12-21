@@ -119,15 +119,44 @@ On CodeTriage the same experiment gained 9 and lost 2. We have not explained the
 
 **Decision and next test.** Build the nil rule before more contracts that give a nullable type. Test it with `NilClass` reopened, with `&.`, and with a rescue around the call.
 
+## Which call makes a typed action lose its type?
+
+**Hypothesis.** The checker marks a result when an untyped argument may have chosen the overload. We drop such a type for the whole method. We expected most marks to come from calls outside the value.
+
+**Experiment.** In the runs with `render` typed by hand, take each method that the checker types in full and only the mark withholds. Ask if the untyped argument is in the value of an exit, or only elsewhere in the method.
+
+**Result.** Most marks are right about the place: the argument is in the value.
+
+| | Lobsters | Campfire | CodeTriage | Writebook |
+| --- | ---: | ---: | ---: | ---: |
+| Marked, otherwise typed | 37 | 18 | 10 | 6 |
+| Untyped argument only outside the value | 5 | 0 | 1 | 0 |
+
+The most common call is `redirect_to` with a target of unknown type. The shipped contract gives an Integer for a String, a Proc, or an Array, and untyped for any other target. But the last statement of `redirect_to` sets the status, so its value does not depend on the target.
+One declaration that always gives an Integer, put in by hand (a ceiling, no slot lost):
+
+| | Lobsters | Campfire | CodeTriage | Writebook |
+| --- | ---: | ---: | ---: | ---: |
+| Base | 422 | 285 | 136 | 192 |
+| `redirect_to` | 442 | 295 | 139 | 193 |
+| `render` + `RESPOND_TO` | 443 | 297 | 144 | 227 |
+| Both | 466 | 308 | 149 | 229 |
+
+**Counterexample.** A target that is a Hash with a `status:` whose `to_i` gives no Integer. An app that defines its own `redirect_to`; none of the four does.
+Also, a second overload that takes anything and gives untyped brings the loss back: CodeTriage then gains 0.
+
+**Decision and next test.** Ask for a proof of the status result, then write the contract with one overload. We looked for other contracts with the same shape: only `redirect_back_or_to` (4 calls in Lobsters) and the tag builder with a block have it on a value.
+
 ## What do we propose?
 
 In this order:
 
-1. Switches that exist, one at a time with their own review: `GENERIC_TAIL`, `RESPONSE_BLOCKS`, `RESULT_FLOW`.
-2. `render json:`, `plain:`, and `html:` in the shipped contract, and a gate that looks at the receiver of a computed call. Then `RESPOND_TO`.
-3. A collection withholds only the lines that read it.
-4. The nil rule, then the readers of `Current`.
-5. The private class object, for constructor parameters.
+1. `redirect_to` with one overload that gives an Integer, once its premise is proved.
+2. Switches that exist, one at a time with their own review: `GENERIC_TAIL` (after its fresh name is proved to change nothing), `RESPONSE_BLOCKS`, `RESULT_FLOW`.
+3. `render json:`, `plain:`, and `html:` in the shipped contract, and a gate that looks at the receiver of a computed call. Then `RESPOND_TO`.
+4. A collection withholds only the lines that read it.
+5. The nil rule, then the readers of `Current`.
+6. The private class object, for constructor parameters.
 
 ## What is still open?
 

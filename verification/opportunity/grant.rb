@@ -356,7 +356,7 @@ module OpportunityGrant
     text.lines.filter_map do |line|
       if (named = line[/\A(?:class|module) (::[\w:]+)/, 1])
         owner = named
-      elsif (found = line.match(/\A  ((?:%a\{\w+\} |private )*)def (self\.)?([^\s:]+(?:=)?): /))
+      elsif (found = line.match(/\A  ((?:%a\{[^}]*\} |private )*)def (self\.)?([^\s:]+(?:=)?): /))
         given = types["#{owner}#{found[2] ? "." : "#"}#{found[3]}"]
         dropping = !given.nil?
         next "  #{found[1]}def #{found[2]}#{found[3]}: #{given}\n" if given

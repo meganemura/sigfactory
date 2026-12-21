@@ -138,6 +138,20 @@
           "methods": 227,
           "variables": 32,
           "parameters": 26
+        },
+        "base, ceiling redirect_to": {
+          "typed": 295,
+          "slots": 1453,
+          "methods": 237,
+          "variables": 32,
+          "parameters": 26
+        },
+        "base, RESPOND_TO, ceiling render, redirect_to": {
+          "typed": 308,
+          "slots": 1453,
+          "methods": 250,
+          "variables": 32,
+          "parameters": 26
         }
       }
     },
@@ -183,6 +197,20 @@
           "typed": 193,
           "slots": 813,
           "methods": 193,
+          "variables": 0,
+          "parameters": 0
+        },
+        "base, ceiling redirect_to": {
+          "typed": 193,
+          "slots": 813,
+          "methods": 193,
+          "variables": 0,
+          "parameters": 0
+        },
+        "base, RESPOND_TO, ceiling render, redirect_to": {
+          "typed": 229,
+          "slots": 813,
+          "methods": 229,
           "variables": 0,
           "parameters": 0
         }
@@ -253,6 +281,20 @@
           "methods": 404,
           "variables": 106,
           "parameters": 5
+        },
+        "base, ceiling redirect_to": {
+          "typed": 442,
+          "slots": 1380,
+          "methods": 379,
+          "variables": 60,
+          "parameters": 3
+        },
+        "base, RESPOND_TO, ceiling render, redirect_to": {
+          "typed": 466,
+          "slots": 1380,
+          "methods": 403,
+          "variables": 60,
+          "parameters": 3
         }
       }
     },
@@ -307,6 +349,20 @@
           "methods": 96,
           "variables": 39,
           "parameters": 8
+        },
+        "base, ceiling redirect_to": {
+          "typed": 139,
+          "slots": 595,
+          "methods": 93,
+          "variables": 39,
+          "parameters": 7
+        },
+        "base, RESPOND_TO, ceiling render, redirect_to": {
+          "typed": 149,
+          "slots": 595,
+          "methods": 103,
+          "variables": 39,
+          "parameters": 7
         }
       }
     }
