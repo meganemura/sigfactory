@@ -1683,7 +1683,7 @@ module Sigfactory
       reassigned = checked.to_h { |path| [path, Reassigned.scan(File.read(File.join(@root, path), encoding: "UTF-8"))] }
       reads = checked.flat_map { |path| Outline.variable_reads(File.read(File.join(@root, path), encoding: "UTF-8")).map { |line, written, read| [path, line, written, read] } } #: Array[[String, Integer, String, String]]
       texts = checked.to_h { |path| [path, File.read(File.join(@root, path), encoding: "UTF-8")] }
-      records = ENV["SIGFACTORY_POSITIONAL_RECORDS"] == "1" ? Parameters.record_sites(texts) : {} #: Hash[[String, Integer, String], Array[String]]
+      records = ENV["SIGFACTORY_POSITIONAL_RECORDS"] == "1" ? Parameters.record_sites(texts, takers) : {} #: Hash[[String, Integer, String], Array[String]]
       accessor_sites = if ENV["SIGFACTORY_ACCESSOR_CALLERS"] == "1" && project.failed.empty?
                          AccessorCallers.sites(texts, attributes, facts, closed_world_unread(checked))
                        end

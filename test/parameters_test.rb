@@ -82,7 +82,7 @@ class ParametersTest < Minitest::Test
 
   def test_implicit_keyword_hash_keeps_literal_labels_only
     sent = call("pack", [], line: 1, keywords: { "code" => "::String", "state" => "untyped" })
-    sites = P.record_sites(PATH => "pack(code: token, state: state)")
+    sites = P.record_sites({ PATH => "pack(code: token, state: state)\ndef pack(item) = item[:code]" }, [method])
     value = P.decide([method], [sent], [], records: sites).first.type
     assert_equal "{ code: ::String, state: untyped }", value
     RBS::Parser.parse_type(value, require_eof: true)
@@ -96,7 +96,17 @@ class ParametersTest < Minitest::Test
       "pack(code: token, **other)", "pack(code: token, code: other)",
       "pack(code: token, key => other)", "pack(code: token); pack(state: value)",
       "pack({code: token})", "pack('code' => token)", "pack(code:"
-    ].each { |source| assert_empty P.record_sites(PATH => source), source }
+    ].each { |source| assert_empty P.record_sites({ PATH => "#{source}\ndef pack(item) = item[:code]" }, [method]), source }
+  end
+
+  def test_record_evidence_requires_a_read_only_chain
+    scan = lambda do |body|
+      P.record_sites({ PATH => "pack(code: 1)\ndef pack(item) = take(item)\ndef take(item) = (#{body})" }, [method, method("take")])
+    end
+    assert_equal ["code"], scan.call("item[:code]").fetch([PATH, 1, "pack"])
+    refute_empty scan.call("item.merge(extra: 2)")
+    ["item.clear", "item[:code] = nil", "copy = item", "item", "pack(item)", "other(item)",
+     "item.merge(extra: item)", "binding", "super"].each { |body| assert_empty scan.call(body), body }
   end
 
   def test_rests_and_blocks_get_no_decision

@@ -198,8 +198,14 @@ module Sigfactory
     # The checker reports keywords separately even when Ruby passes a
     # single positional Hash. Recover only distinct literal labels on a
     # unique call. A computed key could overwrite an earlier label.
-    # : (Hash[String, String]) -> Hash[[String, Integer, String], Array[String]]
-    def self.record_sites: (Hash[String, String]) -> Hash[[ String, Integer, String ], Array[String]]
+    # : (Hash[String, String], Array[Method]) -> Hash[[String, Integer, String], Array[String]]
+    def self.record_sites: (Hash[String, String], Array[Method]) -> Hash[[ String, Integer, String ], Array[String]]
+
+    # A record is mutable. Refuse aliases, stores, reflection, implicit
+    # forwarding and opaque consumers. Follow a bare one-argument call
+    # only if the next private definition independently passes this scan.
+    # : (Prism::Node, Symbol, Array[String]) -> bool
+    def self.record_reads?: (Prism::Node, Symbol, Array[String]) -> bool
 
     # : (Method, Call, Hash[[String, Integer, String], Array[String]]) -> Call
     def self.positional_record: (Method, Call, Hash[[ String, Integer, String ], Array[String]]) -> Call

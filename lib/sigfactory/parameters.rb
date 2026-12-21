@@ -201,14 +201,31 @@ module Sigfactory
     # The checker reports keywords separately even when Ruby passes a
     # single positional Hash. Recover only distinct literal labels on a
     # unique call. A computed key could overwrite an earlier label.
-    #: (Hash[String, String]) -> Hash[[String, Integer, String], Array[String]]
-    def self.record_sites(texts)
+    #: (Hash[String, String], Array[Method]) -> Hash[[String, Integer, String], Array[String]]
+    def self.record_sites(texts, methods)
+      candidates = methods.group_by(&:name)
+      edges = {} #: Hash[String, Array[String]]
+      seen = Set.new #: Set[String]
       sites = {} #: Hash[[String, Integer, String], Array[String]]
       texts.each do |path, text|
         parsed = Prism.parse(text)
-        next unless parsed.success?
+        return {} unless parsed.success?
 
         parsed.value.breadth_first_search do |node|
+          if node.is_a?(Prism::DefNode)
+            name = node.name.to_s
+            choices = candidates.fetch(name, [])
+            method = choices.first
+            param = node.parameters&.requireds&.first
+            deps = [] #: Array[String]
+            if !seen.add?(name)
+              edges.delete(name)
+            elsif choices.size == 1 && method && !method.open && !node.receiver && param.is_a?(Prism::RequiredParameterNode) &&
+                  method.parameters.map(&:kind) == ["req"] && method.parameters.first&.name == param.name.to_s &&
+                  node.body && record_reads?(node.body, param.name, deps)
+              edges[name] = deps
+            end
+          end
           next false unless node.is_a?(Prism::CallNode)
 
           key = [path, node.location.start_line, node.name.to_s] #: [String, Integer, String]
@@ -228,7 +245,45 @@ module Sigfactory
           false
         end
       end
-      sites.reject { |_, labels| labels.empty? }
+      # A cycle supplies no independent evidence of a read-only sink.
+      safe = Set.new #: Set[String]
+      loop do
+        size = safe.size
+        edges.each { |name, deps| safe << name if deps.all? { safe.include?(_1) } }
+        break if safe.size == size
+      end
+      sites.select { |key, labels| !labels.empty? && safe.include?(key[2]) }
+    end
+
+    # A record is mutable. Refuse aliases, stores, reflection, implicit
+    # forwarding and opaque consumers. Follow a bare one-argument call
+    # only if the next private definition independently passes this scan.
+    #: (Prism::Node, Symbol, Array[String]) -> bool
+    def self.record_reads?(node, param, deps)
+      case node
+      when Prism::LocalVariableReadNode, Prism::LocalVariableWriteNode, Prism::LocalVariableTargetNode,
+           Prism::LocalVariableAndWriteNode, Prism::LocalVariableOrWriteNode, Prism::LocalVariableOperatorWriteNode
+        return false if node.name == param
+      when Prism::ForwardingSuperNode, Prism::SuperNode, Prism::DefNode
+        return false
+      when Prism::CallNode
+        return false if %i[binding eval local_variable_get local_variable_set].include?(node.name)
+
+        receiver = node.receiver
+        args = node.arguments&.arguments || []
+        first = args.first
+        if receiver.is_a?(Prism::LocalVariableReadNode) && receiver.name == param
+          return false if node.block || args.size != 1
+          return true if node.name == :[] && first.is_a?(Prism::SymbolNode)
+
+          return node.name == :merge && first.is_a?(Prism::KeywordHashNode) && record_reads?(first, param, deps)
+        end
+        if !receiver && !node.block && args.size == 1 && first.is_a?(Prism::LocalVariableReadNode) && first.name == param
+          deps << node.name.to_s
+          return true
+        end
+      end
+      node.compact_child_nodes.all? { record_reads?(_1, param, deps) }
     end
 
     #: (Method, Call, Hash[[String, Integer, String], Array[String]]) -> Call

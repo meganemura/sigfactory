@@ -42,3 +42,31 @@ all three results as String. Scarp's frozen check passed. Switching
 off again removed both record annotations. The CLI test passed 19
 assertions and focused Steep accepted the two implementation files.
 These are fixture observations only.
+
+## Mutation and transfer
+
+Verify's KeywordFields.principal (2bf96eaa) requires every contributing
+packet to contain a requested label. It covers the entry field under
+faithful tags and complete calls. It does not establish the result
+of reading a hash after a method mutates it. KeywordTransfer (855cbd7c)
+supplies two counterexamples to the first experiment. Both clearing
+the hash and deleting the key through an alias change the final
+read to nil while a frozen check can accept String.
+
+Require a unique instance method definition and one private candidate
+with the same required parameter. A direct read can index the argument
+by a literal symbol or call non-destructive merge with keyword syntax.
+For a bare call forwarding the argument, require its unique private
+consumer to pass the same test. Compute the least set from terminal
+readers. Reject unresolved cycles, aliases, stores and reflection in
+the inspected bodies. This assumes standard Hash dispatch and stable
+method resolution. A name-based edge cannot prove receiver identity
+or rule out a post-boot hook. Keep this experiment off.
+
+The guarded parameter suite passed 395 assertions in 38 tests.
+The Scarp cache toggle fixture still passed 19 assertions. An
+additional CLI test checked the three runtime outcomes and parsed
+the generated signatures. Only the unmodified control retained
+String and both record parameters. Both mutations yielded nil at
+runtime and untyped at both parameter sites and the outer result.
+The frozen check passed. This regression passed 17 assertions.
