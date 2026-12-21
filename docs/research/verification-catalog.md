@@ -4531,3 +4531,23 @@ reading Ruby's current exception can violate dispatch independence. Require
 lookup evidence and recheck overrides, refinements and effects before reuse.
 Neither application dispatch nor exception identity, causes or nonlocal
 control flow were checked. No verified method credit.
+
+### Can cleanup certificates cross rescue boundaries?
+
+[EnsureContext.reuse](../../verification/lean/EnsureContext.lean) relaxes
+dispatch independence. Compare the cleanup's final state and optional
+error at the actual receiver and input state in both exception contexts.
+Equal effects suffice to reuse `EnsureSend.pending`, even if normal
+cleanup values differ. An escaping exception shadows the ambient one
+(`shadow`) when dispatch only sees the current exception and explicit
+inputs. A normal or locally handled exit inherits the outer exception.
+
+[Replay](../../verification/metrics/ensure_context_test.rb) checked 12
+Ruby outcomes in Lean. Changing only the surrounding rescue context
+changed recorded state in four of six pairs and converted two returns
+to exceptions. The model observes exception class and one state cell.
+Cause chains, identity and inspection of earlier frames require richer
+evidence. A Prism scan found no direct `$!` reads in the same 617 files.
+Indirect dependencies through library calls or implicit re-raise remain
+possible. Invalidate on context changes unless effect agreement or a
+skip is established. No application certificate follows from this scan.
