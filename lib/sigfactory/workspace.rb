@@ -716,6 +716,25 @@ module Sigfactory
       end
     end
 
+    # A Steep target can omit lib even when the running app loads it.
+    # Include the same extra files in the decisions cache key.
+    #: () -> Array[String]
+    def route_inventory_files
+      return [] unless ENV["SIGFACTORY_ROUTE_CHAIN"] == "1"
+
+      Dir.glob("{app,lib,config/initializers}/**/*.rb", File::FNM_DOTMATCH, base: @root).sort.select { File.file?(File.join(@root, _1)) }
+    end
+
+    #: (Hash[String, String]) -> bool
+    def route_inventory_stable?(texts)
+      return false if texts.empty?
+
+      (texts.keys | route_inventory_files).all? do |path|
+        text = texts.fetch(path) { File.read(File.join(@root, path), encoding: "UTF-8") }
+        Workspace.route_inventory_stable?(text)
+      end
+    end
+
     # Any alias can reach the boot route set. Reject visible mutation
     # anywhere in checked code, even when a literal selector is sent
     # indirectly. This is only a veto under H_routes, not proof of closure.
@@ -768,7 +787,7 @@ module Sigfactory
       # Each member's own modules decide which classes are aside from it,
       # so one member's modules take no class away from another's.
       found = {} #: Hash[String, String]
-      if ENV["SIGFACTORY_ROUTE_CHAIN"] == "1" && !texts.empty? && texts.values.all? { Workspace.route_inventory_stable?(_1) }
+      if ENV["SIGFACTORY_ROUTE_CHAIN"] == "1" && route_inventory_stable?(texts)
         found["H_routes"] = "no visible route replacement or inventory mutation"
       end
       # Require a checked source inventory before trusting the memoized
@@ -2365,7 +2384,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       end
       digest << JSON.generate(facts.to_h) << "\0"
       own = Dir.glob("**/*.rb", base: File.dirname(__FILE__)).sort.map { File.join(File.dirname(__FILE__), _1) }
-      files = [*Declarations.app_files(@root), Init::STEEPFILE, "rbs_collection.lock.yaml", *checked].uniq
+      files = [*Declarations.app_files(@root), Init::STEEPFILE, "rbs_collection.lock.yaml", *checked, *route_inventory_files].uniq
       files.each { |path| digest << path << "\0" << (File.file?(File.join(@root, path)) ? File.read(File.join(@root, path), mode: "rb") : "") << "\0" }
       own.each { |path| digest << File.read(path, mode: "rb") << "\0" }
       digest.hexdigest

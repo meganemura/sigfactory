@@ -74,3 +74,14 @@ screen can also reject unrelated mutations. It cannot establish that
 unchecked hooks, computed selectors, escaped objects and reloads
 preserve the inventory. Keep off pending independent replay. Three
 tests passed 40 assertions including the two mutation shapes.
+
+## Unchecked library files
+
+Measure moved clear! into lib/route_clear.rb on Shop. The Steepfile
+omitted lib, so the previous veto never saw the mutation. Under the
+route experiment, include app, lib and config/initializers Ruby files
+alongside the checked sources and hash the extra files with the
+decisions. A regression verifies adding and editing an unchecked
+library invalidates the cache and withdraws the premise for clear!.
+The focused suite passed 47 assertions. This does not cover all
+executable inputs, generated code, templates or external gems.

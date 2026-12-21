@@ -3,6 +3,29 @@
 require_relative "test_helper"
 
 class RouteChainTest < Minitest::Test
+  def test_unchecked_lib_mutation_withdraws_the_premise_and_invalidates_cached_results
+    old = ENV["SIGFACTORY_ROUTE_CHAIN"]
+    ENV["SIGFACTORY_ROUTE_CHAIN"] = "1"
+    Dir.mktmpdir do |dir|
+      workspace = Sigfactory::Workspace.new(dir, contracts: [])
+      checked = { "app/helpers/path.rb" => "Rails.application.routes.url_helpers.article_path" }
+      key = -> { workspace.results_key(Shop.facts, checked.keys) }
+      before = key.call
+      assert workspace.route_inventory_stable?(checked)
+      Probe.write(dir, "lib/route_clear.rb", "Rails.application.routes.clear!")
+      refute workspace.route_inventory_stable?(checked)
+      changed = key.call
+      refute_equal before, changed
+      Probe.write(dir, "lib/route_clear.rb", "Rails.application.routes")
+      assert workspace.route_inventory_stable?(checked)
+      refute_equal changed, key.call
+      ENV.delete("SIGFACTORY_ROUTE_CHAIN")
+      assert_empty workspace.route_inventory_files
+    end
+  ensure
+    ENV["SIGFACTORY_ROUTE_CHAIN"] = old
+  end
+
   def test_visible_mutation_invalidates_the_inventory_even_on_aliases
     stable = Sigfactory::Workspace.method(:route_inventory_stable?)
     assert stable.call("Rails.application.routes.url_helpers.article_path(1)")

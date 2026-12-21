@@ -298,6 +298,8 @@ module Sigfactory
     # @rbs checked: Array[String]
     # @rbs facts: Facts
     # : (Array[String], Facts) -> Hash[String, String]
+    def route_inventory_files: () -> Array[String]
+    def route_inventory_stable?: (Hash[String, String]) -> bool
     def self.route_inventory_stable?: (String) -> bool
     def written_variables: (Array[String], Facts) -> Hash[String, String]
 
