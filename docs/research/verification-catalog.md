@@ -1339,3 +1339,9 @@ cover modeled ordinary positional sends. Once an argument fails, later
 arguments, dispatch and the store cannot contribute effects in this
 subset. [128 controls and four extracted trees](2026-12/21.md#which-later-actions-disappear-after-an-argument-fails)
 give no production RBS credit.
+
+[SafeArgument.diff](../../verification/lean/SafeArgument.lean)
+distinguishes skipped send effects from continuing work. A nil receiver
+can still lead to a frozen write. False evaluates arguments.
+[32 pairs and 203 source occurrences](2026-12/21.md#does-safe-navigation-skip-the-enclosing-assignment)
+are separate from verified method counts.
