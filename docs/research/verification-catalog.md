@@ -904,3 +904,12 @@ observation and quiescent endpoints. Same-class replacement and failed
 installation both invalidate. [Synthetic replay and missed write](2026-12/21.md#can-a-proof-survive-encoder-replacement)
 show why matching epochs alone cannot authorize reuse in an open app.
 No production or generated RBS connection.
+
+### Stable reads through frozen graphs
+
+[FrozenReads.stable](../../verification/lean/FrozenReads.lean) permits
+indexed read reuse for a pinned root with a complete frozen reference
+closure under modeled stores. Shared cycles qualify. A mutable child,
+rebound root or unmodeled read requires new evidence. [Ruby and Lean
+replay](2026-12/21.md#can-frozen-dependencies-replace-a-write-log)
+covers synthetic Array slots only. No encoder or generated method credit.
