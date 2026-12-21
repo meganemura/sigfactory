@@ -1304,3 +1304,8 @@ records negative lookups through the first matching definition on a fixed
 chain. Invalidate on earlier shadowing or a changed definition ID.
 [60 controlled edits](2026-12/21.md#do-lookup-misses-belong-in-the-dependency-set)
 check selection only. Track super separately.
+
+[PredicateSuper.transfer](../../verification/lean/PredicateSuper.lean)
+extends the read trace through executed super calls for pure fixed
+bodies. [Eight insertion pairs](2026-12/21.md#which-later-definitions-can-a-super-call-observe)
+show that the same entry owner can yield a different caller decision.
