@@ -1,1 +1,3 @@
 - A `where` or `order` hash takes the table of a model that a nested join reaches, as in `Coupon.joins(orders: :line_items).where(line_items: { sku: "A-1" })`. Only the tables of the model's direct associations were taken, so `sigfactory check` refused the key with `Coupon has no column line_items.`
+- `sigfactory init` after an init whose boot failed adds the standard libraries to the Steepfile that the first init wrote. The Steepfile kept no `library` line, so plain `steep check` stopped on signature errors such as `Cannot find type ::Forwardable`. A Steepfile whose text differs from what init writes stays the app's.
+- When an app's own class cannot load, the boot error prints its backtrace once. It printed twice, the second time as the cause of the first.

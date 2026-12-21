@@ -2428,8 +2428,18 @@ def self.spec_constants = @spec_constants
       # asked for.
       warn "sigfactory: loading every class stopped at #{e.class}: #{e.message.lines.first&.strip}; sigfactory loads the app's own directories"
       dirs = roots.map { File.join(root, _1) }
-      Rails.autoloaders.each do |loader|
-        loader.dirs.filter_map { real(_1) }.select { dirs.include?(_1) }.each { loader.eager_load_dir(_1) }
+      begin
+        Rails.autoloaders.each do |loader|
+          loader.dirs.filter_map { real(_1) }.select { dirs.include?(_1) }.each { loader.eager_load_dir(_1) }
+        end
+      rescue StandardError, ScriptError => again
+        # Left to Ruby, the error prints with the first one as its cause,
+        # whole backtrace and all, and where the app's own class stopped
+        # both loads, the same error shows twice. The line above named the
+        # first, so this one prints alone, as Ruby prints an error.
+        backtrace = again.backtrace || []
+        warn "#{backtrace.first}: #{again.message} (#{again.class})", *backtrace.drop(1).map { "\tfrom #{_1}" }
+        exit 1
       end
     end
 
