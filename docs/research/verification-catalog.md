@@ -1573,3 +1573,12 @@ not imply a successful commit.
 [effective rollback paths](2026-12/21.md#which-nested-rollback-boundaries-must-coincide)
 for operations that both execute. Check parent joinability, savepoint
 identity and control flow before applying the rule.
+
+### Reachability before rollback equivalence
+
+[guardedRecovery and exitRecovery](../../verification/lean/ReceiptClaim.lean)
+extend the rollback criterion to [skipped writes](2026-12/21.md#can-an-early-exit-split-writes-in-the-same-transaction).
+Require equal reachability and matching effective boundaries on reached
+paths for arbitrary rollback assignments. Recompute at every changed
+exit or rescue. A shared transaction can commit only the first write.
+This is a retry model with empirical Rails exit semantics, no RBS credit.

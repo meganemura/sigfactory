@@ -82,5 +82,50 @@ splits = 0
   end
 end
 puts "Three-level splits: #{splits}/288"
+class GapError < StandardError; end
+
+def run_pair(first, second, separate, gap)
+  Entry.transaction(requires_new: separate) do
+    first.call
+    begin
+      case gap
+      when :earlyReturn then return
+      when :earlyNext then next
+      when :earlyBreak then break
+      when :rollback then raise ActiveRecord::Rollback
+      when :caughtInside, :caughtOutside, :escapes then raise GapError
+      end
+      second.call
+    rescue GapError
+      raise unless gap == :caughtInside
+    end
+  end
+end
+
+splits_by_exit = Hash.new(0)
+%i[normal earlyReturn earlyNext earlyBreak rollback caughtInside caughtOutside escapes].each do |gap|
+  [true, false].repeated_permutation(3) do |outer, separate, data_first|
+    id = Entry.create!(score: 1).id
+    actions = [-> { Entry.find(id).update!(score: 2) }, -> { Marker.create!(entry_id: id) }]
+    actions.reverse! unless data_first
+    begin
+      Entry.transaction do
+        begin
+          run_pair(*actions, separate, gap)
+        rescue GapError
+          raise unless gap == :caughtOutside
+        end
+        raise ActiveRecord::Rollback unless outer
+      end
+    rescue GapError
+      raise unless gap == :escapes
+    end
+    written = Entry.find(id).score == 2
+    recorded = Marker.exists?(entry_id: id)
+    splits_by_exit[gap] += 1 if written != recorded
+    lines << "#guard pairAtExit #{outer} #{separate} #{data_first} .#{gap} == (#{written}, #{recorded})"
+  end
+end
+puts "Split exits across 64 controls: #{splits_by_exit.inspect}"
 SelectorReplay.verify(lines.uniq)
 puts "Applications after retry: #{counts.inspect}"

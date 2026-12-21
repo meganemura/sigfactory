@@ -140,4 +140,59 @@ theorem allRollbacks {α : Type} (f g : α → α) (a : α) (data receipt : List
   simp only [receiptExact, domains]
 
 #print axioms allRollbacks
+
+-- A shared rollback path alone cannot imply co-execution.
+inductive Gap where
+  | normal | earlyReturn | earlyNext | earlyBreak | rollback | caughtInside | caughtOutside | escapes
+  deriving DecidableEq
+
+def firstKept (outerCommit separate : Bool) (gap : Gap) :=
+  outerCommit && gap != .escapes &&
+    !(separate && (gap == .rollback || gap == .caughtOutside))
+
+def pairAtExit (outerCommit separate dataFirst : Bool) (gap : Gap) :=
+  let first := firstKept outerCommit separate gap
+  let second := first && gap == .normal
+  if dataFirst then (first, second) else (second, first)
+
+theorem exitRecovery {α : Type} (f g : α → α) (a : α)
+    (outerCommit separate dataFirst : Bool) (gap : Gap) :
+    (let p := pairAtExit outerCommit separate dataFirst gap
+     let r := recover f g a p.1 p.2
+     r.value = onceResult f g a p.1 ∧ r.applications = 1) ↔
+    (firstKept outerCommit separate gap = false ∨ gap = .normal) := by
+  simp only [receiptExact]
+  cases dataFirst <;> cases gap <;> simp [pairAtExit]
+
+#print axioms exitRecovery
+
+-- For one control path, quantify over all possible rollback assignments.
+-- An unreachable pair imposes no constraint on its rollback boundaries.
+theorem guardedDomains (hitsData hitsReceipt : Bool) (data receipt : List Nat) :
+    (∀ rb, (hitsData && retained rb data) = (hitsReceipt && retained rb receipt)) ↔
+      hitsData = hitsReceipt ∧
+      (hitsData = true → ∀ i, i ∈ data ↔ i ∈ receipt) := by
+  constructor
+  · intro h
+    have eq := h (fun _ => false)
+    have off (xs : List Nat) : xs.any (fun _ => false) = false := by
+      induction xs <;> simp_all only [List.any_nil, List.any_cons, Bool.false_or]
+    simp [retained, off] at eq
+    refine ⟨eq, fun hit => (domains data receipt).mp ?_⟩
+    simpa [hit, eq.symm.trans hit] using h
+  · rintro ⟨rfl, same⟩ rb
+    cases hitsData with
+    | false => rfl
+    | true => rw [(domains data receipt).mpr (same rfl) rb]
+
+theorem guardedRecovery {α : Type} (f g : α → α) (a : α)
+    (hitsData hitsReceipt : Bool) (data receipt : List Nat) :
+    (∀ rb, let w := hitsData && retained rb data
+           let r := recover f g a w (hitsReceipt && retained rb receipt)
+           r.value = onceResult f g a w ∧ r.applications = 1) ↔
+      hitsData = hitsReceipt ∧
+      (hitsData = true → ∀ i, i ∈ data ↔ i ∈ receipt) := by
+  simp only [receiptExact, guardedDomains]
+
+#print axioms guardedRecovery
 end Sigfactory.ReceiptClaim
