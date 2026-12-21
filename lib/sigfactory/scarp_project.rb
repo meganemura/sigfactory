@@ -1318,15 +1318,15 @@ module Sigfactory
     #: (untyped, Symbol) -> Array[untyped]
     def local_assignments_in(scope, name)
       found = [] #: Array[untyped]
-      walk = lambda do |node|
+      stack = [scope] #: Array[untyped]
+      while (node = stack.pop)
         next unless node.is_a?(::Parser::AST::Node)
 
         found << node if node.type == :lvasgn && node.children[0] == name
         next if !node.equal?(scope) && LOCAL_SCOPES.include?(node.type)
 
-        node.children.each { walk.call(_1) }
+        stack.concat(node.children)
       end
-      walk.call(scope)
       found
     end
 

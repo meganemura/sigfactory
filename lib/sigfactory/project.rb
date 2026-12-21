@@ -2201,17 +2201,14 @@ module Sigfactory
         scope = parents[scope] while scope && !LOCAL_SCOPES.include?(scope.type) && parents[scope]
         name = value.children[0]
         if scope
-          chosen = false
-          walk = lambda do |node|
-            next if chosen || !node.is_a?(::Parser::AST::Node)
-
-            chosen = true if node.type == :lvasgn && node.children[0] == name && overload_by_untyped?(node.children[1], typing)
+          stack = [scope] #: Array[untyped]
+          while (node = stack.pop)
+            next unless node.is_a?(::Parser::AST::Node)
+            return "untyped" if node.type == :lvasgn && node.children[0] == name && overload_by_untyped?(node.children[1], typing)
             next if !node.equal?(scope) && LOCAL_SCOPES.include?(node.type)
 
-            node.children.each { walk.call(_1) }
+            stack.concat(node.children)
           end
-          walk.call(scope)
-          return "untyped" if chosen
         end
       end
       type_of(value, typing)
