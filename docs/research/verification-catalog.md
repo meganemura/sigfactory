@@ -378,3 +378,18 @@ blocks, forwarding, untyped inputs and downstream overload selection.
 The theorem concerns counts and offsets. The hand-written signatures
 in the [checker experiment](../../verification/lean/trailing_overloads_test.rb)
 do not establish writer correctness. No measured application gain.
+
+### Defaults in a projected return
+
+[TrailingDefaults.body_iff](../../verification/lean/TrailingDefaults.lean)
+characterizes the abstract result of returning an optional parameter
+unchanged across fixed positional alternatives. For zero-based slot i,
+check the supplied type and every normal default result for prefix
+lengths zero through i. A String input does not establish a String
+return for x = nil. Recheck when the default, earlier bindings, slot
+order, input type or body changes. Assume a common supplied domain and
+sound default domains per prefix. No effect or exception claim.
+
+[Definition experiment](../../verification/lean/trailing_definitions_test.rb)
+shows why passing caller tests alone cannot authorize a writer change.
+Keep the overload proposal experimental. No production integration.
