@@ -8,7 +8,7 @@ The first share includes every method asked about. The second excludes names fix
 
 | Run | sigfactory | codetriage | lobsters | writebook |
 | --- | --- | --- | --- | --- |
-| 2026-12-21T0044Z-3777b84 | 3777b84 | failed (exit 1) |  | 1342 errors, 2861 untyped; gem 22 lines, 1041 untyped, methods 225/540, ivars 13/60; renamable 261/542; free names 261/464; template refusals 248; free with tests 332/470 |
+| 2026-12-21T0044Z-3777b84 | 3777b84 | failed (exit 1) | failed (exit 1) | 1342 errors, 2861 untyped; gem 22 lines, 1041 untyped, methods 225/540, ivars 13/60; renamable 261/542; free names 261/464; template refusals 248; free with tests 332/470 |
 | 2026-12-21T0040Z-3777b84 | 3777b84 | failed (exit 1) |  | 1342 errors, 2861 untyped; gem 22 lines, 1041 untyped, methods 225/540, ivars 13/60; renamable 261/542; free names 261/464; template refusals 248; free with tests 332/470 |
 | 2026-12-21T0009Z-01b9c52 | 01b9c52 | failed (exit 1) | failed (exit 1) | 1342 errors, 2861 untyped; gem 22 lines, 1041 untyped, methods 220/540, ivars 13/60; renamable 261/542; free names 261/464; template refusals 248; free with tests 332/470 |
 | 2026-12-20T2300Z-dc200f7 | dc200f7 | failed (exit 1) | failed (exit 1) | 1342 errors, 2861 untyped; gem 22 lines, 1041 untyped, methods 220/540, ivars 13/60; renamable 261/542; free names 261/464; template refusals 248; free with tests 332/470 |
