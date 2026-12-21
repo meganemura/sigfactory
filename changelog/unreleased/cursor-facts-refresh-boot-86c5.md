@@ -1,0 +1,1 @@
+- A boot that finds no models no longer replaces facts that already held models. The previous facts and signatures stay, and the command stops.
