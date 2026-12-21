@@ -3146,3 +3146,30 @@ branches, one had indexed updates, one matched the literal store shape
 and one had another prefix. Counts use the classifier's priority order.
 No parent was certified from application source. Next classify branch
 exits and condition effects before extending the forwarding rule.
+
+### When does a branch hide a parent change?
+
+[SuperReach](../../verification/lean/SuperReach.lean) checks two
+prefixes given predicate outcomes. In `return false if a || b` the
+tail is reached exactly when both tests return falsey values. The second
+outcome is needed only after a falsey first test and describes that
+post-test state. In `raise unless a` a truthy result reaches the tail.
+A falsey result needs independent evidence that the raise expression
+actually raises. Otherwise the checker abstains.
+
+For an unchanged prefix decision, `masked` characterizes a definite
+unchanged outcome. Early false and known exceptions hide even an unknown
+parent. Entering the tail requires two known matching parent outcomes.
+An unknown decision never establishes preservation. This observation
+distinguishes a raised exit from a return but ignores exception details,
+effects and identity. Revalidate predicates, dispatch, forwarding and
+prefix stability before reuse.
+
+[Replay](../../verification/metrics/super_reach_test.rb) checked 30 Ruby
+cases with nil, false, zero, empty strings and exceptions, plus missing
+evidence controls. Overriding raise to return normally reached the parent.
+[Inventory](../../verification/metrics/super_reach.rb) found one early
+false OR, one raise send, two formal writes and two other prefixes in
+the six branched tails across 516 files. These are syntax counts. No
+concrete application input or predicate outcome was established.
+Next inspect the two rebinding cases for changes to forwarded values.
