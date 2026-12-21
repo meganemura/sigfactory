@@ -5504,3 +5504,17 @@ false before the rewrite and true after it. A selector allowlist would
 admit both. Require effective dispatch after evaluating the receiver,
 check prefix and body effects, and validate checker inference separately.
 Counts are syntax opportunities only. No measured slot gain is attributed.
+
+### Can a reflective call exclude a private target by arity?
+
+[SelectorRelay](../../verification/lean/SelectorRelay.lean) composes PrimitiveSend
+with repeated positional dispatch. Given complete paths, pinned primitives,
+ordinary binding and no keywords or argument synthesis, the final arguments
+are a suffix of the initial tail. An empty tail stays empty. Exact outer
+arity fails for `public_send(:send, :keep, "s")` where keep takes one argument.
+Visibility must be checked at each hop. Invalidate on lookup changes, unknown
+forwarding or callable escape. For example, `method(:keep)` takes no payload
+but the returned Method can receive one later. Mark that route unknown.
+[Runtime controls](../../verification/lean/selector_relay_test.rb) exercise both
+cases. Path extraction, alias tracking, gem integration and RBS impact remain
+unchecked. Measure the corrected rule separately from direct zero-tail pruning.
