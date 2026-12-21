@@ -15,7 +15,7 @@ module VerifiedMethods
   # success on this run's evidence is its premise. A checker name alone
   # proves nothing, so a verified key names both.
   THEOREM = "Withdrawal.Candidates.verified_on"
-  CHECKERS = %w[Withdrawal.Candidates.checks Withdrawal.Emission.checkOn].freeze
+  CHECKERS = %w[Withdrawal.Candidates.checks Withdrawal.Emission.checkOn Withdrawal.EmissionScope.complete].freeze
 
   extend self
 

@@ -1,0 +1,1 @@
+- Set `SIGFACTORY_SHARED_VIEW_VARIABLES=1` to infer a variable in a parent page when every rendering controller writes it first. The view accepts the union of the controller types.
