@@ -22,3 +22,14 @@ start line in ClosedWorld.replaceable_defs. A computed public_send
 blocks the definition. The switch alone therefore contributes zero
 at this candidate. Test bounded lookup separately before estimating
 joint gains. No default or application coverage increase is claimed.
+
+## Lookup replay
+
+Using BoundedLookup.narrow from 7cf96f5f on the same texts and app
+facts, Redefined.reasons_for goes from 869 keys to 8. The definition
+loses its replacement reason. The saved Scarp calls still include a
+third call in User::Bannable with no_method and no method_decls,
+alongside two exact User calls (omitted and bool). The exact-target
+guard cannot use that third call as evidence. Check concern inclusion
+and private dispatch before proposing a combined run. These are
+inventory observations, not an end-to-end run.
