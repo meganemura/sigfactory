@@ -812,8 +812,71 @@ module Sigfactory
           return [nil, "#{place} renders #{template.path} outside an action of #{owner.delete_prefix("::")}"]
         end
         descendant = @controllers.values.find { _1.name != owner && family.include?(_1.name) && _1.actions.include?(action) }
-        return [nil, "#{descendant.name.delete_prefix("::")} runs the action #{action} too"] if descendant
+        if descendant
+          if ENV["SIGFACTORY_SHARED_VIEW_VARIABLES"] == "1" && !mailer
+            return shared_page(controller, family, full, action, name)
+          end
+          return [nil, "#{descendant.name.delete_prefix("::")} runs the action #{action} too"]
+        end
+        page_actions(controller, full, action, name, mailer, template.path)
+      end
 
+      # An inherited page can run in a different controller's view. Check
+      # the actual action definitions and helper sets for every receiver.
+      # @rbs controller: Facts::Controller
+      # @rbs family: Set[String]
+      # @rbs full: String
+      # @rbs action: String
+      # @rbs name: String
+      #: (Facts::Controller, Set[String], String, String, String) -> [Array[String]?, String?]
+      def shared_page(controller, family, full, action, name)
+        owner = controller.name
+        hosts = @controllers.values.select { family.include?(_1.name) && (@code.descends?(_1.name, owner) || _1.actions.include?(action)) }
+        @sites.each do |site|
+          next unless renders?(site, full, action, family)
+
+          place = "#{site.path}:#{site.call.location.start_line}"
+          return [nil, "#{place} can render outside a literal action"] unless site.call.name == :render &&
+            %i[action template].include?(site.target.kind) && hosts.all? { in_action?(site, _1.name) }
+        end
+
+        hosts.each do |host|
+          # Only follow fallback from a child to its parent. A page in a
+          # child's directory needs separate evidence about lookup paths.
+          unless @code.descends?(host.name, owner) && host.actions.include?(action)
+            return [nil, "#{host.name} may reach #{full} through a different action"]
+          end
+          view = @facts.views.find { _1.owner == host.name }
+          return [nil, "#{host.name} has no known view"] unless view
+          view.helpers.each do |helper|
+            body = @code.modules["::#{helper.delete_prefix("::")}"] or next
+            if body.defs.each_value.any? { Assigned::Code.writes(_1.node).include?(name.to_sym) }
+              return [nil, "the helper #{helper} writes it on the view"]
+            end
+          end
+
+          host.actions.each do |each|
+            found = @code.find(host.name, each.to_sym)&.last
+            place = host.defined[each]
+            unless found && place && place.path == found.path && place.line == found.node.location.start_line
+              return [nil, "#{host.name}##{each} has no matching action definition"]
+            end
+          end
+          checked, reason = page_actions(host, full, action, name, false, full)
+          return [nil, reason] unless checked
+        end
+        [hosts.map(&:name), nil]
+      end
+
+      # @rbs controller: Facts::Controller
+      # @rbs full: String
+      # @rbs action: String
+      # @rbs name: String
+      # @rbs mailer: bool
+      # @rbs path: String
+      #: (Facts::Controller, String, String, String, bool, String) -> [Array[String]?, String?]
+      def page_actions(controller, full, action, name, mailer, path)
+        owner = controller.name
         reached = false
         controller.actions.sort.each do |each|
           found = @code.find(owner, each.to_sym)
@@ -835,7 +898,7 @@ module Sigfactory
           reached = true
           return [nil, "the action #{action}, which only the template makes, can render it before a write"] unless entered?(controller, action, name)
         end
-        return [nil, "no action of #{owner.delete_prefix("::")} renders #{template.path}"] unless reached
+        return [nil, "no action of #{owner.delete_prefix("::")} renders #{path}"] unless reached
 
         [[owner], nil]
       end
