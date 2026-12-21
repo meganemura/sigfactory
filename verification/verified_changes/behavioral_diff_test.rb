@@ -99,4 +99,40 @@ class BehavioralDiffTest < Minitest::Test
       assert_equal :unknown, result[:review].first[:verdict]
     end
   end
+
+  def test_implicit_nil_and_branch_order_against_ruby
+    before = <<~RUBY
+      class Decision
+        def empty; end
+        def f(x) = (true if x)
+        def g(x) = (unless x then false else true end)
+        def h(x) = (if x then true elsif x.nil? then nil else false end)
+        def opaque(x) = (x ? external : nil)
+      end
+    RUBY
+    after = <<~RUBY
+      class Decision
+        def empty = nil
+        def f(x) = !!x
+        def g(x) = (x ? true : false)
+        def h(x) = x
+        def opaque(x) = nil
+      end
+    RUBY
+    rows = Diff.compare(before, after).fetch(:rows)
+    assert_equal %i[preserved changed preserved preserved unknown], rows.map { _1[:verdict] }
+    examples = [before, after].map do |src|
+      mod = Module.new
+      mod.module_eval(src)
+      mod.const_get(:Decision).new
+    end
+    examples.each { |obj| assert_nil obj.empty }
+    rows[1..3].each do |row|
+      expected = Diff::DOMAIN.filter_map do |x|
+        a, b = examples.map { _1.public_send(row[:method], x) }
+        { input: x, before: a, after: b } unless a == b
+      end
+      assert_equal expected, row[:witnesses]
+    end
+  end
 end

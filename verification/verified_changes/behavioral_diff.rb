@@ -56,6 +56,7 @@ module VerifiedChanges
       arity(name)
       node = @methods_by_name.fetch(name)
       args = node.parameters&.compact_child_nodes || []
+      return [:literal, nil] unless node.body
       expr(node.body, args.first&.name, stack + [name])
     end
 
@@ -73,6 +74,14 @@ module VerifiedChanges
       when Prism::NilNode then return [:literal, nil]
       when Prism::TrueNode then return [:literal, true]
       when Prism::FalseNode then return [:literal, false]
+      when Prism::IfNode, Prism::UnlessNode
+        guard = sub.call(node.predicate)
+        positive = node.is_a?(Prism::IfNode)
+        tail = positive ? node.subsequent : node.else_clause
+        tail = tail.statements if tail.is_a?(Prism::ElseNode)
+        body = node.statements ? sub.call(node.statements) : [:literal, nil]
+        other = tail ? sub.call(tail) : [:literal, nil]
+        return positive ? [:branch, guard, body, other] : [:branch, guard, other, body]
       when Prism::OrNode, Prism::AndNode
         return [node.is_a?(Prism::OrNode) ? :fallback : :both, sub.call(node.left), sub.call(node.right)]
       when Prism::CallNode
@@ -98,6 +107,7 @@ module VerifiedChanges
       when :isNil then run(a, x).nil?
       when :fallback then run(a, x) || run(b, x)
       when :both then run(a, x) && run(b, x)
+      when :branch then run(a, x) ? run(b, x) : run(term.fetch(3), x)
       when :call then run(a, run(b, x))
       else raise Unknown, "unknown operator"
       end

@@ -9,6 +9,7 @@ inductive Expr where
   | isNil (e : Expr)
   | fallback (a b : Expr)
   | both (a b : Expr)
+  | branch (guard yes no : Expr)
   | call (body arg : Expr)
 
 def run : Expr → Value → Value
@@ -18,7 +19,23 @@ def run : Expr → Value → Value
   | .isNil e, x => some (run e x).isNone
   | .fallback a b, x => if (run a x).getD false then some true else run b x
   | .both a b, x => if (run a x).getD false then run b x else run a x
+  | .branch g a b, x => if (run g x).getD false then run a x else run b x
   | .call body arg, x => run body (run arg x)
+
+theorem unlessSwap (g a b : Expr) (x : Value) :
+    run (.branch (.negate g) a b) x = run (.branch g b a) x := by
+  simp only [run, Option.getD_some]
+  by_cases h : (run g x).getD false = true <;> simp [h]
+
+theorem omittedElse (g a : Expr) (x : Value) (h : run g x ≠ some true) :
+    run (.branch g a (.literal none)) x = none := by
+  simp only [run]
+  cases e : run g x with
+  | none => rfl
+  | some v => cases v <;> simp_all
+
+#print axioms unlessSwap
+#print axioms omittedElse
 
 abbrev Witness := Value × Value × Value
 

@@ -40,6 +40,7 @@ module VerifiedChanges
           begin
             source.method_expr(name)
             counts[:eligible] += 1
+            counts[:empty_bodies] += 1 unless source.methods_by_name.fetch(name).body
           rescue BehavioralDiff::Unknown => e
             counts[e.message.start_with?("unsupported expression:") ? e.message : e.message.split(":").first] += 1
           end
