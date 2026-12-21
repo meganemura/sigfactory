@@ -603,7 +603,7 @@ module Sigfactory
     # Writes every file and gathers what it leaves untyped, in one pass, so
     # the two never disagree.
     class Writer
-      @patches_by_name: Hash[String, Facts::Patch]?
+      @hypotheses: Array[String]
 
       @module_calls: Hash[String, Array[String]?]?
 
@@ -639,6 +639,8 @@ module Sigfactory
 
       @relation_names: Array[String]?
 
+      @patches_by_name: Hash[String, Facts::Patch]?
+
       @namespaces_by_name: Hash[String, Facts::Namespace]?
 
       @relation_forwards: bool
@@ -671,7 +673,7 @@ module Sigfactory
 
       @block_inputs: Hash[String, String]
 
-      @hypotheses: Array[String]
+      @view_tags: bool
 
       attr_reader files: Hash[String, String]
 
@@ -818,6 +820,18 @@ module Sigfactory
       # @rbs name: String
       # : (String) -> Array[Facts::Method]
       def view_methods: (String) -> Array[Facts::Method]
+
+      # Only an unambiguous view helper can supply the zero-argument
+      # builder. A similarly named method on an arbitrary object cannot.
+      TAG_HELPER: String
+
+      ELEMENTS: Array[String]
+
+      # : (String, Facts::Method) -> bool
+      def view_tag?: (String, Facts::Method) -> bool
+
+      # : (String, Facts::Method) -> bool
+      def view_element?: (String, Facts::Method) -> bool
 
       # The tag of each column name across the models (Signatures.column_tags).
       # @rbs each: bool

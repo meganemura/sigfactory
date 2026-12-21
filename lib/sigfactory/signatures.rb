@@ -1008,6 +1008,7 @@ module Sigfactory
       # @rbs @written: Hash[String, String]
       # @rbs @module_calls: Hash[String, Array[String]?]?
       # @rbs @hypotheses: Array[String]
+      # @rbs @view_tags: bool
       # @rbs @block_inputs: Hash[String, String]
       # @rbs @results: Hash[[String, bool, String], Results::Decision]
       # @rbs @variables: Hash[String, Array[Results::Variable]]
@@ -1101,6 +1102,9 @@ module Sigfactory
         @outside = outside.to_set { _1.namespace.name } #: Set[String]
         @library = outside.to_h { [_1.namespace.name, _1] } #: Hash[String, Facts::Outside]
         @facts = merged.with(namespaces: (merged.namespaces + outside.map(&:namespace)).sort_by(&:name), templates: Templates.viewed(merged, contracts))
+        @view_tags = ENV["SIGFACTORY_VIEW_TAGS"] == "1" && written.key?("H_view_tags") && facts.read_from == "app" &&
+                     !facts.namespace(Workspace::TAG_BUILDER) && !declared.declared?(Workspace::TAG_BUILDER) &&
+                     outlines.any? { _1.name == Workspace::TAG_BUILDER && _1.defined_methods.any? { |m| m.parameters.equal?(Workspace::TAG_PARAMETERS) } }
         @declared = declared
         @awaited = merged.outside.nil?
         @untyped = []
@@ -1362,6 +1366,35 @@ module Sigfactory
         helpers = fellows.flat_map { |fellow| namespace_named(fellow)&.defined_methods || [] }
         given = views.first&.helper_methods || []
         [*helpers, *given.select { shared.include?(_1.name) }].select { !_1.singleton && _1.visibility == "public" }.uniq(&:name)
+      end
+
+      # Only an unambiguous view helper can supply the zero-argument
+      # builder. A similarly named method on an arbitrary object cannot.
+      TAG_HELPER = "ActionView::Helpers::TagHelper" #: String
+      ELEMENTS = %w[article aside audio button dd details div dl dt figure footer h1 h2 h3 header label li main menu nav ol section span strong title ul video].freeze #: Array[String]
+
+      #: (String, Facts::Method) -> bool
+      def view_tag?(owner, method)
+        return false unless @view_tags && method.name == "tag" && !method.singleton
+        source = @library[TAG_HELPER]
+        return false unless source && source.library == "actionview" && !source.app_method?(false, "tag")
+        return false unless source.namespace.defined_methods.include?(method)
+        return false unless method.parameters.map(&:kind) == %w[opt opt opt opt]
+
+        views = @facts.views.select { _1.helpers.include?(owner) }
+        !views.empty? && views.all? do |view|
+          view.helpers.include?(TAG_HELPER) && view.helper_methods.none? { _1.name == "tag" } &&
+            (view.helpers - [TAG_HELPER]).all? do |name|
+              space = namespace_named(name)
+              space && space.defined_methods.none? { !_1.singleton && %w[tag tag_builder].include?(_1.name) }
+            end
+        end
+      end
+
+      #: (String, Facts::Method) -> bool
+      def view_element?(owner, method)
+        @view_tags && owner == Workspace::TAG_BUILDER && !method.singleton &&
+          method.parameters.equal?(Workspace::TAG_PARAMETERS) && ELEMENTS.include?(method.name)
       end
 
       # The tag of each column name across the models (Signatures.column_tags).
@@ -3844,6 +3877,10 @@ module Sigfactory
             next "#{head}#{overloads.join("\n#{" " * (head.size - 2)}| ")}"
           end
 
+          if @writer.view_element?(@name, method)
+            args = Signatures.parameters(method.parameters)
+            next "%a{hypothesis: H_view_tags} #{head}#{args} -> ::String | #{args} { (?) -> untyped } -> untyped"
+          end
           contracted = @writer.contract_type(@name, method)
           next Signatures.pure("#{head}#{contracted}") if contracted && visibility.empty? && @writer.pure_reader?(@name, method)
           next "#{@writer.contract_premise(@name, method)}#{head}#{contracted}" if contracted
@@ -4022,7 +4059,11 @@ module Sigfactory
         @view_lines ||= @writer.view_methods(@name).filter_map do |method|
           next if method.name.include?("`") || defines?(false, method.name)
 
-          "def #{Signatures.method_name(method.name)}: #{Signatures.parameters(method.parameters)} #{BLOCK} -> untyped"
+          fallback = "#{Signatures.parameters(method.parameters)} #{BLOCK} -> untyped"
+          if @writer.view_tag?(@name, method)
+            next "%a{hypothesis: H_view_tags} def tag: () -> ::#{Workspace::TAG_BUILDER} | #{fallback}"
+          end
+          "def #{Signatures.method_name(method.name)}: #{fallback}"
         end
       end
 
