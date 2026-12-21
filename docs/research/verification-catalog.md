@@ -5824,3 +5824,30 @@ dispatch shape. Across runs the comparison covers the recorded alias
 pattern, type label and ordered UTC hours. Changes to dates, minutes,
 other state or unobserved effects can pass. Neither check guarantees
 behavioral equivalence or detects every change between observations.
+
+### Which caller can distinguish a date change?
+
+On dbd3318a, a fresh CodeTriage test boot pair (Scarp, body inference,
+GENERIC_TAIL modes 0 and range_result) reproduced the single Array[Time]
+refinement with identical format 77 facts and five rounds. Both checks
+exited 1 with 89 identical diagnostics and 1,388 typed calls. Six raw
+call records differed. Normalizing one relation union order left only
+map. A fresh bound runtime record matched the earlier map_transaction
+observation. Synthetic refinement, singleton replacement and map replacement
+controls withheld the precise result. A declaration name still cannot
+prove effective dispatch or resolve overload ambiguity.
+
+In a separate counterfactual, add 86,400 seconds to each returned UTC Time.
+Apply the form's time_only_with_zone and iso8601 formatters to both lists.
+[OptionDiff.observers](../../verification/lean/OptionDiff.lean) accepted the
+two observed 24-row lists. Labels stayed identical. Every previously
+matching selected string is absent in the new values. Both arrays still
+contain Time objects. This describes a hypothetical date edit, independent
+of the inference switch. It covers the two projections before rendering.
+It assumes trusted extraction and string matching. Browser selection,
+submission and persistence remain unknown.
+
+Run ruby verification/metrics/option_diff_test.rb for synthetic controls.
+The checker expects a JSON pair of arrays of label and value strings.
+It rejects unchanged values, reordered labels and partial overlap. Rejection
+means the particular disjointness claim did not hold.
