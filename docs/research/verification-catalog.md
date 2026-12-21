@@ -1309,3 +1309,9 @@ check selection only. Track super separately.
 extends the read trace through executed super calls for pure fixed
 bodies. [Eight insertion pairs](2026-12/21.md#which-later-definitions-can-a-super-call-observe)
 show that the same entry owner can yield a different caller decision.
+
+[PredicateChain.result](../../verification/lean/PredicateChain.lean)
+allows insertion of known misses and pure unconditional delegates in
+the zero-argument model. [64 edits and a four-app inventory](2026-12/21.md#does-adding-an-ancestor-preserve-the-predicate)
+show why a write before super invalidates this rule. No strict matches
+among 34 forwarding definitions.
