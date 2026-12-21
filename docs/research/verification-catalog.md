@@ -4657,3 +4657,26 @@ in 14 cases. Six changed-last cases still hid it, so lost evidence means
 recheck. Assume ordinary Array empty? and raise, and verify separately
 that the expression reaches method exit. The scan proves neither runtime
 class nor lookup, equality stability or application coverage.
+
+### Can an unknown sibling invalidate a literal keyword?
+
+[SiblingEntry.literal](../../verification/lean/SiblingEntry.lean)
+allows arbitrary values per unknown label in a plain symbol packet.
+If filtering by the requested key gives exactly one known token, lookup
+returns that token. Require distinct labels, no computed keys or spreads,
+a faithful site and literal encoding, and successful binding to the
+intended target after argument effects. A sibling may abort evaluation
+or change dispatch. Never infer overload selection from this result.
+
+`entry` reuses KeywordFields.principal as a field aggregation model.
+Require a nonempty complete set of calls and correspondence between
+each observed field and its realized packet. KeywordFields models a
+packed hash. The bridge to named Ruby formals is an obligation, as are
+AST extraction, lookup and all-caller coverage. Recheck after default
+evaluation or any parameter assignment. A single line and selector
+cannot generally identify one site.
+
+[Replay](../../verification/metrics/sibling_entry_test.rb) checked 14
+explicit calls in both orders. A default assigning nil to an earlier
+parameter and a spread overwriting its label both defeated propagation
+to the body. No generated RBS or coverage claim.
