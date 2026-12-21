@@ -152,3 +152,18 @@ svg .dot:not(.early) {filter:drop-shadow(0 0 3px currentColor)}
 }
 #subtotal {display:block;width:100%;margin:10px 0;accent-color:var(--mint)}
 #shipping {font-weight:650;font-variant-numeric:tabular-nums}
+.snippets {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,21rem),1fr));gap:16px;margin:18px 0 28px}
+.snippets article {border:1px solid var(--grid);border-radius:14px;padding:18px;background:var(--surface-1)}
+.snippets h3 {margin:0 0 10px;color:var(--mint);font-size:.9rem}
+.snippets pre {white-space:pre-wrap;overflow-wrap:anywhere;font: .94rem/1.55 ui-monospace,monospace;margin:0}
+.snippets pre+h3 {margin-top:20px}
+.snippets mark {background:#ffd6b8;color:#552600}
+.generation strong {color:var(--mint);font-size:1.12rem}
+.generation small {font-weight:400;color:var(--text-secondary)}
+.generation td span {display:block}
+.generation td[data-label=Calls] {border-left:1px solid var(--grid)}
+@media(max-width:700px){
+  .applications.generation td[data-label] {display:grid;grid-template-columns:1fr 1fr 1fr;align-items:center;text-align:right;border-left:0}
+  .generation td::before {text-align:left}
+}
+.intro .mission {max-width:74%}

@@ -1,0 +1,49 @@
+# frozen_string_literal: true
+
+require "minitest/autorun"
+require "tmpdir"
+require_relative "pages_sample"
+
+class PagesSampleTest < Minitest::Test
+  def test_resource_samples_only_accept_elapsed_seconds_and_peak_kib
+    Dir.mktmpdir do |dir|
+      file = File.join(dir, "stats.time")
+      File.write(file, "1.23 2048\n")
+      assert_equal({ seconds: 1.23, peak_kib: 2048 }, PagesSample.resources(file))
+      File.write(file, "0,02 4096\n")
+      assert_equal({ seconds: 0.02, peak_kib: 4096 }, PagesSample.resources(file))
+      File.write(file, "diagnostic\n0.20 4096\n")
+      assert_nil PagesSample.resources(file)
+    end
+  end
+
+  def test_partial_check_retains_default_when_the_experiment_fails
+    Dir.mktmpdir do |app|
+      %w[app sig/sigfactory config].each { FileUtils.mkdir_p(File.join(app, _1)) }
+      File.write("#{app}/Gemfile.lock", "    steep (2.1.0)\n    rails (8.2.0.alpha)\n")
+      File.write("#{app}/app/a.rb", "class A; def f(x); end; end")
+      File.write("#{app}/sig/sigfactory/a.rbs", "class A\n def f: (untyped) -> String\nend")
+      calls = { typed: 2, total: 3, incomplete: false, reason: "private" }
+      stats = JSON.generate(type_coverage: { typed: 1, total: 1 }, call_coverage: calls)
+      responses = lambda do |_, command, *_args|
+        case command
+        when "stats" then stats
+        when "check" then JSON.generate(id: "Sigfactory::NotChecked", message: "private")
+        else raise "experiment failed"
+        end
+      end
+      output = "#{app}/sample.json"
+      sampler = PagesSample.dup
+      sampler.define_singleton_method(:read, responses)
+      capture_io { assert_raises(RuntimeError) { sampler.run(app, "a", "b", output) } }
+      report = JSON.parse(File.read(output))
+      assert_equal "8.2.0.alpha", report.dig("versions", "rails")
+      assert_equal "2.1.0", report.dig("versions", "steep")
+      assert_equal true, report.dig("default", "partial")
+      assert_equal 1, report.dig("default", "total", "typed")
+      assert_equal 2, report.dig("default", "total", "total")
+      refute report.key?("body")
+      refute_includes File.read(output), "private"
+    end
+  end
+end

@@ -29,7 +29,11 @@ bundle install --quiet
 if [[ $target == codetriage ]]; then
   bin/rails db:create db:schema:load > /dev/null
 fi
-bundle exec sigfactory init > /dev/null
+timer=()
+if [[ -n ${SIGFACTORY_SAMPLE_DIR:-} ]]; then
+  timer=(/usr/bin/time -f '%e %M' -o "$SIGFACTORY_SAMPLE_DIR/init.time")
+fi
+"${timer[@]}" bundle exec sigfactory init > /dev/null
 # own_results.rb and renamable.rb run the scarp binary itself, which needs
 # the rbs gem it was built with. <new folder>.env puts both where they look.
 # It names the binary's own folder: the gem's exe/scarp is a Ruby script
