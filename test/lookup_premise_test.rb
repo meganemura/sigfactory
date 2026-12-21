@@ -55,6 +55,14 @@ class LookupPremiseTest < Minitest::Test
     end
   end
 
+  def test_super_can_supply_an_unseen_selector
+    ["super(items, :eval, n)", "super", "super()"].each do |body|
+      override = "class Child < Box; def self.pick(items, key, n); #{body}; end; end"
+      assert reasons(Source + override + "\nChild.pick(xs, :first, 1)").key?(["app/box.rb", 8]), body
+    end
+    refute reasons(Source + "class Child < Box; def self.other = super; end").key?(["app/box.rb", 8])
+  end
+
   def test_literal_selectors_are_not_evidence_for_a_custom_implementation
     ["def first(n) = replacement", "def self.last(n) = replacement",
      "alias_method :first, :other", "def method_missing(...) = replacement",

@@ -55,6 +55,12 @@ module Sigfactory
         nodes = [parsed.value] #: Array[Prism::Node]
         nodes.each do |node|
           nodes.concat(node.compact_child_nodes)
+          # A subclass can drop or replace the block when forwarding
+          # to the private ancestor. Super is absent from CallNode.
+          if node.is_a?(Prism::DefNode) && minimum.key?(node.name.to_s) &&
+             node.breadth_first_search { _1.is_a?(Prism::SuperNode) || _1.is_a?(Prism::ForwardingSuperNode) }
+            blocked << node.name.to_s
+          end
           if node.is_a?(Prism::AliasMethodNode) || (node.is_a?(Prism::CallNode) &&
               %i[alias_method send public_send __send__ method public_method instance_method].include?(node.name))
             node.compact_child_nodes.each do |arg|
@@ -121,6 +127,14 @@ module Sigfactory
         }
         calls.one? { _1.name == call.name && _1.location.start_line == call.location.start_line }
       end
+    end
+
+    # A parameter and a return can keep each other typed after their
+    # original block input disappears. Rebuild from the skeleton once
+    # without relays, even if the other decisions appear unchanged.
+    #: (Results::Decisions, Results::Decisions) -> bool
+    def self.withdrawn?(before, after)
+      before.block_inputs.any? { |target, input| after.block_inputs[target] != input }
     end
 
     #: (Hash[[String, Integer], [String, Integer, String, Integer]], Array[Results::Result], Array[Parameters::Call], Set[[String, Integer, String]]) -> Hash[String, String]

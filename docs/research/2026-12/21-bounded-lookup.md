@@ -71,3 +71,20 @@ counts outer types and does not imply that every nested type is known.
 The two experimental sets of six new parameters have distinct keys
 when indexed by owner, method and parameter. Neither lost a previously
 typed parameter. This comparison alone cannot establish joint behavior.
+
+## A selector hidden by super
+
+A subclass can receive a literal selector and pass a different one
+to its ancestor through super. Prism represents this edge separately
+from CallNode. A fixture with two direct literal selectors and one
+rewriting subclass incorrectly discharged the computed dispatch at
+5265acec. Keep the wildcard when a same-name method contains explicit
+or forwarding super. A differently named override leaves the candidate
+intact. This intentionally loses precision across unrelated owners.
+Dynamic method installation and callers outside the inventory remain
+open assumptions.
+
+Six focused tests passed with 39 assertions. Replaying the source
+inventory with Campfire 8a58768a and the saved app facts still leaves
+eight of 869 blocked keys. This is a local screen. It does not count
+additional declarations or establish actual dispatch.

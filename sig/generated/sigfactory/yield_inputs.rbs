@@ -21,6 +21,12 @@ module Sigfactory
     # : (Prism::DefNode) -> Prism::CallNode?
     def self.producer: (Prism::DefNode) -> Prism::CallNode?
 
+    # A parameter and a return can keep each other typed after their
+    # original block input disappears. Rebuild from the skeleton once
+    # without relays, even if the other decisions appear unchanged.
+    # : (Results::Decisions, Results::Decisions) -> bool
+    def self.withdrawn?: (Results::Decisions, Results::Decisions) -> bool
+
     # : (Hash[[String, Integer], [String, Integer, String, Integer]], Array[Results::Result], Array[Parameters::Call], Set[[String, Integer, String]]) -> Hash[String, String]
     def self.decide: (Hash[[ String, Integer ], [ String, Integer, String, Integer ]], Array[Results::Result], Array[Parameters::Call], Set[[ String, Integer, String ]]) -> Hash[String, String]
   end

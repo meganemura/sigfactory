@@ -95,3 +95,63 @@ five cases and Steep checked both changed Ruby files. This is a
 default-off experiment. Comparing owner, method and parameter against the
 84490c9e lookup replay found zero shared additions between the two
 sets of six. A joint run must check whether the gains compose.
+
+## Rechecking the caller set and losing support
+
+Verify supplied a counterexample to the observation-only join. One of
+two possible callers disappears from the checker output. All remaining
+calls agree, but the missing site has no evidence. At c760e887 every
+syntactically feasible direct call must have a literal block and one
+typed observation reaching just the wrapper. A positional lower bound
+can exclude a short call only when no splat or forwarding can supply
+more arguments. Counting keywords in the upper bound is conservative.
+This does not prove discovery of reflective callers or rule out an
+exception at an excluded site.
+
+A second question concerns the history of the fixed point. If an input
+is removed or replaced, dependent parameter and result decisions can
+survive one or more rounds. Snapshot equality alone cannot certify
+their independence. Disable the entire relay for the remaining rounds,
+clear the core premise cache and rebuild decisions from the skeleton.
+Keep the original round budget and the conservative cap fallback.
+Pure additions leave earlier support intact under the same assumptions.
+
+A forked CLI regression injects one input, withdraws it on round two
+and offers it again if the candidate remains. At c760e887 the candidate
+survives rounds three and four. With the restart there are zero candidates
+on round three, no injected block type and an independently recovered
+Integer result. This tests the transition, not real dispatch. The
+eight focused tests pass with 116 assertions. No application coverage
+gain is claimed. Verify should check whether other persistent checker
+state can carry withdrawn evidence across a skeleton rewrite. Measure
+should compare cache-warm and cold runs before any promotion.
+
+## Making conditional signatures visible
+
+The private wrapper can still return untyped when its block input
+changes. Result-only annotations miss that case and miss inferred
+parameters on callers. While block inputs are active, mark the
+wrapper and methods with inferred parameters or results in the
+ordinary method writer with `%a{hypothesis: H_yield}`. This is a
+run-wide precaution. It can include independent decisions and does
+not certify individual dependency paths, instance variables or
+specialized emitters. The cached block input map determines the same
+annotation during a fresh render. Clearing the map removes it.
+
+The Shop fixture renders the same bytes through both writer paths,
+parses with RBS and loses both annotations after withdrawal. Nine
+tests passed with 124 assertions. Expected declaration gain is zero.
+The purpose is to prevent an experimental type from appearing
+unconditional while its producer and dispatch assumptions remain open.
+
+## Super can discard a caller block
+
+A private ancestor can be reached through an override that supplies
+a different block or explicitly passes &nil. The direct call inventory
+missed this edge at 9ab99c34. Exclude same-name methods containing
+explicit or forwarding super, conservatively including unrelated
+owners. An unrelated method name can still call super. The regression
+failed before the change. All nine tests now pass with 131 assertions.
+Campfire 8a58768a still has one candidate and two direct block sites
+in the static screen. No application-level gain is inferred from that
+count. Reflective entry and changes after boot remain unresolved.

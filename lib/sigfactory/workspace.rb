@@ -1909,6 +1909,12 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
           bounded = true
           break
         end
+        if relay_used && YieldInputs.withdrawn?(decisions, found)
+          yield_sites.clear
+          decisions = Results::NONE
+          core_hypotheses.clear
+          next
+        end
         relay_used = true unless found.block_inputs.empty?
         decisions = found
       end

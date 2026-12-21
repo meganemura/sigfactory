@@ -23,6 +23,10 @@ class YieldInputsTest < Minitest::Test
      "send(:relay, client, req)", "method(:relay)", "alias copy relay"].each do |other|
       assert_empty lookup.call(source + "; " + other), other
     end
+    ["super", "super(client, req, &nil)", "super()"].each do |body|
+      assert_empty lookup.call(source + "\ndef relay(client, req); #{body}; end")
+    end
+    assert_equal lookup.call(source), lookup.call(source + "\ndef other; super; end")
     assert_empty lookup.call("def")
     assert_equal lookup.call(source), lookup.call(source + "\nother.relay(client)")
     ["relay(client, req)", "relay(*args)", "relay(client, req, &maybe)"].each do |other|
@@ -45,6 +49,21 @@ class YieldInputsTest < Minitest::Test
     ["def f(...); delegate(...);", "def f(&); delegate(&);", "def f(&handler); delegate(&handler);"].each do |prefix|
       assert_empty Rule.scan(PATH => "#{prefix} http.request(req) { |r| yield r }; end")
     end
+  end
+
+  def test_block_and_parameter_premises_survive_rendering_and_disappear_on_withdrawal
+    decision = Sigfactory::Parameters::Decision.new(owner: "::ShippingQuote", method: "initialize",
+      parameter: "parcel", type: "::String", reason: nil)
+    active = Results::NONE.with(block_inputs: { "::ShippingQuote#rate" => "::Net::HTTPResponse" },
+                                parameters: [decision])
+    writer = Sigfactory::Signatures::Writer.new(Shop.facts, Shop.declarations, Shop.outlines)
+    source = writer.files_for(active).fetch("shipping_quote.rbs")
+    assert_includes source, "%a{hypothesis: H_yield} private def rate:"
+    assert_includes source, "%a{hypothesis: H_yield} def initialize: (::String parcel"
+    assert_equal 2, source.scan("H_yield").size
+    RBS::Parser.parse_signature(source)
+    assert_equal source, Sigfactory::Signatures.of(Shop.facts, Shop.declarations, Shop.outlines, [], active).fetch("shipping_quote.rbs")
+    refute_includes writer.files_for(Results::NONE).fetch("shipping_quote.rbs"), "H_yield"
   end
 
   def test_a_cached_block_input_round_trips_and_is_withdrawn_at_the_limit
@@ -72,6 +91,55 @@ class YieldInputsTest < Minitest::Test
       assert_match(/block input/, limited.parameters.first.reason)
       assert_empty limited.block_inputs
     end
+  end
+
+  def test_a_lost_input_restarts_with_the_relay_disabled
+    Dir.mktmpdir do |root|
+      Probe.write(root, "reader.gemspec", 'Gem::Specification.new { |s| s.name = "reader" }')
+      Probe.write(root, "lib/reader.rb", <<~SOURCE)
+        class Reader
+          def size = 3
+          private
+          def forward(http, req)
+            http.request(req) { |value| yield value }
+          end
+        end
+      SOURCE
+      assert_equal 0, Shop.sigfactory(root, "init").first
+      File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.types_from_bodies = true\n")
+      previous = ENV["SIGFACTORY_YIELD_INPUT"]
+      original = Rule.method(:decide)
+      ENV["SIGFACTORY_YIELD_INPUT"] = "1"
+      # Shop forks. Simulate a one-round withdrawal and a caller that
+      # returns if the inference engine allows another relay attempt.
+      round = 0
+      Rule.define_singleton_method(:decide) do |sites, *|
+        round += 1
+        warn "relay-round #{round} candidates #{sites.size}"
+        sites.empty? || round == 2 ? {} : { "::Reader#forward" => "::String" }
+      end
+      status, _, err = Shop.sigfactory(root, "rbs")
+      assert_equal 0, status, err
+      assert_includes err, "relay-round 2 candidates 1"
+      assert_includes err, "relay-round 3 candidates 0"
+      written = Dir[File.join(root, "sig/sigfactory/**/*.rbs")].sum("") { File.read(_1) }
+      assert_match(/def size: .*-> ::Integer$/, written)
+      refute_includes written, "{ (::String) -> untyped }"
+    ensure
+      Rule.define_singleton_method(:decide, original) if original
+      ENV["SIGFACTORY_YIELD_INPUT"] = previous
+    end
+  end
+
+  def test_withdrawal_includes_partial_loss_and_replacement_even_at_equal_size
+    one = Results::NONE.with(block_inputs: { "C#f" => "String" })
+    two = Results::NONE.with(block_inputs: one.block_inputs.merge("C#g" => "Integer"))
+    refute Rule.withdrawn?(Results::NONE, one)
+    refute Rule.withdrawn?(one, one)
+    refute Rule.withdrawn?(one, two)
+    assert Rule.withdrawn?(two, one)
+    assert Rule.withdrawn?(one, Results::NONE)
+    assert Rule.withdrawn?(one, Results::NONE.with(block_inputs: { "C#f" => "Symbol" }))
   end
 
   def test_declaration_receiver_and_site_must_agree
