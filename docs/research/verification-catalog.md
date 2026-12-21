@@ -3024,3 +3024,26 @@ file counts with overlapping reasons, not verified calls or proof reuse.
 A whole-application veto would reject every checkout. Next isolate the
 lookup dependencies of each receiver while retaining a fallback for
 unknown effects. No application inference rule changed.
+
+### Which lookup changes preserve the selected definition?
+
+[LookupPair.exactPair](../../verification/lean/LookupPair.lean) connects
+PartialLookup.exactWinner to ReceiverTransfer.reuse. The test accepts
+exactly when every pair of independent completions of the two search
+paths resolves to the same successful definition. Path lengths may differ.
+A hole before selection prevents reuse. A hole after selection does not.
+Shared constraints between unknowns could justify additional cases.
+
+[Replay](../../verification/metrics/lookup_pair.rb) compared six synthetic
+Ruby revisions with the original and checked four additional path controls.
+Changing a shadowed body, including an empty module and removing the
+intervening overrides kept or restored selection. Defining the selector in
+that module or the child, or replacing the winner in its original owner,
+prevented reuse. IDs are fixture supplied and must distinguish revisions.
+The extractor must independently establish precedence, absence, visibility,
+lexical context and identity across snapshots. No app reuse rate follows.
+
+The same wrapper method returned 2 then 4 after replacing its super target.
+Reuse only the initial selection evidence. Recheck downstream dependencies
+including super from its exact occurrence before transferring return or
+behavior evidence. Next connect these checks on repeated owners.
