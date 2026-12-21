@@ -49,3 +49,26 @@ Use [Stats](../../lib/sigfactory/stats.rb) and [metrics](../metrics.md). Missing
 **Decision.** Select eligible rows, withdraw a candidate when a prerequisite fails and cascade through dependents. Preserve the greatest admissible subset of this candidate table. An unchanged independent entry survives. A selected entry with a missing dependency cannot remain. Compare every parsed overload and its emission route, including record interfaces and the contract-free fallback.
 
 **Boundary.** [Candidates.verified_on](../../verification/lean/Candidates.lean) and [RecordEmission.verified](../../verification/lean/RecordEmission.lean) depend on extracted candidates, contracts, lookup and layout facts. Invalidate on changes to those facts, suppression, dependency graph, output or revision. Contracts, Registry and Signatures are implemented. Run verification/metrics/verified_rbs.rb with matching generated evidence. This can protect verified coverage even when type coverage decreases. A contract's truth in the running application requires separate evidence.
+
+### Effective dispatch and invalidation
+
+[SendLookup.precise, retained and invalidate](../../verification/lean/SendLookup.lean)
+connect direct-send pruning to PartialLookup. Associate each possible
+receiver with an ordered snapshot of misses, definition identities,
+blocked slots and unknowns. A reviewed primitive wins exactly when it
+wins in every completion of that snapshot. An unknown before the winner
+prevents exclusion. An unknown after it cannot change the first lookup.
+One changed winner in a represented alternative restores the potential
+caller. Refresh the snapshot before rechecking. Old evidence cannot
+establish its own freshness.
+
+Run `bundle exec ruby verification/lean/send_lookup_test.rb`. The Ruby
+replay compares bound public methods on the same receiver to a clean
+baseline before and after prepend, singleton overrides and undef.
+Its collapsed observation describes only the current winner. The
+partial-chain examples are synthetic. Assume complete receiver coverage,
+ordinary reflection, stable method tables, a trusted baseline, selector
+and argument preservation by the pinned primitive, and independent
+treatment of indirect forwarding routes. This is an invalidation rule
+for inference evidence. It does not establish behavior preservation of
+arbitrary edits or a production coverage delta.
