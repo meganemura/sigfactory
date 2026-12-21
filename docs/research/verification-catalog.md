@@ -1381,3 +1381,46 @@ checks the [reported logical keys](2026-12/21.md#does-the-verified-numerator-nam
 against surviving undeclared direct checks and full Registry shapes.
 Generate must retain distinct logical keys even when routing through
 interfaces. Result-only checks cannot substitute for a full shape.
+
+[Implicit comparison operand inventory](2026-12/21.md#where-could-the-implicit-comparison-operands-come-from)
+found six potential non-null column reads. Do not infer an unconditional
+non-nil getter from schema syntax.
+
+[AttributeRead.afterEdits](../../verification/lean/AttributeRead.lean)
+tracks projected numeric cells in materialized attributes. Clean and
+persisted flags alone do not certify a getter. [48 histories](2026-12/21.md#does-a-clean-persisted-record-guarantee-a-non-nil-comparison-operand)
+also distinguish a branch observation from accessed_fields.
+
+### Lazy first reads
+
+[AttributeRead.firstExact](../../verification/lean/AttributeRead.lean)
+allows a [probe-free initial observation](2026-12/21.md#can-measurement-change-the-first-read).
+Do not infer absence of a getter call from an unmarked SQL NULL.
+No inference promotion or merge eligibility follows.
+
+### Prior getter evidence
+
+[AttributeRead.prefixExact and lazyNull](../../verification/lean/AttributeRead.lean)
+cover [stable projections with arbitrary getter and probe prefixes](2026-12/21.md#can-a-prior-getter-make-a-later-read-redundant).
+For conditional use with field tracking, require numeric data and an actual
+prior getter on the same row and field. Invalidate on writes or reload.
+
+### Invalidation on clean rows
+
+[reuseExact and cleanExact](../../verification/lean/AttributeRead.lean)
+require fresh evidence after even a same-value setter. [Dirty checks](2026-12/21.md#does-a-clean-row-preserve-prior-read-evidence)
+can restore a mark if they reach a pending assignment. Never use a clean
+dirty flag alone to reuse an earlier access proof.
+
+### Ordered dirty scans
+
+[skipAfterScan and callerDiff](../../verification/lean/AttributeRead.lean)
+require ordered preceding verdicts when a pending assignment may be read.
+[SELECT order replay](2026-12/21.md#can-select-order-change-a-caller-branch)
+isolates caller membership tests. Do not reuse for array equality.
+
+### Field arrays and first elements
+
+[visiblePerm, fullExact, swapExact](../../verification/lean/AttributeRead.lean)
+separate [membership, first element and sequence](2026-12/21.md#can-rereading-make-setter-order-more-visible).
+Preserve first assignment order for sequence consumers even after reread.
