@@ -7,7 +7,10 @@ require "sigfactory/baseline"
 class NilReadsTest < Minitest::Test
   def test_the_command_prints_one_line_but_keeps_both_places
     Dir.mktmpdir do |dir|
-      Shop.copy(dir)
+      # The new file makes the facts stale, so check boots the copy. A
+      # copy with no database boots to no models, and that boot must not
+      # replace the facts the check reads.
+      Shop.copy(dir, database: true)
       path = "app/services/note_reader.rb"
       FileUtils.mkdir_p(File.dirname(File.join(dir, path)))
       File.write(File.join(dir, path), <<~RUBY)

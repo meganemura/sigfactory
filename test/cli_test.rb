@@ -10,7 +10,11 @@ class CLITest < Minitest::Test
   end
 
   def test_roots_count_each_call_in_the_receiver_chain_once
-    in_copy do |dir|
+    # A new file under app/ makes the facts stale, so untyped boots the
+    # copy. A copy with no database boots to no models, and that boot
+    # must not replace the facts this count reads.
+    Dir.mktmpdir do |tmp|
+      dir = Shop.copy(tmp, database: true)
       File.write(File.join(dir, "app/parcel.rb"), "class Parcel\n  def label(box)\n    box.wrap.print\n  end\nend\n")
       File.write(File.join(dir, "sig/parcel.rbs"), "class Parcel\n  def label: (untyped) -> untyped\nend\n")
       status, out, err = Shop.sigfactory(dir, "untyped", "--roots", "--json")
