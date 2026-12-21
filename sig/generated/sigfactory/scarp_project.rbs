@@ -194,6 +194,7 @@ module Sigfactory
     # @rbs parents: Hash[untyped, untyped]
     # @rbs unknown: Set[[Integer, String, bool]]
     # : (Hash[String, untyped], Array[Results::Result], untyped, Hash[untyped, untyped], Set[[Integer, String, bool]]) -> Array[Results::Result]
+    def with_tag_exits: (Hash[String, untyped], Array[Results::Result], untyped, Hash[untyped, untyped], Set[[ Integer, String, bool ]]) -> Array[Results::Result]
     def with_literal_exits: (Hash[String, untyped], Array[Results::Result], untyped, Hash[untyped, untyped], Set[[ Integer, String, bool ]]) -> Array[Results::Result]
 
     # A research rule, on only with SIGFACTORY_RESPOND_TO=1: a def that

@@ -359,6 +359,9 @@ module Sigfactory
             end
           end
         end
+        if root && ENV["SIGFACTORY_TAG_EXITS"] == "1" && ENV["SIGFACTORY_VIEW_TAGS"] == "1"
+          rows = with_tag_exits(file, rows, root, parents, unknown)
+        end
         rows = without_loose_splats(file, rows, root, parents) if root
         rows = with_format_arms(file, rows, root, parents) if root && ENV["SIGFACTORY_RESPOND_TO"] == "1"
         next rows unless root && ENV["SIGFACTORY_INDEX_WRITE_VALUE"] == "1"
@@ -509,6 +512,50 @@ module Sigfactory
       after_start = line > expression.line || (line == expression.line && column >= expression.column)
       before_end = line < expression.last_line || (line == expression.last_line && column <= expression.last_column)
       after_start && before_end
+    end
+
+    # H_view_tags fixes the result of a blockless element independently
+    # of the content. The optional forwarding fallback can cause scarp to
+    # mark that result as chosen by an untyped argument.
+    #: (Hash[String, untyped], Array[Results::Result], untyped, Hash[untyped, untyped], Set[[Integer, String, bool]]) -> Array[Results::Result]
+    def with_tag_exits(file, rows, root, parents, unknown)
+      path = File.join(@root, Workspace::SIGNATURES, Signatures.path_of(Workspace::TAG_BUILDER))
+      return rows unless File.file?(path)
+      generated = File.readlines(path, chomp: true).map(&:strip).to_set
+      args = Signatures.parameters(Workspace::TAG_PARAMETERS)
+      builder = "::#{Workspace::TAG_BUILDER}"
+      calls = (file["calls"] || []).group_by { range_in(_1) }
+      defs = [root, *parents.keys].select { _1.type == :def }.group_by { _1.location.line }
+      counts = rows.map(&:line).tally
+      rows.each_with_index.map do |row, i|
+        next row unless row.body == "untyped" && !row.built && !row.singleton && row.owner && row.returns.empty?
+        next row if counts[row.line] != 1 || unknown.include?([row.line, row.name, false])
+        entry = file.fetch("results").fetch(i)
+        next row unless entry["chosen_by_untyped"] && !entry["untyped_branch"] && entry["body_type"] == "::String"
+        matches = defs[row.line]
+        next row unless matches && matches.one? && matches.first.children.first.to_s == row.name
+
+        body = matches.first.children.last
+        next row unless body && body.type == :send
+        receiver, name = body.children
+        next row unless receiver && receiver.type == :send && receiver.children == [nil, :tag]
+        next row unless Signatures::Writer::ELEMENTS.include?(name.to_s)
+        next row unless generated.include?("%a{hypothesis: H_view_tags} def #{name}: #{args} -> ::String | #{args} #{Signatures::BLOCK} -> untyped")
+        nodes = [body] #: Array[untyped]
+        nodes.each { |n| nodes.concat(n.children.grep(::Parser::AST::Node)) }
+        next row if nodes.any? { |n| %i[block numblock itblock block_pass forwarded_args splat kwsplat return break next yield retry redo rescue ensure].include?(n.type) }
+
+        tag = calls[range_of(receiver)]
+        element = calls[range_of(body)]
+        next row unless tag && tag.one? && element && element.one?
+        source = tag.first
+        target = element.first
+        next row unless source["kind"] == "typed" && source["method_name"] == "tag" && source["return_type"] == builder
+        next row unless target["kind"] == "typed" && target["receiver_type"] == builder && target["return_type"] == "::String"
+        next row unless target["method_name"] == name.to_s && target["method_decls"] == ["#{builder}##{name}"]
+
+        row.with(body: "::String", input: nil)
+      end
     end
 
     # An independent terminal literal survives an earlier overload choice.

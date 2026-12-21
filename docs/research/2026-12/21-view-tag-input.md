@@ -54,3 +54,23 @@ scarp fixture this reduced error calls from one to zero and increased
 typed calls from two to three. Direct calls retained String, forwarded
 and explicit blocks retained untyped. The writer test passed 16
 assertions and focused Steep passed. Full paired recheck pending.
+
+## Direct tag exits
+
+On top of 89a6f345, SIGFACTORY_TAG_EXITS=1 with SIGFACTORY_VIEW_TAGS=1
+tests a narrow scarp refinement. The optional forwarding overload
+accepts both a Proc and nil. For an exact tag.element call with no
+block, a content argument cannot change the String result under
+H_view_tags. Check the generated annotated overload, the syntactic
+receiver, unique source spans and the exact TagBuilder declaration.
+Keep untyped on missing evidence, uncertain control flow, an untyped
+branch, multiple definitions on a line, an explicit or forwarded
+block, a splat or a conflicting declaration. Existing later result
+checks still apply. No general change to chosen_by_untyped handling.
+
+A scarp fixture gave a String result for direct untyped content,
+kept a break block and anonymous forwarding untyped and refused an
+unknown exit, another declaration and a missing marker. Six assertions
+passed. The local Campfire hypothesis is up to three recovered returns.
+No target gain claimed yet. Marker spelling alone does not prove
+runtime dispatch or immutability. Keep this high-risk experiment off.
