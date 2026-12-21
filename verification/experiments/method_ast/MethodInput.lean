@@ -49,6 +49,7 @@ inductive Body where
   | null
   | localFlow (p : LocalInput.Flow)
   | choice (left right : Body)
+  | fallback (left right : Body)
   | call (key : Nat) (callee : Body)
   | text (parts : Nat)
   | redirect (targetStatus optionsStatus : Bool)
@@ -65,6 +66,11 @@ inductive Returns (v : Values) : Body → Nat → Prop where
   | leaf {p obj} (h : LocalInput.Reaches (v.has .text) p obj) : Returns v (.localFlow p) obj
   | left {a obj} (b) (h : Returns v a obj) : Returns v (.choice a b) obj
   | right {b obj} (a) (h : Returns v b obj) : Returns v (.choice a b) obj
+  -- Safe left operands range over strings, integers and nil only.
+  | keep {a obj} (b) (h : Returns v a obj) (live : obj ≠ v.nilRef) :
+      Returns v (.fallback a b) obj
+  | defaultValue {a b obj} (miss : Returns v a v.nilRef) (rhs : Returns v b obj) :
+      Returns v (.fallback a b) obj
   | invoke {key body obj} (dispatch : Evidence) (hit : check dispatch key = true)
       (run : Returns v body obj) : Returns v (.call key body) obj
   | build (obs : Branch.Observe) (parts : List Branch.Part) (s : String)
@@ -76,6 +82,23 @@ inductive Returns (v : Values) : Body → Nat → Prop where
 
 def Safe (body : Body) (k : Kind) :=
   ∀ (v : Values) (obj : Nat), Returns v body obj → v.has k obj
+
+def Kind.joinDefault (a b : Kind) : Kind :=
+  ⟨a.strings || b.strings, a.integers || b.integers, b.nullable⟩
+
+theorem fallbackResult {a b l r} (left : Safe a l) (right : Safe b r) :
+    Safe (.fallback a b) (Kind.joinDefault l r) := by
+  intro v obj run
+  cases run with
+  | keep _ h live =>
+    have ok := left v obj h
+    have nn : v.tag obj ≠ .null := mt (v.nilTag obj).mp live
+    unfold Values.has at ok ⊢
+    cases tag : v.tag obj <;> simp_all [Kind.allows, Kind.joinDefault]
+  | defaultValue _ h =>
+    have ok := right v obj h
+    unfold Values.has at ok ⊢
+    cases tag : v.tag obj <;> simp_all [Kind.allows, Kind.joinDefault]
 
 theorem nilResult : Safe .null .null := by
   intro v obj h

@@ -56,3 +56,15 @@ theorem textDefault (x : Value) (f : Unit → Value)
 
 #print axioms textDefault
 end Truthiness
+
+namespace Truthiness
+
+theorem positiveDefault (x y : Value) (ok : truth y = true) :
+    truth (orElse x (fun _ => y)) = true := by
+  unfold orElse
+  split <;> assumption
+
+example : truth (orElse .falseValue (fun _ => .number 0)) = true := by decide
+example : truth (orElse .nil (fun _ => .falseValue)) = false := by decide
+
+end Truthiness

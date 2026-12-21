@@ -339,3 +339,6 @@ that a possible local write or a continuing nil arm blocks reuse.
 For truthiness, separate writes producing the tested value from subsequent
 writes that invalidate it. Deduplicate reads by file and byte offset and
 report finder provenance separately from exclusion of nil and false.
+
+For Ruby ||, validate a changed or missing fallback summary. Separate
+expression truthiness from the type of either arm and from method counts.
