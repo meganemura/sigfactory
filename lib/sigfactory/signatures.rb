@@ -477,7 +477,7 @@ module Sigfactory
     # @rbs written: Hash[String, String]
     #: (Facts, Declarations, Array[Outline::Namespace], Array[Contracts::Contract], ?written: Hash[String, String]) -> Array[[String, String]]
     def self.assumed(facts, declared, outlines, contracts, written: {})
-      return [] if contracts.all? { _1.assumed.empty? }
+      return [] if contracts.all? { _1.assumed.empty? } && written.keys.none? { _1.start_with?("H_lookup:") }
 
       Writer.new(facts, declared, outlines, contracts, written:, files: false).assumed
     end
@@ -1565,6 +1565,11 @@ module Sigfactory
         Results.arms(type).size > 1 || type.start_with?("^") || type.include?("&") ? "(#{type})" : type
       end
 
+      #: (String, Facts::Method) -> String
+      def contract_premise(owner, method)
+        !method.singleton && @written.key?("H_lookup:#{owner}##{method.name}") ? "%a{hypothesis: H_lookup} " : ""
+      end
+
       # The hypotheses a method's result type stands on, as an annotation:
       # every type of a run that took one stands on it, since a body's
       # type reads what the methods it calls return.
@@ -2489,6 +2494,9 @@ module Sigfactory
             next unless types.key?([member.owner, member.name])
 
             stood.contract.assumed.each { @assumed << [called(member), _1] }
+            if (location = @written["H_lookup:#{member.method_name}"])
+              @assumed << [called(member), "H_lookup assumes complete selector inputs and stable dispatch for the potential replacement at #{location}."]
+            end
             if types.fetch([member.owner, member.name]).include?("::#{Facts::APPLICATION_OBJECT}")
               @assumed << [called(member), "#{Facts::APPLICATION_OBJECT} stands for the singleton class of Rails.application, which no Ruby code can name."]
             end
@@ -3838,7 +3846,7 @@ module Sigfactory
 
           contracted = @writer.contract_type(@name, method)
           next Signatures.pure("#{head}#{contracted}") if contracted && visibility.empty? && @writer.pure_reader?(@name, method)
-          next "#{head}#{contracted}" if contracted
+          next "#{@writer.contract_premise(@name, method)}#{head}#{contracted}" if contracted
 
           block = @writer.library_method?(@name, method.singleton, method.name) ? LIBRARY_BLOCK : BLOCK
           # The gem's own methods of a module the app opens are no app's

@@ -111,3 +111,24 @@ the selected method could invalidate both inference layers. Verify
 needs to check composition under a shared stable target premise.
 Keep the experiment disabled. Compare against 932834b8 with the same
 yield and lookup switches before attributing any gains.
+
+## Showing the contract assumption
+
+The controller contract is available in the first skeleton, before
+the body rounds can record H_lookup. Carry the first original
+blocking location alongside the writer evidence only when the ordinary
+screen would have withheld the member and the conditional one clears
+all its names. Annotate the surviving instance declaration and include
+that location in the assumptions report. A changed library digest
+still suppresses both the type and its marker.
+
+The invented controller contract regression passed 11 assertions
+including RBS parsing. A separate writer replay used saved Campfire
+facts, app and lib sources, shipped contracts and no collection.
+With an empty declaration table only head survived. Reading Ruby
+core with RBS::EnvironmentLoader enabled all three assumptions,
+including the two redirect overloads. The empty table is unsuitable
+as a substitute for CLI library loading. At 5c4ffa81 the experimental
+CLI wrote all three contracts before this annotation change. This
+evidence concerns library signatures only. The number of application
+declarations is a separate measurement.

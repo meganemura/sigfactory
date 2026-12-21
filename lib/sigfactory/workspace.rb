@@ -752,7 +752,16 @@ module Sigfactory
         instance = !member.owner.include?(Signatures::SINGLETON) && member.calls.none? { _1.include?(Signatures::SINGLETON) }
         lookup = instance && member.gem == "actionpack" && %w[head redirect_to redirect_back_or_to].include?(member.name) &&
                  ENV["SIGFACTORY_LOOKUP_PREMISE"] == "1" && ENV["SIGFACTORY_LOOKUP_CONTRACTS"] == "1" && !plain?
-        answered_ahead(texts, names, aside(facts, texts, held), instance:, lookup: lookup ? facts : nil).each { |name, place| found[name] ||= place }
+        excluded = aside(facts, texts, held)
+        ahead = answered_ahead(texts, names, excluded, instance:, lookup: lookup ? facts : nil)
+        ahead.each { |name, place| found[name] ||= place }
+        if lookup && ahead.empty?
+          original = answered_ahead(texts, names, excluded, instance:)
+          # Preserve the original blocker for the writer even on round
+          # zero, before body inference records any hypotheses.
+          location = original.values.first
+          found["H_lookup:#{member.method_name}"] = location if location
+        end
       end
       hierarchy = receivers(texts.values, facts) unless readers.empty?
       texts.each do |path, text|

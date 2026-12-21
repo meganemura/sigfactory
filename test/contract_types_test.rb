@@ -52,6 +52,21 @@ class ContractTypesTest < Minitest::Test
 
   def ahead(name, kind) = F::Ahead.new(name: name, kind: kind)
 
+  def test_lookup_premise_is_visible_only_on_a_surviving_contract
+    evidence = { "H_lookup:#{OWNER}#controller_path" => "app/reader.rb:5" }
+    render = ->(app) { Sigfactory::Signatures.of(app, Shop.declarations, Shop.outlines, [PATHS], written: evidence).fetch(FILE) }
+    report = ->(app) { Sigfactory::Signatures.assumed(app, Shop.declarations, Shop.outlines, [PATHS], written: evidence) }
+    source = render.call(facts)
+    assert_includes source, "%a{hypothesis: H_lookup} def controller_path: () -> ::String"
+    RBS::Parser.parse_signature(source)
+    assert_equal ["#{OWNER}#controller_path"], report.call(facts).map(&:first)
+    assert_includes report.call(facts).first.last, "app/reader.rb:5"
+    changed = facts(body: { digest: "bb" })
+    refute_includes render.call(changed), "H_lookup"
+    assert_empty report.call(changed)
+    refute_includes written(facts).fetch(FILE), "H_lookup"
+  end
+
   def test_a_contract_that_stands_types_its_method_and_nothing_else
     bare = written(Shop.facts, [])
     typed = written(facts)
