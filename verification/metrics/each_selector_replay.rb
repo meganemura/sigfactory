@@ -9,6 +9,38 @@ def nodes(root)
   work.each { |node| work.concat(node.compact_child_nodes) }
 end
 
+# Screen explicit local uses from allocation through the end of each.
+# Unknown dispatch, ObjectSpace and external access to bindings remain
+# independent obligations even when every lexical read is accounted for.
+def frame_status(statements, allocation, call)
+  receiver = call.receiver
+  slice = statements[statements.index(allocation)..statements.index(call)]
+  allowed = [receiver]
+  slice[1...-1].each do |stmt|
+    body = stmt.is_a?(Prism::IfNode) ? stmt.statements&.body : [stmt]
+    Array(body).each do |candidate|
+      next unless candidate.is_a?(Prism::CallNode) && candidate.name == :push
+      next unless !candidate.block && candidate.call_operator == "."
+      ref = candidate.receiver
+      next unless ref.is_a?(Prism::LocalVariableReadNode) && ref.name == receiver.name && ref.depth.zero?
+      args = candidate.arguments&.arguments
+      next unless args&.one? && args.first.is_a?(Prism::KeywordHashNode)
+      next unless args.first.elements.all? { |e| e.is_a?(Prism::AssocNode) }
+      allowed << ref
+    end
+  end
+  slice.each do |stmt|
+    nodes(stmt).each do |n|
+      return :reflection if n.is_a?(Prism::CallNode) && %i[binding eval local_variable_get local_variable_set].include?(n.name)
+      next if n.is_a?(Prism::CallNode) # selector spelling is not a local read
+      next unless n.respond_to?(:name) && n.name == receiver.name
+      next if n.equal?(allocation) || allowed.include?(n)
+      return :unresolved_use
+    end
+  end
+  allowed.one? ? :only_each : :hash_push
+end
+
 def guarded_arrays(source)
   tree = Prism.parse(source)
   raise "invalid source" unless tree.success?
@@ -44,22 +76,36 @@ def guarded_arrays(source)
       end
       next unless match
       refs = nodes(method.body).grep(Prism::LocalVariableReadNode).count { |n| n.name == input.name }
-      [items.grep(Prism::SymbolNode).length, refs]
+      [items.grep(Prism::SymbolNode).length, refs, frame_status(statements, writes.first, call)]
     end
   end
 end
 
 fixture = "def run; xs = [:a, {}, :b]; xs.each { |x| if x.is_a?(Symbol); send(x); end }; end"
-raise unless guarded_arrays(fixture) == [[2, 1]]
+raise unless guarded_arrays(fixture) == [[2, 1, :only_each]]
 raise unless guarded_arrays(fixture.sub("Symbol", "String")).empty?
 raise unless guarded_arrays(fixture.sub("send(x)", "send(other)")).empty?
 raise unless guarded_arrays(fixture.sub(":a", "*unknown")).empty?
+
+{
+  "other.xs" => :only_each,
+  "other.xs(xs)" => :unresolved_use,
+  "xs.push(k: 1) if flag" => :hash_push,
+  "alias_ref = xs" => :unresolved_use,
+  "external(xs)" => :unresolved_use,
+  "alias_ref = xs.push(k: 1)" => :unresolved_use,
+  "xs.push(:new)" => :unresolved_use,
+  "xs.push(**opts)" => :unresolved_use,
+  "binding" => :reflection
+}.each do |stmt, reason|
+  raise "frame mismatch" unless guarded_arrays(fixture.sub("xs.each", "#{stmt}; xs.each")).first.last == reason
+end
 
 ARGV.each_with_index do |root, i|
   files = Dir.glob(File.join(root, "{app,lib}/**/*.rb"))
   raise "empty manifest" if files.empty?
   matches = files.flat_map { |file| guarded_arrays(File.read(file)) }
-  puts "Corpus #{i}: [symbols, receiver reads] #{matches.tally}"
+  puts "Corpus #{i}: [symbols, receiver reads, use screen] #{matches.tally}"
 end
 
 lines = ["import EachSelector", "open Sigfactory.EachSelector Sigfactory.YieldSource"]
@@ -112,6 +158,14 @@ results = Hash.new(0)
   lines << "#guard Sigfactory.ArrayWrites.snapshots #{trace} == #{states}"
   lines << "#guard Sigfactory.ArrayWrites.check (allowed decode [1,2]) #{trace} == #{valid}"
   lines << "#guard scan 0 (#{reads} : List (List Nat)) == #{tags.call(seen)}"
+end
+[false, true].each do |flag|
+  array = [:first, :last]
+  array.push(k: 1) if flag
+  raise unless array.grep(Symbol) == [:first, :last]
+  raise unless !flag || array.last.is_a?(Hash)
+  events = flag ? "[(1, .push 4)]" : "[]"
+  lines << "#guard Sigfactory.ArrayWrites.check (allowed decode [1,2]) 1 [1,2] #{events}"
 end
 SelectorReplay.verify(lines)
 p results

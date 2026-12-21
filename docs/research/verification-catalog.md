@@ -1661,3 +1661,20 @@ alias or a copy. A new symbol invalidates the invariant even if removed
 before the next read. The checker is sufficient for selector containment.
 It does not establish identical iteration order, termination, absence
 of side effects, or that a rejected trace actually dispatches a new name.
+
+### Explicit array uses before a guarded send
+
+[EachSelector.framed](../../verification/lean/EachSelector.lean)
+discharges the event check for any sequence of pushes of non-symbols.
+The [Prism screen](../../verification/metrics/each_selector_replay.rb)
+counts explicit uses between fresh allocation and the end of iteration.
+It recognizes a standalone keyword hash push, including a conditional
+one, when the statement result is discarded. A captured push result
+can alias the array. Keep that case, other reads, visible reflection
+and unknown mutations unresolved.
+
+This is a syntactic screen. It cannot rule out earlier captured bindings,
+implicit access, overridden push, each or is_a?, or an unmodeled write.
+The theorem requires actual event coverage, faithful symbol tags and
+the existing dispatch premises. Do not issue a method certificate from
+a clean local use inventory alone.

@@ -65,4 +65,33 @@ theorem checkedDispatch (decode : Nat → Value) (initial : List Nat) (id events
   simpa [allowed, symbol, allows] using bound
 
 #print axioms checkedDispatch
+
+-- An optional group of non-symbol pushes can run before iteration.
+-- Standard Array#push returns the receiver, so escaping return values
+-- require separate evidence that no other writes occur.
+theorem nonSymbolPush (decode : Nat → Value) (initial : List Nat) (id : Nat)
+    (events : List ArrayWrites.Event)
+    (only : ∀ e ∈ events, ∃ t, e.2 = .push t ∧ decode t = none) :
+    ArrayWrites.check (allowed decode initial) id initial events = true := by
+  suffices ∀ xs, ArrayWrites.check (allowed decode initial) id xs events = true from this initial
+  induction events with
+  | nil => intro xs; rfl
+  | cons e es ih =>
+    intro xs
+    obtain ⟨t, hop, tag⟩ := only e (by simp)
+    have tail := ih (fun x h => only x (List.mem_cons_of_mem _ h))
+    simp [ArrayWrites.check, hop, ArrayWrites.permitted, allowed, tag, tail]
+
+theorem framed (decode : Nat → Value) (initial : List Nat) (id events)
+    (only : ∀ e ∈ events, ∃ t, e.2 = ArrayWrites.Op.push t ∧ decode t = none)
+    (reads : List (List Nat))
+    (covered : ∀ xs ∈ reads, xs ∈ ArrayWrites.snapshots id initial events)
+    (tag name) (visit : tag ∈ YieldSource.scan 0 reads) (symbol : decode tag = some name)
+    (ws finalName pin snapshot actual)
+    (writes : Run ws name finalName) (fit : Fits snapshot actual) :
+    possible pin ⟨ws.foldl update (some (names (initial.map decode))), none, snapshot⟩ finalName :=
+  checkedDispatch decode initial id events (nonSymbolPush _ _ _ _ only)
+    reads covered tag name visit symbol ws finalName pin snapshot actual writes fit
+
+#print axioms framed
 end Sigfactory.EachSelector
