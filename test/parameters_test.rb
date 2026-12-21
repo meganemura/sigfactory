@@ -29,6 +29,26 @@ class ParametersTest < Minitest::Test
 
   def decide(method, calls, names = []) = P.decide([method], calls, names).to_h { [_1.parameter, _1.type || _1.reason] }
 
+  def test_an_omitted_boolean_requires_a_stable_private_definition_and_explicit_witness
+    target = method("pack", [parameter("key", "fresh")])
+    omitted = call("pack", [])
+    supplied = call("pack", [], keywords: { "fresh" => "bool" })
+    texts = { PATH => "class Crate\nprivate\ndef pack(fresh: true) = fresh\nend" }
+    code = Sigfactory::Assigned::Code.new(texts)
+    read = lambda do |calls, changed = {}, source = code|
+      P.decide([target], calls, [], defaults: [source, changed]).first.type
+    end
+    pair = [omitted, supplied]
+    assert_equal "bool", read.call(pair)
+    assert_nil read.call(pair, { [PATH, 3] => "another body" })
+    assert_nil read.call(pair, {}, Sigfactory::Assigned::Code.new({ PATH => texts.fetch(PATH).sub("private", "public") }))
+    assert_nil read.call([omitted])
+    assert_nil read.call([omitted, supplied.with(keywords: { "fresh" => "untyped" })])
+    assert_nil read.call([omitted, supplied.with(reached: ["::Crate#pack", "::Other#pack"])])
+    assert_nil read.call([omitted, supplied.with(spread: "a splat")])
+    assert_nil read.call(pair + [supplied.with(keywords: { "fresh" => "::String" })])
+  end
+
   def test_a_parameter_gets_the_union_of_what_every_call_passes
     calls = [call, call("pack", [["str", "::String"]], line: 4), call("pack", [["nil", "nil"]], line: 5)]
     assert_equal({ "item" => "::Integer | ::String | nil" }, decide(method, calls))

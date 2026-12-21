@@ -195,6 +195,12 @@ module Sigfactory
     # : (String) -> bool
     def self.harmless_selector?: (String) -> bool
 
+    # An omitted keyword uses the literal from the exact definition.
+    # Require an explicit boolean caller too, and no competing formal
+    # that can overwrite the binding before the method body starts.
+    # : (Method, Array[Call], Assigned::Code, Hash[[String, Integer], String]) -> String?
+    def self.boolean_default: (Method, Array[Call], Assigned::Code, Hash[[ String, Integer ], String]) -> String?
+
     # The decisions for the parameters of the methods.
     # @rbs methods: Array[Method]
     # @rbs calls: Array[Call]
@@ -202,8 +208,8 @@ module Sigfactory
     # @rbs unchecked: Hash[String, String]
     # @rbs arity: bool
     # @rbs new_shape: bool
-    # : (Array[Method], Array[Call], Array[Name], ?unchecked: Hash[String, String], ?arity: bool, ?new_shape: bool) -> Array[Decision]
-    def self.decide: (Array[Method], Array[Call], Array[Name], ?unchecked: Hash[String, String], ?arity: bool, ?new_shape: bool) -> Array[Decision]
+    # : (Array[Method], Array[Call], Array[Name], ?unchecked: Hash[String, String], ?arity: bool, ?new_shape: bool, ?defaults: [Assigned::Code, Hash[[String, Integer], String]]?) -> Array[Decision]
+    def self.decide: (Array[Method], Array[Call], Array[Name], ?unchecked: Hash[String, String], ?arity: bool, ?new_shape: bool, ?defaults: [ Assigned::Code, Hash[[ String, Integer ], String] ]?) -> Array[Decision]
 
     # Research, on only with SIGFACTORY_CLOSED_WORLD=1: the parameters of
     # the app's public methods, from every call of the method's name in the
@@ -371,8 +377,8 @@ module Sigfactory
     # and the first reason it cannot be.
     # @rbs method: Method
     # @rbs calls: Array[Call]
-    # : (Method, Array[Call]) -> Array[[String, [String?, String?]]]
-    def self.types: (Method, Array[Call]) -> Array[[ String, [ String?, String? ] ]]
+    # : (Method, Array[Call], ?boolean: String?) -> Array[[String, [String?, String?]]]
+    def self.types: (Method, Array[Call], ?boolean: String?) -> Array[[ String, [ String?, String? ] ]]
 
     # The type each typed parameter gets from the call, nil for one the
     # call leaves to its default; nil for the whole when the arguments do

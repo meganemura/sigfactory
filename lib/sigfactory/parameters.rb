@@ -198,6 +198,40 @@ module Sigfactory
         name != "to_proc" && !ClosedWorld::STRING_EVALS.include?(Literal.symbol(name))
     end
 
+    # An omitted keyword uses the literal from the exact definition.
+    # Require an explicit boolean caller too, and no competing formal
+    # that can overwrite the binding before the method body starts.
+    #: (Method, Array[Call], Assigned::Code, Hash[[String, Integer], String]) -> String?
+    def self.boolean_default(method, calls, code, redefined)
+      return unless method.parameters.one? && method.callers == [method.owner] && method.forwarders.empty?
+      return if method.name == "initialize" || method.name.start_with?("self.")
+
+      formal = method.parameters.first
+      return unless formal && formal.kind == "key" && formal.name
+
+      name = formal.name.to_s
+      return unless calls.any? { _1.keywords.empty? } && calls.any? { _1.keywords[name] == "bool" }
+      return unless calls.all? do |call|
+        !call.spread && call.arguments.empty? && call.reached == [target(method)] &&
+          (call.keywords.empty? || call.keywords == { name => "bool" })
+      end
+
+      found = code.find(method.owner, method.name.to_sym)
+      return unless found && found.first == method.owner
+
+      definition = found.last
+      return unless definition.visibility == :private
+      return if redefined.key?([definition.path, definition.node.location.start_line])
+
+      params = definition.node.parameters
+      return unless params && params.compact_child_nodes.one?
+
+      key = params.keywords.first
+      return unless key.is_a?(Prism::OptionalKeywordParameterNode) && key.name.to_s == name
+
+      name if key.value.is_a?(Prism::TrueNode) || key.value.is_a?(Prism::FalseNode)
+    end
+
     # The decisions for the parameters of the methods.
     # @rbs methods: Array[Method]
     # @rbs calls: Array[Call]
@@ -205,8 +239,8 @@ module Sigfactory
     # @rbs unchecked: Hash[String, String]
     # @rbs arity: bool
     # @rbs new_shape: bool
-    #: (Array[Method], Array[Call], Array[Name], ?unchecked: Hash[String, String], ?arity: bool, ?new_shape: bool) -> Array[Decision]
-    def self.decide(methods, calls, names, unchecked: {}, arity: false, new_shape: false)
+    #: (Array[Method], Array[Call], Array[Name], ?unchecked: Hash[String, String], ?arity: bool, ?new_shape: bool, ?defaults: [Assigned::Code, Hash[[String, Integer], String]]?) -> Array[Decision]
+    def self.decide(methods, calls, names, unchecked: {}, arity: false, new_shape: false, defaults: nil)
       by_name = calls.group_by(&:name)
       methods.flat_map do |method|
         typed = method.parameters.select { TYPED_KINDS.include?(_1.kind) && _1.name }
@@ -220,7 +254,9 @@ module Sigfactory
           next typed.map { Decision.new(owner: method.owner, method: method.name, parameter: _1.name.to_s, type: nil, reason: reason) }
         end
 
-        types(method, reaching(method, by_name)).map do |parameter, (type, why)|
+        reached = reaching(method, by_name)
+        boolean = defaults && boolean_default(method, reached, defaults[0], defaults[1])
+        types(method, reached, boolean: boolean).map do |parameter, (type, why)|
           Decision.new(owner: method.owner, method: method.name, parameter: parameter, type: type, reason: why)
         end
       end
@@ -578,8 +614,8 @@ module Sigfactory
     # and the first reason it cannot be.
     # @rbs method: Method
     # @rbs calls: Array[Call]
-    #: (Method, Array[Call]) -> Array[[String, [String?, String?]]]
-    def self.types(method, calls)
+    #: (Method, Array[Call], ?boolean: String?) -> Array[[String, [String?, String?]]]
+    def self.types(method, calls, boolean: nil)
       left = "so sigfactory leaves it untyped"
       typed = method.parameters.select { TYPED_KINDS.include?(_1.kind) && _1.name }
       passed = typed.to_h { [_1.name.to_s, []] } #: Hash[String, Array[String]]
@@ -605,6 +641,7 @@ module Sigfactory
         typed.each do |parameter|
           name = parameter.name.to_s
           type = matched[name]
+          type = "bool" if type.nil? && name == boolean && !call.keywords.key?(name)
           if type.nil?
             refused[name] ||= "the call at #{place} leaves it to its default, #{left}"
           elsif held.include?(type)
