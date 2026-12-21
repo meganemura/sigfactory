@@ -2052,3 +2052,26 @@ Active Job and SQLite traces with a scripted adapter. There is no worker,
 queue deduplication, transaction retry, callback interference or production
 adapter evidence. A caller restarting the entire transaction after an
 exception requires a different model.
+
+### Retrying the entire transaction after an adapter exception
+
+[EnqueueFailure.accounting](../../verification/lean/EnqueueFailure.lean)
+covers arbitrary finite scripts. Each attempt inserts a new row before
+submitting once. Only an escaping adapter exception triggers a retry.
+Assume the same adapter outcomes under both schedules, successful DB
+operations, sequential execution and queue effects outside SQL rollback.
+Deferral preserves attempt, exception and accepted counts and adds one
+committed row per escaping exception. Immediate mode commits at most one.
+The totals agree exactly when no attempted submission raises.
+
+For an initially absent unique request key, skipping both actions on an
+existing row bounds persisted rows by one (keyedBound). A deferred failure
+before acceptance can leave one row and no job because the retry skips
+submission. An immediate failure after acceptance can leave two jobs
+and one row. A database key alone cannot guarantee exactly one job.
+
+[Replay](../../verification/metrics/job_failure_replay.rb) matched 180
+unkeyed and 180 keyed traces through four attempts plus the earlier 72
+controls. Attempts count adapter calls, excluding retries skipped on a
+key hit. Worker execution and concurrent callers remain open. Next compare
+an atomic pending record with an independent dispatcher.

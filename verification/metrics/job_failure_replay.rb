@@ -64,5 +64,41 @@ outcomes.repeated_permutation(2) do |script|
     lines << "#guard decide (#{model} = #{actual})"
   end
 end
+initial = lines.length
+# All distinct executed prefixes through four attempts. Only a raised
+# adapter failure permits the next transaction. Include exhausted budgets.
+exceptions = outcomes.select { |kind, _| kind == :raised }
+(0..3).each do |n|
+  exceptions.repeated_permutation(n) do |prior|
+    outcomes.each do |last|
+      script = prior + [last]
+      steps = script.map { |kind, accepted| "⟨.#{kind}, #{accepted}⟩" }.join(",")
+      [false, true].repeated_permutation(2) do |later, keyed|
+        FailureRow.delete_all
+        adapter = ScriptedAdapter.new(script)
+        FailureJob.queue_adapter = adapter
+        FailureJob.enqueue_after_transaction_commit = later
+        raised = 0
+        begin
+          ActiveRecord::Base.transaction do
+            if keyed
+              next if FailureRow.exists?(1)
+              FailureRow.create!(id: 1)
+            else
+              FailureRow.create!
+            end
+            FailureJob.perform_later
+          end
+        rescue AdapterFailure
+          raised += 1
+          retry if raised < script.length
+        end
+        actual = "⟨#{FailureRow.count}, #{adapter.queued}, #{adapter.attempts}, #{raised}⟩"
+        policy = keyed ? "keyed" : "restart"
+        lines << "#guard decide (#{policy} #{later} [#{steps}] = #{actual})"
+      end
+    end
+  end
+end
 SelectorReplay.verify(lines)
-puts "#{lines.size - 2} failure policy comparisons"
+puts "#{initial - 2} retry-on-false and #{lines.size - initial} whole transaction comparisons"

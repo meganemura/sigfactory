@@ -60,4 +60,72 @@ theorem duplicate (a b : Attempt) :
 #print axioms queueDiff
 #print axioms persistenceDiff
 #print axioms duplicate
+
+-- Retry the entire transaction only on an escaping adapter exception.
+-- Exhaustion means no further attempts. Each transaction inserts a fresh row.
+structure Totals where
+  rows : Nat
+  queued : Nat
+  attempts : Nat
+  exceptions : Nat
+  deriving DecidableEq
+
+def restart (later : Bool) : List Attempt → Totals
+  | [] => ⟨0,0,0,0⟩
+  | a :: tail =>
+    if a.outcome = .raised then
+      let t := restart later tail
+      ⟨t.rows + (if later then 1 else 0), count a + t.queued, 1 + t.attempts, 1 + t.exceptions⟩
+    else ⟨1, count a, 1, 0⟩
+
+theorem accounting (xs : List Attempt) :
+    restart true xs =
+      { restart false xs with rows := (restart false xs).rows + (restart false xs).exceptions } := by
+  induction xs with
+  | nil => rfl
+  | cons a tail ih =>
+    by_cases h : a.outcome = .raised
+    · simp [restart, h, ih, Nat.add_comm, Nat.add_left_comm]
+    · simp [restart, h]
+
+theorem bounds (xs : List Attempt) :
+    (restart false xs).rows ≤ 1 ∧
+    (restart true xs).rows = (restart true xs).attempts ∧
+    (restart true xs).queued ≤ (restart true xs).attempts := by
+  induction xs with
+  | nil => decide
+  | cons a tail ih =>
+    have ha : count a ≤ 1 := by unfold count; split <;> decide
+    by_cases h : a.outcome = .raised <;> simp [restart, h] <;> omega
+
+theorem sameTotals (xs : List Attempt) :
+    restart true xs = restart false xs ↔ (restart false xs).exceptions = 0 := by
+  rw [accounting]
+  cases restart false xs
+  simp
+
+#print axioms accounting
+#print axioms bounds
+#print axioms sameTotals
+
+-- Sequential transactions with a unique request key, initially absent.
+-- Only a newly inserted row schedules a job. A retry after a committed
+-- insert observes the existing key and skips both actions.
+def keyed (later : Bool) (xs : List Attempt) :=
+  restart later (if later then xs.take 1 else xs)
+
+theorem keyedBound (later xs) : (keyed later xs).rows ≤ 1 := by
+  cases later with
+  | false => exact (bounds xs).1
+  | true =>
+    cases xs with
+    | nil => decide
+    | cons a tail => by_cases h : a.outcome = .raised <;> simp [keyed, restart, h]
+
+-- An exception before acceptance, then a successful retry.
+private def recovered : List Attempt := [⟨.raised,false⟩, ⟨.ok,true⟩]
+#guard decide (restart true recovered = ⟨2,1,2,1⟩)
+#guard decide (keyed true recovered = ⟨1,0,1,1⟩)
+#guard decide (keyed false [⟨.raised,true⟩, ⟨.ok,true⟩] = ⟨1,2,2,1⟩)
+#print axioms keyedBound
 end Sigfactory.EnqueueFailure
