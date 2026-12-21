@@ -76,4 +76,42 @@ lines = ["import EachSelector", "open Sigfactory.EachSelector Sigfactory.YieldSo
   lines << "#guard names (scan 0 [#{rows.join(",")}]) == #{yielded.inspect}"
   raise unless yielded.include?("new") == append
 end
+
+lines << 'def decode : Nat → Value | 1 => some "first" | 2 => some "last" | 3 => some "new" | _ => none'
+tags = ->(xs) { xs.map { |v| {first: 1, last: 2, new: 3, nil => 0}.fetch(v) } }
+ops = {
+  ".push 3" => ->(xs) { xs << :new },
+  ".push 1" => ->(xs) { xs << :first },
+  ".put 4 2" => ->(xs) { xs[4] = :last },
+  ".put 0 3" => ->(xs) { xs[0] = :new },
+  ".shift" => ->(xs) { xs.shift },
+  ".clear" => ->(xs) { xs.clear }
+}
+results = Hash.new(0)
+[true, false].product(ops.keys, ops.keys).each do |same, first, second|
+  xs = [:first, :last]
+  target = same ? xs : xs.dup
+  states = [tags.call(xs)]
+  events = []
+  reads = []
+  seen = []
+  xs.each do |item|
+    reads << tags.call(xs)
+    seen << item
+    next unless seen.one?
+    [first, second].each do |op|
+      events << "(#{target.equal?(xs) ? 1 : 2}, #{op})"
+      ops.fetch(op).call(target)
+      states << tags.call(xs)
+    end
+  end
+  valid = states.none? { |s| s.include?(3) }
+  raise if valid && seen.include?(:new)
+  results[[same, valid]] += 1
+  trace = "1 [1,2] [#{events.join(",")}]"
+  lines << "#guard Sigfactory.ArrayWrites.snapshots #{trace} == #{states}"
+  lines << "#guard Sigfactory.ArrayWrites.check (allowed decode [1,2]) #{trace} == #{valid}"
+  lines << "#guard scan 0 (#{reads} : List (List Nat)) == #{tags.call(seen)}"
+end
 SelectorReplay.verify(lines)
+p results

@@ -1644,3 +1644,20 @@ Appending a new symbol during traversal breaks the premise.
 counts syntactic candidates only. A single local read does not prove
 absence of aliases. Reject unmodeled mutation, multiple block parameters
 and unresolved collection producers. No claim about actual target effects.
+
+### Selector bounds under aliased writes
+
+[EachSelector.checkedDispatch](../../verification/lean/EachSelector.lean)
+uses ArrayWrites.reads_safe to discharge per-snapshot symbol containment.
+An alias need not invalidate the bound. Check every write to the same
+object, including indirect ones. Ignore a write only with evidence of a
+distinct target. Preserve exact symbol identities, decode padding tag
+zero as non-symbol nil, and cover all observed reads with replay states.
+Reject unknown writes and unresolved identity unless separately bounded.
+
+[Replay](../../verification/metrics/each_selector_replay.rb) compares 72
+pairs of push, nonnegative indexed assignment, shift and clear on an
+alias or a copy. A new symbol invalidates the invariant even if removed
+before the next read. The checker is sufficient for selector containment.
+It does not establish identical iteration order, termination, absence
+of side effects, or that a rejected trace actually dispatches a new name.

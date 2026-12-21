@@ -1,3 +1,4 @@
+import ArrayWrites
 import YieldSource
 import CallerInventory
 
@@ -33,4 +34,35 @@ theorem dispatch (initial : List Value) (snapshots : List (List Value))
 #guard names (YieldSource.scan 0 [[none], [none, some "new"]]) == ["new"]
 #guard names [none, some "first", none, some "first"] == ["first", "first"]
 #print axioms dispatch
+
+-- A tag names a specific symbol, not merely its Ruby class.
+def allowed (decode : Nat → Value) (initial : List Nat) (tag : Nat) :=
+  match decode tag with
+  | none => true
+  | some s => (names (initial.map decode)).contains s
+
+theorem initialAllowed (decode : Nat → Value) (initial : List Nat) :
+    initial.all (allowed decode initial) = true := by
+  apply List.all_eq_true.mpr
+  intro tag h
+  unfold allowed
+  cases eq : decode tag with
+  | none => rfl
+  | some s =>
+    apply List.contains_iff_mem.mpr
+    exact List.mem_filterMap.mpr ⟨decode tag, List.mem_map.mpr ⟨tag, h, rfl⟩, eq⟩
+
+theorem checkedDispatch (decode : Nat → Value) (initial : List Nat) (id events)
+    (ok : ArrayWrites.check (allowed decode initial) id initial events = true)
+    (reads : List (List Nat))
+    (covered : ∀ xs ∈ reads, xs ∈ ArrayWrites.snapshots id initial events)
+    (tag name) (visit : tag ∈ YieldSource.scan 0 reads) (symbol : decode tag = some name)
+    (ws finalName pin snapshot actual)
+    (writes : Run ws name finalName) (fit : Fits snapshot actual) :
+    possible pin ⟨ws.foldl update (some (names (initial.map decode))), none, snapshot⟩ finalName := by
+  have bound := ArrayWrites.reads_safe _ _ _ _ (initialAllowed decode initial) ok reads covered tag visit
+  apply finalPossible _ _ name _ _ _ _ _ writes fit
+  simpa [allowed, symbol, allows] using bound
+
+#print axioms checkedDispatch
 end Sigfactory.EachSelector
