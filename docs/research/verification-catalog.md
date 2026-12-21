@@ -3856,3 +3856,24 @@ keys of an open record are not necessarily absent. A fresh outer hash
 does not imply fresh values. Mutating a retained string through the copy
 was observable through the source. No whole-object equivalence follows.
 Next separate guaranteed presence from possible extra keys.
+
+### Unlisted is not evidence of absence
+
+[RecordWidth.precise and unlisted](../../verification/lean/RecordWidth.lean)
+classify the patch field of a primitive merge. Given nonempty base
+alternatives, proved absence preserves them, an optional field adds its
+possible values, and a required field replaces the base alternatives.
+An unlisted field without any other evidence can supply every value token.
+A sound bracket-result bound must then cover the full tag image. Refuse
+narrowing unless another fact constrains the key. Require feasible
+alternatives and account for mutation up to the merge.
+
+[Steep 2.1.0 replay](../../verification/metrics/record_width_test.rb)
+rejects both an extra label in a literal and a declared wider record
+passed to a narrower formal. But starting with a matching annotated record
+and adding that label with indexed assignment passes. Merging into the
+same base then reads an integer instead of the original string. This
+distinguishes a checker observation from a runtime constraint. It is a
+synthetic comparison with a void signature, not a generated RBS finding.
+Use construction and mutation evidence for absence, and invalidate it on
+unknown writes or alias escape. Next derive absence from those histories.
