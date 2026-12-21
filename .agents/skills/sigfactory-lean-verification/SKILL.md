@@ -335,3 +335,7 @@ widening and verify that an unknown branch cannot stand in for nil.
 For nil_guards.rb separate non-nil reads from reads with an independent
 String? premise. Scope destructuring evidence to its caller and test
 that a possible local write or a continuing nil arm blocks reuse.
+
+For truthiness, separate writes producing the tested value from subsequent
+writes that invalidate it. Deduplicate reads by file and byte offset and
+report finder provenance separately from exclusion of nil and false.
