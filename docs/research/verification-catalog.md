@@ -3555,3 +3555,30 @@ simple constant copy occurred and none passed the whole-file fragment.
 Of 228 arguments to calls named include, prepend or extend, 124 were bare
 constants and 93 constant paths. These names alone do not identify Module
 dispatch. Next resolve direct arguments at their lexical use sites.
+
+### Qualified mixin arguments
+
+[MixinPath.reuse](../../verification/lean/MixinPath.lean) extends the
+lexical head certificate with direct child slots read through resolved
+object identities. Include the first absent child. A missing child of a
+shadowing head does not restart the lexical search. Require unambiguous
+slot encoding, stable identity tokens and complete direct bindings.
+Inherited constants, autoload, visibility and const_missing require
+separate evidence. [Controls](../../verification/metrics/mixin_path_test.rb)
+exercise shadowing, absolute lookup and an alias surviving rebinding.
+
+[Prism inventory](../../verification/metrics/mixin_path.rb) searches written
+declarations within each application independently. It ignores load order,
+alias assignments and runtime hooks, so a candidate cannot discharge lookup.
+
+| Application | Constant arguments | Single final module declaration | Head absent from index |
+|---|---:|---:|---:|
+| Campfire | 86 | 43 | 43 |
+| Lobsters | 50 | 41 | 9 |
+| CodeTriage | 7 | 0 | 7 |
+| Writebook | 74 | 48 | 26 |
+
+Across 617 files the index yielded 132 candidates among 217 constant
+arguments. Calls are selected by name alone. Runtime agreement is
+unmeasured. No production or verified method credit. Next compare
+candidates with independent owner evidence at the same source revision.
