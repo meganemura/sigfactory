@@ -48,3 +48,16 @@ admits nil, and a reader written with the other macro's proxy.
 - The Active Storage tables hold the columns of Active Storage's own
   migration. The conformance reads the methods the proxies forward from
   such tables, so a column an app adds there is not declared.
+
+## Reproducing the fixture
+
+The archive check boots a small Rails application with railties and
+activestorage. Resolve their complete dependencies from the target lock.
+The Rails metagem would also pull in components the check never loads.
+
+The in-memory test needs SQLite even for a PostgreSQL application.
+When the target locks sqlite3, verify its archive and dependency closure
+and activate the locked version. Otherwise the verification environment
+must supply the adapter. A missing required dependency or a checksum
+mismatch still stops the check. This exercise provides no evidence about
+the target database adapter.
