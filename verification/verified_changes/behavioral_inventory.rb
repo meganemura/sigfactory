@@ -6,9 +6,19 @@ module VerifiedChanges
   # Syntax eligibility only. A compatible input contract is a separate
   # obligation and a single snapshot supplies no evidence of a change.
   class BehavioralInventory
-    def self.scan(root, partial: false)
+    def self.scan(root, partial: false, rails: false, origins: false)
+      if origins
+        require_relative "receiver_origins"
+        graph = ReceiverOrigins.new
+        graph.declarations(root)
+        graph.index(root)
+      end
+      candidates = Hash.new(0)
+      guard_candidates = Hash.new(0)
       counts = Hash.new(0)
       isolated = Hash.new(0)
+      calls = Hash.new(0)
+      guard_calls = Hash.new(0)
       guard_outcomes = Hash.new(0)
       Dir.glob("{app,lib}/**/*.rb", base: root).sort.each do |path|
         counts[:files] += 1
@@ -20,7 +30,7 @@ module VerifiedChanges
             isolated[:definitions] += 1
             begin
               # A syntax probe, not a claim about actual owner or dispatch.
-              probe = BehavioralDiff.new("class Probe\n#{node.slice}\nend")
+              probe = BehavioralDiff.new("class Probe\n#{node.slice}\nend", rails: rails)
               probe.method_expr(node.name)
               isolated[:eligible] += 1
               isolated[:"arity_#{probe.arity(node.name)}"] += 1
@@ -31,7 +41,7 @@ module VerifiedChanges
           false
         end
         begin
-          source = BehavioralDiff.new(text, partial: partial)
+          source = BehavioralDiff.new(text, partial: partial, rails: rails)
         rescue BehavioralDiff::Unknown
           counts[:unsupported_files] += 1
           next
@@ -53,19 +63,33 @@ module VerifiedChanges
             guard_outcomes[:eligible] += 1 if guards_only
             counts[:empty_bodies] += 1 unless source.methods_by_name.fetch(name).body
           rescue BehavioralDiff::Unknown => e
+            if e.is_a?(BehavioralDiff::UnknownCall)
+              if graph && e.shape.start_with?("implicit/") && e.shape.end_with?("/0")
+                matches = graph.origins(source.owner.to_s, false, e.selector)
+                category = matches.empty? ? "unresolved" : matches.join("+")
+                candidates[category] += 1
+                guard_candidates[category] += 1 if guards_only
+              end
+              calls[e.shape] += 1
+              guard_calls[e.shape] += 1 if guards_only
+            end
             reason = e.message.start_with?("unsupported expression:") ? e.message : e.message.split(":").first
             counts[reason] += 1
             guard_outcomes[reason] += 1 if guards_only
           end
         end
       end
-      { app: File.basename(root), eligible: counts.delete(:eligible) || 0, counts: counts, guard_outcomes: guard_outcomes, isolated: isolated }
+      { app: File.basename(root), eligible: counts.delete(:eligible) || 0, counts: counts, calls: calls, guard_calls: guard_calls,
+        guard_outcomes: guard_outcomes, isolated: isolated,
+        implicit_candidates: candidates, guard_candidates: guard_candidates }
     end
   end
 end
 
 if $PROGRAM_NAME == __FILE__
+  origins = !!ARGV.delete("--origins")
+  rails = !!ARGV.delete("--rails")
   partial = !!ARGV.delete("--partial")
-  abort "Usage: ruby behavioral_inventory.rb [--partial] APP ..." if ARGV.empty?
-  puts JSON.pretty_generate(ARGV.map { VerifiedChanges::BehavioralInventory.scan(_1, partial: partial) })
+  abort "Usage: ruby behavioral_inventory.rb [--partial] [--rails] [--origins] APP ..." if ARGV.empty?
+  puts JSON.pretty_generate(ARGV.map { VerifiedChanges::BehavioralInventory.scan(_1, partial: partial, rails: rails, origins: origins) })
 end

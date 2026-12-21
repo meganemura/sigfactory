@@ -37,6 +37,32 @@ theorem omittedElse (g a : Expr) (x : Value) (h : run g x ≠ some true) :
 #print axioms unlessSwap
 #print axioms omittedElse
 
+inductive Query where
+  | blank | present | presence
+
+def contract (q : Query) (x : Value) : Value :=
+  match q, x with
+  | .blank, some true => some false
+  | .blank, _ => some true
+  | .present, some true => some true
+  | .present, _ => some false
+  | .presence, some true => some true
+  | .presence, _ => none
+
+def predicate (q : Query) (e : Expr) : Expr :=
+  match q with
+  | .blank => .negate e
+  | .present => .negate (.negate e)
+  | .presence => .branch e (.literal (some true)) (.literal none)
+
+theorem predicateContract (q : Query) (e : Expr) (x : Value) :
+    run (predicate q e) x = contract q (run e x) := by
+  cases h : run e x with
+  | none => cases q <;> simp [predicate, run, h, contract]
+  | some b => cases b <;> cases q <;> simp [predicate, run, h, contract]
+
+#print axioms predicateContract
+
 structure Guard where
   predicate : Expr
   positive : Bool

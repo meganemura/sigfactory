@@ -162,4 +162,23 @@ class BehavioralDiffTest < Minitest::Test
     RUBY
     assert_equal [:unknown] * 5, Diff.compare(src, src)[:review].map { _1[:verdict] }
   end
+
+  def test_rails_predicates_require_explicit_contract
+    src = <<~RUBY
+      class Flag
+        def f(x); return false if x.blank?; true; end
+        def g(x) = f(x).present?
+        def h(x) = x.presence
+        def unknown(x) = missing.present?
+        def text = " ".blank?
+        def safe(x) = x&.blank?
+      end
+    RUBY
+    edited = src.sub("x.blank?", "!x").sub("f(x).present?", "!!x").sub("x.presence", "x")
+    assert_equal 6, Diff.compare(src, edited)[:review].size
+    result = Diff.compare(src, edited, rails: true)
+    assert_match(/Active Support/, result[:scope])
+    assert_equal %i[preserved preserved changed unknown unknown unknown], result[:rows].map { _1[:verdict] }
+    assert_equal [{ input: false, before: nil, after: false }], result[:review].first[:witnesses]
+  end
 end

@@ -10,11 +10,24 @@ module VerifiedChanges
   class BehavioralDiff
     class Unknown < StandardError; end
 
+    class UnknownCall < Unknown
+      attr_reader :shape, :selector
+
+      def initialize(node, reason)
+        @selector = node.name
+        receiver = node.receiver&.type || :implicit
+        api = %i[== != blank? present? presence empty? include?].include?(node.name) ? node.name : :other
+        @shape = [receiver, api, node.arguments&.arguments&.size || 0].join("/")
+        super(reason)
+      end
+    end
+
     DOMAIN = [nil, false, true].freeze
     SCOPE = "Normal return only. Entry domains are assumed (zero = no arguments, nullable = nil/false/true, boolean = false/true). RBS conformance is unchecked. Assumes faithful Prism projection, exact local dispatch and standard ! and nil?. Excludes other inputs and effects."
     attr_reader :kind, :owner, :methods_by_name
 
-    def initialize(source, partial: false)
+    def initialize(source, partial: false, rails: false)
+      @rails = rails
       tree = Prism.parse(source)
       raise Unknown, "invalid source" unless tree.success?
       top = tree.value.statements.body
@@ -90,14 +103,19 @@ module VerifiedChanges
         return [node.is_a?(Prism::OrNode) ? :fallback : :both, sub.call(node.left), sub.call(node.right)]
       when Prism::CallNode
         raise Unknown, "unsupported send" if node.safe_navigation? || node.block || node.attribute_write?
+        if @rails && node.receiver && !node.arguments && %i[blank? present? presence].include?(node.name)
+          return [:predicate, node.name.to_s.delete_suffix("?"), sub.call(node.receiver)]
+        end
         if node.receiver && !node.arguments && %i[! nil?].include?(node.name)
           return [node.name == :! ? :negate : :isNil, sub.call(node.receiver)]
         end
         args = node.arguments&.arguments || []
         if !node.receiver || node.receiver.is_a?(Prism::SelfNode)
+          raise UnknownCall.new(node, "missing definition") unless methods_by_name.key?(node.name)
           raise Unknown, "call arity mismatch" unless args.size == arity(node.name)
           return [:call, method_expr(node.name, stack), args.empty? ? [:literal, nil] : sub.call(args.first)]
         end
+        raise UnknownCall.new(node, "unsupported expression: call_node")
       end
       raise Unknown, "unsupported expression: #{node&.type}"
     end
@@ -111,6 +129,13 @@ module VerifiedChanges
       when :isNil then run(a, x).nil?
       when :fallback then run(a, x) || run(b, x)
       when :both then run(a, x) && run(b, x)
+      when :predicate
+        v = run(b, x)
+        case a
+        when "blank" then !v
+        when "present" then !!v
+        when "presence" then v || nil
+        end
       when :guards
         a.each { |guard, positive, result| return run(result, x) if !!run(guard, x) == positive }
         run(b, x)
@@ -126,6 +151,7 @@ module VerifiedChanges
 
     def self.lean(term)
       op, *args = term
+      return "(predicate .#{args.first} #{lean(args.last)})" if op == :predicate
       if op == :guards
         guards = args.first.map { |g, pos, ret| "⟨#{lean(g)}, #{pos}, #{lean(ret)}⟩" }
         return "(lower #{lean(args.last)} [#{guards.join(', ')}])"
@@ -134,8 +160,9 @@ module VerifiedChanges
       "(.#{op}#{args.map { |arg| " #{lean(arg)}" }.join})"
     end
 
-    def self.compare(before, after, before_rbs = nil, after_rbs = nil, partial: false)
-      a, b = [before, after].map { new(_1, partial: partial) }
+    def self.compare(before, after, before_rbs = nil, after_rbs = nil, partial: false, rails: false)
+      assumptions = rails ? "#{SCOPE} Assumes standard Active Support blank?, present? and presence on nil and booleans." : SCOPE
+      a, b = [before, after].map { new(_1, partial: partial, rails: rails) }
       raise Unknown, "class changed" unless a.owner == b.owner && a.kind == b.kind
       code = +"import BehavioralDiff\nopen BehavioralDiff\n"
       names = a.methods_by_name.keys | b.methods_by_name.keys
@@ -178,15 +205,16 @@ module VerifiedChanges
       visible = rows.each_index.reject { rows[_1][:verdict] == :preserved }
       code << "example : review [#{entries.join(', ')}] = [#{visible.join(', ')}] := by decide\n"
       Constructor.verify(code, models: ["BehavioralDiff"])
-      { scope: SCOPE, owner: a.owner, rows: rows, review: rows.values_at(*visible) }
+      { scope: assumptions, owner: a.owner, rows: rows, review: rows.values_at(*visible) }
     rescue Unknown => e
-      { scope: SCOPE, review: [{ verdict: :unknown, reason: e.message }] }
+      { scope: assumptions, review: [{ verdict: :unknown, reason: e.message }] }
     end
   end
 end
 
 if $PROGRAM_NAME == __FILE__
+  rails = !!ARGV.delete("--rails")
   partial = !!ARGV.delete("--partial")
-  abort "Usage: ruby behavioral_diff.rb [--partial] BEFORE.rb AFTER.rb [BEFORE.rbs AFTER.rbs]" unless [2, 4].include?(ARGV.size)
-  puts JSON.pretty_generate(VerifiedChanges::BehavioralDiff.compare(*ARGV.map { File.read(_1) }, partial: partial))
+  abort "Usage: ruby behavioral_diff.rb [--partial] [--rails] BEFORE.rb AFTER.rb [BEFORE.rbs AFTER.rbs]" unless [2, 4].include?(ARGV.size)
+  puts JSON.pretty_generate(VerifiedChanges::BehavioralDiff.compare(*ARGV.map { File.read(_1) }, partial: partial, rails: rails))
 end
