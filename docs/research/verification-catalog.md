@@ -3359,3 +3359,29 @@ mapping, primitive dispatch and pure reads. Treat unresolved callbacks,
 aliases or default hooks as unknown. Recheck when these facts change.
 Next extract ordered effects from block bodies and check actual read
 positions. No production or generated RBS coverage credit.
+
+### Check only actual keyword observations
+
+[KeywordSites.atSites](../../verification/lean/KeywordSites.lean) proves
+that the forward checker accepts exactly when bracket and fetch agree
+for every possible modeled state at each marked read. Site witnesses
+index reads by preceding writes. Deleting a key and reinserting nil before
+the next read passes. Reading between those operations fails. Deletion
+after the last read is irrelevant to this particular comparison.
+
+[Prism extraction](../../verification/metrics/keyword_sites.rb) accepts a
+single required local parameter, one plain symbol and straight-line reads,
+delete and nil assignment. Reject unsupported expressions. Require an
+ordinary mutable Hash, pinned primitives, correct initial presence, no
+interference and complete trace extraction. These are caller obligations.
+The AST translation is experimental. The theorem covers read results,
+with no claim about whole-method equivalence or generated RBS.
+
+[Replay](../../verification/metrics/keyword_sites_test.rb) compared 180
+initial-state/trace pairs of length one through four against Ruby fetch
+behavior. 31 initially present cases passed despite deletion. Ten unsupported
+forms were rejected. A local Prism scan of app and lib in Lobsters, CodeTriage,
+Campfire and Writebook parsed 516 files and matched zero of 2,507 DefNodes.
+Of 93 local-receiver bracket calls with a first symbol argument, 40 had
+a direct CallNode parent. Next examine receiver evaluation before an
+outer send. These are syntactic counts only.
