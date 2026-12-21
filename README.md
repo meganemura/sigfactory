@@ -8,7 +8,7 @@ The first share includes every method asked about. The second excludes names fix
 
 | Run | sigfactory | codetriage | lobsters | writebook |
 | --- | --- | --- | --- | --- |
-| 2026-12-21T1028Z-fd55df3 | fd55df3 | 110 errors, 1254 untyped; gem 67 lines, 806 untyped, methods 125/318, ivars 42/123; renamable 113/318; free names 113/248; template refusals 162; free with tests 165/249 |  |  |
+| 2026-12-21T1028Z-fd55df3 | fd55df3 | 110 errors, 1254 untyped; gem 67 lines, 806 untyped, methods 125/318, ivars 42/123; renamable 113/318; free names 113/248; template refusals 162; free with tests 165/249 |  | 1342 errors, 2861 untyped; gem 22 lines, 1041 untyped, methods 225/540, ivars 13/60; renamable 261/542; free names 261/464; template refusals 248; free with tests 332/470 |
 | 2026-12-21T0747Z-9cbc113 | 9cbc113 | failed (exit 1) | failed (exit 1) | 1342 errors, 2861 untyped; gem 22 lines, 1041 untyped, methods 225/540, ivars 13/60; renamable 261/542; free names 261/464; template refusals 248; free with tests 332/470 |
 | 2026-12-21T0044Z-3777b84 | 3777b84 | failed (exit 1) | failed (exit 1) | 1342 errors, 2861 untyped; gem 22 lines, 1041 untyped, methods 225/540, ivars 13/60; renamable 261/542; free names 261/464; template refusals 248; free with tests 332/470 |
 | 2026-12-21T0040Z-3777b84 | 3777b84 | failed (exit 1) | failed (exit 1) | 1342 errors, 2861 untyped; gem 22 lines, 1041 untyped, methods 225/540, ivars 13/60; renamable 261/542; free names 261/464; template refusals 248; free with tests 332/470 |
