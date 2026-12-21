@@ -4615,3 +4615,25 @@ instead had untyped. The isolated run omits framework facts and owner
 lookup. Neither result certifies the whole method. Require the success
 path, dispatch, iteration and wrapper contracts, exception mapping and
 a fresh full application generation before assigning credit.
+
+### When does a wrapper see normal completion of each?
+
+[EachWrapper.exhaustion and edit](../../verification/lean/EachWrapper.lean)
+derive the final guard from a stable finite list. If the last attempt
+enters rescue, require its element to compare equal to itself. No such
+premise is needed for earlier elements. Under that condition iteration
+exhausts exactly on empty input. Changing only what the wrapper returns
+on ordinary completion is visible exactly on empty input when the two
+completion observations differ. A nonlocal return bypasses this edit.
+The model uses stable per-key attempts and comparisons, standard Array
+iteration, and distinguishes the original array from attempt values.
+
+[Replay](../../verification/metrics/each_wrapper_test.rb) matched 624
+outcomes on Ruby 3.4.10 and timeout 0.4.3 at zero and ten seconds without
+expiry or a fiber scheduler. Ordinary completion preserved array identity.
+Replacing that value with a sentinel changed two empty cases and 14
+nonempty cases in 312 pairs. The latter include a final rescued NaN,
+whose self-comparison is false. Nonemptiness alone cannot exclude the
+array from a return type. Check the final comparison, lookup and producer
+before narrowing. Timeout implementation, interrupts, cleanup failures
+and actual application input constraints remain outside the proof.
