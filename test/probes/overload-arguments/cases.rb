@@ -32,11 +32,16 @@ CASES = [
       def keep(value) = value
     end
   RUBY
-  ["OA5 keyword splat", <<~RUBY, "Q.new.run(false)", "Q#keep"]
+  ["OA5 keyword splat", <<~RUBY, "Q.new.run(false)", "Q#keep"],
     class Q
       def run(flag) = keep(Integer("bad", **{ exception: flag }))
       private
       def keep(value) = value
+    end
+  RUBY
+  ["OA6 direct return of splat", <<~RUBY, "Q.new.run(false)", "Q#run"]
+    class Q
+      def run(flag) = Integer("bad", **{ exception: flag })
     end
   RUBY
 ].freeze

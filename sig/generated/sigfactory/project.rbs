@@ -1248,6 +1248,10 @@ module Sigfactory
     # : () -> untyped
     def alias_builder: () -> untyped
 
+    # A contextual record type can hide an untyped keyword value.
+    # : (untyped) -> bool
+    def literal_keyword_packet?: (untyped) -> bool
+
     # @rbs node: untyped
     # @rbs typing: untyped
     # : (untyped, untyped) -> bool

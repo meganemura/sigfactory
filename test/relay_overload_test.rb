@@ -18,6 +18,7 @@ class RelayOverloadTest < Minitest::Test
             a, _b = Integer("bad", exception: flag), 2
             parallel(a)
           end
+          def direct(flag) = Integer("bad", **{ exception: flag })
           def spread(flag) = via_spread(Integer("bad", **{ exception: flag }))
           def literal = via_literal(Integer("bad", **{ exception: false }))
           def fixed = exact(Integer("1"))
@@ -38,6 +39,7 @@ class RelayOverloadTest < Minitest::Test
       assert_nil reader.relay_key(false)
       assert_nil reader.relay_local(false)
       assert_nil reader.split(false)
+      assert_nil reader.direct(false)
       assert_nil reader.spread(false)
       assert_nil reader.literal
       assert_equal 1, reader.fixed
@@ -53,6 +55,7 @@ class RelayOverloadTest < Minitest::Test
         assert_equal "untyped", methods.fetch(name).required_positionals.first.type.to_s
         assert_equal "untyped", methods.fetch(name).return_type.to_s
       end
+      assert_equal "untyped", methods.fetch(:direct).return_type.to_s
       assert_equal "untyped", methods.fetch(:keyed).required_keywords.fetch(:input).type.to_s
       assert_equal "untyped", methods.fetch(:keyed).return_type.to_s
       assert_equal "::Integer", methods.fetch(:exact).required_positionals.first.type.to_s

@@ -67,3 +67,10 @@ of a literal hash with symbol keys and scalar literal values.
 The control with an explicit false flag preserves Integer or nil.
 A computed expansion can be safe too, so this guard can withdraw
 valid types. It does not resolve applicability of arbitrary overloads.
+
+The direct return of the same conversion remained Integer on Steep
+after the initial argument correction, while Scarp withheld it.
+Treat an inline keyword splat containing a computed value as an
+uncertain argument for Steep's existing overload agreement check.
+The same literal control still gives Integer or nil. OA5 checks
+private argument transfer and OA6 checks the direct result.

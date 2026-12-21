@@ -1671,11 +1671,7 @@ module Sigfactory
       nodes.each do |part|
         next unless part.type == :kwsplat
 
-        packet = part.children.first
-        next if packet&.type == :hash && packet.children.all? do |pair|
-          pair.type == :pair && pair.children.first.type == :sym &&
-            %i[true false nil int str sym].include?(pair.children.last.type)
-        end
+        next if literal_keyword_packet?(part.children.first)
 
         args = parents[part]
         next unless args&.type == :kwargs
@@ -2960,6 +2956,17 @@ module Sigfactory
       @alias_builder ||= service.signature_services.values.first&.latest_builder
     end
 
+    # A contextual record type can hide an untyped keyword value.
+    #: (untyped) -> bool
+    def literal_keyword_packet?(packet)
+      return false unless packet&.type == :hash
+
+      packet.children.all? do |pair|
+        pair.type == :pair && pair.children.first.type == :sym &&
+          %i[true false nil int str sym].include?(pair.children.last.type)
+      end
+    end
+
     # @rbs node: untyped
     # @rbs typing: untyped
     #: (untyped, untyped) -> bool
@@ -2972,6 +2979,7 @@ module Sigfactory
           child.type == :pair ? untyped_value?(child.children[1], typing) : untyped_argument?(child, typing)
         end
       end
+      return true if node.type == :kwsplat && node.children.first&.type == :hash && !literal_keyword_packet?(node.children.first)
       return untyped_value?(node.children[0], typing) || untyped_members?(node.children[0], typing) if %i[splat kwsplat].include?(node.type)
 
       untyped_value?(node.type == :block_pass ? node.children[0] : node, typing)
