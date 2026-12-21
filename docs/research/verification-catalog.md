@@ -1260,3 +1260,10 @@ characterize missing evidence and give a sufficient replacement rule
 for a fixed tree. Use trace membership only after checking dependency
 stability. [Synthetic deletion trials](2026-12/21.md#when-can-missing-evidence-be-ignored)
 do not measure production cache hits.
+
+[PredicateOperand.preserve](../../verification/lean/PredicateOperand.lean)
+connects pure dispatch to branch reuse. Standard `!nil` is true.
+An overridden `!` can return true on a truthy receiver. Require evidence
+for the actual operator and recheck lookup after overrides or mixins.
+[Operand counts and controls](2026-12/21.md#can-dispatch-evidence-justify-a-short-circuit-decision)
+are structural, with no gem or RBS credit.

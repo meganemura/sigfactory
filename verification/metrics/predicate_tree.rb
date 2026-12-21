@@ -6,14 +6,15 @@ require_relative "../lean/selector_replay"
 # Number occurrences separately. Everything outside the short-circuit
 # operators is an opaque leaf requiring independent evaluation evidence.
 module PredicateTree
-  def self.lower(node, leaves)
+  def self.lower(node, leaves, &visit)
     case node
     when Prism::AndNode, Prism::OrNode
-      "(.gate #{node.is_a?(Prism::AndNode)} #{lower(node.left, leaves)} #{lower(node.right, leaves)})"
+      "(.gate #{node.is_a?(Prism::AndNode)} #{lower(node.left, leaves, &visit)} #{lower(node.right, leaves, &visit)})"
     when Prism::ParenthesesNode
       raise "unsupported grouping" unless node.body.is_a?(Prism::StatementsNode) && node.body.body.one?
-      lower(node.body.body.first, leaves)
+      lower(node.body.body.first, leaves, &visit)
     else
+      visit&.call(node)
       leaves << node.type
       "(.leaf #{leaves.size - 1})"
     end
