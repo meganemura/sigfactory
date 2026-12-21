@@ -90,3 +90,48 @@ theorem changedExactly (e : Env) :
 
 #print axioms changedExactly
 end Sigfactory.ReceiptClaim.Flow
+
+namespace Sigfactory.ReceiptClaim.Validation
+open SavePredicate
+
+-- Two distinct records, one top-level transaction. Ignore false returns.
+-- Catch RecordInvalid around the whole pair, inside or outside the boundary.
+def saved (bang inside firstOK secondOK : Bool) : Bool × Bool :=
+  let raised := bang && !(firstOK && secondOK)
+  let commit := !raised || inside
+  (commit && firstOK, commit && (!bang || firstOK) && secondOK)
+
+def observed (bang inside dataFirst firstOK secondOK : Bool) :=
+  let p := saved bang inside firstOK secondOK
+  if dataFirst then p else p.swap
+
+theorem movedHandler (bang dataFirst firstOK secondOK : Bool) :
+    observed bang true dataFirst firstOK secondOK ≠
+      observed bang false dataFirst firstOK secondOK ↔
+    bang = true ∧ firstOK = true ∧ secondOK = false := by
+  cases bang <;> cases dataFirst <;> cases firstOK <;> cases secondOK <;> decide
+
+theorem safeRetry {α : Type} (f g : α → α) (a : α)
+    (bang inside dataFirst firstOK secondOK : Bool) :
+    (let p := observed bang inside dataFirst firstOK secondOK
+     let r := recover f g a p.1 p.2
+     r.value = onceResult f g a p.1 ∧ r.applications = 1) ↔
+    (if bang then ¬ (inside = true ∧ firstOK = true ∧ secondOK = false)
+     else firstOK = secondOK) := by
+  simp only [receiptExact]
+  cases bang <;> cases inside <;> cases dataFirst <;> cases firstOK <;> cases secondOK <;> decide
+
+#print axioms movedHandler
+#print axioms safeRetry
+
+-- Both versions catch validation exceptions, but the bang version
+-- short-circuits on the first invalid row.
+theorem bangChange (inside dataFirst firstOK secondOK : Bool) :
+    observed false inside dataFirst firstOK secondOK ≠
+      observed true inside dataFirst firstOK secondOK ↔
+    (firstOK = false ∧ secondOK = true) ∨
+    (inside = false ∧ firstOK = true ∧ secondOK = false) := by
+  cases inside <;> cases dataFirst <;> cases firstOK <;> cases secondOK <;> decide
+
+#print axioms bangChange
+end Sigfactory.ReceiptClaim.Validation

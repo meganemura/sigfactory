@@ -1590,3 +1590,12 @@ derive write counts and isolate a [moved return](2026-12/21.md#which-inputs-chan
 Require immutable boolean inputs and successful tagged writes. Reject
 repeated tags for retry analysis. Recheck changed predicates, dispatch
 and rollback boundaries. Matching output types cannot certify this edit.
+
+### Validation failure and rescue placement
+
+[Validation.bangChange and movedHandler](../../verification/lean/ReceiptFlow.lean)
+classify [durable differences](2026-12/21.md#when-does-moving-rescue-change-a-durable-pair)
+for two independent saves. An invalid first row may skip a valid second
+one under save!. Require ignored false returns, a passive RecordInvalid
+handler and a top-level transaction. Retry counts assume a successful
+unmarked retry. No inference about callback effects or database errors.
