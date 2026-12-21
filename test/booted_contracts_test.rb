@@ -268,6 +268,42 @@ class BootedContractsTest < Minitest::Test
     end
   end
 
+  # A template ends by reading the view's buffer, so a helper it calls
+  # that may write the buffer, of the app or of a gem, makes the render
+  # give what it wrote, and takes both gates away.
+  def test_a_helper_that_may_write_the_buffer_keeps_render_untyped
+    Shop.require!(self)
+    gem_helper = "module SwapGem\n  def swap = @output_buffer = [\"x\"]\nend\n"
+    { "app/helpers/swap_helper.rb" => "module SwapHelper\n  def swap = @output_buffer = [\"x\"]\nend\n",
+      "app/helpers/writer_helper.rb" => "module WriterHelper\n  def swap = self.output_buffer = [\"x\"]\nend\n",
+      "app/helpers/text_helper.rb" => "module TextHelper\n  def swap = @output_buffer.raw_buffer.replace(\"\")\nend\n",
+      "app/helpers/named_helper.rb" => "module NamedHelper\n  def swap(name) = instance_variable_set(name, [\"x\"])\nend\n",
+      "app/controllers/swaps_controller.rb" => "class SwapsController < ActionController::Base\n  helper do\n    def swap = @output_buffer = [\"x\"]\n  end\nend\n",
+      # A file under vendor/ stands for a gem's: moved? leaves it out.
+      "vendor/swap_gem.rb" => gem_helper }.each do |path, text|
+      Dir.mktmpdir do |dir|
+        Shop.copy(dir, database: true)
+        # A controller mixes every helper of the app into its views.
+        own = path.start_with?("vendor/") ? "  require Rails.root.join(\"vendor/swap_gem\")\n  helper SwapGem\n" : ""
+        Probe.write(dir, "app/controllers/notes_controller.rb", "class NotesController < ActionController::Base\n#{own}end\n")
+        Probe.write(dir, path, text)
+        assert_equal 0, Shop.sigfactory(dir, "facts").first
+        facts = Sigfactory::Workspace.new(dir).facts or flunk("no facts")
+        assert_equal [], facts.expansions.fetch("plain_renders"), path
+        assert_empty facts.expansions.fetch("controller_renders"), path
+      end
+    end
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      # A helper that names the buffer only in a comment writes nothing.
+      Probe.write(dir, "app/controllers/notes_controller.rb", "class NotesController < ActionController::Base\nend\n")
+      Probe.write(dir, "app/helpers/shout_helper.rb", "module ShoutHelper\n  # Leaves output_buffer alone.\n  def shout(text) = text.upcase\nend\n")
+      assert_equal 0, Shop.sigfactory(dir, "facts").first
+      facts = Sigfactory::Workspace.new(dir).facts or flunk("no facts")
+      assert_equal [{}], facts.expansions.fetch("plain_renders")
+    end
+  end
+
   # A write of the buffer inside a lambda or a def still writes the
   # template's buffer when it runs, so it takes the gate away too.
   def test_a_buffer_write_inside_a_lambda_or_a_def_keeps_render_untyped

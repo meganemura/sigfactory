@@ -1156,7 +1156,7 @@ def self.spec_constants = @spec_constants
 
       #: () -> bool
       def self.hold?
-        return false unless ready? && !moved?(Rails.root.to_s)
+        return false unless ready? && !moved?(Rails.root.to_s) && buffer_kept?
 
         base = Object.const_get(:ActionController).const_get(:Base) #: untyped
         files([base, *base.descendants]).values.all? { _1&.values&.all? }
@@ -1181,7 +1181,7 @@ def self.spec_constants = @spec_constants
       # the files under those prefixes.
       #: () -> Array[Hash[String, String]]
       def self.controllers
-        return [] unless ready? && !moved?(Rails.root.to_s)
+        return [] unless ready? && !moved?(Rails.root.to_s) && buffer_kept?
 
         base = Object.const_get(:ActionController).const_get(:Base) #: untyped
         classes = base.descendants #: Array[untyped]
@@ -1326,6 +1326,11 @@ def self.spec_constants = @spec_constants
       # context, and LOOKUP names each way to move it.
       CALLERS = %w[send public_send __send__ try try!].freeze #: Array[String]
       EVALS = %w[eval instance_eval class_eval module_eval].freeze #: Array[String]
+      # The view's buffer: its variable, its writer, its text, its class,
+      # and the methods named after it. A template ends by reading
+      # `@output_buffer`, so a helper it calls that writes one of them, as
+      # `@output_buffer = ["x"]`, makes the render give what it wrote.
+      BUFFER = /output_buffer|raw_buffer|OutputBuffer/ #: Regexp
       # Folders of the app's root that hold no code of the app's own.
       UNREAD = %w[vendor node_modules tmp log storage .git].freeze #: Array[String]
 
@@ -1345,9 +1350,40 @@ def self.spec_constants = @spec_constants
         (own + own.map { _1.delete_suffix("=") } + LOOKUP).uniq.sort
       end
 
+      # Whether no file of a gem that defines a method a view of the app's
+      # controllers answers names the BUFFER, Action View's own and Ruby's
+      # apart. The files of the methods the helper modules answer
+      # themselves count too, since a helper may call one. moved? reads the
+      # app's own files. A gem's helper that writes the buffer by a name it
+      # computes, the contract takes for untrue.
+      #: () -> bool
+      def self.buffer_kept?
+        base = Object.const_get(:ActionController).const_get(:Base) #: untyped
+        view = Object.const_get(:ActionView).const_get(:Base) #: untyped
+        helpers = [base, *base.descendants].flat_map { _1._helpers.ancestors }.uniq #: Array[untyped]
+        modules = (helpers + view.ancestors + (helpers - view.ancestors).flat_map { _1.singleton_class.ancestors }).uniq
+        # This code runs in the app's process, so it is no gem of the app's.
+        apart = ["#{File.dirname(view.instance_method(:assign).source_location.first, 2)}/", "#{RbConfig::CONFIG["rubylibdir"]}/", "#{__dir__}/"]
+        files = modules.flat_map do |mod|
+          (mod.instance_methods(false) + mod.private_instance_methods(false)).filter_map { mod.instance_method(_1).source_location&.first }
+        end
+        files.uniq.none? { File.file?(_1) && !_1.start_with?(*apart) && names_buffer?(File.read(_1, encoding: "UTF-8")) }
+      end
+
+      # Whether a Ruby text names the BUFFER outside its comments. One that
+      # does not parse counts where its characters do.
+      # @rbs text: String
+      #: (String) -> bool
+      def self.names_buffer?(text)
+        return false unless text.b.match?(BUFFER)
+
+        tree = Ripper.sexp(text)
+        tree.nil? || tree.flatten.grep(String).any? { _1.b.match?(BUFFER) }
+      end
+
       # Whether a Ruby or Rake file of the app's own may move where a
-      # render looks a template up after boot: it names one of the
-      # lookup_names anywhere, as a call, a symbol, a string, or a
+      # render looks a template up after boot, or write the view's buffer:
+      # it names one of the lookup_names or the BUFFER anywhere, as a call, a symbol, a string, or a
       # variable, or it may send a name it computes (computed_first?). A call a class body runs while it loads
       # counts too: an allowlist reads no order of runs. What a gem calls
       # is assumed. A file that does not parse counts.
@@ -1355,12 +1391,12 @@ def self.spec_constants = @spec_constants
       #: (String) -> bool
       def self.moved?(root)
         names = lookup_names
-        pattern = Regexp.union(names + SENDS)
+        pattern = Regexp.union(names + SENDS + [BUFFER])
         Dir.glob("**/*.{rb,rake}", base: root).any? do |inside|
           next false if UNREAD.include?(inside.split("/").first)
 
           text = File.read(File.join(root, inside), encoding: "UTF-8")
-          next false unless text.valid_encoding? && text.match?(pattern)
+          next false unless text.b.match?(pattern)
 
           tree = Ripper.sexp(text)
           tree.nil? || lookup_moved?(tree, names)
@@ -1369,7 +1405,7 @@ def self.spec_constants = @spec_constants
         true
       end
 
-      # Whether a Ripper tree names one of the names, or sends a computed
+      # Whether a Ripper tree names one of the names or the BUFFER, or sends a computed
       # one.
       # @rbs node: untyped
       # @rbs names: Array[String]
@@ -1379,7 +1415,9 @@ def self.spec_constants = @spec_constants
 
         case node.first
         when :@ident, :@ivar, :@tstring_content
-          return names.include?(node[1])
+          return names.include?(node[1]) || node[1].b.match?(BUFFER)
+        when :@const
+          return node[1].match?(BUFFER)
         when :method_add_arg
           return true if sent?(node[1]) && computed_first?(node[2], node[1].first == :fcall ? node[1][1] : node[1][3])
         when :command
