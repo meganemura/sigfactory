@@ -238,3 +238,20 @@ It does not show that a target exists or that dynamic replacement is absent.
 Run `bundle exec ruby verification/lean/selector_bound_test.rb`. The
 checker is ready for synthetic integration with explicit evidence.
 Production extraction, effect closure and measured gains remain open.
+
+### Correlating a selector with its arguments
+
+[SelectorBinding.sound, one and invalidated](../../verification/lean/SelectorBinding.lean)
+retain a direct entry if the same represented path admits its name and
+its binding shape. For pinned primitive dispatch with an unrestricted
+name and one plain argument, the exact test is binding one positional
+and no keywords. A single optional positional works. A keyword-only
+method or two mandatory positionals do not. An empty path set or a
+possible wrapper keeps the candidate. Spread and forwarding supply no
+arity restriction. Invalidate on selector, argument, lookup or target
+definition changes. Require faithful ordinary parameter extraction.
+
+This rule only addresses **entry to a direct method body**. A failed
+binding can still raise. Argument evaluation, method_missing forwarding,
+reflective calls, aliases and method replacement require their own edges.
+Do not use the rule alone to release a dynamic replacement refusal.

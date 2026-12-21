@@ -1,0 +1,17 @@
+# frozen_string_literal: true
+
+require "tmpdir"
+require "fileutils"
+
+module SelectorReplay
+  def self.verify(lines)
+    Dir.mktmpdir do |dir|
+      %w[Positionals NewBinding PrimitiveSend SendLookup SelectorBound SelectorBinding].each { |n| FileUtils.cp(File.join(__dir__, "#{n}.lean"), dir) }
+      %w[Lookup PartialLookup].each { |n| FileUtils.cp(File.join(__dir__, "../experiments/method_ast/#{n}.lean"), dir) }
+      file = File.join(dir, "Compare.lean")
+      File.write(file, lines.join("\n"))
+      runner = File.expand_path("../../bin/lean-run", __dir__)
+      raise unless system({ "SIGFACTORY_LEAN_CACHE" => dir }, runner, "--check", file)
+    end
+  end
+end
