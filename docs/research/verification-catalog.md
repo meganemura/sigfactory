@@ -1286,3 +1286,9 @@ use separate denominators. No production RBS linkage yet.
 track actual alias selectors, method identity and visibility within one
 process. Reject a changed dependency even if its owner is unchanged.
 A matching snapshot alone cannot certify the getter result.
+
+[PredicateRecheck.exact, sound and audited](../../verification/lean/PredicateRecheck.lean)
+support conditional reuse with explicit dependency inventories. Missing
+getter evidence on an executed query blocks reuse even when every listed
+check passes. [96 fixture trials and omission control](2026-12/21.md#can-a-stale-query-be-isolated-to-executed-operands)
+require independently justified keys and decision stability.
