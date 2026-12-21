@@ -54,3 +54,20 @@ scarp fixture this reduced error calls from one to zero and increased
 typed calls from two to three. Direct calls retained String, forwarded
 and explicit blocks retained untyped. The writer test passed 16
 assertions and focused Steep passed. Full paired recheck pending.
+
+## Full forwarding comparison
+
+The local partial Campfire pair 76cf4486 to 89a6f345 with all other
+switches fixed removed exactly seven BlockTypeMismatch warnings.
+Error calls fell from 92 to 85, typed calls rose from 3,357 to 3,364
+of 5,254, and diagnostics fell from 121 to 114 including one
+interruption. No new diagnostic appeared by location, kind or severity.
+Returns fell from 236 to 233/888, parameters held at 24/484 and ivars
+at 26/151. Total coverage was 283/1,523 (18.58%).
+
+In a reduced scarp check an untyped positional input to a blockless
+element still printed String, but chosen_by_untyped was set under
+the optional fallback. The required fallback removed that flag while
+rejecting anonymous forwarding. Returning String for both overloads
+also typed a block with break 1 as String and was rejected. Preserve
+the optional fallback and test a separate direct exit rule.
