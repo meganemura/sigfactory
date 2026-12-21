@@ -72,3 +72,26 @@ and argument preservation by the pinned primitive, and independent
 treatment of indirect forwarding routes. This is an invalidation rule
 for inference evidence. It does not establish behavior preservation of
 arbitrary edits or a production coverage delta.
+
+### Prefix before a memoized read
+
+[MemoPrefix.normal and preserved](../../verification/experiments/method_ast/MemoPrefix.lean)
+cover two distinct questions for `x = prepare; @v ||= C.new(x)`.
+
+* **Inference.** Check the field invariant **after** preparation, including
+  block and callback effects. Require normal builds to return a C and
+  the emitted type to name C. An exception supplies no normal result.
+  Reject nonlocal returns, e.g. a block returning nil from the method.
+  The prefix may log events without changing the inferred return type.
+* **Change.** Moving preparation into the fallback skips it on a hit.
+  Pure, total preparation preserving the field suffices. On a miss,
+  preparation that fills the field can suppress the original build.
+  Recheck both paths whenever preparation, dispatch or observation changes.
+  The exact test compares result identity, final field and ordered events.
+  Record exception identity and other visible effects in events if relevant.
+  Assume the same transitions where both programs execute the same steps,
+  with no interleaving or divergence.
+* **Transfer.** Model and synthetic Ruby tests only. The engine emitted a
+  gained signature with a block-bearing prefix in the paired sample.
+  Its post-prefix invariant and control effects remain open. No additional
+  connected signature or coverage increment.
