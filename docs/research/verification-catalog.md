@@ -4156,3 +4156,22 @@ output sequences on each of Rails 439aad5a and Action Pack 8.1.4.1.
 Among 540 synthetic filter pairs per version, 103 had equal mappings
 but different output sequences. In 45 pairs different input sequences
 converged after the common merge. No application coverage credit.
+
+### Ordered scalar pairs across filter edits
+
+[PermitPairs.exact](../../verification/lean/PermitPairs.lean) proves
+that equality of the post-merge key sequences is necessary and sufficient
+for equality of the modeled ordered pairs when only filters change.
+PermitPairs.normal derives each emitted value from PermitOrder.selected
+and ParametersMerge.observation. Each key carries the common input token
+unless it is the merge target, in which case it carries the common patch
+token. PermitOrder.preserved therefore applies to pair sequences too.
+
+Require the same ordered scalar input, faithful tokens, same write and
+ordinary successful evaluation. Changing the patch from y: :a to y: :b
+preserves keys but changes pairs. The result does not cover effects of
+an iteration block, object identity, nested conversions or exceptions.
+[Replay](../../verification/metrics/permit_pairs_test.rb) matched 135
+each_pair sequences including nil and false, and checked the equivalence
+on 540 pairs per version on Rails 439aad5a and Action Pack 8.1.4.1.
+No application or RBS credit.
