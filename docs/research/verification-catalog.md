@@ -5542,3 +5542,18 @@ No generated RBS gain measured.
 To reproduce the Lean check, stage verification/lean/*.lean together with
 Lookup.lean and PartialLookup.lean from verification/experiments/method_ast
 in a temporary directory and run bin/lean-run --check on the staged EvalPrefix.lean.
+
+### Can a boot observation distinguish a forwarding hook?
+
+[EvalTrace](../../verification/metrics/eval_trace.rb) wraps a single isolated
+load in observe. Supply a class name, source path suffix and class_eval call
+line before loading. Check matches?(3) for a three-definition plan. A missing
+trace, extra Ruby hook forwarding to super, or raising hook failed this screen
+on synthetic subclasses with Active Record 8.1.4.1 and the Rails 439aad5ac9b0
+source tree on Ruby 3.4.10. Run [controls](../../verification/metrics/eval_trace_test.rb)
+with the desired framework libraries on the load path.
+
+This observes event shape only. It cannot identify C callback arguments or
+prove primitive identity, absence of other observers, correct receiver identity
+across reloads, or exhaustive execution paths. Bind the source and plan separately.
+Use a fresh process and one loading thread. The application boot remains unmeasured.
