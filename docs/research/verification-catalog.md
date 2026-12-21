@@ -1194,3 +1194,10 @@ exercise public, protected and private entries. No application credit.
 require a refreshed origin offset and stable local entry. A winning
 prefix does not identify that entry. [56 synthetic setups](2026-12/21.md#does-prepending-a-handler-change-the-local-membership-test)
 check local listings and handler traces separately.
+
+### Rechecking cached class offsets
+
+[HandlerMembership.valid and stale](../../verification/lean/HandlerMembership.lean)
+require unique live identity and fresh listing evidence. [Four repeated
+module setups](2026-12/21.md#can-stale-origin-offsets-look-valid) show why
+matching listing bits cannot validate an old position.
