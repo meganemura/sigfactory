@@ -2003,6 +2003,8 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       line = line_text.to_i
       text = File.read(File.join(@root, path), encoding: "UTF-8")
       names = reassigned.fetch(path, Reassigned.scan(text)).checks.reject { kept.fetch(path, Set.new).include?(_1) }.select { _1.line == line }.map { _1.name.to_sym }
+      return false if names.include?(Reassigned::ANY)
+
       loose = places.fetch(path, Set.new)
       unless loose.empty?
         found = Reassigned.loose(text, loose)

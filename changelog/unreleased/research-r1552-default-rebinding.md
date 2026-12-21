@@ -1,0 +1,1 @@
+- Stop inferring a single result from a local assignment in a parameter default that callers can skip.
