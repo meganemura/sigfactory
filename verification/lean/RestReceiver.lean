@@ -120,4 +120,30 @@ theorem inserted (s : SaveBoundary.State (Option Nat)) (key saved committed fres
 
 #print axioms visibleDiff
 #print axioms inserted
+
+-- A joined inner rollback is swallowed by Active Record. With a real
+-- savepoint, rollback discards that scope's deferred callback.
+def committedScopes (separate inner outer : Bool) :=
+  (!separate || inner) && outer
+
+def enqueueTrace (defer separate inner outer : Bool) : List Nat :=
+  if defer then [0, 0, if committedScopes separate inner outer then 1 else 0]
+  else [1, 1, 1]
+
+theorem countDiff (separate inner outer) :
+    (enqueueTrace false separate inner outer).getLast? ≠
+      (enqueueTrace true separate inner outer).getLast? ↔
+    outer = false ∨ (separate = true ∧ inner = false) := by
+  cases separate <;> cases inner <;> cases outer <;> decide
+
+theorem queuedInsert (s : SaveBoundary.State (Option Nat)) (key tag saved fresh separate inner outer)
+    (newRow : s.stored = none) (value : s.current = some tag)
+    (queued : (enqueueTrace true separate inner outer).getLast? = some 1) :
+    reload (worker s key saved (committedScopes separate inner outer) fresh) key = some [tag] ↔
+      saved = true ∧ fresh = true := by
+  rw [inserted _ _ _ _ _ _ newRow value]
+  cases h : committedScopes separate inner outer <;> simp [enqueueTrace, h] at queued ⊢
+
+#print axioms countDiff
+#print axioms queuedInsert
 end Sigfactory.RestReceiver

@@ -2001,3 +2001,28 @@ and both switches on reached two rounds. Both had four rows, two typed
 and zero block inputs. Observed rows were unchanged. This probe lacks
 the target bundle and cannot reproduce the separate seven-round Rails
 sample. It provides no evidence about that sample's six joint decisions.
+
+### When a deferred enqueue changes behavior
+
+[RestReceiver.countDiff and queuedInsert](../../verification/lean/RestReceiver.lean)
+model one successful adapter submission when invoked, two nested scopes
+and an unconditional perform_later in the inner scope. Compare counts
+inside the inner scope, after its exit and after the outer scope. Immediate
+submission gives [1,1,1]. Deferred submission gives [0,0,1] on effective
+commit and [0,0,0] otherwise. Final counts differ exactly on outer rollback
+or rollback of a separate inner savepoint. Even equal final counts leave
+an observable timing difference.
+
+[Replay](../../verification/metrics/job_enqueue_replay.rb) explicitly
+loads the Active Job transaction hook and uses the test adapter with
+SQLite. All 32 combinations of deferral, requires_new, inner and outer
+ActiveRecord::Rollback and validation outcome matched both queue and
+row observations. perform_later reported success inside every scope.
+A joined inner rollback alone left the callback registered. Queueing
+after commit still permits a failed save when submission is unconditional.
+
+The job takes no arguments. The experiment reads the row after transaction
+exit on the writer connection. The fresh worker premise comes from the
+separate visibility model. No worker, application configuration, retries,
+adapter failures or competing writes are covered. Check these independently
+before using the rule for a behavioral diff.
