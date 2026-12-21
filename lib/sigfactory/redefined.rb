@@ -357,7 +357,20 @@ module Sigfactory
     # @rbs static: bool
     #: (Hash[String, String], ?static: bool) -> Hash[[String, Integer], String]
     def self.places(texts, static: false)
-      found = definitions(texts)
+      reasons_for(definitions(texts), static:)
+    end
+
+    # Experimental sensitivity analysis. Only omit a public_send or
+    # prepend whose owner and name are both missing. All definitions
+    # with either dimension known still participate in invalidation.
+    #: (Array[Definition], ?static: bool, ?lookup: bool) -> Hash[[String, Integer], String]
+    def self.reasons_for(found, static: false, lookup: false)
+      if lookup
+        found = found.reject do |row|
+          !row.def && row.names.nil? && row.owners.nil? &&
+            (row.label == "public_send of a computed name" || row.label.start_with?("prepend of "))
+        end
+      end
       reasons = {} #: Hash[[String, Integer], String]
       found.select(&:def).each do |mine|
         other = found.find { |each| !each.equal?(mine) && !(static && open?(each)) && same?(mine, each) && !before?(each, mine) }
