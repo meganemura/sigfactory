@@ -1007,3 +1007,11 @@ use visibility lists and explicit undef observations above a stable
 suffix. Reject missing evidence, reordered ancestors and changed public
 entries. [36 synthetic calls and two invalidation controls](2026-12/21.md#which-runtime-observations-can-rule-out-a-prepend-entry)
 do not establish continuation or runtime behavior equivalence.
+
+### Super across inserted layers
+
+[SuperInventory.insert](../../verification/lean/SuperInventory.lean)
+preserves a fixed-selector continuation path across certified misses
+at any depth. Revalidate definition identities and continuation flags.
+[12 insertion cases and an ancestry counterexample](2026-12/21.md#does-the-same-public-entry-preserve-super)
+separate lookup reuse from result preservation. No application credit.
