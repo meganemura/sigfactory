@@ -1281,3 +1281,8 @@ Invalidate on changes to getter, query, query helpers or type evidence.
 A stored false can produce true through an overridden getter.
 [Six fixture comparisons and six distinct candidate occurrences](2026-12/21.md#does-a-boolean-column-determine-a-generated-query)
 use separate denominators. No production RBS linkage yet.
+
+[Boolean query dependency controls](2026-12/21.md#which-method-changes-invalidate-a-boolean-query-observation)
+track actual alias selectors, method identity and visibility within one
+process. Reject a changed dependency even if its owner is unchanged.
+A matching snapshot alone cannot certify the getter result.
