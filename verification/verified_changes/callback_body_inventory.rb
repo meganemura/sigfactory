@@ -41,6 +41,7 @@ module VerifiedChanges
           end.uniq
           names.each do |name|
             methods = statements.grep(Prism::DefNode).select { !_1.receiver && _1.name.to_s == name }
+            yield methods.first if methods.one? && block_given?
             counts[methods.one? ? classify(methods.first) : :not_unique_here] += 1
           end
         end
