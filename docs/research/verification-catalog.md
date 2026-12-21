@@ -379,3 +379,20 @@ IDs as evidence. Matching file and line are insufficient. Even identical
 instruction sequences do not establish equal captured values for
 define_method blocks. Reject those and unreviewed bodies. Same-source
 recompilation can cause conservative rejection.
+
+### Capturing a named delegate at compilation
+
+[DelegationBootstrap.exact and sound](../../verification/lean/DelegationBootstrap.lean)
+require one reviewed compilation event and the same child instruction
+sequence installed as the effective public method. Under the compiler
+premise this supplies the body identity used by the observation theorem.
+A cache hit alone cannot establish the initial reference. A retained
+reference from an earlier reviewed compilation may still match.
+
+The [CRuby fixture](../../verification/lean/delegation_bootstrap_test.rb)
+observes one thread within a controlled batch. Trust the compiler,
+event completeness, source comparison, ordinary reflection, a stable
+lexical context and serialized installation. Only a single literal
+definition is admitted. Recheck the effective target, model and scoping
+at use. Unknown preexisting processes, missing events, closures or
+multiple compilations need independent evidence.
