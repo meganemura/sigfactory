@@ -431,7 +431,18 @@ module Sigfactory
     # @rbs calls: Hash[String, Array[String]?]?
     # @rbs hypotheses: Array[String]
     #: (Facts, Declarations, ?Array[Outline::Namespace], ?Array[Contracts::Contract], ?Results::Decisions, ?written: Hash[String, String], ?calls: Hash[String, Array[String]?]?, ?hypotheses: Array[String]) -> Hash[String, String]
-    def self.of(facts, declared, outlines = [], contracts = [], decisions = Results::NONE, written: {}, calls: nil, hypotheses: []) = Writer.new(facts, declared, outlines, contracts, decisions, written:, calls:, hypotheses:).files
+    def self.of(facts, declared, outlines = [], contracts = [], decisions = Results::NONE, written: {}, calls: nil, hypotheses: [])
+      files = Writer.new(facts, declared, outlines, contracts, decisions, written:, calls:, hypotheses:).files
+      return files unless ENV["SIGFACTORY_UB_TAGS"] == "1"
+
+      files.to_h do |key, text|
+        text = text.gsub(/^(  def tag: )\(\?untyped name, (\?untyped options, \?untyped open, \?untyped escape\) \?\{ \(\?\) -> untyped \} -> untyped)$/) { "#{$1}() -> ::ActionView::Helpers::TagHelper::TagBuilder | (untyped name, #{$2}" }
+        if text.include?("class ::ActionView::Helpers::TagHelper::TagBuilder\n")
+          text = text.gsub(/^(  def [a-z_0-9]+: \(\?untyped content, \?escape: untyped, \*\*untyped options\) \?\{ \(\?\) -> untyped \} -> )untyped$/) { "#{$1}::ActiveSupport::SafeBuffer" }
+        end
+        [key, text]
+      end
+    end
 
     # What the signatures leave untyped that the facts cannot know, because
     # it depends on the declarations: each entry with the class or module it
