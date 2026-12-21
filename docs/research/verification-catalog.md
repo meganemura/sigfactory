@@ -5008,3 +5008,22 @@ This screen trusts MRI tracing, reflection and ordinary direct method
 definition during the observed body. It does not establish method origin
 under arbitrary hooks, dynamic installation, refinements or concurrency.
 The collector still requires independent process and revision evidence.
+
+### Can a class body restore a method with foreign lexical scope?
+
+[Regression](../../verification/metrics/rescue_origin_test.rb) saved an
+UnboundMethod from a wrapped load, removed it, loaded the file normally
+and restored the saved definition inside the class body. The earlier
+entry/exit checks passed and serialized instructions matched, yet the
+selected handler changed from 2 to 1.
+
+[Lexical capture](../../verification/metrics/rescue_lexical.rb) now
+requires the live instruction object to be the unique matching direct
+method child of the target class in the observed script_compiled event.
+The control passed and the restored method was unconfirmed. Schema 3
+requires origin=compiled_child. Recapture earlier reports. A missing
+compilation event, including possible cache hits, leaves provenance
+unconfirmed. Use a fresh process without a bytecode cache. This MRI
+observation depends on faithful tracing and stable objects. Offline
+replay trusts the origin flag. It does not prove the compiler correct
+or exclude all changes to the enclosing environment.

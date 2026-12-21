@@ -35,6 +35,7 @@ module RescueReplay
     raise ArgumentError if report["schema"] == 3 && report["lexical"] != "top_level_definition"
     raise ArgumentError unless report.fetch_values("code", "status", "source", "owner", "selector") ==
                                ["iseq_match", "collected", digest, owner, selector]
+    raise ArgumentError if report["schema"] == 3 && report["origin"] != "compiled_child"
     raise ArgumentError unless report["ruby"].is_a?(String) && !report["ruby"].empty?
     rows, pairs = report.fetch_values("rows", "pairs")
     raise ArgumentError unless rows.is_a?(Array) && rows.map { |r| r.fetch("name") } == names

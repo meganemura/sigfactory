@@ -10,7 +10,21 @@ module RescueRuntime
       @name = owner_name
       @selector = selector
       @events = []
-      @trace = TracePoint.new(:class, :end) do |tp|
+      @compiled = []
+      @trace = TracePoint.new(:script_compiled, :class, :end) do |tp|
+        if tp.event == :script_compiled
+          root = tp.instruction_sequence
+          next unless root.absolute_path && File.identical?(@file, root.absolute_path)
+
+          root.each_child do |scope|
+            next unless scope.label == "<class:#{@name}>" && scope.to_a[9] == :class
+
+            scope.each_child do |body|
+              @compiled << body if body.label == @selector.to_s && body.to_a[9] == :method
+            end
+          end
+          next
+        end
         next unless tp.path && File.identical?(@file, tp.path)
         next unless tp.self.is_a?(Class) && tp.self.name == @name
 
@@ -42,11 +56,13 @@ module RescueRuntime
       before, after = @events.map(&:last)
       return missing unless after && !before.equal?(after) && implementation(owner).equal?(after)
 
+      return { status: :unconfirmed, reason: :origin } unless @compiled.one? && @compiled.first.equal?(after)
+
       report = RescueRuntime.capture(@file, owner, @selector)
       return missing unless implementation(owner).equal?(after)
       return report unless report[:status] == :collected
 
-      report.merge(schema: 3, lexical: :top_level_definition)
+      report.merge(schema: 3, origin: :compiled_child, lexical: :top_level_definition)
     end
   end
 end
