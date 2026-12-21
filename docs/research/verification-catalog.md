@@ -4878,3 +4878,23 @@ a fallback. The six candidates still require lexical constant resolution,
 distinct runtime identities, actual superclass links, pure class matching
 and effect-free constant access. Modules, rebinding, autoload and custom
 === invalidate this shortcut. No application swap certified.
+
+### Which missing constant bindings matter to rescue order?
+
+[RescueLookup.reuse](../../verification/lean/RescueLookup.lean)
+combines ConstantSnapshot.stable with RescueSiblings.preserve. Record
+every absent slot before the first hit on each supplied lookup path
+and the winning binding. If these dependencies are unchanged and the
+resolved identities are distinct siblings under the same class evidence,
+selection survives the swap. Recompute on path changes, including new
+ancestors. Unknown slots cannot be encoded as known absences.
+
+[Replay](../../verification/metrics/rescue_lookup_test.rb) varied one
+constant in the nested class, lexical module and superclass. In 27 Ruby
+configurations lookup agreed with Lean. Fourteen preserved selection
+and 13 aliased the other exception class and changed selection for a
+witness. A name screen over the candidate target's 168 files found
+seven class nodes and 21 constant reads for seven names. This screen
+cannot rule out dynamic definitions. Require stable identity encoding,
+correct lexical paths, class links and side-effect-free constant and
+matcher resolution. The six application pairs remain conditional.
