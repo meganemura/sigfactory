@@ -6,8 +6,12 @@ require_relative "reader_contracts"
 class ReaderContractsTest < Minitest::Test
   def test_schema_projection
     columns = [{ kind: :string, required: true }, { kind: :string, required: false },
-               { kind: :bigint, required: false }, { kind: :datetime, required: true }]
-    assert_equal({ "String" => 1, "String?" => 1, "Integer?" => 1, unsupported_kind: 1 },
+               { kind: :bigint, required: false }, { kind: :datetime, required: true },
+               { kind: :datetime, required: false }, { kind: :boolean, required: true },
+               { kind: :boolean, required: false }, { kind: :array, required: true }]
+    assert_equal({ "String" => 1, "String?" => 1, "Integer?" => 1, "bool" => 1, "bool?" => 1,
+                   "Time | ActiveSupport::TimeWithZone" => 1, "(Time | ActiveSupport::TimeWithZone)?" => 1,
+                   unsupported_kind: 1 },
                  VerifiedChanges::ReaderContracts.templates(columns))
   end
 
