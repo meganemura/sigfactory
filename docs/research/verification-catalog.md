@@ -4699,3 +4699,24 @@ constant defaults. A keyword rest can absorb an undeclared key.
 Reject that extension, positional hash conversion, effectful defaults
 and post-binding assignments without independent evidence. Caller
 coverage and dispatch still gate any inference for a generated method.
+
+### Which lookup changes invalidate the array proof?
+
+[ArrayDispatch.exact](../../verification/lean/ArrayDispatch.lean) checks
+four reviewed definition IDs for empty?, each, last and element equality.
+Acceptance is equivalent to every completion of each supplied partial
+path resolving to its designated ID. An unknown prefix blocks reuse.
+An unknown suffix after a hit is harmless. The conditional theorem
+`guarded` connects these lookup facts to NonemptyProducer.reuse given
+separate semantic bridges. Dispatch alone does not prove nonemptiness,
+absence of mutation or reflexivity. Require fresh evidence for each
+distinct receiver and call context, including heterogeneous elements.
+
+[Replay](../../verification/metrics/array_dispatch_test.rb) accepted
+three inherited baselines and rejected 45 override combinations across
+singleton methods, subclasses and prepend, plus four unknown prefixes.
+Ruby 3.4.10 can report unequal Method objects if singleton_class is
+materialized between captures even with the same owner and definition.
+Capture both in one stable context. This fixture trusts public reflection
+and the initial methods, excludes refinements and concurrent changes,
+and does not certify application lookup or count generated methods.
