@@ -4378,3 +4378,27 @@ The counts overlap. Assume faithful pure bodies, fixed input forwarding,
 stable reads, complete dispatch evidence and ordinary completion. Effects,
 exceptions, arbitrary guards and automatic body extraction are outside
 this result. No application or RBS credit.
+
+### Super on the left of a short circuit
+
+[Prism screen](../../verification/metrics/super_forms.rb) takes target
+roots and counts the nearest conditional or short-circuit context within a def.
+Across 617 files in app, lib and config/initializers the 58 super sites
+split into 24 Lobsters, 8 CodeTriage, 17 Campfire and 9 Writebook.
+Five sites were in conditional arms, one in a left AND operand and one
+in a left OR operand. None matched right OR. The other 51 are unclassified.
+Nesting alone does not prove reachability.
+
+[SuperLeft.preserved](../../verification/lean/SuperLeft.lean) compares
+both the returned value and whether the fallback ran for super || work.
+The parent runs first. Equal observations require equal parent truthiness
+and equal selected values. SuperLeft.completed transfers successful
+observations across completions of the partial parent chain. Unknown
+fallback results are allowed only when skipped.
+
+[Replay](../../verification/metrics/super_left_test.rb) checked 36 Ruby
+runs, 36 missing-evidence controls and six syntax contexts. Of 630
+unordered pairs, 48 returned equal values with different execution events.
+Assume faithful normal results and pure modeled parent bodies. The event
+bit does not establish equality of effects, exceptions or full traces.
+No target execution, source lowering proof or application coverage credit.
