@@ -13,6 +13,7 @@ require_relative "init"
 require_relative "workspace"
 require_relative "project"
 require_relative "scarp_project"
+require_relative "stats"
 require_relative "unsaved"
 
 module Sigfactory
@@ -28,6 +29,7 @@ module Sigfactory
              sigfactory unchecked [--json] [PATH ...]
              sigfactory untyped [--json] [--all | --roots]
              sigfactory assumed [--json] [PATH ...]
+             sigfactory stats [--json] [--frozen] [--evidence PATH] [PATH ...]
              sigfactory templates DIR
              sigfactory checked [--frozen] DIR
     TEXT
@@ -59,15 +61,17 @@ module Sigfactory
     def run(argv)
       command, *args = argv
       options = { json: false, frozen: false, baseline: true, all: false } #: Hash[Symbol, bool]
+      evidence = nil #: String?
       parser = OptionParser.new
       parser.on("--format FORMAT", %w[json]) { options[:json] = true } if command == "check"
-      parser.on("--json") { options[:json] = true } if %w[facts check unchecked untyped assumed].include?(command)
+      parser.on("--json") { options[:json] = true } if %w[facts check unchecked untyped assumed stats].include?(command)
       parser.on("--all") { options[:all] = true } if command == "untyped"
       parser.on("--roots") { options[:roots] = true } if command == "untyped"
-      parser.on("--frozen") { options[:frozen] = true } if %w[check checked].include?(command)
+      parser.on("--frozen") { options[:frozen] = true } if %w[check checked stats].include?(command)
       parser.on("--no-baseline") { options[:baseline] = false } if command == "check"
+      parser.on("--evidence PATH") { |value| evidence = value } if command == "stats"
       paths = parser.parse(args)
-      return usage unless paths.empty? || %w[check unchecked assumed].include?(command) || (%w[templates checked].include?(command) && paths.size == 1)
+      return usage unless paths.empty? || %w[check unchecked assumed stats].include?(command) || (%w[templates checked].include?(command) && paths.size == 1)
 
       case command
       when "init" then init
@@ -81,6 +85,7 @@ module Sigfactory
 
         options[:roots] ? roots(json: options.fetch(:json)) : untyped(json: options.fetch(:json), all: options.fetch(:all))
       when "assumed" then assumed(paths, json: options.fetch(:json))
+      when "stats" then stats(paths, json: options.fetch(:json), frozen: options.fetch(:frozen), evidence: evidence)
       when "templates" then templates(paths.fetch(0), compiled: true)
       when "checked" then templates(paths.fetch(0), compiled: false, frozen: options.fetch(:frozen))
       else usage
@@ -547,6 +552,49 @@ module Sigfactory
       @err.puts "#{count(contracts.size, "assumption")} of the types sigfactory ships" unless contracts.empty?
       @err.puts "#{count(taken.size, "read")} taken as #{taken.size == 1 ? "a read" : "reads"} of a saved record"
       0
+    end
+
+    # Type, call, and verification coverage over the checked files.
+    # @rbs paths: Array[String]
+    # @rbs json: bool
+    # @rbs frozen: bool
+    # @rbs evidence: String?
+    #: (Array[String], json: bool, frozen: bool, evidence: String?) -> Integer
+    def stats(paths, json:, frozen:, evidence:)
+      prepared = prepare(frozen: frozen) or return 2
+      project = prepared.first
+      wanted = paths.map { @workspace.relative(_1) }
+      checked = project.checked_files.select { _1.end_with?(".rb") }
+      checked = checked.select { |path| wanted.any? { path == _1 || path.start_with?("#{_1.delete_suffix("/")}/") } } unless wanted.empty?
+      ruby_files = checked.to_h { [_1, text_of(_1) || ""] }
+      rbs_texts = Dir.glob("sig/**/*.rbs", base: @workspace.root).sort.filter_map { text_of(_1) }
+      type_cov = Stats.type_coverage(ruby_files, rbs_texts, hooks: Workspace::HOOKS)
+      call_cov = Stats.call_coverage(project.call_files(checked))
+      evidence_path = evidence ? File.expand_path(evidence, @workspace.root) : File.join(@workspace.root, Stats::EVIDENCE_PATH)
+      app_name = File.basename(File.expand_path(@workspace.root))
+      verified_cov = Stats.verified_coverage(
+        evidence_path,
+        app_name: app_name,
+        app_revision: git_head(@workspace.root),
+        sigfactory_revision: git_head(File.expand_path("../..", __dir__ || "."))
+      )
+      report = Stats::Report.new(type_coverage: type_cov, call_coverage: call_cov, verified_coverage: verified_cov, scope: wanted)
+      if json
+        @out.puts JSON.pretty_generate(Stats.to_h(report))
+      else
+        @out.print Stats.format_text(report)
+      end
+      0
+    end
+
+    # The git HEAD commit SHA of a directory, or nil when not a git checkout.
+    # @rbs dir: String
+    #: (String) -> String?
+    def git_head(dir)
+      out, _err, status = Open3.capture3("git", "-C", dir, "rev-parse", "HEAD")
+      status.success? ? out.strip : nil
+    rescue Errno::ENOENT
+      nil
     end
 
     # Writes the texts the checker reads in place of the app's files into

@@ -1,0 +1,189 @@
+# Generated from lib/sigfactory/stats.rb with RBS::Inline
+
+module Sigfactory
+  # Application type, call, and verification coverage for `sigfactory stats`.
+  # Pure over parsed inputs: it knows neither Steep nor Rails, and never
+  # infers verification from RBS or requires Lean.
+  module Stats
+    EVIDENCE_FORMAT: Integer
+
+    EVIDENCE_PATH: String
+
+    class TypeCoverage < Data
+      attr_reader typed(): Integer
+
+      attr_reader total(): Integer
+
+      attr_reader percentage(): Float?
+
+      attr_reader reason(): String?
+
+      attr_reader files(): Integer
+
+      attr_reader note(): String
+
+      def self.new: (Integer typed, Integer total, Float? percentage, String? reason, Integer files, String note) -> instance
+                  | (typed: Integer, total: Integer, percentage: Float?, reason: String?, files: Integer, note: String) -> instance
+
+      def self.members: () -> [ :typed, :total, :percentage, :reason, :files, :note ]
+
+      def members: () -> [ :typed, :total, :percentage, :reason, :files, :note ]
+    end
+
+    class CallCoverage < Data
+      attr_reader typed(): Integer
+
+      attr_reader untyped(): Integer
+
+      attr_reader error(): Integer
+
+      attr_reader total(): Integer
+
+      attr_reader percentage(): Float?
+
+      attr_reader reason(): String?
+
+      attr_reader files(): Integer
+
+      attr_reader unread(): Integer
+
+      attr_reader incomplete(): bool
+
+      def self.new: (Integer typed, Integer untyped, Integer error, Integer total, Float? percentage, String? reason, Integer files, Integer unread, bool incomplete) -> instance
+                  | (typed: Integer, untyped: Integer, error: Integer, total: Integer, percentage: Float?, reason: String?, files: Integer, unread: Integer, incomplete: bool) -> instance
+
+      def self.members: () -> [ :typed, :untyped, :error, :total, :percentage, :reason, :files, :unread, :incomplete ]
+
+      def members: () -> [ :typed, :untyped, :error, :total, :percentage, :reason, :files, :unread, :incomplete ]
+    end
+
+    class VerifiedCoverage < Data
+      attr_reader verified(): Integer?
+
+      attr_reader total(): Integer?
+
+      attr_reader percentage(): Float?
+
+      attr_reader reason(): String?
+
+      attr_reader evidence_path(): String
+
+      attr_reader app(): String?
+
+      attr_reader app_revision(): String?
+
+      attr_reader revision(): String?
+
+      def self.new: (Integer? verified, Integer? total, Float? percentage, String? reason, String evidence_path, String? app, String? app_revision, String? revision) -> instance
+                  | (verified: Integer?, total: Integer?, percentage: Float?, reason: String?, evidence_path: String, app: String?, app_revision: String?, revision: String?) -> instance
+
+      def self.members: () -> [ :verified, :total, :percentage, :reason, :evidence_path, :app, :app_revision, :revision ]
+
+      def members: () -> [ :verified, :total, :percentage, :reason, :evidence_path, :app, :app_revision, :revision ]
+    end
+
+    class Report < Data
+      attr_reader type_coverage(): TypeCoverage
+
+      attr_reader call_coverage(): CallCoverage
+
+      attr_reader verified_coverage(): VerifiedCoverage
+
+      attr_reader scope(): Array[String]
+
+      def self.new: (TypeCoverage type_coverage, CallCoverage call_coverage, VerifiedCoverage verified_coverage, Array[String] scope) -> instance
+                  | (type_coverage: TypeCoverage, call_coverage: CallCoverage, verified_coverage: VerifiedCoverage, scope: Array[String]) -> instance
+
+      def self.members: () -> [ :type_coverage, :call_coverage, :verified_coverage, :scope ]
+
+      def members: () -> [ :type_coverage, :call_coverage, :verified_coverage, :scope ]
+    end
+
+    TYPE_NOTE: String
+
+    # Computes type coverage over the checked Ruby files and loaded RBS texts.
+    # Reuses the methods_typed / methods definition from docs/metrics.md:
+    # distinct methods defined in checked files, counted as typed when their
+    # signature gives a non-untyped return type.
+    # @rbs ruby_files: Hash[String, String]
+    # @rbs rbs_texts: Array[String]
+    # @rbs hooks: Array[String]
+    # : (Hash[String, String], Array[String], ?hooks: Array[String]) -> TypeCoverage
+    def self.type_coverage: (Hash[String, String], Array[String], ?hooks: Array[String]) -> TypeCoverage
+
+    # Computes call coverage by summing typed, untyped, and error calls across
+    # all checked files and dividing the summed totals, matching Steep 2.1
+    # `steep stats --format=csv`. File percentages are never averaged.
+    # @rbs call_files: Array[Hash[String, untyped]]
+    # : (Array[Hash[String, untyped]]) -> CallCoverage
+    def self.call_coverage: (Array[Hash[String, untyped]]) -> CallCoverage
+
+    # Reads Verified RBS Generation coverage from a verified-methods.json
+    # document (format 1). Fails closed with nil percentage and a reason when
+    # evidence is missing, malformed, incomplete, or does not match the app
+    # and revision.
+    # @rbs path: String
+    # @rbs app_name: String
+    # @rbs app_revision: String?
+    # @rbs sigfactory_revision: String?
+    # : (String, app_name: String, ?app_revision: String?, ?sigfactory_revision: String?) -> VerifiedCoverage
+    def self.verified_coverage: (String, app_name: String, ?app_revision: String?, ?sigfactory_revision: String?) -> VerifiedCoverage
+
+    # @rbs report: Report
+    # : (Report) -> String
+    def self.format_text: (Report) -> String
+
+    # @rbs report: Report
+    # : (Report) -> Hash[String, untyped]
+    def self.to_h: (Report) -> Hash[String, untyped]
+
+    # @rbs numerator: Integer
+    # @rbs denominator: Integer
+    # : (Integer, Integer) -> Float
+    def self.percent: (Integer, Integer) -> Float
+
+    # @rbs path: String
+    # @rbs reason: String
+    # @rbs app: String?
+    # @rbs app_revision: String?
+    # @rbs revision: String?
+    # : (String, String, ?app: String?, ?app_revision: String?, ?revision: String?) -> VerifiedCoverage
+    def self.unavailable: (String, String, ?app: String?, ?app_revision: String?, ?revision: String?) -> VerifiedCoverage
+
+    # @rbs a: String
+    # @rbs b: String
+    # : (String, String) -> bool
+    def self.matching_revision?: (String, String) -> bool
+
+    # @rbs rev: String
+    # : (String) -> String
+    def self.short_rev: (String) -> String
+
+    # @rbs numerator: Integer?
+    # @rbs denominator: Integer?
+    # @rbs percentage: Float?
+    # @rbs reason: String?
+    # @rbs unit: String
+    # : (Integer?, Integer?, Float?, String?, String) -> String
+    def self.format_ratio: (Integer?, Integer?, Float?, String?, String) -> String
+
+    # Distinct method keys (`Owner#name` / `Owner.name`) defined in the
+    # checked Ruby files.
+    # @rbs ruby_files: Hash[String, String]
+    # @rbs hooks: Array[String]
+    # : (Hash[String, String], ?hooks: Array[String]) -> Set[String]
+    def self.defined_methods: (Hash[String, String], ?hooks: Array[String]) -> Set[String]
+
+    # Distinct method keys whose RBS declaration has at least one overload
+    # with a non-untyped return type.
+    # @rbs rbs_texts: Array[String]
+    # : (Array[String]) -> Set[String]
+    def self.typed_method_keys: (Array[String]) -> Set[String]
+
+    # @rbs declarations: Array[untyped]
+    # @rbs nesting: Array[String]
+    # @rbs typed: Set[String]
+    # : (Array[untyped], Array[String], Set[String]) -> void
+    def self.collect_typed: (Array[untyped], Array[String], Set[String]) -> void
+  end
+end

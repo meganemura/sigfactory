@@ -233,6 +233,40 @@ app/models/story.rb:88:11: Story#score can be nil if gone? runs before the recor
 モデルのメソッドを保存前のレコードで呼ぶコードを書く前や、検査がこの前提にどれだけ頼っているかを知りたいときに確認してください。
 安全にするには、その箇所で `nil` かどうかを確かめます。
 
+## `sigfactory stats [--json] [--frozen] [--evidence PATH] [PATH ...]`
+
+検査対象ファイルについて、型カバレッジ、呼び出しカバレッジ、検証カバレッジを件数・分母・割合・対象範囲とともに表示します。
+
+```
+$ bundle exec sigfactory stats
+Type coverage: 50.00% (5/10 methods)
+  scope: 3 checked files (methods with a non-untyped return type count as typed; untyped skeletons and signatures with an untyped return type stay untyped)
+Call coverage: 80.00% (80/100 calls)
+  breakdown: 80 typed, 15 untyped, 5 error across 3 files
+Verified coverage: N/A (no verification evidence at .sigfactory/verified-methods.json)
+  scope: all checked files
+```
+
+- **型カバレッジ（Type coverage）**
+  検査対象ファイルで定義されたアプリ自身のメソッドを対象に、`methods_typed / methods` を集計します（`docs/metrics.md` と同じ定義です）。
+  RBS シグネチャのオーバーロードに `untyped` 以外の戻り値型が 1 つ以上あるメソッドを型ありとして数えます。
+  `untyped` のスケルトンや戻り値型が `untyped` のままの部分シグネチャは分母に含まれ、型なしとして扱われます。
+- **呼び出しカバレッジ（Call coverage）**
+  検査対象ファイル全体の `typed`、`untyped`、`error` 呼び出しを合算し、`typed / all` を算出します（Steep 2.1 の `steep stats --format=csv` と一致します）。
+  ファイルごとの割合を平均することはありません。
+  型検査できなかったファイルがある場合は、不完全な実行として表示します。
+- **検証カバレッジ（Verified coverage）**
+  `verified-methods.json`（format 1、既定は `.sigfactory/verified-methods.json`、`--evidence PATH` で指定可）を読み込み、スケルトンを含む生成済み全メソッドに対する検証済みメソッドの割合 `verified / generated` を表示します。
+  証跡は現在のアプリ名および git リビジョンと一致する必要があり、未生成・未完了・古い証跡の場合は理由とともに `N/A`（`--json` では `null`）を表示します。
+  RBS から検証済みと推測することはなく、最初の 2 つの指標は Lean なしで利用できます。
+- **0 と計測不可の区別**
+  計測結果が 0 の場合は `0.00%`（`--json` では `0.0`）を表示します。
+  分母が 0 または計測できない場合は、理由とともに `N/A`（`--json` では `null`）を表示します。
+- **オプション**
+  `--json` は CI 向けに JSON オブジェクトを出力します。
+  `--frozen` はアプリを起動せず、コミット済みの facts とシグネチャを使います。
+  `PATH` を渡すと、型カバレッジと呼び出しカバレッジの対象をそのファイルに絞ります。
+
 ## `sigfactory templates DIR` と `sigfactory checked DIR`
 
 型検査器がアプリのファイルの代わりに読む本文を `DIR` に書き出します。

@@ -200,6 +200,19 @@ module Sigfactory
     # : (Array[String], json: bool) -> Integer
     def assumed: (Array[String], json: bool) -> Integer
 
+    # Type, call, and verification coverage over the checked files.
+    # @rbs paths: Array[String]
+    # @rbs json: bool
+    # @rbs frozen: bool
+    # @rbs evidence: String?
+    # : (Array[String], json: bool, frozen: bool, evidence: String?) -> Integer
+    def stats: (Array[String], json: bool, frozen: bool, evidence: String?) -> Integer
+
+    # The git HEAD commit SHA of a directory, or nil when not a git checkout.
+    # @rbs dir: String
+    # : (String) -> String?
+    def git_head: (String) -> String?
+
     # Writes the texts the checker reads in place of the app's files into
     # the folder, as a rename tool reads them: templates.json lists each
     # template with the compiled Ruby file the handler made of it, whose

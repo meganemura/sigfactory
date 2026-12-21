@@ -1,0 +1,338 @@
+# frozen_string_literal: true
+# rbs_inline: enabled
+
+require "json"
+require "rbs"
+require_relative "outline"
+
+module Sigfactory
+  # Application type, call, and verification coverage for `sigfactory stats`.
+  # Pure over parsed inputs: it knows neither Steep nor Rails, and never
+  # infers verification from RBS or requires Lean.
+  module Stats
+    EVIDENCE_FORMAT = 1 #: Integer
+    EVIDENCE_PATH = ".sigfactory/verified-methods.json" #: String
+
+    TypeCoverage = Data.define(
+      :typed, #: Integer
+      :total, #: Integer
+      :percentage, #: Float?
+      :reason, #: String?
+      :files, #: Integer
+      :note #: String
+    )
+
+    CallCoverage = Data.define(
+      :typed, #: Integer
+      :untyped, #: Integer
+      :error, #: Integer
+      :total, #: Integer
+      :percentage, #: Float?
+      :reason, #: String?
+      :files, #: Integer
+      :unread, #: Integer
+      :incomplete #: bool
+    )
+
+    VerifiedCoverage = Data.define(
+      :verified, #: Integer?
+      :total, #: Integer?
+      :percentage, #: Float?
+      :reason, #: String?
+      :evidence_path, #: String
+      :app, #: String?
+      :app_revision, #: String?
+      :revision #: String?
+    )
+
+    Report = Data.define(
+      :type_coverage, #: TypeCoverage
+      :call_coverage, #: CallCoverage
+      :verified_coverage, #: VerifiedCoverage
+      :scope #: Array[String]
+    )
+
+    TYPE_NOTE = "methods with a non-untyped return type count as typed; untyped skeletons and signatures with an untyped return type stay untyped" #: String
+
+    # Computes type coverage over the checked Ruby files and loaded RBS texts.
+    # Reuses the methods_typed / methods definition from docs/metrics.md:
+    # distinct methods defined in checked files, counted as typed when their
+    # signature gives a non-untyped return type.
+    # @rbs ruby_files: Hash[String, String]
+    # @rbs rbs_texts: Array[String]
+    # @rbs hooks: Array[String]
+    #: (Hash[String, String], Array[String], ?hooks: Array[String]) -> TypeCoverage
+    def self.type_coverage(ruby_files, rbs_texts, hooks: [])
+      methods = defined_methods(ruby_files, hooks: hooks)
+      typed_keys = typed_method_keys(rbs_texts)
+      total = methods.size
+      typed = methods.count { typed_keys.include?(_1) }
+      if total.zero?
+        TypeCoverage.new(typed: 0, total: 0, percentage: nil, reason: "no application methods in checked files", files: ruby_files.size, note: TYPE_NOTE)
+      else
+        TypeCoverage.new(typed: typed, total: total, percentage: percent(typed, total), reason: nil, files: ruby_files.size, note: TYPE_NOTE)
+      end
+    end
+
+    # Computes call coverage by summing typed, untyped, and error calls across
+    # all checked files and dividing the summed totals, matching Steep 2.1
+    # `steep stats --format=csv`. File percentages are never averaged.
+    # @rbs call_files: Array[Hash[String, untyped]]
+    #: (Array[Hash[String, untyped]]) -> CallCoverage
+    def self.call_coverage(call_files)
+      typed = 0
+      untyped = 0
+      error = 0
+      unread = 0
+      call_files.each do |file|
+        if file["status"] != "typed"
+          unread += 1
+          next
+        end
+
+        (file["calls"] || []).each do |entry|
+          case entry["kind"]
+          when "typed" then typed += 1
+          when "untyped" then untyped += 1
+          else error += 1
+          end
+        end
+      end
+      total = typed + untyped + error
+      incomplete = unread.positive?
+      reason = if total.zero?
+                 incomplete ? "incomplete run: #{unread} of #{call_files.size} files were not typed" : "no method calls in checked files"
+               elsif incomplete
+                 "incomplete run: #{unread} of #{call_files.size} files were not typed"
+               end
+      percentage = total.positive? ? percent(typed, total) : nil
+      CallCoverage.new(typed: typed, untyped: untyped, error: error, total: total, percentage: percentage,
+                       reason: reason, files: call_files.size, unread: unread, incomplete: incomplete)
+    end
+
+    # Reads Verified RBS Generation coverage from a verified-methods.json
+    # document (format 1). Fails closed with nil percentage and a reason when
+    # evidence is missing, malformed, incomplete, or does not match the app
+    # and revision.
+    # @rbs path: String
+    # @rbs app_name: String
+    # @rbs app_revision: String?
+    # @rbs sigfactory_revision: String?
+    #: (String, app_name: String, ?app_revision: String?, ?sigfactory_revision: String?) -> VerifiedCoverage
+    def self.verified_coverage(path, app_name:, app_revision: nil, sigfactory_revision: nil)
+      return unavailable(path, "no verification evidence at #{path}") unless File.file?(path)
+
+      document = JSON.parse(File.read(path, encoding: "UTF-8"))
+      return unavailable(path, "verification evidence must be a JSON object") unless document.is_a?(Hash)
+      return unavailable(path, "unsupported verification evidence format #{document["format"].inspect}") unless document["format"] == EVIDENCE_FORMAT
+
+      ev_app = document["app"]
+      ev_app_rev = document["app_revision"]
+      ev_rev = document["revision"]
+      unless document["measured"] == true
+        why = document["failure"]
+        return unavailable(path, why ? "verification did not complete: #{why}" : "verification measurement did not complete",
+                           app: ev_app, app_revision: ev_app_rev, revision: ev_rev)
+      end
+
+      if ev_app && ev_app != app_name
+        return unavailable(path, "evidence is for app #{ev_app}, not #{app_name}",
+                           app: ev_app, app_revision: ev_app_rev, revision: ev_rev)
+      end
+
+      if app_revision
+        if ev_app_rev.nil? || ev_app_rev.to_s.empty?
+          return unavailable(path, "evidence has no app_revision for HEAD #{short_rev(app_revision)}",
+                             app: ev_app, app_revision: ev_app_rev, revision: ev_rev)
+        end
+        unless matching_revision?(ev_app_rev.to_s, app_revision)
+          return unavailable(path, "evidence is stale: app_revision #{short_rev(ev_app_rev.to_s)} does not match HEAD #{short_rev(app_revision)}",
+                             app: ev_app, app_revision: ev_app_rev, revision: ev_rev)
+        end
+      end
+
+      if sigfactory_revision && ev_rev && !ev_rev.to_s.empty? && !matching_revision?(ev_rev.to_s, sigfactory_revision)
+        return unavailable(path, "evidence is stale: sigfactory revision #{short_rev(ev_rev.to_s)} does not match #{short_rev(sigfactory_revision)}",
+                           app: ev_app, app_revision: ev_app_rev, revision: ev_rev)
+      end
+
+      totals = document["totals"]
+      unless totals.is_a?(Hash) && totals["verified"].is_a?(Integer) && totals["generated"].is_a?(Integer)
+        return unavailable(path, "verification evidence has no verified/generated totals",
+                           app: ev_app, app_revision: ev_app_rev, revision: ev_rev)
+      end
+
+      verified = totals.fetch("verified")
+      generated = totals.fetch("generated")
+      if generated.zero?
+        VerifiedCoverage.new(verified: 0, total: 0, percentage: nil, reason: "no generated methods in verification evidence",
+                             evidence_path: path, app: ev_app, app_revision: ev_app_rev, revision: ev_rev)
+      else
+        VerifiedCoverage.new(verified: verified, total: generated, percentage: percent(verified, generated), reason: nil,
+                             evidence_path: path, app: ev_app, app_revision: ev_app_rev, revision: ev_rev)
+      end
+    rescue JSON::ParserError => e
+      unavailable(path, "verification evidence cannot be parsed: #{e.message}")
+    end
+
+    # @rbs report: Report
+    #: (Report) -> String
+    def self.format_text(report)
+      lines = [] #: Array[String]
+      tc = report.type_coverage
+      cc = report.call_coverage
+      vc = report.verified_coverage
+
+      lines << "Type coverage: #{format_ratio(tc.typed, tc.total, tc.percentage, tc.reason, "methods")}"
+      lines << "  scope: #{tc.files} checked #{tc.files == 1 ? "file" : "files"} (#{tc.note})"
+      call_line = "Call coverage: #{format_ratio(cc.typed, cc.total, cc.percentage, cc.reason, "calls")}"
+      call_line = "#{call_line} [incomplete: #{cc.unread} unread]" if cc.incomplete && cc.percentage
+      lines << call_line
+      lines << "  breakdown: #{cc.typed} typed, #{cc.untyped} untyped, #{cc.error} error across #{cc.files} #{cc.files == 1 ? "file" : "files"}"
+      lines << "Verified coverage: #{format_ratio(vc.verified, vc.total, vc.percentage, vc.reason, "generated methods")}"
+      lines << "  scope: #{report.scope.empty? ? "all checked files" : report.scope.join(", ")}"
+      "#{lines.join("\n")}\n"
+    end
+
+    # @rbs report: Report
+    #: (Report) -> Hash[String, untyped]
+    def self.to_h(report)
+      tc = report.type_coverage
+      cc = report.call_coverage
+      vc = report.verified_coverage
+      {
+        "scope" => report.scope,
+        "type_coverage" => {
+          "typed" => tc.typed,
+          "total" => tc.total,
+          "percentage" => tc.percentage,
+          "reason" => tc.reason,
+          "files" => tc.files,
+          "note" => tc.note
+        },
+        "call_coverage" => {
+          "typed" => cc.typed,
+          "untyped" => cc.untyped,
+          "error" => cc.error,
+          "total" => cc.total,
+          "percentage" => cc.percentage,
+          "reason" => cc.reason,
+          "files" => cc.files,
+          "unread" => cc.unread,
+          "incomplete" => cc.incomplete
+        },
+        "verified_coverage" => {
+          "verified" => vc.verified,
+          "total" => vc.total,
+          "percentage" => vc.percentage,
+          "reason" => vc.reason,
+          "evidence_path" => vc.evidence_path,
+          "app" => vc.app,
+          "app_revision" => vc.app_revision,
+          "revision" => vc.revision
+        }
+      }
+    end
+
+    # @rbs numerator: Integer
+    # @rbs denominator: Integer
+    #: (Integer, Integer) -> Float
+    def self.percent(numerator, denominator)
+      ((numerator * 100.0) / denominator).round(2).to_f
+    end
+
+    # @rbs path: String
+    # @rbs reason: String
+    # @rbs app: String?
+    # @rbs app_revision: String?
+    # @rbs revision: String?
+    #: (String, String, ?app: String?, ?app_revision: String?, ?revision: String?) -> VerifiedCoverage
+    def self.unavailable(path, reason, app: nil, app_revision: nil, revision: nil)
+      VerifiedCoverage.new(verified: nil, total: nil, percentage: nil, reason: reason,
+                           evidence_path: path, app: app, app_revision: app_revision, revision: revision)
+    end
+
+    # @rbs a: String
+    # @rbs b: String
+    #: (String, String) -> bool
+    def self.matching_revision?(a, b)
+      a == b || a.start_with?(b) || b.start_with?(a)
+    end
+
+    # @rbs rev: String
+    #: (String) -> String
+    def self.short_rev(rev) = rev.slice(0, 8) || rev
+
+    # @rbs numerator: Integer?
+    # @rbs denominator: Integer?
+    # @rbs percentage: Float?
+    # @rbs reason: String?
+    # @rbs unit: String
+    #: (Integer?, Integer?, Float?, String?, String) -> String
+    def self.format_ratio(numerator, denominator, percentage, reason, unit)
+      if percentage.nil?
+        detail = numerator && denominator ? "#{numerator}/#{denominator} #{unit}" : nil
+        parts = [detail, reason].compact
+        parts.empty? ? "N/A" : "N/A (#{parts.join("; ")})"
+      else
+        "#{format("%.2f%%", percentage)} (#{numerator}/#{denominator} #{unit})"
+      end
+    end
+
+    # Distinct method keys (`Owner#name` / `Owner.name`) defined in the
+    # checked Ruby files.
+    # @rbs ruby_files: Hash[String, String]
+    # @rbs hooks: Array[String]
+    #: (Hash[String, String], ?hooks: Array[String]) -> Set[String]
+    def self.defined_methods(ruby_files, hooks: [])
+      found = Set.new #: Set[String]
+      ruby_files.each_value do |text|
+        Outline.of(text, hooks: hooks).each do |ns|
+          owner = ns.name.delete_prefix("::")
+          ns.defined_methods.each do |method|
+            found << (method.singleton ? "#{owner}.#{method.name}" : "#{owner}##{method.name}")
+          end
+        end
+      end
+      found
+    end
+
+    # Distinct method keys whose RBS declaration has at least one overload
+    # with a non-untyped return type.
+    # @rbs rbs_texts: Array[String]
+    #: (Array[String]) -> Set[String]
+    def self.typed_method_keys(rbs_texts)
+      typed = Set.new #: Set[String]
+      rbs_texts.each do |text|
+        _, _, declarations = RBS::Parser.parse_signature(text)
+        collect_typed(declarations, [], typed)
+      rescue RBS::ParsingError
+        next
+      end
+      typed
+    end
+
+    # @rbs declarations: Array[untyped]
+    # @rbs nesting: Array[String]
+    # @rbs typed: Set[String]
+    #: (Array[untyped], Array[String], Set[String]) -> void
+    def self.collect_typed(declarations, nesting, typed)
+      declarations.each do |decl|
+        case decl
+        when RBS::AST::Declarations::Class, RBS::AST::Declarations::Module
+          name = decl.name.to_s.delete_prefix("::")
+          full = decl.name.absolute? || nesting.empty? ? name : "#{nesting.join("::")}::#{name}"
+          collect_typed(decl.members, full.split("::"), typed)
+        when RBS::AST::Members::MethodDefinition
+          next unless decl.overloads.any? { !_1.method_type.type.return_type.is_a?(RBS::Types::Bases::Any) }
+
+          owner = nesting.join("::")
+          next if owner.empty?
+
+          typed << "#{owner}##{decl.name}" if decl.instance?
+          typed << "#{owner}.#{decl.name}" if decl.singleton?
+        end
+      end
+    end
+  end
+end
