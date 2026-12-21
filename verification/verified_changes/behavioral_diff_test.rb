@@ -50,4 +50,31 @@ class BehavioralDiffTest < Minitest::Test
     report = Diff.compare("class A; def f(x) = x && true; end", "class A; def f(x) = !!x; end")
     assert_equal [{ input: nil, before: nil, after: false }], report[:review].first[:witnesses]
   end
+
+  def test_contract_restricts_only_the_entry
+    before = "class A; def f(x) = x; def g = f(nil); def h = g; end"
+    after = before.sub("= x;", "= x || false;")
+    rbs = "class A\n def f: (bool) -> bool\n def g: () -> bool?\n def h: () -> bool?\nend"
+    rows = Diff.compare(before, after, rbs, rbs).fetch(:rows)
+    assert_equal %i[boolean zero zero], rows.map { _1[:domain] }
+    assert_equal %i[preserved changed changed], rows.map { _1[:verdict] }
+    assert_equal [{ arguments: [], before: nil, after: false }], rows.last[:witnesses]
+    nullable = rbs.sub("(bool)", "(bool?)")
+    assert_equal [{ input: nil, before: nil, after: false }],
+                 Diff.compare(before, after, nullable, nullable)[:rows].first[:witnesses]
+    assert_equal :unknown, Diff.compare(before, after, rbs, nullable)[:rows].first[:verdict]
+  end
+
+  def test_contract_and_call_failures_are_visible
+    src = "class A; def f(x) = x; def g = f(); def h = nil; def wrong = h(nil); end"
+    assert_equal %i[g wrong], Diff.compare(src, src)[:review].map { _1[:method] }
+    assert_equal :unknown, Diff.compare(src, src.sub("f(x) = x", "f = nil"))[:rows].first[:verdict]
+    rbs = "class A\n def f: (bool) -> bool\nend"
+    ["String", "?bool", "bool, **untyped", ""].each do |inputs|
+      invalid = rbs.sub("(bool)", "(#{inputs})")
+      assert_equal :unknown, Diff.compare(src, src, invalid, invalid)[:rows].first[:verdict]
+    end
+    assert_equal :unknown, Diff.compare(src, src, rbs, "class")[:review].first[:verdict]
+    assert_equal :unknown, Diff.compare(src, src, rbs)[:review].first[:verdict]
+  end
 end

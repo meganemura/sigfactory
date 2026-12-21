@@ -22,6 +22,7 @@ module VerifiedChanges
               probe = BehavioralDiff.new("class Probe\n#{node.slice}\nend")
               probe.method_expr(node.name)
               isolated[:eligible] += 1
+              isolated[:"arity_#{probe.arity(node.name)}"] += 1
             rescue BehavioralDiff::Unknown => e
               isolated[e.message.split(":").first] += 1
             end

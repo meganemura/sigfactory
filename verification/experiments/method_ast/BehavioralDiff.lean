@@ -54,4 +54,33 @@ theorem preserved (a b : Expr) (empty : delta a b = []) :
 
 #print axioms exactDelta
 #print axioms preserved
+inductive Scope where
+  | zero
+  | boolean
+  | nullable
+
+-- Zero uses none as a private placeholder for the sole empty argument list.
+def allows : Scope → Value → Bool
+  | .zero, x => x.isNone
+  | .boolean, x => x.isSome
+  | .nullable, _ => true
+
+def restricted (s : Scope) (a b : Expr) :=
+  (delta a b).filter fun w => allows s w.1
+
+theorem exactRestricted (s : Scope) (a b : Expr) (x old new : Value) :
+    (x, old, new) ∈ restricted s a b ↔
+      (run a x = old ∧ run b x = new ∧ old ≠ new) ∧ allows s x = true := by
+  simp only [restricted, List.mem_filter, exactDelta]
+
+theorem preservedOn (s : Scope) (a b : Expr) (empty : restricted s a b = []) :
+    ∀ x, allows s x = true → run a x = run b x := by
+  intro x allowed
+  apply Classical.byContradiction
+  intro ne
+  have hit := (exactRestricted s a b x _ _).mpr ⟨⟨rfl, rfl, ne⟩, allowed⟩
+  simp [empty] at hit
+
+#print axioms exactRestricted
+#print axioms preservedOn
 end BehavioralDiff

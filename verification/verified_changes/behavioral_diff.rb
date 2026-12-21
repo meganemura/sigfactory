@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "json"
+require_relative "behavioral_contracts"
 require_relative "../experiments/method_ast/constructor"
 
 module VerifiedChanges
@@ -9,7 +10,7 @@ module VerifiedChanges
     class Unknown < StandardError; end
 
     DOMAIN = [nil, false, true].freeze
-    SCOPE = "Normal return on nil, false and true. Assumes faithful Prism projection, exact local dispatch and standard ! and nil?. Excludes other inputs and effects."
+    SCOPE = "Normal return only. Entry domains are assumed (zero = no arguments, nullable = nil/false/true, boolean = false/true). RBS conformance is unchecked. Assumes faithful Prism projection, exact local dispatch and standard ! and nil?. Excludes other inputs and effects."
     attr_reader :owner, :methods_by_name
 
     def initialize(source)
@@ -31,15 +32,22 @@ module VerifiedChanges
       end
     end
 
+    def arity(name)
+      node = @methods_by_name.fetch(name) { raise Unknown, "missing definition" }
+      args = node.parameters&.compact_child_nodes || []
+      unless args.empty? || args.one? && args.first.is_a?(Prism::RequiredParameterNode)
+        raise Unknown, "expected zero or one positional input"
+      end
+      args.size
+    end
+
     def method_expr(name, stack = [])
       @remaining = 512 if stack.empty?
       raise Unknown, "recursive or deep call" if stack.include?(name) || stack.size >= 16
-      node = @methods_by_name.fetch(name) { raise Unknown, "missing definition" }
+      arity(name)
+      node = @methods_by_name.fetch(name)
       args = node.parameters&.compact_child_nodes || []
-      unless args.one? && args.first.is_a?(Prism::RequiredParameterNode)
-        raise Unknown, "expected one positional input"
-      end
-      expr(node.body, args.first.name, stack + [name])
+      expr(node.body, args.first&.name, stack + [name])
     end
 
     def expr(node, param, stack)
@@ -63,9 +71,10 @@ module VerifiedChanges
         if node.receiver && !node.arguments && %i[! nil?].include?(node.name)
           return [node.name == :! ? :negate : :isNil, sub.call(node.receiver)]
         end
-        args = node.arguments&.arguments
-        if (!node.receiver || node.receiver.is_a?(Prism::SelfNode)) && args&.one?
-          return [:call, method_expr(node.name, stack), sub.call(args.first)]
+        args = node.arguments&.arguments || []
+        if !node.receiver || node.receiver.is_a?(Prism::SelfNode)
+          raise Unknown, "call arity mismatch" unless args.size == arity(node.name)
+          return [:call, method_expr(node.name, stack), args.empty? ? [:literal, nil] : sub.call(args.first)]
         end
       end
       raise Unknown, "unsupported expression: #{node&.type}"
@@ -95,23 +104,35 @@ module VerifiedChanges
       "(.#{op}#{args.map { |arg| " #{lean(arg)}" }.join})"
     end
 
-    def self.compare(before, after)
+    def self.compare(before, after, before_rbs = nil, after_rbs = nil)
       a, b = [before, after].map { new(_1) }
       raise Unknown, "class changed" unless a.owner == b.owner
       code = +"import BehavioralDiff\nopen BehavioralDiff\n"
-      rows = (a.methods_by_name.keys | b.methods_by_name.keys).map.with_index do |name, i|
+      names = a.methods_by_name.keys | b.methods_by_name.keys
+      if before_rbs || after_rbs
+        raise Unknown, "need both RBS snapshots" unless before_rbs && after_rbs
+        pair = [before_rbs, after_rbs].map { contracts(_1, a.owner) }
+        names |= pair.flat_map(&:keys)
+      end
+      rows = names.map.with_index do |name, i|
         begin
           left, right = [a, b].map { _1.method_expr(name) }
-          changes = DOMAIN.filter_map do |x|
+          raise Unknown, "arity changed" unless a.arity(name) == b.arity(name)
+          scope = entry_scope(pair, name, a.arity(name))
+          inputs = { zero: [nil], boolean: [false, true], nullable: DOMAIN }.fetch(scope)
+          changes = inputs.filter_map do |x|
             old = run(left, x)
             new_value = run(right, x)
             { input: x, before: old, after: new_value } unless old == new_value
           end
           witnesses = changes.map { |w| "(#{w.values.map { value(_1) }.join(', ')})" }
           code << "def a#{i} : Expr := #{lean(left)}\ndef b#{i} : Expr := #{lean(right)}\n"
-          code << "theorem diff#{i} : delta a#{i} b#{i} = [#{witnesses.join(', ')}] := by decide\n"
-          code << "def same#{i} := preserved a#{i} b#{i} diff#{i}\n" if changes.empty?
-          { method: name, verdict: changes.empty? ? :preserved : :changed, witnesses: changes }
+          code << "theorem diff#{i} : restricted .#{scope} a#{i} b#{i} = [#{witnesses.join(', ')}] := by decide\n"
+          code << "def same#{i} := preservedOn .#{scope} a#{i} b#{i} diff#{i}\n" if changes.empty?
+          if scope == :zero
+            changes.each { |w| w.delete(:input); w[:arguments] = [] }
+          end
+          { method: name, domain: scope, verdict: changes.empty? ? :preserved : :changed, witnesses: changes }
         rescue Unknown => e
           { method: name, verdict: :unknown, reason: e.message }
         end
@@ -125,6 +146,6 @@ module VerifiedChanges
 end
 
 if $PROGRAM_NAME == __FILE__
-  abort "Usage: ruby behavioral_diff.rb BEFORE.rb AFTER.rb" unless ARGV.size == 2
+  abort "Usage: ruby behavioral_diff.rb BEFORE.rb AFTER.rb [BEFORE.rbs AFTER.rbs]" unless [2, 4].include?(ARGV.size)
   puts JSON.pretty_generate(VerifiedChanges::BehavioralDiff.compare(*ARGV.map { File.read(_1) }))
 end
