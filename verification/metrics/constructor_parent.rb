@@ -55,7 +55,8 @@ def ConstructorParent.run(roots, dispatch: nil)
     paths = git.call("ls-files", "-z", "--", "app", "lib").split("\0").grep(/\.rb\z/)
     raise "missing target" if paths.empty?
     git.call("diff", "--quiet", "HEAD", "--", "app", "lib")
-    reasons = ConstructorParent.count(paths.map { File.read(File.join(root, _1)) }, dispatch: dispatch)
+    sources = paths.map { File.read(File.join(root, _1)) }
+    reasons = block_given? ? yield(sources) : ConstructorParent.count(sources, dispatch: dispatch)
     puts JSON.generate(revision:, files: paths.size, reasons:)
   end
 end

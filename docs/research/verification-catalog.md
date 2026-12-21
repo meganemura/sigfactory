@@ -1081,3 +1081,11 @@ stable underlying winner. Recheck access after ancestor edits, even for
 a repeated public declaration. Compare handler targets on denied paths.
 [27 synthetic triples](2026-12/21.md#when-does-an-inherited-visibility-edit-redirect-a-call)
 cover both directions of redirection. This certifies route identity only.
+
+### Partial handler chains
+
+[PublicForward.routeComplete](../../verification/lean/PublicForward.lean)
+checks all completions for fixed direct lookup and handler chain length.
+Unknown before a handler blocks certification on fallback. An explicit
+undef barrier proves lookup absence only. [Five computed calls](2026-12/21.md#can-incomplete-fallback-evidence-certify-a-route)
+lack sufficient evidence from syntax. No RBS credit.

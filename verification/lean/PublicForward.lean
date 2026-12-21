@@ -75,4 +75,85 @@ theorem reuse (xs ys : List Entry) (fb gb : List Slot) (id : Nat)
 
 #print axioms route_exact
 #print axioms reuse
+
+-- Outer none means unknown. Inner none means known absence.
+def fallback : List (Option Slot) → Option (Option Nat)
+  | [] | some .blocked :: _ => some none
+  | none :: _ => none
+  | some .miss :: xs => fallback xs
+  | some (.body k) :: _ => some (some k)
+
+theorem fallbackExact (xs : List (Option Slot)) (target : Option Nat) :
+    fallback xs = some target ↔ ∀ ys, Fits xs ys → resolve ys = target := by
+  induction xs with
+  | nil =>
+    constructor
+    · intro h ys fit
+      cases fit
+      exact Option.some.inj h
+    · intro h
+      exact congrArg some (h [] .nil)
+  | cons s xs ih =>
+    obtain ⟨ys, fit⟩ := fillable xs
+    cases s with
+    | none =>
+      constructor
+      · intro h; contradiction
+      · intro h
+        have a : none = target := h _ (.hole .blocked fit)
+        have b : some 0 = target := h _ (.hole (.body 0) fit)
+        simp [← a] at b
+    | some slot =>
+      cases slot with
+      | miss =>
+        rw [fallback, ih]
+        constructor
+        · intro h zs hz
+          cases hz with
+          | known _ ht => simpa only [resolve] using h _ ht
+        · intro h zs hz
+          exact h (.miss :: zs) (.known .miss hz)
+      | blocked =>
+        constructor
+        · intro h zs hz
+          cases hz
+          exact Option.some.inj h
+        · intro h
+          exact congrArg some (h _ (.known .blocked fit))
+      | body k =>
+        constructor
+        · intro h zs hz
+          cases hz
+          exact Option.some.inj h
+        · intro h
+          exact congrArg some (h _ (.known (.body k) fit))
+
+def certifyRoute (entries : List Entry) (snap : List (Option Slot)) : Option Route :=
+  match direct entries with
+  | some id => some (.invoke id)
+  | none => (fallback snap).map Route.missing
+
+theorem routeComplete (entries snap target) :
+    certifyRoute entries snap = some target ↔
+      ∀ ys, Fits snap ys → route entries ys = target := by
+  obtain ⟨ys, fit⟩ := fillable snap
+  unfold certifyRoute route
+  cases direct entries with
+  | some id =>
+    exact ⟨fun h _ _ => Option.some.inj h, fun h => congrArg some (h ys fit)⟩
+  | none =>
+    cases target with
+    | invoke id =>
+      constructor
+      · intro h; cases e : fallback snap <;> simp [e] at h
+      · intro h; specialize h ys fit; contradiction
+    | missing id =>
+      simp [Option.map_eq_some_iff, fallbackExact]
+
+example : certifyRoute [.body true 7] [none] = some (.invoke 7) := rfl
+example : certifyRoute [.body false 7] [none, some (.body 8)] = none := rfl
+example : certifyRoute [] [some .blocked, none] = some (.missing none) := rfl
+example : certifyRoute [] [some (.body 8), none] = some (.missing (some 8)) := rfl
+
+#print axioms routeComplete
 end Sigfactory.PublicForward
