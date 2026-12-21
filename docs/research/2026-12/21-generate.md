@@ -81,3 +81,81 @@ four errors). Three additional calls require Active Support methods absent
 from this static setup. One requires narrowing a nullable receiver.
 Recheck with the booted framework before classifying these findings.
 There is no measured gain for default users from this guard.
+
+## Rails replay on main
+
+Main moved to f4a0ad8b during the experiment. Repeating rbs and stats
+on the four static projects gave identical generated RBS and counts.
+The later main 69f9cb6e has identical lib/, exe/ and Gemfile.lock.
+
+For two test boots, use the target pins above, Ruby 3.4.10 on Linux,
+Bundler 4.0.18, Steep 2.1.0, scarp 0.3.3 and RBS 4.2.0. Use disposable
+copies, the target preparation script's anchored dependencies, test
+schemas and libvips 8.16.1. Campfire's lock checksum for Bundler was
+updated to the running Bundler. Limit the copied lock to x86_64-linux
+for local gem installation. Adding the checkout and scarp upgraded
+Writebook's RBS from 4.0.3. No application RBS or collection was added.
+Run bundle exec sigfactory init and stats --json, then enable
+types_from_bodies, run rbs and repeat stats. The two boots ran
+concurrently. These are local observations outside the official series.
+
+| App and setting | stats methods | Typed calls | Error calls | init or rbs seconds / peak KiB | stats seconds / peak KiB |
+|---|---:|---:|---:|---:|---:|
+| Writebook default | 6/544 | 2345/3322 | 19 | 218.5 / 562096 | 49.2 / 560584 |
+| Writebook bodies | 171/544 | 2416/3322 | 34 | 157.7 / 562192 | 47.3 / 561920 |
+| Campfire default | 27/888 | 3269/5254 | 34 | 227.8 / 861824 | 60.3 / 859540 |
+| Campfire bodies | 30/888 | 3277/5254 | 67 | 191.2 / 861000 | 125.5 / 860788 |
+
+The checked sets contain 117 and 190 files respectively. Campfire init
+reported one Steep interruption despite stats reporting zero unread
+files. Treat its call counts as potentially partial. Verified coverage
+is unavailable for both. No false finding rate can be inferred from
+the unreviewed errors. Peak RSS is RUSAGE_CHILDREN.ru_maxrss from a
+fresh wrapper per command. Init also creates a baseline and checks code.
+
+Default init produced no results.json. With bodies enabled, Writebook
+had 181/601 results, 0/74 parameters and 0/138 variables. Campfire had
+3/946, 12/255 and 30/252. Together that is 226/2266 recorded decisions
+(9.97%). This denominator differs from stats and excludes the two
+other targets. No four-app Rails rate is available.
+
+One computed dispatch directly blocked 837 Campfire method decisions.
+An observed list of literal callers cannot close a public entry. The
+next test needs evidence of both the selector domain and the effective
+dispatcher. The [primitive send model](https://github.com/meganemura/sigfactory/blob/69f9cb6e/verification/lean/PrimitiveSend.lean)
+retains unknown routes. Its binding result alone cannot exclude mutation.
+
+## Memoization cross-check
+
+On f4a0ad8b, repeat the plain CodeTriage setup with app/ and lib/ under
+lib/ and compare SIGFACTORY_IVAR_MEMO=0 and 1 from the same init output.
+Typed methods rose from 53 to 60 of 359, typed calls from 543 to 558
+of 2116 and error calls from 521 to 522. Seven result decisions changed
+from unknown to named classes. The additional diagnostic concerns a
+method absent from the generated receiver and its parent. A static
+inventory cannot rule out runtime additions. Keep the switch off until
+constructor resolution, writes and dispatch are supported by evidence.
+
+## Booted dispatch comparison
+
+Copy the Writebook bodies run, keep the init baseline, set
+SIGFACTORY_SEND_ARITY=1 and rerun rbs, stats --json and check.
+On f4a0ad8b this changed parameters from 0/74 to 11/74 and total slots
+from 181/813 to 192/813. No result or variable gained or lost a type.
+One array acquired nullable String elements. Typed calls rose from
+2416 to 2439 of 3322, while error calls rose from 34 to 35. The
+checked-method ratio stayed at 171/544. The number of diagnostics
+outside the baseline fell from 18 to 17. Both checks exited 1. These
+counts measure different things. Campfire's bodies check also exited
+1 with 27 diagnostics including a Steep interruption.
+
+Keep the selector experiment opt-in. Three of the eleven parameters
+still carry ten URI alternatives and the evidence for a primitive
+dispatcher is incomplete. The replay measures the existing experiment
+on main. The guard above only removes a known counterexample.
+
+The shop smoke run on the guard branch verified 33 dependency
+declarations before the portable NeverBlank probe failed. The combined
+signature declared the same zoned time predicate with both bool and
+false results. The partial run supplies no application verification
+credit.
