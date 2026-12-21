@@ -141,6 +141,9 @@ module Sigfactory
     # parameters or more handed over with `&` gets that warning.
     LIBRARY_BLOCK = "?{ (untyped) -> untyped }" #: String
 
+    # Finders that can load a partial record from the current scope.
+    RECORD_FINDERS = %w[find find_by find_by! find_signed first first! last last! take take! sole].freeze #: Array[String]
+
     # The reads of a relation that give a Hash by the group's values where
     # the relation is grouped.
     GROUPED_READS = %w[minimum maximum count size].freeze #: Array[String]
@@ -5447,6 +5450,15 @@ module Sigfactory
         unless extended.empty?
           @skeleton.leave_on(owner, "methods #{extended.join(", ")}", "an association that holds #{@model.name} extends its relation, and the extension may answer them in place of the def a contract read")
         end
+        # A grouped projection can omit the primary key. Association
+        # scoping reaches the class and ordinary relations too, even when
+        # the finder body matches a shipped contract.
+        partial = grouped?(:associated) ? RECORD_FINDERS : [] #: Array[String]
+        joinless += names & partial
+        reason = "a scope may group and project partial records, so the finder cannot promise a complete #{@model.name}"
+        (names & partial).each do |name|
+          @skeleton.leave_on(owner, singleton ? "method self.#{name}" : "method #{name}", reason)
+        end
         joinless += extended
         methods += answered.map do |name, type|
           types = joinless.include?(name) ? ["(*untyped, **untyped) #{LIBRARY_BLOCK} -> untyped"] : registered(key, name, receiver, type) || [type]
@@ -5476,12 +5488,9 @@ module Sigfactory
         entries = Registry::METHODS.select { _1.receivers.include?(listed) }
         grouped = grouped?(receiver)
         methods += entries.map do |entry|
-          # A grouped projection can omit the primary key. Even the model
-          # and its ordinary relation see it inside association.scoping.
-          partial_find = entry.name == "find" && grouped?(:associated)
+          partial_find = partial.include?(entry.name)
           if partial_find
-            @skeleton.leave_on(owner, singleton ? "method self.find" : "method find",
-                               "a scope may group and project partial records, so find cannot promise a complete #{@model.name}")
+            @skeleton.leave_on(owner, singleton ? "method self.#{entry.name}" : "method #{entry.name}", reason)
           end
           types = if partial_find || (grouped && GROUPED_READS.include?(entry.name)) then ["(*untyped, **untyped) #{LIBRARY_BLOCK} -> untyped"]
                   elsif %i[associated proxy].include?(receiver) && extended_relation?([entry.name]) && @skeleton.shipped_contract_name?(owner, entry.name)

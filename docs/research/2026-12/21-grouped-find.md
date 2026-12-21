@@ -57,3 +57,24 @@ current scope, including from callers and callbacks.
 With the revised writer, regenerating the same Shop copy changes only
 line_item.rbs. The four LineItem find declarations now return untyped.
 All four Order find declarations keep their record result.
+
+## Other record finders
+
+On the same one-row fixture, obtain a signed id before entering the
+scope. Repeat the scoped query with find_by and find_by! on id 1,
+find_signed with that token, first, last, take, their raising forms,
+and sole. All ten returned id 1 and included sku on the class and its
+relation outside the scope. All 40 combinations inside the scope
+(class, relation, grouped collection and its relation) returned nil id
+and omitted sku. Measure independently reproduced first and take.
+
+Matching a finder implementation does not establish the columns
+selected by its caller. Check both the contract and registry paths.
+Compared with the find-only guard, 24 more complete-record promises
+disappear from line_item.rbs. No other generated file changes. These
+are local declaration counts, not application coverage. The default
+registry omits sole. Exercise it separately with SIGFACTORY_RELATION_READS=1.
+
+This conservative guard also costs precision for groups selecting full
+rows. It does not prove the absence of partial rows from unmarked
+projections, enumeration or other record-loading APIs.

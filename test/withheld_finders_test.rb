@@ -64,8 +64,8 @@ class WithheldFindersTest < Minitest::Test
 
   # A grouped proxy may extend the association relation, so the finder the
   # contract types there stays untyped, and the registry does not put the
-  # type back when the contract is absent. The model's own relation is not
-  # that association, so its finder keeps the contract type.
+  # type back when the contract is absent. Association scoping can also
+  # project partial rows on the class and its ordinary relation.
   def test_a_grouped_proxy_leaves_the_association_finder_untyped
     grouped = Shop.facts.with(models: Shop.facts.models.map do |model|
       next model unless model.name == "Order"
@@ -84,12 +84,18 @@ class WithheldFindersTest < Minitest::Test
       assert_includes text, "  def self.find: #{untyped}\n"
       assert_includes associated, "  def take: #{untyped}\n"
       assert_includes proxy, "  def take: #{untyped}\n"
-      refute_includes relation, "  def take: #{untyped}\n"
+      assert_includes relation, "  def take: #{untyped}\n"
+      names = %w[first first! last last! take take! find_by find_by! find_signed]
+      names << "sole" if ENV["SIGFACTORY_RELATION_READS"] == "1"
+      names.each do |name|
+        assert_equal 4, text.lines.grep(/^  def (?:self\.)?#{Regexp.escape(name)}: .* -> untyped$/).size, name
+      end
+      RBS::Parser.parse_signature(text)
     end
     reasons = Sigfactory::Signatures.untyped(grouped, Shop.declarations, Shop.outlines, FINDERS)
                                     .filter_map { |owner, entry| owner if entry.subject == "method take" }
     assert_includes reasons, "Order::ActiveRecord_AssociationRelation"
     assert_includes reasons, "Order::ActiveRecord_Associations_CollectionProxy"
-    refute_includes reasons, "Order::ActiveRecord_Relation"
+    assert_includes reasons, "Order::ActiveRecord_Relation"
   end
 end
