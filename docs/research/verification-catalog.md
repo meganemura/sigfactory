@@ -328,3 +328,20 @@ same selector and packet, normal scoping, a public target, and the packet
 contract on each validated route. Invalidate on template, target,
 lookup or scope changes. This protects a binding exclusion. It does
 not establish equal side effects, cache state or results.
+
+### Checking generated delegation templates
+
+[DelegationTemplate.sound](../../verification/lean/DelegationTemplate.lean)
+combines the phase lookup obligations with symbolic name, positional,
+keyword and block transfer. The [source check](../../verification/lean/delegation_template_test.rb)
+pins the reviewed file by digest, inspects the two interpolation sites
+in the named template and reads local names and lexical depths from
+the reflective template. Any source drift requires fresh review.
+For a changed template do not update the digest without checking the
+enclosing control flow and bindings again.
+
+This is pre-binding transfer. Trust Prism extraction, valid selector
+interpolation, runtime capture of the expected variables, code generation
+and installation, normal scoping and Ruby forwarding semantics. The
+file check exercises template validation only. Runtime lookup evidence
+remains a separate input to the composed theorem.
