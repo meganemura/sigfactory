@@ -148,4 +148,32 @@ theorem rollbackDiff {α : Type} [DecidableEq α] (trigger : Bool)
 
 #print axioms secondFailure
 #print axioms rollbackDiff
+
+-- A commit callback can escape after persistence. A shared transaction
+-- runs it once, observing the last save on the same instance.
+def committed {α : Type} [DecidableEq α] (shared extra trigger : Bool)
+    (p : Bool × List Nat) (id : Nat) (src dst : Option α) (s : State α) : Nat × α :=
+  let fails := fun snap => (answer p id (observe src dst snap).1).1 == trigger
+  let first := !(shared && extra) && fails (save s)
+  let second := extra && fails (save (save s))
+  (if first then 1 else if second then 2 else 0, s.current)
+
+theorem separateError {α : Type} [DecidableEq α] (extra trigger : Bool)
+    (p : Bool × List Nat) (id : Nat) (src dst : Option α) (s : State α) :
+    (committed false extra trigger p id src dst s).1 =
+      (raising false extra trigger p id src dst s).1 := by
+  simp [committed, raising]
+  grind
+
+theorem phaseReadback {α : Type} [DecidableEq α] (shared extra trigger : Bool)
+    (p : Bool × List Nat) (id : Nat) (src dst : Option α) (s : State α) :
+    (committed shared extra trigger p id src dst s).2 ≠
+      (raising shared extra trigger p id src dst s).2 ↔
+      s.current ≠ s.stored ∧
+      ((raising shared extra trigger p id src dst s).1 = 1 ∨
+        shared = true ∧ (raising shared extra trigger p id src dst s).1 = 2) := by
+  cases shared <;> simp [committed, raising] <;> grind
+
+#print axioms separateError
+#print axioms phaseReadback
 end Sigfactory.SavePredicate

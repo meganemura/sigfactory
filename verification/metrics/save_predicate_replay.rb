@@ -87,8 +87,10 @@ class RaisingCheck < ActiveRecord::Base
   self.table_name = "checks"
   attr_accessor :trigger, :prior, :armed, :attempts
 
-  after_save(if: :armed) do
-    self.attempts += 1
+  after_save :evaluate_suffix, if: -> { armed == :raising }
+  after_commit :evaluate_suffix, if: -> { armed == :committed }
+
+  def evaluate_suffix
     left = prior || saved_change_to_score?
     if trigger
       left && raise(SuffixError)
@@ -98,29 +100,42 @@ class RaisingCheck < ActiveRecord::Base
   end
 end
 
+changed = same_failure = 0
 outcomes = Hash.new(0)
 scalar = ->(v) { v.nil? ? "none" : "(some #{v})" }
 [false, true].repeated_permutation(4) do |shared, extra, trigger, prior|
   [nil, 0, 1].repeated_permutation(2) do |a, b|
-    row = RaisingCheck.create!(score: a).reload
-    row.trigger, row.prior, row.armed, row.attempts = trigger, prior, true, 0
-    run = lambda do
-      row.update!(score: b)
-      row.save! if extra
+    observations = [:raising, :committed].map do |phase|
+      row = RaisingCheck.create!(score: a).reload
+      row.trigger, row.prior, row.armed, row.attempts = trigger, prior, phase, 0
+      run = lambda do
+        row.attempts = 1
+        row.update!(score: b)
+        if extra
+          row.attempts = 2
+          row.save!
+        end
+      end
+      failed = 0
+      begin
+        shared ? RaisingCheck.transaction { run.call } : run.call
+      rescue SuffixError
+        failed = row.attempts
+      end
+      stored = RaisingCheck.find(row.id).score
+      outcomes[[phase, extra, failed]] += 1
+      state = "(⟨#{scalar.call(a)}, #{scalar.call(a)}, #{scalar.call(b)}⟩ : State (Option Nat))"
+      lines << "#guard #{phase} #{shared} #{extra} #{trigger} (#{prior}, []) 0 none none #{state} == " \
+               "(#{failed}, #{scalar.call(stored)})"
+      [failed, stored]
     end
-    failed = 0
-    begin
-      shared ? RaisingCheck.transaction { run.call } : run.call
-    rescue SuffixError
-      failed = row.attempts
-    end
-    stored = RaisingCheck.find(row.id).score
-    outcomes[[extra, failed]] += 1
-    state = "(⟨#{scalar.call(a)}, #{scalar.call(a)}, #{scalar.call(b)}⟩ : State (Option Nat))"
-    lines << "#guard raising #{shared} #{extra} #{trigger} (#{prior}, []) 0 none none #{state} == " \
-             "(#{failed}, #{scalar.call(stored)})"
+    early, late = observations
+    raise if !shared && early.first != late.first
+    changed += 1 if early.last != late.last
+    same_failure += 1 if early.last != late.last && early.first == late.first
   end
 end
 puts outcomes.inspect
+puts "Phase readback changes: #{changed}, including #{same_failure} at equal failure positions"
 SelectorReplay.verify(lines.uniq)
 puts counts.inspect

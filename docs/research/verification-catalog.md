@@ -1523,3 +1523,10 @@ presence or if the suffix can raise.
 characterize [second failure and persisted readback](2026-12/21.md#can-a-clean-save-roll-back-the-earlier-write).
 Check rescue scope and transaction grouping even if the same exception
 escapes. Do not transfer this rollback rule to after_commit.
+
+### Exception delivery and persistence
+
+[separateError and phaseReadback](../../verification/lean/SavePredicate.lean)
+distinguish [failure position and durable value](2026-12/21.md#does-the-same-exception-mean-the-same-persisted-result).
+Never infer rollback from the exception class alone. Verify callback
+phase, transaction ownership and whether the caller retries.
