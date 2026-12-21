@@ -1,0 +1,92 @@
+import ReceiptClaim
+
+namespace Sigfactory.ReceiptClaim.Flow
+open SavePredicate
+
+-- A loop-free method with immutable boolean inputs and successful writes.
+inductive Stmt where
+  | skip
+  | stop
+  | emit (isData : Bool)
+  | branch (index : Nat) (yes no : Stmt)
+  | seq (first rest : Stmt)
+
+abbrev Env := Nat → Bool
+
+-- Operational observation: did control return early, and in what order
+-- did writes execute? Repetition is significant.
+def trace (e : Env) : Stmt → Bool × List Bool
+  | .skip => (false, [])
+  | .stop => (true, [])
+  | .emit b => (false, [b])
+  | .branch i y n => if e i then trace e y else trace e n
+  | .seq x y =>
+    let a := trace e x
+    if a.1 then a else ((trace e y).1, a.2 ++ (trace e y).2)
+
+def falls (e : Env) : Stmt → Bool
+  | .skip | .emit _ => true
+  | .stop => false
+  | .branch i y n => if e i then falls e y else falls e n
+  | .seq x y => falls e x && falls e y
+
+def visits (e : Env) (b : Bool) : Stmt → Nat
+  | .skip | .stop => 0
+  | .emit c => if c == b then 1 else 0
+  | .branch i y n => if e i then visits e b y else visits e b n
+  | .seq x y => visits e b x + if falls e x then visits e b y else 0
+
+theorem exactFalls (e : Env) (s : Stmt) : falls e s = !(trace e s).1 := by
+  induction s with
+  | branch i y n hy hn => cases h : e i <;> simp [trace, falls, h, hy, hn]
+  | seq x y hx hy => cases h : (trace e x).1 <;> simp [trace, falls, hx, hy, h]
+  | _ => rfl
+
+theorem exactVisits (e : Env) (b : Bool) (s : Stmt) :
+    visits e b s = (trace e s).2.count b := by
+  induction s with
+  | branch i y n hy hn => cases h : e i <;> simp [trace, visits, h, hy, hn]
+  | seq x y hx hy => cases h : (trace e x).1 <;>
+      simp [trace, visits, exactFalls, hx, hy, h, List.count_append]
+  | emit c => cases b <;> cases c <;> rfl
+  | _ => rfl
+
+-- Refuse repeated writes before reducing counts to presence bits.
+def eligible (e : Env) (s : Stmt) :=
+  visits e true s ≤ 1 ∧ visits e false s ≤ 1
+
+theorem recovery {α : Type} (f g : α → α) (a : α) (e : Env) (s : Stmt)
+    (ok : eligible e s) (data receipt : List Nat) :
+    (∀ rb, let w := ((trace e s).2.contains true && retained rb data)
+           let r := recover f g a w ((trace e s).2.contains false && retained rb receipt)
+           r.value = onceResult f g a w ∧ r.applications = 1) ↔
+      visits e true s = visits e false s ∧
+      (visits e true s = 1 → ∀ i, i ∈ data ↔ i ∈ receipt) := by
+  simp only [guardedRecovery]
+  have hit (b : Bool) : (trace e s).2.contains b = decide (visits e b s > 0) := by
+    simp [exactVisits, List.count_pos_iff]
+  rw [hit, hit]
+  unfold eligible at ok
+  rw [Bool.eq_iff_iff (a := decide (visits e true s > 0)) (b := decide (visits e false s > 0))]
+  simp only [decide_eq_true_eq]
+  constructor
+  · rintro ⟨h, k⟩
+    exact ⟨by omega, fun one => k (by omega)⟩
+  · rintro ⟨h, k⟩
+    exact ⟨by omega, fun pos => k (by omega)⟩
+
+#print axioms recovery
+end Sigfactory.ReceiptClaim.Flow
+
+namespace Sigfactory.ReceiptClaim.Flow
+def earlier : Stmt :=
+  .seq (.branch 0 .stop .skip) (.seq (.branch 1 .stop .skip) (.seq (.emit true) (.emit false)))
+def later : Stmt :=
+  .seq (.branch 0 .stop .skip) (.seq (.emit true) (.seq (.branch 1 .stop .skip) (.emit false)))
+
+theorem changedExactly (e : Env) :
+    trace e earlier ≠ trace e later ↔ e 0 = false ∧ e 1 = true := by
+  cases a : e 0 <;> cases b : e 1 <;> simp [earlier, later, trace, a, b]
+
+#print axioms changedExactly
+end Sigfactory.ReceiptClaim.Flow

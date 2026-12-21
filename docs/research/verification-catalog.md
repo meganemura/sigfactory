@@ -1582,3 +1582,11 @@ Require equal reachability and matching effective boundaries on reached
 paths for arbitrary rollback assignments. Recompute at every changed
 exit or rescue. A shared transaction can commit only the first write.
 This is a retry model with empirical Rails exit semantics, no RBS credit.
+
+### Guard movement and write counts
+
+[Flow.recovery and changedExactly](../../verification/lean/ReceiptFlow.lean)
+derive write counts and isolate a [moved return](2026-12/21.md#which-inputs-change-the-write-trace-when-a-guard-moves).
+Require immutable boolean inputs and successful tagged writes. Reject
+repeated tags for retry analysis. Recheck changed predicates, dispatch
+and rollback boundaries. Matching output types cannot certify this edit.
