@@ -39,7 +39,7 @@
 # child Ruby that sees that folder. The block runs in the child alone,
 # with each of those gems active at the lock's version, and loads what it
 # needs itself. With locked_only: true, the child also limits optional
-# gems and indirect dependencies to versions in the lock. Two words name
+# gems and indirect dependencies to versions in the lock. Three options name
 # more gems:
 #
 #   installed: %w[railties]         gems the block needs that are installed
@@ -49,6 +49,11 @@
 #   dependencies_of: %w[minitest]   gems whose locked dependencies are
 #                                   installed from the archives too, where
 #                                   this Ruby does not have them.
+#
+#   fixture_gems: %w[sqlite3]       tools for the synthetic application.
+#                                   Use the locked archive when present,
+#                                   otherwise the fixture bundle supplies
+#                                   the tool. Never use for a premise.
 #
 #     Contracts::Conformance.run("stamp_reader", on: :archives) do |check|
 #       require "parcel_post"
@@ -101,11 +106,11 @@ module Contracts
     # application, and the database is the server that the run names.
     # Those are the two places where a conformance may write rows, and
     # there only in tables that it made.
-    def self.run(name, application: true, database: nil, plan: nil, on: nil, installed: [], dependencies_of: [], locked_only: false, arguments: ARGV, &block)
+    def self.run(name, application: true, database: nil, plan: nil, on: nil, installed: [], dependencies_of: [], fixture_gems: [], locked_only: false, arguments: ARGV, &block)
       raise "A conformance's database is :memory, :postgres, or none, not #{database.inspect}" unless [nil, :memory, :postgres].include?(database)
       raise "A conformance's plan is :required or none, not #{plan.inspect}" unless [nil, :required].include?(plan)
       raise "A conformance runs on: :archives, or in a bundle with no `on`, not #{on.inspect}" unless [nil, :archives].include?(on)
-      raise "#{name} names gems to install and does not run on: :archives" unless on || (installed.empty? && dependencies_of.empty? && !locked_only)
+      raise "#{name} names gems to install and does not run on: :archives" unless on || (installed.empty? && dependencies_of.empty? && fixture_gems.empty? && !locked_only)
       # On the archives no application is booted, and the gems that are
       # installed are the ones of the plan.
       application, plan = false, :required if on
@@ -119,7 +124,7 @@ module Contracts
       raise "#{name} hands facts to its contract and got no plan" if plan && !files["--plan"]
       bound = plan ? JSON.parse(File.read(files.fetch("--plan"))) : {}
       return puts JSON.pretty_generate(unresolved: bound.fetch("unresolved")) if on && bound["unresolved"]
-      return puts JSON.pretty_generate(Archives.child(name, files, bound, installed, dependencies_of, locked_only)) if on && !ENV[Archives::GEMS]
+      return puts JSON.pretty_generate(Archives.child(name, files, bound, installed, dependencies_of, fixture_gems, locked_only)) if on && !ENV[Archives::GEMS]
       missing = on && Archives.activate
       return puts JSON.pretty_generate(unresolved: missing) if missing
       ENV["DATABASE_URL"] = "sqlite3::memory:" if database == :memory
@@ -187,7 +192,7 @@ module Contracts
 
       # Starts the conformance's own file again where the locked gems are
       # installed, and gives what it printed.
-      def self.child(name, files, bound, installed, dependencies_of, locked_only)
+      def self.child(name, files, bound, installed, dependencies_of, fixture_gems, locked_only)
         raise "#{name} runs on the archives and got no --lock and --cache" unless files["--lock"] && files["--cache"]
         require "bundler"
         require "open3"
@@ -198,12 +203,16 @@ module Contracts
         lock = File.binread(files.fetch("--lock"))
         cache = files.fetch("--cache")
         locked = Bundler::LockfileParser.new(lock).specs
+        # Select only optional fixture roots here. Missing required roots
+        # and missing transitive dependencies still fail closure validation.
+        fixtures = fixture_gems & locked.map(&:name)
         stood = bound.fetch("sources").values.map { _1.fetch("gem") }.uniq
         # The installed ones first: one that is not there ends the child
         # before it loads anything.
         gems = installed.filter_map { |gem| (spec = locked.find { _1.name == gem }) && [gem, spec.version.to_s, "installed"] } +
+          fixtures.map { |gem| [gem, locked.find { _1.name == gem }.version.to_s, "archive"] } +
           stood.map { |id| locked.find { _1.full_name == id }.then { [_1.name, _1.version.to_s, "archive"] } }
-        archives = stood.map { File.join(cache, "#{_1}.gem") } | ArchiveDependency.closure_archives(lock, cache, dependencies_of)
+        archives = stood.map { File.join(cache, "#{_1}.gem") } | ArchiveDependency.closure_archives(lock, cache, dependencies_of | fixtures)
         # Installing the archives is the verifier's work, and a run that finds
         # them kept (SIGFACTORY_INSTALL_CACHE) skips it, so the trace is off:
         # else the first run would list other methods than the next.
