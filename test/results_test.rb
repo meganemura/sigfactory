@@ -328,6 +328,25 @@ class ResultsTest < Minitest::Test
     assert_includes decided[1][2], "do not all get one result type"
   end
 
+  def test_leaf_results_do_not_type_the_ancestor_on_disagreement
+    parent = method_of("label", family: ["::Letter"])
+    child = method_of("label", owner: "::Letter", family: [OWNER])
+    rows = [result("label", "::String"), result("label", "::Symbol", owner: "::Letter")]
+    leaves = { "::Letter" => OWNER }
+    check = ->(methods, data = rows) { R.decide(methods, data, leaf_parents: leaves).map(&:type) }
+    assert_equal [nil, "::Symbol"], check.call([parent, child])
+    assert_equal [nil, "::Symbol"], check.call([parent, child], [rows.first.with(body: "untyped"), rows.last])
+    assert_equal [nil, nil], check.call([parent, child], [rows.last])
+    assert_equal [nil, nil], check.call([parent, child.with(family: [OWNER, "::Other"])])
+    assert_equal [nil, nil], check.call([parent.with(library: "::Library"), child])
+    assert_equal [nil, nil], check.call([parent, child.with(library: "::Library")])
+    assert_equal [nil, nil], check.call([parent, child], [rows.first, rows.last.with(body: "untyped")])
+    assert_equal [nil, nil], R.decide([parent, child], rows).map(&:type)
+    blocked = [rows.first.with(line: 9), rows.last]
+    assert_equal [nil, nil], R.decide([parent, child], blocked, leaf_parents: leaves, in_blocks: ["app/models/parcel.rb:9"]).map(&:type)
+    assert_includes Sigfactory::Workspace::KEYED_SWITCHES, "SIGFACTORY_LEAF_RESULTS"
+  end
+
   def test_a_family_of_the_apps_gets_one_type_or_none
     methods = [method_of("label", family: ["::Letter"]), method_of("label", owner: "::Letter", family: [OWNER])]
     agreed = [result("label", "::String"), result("label", "::String", owner: "::Letter")]

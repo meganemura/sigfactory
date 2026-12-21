@@ -251,8 +251,10 @@ module Sigfactory
     # macros define, where the texts settle that (MattrWriters). Each
     # returns the argument it stores.
     # @rbs mattr_writers: Set[[String, String, bool]]
-    #: (Array[Method], Array[Result], ?in_blocks: Array[String], ?unfollowed: Array[String], ?loose: Array[String], ?memos: Hash[String, [String, String]], ?readers: Hash[[String, String], String], ?variables: Array[Variable], ?forwards: Hash[[String, String], [String, String]], ?unforwarded: Hash[[String, String], String], ?class_forwards: Hash[[String, String], [String, String]], ?class_unforwarded: Hash[[String, String], String], ?delegations: Array[Delegation], ?undelegated: String?, ?nil_answers: Set[String], ?written: Hash[[String, String], String], ?aliases: Hash[[String, String, bool], String], ?mattr_writers: Set[[String, String, bool]]) -> Array[Decision]
-    def self.decide(methods, results, in_blocks: [], unfollowed: [], loose: [], memos: {}, readers: {}, variables: [], forwards: {}, unforwarded: {}, class_forwards: {}, class_unforwarded: {}, delegations: [], undelegated: nil, nil_answers: Set.new, written: {}, aliases: {}, mattr_writers: Set.new)
+    # The experimental leaf map names a class and its nearest app
+    # superclass only where the boot inventory has no descendant.
+    #: (Array[Method], Array[Result], ?leaf_parents: Hash[String, String], ?in_blocks: Array[String], ?unfollowed: Array[String], ?loose: Array[String], ?memos: Hash[String, [String, String]], ?readers: Hash[[String, String], String], ?variables: Array[Variable], ?forwards: Hash[[String, String], [String, String]], ?unforwarded: Hash[[String, String], String], ?class_forwards: Hash[[String, String], [String, String]], ?class_unforwarded: Hash[[String, String], String], ?delegations: Array[Delegation], ?undelegated: String?, ?nil_answers: Set[String], ?written: Hash[[String, String], String], ?aliases: Hash[[String, String, bool], String], ?mattr_writers: Set[[String, String, bool]]) -> Array[Decision]
+    def self.decide(methods, results, leaf_parents: {}, in_blocks: [], unfollowed: [], loose: [], memos: {}, readers: {}, variables: [], forwards: {}, unforwarded: {}, class_forwards: {}, class_unforwarded: {}, delegations: [], undelegated: nil, nil_answers: Set.new, written: {}, aliases: {}, mattr_writers: Set.new)
       read = results.group_by { [_1.owner, _1.name, _1.singleton] }
       held = variables.to_h { [[_1.owner, _1.name], _1] } #: Hash[[String, String], Variable]
       blocks = in_blocks.to_set
@@ -273,6 +275,20 @@ module Sigfactory
         family = [method.owner, *method.family].sort
         agreed = family.map { types[[_1, method.name, method.singleton]] }
         next decision if agreed.none?(&:nil?) && agreed.uniq.size == 1
+
+        # Never relax the ancestor's check. A call through the parent
+        # still sees untyped on disagreement. Only the concrete child
+        # gets its own body type, with no alias or forward as evidence.
+        if !method.singleton && !method.library && method.family.one? &&
+           leaf_parents[method.owner] == method.family.first &&
+           read.fetch([method.owner, method.name, false], []).one?
+          parent = methods.find { _1.owner == method.family.first && _1.name == method.name && !_1.singleton }
+          if parent && !parent.library && !parent.declared && !parent.overloaded &&
+             parent.family.include?(method.owner) && read.fetch([parent.owner, parent.name, false], []).one?
+            source = read.fetch([parent.owner, parent.name, false]).fetch(0)
+            next decision unless blocks.include?("#{source.path}:#{source.line}")
+          end
+        end
 
         decision.with(type: nil, reason: "the methods of its family (#{family.join(", ")}) do not all get one result type, so sigfactory leaves its result untyped")
       end #: Array[Decision]
