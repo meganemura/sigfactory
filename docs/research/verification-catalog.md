@@ -2655,3 +2655,30 @@ monotone generation labels and no missing row at the final write. These are
 controlled sequential histories. No literal lock_version column was found in
 the four baseline schema.rb files. Custom locking and live schema are unknown.
 Next distinguish a cached relation read from a new database observation.
+
+### Does an unchanged enum wrapper suffice for dependent scopes?
+
+No. [The independent replay](../../verification/metrics/enum_dispatch_replay.rb)
+uses ActiveRecord 8.1.4.1 and SQLite. A positive enum scope calls where
+on the executing relation. A model singleton where override alone left the
+control relational. A default scope extending the relation with a where
+returning String made the dependent visible scope return String. With
+both recorders enabled, model reflection fed through Shop facts and
+Signatures.of emitted untyped with the experiment off and a relation union
+with it on at 5712175d. The grouped-relation warning did not prevent this.
+A fresh wrapper check did reject a later model override.
+
+Run ruby -Ilib /absolute/path/to/enum_dispatch_replay.rb from the target
+checkout. Use --reproduce only for the historical mismatch. The ordinary
+mode requires conservative output and also passes on a baseline lacking
+the experiment, so verify the enabled positive control separately.
+
+[ScopeDispatch.knownDispatch](../../verification/lean/ScopeDispatch.lean)
+lifts PartialLookup.exactWinner over nonempty sets of nonempty paths.
+Require every relevant send on every reachable receiver, including scope
+construction, current scope, dependency selectors and relation where.
+A missing slot before a winner blocks reuse. A hole after it is harmless
+for that lookup alone. Invalidate dependent results on changes to effective
+definitions, extension order, receiver sets or scope construction. Reject
+unknown contexts. The theorem assumes path coverage and faithful chains.
+It does not certify Ruby extraction, method contracts or the experiment.
