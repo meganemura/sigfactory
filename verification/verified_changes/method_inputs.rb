@@ -192,7 +192,8 @@ module VerifiedChanges
         end
       end
       uses = nullable_uses(defs, code)
-      Constructor.verify(code, models: MODELS)
+      extra = block_given? ? yield(code, defs) : []
+      Constructor.verify(code, models: MODELS + extra)
       { requires: "normal returns, core contracts, indexed dispatch, String route helpers and reviewed Rails redirect behavior",
         methods: summaries.size, reused_returns: summaries.count { |s| s[:sources].any? { |_, id| id >= 100 } },
         arguments: sites.size, nullable_uses: uses, summaries: summaries, sites: sites }
