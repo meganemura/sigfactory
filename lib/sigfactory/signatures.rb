@@ -4487,11 +4487,31 @@ module Sigfactory
     end
 
     # The tables a query on the model can name: its own, and those of the
-    # models it is associated with, which a join brings in.
+    # models it reaches through associations, one or more steps away, which
+    # a join brings in: `Coupon.joins(orders: :line_items)` adds line_items.
+    # Only the direct ones were taken before, which refused a nested join's
+    # table that Active Record accepts. A table no association reaches, such
+    # as one a join written as SQL adds, stays refused.
     # @rbs model: Facts::Model
     # @rbs facts: Facts
     #: (Facts::Model, Facts) -> Array[String]
-    def self.tables(model, facts) = [model.table, *model.associations.filter_map { facts.model(_1.model.to_s)&.table }].uniq
+    def self.tables(model, facts)
+      seen = [model.name]
+      queue = [model]
+      tables = [] #: Array[String]
+      while (current = queue.shift)
+        tables << current.table
+        current.associations.each do |association|
+          name = association.model or next
+          next if seen.include?(name)
+
+          seen << name
+          reached = facts.model(name) or next
+          queue << reached
+        end
+      end
+      tables.uniq
+    end
 
     # Each keyword an assignment of attributes takes, with its type: a
     # column, an attribute with no column, or an alias of either, and an

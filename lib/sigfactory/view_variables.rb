@@ -477,7 +477,7 @@ module Sigfactory
         @templates = templates.select(&:code)
         @rows = variables.to_h { [[_1.owner, _1.name], _1] }
         @texts = texts
-        @code = Assigned::Code.new(texts)
+        @code = Assigned::Code.new(texts, @templates)
         @controllers = facts.controllers.to_h { [_1.name, _1] }
         @actions = facts.controllers.to_h do |controller|
           places = controller.actions.filter_map do |action|
@@ -880,6 +880,8 @@ module Sigfactory
           flow = Assigned::Flow.new(verdict, controller.name, name.to_sym, halts: false)
           return true if flow.run(constructor.last.node.body, false).equal?(true) && !flow.early_return
         end
+        return false if controller.actions.any? { @code.bypasses_callbacks?(_1) }
+
         controller.callbacks.any? do |callback|
           method = callback.method
           next false unless method && !callback.conditional && callback.only.nil? && callback.except.empty?
@@ -963,6 +965,8 @@ module Sigfactory
           flow = Assigned::Flow.new(verdict, controller.name, name.to_sym, halts: false)
           return true if flow.run(constructor.last.node.body, false).equal?(true) && !flow.early_return
         end
+        return false if @code.bypasses_callbacks?(action)
+
         controller.callbacks.any? do |callback|
           method = callback.method
           next false unless method && !callback.conditional

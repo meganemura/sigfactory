@@ -2312,7 +2312,11 @@ module Sigfactory
     def self.unsaved_readers: (Facts::Model) -> Array[String]
 
     # The tables a query on the model can name: its own, and those of the
-    # models it is associated with, which a join brings in.
+    # models it reaches through associations, one or more steps away, which
+    # a join brings in: `Coupon.joins(orders: :line_items)` adds line_items.
+    # Only the direct ones were taken before, which refused a nested join's
+    # table that Active Record accepts. A table no association reaches, such
+    # as one a join written as SQL adds, stays refused.
     # @rbs model: Facts::Model
     # @rbs facts: Facts
     # : (Facts::Model, Facts) -> Array[String]

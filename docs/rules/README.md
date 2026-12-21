@@ -10,6 +10,7 @@ An attribute has two types: what a read returns, and what an assignment or a que
 - A time reads as `ActiveSupport::TimeWithZone` and also accepts `Time`.
 - A decimal reads as `BigDecimal` and also accepts `Integer`.
 - A query condition also accepts `nil`, an `Array`, a `Set`, and a `Range` of what the column accepts.
+- In `where`, `find_by`, and `find`, the implicit integer `id` also accepts a `String`, such as `params[:id]`: Active Record casts a numeric `String` to its Integer, and any other `String` finds no row. Another integer column, a foreign key such as `coupon_id` included, accepts `Integer` only. The cast is the same, but no contract has checked it for those columns yet, so `Order.find_by(coupon_id: params[:id])` is refused with `Order.coupon_id takes Integer, not String.`
 
 ## Saved records
 

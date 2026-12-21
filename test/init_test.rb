@@ -225,6 +225,33 @@ class InitTest < Minitest::Test
     end
   end
 
+  # An init whose boot fails has written the Steepfile but not the
+  # libraries the app can call, which only the booted app tells. The next
+  # init finishes that Steepfile, so the two runs leave what one run that
+  # did not fail leaves. A Steepfile the app changed stays the app's.
+  def test_init_after_a_failed_boot_finishes_the_steepfile_it_wrote
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      bare(dir)
+      # A class of the app that cannot load stops the boot, as a model whose
+      # body reads the database does when it is not running.
+      failing = File.join(dir, "app/models/unavailable.rb")
+      File.write(failing, "raise \"the database is not running\"\n")
+      status, out, err = Shop.sigfactory(dir, "init")
+      assert_equal [1, "wrote Steepfile\n"], [status, out]
+      assert_includes err, "sigfactory: bin/rails runner failed while sigfactory read the app's models (exit 1)"
+      assert_equal 1, err.scan("the database is not running (RuntimeError)").size, err
+      assert_equal Sigfactory::Init.steepfile(%w[app]), File.read(File.join(dir, "Steepfile"))
+
+      File.delete(failing)
+      status, out, = Shop.sigfactory(dir, "init")
+      assert_equal 0, status
+      libraries = Sigfactory::Facts.load(File.join(dir, Sigfactory::Workspace::FACTS)).libraries or flunk
+      assert_includes out, "Steepfile is already there\nwrote config/sigfactory.rb\nadded library #{libraries.loaded.map(&:inspect).join(", ")} to Steepfile\n"
+      assert_equal Sigfactory::Init.steepfile(%w[app], libraries.loaded), File.read(File.join(dir, "Steepfile"))
+    end
+  end
+
   # A collection of the app's own that is not installed stays the app's to
   # install: that reaches the network, and init does not. It says which
   # command to run, writes what needs no collection, and keeps no baseline

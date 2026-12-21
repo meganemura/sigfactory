@@ -654,6 +654,89 @@ module Sigfactory
       found
     end
 
+    # Only a bare, top-level filter registration on a reflected controller
+    # can lend its action list. The same symbol elsewhere, even on the
+    # same line, must still be counted. Keep the selector itself too.
+    # @rbs texts: Hash[String, String]
+    # @rbs controllers: Array[Facts::Controller]
+    # @rbs names: Array[Name]
+    #: (Hash[String, String], Array[Facts::Controller], Array[Name]) -> Array[Name]
+    def self.without_action_lists(texts, controllers, names)
+      return names if controllers.empty? || !ClosedWorld.late_mixins(texts).empty?
+
+      registration = %w[before_action _insert_callbacks _normalize_callback_options _normalize_callback_option]
+      return names if registration.any? { ClosedWorld.may_define?(texts, _1) }
+
+      quiet = Hash.new(0) #: Hash[Name, Integer]
+      texts.each do |path, text|
+        next unless path.start_with?("app/controllers/") && text.include?("before_action")
+
+        parsed = Prism.parse(text)
+        next unless parsed.success?
+
+        parsed.value.statements.body.each do |node|
+          next unless node.is_a?(Prism::ClassNode) && node.constant_path.is_a?(Prism::ConstantReadNode)
+
+          owner = "::#{node.constant_path.slice}"
+          host = controllers.find { _1.name == owner }
+          body = node.body
+          next unless host && body.is_a?(Prism::StatementsNode)
+
+          body.body.each do |call|
+            next unless call.is_a?(Prism::CallNode) && call.name == :before_action && !call.receiver && !call.block
+
+            action_list(call, host).each do |item|
+              key = Name.new(path: path, line: item.location.start_line, name: item.unescaped, owner: owner, how: "symbol", passes: nil)
+              quiet[key] += 1
+            end
+          end
+        end
+      end
+      names.reject do |name|
+        next false unless quiet[name].positive?
+
+        quiet[name] -= 1
+        true
+      end
+    end
+
+    # The live callback chain must agree with the source. Refuse
+    # conditions, splats, multiple options and computed values.
+    # @rbs call: Prism::CallNode
+    # @rbs host: Facts::Controller
+    #: (Prism::CallNode, Facts::Controller) -> Array[Prism::SymbolNode]
+    def self.action_list(call, host)
+      args = call.arguments&.arguments
+      return [] unless args && args.size == 2
+
+      selector, options = args
+      return [] unless selector.is_a?(Prism::SymbolNode) && options.is_a?(Prism::KeywordHashNode) && options.elements.one?
+
+      entry = options.elements.first
+      return [] unless entry.is_a?(Prism::AssocNode) && entry.key.is_a?(Prism::SymbolNode)
+
+      key = entry.key.unescaped
+      list = entry.value
+      return [] unless %w[only except].include?(key) && list.is_a?(Prism::ArrayNode)
+
+      symbols = [] #: Array[Prism::SymbolNode]
+      list.elements.each do |item|
+        return [] unless item.is_a?(Prism::SymbolNode)
+
+        symbols << item
+      end
+
+      actions = symbols.map(&:unescaped).sort
+      return [] unless (actions - host.actions).empty?
+
+      matches = host.callbacks.any? do |filter|
+        next false if filter.conditional || filter.method != selector.unescaped
+
+        key == "only" ? filter.only == actions && filter.except.empty? : filter.only.nil? && filter.except == actions
+      end
+      matches ? symbols : []
+    end
+
     # The names in a text that something may call: each symbol and each
     # plain string written as an argument of a call or as a value, and each
     # call of the send family on self whose name is no literal, with the

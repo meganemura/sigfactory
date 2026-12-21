@@ -8,7 +8,7 @@ module Sigfactory
   #
   # A read is settled when one of these holds for the def that holds it:
   # a write comes before it on every path of the def; the def is an
-  # action and every controller that runs it has a before_action that
+  # dispatched action with no Ruby caller and each host has a filter that
   # writes the variable on every path that goes on to the action; the def
   # is private or protected and the class calls it only where the
   # variable is written; or initialize writes the variable. A callback
@@ -69,8 +69,9 @@ module Sigfactory
     # @rbs controllers: Array[Facts::Controller]
     # @rbs plain: bool
     # @rbs models: Array[String]
-    # : (Hash[String, String], Array[Facts::Controller], ?plain: bool, ?models: Array[String]) -> Array[Variable]
-    def self.variables: (Hash[String, String], Array[Facts::Controller], ?plain: bool, ?models: Array[String]) -> Array[Variable]
+    # @rbs templates: Array[Facts::Template]
+    # : (Hash[String, String], Array[Facts::Controller], ?plain: bool, ?models: Array[String], ?templates: Array[Facts::Template]) -> Array[Variable]
+    def self.variables: (Hash[String, String], Array[Facts::Controller], ?plain: bool, ?models: Array[String], ?templates: Array[Facts::Template]) -> Array[Variable]
 
     # A module alone has no one receiver. The booted controller gives
     # both the effective callback chain and the def reached by a symbol.
@@ -144,33 +145,38 @@ module Sigfactory
 
       attr_reader module_reads: Set[Symbol]
 
-      @mixes: Hash[String, Array[Prism::Node]]
-
-      @hooked: Set[String]
-
-      @opened: Set[String]
-
-      @loud: bool
-
-      @definitions: Array[Redefined::Definition]?
-
-      @files: Hash[String, String]
-
-      @fetches_any: bool
-
-      @fetched: Set[Symbol]
-
-      @readers: Hash[String?, Set[Symbol]]
-
-      @allocations: Set[String?]
+      @written: Hash[String, Set[Symbol]]
 
       @defined: Set[Symbol]
 
-      @written: Hash[String, Set[Symbol]]
+      @allocations: Set[String?]
+
+      @readers: Hash[String?, Set[Symbol]]
+
+      @fetched: Set[Symbol]
+
+      @fetches_any: bool
+
+      @files: Hash[String, String]
+
+      @definitions: Array[Redefined::Definition]?
+
+      @action_calls: Set[Symbol]
+
+      @any_action: bool
+
+      @loud: bool
+
+      @opened: Set[String]
+
+      @hooked: Set[String]
+
+      @mixes: Hash[String, Array[Prism::Node]]
 
       # @rbs files: Hash[String, String]
-      # : (Hash[String, String]) -> void
-      def initialize: (Hash[String, String]) -> void
+      # @rbs templates: Array[Facts::Template]
+      # : (Hash[String, String], ?Array[Facts::Template]) -> void
+      def initialize: (Hash[String, String], ?Array[Facts::Template]) -> void
 
       # Whether a call of the name with no receiver ends the path. raise and
       # fail end it, and render and the redirects end a before_action's,
@@ -222,6 +228,23 @@ module Sigfactory
       # does.
       # : (Symbol) -> bool
       def fetches?: (Symbol) -> bool
+
+      # Dispatch runs callbacks. A Ruby send of the same name does not,
+      # even through a local, an alias, or a method object. There is no
+      # receiver type at this stage, so an ambiguous receiver counts too.
+      # : (String) -> bool
+      def bypasses_callbacks?: (String) -> bool
+
+      # Rails exposes the Ruby send primitive as send_action.
+      ACTION_SENDS: Array[Symbol]
+
+      # A send of another dispatcher can reach a name in a later
+      # argument. A computed name may reach any action.
+      # : (Prism::Node?) -> void
+      def indirect_action: (Prism::Node?) -> void
+
+      # : (Prism::Node) -> void
+      def action_calls: (Prism::Node) -> void
 
       # The facts already omit skipped callbacks. A conditional earlier
       # callback may still read the variable, even if it need not run.
