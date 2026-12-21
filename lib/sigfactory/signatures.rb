@@ -5338,13 +5338,20 @@ module Sigfactory
         methods = [] #: Array[String?]
         unless %i[record where_chain].include?(receiver)
           unshown = @model.untyped.filter_map { _1.subject.delete_prefix("scope ") if _1.subject.start_with?("scope ") }
-          methods += scope_names.map do |scope|
+          # Even an enum lambda dispatches where on the current relation.
+          # A default extension or a replacement all can change its result.
+          scopes = scope_names
+          uncertain = !scopes.empty? && extended_scope?
+          if uncertain
+            @skeleton.leave_on(owner, "scopes #{scopes.join(", ")}", "the default scope or all may extend the relation and replace methods used by a scope")
+          end
+          methods += scopes.map do |scope|
             # Rails returns what the body gives, which is the relation only
             # where Reflect saw the body give a relation, nil, or false.
             interface = @scope_interfaces.fetch(scope, nil)
             relation = relation_of(receiver)
             result = interface && relation != "untyped" ? "(#{relation} & #{interface})" : relation
-            result = "untyped" if unshown.include?(scope)
+            result = "untyped" if uncertain || unshown.include?(scope)
             define(scope, ["(*untyped, **untyped) -> #{result}"], singleton: singleton, owner: owner)
           end
         end
