@@ -1413,3 +1413,10 @@ Preserve first assignment order for sequence consumers even after reread.
 [filtered predicate results across saves](2026-12/21.md#is-an-extra-clean-save-invisible-to-dirty-predicates).
 Preserve omitted versus explicit nil keywords. Invalidate saved history
 even after a clean save. The gem's bool signatures alone cannot prove this.
+
+### Callback phase and count
+
+[phaseDiff and commitView](../../verification/lean/SaveBoundary.lean)
+model [two saves on one instance](2026-12/21.md#which-change-can-a-commit-callback-observe).
+Changing callback phase can lose a predicate match. Even equal counts
+leave timing, body effects and transaction visibility open.
