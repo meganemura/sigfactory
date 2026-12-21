@@ -446,7 +446,10 @@ module Contracts
     # expects. A probe that takes a third argument gets the checked files
     # as they stood after its contract, with its notes, for a use that
     # must stand inside the application's own code.
-    def probes
+    # A model skeleton may inherit from a gem constant declared just
+    # after model_surface. Give only those probes the missing declarations,
+    # keeping each contract's own snapshot and excluding later contracts.
+    def probes(model_surface_suffix: "")
       # A place that the chain never reached would leave its contracts out
       # of the run without a word.
       missed = @order.reject { |place, contracts| contracts.empty? || @staged.include?(place) }
@@ -454,6 +457,7 @@ module Contracts
       raise Refused, "the chain did not say what it wrote from the sheets of the models, which #{@sheeted.map(&:name).join(', ')} put members on" unless @sheeted.empty?
       # The probes read none of each other's answers (Pipeline::Together).
       jobs = @signatures.map do |contract, text|
+        text += model_surface_suffix if @order.fetch("model_surface", []).include?(contract)
         lambda do
           implementation = contract.implementation
           part = @report[:contracts].fetch(contract.name.to_sym)

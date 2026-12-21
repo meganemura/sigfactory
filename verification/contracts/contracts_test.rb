@@ -359,6 +359,24 @@ class ContractsTest < Minitest::Test
     assert_equal({ "first_place" => %w[early_stage late_stage] }, after.transform_values { _1.map(&:name) })
   end
 
+  def test_model_probes_get_the_gem_suffix_without_later_contracts
+    probe = "\n    def self.probe(text, _) = text.scan(/^class ::(\\w+)/).flatten"
+    dir = root("shapes/open_reader" => "    after \"model_surface\"\n" + format(WRITE, "Reader") + probe,
+               "shapes/other_reader" => "    after \"open_reader\"\n" + format(WRITE, "Other") + probe,
+               "shapes/late_reader" => format(WRITE, "Late") + probe)
+    Dir.mktmpdir do |output|
+      stages = Contracts::Stages.new(Contracts.all(dir), root: "/app", files: {}, lock: LOCK, cache: "/cache", output:, report: {})
+      text, = stages.stage("model_surface", "class ::Child < ::Parent\nend\n", nil, open: "needs Parent") { nil }
+      suffix = "class ::Parent\nend\n"
+      stages.stage("with_application", text + suffix, nil) { nil }
+      results = stages.probes(model_surface_suffix: suffix)
+      assert_equal %w[Child Reader Parent], results.fetch(:open_reader)
+      assert_equal %w[Child Reader Other Parent], results.fetch(:other_reader)
+      assert_equal %w[Child Reader Other Parent Late], results.fetch(:late_reader)
+      refute_includes stages.signatures("open_reader"), "class ::Parent"
+    end
+  end
+
   def test_each_contract_runs_the_same_way
     dir = root("shapes/run_first" => format(WRITE, "First") + "\n    def self.probe(text, report) = text.lines.size + report.fetch(:seen).size",
                "shapes/run_second" => "    after \"run_first\"\n" + format(WRITE, "Second"),
