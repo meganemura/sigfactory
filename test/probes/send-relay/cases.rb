@@ -1,0 +1,5 @@
+CASES = [
+  ["public relay", 'class Q; def get = keep(1); def poke(name) = public_send(:send, name, "s"); private; def keep(value) = value; end', "Q.new.poke(:keep)", "Q#keep"],
+  ["computed relay", 'class Q; def get = keep(1); def poke(a, b) = public_send(a, b, "s"); private; def keep(value) = value; end', "Q.new.poke(:send, :keep)", "Q#keep"],
+  ["double send", 'class Q; def get = keep(1); def poke(a, b) = send(a, b, "s"); private; def keep(value) = value; end', "Q.new.poke(:send, :keep)", "Q#keep"]
+].freeze
