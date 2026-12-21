@@ -5,6 +5,22 @@ require "test_helper"
 # sigfactory owns sig/sigfactory/: it writes what the facts give, leaves a file
 # that is already right untouched, and removes what the facts no longer give.
 class WorkspaceTest < Minitest::Test
+  def test_observed_includes_refuse_a_changed_boot_surface
+    workspace = Sigfactory::Workspace.new(Dir.pwd)
+    method = Sigfactory::Facts::Method.new(name: "title", singleton: false, visibility: "public", attribute_writer: false, parameters: [])
+    feature = Shop.facts.namespaces.first.with(name: "Feature", kind: "module", includes: [], prepends: [], extends: [],
+                                              gem_methods: [], defined_methods: [method], generated_methods: [])
+    observed = ->(space) { workspace.send(:observed_includes, Shop.facts.with(namespaces: [space])) }
+    assert_equal Set["Feature"], observed.call(feature)
+    assert_equal Set["Feature"], observed.call(feature.with(extends: ["ActiveSupport::Concern"]))
+    [
+      { kind: "class" }, { includes: ["Unknown"] }, { prepends: ["Unknown"] },
+      { extends: ["Other"] }, { gem_methods: ["send"] }, { generated_methods: [method] },
+      { defined_methods: [method.with(singleton: true)] },
+      { defined_methods: [method.with(name: "send")] }
+    ].each { |change| assert_empty observed.call(feature.with(**change)), change.inspect }
+  end
+
   def test_writing_twice_changes_nothing_the_second_time
     Dir.mktmpdir do |dir|
       workspace = Sigfactory::Workspace.new(dir)

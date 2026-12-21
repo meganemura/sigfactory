@@ -290,8 +290,8 @@ module Sigfactory
     end
 
     # @rbs texts: Hash[String, String]
-    #: (Hash[String, String], ?bounded_includes: bool) -> [Array[Definition], Hash[Symbol | Regexp, Symbol]]
-    def self.analyze(texts, bounded_includes: false)
+    #: (Hash[String, String], ?bounded_includes: Set[String]) -> [Array[Definition], Hash[Symbol | Regexp, Symbol]]
+    def self.analyze(texts, bounded_includes: Set.new)
       trees = [] #: Array[[String, Prism::Node]]
       texts.each do |path, text|
         result = Prism.parse(text)
@@ -706,10 +706,10 @@ module Sigfactory
 
     # A wrapper may change the name or arguments before forwarding.
     # Absence of a source definition alone does not prove native dispatch.
-    #: (Hash[String, String]) -> bool
-    def self.dispatcher_changed?(texts)
+    #: (Hash[String, String], Set[String]) -> bool
+    def self.dispatcher_changed?(texts, observed)
       listed = if ENV["SIGFACTORY_MIXIN_SURFACE"] == "1"
-                 analyze(texts, bounded_includes: true).first
+                 analyze(texts, bounded_includes: observed).first
                else
                  definitions(texts)
                end
@@ -725,8 +725,8 @@ module Sigfactory
     # parameter must be one the method never writes, and no text may make
     # a binding, which could give it another value.
     # @rbs texts: Hash[String, String]
-    #: (Hash[String, String]) -> Hash[[String, Integer], Array[String]]
-    def self.macro_sends(texts)
+    #: (Hash[String, String], ?observed: Set[String]) -> Hash[[String, Integer], Array[String]]
+    def self.macro_sends(texts, observed: Set.new)
       trees = [] #: Array[[String, Prism::Node]]
       texts.each do |path, text|
         result = Prism.parse(text)
@@ -734,7 +734,7 @@ module Sigfactory
 
         trees << [path, result.value]
       end
-      return {} if trees.any? { |_, tree| binds?(tree) } || dispatcher_changed?(texts)
+      return {} if trees.any? { |_, tree| binds?(tree) } || dispatcher_changed?(texts, observed)
 
       macros = macro_calls(trees)
       return {} if macros.empty?
@@ -764,8 +764,8 @@ module Sigfactory
     # @rbs texts: Hash[String, String]
     # @rbs names: Array[String]
     # @rbs plain: Set[String]
-    #: (Hash[String, String], Array[String], ?Set[String]) -> Hash[[String, Integer], Array[String]]
-    def self.attachment_sends(texts, names, plain = Set.new)
+    #: (Hash[String, String], Array[String], ?Set[String], ?observed: Set[String]) -> Hash[[String, Integer], Array[String]]
+    def self.attachment_sends(texts, names, plain = Set.new, observed: Set.new)
       return {} if names.empty?
 
       trees = [] #: Array[[String, Prism::Node]]
@@ -775,7 +775,7 @@ module Sigfactory
 
         trees << [path, result.value]
       end
-      return {} if trees.any? { |_, tree| binds?(tree) } || dispatcher_changed?(texts)
+      return {} if trees.any? { |_, tree| binds?(tree) } || dispatcher_changed?(texts, observed)
 
       attaching = trees.flat_map { |_, tree| attaching_modules(tree) }.to_set
       return {} if trees.any? { |_, tree| attachments_moved?(tree, nil, false, attaching, plain, nil) }
@@ -1584,14 +1584,14 @@ end
       # @rbs @defined: Set[String]
       # @rbs @mixed_into: Hash[String, Array[Array[String]]]
       # @rbs @unknown_into: Set[String]
-      # @rbs @bounded_includes: bool
+      # @rbs @bounded_includes: Set[String]
       # @rbs @possible_includes: Array[String]
       # @rbs @mixing_any: bool
       # @rbs @assigned: Set[String]
 
       # @rbs trees: Array[Prism::Node]
-      #: (Array[Prism::Node], ?bounded_includes: bool) -> void
-      def initialize(trees, bounded_includes: false)
+      #: (Array[Prism::Node], ?bounded_includes: Set[String]) -> void
+      def initialize(trees, bounded_includes: Set.new)
         @bounded_includes = bounded_includes
         @possible_includes = []
         @below = {}
@@ -1693,7 +1693,7 @@ end
         # supplied module and its ancestors under the native hook premise.
         # Assume every candidate receives every such module.
         @possible_includes.each do |extra|
-          return nil unless @defined.include?(extra)
+          return nil unless @bounded_includes.include?(extra) && @defined.include?(extra)
           return nil if extra.split("::").any? { assigned?(_1) }
 
           reached << extra unless reached.include?(extra)
@@ -1788,7 +1788,7 @@ end
             nil
           elsif !written
             argument = arguments.first
-            if @bounded_includes && name == :include && receiver.nil? && nesting.empty? && arguments.one? &&
+            if !@bounded_includes.empty? && name == :include && receiver.nil? && nesting.empty? && arguments.one? &&
                !node.block && argument && (source = Outline.written(argument))
               @possible_includes << source.delete_prefix("::")
             else

@@ -54,3 +54,21 @@ their practical usefulness separately. Typed calls changed from
 crosses generator revisions. Error calls are not false findings.
 Do not attribute this delta to the new switch. Same-revision
 comparisons and independent checks remain pending.
+
+## Reflection veto
+
+Source evidence alone does not constrain additional methods installed
+at boot. Require a matching module in Facts for each implicit include.
+Refuse extra ancestors, singleton definitions, generated or gem methods,
+and any observed definition of a send primitive. Only an empty extension
+list or ActiveSupport::Concern is eligible. Concern is still a hypothesis.
+A missing module now blocks the relaxation even with the switch enabled.
+
+On the same 117-file inventory and saved Rails boot facts the guarded
+reader still accepts three macro selectors and six attachment keys.
+The source tests passed 564 assertions and the focused workspace
+snapshot test passed 18. These are guard checks, not application gains.
+
+The e4d32b47 enabled replay completed four rounds and matched all
+generated RBS files of the earlier enabled run byte for byte, with
+11 inferred parameters. That replay predates the reflection veto.

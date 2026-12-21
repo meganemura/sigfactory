@@ -1690,12 +1690,13 @@ module Sigfactory
       # Research (SIGFACTORY_MACRO_SENDS=1): a send whose name is a
       # parameter every call of its method passes a literal for sends only
       # those names, so it names them as those literals would.
-      macro_sends = ENV["SIGFACTORY_MACRO_SENDS"] == "1" ? Redefined.macro_sends(texts) : {} #: Hash[[String, Integer], Array[String]]
+      include_names = ENV["SIGFACTORY_MIXIN_SURFACE"] == "1" ? observed_includes(facts) : Set.new #: Set[String]
+      macro_sends = ENV["SIGFACTORY_MACRO_SENDS"] == "1" ? Redefined.macro_sends(texts, observed: include_names) : {} #: Hash[[String, Integer], Array[String]]
       # Research (SIGFACTORY_ATTACHMENT_SENDS=1): a send whose name is a key
       # of attachment_reflections sends only the names of the app's
       # attachments, where the contract that types that reader stands.
       attachments = attachment_names(facts)
-      macro_sends = macro_sends.merge(Redefined.attachment_sends(texts, attachments, unrecorded(facts))) { |_, one, other| one | other } unless attachments.empty?
+      macro_sends = macro_sends.merge(Redefined.attachment_sends(texts, attachments, unrecorded(facts), observed: include_names)) { |_, one, other| one | other } unless attachments.empty?
       unless macro_sends.empty?
         names = names.flat_map do |name|
           sent = %w[dynamic public].include?(name.how) ? macro_sends.fetch([name.path, name.line], nil) : nil
@@ -2192,6 +2193,20 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
     # The member of the attachment names contract: the reader whose keys
     # are the app's attachment names.
     ATTACHMENT_MEMBER = ["ActiveRecord::Base", "attachment_reflections"].freeze #: [String, String]
+
+    # Reflection can invalidate a source-only module inventory. A clean
+    # snapshot still requires stable lookup and trusted inclusion hooks.
+    #: (Facts) -> Set[String]
+    def observed_includes(facts)
+      facts.namespaces.filter_map do |space|
+        next unless space.kind == "module" && space.includes.empty? && space.prepends.empty?
+        next unless (space.extends - ["ActiveSupport::Concern"]).empty?
+        next unless space.gem_methods.empty? && space.generated_methods.empty?
+        next if space.defined_methods.any? { _1.singleton || ClosedWorld::SENDS.include?(_1.name.to_sym) }
+
+        space.name.delete_prefix("::")
+      end.to_set
+    end
 
     # The names of the classes and modules of the facts that no model is,
     # inherits from, or mixes in, by inclusion, prepending, or extension:

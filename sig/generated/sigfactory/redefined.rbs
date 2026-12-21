@@ -233,8 +233,8 @@ module Sigfactory
     def self.read: (Hash[String, String]) -> [ Array[Definition], Hash[Symbol | Regexp, Symbol] ]
 
     # @rbs texts: Hash[String, String]
-    # : (Hash[String, String], ?bounded_includes: bool) -> [Array[Definition], Hash[Symbol | Regexp, Symbol]]
-    def self.analyze: (Hash[String, String], ?bounded_includes: bool) -> [ Array[Definition], Hash[Symbol | Regexp, Symbol] ]
+    # : (Hash[String, String], ?bounded_includes: Set[String]) -> [Array[Definition], Hash[Symbol | Regexp, Symbol]]
+    def self.analyze: (Hash[String, String], ?bounded_includes: Set[String]) -> [ Array[Definition], Hash[Symbol | Regexp, Symbol] ]
 
     # The place of each def ("path", line) that another definition may
     # replace, with the reason. With static, only the definitions the text
@@ -389,8 +389,8 @@ module Sigfactory
 
     # A wrapper may change the name or arguments before forwarding.
     # Absence of a source definition alone does not prove native dispatch.
-    # : (Hash[String, String]) -> bool
-    def self.dispatcher_changed?: (Hash[String, String]) -> bool
+    # : (Hash[String, String], Set[String]) -> bool
+    def self.dispatcher_changed?: (Hash[String, String], Set[String]) -> bool
 
     # The names each send of a computed name may send, by path and line,
     # where the name is a parameter of the method the send is written in
@@ -401,8 +401,8 @@ module Sigfactory
     # parameter must be one the method never writes, and no text may make
     # a binding, which could give it another value.
     # @rbs texts: Hash[String, String]
-    # : (Hash[String, String]) -> Hash[[String, Integer], Array[String]]
-    def self.macro_sends: (Hash[String, String]) -> Hash[[ String, Integer ], Array[String]]
+    # : (Hash[String, String], ?observed: Set[String]) -> Hash[[String, Integer], Array[String]]
+    def self.macro_sends: (Hash[String, String], ?observed: Set[String]) -> Hash[[ String, Integer ], Array[String]]
 
     # Research (SIGFACTORY_ATTACHMENT_SENDS=1): the names each send of a
     # computed name may send, by path and line, where the name is the key a
@@ -423,8 +423,8 @@ module Sigfactory
     # @rbs texts: Hash[String, String]
     # @rbs names: Array[String]
     # @rbs plain: Set[String]
-    # : (Hash[String, String], Array[String], ?Set[String]) -> Hash[[String, Integer], Array[String]]
-    def self.attachment_sends: (Hash[String, String], Array[String], ?Set[String]) -> Hash[[ String, Integer ], Array[String]]
+    # : (Hash[String, String], Array[String], ?Set[String], ?observed: Set[String]) -> Hash[[String, Integer], Array[String]]
+    def self.attachment_sends: (Hash[String, String], Array[String], ?Set[String], ?observed: Set[String]) -> Hash[[ String, Integer ], Array[String]]
 
     # The reads of the hash attachment_reflections gives that change
     # nothing, so a call on it that is none of them may change its keys.
@@ -742,7 +742,7 @@ module Sigfactory
 
       @possible_includes: Array[String]
 
-      @bounded_includes: bool
+      @bounded_includes: Set[String]
 
       @unknown_into: Set[String]
 
@@ -769,8 +769,8 @@ module Sigfactory
       @below: Hash[String, Array[String]]
 
       # @rbs trees: Array[Prism::Node]
-      # : (Array[Prism::Node], ?bounded_includes: bool) -> void
-      def initialize: (Array[Prism::Node], ?bounded_includes: bool) -> void
+      # : (Array[Prism::Node], ?bounded_includes: Set[String]) -> void
+      def initialize: (Array[Prism::Node], ?bounded_includes: Set[String]) -> void
 
       # The classes and modules that extend one of the modules, with the
       # extenders of each module that includes it, or nil where an extend

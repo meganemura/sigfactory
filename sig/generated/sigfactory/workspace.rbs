@@ -775,6 +775,11 @@ module Sigfactory
     # are the app's attachment names.
     ATTACHMENT_MEMBER: [ String, String ]
 
+    # Reflection can invalidate a source-only module inventory. A clean
+    # snapshot still requires stable lookup and trusted inclusion hooks.
+    # : (Facts) -> Set[String]
+    def observed_includes: (Facts) -> Set[String]
+
     # The names of the classes and modules of the facts that no model is,
     # inherits from, or mixes in, by inclusion, prepending, or extension:
     # an instance variable of their own objects is no record's.

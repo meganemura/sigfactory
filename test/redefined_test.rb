@@ -552,10 +552,11 @@ class RedefinedTest < Minitest::Test
       Base.prepend Decorator
       ActiveSupport.on_load(:active_record) { include Feature }
     RUBY
-    evidence = ->(text) { Sigfactory::Redefined.macro_sends({ PATH => SENDS_MACRO, "boot.rb" => text }) }
+    evidence = ->(text) { Sigfactory::Redefined.macro_sends({ PATH => SENDS_MACRO, "boot.rb" => text }, observed: Set["Feature"]) }
     ENV["SIGFACTORY_MIXIN_SURFACE"] = "0"
     assert_empty evidence.call(source)
     ENV["SIGFACTORY_MIXIN_SURFACE"] = "1"
+    assert_empty Sigfactory::Redefined.macro_sends({ PATH => SENDS_MACRO, "boot.rb" => source })
     assert_equal ["book"], evidence.call(source)[[PATH, 3]]
     assert_equal ["book"], evidence.call(source.sub(":active_record", ":other"))[[PATH, 3]]
     [
