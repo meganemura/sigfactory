@@ -5484,3 +5484,23 @@ inspect its binding without any such token in the caller. Require a
 separate callee guarantee or decline the transformation. The original
 application executes unmodified code. These are counterexamples to
 rewrite equivalence, without a demonstrated RBS error or measured gain.
+
+### A single block boundary in generic tails
+
+[TailCallee.rewrite](../../verification/lean/TailCallee.lean) factors
+TailFrame.safe into independent obligations for preparation and block
+evaluation. The callee receives an effectful function and can invoke it
+repeatedly or skip it. For a fresh local outside both read sets, the
+modeled result and state agree, including exceptional outcomes. The
+function interface excludes direct inspection or escape of the Ruby
+frame. Mapping actual dispatch and read sets to this model is still open.
+
+[Replay](../../verification/metrics/tail_observers.rb) on c84c285c
+found 134 of 231 unflagged definitions without a second literal block
+or explicit block argument. Fourteen ended in tap (Lobsters 1,
+CodeTriage 0, Campfire 5, Writebook 8). Ordinary tap returned the same
+receiver. A singleton replacement reading the block binding returned
+false before the rewrite and true after it. A selector allowlist would
+admit both. Require effective dispatch after evaluating the receiver,
+check prefix and body effects, and validate checker inference separately.
+Counts are syntax opportunities only. No measured slot gain is attributed.
