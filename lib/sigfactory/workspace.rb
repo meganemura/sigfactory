@@ -9,6 +9,7 @@ require "rbconfig"
 require_relative "assigned"
 require_relative "baseline"
 require_relative "call_shapes"
+require_relative "yield_inputs"
 require_relative "collection_flow"
 require_relative "contracts"
 require_relative "declarations"
@@ -1734,6 +1735,8 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       filled = collections.filled(code, texts, exposed) if ENV["SIGFACTORY_FILLED_COLLECTIONS"] == "1"
       concerns = Assigned.concerns(code, facts.controllers, hierarchy)
       shapes = call_shapes(texts, facts)
+      yield_sites = ENV["SIGFACTORY_YIELD_INPUT"] == "1" ? YieldInputs.scan(texts) : {} #: Hash[[String, Integer], [String, Integer, String]]
+      yield_blocks = YieldInputs.block_sites(texts, yield_sites)
       replaced = Replaced.writes(code, facts.controllers)
       lets = memoized(texts, facts)
       decisions = Results::NONE
@@ -1847,6 +1850,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
         variables = Workspace.set_writes(variables, sets, related)
         variables = Workspace.mixed_writes(variables, assignments, mixins, modules)
         found = Results::Decisions.new(
+          block_inputs: YieldInputs.decide(yield_sites, results, observed, yield_blocks),
           methods: Results.decide(methods, results, in_blocks: in_blocks, unfollowed: unfollowed, loose: loose, memos: Workspace.memos(memo_ends, assignments), readers: readers, variables: variables, forwards: forwards, unforwarded: unforwarded,
                                    class_forwards: class_forwards, class_unforwarded: class_unforwarded,
                                    delegations: delegations, undelegated: undelegated, nil_answers: nil_methods, written: readers_written, aliases: aliases,
@@ -2050,6 +2054,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
 
       @hypotheses = found.fetch("hypotheses", []).map(&:to_s)
       Results::Decisions.new(
+        block_inputs: found.fetch("block_inputs", Results::NONE.block_inputs),
         methods: found.fetch("methods").map do
           Results::Decision.new(owner: _1.fetch("owner"), name: _1.fetch("name"), singleton: _1.fetch("singleton"), type: _1["type"], reason: _1["reason"], pure: _1["pure"] == true)
         end,
@@ -2095,7 +2100,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
     end
     
     KEYED_SWITCHES = %w[
-      SIGFACTORY_ATTRIBUTE_WRITER SIGFACTORY_BARE_ENDS SIGFACTORY_BRANCH_ENDS SIGFACTORY_CALL_SHAPES SIGFACTORY_CLASS_METHODS SIGFACTORY_CLOSED_WORLD SIGFACTORY_CONTROLLER_RENDERS SIGFACTORY_CORE_CHECKER SIGFACTORY_CORE_HYPOTHESES SIGFACTORY_CORE_ITERATOR_BLOCKS SIGFACTORY_CORE_IVAR SIGFACTORY_CORE_RESULTS SIGFACTORY_CURRENT_ATTRIBUTES SIGFACTORY_EARLY_EXIT_RENDERS SIGFACTORY_FILLED_COLLECTIONS SIGFACTORY_FOREIGN_IVARS SIGFACTORY_GENERIC_TAIL
+      SIGFACTORY_YIELD_INPUT SIGFACTORY_ATTRIBUTE_WRITER SIGFACTORY_BARE_ENDS SIGFACTORY_BRANCH_ENDS SIGFACTORY_CALL_SHAPES SIGFACTORY_CLASS_METHODS SIGFACTORY_CLOSED_WORLD SIGFACTORY_CONTROLLER_RENDERS SIGFACTORY_CORE_CHECKER SIGFACTORY_CORE_HYPOTHESES SIGFACTORY_CORE_ITERATOR_BLOCKS SIGFACTORY_CORE_IVAR SIGFACTORY_CORE_RESULTS SIGFACTORY_CURRENT_ATTRIBUTES SIGFACTORY_EARLY_EXIT_RENDERS SIGFACTORY_FILLED_COLLECTIONS SIGFACTORY_FOREIGN_IVARS SIGFACTORY_GENERIC_TAIL
       SIGFACTORY_CLEAR_EXITS SIGFACTORY_HELPER_RENDERS SIGFACTORY_HELPER_WRITE_CALLS SIGFACTORY_INDEX_WRITE_VALUE SIGFACTORY_LOOKUP_PREMISE SIGFACTORY_INITIALIZE_ARGUMENTS SIGFACTORY_INTERPOLATED_EVAL SIGFACTORY_IVAR_MEMO SIGFACTORY_LAST_STATEMENT SIGFACTORY_LEDGER SIGFACTORY_LITERAL_EXIT SIGFACTORY_MACRO_SENDS SIGFACTORY_MAILER_PARAMETERS SIGFACTORY_MATTR_WRITER SIGFACTORY_MODULE_VARIABLES SIGFACTORY_NEW_SHAPE SIGFACTORY_OVERRIDES_ALIASES
       SIGFACTORY_PERMITTED_PARAMS SIGFACTORY_RELATION_READS SIGFACTORY_RENDER_CALLERS SIGFACTORY_RESPOND_TO SIGFACTORY_RESPONSE_BLOCKS SIGFACTORY_RESULT_FLOW SIGFACTORY_SEND_ARITY SIGFACTORY_STATIC_HYPOTHESIS SIGFACTORY_STRING_MACROS SIGFACTORY_SUPER_RESULT SIGFACTORY_TEST_SELF SIGFACTORY_WRITER_CALLS
       SIGFACTORY_SHARED_VIEW_VARIABLES SIGFACTORY_CALLBACK_SYMBOLS SIGFACTORY_ACCESSOR_CALLERS SIGFACTORY_HELPER_VIEW_WRITES SIGFACTORY_TEMPLATE_WRITES
@@ -2309,7 +2314,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       path = File.join(@root, RESULTS)
       FileUtils.mkdir_p(File.dirname(path))
       text = JSON.pretty_generate({ key: key, methods: decisions.methods.map { |decision| decision.pure ? decision.to_h : decision.to_h.except(:pure) }, variables: decisions.variables.map(&:to_h),
-                                    parameters: decisions.parameters.map(&:to_h), hypotheses: @hypotheses })
+                                    parameters: decisions.parameters.map(&:to_h), hypotheses: @hypotheses }.merge(decisions.block_inputs.empty? ? {} : { block_inputs: decisions.block_inputs }))
       File.write(path, "#{text}\n")
     end
 
@@ -2352,6 +2357,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       held = before.variables.to_set
       taken = before.parameters.to_set
       Results::Decisions.new(
+        block_inputs: Results::NONE.block_inputs,
         methods: after.methods.map { kept.include?(_1) ? _1 : _1.with(type: nil, reason: reason) },
         variables: after.variables.map { held.include?(_1) ? _1 : _1.with(type: nil, reason: reason) },
         parameters: after.parameters.map { taken.include?(_1) ? _1 : _1.with(type: nil, reason: reason) }

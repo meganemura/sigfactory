@@ -1008,6 +1008,7 @@ module Sigfactory
       # @rbs @written: Hash[String, String]
       # @rbs @module_calls: Hash[String, Array[String]?]?
       # @rbs @hypotheses: Array[String]
+      # @rbs @block_inputs: Hash[String, String]
       # @rbs @results: Hash[[String, bool, String], Results::Decision]
       # @rbs @variables: Hash[String, Array[Results::Variable]]
       # @rbs @from_body: Hash[[String, bool, String], Facts::Method]?
@@ -1175,6 +1176,7 @@ module Sigfactory
         @guard_types = {} #: Hash[String, String]
         guarded(standing, merged.typed_methods)
         unfilled(contracts, expansions)
+        @block_inputs = decisions.block_inputs
         @results = decisions.methods.to_h { [[_1.owner, _1.singleton, _1.name], _1] } #: Hash[[String, bool, String], Results::Decision]
         @variables = decisions.variables.group_by(&:owner) #: Hash[String, Array[Results::Variable]]
         @parameters = {} #: Hash[[String, String], Hash[String, String]]
@@ -1206,6 +1208,7 @@ module Sigfactory
       #: (Results::Decisions, ?hypotheses: Array[String]) -> Hash[String, String]
       def files_for(decisions, hypotheses: [])
         @hypotheses = hypotheses
+        @block_inputs = decisions.block_inputs
         @results = decisions.methods.to_h { [[_1.owner, _1.singleton, _1.name], _1] }
         @variables = decisions.variables.group_by(&:owner)
         @parameters = {}
@@ -1217,6 +1220,9 @@ module Sigfactory
         @shared = {}
         write
       end
+
+      #: (String, String) -> String?
+      def block_input(owner, name) = @block_inputs["::#{owner.delete_prefix("::")}##{name}"]
 
       # Whether the signatures the app reads, sigfactory's own among them,
       # know the class or module.
@@ -3832,6 +3838,10 @@ module Sigfactory
           # The gem's own methods of a module the app opens are no app's
           # methods to decide, though the skeleton declares them.
           own = !@writer.outside?(@name) && !@namespace.gem_method?(method)
+          if own && !method.singleton && visibility == "private " && block == BLOCK &&
+             (input = @writer.block_input(@name, method.name))
+            block = "{ (#{input}) -> untyped }"
+          end
           # Ruby's own writer returns the very argument, including nil.
           # This says nothing about a subsequent read or other writers.
           if own && method.attribute_writer && ENV["SIGFACTORY_ATTRIBUTE_WRITER"] == "1" &&

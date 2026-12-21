@@ -1,0 +1,27 @@
+# Generated from lib/sigfactory/yield_inputs.rb with RBS::Inline
+
+module Sigfactory
+  # Experimental. A private wrapper yields the unchanged single parameter
+  # of a library block. The source of the type is the library's block
+  # contract, never the return type of the call or a use of the value.
+  module YieldInputs
+    # rbs/stdlib/net-http, Net::HTTP#request. Standard dispatch and the
+    # absence of replacement or reflective locals are still assumptions.
+    INPUTS: Hash[String, String]
+
+    # : (Hash[String, String]) -> Hash[[String, Integer], [String, Integer, String]]
+    def self.scan: (Hash[String, String]) -> Hash[[ String, Integer ], [ String, Integer, String ]]
+
+    # Absence of a block is legal on a path that skips yield. A literal
+    # block at a different receiver or on a second call at the same line
+    # does not establish that the wrapper's caller supplied one.
+    # : (Hash[String, String], Hash[[String, Integer], [String, Integer, String]]) -> Set[[String, Integer, String]]
+    def self.block_sites: (Hash[String, String], Hash[[ String, Integer ], [ String, Integer, String ]]) -> Set[[ String, Integer, String ]]
+
+    # : (Prism::DefNode) -> Prism::CallNode?
+    def self.producer: (Prism::DefNode) -> Prism::CallNode?
+
+    # : (Hash[[String, Integer], [String, Integer, String]], Array[Results::Result], Array[Parameters::Call], Set[[String, Integer, String]]) -> Hash[String, String]
+    def self.decide: (Hash[[ String, Integer ], [ String, Integer, String ]], Array[Results::Result], Array[Parameters::Call], Set[[ String, Integer, String ]]) -> Hash[String, String]
+  end
+end
