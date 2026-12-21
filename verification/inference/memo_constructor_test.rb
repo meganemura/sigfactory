@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "../../test/test_helper"
-require_relative "memo_constructor"
+require_relative "memo_writes"
 
 class MemoConstructorTest < Minitest::Test
   PATH = "app/services/memo_box.rb"
@@ -46,7 +46,9 @@ class MemoConstructorTest < Minitest::Test
     off, = generate("0")
     on, rows = generate("1")
     assert_match(/def item: .* -> untyped$/, off)
-    assert MemoConstructor.check(SOURCE, PATH, on, :item, rows)
+    assert MemoWrites.check_output({ PATH => SOURCE }, PATH, on, :item, rows)
+    files = { PATH => SOURCE, "lib/extra.rb" => "class MemoBox; attr_writer :item; end" }
+    refute MemoWrites.check_output(files, PATH, on, :item, rows)
     assert_raises(ArgumentError) { MemoConstructor.check(SOURCE, PATH, off, :item, rows) }
     assert_raises(ArgumentError) { MemoConstructor.check(SOURCE, PATH, on, :item, rows * 2) }
     %i[line owner within name type singleton].zip([9, "::Other", "other", "@other", "::Other", true]).each do |k, v|

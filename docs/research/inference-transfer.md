@@ -87,3 +87,32 @@ proving those assumptions. Changing ||= to || preserves the immediate
 result with equal inputs but can change a subsequent field read.
 MemoConstructor.nextRead characterizes when the stored value equals
 the old value. No full application coverage metric changes here.
+
+## Checking the write boundary
+
+Run `bundle exec ruby verification/inference/memo_writes.rb ROOT...`.
+Start with the same app/ candidates, then inspect app/ and lib/ together.
+Reuse Workspace.variable_sets for reflective writes. Add direct writes,
+assignment targets and attribute macros. Group by field spelling across
+owners, so unrelated classes can block a candidate. Unknown targets
+block every field. Direct nil resets are allowed in the history model.
+
+| App | Candidates | Other direct write | Dynamic target | No observed blocker |
+| --- | ---: | ---: | ---: | ---: |
+| Lobsters | 0 | 0 | 0 | 0 |
+| CodeTriage | 4 | 2 | 0 | 2 |
+| Campfire | 3 | 2 | 3 | 0 |
+| Writebook | 1 | 0 | 1 | 0 |
+
+Reasons overlap. The two survivors still require runtime and generation
+evidence. Metrics remain unavailable. MemoWrites.exact proves necessity
+and sufficiency for the abstract histories where a foreign write may
+store any value, including a truthy string. An unknown writer can be
+benign in Ruby. Extraction completeness, receiver scope, external code,
+constructor behavior and stable dispatch remain assumptions.
+
+Run memo_writes_test.rb and memo_constructor_test.rb under bundle.
+The latter applies the additional gate to the generated Shop signature
+and inserts a setter in another file as a negative control. No runtime
+gem policy changes. Next distinguish unrelated owners using explicit
+receiver evidence, preserving refusal for ambiguous receiver sets.
