@@ -4859,3 +4859,22 @@ Assume deterministic terminating matchers and a state carrying all
 relevant effects. The fixture observes a log and identity tokens for
 errors and handlers. Handler bodies, backtraces, nonlocal control and
 exhaustive state coverage in applications remain open.
+
+### Can class declarations rule out overlapping handlers?
+
+[RescueSiblings.preserve](../../verification/lean/RescueSiblings.lean)
+derives disjointness for distinct classes with the same direct parent.
+In an acyclic single-inheritance class path, the parent sequence is its
+tail followed by the root marker, hence has no duplicates. Two siblings
+cannot both occur. RescueOrder then preserves selection under adjacent
+exchange for any surrounding pure clauses.
+
+[Scan and replay](../../verification/metrics/rescue_siblings_test.rb)
+found 22 adjacent pairs in 11 chains. Six pairs in one chain had distinct
+simple names with top-level StandardError subclass declarations in the
+same file. Three involved splats and 13 were outside this narrow screen.
+Eight synthetic Ruby selections matched Lean including a descendant and
+a fallback. The six candidates still require lexical constant resolution,
+distinct runtime identities, actual superclass links, pure class matching
+and effect-free constant access. Modules, rebinding, autoload and custom
+=== invalidate this shortcut. No application swap certified.
