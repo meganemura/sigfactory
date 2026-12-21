@@ -2,6 +2,7 @@
 
 require "prism"
 require_relative "receiver_tokens"
+require_relative "receiver_sites"
 require_relative "../lean/selector_replay"
 
 # Candidate discovery, not a proof of dispatch, aliasing or collection stability.
@@ -43,9 +44,11 @@ def frame_status(statements, allocation, call, pushes)
   allowed.one? ? :only_each : :hash_push
 end
 
-def guarded_arrays(source)
+def guarded_arrays(source, audit: nil)
   tree = Prism.parse(source)
   raise "invalid source" unless tree.success?
+  sites = ReceiverSites.audit(source, tree.value) if audit
+  audit << sites if audit
   nodes(tree.value).grep(Prism::DefNode).flat_map do |method|
     next [] unless method.body.is_a?(Prism::StatementsNode)
     statements = method.body.body
@@ -53,10 +56,16 @@ def guarded_arrays(source)
       next unless call.is_a?(Prism::CallNode) && call.name == :each && !call.arguments
       input = call.receiver
       next unless input.is_a?(Prism::LocalVariableReadNode) && input.depth.zero?
+      next unless call.block.is_a?(Prism::BlockNode)
+      site = ReceiverSites.position(call)
+      sites.fetch(site) if audit
+      sites[site] = :no_single_array_assignment if audit
       writes = statements.take(index).grep(Prism::LocalVariableWriteNode).select { |n| n.name == input.name }
       next unless writes.one? && writes.first.value.is_a?(Prism::ArrayNode)
+      sites[site] = :unsupported_elements if audit
       items = writes.first.value.elements
       next unless items.all? { |n| n.is_a?(Prism::SymbolNode) || n.is_a?(Prism::HashNode) }
+      sites[site] = :block_shape if audit
       block = call.block
       next unless block.is_a?(Prism::BlockNode) && block.body.is_a?(Prism::StatementsNode)
       next unless block.parameters.is_a?(Prism::BlockParametersNode)
@@ -65,6 +74,7 @@ def guarded_arrays(source)
       param = params.requireds.first
       next unless param.is_a?(Prism::RequiredParameterNode)
       local = ->(n) { n.is_a?(Prism::LocalVariableReadNode) && n.depth.zero? && n.name == param.name }
+      sites[site] = :no_guarded_send_pattern if audit
       match = block.body.body.grep(Prism::IfNode).any? do |branch|
         pred = branch.predicate
         next unless pred.is_a?(Prism::CallNode) && pred.name == :is_a? && local.call(pred.receiver)
@@ -80,6 +90,7 @@ def guarded_arrays(source)
       refs = nodes(method.body).grep(Prism::LocalVariableReadNode).count { |n| n.name == input.name }
       pushes = []
       status = frame_status(statements, writes.first, call, pushes)
+      sites[site] = status if audit
       if block_given? && %i[only_each hash_push].include?(status)
         # Offset tags are local to this source revision and site.
         tokens = ReceiverTokens.inventory(source, writes.first.location.start_offset, input.location.start_offset)
@@ -140,12 +151,15 @@ ARGV.each_with_index do |root, i|
   files = Dir.glob(File.join(root, "{app,lib}/**/*.rb"))
   raise "empty manifest" if files.empty?
   counts = []
+  audit = []
   matches = files.flat_map do |file|
-    guarded_arrays(File.read(file)) do |xs, ps|
+    guarded_arrays(File.read(file), audit: audit) do |xs, ps|
       counts << [xs.size, ps.size]
       checks.concat(inventory_checks(xs, ps))
     end
   end
+  puts "Corpus #{i}: #{audit.flat_map(&:values).tally}"
+  puts "Corpus #{i}: #{audit.sum(&:size)} local each blocks in #{audit.size} files"
   puts "Corpus #{i}: [initial, possible push] #{counts.tally}"
   puts "Corpus #{i}: [symbols, receiver reads, use screen] #{matches.tally}"
 end

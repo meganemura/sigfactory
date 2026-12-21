@@ -1801,3 +1801,21 @@ This checks extraction within Prism-selected boundaries. Both paths
 can miss a whole site, use incorrect boundaries or overlook nonlexical
 writes. Token agreement supplies experimental evidence only. Next check
 site discovery independently and compare the unmatched sets.
+
+### Independent site discovery before filtering
+
+[ReceiverSites](../../verification/metrics/receiver_sites.rb) compares
+whole-file Ripper and Prism coordinates for local-variable receivers of
+zero-argument each calls with literal blocks. Parse failure, duplicates,
+missing, extra or shifted sites stop replay. Tests include multibyte
+columns, safe navigation and equally sized but shifted inventories.
+
+On the revisions above, both parsers found the same 33 sites in 516 files
+(20 Lobsters, 7 CodeTriage, 5 Campfire, 1 Writebook). The Prism screen
+classified 12 outside direct method statements, 17 without a single
+preceding direct array assignment and 2 without the guarded send pattern.
+The remaining 2 reached token replay. These are first rejection reasons.
+The largest group motivates tracking receiver origins through locals
+and parameters. Agreement covers only the stated syntax and file manifest.
+The filters and allocation boundaries still depend on Prism. No new
+runtime, RBS or method-level guarantee follows.
