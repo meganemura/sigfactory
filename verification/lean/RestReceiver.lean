@@ -37,4 +37,31 @@ theorem reads (s : Shape) (args : List Nat) (snapshots : List (List Nat))
 #print axioms atIndex
 #print axioms bound
 #print axioms reads
+
+-- Successful deliveries only. Tags can change on deserialization.
+def delivered (allowed : Nat → List Nat) (sent received : List Nat) : Prop :=
+  sent.length = received.length ∧
+  ∀ i (h : i < received.length), ∃ t, sent[i]? = some t ∧ received[i] ∈ allowed t
+
+def candidates (s : Shape) (allowed : Nat → List Nat) (calls : List (List Nat)) :=
+  calls.flatMap fun args => (capture s args).flatMap allowed
+
+theorem jobRead (s : Shape) (allowed calls sent received)
+    (site : sent ∈ calls) (ok : delivered allowed sent received)
+    (snapshots : List (List Nat))
+    (stable : ∀ xs ∈ snapshots, xs ⊆ capture s received)
+    (x) (visit : x ∈ YieldSource.scan 0 snapshots) :
+    x ∈ candidates s allowed calls := by
+  have mem := YieldSource.scan_safe (fun t => t ∈ capture s received) 0 snapshots
+    (fun xs h _ ht => stable xs h ht) x visit
+  obtain ⟨i, hi, eq⟩ := List.mem_iff_getElem.mp mem
+  rw [exactLength] at hi
+  have got := (atIndex s received i hi).symm.trans (List.getElem?_eq_some_iff.mpr ⟨_, eq⟩)
+  obtain ⟨h, hx⟩ := List.getElem?_eq_some_iff.mp got
+  obtain ⟨t, ht, possible⟩ := ok.2 _ h
+  rw [hx] at possible
+  have src := (atIndex s sent i (by rw [ok.1]; exact hi)).trans ht
+  exact List.mem_flatMap.mpr ⟨sent, site, List.mem_flatMap.mpr ⟨t, List.mem_of_getElem? src, possible⟩⟩
+
+#print axioms jobRead
 end Sigfactory.RestReceiver

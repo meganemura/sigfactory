@@ -1843,3 +1843,26 @@ breaks that premise. Also check default expression effects and rebinding.
 Ruby on 270 calls across 27 signatures including arity refusals.
 Keyword normalization, caller coverage, dispatch and source-to-model
 correspondence remain external. The three rest sites are candidates only.
+
+### Rest arguments after job delivery
+
+[Job replay](../../verification/metrics/job_rest_replay.rb) found three
+simple ApplicationJob perform bodies iterating a sole rest parameter in
+Lobsters, with 2, 1 and 2 same-constant-spelling perform_later candidates.
+Each passed one instance variable. No other root matched this narrow
+shape. Constant spelling cannot establish dispatch or caller completeness.
+
+[RestReceiver.jobRead](../../verification/lean/RestReceiver.lean) bounds
+each observed tag by the union of possible delivered tags at captured
+positions across supplied calls. Require a covered call, successful
+position-preserving delivery under the supplied per-tag relation, standard
+iteration and snapshots contained in the received slice. Reject unmodeled
+serializers, changed argument ordering and unknown writes. Revalidate
+after adapter, callback, lookup, class or caller changes.
+
+Active Job 8.1.4.1 argument serialization with a JSON round trip matched
+the candidate calculation for 49 ordered pairs of seven synthetic values.
+A String subclass returned as String. Exact class preservation would
+therefore be unsound. This experiment omits the queue and worker.
+Next establish instance variable origins and model record reloading.
+No application delivery, return type or method is certified.
