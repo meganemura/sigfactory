@@ -1321,3 +1321,9 @@ compare moving a total silent field write across super. Preserve events,
 exit and final state even on exceptional paths. Direct callers can also
 observe the assignment value. [12 comparisons and application shapes](2026-12/21.md#can-a-field-assignment-move-across-super)
 exclude frozen receivers and effectful right-hand sides.
+
+[FrozenSuper.exact](../../verification/lean/FrozenSuper.lean)
+refines constructor comparisons with receiver freezing. Even a
+same-value delayed write can raise after normal parent completion.
+[Eight Ruby outcomes](2026-12/21.md#what-if-the-parent-freezes-the-receiver)
+include exceptional exits that skip the write.
