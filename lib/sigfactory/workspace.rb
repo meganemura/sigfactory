@@ -1184,6 +1184,15 @@ module Sigfactory
     # @rbs files: Hash[String, String]
     #: (Hash[String, String]) -> Array[String]
     def write_wanted(files)
+      if ENV["SIGFACTORY_UB_TAGS"] == "1"
+        files = files.to_h do |key, text|
+          text = text.gsub(/^(  def tag: )\(\?untyped name, \?untyped options, \?untyped open, \?untyped escape\) \?\{ \(\?\) -> untyped \} -> untyped$/) { "#{$1}() -> ::ActionView::Helpers::TagHelper::TagBuilder | (?untyped name, ?untyped options, ?untyped open, ?untyped escape) ?{ (?) -> untyped } -> untyped" }
+          if text.include?("class ::ActionView::Helpers::TagHelper::TagBuilder\n")
+            text = text.gsub(/^(  def [a-z_0-9]+: \(\?untyped content, \?escape: untyped, \*\*untyped options\) \?\{ \(\?\) -> untyped \} -> )untyped$/) { "#{$1}::ActiveSupport::SafeBuffer" }
+          end
+          [key, text]
+        end
+      end
       wanted = files.transform_keys { File.join(SIGNATURES, _1) }
       touched = [] #: Array[String]
       wanted.each do |path, text|
