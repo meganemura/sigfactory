@@ -103,6 +103,24 @@ class StatsTest < Minitest::Test
     assert_equal "no method calls in checked files", empty.reason
   end
 
+  def test_call_coverage_keeps_partial_calls_and_counts_each_interrupted_file_once
+    file = { "status" => "typed", "calls" => [{ "kind" => "typed" }, { "kind" => "error" }] }
+    ordinary = file.merge("diagnostics" => [{ "code" => "Ruby::NoMethod" }])
+    refute Sigfactory::Stats.call_coverage([ordinary]).incomplete
+
+    stopped = file.merge("diagnostics" => [{ "code" => "Ruby::UnexpectedError" }] * 2)
+    partial = Sigfactory::Stats.call_coverage([stopped, ordinary, { "status" => "unread" }])
+    assert partial.incomplete
+    assert_equal 1, partial.unread
+    assert_equal [2, 2, 4, 50.0], [partial.typed, partial.error, partial.total, partial.percentage]
+    assert_includes partial.reason, "1 unread, 1 partially checked"
+
+    empty = Sigfactory::Stats.call_coverage([stopped.merge("calls" => [])])
+    assert_nil empty.percentage
+    assert empty.incomplete
+    assert_includes empty.reason, "Steep stopped"
+  end
+
   def test_verified_coverage_missing_valid_zero_empty_and_stale
     Dir.mktmpdir do |dir|
       missing = Sigfactory::Stats.verified_coverage(File.join(dir, "missing.json"), app_name: "shop")
@@ -176,6 +194,16 @@ class StatsTest < Minitest::Test
     assert_in_delta 80.0, hash.dig("call_coverage", "percentage")
     assert_nil hash.dig("verified_coverage", "percentage")
     assert_equal "no verification evidence at .sigfactory/verified-methods.json", hash.dig("verified_coverage", "reason")
+
+    interrupted = Sigfactory::Stats.call_coverage([
+      { "status" => "typed", "calls" => [{ "kind" => "typed" }], "diagnostics" => [{ "code" => "Ruby::UnexpectedError" }] }
+    ])
+    partial = report.with(call_coverage: interrupted)
+    assert_includes Sigfactory::Stats.format_text(partial), "1/1 calls) [incomplete run: 0 unread, 1 partially checked"
+    calls = Sigfactory::Stats.to_h(partial).fetch("call_coverage")
+    assert calls.fetch("incomplete")
+    assert_equal 0, calls.fetch("unread")
+    assert_includes calls.fetch("reason"), "Steep stopped"
   end
 
   private

@@ -254,7 +254,7 @@ Verified coverage: N/A (no verification evidence at .sigfactory/verified-methods
 - **呼び出しカバレッジ（Call coverage）**
   検査対象ファイル全体の `typed`、`untyped`、`error` 呼び出しを合算し、`typed / all` を算出します（Steep 2.1 の `steep stats --format=csv` と一致します）。
   ファイルごとの割合を平均することはありません。
-  型検査できなかったファイルがある場合は、不完全な実行として表示します。
+  型検査できなかったファイルがある場合は、不完全な実行として表示します。Steep がファイルの一部で停止した場合も、取得済みの呼び出しは集計に含め、部分的に検査したファイル数を未読ファイル数と分けて表示します。
 - **検証カバレッジ（Verified coverage）**
   `verified-methods.json`（format 1、既定は `.sigfactory/verified-methods.json`、`--evidence PATH` で指定可）を読み込み、スケルトンを含む生成済み全メソッドに対する検証済みメソッドの割合 `verified / generated` を表示します。
   証跡は現在のアプリ名および git リビジョンと一致する必要があり、未生成・未完了・古い証跡の場合は理由とともに `N/A`（`--json` では `null`）を表示します。

@@ -573,7 +573,7 @@ module Sigfactory
       ruby_files = checked.to_h { [_1, text_of(_1) || ""] }
       rbs_texts = Dir.glob("sig/**/*.rbs", base: @workspace.root).sort.filter_map { text_of(_1) }
       type_cov = Stats.type_coverage(ruby_files, rbs_texts, hooks: Workspace::HOOKS)
-      call_cov = Stats.call_coverage(project.call_files(checked))
+      call_cov = Stats.call_coverage(project.coverage_files(checked))
       evidence_path = evidence ? File.expand_path(evidence, @workspace.root) : File.join(@workspace.root, Stats::EVIDENCE_PATH)
       app_name = File.basename(File.expand_path(@workspace.root))
       verified_cov = Stats.verified_coverage(

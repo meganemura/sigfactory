@@ -659,11 +659,17 @@ module Sigfactory
     # @rbs paths: Array[String]
     #: (Array[String]) -> Array[Hash[String, untyped]]
     def call_files(paths)
+      coverage_files(paths).map { _1.slice("path", "kind", "status", "calls", "diagnostics") }
+    end
+
+    # scarp records interrupted subtrees in unchecked, outside diagnostics.
+    # Keep them for stats without changing the rename document.
+    # @rbs paths: Array[String]
+    #: (Array[String]) -> Array[Hash[String, untyped]]
+    def coverage_files(paths)
       files = @files || check
       paths.map do |path|
-        file = files[path] or next({ "path" => path, "kind" => "ruby", "status" => "unread" })
-
-        file.slice("path", "kind", "status", "calls", "diagnostics")
+        files.fetch(path) { { "path" => path, "kind" => "ruby", "status" => "unread" } }
       end
     end
 

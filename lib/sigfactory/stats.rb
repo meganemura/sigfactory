@@ -84,11 +84,20 @@ module Sigfactory
       untyped = 0
       error = 0
       unread = 0
+      interrupted = 0
       call_files.each do |file|
         if file["status"] != "typed"
           unread += 1
           next
         end
+
+        # Steep can return a typing with calls even after it stopped
+        # checking a subtree. Count the observed calls and flag the gap.
+        diagnostics = file["diagnostics"] || []
+        unchecked = file["unchecked"] || []
+        stopped = diagnostics.any? { |entry| entry["code"] == "Ruby::UnexpectedError" } ||
+                  unchecked.any? { |entry| entry["reason"] == "unexpected_error" }
+        interrupted += 1 if stopped
 
         (file["calls"] || []).each do |entry|
           case entry["kind"]
@@ -99,11 +108,13 @@ module Sigfactory
         end
       end
       total = typed + untyped + error
-      incomplete = unread.positive?
-      reason = if total.zero?
-                 incomplete ? "incomplete run: #{unread} of #{call_files.size} files were not typed" : "no method calls in checked files"
-               elsif incomplete
+      incomplete = unread.positive? || interrupted.positive?
+      reason = if interrupted.positive?
+                 "incomplete run: #{unread} unread, #{interrupted} partially checked (Steep stopped)"
+               elsif unread.positive?
                  "incomplete run: #{unread} of #{call_files.size} files were not typed"
+               elsif total.zero?
+                 "no method calls in checked files"
                end
       percentage = total.positive? ? percent(typed, total) : nil
       CallCoverage.new(typed: typed, untyped: untyped, error: error, total: total, percentage: percentage,
@@ -186,7 +197,7 @@ module Sigfactory
       lines << "Type coverage: #{format_ratio(tc.typed, tc.total, tc.percentage, tc.reason, "methods")}"
       lines << "  scope: #{tc.files} checked #{tc.files == 1 ? "file" : "files"} (#{tc.note})"
       call_line = "Call coverage: #{format_ratio(cc.typed, cc.total, cc.percentage, cc.reason, "calls")}"
-      call_line = "#{call_line} [incomplete: #{cc.unread} unread]" if cc.incomplete && cc.percentage
+      call_line = "#{call_line} [#{cc.reason}]" if cc.incomplete && cc.percentage
       lines << call_line
       lines << "  breakdown: #{cc.typed} typed, #{cc.untyped} untyped, #{cc.error} error across #{cc.files} #{cc.files == 1 ? "file" : "files"}"
       lines << "Verified coverage: #{format_ratio(vc.verified, vc.total, vc.percentage, vc.reason, "generated methods")}"

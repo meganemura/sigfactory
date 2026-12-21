@@ -788,6 +788,11 @@ module Sigfactory
       end
     end
     
+    # Steep reports interruptions as diagnostics on the typing itself.
+    # @rbs paths: Array[String]
+    #: (Array[String]) -> Array[Hash[String, untyped]]
+    def coverage_files(paths) = call_files(paths)
+
     # Only the generated signatures can change between rounds. Every
     # source may use a changed type, so check all the sources again.
     # @rbs paths: Array[String]

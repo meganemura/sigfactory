@@ -46,6 +46,7 @@ class SteepErrorsTest < Minitest::Test
       out, err = capture_subprocess_io { found = project.diagnostics([PATH]) }
       assert_equal ["#{PATH}:3:17: [error] Steep stopped on this code, so it is not checked: UnexpectedError: (RuntimeError)"], found.map { _1.first.to_s }
       assert_equal({ PATH => RAISED }, project.failed)
+      assert Sigfactory::Stats.call_coverage(project.coverage_files([PATH])).incomplete
       assert_equal ["", ""], [out, err]
     end
   end
@@ -59,6 +60,22 @@ class SteepErrorsTest < Minitest::Test
       project.reread
       assert_equal %w[kettle steep], project.calls([PATH]).map(&:name).sort
       assert_empty project.failed
+    end
+  end
+
+  def test_scarp_interruption_keeps_observed_calls_and_flags_coverage
+    skip "scarp is not available" unless Sigfactory::ScarpProject.available?
+
+    with_tea do |dir|
+      File.write(File.join(dir, PATH), "class Tea\n  def pour(**, &)\n    kettle\n    1 if $&\n  end\nend\n")
+      project = Sigfactory::ScarpProject.new(dir)
+      files = project.coverage_files([PATH])
+      assert_equal "typed", files.first.fetch("status")
+      coverage = Sigfactory::Stats.call_coverage(files)
+      assert coverage.incomplete
+      assert_operator coverage.total, :>, 0
+      assert_equal 0, coverage.unread
+      refute project.call_files([PATH]).first.key?("unchecked")
     end
   end
 
