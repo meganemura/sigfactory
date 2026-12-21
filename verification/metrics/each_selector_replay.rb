@@ -59,8 +59,10 @@ def guarded_arrays(source, audit: nil)
       next unless call.block.is_a?(Prism::BlockNode)
       site = ReceiverSites.position(call)
       sites.fetch(site) if audit
-      sites[site] = :no_single_array_assignment if audit
       writes = statements.take(index).grep(Prism::LocalVariableWriteNode).select { |n| n.name == input.name }
+      if audit
+        sites[site] = ReceiverSites.origin(method, input, writes)
+      end
       next unless writes.one? && writes.first.value.is_a?(Prism::ArrayNode)
       sites[site] = :unsupported_elements if audit
       items = writes.first.value.elements

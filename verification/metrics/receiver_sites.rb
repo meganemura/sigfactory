@@ -35,6 +35,17 @@ module ReceiverSites
     end.sort
   end
 
+  # Syntactic hints only. Nested writes can change the actual value.
+  def origin(method, input, writes)
+    return :multiple_assignments if writes.size > 1
+    return writes.first.value.type if writes.one?
+
+    parameter = method.parameters&.compact_child_nodes&.find do |node|
+      node.respond_to?(:name) && node.name == input.name
+    end
+    parameter&.type || :no_direct_source
+  end
+
   def audit(source, tree)
     expected = ripper(source)
     actual = prism(tree)

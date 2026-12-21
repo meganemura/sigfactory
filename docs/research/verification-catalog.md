@@ -1819,3 +1819,27 @@ The largest group motivates tracking receiver origins through locals
 and parameters. Agreement covers only the stated syntax and file manifest.
 The filters and allocation boundaries still depend on Prism. No new
 runtime, RBS or method-level guarantee follows.
+
+### Rest parameters as iteration sources
+
+The 17 sites without a single direct array assignment split into nine
+parameter hints (four required positional, two required keyword, three
+rest), six calls, one conditional and one hash. These are syntax counts.
+Nested writes may supersede any hint. No array guarantee follows for an
+ordinary required parameter.
+
+[RestReceiver](../../verification/lean/RestReceiver.lean) reuses Shape
+and YieldSource. Given normalized positional arguments, a named rest
+slot and sufficient arity, reserve trailing arguments, fill optionals
+greedily and bind the remaining middle slice. For example,
+`def f(a, b=nil, *xs, z)` receives an empty xs on three arguments
+and only the third argument on four. Theorems bound and atIndex give
+the arity equation and exact element positions. Under standard iteration
+with every snapshot contained in the captured slice, reads proves that
+each yielded tag came from the positional input. A push of a new value
+breaks that premise. Also check default expression effects and rebinding.
+
+[Replay](../../verification/metrics/rest_receiver_replay.rb) matched
+Ruby on 270 calls across 27 signatures including arity refusals.
+Keyword normalization, caller coverage, dispatch and source-to-model
+correspondence remain external. The three rest sites are candidates only.
