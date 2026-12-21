@@ -90,6 +90,8 @@ views.each do |(base, commit, parent, separate), view|
 end
 raise "unexpected caller changes" unless changes == {true => [2, 2, 4, 0], false => [0, 0, 0, 0]}
 paired = {}
+sites = (0..4).flat_map { |n| (0..3).to_a.combination(n).to_a }
+lines << "def sites : List (List Nat) := #{sites}"
 # Force each parent to materialize before entering its child.
 [false, true].repeated_permutation(8) do |bits|
   Effect.delete_all
@@ -120,6 +122,9 @@ paired = {}
       counts[:both] += 1
       counts[:timing_only] += 1 if prior_samples != samples
     end
+    flags = sites.map { |indexes| prior_samples.values_at(*indexes) != samples.values_at(*indexes) }
+    counts[:read_diffs] += flags.count(true)
+    lines << "#guard sites.map (fun s => reads #{prior_samples} s != reads #{samples} s) == #{flags}"
     counts[:first_changed] += 1 if prior_samples.first != samples.first
     counts[:callback_only] += 1 if prior_event != fired
   else

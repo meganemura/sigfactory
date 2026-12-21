@@ -1645,3 +1645,10 @@ Require the same rollback decisions and no further explicit children.
 for a last-block joinability edit. Require the same enclosing blocks and
 rollback decisions and one passive create callback. Equal event counts
 cannot justify dropping intermediate observations.
+
+### Projected callback observations
+
+[Boundary.review](../../verification/lean/ReceiptFlow.lean) localizes
+[caller differences](2026-12/21.md#which-differences-reach-selected-caller-reads)
+for a fixed, complete list of aligned reads. Reject unknown read sets
+and recheck when callers change.

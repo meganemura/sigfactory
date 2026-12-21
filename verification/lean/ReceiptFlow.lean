@@ -369,4 +369,20 @@ theorem sampledDiff (rb : Nat → Bool) (bs : List Block) (i : Nat) (fresh : Boo
   · exact fun h eq => (immediateDiff rb bs i fresh).mpr h (congrArg List.head? eq)
 
 #print axioms sampledDiff
+
+-- Optional reads preserve missing checkpoints. A caller cannot silently
+-- substitute false for an absent observation.
+def reads (xs : List Bool) (sites : List Nat) := sites.map (fun i => xs[i]?)
+
+theorem review (xs ys : List Bool) (sites : List Nat) :
+    reads xs sites ≠ reads ys sites ↔ ∃ i ∈ sites, xs[i]? ≠ ys[i]? := by
+  induction sites with
+  | nil => simp [reads]
+  | cons i is ih =>
+    change xs[i]? :: reads xs is ≠ ys[i]? :: reads ys is ↔ _
+    by_cases h : xs[i]? = ys[i]?
+    · simp [h, ih]
+    · simp [h]
+
+#print axioms review
 end Sigfactory.ReceiptClaim.Boundary
