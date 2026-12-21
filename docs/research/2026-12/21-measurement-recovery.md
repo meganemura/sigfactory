@@ -49,3 +49,17 @@ to those probes. Reject a non-additive change and keep each contract's
 snapshot isolated from later contracts. Test this with a synthetic
 child and parent and two successive contract writers. Confirm the
 full run independently before counting the target.
+
+Run 50737508999 on f2c110b0 finished both halves and stored 418/1380
+typed slots for Lobsters. The stored comparison failed because the
+selection checker rejected partial overload assembly. No verified
+fraction is available. The earlier required-number check ran before
+attachment and could not see this failure.
+
+For kept shipped-off runs, check the attached app comparison and the
+CodeTriage shop fixture before returning from the numbers job. Preserve
+failure documents. A checked zero numerator is valid with a positive
+generated population. Keep the contract partition separate from the
+generated denominator. Replaying targets history rejects c0adb0c7 and
+accepts 18eb6744 (CodeTriage) and d7060f34 (Writebook). Recovery still
+requires a supported selection check and a fresh run on main.

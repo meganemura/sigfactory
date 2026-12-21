@@ -635,6 +635,7 @@ jobs:
           for part in pipeline-part gem-part; do
             ruby verification/metrics/coverage_summary.rb attach "$RUNNER_TEMP/numbers/$TARGET.json" "$RUNNER_TEMP/$part"
           done
+          ruby verification/metrics/coverage_summary.rb check "$RUNNER_TEMP/numbers/$TARGET.json" 2>> "$RUNNER_TEMP/missing.txt" || code=1
           cat "$RUNNER_TEMP/missing.txt" >&2
           grep "^$TARGET: " "$RUNNER_TEMP/missing.txt" | while IFS= read -r line; do echo "::error::$line"; done || true
           # The document is written whatever is missing, so it is kept and

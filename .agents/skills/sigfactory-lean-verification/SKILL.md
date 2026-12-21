@@ -190,6 +190,9 @@ When changing the coverage report, run the summary as the scheduled jobs
 do, with `bash verification/metrics/coverage.sh /tmp/shop-summary.json`.
 Check the status in that file. The script deliberately returns successfully
 on a failed measurement so that other KPIs can still publish.
+For kept shipped-off runs, replay `ruby verification/metrics/coverage_summary.rb check TARGET.json`
+on the final attached document. Require the app comparison and, for
+CodeTriage, the common shop comparison too.
 
 ## Read the Registry result check
 
