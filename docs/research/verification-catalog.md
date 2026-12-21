@@ -1427,3 +1427,10 @@ leave timing, body effects and transaction visibility open.
 require [two instances with a common snapshot](2026-12/21.md#does-the-commit-receiver-describe-the-final-row).
 Track load order, partial updates and callback selection independently.
 A saved predicate describes the receiver, not necessarily final readback.
+
+### Moving a load across a write
+
+[jointExact](../../verification/lean/SaveBoundary.lean) characterizes
+[readback and saved predicates together](2026-12/21.md#does-moving-a-load-across-a-write-preserve-the-observation).
+Require read-your-writes and two successful unlocked saves. Equal final
+values alone cannot establish preservation of the callback observation.

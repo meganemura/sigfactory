@@ -110,4 +110,47 @@ theorem sparseDiff (original x y : α) :
 #print axioms staleExact
 #print axioms filtersExact
 #print axioms sparseDiff
+
+-- Delaying the second load makes its baseline x instead of original.
+theorem freshReadback (sparse : Bool) (x y : α) : readback sparse x x y = y := by
+  by_cases h : y = x <;> simp [readback, h]
+
+theorem timingDiff (sparse : Bool) (original x y : α) :
+    readback sparse original x y ≠ readback sparse x x y ↔
+      sparse = true ∧ y = original ∧ x ≠ y := by
+  rw [freshReadback]
+  cases sparse <;> by_cases h : y = original <;> simp [readback, h]
+
+theorem reversePair (src dst : Option α) (a b : α) :
+    matchesPair src dst a b = matchesPair dst src b a := by
+  simp [matchesPair, Bool.and_assoc, Bool.and_left_comm, Bool.and_comm, bne_comm]
+
+theorem baselineExact (a x y : α) :
+    (∀ src dst, matchesPair src dst a y = matchesPair src dst x y) ↔ a = x := by
+  constructor
+  · intro h
+    apply (filtersExact y a x).mp
+    intro src dst
+    rw [reversePair src dst y a, reversePair src dst y x]
+    exact h dst src
+  · rintro rfl _ _
+    rfl
+
+#print axioms timingDiff
+#print axioms baselineExact
+
+def sameHistory (first : Bool) (a x y : α) : Prop :=
+  ∀ src dst, matchesPair src dst a (receiverValue first x y) =
+    matchesPair src dst (if first then a else x) (receiverValue first x y)
+
+theorem jointExact (first sparse : Bool) (a x y : α) :
+    (readback sparse a x y = readback sparse x x y ∧ sameHistory first a x y) ↔
+      a = x ∨ (first = true ∧ (sparse = false ∨ y ≠ a)) := by
+  have h := timingDiff sparse a x y
+  have hs : sameHistory first a x y ↔ a = (if first then a else x) :=
+    baselineExact _ _ _
+  rw [hs]
+  cases first <;> cases sparse <;> grind
+
+#print axioms jointExact
 end Sigfactory.SaveBoundary

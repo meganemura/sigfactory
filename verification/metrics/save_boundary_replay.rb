@@ -88,27 +88,40 @@ class Twin < ActiveRecord::Base
   after_commit { log << [self, score, probes(self, options).map(&:first)] if log }
 end
 
-stale = hidden = 0
+stale = hidden = changed_rows = changed_flags = flags_only = 0
 [true, false].product([true, false]).each do |first, sparse|
   Twin.run_commit_callbacks_on_first_saved_instances_in_transaction = first
   Twin.partial_updates = sparse
   values.repeated_permutation(3) do |a, x, y|
-    left = Twin.create!(score: a).reload
-    right = Twin.find(left.id)
-    log = []
-    [left, right].each { |row| row.log = log; row.options = filters }
-    Twin.transaction do
-      left.update!(score: x)
-      right.update!(score: y)
+    early, delayed = [false, true].map do |late|
+      left = Twin.create!(score: a).reload
+      right = Twin.find(left.id) unless late
+      log = []
+      left.log = log
+      left.options = filters
+      Twin.transaction do
+        left.update!(score: x)
+        right = Twin.find(left.id) if late
+        right.log = log
+        right.options = filters
+        right.update!(score: y)
+      end
+      receiver, seen, answers = log.fetch(0)
+      raise "unexpected callback" unless log.one? && receiver.equal?(first ? left : right)
+      stored = Twin.find(left.id).score
+      stale += 1 if !late && seen != stored
+      hidden += 1 if !late && seen != stored && answers.first == (stored != a)
+      baseline = late ? x : a
+      origin = first ? a : baseline
+      lines << "#guard receiverValue #{first} (#{scalar(x)} : Option Nat) #{scalar(y)} == #{scalar(seen)}"
+      lines << "#guard readback #{sparse} (#{scalar(baseline)} : Option Nat) #{scalar(x)} #{scalar(y)} == #{scalar(stored)}"
+      lines << "#guard (filters.map fun p => matchesPair p.1 p.2 #{scalar(origin)} #{scalar(seen)}) == #{answers}"
+      [stored, answers]
     end
-    receiver, seen, answers = log.fetch(0)
-    raise "unexpected callback" unless log.one? && receiver.equal?(first ? left : right)
-    stored = Twin.find(left.id).score
-    stale += 1 if seen != stored
-    hidden += 1 if seen != stored && answers.first == (stored != a)
-    lines << "#guard receiverValue #{first} (#{scalar(x)} : Option Nat) #{scalar(y)} == #{scalar(seen)}"
-    lines << "#guard readback #{sparse} (#{scalar(a)} : Option Nat) #{scalar(x)} #{scalar(y)} == #{scalar(stored)}"
-    lines << "#guard (filters.map fun p => matchesPair p.1 p.2 #{scalar(a)} #{scalar(seen)}) == #{answers}"
+    raise "joint observation mismatch" unless (early == delayed) == (a == x || (first && (!sparse || y != a)))
+    changed_rows += 1 if early.first != delayed.first
+    changed_flags += 1 if early.last != delayed.last
+    flags_only += 1 if early.last != delayed.last && early.first == delayed.first
   end
 end
 Dir.mktmpdir do |dir|
@@ -120,3 +133,4 @@ end
 puts "#{diffs}/#{values.size**3 * filters.size} predicate pairs differed after the extra save"
 puts "#{changes}/#{values.size**4 * filters.size} filtered firing counts differed across phases"
 puts "#{stale}/#{4 * values.size**3} receiver mismatches, #{hidden} hidden by the unfiltered flag"
+puts "Load timing (108 pairs): #{changed_rows} row differences, #{changed_flags} filter differences, #{flags_only} filter-only"
