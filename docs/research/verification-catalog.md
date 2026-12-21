@@ -1364,6 +1364,24 @@ include effects of a skipped operand. A non-nil return alone cannot
 justify branch reuse. [Eight conditional contexts and 80 fixture pairs](2026-12/21.md#what-if-the-comparison-operand-is-a-call)
 are separate from application proof counts.
 
+[CandidateAvailability.absent](../../verification/lean/CandidateAvailability.lean)
+excludes a key with no actual shape on any row after successful selection
+and withdrawal checks. [Controller fallback overlap](2026-12/21.md#does-losing-one-controller-source-exclude-a-candidate)
+still needs producer evidence. No relaxed emission comparison.
+
+[EmissionScope.unique](../../verification/lean/EmissionScope.lean)
+closes a potential gap between the surviving keys and the supplied
+scopes. [Negative controls and producer regression](2026-12/21.md#can-a-survivor-disappear-from-the-list-of-checks)
+distinguish logical definition count from full signature verification.
+
+### Verified contract numerator
+
+[EmissionScope.agrees_exact](../../verification/lean/EmissionScope.lean)
+checks the [reported logical keys](2026-12/21.md#does-the-verified-numerator-name-exactly-the-checked-methods)
+against surviving undeclared direct checks and full Registry shapes.
+Generate must retain distinct logical keys even when routing through
+interfaces. Result-only checks cannot substitute for a full shape.
+
 [Implicit comparison operand inventory](2026-12/21.md#where-could-the-implicit-comparison-operands-come-from)
 found six potential non-null column reads. Do not infer an unconditional
 non-nil getter from schema syntax.
