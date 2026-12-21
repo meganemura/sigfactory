@@ -5577,3 +5577,24 @@ resolved calls. The unresolved call filter still requires unique source
 identity, complete indirect caller coverage and stable lookup. Recheck on
 new wrappers, method objects, reflective calls, callback registration or
 changes to the keyword expression. No application gain established.
+
+### Can comparison expose the current attribute store?
+
+[CurrentCopy.frame and copyOnly](../../verification/lean/CurrentCopy.lean)
+preserve the object ID at a fixed live store and key under a complete trace
+of disjoint writes. Writes confined to a fresh copy suffice. Object contents
+can still change. Invalidate on reset, replacement, missing callback effects,
+changed duplication or reader dispatch, and untracked aliases.
+
+[Runtime controls](../../verification/metrics/current_copy.rb) on Active Support
+8.1.4.1 and Rails 439aad5ac9b0 show that a shallow copy shares nested values.
+The standard attributes writer can install a hash whose singleton dup returns
+itself. Hash comparison with a to_hash responder can then delegate equality
+and expose that live store to clear. A reader origin alone is insufficient.
+A local can also escape via binding.local_variable_get without a lexical read.
+
+In a disposable process with the 52067536 lib on the load path, pass the four
+target roots to the controls. Removing equality and inequality from READS
+retained all nine candidate lines across 516 files (seven Lobsters, two
+Writebook). This measures syntax only. The remaining whitelist and trace
+completeness require separate review before activation.
