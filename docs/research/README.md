@@ -4,6 +4,8 @@ We track how [the goals](../goals.md) translate into application signatures and 
 
 See [From proof to generated Ruby signatures](inference-transfer.md) for the rule inventory and measurement protocol.
 
+Start with the [Generate, Verify and Change rule catalog](verification-catalog.md) for applicability tests, failure cases and evidence boundaries.
+
 ## Entries
 
 ### 2026

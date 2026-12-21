@@ -1,0 +1,51 @@
+# Generate, Verify and Change
+
+**Generate** aims to give an existing Rails application useful types without handwritten RBS or a collection. It owns implementation, diagnosis of untyped results, application measurements and rollout. **Verify** defines the Ruby semantics, proves rules, checks that the implementation and actual RBS agree, and records the remaining assumptions. **Change** uses those semantics to explain which observable behavior is preserved, where it changes and what remains unknown.
+
+[Review behavior, not code.](behavioral-review.md) Let machines prove what stays the same. Let humans decide what should change.
+
+## Working agreement
+
+Generate can ship experimental rules before proof. Verify can explore difficult semantics before an implementation exists. Keep separate records of an open question, a proved statement, an implemented rule, a checked connection to generated output and a measured change. Only mark a method verified when its full obligations and revision-matched evidence pass. An application returning a value of the same type after an edit can still change behavior.
+
+Start from a measured gap or a disputed premise. Exchange the smallest positive case, a counterexample, the source and output keys, flags and revisions. Verify returns the applicability test and invalidation conditions. Generate returns the implementation, paired outputs and losses. Verify replays the actual output, reports mismatches and updates this catalog. Revisit evidence at each rule choice, proof, implementation, premise change or new counterexample. Keep research on Ruby evaluation, findings and observable changes moving independently. A future merge policy needs explicit preservation obligations and treatment of unknowns.
+
+## Shared measures
+
+- **Type Coverage** counts distinct application methods in checked files with a non-untyped return over all defined methods there. Typed parameters and fields are separate slot measures.
+- **Call Coverage** sums typed calls and divides by all calls including errors. Report unread files and incomplete checks. Record the checker and scope. Compare site transitions as well as totals.
+- **Verified Coverage** counts verified methods over all generated methods including skeletons. Also show verified contract-derived methods over surviving contract-derived methods separately. Individual reads, rule applications and partial proofs have their own counts.
+- **False Findings** count distinct reported findings refuted by review. Show reviewed scope, pending cases and evidence. A checker error alone establishes neither a defect nor a false finding.
+- **Trusted Assumptions** list what is taken on trust, how it could fail, and which witnesses can discharge it. Record premise reductions even without coverage gains.
+
+Use [Stats](../../lib/sigfactory/stats.rb) and [metrics](../metrics.md). Missing, stale, incomplete or empty evidence must be distinguished from measured zero. Never pool plain-source runs with booted Rails measurements. See the [paired experiments and wider inventory](inference-transfer.md).
+
+## First transfers
+
+### Direct primitive send and positional arity
+
+**Decision.** Keep a computed selector as a potential caller unless every effective route is covered. For ordinary Ruby methods, an immediate primitive send removes one selector. For a known list of remaining positional values with no keywords, count required leading and trailing slots together. Fewer values cannot enter the selected method. Optional and rest slots cannot cover a missing required slot.
+
+**Use.** For `send(name)` and `def keep(x)`, exclude this direct edge only. `send(name, 1)` must retain it. Check the receiver set, the effective dispatcher and target definitions, selector removal, argument form and the parameter shape. A trusted baseline for the primitive on each receiver is needed. A spelling or source location is insufficient. Ordinary visibility failure can prevent entry. Retain any alternative route through missing-method handlers, proxies or argument adapters.
+
+**Refuse or invalidate.** A wrapper `def send(name); super(name, "added"); end` can enter the one-argument target. Invalidate on changes to ancestry, aliases, refinements, singleton methods, runtime replacement, target parameters or the reachable receiver set. Keep splats, forwarding, keyword packs, delayed method objects, empty evidence and unknown routes. Active Support try and try! require independent contracts.
+
+**Evidence.** [PrimitiveSend.directTooFew and sound](../../verification/lean/PrimitiveSend.lean) reuse Positionals and NewBinding. The modeled admission test assumes all real entries are represented and the target binds the delivered arguments. Run `bundle exec ruby verification/lean/primitive_send_test.rb`. Ruby 3.4.10, Parameters.names_in, passed, accepts? and Lean agreed on 360 direct cases, plus six conservative checks. The experimental SIGFACTORY_SEND_ARITY implementation consumes syntax counts. The explicit-definition guard in 4e3195c4 addresses one counterexample. Full dispatch extraction, downstream parameter types and emitted RBS remain open. Potential gain is fewer spurious dynamic callers. No verified-method gain claimed.
+
+### Direct constructor binding
+
+**Decision.** For a standard construction route, check positional bounds, required and permitted keywords, keyword rest and conversion to a positional hash. `C.new` cannot bind `initialize(x)` through ordinary forwarding. `C.new(a: 1)` can supply a hash when the target has no keyword parameters.
+
+**Boundary.** Trust the normalized call and actual path from new to initialize. A custom new that supplies an argument, a changed forwarding chain or unknown spread invalidates exclusion. [NewBinding.exact_shape and sound](../../verification/lean/NewBinding.lean) are compared with Parameters.takes? in new_binding_test.rb. SIGFACTORY_NEW_SHAPE is experimental. [Plan 6](plan-6-inference.md) reports slot opportunities. Recheck every newly admitted parameter against its generated signature before promotion.
+
+### Memoized constructors and truthy fallback
+
+**Decision.** For `@item ||= Item.new(id: 1)`, keep truthy old values and include every normally returned fallback arm. Absence, nil and false trigger evaluation. Zero and the empty string do not. If a previous write stored an integer, a string fallback alone cannot justify a String result. A nil reset is compatible with a standard constructor that returns an Item on normal completion.
+
+**Boundary.** Require complete writes, stable ordinary constructor lookup, faithful assignment traces and no unmodeled return or reentry. Invalidate on changes to writers, field aliasing, defaults, dispatch or a mismatched RBS key. A prelude may run even on a cache hit. Changing ||= to || can change the next read. [MemoConstructor.emitted](../../verification/experiments/method_ast/MemoConstructor.lean), [MemoOptional.normal](../../verification/experiments/method_ast/MemoOptional.lean) and MemoWrites.exact connect to opt-in SIGFACTORY_IVAR_MEMO. Six of seven plain-source gains have conditional checks. Keep the extra error classification open. See [the exact experiments](inference-transfer.md#paired-text-only-generation-on-four-application-trees).
+
+### Contract withdrawal and emission
+
+**Decision.** Select eligible rows, withdraw a candidate when a prerequisite fails and cascade through dependents. Preserve the greatest admissible subset of this candidate table. An unchanged independent entry survives. A selected entry with a missing dependency cannot remain. Compare every parsed overload and its emission route, including record interfaces and the contract-free fallback.
+
+**Boundary.** [Candidates.verified_on](../../verification/lean/Candidates.lean) and [RecordEmission.verified](../../verification/lean/RecordEmission.lean) depend on extracted candidates, contracts, lookup and layout facts. Invalidate on changes to those facts, suppression, dependency graph, output or revision. Contracts, Registry and Signatures are implemented. Run verification/metrics/verified_rbs.rb with matching generated evidence. This can protect verified coverage even when type coverage decreases. A contract's truth in the running application requires separate evidence.
