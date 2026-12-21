@@ -1462,3 +1462,10 @@ callback inputs.
 [earlier saves](2026-12/21.md#can-matching-payloads-come-from-different-saves).
 A matching transition can recur at another index. Preserve event origin
 separately when the caller observes it.
+
+### Callback origin
+
+[originExact](../../verification/lean/SaveBoundary.lean) compares
+[save indices and transitions](2026-12/21.md#which-save-produced-a-matching-pair).
+Require no earlier reported changes even when the same values recur.
+Empty reports do not certify absence of callback effects.

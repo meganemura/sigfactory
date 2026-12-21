@@ -138,7 +138,7 @@ class IndexedSave < ActiveRecord::Base
   after_commit(if: :enabled) { history[1] << [position, saved_change_to_score] if saved_change_to_score? }
 end
 
-aliases = 0
+aliases = exact_origins = silent_origins = 0
 [0, 1].repeated_permutation(4) do |a, b, c, d|
   [false, true].repeated_permutation(4) do |g1, g2, g3, gc|
     row = IndexedSave.create!(score: a).reload
@@ -154,12 +154,19 @@ aliases = 0
     saved, committed = row.history.map { _1.map(&:last) }
     aliases += 1 if saved == committed && row.history[0] != row.history[1]
     earlier = "[(#{g1}, #{b}), (#{g2}, #{c})]"
-    outputs = [saved, committed].map { |pairs| pairs.map { |x, y| "(#{x}, #{y})" }.join(", ") }
-    lines << "#guard priorEvents (#{a} : Nat) #{earlier} ++ " \
-             "emit #{g3} (endpoint #{a} #{earlier}) #{d} == [#{outputs[0]}]"
-    lines << "#guard emit #{gc} (#{c} : Nat) #{d} == [#{outputs[1]}]"
+    exact_origins += 1 if row.history[0] == row.history[1]
+    silent_origins += 1 if row.history.all?(&:empty?)
+    outputs = row.history.map do |events|
+      events.map { |i, (x, y)| "(#{i}, #{x}, #{y})" }.join(", ")
+    end
+    last = "(endpoint #{a} #{earlier})"
+    lines << "#guard indexed 0 (#{a} : Nat) #{earlier} ++ " \
+             "tagged 2 #{g3} #{last} #{d} == [#{outputs[0]}]"
+    lines << "#guard tagged 2 #{gc} #{last} #{d} == [#{outputs[1]}]"
   end
 end
+raise unless aliases == 2
+puts "Origin matches: #{exact_origins}/256, both silent: #{silent_origins}"
 puts "Three saves: #{aliases}/256 equal payloads from distinct positions"
 # Independent snapshots of one row, no optimistic locking.
 class Twin < ActiveRecord::Base

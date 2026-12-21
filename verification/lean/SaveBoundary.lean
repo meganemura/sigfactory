@@ -264,4 +264,56 @@ theorem historyExact (initial : α) (xs : List (Bool × α)) (lastGate commitGat
   listExact _ _ _ _ _
 
 #print axioms historyExact
+
+def tagged (i : Nat) (g : Bool) (a b : α) :=
+  (emit g a b).map (fun p => (i, p))
+
+def indexed (i : Nat) (a : α) : List (Bool × α) → List (Nat × α × α)
+  | [] => []
+  | (g,b) :: xs => tagged i g a b ++ indexed (i+1) b xs
+
+theorem eraseIndex (i : Nat) (a : α) (xs : List (Bool × α)) :
+    (indexed i a xs).map Prod.snd = priorEvents a xs := by
+  induction xs generalizing i a with
+  | nil => rfl
+  | cons e xs ih =>
+    rcases e with ⟨g,b⟩
+    simp [indexed, priorEvents, tagged, ih, Function.comp_def]
+
+theorem beforeLast (i : Nat) (a : α) (xs : List (Bool × α)) :
+    ∀ p ∈ indexed i a xs, p.1 < i + xs.length := by
+  induction xs generalizing i a with
+  | nil => simp [indexed]
+  | cons e xs ih =>
+    rcases e with ⟨g,b⟩
+    intro p hp
+    simp only [indexed, List.mem_append, tagged, List.mem_map, List.length_cons] at *
+    rcases hp with ⟨q, _, rfl⟩ | h
+    · simp
+    · have := ih (i+1) b p h
+      omega
+
+theorem originExact (a : α) (xs : List (Bool × α)) (g k : Bool) (y : α) :
+    indexed 0 a xs ++ tagged xs.length g (endpoint a xs) y =
+      tagged xs.length k (endpoint a xs) y ↔
+      priorEvents a xs = [] ∧ (g = k ∨ endpoint a xs = y) := by
+  have empty : indexed 0 a xs = [] ↔ priorEvents a xs = [] := by
+    rw [← eraseIndex 0 a xs, List.map_eq_nil_iff]
+  rw [← empty]
+  have bound := beforeLast 0 a xs
+  generalize indexed 0 a xs = ps at *
+  cases ps with
+  | nil =>
+    by_cases h : endpoint a xs = y <;> cases g <;> cases k <;>
+      simp_all [tagged, emit, matchesPair, accepts]
+  | cons p ps =>
+    have lt := bound p (by simp)
+    have ne : p.1 ≠ xs.length := by omega
+    simp only [List.cons_append, List.cons_ne_nil, false_and, iff_false]
+    intro eq
+    have hp : p ∈ tagged xs.length k (endpoint a xs) y := eq ▸ List.mem_cons_self
+    obtain ⟨q, _, hq⟩ := List.mem_map.mp hp
+    exact ne (congrArg Prod.fst hq.symm)
+
+#print axioms originExact
 end Sigfactory.SaveBoundary
