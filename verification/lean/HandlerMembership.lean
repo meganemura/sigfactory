@@ -94,4 +94,32 @@ example : atOrigin [some .absent] (some 1) = none := rfl
 example : atOrigin [some .absent] none = none := rfl
 #print axioms relocated
 #print axioms hidden
+
+-- IDs are assigned by object identity in one live process. A saved
+-- offset is usable only for an unambiguous owner and a fresh local row.
+abbrev Layer := Nat × Option Local
+
+def observeAt (xs : List Layer) (owner i : Nat) : Option Bool :=
+  if (xs.map Prod.fst).count owner == 1 && (xs[i]?).map Prod.fst == some owner
+  then atOrigin (xs.map Prod.snd) (some i)
+  else none
+
+theorem valid (xs : List Layer) (owner i : Nat) (v : Bool) :
+    observeAt xs owner i = some v ↔
+      (xs.map Prod.fst).count owner = 1 ∧
+      ∃ l, xs[i]? = some (owner, some l) ∧ listed l = v := by
+  unfold observeAt atOrigin
+  cases h : xs[i]? with
+  | none => simp
+  | some a =>
+    obtain ⟨k, _ | l⟩ := a
+    · simp [List.getElem?_map, h]
+    · by_cases hk : k = owner <;> by_cases hc : (xs.map Prod.fst).count owner = 1 <;>
+        simp [List.getElem?_map, h, hk, hc]
+
+theorem stale (xs : List Layer) (owner i : Nat)
+    (moved : (xs[i]?).map Prod.fst ≠ some owner) : observeAt xs owner i = none := by
+  simp [observeAt, moved]
+
+#print axioms valid
 end Sigfactory.HandlerMembership
