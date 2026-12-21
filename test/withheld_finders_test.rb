@@ -107,4 +107,28 @@ class WithheldFindersTest < Minitest::Test
     assert_includes reasons, "Order::ActiveRecord_Associations_CollectionProxy"
     assert_includes reasons, "Order::ActiveRecord_Relation"
   end
+
+  # Active Record looks for a subclass's current scope on its superclasses,
+  # and a variable of the superclass holds the subclass's records.
+  def test_a_grouped_scope_reaches_the_models_of_one_table
+    mark = lambda do |name|
+      models = Shop.facts.models.map do |model|
+        next model unless model.name == name
+
+        model.with(untyped: model.untyped + [Sigfactory::Facts::Untyped.new(subject: "grouped proxy", reason: "grouped scope", fix: nil, library: nil)])
+      end
+      Sigfactory::Signatures.of(Shop.facts.with(models: models), Shop.declarations, Shop.outlines, FINDERS)
+    end
+    read = ->(texts, file) { texts.fetch(file)[/^  def id: .*$/] }
+    found = ->(texts, file) { texts.fetch(file)[/^  def self\.find: .*$/].end_with?("-> untyped") }
+
+    above = mark.call("Coupon")
+    assert_equal ["  def id: () -> ::Integer?"] * 2, [read.call(above, "coupon.rbs"), read.call(above, "gift_coupon.rbs")]
+    assert_equal [true, true], [found.call(above, "coupon.rbs"), found.call(above, "gift_coupon.rbs")]
+
+    below = mark.call("GiftCoupon")
+    assert_equal ["  def id: () -> ::Integer?"] * 2, [read.call(below, "coupon.rbs"), read.call(below, "gift_coupon.rbs")]
+    assert_equal [false, true], [found.call(below, "coupon.rbs"), found.call(below, "gift_coupon.rbs")]
+    assert_equal "  def id: () -> ::Integer", read.call(below, "line_item.rbs")
+  end
 end

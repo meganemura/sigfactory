@@ -2906,8 +2906,7 @@ module Sigfactory
         # the association scope is active on the model's own class.
         if member.answered_by && PARTIAL_READS.include?(member.name)
           target = member.owner.delete_suffix(SINGLETON).sub(/::ActiveRecord_(?:AssociationRelation|Associations_CollectionProxy|Relation)\z/, "")
-          model = @facts.model(target)
-          if model && model.untyped.any? { _1.subject == "grouped proxy" || _1.subject == "grouped relation" }
+          if Signatures.partial_records?(@facts.model_line(target))
             return ["a scope may group and project partial records, so this read cannot assume a complete #{target}",
                     "check which columns the active scope selects"]
           end
@@ -4566,6 +4565,16 @@ module Sigfactory
       type.map_type { handed_type(_1, model, unsaved) }
     end
 
+    # Whether a scope may load records of one of the models with some of
+    # their columns: a default scope or an association's scope that is not
+    # shown to give a plain relation, which may group and select. Such a
+    # record answers nil for its id, whatever the column says.
+    # @rbs models: Array[Facts::Model]
+    #: (Array[Facts::Model]) -> bool
+    def self.partial_records?(models)
+      models.any? { |model| model.untyped.any? { _1.subject == "grouped relation" || _1.subject == "grouped proxy" } }
+    end
+
     # The readers that can be nil only until the row is written: the key
     # and each column that is NOT NULL, with the aliases of those. The
     # database holds such a column to a value, and only once the row is
@@ -5116,7 +5125,8 @@ module Sigfactory
         (@model.attributes + @model.virtual_attributes).flat_map do |attribute|
           reads = attribute.reads || "untyped"
           # A projected row may lack its id even after persistence.
-          projected_id = attribute.name == "id" && grouped?(:associated)
+          # A variable of a superclass holds its subclasses' records too.
+          projected_id = attribute.name == "id" && partial_family?
           held = columns.include?(attribute.name) && unsaved.include?(attribute.name)
           writes = attribute.writes || "untyped"
           types = {
@@ -5514,7 +5524,7 @@ module Sigfactory
         entries = Registry::METHODS.select { _1.receivers.include?(listed) }
         grouped = grouped?(receiver)
         # An association scope can reach all four receivers through scoping.
-        partial = grouped?(:associated) ? PARTIAL_READS : [] #: Array[String]
+        partial = Signatures.partial_records?(@facts.model_line(@model.name)) ? PARTIAL_READS : [] #: Array[String]
         methods += entries.map do |entry|
           partial_find = partial.include?(entry.name)
           if partial_find
@@ -5532,6 +5542,16 @@ module Sigfactory
 
         methods + delegated(receiver, scope_names + entries.map(&:name) + answered.map(&:first) + withheld + ["in_batches"]) + before_enumerable(receiver)
 
+      end
+
+      # Whether a value typed as the model may be a record with some of its
+      # columns: the model, one it inherits from, or one that inherits from
+      # it has a scope that may load such records.
+      #: () -> bool
+      def partial_family?
+        return true if Signatures.partial_records?(@facts.model_line(@model.name))
+
+        @facts.models.any? { Signatures.partial_records?([_1]) && @facts.model_line(_1.name).include?(@model) }
       end
 
       # Whether Reflect left the receiver's reads that a group changes
@@ -5616,12 +5636,16 @@ module Sigfactory
       # @rbs names: Array[String]
       #: (Array[String]) -> bool
       def extended_relation?(names)
-        return true if grouped?(:associated)
+        # Active Record finds a subclass's current scope on its superclasses
+        # too, so an association of a superclass reaches the subclass.
+        line = @facts.model_line(@model.name)
+        return true if Signatures.partial_records?(line)
 
+        held = line.map(&:name)
         replaced = names + %w[method_missing respond_to_missing?]
         @facts.models.any? do |owner|
           owner.associations.any? do |association|
-            next false unless association.collection && association.model == @model.name
+            next false unless association.collection && held.include?(association.model)
             next true if owner.untyped.any? { _1.subject == "association #{association.name}" && _1.reason.start_with?("it extends a module with no name") }
 
             association.extensions.any? do |name|
