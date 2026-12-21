@@ -28,3 +28,14 @@ with Prism. The counts of eligible definitions before and after were
 101/101 (Campfire, 190 files), 50/50 (Writebook, 117), 74/74 (Lobsters,
 139), and 12/12 (CodeTriage, 70). All rewritten files parsed. The
 counts measure eligibility only.
+
+### Generated signatures
+
+On 76ad0140, bin/probe with --env SIGFACTORY_GENERIC_TAIL=1 against
+50a6797a for cases_binding.rb reported six rows on Steep and Scarp,
+zero added or removed HOLE/error. Both changed the inequality result
+from Array[untyped] to Array[true | false]. Both lost that precision
+on the frame-inspection control, as expected when the rewrite is refused.
+The omitted keyword case had no change in its reported result. The
+Ruby counterexamples demonstrate binding changes even where this probe
+does not expose an incorrect signature. Keep the switch off.
