@@ -1,35 +1,41 @@
 # frozen_string_literal: true
+# rbs_inline: enabled
 
 module Sigfactory
   # Experimental only. H_lookup assumes that the direct callers are
   # exhaustive and the observed module remains unchanged after boot.
   module BoundedLookup
-    module_function
-
-    def narrow(rows, texts, facts)
+    #: (Array[Redefined::Definition], Hash[String, String], Facts) -> Array[Redefined::Definition]
+    def self.narrow(rows, texts, facts)
       return rows unless facts.read_from == "app"
 
-      calls = []
-      sites = {}
+      references = Set.new #: Set[String]
+      calls = [] #: Array[Prism::CallNode]
+      sites = {} #: Hash[[String, Integer, Symbol], [Prism::CallNode, Prism::DefNode?, bool]?]
       texts.each do |path, text|
         parsed = Prism.parse(text)
         return rows unless parsed.success?
 
         walk(parsed.value, nil, false) do |node, method, nested|
+          if node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode)
+            references << node.unescaped
+          end
+          next unless node.is_a?(Prism::CallNode)
+
           calls << node
           next unless %i[prepend public_send].include?(node.name)
 
-          key = [path, node.location.start_offset, node.name]
+          key = [path, node.location.start_offset, node.name] #: [String, Integer, Symbol]
           sites[key] = sites.key?(key) ? nil : [node, method, nested]
         end
       end
       rows.filter_map do |row|
         next row if row.def || row.names || row.owners
         kind = row.label == "public_send of a computed name" ? :public_send : :prepend
-        call, method, nested = sites[[row.path, row.offset, kind]]
-        next row unless call
+        site = sites[[row.path, row.offset, kind]] or next row
+        call, method, nested = site
 
-        if row.label == "public_send of a computed name" && forwarded?(call, method, calls)
+        if row.label == "public_send of a computed name" && method && !references.include?(method.name.to_s) && forwarded?(call, method, calls)
           next
         end
         if !nested && row.label.start_with?("prepend of ") && call.name == :prepend
@@ -40,21 +46,26 @@ module Sigfactory
       end
     end
 
-    def walk(node, method, nested, &block)
+    #: (Prism::Node, Prism::DefNode?, bool) { (Prism::Node, Prism::DefNode?, bool) -> void } -> void
+    def self.walk(node, method, nested, &block)
       nested = true if node.is_a?(Prism::ClassNode) || node.is_a?(Prism::ModuleNode) || node.is_a?(Prism::SingletonClassNode)
       method = node if node.is_a?(Prism::DefNode)
-      yield node, method, nested if node.is_a?(Prism::CallNode)
+      yield node, method, nested
       node.compact_child_nodes.each { |child| walk(child, method, nested, &block) }
     end
 
-    def footprint(call, facts, rows)
+    #: (Prism::CallNode, Facts, Array[Redefined::Definition]) -> Array[String]?
+    def self.footprint(call, facts, rows)
       args = call.arguments&.arguments
-      return unless args&.one? && args.first.is_a?(Prism::ConstantReadNode) && !call.block
+      return unless args&.one? && !call.block
+      constant = args.first
+      return unless constant.is_a?(Prism::ConstantReadNode)
 
-      name = args.first.name.to_s
+      name = constant.name.to_s
       space = facts.namespace(name)
       return unless space && space.kind == "module" && space.prepends.empty? && space.includes.empty?
       return unless space.generated_methods.empty? && space.gem_methods.empty?
+      return if space.defined_methods.any? { _1.singleton && %w[prepend_features prepended].include?(_1.name) }
       names = space.defined_methods.reject(&:singleton).map(&:name)
       return if names.empty? || names.include?("method_missing")
       own = rows.select { |r| r.owners&.include?(name) && r.singleton != true }
@@ -63,29 +74,38 @@ module Sigfactory
       names
     end
 
-    def forwarded?(call, method, calls)
-      return false unless method&.receiver.is_a?(Prism::SelfNode) && call.name == :public_send && !call.block
+    #: (Prism::CallNode, Prism::DefNode?, Array[Prism::CallNode]) -> bool
+    def self.forwarded?(call, method, calls)
+      return false unless method && method.receiver.is_a?(Prism::SelfNode) && call.name == :public_send && !call.block
       selector = call.arguments&.arguments&.first
       return false unless selector.is_a?(Prism::LocalVariableReadNode) && selector.depth.zero?
-      params = method.parameters&.requireds
-      return false unless params && params.all? { _1.is_a?(Prism::RequiredParameterNode) }
-      return false unless method.parameters.compact_child_nodes == params
-      index = params.index { _1.name == selector.name }
+      parameters = method.parameters or return false
+      params = parameters.requireds
+      return false unless params.all? { _1.is_a?(Prism::RequiredParameterNode) }
+      return false unless parameters.compact_child_nodes == params
+      index = params.index { _1.is_a?(Prism::RequiredParameterNode) && _1.name == selector.name }
       return false unless index
 
       # No writes, block capture, binding access, or reuse of the selector.
-      nodes = [method.body].compact
+      nodes = [method.body].compact #: Array[Prism::Node]
       nodes.each { |node| nodes.concat(node.compact_child_nodes) }
       return false if nodes.any? { |node| node.is_a?(Prism::CallNode) && %i[binding eval local_variable_set].include?(node.name) }
-      return false unless nodes.select { |n| n.respond_to?(:name) && n.name == selector.name } == [selector]
-
-      return false if calls.any? do |node|
-        next false unless Redefined::SENDS.include?(node.name) || Redefined::METHOD_OBJECTS.include?(node.name)
-
-        argument = node.arguments&.arguments&.first
-        (argument.is_a?(Prism::SymbolNode) || argument.is_a?(Prism::StringNode)) && argument.unescaped == method.name.to_s
+      return false if nodes.any? do |node|
+        case node
+        when Prism::LocalVariableReadNode
+          !node.equal?(selector) && node.name == selector.name
+        when Prism::LocalVariableWriteNode, Prism::LocalVariableTargetNode,
+             Prism::LocalVariableOperatorWriteNode, Prism::LocalVariableOrWriteNode,
+             Prism::LocalVariableAndWriteNode, Prism::MatchWriteNode, Prism::BlockNode,
+             Prism::DefNode, Prism::LambdaNode
+          true
+        else
+          false
+        end
       end
 
+      # A symbol or string naming the wrapper can be used for a method
+      # object, an alias, or indirect dispatch. The caller rejects these.
       uses = calls.select { _1.name == method.name }
       !uses.empty? && uses.all? do |use|
         args = use.arguments&.arguments

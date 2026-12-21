@@ -49,7 +49,8 @@ class LookupPremiseTest < Minitest::Test
      Source.sub("items.ready", "key = :eval; items.ready"), Source.sub("items.ready", "binding; items.ready"),
      Source.sub("items.ready", "items.ready.public_send(key, n); items.ready"),
      Source.sub(":first", "*args"), Source + "Box.send(:pick, xs, :eval, 2)",
-     Source.lines.take(12).join].each do |source|
+     Source + "Box.method(:pick)", Source + "class << Box; alias indirect pick; end",
+     Source + "items.map(&:pick)", Source.lines.take(12).join].each do |source|
       assert reasons(source).key?(["app/box.rb", 8]), source
     end
   end
@@ -60,6 +61,9 @@ class LookupPremiseTest < Minitest::Test
       facts.space.public_send(field) << "Other"
       assert reasons(Source, facts).key?(["app/box.rb", 8])
     end
+    facts = evidence
+    facts.space.defined_methods << Struct.new(:name, :singleton).new("prepended", true)
+    assert reasons(Source, facts).key?(["app/box.rb", 8])
     facts = evidence
     facts.read_from = "text"
     assert reasons(Source, facts).key?(["app/box.rb", 8])

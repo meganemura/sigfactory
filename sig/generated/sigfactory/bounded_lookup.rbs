@@ -1,0 +1,19 @@
+# Generated from lib/sigfactory/bounded_lookup.rb with RBS::Inline
+
+module Sigfactory
+  # Experimental only. H_lookup assumes that the direct callers are
+  # exhaustive and the observed module remains unchanged after boot.
+  module BoundedLookup
+    # : (Array[Redefined::Definition], Hash[String, String], Facts) -> Array[Redefined::Definition]
+    def self.narrow: (Array[Redefined::Definition], Hash[String, String], Facts) -> Array[Redefined::Definition]
+
+    # : (Prism::Node, Prism::DefNode?, bool) { (Prism::Node, Prism::DefNode?, bool) -> void } -> void
+    def self.walk: (Prism::Node, Prism::DefNode?, bool) { (Prism::Node, Prism::DefNode?, bool) -> void } -> void
+
+    # : (Prism::CallNode, Facts, Array[Redefined::Definition]) -> Array[String]?
+    def self.footprint: (Prism::CallNode, Facts, Array[Redefined::Definition]) -> Array[String]?
+
+    # : (Prism::CallNode, Prism::DefNode?, Array[Prism::CallNode]) -> bool
+    def self.forwarded?: (Prism::CallNode, Prism::DefNode?, Array[Prism::CallNode]) -> bool
+  end
+end
