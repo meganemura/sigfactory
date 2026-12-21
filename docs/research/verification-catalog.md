@@ -3582,3 +3582,25 @@ Across 617 files the index yielded 132 candidates among 217 constant
 arguments. Calls are selected by name alone. Runtime agreement is
 unmeasured. No production or verified method credit. Next compare
 candidates with independent owner evidence at the same source revision.
+
+### Can a patch snapshot identify a mixin argument?
+
+[Snapshot audit](../../verification/metrics/mixin_observation.rb) requires
+the complete scanned Ruby path set and per-file digest agreement with the
+recorded inputs. For an implicit call directly in a named class or module
+body, compare its lexical owner and operation with the reflected patch
+list. A listed module is name evidence only. Patch lists filter inherited
+and library entries and omit owners. Absence cannot refute a call.
+
+Two local Lobsters snapshots each matched all 168 scanned source files.
+Of the same 41 candidates, 38 had no corresponding owner row and three
+fell outside the direct-body restriction. Runtime identity agreement is
+unmeasured. Do not add these duplicate inventories. [Controls](../../verification/metrics/mixin_observation_test.rb)
+cover absent and partial rows, stale content and a removed source.
+
+For stronger evidence record the source digest, call span, argument
+ordinal, operation, observed receiver and module identities and the
+declaration identity in one load epoch. Retain repeated observations,
+distinguish missing from conflicting samples and reject cross-run object
+ID comparisons. A final ancestor list alone cannot establish which call
+introduced a module.

@@ -60,6 +60,7 @@ class MixinPath
       key = "#{key}::#{name}"
       return :child_missing unless @decls.key?(key)
     end
+    yield key if block_given? && @decls.fetch(key) == [:module_node]
     return :multiple unless @decls.fetch(key).one?
 
     @decls.fetch(key).first == :module_node ? :module_candidate : :class_candidate
