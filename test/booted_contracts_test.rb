@@ -274,7 +274,9 @@ class BootedContractsTest < Minitest::Test
       Probe.write(dir, "app/views/notes/sent.html.erb", "<%= public_send(\"\#{action_name}?\") %>\n")
       # A handler of another gem counts by the Ruby it writes, as Slim's
       # starts with a buffer of its own; a handler's class says nothing.
-      Probe.write(dir, "config/initializers/plain_handler.rb", <<~RUBY)
+      # The app's own files name no buffer, so it sits with a vendored gem.
+      Probe.write(dir, "config/initializers/plain_handler.rb", "require Rails.root.join(\"vendor/plain/handler\")\n")
+      Probe.write(dir, "vendor/plain/handler.rb", <<~RUBY)
         ActiveSupport.on_load(:action_view) do
           ActionView::Template.register_template_handler(:note, ->(_template, source) { "@output_buffer = output_buffer || ActionView::OutputBuffer.new; @output_buffer.safe_concat(\#{source.dump}); @output_buffer" })
         end
@@ -293,7 +295,7 @@ class BootedContractsTest < Minitest::Test
     Shop.require!(self)
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
-      Probe.write(dir, "app/controllers/notes_controller.rb", "class NotesController < ActionController::Base\n  before_action { send(params[:k], params[:v]) }\n\n  def index = render(:index)\nend\n")
+      Probe.write(dir, "app/controllers/notes_controller.rb", "class NotesController < ActionController::Base\n  before_action :move\n\n  def move = send(params[:k], params[:v])\n\n  def index = render(:index)\nend\n")
       Probe.write(dir, "app/views/notes/index.html.erb", "<%= 1 %>\n")
       read = lambda do
         assert_equal 0, Shop.sigfactory(dir, "facts").first
@@ -301,10 +303,10 @@ class BootedContractsTest < Minitest::Test
       end
       assert_equal STRINGS, read.()
       Probe.write(dir, "themes/notes/index.html.erb", "<% return 5 %>\n")
-      Probe.write(dir, "app/controllers/notes_controller.rb", "class NotesController < ActionController::Base\n  before_action { send(params[:k], params[:v]) }\n\n  def index = render(:index)\n  def show = render(:index)\nend\n")
+      Probe.write(dir, "app/controllers/notes_controller.rb", "class NotesController < ActionController::Base\n  before_action :move\n\n  def move = send(params[:k], params[:v])\n\n  def index = render(:index)\n  def show = render(:index)\nend\n")
       assert_equal NO_TEMPLATES, read.()
       FileUtils.rm_r(File.join(dir, "themes"))
-      Probe.write(dir, "app/controllers/notes_controller.rb", "class NotesController < ActionController::Base\n  before_action { send(params[:k], ActionView::FixtureResolver.new) }\n\n  def index = render(:index)\nend\n")
+      Probe.write(dir, "app/controllers/notes_controller.rb", "class NotesController < ActionController::Base\n  before_action :move\n\n  def move = send(params[:k], ActionView::FixtureResolver.new)\n\n  def index = render(:index)\nend\n")
       assert_equal NO_TEMPLATES, read.()
     end
   end
@@ -315,6 +317,8 @@ class BootedContractsTest < Minitest::Test
   def test_a_to_json_of_the_app_or_another_json_renderer_keeps_render_json_untyped
     Shop.require!(self)
     { "app/models/tally.rb" => "class Tally\n  def to_json(*) = 5\nend\n",
+      "app/models/early.rb" => "class Early\n  def to_json(*)\n    return 5 if true\n\n    JSON.generate(1)\n  end\nend\n",
+      "app/models/file_tally.rb" => "class FileTally\n  def to_json(*) = JSON.dump(1, $stdout)\nend\n",
       "config/initializers/json_renderer.rb" => "ActiveSupport.on_load(:action_controller) { ActionController.add_renderer(:json) { |value, _| value } }\n" }.each do |path, text|
       Dir.mktmpdir do |dir|
         Shop.copy(dir, database: true)
@@ -324,6 +328,54 @@ class BootedContractsTest < Minitest::Test
         facts = Sigfactory::Workspace.new(dir).facts or flunk("no facts")
         assert_equal [{ "json" => "untyped", "rendered" => "::String" }], facts.expansions.fetch("plain_renders"), path
       end
+    end
+  end
+
+  # A to_json that ends with what the json gem writes gives a String, and
+  # one that takes no argument by position never answers the renderer.
+  def test_a_to_json_that_ends_with_json_text_keeps_render_json_a_string
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      Probe.write(dir, "app/models/tally.rb", "class Tally\n  def to_json(*args) = { a: 1 }.to_json(*args)\nend\n")
+      Probe.write(dir, "app/models/written.rb", "class Written\n  def to_json(*)\n    text = 1\n    JSON.generate(text)\n  end\nend\n")
+      Probe.write(dir, "app/models/bare.rb", "class Bare\n  def to_json = 5\nend\n")
+      assert_equal 0, Shop.sigfactory(dir, "facts").first
+      facts = Sigfactory::Workspace.new(dir).facts or flunk("no facts")
+      assert_equal STRINGS, facts.expansions.fetch("plain_renders")
+    end
+  end
+
+  # A template ends by reading the view's buffer, so a helper it calls
+  # that writes the buffer, by name or by a name it computes, makes the
+  # render give what it wrote. render json: reads no buffer.
+  def test_a_helper_that_may_write_the_buffer_keeps_a_render_of_a_template_untyped
+    Shop.require!(self)
+    { "app/helpers/swap_helper.rb" => "module SwapHelper\n  def swap = @output_buffer = [\"x\"]\nend\n",
+      "app/helpers/writer_helper.rb" => "module WriterHelper\n  def swap = self.output_buffer = [\"x\"]\nend\n",
+      "app/helpers/named_helper.rb" => "module NamedHelper\n  def swap(name) = instance_variable_set(name, [\"x\"])\nend\n",
+      "app/helpers/sent_helper.rb" => "module SentHelper\n  def swap(view, name) = view.public_send(\"\#{name}=\", [\"x\"])\nend\n",
+      "app/controllers/swaps_controller.rb" => "class SwapsController < ActionController::Base\n  helper do\n    def swap = @output_buffer = [\"x\"]\n  end\nend\n",
+      "app/controllers/runs_controller.rb" => "class RunsController < ActionController::Base\n  def index = view_context.instance_exec { instance_variable_set(params[:k], 5) }\nend\n" }.each do |path, text|
+      Dir.mktmpdir do |dir|
+        Shop.copy(dir, database: true)
+        # A controller mixes every helper of the app into its views.
+        Probe.write(dir, "app/controllers/notes_controller.rb", "class NotesController < ActionController::Base\nend\n")
+        Probe.write(dir, path, text)
+        assert_equal 0, Shop.sigfactory(dir, "facts").first
+        facts = Sigfactory::Workspace.new(dir).facts or flunk("no facts")
+        assert_equal NO_TEMPLATES, facts.expansions.fetch("plain_renders"), path
+        assert_empty facts.expansions.fetch("controller_renders"), path
+      end
+    end
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      # A controller is no view, and no name here reaches the buffer.
+      Probe.write(dir, "app/controllers/notes_controller.rb", "class NotesController < ActionController::Base\n  def index = instance_variable_set(\"@\#{params[:k]}\", 5)\nend\n")
+      Probe.write(dir, "app/helpers/tag_helper.rb", "module TagHelper\n  def on?(name) = public_send(\"\#{name}?\", 1)\nend\n")
+      assert_equal 0, Shop.sigfactory(dir, "facts").first
+      facts = Sigfactory::Workspace.new(dir).facts or flunk("no facts")
+      assert_equal STRINGS, facts.expansions.fetch("plain_renders")
     end
   end
 

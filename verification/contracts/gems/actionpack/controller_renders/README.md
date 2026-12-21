@@ -9,9 +9,9 @@ The type has an overload for each way the value is settled: `json:`, a text (`pl
 
 | A render with | gives | where |
 |---|---|---|
-| `json:`, and `status:`, `content_type:`, `location:`, `layout:`, `callback:`, or an option of `to_json` | `::String` | the app's `json:` renderer is Action Controller's own, and no file of the app defines `to_json`; else `untyped` |
+| `json:`, and `status:`, `content_type:`, `location:`, `layout:`, `callback:`, or an option of `to_json` | `::String` | the app's `json:` renderer is Action Controller's own, and every `to_json` the process holds ends with a String; else `untyped` |
 | `plain:` or `html:` with a `::String`, or `body:` with a `::String?`, and no `layout:` | `::String` | always: it reaches no template |
-| a template name, `action:`, `template:`, `partial:`, or a text with a `layout:` | `::String` | every template under the view paths ends with a String; else `untyped` |
+| a template name, `action:`, `template:`, `partial:`, or a text with a `layout:` | `::String` | every template under the view paths ends with a String, and no helper may write the view's buffer; else `untyped` |
 | anything else | `untyped` | |
 
 Where some template does not end with a String, `%{controller}#render` has the same overloads for each controller that the booted app lists in `controller_renders`. There the third overload takes a template, `action:`, and `partial:` only by the literals of the files right under the prefixes of the controller and its subclasses, takes no `template:`, and takes `layout:` only as a `::String`, `true`, `false`, `:default`, or `nil`. `SIGFACTORY_CONTROLLER_RENDERS=0` turns it off.
@@ -38,12 +38,16 @@ The booted app answers whether a renderer was added with `ActionController.add_r
 It also answers whether every template under its controllers' view paths ends with a String (`plain_renders`), and where not, which controllers reach only templates that do: every file under the prefixes of the controller and of each of its subclasses, and every file whose path matches `/\blayouts/` (`controller_renders`).
 A template is judged by the Ruby that its registered handler compiles it to, not by its extension, so ERB, Herb, Slim, Haml, Builder, Raw, and Jbuilder pass by the same rule: the last statement is the buffer, the buffer made a String, a literal text, or Jbuilder's `target!` with the body that was read, and nothing in the text returns early, rescues its body, or may write the buffer.
 
+A template ends by reading `@output_buffer`, so a helper it calls can still change what it gives, as `@output_buffer = ["x"]` in a helper does. Both gates fail where a file of the app, or a file that defines a method of a view in a gem other than Action View, names the buffer (`output_buffer`, `raw_buffer`, `OutputBuffer`). They also fail where a file of the app may write it by a name or a text it computes: any such call in a helper, and a call on self inside a block, which may run on a view. `render json:` and a text with no layout read no buffer, so they keep their type.
+
+A `to_json` is read where neither Ruby, the json gem, nor Active Support defines it. It passes where a call with one argument cannot reach it, or where it has no `return` and no rescue and ends with a String literal, another `to_json`, or `JSON.generate`, `JSON.pretty_generate`, or `JSON.dump` of one value.
+
 Both gates also read the app's own Ruby and Rake files at boot, for a name that may move where a render looks a template up:
 
 - A name the text shows. The gates fail where a call, a symbol, a string, or a variable names a method of `ActionView::ViewPaths` or of its `ClassMethods` (but the format and locale details), `lookup_context`, `@_lookup_context`, or a way to change what the lookup context holds.
 - A name the text computes, as in `public_send("#{name}=", value)`. Where the literal parts show that no name of the lookup fits, the call counts for nothing. Where one may fit, `controller_renders` lists no controller, and `plain_renders` holds only where every template file in the app's root ends with a String too, since a view path added so is taken to be a folder there.
 
-It assumes that a handler compiles a file to the same Ruby each time, that no gem adds a view path to a controller or changes its lookup context after the app booted, that a view path a file of the app adds by a computed name is a folder of the app's root outside `node_modules`, `tmp`, `log`, and `storage`, and that no layout method or Proc gives a template object of its own in place of a name.
+It assumes that no gem's helper writes the buffer by a name it computes, that no code outside a helper calls a view by a name it computes with a value, that a handler compiles a file to the same Ruby each time, that no gem adds a view path to a controller or changes its lookup context after the app booted, that a view path a file of the app adds by a computed name is a folder of the app's root outside `node_modules`, `tmp`, `log`, and `storage`, and that no layout method or Proc gives a template object of its own in place of a name.
 
 ## What Lean proves
 

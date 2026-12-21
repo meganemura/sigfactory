@@ -12,6 +12,15 @@ handler compiles a template to, so it names no template engine. A computed
 name closes the gate only where its literal parts leave room for a method
 that moves the template lookup.
 
+**A hole on main.** A template whose last statement reads the buffer can
+still give an Array: a helper that it calls runs `@output_buffer = ["x"]`,
+and Rails 8.1.4.1 returns the Array from the action. The contract took the
+absence of such a helper for true. Now the booted app checks it. No file of
+the app and no gem file with a view helper may name the buffer, and no
+helper of the app may write by a name it computes. A `to_json` of a gem was
+taken for true in the same way. Now its body is read too. All three apps
+pass both checks.
+
 **Counterexamples kept.** `render json:` of an app with its own `json`
 renderer, or with its own `to_json`, can give an Integer or an Array. A
 template that returns early, rescues its body, or rebinds the buffer can

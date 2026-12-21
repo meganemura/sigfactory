@@ -732,10 +732,12 @@ A controller's render gives the String body it set when it passes json:, String 
 - Stands on actionview: 15 lines of 9 files
 - Conformance: runs on the gems that the conformances share
 - Takes for true: no gem mixes a module into a controller after the app booted that defines render; what the app's own code may mix in or define later, the gem asks the checked code on each run (closed: true)
-- Takes for true: no helper a template calls replaces the view's buffer without putting it back, and no gem adds a view path to a controller or changes its lookup context after the app booted; the app's own Ruby files are read at boot for a call that may (the plain_renders and controller_renders values)
+- Takes for true: no helper of a gem replaces the view's buffer by a name it computes, and none of its methods calls code outside its file that does; the booted app reads the app's own files and the files of the gems' helpers for one that names the buffer (the plain_renders and controller_renders values)
+- Takes for true: no code outside a helper calls a method of a view, or runs a text on one, by a name it computes with a value; one in a helper is read at boot and leaves a render of a template untyped
+- Takes for true: no gem adds a view path to a controller or changes its lookup context after the app booted; the app's own Ruby files are read at boot for a call that may (the plain_renders and controller_renders values)
 - Takes for true: a view path that a file of the app adds after boot by a name it computes is a folder of the app's own root, outside node_modules, tmp, log, and storage; every template there is read at boot
 - Takes for true: a template handler compiles a file to the same Ruby each time
-- Takes for true: to_json gives a String where Ruby's json, Active Support, or a gem defines it; the booted app defines none in a file of its own (the plain_renders values)
+- Takes for true: to_json gives a String where Ruby's json, psych, delegate, or ipaddr, or Active Support defines it, and JSON.generate, JSON.dump, and JSON.pretty_generate do; every other to_json the process holds is read at boot, and one that may end with another value leaves render json: untyped (the plain_renders values)
 - Takes for true: no layout method or Proc of a controller gives a template object of its own in place of a name
 - Lean model: [ControllerRenders.lean](gems/actionpack/controller_renders/ControllerRenders.lean)
 

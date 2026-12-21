@@ -423,14 +423,63 @@ module Sigfactory
     # Whether the JSON of a render is a String: what to_json gives, and
     # what Action Controller's own renderer makes of it.
     module JsonText
-      # Folders of the app's root that hold the code of its bundle.
-      BUNDLED: Regexp
-
-      # Whether no class or module of the process has a to_json that a
-      # file of the app's own defines. What Ruby's json, Active Support,
-      # and a gem define gives a String, which the contract assumes.
+      # Whether every to_json the process holds that a renderer can call
+      # gives a String: Ruby's own, the json gem's, and Active Support's do
+      # (the contract takes that for true), one that takes no argument by
+      # position raises before it gives anything, one that a DelegateClass
+      # makes gives what the object it holds gives, and any other is read
+      # (json_text?).
       # : () -> bool
       def self.string?: () -> bool
+
+      # The folders of what Ruby, the json gem, and Active Support define,
+      # with the gems that hold a newer copy of a library of Ruby's.
+      # : () -> Array[String]
+      def self.owners: () -> Array[String]
+
+      # Whether a call with one argument by position can reach the body.
+      # @rbs method: UnboundMethod
+      # : (UnboundMethod) -> bool
+      def self.takes_one?: (UnboundMethod) -> bool
+
+      # @rbs mod: Module
+      # : (Module) -> bool
+      def self.delegator?: (Module) -> bool
+
+      # The defs that start on a line of a file, as Ripper reads them.
+      # @rbs file: String
+      # @rbs line: Integer
+      # : (String, Integer) -> Array[untyped]
+      def self.defs_at: (String, Integer) -> Array[untyped]
+
+      # @rbs node: untyped
+      # @rbs all: Hash[Integer, Array[untyped]]
+      # : (untyped, Hash[Integer, Array[untyped]]) -> void
+      def self.collect_defs: (untyped, Hash[Integer, Array[untyped]]) -> void
+
+      # The calls of the json gem that give a String for one value.
+      WRITTEN: Array[String]
+
+      # Whether a def ends only with a String: a string literal, what
+      # to_json gives, or what the json gem writes one value as. A def with
+      # a `return` or a rescue may end with another value.
+      # @rbs node: untyped
+      # : (untyped) -> bool
+      def self.json_text?: (untyped) -> bool
+
+      # @rbs node: untyped
+      # : (untyped) -> bool
+      def self.returns?: (untyped) -> bool
+
+      # @rbs node: untyped
+      # : (untyped) -> bool
+      def self.text_value?: (untyped) -> bool
+
+      # @rbs receiver: untyped
+      # @rbs name: untyped
+      # @rbs args: untyped
+      # : (untyped, untyped, untyped) -> bool
+      def self.text_call?: (untyped, untyped, untyped) -> bool
 
       # Whether render json: gives a String in every class whose render is
       # the instrumented one: each reads json: and answers the renderer
@@ -749,6 +798,67 @@ module Sigfactory
       # @rbs inner: bool
       # : (untyped, ?bool) -> bool
       def self.ends_with_buffer?: (untyped, ?bool) -> bool
+    end
+
+    # Whether the buffer Action View gave a view stays the one its
+    # templates end with, whatever the helpers they call do. A template
+    # ends by reading `@output_buffer`, so a helper that writes the
+    # variable, or the text inside the buffer, makes the render give what
+    # it wrote. PlainTemplates reads the templates' own text; this reads
+    # the app's own Ruby and Rake files, and the files of the methods a
+    # view answers that Action View and Ruby did not define. An allowlist:
+    # it holds only where none of them names the buffer, and where no call
+    # that may write it by a name or a text it computes can run on a view.
+    module ViewBuffer
+      # The buffer, its variable, its writer, its text, and its class.
+      NAMED: Regexp
+
+      # The names a computed write of the buffer goes by.
+      WRITERS: Array[String]
+
+      # Any call that may write by a name or a text it computes.
+      CALLS: Regexp
+
+      # : () -> bool
+      def self.kept?: () -> bool
+
+      # The file of each method a view of the app's controllers answers
+      # that is not Action View's own or Ruby's, with those of the methods
+      # the modules it mixes in answer themselves: a call on self in one
+      # may run on a view or on a module of one.
+      # : () -> Array[String]
+      def self.view_files: () -> Array[String]
+
+      # Whether a call of the tree that may write the buffer by a name or a
+      # text it computes runs on what may be a view. One on self in a
+      # view's file may. Outside, one on self in a def or a class body, and
+      # in no block of it, runs on an object that is no view, while a block
+      # may be run on another self. One on another object counts only in a
+      # view's file, where the object may be the view: elsewhere the
+      # contract takes for true that it is none.
+      # @rbs node: untyped
+      # @rbs view: bool
+      # @rbs block: bool
+      # : (untyped, bool, ?bool) -> bool
+      def self.computed?: (untyped, bool, ?bool) -> bool
+
+      # Whether a call of one of PlainTemplates::SENDS may write the
+      # buffer: it runs a text, or may name one of WRITERS or another of
+      # SENDS, with a value after it where it calls what it names.
+      # @rbs token: String
+      # @rbs args: Array[untyped]
+      # : (String, Array[untyped]) -> bool
+      def self.writes?: (String, Array[untyped]) -> bool
+
+      # The receiver a call writes, nil for self.
+      # @rbs node: untyped
+      # : (untyped) -> untyped
+      def self.receiver: (untyped) -> untyped
+
+      # Whether a receiver is a constant that holds a class or module.
+      # @rbs node: untyped
+      # : (untyped) -> bool
+      def self.constant?: (untyped) -> bool
     end
 
     # The fixture sets of an app, as `fixtures :all` names them, each with

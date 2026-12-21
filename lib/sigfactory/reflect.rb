@@ -1142,21 +1142,125 @@ def self.spec_constants = @spec_constants
     # Whether the JSON of a render is a String: what to_json gives, and
     # what Action Controller's own renderer makes of it.
     module JsonText
-      # Folders of the app's root that hold the code of its bundle.
-      BUNDLED = %r{\A(?:vendor/bundle|vendor/gems|node_modules|\.bundle)/} #: Regexp
-
-      # Whether no class or module of the process has a to_json that a
-      # file of the app's own defines. What Ruby's json, Active Support,
-      # and a gem define gives a String, which the contract assumes.
+      # Whether every to_json the process holds that a renderer can call
+      # gives a String: Ruby's own, the json gem's, and Active Support's do
+      # (the contract takes that for true), one that takes no argument by
+      # position raises before it gives anything, one that a DelegateClass
+      # makes gives what the object it holds gives, and any other is read
+      # (json_text?).
       #: () -> bool
       def self.string?
-        root = "#{Rails.root}/"
-        ObjectSpace.each_object(Module).none? do |mod|
-          next false unless Module.instance_method(:instance_methods).bind_call(mod, false).include?(:to_json)
+        ObjectSpace.each_object(Module).all? do |mod|
+          next true unless Module.instance_method(:instance_methods).bind_call(mod, false).include?(:to_json)
 
-          file = Module.instance_method(:instance_method).bind_call(mod, :to_json).source_location&.first
-          file.nil? ? false : file.start_with?(root) && !file.delete_prefix(root).match?(BUNDLED)
+          method = Module.instance_method(:instance_method).bind_call(mod, :to_json) #: UnboundMethod
+          file, line = method.source_location
+          next true if file.nil? || line.nil? || file.start_with?(*owners) || !takes_one?(method)
+
+          defs = defs_at(file, line)
+          next delegator?(mod) if defs.empty?
+
+          defs.all? { json_text?(_1) }
         end
+      end
+
+      # The folders of what Ruby, the json gem, and Active Support define,
+      # with the gems that hold a newer copy of a library of Ruby's.
+      #: () -> Array[String]
+      def self.owners
+        @owners ||= ["#{RbConfig::CONFIG["rubylibdir"]}/", *%w[json activesupport psych delegate ipaddr].filter_map { Gem.loaded_specs[_1]&.full_gem_path&.then { |path| "#{path}/" } }]
+      end
+
+      # Whether a call with one argument by position can reach the body.
+      # @rbs method: UnboundMethod
+      #: (UnboundMethod) -> bool
+      def self.takes_one?(method)
+        kinds = method.parameters.map(&:first)
+        !kinds.include?(:keyreq) && kinds.count(:req) <= 1 && kinds.any? { %i[req opt rest].include?(_1) }
+      end
+
+      # @rbs mod: Module
+      #: (Module) -> bool
+      def self.delegator?(mod)
+        return false unless Object.const_defined?(:Delegator)
+
+        delegator = Object.const_get(:Delegator) #: untyped
+        (Module.instance_method(:<).bind_call(mod, delegator) || false) && Module.instance_method(:instance_method).bind_call(mod, :__getobj__).source_location&.first.to_s.start_with?(*owners)
+      end
+
+      # The defs that start on a line of a file, as Ripper reads them.
+      # @rbs file: String
+      # @rbs line: Integer
+      #: (String, Integer) -> Array[untyped]
+      def self.defs_at(file, line)
+        @defs ||= {} #: Hash[String, Hash[Integer, Array[untyped]]]
+        table = @defs[file] ||= Hash.new { |all, key| all[key] = [] }.tap do |all|
+          collect_defs(Ripper.sexp(File.read(file, encoding: "UTF-8")), all)
+        end
+        table[line] || []
+      end
+
+      # @rbs node: untyped
+      # @rbs all: Hash[Integer, Array[untyped]]
+      #: (untyped, Hash[Integer, Array[untyped]]) -> void
+      def self.collect_defs(node, all)
+        return unless node.is_a?(Array)
+
+        name = { def: node[1], defs: node[3] }[node.first] if node.first.is_a?(Symbol)
+        all[name.dig(2, 0)] << node if name
+        node.each { collect_defs(_1, all) }
+      end
+
+      # The calls of the json gem that give a String for one value.
+      WRITTEN = %w[generate dump pretty_generate fast_generate].freeze #: Array[String]
+
+      # Whether a def ends only with a String: a string literal, what
+      # to_json gives, or what the json gem writes one value as. A def with
+      # a `return` or a rescue may end with another value.
+      # @rbs node: untyped
+      #: (untyped) -> bool
+      def self.json_text?(node)
+        body = node.last
+        if body.first == :bodystmt
+          return false unless body.drop(2).none?
+
+          # An endless def holds its one expression, no list of statements.
+          body = body[1]
+          body = body.reject { _1.first == :void_stmt }.last if body.first.is_a?(Array)
+        end
+        !body.nil? && !returns?(node.last) && text_value?(body)
+      end
+
+      # @rbs node: untyped
+      #: (untyped) -> bool
+      def self.returns?(node)
+        node.is_a?(Array) && (%i[return return0 break].include?(node.first) || node.any? { returns?(_1) })
+      end
+
+      # @rbs node: untyped
+      #: (untyped) -> bool
+      def self.text_value?(node)
+        return true if node.first == :string_literal
+        # `x.to_json`, `x.to_json(...)`, `JSON.generate x`.
+        return text_call?(node[1], node[3], nil) if node.first == :call
+        return text_call?(node[1], node[3], node[4]) if node.first == :command_call
+        return false unless node.first == :method_add_arg && node.dig(1, 0) == :call
+
+        args = node[2]
+        text_call?(node.dig(1, 1), node.dig(1, 3), args.first == :arg_paren ? args[1] : args)
+      end
+
+      # @rbs receiver: untyped
+      # @rbs name: untyped
+      # @rbs args: untyped
+      #: (untyped, untyped, untyped) -> bool
+      def self.text_call?(receiver, name, args)
+        return false unless name.is_a?(Array)
+        return true if name[1] == "to_json"
+        return false unless receiver.flatten.grep(String) == ["JSON"] && WRITTEN.include?(name[1])
+
+        # JSON.dump writes to an IO it is given second, and gives that.
+        name[1] != "dump" || (args.is_a?(Array) && args.first == :args_add_block && args[1].size == 1 && args[1].first.is_a?(Array))
       end
 
       # Whether render json: gives a String in every class whose render is
@@ -1297,7 +1401,7 @@ def self.spec_constants = @spec_constants
 
         root = Rails.root.to_s
         moved = moves(root)
-        return false if moved == :named
+        return false if moved == :named || !ViewBuffer.kept?
 
         base = Object.const_get(:ActionController).const_get(:Base) #: untyped
         return false unless files([base, *base.descendants]).values.all? { _1&.values&.all? }
@@ -1324,7 +1428,7 @@ def self.spec_constants = @spec_constants
       # the files under those prefixes.
       #: () -> Array[Hash[String, String]]
       def self.controllers
-        return [] unless ready? && moves(Rails.root.to_s).nil?
+        return [] unless ready? && moves(Rails.root.to_s).nil? && ViewBuffer.kept?
 
         base = Object.const_get(:ActionController).const_get(:Base) #: untyped
         classes = base.descendants #: Array[untyped]
@@ -1780,6 +1884,128 @@ def self.spec_constants = @spec_constants
           return false if UNSPELLED.include?(node[1])
         end
         node.all? { ends_with_buffer?(_1, inner) }
+      end
+    end
+
+    # Whether the buffer Action View gave a view stays the one its
+    # templates end with, whatever the helpers they call do. A template
+    # ends by reading `@output_buffer`, so a helper that writes the
+    # variable, or the text inside the buffer, makes the render give what
+    # it wrote. PlainTemplates reads the templates' own text; this reads
+    # the app's own Ruby and Rake files, and the files of the methods a
+    # view answers that Action View and Ruby did not define. An allowlist:
+    # it holds only where none of them names the buffer, and where no call
+    # that may write it by a name or a text it computes can run on a view.
+    module ViewBuffer
+      # The buffer, its variable, its writer, its text, and its class.
+      NAMED = /output_buffer|raw_buffer|OutputBuffer/ #: Regexp
+      # The names a computed write of the buffer goes by.
+      WRITERS = %w[output_buffer= @output_buffer @raw_buffer].freeze #: Array[String]
+      # Any call that may write by a name or a text it computes.
+      CALLS = Regexp.union(PlainTemplates::SENDS) #: Regexp
+      #: () -> bool
+      def self.kept?
+        root = "#{Rails.root}/"
+        own = Dir.glob("**/*.{rb,rake}", base: root).reject { PlainTemplates::UNREAD.include?(_1.split("/").first) }.map { "#{root}#{_1}" }
+        view = view_files
+        (own | view).all? do |file|
+          text = File.binread(file)
+          mine = own.include?(file)
+          next true unless text.match?(NAMED) || (mine && text.match?(CALLS))
+
+          tree = Ripper.sexp(File.read(file, encoding: "UTF-8")) or next false
+          next false if tree.flatten.grep(String).any? { _1.b.match?(NAMED) }
+          # What a gem's helper writes by a name it computes, the contract
+          # takes for true: Active Support's `try` alone is one.
+          next true unless mine
+
+          !computed?(tree, view.include?(file))
+        end
+      rescue SystemCallError, NameError
+        false
+      end
+
+      # The file of each method a view of the app's controllers answers
+      # that is not Action View's own or Ruby's, with those of the methods
+      # the modules it mixes in answer themselves: a call on self in one
+      # may run on a view or on a module of one.
+      #: () -> Array[String]
+      def self.view_files
+        base = Object.const_get(:ActionController).const_get(:Base) #: untyped
+        view = Object.const_get(:ActionView).const_get(:Base) #: untyped
+        helpers = [base, *base.descendants].flat_map { _1._helpers.ancestors }.uniq #: Array[untyped]
+        modules = (helpers + view.ancestors + (helpers - view.ancestors).flat_map { _1.singleton_class.ancestors }).uniq
+        # This code runs in the app's process, so it is no gem of the app's.
+        apart = ["#{File.dirname(view.instance_method(:assign).source_location.first, 2)}/", "#{RbConfig::CONFIG["rubylibdir"]}/", "#{__dir__}/"]
+        files = modules.flat_map do |mod|
+          (mod.instance_methods(false) + mod.private_instance_methods(false)).filter_map { mod.instance_method(_1).source_location&.first }
+        end
+        files.uniq.select { File.file?(_1) && !_1.start_with?(*apart) }
+      end
+
+      # Whether a call of the tree that may write the buffer by a name or a
+      # text it computes runs on what may be a view. One on self in a
+      # view's file may. Outside, one on self in a def or a class body, and
+      # in no block of it, runs on an object that is no view, while a block
+      # may be run on another self. One on another object counts only in a
+      # view's file, where the object may be the view: elsewhere the
+      # contract takes for true that it is none.
+      # @rbs node: untyped
+      # @rbs view: bool
+      # @rbs block: bool
+      #: (untyped, bool, ?bool) -> bool
+      def self.computed?(node, view, block = false)
+        return false unless node.is_a?(Array)
+
+        case node.first
+        when :def, :defs then block = false
+        when :do_block, :brace_block, :lambda then block = true
+        when :method_add_arg, :command, :command_call
+          token, args = PlainTemplates.sent(node)
+          if token && args && writes?(token, args)
+            receiver = receiver(node)
+            return true if receiver.nil? ? view || block : view && !constant?(receiver)
+          end
+        end
+        node.any? { computed?(_1, view, block) }
+      end
+
+      # Whether a call of one of PlainTemplates::SENDS may write the
+      # buffer: it runs a text, or may name one of WRITERS or another of
+      # SENDS, with a value after it where it calls what it names.
+      # @rbs token: String
+      # @rbs args: Array[untyped]
+      #: (String, Array[untyped]) -> bool
+      def self.writes?(token, args)
+        return true if args.first.is_a?(Symbol)
+        return false if args.empty? || (PlainTemplates::CALLERS.include?(token) && args.length < 2)
+
+        PlainTemplates::EVALS.include?(token) || PlainTemplates.may_name?(args, WRITERS + PlainTemplates::SENDS)
+      end
+
+      # The receiver a call writes, nil for self.
+      # @rbs node: untyped
+      #: (untyped) -> untyped
+      def self.receiver(node)
+        found =
+          case node.first
+          when :command then nil
+          when :command_call then node[1]
+          else node[1].first == :call ? node[1][1] : nil
+          end
+        found.is_a?(Array) && found.first == :var_ref && found[1][1] == "self" ? nil : found
+      end
+
+      # Whether a receiver is a constant that holds a class or module.
+      # @rbs node: untyped
+      #: (untyped) -> bool
+      def self.constant?(node)
+        return false unless node.is_a?(Array) && %i[var_ref const_path_ref top_const_ref].include?(node.first)
+
+        names = node.flatten.grep(String)
+        names.all? { _1.match?(/\A[A-Z]/) } && Object.const_defined?(names.join("::")) && Object.const_get(names.join("::")).is_a?(Module)
+      rescue NameError
+        false
       end
     end
 
