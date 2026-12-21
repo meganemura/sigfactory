@@ -603,6 +603,8 @@ module Sigfactory
     # Writes every file and gathers what it leaves untyped, in one pass, so
     # the two never disagree.
     class Writer
+      @patches_by_name: Hash[String, Facts::Patch]?
+
       @module_calls: Hash[String, Array[String]?]?
 
       @written: Hash[String, String]
@@ -637,8 +639,6 @@ module Sigfactory
 
       @relation_names: Array[String]?
 
-      @patches_by_name: Hash[String, Facts::Patch]?
-
       @namespaces_by_name: Hash[String, Facts::Namespace]?
 
       @relation_forwards: bool
@@ -668,6 +668,8 @@ module Sigfactory
       @variables: Hash[String, Array[Results::Variable]]
 
       @results: Hash[[ String, bool, String ], Results::Decision]
+
+      @block_inputs: Hash[String, String]
 
       @hypotheses: Array[String]
 
