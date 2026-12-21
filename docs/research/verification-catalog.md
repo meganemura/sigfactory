@@ -3877,3 +3877,26 @@ distinguishes a checker observation from a runtime constraint. It is a
 synthetic comparison with a void signature, not a generated RBS finding.
 Use construction and mutation evidence for absence, and invalidate it on
 unknown writes or alias escape. Next derive absence from those histories.
+
+### Recover absence from a patch history
+
+[RecordHistory.correspondence, preservesAll and merged](../../verification/lean/RecordHistory.lean)
+connect KeywordTransfer effects to RecordWidth. For a tracked key, a
+definitely absent patch field is necessary and sufficient to preserve
+the cell for **every** base hash. One particular base could still agree
+with an overwrite. Newest relevant writes dominate. An unknown write
+after deletion loses the guarantee. A later definite deletion restores
+it on normal paths if the same object and primitive semantics persist.
+Assignment of nil leaves a present field.
+
+[Prism extraction](../../verification/metrics/record_history.rb) starts
+at a fresh literal, follows direct copies and accepts a final tracked
+local after literal stores, delete or clear. It refuses escapes and
+unknown syntax. [Replay](../../verification/metrics/record_history_test.rb)
+checks both presence and merged result tags for 255 synthetic histories,
+five unsupported shapes and two unknown-order controls. Ruby extraction
+and tag encoding are experimental. Require ordinary Hash primitives,
+complete alias and write histories, no concurrent effects and unchanged
+patch identity through merge. No application or generated RBS credit.
+Next combine alternative branch histories without assuming all paths
+perform the same writes.
