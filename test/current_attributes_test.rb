@@ -50,6 +50,35 @@ class CurrentAttributesTest < Minitest::Test
     assert_includes C.decide([attribute], [typed, untyped.with(line: 8)], [], {}, read_only: [["app/models/shelf.rb", 3]]).first.reason, "by key"
   end
 
+  def test_hash_comparison_can_hand_the_store_to_another_object
+    other = Class.new do
+      def to_hash = {}
+      def ==(store)
+        store.clear
+        true
+      end
+    end.new
+    store = { shopper: 1 }
+    assert store == other
+    assert_empty store
+    %w[== !=].each do |op|
+      assert_empty C.read_only_lines("example.rb", "def f(node, other) = node.attributes #{op} other")
+    end
+  end
+
+  def test_a_binding_can_observe_a_local_without_a_lexical_read
+    [
+      "binding.local_variable_get(:h).clear",
+      'eval("h.clear")',
+      'send(:eval, "h.clear")',
+      'other.instance_eval("h.clear")',
+      "later { save(binding) }",
+      "other.public_send(:binding)"
+    ].each do |body|
+      assert_empty C.read_only_lines("example.rb", "def f(node); h = node.attributes; #{body}; end"), body
+    end
+  end
+
   def test_an_assignment_also_returns_the_live_store
     [
       "store = node.attributes",

@@ -45,7 +45,7 @@ module Sigfactory
     # a copy. Iterators can return the receiver or an enumerator that
     # exposes it later, so only keep simple reads here.
     READS = %w[[] fetch dig key? has_key? include? member? value? has_value? keys values size length count empty? any?
-               none? all? to_a == !=].freeze #: Array[String]
+               none? all? to_a].freeze #: Array[String]
 
     # Research (H11b): the lines of the text where every call of a reader
     # named `attributes` with a receiver and no argument gives a value that
@@ -126,6 +126,10 @@ module Sigfactory
     #: (Prism::Node, Symbol, Array[Prism::Node]) -> void
     def self.local_uses(at, name, uses)
       case at
+      when Prism::CallNode
+        # Frame inspection can retrieve the store without a local read.
+        # A computed call can select binding or eval indirectly.
+        uses << at if at.name == :binding || ClosedWorld::STRING_EVALS.include?(at.name) || Parameters::BY_NAME.include?(at.name.to_s)
       when Prism::LocalVariableReadNode, Prism::LocalVariableTargetNode, Prism::LocalVariableOperatorWriteNode,
            Prism::LocalVariableOrWriteNode, Prism::LocalVariableAndWriteNode
         uses << at if at.name == name

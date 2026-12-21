@@ -25,3 +25,14 @@ Calling CurrentAttributes.read_only_lines on app and lib before and
 after the change gave identical path and line sets for all 516 Ruby
 files. Seven sites qualified in Lobsters, two in Writebook and none
 in CodeTriage or Campfire. No additional slots are expected.
+
+## Comparison and frame observations
+
+On 52067536 both additional tests failed. Hash equality can invoke a
+different object's comparison with the store itself. The runtime control
+clears the store this way. A binding can retrieve the assigned local
+without a lexical read. Remove equality and inequality from simple reads
+and refuse local propagation in scopes containing explicit frame access,
+string evaluation or indirect calls. Hidden frame access and modified
+Hash implementations remain outside this screen. All six tests passed
+with 58 assertions. The same nine source sites still qualify.
