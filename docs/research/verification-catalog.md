@@ -1448,3 +1448,10 @@ Success alone does not certify final value equality.
 [stable eligibility at the final save and commit](2026-12/21.md#can-symbol-registrations-identify-dirty-predicate-phases).
 Recheck condition dependencies after in-memory edits. Same-body links are
 candidates only and do not establish dispatch or execution.
+
+### Live conditions and saved pairs
+
+[payloadExact and masked](../../verification/lean/SaveBoundary.lean)
+compare [ordered transitions](2026-12/21.md#can-equal-callback-counts-hide-a-different-transition)
+under independent guard outcomes. Equal counts do not certify equal
+callback inputs.

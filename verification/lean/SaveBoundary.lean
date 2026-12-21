@@ -215,4 +215,29 @@ theorem gatedDiff (eligible₁ eligible₂ : Bool) (src dst : Option α)
   cases eligible₁ <;> cases h : (observe src dst s).2 <;> simp [hits]
 
 #print axioms gatedDiff
+
+-- Compare the ordered saved transitions reported inside conditional bodies.
+def emit (enabled : Bool) (a b : α) : List (α × α) :=
+  if enabled && matchesPair none none a b then [(a, b)] else []
+
+def payloads (first second commit : Bool) (a b c : α) :=
+  (emit first a b ++ emit second b c, emit commit b c)
+
+theorem payloadExact (first second commit : Bool) (a b c : α) :
+    (payloads first second commit a b c).1 = (payloads first second commit a b c).2 ↔
+      (first = false ∨ a = b) ∧ (second = commit ∨ b = c) := by
+  by_cases ab : a = b <;> by_cases bc : b = c <;>
+    cases first <;> cases second <;> cases commit <;>
+    simp_all [payloads, emit, matchesPair, accepts]
+
+theorem masked (first second commit : Bool) (a b c : α) :
+    (let p := payloads first second commit a b c
+     p.1.length = p.2.length ∧ p.1 ≠ p.2) ↔
+    first = true ∧ a ≠ b ∧ second = false ∧ commit = true ∧ b ≠ c := by
+  by_cases ab : a = b <;> by_cases bc : b = c <;>
+    cases first <;> cases second <;> cases commit <;>
+    simp_all [payloads, emit, matchesPair, accepts]
+
+#print axioms payloadExact
+#print axioms masked
 end Sigfactory.SaveBoundary

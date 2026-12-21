@@ -96,20 +96,29 @@ class Gated < ActiveRecord::Base
   def live_one? = score == 1
   def at_save = (counts[0] += 1 if counts && saved_change_to_score?)
   def at_commit = (counts[1] += 1 if counts && saved_change_to_score?)
-  def live_save = (counts[2] += 1 if counts && saved_change_to_score?)
-  def live_commit = (counts[3] += 1 if counts && saved_change_to_score?)
+  def live_save = (counts[2] << saved_change_to_score if counts && saved_change_to_score?)
+  def live_commit = (counts[3] << saved_change_to_score if counts && saved_change_to_score?)
 end
 
-stable_diffs = counterexamples = 0
+def transitions(pairs)
+  "[#{pairs.map { |x, y| "(#{scalar(x)}, #{scalar(y)})" }.join(", ")}]"
+end
+
+stable_diffs = counterexamples = masked = payload_diffs = 0
 values.repeated_permutation(4) do |a, b, c, tail|
   row = Gated.create!(score: a).reload
-  row.counts = [0, 0, 0, 0]
+  row.counts = [0, 0, [], []]
   Gated.transaction do
     row.update!(score: b)
     row.update!(score: c)
     row.score = tail
   end
-  saves, commits, live_saves, live_commits = row.counts
+  saves, commits, saved, committed = row.counts
+  live_saves, live_commits = saved.size, committed.size
+  masked += 1 if live_saves == live_commits && saved != committed
+  payload_diffs += 1 if saved != committed
+  lines << "#guard payloads #{b == 1} #{c == 1} #{tail == 1} (#{scalar(a)} : Option Nat) " \
+           "#{scalar(b)} #{scalar(c)} == (#{transitions(saved)}, #{transitions(committed)})"
   first = "hits #{!a.nil?} (matchesPair none none (#{scalar(a)} : Option Nat) #{scalar(b)})"
   last = "hits #{!b.nil?} (matchesPair none none (#{scalar(b)} : Option Nat) #{scalar(c)})"
   lines << "#guard #{first} + #{last} == #{saves}"
@@ -119,7 +128,8 @@ values.repeated_permutation(4) do |a, b, c, tail|
   raise unless live_commits == (b != c && tail == 1 ? 1 : 0)
   counterexamples += 1 if (live_saves != live_commits) != (a != b && b == 1)
 end
-raise unless counterexamples.positive?
+raise unless counterexamples == 24 && masked.positive?
+puts "Live guard: #{payload_diffs}/81 payload differences, #{masked} with equal counts"
 puts "Symbol callbacks: #{stable_diffs} stable differences, #{counterexamples} live gate counterexamples"
 # Independent snapshots of one row, no optimistic locking.
 class Twin < ActiveRecord::Base
