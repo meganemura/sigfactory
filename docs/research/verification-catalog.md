@@ -1386,3 +1386,10 @@ No inference promotion or merge eligibility follows.
 cover [stable projections with arbitrary getter and probe prefixes](2026-12/21.md#can-a-prior-getter-make-a-later-read-redundant).
 For conditional use with field tracking, require numeric data and an actual
 prior getter on the same row and field. Invalidate on writes or reload.
+
+### Invalidation on clean rows
+
+[reuseExact and cleanExact](../../verification/lean/AttributeRead.lean)
+require fresh evidence after even a same-value setter. [Dirty checks](2026-12/21.md#does-a-clean-row-preserve-prior-read-evidence)
+can restore a mark if they reach a pending assignment. Never use a clean
+dirty flag alone to reuse an earlier access proof.

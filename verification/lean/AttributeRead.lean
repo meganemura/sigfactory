@@ -145,4 +145,67 @@ theorem prefixExact (c : Cell) (es : List Event) (watch : Bool) :
 
 #print axioms prefixExact
 #print axioms lazyNull
+
+-- Project away only events known to preserve both payload and mark.
+def lastRead (prior : Bool) : List Edit → Bool
+  | [] => prior
+  | .access :: rest => lastRead true rest
+  | _ :: rest => lastRead false rest
+
+theorem markWhenPresent (r : Row) (es : List Edit)
+    (h : present (es.foldl update r).cell = true) :
+    (es.foldl update r).accessed = lastRead r.accessed es := by
+  induction es generalizing r with
+  | nil => rfl
+  | cons e es ih =>
+    cases e <;> simp only [List.foldl_cons, lastRead] at *
+    all_goals try exact ih _ h
+    rw [ih _ h]
+    cases es with
+    | cons e es => cases e <;> rfl
+    | nil =>
+      cases r with
+      | mk c a => cases c <;> first | rfl | contradiction
+
+theorem reuseExact (r : Row) (es : List Edit) :
+    agrees true (es.foldl update r) ↔
+      es.foldl track (present r.cell) = true ∧ lastRead r.accessed es = true := by
+  rw [exact, history]
+  by_cases h : es.foldl track (present r.cell) = true
+  · simp [h, markWhenPresent r es ((history r es).trans h)]
+  · simp [h]
+
+#print axioms reuseExact
+
+-- Restricted clean numeric fixture. Dirty inspection can read a user
+-- assignment even when the assigned value compares equal to the original.
+inductive Action where
+  | getter | same | dirty | clear | reload | save | other
+
+def project (n : Nat) (pending : Bool) : List Action → List Edit
+  | [] => []
+  | .getter :: xs => .access :: project n pending xs
+  | .same :: xs => .assign (.number n) :: project n true xs
+  | .dirty :: xs => (if pending then [.access] else []) ++ project n pending xs
+  | .clear :: xs | .save :: xs => .clearDirty :: project n false xs
+  | .reload :: xs => .loadBase n :: project n false xs
+  | .other :: xs => project n pending xs
+
+theorem stable (n : Nat) (pending : Bool) (xs : List Action) :
+    (project n pending xs).foldl track true = true := by
+  induction xs generalizing pending with
+  | nil => rfl
+  | cons x xs ih =>
+    cases x <;> cases pending <;> simp [project, track, present, ih]
+
+theorem cleanExact (n : Nat) (xs : List Action) :
+    agrees true ((project n false xs).foldl update ⟨.number n, false⟩) ↔
+      lastRead false (project n false xs) = true := by
+  rw [reuseExact]
+  simp [present, stable]
+
+#guard lastRead false (project 7 false [.same, .dirty])
+#guard !lastRead false (project 7 false [.getter, .same])
+#guard !lastRead false (project 7 false [.same, .clear, .dirty])
+#print axioms cleanExact
 end Sigfactory.AttributeRead

@@ -77,5 +77,36 @@ lines << "def fresh (m : Bool) (c : Cell) : Nat × Bool := " \
     lines << "#guard fresh #{probe != :lazy} (#{cell}) == (#{code}, #{marked})"
   end
 end
+# Reset histories
+# Constant payload isolates changes to the mark. No callbacks or timestamps.
+edits = %i[getter same clear reload save dirty other]
+reused = 0
+edits.repeated_permutation(3) do |events|
+  ordinary, guarded = [false, true].map do |skip|
+    row = Item.find(id)
+    events.each do |event|
+      case event
+      when :getter then row.owner_id
+      when :same then row.owner_id = 7
+      when :clear then row.clear_changes_information
+      when :reload then row.reload
+      when :save then row.save!
+      when :dirty then raise if row.changed?
+      when :other then row.id = id
+      end
+    end
+    observe(row, skip)
+  end
+  raise events.inspect unless ordinary == [:no, true] && guarded.first == :no
+  reused += 1 if ordinary == guarded
+  history = events.map { ".#{_1}" }
+  lines << "#guard lastRead false (project 7 false [#{history.join(", ")}]) == #{ordinary == guarded}"
+end
+# Outside the clean premise, an earlier dirty attribute can short-circuit.
+control = Item.find(id)
+control.owner_id = 7
+control.id = id + 1
+raise unless control.changed? && !control.accessed_fields.include?("owner_id")
 SelectorReplay.verify(lines)
 puts counts.inspect
+puts "Reset histories: #{reused}/#{edits.size**3} agreements"
