@@ -12,6 +12,7 @@ module SuperWrite
         next
       end
       at = body.body.index(calls.first)
+      yield body.body, at if block_given?
       writes = body.body.grep(Prism::InstanceVariableWriteNode)
       if writes.one? && body.body.size == 2 && !calls.first.block
         rhs = writes.first.value.is_a?(Prism::StringNode) ? :string : :other

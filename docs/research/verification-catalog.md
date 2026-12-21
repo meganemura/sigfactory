@@ -1321,3 +1321,45 @@ compare moving a total silent field write across super. Preserve events,
 exit and final state even on exceptional paths. Direct callers can also
 observe the assignment value. [12 comparisons and application shapes](2026-12/21.md#can-a-field-assignment-move-across-super)
 exclude frozen receivers and effectful right-hand sides.
+
+[FrozenSuper.exact](../../verification/lean/FrozenSuper.lean)
+refines constructor comparisons with receiver freezing. Even a
+same-value delayed write can raise after normal parent completion.
+[Eight Ruby outcomes](2026-12/21.md#what-if-the-parent-freezes-the-receiver)
+include exceptional exits that skip the write.
+
+[WriteOrder.normalExact and distinguish](../../verification/lean/WriteOrder.lean)
+cover computations before a frozen write. Preserve evaluation order
+and stop at the first failure. [64 edit pairs](2026-12/21.md#what-changes-when-the-assignment-computes-its-value)
+include 11 differences visible only through events. Action extraction
+from applications remains open.
+
+[ArgumentPrefix.flatten and cutoff](../../verification/lean/ArgumentPrefix.lean)
+cover modeled ordinary positional sends. Once an argument fails, later
+arguments, dispatch and the store cannot contribute effects in this
+subset. [128 controls and four extracted trees](2026-12/21.md#which-later-actions-disappear-after-an-argument-fails)
+give no production RBS credit.
+
+[SafeArgument.diff](../../verification/lean/SafeArgument.lean)
+distinguishes skipped send effects from continuing work. A nil receiver
+can still lead to a frozen write. False evaluates arguments.
+[32 pairs and 203 source occurrences](2026-12/21.md#does-safe-navigation-skip-the-enclosing-assignment)
+are separate from verified method counts.
+
+[SafeChain.exact and comparisonBranch](../../verification/lean/SafeChain.lean)
+separate an observable change to a second call from propagation of nil.
+Standard nil equality with a non-nil silent operand preserves branch
+truthiness when guarded, while false becomes nil. [Replay and inventory](2026-12/21.md#which-callers-distinguish-a-second-safe-send)
+do not justify deleting argument effects.
+
+[ComparisonUse.exact](../../verification/lean/ComparisonUse.lean)
+tracks false versus nil through logical contexts. Only a left OR or
+a final test hides the distinction in this subset. Require standard
+nil equality and silent non-nil operands. [Two conditional instantiations
+among 12 edges](2026-12/21.md#when-does-a-caller-hide-the-distinction-between-false-and-nil)
+do not certify the application.
+
+[ComparisonEffect.testExact, valueDiff and andExact](../../verification/lean/ComparisonEffect.lean)
+include effects of a skipped operand. A non-nil return alone cannot
+justify branch reuse. [Eight conditional contexts and 80 fixture pairs](2026-12/21.md#what-if-the-comparison-operand-is-a-call)
+are separate from application proof counts.
