@@ -102,4 +102,44 @@ theorem replaceSave (a b : Nat) (full undo : Bool) :
     simp [projection, identityAfter, level, restores, presentAfterRetry]
 
 #print axioms replaceSave
+
+-- Two snapshots at a fixed retained key. Generation names one insertion.
+structure Version where
+  generation : Nat
+  marker : Nat
+  deriving DecidableEq
+
+def guardedRead (expected : Nat) (slot : Option Version) :=
+  slot.filter (fun v => v.generation == expected)
+
+theorem guardedExact (expected slot v) :
+    guardedRead expected slot = some v ↔ slot = some v ∧ v.generation = expected := by
+  cases slot with
+  | none => simp [guardedRead]
+  | some x => by_cases h : x.generation = expected <;> simp [guardedRead] <;> grind
+
+-- Even an initially correct existence check needs a stability premise.
+theorem checkThenReload (expected : Nat) (before after : Option Version) :
+    (before.isSome = true → ∃ v, after = some v ∧ v.generation = expected) ↔
+      (before.isSome = false ∨ (guardedRead expected after).isSome = true) := by
+  simp only [← guardedExact, ← Option.isSome_iff_exists]
+  cases before <;> simp
+
+-- Neither SQL presence nor the reloaded payload identifies an insertion.
+theorem insufficient (classify : Bool → Option Nat → Bool) (marker : Nat) :
+    ∃ slot : Option Version, classify true (slot.map Version.marker) ≠
+      (guardedRead 1 slot).isSome ∧ slot.isSome = true := by
+  cases h : classify true (some marker) with
+  | false => exact ⟨some ⟨1,marker⟩, by simp [guardedRead, h], rfl⟩
+  | true => exact ⟨some ⟨2,marker⟩, by simp [guardedRead, h], rfl⟩
+
+theorem retainedKey (key : Nat) :
+    let s := identityAfter key (level true) false true
+    s.key = some key ∧ s.persisted = true ∧ s.row = false := by
+  simp [identityAfter, level, restores]
+
+#print axioms guardedExact
+#print axioms checkThenReload
+#print axioms insufficient
+#print axioms retainedKey
 end Sigfactory.RollbackObject

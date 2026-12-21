@@ -2569,3 +2569,30 @@ extra hooks, and a committing outer transaction around the savepoint.
 Recheck after wrapper or transaction changes. Neither persisted? nor a true
 save! reply proves row existence. Next inspect whether subsequent reads
 require a reload or a separate identity check.
+
+### Does a successful reload establish insertion identity?
+
+[RollbackObject.retainedKey](../../verification/lean/RollbackObject.lean)
+specializes the fresh update! savepoint case. At that fixed key, a later
+read may encounter the original insertion, no row or a replacement.
+`insufficient` shows that even a positive earlier existence result and the
+reloaded marker cannot distinguish two insertions with equal payload.
+`checkThenReload` isolates the required condition at the second snapshot.
+`guardedExact` proves that filtering by the original generation in the same
+read returns precisely the matching version in the model.
+
+The [replay](../../verification/metrics/rollback_object.rb) crossed commit and
+rollback with no change, deletion and explicit key reuse with equal or
+different markers. Both SQLite and PostgreSQL 17.12 matched the 48 added
+checks (982 overall). A missing row raised RecordNotFound without clearing
+persisted? on the retained instance. With reuse, reload returned that same
+Ruby object populated from the replacement. The original generation filter
+rejected both replacements. The fixture explicitly supplies reused IDs.
+It does not measure automatic sequence reuse or concurrent schedules.
+
+Assume an unscoped single-key read, a captured original token that is immutable
+and never reused for that key, and no changes between the fixture's comparison
+reads. The synthetic generation column does not establish those invariants in
+an application. A separate exists? cannot guarantee a subsequent read.
+Nor does a successful guarded read protect a later write. Next check whether
+a single conditional update preserves replacement rows under the same premise.

@@ -66,11 +66,55 @@ module RollbackObject
     puts "Missing after retry #{missing}/16"
   end
 
+  def version(record)
+    record ? "(some ⟨#{Integer(record.generation)}, #{Integer(record.marker)}⟩)" : "none"
+  end
+
+  # Deterministic interleavings in an isolated table. Reuse is explicit.
+  def reloads(lines)
+    ns = "Sigfactory.RollbackObject"
+    [false,true].product(%i[keep remove same_payload different_payload]).each do |undo, change|
+      RollbackTrial.delete_all
+      record = RollbackTrial.new
+      RollbackTrial.transaction do
+        RollbackTrial.count
+        RollbackTrial.transaction(requires_new: true) do
+          record.update!(marker: 2, generation: 1)
+          raise ActiveRecord::Rollback if undo
+        end
+      end
+      key = Integer(record.id)
+      raise unless record.persisted? && record.generation == 1
+      before = RollbackTrial.exists?(key)
+      raise unless before == !undo
+      RollbackTrial.delete_all unless change == :keep
+      if %i[same_payload different_payload].include?(change)
+        RollbackTrial.insert_all!([{id: key, generation: 2, marker: change == :same_payload ? 2 : 3}])
+      end
+      after = RollbackTrial.find_by(id: key)
+      guarded = RollbackTrial.find_by(id: key, generation: 1)
+      begin
+        raise unless record.reload.equal?(record)
+        loaded = record
+      rescue ActiveRecord::RecordNotFound
+        raise unless record.persisted? && record.id == key && record.generation == 1 && record.marker == 2
+        loaded = nil
+      end
+      lines << "#guard (#{version(after)} : Option #{ns}.Version) == #{version(loaded)}"
+      lines << "#guard #{ns}.guardedRead 1 #{version(after)} == #{version(guarded)}"
+      lines << "#guard (#{before} && !(#{ns}.guardedRead 1 #{version(after)}).isSome) == #{before && (!loaded || loaded.generation != 1)}"
+    end
+  end
+
   def compare(config, lines)
     RollbackTrial.establish_connection(config)
-    RollbackTrial.connection.create_table(:rollback_trials) { |t| t.integer :marker, null: false }
+    RollbackTrial.connection.create_table(:rollback_trials) do |t|
+      t.integer :marker, null: false
+      t.integer :generation
+    end
     RollbackTrial.reset_column_information
     identities(lines)
+    reloads(lines)
     mismatches = 0
     [false,true].product(%i[solo nested repeated], [false,true], [1,2,3,4]).each do |existing, scope, undo, current|
       RollbackTrial.delete_all
