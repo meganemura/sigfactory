@@ -2143,3 +2143,23 @@ Use the affected-row count to gate the business update. Treat contention
 as distinct from a duplicate. The 200 receiver and 80 sender comparisons
 also passed. SQLite serializes writers across keys. PostgreSQL row-level
 conflicts, lease expiry and actual worker scheduling remain unverified.
+
+### PostgreSQL conflicts and a fresh retry
+
+[PostgreSQL replay](../../verification/metrics/pg_receiver_replay.rb)
+requires pg, initdb and pg_ctl as a non-root user. It creates a private
+socket-only cluster. An INSERT ON CONFLICT DO NOTHING RETURNING CTE
+feeds the effect insert. PostgreSQL 17.12 matched 40 checks across 16
+two-session schedules (32 final key projections and 8 conflict replies).
+For equal keys pg_blocking_pids confirmed blocking. For distinct keys
+the second statement completed before the first transaction ended.
+
+After rollback the waiter inserted. After commit at READ COMMITTED
+it skipped. At REPEATABLE READ it raised a serialization failure and
+a fresh retry skipped. The retry assumes no intervening deletion.
+[contestedExact](../../verification/lean/Outbox.lean) proves that under
+these modeled responses the final update count is one iff either
+transaction commits, counting the second after any required retry.
+The test checks durable effects only for the selected schedules.
+PostgreSQL implementation correctness, retry progress and other
+isolation policies remain outside the proof.

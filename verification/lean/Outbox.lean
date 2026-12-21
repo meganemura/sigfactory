@@ -193,4 +193,31 @@ theorem raceBound (actions : List Action) :
   exact bounded 0 ds paired
 
 #print axioms raceBound
+
+-- A conflicting insert waits. At repeatable read a serialization
+-- failure after the first commit requires a fresh transaction.
+inductive Reply where
+  | inserted | skipped | restart
+  deriving DecidableEq
+
+def reply (repeatable firstCommit : Bool) : Reply :=
+  if firstCommit then (if repeatable then .restart else .skipped) else .inserted
+
+def afterRetry (repeatable firstCommit : Bool) :=
+  match reply repeatable firstCommit with
+  | .restart => Reply.skipped
+  | other => other
+
+def contested (repeatable firstCommit secondCommit : Bool) :=
+  let sequence : List Action := [.claim 1, .claim 2, .finish 1 firstCommit]
+  let next : List Action := if afterRetry repeatable firstCommit = .inserted then
+    [.claim 2, .finish 2 secondCommit] else []
+  (sequence ++ next).foldl advance initialRace
+
+theorem contestedExact (repeatable firstCommit secondCommit) :
+    contested repeatable firstCommit secondCommit =
+      if firstCommit || secondCommit then ⟨none, ⟨true,1⟩⟩ else initialRace := by
+  cases repeatable <;> cases firstCommit <;> cases secondCommit <;> decide
+
+#print axioms contestedExact
 end Sigfactory.Outbox
