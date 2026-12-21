@@ -50,3 +50,10 @@ With the same 213 source files and boot facts, the selector scan
 admits four sites instead of three. One more eligible site is an
 upper bound on direct gains here. Check generated RBS and diagnostics
 separately. The focused tests passed 57 assertions.
+
+On 0a5018ab with the same seven rounds the generated diff changes
+only embed_text to String. Returns reached 240/888 and total reached
+290/1523 (19.04%). Parameters and ivars held steady. Frozen CLI
+stats reported the same 3364 typed, 1805 untyped and 85 error calls
+out of 5254 on both sides. The extra result has no measured call
+coverage benefit. Prioritize evidence for shared inputs next.
