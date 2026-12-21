@@ -132,3 +132,34 @@ as a substitute for CLI library loading. At 5c4ffa81 the experimental
 CLI wrote all three contracts before this annotation change. This
 evidence concerns library signatures only. The number of application
 declarations is a separate measurement.
+
+## Local controller result comparison
+
+Campfire 8a58768a, Ruby 3.4, scarp, partial Rails boot, identical app
+and lib inventory. Both runs use body inference, SIGFACTORY_LOOKUP_PREMISE=1
+and SIGFACTORY_YIELD_INPUT=1. Run bundle exec ruby with Verify's
+692be66b relay_rounds.rb preloaded and the checkout's exe/sigfactory
+rbs. Add SIGFACTORY_LOOKUP_CONTRACTS=1 on 5c4ffa81. Both converged in
+seven rounds with unchanged relay rows. Measure the generated RBS
+against source declarations. The annotation follow-up at 0236c34d
+is outside this comparison.
+
+| Run | Returns /888 | Parameters /484 | Fields /151 | Total /1523 |
+|---|---:|---:|---:|---:|
+| 932834b8 | 175 | 24 | 26 | 225 (14.77%) |
+| 5c4ffa81 | 227 | 24 | 26 | 277 (18.19%) |
+
+Compare decisions by owner, side and method, retaining parameter and
+variable names for those categories. No previously typed decision was
+lost or changed. The 52 additional returns comprise 29 Integer, ten
+nullable Integer, one true and twelve nullable true. Of the original
+55 redirect_to explanations 38 gained types. Of 22 head explanations
+13 gained types. One additional conditional caller now returns a
+nullable Integer through an application method. Keep the remaining
+26 direct candidates unresolved until their other blockers are known.
+
+For the control, frozen stats report 3330/5254 typed calls and 85
+error calls. The diagnostic multiset matches ee8d5b4c by location,
+ID and severity, including one interruption. Paired diagnostic and
+call comparisons for the new rule are pending. This is a default-off
+experiment. No ordinary main delta or false finding count follows.
