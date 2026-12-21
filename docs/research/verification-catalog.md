@@ -3918,3 +3918,25 @@ normal paths, faithful per-path alias resolution, the same tracked object
 after the join and stable primitive dispatch. Predicate feasibility,
 correlation with the base and Ruby AST extraction are outside this check.
 No application credit.
+
+### Correlated merge operands
+
+[RecordCorrelation.stable](../../verification/lean/RecordCorrelation.lean)
+uses PredicateTree.reuse. For one key, pair the arms of two evaluations
+of the same modeled guard when all inputs read on the first evaluation
+are unchanged. Require ordinary right-biased Hash merge without a block,
+faithful cells at merge time and stable dispatch. For example, take
+`flag ? {x: 2} : {x: "book"}` and then `flag ? {x: "book"} : {}`.
+Both paired results have a String. Switching from true to false between
+evaluations exposes 2. Repeating a Ruby call does not establish stability.
+Without stability, `independent` permits the paired bound exactly when
+both cross outcomes already belong to it. Otherwise keep the wider bound.
+
+[Ruby replay](../../verification/metrics/record_correlation_test.rb)
+matched 256 assignments of absent, nil, String and Integer representatives.
+Independent choice added a cell in 54. This concerns one key, not whole
+record combinations. A Prism screen of 617 files under app, lib and
+config/initializers across the four targets found no one-argument merge
+with direct if expressions on both sides among 54 calls. The screen
+allows one layer of parentheses and does not follow locals. No AST proof,
+gem implementation or generated RBS credit follows from this experiment.
