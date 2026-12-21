@@ -109,4 +109,49 @@ theorem selected (pin paths rows targets extra)
   exact ⟨t, ht, eq, fun _ h => PartialLookup.sound h (ok.2 t ht)⟩
 
 #print axioms selected
+
+-- Missing refresh evidence is an empty chain, never the cached chain.
+def refresh (now : String → Snapshot) (t : Target) :=
+  { t with chain := now t.selector }
+
+def invalidated (now : String → Snapshot) (ts : List Target) :=
+  (ts.filter fun t => winner (now t.selector) != some t.expected).map Target.selector
+
+theorem staleExact (now ts name) :
+    name ∈ invalidated now ts ↔
+    ∃ t ∈ ts, t.selector = name ∧
+      ∃ ys, Fits (now t.selector) ys ∧ resolve ys ≠ some t.expected := by
+  simp only [invalidated, List.mem_map, List.mem_filter, bne_iff_ne, ne_eq, exactWinner]
+  constructor
+  · rintro ⟨t, ⟨mem, diff⟩, eq⟩
+    refine ⟨t, mem, eq, ?_⟩
+    apply Classical.byContradiction
+    intro no
+    exact diff (fun ys fit => Classical.byContradiction fun ne => no ⟨ys, fit, ne⟩)
+  · rintro ⟨t, mem, eq, ys, fit, ne⟩
+    exact ⟨t, ⟨mem, fun h => ne (h ys fit)⟩, eq⟩
+
+theorem reuseExact (pin paths rows ts now)
+    (ok : checked pin paths rows ts = true) :
+    checked pin paths rows (ts.map (refresh now)) = true ↔ invalidated now ts = [] := by
+  simp only [checked, Bool.and_eq_true, decide_eq_true_eq] at ok ⊢
+  have names : (ts.map (refresh now)).map Target.selector = ts.map Target.selector := by
+    simp [refresh, Function.comp_def]
+  rw [names]
+  simp [ok.1.1, ok.1.2, invalidated, List.filter_eq_nil_iff, refresh]
+
+#guard invalidated (fun _ => []) [⟨"a", [], 2⟩] == ["a"]
+#guard invalidated (fun _ => [none, some (.body 2)]) [⟨"a", [], 2⟩] == ["a"]
+#guard invalidated (fun _ => [some (.body 2), none]) [⟨"a", [], 2⟩] == []
+
+private def pairPins : List Target :=
+  [⟨"first", [some (.body 2)], 2⟩, ⟨"last", [some (.body 3)], 3⟩]
+
+#guard invalidated (fun n => if n == "first" then [some (.body 4)] else [some (.body 3)]) pairPins == ["first"]
+#guard invalidated (fun n => if n == "first" then [some (.body 2)] else [some .blocked]) pairPins == ["last"]
+#guard invalidated (fun _ => []) pairPins == ["first", "last"]
+#guard invalidated (fun n => [some .miss, some (.body (if n == "first" then 2 else 3)), none]) pairPins == []
+
+#print axioms staleExact
+#print axioms reuseExact
 end Sigfactory.MixinFootprint

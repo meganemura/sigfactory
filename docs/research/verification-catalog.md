@@ -1548,3 +1548,17 @@ checks a [separate target snapshot](2026-12/21.md#does-a-pinned-public_send-dete
 for every covered selector. Reject duplicate targets, changed visibility,
 unknown prefix slots and receiver changes outside the snapshot. Require
 independent evidence that the expected ID denotes the reviewed body.
+
+### Reuse after a target lookup change
+
+[MixinFootprint.staleExact and reuseExact](../../verification/lean/MixinFootprint.lean)
+classify refreshed target snapshots for a previously accepted table.
+Keep the receiver, primitive lookup, paths, effect graph and expected
+definition IDs fixed. Recheck those premises separately before reuse.
+A selector is stale exactly when some completion can miss its expected
+body. This includes a missing snapshot and an unknown earlier slot.
+An unknown suffix after the winner does not affect selection. An empty
+stale list is equivalent to acceptance by the refreshed target checker.
+No runtime change is implied by incomplete evidence. A new implementation
+sharing a name must receive a new ID. Test controls in MixinFootprint
+cover two selectors independently, both missing and both preserved.
