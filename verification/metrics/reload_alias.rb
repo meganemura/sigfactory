@@ -31,7 +31,41 @@ module ReloadAlias
     expressions.map { EXPRESSIONS.fetch(_1) }
   end
 
+  # Reviewed UnboundMethods and their source bytes must come from the
+  # same trusted boot. A new same-owner definition invalidates the pin.
+  Pin = Data.define(:entry, :view, :source, :caller_source)
+
+  def depth(receiver, pin)
+    return unless pin.is_a?(Pin)
+    return unless receiver.public_method(:observe).unbind == pin.entry
+    method = receiver.public_method(:view)
+    return unless method.unbind == pin.view
+    chain = receiver.singleton_class.ancestors
+    return unless chain.count(method.owner) == 1
+    index = chain.index(method.owner)
+    return if chain.take(index).any? do |mod|
+      (mod.instance_methods(false) + mod.private_instance_methods(false)).include?(:view)
+    end
+    [index, chain.length - index - 1]
+  rescue NameError, TypeError
+    nil
+  end
+
+  def checked(left, right, old, new)
+    depths = [depth(left, old), depth(right, new)]
+    return {status: :unverified} if depths.include?(nil) || old.caller_source != new.caller_source
+    return {status: :unverified} unless old.source.frozen? && new.source.frozen? && old.caller_source.frozen? && new.caller_source.frozen?
+
+    analyze(old.source, new.source, old.caller_source, depths)
+  end
+
   def compare(before, after, caller_source)
+    analyze(before, after, caller_source, nil)
+  end
+
+  private
+
+  def analyze(before, after, caller_source, depths)
     inside = ReloadSource.extract(before, "scope.reset.first!")
     outside = extract(caller_source)
     return {status: :unverified} unless inside && outside && inside == ReloadSource.extract(after, "held.reload")
@@ -48,6 +82,22 @@ module ReloadAlias
     lines << "example : #{same ? '' : '¬ '}#{claim} := by"
     lines << "  simp only [boundaryExact, ← safeReads, callerEquivalent]"
     lines << "  decide"
+    if depths
+      lines.unshift("import ReloadDispatch")
+      chains = depths.each_with_index.map do |(n, tail), id|
+        raise ArgumentError unless (n + tail).between?(0, 512)
+        "[#{(Array.new(n, 'some .miss') + ["some (.body #{id})"] + Array.new(tail, "none")).join(',')}]"
+      end
+      lines << <<~LEAN
+        open Sigfactory.ReloadDispatch
+        example (a b : List Lookup.Slot) (ha : PartialLookup.Fits #{chains.first} a)
+            (hb : PartialLookup.Fits #{chains.last} b) :
+            #{same ? "" : "¬ "}(∀ m db, run a m db #{i} #{o} = run b m db #{i} #{o}) := by
+          simp only [linked #{chains.join(" ")} (by decide) (by decide) a b ha hb,
+            ← safeReads, callerEquivalent]
+          decide
+      LEAN
+    end
     SelectorReplay.verify(lines)
     {status: same ? :preserved_pair : :changed_pair, cases: cases}
   end

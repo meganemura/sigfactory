@@ -38,6 +38,20 @@ class ReloadAliasTest < Minitest::Test
     end
   end
 
+  def test_dispatch
+    nodes = Prism.parse_file(__FILE__).value.statements.body.last.body.body
+    caller_source, before, after = nodes.take(3).map { _1.body.body.last.slice.freeze }
+    old = ReloadAlias::Pin.new(Before.instance_method(:observe), Before.instance_method(:view), before, caller_source)
+    new_pin = ReloadAlias::Pin.new(After.instance_method(:observe), After.instance_method(:view), after, caller_source)
+    a, b = Before.new, After.new
+    assert_equal :changed_pair, ReloadAlias.checked(a, b, old, new_pin)[:status]
+    b.singleton_class.prepend(Module.new { def view(*) = [] })
+    assert_equal :unverified, ReloadAlias.checked(a, b, old, new_pin)[:status]
+    assert_equal :unverified, ReloadAlias.checked(a, After.new, old, nil)[:status]
+    a.define_singleton_method(:observe) { |*| [] }
+    assert_equal :unverified, ReloadAlias.checked(a, After.new, old, new_pin)[:status]
+  end
+
   def test_held_aliases
     nodes = Prism.parse_file(__FILE__).value.statements.body.last.body.body
     caller_source, before, after = nodes.take(3).map { _1.body.body.last.slice }

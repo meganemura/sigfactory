@@ -2878,3 +2878,23 @@ type. Unknown effects, mixin changes, selector forwarding and reflective
 entry remain blockers. Invalidate on changes to those dependencies. No
 parameter gain follows from counting blocked slots. Next seek a verifiable
 closed subset of loader effects.
+
+### Which view definition supplies the caller result?
+
+[ReloadDispatch.linked](../../verification/lean/ReloadDispatch.lean) composes
+PartialLookup.sound and boundaryExact. Given the two reviewed winners, all
+concrete chains fitting their partial snapshots yield the same conditional
+difference criterion. Missing slots after the winner do not matter for this
+send. Missing slots before it prevent certification.
+
+[ReloadAlias.checked](../../verification/metrics/reload_alias.rb) additionally
+requires reviewed unbound methods for observe and view and frozen source from
+the same trusted boot. It checks current public method identity, unique view
+owner and preceding lookup slots, then asks Lean to check the return verdict
+with those snapshots. The source-only compare API still assumes dispatch.
+[Tests](../../verification/metrics/reload_alias_test.rb) reject a prepended
+override, a missing pin and a singleton caller replacement. The link does
+not verify the association of boot methods with source bytes, reflection,
+lexical refinements, later mutation, argument aliasing or Rails internals.
+Recapture after changes to those premises. The synthetic replay establishes
+no application coverage.
