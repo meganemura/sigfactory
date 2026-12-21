@@ -13,7 +13,11 @@ class BatchDiffTest < Minitest::Test
     assert_equal :preserved_for_all_initial_tables, BatchDiff.classify(source(d,a,b,c), source(d,b,a,c))
     assert_equal :changed_on_empty_table, BatchDiff.classify(source(c,a,b), source(a,c,b))
     assert_equal :changed_on_empty_table, BatchDiff.classify(source(a,[1,1,7]), source([1,1,7],a))
-    assert_equal :unverified, BatchDiff.classify(source(a,c,b), source(a,b,c))
+    witness = nil
+    verdict = BatchDiff.classify(source(a,c,b), source(a,b,c)) { |rows| witness = rows }
+    assert_equal :changed_on_witness, verdict
+    assert_equal [[1_000_000_000,1,0]], witness
+    assert_equal :preserved_for_all_initial_tables, BatchDiff.classify(source(c,c,b), source(c,b,c))
   end
 
   def test_refusals

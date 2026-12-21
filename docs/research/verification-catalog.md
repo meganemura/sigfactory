@@ -2242,8 +2242,8 @@ most nine digits. Only one adjacent swap is supported. No source executes.
 of stored rows modulo permutation for disjoint keys, for all initial
 tables and arbitrary common prefix and suffix. For conflicts the checker
 can instead certify a concrete counterexample on the empty table by
-deciding the full two executions in Lean. A potentially blocking prefix
-remains unverified. Only universal preservation exits zero. A checker
+deciding the full two executions in Lean. The original prefix limitation
+is addressed below. Only universal preservation exits zero. A checker
 failure supplies no verdict. Two tests with eleven assertions cover
 preservation, changed count, changed payload and refusal cases.
 
@@ -2252,3 +2252,23 @@ order and the two-index model above. The tool does not inspect schema,
 return values, generated columns, triggers, transactions or callbacks.
 A positive judgment covers this observation only and grants no merge
 authority. No application-level proof or coverage gain is claimed.
+
+### When empty fixtures hide a behavioral change
+
+[shielded](../../verification/lean/Outbox.lean) proves preservation when
+an earlier entry uses an id and an alternate from the swapped pair.
+Either that entry succeeds or some existing row blocks it. In both
+cases at least one contender must be blocked. Otherwise the checker
+can construct an initial table blocking earlier contenders on their
+other index with fresh keys. Lean checks both uniqueness constraints
+and the complete difference for each concrete witness. Construction
+is external and witnesses need not be minimal.
+
+Example using (id, alternate) with payload zero throughout. Swapping
+the final two rows of [(1,1),(1,2),(2,2)] preserves the empty-table
+result. With (1000000000,1) present, (1,1) is skipped and the winner
+changes from (1,2) to (2,2). Both SQLite and PostgreSQL reproduced
+the difference. Eight new state checks brought the adapter replay to
+434 comparisons. Source-pair tests passed 13 assertions. The CLI prints
+the witness after checking it. Existence under two indexes does not
+establish reachability under application-specific constraints.

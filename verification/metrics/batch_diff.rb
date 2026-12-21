@@ -45,24 +45,47 @@ module BatchDiff
     return :unsupported unless i && changed == [i, i + 1] && xs[i, 2].reverse == ys[i, 2]
     a, b = xs[i, 2]
     statement = "(#{literal(xs)}.foldl accept rows).Perm (#{literal(ys)}.foldl accept rows)"
-    if a[0] != b[0] && a[1] != b[1]
+    prefix = xs.take(i)
+    ids = [a[0], b[0]]
+    alternates = [a[1], b[1]]
+    free = ids.uniq.size == 2 && alternates.uniq.size == 2
+    shield = prefix.any? { |x,y,_| ids.include?(x) && alternates.include?(y) }
+    if free || shield
+      lemma = free ? "swapAnywhere" : "shielded"
       proof = "example (rows : List Entry) : #{statement} := " \
-              "swapAnywhere #{literal(xs.take(i))} #{literal(xs.drop(i + 2))} #{entry(a)} #{entry(b)} (by decide) rows"
+              "#{lemma} #{literal(prefix)} #{literal(xs.drop(i + 2))} #{entry(a)} #{entry(b)} (by decide) rows"
       status = :preserved_for_all_initial_tables
     else
-      # Only claim a difference when both contenders reach the empty-table swap.
-      return :unverified if xs.take(i).any? { |r| [a,b].any? { |s| r[0] == s[0] || r[1] == s[1] } }
-      proof = "example : ¬ #{statement.gsub('rows', '[]')} := by decide"
-      status = :changed_on_empty_table
+      # Block each earlier contender on its other index. Fresh numbers
+      # exceed every source literal and remain within signed 32-bit range.
+      blockers = prefix.filter_map do |x,y,_|
+        if ids.include?(x)
+          [nil, y]
+        elsif alternates.include?(y)
+          [x, nil]
+        end
+      end.uniq
+      witness = blockers.each_with_index.map do |(x,y), index|
+        fresh = 1_000_000_000 + index
+        [x || fresh, y || fresh, 0]
+      end
+      table = literal(witness)
+      proof = <<~LEAN
+        example : (#{table}.map Entry.id).Nodup := by decide
+        example : (#{table}.map Entry.alternate).Nodup := by decide
+        example : ¬ #{statement.gsub('rows', table)} := by decide
+      LEAN
+      status = witness.empty? ? :changed_on_empty_table : :changed_on_witness
     end
     SelectorReplay.verify(["import Outbox", "open Sigfactory.Outbox", proof])
+    yield witness if block_given? && witness
     status
   end
 end
 
 if $PROGRAM_NAME == __FILE__
   abort "usage: batch_diff.rb BEFORE.rb AFTER.rb" unless ARGV.size == 2
-  verdict = BatchDiff.classify(*ARGV.map { File.read(_1) })
+  verdict = BatchDiff.classify(*ARGV.map { File.read(_1) }) { |rows| puts "Initial rows (id, alternate, payload) #{rows.inspect}" }
   puts "Stored rows under the two-index model: #{verdict}"
   exit(verdict == :preserved_for_all_initial_tables ? 0 : 1)
 end

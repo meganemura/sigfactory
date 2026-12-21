@@ -24,6 +24,7 @@ module InsertGuard
     end
     batches(lines)
     pairs(lines)
+    prefix_witness(lines)
   ensure
     ActiveRecord::Base.connection_pool.disconnect!
   end
@@ -57,6 +58,24 @@ module InsertGuard
       stored = ReplayPair.order(:id).pluck(*columns)
       raise unless result.rows.sort == stored && result.affected_rows == stored.size
       lines << "#guard (#{literal.call(inputs)}.foldl accept []).mergeSort (fun a b => a.id <= b.id) == #{literal.call(stored)}"
+    end
+  end
+
+  # Replay the source-pair test under both initial tables.
+  def self.prefix_witness(lines)
+    columns = %i[id alternate payload]
+    a, b, c = [1,1,0], [2,2,0], [1,2,0]
+    literal = ->(xs) { "[" + xs.map { |x| "⟨#{x.join(",")}⟩" }.join(",") + "]" }
+    [[], [[1_000_000_000,1,0]]].each do |initial|
+      outcomes = [[a,c,b], [a,b,c]].map do |inputs|
+        ReplayPair.delete_all
+        ReplayPair.insert_all!(initial.map { |x| columns.zip(x).to_h }) unless initial.empty?
+        ReplayPair.insert_all(inputs.map { |x| columns.zip(x).to_h })
+        stored = ReplayPair.order(:id).pluck(*columns)
+        lines << "#guard (#{literal.call(inputs)}.foldl accept #{literal.call(initial)}).mergeSort (fun a b => a.id <= b.id) == #{literal.call(stored)}"
+        stored
+      end
+      raise unless (outcomes.first == outcomes.last) == initial.empty?
     end
   end
 

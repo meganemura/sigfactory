@@ -381,4 +381,45 @@ example : ¬ ([⟨1,1,0⟩,⟨1,2,0⟩].foldl accept []).Perm
     ([⟨1,2,0⟩,⟨1,1,0⟩].foldl accept []) := by decide
 
 #print axioms swapAnywhere
+
+-- Every processed input has some conflicting row in the resulting table.
+theorem saturated (xs rows : List Entry) (x : Entry) (mem : x ∈ xs) :
+    ∃ r ∈ xs.foldl accept rows, conflicts x r = true := by
+  suffices ∀ ys rs : List Entry, x ∈ ys ∨ rs.any (conflicts x) = true →
+      (ys.foldl accept rs).any (conflicts x) = true from
+    List.any_eq_true.mp (this xs rows (Or.inl mem))
+  intro ys
+  induction ys with
+  | nil => simp
+  | cons y ys ih =>
+    intro rs h
+    apply ih
+    simp only [List.mem_cons] at h
+    by_cases later : x ∈ ys
+    · exact Or.inl later
+    right
+    unfold accept
+    split <;> grind [conflicts]
+
+def shield (a b x : Entry) :=
+  (x.id == a.id || x.id == b.id) &&
+  (x.alternate == a.alternate || x.alternate == b.alternate)
+
+theorem shielded (before tail : List Entry) (a b : Entry)
+    (hit : before.any (shield a b) = true) (rows : List Entry) :
+    ((before ++ a :: b :: tail).foldl accept rows).Perm
+      ((before ++ b :: a :: tail).foldl accept rows) := by
+  obtain ⟨x, hx, guard⟩ := List.any_eq_true.mp hit
+  obtain ⟨r, hr, clash⟩ := saturated before rows x hx
+  have dis : conflicts a r = true ∨ conflicts b r = true := by
+    simp only [shield, conflicts, Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq] at *
+    grind
+  simp only [List.foldl_append, List.foldl_cons]
+  apply preserveSuffix
+  apply (swapExact _ _ _).mpr
+  rcases dis with h | h
+  · exact Or.inl (List.any_eq_true.mpr ⟨r, hr, h⟩)
+  · exact Or.inr (Or.inl (List.any_eq_true.mpr ⟨r, hr, h⟩))
+
+#print axioms shielded
 end Sigfactory.Outbox
