@@ -4,11 +4,14 @@ module Sigfactory
   # Experimental only. H_lookup assumes that the direct callers are
   # exhaustive and the observed module remains unchanged after boot.
   module BoundedLookup
-    # : (Array[Redefined::Definition], Hash[String, String], Facts) -> Array[Redefined::Definition]
-    def self.narrow: (Array[Redefined::Definition], Hash[String, String], Facts) -> Array[Redefined::Definition]
+    # : (Array[Redefined::Definition], Hash[String, String], Facts, ?boot: Hash[String, Array[String]]) -> Array[Redefined::Definition]
+    def self.narrow: (Array[Redefined::Definition], Hash[String, String], Facts, ?boot: Hash[String, Array[String]]) -> Array[Redefined::Definition]
 
     # : (Prism::Node, Prism::DefNode?, bool) { (Prism::Node, Prism::DefNode?, bool) -> void } -> void
     def self.walk: (Prism::Node, Prism::DefNode?, bool) { (Prism::Node, Prism::DefNode?, bool) -> void } -> void
+
+    # : (Prism::CallNode, Array[Redefined::Definition], Hash[String, Array[String]]) -> Array[String]?
+    def self.initializer_footprint: (Prism::CallNode, Array[Redefined::Definition], Hash[String, Array[String]]) -> Array[String]?
 
     # : (Prism::CallNode, Facts, Array[Redefined::Definition]) -> Array[String]?
     def self.footprint: (Prism::CallNode, Facts, Array[Redefined::Definition]) -> Array[String]?

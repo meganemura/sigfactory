@@ -5,8 +5,8 @@ module Sigfactory
   # Experimental only. H_lookup assumes that the direct callers are
   # exhaustive and the observed module remains unchanged after boot.
   module BoundedLookup
-    #: (Array[Redefined::Definition], Hash[String, String], Facts) -> Array[Redefined::Definition]
-    def self.narrow(rows, texts, facts)
+    #: (Array[Redefined::Definition], Hash[String, String], Facts, ?boot: Hash[String, Array[String]]) -> Array[Redefined::Definition]
+    def self.narrow(rows, texts, facts, boot: {})
       return rows unless facts.read_from == "app"
 
       references = Set.new #: Set[String]
@@ -36,7 +36,7 @@ module Sigfactory
       end
       # @type var bounded: Array[Redefined::Definition]
       bounded = rows.filter_map do |row|
-        next row if row.def || row.names || row.owners
+        next row if row.def || row.names || (row.owners && (boot.empty? || !row.label.start_with?("prepend of ")))
         kind = row.label == "public_send of a computed name" ? :public_send : :prepend
         site = sites[[row.path, row.offset, kind]] or next row
         call, method, nested = site
@@ -45,7 +45,8 @@ module Sigfactory
           next
         end
         if !nested && row.label.start_with?("prepend of ") && call.name == :prepend
-          names = footprint(call, facts, rows)
+          names = initializer_footprint(call, rows, boot)
+          names ||= footprint(call, facts, rows) unless row.owners
           next row.with(names:) if names
         end
         row
@@ -88,6 +89,22 @@ module Sigfactory
       method = node if node.is_a?(Prism::DefNode)
       yield node, method, nested
       node.compact_child_nodes.each { |child| walk(child, method, nested, &block) }
+    end
+
+    #: (Prism::CallNode, Array[Redefined::Definition], Hash[String, Array[String]]) -> Array[String]?
+    def self.initializer_footprint(call, rows, boot)
+      args = call.arguments&.arguments
+      return if boot.empty? || !args || !args.one? || call.block
+      arg = args.first
+      return unless arg.is_a?(Prism::ConstantReadNode) || arg.is_a?(Prism::ConstantPathNode)
+      name = arg.slice.delete_prefix("::")
+      names = boot[name]
+      return unless names && !names.empty? && !names.include?("method_missing")
+      own = rows.select { |row| row.owners&.include?(name) }
+      return unless own.all? { |row| row.def && row.singleton == false && row.names && row.path.start_with?("config/initializers/") }
+      return unless own.flat_map(&:names).sort == names.sort
+
+      names
     end
 
     #: (Prism::CallNode, Facts, Array[Redefined::Definition]) -> Array[String]?

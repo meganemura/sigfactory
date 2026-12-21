@@ -845,6 +845,42 @@ def self.spec_constants = @spec_constants
       libraries
     end
 
+    # Only already-loaded modules with a unique identity, no mixins,
+    # standard prepend hooks and an entirely initializer-local body.
+    #: (String) -> Array[Hash[String, String]]
+    def self.initializer_methods(root)
+      prefix = File.join(root, "config/initializers/")
+      candidates = Dir.glob("#{prefix}**/*.rb").flat_map do |path|
+        File.read(path).scan(/^module ([A-Z]\w*(?:::[A-Z]\w*)*)[ \t]*$/).flatten
+      end.uniq #: Array[String]
+      rows = [] #: Array[Hash[String, String]]
+      candidates.each do |name|
+        mod = Object #: untyped
+        name.split("::").each do |key|
+          if !mod.is_a?(Module) || mod.autoload?(key, false) || !mod.const_defined?(key, false)
+            mod = nil
+            break
+          end
+          mod = mod.const_get(key, false)
+        end
+        next unless mod.instance_of?(Module) && Namespaces::MODULE_NAME.bind_call(mod) == name
+        eigen = mod.singleton_class
+        next unless eigen.ancestors == [eigen, *Module.ancestors]
+        next unless (eigen.instance_methods(false) + eigen.private_instance_methods(false)).empty?
+        next unless mod.ancestors == [mod]
+        next unless %i[prepend_features prepended].all? { mod.method(_1).owner == Module && !mod.method(_1).source_location }
+        names = (mod.instance_methods(false) + mod.private_instance_methods(false)).map(&:to_s).sort #: Array[String]
+        next unless names.all? do |selector|
+          file = mod.instance_method(selector).source_location&.first
+          selector.match?(EXPANSION_FORMS.fetch("statement")) && file && File.realpath(file).start_with?(prefix)
+        end
+        names.each { |selector| rows << { "definition" => name, "statement" => selector } }
+      end
+      rows
+    rescue StandardError, ScriptError
+      []
+    end
+
     # The forms a value of an expansion has to fit: a scope and a singular
     # go into a method's name, and a model and a listed class are class
     # names, as is an application.
@@ -861,6 +897,7 @@ def self.spec_constants = @spec_constants
     # The keys each value of an expansion fills, which a template of it
     # may name.
     EXPANSION_FILLS = {
+      "initializer_methods" => %w[definition statement],
       "devise_mappings" => %w[model scope],
       "delegated_types" => %w[listed model singular],
       "models" => %w[model],
@@ -896,6 +933,7 @@ def self.spec_constants = @spec_constants
     # methods for each value at boot keeps the values here, and the
     # template's names are the ones it made for them.
     EXPANSIONS = {
+      "initializer_methods" => -> { initializer_methods(File.realpath(Rails.root.to_s)) },
       "array_compact_join" => lambda do
         gem = Gem.loaded_specs["activesupport"]
         witness = {} #: Hash[String, String]

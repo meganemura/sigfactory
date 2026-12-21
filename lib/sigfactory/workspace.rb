@@ -227,6 +227,7 @@ module Sigfactory
           { owner: member.owner, name: member.name, bodies: Contracts.asked([contract]).map(&:to_h) }
         end
         expanded = Contracts.expanded(@contracts)
+        expanded << "initializer_methods" if ENV["SIGFACTORY_BOOT_FOOTPRINT"] == "1"
         expanded << "array_compact_join" if ENV["SIGFACTORY_COMPACT_JOIN"] == "1"
         File.write(request, JSON.generate({ answers: claims.request.transform_values(&:to_h), declared: declared, referenced: referenced&.map(&:to_h), libraries: libraries,
                                             bodies: (bodies unless bodies.empty?), typed_methods: (typed unless typed.empty?),
@@ -350,6 +351,7 @@ module Sigfactory
       # parse of the checked files, as the outlines do, and boots nothing.
       return reflect(claims, names, (unknown_references(checked, declared) if libraries), reading, checked: checked) if plain?
       current = facts
+      current = nil if ENV["SIGFACTORY_BOOT_FOOTPRINT"] == "1"
       current = nil if ENV["SIGFACTORY_COMPACT_JOIN"] == "1" && !current&.expansions&.key?("array_compact_join")
       referenced = (unknown_references(checked, declared) if libraries)
       asked = current&.referenced
@@ -2166,7 +2168,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
     end
     
     KEYED_SWITCHES = %w[
-      SIGFACTORY_VIEW_IMAGE SIGFACTORY_JOIN_SELECTOR SIGFACTORY_COMPACT_JOIN SIGFACTORY_TAG_EXITS SIGFACTORY_LEAF_RESULTS SIGFACTORY_VIEW_TAGS SIGFACTORY_YIELD_INPUT SIGFACTORY_ATTRIBUTE_WRITER SIGFACTORY_BARE_ENDS SIGFACTORY_BRANCH_ENDS SIGFACTORY_CALL_SHAPES SIGFACTORY_CLASS_METHODS SIGFACTORY_CLOSED_WORLD SIGFACTORY_CONTROLLER_RENDERS SIGFACTORY_CORE_CHECKER SIGFACTORY_CORE_HYPOTHESES SIGFACTORY_CORE_ITERATOR_BLOCKS SIGFACTORY_CORE_IVAR SIGFACTORY_CORE_RESULTS SIGFACTORY_CURRENT_ATTRIBUTES SIGFACTORY_EARLY_EXIT_RENDERS SIGFACTORY_FILLED_COLLECTIONS SIGFACTORY_FOREIGN_IVARS SIGFACTORY_GENERIC_TAIL
+      SIGFACTORY_VIEW_IMAGE SIGFACTORY_BOOT_FOOTPRINT SIGFACTORY_JOIN_SELECTOR SIGFACTORY_COMPACT_JOIN SIGFACTORY_TAG_EXITS SIGFACTORY_LEAF_RESULTS SIGFACTORY_VIEW_TAGS SIGFACTORY_YIELD_INPUT SIGFACTORY_ATTRIBUTE_WRITER SIGFACTORY_BARE_ENDS SIGFACTORY_BRANCH_ENDS SIGFACTORY_CALL_SHAPES SIGFACTORY_CLASS_METHODS SIGFACTORY_CLOSED_WORLD SIGFACTORY_CONTROLLER_RENDERS SIGFACTORY_CORE_CHECKER SIGFACTORY_CORE_HYPOTHESES SIGFACTORY_CORE_ITERATOR_BLOCKS SIGFACTORY_CORE_IVAR SIGFACTORY_CORE_RESULTS SIGFACTORY_CURRENT_ATTRIBUTES SIGFACTORY_EARLY_EXIT_RENDERS SIGFACTORY_FILLED_COLLECTIONS SIGFACTORY_FOREIGN_IVARS SIGFACTORY_GENERIC_TAIL
       SIGFACTORY_CLEAR_EXITS SIGFACTORY_HELPER_RENDERS SIGFACTORY_HELPER_WRITE_CALLS SIGFACTORY_INDEX_WRITE_VALUE SIGFACTORY_LOOKUP_CONTRACTS SIGFACTORY_LOOKUP_PREMISE SIGFACTORY_INITIALIZE_ARGUMENTS SIGFACTORY_INTERPOLATED_EVAL SIGFACTORY_IVAR_MEMO SIGFACTORY_LAST_STATEMENT SIGFACTORY_LEDGER SIGFACTORY_LITERAL_EXIT SIGFACTORY_MACRO_SENDS SIGFACTORY_MAILER_PARAMETERS SIGFACTORY_MATTR_WRITER SIGFACTORY_MODULE_VARIABLES SIGFACTORY_NEW_SHAPE SIGFACTORY_OVERRIDES_ALIASES
       SIGFACTORY_PERMITTED_PARAMS SIGFACTORY_RELATION_READS SIGFACTORY_RENDER_CALLERS SIGFACTORY_RESPOND_TO SIGFACTORY_RESPONSE_BLOCKS SIGFACTORY_RESULT_FLOW SIGFACTORY_SEND_ARITY SIGFACTORY_STATIC_HYPOTHESIS SIGFACTORY_STRING_MACROS SIGFACTORY_SUPER_RESULT SIGFACTORY_TEST_SELF SIGFACTORY_WRITER_CALLS
       SIGFACTORY_SHARED_VIEW_VARIABLES SIGFACTORY_CALLBACK_SYMBOLS SIGFACTORY_ACCESSOR_CALLERS SIGFACTORY_HELPER_VIEW_WRITES SIGFACTORY_TEMPLATE_WRITES
@@ -2360,7 +2362,13 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
 
       require_relative "bounded_lookup"
       rows = Redefined.definitions(texts)
-      retained = BoundedLookup.narrow(rows, texts, lookup)
+      boot = {} #: Hash[String, Array[String]]
+      if ENV["SIGFACTORY_BOOT_FOOTPRINT"] == "1"
+        lookup.expansions&.fetch("initializer_methods", nil)&.each do |item|
+          (boot[item.fetch("definition")] ||= []) << item.fetch("statement")
+        end
+      end
+      retained = BoundedLookup.narrow(rows, texts, lookup, boot: boot)
       (rows - retained).each do |row|
         sites << [row.path, row.offset] if row.label == "public_send of a computed name"
       end

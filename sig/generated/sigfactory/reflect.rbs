@@ -359,6 +359,11 @@ module Sigfactory
     # : (Array[Hash[String, String]], Array[String], Namespaces, Set[String], Array[Hash[Symbol, untyped]], Array[Hash[String, untyped]], Hash[String, untyped]) -> Array[Hash[Symbol, untyped]]
     def self.helper_requires: (Array[Hash[String, String]], Array[String], Namespaces, Set[String], Array[Hash[Symbol, untyped]], Array[Hash[String, untyped]], Hash[String, untyped]) -> Array[Hash[Symbol, untyped]]
 
+    # Only already-loaded modules with a unique identity, no mixins,
+    # standard prepend hooks and an entirely initializer-local body.
+    # : (String) -> Array[Hash[String, String]]
+    def self.initializer_methods: (String) -> Array[Hash[String, String]]
+
     # The forms a value of an expansion has to fit: a scope and a singular
     # go into a method's name, and a model and a listed class are class
     # names, as is an application.
