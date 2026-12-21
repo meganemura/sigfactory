@@ -20,6 +20,11 @@ module Sigfactory
           if node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode)
             references << node.unescaped
           end
+          # Super reaches a same-name ancestor without a CallNode.
+          # Its actual selector may differ from the direct caller's.
+          if method && (node.is_a?(Prism::SuperNode) || node.is_a?(Prism::ForwardingSuperNode))
+            references << method.name.to_s
+          end
           next unless node.is_a?(Prism::CallNode)
 
           calls << node
