@@ -1222,3 +1222,10 @@ separate next-body agreement from suffix and result preservation.
 allows changed suffixes behind a truthy read with stable executed body IDs
 and read values. [64 paired inputs](2026-12/21.md#can-an-unexecuted-super-suffix-change)
 distinguish path reuse from accidental return equality.
+
+### Guard-only reads
+
+[ExecutedSuper.changeExact](../../verification/lean/ExecutedSuper.lean)
+permits falsey substitutions before the final returned read under the
+same old-input path. [256 synthetic comparisons](2026-12/21.md#which-read-values-must-stay-equal)
+recover eight additional result-and-read traces. Excludes field observers.
