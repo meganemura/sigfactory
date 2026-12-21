@@ -4781,3 +4781,23 @@ Seven replacements shared the original class. All 14 fresh exceptions
 had the original as cause in this fixture. Cause linkage was tested in
 Ruby only. Existing causes, explicit cause options, backtraces and other
 callback effects remain outside this proof. No application credit.
+
+### Does explicit nil clear a replacement's cause?
+
+[DirectCause.suppress](../../verification/lean/DirectCause.lean)
+composes DelegateError.replaced with a direct cause update. The observer
+sees the exit identity and the target exception's cause through an alias.
+Changing omission to explicit nil is visible exactly when the probe or
+reached delegate raises the distinct target and it has no prior cause.
+Explicit nil suppresses automatic attachment but preserves an existing
+cause in the tested runtime.
+
+[Ruby 3.4.10 replay](../../verification/metrics/direct_cause_test.rb)
+matched 60 observations. Six of 20 omission versus nil pairs changed.
+Assume standard raise with mutable plain exceptions, no message override,
+acyclic distinct causes and no other writes. The update rule is a model
+validated by examples. MRI internals and deeper chains remain open.
+A Prism screen of 617 files found 162 implicit-receiver raise calls
+with arguments and no explicit literal cause label in the final keyword
+packet. Dynamic packets and runtime lookup remain unchecked. No method
+or change coverage credit.
