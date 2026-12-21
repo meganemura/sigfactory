@@ -450,13 +450,13 @@ module Sigfactory
     # @rbs iterators: Array[String]
     # @rbs responders: Set[String]
     # @rbs formats: Set[String]
-    #: (String, ?iterators: Array[String], ?responders: Set[String], ?formats: Set[String]) -> Array[[String?, Integer]]
-    def self.variable_sets(text, iterators: [], responders: Set.new, formats: Set.new)
+    #: (String, ?iterators: Array[String], ?responders: Set[String], ?formats: Set[String], ?eval_sources: Hash[Integer, String]) -> Array[[String?, Integer]]
+    def self.variable_sets(text, iterators: [], responders: Set.new, formats: Set.new, eval_sources: {})
       result = Prism.parse(text)
       return [] unless result.success?
 
       own = own_variable_sets_in(result.value).to_set { _1[3] }
-      variable_sets_in(result.value, own, iterators, responded_blocks(result.value, responders, formats))
+      variable_sets_in(result.value, own, iterators, responded_blocks(result.value, responders, formats), eval_sources)
     end
 
     # The iterators that the class of a literal defines itself and that
@@ -740,8 +740,8 @@ module Sigfactory
     # @rbs own: Set[Integer]
     # @rbs iterators: Array[String]
     # @rbs responded: Set[Prism::Node]
-    #: (Prism::Node, ?Set[Integer], ?Array[String], ?Set[Prism::Node]) -> Array[[String?, Integer]]
-    def self.variable_sets_in(tree, own = Set.new, iterators = [], responded = Set.new)
+    #: (Prism::Node, ?Set[Integer], ?Array[String], ?Set[Prism::Node], ?Hash[Integer, String]) -> Array[[String?, Integer]]
+    def self.variable_sets_in(tree, own = Set.new, iterators = [], responded = Set.new, eval_sources = {})
       followed = responded.dup #: Set[Prism::Node]
       literal = ->(node) { node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode) ? node.unescaped : nil } #: ^(Prism::Node?) -> String?
       found = [] #: Array[[String?, Integer]]
@@ -806,7 +806,8 @@ module Sigfactory
             found << [nil, line]
           end
           if first && !%i[instance_exec class_exec module_exec].include?(node.name)
-            code = first.is_a?(Prism::StringNode) ? Prism.parse(first.unescaped) : nil
+            source = first.is_a?(Prism::StringNode) ? first.unescaped : eval_sources[node.location.start_offset]
+            code = source && Prism.parse(source)
             if code&.success?
               found.concat((ivar_writes(code.value) + variable_sets_in(code.value)).map { [_1[0], line] })
             else

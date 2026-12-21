@@ -609,6 +609,11 @@ module Sigfactory
     # : (Hash[String, String], Facts) -> Set[String]
     def responders: (Hash[String, String], Facts) -> Set[String]
 
+    # Research only. Resolve a first-statement eval with one required
+    # symbol input. Keep the exact caller inventory local to this pass.
+    # : (Hash[String, String]) -> Hash[String, Hash[Integer, String]]
+    def self.eval_write_sources: (Hash[String, String]) -> Hash[String, Hash[Integer, String]]
+
     # Each variable the texts write by instance_variable_set, with the first
     # place, and the first place of a call that may write any variable.
     # responders names the controllers whose `respond_to` blocks run on

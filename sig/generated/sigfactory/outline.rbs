@@ -251,8 +251,8 @@ module Sigfactory
     # @rbs iterators: Array[String]
     # @rbs responders: Set[String]
     # @rbs formats: Set[String]
-    # : (String, ?iterators: Array[String], ?responders: Set[String], ?formats: Set[String]) -> Array[[String?, Integer]]
-    def self.variable_sets: (String, ?iterators: Array[String], ?responders: Set[String], ?formats: Set[String]) -> Array[[ String?, Integer ]]
+    # : (String, ?iterators: Array[String], ?responders: Set[String], ?formats: Set[String], ?eval_sources: Hash[Integer, String]) -> Array[[String?, Integer]]
+    def self.variable_sets: (String, ?iterators: Array[String], ?responders: Set[String], ?formats: Set[String], ?eval_sources: Hash[Integer, String]) -> Array[[ String?, Integer ]]
 
     # The iterators that the class of a literal defines itself and that
     # call their block with `yield`, so it runs with the caller's self.
@@ -355,8 +355,8 @@ module Sigfactory
     # @rbs own: Set[Integer]
     # @rbs iterators: Array[String]
     # @rbs responded: Set[Prism::Node]
-    # : (Prism::Node, ?Set[Integer], ?Array[String], ?Set[Prism::Node]) -> Array[[String?, Integer]]
-    def self.variable_sets_in: (Prism::Node, ?Set[Integer], ?Array[String], ?Set[Prism::Node]) -> Array[[ String?, Integer ]]
+    # : (Prism::Node, ?Set[Integer], ?Array[String], ?Set[Prism::Node], ?Hash[Integer, String]) -> Array[[String?, Integer]]
+    def self.variable_sets_in: (Prism::Node, ?Set[Integer], ?Array[String], ?Set[Prism::Node], ?Hash[Integer, String]) -> Array[[ String?, Integer ]]
 
     # The libraries that revive objects from data. Marshal, Oj, and Ox
     # build any class from their data.

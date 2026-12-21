@@ -1,0 +1,1 @@
+- A disabled experiment checks generated method bodies for instance variable writes when a macro has a single literal symbol input.

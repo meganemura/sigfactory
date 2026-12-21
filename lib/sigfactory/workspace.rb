@@ -1442,6 +1442,65 @@ module Sigfactory
       facts.controllers.to_set { _1.name.delete_prefix("::") }
     end
 
+    # Research only. Resolve a first-statement eval with one required
+    # symbol input. Keep the exact caller inventory local to this pass.
+    #: (Hash[String, String]) -> Hash[String, Hash[Integer, String]]
+    def self.eval_write_sources(texts)
+      trees = [] #: Array[[String, Prism::Node]]
+      texts.each do |path, text|
+        parsed = Prism.parse(text)
+        return {} unless parsed.success?
+
+        trees << [path, parsed.value]
+      end
+      callers = Redefined.macro_calls(trees)
+      values = Redefined.interpolated_calls(trees.map(&:last))
+      sources = {} #: Hash[String, Hash[Integer, String]]
+      trees.each do |path, tree|
+        nodes = [tree] #: Array[Prism::Node]
+        nodes.each do |node|
+          nodes.concat(node.compact_child_nodes)
+          next unless node.is_a?(Prism::DefNode) && node.body.is_a?(Prism::StatementsNode)
+
+          params = node.parameters
+          next unless params && params.requireds.one? && params.compact_child_nodes == params.requireds + params.keywords
+
+          param = params.requireds.first
+          next unless param.is_a?(Prism::RequiredParameterNode)
+          next unless params.keywords.all? do |key|
+            key.is_a?(Prism::OptionalKeywordParameterNode) && key.value.is_a?(Prism::CallNode) &&
+              !key.value.receiver && !key.value.arguments && !key.value.block && !%i[binding eval].include?(key.value.name)
+          end
+
+          call = node.body.body.first
+          next unless call.is_a?(Prism::CallNode) && %i[class_eval module_eval].include?(call.name) && !call.receiver && !call.block
+
+          text = call.arguments&.arguments&.first
+          next unless text.is_a?(Prism::InterpolatedStringNode)
+
+          choices = values.dig(node.name.to_s, param.name)
+          next unless choices && choices.one?
+
+          name = choices.fetch(0)
+          packets = callers[node.name]
+          next unless packets && !packets.empty?
+          next unless packets.all? do |args|
+            argument = args.first
+            argument.is_a?(Prism::SymbolNode) && argument.unescaped == name
+          end
+          next unless text.parts.all? { |part| part.is_a?(Prism::StringNode) || Redefined.slot_local(part) == param.name }
+
+          source = text.parts.map { |part| part.is_a?(Prism::StringNode) ? part.unescaped : name }.join
+          parsed = Prism.parse(source)
+          next unless parsed.success? && !parsed.value.statements.body.empty? &&
+                      parsed.value.statements.body.all? { _1.is_a?(Prism::DefNode) && !_1.receiver }
+
+          (sources[path] ||= {})[call.location.start_offset] = source
+        end
+      end
+      sources
+    end
+
     # Each variable the texts write by instance_variable_set, with the first
     # place, and the first place of a call that may write any variable.
     # responders names the controllers whose `respond_to` blocks run on
@@ -1457,12 +1516,14 @@ module Sigfactory
       # gives the iterator another body on its class.
       none = [] #: Array[String]
       iterators = ENV["SIGFACTORY_CORE_ITERATOR_BLOCKS"] != "0" ? ClosedWorld.core_answers(texts, Outline::CORE_ITERATORS) : none
+      empty = {} #: Hash[Integer, String]
+      sources = ENV["SIGFACTORY_EVAL_WRITES"] == "1" ? eval_write_sources(texts) : {} #: Hash[String, Hash[Integer, String]]
       names = {} #: Hash[String, String]
       all = nil #: String?
       own = {} #: Hash[[String, String], String]
       texts.sort.each do |path, text|
         Outline.own_variable_sets(text).each { |owner, name, line, _| own[[owner, name]] ||= "#{path}:#{line}" }
-        Outline.variable_sets(text, iterators:, responders:, formats:).each do |name, line|
+        Outline.variable_sets(text, iterators:, responders:, formats:, eval_sources: sources.fetch(path, empty)).each do |name, line|
           place = "#{path}:#{line}"
           name ? names[name] ||= place : all ||= place
         end
@@ -2118,7 +2179,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
     end
     
     KEYED_SWITCHES = %w[
-      SIGFACTORY_ATTRIBUTE_WRITER SIGFACTORY_BARE_ENDS SIGFACTORY_BRANCH_ENDS SIGFACTORY_CALL_SHAPES SIGFACTORY_CLASS_METHODS SIGFACTORY_CLOSED_WORLD SIGFACTORY_CONTROLLER_RENDERS SIGFACTORY_CORE_CHECKER SIGFACTORY_CORE_HYPOTHESES SIGFACTORY_CORE_ITERATOR_BLOCKS SIGFACTORY_CORE_IVAR SIGFACTORY_CORE_RESULTS SIGFACTORY_CURRENT_ATTRIBUTES SIGFACTORY_EARLY_EXIT_RENDERS SIGFACTORY_FILLED_COLLECTIONS SIGFACTORY_FOREIGN_IVARS SIGFACTORY_GENERIC_TAIL
+      SIGFACTORY_ATTRIBUTE_WRITER SIGFACTORY_BARE_ENDS SIGFACTORY_BRANCH_ENDS SIGFACTORY_CALL_SHAPES SIGFACTORY_CLASS_METHODS SIGFACTORY_CLOSED_WORLD SIGFACTORY_CONTROLLER_RENDERS SIGFACTORY_CORE_CHECKER SIGFACTORY_CORE_HYPOTHESES SIGFACTORY_CORE_ITERATOR_BLOCKS SIGFACTORY_CORE_IVAR SIGFACTORY_CORE_RESULTS SIGFACTORY_CURRENT_ATTRIBUTES SIGFACTORY_EARLY_EXIT_RENDERS SIGFACTORY_EVAL_WRITES SIGFACTORY_FILLED_COLLECTIONS SIGFACTORY_FOREIGN_IVARS SIGFACTORY_GENERIC_TAIL
       SIGFACTORY_CLEAR_EXITS SIGFACTORY_HELPER_RENDERS SIGFACTORY_HELPER_WRITE_CALLS SIGFACTORY_INDEX_WRITE_VALUE SIGFACTORY_INITIALIZE_ARGUMENTS SIGFACTORY_INTERPOLATED_EVAL SIGFACTORY_IVAR_MEMO SIGFACTORY_LAST_STATEMENT SIGFACTORY_LEDGER SIGFACTORY_LITERAL_EXIT SIGFACTORY_MACRO_SENDS SIGFACTORY_MAILER_PARAMETERS SIGFACTORY_MATTR_WRITER SIGFACTORY_MODULE_VARIABLES SIGFACTORY_NEW_SHAPE SIGFACTORY_OVERRIDES_ALIASES
       SIGFACTORY_PERMITTED_PARAMS SIGFACTORY_RELATION_READS SIGFACTORY_RENDER_CALLERS SIGFACTORY_RESPOND_TO SIGFACTORY_RESPONSE_BLOCKS SIGFACTORY_RESULT_FLOW SIGFACTORY_SEND_ARITY SIGFACTORY_STATIC_HYPOTHESIS SIGFACTORY_STRING_MACROS SIGFACTORY_SUPER_RESULT SIGFACTORY_TEST_SELF SIGFACTORY_WRITER_CALLS
       SIGFACTORY_SHARED_VIEW_VARIABLES SIGFACTORY_CALLBACK_SYMBOLS SIGFACTORY_ACCESSOR_CALLERS SIGFACTORY_HELPER_VIEW_WRITES SIGFACTORY_TEMPLATE_WRITES
