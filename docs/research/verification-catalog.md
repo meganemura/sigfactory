@@ -3981,3 +3981,24 @@ Neither dispatch nor applicability preservation is inferred from a nominal
 Hash type. [Replay](../../verification/metrics/record_read_test.rb) checks
 80 synthetic outputs and two controls. Ruby extraction, edge evidence,
 generated RBS and application coverage remain open.
+
+### Checking applicability on finite receiver edges
+
+[RecordEdge.exact](../../verification/lean/RecordEdge.lean) characterizes
+the Boolean edge check as preservation of the supplied eligibility test.
+[RecordEdge.checked](../../verification/lean/RecordEdge.lean) uses two
+successful checks, a matching start and an actual modeled path to discharge
+both edge premises of RecordRead.propagate. An empty edge list alone
+cannot witness a path. An ineligible source creates no obligation.
+The required vector must independently cover all relevant dependencies
+in a fixed order. Unknown slots and truncated rows cannot match it.
+
+[Ruby replay](../../verification/metrics/record_edge_test.rb) specializes
+to an absent symbol read in a conflict-free merge. Even with ordinary
+Hash#[] and nil stored default, overriding default alone changes the read.
+Check merge, [], default and nil-default configuration together. Six
+controlled receivers plus two incomplete rows exercise 64 pairs of
+outgoing edges. This assumes trustworthy reference methods and snapshots,
+complete edges, pure evaluation and stable lookup. A runtime sample cannot
+establish coverage of dispatch alternatives or exclude refinements.
+No generated method or application credit.
