@@ -5237,3 +5237,26 @@ keyword in 339 ERB bodies compiled by the host handler (128 Lobsters,
 15 CodeTriage, 109 Campfire, 87 Writebook, no parse errors). This excludes
 neither rescues inside helpers nor other handlers. Keep the regression
 case and defer a dedicated rescue extractor. No change to emitted types.
+
+### Negotiating respond_to before selection
+
+[FormatNegotiation.normal](../../verification/lean/FormatNegotiation.lean)
+connects parsed nonempty MIME priority lists to FormatOutput.normal.
+An exact later priority can beat the any fallback. A wildcard request
+uses the first registered key. A bare arm wins over later duplicates
+and returns nil. Failed negotiation raises UnknownFormat in the fixture
+and contributes no normal type.
+
+[Standalone replay](../../verification/lean/format_output_test.rb) checks
+81 ordered registration pairs against six Accept headers with Action Pack
+8.1.4.1. Lean agreed on 423 normal tags and 63 failed negotiations.
+Two further controls show a variant block returning a literal after
+registration can yield nil or the selected phone handler result. Keep
+variants outside the direct arm rule.
+
+The theorem assumes complete direct registrations, fresh standard collector,
+stable MIME identities and correct result tags. Rails parses the headers.
+Setup exceptions, media conflicts and nonlocal control remain outside
+this correspondence. The replay supplies the respond_to declaration.
+It does not discharge dispatch for arbitrary collector calls or prove
+generated RBS. The earlier instance_exec counterexample still applies.
