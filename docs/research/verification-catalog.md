@@ -3047,3 +3047,28 @@ The same wrapper method returned 2 then 4 after replacing its super target.
 Reuse only the initial selection evidence. Recheck downstream dependencies
 including super from its exact occurrence before transferring return or
 behavior evidence. Next connect these checks on repeated owners.
+
+### Which unknown ancestors matter to super?
+
+[PartialSuper.checkExact](../../verification/lean/PartialSuper.lean)
+combines the existing partial lookup model, occurrence-based super path
+and optional reuse gate. Replace every hole with a blocked slot. This is
+one legal completion. If that path succeeds, it cannot have visited a
+hole, so every completion gives the same trace. Thus two snapshots pass
+exactly when all completions share one successful definition sequence.
+Repeated definitions retain multiplicity. Moving an empty slot can
+preserve the sequence. Dropping a repeated wrapper can change it even
+when initial selection agrees.
+
+[Replay](../../verification/metrics/partial_super.rb) compared four Ruby
+traces, all 16 ordered pairs and three partial controls. With an included
+and prepended wrapper, the trace visited that body twice. Defining a
+terminal method in between cut off the second visit. A hole after the
+last required body allowed reuse, while either intervening hole did not.
+
+The model assumes supplied precedence, accurate definition versions and
+a fixed decision for each body to continue once or stop. Unknown slots
+admit arbitrary completions including blockers. Conditional super,
+multiple calls, exceptions, argument effects and lookup mutation need
+additional evidence. This does not certify equal results or application
+coverage. Next investigate input-dependent continuation decisions.
