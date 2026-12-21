@@ -4042,3 +4042,30 @@ In the 54-call screen the initial subset matched zero. Registering literal
 symbols found two syntax candidates, one each in Campfire and Writebook.
 No target code was executed. Receiver identity, primitive lookup, faithful
 table extraction and actual RBS correspondence remain unchecked.
+
+### Distinguishing Parameters from Hash at a merge
+
+Both candidate sites above have a controller call path passing a
+require/permit result. Under ordinary Rails dispatch and successful
+evaluation this points to ActionController::Parameters. Keep this
+receiver separate from Hash even when both support merge. In a plain
+Hash a symbol write can leave the same spelling's string entry unchanged.
+
+[ParametersMerge.observation and aliases](../../verification/lean/ParametersMerge.lean)
+compose the lowered symbol patch with canonical key lookup. On a single
+symbol-valued keyword without a block, both spellings observe the new
+token, unrelated modeled cells and the permission bit are preserved.
+Assume ordinary indifferent access, stable scalar tokens, standard
+conversion and wrapper construction. The theorem is about stored cells
+and permission, not nested contents, identity, callbacks or persistence.
+
+[Replay](../../verification/metrics/parameters_merge_test.rb) uses
+synthetic receivers and compares four key observations and the permission
+bit per case. Run with ruby and the intended Action Pack, Action View and
+Active Support lib directories first on the load path. The two target
+lockfiles specify Rails 439aad5a. Static paths do not establish exhaustive
+callers or runtime dispatch. No application method or RBS credit.
+All 32 cases and the plain Hash control passed on both 439aad5a
+(8.2.0.alpha) and 8.1.4.1. The former accepts variadic inputs and a
+block while the latter declares one required argument. This comparison
+only exercises their common single-argument subset.
