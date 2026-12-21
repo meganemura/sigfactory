@@ -11,7 +11,7 @@ module VerifiedChanges
     Definition = Data.define(:key, :file, :node, :id)
 
     MODELS = (DirectInputs::MODELS | Constructor::MODELS) + %w[Fields Lifetime Branch LocalInput MethodInput EarlyExit]
-    RULES = %i[redirect text control union].freeze
+    RULES = %i[redirect text control union fallback].freeze
 
     def initialize(rules: RULES)
       @rules = rules
@@ -77,7 +77,7 @@ module VerifiedChanges
              "Integer?", "(String | Integer)?"].freeze
 
     def sources_type(sources)
-      mask = sources.reduce(0) { |bits, (_, id)| bits | TYPES.index(@types.fetch(id)) }
+      mask = sources.reduce(0) { |bits, (_, id, mask)| bits | (mask || TYPES.index(@types.fetch(id))) }
       TYPES.fetch(mask)
     end
 
@@ -103,6 +103,16 @@ module VerifiedChanges
     # expression or absent local binding still uses ENTRY.
     def visit(node, env, prior = ENTRY)
       return nil_fact(@current.node.location.start_line) if !node && @rules.include?(:union)
+      if @rules.include?(:fallback) && node.is_a?(Prism::OrNode) && writes(node).empty?
+        left = visit(node.left, env.dup)
+        right = visit(node.right, env.dup)
+        return ENTRY unless left.known && right.known
+        term = "(fallbackResult #{left.term} #{right.term})"
+        return ENTRY if term.size > LIMIT
+        # Retain provenance even when nil is eliminated from the left.
+        kept = left.sources.map { |line, id, mask| [line, id, (mask || TYPES.index(@types.fetch(id))) & 3] }
+        return Fact.new(term, true, kept | right.sources)
+      end
       super
     end
 
