@@ -92,7 +92,7 @@ theorem requiredSafe (parent : Ty) (kind : Nat → Tag) (key : Option Nat)
       rw [ih]
       cases xs with
       | nil => rfl
-      | cons y ys => simp [List.getLast?_eq_getLast]
+      | cons y ys => simp [List.getLast?_eq_some_getLast]
   have hit := received key (finalValue bound writes) none
   simp only [edit, Option.getD_none] at hit
   rw [hit, h]

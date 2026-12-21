@@ -3198,3 +3198,26 @@ Recompute after changing the default, assignment, guard or parent contract.
 This assumes successful prefix evaluation, distinct names, trusted token
 classification and ordinary dispatch. It does not certify forwarding from
 Ruby source, rest arguments or the full generated signature.
+
+### Do reordered required keywords retain their final values?
+
+[KeywordPacket.reorder and exact](../../verification/experiments/method_ast/KeywordPacket.lean)
+lift Rebind to arbitrary lists of required keyword names. Given the
+same names, Defaults.bindArgs delivers the last executed value for each
+name in parent declaration order. The checker accepts exactly matching
+name sets with a successful binding satisfying every parent tag contract.
+The model assumes unique Ruby names and trusted writes in execution order.
+It checks a supplied execution. A whole-method claim requires evidence
+covering every reachable execution.
+
+[Replay](../../verification/metrics/keyword_packet.rb) compared 10 Ruby
+calls with opposite parent and child declaration orders. Twelve parsed
+RBS fixture checks covered missing and extra keys, nullable and strict
+booleans and a wrong replacement type. Five unsupported controls include
+relative String and optional keywords. Only absolute ::String, bool and
+bool? are mapped. Replacing true with nil passed only the nullable case.
+
+No generated application contract, dynamic lookup or RHS inference was
+verified here. Require matching selector, actual declaration, complete
+write evidence and stable lookup. Recheck when any changes. Next link
+the packet to generated signatures and classify missing evidence.
