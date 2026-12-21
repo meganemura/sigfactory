@@ -2075,3 +2075,27 @@ unkeyed and 180 keyed traces through four attempts plus the earlier 72
 controls. Attempts count adapter calls, excluding retries skipped on a
 key hit. Worker execution and concurrent callers remain open. Next compare
 an atomic pending record with an independent dispatcher.
+
+### Transactional outbox and indistinguishable restarts
+
+[Outbox](../../verification/lean/Outbox.lean) models one key. The row
+and pending intent commit atomically. A sequential dispatcher marks
+completion only after external acceptance. For every finite history,
+rollback leaves no effects. After commit either intent remains pending
+or acceptance has occurred. The exact count includes each acceptance
+before the first durable mark plus one for that mark if present.
+Recovery requires further progress. The invariant alone gives no deadline.
+
+The ambiguous theorem compares interruption before acceptance with
+interruption after acceptance but before recording completion. Both
+leave identical durable sender fields. For any finite continuation
+selected from those fields alone, accepted counts differ by one.
+No such plan can ensure one acceptance in both worlds. This assumes
+independent irreversible queue inserts and no receiver feedback.
+
+[SQLite replay](../../verification/metrics/outbox_replay.rb) used separate
+application and queue files. Closing the sender connection discarded
+uncommitted changes. All 80 commit/rollback histories through three
+dispatch attempts matched. Connection closure simulates transaction loss.
+No physical crash, concurrent dispatch or worker effect was tested.
+Next examine durable receiver deduplication with a stable event key.
