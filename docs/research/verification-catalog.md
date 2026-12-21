@@ -1628,3 +1628,19 @@ uses Prism lexical depth for direct local first arguments to send and
 __send__. It reports possible binders only. A block parameter needs
 yield evidence, a method parameter needs caller evidence. An each name
 alone cannot establish collection contents or standard iteration.
+
+### Guarded selectors from Array iteration
+
+[EachSelector.dispatch](../../verification/lean/EachSelector.lean)
+composes YieldSource.scan_safe and CallerInventory.finalPossible. For
+one plain block parameter tested positively with is_a?(Symbol), the
+initial symbol projection bounds the passing elements if each observed
+array state introduces no new symbols. Apply intervening writes to the
+bound before dispatch. Require ordinary iteration, actual Symbol identity,
+faithful type tests and guard evaluation on the incoming binding.
+Appending a new symbol during traversal breaks the premise.
+
+[The static probe](../../verification/metrics/each_selector_replay.rb)
+counts syntactic candidates only. A single local read does not prove
+absence of aliases. Reject unmodeled mutation, multiple block parameters
+and unresolved collection producers. No claim about actual target effects.
