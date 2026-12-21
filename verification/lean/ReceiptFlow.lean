@@ -291,4 +291,20 @@ theorem firedThenLost (rb : Nat → Bool) (bs : List Block) :
   cases early rb false bs <;> cases unwind rb false bs <;> decide
 
 #print axioms firedThenLost
+
+theorem callbackOnly (rb : Nat → Bool) (a b : List Block)
+    (same : unwind rb false a = unwind rb false b) :
+    event rb false a ≠ event rb false b ↔
+      unwind rb false b = false ∧ early rb false a ≠ early rb false b := by
+  rw [eventExact, eventExact, same]
+  cases unwind rb false b <;> cases early rb false a <;> cases early rb false b <;> decide
+
+theorem lastOption (parent : Bool) (bs : List Block) (i : Nat) (fresh : Bool) :
+    path parent (bs ++ [⟨i, fresh, false⟩]) = path parent (bs ++ [⟨i, fresh, true⟩]) := by
+  induction bs generalizing parent with
+  | nil => simp [path, opens]
+  | cons b bs ih => simp only [List.cons_append, path, ih]
+
+#print axioms callbackOnly
+#print axioms lastOption
 end Sigfactory.ReceiptClaim.Boundary

@@ -1631,3 +1631,9 @@ changes. Excludes callback timing, isolation errors and failed commits.
 classifies [commit events without durable rows](2026-12/21.md#can-a-commit-callback-outlive-its-row).
 Include the implicit save boundary under non-joinable parents. One successful
 create and a passive callback only. A fired callback cannot certify durability.
+
+### Last explicit transaction option
+
+[lastOption and callbackOnly](../../verification/lean/ReceiptFlow.lean)
+separate [callback presence from equal row survival](2026-12/21.md#can-a-joinability-edit-preserve-rows-but-change-callbacks).
+Require the same rollback decisions and no further explicit children.

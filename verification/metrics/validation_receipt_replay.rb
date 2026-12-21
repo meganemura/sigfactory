@@ -89,6 +89,7 @@ views.each do |(base, commit, parent, separate), view|
   view.each_index { |i| changes[parent][i] += 1 if view[i] != other[i] }
 end
 raise "unexpected caller changes" unless changes == {true => [2, 2, 4, 0], false => [0, 0, 0, 0]}
+paired = {}
 # Force each parent to materialize before entering its child.
 [false, true].repeated_permutation(8) do |bits|
   Effect.delete_all
@@ -108,6 +109,14 @@ raise "unexpected caller changes" unless changes == {true => [2, 2, 4, 0], false
   raise "duplicate event" if Effect::EVENTS.size > 1
   fired = Effect::EVENTS.any?
   kept = Effect.exists?(kind: "2")
+  key = [fresh, joinable.take(2), rollback]
+  if joinable.last
+    prior_row, prior_event = paired.fetch(key)
+    raise "row changed" unless prior_row == kept
+    counts[:callback_only] += 1 if prior_event != fired
+  else
+    paired[key] = [kept, fired]
+  end
   counts[:leaf_kept] += 1 if kept
   counts[:fired] += 1 if fired
   counts[:fired_then_lost] += 1 if fired && !kept
