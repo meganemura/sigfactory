@@ -5557,3 +5557,23 @@ This observes event shape only. It cannot identify C callback arguments or
 prove primitive identity, absence of other observers, correct receiver identity
 across reloads, or exhaustive execution paths. Bind the source and plan separately.
 Use a fresh process and one loading thread. The application boot remains unmeasured.
+
+### Does an omitted boolean keyword stay omitted?
+
+[BooleanEntry.direct](../../verification/lean/BooleanEntry.lean) applies NewBinding
+to a single optional keyword with literal boolean default. A direct bare entry
+uses that default, even if the checker cannot identify the host. This does
+not assert entry. Transfer and exactEntry classify normalized forwarding paths
+with preservation, omission and replacement of the payload. Explicit nil counts
+as non-boolean. A [wrapper](../../verification/lean/boolean_entry_test.rb)
+can supply a non-boolean default via implicit super.
+
+On 3493cde1, run bin/probe --ref 3493cde1 -j2 with
+[these cases](../../verification/metrics/boolean_entry_cases.rb) and separate
+SIGFACTORY_PROBE_CACHE directories for SIGFACTORY_BOOLEAN_DEFAULTS=0 and 1.
+Both checkers changed the direct identity result from untyped to bool and
+withheld the prepend case in both modes. This tests generated results on
+resolved calls. The unresolved call filter still requires unique source
+identity, complete indirect caller coverage and stable lookup. Recheck on
+new wrappers, method objects, reflective calls, callback registration or
+changes to the keyword expression. No application gain established.
