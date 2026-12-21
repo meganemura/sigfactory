@@ -32,6 +32,7 @@ module VerifiedChanges
         graph.index(root)
       end
       columns = []
+      direct_kinds = Hash.new(0)
       shared = Hash.new(0)
       guarded_shared = Hash.new(0)
       candidates = Hash.new(0)
@@ -89,6 +90,11 @@ module VerifiedChanges
                 matches = graph.origins(source.owner.to_s, false, e.selector)
                 category = matches.empty? ? "unresolved" : matches.join("+")
                 category = "column/#{graph.column(source.owner.to_s, e.selector).fetch(:kind)}" if matches == [:column]
+                if rails && matches == [:column] && DirectReader.new(text, partial: partial).reads?(name, e.selector)
+                  column = graph.column(source.owner.to_s, e.selector)
+                  direct_kinds[column.fetch(:kind)] += 1
+                  columns << column if DirectReader::SUPPORTED.include?(column.fetch(:kind))
+                end
                 if rails && category == "column/string"
                   outcome = begin
                     probe = SharedReader.new(text, partial: partial)
@@ -98,9 +104,6 @@ module VerifiedChanges
                     failure.selector == e.selector ? field_use(probe, name, failure.node) : :another_call
                   rescue BehavioralDiff::Unknown => failure
                     failure.message
-                  end
-                  if outcome == :direct_return && DirectReader.new(text, partial: partial).reads?(name, e.selector)
-                    columns << graph.column(source.owner.to_s, e.selector)
                   end
                   shared[outcome] += 1
                   guarded_shared[outcome] += 1 if guards_only
@@ -119,7 +122,7 @@ module VerifiedChanges
       end
       { app: File.basename(root), eligible: counts.delete(:eligible) || 0, counts: counts, calls: calls, guard_calls: guard_calls,
         guard_outcomes: guard_outcomes, isolated: isolated,
-        direct_required: columns.count { _1.fetch(:required) },
+        direct_kinds: direct_kinds, direct_required: columns.count { _1.fetch(:required) },
         direct_templates: columns.empty? ? 0 : DirectReader.templates(columns),
         shared_string: shared, guarded_string: guarded_shared,
         implicit_candidates: candidates, guard_candidates: guard_candidates }

@@ -22,6 +22,17 @@ class DirectReaderTest < Minitest::Test
       assert_equal :unknown, Reader.check(SOURCE, SOURCE.sub("title", expr), :label, COLUMN)[:status]
     end
     refute Reader.new(SOURCE.sub("title", "log; title")).reads?(:label, :title)
-    assert_equal :unknown, Reader.check(SOURCE, SOURCE, :label, COLUMN.merge(kind: :integer))[:status]
+    assert_equal :unknown, Reader.check(SOURCE, SOURCE, :label, COLUMN.merge(kind: :array))[:status]
+  end
+
+  def test_scalar_templates_and_configuration_changes
+    columns = Reader::SUPPORTED.product([false, true]).map { |kind, required| { kind:, required: } }
+    assert_equal 12, Reader.templates(columns)
+    date = COLUMN.merge(kind: :datetime)
+    assert_equal :unknown, Reader.check(SOURCE, SOURCE, :label, date)[:status]
+    [date.merge(aware: true), date.merge(aware: false, required: true), COLUMN].each do |changed|
+      result = Reader.check(SOURCE, SOURCE, :label, date.merge(aware: false), after_column: changed)
+      assert_equal :unknown, result[:status]
+    end
   end
 end
