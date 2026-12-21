@@ -49,6 +49,18 @@ class WithheldFindersTest < Minitest::Test
     assert_includes text, "  def take: () -> ::Order?\n          | (::Integer) -> ::Array[::Order]\n"
   end
 
+  def test_a_grouped_default_scope_withholds_find_on_all_receivers
+    grouped = Shop.facts.with(models: Shop.facts.models.map do |model|
+      next model unless model.name == "Order"
+
+      model.with(untyped: model.untyped + [Sigfactory::Facts::Untyped.new(subject: "grouped relation", reason: "grouped default", fix: nil, library: nil)])
+    end)
+    text = Sigfactory::Signatures.of(grouped, Shop.declarations, Shop.outlines, FINDERS).fetch("order.rbs")
+    assert_equal 4, text.lines.grep(/^  def (?:self\.)?find: .* -> untyped$/).size
+    refute_match(/^  def (?:self\.)?find: .* -> ::Order$/, text)
+    RBS::Parser.parse_signature(text)
+  end
+
   # A grouped proxy may extend the association relation, so the finder the
   # contract types there stays untyped, and the registry does not put the
   # type back when the contract is absent. The model's own relation is not
@@ -65,6 +77,10 @@ class WithheldFindersTest < Minitest::Test
       associated = text[/^class ::Order::ActiveRecord_AssociationRelation .*?^end$/m]
       proxy = text[/^class ::Order::ActiveRecord_Associations_CollectionProxy .*?^end$/m]
       relation = text[/^class ::Order::ActiveRecord_Relation .*?^end$/m]
+      assert_includes associated, "  def find: #{untyped}\n"
+      assert_includes proxy, "  def find: #{untyped}\n"
+      assert_match(/^  def find: .* -> ::Order$/, relation)
+      assert_match(/^  def self\.find: .* -> ::Order$/, text)
       assert_includes associated, "  def take: #{untyped}\n"
       assert_includes proxy, "  def take: #{untyped}\n"
       refute_includes relation, "  def take: #{untyped}\n"
