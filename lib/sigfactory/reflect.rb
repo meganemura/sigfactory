@@ -896,9 +896,11 @@ def self.spec_constants = @spec_constants
     # methods for each value at boot keeps the values here, and the
     # template's names are the ones it made for them.
     EXPANSIONS = {
-      "array_compact_blank" => lambda do
+      "array_compact_join" => lambda do
         gem = Gem.loaded_specs["activesupport"]
-        gem && array_compact_blank?(gem.full_gem_path) ? [{}] : []
+        witness = {} #: Hash[String, String]
+        absent = [] #: Array[Hash[String, String]]
+        gem && array_compact_blank?(gem.full_gem_path) ? [witness] : absent
       end,
       # Devise defines current_<scope> and its other helpers for each
       # mapping that devise_for made; the mapping's class is the user it
@@ -2072,6 +2074,8 @@ def self.spec_constants = @spec_constants
     #: (String) -> bool
     def self.array_compact_blank?(root)
       method = Array.public_instance_method(:compact_blank)
+      join = Array.public_instance_method(:join)
+      return false unless join.owner == Array && join.original_name == :join && join.source_location.nil?
       reject = Array.public_instance_method(:reject)
       return false unless method.owner == Enumerable && reject.owner == Array && reject.source_location.nil?
       return false unless reject.original_name == :reject && method.original_name == :compact_blank

@@ -227,7 +227,7 @@ module Sigfactory
           { owner: member.owner, name: member.name, bodies: Contracts.asked([contract]).map(&:to_h) }
         end
         expanded = Contracts.expanded(@contracts)
-        expanded << "array_compact_blank" if ENV["SIGFACTORY_ARRAY_COMPACT"] == "1"
+        expanded << "array_compact_join" if ENV["SIGFACTORY_COMPACT_JOIN"] == "1"
         File.write(request, JSON.generate({ answers: claims.request.transform_values(&:to_h), declared: declared, referenced: referenced&.map(&:to_h), libraries: libraries,
                                             bodies: (bodies unless bodies.empty?), typed_methods: (typed unless typed.empty?),
                                             expansions: (expanded unless expanded.empty?),
@@ -350,7 +350,7 @@ module Sigfactory
       # parse of the checked files, as the outlines do, and boots nothing.
       return reflect(claims, names, (unknown_references(checked, declared) if libraries), reading, checked: checked) if plain?
       current = facts
-      current = nil if ENV["SIGFACTORY_ARRAY_COMPACT"] == "1" && !current&.expansions&.key?("array_compact_blank")
+      current = nil if ENV["SIGFACTORY_COMPACT_JOIN"] == "1" && !current&.expansions&.key?("array_compact_join")
       referenced = (unknown_references(checked, declared) if libraries)
       asked = current&.referenced
       unasked = referenced && (asked.nil? || !(referenced - asked).empty?)
@@ -1700,6 +1700,10 @@ module Sigfactory
       reassigned = checked.to_h { |path| [path, Reassigned.scan(File.read(File.join(@root, path), encoding: "UTF-8"))] }
       reads = checked.flat_map { |path| Outline.variable_reads(File.read(File.join(@root, path), encoding: "UTF-8")).map { |line, written, read| [path, line, written, read] } } #: Array[[String, Integer, String, String]]
       texts = checked.to_h { |path| [path, File.read(File.join(@root, path), encoding: "UTF-8")] }
+      join_evidence = facts.expansions&.fetch("array_compact_join", nil)
+      join_sites = if ENV["SIGFACTORY_COMPACT_JOIN"] == "1" && join_evidence&.one? && join_evidence.first.empty?
+                     Workspace.compact_join_exits(texts)
+                   end
       accessor_sites = if ENV["SIGFACTORY_ACCESSOR_CALLERS"] == "1" && project.failed.empty?
                          AccessorCallers.sites(texts, attributes, facts, closed_world_unread(checked))
                        end
@@ -1801,6 +1805,14 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
         project.reread_signatures(changed)
         literal_exits = Set.new #: Set[String]
         results = project.is_a?(ScarpProject) ? project.results(typed, literal_exits: literal_exits) : project.results(typed)
+        if join_sites
+          results = results.map do |row|
+            next row unless !row.singleton && !row.built && row.owner && row.returns.empty? && row.body == "untyped"
+            next row unless join_sites.include?([row.path, row.line, row.name])
+
+            row.with(body: "::String", input: nil)
+          end
+        end
         # The same switch: an override of a method a signature declares
         # takes its body's type where the declaration's
         # result holds it (Results.fits?), so it reads what that result is.
@@ -2150,7 +2162,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
     end
     
     KEYED_SWITCHES = %w[
-      SIGFACTORY_ARRAY_COMPACT SIGFACTORY_TAG_EXITS SIGFACTORY_LEAF_RESULTS SIGFACTORY_VIEW_TAGS SIGFACTORY_YIELD_INPUT SIGFACTORY_ATTRIBUTE_WRITER SIGFACTORY_BARE_ENDS SIGFACTORY_BRANCH_ENDS SIGFACTORY_CALL_SHAPES SIGFACTORY_CLASS_METHODS SIGFACTORY_CLOSED_WORLD SIGFACTORY_CONTROLLER_RENDERS SIGFACTORY_CORE_CHECKER SIGFACTORY_CORE_HYPOTHESES SIGFACTORY_CORE_ITERATOR_BLOCKS SIGFACTORY_CORE_IVAR SIGFACTORY_CORE_RESULTS SIGFACTORY_CURRENT_ATTRIBUTES SIGFACTORY_EARLY_EXIT_RENDERS SIGFACTORY_FILLED_COLLECTIONS SIGFACTORY_FOREIGN_IVARS SIGFACTORY_GENERIC_TAIL
+      SIGFACTORY_COMPACT_JOIN SIGFACTORY_TAG_EXITS SIGFACTORY_LEAF_RESULTS SIGFACTORY_VIEW_TAGS SIGFACTORY_YIELD_INPUT SIGFACTORY_ATTRIBUTE_WRITER SIGFACTORY_BARE_ENDS SIGFACTORY_BRANCH_ENDS SIGFACTORY_CALL_SHAPES SIGFACTORY_CLASS_METHODS SIGFACTORY_CLOSED_WORLD SIGFACTORY_CONTROLLER_RENDERS SIGFACTORY_CORE_CHECKER SIGFACTORY_CORE_HYPOTHESES SIGFACTORY_CORE_ITERATOR_BLOCKS SIGFACTORY_CORE_IVAR SIGFACTORY_CORE_RESULTS SIGFACTORY_CURRENT_ATTRIBUTES SIGFACTORY_EARLY_EXIT_RENDERS SIGFACTORY_FILLED_COLLECTIONS SIGFACTORY_FOREIGN_IVARS SIGFACTORY_GENERIC_TAIL
       SIGFACTORY_CLEAR_EXITS SIGFACTORY_HELPER_RENDERS SIGFACTORY_HELPER_WRITE_CALLS SIGFACTORY_INDEX_WRITE_VALUE SIGFACTORY_LOOKUP_CONTRACTS SIGFACTORY_LOOKUP_PREMISE SIGFACTORY_INITIALIZE_ARGUMENTS SIGFACTORY_INTERPOLATED_EVAL SIGFACTORY_IVAR_MEMO SIGFACTORY_LAST_STATEMENT SIGFACTORY_LEDGER SIGFACTORY_LITERAL_EXIT SIGFACTORY_MACRO_SENDS SIGFACTORY_MAILER_PARAMETERS SIGFACTORY_MATTR_WRITER SIGFACTORY_MODULE_VARIABLES SIGFACTORY_NEW_SHAPE SIGFACTORY_OVERRIDES_ALIASES
       SIGFACTORY_PERMITTED_PARAMS SIGFACTORY_RELATION_READS SIGFACTORY_RENDER_CALLERS SIGFACTORY_RESPOND_TO SIGFACTORY_RESPONSE_BLOCKS SIGFACTORY_RESULT_FLOW SIGFACTORY_SEND_ARITY SIGFACTORY_STATIC_HYPOTHESIS SIGFACTORY_STRING_MACROS SIGFACTORY_SUPER_RESULT SIGFACTORY_TEST_SELF SIGFACTORY_WRITER_CALLS
       SIGFACTORY_SHARED_VIEW_VARIABLES SIGFACTORY_CALLBACK_SYMBOLS SIGFACTORY_ACCESSOR_CALLERS SIGFACTORY_HELPER_VIEW_WRITES SIGFACTORY_TEMPLATE_WRITES
@@ -2290,6 +2302,40 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
         CallShapes.scan(text, direct:, bare:).each { found[[path, _1.line]] = _1 }
       end
       found
+    end
+
+    # Only the literal itself is known to be an ordinary Array.
+    # A subclass may implement reject with an unrelated result type.
+    #: (Hash[String, String]) -> Set[[String, Integer, String]]
+    def self.compact_join_exits(texts)
+      sites = Set.new #: Set[[String, Integer, String]]
+      texts.each do |path, text|
+        next unless text.include?("compact_blank")
+        parsed = Prism.parse(text)
+        next unless parsed.success?
+        defs = [] #: Array[Prism::DefNode]
+        parsed.value.breadth_first_search do |node|
+          defs << node if node.is_a?(Prism::DefNode)
+          false
+        end
+        counts = defs.map { _1.location.start_line }.tally
+        defs.each do |node|
+          body = node.body
+          next unless !node.receiver && counts[node.location.start_line] == 1 && body.is_a?(Prism::StatementsNode) && body.body.one?
+          join = body.body.first
+          next unless join.is_a?(Prism::CallNode) && join.name == :join && !join.block && !join.safe_navigation?
+          args = join.arguments&.arguments || []
+          next unless args.empty? || (args.one? && args.first.is_a?(Prism::StringNode))
+          compact = join.receiver
+          next unless compact.is_a?(Prism::CallNode) && compact.name == :compact_blank && !compact.arguments && !compact.block && !compact.safe_navigation?
+          literal = compact.receiver
+          next unless literal.is_a?(Prism::ArrayNode)
+          next if node.breadth_first_search { |part| %i[block_node block_argument_node return_node break_node yield_node rescue_node ensure_node def_node].include?(part.type) && !part.equal?(node) }
+
+          sites << [path, node.location.start_line, node.name.to_s]
+        end
+      end
+      sites
     end
 
     # A body the checker left untyped takes the shape's type where every

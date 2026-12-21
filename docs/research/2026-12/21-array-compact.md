@@ -29,3 +29,24 @@ dispatch throughout the operation. Ask Verify about reentrancy and
 Measure about runtime checks. Compare fresh CLI runs with bodies
 off and then over the same body-enabled tag-exits stack. No default
 gain claimed.
+
+## Narrow experiment
+
+Measure reproduced a subclass overriding reject to return different
+elements. This invalidates the inherited Array[E] result in 28a6744b.
+Remove that signature on this branch. SIGFACTORY_COMPACT_JOIN=1
+instead uses a boot witness for native Array#join, native reject and
+the ActiveSupport compact_blank body. A direct array literal creates
+an ordinary array. Under stable dispatch its reject result is an
+ordinary array and a normally returning join gives a String even if
+the element type is unknown.
+
+Restrict the experiment to a single expression instance method with
+one definition on its line. Reject a variable or constructed receiver,
+blocks, forwarding, safe navigation, nonliteral separators, rescue,
+explicit returns and invalid source. Reuse the later local, collection
+and redefinition guards. No type is assigned to the intermediate
+collection. Five assertions cover positive and negative syntax and
+cache switch registration. Subclass inputs are excluded. Refinements,
+changes after boot and reentrant method replacement remain outside
+the evidence. No formal verification or measured gain claimed.

@@ -3259,16 +3259,6 @@ module Sigfactory
                 patch.prepends.select(&mixable.(:prepend)).map { "prepend ::#{_1}" } + patched_methods(patch) + library_methods(patch)
         # Every declaration of a class gives the same type parameters.
         params = @declared.type_params(patch.name)
-        if ENV["SIGFACTORY_ARRAY_COMPACT"] == "1" && patch.name == "Array" && patch.kind == "class" &&
-           @facts.expansions&.fetch("array_compact_blank", nil) == [{}] && patch.prepends.empty? &&
-           patch.ancestors.include?("Enumerable") && !@declared.answers?("Array", :instance, "compact_blank") &&
-           (patch.defined_methods + patch.library_methods).none? { !_1.singleton && %w[compact_blank reject].include?(_1.name) }
-          element = params.first.to_s.split.last
-          if params.one? && element && element.match?(/\A[A-Z]\w*\z/)
-            lines << "%a{hypothesis: H_array_compact} def compact_blank: () #{LIBRARY_BLOCK} -> ::Array[#{element}]"
-            @assumed << ["Array#compact_blank", "H_array_compact assumes stable Enumerable dispatch and core Array#reject throughout the call."]
-          end
-        end
         lines.empty? ? nil : "#{patch.kind} ::#{patch.name}#{"[#{params.join(", ")}]" unless params.empty?}\n#{Signatures.indent(lines)}\nend\n"
       end
 
