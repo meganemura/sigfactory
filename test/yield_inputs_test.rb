@@ -47,6 +47,21 @@ class YieldInputsTest < Minitest::Test
     end
   end
 
+  def test_block_and_parameter_premises_survive_rendering_and_disappear_on_withdrawal
+    decision = Sigfactory::Parameters::Decision.new(owner: "::ShippingQuote", method: "initialize",
+      parameter: "parcel", type: "::String", reason: nil)
+    active = Results::NONE.with(block_inputs: { "::ShippingQuote#rate" => "::Net::HTTPResponse" },
+                                parameters: [decision])
+    writer = Sigfactory::Signatures::Writer.new(Shop.facts, Shop.declarations, Shop.outlines)
+    source = writer.files_for(active).fetch("shipping_quote.rbs")
+    assert_includes source, "%a{hypothesis: H_yield} private def rate:"
+    assert_includes source, "%a{hypothesis: H_yield} def initialize: (::String parcel"
+    assert_equal 2, source.scan("H_yield").size
+    RBS::Parser.parse_signature(source)
+    assert_equal source, Sigfactory::Signatures.of(Shop.facts, Shop.declarations, Shop.outlines, [], active).fetch("shipping_quote.rbs")
+    refute_includes writer.files_for(Results::NONE).fetch("shipping_quote.rbs"), "H_yield"
+  end
+
   def test_a_cached_block_input_round_trips_and_is_withdrawn_at_the_limit
     Dir.mktmpdir do |dir|
       workspace = Sigfactory::Workspace.new(dir, contracts: [])

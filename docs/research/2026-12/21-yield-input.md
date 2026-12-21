@@ -125,3 +125,21 @@ eight focused tests pass with 116 assertions. No application coverage
 gain is claimed. Verify should check whether other persistent checker
 state can carry withdrawn evidence across a skeleton rewrite. Measure
 should compare cache-warm and cold runs before any promotion.
+
+## Making conditional signatures visible
+
+The private wrapper can still return untyped when its block input
+changes. Result-only annotations miss that case and miss inferred
+parameters on callers. While block inputs are active, mark the
+wrapper and methods with inferred parameters or results in the
+ordinary method writer with `%a{hypothesis: H_yield}`. This is a
+run-wide precaution. It can include independent decisions and does
+not certify individual dependency paths, instance variables or
+specialized emitters. The cached block input map determines the same
+annotation during a fresh render. Clearing the map removes it.
+
+The Shop fixture renders the same bytes through both writer paths,
+parses with RBS and loses both annotations after withdrawal. Nine
+tests passed with 124 assertions. Expected declaration gain is zero.
+The purpose is to prevent an experimental type from appearing
+unconditional while its producer and dispatch assumptions remain open.

@@ -1572,9 +1572,15 @@ module Sigfactory
       # @rbs method: Facts::Method
       #: (String, Facts::Method) -> String
       def hypotheses_of(owner, method)
-        return "" if @hypotheses.empty? || result_type(owner, method).nil?
+        return "" if @hypotheses.empty? && @block_inputs.empty?
 
-        @hypotheses.map { "%a{hypothesis: #{_1}} " }.join
+        result = result_type(owner, method)
+        assumptions = result ? @hypotheses : [] #: Array[String]
+        if !@block_inputs.empty? && (result ||
+            !parameter_types(owner, method).empty? || (!method.singleton && block_input(owner, method.name)))
+          assumptions = assumptions | ["H_yield"]
+        end
+        assumptions.map { "%a{hypothesis: #{_1}} " }.join
       end
 
       # Record only the first hop. A proxy may have a separate proof
