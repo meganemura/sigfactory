@@ -233,8 +233,8 @@ module Sigfactory
     def self.read: (Hash[String, String]) -> [ Array[Definition], Hash[Symbol | Regexp, Symbol] ]
 
     # @rbs texts: Hash[String, String]
-    # : (Hash[String, String]) -> [Array[Definition], Hash[Symbol | Regexp, Symbol]]
-    def self.analyze: (Hash[String, String]) -> [ Array[Definition], Hash[Symbol | Regexp, Symbol] ]
+    # : (Hash[String, String], ?bounded_includes: bool) -> [Array[Definition], Hash[Symbol | Regexp, Symbol]]
+    def self.analyze: (Hash[String, String], ?bounded_includes: bool) -> [ Array[Definition], Hash[Symbol | Regexp, Symbol] ]
 
     # The place of each def ("path", line) that another definition may
     # replace, with the reason. With static, only the definitions the text
@@ -740,6 +740,10 @@ module Sigfactory
 
       @mixing_any: bool
 
+      @possible_includes: Array[String]
+
+      @bounded_includes: bool
+
       @unknown_into: Set[String]
 
       @mixed_into: Hash[String, Array[Array[String]]]
@@ -765,8 +769,8 @@ module Sigfactory
       @below: Hash[String, Array[String]]
 
       # @rbs trees: Array[Prism::Node]
-      # : (Array[Prism::Node]) -> void
-      def initialize: (Array[Prism::Node]) -> void
+      # : (Array[Prism::Node], ?bounded_includes: bool) -> void
+      def initialize: (Array[Prism::Node], ?bounded_includes: bool) -> void
 
       # The classes and modules that extend one of the modules, with the
       # extenders of each module that includes it, or nil where an extend

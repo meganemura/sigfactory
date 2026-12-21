@@ -540,6 +540,41 @@ class RedefinedTest < Minitest::Test
     end
   RUBY
 
+  def test_bounded_includes_keep_every_possible_contributor
+    previous = ENV["SIGFACTORY_MIXIN_SURFACE"]
+    source = <<~RUBY
+      module Feature
+        def helper = 1
+      end
+      module Decorator
+        def title = "title"
+      end
+      Base.prepend Decorator
+      ActiveSupport.on_load(:active_record) { include Feature }
+    RUBY
+    evidence = ->(text) { Sigfactory::Redefined.macro_sends({ PATH => SENDS_MACRO, "boot.rb" => text }) }
+    ENV["SIGFACTORY_MIXIN_SURFACE"] = "0"
+    assert_empty evidence.call(source)
+    ENV["SIGFACTORY_MIXIN_SURFACE"] = "1"
+    assert_equal ["book"], evidence.call(source)[[PATH, 3]]
+    assert_equal ["book"], evidence.call(source.sub(":active_record", ":other"))[[PATH, 3]]
+    [
+      source.sub("include Feature", "include chosen"),
+      source.sub("include Feature", "include External"),
+      source.sub("include Feature", "include Feature, External"),
+      source.sub("include Feature", "prepend Feature"),
+      source.sub("def helper", "def send"),
+      source.sub("def helper", "include Unknown; def helper"),
+      source.sub("def helper", "include Nested; def helper") + "module Nested; def public_send = 0; end",
+      source + "Feature = External",
+      source + "later { include other }"
+    ].each { |text| assert_empty evidence.call(text), text }
+    ENV["SIGFACTORY_MIXIN_SURFACE"] = "0"
+    assert_empty evidence.call(source)
+  ensure
+    ENV["SIGFACTORY_MIXIN_SURFACE"] = previous
+  end
+
   def test_computed_send_evidence_stops_at_an_overridden_dispatcher
     ["def send(k) = super(:later)", "def self.public_send(k) = super(:later)",
      "alias __send__ reroute", "define_method(:send) { |k| reroute(k) }"].each do |body|

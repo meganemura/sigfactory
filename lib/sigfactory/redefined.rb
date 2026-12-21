@@ -290,8 +290,8 @@ module Sigfactory
     end
 
     # @rbs texts: Hash[String, String]
-    #: (Hash[String, String]) -> [Array[Definition], Hash[Symbol | Regexp, Symbol]]
-    def self.analyze(texts)
+    #: (Hash[String, String], ?bounded_includes: bool) -> [Array[Definition], Hash[Symbol | Regexp, Symbol]]
+    def self.analyze(texts, bounded_includes: false)
       trees = [] #: Array[[String, Prism::Node]]
       texts.each do |path, text|
         result = Prism.parse(text)
@@ -320,7 +320,7 @@ module Sigfactory
       aliases = {} #: Hash[Symbol | Regexp, Symbol]
       procs = runner_objects?(trees.map(&:last))
       found = [] #: Array[Definition]
-      hierarchy = Hierarchy.new(trees.map(&:last))
+      hierarchy = Hierarchy.new(trees.map(&:last), bounded_includes:)
       prepends = [] #: Array[[Definition, Array[String]?]]
       assigned = assigned_constants(trees.map(&:last))
       walks = 0
@@ -708,7 +708,11 @@ module Sigfactory
     # Absence of a source definition alone does not prove native dispatch.
     #: (Hash[String, String]) -> bool
     def self.dispatcher_changed?(texts)
-      listed = definitions(texts)
+      listed = if ENV["SIGFACTORY_MIXIN_SURFACE"] == "1"
+                 analyze(texts, bounded_includes: true).first
+               else
+                 definitions(texts)
+               end
       SENDS.any? { ClosedWorld.may_define?(texts, _1.to_s, definitions: listed) }
     end
 
@@ -1580,12 +1584,16 @@ end
       # @rbs @defined: Set[String]
       # @rbs @mixed_into: Hash[String, Array[Array[String]]]
       # @rbs @unknown_into: Set[String]
+      # @rbs @bounded_includes: bool
+      # @rbs @possible_includes: Array[String]
       # @rbs @mixing_any: bool
       # @rbs @assigned: Set[String]
 
       # @rbs trees: Array[Prism::Node]
-      #: (Array[Prism::Node]) -> void
-      def initialize(trees)
+      #: (Array[Prism::Node], ?bounded_includes: bool) -> void
+      def initialize(trees, bounded_includes: false)
+        @bounded_includes = bounded_includes
+        @possible_includes = []
         @below = {}
         supers = {} #: Hash[String, Array[String]]
         answering = Set.new #: Set[String]
@@ -1681,6 +1689,15 @@ end
         reached = names.select { @defined.include?(_1) }
         return nil if reached.empty?
 
+        # Even if the receiver is unknown, include can only add the
+        # supplied module and its ancestors under the native hook premise.
+        # Assume every candidate receives every such module.
+        @possible_includes.each do |extra|
+          return nil unless @defined.include?(extra)
+          return nil if extra.split("::").any? { assigned?(_1) }
+
+          reached << extra unless reached.include?(extra)
+        end
         reached.each do |name|
           return nil if @unknown_into.include?(name) && !static
 
@@ -1770,7 +1787,13 @@ end
           elsif SINGLETON_MIXERS.include?(name)
             nil
           elsif !written
-            @mixing_any = true
+            argument = arguments.first
+            if @bounded_includes && name == :include && receiver.nil? && nesting.empty? && arguments.one? &&
+               !node.block && argument && (source = Outline.written(argument))
+              @possible_includes << source.delete_prefix("::")
+            else
+              @mixing_any = true
+            end
           elsif %i[append_features prepend_features].include?(name)
             # `N.append_features(M)` mixes N into M.
             arguments.each do |argument|
