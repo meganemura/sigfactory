@@ -2324,6 +2324,18 @@ module Sigfactory
         found
       end
 
+      # Names a shipped contract gives a model's relation class. The
+      # no-contract skeleton still has to write them untyped where the
+      # association may extend the relation, or the fallback and the file
+      # disagree after the contract type is withdrawn.
+      # @rbs owner: String
+      # @rbs name: String
+      #: (String, String) -> bool
+      def shipped_contract_name?(owner, name)
+        @shipped_contract_names ||= Contracts.expand(Contracts.shipped, @facts.expansions).flat_map { |contract| contract.typed.map { |member| [member.owner, member.name] } }.to_set
+        @shipped_contract_names.include?([owner, name])
+      end
+
       private
 
       # Adds the methods the view class of the name declares for the views
@@ -2875,6 +2887,13 @@ module Sigfactory
         broken = broken_premise(stood)
         return broken if broken
 
+        # The association relation and the proxy write this name untyped
+        # when an association may extend them. Keeping the contract type
+        # here would claim a signature the file does not write.
+        if (why = extended_relation_member(member))
+          return [why, "declare #{member.name} on #{member.owner} in the app's own signature files if you know its type there"]
+        end
+
         # A method that reads the variable through the reader, as a
         # delegate to it does, stands on the same writers.
         variable = member.reads || member.reaches
@@ -2931,6 +2950,44 @@ module Sigfactory
           return "#{ahead.name || "a #{ahead.kind} with no name"} answers #{name} ahead of #{owner}, which it calls on self"
         end
         nil
+      end
+
+      # Why a finder or a batch method of an association relation or a
+      # proxy stays untyped: the association may extend that relation, and
+      # the extension may answer the name in place of the def the contract
+      # read. nil when the owner is not such a class, or nothing extends it.
+      # @rbs member: Contracts::Member
+      #: (Contracts::Member) -> String?
+      def extended_relation_member(member)
+        made = member.owner[/\A(.+)::ActiveRecord_(AssociationRelation|Associations_CollectionProxy)\z/, 1]
+        model = made && @facts.model(made) or return nil
+        return nil unless extendable_association?(model, member.name)
+
+        "an association that holds #{model.name} extends its relation, and the extension may answer #{member.name} in place of the def a contract read"
+      end
+
+      # The same associations the model signature treats as able to extend
+      # the association relation and the proxy.
+      # @rbs model: Facts::Model
+      #: (Facts::Model, String) -> bool
+      def extendable_association?(model, name)
+        subjects = model.untyped.map(&:subject)
+        return true if subjects.include?("grouped relation") || subjects.include?("grouped proxy")
+
+        replaced = [name, "method_missing", "respond_to_missing?"]
+        @facts.models.any? do |owner|
+          owner.associations.any? do |association|
+            next false unless association.collection && association.model == model.name
+            next true if owner.untyped.any? { _1.subject == "association #{association.name}" && _1.reason.start_with?("it extends a module with no name") }
+
+            association.extensions.any? do |extension_name|
+              extension = @facts.namespace(extension_name)
+              next true unless extension && extension.kind == "module" && extension.includes.empty? && extension.extends.empty? && extension.prepends.empty?
+
+              extension.defined_methods.any? { _1.singleton || replaced.include?(_1.name) }
+            end
+          end
+        end
       end
 
       # @rbs name: String
@@ -3380,6 +3437,12 @@ module Sigfactory
       # its self type (Writer#record_host?).
       #: () -> bool
       def record_host? = @writer.record_host?(@name)
+
+      # (Writer#shipped_contract_name?)
+      # @rbs owner: String
+      # @rbs name: String
+      #: (String, String) -> bool
+      def shipped_contract_name?(owner, name) = @writer.shipped_contract_name?(owner, name)
 
       # The methods of an ancestor whose result can be the receiver
       # (Writer#self_results).
@@ -5409,6 +5472,8 @@ module Sigfactory
           # A grouped relation answers these with a Hash by the group's
           # values, and Reflect could not show that none is grouped.
           types = if grouped && GROUPED_READS.include?(entry.name) then ["(*untyped, **untyped) #{LIBRARY_BLOCK} -> untyped"]
+                  elsif %i[associated proxy].include?(receiver) && extended_relation?([entry.name]) && @skeleton.shipped_contract_name?(owner, entry.name)
+                    ["(*untyped, **untyped) #{LIBRARY_BLOCK} -> untyped"]
                   elsif entry.name == "group" && (kept = grouping(entry, receiver)) then kept
                   else overloads(entry, receiver)
                   end
