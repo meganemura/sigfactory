@@ -174,3 +174,14 @@ names for the plain class and none for the extended class. Remaining
 uncertainties include association-specific receivers, ambient scopes,
 post-reflection changes and overwritten delegation. The previous
 Campfire delta is not evidence for the guarded branch. Keep it off.
+
+## Scoped association replay
+
+On e648d491 with the association guard from 484e929d, use the
+association reproduction in 21-default-scope-dispatch.md with
+available defined as a direct call to active. Enable the enum seed.
+Both calls returned String on the extended collection and in ambient
+class scoping. Reflect.model recorded grouped proxy. Rendering that
+model through Signatures.of gave untyped on the class, collection
+and association relation for both names. Both plain relation returns
+were retained. Cross-model merge dependencies still require review.
