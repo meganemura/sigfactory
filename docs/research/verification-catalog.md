@@ -4134,3 +4134,25 @@ Assume normal completion on both sides, stable dispatch, the same scalar
 tokens and faithful observation functions. Changing filter order can
 change keys order even when every cell agrees. Do not infer preservation
 of iteration, logging, exceptions or the whole method. No target credit.
+
+### Observing key order after a common write
+
+[PermitOrder.preserved](../../verification/lean/PermitOrder.lean) gives
+an exact criterion for equal key sequences after a common single-key
+merge. Either the sequences were equal, or one was the other with the
+previously absent merge key appended. Overwriting an existing key keeps
+its position. A write cannot hide a permutation of two existing keys.
+
+The model visits filters in order, writes an exact scalar hit first,
+then traverses matching multiparameter keys in input order. First
+insertion fixes position. PermitOrder.selected proves that membership
+in this sequence agrees with the earlier scalar retention model given
+complete scalar keys. Ordering additionally requires faithful input order,
+indifferent key normalization and standard Rails dispatch. Assume both
+evaluations complete normally. Equality here concerns keys alone.
+
+[Replay](../../verification/metrics/permit_order_test.rb) matched 135
+output sequences on each of Rails 439aad5a and Action Pack 8.1.4.1.
+Among 540 synthetic filter pairs per version, 103 had equal mappings
+but different output sequences. In 45 pairs different input sequences
+converged after the common merge. No application coverage credit.
