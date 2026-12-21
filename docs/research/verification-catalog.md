@@ -5700,3 +5700,25 @@ The actual application lookup and generated RBS remain unchecked.
 For the earlier generic tail replay, Scarp selected Array#map on the improved
 Lobsters call and Enumerable#map on the CodeTriage range with Time.utc.
 These are declaration observations only. Block and receiver proofs remain open.
+
+### When does map return a typed array?
+
+[MapResults.exactTrace](../../verification/lean/MapResults.lean) characterizes
+a finite trace of actual yields. A normal element or next emits one value,
+including nil for bare next. A break returning a scalar bypasses collection.
+An escaping exception gives no normal result. The sufficient rule typed
+checks all emitted values and excludes break. This model conservatively treats
+every break as outside the array guarantee, even a break carrying an array.
+
+Run bin/probe --ref c84c285c --env SIGFACTORY_GENERIC_TAIL=1 -j3 on
+[these synthetic cases](../../verification/metrics/map_result_cases.rb)
+and repeat with 0. Both Scarp and Steep changed Array[untyped] to Array[Time]
+for the range and Array[String] for the array. Runtime checks passed. Both
+modes withheld all six checker results across break, next and receiver
+growth. In the latter example an initially integer-only array yielded a
+string added by the block.
+
+Require pinned map and iteration semantics, frame isolation, exhaustive
+control flow and stable element typing across actual yields and subsequent
+effects. The theorem does not verify extraction or dispatch. The two historical
+application bodies remain candidates. Only the synthetic RBS was regenerated.
