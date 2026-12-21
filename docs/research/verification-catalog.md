@@ -5619,3 +5619,18 @@ revision's lib on the load path and the four target roots. Direct literal
 string indexing kept seven of nine lines across 516 files. Two other shapes
 were excluded. These counts establish neither Current receiver identity nor
 a generated signature improvement.
+
+### Do the seven literal reads reach a candidate reader?
+
+Run [the relevance audit](../../verification/metrics/current_relevance.rb)
+with 52067536 lib on the load path, a target source root, a saved project and
+its Scarp JSON. A historical Lobsters project matched all 139 app/lib Ruby
+files byte for byte. All seven lines joined to unique untyped attributes
+calls with untyped receivers and no declaration. The facts-only Writer
+(168 namespaces, empty declarations, no outlines or contracts) supplied
+zero CurrentAttributes readers. Workspace skips the read screen when that
+list is empty. A different target inventory failed the join.
+
+Do not project seven type gains. Prioritize a full Writer run where a reader
+actually exists. The report and facts provenance remain trusted inputs.
+This replay cannot identify runtime receivers or measure a switch delta.
