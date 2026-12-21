@@ -1215,3 +1215,10 @@ show that deeper calls can still diverge.
 requires a common path and unchanged previously read values. [18 route
 setups and 32 pure calls](2026-12/21.md#when-do-repeated-frames-share-a-complete-continuation)
 separate next-body agreement from suffix and result preservation.
+
+### Unexecuted super suffixes
+
+[ExecutedSuper.preserve](../../verification/lean/ExecutedSuper.lean)
+allows changed suffixes behind a truthy read with stable executed body IDs
+and read values. [64 paired inputs](2026-12/21.md#can-an-unexecuted-super-suffix-change)
+distinguish path reuse from accidental return equality.
