@@ -179,6 +179,11 @@ module Sigfactory
     # rest, and a block stay untyped.
     TYPED_KINDS: Array[String]
 
+    # A held local cannot influence a literal string in a sibling
+    # keyword. Retain only checker-confirmed String at a unique source site.
+    # : (String, Call) -> Hash[String, String]
+    def self.held_string_keywords: (String, Call) -> Hash[String, String]
+
     # An arity mismatch can exclude a direct new only when every route
     # to initialize is visible. The same construction proof that protects
     # an ivar read excludes allocation, revival and class reopening here.
