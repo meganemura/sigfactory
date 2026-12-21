@@ -1159,3 +1159,10 @@ cover arbitrary finite sequences of supplied component overwrites.
 State-dependent writes need coverage across the whole observation class.
 [85 words and 16 pools](2026-12/21.md#can-the-order-of-delegate-edits-be-forgotten)
 illustrate the distinction. No inferred write bound or application credit.
+
+### Bounding conditional writes
+
+[ConditionalEdits.preserved](../../verification/lean/ConditionalEdits.lean)
+covers syntactic writes in both branches under pure guards and fixed
+effects. [Nine ordered pairs](2026-12/21.md#can-conditional-writes-be-bounded-without-running-the-branch)
+include two conservative rejections. Template lowering is fixture-specific.
