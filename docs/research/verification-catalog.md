@@ -3776,3 +3776,29 @@ tag encoding, actual method selection and unchanged default behavior are
 assumptions. A unique local definition cannot rule out a prepended method,
 a reopened class or a subclass override. Next pin each send to its actual
 implementation before accepting a linked result.
+
+### Dispatch observations on the record regression
+
+[Fixture instrumentation](../../verification/metrics/keyword_dispatch.rb)
+pins the original Ruby bodies and native Hash methods before execution.
+It compares entry order, receiver identity, definition owner, selector
+and reflected Method identity on the current thread. The same original
+packet must receive the modeled mutations and bracket read. Explicit
+mutation selectors in the trace expectation are an independent fixture
+oracle. The Lean input still comes from the AST.
+
+[Regression replay](../../verification/metrics/keyword_transfer_test.rb)
+passed 21 assertions at 50aae6cd and 29 with VERIFY_RECORD_GUARD=1 at
+3abea36f. In both runs the three synthetic traces matched. The guarded
+version retained both record arguments and all three String returns in
+the positive case. It emitted untyped at both arguments and all three
+returns in each mutation case, so those signatures receive no proof
+credit. Both frozen checks exited zero.
+
+[Invalidation controls](../../verification/metrics/keyword_dispatch_test.rb)
+reject subclass and singleton overrides, same-owner redefinition and
+prepend even when returned content agrees. Two baseline pins pass.
+This reduces uncertainty for those executions only. TracePoint coverage,
+source-to-body provenance, stable lookup during observation and primitive
+semantics remain assumptions. It does not establish safety of every
+accepted forwarding graph. Next check the guarded graph fixed point.
