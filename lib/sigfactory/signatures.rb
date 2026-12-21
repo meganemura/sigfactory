@@ -1520,7 +1520,13 @@ module Sigfactory
       # contract gives the controller a render of its own.
       # @rbs owner: String
       #: (String) -> bool
-      def controller_renders?(owner) = Signatures.controller_renders(@facts.expansions).any? { _1["controller"] == owner }
+      def controller_renders?(owner)
+        # Rails also lists engine descendants for which there is no
+        # skeleton. An inherited answer needs an owner to write it on.
+        return false unless namespace_named(owner)
+
+        Signatures.controller_renders(@facts.expansions).any? { _1["controller"] == owner }
+      end
 
       # The values of the route parameters expansion.
       #: () -> Array[Hash[String, String]]
