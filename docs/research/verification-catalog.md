@@ -212,3 +212,29 @@ field, unrestricted successful writes, pure guards and a genuine join.
 Recheck on escape, freezing, custom accessors or extra effects. Each
 arm's own visible behavior needs separate verification. A rejected
 universal check may still admit a specific continuation.
+
+### Bounding direct public_send names
+
+[SelectorBound.excluded](../../verification/lean/SelectorBound.lean)
+decides exclusion per name in a model of independent name bounds and
+lookup completions. Represent **every** path to dispatch. Add an unrestricted
+entry for any unaccounted caller, including external invocation of a
+public method. No rows means no pruning. On each path intersect the
+entry bound with the surviving guard bound, then union across paths.
+An unrestricted side contributes no restriction. Require the effective
+primitive on every possible completing lookup. An unknown wrapper may
+retarget arbitrarily. Invalidate the corresponding exclusion on any
+new path, changed pin or stale name bound.
+
+For example, a final identity check against the symbols alpha and beta
+can bound even a public parameter if the tests are standard and dominate
+the call. Two observed callers passing those literals cannot. Bounds
+describe the actual selector **after** argument evaluation. Drop stale
+bounds on reassignment, alias mutation, conversion or uncertain encoding.
+Preserve separate edges for method_missing, reflection, eval and all
+other indirect effects. The theorem addresses direct selector names only.
+It does not show that a target exists or that dynamic replacement is absent.
+
+Run `bundle exec ruby verification/lean/selector_bound_test.rb`. The
+checker is ready for synthetic integration with explicit evidence.
+Production extraction, effect closure and measured gains remain open.
