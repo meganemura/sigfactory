@@ -3341,3 +3341,21 @@ does not establish absence of effects. The mapping from Prism to depths
 and binding IDs, aliases over time, ambient roots including self, implicit
 reads, dynamic dispatch and write confinement remain external. Unknown
 captures or reference edges require refusal. No verified method credit.
+
+### Keyword reads between callback effects
+
+[KeywordFootprint.everyRead](../../verification/lean/KeywordFootprint.lean)
+characterizes agreement of bracket and fetch at **every** event boundary
+for an initially present key. Histories store newest effects first. Reject
+havoc and any deletion of the tracked object/key pair. Other keys, other
+objects and assignment of nil to the key pass. Deletion followed by
+reinsertion passes a final presence check but fails this one. A rejection
+does not imply that a read actually occurs in that interval.
+
+[Replay](../../verification/metrics/keyword_prefix_test.rb) compares 85
+ordinary Ruby Hash traces of length zero through three plus two Lean
+controls. The theorem assumes complete writes, valid identity and symbol
+mapping, primitive dispatch and pure reads. Treat unresolved callbacks,
+aliases or default hooks as unknown. Recheck when these facts change.
+Next extract ordered effects from block bodies and check actual read
+positions. No production or generated RBS coverage credit.

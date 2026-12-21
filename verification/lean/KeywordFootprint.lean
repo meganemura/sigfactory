@@ -44,3 +44,42 @@ theorem stable {roots edges region obj} (ok : isolated roots edges region obj = 
 
 #print axioms stable
 end Sigfactory.KeywordFootprint
+
+namespace Sigfactory.KeywordFootprint
+open KeywordEffects
+
+-- The key starts present. A read may occur between any two effects.
+def safeThroughout (obj key : Nat) (xs : List Event) :=
+  xs.all (update obj key true)
+
+theorem everyRead (obj key xs) :
+    safeThroughout obj key xs = true ↔
+      ∀ later earlier : List Event, xs = later ++ earlier →
+        ∀ entries : Defaults.Named, Possible obj key true earlier (entries.lookup key).isSome →
+          KeywordRead.read false (some entries) key = KeywordRead.read true (some entries) key := by
+  simp only [← afterWrites]
+  constructor
+  · intro ok later earlier eq
+    subst xs
+    simp only [safeThroughout, List.all_append, Bool.and_eq_true] at ok
+    have h := ok.2
+    clear ok
+    induction earlier with
+    | nil => rfl
+    | cons e es ih =>
+      simp only [List.all_cons, Bool.and_eq_true] at h
+      change update obj key (must obj key true es) e = true
+      rw [ih h.2]
+      exact h.1
+  · intro h
+    induction xs with
+    | nil => rfl
+    | cons e es ih =>
+      have tail := fun later earlier (eq : es = later ++ earlier) =>
+        h (e :: later) earlier (by simp [eq])
+      have head : update obj key (must obj key true es) e = true := h [] (e :: es) rfl
+      rw [tail [] es rfl] at head
+      exact Bool.and_eq_true_iff.mpr ⟨head, ih tail⟩
+
+#print axioms everyRead
+end Sigfactory.KeywordFootprint
