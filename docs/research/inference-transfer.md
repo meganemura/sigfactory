@@ -60,3 +60,30 @@ Run `bundle exec ruby verification/inference/memo_result.rb ROOT...` with the fo
 | Writebook | 45422f2 | 5 | 0 | 5 | 0 | 0 |
 
 The literal adapter reaches none of the observed methods. Prioritize the 32 calls. Bind the checker write to the exact call site, then distinguish a trusted callee return from one established by a reusable witness. A checker type alone must not increase Verified Coverage.
+
+## Constructor-valued memos
+
+Run `bundle exec ruby verification/inference/memo_constructor_test.rb` and
+`bundle exec ruby verification/inference/memo_constructor.rb ROOT...`.
+The largest call selector group is new (8 of 32). All eight use direct
+constant paths with no other direct field write found in the same file
+(0, 4, 3, 1). This filter does not establish write closure or identify
+which methods are untyped in the baseline.
+
+For the added Shop method the switch changed an untyped return to
+::MemoItem. The adapter reads the Workspace.memos assignment stream,
+requires a unique matching path, line and field, checks owner, enclosing
+method and instance side, then compares the write type with the expected
+constant, emitted field and parsed method return. A mismatched or duplicate
+record refuses the certificate. Run identity and final-round selection
+remain harness responsibilities.
+
+MemoConstructor.emitted proves the return tag for any number of prior
+completed memo calls starting with an absent field. Assume correct constant
+resolution, ordinary Class#new returning that model on normal completion,
+no conflicting writes (including aliases, argument evaluation, callbacks
+or reentry) and faithful extraction. The trace checks agreement without
+proving those assumptions. Changing ||= to || preserves the immediate
+result with equal inputs but can change a subsequent field read.
+MemoConstructor.nextRead characterizes when the stored value equals
+the old value. No full application coverage metric changes here.

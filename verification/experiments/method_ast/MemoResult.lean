@@ -4,7 +4,7 @@ namespace MemoResult
 open Truthiness
 
 inductive Arm where
-  | null | yes | no | int | str | other
+  | null | yes | no | int | str | named (model : Nat) | other
   deriving DecidableEq
 
 def tag : Value → Arm
@@ -13,6 +13,7 @@ def tag : Value → Arm
   | .falseValue => .no
   | .number _ => .int
   | .text _ => .str
+  | .record m _ => .named m
   | _ => .other
 
 def kept (a : Arm) := a != .null && a != .no

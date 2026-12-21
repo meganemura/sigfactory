@@ -1,0 +1,58 @@
+# frozen_string_literal: true
+
+require_relative "../../test/test_helper"
+require_relative "memo_constructor"
+
+class MemoConstructorTest < Minitest::Test
+  PATH = "app/services/memo_box.rb"
+  SOURCE = <<~RUBY
+    class MemoBox
+      def item
+        @item ||= MemoItem.new(id: 1)
+      end
+    end
+  RUBY
+
+  def generate(mode)
+    old = ENV["SIGFACTORY_IVAR_MEMO"]
+    ENV["SIGFACTORY_IVAR_MEMO"] = mode
+    Dir.mktmpdir do |root|
+      Shop.copy(root)
+      File.write("#{root}/config/sigfactory.rb", "Sigfactory.types_from_bodies = true\n", mode: "a")
+      File.write("#{root}/#{PATH}", SOURCE)
+      File.write("#{root}/app/services/memo_item.rb", "class MemoItem; def initialize(id:); @id = id; end; end")
+      trace = File.join(root, "memo.json")
+      original = Sigfactory::Workspace.method(:memos)
+      begin
+        Sigfactory::Workspace.define_singleton_method(:memos) do |found, assignments|
+          result = original.call(found, assignments)
+          hits = assignments.select { _1.path == PATH }
+          File.write(trace, JSON.generate(hits.map(&:to_h))) unless hits.empty?
+          result
+        end
+        status, _, err = Shop.sigfactory(root, "rbs")
+        assert_equal 0, status, err
+      ensure
+        Sigfactory::Workspace.define_singleton_method(:memos, original)
+      end
+      rows = JSON.parse(File.read(trace), symbolize_names: true).map { Sigfactory::Results::Assignment.new(**_1) }
+      [File.read("#{root}/sig/sigfactory/memo_box.rbs"), rows]
+    end
+  ensure
+    ENV["SIGFACTORY_IVAR_MEMO"] = old
+  end
+
+  def test_trace_and_output
+    off, = generate("0")
+    on, rows = generate("1")
+    assert_match(/def item: .* -> untyped$/, off)
+    assert MemoConstructor.check(SOURCE, PATH, on, :item, rows)
+    assert_raises(ArgumentError) { MemoConstructor.check(SOURCE, PATH, off, :item, rows) }
+    assert_raises(ArgumentError) { MemoConstructor.check(SOURCE, PATH, on, :item, rows * 2) }
+    %i[line owner within name type singleton].zip([9, "::Other", "other", "@other", "::Other", true]).each do |k, v|
+      assert_raises(ArgumentError) { MemoConstructor.check(SOURCE, PATH, on, :item, [rows.first.with(k => v)]) }
+    end
+    other = SOURCE.sub("def item", "def reset; @item = 1; end; def item")
+    assert_raises(ArgumentError) { MemoConstructor.check(other, PATH, on, :item, rows) }
+  end
+end
