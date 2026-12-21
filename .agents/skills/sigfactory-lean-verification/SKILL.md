@@ -331,3 +331,7 @@ Lean and compare every previous method key and type after the scan.
 Use return_gaps.rb --union to compare against control flow. Separate
 nil-only bodies from nullable unions and caller occurrences. Test
 widening and verify that an unknown branch cannot stand in for nil.
+
+For nil_guards.rb separate non-nil reads from reads with an independent
+String? premise. Scope destructuring evidence to its caller and test
+that a possible local write or a continuing nil arm blocks reuse.
