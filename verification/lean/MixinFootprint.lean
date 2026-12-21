@@ -154,4 +154,117 @@ private def pairPins : List Target :=
 
 #print axioms staleExact
 #print axioms reuseExact
+
+-- Retain only paths known unchanged. Replacements go in added.
+def checkPath (pin : Nat) (names : List String) (p : Path) :=
+  SendLookup.classify pin p.lookup == .primitive && covered names p
+
+def delta (pin : Nat) (kept added : List Path) (ts : List Target)
+    (now : String → Snapshot) :=
+  !(kept ++ added).isEmpty &&
+  added.all (checkPath pin (ts.map Target.selector)) &&
+  (invalidated now ts).isEmpty
+
+theorem deltaExact (pin old rows ts kept added now)
+    (ok : checked pin old rows ts = true) (same : kept ⊆ old) :
+    delta pin kept added ts now = true ↔
+      checked pin (kept ++ added) rows (ts.map (refresh now)) = true := by
+  have prior := (reuseExact pin old rows ts now ok).symm
+  have ready : kept.all (checkPath pin (ts.map Target.selector)) = true := by
+    simp only [checked, clear, Bool.and_eq_true_iff, List.all_eq_true] at ok
+    exact List.all_eq_true.mpr fun p hp => Bool.and_eq_true_iff.mpr (ok.1.2.2 p (same hp))
+  have names : (ts.map (refresh now)).map Target.selector = ts.map Target.selector := by
+    simp [refresh, Function.comp_def]
+  simp only [delta, Bool.and_eq_true_iff, List.isEmpty_iff, prior]
+  unfold checkPath at ready ⊢
+  simp only [checked, clear, names, List.all_append, ready, Bool.and_eq_true_iff] at *
+  grind
+
+#print axioms deltaExact
+
+-- The subset premise matters: placing a changed path in kept can hide it.
+private def callPath (s : String) : Path :=
+  ⟨some [s], none, [some (.body 1)]⟩
+private def fixedRows : List Row := [⟨"first",false,[]⟩, ⟨"last",false,[]⟩]
+private def current (s : String) : Snapshot :=
+  [some (.body (if s == "first" then 2 else 3))]
+private def baseline := pairPins.map (refresh current)
+#guard checked 1 [callPath "first"] fixedRows baseline
+#guard delta 1 [callPath "first"] [callPath "last"] baseline current
+#guard !delta 1 [] [] baseline current
+#guard !delta 1 [callPath "first"] [callPath "other"] baseline current
+#guard delta 1 [callPath "other"] [] baseline current
+#guard !checked 1 [callPath "other"] fixedRows baseline
+
+-- Eliminate the unchecked subset premise by selecting complete old paths.
+-- A missing index fails reconstruction. Current observations are compared below.
+def reusePaths (old : List Path) (indices : List Nat) :=
+  indices.mapM (fun i => old[i]?)
+
+theorem subsetOfReuse (old indices kept) (h : reusePaths old indices = some kept) :
+    kept ⊆ old := by
+  induction indices generalizing kept with
+  | nil =>
+    simp [reusePaths] at h
+    subst kept
+    simp
+  | cons i is ih =>
+    simp only [reusePaths, List.mapM_cons] at h
+    cases hx : old[i]? with
+    | none => simp [hx] at h
+    | some x =>
+      cases ht : reusePaths old is with
+      | none =>
+        unfold reusePaths at ht
+        simp [hx, ht] at h
+      | some xs =>
+        have sub := ih xs ht
+        unfold reusePaths at ht
+        simp [hx, ht] at h
+        subst kept
+        exact List.cons_subset.mpr ⟨List.mem_of_getElem? hx, sub⟩
+
+#print axioms subsetOfReuse
+
+private instance : DecidableEq Path := by
+  intro a b
+  cases a
+  cases b
+  simp only [Path.mk.injEq]
+  infer_instance
+
+-- The current path list is authoritative. A missing cache entry
+-- or stale index triggers full validation, never silent omission.
+def replay (pin old rows ts indices kept added now) :=
+  if reusePaths old indices = some kept then delta pin kept added ts now
+  else checked pin (kept ++ added) rows (ts.map (refresh now))
+
+theorem replayExact (pin old rows ts indices kept added now)
+    (ok : checked pin old rows ts = true) :
+    replay pin old rows ts indices kept added now =
+      checked pin (kept ++ added) rows (ts.map (refresh now)) := by
+  unfold replay
+  split
+  · rename_i h
+    exact Bool.eq_iff_iff.mpr (deltaExact _ _ _ _ _ _ _ ok (subsetOfReuse _ _ _ h))
+  · rfl
+
+#guard !replay 1 [callPath "first"] fixedRows baseline [0] [callPath "other"] [] current
+#guard replay 1 [callPath "first"] fixedRows baseline [9] [callPath "last"] [] current
+#guard !replay 1 [callPath "first"] fixedRows baseline [0]
+  [⟨some ["first"], none, [none]⟩] [] current
+
+#print axioms replayExact
+
+private def edits : List (List Path) :=
+  [[], [callPath "first"], [callPath "last"], [callPath "other"],
+   [⟨none, none, [some (.body 1)]⟩], [⟨some ["first"], none, [none]⟩],
+   [callPath "first", callPath "last"]]
+
+-- 7 retained inventories × 7 additions × 4 index lists × 3 snapshots.
+#guard edits.all fun kept => edits.all fun added =>
+  [[], [0], [1], [0, 0]].all fun indices =>
+    [current, (fun _ => []), (fun _ => [some (.body 2)])].all fun now =>
+      replay 1 [callPath "first"] fixedRows baseline indices kept added now ==
+        checked 1 (kept ++ added) fixedRows (baseline.map (refresh now))
 end Sigfactory.MixinFootprint

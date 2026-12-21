@@ -1562,3 +1562,20 @@ stale list is equivalent to acceptance by the refreshed target checker.
 No runtime change is implied by incomplete evidence. A new implementation
 sharing a name must receive a new ID. Test controls in MixinFootprint
 cover two selectors independently, both missing and both preserved.
+
+### Rechecking changed caller inventories
+
+[MixinFootprint.replayExact](../../verification/lean/MixinFootprint.lean)
+proves equality with a full dispatch check after caller additions,
+deletions and replacements. Require an accepted baseline, unchanged
+primitive ID, target IDs and effect table, complete current paths and
+fresh per-selector snapshots. Compare indexed old paths against the
+current retained list, including entry bounds, final guards and lookup
+slots. Recheck additions and all target winners. A stale index falls back
+to full validation. An empty current inventory cannot authorize reuse.
+
+Calling delta alone with a new selector marked retained can accept a
+path outside the reviewed region. Use replay, and invalidate the baseline
+when effect rows change. The 588 synthetic Lean comparisons include
+unknown lookups and invalid indices. They establish no speedup or Ruby
+caller completeness. Missing current paths remain an extraction risk.
