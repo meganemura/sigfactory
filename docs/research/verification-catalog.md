@@ -1351,3 +1351,10 @@ separate an observable change to a second call from propagation of nil.
 Standard nil equality with a non-nil silent operand preserves branch
 truthiness when guarded, while false becomes nil. [Replay and inventory](2026-12/21.md#which-callers-distinguish-a-second-safe-send)
 do not justify deleting argument effects.
+
+[ComparisonUse.exact](../../verification/lean/ComparisonUse.lean)
+tracks false versus nil through logical contexts. Only a left OR or
+a final test hides the distinction in this subset. Require standard
+nil equality and silent non-nil operands. [Two conditional instantiations
+among 12 edges](2026-12/21.md#when-does-a-caller-hide-the-distinction-between-false-and-nil)
+do not certify the application.

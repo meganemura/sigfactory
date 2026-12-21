@@ -19,6 +19,7 @@ module SafeArgument
     with_args = ordinary.select { |node| node.arguments }
     chains = calls.select { |node| parents[node].is_a?(Prism::CallNode) && parents[node].receiver.equal?(node) }
     ordinary_next = chains.reject { |node| parents[node].safe_navigation? }
+    yield ordinary_next.map { |node| parents[node] }, parents if block_given?
     {safe_calls: calls.size, no_block_or_setter: ordinary.size,
      guarded_next: chains.count { |node| parents[node].safe_navigation? },
      ordinary_next: ordinary_next.size,
