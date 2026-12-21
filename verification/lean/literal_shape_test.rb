@@ -22,6 +22,14 @@ inherited = base.sub("class Numeric\n def blank?: () -> false", "class Numeric <
 cases << ["class Parent\n def blank?: () -> false\nend\n" + inherited, false]
 shadow = "module Shadow\n private def blank?: () -> false\nend\n"
 cases << [shadow + base.sub("class Numeric", "class Numeric\n prepend Shadow"), false]
+wrapped = base.sub("class Numeric", "class Numeric\n prepend ::Shadow")
+cases << [shadow + wrapped, false]
+cases << [shadow.sub("blank?", "unrelated") + wrapped, true]
+cases << [shadow.sub("blank?", "present?") + wrapped, false]
+cases << [wrapped, false]
+cases << ["module Shadow\n include Other\nend\n" + wrapped, false]
+cases << ["module Shadow\nend\n" + shadow + wrapped, false]
+cases << ["module Extra\nend\n" + shadow + wrapped.sub("prepend ::Shadow", "prepend ::Shadow\n prepend ::Extra"), false]
 lines = ["import LiteralShape", "open Sigfactory.LiteralShape Sigfactory.NeverBlank"]
 cases = cases.map { |text, expected| [text, expected, contract::GAVE] }
 cases << [base, false, contract::GAVE.except("Time")]
@@ -37,11 +45,11 @@ cases.each_with_index do |(text, expected, observed), index|
   w = Contracts::Written.new(text)
   lines << "def written#{index} : Owner → List Decl × List Decl"
   rows = contract::OWNERS.filter_map do |owner, tag|
-    simple = LiteralVisibility.simple?(w.members(owner))
     declarations = %w[blank? present?].map do |name|
+      path = LiteralVisibility.path(text, w, owner, name)
       entries = w.methods(owner, name).map do |m|
         types = m.overloads.map { _1.method_type.to_s }.map { ["() -> true", "() -> false"].include?(_1) ? _1 : "other" }
-        "⟨#{m.kind == :instance}, #{visibility.fetch(m.location.start_pos)}, #{simple}, #{m.overloading?}, #{types.inspect}⟩"
+        "⟨#{m.kind == :instance}, #{visibility.fetch(m.location.start_pos)}, reachesLocal [#{path.join(", ")}], #{m.overloading?}, #{types.inspect}⟩"
       end
       "[#{entries.join(', ')}]"
     end

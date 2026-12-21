@@ -3,6 +3,27 @@
 require "rbs"
 
 module LiteralVisibility
+  # Only absolute, top-level, non-generic modules. Require all members
+  # across reopenings to be ordinary methods or visibility markers.
+  def self.path(text, written, owner, name)
+    members = written.members(owner)
+    prepends, rest = members.partition { _1.is_a?(RBS::AST::Members::Prepend) }
+    return [".unknown"] unless simple?(rest)
+    return [] if prepends.empty?
+    declarations = RBS::Parser.parse_signature(text).last
+    prepends.reverse.map do |edge|
+      key = edge.name.to_s
+      next ".unknown" unless key.match?(/\A::[A-Z]\w*\z/) && edge.args.empty?
+      parts = declarations.select { _1.respond_to?(:name) && _1.name.to_s.delete_prefix("::") == key.delete_prefix("::") }
+      next ".unknown" if parts.empty? || !parts.all? { |part|
+        part.is_a?(RBS::AST::Declarations::Module) && part.type_params.empty? && part.self_types.empty?
+      }
+      body = written.members(key)
+      next ".unknown" unless simple?(body) && parts.sum { _1.members.size } == body.size
+      written.methods(key, name).empty? ? ".miss" : ".hit"
+    end
+  end
+
   def self.simple?(members)
     members.all? do |member|
       case member

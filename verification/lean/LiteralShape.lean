@@ -1,6 +1,34 @@
 import NeverBlank
 namespace Sigfactory.LiteralShape
 open NeverBlank
+-- One fact per prepended module for a single selector, nearest first.
+inductive Step where
+  | miss | hit | unknown
+  deriving DecidableEq
+
+inductive Target where
+  | localOwner | other | unresolved
+  deriving DecidableEq
+
+def resolve : List Step → Target
+  | [] => .localOwner
+  | .miss :: rest => resolve rest
+  | .hit :: _ => .other
+  | .unknown :: _ => .unresolved
+
+def reachesLocal (path : List Step) := path.all (· == .miss)
+
+theorem local_iff (path : List Step) :
+    reachesLocal path = true ↔ resolve path = .localOwner := by
+  induction path with
+  | nil => simp [resolve, reachesLocal]
+  | cons step rest ih =>
+    cases step <;> simp [resolve, reachesLocal] at ih ⊢ <;> assumption
+
+theorem invalidated (before after : List Step) :
+    reachesLocal (before ++ .hit :: after) = false := by
+  simp [reachesLocal]
+
 
 structure Decl where
   instanceOnly : Bool
@@ -48,6 +76,8 @@ theorem observedShape (rows : List Row) (written : Owner → List Decl × List D
   subst obs
   exact ⟨vals, member, completeShape _ _ ok owner mem⟩
 
+#print axioms local_iff
+#print axioms invalidated
 #print axioms observedShape
 #print axioms completeShape
 end Sigfactory.LiteralShape
