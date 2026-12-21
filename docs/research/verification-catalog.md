@@ -860,3 +860,76 @@ shows how a singleton override during the RHS invalidates an assumed
 target. Recheck the complete evaluation path, including nonlocal exits
 and all dependencies of the suffix contract. No proof of the AST bridge,
 concrete Rails dispatch or emitted signatures. Keep the rule experimental.
+
+### Render after format selection
+
+[Journal and replay](2026-12/21.md#which-render-sources-matter-after-format-selection).
+[FormatRender.selected_normal](../../verification/lean/FormatRender.lean)
+proves String on normal return under fresh collector selection, faithful
+handler IDs, standard forwarding and assignment, and safe effective
+sources for every registered handler on every relevant input. String
+before stream passes. A winning Array renderer fails. Recheck on changes
+to registrations, reachable control flow, renderer registry, lookup,
+options, view or wrappers. Generate should retain the conservative
+contract until these obligations can be supplied. Model proved, synthetic
+observations only, no new production or RBS connection.
+
+### JSON render without callback
+
+[FormatJson.json_normal](../../verification/lean/FormatJson.lean)
+composes all-JSON selection with the render rule. Verify effective
+renderer, absence of callback, standard kind_of? and either String input
+or safe encoding with fallback. Recheck on changes to encoder dispatch,
+options, input types or any render dependency. A String bypasses to_json.
+A custom to_json returning Array defeats unconditional inference.
+[Evidence and scope](2026-12/21.md#does-a-json-option-imply-a-string).
+No generated signature certified. Keep inference conditional.
+
+### Hash encoder dispatch
+
+[FormatEncoder.hash_normal](../../verification/lean/FormatEncoder.lean)
+covers a selected Hash render under the JSON rule and effective standard
+coder route. Trust normal native dump and final encoding as String.
+Nested as_json need not itself return String. Custom encoders can return
+Array. Invalidate on writer attempts including exceptions, cache or
+method changes and option changes. [Three-route replay](2026-12/21.md#which-encoder-does-a-hash-actually-use)
+is synthetic. Keep the seven static candidates outside verified counts.
+
+### Encoder proof reuse
+
+[EncoderReuse.reuse](../../verification/lean/EncoderReuse.lean) preserves
+the standard encoder premise for an unchanged route over a complete
+sequential write trace with matching epochs. Require uninterrupted
+observation and quiescent endpoints. Same-class replacement and failed
+installation both invalidate. [Synthetic replay and missed write](2026-12/21.md#can-a-proof-survive-encoder-replacement)
+show why matching epochs alone cannot authorize reuse in an open app.
+No production or generated RBS connection.
+
+### Stable reads through frozen graphs
+
+[FrozenReads.stable](../../verification/lean/FrozenReads.lean) permits
+indexed read reuse for a pinned root with a complete frozen reference
+closure under modeled stores. Shared cycles qualify. A mutable child,
+rebound root or unmodeled read requires new evidence. [Ruby and Lean
+replay](2026-12/21.md#can-frozen-dependencies-replace-a-write-log)
+covers synthetic Array slots only. No encoder or generated method credit.
+
+### Definition and call evidence across edits
+
+[EvidenceBinding.transfer](../../verification/lean/EvidenceBinding.lean)
+requires singleton keys in both snapshots and equal complete dependency
+payloads. Count all definitions including unshaped siblings. Reject
+missing or ambiguous call anchors even if a definition is unique.
+[Eight synthetic checks and four-app scan](2026-12/21.md#can-line-keys-bind-evidence-across-edits)
+exercise the direct scanner. Checker completeness and generated RBS
+correspondence remain open.
+
+### Call range consensus
+
+[CallAnchor.consensus](../../verification/lean/CallAnchor.lean) accepts
+one static site with nonempty unanimous observations. Normalize full
+expression spans to character columns. Reject mixed evidence and
+rebind on source or checker changes. [Two checker replays and static
+survey](2026-12/21.md#does-the-checker-preserve-the-call-range).
+The production Parameters::Call omits columns. No receiver or output
+type certification follows from this rule alone.
