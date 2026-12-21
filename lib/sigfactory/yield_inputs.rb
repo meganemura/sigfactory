@@ -55,6 +55,12 @@ module Sigfactory
         nodes = [parsed.value] #: Array[Prism::Node]
         nodes.each do |node|
           nodes.concat(node.compact_child_nodes)
+          # A subclass can drop or replace the block when forwarding
+          # to the private ancestor. Super is absent from CallNode.
+          if node.is_a?(Prism::DefNode) && minimum.key?(node.name.to_s) &&
+             node.breadth_first_search { _1.is_a?(Prism::SuperNode) || _1.is_a?(Prism::ForwardingSuperNode) }
+            blocked << node.name.to_s
+          end
           if node.is_a?(Prism::AliasMethodNode) || (node.is_a?(Prism::CallNode) &&
               %i[alias_method send public_send __send__ method public_method instance_method].include?(node.name))
             node.compact_child_nodes.each do |arg|

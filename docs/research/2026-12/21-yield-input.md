@@ -143,3 +143,15 @@ parses with RBS and loses both annotations after withdrawal. Nine
 tests passed with 124 assertions. Expected declaration gain is zero.
 The purpose is to prevent an experimental type from appearing
 unconditional while its producer and dispatch assumptions remain open.
+
+## Super can discard a caller block
+
+A private ancestor can be reached through an override that supplies
+a different block or explicitly passes &nil. The direct call inventory
+missed this edge at 9ab99c34. Exclude same-name methods containing
+explicit or forwarding super, conservatively including unrelated
+owners. An unrelated method name can still call super. The regression
+failed before the change. All nine tests now pass with 131 assertions.
+Campfire 8a58768a still has one candidate and two direct block sites
+in the static screen. No application-level gain is inferred from that
+count. Reflective entry and changes after boot remain unresolved.

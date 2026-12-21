@@ -23,6 +23,10 @@ class YieldInputsTest < Minitest::Test
      "send(:relay, client, req)", "method(:relay)", "alias copy relay"].each do |other|
       assert_empty lookup.call(source + "; " + other), other
     end
+    ["super", "super(client, req, &nil)", "super()"].each do |body|
+      assert_empty lookup.call(source + "\ndef relay(client, req); #{body}; end")
+    end
+    assert_equal lookup.call(source), lookup.call(source + "\ndef other; super; end")
     assert_empty lookup.call("def")
     assert_equal lookup.call(source), lookup.call(source + "\nother.relay(client)")
     ["relay(client, req)", "relay(*args)", "relay(client, req, &maybe)"].each do |other|
