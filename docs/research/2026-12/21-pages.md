@@ -111,3 +111,34 @@ requires route evidence. Retain the default until that premise can be
 checked and the added error call explained. Next compare argument
 provenance for single-type candidates and test counterexamples with
 forwarding, method objects and callbacks.
+
+## Following an extra error call
+
+A direct scarp replay with the caller analysis reported 80 and 81 error
+calls. The counts use a different checker invocation from the gem.
+The extra error was on map. A synthetic example reproduced the change
+without Rails or a target checkout. Give an options object these overloads
+in an isolated checker test.
+
+```rbs
+class Options
+  def []: (:name | "name") -> String
+        | (untyped key) -> untyped
+end
+```
+
+Check `Array(opts[key]).map(&:to_i)` with opts of type Options.
+With an untyped key the checker selected the String result. With a
+Symbol key it selected the fallback, then gave Array an empty tuple
+and reported an error on map. The literal :name reproduced the first
+case and :other reproduced the second. An unknown key does not justify
+a String result. An empty tuple is also insufficient evidence about
+the runtime collection.
+
+Check the boundary separately with bin/probe. Define a Ruby reader that
+returns "text" for :name and 42 otherwise. Give the reader the symbol
+overload and the fallback above. Wrap Options.new[key] in a method with
+an unknown argument and add two methods with literal keys. Both Steep
+and scarp produced a checked String for :name and left both the unknown
+and :other wrappers untyped. There was no observed return-type mismatch.
+No false finding has been adjudicated from this experiment.
