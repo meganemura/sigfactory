@@ -933,3 +933,55 @@ rebind on source or checker changes. [Two checker replays and static
 survey](2026-12/21.md#does-the-checker-preserve-the-call-range).
 The production Parameters::Call omits columns. No receiver or output
 type certification follows from this rule alone.
+
+### Conditional block argument forwarding
+
+[YieldBranch.checkedBranch](../../verification/lean/YieldBranch.lean)
+preserves producer tags through skipped and taken visits for a stable
+single binding. Require an outer block or a dominating presence guard.
+[Memory transport counterexample](2026-12/21.md#what-can-a-conditional-yield-promise)
+shows why request receiver type alone cannot establish HTTPResponse.
+No result or effects claim. Production evidence pending.
+
+### Branch-local writes before forwarding
+
+[YieldSplit.inputs and absent](../../verification/lean/YieldSplit.lean)
+separate stable inputs from missing-block behavior. Permit skipped-arm
+writes under fresh binding, test stability and no reentry. Exclude
+implicit forwarding through ellipsis. [Fixture and measurement](2026-12/21.md#does-a-write-on-the-skipping-branch-matter)
+cover one static candidate and no certified signatures.
+
+### HTTP wrapper output replay
+
+[Dual-checker replay](../../verification/lean/http_output_test.rb)
+links the experimental scanner and decision to emitted Shop fixture RBS,
+Lean block checking and one recheck of the method. Supplied outer
+parameters must remain supported. Invalidate after receiver withdrawal.
+[Results and open premises](2026-12/21.md#does-the-generated-http-block-input-survive-rechecking)
+are conditional on the external Generate revision. No app coverage credit.
+
+### Recheck stability with fixed inputs
+
+[YieldRecheck.uniqueStable](../../verification/lean/YieldRecheck.lean)
+checks both prior block decisions for each fixed environment. Recompute
+after parameter or checker changes. [All eight synthetic tables](2026-12/21.md#is-block-rechecking-independent-of-the-previous-decision)
+stabilized, including the insufficiently constrained request case.
+Keep stability separate from runtime evidence and joint convergence.
+
+### Self-supporting block decisions
+
+[YieldCycle.rootless and selfSupport](../../verification/lean/YieldCycle.lean)
+separate closure from independent support. After removing a seed,
+rebuild derivations before reusing a cyclic set. Only unary implications
+are modeled. [Two-checker experiment](2026-12/21.md#can-a-block-type-support-its-own-receiver)
+against ad0fbfd4 exercises two initial decisions and an independent
+receiver control. No production cache or runtime claim.
+
+### Dynamic definitions and joint support
+
+[DefinitionEffects.excludesThreat](../../verification/lean/DefinitionEffects.lean)
+requires per-context exclusion plus closed hook effects. Invalidate on
+lookup, loading, selector or callback changes. [JointSupport.exactSet](../../verification/lean/JointSupport.lean)
+checks complete positive derivations with conjunctive premises and
+independent alternatives. [Fixtures and four-app census](2026-12/21.md#can-a-definition-be-excluded-without-resolving-both-dimensions)
+do not establish application-specific bounds or enable production rules.
