@@ -141,4 +141,32 @@ class DiagnosisTest < Minitest::Test
     assert_same NO_METHOD, unsaved(read("sku"), reached(:block, "validate", owner: "Checkout"))
     assert_same NO_METHOD, unsaved(read("sku", receiver: "(::Checkout & ::Checkout::_Unsaved)"))
   end
+
+  CHOSEN_BY_UNTYPED = <<~RUBY
+    class Probe
+      def build_untyped(order, current_qty:)
+        delta = 10 - (current_qty || 0)
+        order.line_items.build(quantity: delta)
+      end
+
+      def build_typed(order, current_qty:)
+        delta = 10 - current_qty
+        order.line_items.build(quantity: delta)
+      end
+    end
+  RUBY
+
+  CHOSEN_BY_UNTYPED_RBS = <<~RBS
+    class Probe
+      def build_untyped: (Order order, current_qty: untyped) -> void
+      def build_typed: (Order order, current_qty: BigDecimal) -> void
+    end
+  RBS
+
+  def test_value_chosen_by_untyped_reports_no_column_mismatch
+    lines = Probe.check(CHOSEN_BY_UNTYPED, rbs: CHOSEN_BY_UNTYPED_RBS).map(&:to_s)
+    assert_equal [
+      "app/probe.rb:9:37: [error] LineItem.quantity takes Integer, not BigDecimal."
+    ], lines.select { _1.include?("LineItem.quantity takes") }
+  end
 end

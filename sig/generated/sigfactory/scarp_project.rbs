@@ -453,8 +453,9 @@ module Sigfactory
 
     # @rbs file: Hash[String, untyped]
     # @rbs node: untyped
-    # : (Hash[String, untyped], untyped) -> Call?
-    def call_at: (Hash[String, untyped], untyped) -> Call?
+    # @rbs parents: Hash[untyped, untyped]
+    # : (Hash[String, untyped], untyped, Hash[untyped, untyped]) -> Call?
+    def call_at: (Hash[String, untyped], untyped, Hash[untyped, untyped]) -> Call?
 
     # A call with no receiver reports its receiver as `self`, and the
     # document says what self is there.
@@ -462,10 +463,31 @@ module Sigfactory
     # : (Hash[String, untyped]) -> String
     def receiver_in: (Hash[String, untyped]) -> String
 
+    # @rbs file: Hash[String, untyped]
     # @rbs node: untyped
     # @rbs entry: Hash[String, untyped]
-    # : (untyped, Hash[String, untyped]) -> Array[Argument]
-    def arguments_at: (untyped, Hash[String, untyped]) -> Array[Argument]
+    # @rbs parents: Hash[untyped, untyped]
+    # : (Hash[String, untyped], untyped, Hash[String, untyped], Hash[untyped, untyped]) -> Array[Argument]
+    def arguments_at: (Hash[String, untyped], untyped, Hash[String, untyped], Hash[untyped, untyped]) -> Array[Argument]
+
+    # Whether scarp marked the value `chosen_by_untyped` in `locals` or
+    # `assignments`, so sigfactory treats it as untyped when writing its
+    # own column mismatch sentences.
+    # @rbs file: Hash[String, untyped]
+    # @rbs value: untyped
+    # @rbs parents: Hash[untyped, untyped]
+    # : (Hash[String, untyped], untyped, Hash[untyped, untyped]) -> bool
+    def chosen_by_untyped?: (Hash[String, untyped], untyped, Hash[untyped, untyped]) -> bool
+
+    # @rbs node: untyped
+    # @rbs parents: Hash[untyped, untyped]
+    # : (untyped, Hash[untyped, untyped]) -> untyped
+    def enclosing_scope: (untyped, Hash[untyped, untyped]) -> untyped
+
+    # @rbs scope: untyped
+    # @rbs name: Symbol
+    # : (untyped, Symbol) -> Array[untyped]
+    def local_assignments_in: (untyped, Symbol) -> Array[untyped]
 
     # @rbs file: Hash[String, untyped]
     # @rbs root: untyped

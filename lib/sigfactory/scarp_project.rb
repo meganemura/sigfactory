@@ -301,8 +301,11 @@ module Sigfactory
     #: (?Array[String], ?untyped: bool) -> Array[[Diagnostic, (Call | Read)?]]
     def diagnostics(paths = [], untyped: false)
       # sigfactory builds the project before it writes the signatures a check
-      # reads, so each check reads the files again.
-      files = check
+      # reads, so each check reads the files again. With --results, scarp
+      # marks locals and assignments whose type came from an untyped overload
+      # choice (`chosen_by_untyped`), so sigfactory does not report a column
+      # mismatch on them.
+      files = check(results: self.class.results_supported?)
       files.keys.sort.flat_map do |path|
         next [] unless paths.empty? || paths.include?(path)
 
@@ -1219,16 +1222,17 @@ module Sigfactory
 
         node = parent
       end
-      node && call_at(file, node)
+      node && call_at(file, node, parents)
     end
 
     # @rbs file: Hash[String, untyped]
     # @rbs node: untyped
-    #: (Hash[String, untyped], untyped) -> Call?
-    def call_at(file, node)
+    # @rbs parents: Hash[untyped, untyped]
+    #: (Hash[String, untyped], untyped, Hash[untyped, untyped]) -> Call?
+    def call_at(file, node, parents)
       entry = entry_of(file, node) or return nil
 
-      Call.new(method: node.children[1].to_s, receiver: receiver_in(entry), arguments: arguments_at(node, entry))
+      Call.new(method: node.children[1].to_s, receiver: receiver_in(entry), arguments: arguments_at(file, node, entry, parents))
     end
 
     # A call with no receiver reports its receiver as `self`, and the
@@ -1240,10 +1244,12 @@ module Sigfactory
       receiver == "self" ? entry["self_type"] || receiver : receiver
     end
 
+    # @rbs file: Hash[String, untyped]
     # @rbs node: untyped
     # @rbs entry: Hash[String, untyped]
-    #: (untyped, Hash[String, untyped]) -> Array[Argument]
-    def arguments_at(node, entry)
+    # @rbs parents: Hash[untyped, untyped]
+    #: (Hash[String, untyped], untyped, Hash[String, untyped], Hash[untyped, untyped]) -> Array[Argument]
+    def arguments_at(file, node, entry, parents)
       positional = entry["arguments"] || []
       index = -1
       node.children.drop(2).flat_map do |child|
@@ -1259,12 +1265,69 @@ module Sigfactory
             next unless pair.type == :pair && pair.children[0].type == :sym
 
             key, value = pair.children
-            Argument.new(keyword: key.children[0].to_s, symbol: nil, type: (types || {})[key.children[0].to_s] || "untyped", at: place(key), value_at: place(value))
+            type = chosen_by_untyped?(file, value, parents) ? "untyped" : ((types || {})[key.children[0].to_s] || "untyped")
+            Argument.new(keyword: key.children[0].to_s, symbol: nil, type: type, at: place(key), value_at: place(value))
           end
         else
-          [Argument.new(keyword: nil, symbol: nil, type: positional.dig(index, "type") || "untyped", at: place(child), value_at: place(child))]
+          type = chosen_by_untyped?(file, child, parents) ? "untyped" : (positional.dig(index, "type") || "untyped")
+          [Argument.new(keyword: nil, symbol: nil, type: type, at: place(child), value_at: place(child))]
         end
       end
+    end
+
+    # Whether scarp marked the value `chosen_by_untyped` in `locals` or
+    # `assignments`, so sigfactory treats it as untyped when writing its
+    # own column mismatch sentences.
+    # @rbs file: Hash[String, untyped]
+    # @rbs value: untyped
+    # @rbs parents: Hash[untyped, untyped]
+    #: (Hash[String, untyped], untyped, Hash[untyped, untyped]) -> bool
+    def chosen_by_untyped?(file, value, parents)
+      case value.type
+      when :lvar
+        marked = (file["locals"] || []).each_with_object(Set.new) do |entry, set|
+          next unless entry["chosen_by_untyped"]
+
+          set << [entry.dig("start", "line"), entry.dig("start", "column"), entry.fetch("name")]
+        end
+        return false if marked.empty?
+
+        name = value.children[0]
+        local_assignments_in(enclosing_scope(value, parents), name).any? do |write|
+          marked.include?([write.location.line, write.location.column, name.to_s])
+        end
+      when :ivar
+        name = value.children[0].to_s
+        (file["assignments"] || []).any? { _1["chosen_by_untyped"] && _1["name"] == name }
+      else
+        false
+      end
+    end
+
+    # @rbs node: untyped
+    # @rbs parents: Hash[untyped, untyped]
+    #: (untyped, Hash[untyped, untyped]) -> untyped
+    def enclosing_scope(node, parents)
+      current = parents[node]
+      current = parents[current] while current && !LOCAL_SCOPES.include?(current.type) && parents[current]
+      current || node
+    end
+
+    # @rbs scope: untyped
+    # @rbs name: Symbol
+    #: (untyped, Symbol) -> Array[untyped]
+    def local_assignments_in(scope, name)
+      found = [] #: Array[untyped]
+      walk = lambda do |node|
+        next unless node.is_a?(::Parser::AST::Node)
+
+        found << node if node.type == :lvasgn && node.children[0] == name
+        next if !node.equal?(scope) && LOCAL_SCOPES.include?(node.type)
+
+        node.children.each { walk.call(_1) }
+      end
+      walk.call(scope)
+      found
     end
 
     # @rbs file: Hash[String, untyped]
