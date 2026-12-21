@@ -4002,3 +4002,24 @@ outgoing edges. This assumes trustworthy reference methods and snapshots,
 complete edges, pure evaluation and stable lookup. A runtime sample cannot
 establish coverage of dispatch alternatives or exclude refinements.
 No generated method or application credit.
+
+### Deriving checks from a modeled merge expression
+
+[RecordSchema.checked and transfer](../../verification/lean/RecordSchema.lean)
+derive requirements per receiver from RecordRead.Source and the input
+cells. Acceptance is equivalent to merge evidence plus a successful
+guarded patch evaluation equal to the ideal patch. A checked edge carries
+this property to its destination using that destination's own path.
+Recompute on presence changes. A fetch hit, including nil, skips the
+fallback. A missing [] key needs default dispatch and configuration.
+These are implementation obligations under this policy. Observationally
+equivalent replacements may still fail the policy.
+
+[Replay](../../verification/metrics/record_schema_test.rb) removes one
+evidence kind at a time on 27 synthetic Ruby paths. It compares 135
+decisions with C call traces and separate changes to default dispatch
+and stored default. C traces alone can omit the default dependency.
+Assume faithful normal symbol-key cells, trusted primitive tokens, pure
+supported expressions, valid value-producing fallbacks and complete edges.
+The theorem does not check Ruby parsing, evidence provenance or the
+library contracts themselves. No application or RBS credit.
