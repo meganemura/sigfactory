@@ -2924,3 +2924,30 @@ The direct constant spelling filter found one matching loader call,
 with a local path argument and no pinned bytes. No site was discharged.
 Aliases and dynamic sends are outside this inventory. Keep the constructor
 guard in place. No generated RBS or slot gain was measured.
+
+### When can an instance fact survive a receiver change?
+
+[ReceiverTransfer](../../verification/lean/ReceiverTransfer.lean) models
+possible normal receiver transitions. The key includes both object identity
+and a dependency revision. The theorem `exact` characterizes preservation
+of **every** key predicate by equal keys. An alias with unchanged dependencies
+qualifies. A fresh instance or a reload needs more evidence. For a particular
+fact, `compose` chains independently checked steps. For all universal
+properties of one observation, `transfer` requires exactly inclusion of
+the new outcome set in the old one. This is one-way refinement. Check both
+directions for equal sets. With total observations, `nonempty` also
+preserves a unique outcome. Include lookup failure explicitly.
+
+In a synthetic ActionDispatch experiment a named path was present on a
+drawn route set and absent on a fresh instance of its class. In a Shop
+writer experiment with a plain RouteSet class, an injected application
+contract and experimental generated route signatures, Steep 2.1 inferred
+String both directly and through `routes.class.new`. The latter therefore
+lacks lookup evidence. This does not refute a conditional normal return
+type. Restrict helper evidence to the observed receiver and invalidate it
+on dispatch or route changes. Test fresh construction separately.
+
+The four theorems require no axioms. They do not establish key extraction,
+transition coverage, observation completeness, Rails dispatch or a mapping
+from Steep types. No target or coverage gain is claimed. Next check
+whether emitted types prevent transfer through inherited constructors.
