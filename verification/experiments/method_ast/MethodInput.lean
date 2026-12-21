@@ -5,27 +5,32 @@ namespace MethodInput
 open CallerInput OwnedDispatch Lookup
 
 inductive Atom where
-  | text | integer | null | other
+  | text | integer | null | boolean (value : Bool) | other
   deriving DecidableEq
 
 structure Kind where
   strings : Bool
   integers : Bool
   nullable : Bool
+  booleans : Bool
   deriving DecidableEq
 
-def Kind.text : Kind := ⟨true, false, false⟩
-def Kind.integer : Kind := ⟨false, true, false⟩
-def Kind.null : Kind := ⟨false, false, true⟩
+def Kind.text : Kind := ⟨true, false, false, false⟩
+def Kind.integer : Kind := ⟨false, true, false, false⟩
+def Kind.null : Kind := ⟨false, false, true, false⟩
+
+def Kind.boolean : Kind := ⟨false, false, false, true⟩
 
 def Kind.allows (k : Kind) : Atom → Bool
   | .text => k.strings
   | .integer => k.integers
   | .null => k.nullable
+  | .boolean _ => k.booleans
   | .other => false
 
 def Kind.subset (a b : Kind) : Bool :=
-  (!a.strings || b.strings) && (!a.integers || b.integers) && (!a.nullable || b.nullable)
+  (!a.strings || b.strings) && (!a.integers || b.integers) && (!a.nullable || b.nullable) &&
+    (!a.booleans || b.booleans)
 
 structure Values where
   tag : Nat → Atom
@@ -47,6 +52,7 @@ theorem Values.intOk (v : Values) (n : Int) : v.has .integer (v.int n) := by
 -- A normal result slice. Keys identify indexed definitions in one snapshot.
 inductive Body where
   | null
+  | literal (value : Bool)
   | localFlow (p : LocalInput.Flow)
   | choice (left right : Body)
   | fallback (left right : Body)
@@ -63,13 +69,16 @@ def redirectResult (v : Values) (a b : Bool) (fromTarget fromOptions setter : Na
 
 inductive Returns (v : Values) : Body → Nat → Prop where
   | null : Returns v .null v.nilRef
+  | literal {obj value} (tag : v.tag obj = .boolean value) : Returns v (.literal value) obj
   | leaf {p obj} (h : LocalInput.Reaches (v.has .text) p obj) : Returns v (.localFlow p) obj
   | left {a obj} (b) (h : Returns v a obj) : Returns v (.choice a b) obj
   | right {b obj} (a) (h : Returns v b obj) : Returns v (.choice a b) obj
-  -- Safe left operands range over strings, integers and nil only.
-  | keep {a obj} (b) (h : Returns v a obj) (live : obj ≠ v.nilRef) :
+  -- Both nil and false fall through. Retaining bool in the union
+  -- overapproximates the surviving true singleton.
+  | keep {a obj} (b) (h : Returns v a obj) (live : obj ≠ v.nilRef) (positive : v.tag obj ≠ .boolean false) :
       Returns v (.fallback a b) obj
-  | defaultValue {a b obj} (miss : Returns v a v.nilRef) (rhs : Returns v b obj) :
+  | defaultValue {a b obj x} (left : Returns v a x)
+      (miss : x = v.nilRef ∨ v.tag x = .boolean false) (rhs : Returns v b obj) :
       Returns v (.fallback a b) obj
   | invoke {key body obj} (dispatch : Evidence) (hit : check dispatch key = true)
       (run : Returns v body obj) : Returns v (.call key body) obj
@@ -84,21 +93,26 @@ def Safe (body : Body) (k : Kind) :=
   ∀ (v : Values) (obj : Nat), Returns v body obj → v.has k obj
 
 def Kind.joinDefault (a b : Kind) : Kind :=
-  ⟨a.strings || b.strings, a.integers || b.integers, b.nullable⟩
+  ⟨a.strings || b.strings, a.integers || b.integers, b.nullable, a.booleans || b.booleans⟩
 
 theorem fallbackResult {a b l r} (left : Safe a l) (right : Safe b r) :
     Safe (.fallback a b) (Kind.joinDefault l r) := by
   intro v obj run
   cases run with
-  | keep _ h live =>
+  | keep _ h live _ =>
     have ok := left v obj h
     have nn : v.tag obj ≠ .null := mt (v.nilTag obj).mp live
     unfold Values.has at ok ⊢
     cases tag : v.tag obj <;> simp_all [Kind.allows, Kind.joinDefault]
-  | defaultValue _ h =>
+  | defaultValue _ _ h =>
     have ok := right v obj h
     unfold Values.has at ok ⊢
     cases tag : v.tag obj <;> simp_all [Kind.allows, Kind.joinDefault]
+
+theorem boolResult (value : Bool) : Safe (.literal value) .boolean := by
+  intro v obj h
+  cases h with
+  | literal tag => simp [Values.has, tag, Kind.allows, Kind.boolean]
 
 theorem nilResult : Safe .null .null := by
   intro v obj h
@@ -113,12 +127,12 @@ theorem widen (b : Kind) {body a} (proof : Safe body a) (ok : a.subset b = true)
   cases tag : v.tag obj <;> simp [tag, Kind.allows, Kind.subset] at h ok ⊢ <;> grind
 
 theorem optionalText (v : Values) (o : Nat) :
-    v.has ⟨true, false, true⟩ o ↔ v.has .text o ∨ o = v.nilRef := by
+    v.has ⟨true, false, true, false⟩ o ↔ v.has .text o ∨ o = v.nilRef := by
   rw [← v.nilTag o]
   unfold Values.has
   cases v.tag o <;> simp [Kind.allows, Kind.text]
 
-example : Kind.subset ⟨true, false, true⟩ .text = false := by decide
+example : Kind.subset ⟨true, false, true, false⟩ .text = false := by decide
 
 theorem text (n : Nat) : Safe (.text n) .text := by
   intro v obj h

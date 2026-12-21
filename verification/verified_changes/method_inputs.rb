@@ -11,7 +11,7 @@ module VerifiedChanges
     Definition = Data.define(:key, :file, :node, :id)
 
     MODELS = (DirectInputs::MODELS | Constructor::MODELS) + %w[Fields Lifetime Branch LocalInput MethodInput EarlyExit]
-    RULES = %i[redirect text control union fallback].freeze
+    RULES = %i[redirect text control union fallback boolean].freeze
 
     def initialize(rules: RULES)
       @rules = rules
@@ -72,9 +72,11 @@ module VerifiedChanges
       end
     end
 
-    # Bit positions correspond to Kind.strings, integers and nullable.
+    # Bit positions correspond to Kind.strings, integers, nullable and booleans.
     TYPES = [nil, "String", "Integer", "String | Integer", "nil", "String?",
-             "Integer?", "(String | Integer)?"].freeze
+             "Integer?", "(String | Integer)?", "bool", "String | bool", "Integer | bool",
+             "String | Integer | bool", "bool?", "(String | bool)?", "(Integer | bool)?",
+             "(String | Integer | bool)?"].freeze
 
     def sources_type(sources)
       mask = sources.reduce(0) { |bits, (_, id, mask)| bits | (mask || TYPES.index(@types.fetch(id))) }
@@ -87,7 +89,7 @@ module VerifiedChanges
 
     def kind(type)
       bits = TYPES.index(type)
-      "⟨#{bits[0] == 1}, #{bits[1] == 1}, #{bits[2] == 1}⟩"
+      "⟨#{bits[0] == 1}, #{bits[1] == 1}, #{bits[2] == 1}, #{bits[3] == 1}⟩"
     end
 
     def as_type(fact, type)
@@ -110,7 +112,7 @@ module VerifiedChanges
         term = "(fallbackResult #{left.term} #{right.term})"
         return ENTRY if term.size > LIMIT
         # Retain provenance even when nil is eliminated from the left.
-        kept = left.sources.map { |line, id, mask| [line, id, (mask || TYPES.index(@types.fetch(id))) & 3] }
+        kept = left.sources.map { |line, id, mask| [line, id, (mask || TYPES.index(@types.fetch(id))) & ~4] }
         return Fact.new(term, true, kept | right.sources)
       end
       super
@@ -118,6 +120,9 @@ module VerifiedChanges
 
     def producer_fact(node, _prior)
       return nil_fact(node.location.start_line) if @rules.include?(:union) && node.is_a?(Prism::NilNode)
+      if @rules.include?(:boolean) && (node.is_a?(Prism::TrueNode) || node.is_a?(Prism::FalseNode))
+        return Fact.new("(boolResult #{node.is_a?(Prism::TrueNode)})", true, [[node.location.start_line, 10]])
+      end
       if (d = target(node))
         Fact.new("(reuse #{d.id} proof#{d.id})", true, [[node.location.start_line, d.id]])
       elsif @rules.include?(:redirect) && default_redirect?(node)
@@ -170,7 +175,7 @@ module VerifiedChanges
     end
 
     def report(root)
-      @types = { 2 => "String", 4 => "String", 6 => "String", 7 => "Integer", 8 => "String", 9 => "nil" }
+      @types = { 2 => "String", 4 => "String", 6 => "String", 7 => "Integer", 8 => "String", 9 => "nil", 10 => "bool" }
       @proofs.clear
       @index.clear
       defs = index(root)
