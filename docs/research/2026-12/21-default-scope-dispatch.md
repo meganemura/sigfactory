@@ -45,3 +45,39 @@ It does not settle arbitrary runtime replacement, association-only
 extensions or cached dependency evidence for another model. Verify
 should consider dispatch across scoped receivers. Measure should
 replay runtime and check application losses before integration.
+
+## Association dispatch and ambient scoping
+
+Measure reproduced the same failure with an association extension.
+On Active Record 8.1.4.1 and SQLite, remove the default scope above,
+define available as a scope calling where(status: :active), and add
+a foreign key owner_id and the following owner.
+
+```ruby
+class Owner < ActiveRecord::Base
+  has_many :parcels, -> { extending(Shadow) }
+end
+
+owner = Owner.create!
+plain = Parcel.all
+owner.parcels.scope.scoping do
+  p [Parcel.active.class, plain.active.class, Parcel.all.active.class]
+end
+```
+
+Ordinary class calls to active and available returned relations.
+Calls on owner.parcels returned String. Inside the block both class
+calls also returned String. The three printed classes were String,
+Parcel::ActiveRecord_Relation and String. The association relation
+became the current scope for class dispatch. The earlier plain
+relation retained its own dispatch. Reflect recorded grouped proxy.
+
+Apply the existing association extension check to named and enum
+scopes, including the query methods recognized by ScopeBodies and
+the scope runner. Withhold a possibly affected result on the class,
+association relation and collection proxy. A class-only exemption
+would have missed ambient scoping. Keep the ordinary relation case.
+An extension that changes an unrelated query can still cost precision
+because the facts do not record exact query dependencies per scope.
+Unchecked mutations and arbitrary extensions applied after boot are
+outside this fix. No coverage gain claimed.
