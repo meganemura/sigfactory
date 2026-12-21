@@ -1066,3 +1066,10 @@ checks one unchanged required positional through both bindings and disjoint
 stores, including helper non-overwrite. Reject optional parameters, local
 mutation and uncertain targets. [Two projections](2026-12/21.md#does-the-forwarded-value-survive-the-helper)
 are conditional heap results only. No generated signature or merge credit.
+
+### Public selection through inherited visibility
+
+[PublicForward.certified](../../verification/lean/PublicForward.lean)
+requires first-entry public access in addition to a body winner. Invalidate
+on changed visibility even with unchanged body. [48 synthetic cases](2026-12/21.md#can-a-body-certificate-survive-an-access-change)
+exercise delegation. No fallback or emitted RBS guarantee.
