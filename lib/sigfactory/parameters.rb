@@ -308,6 +308,8 @@ module Sigfactory
     # @rbs new_shape: bool
     #: (Array[Method], Array[Call], Array[Name], ?unchecked: Hash[String, String], ?arity: bool, ?new_shape: bool, ?records: Hash[[String, Integer, String], Array[String]]) -> Array[Decision]
     def self.decide(methods, calls, names, unchecked: {}, arity: false, new_shape: false, records: {})
+      # A replacement dispatcher can insert arguments through super.
+      arity = false if arity && names.any? { _1.how == "dispatcher_def" }
       by_name = calls.group_by(&:name)
       methods.flat_map do |method|
         typed = method.parameters.select { TYPED_KINDS.include?(_1.kind) && _1.name }
@@ -854,6 +856,29 @@ module Sigfactory
       found
     end
 
+    # The selector passed to a dynamic definition may itself be computed.
+    #: (Prism::Node) -> bool
+    def self.dispatcher_definition?(node)
+      case node
+      when Prism::DefNode
+        return IMMEDIATE.include?(node.name.to_s)
+      when Prism::AliasMethodNode
+        key = node.new_name
+      when Prism::CallNode
+        return false unless %i[define_method define_singleton_method alias_method remove_method undef_method].include?(node.name)
+        return true if %i[remove_method undef_method].include?(node.name)
+
+        key = node.arguments&.arguments&.first
+      when Prism::UndefNode
+        return true
+      else
+        return false
+      end
+      return true unless key.is_a?(Prism::SymbolNode) || key.is_a?(Prism::StringNode)
+
+      IMMEDIATE.include?(key.unescaped)
+    end
+
     # @rbs node: Prism::Node
     # @rbs nesting: Array[String]
     # @rbs path: String
@@ -862,6 +887,9 @@ module Sigfactory
     #: (Prism::Node, Array[String], String, Array[Name], bool) -> void
     def self.walk(node, nesting, path, found, quiet)
       owner = nesting.empty? ? nil : "::#{nesting.join("::")}"
+      if dispatcher_definition?(node)
+        found << Name.new(path: path, line: node.location.start_line, owner: owner, name: nil, how: "dispatcher_def", passes: nil)
+      end
       case node
       when Prism::ClassNode, Prism::ModuleNode
         inner = nesting + [node.constant_path.slice.delete_prefix("::")]

@@ -423,6 +423,10 @@ module Sigfactory
     # : (String, String) -> Array[Name]
     def self.names_in: (String, String) -> Array[Name]
 
+    # The selector passed to a dynamic definition may itself be computed.
+    # : (Prism::Node) -> bool
+    def self.dispatcher_definition?: (Prism::Node) -> bool
+
     # @rbs node: Prism::Node
     # @rbs nesting: Array[String]
     # @rbs path: String

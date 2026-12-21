@@ -70,3 +70,27 @@ the generated signatures. Only the unmodified control retained
 String and both record parameters. Both mutations yielded nil at
 runtime and untyped at both parameter sites and the outer result.
 The frozen check passed. This regression passed 17 assertions.
+
+## Combining the record and send experiments
+
+The Writebook 55b7c89f replay on 8f84588e with only positional
+records and body inference finished four rounds with zero inferred
+parameters. Both candidate inputs had an earlier refusal. A computed
+send with an unknown receiver can call either method. A separate
+saved call sample in the earlier analysis had already filtered out
+this edge. The record experiment alone cannot claim either input.
+
+The next local pair keeps SIGFACTORY_SEND_ARITY=1 fixed on 3abea36f.
+Interpret it only as an upper-bound experiment. PrimitiveSend.directTooFew
+can exclude a direct send with no arguments to a method requiring one
+positional argument. An override can supply an extra argument through
+super. The prior 4e3195c4 branch refused this for explicit definitions.
+
+The follow-up retains that refusal and screens alias, dynamic method
+definition, removal and undefinition syntax across files. The check
+is intentionally conservative. A computed definition can name a
+dispatcher. This is still not evidence of a primitive implementation
+on every possible receiver. Proxies, refinements, generated dispatch,
+missing method handlers and code outside the checked files remain
+assumptions. Keep both switches off. The parameter suite passed
+411 assertions in 39 tests, including a namesake control.
