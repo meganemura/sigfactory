@@ -1159,3 +1159,10 @@ cover arbitrary finite sequences of supplied component overwrites.
 State-dependent writes need coverage across the whole observation class.
 [85 words and 16 pools](2026-12/21.md#can-the-order-of-delegate-edits-be-forgotten)
 illustrate the distinction. No inferred write bound or application credit.
+
+### Partial overload assembly before withdrawal
+
+[Candidates.arm_iff and verified](../../verification/lean/Candidates.lean)
+connect authorized partial rows to one assembled signature used throughout
+withdrawal and emission. [Writer controls](2026-12/21.md#can-a-partial-contract-survive-as-one-verified-method)
+include fallback ordering and whole-key removal. No credit per arm.
