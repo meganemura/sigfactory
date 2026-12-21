@@ -176,4 +176,32 @@ theorem phaseReadback {α : Type} [DecidableEq α] (shared extra trigger : Bool)
 
 #print axioms separateError
 #print axioms phaseReadback
+
+-- A caller reloads after a transient exception and retries exactly once.
+-- The second attempt succeeds. The returned pair is (value, saved flag).
+def retryOnce {α : Type} [DecidableEq α] (op : α → α) (src dst : Option α)
+    (original : α) (out : Nat × α) : α × Bool :=
+  if out.1 = 0 then (out.2, matchesPair src dst original out.2)
+  else (op out.2, matchesPair src dst out.2 (op out.2))
+
+theorem retryExact {α : Type} [DecidableEq α] (op : α → α) (a : α)
+    (p : Bool × List Nat) (id : Nat) (trigger : Bool) :
+    (let s : State α := ⟨a, a, op a⟩
+     let early := raising false false trigger p id none none s
+     let late := committed false false trigger p id none none s
+     (retryOnce op none none a early).1 = (retryOnce op none none a late).1 ↔
+       early.1 = 0 ∨ op (op a) = op a) := by
+  simp [raising, committed, retryOnce]
+  split <;> simp [eq_comm]
+
+theorem retryHistory {α : Type} [DecidableEq α] (op : α → α) (a : α) :
+    retryOnce op none none a (1, a) = retryOnce op none none a (1, op a) ↔
+      op a = a := by
+  by_cases h : op (op a) = op a
+  · simp [retryOnce, matchesPair, accepts, h] <;> grind
+  · have ne : op a ≠ a := fun eq => h (congrArg op eq)
+    simp [retryOnce, Ne.symm h, ne]
+
+#print axioms retryExact
+#print axioms retryHistory
 end Sigfactory.SavePredicate

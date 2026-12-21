@@ -136,6 +136,37 @@ scalar = ->(v) { v.nil? ? "none" : "(some #{v})" }
   end
 end
 puts outcomes.inspect
+# Fault injection applies only to the first attempt. The caller then
+# reloads by id and repeats the operation on the persisted value.
+retry_counts = Hash.new(0)
+[:set, :add].product([0, 1, 2], [0, 1, 2], [false, true], [false, true]).each do |kind, a, arg, trigger, prior|
+  op = kind == :set ? ->(_) { arg } : ->(x) { x + arg }
+  term = kind == :set ? "(fun _ : Nat => #{arg})" : "(fun x : Nat => x + #{arg})"
+  results = [:raising, :committed].map do |phase|
+    row = RaisingCheck.create!(score: a).reload
+    row.trigger, row.prior, row.armed = trigger, prior, phase
+    failed = 0
+    begin
+      row.update!(score: op.call(row.score))
+    rescue SuffixError
+      failed = 1
+      row = RaisingCheck.find(row.id)
+      row.update!(score: op.call(row.score))
+    end
+    value = RaisingCheck.find(row.id).score
+    dirty = row.saved_change_to_score?
+    state = "(⟨#{a}, #{a}, #{op.call(a)}⟩ : State Nat)"
+    attempt = "(#{phase} false false #{trigger} (#{prior}, []) 0 none none #{state})"
+    lines << "#guard (#{attempt}.1, retryOnce #{term} none none #{a} #{attempt}) == (#{failed}, #{value}, #{dirty})"
+    [failed, value, dirty]
+  end
+  before, after = results
+  raise unless before.first == after.first
+  retry_counts[[kind, :retried]] += 1 if before.first == 1
+  retry_counts[[kind, :value]] += 1 if before[1] != after[1]
+  retry_counts[[kind, :flag_only]] += 1 if before[1] == after[1] && before[2] != after[2]
+end
+puts retry_counts.inspect
 puts "Phase readback changes: #{changed}, including #{same_failure} at equal failure positions"
 SelectorReplay.verify(lines.uniq)
 puts counts.inspect

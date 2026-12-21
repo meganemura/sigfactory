@@ -1530,3 +1530,10 @@ escapes. Do not transfer this rollback rule to after_commit.
 distinguish [failure position and durable value](2026-12/21.md#does-the-same-exception-mean-the-same-persisted-result).
 Never infer rollback from the exception class alone. Verify callback
 phase, transaction ownership and whether the caller retries.
+
+### Reload and retry
+
+[retryExact and retryHistory](../../verification/lean/SavePredicate.lean)
+separate [final scalar equality and change-history equality](2026-12/21.md#does-reloading-before-retry-make-callback-phases-interchangeable).
+Check whether a retry recomputes from persisted state, succeeds and exposes
+the saved flag. Idempotence of the value alone is insufficient for that flag.
