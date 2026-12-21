@@ -1089,3 +1089,11 @@ checks all completions for fixed direct lookup and handler chain length.
 Unknown before a handler blocks certification on fallback. An explicit
 undef barrier proves lookup absence only. [Five computed calls](2026-12/21.md#can-incomplete-fallback-evidence-certify-a-route)
 lack sufficient evidence from syntax. No RBS credit.
+
+### Comparing finite dynamic selectors
+
+[SelectorRoutes.preserved](../../verification/lean/SelectorRoutes.lean)
+checks lookup per name under a common pinned path and stable selector.
+Invalidate on bound, wrapper, target or effective access changes. Matching
+unordered target sets is insufficient. [81 ordered pairs](2026-12/21.md#can-two-computed-calls-reach-the-same-set-but-disagree)
+are synthetic route comparisons only.
