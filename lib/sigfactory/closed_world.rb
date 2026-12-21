@@ -160,8 +160,8 @@ module Sigfactory
     # in the block of Module.new or Class.new changes only the module it
     # makes, which reaches a class only by a mixin of its own.
     # @rbs texts: Hash[String, String]
-    #: (Hash[String, String]) -> Array[String]
-    def self.late_mixins(texts)
+    #: (Hash[String, String], ?bounded_sends: Set[[String, Integer]]?) -> Array[String]
+    def self.late_mixins(texts, bounded_sends: nil)
       texts.sort.flat_map do |path, text|
         spec = path.start_with?("spec/") || path.include?("/spec/") || path.end_with?("_spec.rb")
         late = [] #: Array[String]
@@ -169,7 +169,8 @@ module Sigfactory
         until pending.empty?
           node, deferred, fresh = pending.pop || break
           if deferred && node.is_a?(Prism::CallNode) && late_mixin?(node)
-            late << "#{path}:#{node.location.start_line}" unless fresh && node.receiver.nil?
+            bounded = node.name == :public_send && bounded_sends&.include?([path, node.location.start_offset])
+            late << "#{path}:#{node.location.start_line}" unless bounded || (fresh && node.receiver.nil?)
           end
           inner = deferred || node.is_a?(Prism::DefNode) || node.is_a?(Prism::LambdaNode)
           if node.is_a?(Prism::CallNode) && node.block.is_a?(Prism::BlockNode)

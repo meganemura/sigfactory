@@ -750,7 +750,9 @@ module Sigfactory
         names = [member.name, *member.calls.map { _1.split("#", 2).last.to_s }].uniq
         held = [member.owner, *member.calls.map { _1.split("#", 2).first.to_s }].uniq
         instance = !member.owner.include?(Signatures::SINGLETON) && member.calls.none? { _1.include?(Signatures::SINGLETON) }
-        answered_ahead(texts, names, aside(facts, texts, held), instance:).each { |name, place| found[name] ||= place }
+        lookup = instance && member.gem == "actionpack" && %w[head redirect_to redirect_back_or_to].include?(member.name) &&
+                 ENV["SIGFACTORY_LOOKUP_PREMISE"] == "1" && ENV["SIGFACTORY_LOOKUP_CONTRACTS"] == "1" && !plain?
+        answered_ahead(texts, names, aside(facts, texts, held), instance:, lookup: lookup ? facts : nil).each { |name, place| found[name] ||= place }
       end
       hierarchy = receivers(texts.values, facts) unless readers.empty?
       texts.each do |path, text|
@@ -786,12 +788,24 @@ module Sigfactory
     # @rbs names: Array[String]
     # @rbs aside: Set[String]
     # @rbs instance: bool
-    #: (Hash[String, String], Array[String], Set[String], ?instance: bool) -> Hash[String, String]
-    def answered_ahead(texts, names, aside, instance: false)
+    #: (Hash[String, String], Array[String], Set[String], ?instance: bool, ?lookup: Facts?) -> Hash[String, String]
+    def answered_ahead(texts, names, aside, instance: false, lookup: nil)
       return {} if names.empty?
 
-      late = ClosedWorld.late_mixins(texts).first
-      definitions = Redefined.definitions(texts).reject do |definition|
+      inventory = Redefined.definitions(texts)
+      bounded = Set.new #: Set[[String, Integer]]
+      if lookup
+        require_relative "bounded_lookup"
+        narrowed = BoundedLookup.narrow(inventory, texts, lookup)
+        # A removed selector cannot install a mixin under H_lookup.
+        # Preserve other calls even on the same line or receiver.
+        (inventory - narrowed).each do |row|
+          bounded << [row.path, row.offset] if row.label == "public_send of a computed name"
+        end
+        inventory = narrowed
+      end
+      late = ClosedWorld.late_mixins(texts, bounded_sends: bounded).first
+      definitions = inventory.reject do |definition|
         owners = definition.owners #: Array[String]?
         next false unless owners && !owners.empty?
         next true if instance && definition.singleton == true && !owners.include?(Redefined::ANY)
@@ -2109,7 +2123,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
     
     KEYED_SWITCHES = %w[
       SIGFACTORY_YIELD_INPUT SIGFACTORY_ATTRIBUTE_WRITER SIGFACTORY_BARE_ENDS SIGFACTORY_BRANCH_ENDS SIGFACTORY_CALL_SHAPES SIGFACTORY_CLASS_METHODS SIGFACTORY_CLOSED_WORLD SIGFACTORY_CONTROLLER_RENDERS SIGFACTORY_CORE_CHECKER SIGFACTORY_CORE_HYPOTHESES SIGFACTORY_CORE_ITERATOR_BLOCKS SIGFACTORY_CORE_IVAR SIGFACTORY_CORE_RESULTS SIGFACTORY_CURRENT_ATTRIBUTES SIGFACTORY_EARLY_EXIT_RENDERS SIGFACTORY_FILLED_COLLECTIONS SIGFACTORY_FOREIGN_IVARS SIGFACTORY_GENERIC_TAIL
-      SIGFACTORY_CLEAR_EXITS SIGFACTORY_HELPER_RENDERS SIGFACTORY_HELPER_WRITE_CALLS SIGFACTORY_INDEX_WRITE_VALUE SIGFACTORY_LOOKUP_PREMISE SIGFACTORY_INITIALIZE_ARGUMENTS SIGFACTORY_INTERPOLATED_EVAL SIGFACTORY_IVAR_MEMO SIGFACTORY_LAST_STATEMENT SIGFACTORY_LEDGER SIGFACTORY_LITERAL_EXIT SIGFACTORY_MACRO_SENDS SIGFACTORY_MAILER_PARAMETERS SIGFACTORY_MATTR_WRITER SIGFACTORY_MODULE_VARIABLES SIGFACTORY_NEW_SHAPE SIGFACTORY_OVERRIDES_ALIASES
+      SIGFACTORY_CLEAR_EXITS SIGFACTORY_HELPER_RENDERS SIGFACTORY_HELPER_WRITE_CALLS SIGFACTORY_INDEX_WRITE_VALUE SIGFACTORY_LOOKUP_CONTRACTS SIGFACTORY_LOOKUP_PREMISE SIGFACTORY_INITIALIZE_ARGUMENTS SIGFACTORY_INTERPOLATED_EVAL SIGFACTORY_IVAR_MEMO SIGFACTORY_LAST_STATEMENT SIGFACTORY_LEDGER SIGFACTORY_LITERAL_EXIT SIGFACTORY_MACRO_SENDS SIGFACTORY_MAILER_PARAMETERS SIGFACTORY_MATTR_WRITER SIGFACTORY_MODULE_VARIABLES SIGFACTORY_NEW_SHAPE SIGFACTORY_OVERRIDES_ALIASES
       SIGFACTORY_PERMITTED_PARAMS SIGFACTORY_RELATION_READS SIGFACTORY_RENDER_CALLERS SIGFACTORY_RESPOND_TO SIGFACTORY_RESPONSE_BLOCKS SIGFACTORY_RESULT_FLOW SIGFACTORY_SEND_ARITY SIGFACTORY_STATIC_HYPOTHESIS SIGFACTORY_STRING_MACROS SIGFACTORY_SUPER_RESULT SIGFACTORY_TEST_SELF SIGFACTORY_WRITER_CALLS
       SIGFACTORY_SHARED_VIEW_VARIABLES SIGFACTORY_CALLBACK_SYMBOLS SIGFACTORY_ACCESSOR_CALLERS SIGFACTORY_HELPER_VIEW_WRITES SIGFACTORY_TEMPLATE_WRITES
       SIGFACTORY_UNSAVED_BODIES SIGFACTORY_UNSAVED_TO_PARAM SIGFACTORY_WRITER_READS SIGFACTORY_ATTACHMENT_SENDS SIGFACTORY_GROUPED_RELATIONS

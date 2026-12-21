@@ -88,3 +88,26 @@ Six focused tests passed with 39 assertions. Replaying the source
 inventory with Campfire 8a58768a and the saved app facts still leaves
 eight of 869 blocked keys. This is a local screen. It does not count
 additional declarations or establish actual dispatch.
+
+## Reusing the dispatch premise for controller contracts
+
+In the ee8d5b4c local Campfire run, reasons for untyped results name
+redirect_to 55 times and head 22 times. These are candidate mentions.
+Some calls can still miss the typed overload or end in another
+unresolved branch. All four redirect_to body digests match the
+shipped Action Pack contract. The ordinary late-mixin screen blocks
+the contract at the computed selector. Two further prepend rows block
+the same names in the definition inventory.
+
+Experiment with SIGFACTORY_LOOKUP_CONTRACTS=1 alongside
+SIGFACTORY_LOOKUP_PREMISE=1 for three closed Action Pack instance
+contracts. Reuse the guarded inventory and exempt only the removed
+public_send at its source path and byte offset from late mixin checks.
+The existing body digest, dispatch and overload checks still apply.
+A second mixer on the same line, a deferred prepend, a custom target
+or an unknown selector still withholds the contract. Seven tests pass
+with 55 assertions. External calls and a changed implementation of
+the selected method could invalidate both inference layers. Verify
+needs to check composition under a shared stable target premise.
+Keep the experiment disabled. Compare against 932834b8 with the same
+yield and lookup switches before attributing any gains.

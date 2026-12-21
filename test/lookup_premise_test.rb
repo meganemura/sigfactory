@@ -55,6 +55,22 @@ class LookupPremiseTest < Minitest::Test
     end
   end
 
+  def test_closed_contracts_preserve_unrelated_late_mixins_and_target_collisions
+    workspace = Sigfactory::Workspace.new(Dir.pwd, contracts: [])
+    check = lambda do |text, facts|
+      workspace.send(:answered_ahead, { "app/box.rb" => text }, %w[redirect_to], Set.new, instance: true, lookup: facts)
+    end
+    refute_empty check.call(Source, evidence) # The hook still installs a late mixin.
+    boot = Source.sub("hook { |target| target.prepend Feature }", "target.prepend Feature")
+    refute_empty check.call(boot, nil)
+    assert_empty check.call(boot, evidence)
+    refute_empty check.call(boot.sub(":first", "unknown"), evidence)
+    refute_empty check.call(boot.sub("items.ready", "target.include(mod); items.ready"), evidence)
+    refute_empty check.call(boot.sub("hidden", "redirect_to"), evidence)
+    refute_empty check.call(boot + "class Other; def redirect_to = 3; end", evidence)
+    assert_includes Sigfactory::Workspace::KEYED_SWITCHES, "SIGFACTORY_LOOKUP_CONTRACTS"
+  end
+
   def test_super_can_supply_an_unseen_selector
     ["super(items, :eval, n)", "super", "super()"].each do |body|
       override = "class Child < Box; def self.pick(items, key, n); #{body}; end; end"

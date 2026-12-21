@@ -111,8 +111,8 @@ module Sigfactory
     # in the block of Module.new or Class.new changes only the module it
     # makes, which reaches a class only by a mixin of its own.
     # @rbs texts: Hash[String, String]
-    # : (Hash[String, String]) -> Array[String]
-    def self.late_mixins: (Hash[String, String]) -> Array[String]
+    # : (Hash[String, String], ?bounded_sends: Set[[String, Integer]]?) -> Array[String]
+    def self.late_mixins: (Hash[String, String], ?bounded_sends: Set[[ String, Integer ]]?) -> Array[String]
 
     # RSpec's blocks, in a spec file: a group's block is the body of a new
     # example group class, and an example's or a hook's block runs on an
