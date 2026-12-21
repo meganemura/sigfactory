@@ -174,3 +174,14 @@ names for the plain class and none for the extended class. Remaining
 uncertainties include association-specific receivers, ambient scopes,
 post-reflection changes and overwritten delegation. The previous
 Campfire delta is not evidence for the guarded branch. Keep it off.
+
+### Local guarded result
+
+Partial Campfire 8a58768a, e648d491, body inference off, fresh
+reflection, scarp. Toggle SIGFACTORY_ENUM_DEPENDENCIES from 0 to 1.
+The two generated RBS trees matched the corresponding earlier off
+and on trees individually. Typed calls rose from 3,269 to 3,280
+of 5,254, with 34 error calls in each run. The 64 diagnostics matched
+by location, kind and severity, including one interruption. No
+source declaration change. This pair predates the association guard
+at df93b909 and does not establish that guard's impact.
