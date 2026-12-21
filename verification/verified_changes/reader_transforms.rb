@@ -73,7 +73,7 @@ module VerifiedChanges
           field, node = source.expression(name)
           next unless field && graph.origins(source.owner.to_s, false, field) == [:column]
           column = graph.column(source.owner.to_s, field)
-          yield column, node
+          yield column, node, file, source, name
         end
       end
     end
