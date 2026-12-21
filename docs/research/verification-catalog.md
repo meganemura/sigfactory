@@ -4920,3 +4920,26 @@ reads and adjacent inequality controls passed. A helper reading
 [:v] despite the same structural result. This is a checker-only
 transformation. The experiment does not establish contextual typing,
 runtime equivalence of the full method or an incorrect emitted RBS.
+
+### How can a booted process screen rescue siblings?
+
+Require [rescue_runtime.rb](../../verification/metrics/rescue_runtime.rb)
+before boot to capture Module#===. After eager loading in a quiescent
+process call `RescueRuntime.capture(absolute_file, owner_class, :method)`
+and serialize with JSON.generate. Record the application revision beside
+the report. Schema 1 includes a source digest, Ruby build, method locator,
+ordered rows and adjacent pair decisions. Object IDs are process-local.
+A collected report can contain rejected or unconfirmed pairs. A missing
+report is unmeasured. Capture errors are unconfirmed. Candidates are
+runtime screens only and must never count as verified methods or edits.
+
+Scope is one top-level class, one instance method and one multi-rescue
+chain of simple names. Require direct root resolution, distinct direct
+StandardError subclasses and the captured matcher. Assume trusted
+reflection, matching loaded source, ordinary lexical scope, no refinements
+and no concurrent loading. Recapture after any reload or binding change.
+[Eight controls](../../verification/metrics/rescue_runtime_test.rb)
+cover inheritance shadow, pending autoload without triggering it, missing
+bindings, alias, changed parent, matcher override, missing site and a
+baseline. Lean replay covers the baseline and alias projection only.
+The target parsed as seven labels. Booted target evidence is pending.
