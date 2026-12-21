@@ -28,7 +28,7 @@ sigfactory は、起動した Rails アプリからモデルを読み取り、�
 
 ## ドキュメント
 
-- [コマンドリファレンス](docs/commands/README.ja.md): `init`、`rbs`、`check`、`baseline`、`unchecked`、`untyped`、`facts` の詳細
+- [コマンドリファレンス](docs/commands/README.ja.md): `init`、`rbs`、`check`、`baseline`、`unchecked`、`untyped`、`stats`、`facts` の詳細
 - [生成される型定義と Rails の機能別対応](docs/signatures/README.ja.md): スケルトン、Rails の各機能、テスト、ブロックの self 型
 - [呼び出しの診断とアプリの RBS の修正](docs/diagnostics/README.ja.md): エラーメッセージの書き換えとアプリ自身の RBS の誤り検出
 - [型付けの規則と制約](docs/rules/README.ja.md): 読み書きの型、独自型、`untyped` のまま残るもの
@@ -84,6 +84,19 @@ Order.where(customer: @customer, staus: %w[paid shipped])
 $ bundle exec sigfactory check
 app/services/checkout.rb:17:37: [error] Order has no column staus. Did you mean status? (columns: id, customer_id, coupon_id, status, total, placed_at, note, created_at, updated_at)
 1 diagnostic
+```
+
+`sigfactory stats` を実行すると、検査対象ファイルの型カバレッジ、呼び出しカバレッジ、検証カバレッジを確認できます。
+CI 向けに `--json` オプションも使えます。
+
+```
+$ bundle exec sigfactory stats
+Type coverage: 50.00% (5/10 methods)
+  scope: 3 checked files (methods with a non-untyped return type count as typed; untyped skeletons and signatures with an untyped return type stay untyped)
+Call coverage: 80.00% (80/100 calls)
+  breakdown: 80 typed, 15 untyped, 5 error across 3 files
+Verified coverage: N/A (no verification evidence at .sigfactory/verified-methods.json)
+  scope: all checked files
 ```
 
 サンプルアプリは `test/fixture/shop` にあります。

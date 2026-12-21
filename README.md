@@ -19,7 +19,7 @@ It also writes a skeleton of every other class and module the app defines—exac
 
 ## Documentation
 
-- [Commands](docs/commands/README.md) — CLI reference (`init`, `rbs`, `check`, `baseline`, `unchecked`, `untyped`, `facts`)
+- [Commands](docs/commands/README.md) — CLI reference (`init`, `rbs`, `check`, `baseline`, `unchecked`, `untyped`, `stats`, `facts`)
 - [Generated signatures and Rails features](docs/signatures/README.md) — skeletons, Rails features, tests, and block self types
 - [Diagnose calls and fix application RBS](docs/diagnostics/README.md) — rewritten query errors and false signature checks
 - [Type rules and limitations](docs/rules/README.md) — read/write types, custom types, and what stays untyped
@@ -72,6 +72,18 @@ Order.where(customer: @customer, staus: %w[paid shipped])
 $ bundle exec sigfactory check
 app/services/checkout.rb:17:37: [error] Order has no column staus. Did you mean status? (columns: id, customer_id, coupon_id, status, total, placed_at, note, created_at, updated_at)
 1 diagnostic
+```
+
+Run `sigfactory stats` to see type, call, and verification coverage for the checked files (`--json` prints machine-readable output for CI):
+
+```
+$ bundle exec sigfactory stats
+Type coverage: 50.00% (5/10 methods)
+  scope: 3 checked files (methods with a non-untyped return type count as typed; untyped skeletons and signatures with an untyped return type stay untyped)
+Call coverage: 80.00% (80/100 calls)
+  breakdown: 80 typed, 15 untyped, 5 error across 3 files
+Verified coverage: N/A (no verification evidence at .sigfactory/verified-methods.json)
+  scope: all checked files
 ```
 
 The example app is in `test/fixture/shop`.
