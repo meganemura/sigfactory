@@ -1333,3 +1333,9 @@ cover computations before a frozen write. Preserve evaluation order
 and stop at the first failure. [64 edit pairs](2026-12/21.md#what-changes-when-the-assignment-computes-its-value)
 include 11 differences visible only through events. Action extraction
 from applications remains open.
+
+[ArgumentPrefix.flatten and cutoff](../../verification/lean/ArgumentPrefix.lean)
+cover modeled ordinary positional sends. Once an argument fails, later
+arguments, dispatch and the store cannot contribute effects in this
+subset. [128 controls and four extracted trees](2026-12/21.md#which-later-actions-disappear-after-an-argument-fails)
+give no production RBS credit.
