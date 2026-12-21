@@ -5,7 +5,7 @@ require_relative "finder_bytecode"
 module VerifiedChanges
   class FinderConstant < FinderBytecode
     # The nesting must come from the definition site, not a split class name.
-    def self.matches?(controller, nesting, path, model)
+    def self.with_evidence(controller, nesting, path, model)
       return false unless nesting.first.equal?(controller) && nesting.all? { _1.is_a?(Module) }
       return false unless model.is_a?(Class) && path.any?
       ids = {}.compare_by_identity
@@ -38,15 +38,21 @@ module VerifiedChanges
         scopes = [hit] # No inherited qualified lookup in this fragment.
       end
       return false unless owner == 1
-      code = <<~LEAN
-        import FinderConstant
-        open FinderConstant
-        def evidence : List Hop := [#{hops.join(', ')}]
-        theorem selected (chains) (valid : fits evidence chains) :
-            walk chains 0 = some 1 := sound valid (by decide)
-      LEAN
-      Constructor.verify(code, models: %w[Lookup PartialLookup FinderConstant])
-      true
+      yield hops
+    end
+
+    def self.matches?(controller, nesting, path, model)
+      with_evidence(controller, nesting, path, model) do |hops|
+        code = <<~LEAN
+          import FinderConstant
+          open FinderConstant
+          def evidence : List Hop := [#{hops.join(', ')}]
+          theorem selected (chains) (valid : fits evidence chains) :
+              walk chains 0 = some 1 := sound valid (by decide)
+        LEAN
+        Constructor.verify(code, models: %w[Lookup PartialLookup FinderConstant])
+        true
+      end
     end
 
     def self.bind(controller, routes, node, nesting:, model:)
