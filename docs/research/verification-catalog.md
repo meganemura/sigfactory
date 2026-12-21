@@ -1363,3 +1363,7 @@ do not certify the application.
 include effects of a skipped operand. A non-nil return alone cannot
 justify branch reuse. [Eight conditional contexts and 80 fixture pairs](2026-12/21.md#what-if-the-comparison-operand-is-a-call)
 are separate from application proof counts.
+
+[Implicit comparison operand inventory](2026-12/21.md#where-could-the-implicit-comparison-operands-come-from)
+found six potential non-null column reads. Do not infer an unconditional
+non-nil getter from schema syntax.
