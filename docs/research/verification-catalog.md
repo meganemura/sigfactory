@@ -4742,3 +4742,24 @@ is unreachable. A reached method may inspect it or delegate to it.
 Require separate evidence for comparison behavior, stable attempts,
 noninterference and termination. A sample trace alone cannot exclude
 other inputs or certify application dispatch.
+
+### Can an unvisited right operand affect String equality?
+
+[DelegateEquality.flip and reuse](../../verification/lean/DelegateEquality.lean)
+distinguish direct String comparison from a foreign operand advertising
+to_str. For fixed advertisement, changing a foreign reply flips the
+answer exactly when delegation is enabled and truthiness changes.
+Agreement on answers and delegation flags at reached comparisons
+preserves the indexed delegation log and loop exit for fixed attempts.
+
+[Ruby 3.4.10 replay](../../verification/metrics/delegate_equality_test.rb)
+matched 32 fixtures for answer, delegation and exit. Twelve delegated,
+including dynamic advertisement. The conversion itself never ran.
+A private conversion with standard reflection did not trigger delegation.
+The same left implementation can thus gain a right-side dependency
+when respond_to? or respond_to_missing? changes. Recheck advertisement,
+then the right implementation and reply when enabled, even if the loop
+never attempts that element. Treat raised errors and effects separately.
+The model takes native String equality and advertisement as inputs,
+assumes normal comparison completion and omits reflection side effects.
+It does not certify MRI internals or application reachability.
