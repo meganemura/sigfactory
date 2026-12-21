@@ -132,3 +132,21 @@ returns separately with MemoBlock and require a typed normal build.
 Exactness holds for independent nondeterministic effects in the model.
 A rejected summary can describe infeasible paths in Ruby. No production
 extractor or coverage credit yet.
+
+### Caller-visible object identity
+
+[MemoIdentity](../../verification/experiments/method_ast/MemoIdentity.lean)
+projects aligned record reads onto pairs of references a caller can
+compare. `typed` consumes an accepted effect summary per execution.
+`reset` exhibits an edit preserving that type while changing identity.
+`reports` characterizes every pair emitted by the diff and `exact`
+characterizes an empty diff. Compare references within each run. Fresh
+allocations in separate runs need no common numbering.
+
+Require distinct aligned labels, live references, faithful record IDs
+and standard identity comparison. Include pre-existing aliases among
+the reads. Reject missing observations or changed control flow before
+alignment. Recheck when these premises or the cache policy change.
+An empty result covers only those identity comparisons. Contents,
+exception paths, side effects and other callers need separate proofs.
+Synthetic experiment only. No change to verified method counts.
