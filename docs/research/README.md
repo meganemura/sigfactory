@@ -16,6 +16,7 @@ Start with the [Generate, Verify and Change rule catalog](verification-catalog.m
 - [December](2026-12/) · [20 — When should a generated overload count as verified?](2026-12/20.md)
 - [December](2026-12/) · [20 — When does Ruby still call the reviewed definition?](2026-12/20.md#when-does-ruby-still-call-the-reviewed-definition)
 - [December](2026-12/) · [21 — Which initializer guarantees survive later calls?](2026-12/21.md)
+- [December](2026-12/) · [22 — Which next rule types the most, and what does it need?](2026-12/22-opportunities.md)
 
 ## How to add an entry
 

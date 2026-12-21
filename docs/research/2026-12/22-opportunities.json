@@ -1,0 +1,314 @@
+{
+  "note": "Research runs, not published results. A run whose name holds 'ceiling' removed a condition or put a type in by hand. base = the ten joint switches and GENERIC_TAIL.",
+  "code": "4469f1a4",
+  "checker": "scarp",
+  "apps": {
+    "campfire": {
+      "revision": "8a58768a",
+      "runs": {
+        "none": {
+          "typed": 45,
+          "slots": 1453,
+          "methods": 3,
+          "variables": 30,
+          "parameters": 12
+        },
+        "engine switches": {
+          "typed": 210,
+          "slots": 1453,
+          "methods": 154,
+          "variables": 32,
+          "parameters": 24
+        },
+        "contract switches": {
+          "typed": 45,
+          "slots": 1453,
+          "methods": 3,
+          "variables": 30,
+          "parameters": 12
+        },
+        "joint": {
+          "typed": 271,
+          "slots": 1453,
+          "methods": 215,
+          "variables": 32,
+          "parameters": 24
+        },
+        "base": {
+          "typed": 285,
+          "slots": 1453,
+          "methods": 227,
+          "variables": 32,
+          "parameters": 26
+        },
+        "joint, ceiling new": {
+          "typed": 276,
+          "slots": 1453,
+          "methods": 216,
+          "variables": 34,
+          "parameters": 26
+        },
+        "joint, ceiling new+self": {
+          "typed": 286,
+          "slots": 1453,
+          "methods": 216,
+          "variables": 39,
+          "parameters": 31
+        },
+        "joint, ceiling new+self+default": {
+          "typed": 295,
+          "slots": 1453,
+          "methods": 217,
+          "variables": 42,
+          "parameters": 36
+        },
+        "base, ceiling constant": {
+          "typed": 293,
+          "slots": 1453,
+          "methods": 234,
+          "variables": 32,
+          "parameters": 27
+        },
+        "base, ceiling private+self+default+constant": {
+          "typed": 307,
+          "slots": 1453,
+          "methods": 236,
+          "variables": 37,
+          "parameters": 34
+        },
+        "base, ceiling 17 declarations": {
+          "typed": 333,
+          "slots": 1453,
+          "methods": 271,
+          "variables": 36,
+          "parameters": 26
+        },
+        "base, ceiling engine and declarations": {
+          "typed": 354,
+          "slots": 1453,
+          "methods": 280,
+          "variables": 40,
+          "parameters": 34
+        },
+        "base, ceiling engine, declarations, nil": {
+          "typed": 377,
+          "slots": 1453,
+          "methods": 291,
+          "variables": 52,
+          "parameters": 34
+        },
+        "base, ceiling nil": {
+          "typed": 287,
+          "slots": 1453,
+          "methods": 229,
+          "variables": 32,
+          "parameters": 26
+        },
+        "base, ceiling Current readers": {
+          "typed": 288,
+          "slots": 1453,
+          "methods": 229,
+          "variables": 33,
+          "parameters": 26
+        },
+        "base, ceiling Current readers and nil": {
+          "typed": 310,
+          "slots": 1453,
+          "methods": 239,
+          "variables": 45,
+          "parameters": 26
+        },
+        "base, RESPOND_TO, ceiling render": {
+          "typed": 297,
+          "slots": 1453,
+          "methods": 239,
+          "variables": 32,
+          "parameters": 26
+        },
+        "base, RESULT_FLOW": {
+          "typed": 285,
+          "slots": 1453,
+          "methods": 227,
+          "variables": 32,
+          "parameters": 26
+        },
+        "base, RESULT_FLOW, ceiling lines": {
+          "typed": 285,
+          "slots": 1453,
+          "methods": 227,
+          "variables": 32,
+          "parameters": 26
+        }
+      }
+    },
+    "writebook": {
+      "revision": "45422f2d",
+      "runs": {
+        "none": {
+          "typed": 181,
+          "slots": 813,
+          "methods": 181,
+          "variables": 0,
+          "parameters": 0
+        },
+        "joint": {
+          "typed": 184,
+          "slots": 813,
+          "methods": 184,
+          "variables": 0,
+          "parameters": 0
+        },
+        "base": {
+          "typed": 192,
+          "slots": 813,
+          "methods": 192,
+          "variables": 0,
+          "parameters": 0
+        },
+        "base, SEND_ARITY": {
+          "typed": 203,
+          "slots": 813,
+          "methods": 192,
+          "variables": 0,
+          "parameters": 11
+        },
+        "base, RESPOND_TO, ceiling render": {
+          "typed": 227,
+          "slots": 813,
+          "methods": 227,
+          "variables": 0,
+          "parameters": 0
+        },
+        "base, ceiling nil": {
+          "typed": 193,
+          "slots": 813,
+          "methods": 193,
+          "variables": 0,
+          "parameters": 0
+        }
+      }
+    },
+    "lobsters": {
+      "revision": "264d5897",
+      "runs": {
+        "none": {
+          "typed": 418,
+          "slots": 1380,
+          "methods": 355,
+          "variables": 60,
+          "parameters": 3
+        },
+        "base": {
+          "typed": 422,
+          "slots": 1380,
+          "methods": 359,
+          "variables": 60,
+          "parameters": 3
+        },
+        "base, RESPONSE_BLOCKS": {
+          "typed": 451,
+          "slots": 1380,
+          "methods": 359,
+          "variables": 89,
+          "parameters": 3
+        },
+        "base, RESPOND_TO, ceiling nil": {
+          "typed": 423,
+          "slots": 1380,
+          "methods": 360,
+          "variables": 60,
+          "parameters": 3
+        },
+        "base, RESPOND_TO, ceiling render": {
+          "typed": 443,
+          "slots": 1380,
+          "methods": 380,
+          "variables": 60,
+          "parameters": 3
+        },
+        "base, RESULT_FLOW": {
+          "typed": 426,
+          "slots": 1380,
+          "methods": 363,
+          "variables": 60,
+          "parameters": 3
+        },
+        "base, RESULT_FLOW, ceiling lines": {
+          "typed": 442,
+          "slots": 1380,
+          "methods": 364,
+          "variables": 73,
+          "parameters": 5
+        },
+        "base, extras checked": {
+          "typed": 439,
+          "slots": 1384,
+          "methods": 375,
+          "variables": 61,
+          "parameters": 3
+        },
+        "base, extras checked, RESPONSE_BLOCKS, RESULT_FLOW, RESPOND_TO, ceiling lines, nil and render": {
+          "typed": 515,
+          "slots": 1384,
+          "methods": 404,
+          "variables": 106,
+          "parameters": 5
+        }
+      }
+    },
+    "codetriage": {
+      "revision": "b1041cb",
+      "runs": {
+        "none": {
+          "typed": 135,
+          "slots": 595,
+          "methods": 89,
+          "variables": 39,
+          "parameters": 7
+        },
+        "base": {
+          "typed": 136,
+          "slots": 595,
+          "methods": 90,
+          "variables": 39,
+          "parameters": 7
+        },
+        "base, RESPONSE_BLOCKS": {
+          "typed": 136,
+          "slots": 595,
+          "methods": 90,
+          "variables": 39,
+          "parameters": 7
+        },
+        "base, RESPOND_TO, ceiling render": {
+          "typed": 144,
+          "slots": 595,
+          "methods": 98,
+          "variables": 39,
+          "parameters": 7
+        },
+        "base, RESULT_FLOW": {
+          "typed": 137,
+          "slots": 595,
+          "methods": 91,
+          "variables": 39,
+          "parameters": 7
+        },
+        "base, RESULT_FLOW, ceiling lines": {
+          "typed": 142,
+          "slots": 595,
+          "methods": 91,
+          "variables": 44,
+          "parameters": 7
+        },
+        "base, ceiling nil": {
+          "typed": 143,
+          "slots": 595,
+          "methods": 96,
+          "variables": 39,
+          "parameters": 8
+        }
+      }
+    }
+  }
+}

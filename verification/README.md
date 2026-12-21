@@ -92,3 +92,4 @@ Each directory keeps the notes of its experiments in its own README.
 - [Signatures](signatures/README.md): [Checking positional calls](signatures/README.md#checking-positional-calls), [Candidates](signatures/README.md#candidates), [Two texts that declare the same](signatures/README.md#two-texts-that-declare-the-same)
 - [The pipeline](pipeline/README.md): [Static evaluation on another Rails application](pipeline/README.md#static-evaluation-on-another-rails-application), [The application surface](contracts/gems/railties/application_surface/README.md)
 - [Daily metrics](metrics/README.md): [What one line holds](metrics/README.md#what-one-line-holds), [Add a feature or move it forward](metrics/README.md#add-a-feature-or-move-it-forward)
+- [Opportunity analysis](opportunity/README.md): which rule or contract would type the most slots next, and what else each needs
