@@ -430,3 +430,19 @@ the boundary, missing module summaries or changes to the host chain.
 A module including the protected root need not itself contribute to
 the root. Check the direction of the edge. Keep unrelated definition
 writes and host dispatch obligations separate.
+
+### Constant aliases after module installation
+
+[MixinAlias](../../verification/lean/MixinAlias.lean) fixes the region
+by installed object identities. A copy snapshots the source binding.
+Rebinding the original slot leaves that copy intact. Resolve each
+hazardous write against its environment at that event. Reject unknown
+write targets. A temporary unknown slot overwritten before any use
+need not invalidate the check.
+
+With a closed hazard-free region, separation suffices. If all region
+members are reachable and all writes are resolved, separation is also
+necessary for absence of abstract hazards. A hazard can still be masked
+by method lookup. Trust lexical slot resolution, stable object tokens,
+event ordering and completeness of callback effects. Recompute the
+region on new installation, autoload effects or host-chain mutation.
