@@ -1043,3 +1043,10 @@ caller. Recheck on parent dispatch, field access, assignment effects,
 escape and exception changes. [48 synthetic pairs and nine syntax
 candidates](2026-12/21.md#can-an-initializer-move-a-field-write-across-super)
 give no production safety or type coverage credit.
+
+### Freezing during initialization
+
+[ConstructorFreeze.exact](../../verification/lean/ConstructorFreeze.lean)
+requires post-super writability on normal return and tracks the receiver
+exposed by FrozenError. [96 synthetic pairs and nine parent candidates](2026-12/21.md#what-if-super-freezes-the-new-object)
+do not certify runtime parent dispatch or RHS effects.
