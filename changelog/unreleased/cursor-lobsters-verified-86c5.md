@@ -1,0 +1,1 @@
+- The verified RBS check reads a test library's own method bodies, and an association that may extend its relation no longer keeps a contract type the signature file leaves untyped.

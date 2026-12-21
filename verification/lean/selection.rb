@@ -71,12 +71,15 @@ module VerifiedGeneration
     # The Ruby verdicts are comparison targets only. The checker receives
     # the matched bodies, methods and writes independently of those verdicts.
     def candidates
-      bodies = (@facts.bodies || []).to_h { [[_1.gem, _1.path, _1.key], _1] }
       known = C.names(members).select { known?(_1) || model_made?(_1, false) }
       standing_checks = []
       decisions = []
       input = @standing_rows.flat_map do |stood|
         contract = stood.contract
+        # The standing verdict used the bodies of the place that can see
+        # the method. A boot body of unloaded is not that answer: the test
+        # helper loads the adapter, and a patch is seen only in the child.
+        bodies = premise_bodies(contract)
         premises = contract.premises.filter_map do |p|
           body = bodies[[p.gem, p.path, p.key]]
           next if (p.where_loaded && body&.state == "unloaded") || (p.where_written && body&.state == "unwritten")
@@ -105,6 +108,22 @@ module VerifiedGeneration
     # The contract whose typed list holds the member, for the per-method report.
     def contract_of(member) = @contract_of.fetch(member.object_id)
 
+    # Same partition Signatures uses for standing. The Lean premise has to
+    # read the body that verdict read, or a contract that stands is refused
+    # for a body the boot never loaded.
+    def premise_bodies(contract)
+      libraries = @facts.test_libraries || []
+      custom = contract.answered.any? { _1.on_include || _1.answered_by.start_with?("RSpec::Matchers::DSL#") }
+      rows = if custom
+               libraries.flat_map(&:group_bodies)
+             elsif @facts.check_tests && contract.typed.one? && contract.typed.all? { |member| libraries.flat_map(&:patch_methods).any? { _1.owner == member.owner && _1.name == member.name } }
+               libraries.flat_map(&:patch_bodies)
+             else
+               @facts.bodies || []
+             end
+      rows.to_h { [[_1.gem, _1.path, _1.key], _1] }
+    end
+
     def option(value) = value.nil? ? "none" : "some #{value.to_json}"
 
     def candidate(member, premises, originals)
@@ -124,6 +143,11 @@ module VerifiedGeneration
       # Availability includes lookup checks outside the formal model.
       shape = nil if member.answered_by && a&.ahead&.any? { _1.kind == "class" }
       shape = nil if displaced_call(member, answers, originals)
+      # The association may extend the relation, so the file leaves the
+      # name untyped. That refusal is outside the formal model, the same
+      # way a displaced lookup is: the observed shape is missing, and Lean
+      # then treats the row as ineligible.
+      shape = nil if extended_relation_member(member)
       if member.closed
         names = [member.name, *member.calls.map { _1.split("#", 2).last }]
         shape = nil if names.any? { @written.key?("##{_1}") }

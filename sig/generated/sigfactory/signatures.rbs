@@ -603,6 +603,8 @@ module Sigfactory
     # Writes every file and gathers what it leaves untyped, in one pass, so
     # the two never disagree.
     class Writer
+      @shipped_contract_names: Set[[ String, String ]]?
+
       @module_calls: Hash[String, Array[String]?]?
 
       @written: Hash[String, String]
@@ -1333,6 +1335,15 @@ module Sigfactory
       # : () -> Hash[String, Array[String]]
       def view_forwards: () -> Hash[String, Array[String]]
 
+      # Names a shipped contract gives a model's relation class. The
+      # no-contract skeleton still has to write them untyped where the
+      # association may extend the relation, or the fallback and the file
+      # disagree after the contract type is withdrawn.
+      # @rbs owner: String
+      # @rbs name: String
+      # : (String, String) -> bool
+      def shipped_contract_name?: (String, String) -> bool
+
       private
 
       # Adds the methods the view class of the name declares for the views
@@ -1526,6 +1537,20 @@ module Sigfactory
       # : (Contracts::Member, Array[Facts::TypedMethod]?, ?Array[Contracts::Premise]) -> String?
       def displaced_call: (Contracts::Member, Array[Facts::TypedMethod]?, ?Array[Contracts::Premise]) -> String?
 
+      # Why a finder or a batch method of an association relation or a
+      # proxy stays untyped: the association may extend that relation, and
+      # the extension may answer the name in place of the def the contract
+      # read. nil when the owner is not such a class, or nothing extends it.
+      # @rbs member: Contracts::Member
+      # : (Contracts::Member) -> String?
+      def extended_relation_member: (Contracts::Member) -> String?
+
+      # The same associations the model signature treats as able to extend
+      # the association relation and the proxy.
+      # @rbs model: Facts::Model
+      # : (Facts::Model, String) -> bool
+      def extendable_association?: (Facts::Model, String) -> bool
+
       # @rbs name: String
       # @rbs here: String
       # : (String, String) -> [String, String]
@@ -1688,6 +1713,12 @@ module Sigfactory
       # its self type (Writer#record_host?).
       # : () -> bool
       def record_host?: () -> bool
+
+      # (Writer#shipped_contract_name?)
+      # @rbs owner: String
+      # @rbs name: String
+      # : (String, String) -> bool
+      def shipped_contract_name?: (String, String) -> bool
 
       # The methods of an ancestor whose result can be the receiver
       # (Writer#self_results).
