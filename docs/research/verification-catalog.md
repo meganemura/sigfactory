@@ -3652,3 +3652,23 @@ Ruby and Lean checks across all traces through length three with matching,
 conflicting or failed observations and every delivery subsequence. A nested
 conflict also failed closed. This is synthetic evidence only. Next examine
 how to detect skipped callbacks using independent site counts.
+
+### Balanced omissions and duplicate callbacks
+
+[MixinTickets.witnessed and balanced](../../verification/lean/MixinTickets.lean)
+check an independently observed ordered list of unique entry tickets in
+addition to local sample indices. Under faithful attachment of each
+ticket to its actual receiver and declaration observation, every witnessed
+entry agrees with the target. Duplicate tickets fail even when the total
+count matches.
+
+[The synthetic Ruby probe](../../verification/metrics/mixin_tickets_test.rb)
+uses TracePoint on a wrapper around include. It issues a ticket per call
+and varies collector callbacks from zero to two on each of three entries.
+Six permutations of zero, one and two callbacks mask a loss under a count
+check. A fresh local sequence generated after collection cannot recover
+the missing distinction. Tickets must originate before collection.
+
+The wrapper witnesses entry, not successful dispatch. A shared omission
+in both channels, forged ticket associations or TracePoint suppression
+can escape detection. Real load coverage remains unmeasured.
