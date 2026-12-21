@@ -2163,3 +2163,24 @@ transaction commits, counting the second after any required retry.
 The test checks durable effects only for the selected schedules.
 PostgreSQL implementation correctness, retry progress and other
 isolation policies remain outside the proof.
+
+### Guarding the effect with an Active Record insert result
+
+[Outbox.guardExact and gatedBound](../../verification/lean/Outbox.lean)
+classify three guards for a single-row conflict-skipping insert.
+A Result object is truthy even on a duplicate. A nonempty result works
+only with a returned row on successful insertion. Checking affected_rows
+against one works under an accurate row-count contract. With a correct
+guard and atomic commit, even evaluating the guard on every duplicate
+refines the sequential receiver and bounds the local effect by one.
+
+[Adapter comparisons](../../verification/metrics/insert_guard.rb) run
+through pg_receiver_replay.rb with Active Record 8.1.4.1. SQLite and
+PostgreSQL 17.12 agreed on all 24 observations for explicit returning
+of id and returning disabled, including conflict. The 40 SQL checks
+also passed. The four-root Prism census found seven calls spelled insert
+or insert_all. None had an explicit hash as the first insert argument
+or a literal one-hash array for insert_all. This screen is syntactic.
+It cannot establish receiver class, options, cardinality through locals
+or whether the result controls an effect. No application credit follows.
+Do not extend the affected-row test to batches without a per-key result.

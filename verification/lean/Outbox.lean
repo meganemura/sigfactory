@@ -220,4 +220,45 @@ theorem contestedExact (repeatable firstCommit secondCommit) :
   cases repeatable <;> cases firstCommit <;> cases secondCommit <;> decide
 
 #print axioms contestedExact
+
+-- One row, successful statement, conflict skips the insert.
+inductive Guard where
+  | truthy | returned | affected
+
+def fires (g : Guard) (returning won : Bool) :=
+  match g with
+  | .truthy => true
+  | .returned => returning && won
+  | .affected => won
+
+theorem guardExact (g returning) :
+    (∀ won, fires g returning won = won) ↔
+      g = .affected ∨ (g = .returned ∧ returning = true) := by
+  cases g <;> cases returning <;> simp [fires, Bool.forall_bool]
+
+-- Evaluate the Ruby guard even on a duplicate.
+def guarded (g : Guard) (returning : Bool) (s : Receiver) (commit : Bool) : Receiver :=
+  if commit then ⟨true, s.updates + if fires g returning (!s.seen) then 1 else 0⟩ else s
+
+theorem guardedStep (g returning)
+    (valid : g = Guard.affected ∨ (g = .returned ∧ returning = true))
+    (s : Receiver) (commit : Bool) :
+    guarded g returning s commit = consume 0 s ⟨0, commit, commit⟩ := by
+  obtain ⟨seen,n⟩ := s
+  cases seen <;> cases commit <;> simp [guarded, consume, (guardExact _ _).mpr valid]
+
+theorem gatedBound (g returning)
+    (valid : g = Guard.affected ∨ (g = .returned ∧ returning = true))
+    (commits : List Bool) :
+    (commits.foldl (guarded g returning) ⟨false,0⟩).updates ≤ 1 := by
+  have eq : guarded g returning = fun s b => consume 0 s ⟨0,b,b⟩ :=
+    funext fun s => funext fun b => guardedStep _ _ valid s b
+  rw [eq, ← List.foldl_map (f := fun b => (⟨0,b,b⟩ : Delivery)) (g := consume 0)]
+  apply bounded
+  intro d hd
+  obtain ⟨b, _, rfl⟩ := List.mem_map.mp hd
+  rfl
+
+#print axioms guardExact
+#print axioms gatedBound
 end Sigfactory.Outbox
