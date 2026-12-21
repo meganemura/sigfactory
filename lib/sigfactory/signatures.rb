@@ -2772,9 +2772,11 @@ module Sigfactory
         <<~RBS
           module Sigfactory
             class RoutedApplication < ::#{app}
+              def class: () -> singleton(::#{app})
               def routes: () -> ::Sigfactory::ApplicationRoutes | () #{BLOCK} -> untyped
             end
             class ApplicationRoutes < ::ActionDispatch::Routing::RouteSet
+              def class: () -> singleton(::ActionDispatch::Routing::RouteSet)
               def url_helpers: () -> singleton(::Sigfactory::ApplicationHelpers) | (?untyped) #{BLOCK} -> untyped
             end
             module ApplicationHelpers

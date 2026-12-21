@@ -8,8 +8,8 @@ class RouteChainTest < Minitest::Test
     ENV["SIGFACTORY_ROUTE_CHAIN"] = "1"
     facts = Shop.facts
     template = facts.namespaces.find { _1.name == "ApplicationCable" }
-    app = template.with(name: "Example::Application", superclass: "Rails::Application", defined_methods: [])
-    routes = template.with(name: "ActionDispatch::Routing::RouteSet", superclass: nil, defined_methods: [])
+    app = template.with(name: "Example::Application", kind: "class", superclass: "Rails::Application", defined_methods: [])
+    routes = template.with(name: "ActionDispatch::Routing::RouteSet", kind: "class", superclass: nil, defined_methods: [])
     render = lambda do |application, evidence, contract|
       input = facts.with(namespaces: facts.namespaces + [application, routes], route_helpers: ["article_path"])
       writer = Sigfactory::Signatures::Writer.new(input, Shop.declarations, files: false, written: evidence)
@@ -24,6 +24,8 @@ class RouteChainTest < Minitest::Test
     assert_includes text, "class RoutedApplication < ::Example::Application"
     assert_includes text, "def url_helpers: () -> singleton(::Sigfactory::ApplicationHelpers)"
     assert_includes text, "extend ::Sigfactory::RoutePathHelpers"
+    assert_includes text, "def class: () -> singleton(::Example::Application)"
+    assert_includes text, "def class: () -> singleton(::ActionDispatch::Routing::RouteSet)"
     RBS::Parser.parse_signature(text)
     assert_nil render.call(app, {}, contract)
     assert_nil render.call(app, evidence, nil)
@@ -51,7 +53,64 @@ class RouteChainTest < Minitest::Test
     assert_includes files.fetch("rails.rbs"), "def self.application: () -> ::Sigfactory::RoutedApplication"
     assert_includes files.fetch("_application_routes.rbs"), "class RoutedApplication < ::Shop::Application"
     assert_includes files.fetch("_route_helpers.rbs"), "def article_path: (*untyped, **untyped) -> ::String"
+    assert_fresh_routes(files.fetch("_application_routes.rbs")) if Sigfactory::ScarpProject.available?
   ensure
     ENV["SIGFACTORY_ROUTE_CHAIN"] = original
+  end
+
+  def assert_fresh_routes(chain)
+    require "scarp"
+    require "open3"
+    Dir.mktmpdir do |dir|
+      File.write(File.join(dir, "Steepfile"), <<~STEEP)
+        target :probe do
+          check "probe.rb"
+          signature "probe.rbs"
+        end
+      STEEP
+      File.write(File.join(dir, "probe.rb"), <<~SOURCE)
+        class Probe
+          def direct = app.routes.url_helpers.article_path(1)
+          def fresh = app.routes.class.new.url_helpers.article_path(1)
+          def another = app.class.new.routes.url_helpers.article_path(1)
+          def disabled = app.routes.url_helpers(false).article_path(1)
+        end
+      SOURCE
+      File.write(File.join(dir, "probe.rbs"), <<~RBS)
+        module Shop
+          class Application
+            def routes: () -> untyped
+          end
+        end
+        module ActionDispatch
+          module Routing
+            class RouteSet
+              def url_helpers: () -> untyped
+            end
+          end
+        end
+        module Sigfactory
+          module RoutePathHelpers
+            def article_path: (Integer) -> String
+          end
+          module RouteUrlHelpers
+          end
+        end
+        #{chain}
+        class Probe
+          def app: () -> Sigfactory::RoutedApplication
+          def direct: () -> untyped
+          def fresh: () -> untyped
+          def another: () -> untyped
+          def disabled: () -> untyped
+        end
+      RBS
+      out, err, status = Open3.capture3(Scarp.command_env, Scarp.executable, "check", "--format=json", "--results", chdir: dir)
+      assert status.success?, err + out
+      file = JSON.parse(out).fetch("files").find { _1["path"] == "probe.rb" }
+      assert_empty file.fetch("diagnostics")
+      types = file.fetch("results").to_h { [_1.fetch("method_name"), _1.fetch("body_type")] }
+      assert_equal({ "direct" => "::String", "fresh" => "untyped", "another" => "untyped", "disabled" => "untyped" }, types)
+    end
   end
 end

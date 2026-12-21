@@ -33,3 +33,28 @@ independent runtime identity, inherited methods and error deltas.
 Do not enable by default. Compare against 89a6f345 with the same
 lookup, controller, yield, view and leaf switches and bodies enabled.
 Four candidates are not a measured application gain.
+
+## Receiver transfer
+
+Verify and Measure independently reproduced a fresh route set
+counterexample to 998a55c8. The initialized set has a named route,
+but routes.class.new creates a different object without the helper.
+The synthetic subclass leaked through class. The same problem can
+arise one step earlier at application.class.new.
+
+Give both synthetic receivers a class method result (instance method
+named class) pointing to the corresponding ordinary class object.
+This forgets the refinement before construction. A shipped-contract
+fixture now checks emitted application, routes and helper RBS without
+injecting the application contract. A scarp replay of the generated
+route declarations yields String only for the direct path and untyped
+for both fresh receivers and url_helpers(false). In a separate Steep
+fixture consuming all four results as Integer, the only diagnostic is
+the expected String mismatch on the direct path.
+
+This addresses those two transitions only. ReceiverTransfer at
+e25783f0 still requires independent observations for other operations.
+Duplication, cloning, reloading, method replacement and changes in
+the underlying helper inventory remain open. Returning the base route
+class also loses lazy subclass precision. Keep the experiment off.
+The original local target run uses 998a55c8 and must be kept separate.
