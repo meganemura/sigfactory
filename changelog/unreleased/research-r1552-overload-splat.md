@@ -1,0 +1,1 @@
+- With body inference enabled, sigfactory leaves a private parameter untyped when its argument depends on an uncertain overload choice. For example, passing `Integer("bad", exception: flag)` to a private method could give its parameter type `Integer` even though a false flag makes the call return nil.

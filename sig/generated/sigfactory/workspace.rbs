@@ -317,8 +317,10 @@ module Sigfactory
     # @rbs names: Array[String]
     # @rbs aside: Set[String]
     # @rbs instance: bool
-    # : (Hash[String, String], Array[String], Set[String], ?instance: bool) -> Hash[String, String]
-    def answered_ahead: (Hash[String, String], Array[String], Set[String], ?instance: bool) -> Hash[String, String]
+    # @rbs inventory: Array[Redefined::Definition]
+    # @rbs late: String?
+    # : (Hash[String, String], Array[String], Set[String], Array[Redefined::Definition], String?, ?instance: bool) -> Hash[String, String]
+    def answered_ahead: (Hash[String, String], Array[String], Set[String], Array[Redefined::Definition], String?, ?instance: bool) -> Hash[String, String]
 
     # The classes on which no definition answers a closed member's call
     # ahead of the method it stands on: the models, and each class the facts
