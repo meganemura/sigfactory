@@ -122,6 +122,46 @@ class SelectionTest < Minitest::Test
     compare(writer)
   end
 
+  def partial_writer(blocker: nil, held: true)
+    chain(blocker) do |facts, contract|
+      first = contract.typed.first.with(partial: true)
+      refused = first.with(type: "() -> ::MissingType")
+      rows = held ? [first, refused, first.with(type: "() -> ::Integer"), first] : [refused]
+      Observed.new(facts, Shop.declarations, [], [contract.with(typed: rows)])
+    end
+  end
+
+  def test_partial_assembly
+    writer = partial_writer
+    a = "() -> ::Integer"
+    b = "() -> ::String"
+    fallback = "() ?{ (untyped) -> untyped } -> untyped"
+    signature = [a, b, fallback].join(" | ")
+    assert_equal signature, writer.result.fetch(["First", "path"])
+    edits = [[a, fallback], [a, b, b, fallback], [b, a, fallback], [a, b],
+             [fallback, a, b], [a, b, "() -> untyped"]].map do |arms|
+      ->(text) { text.sub(signature, arms.join(" | ")) }
+    end
+    assert_includes compare(writer, mutations: edits)[:verified], "First#path"
+  end
+
+  def test_no_held_partial
+    writer = partial_writer(held: false)
+    assert_empty writer.result
+    assert_empty compare(writer)[:verified]
+  end
+
+  def test_partial_withdrawal
+    writer = chain(F::Ahead.new(name: nil, kind: "module")) do |facts, contract|
+      first, second, third = contract.typed
+      rows = [first.with(partial: true), first.with(partial: true, type: "() -> ::Integer", by: [second.method_name]), second, third]
+      Observed.new(facts, Shop.declarations, [], [contract.with(typed: rows)])
+    end
+    assert_equal [3, 2, 1], writer.rounds.map(&:size)
+    assert_empty writer.result
+    assert_equal 3, compare(writer)[:withdrawn]
+  end
+
   def test_no_eligible_row
     writer = chain(nil) do |facts, contract|
       Observed.new(facts.with(typed_methods: []), Shop.declarations, [], [contract])
