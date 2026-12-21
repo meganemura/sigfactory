@@ -187,6 +187,14 @@ module Sigfactory
     # : (untyped, Integer, Integer) -> bool
     def holds_place?: (untyped, Integer, Integer) -> bool
 
+    # Research only. Recover the element from an independent call in
+    # the original block, without inserting a local into its frame.
+    # : (Hash[String, untyped], Array[Results::Result], untyped, Hash[untyped, untyped]) -> Array[Results::Result]
+    def with_range_results: (Hash[String, untyped], Array[Results::Result], untyped, Hash[untyped, untyped]) -> Array[Results::Result]
+
+    # : (untyped, untyped) -> String?
+    def range_element: (untyped, untyped) -> String?
+
     # An independent terminal literal survives an earlier overload choice.
     # @rbs file: Hash[String, untyped]
     # @rbs rows: Array[Results::Result]

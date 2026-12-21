@@ -1,0 +1,1 @@
+- Experimental Scarp inference can recover a map element type from a direct block call on a literal integer range without rewriting the method.

@@ -363,6 +363,7 @@ module Sigfactory
           end
         end
         rows = without_loose_splats(file, rows, root, parents) if root
+        rows = with_range_results(file, rows, root, parents) if root && ENV["SIGFACTORY_GENERIC_TAIL"] == "range_result"
         rows = with_format_arms(file, rows, root, parents) if root && ENV["SIGFACTORY_RESPOND_TO"] == "1"
         next rows unless root && ENV["SIGFACTORY_INDEX_WRITE_VALUE"] == "1"
 
@@ -512,6 +513,70 @@ module Sigfactory
       after_start = line > expression.line || (line == expression.line && column >= expression.column)
       before_end = line < expression.last_line || (line == expression.last_line && column <= expression.last_column)
       after_start && before_end
+    end
+
+    # Research only. Recover the element from an independent call in
+    # the original block, without inserting a local into its frame.
+    #: (Hash[String, untyped], Array[Results::Result], untyped, Hash[untyped, untyped]) -> Array[Results::Result]
+    def with_range_results(file, rows, root, parents)
+      return rows unless rows.any? { _1.body == "::Array[untyped]" }
+      return rows if defined_names.include?(:map)
+
+      definitions = [root, *parents.keys].select { _1.type == :def }.group_by { [_1.location.line, _1.children.first.to_s] }
+      calls = file.fetch("calls", []).group_by do |entry|
+        [entry.dig("start", "line"), entry.dig("start", "column"), entry.dig("end", "line"), entry.dig("end", "column")]
+      end
+      rows.each_with_index.map do |row, index|
+        next row unless row.body == "::Array[untyped]" && !row.singleton && !row.built && row.owner && row.returns.empty?
+
+        sites = definitions[[row.line, row.name]]
+        next row unless sites && sites.one?
+        node = sites.first
+        next row unless node.location.column == file.fetch("results").fetch(index).dig("start", "column")
+        next row unless node.children[1].children.empty?
+
+        type = range_element(node.children.last, calls)
+        type ? row.with(body: "::Array[#{type}]", input: nil) : row
+      end
+    end
+
+    #: (untyped, untyped) -> String?
+    def range_element(block, calls)
+      return unless block&.type == :block
+      send, params, value = block.children
+      return unless send.type == :send && send.children.drop(1) == [:map]
+      receiver = send.children.first
+      return unless receiver&.type == :begin && receiver.children.one?
+      range = receiver.children.first
+      return unless %i[irange erange].include?(range.type) && range.children.all? { _1&.type == :int }
+      return unless params.children.one? && %i[arg procarg0].include?(params.children.first.type) && value&.type == :send
+      constant, name, *args = value.children
+      return unless constant&.type == :const && !constant.children.first && !defined_names.include?(name)
+      return unless args.all? { |arg| arg.type == :int || (arg.type == :lvar && arg.children == params.children.first.children) }
+
+      outer = calls[range_of(send)]
+      inner = calls[range_of(value)]
+      return unless outer&.one? && inner&.one?
+      map = outer.first
+      call = inner.first
+      return unless [map, call].all? do |record|
+        record["kind"] == "typed" && !record["chosen_by_untyped"] && !record["untyped_branch"] &&
+          record["keywords"]&.empty? && record["keyword_splats"]&.empty?
+      end
+      return unless map["node"] == "block" && map["method_name"] == "map" && map["method_decls"] == ["::Enumerable#map"]
+      return unless map["arguments"]&.empty? && map["receiver_type"] == "::Range[::Integer]" && map["return_type"] == "::Array[untyped]"
+
+      owner = "::#{constant.children.last}"
+      return unless call["node"] == "send" && call["method_name"] == name.to_s && call["method_decls"] == ["#{owner}.#{name}"]
+      return unless call["receiver_type"] == "singleton(#{owner})" && call["arguments"]&.size == args.size
+      return unless args.each_with_index.all? do |arg, i|
+        record = call["arguments"][i]
+        actual = record["type"]
+        record["node"] == arg.type.to_s && actual.is_a?(String) && !actual.empty? && !actual.include?("untyped")
+      end
+
+      type = call["return_type"]
+      type if type.is_a?(String) && /\A::[A-Z]\w*(?:::[A-Z]\w*)*\z/.match?(type)
     end
 
     # An independent terminal literal survives an earlier overload choice.
