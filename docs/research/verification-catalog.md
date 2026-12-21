@@ -1524,6 +1524,15 @@ characterize [second failure and persisted readback](2026-12/21.md#can-a-clean-s
 Check rescue scope and transaction grouping even if the same exception
 escapes. Do not transfer this rollback rule to after_commit.
 
+### Ordered evidence blocks
+
+[consume and greatest](../../verification/lean/ChunkPreservation.lean)
+preserve a single global check after ordered reconstruction.
+[Scale replay and counterexample](2026-12/21.md#can-lean-split-evidence-without-splitting-withdrawal)
+cover dependencies spanning blocks. Require consecutive slices, unchanged
+terms and first-match order. Never union per-block survivors. Recheck the
+Ruby emitter and graph projection on changes to either.
+
 ### Exception delivery and persistence
 
 [separateError and phaseReadback](../../verification/lean/SavePredicate.lean)
