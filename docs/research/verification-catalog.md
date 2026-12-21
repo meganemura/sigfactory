@@ -1406,3 +1406,10 @@ isolates caller membership tests. Do not reuse for array equality.
 [visiblePerm, fullExact, swapExact](../../verification/lean/AttributeRead.lean)
 separate [membership, first element and sequence](2026-12/21.md#can-rereading-make-setter-order-more-visible).
 Preserve first assignment order for sequence consumers even after reread.
+
+### Saved and pending changes
+
+[SaveBoundary](../../verification/lean/SaveBoundary.lean) separates
+[filtered predicate results across saves](2026-12/21.md#is-an-extra-clean-save-invisible-to-dirty-predicates).
+Preserve omitted versus explicit nil keywords. Invalidate saved history
+even after a clean save. The gem's bool signatures alone cannot prove this.
