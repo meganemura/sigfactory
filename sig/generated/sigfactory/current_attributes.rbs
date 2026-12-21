@@ -62,7 +62,7 @@ module Sigfactory
     def self.read_only_lines: (String, String) -> Array[[ String, Integer ]]
 
     # Each node's parent and the def it is written in, by object id, and
-    # the calls of a reader named `attributes` with a receiver.
+    # all calls named `attributes`, including implicit receivers.
     class Tree < Data
       attr_reader parents(): Hash[Integer, Prism::Node]
 

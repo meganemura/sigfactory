@@ -59,14 +59,26 @@ module Sigfactory
     #: (String, String) -> Array[[String, Integer]]
     def self.read_only_lines(path, text)
       tree = Tree.new(parents: {}, scopes: {}, calls: [])
-      root = Prism.parse(text).value
+      parsed = Prism.parse(text)
+      return [] unless parsed.success?
+
+      root = parsed.value
       index(tree, root, nil, root)
       lines = tree.calls.group_by { _1.location.start_line }
-      lines.select { |_line, found| found.all? { read?(tree, _1, 0) } }.keys.map { [path, _1] }
+      # The checker joins by line. Include even ineligible calls in
+      # the inventory so they cannot borrow evidence from a neighbour.
+      lines.filter_map do |line, found|
+        next unless found.one?
+
+        call = found.first
+        next unless call.receiver && !call.arguments && !call.block
+
+        [path, line] if read?(tree, call, 0)
+      end
     end
 
     # Each node's parent and the def it is written in, by object id, and
-    # the calls of a reader named `attributes` with a receiver.
+    # all calls named `attributes`, including implicit receivers.
     Tree = Data.define(
       :parents, #: Hash[Integer, Prism::Node]
       :scopes, #: Hash[Integer, Prism::Node]
@@ -81,7 +93,7 @@ module Sigfactory
     def self.index(tree, node, parent, scope)
       tree.parents[node.object_id] = parent if parent
       tree.scopes[node.object_id] = scope
-      tree.calls << node if node.is_a?(Prism::CallNode) && node.name == :attributes && node.receiver && node.arguments.nil? && node.block.nil?
+      tree.calls << node if node.is_a?(Prism::CallNode) && node.name == :attributes
       inner = node.is_a?(Prism::DefNode) ? node : scope
       node.compact_child_nodes.each { index(tree, _1, node, inner) }
     end

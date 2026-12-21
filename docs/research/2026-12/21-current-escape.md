@@ -36,3 +36,18 @@ and refuse local propagation in scopes containing explicit frame access,
 string evaluation or indirect calls. Hidden frame access and modified
 Hash implementations remain outside this screen. All six tests passed
 with 58 assertions. The same nine source sites still qualify.
+
+## Aligning a line with one source call
+
+CurrentSite.retained (1db53126) requires complete alternatives. Group
+all attributes sends by start line before applying the eligibility
+screen. An implicit reader, block or argument-bearing call sharing
+that line now prevents the exemption. Reject malformed source too.
+The first version required a single-line expression and dropped two
+Lobsters sites. ScarpProject.calls_from keys the receiver expression
+by start line, so a unique call split across lines can still align.
+Keeping that case restores both sites. Seven tests with 69 assertions
+passed. The four inventories again match exactly.
+
+This does not establish completeness for generated sends, lexical
+rewrites or a Hash with a default proc. Keep the rule experimental.

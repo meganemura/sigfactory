@@ -50,6 +50,14 @@ class CurrentAttributesTest < Minitest::Test
     assert_includes C.decide([attribute], [typed, untyped.with(line: 8)], [], {}, read_only: [["app/models/shelf.rb", 3]]).first.reason, "by key"
   end
 
+  def test_a_different_reader_on_the_same_line_cannot_borrow_a_read
+    ["save(attributes)", "save(other.attributes {})", "save(other.attributes(1))", "other.attributes.size"].each do |other|
+      assert_empty C.read_only_lines("example.rb", "def f(node); node.attributes.size; #{other}; end"), other
+    end
+    assert_empty C.read_only_lines("example.rb", "def f(node); node.attributes.size; if")
+    assert_equal [["example.rb", 1]], C.read_only_lines("example.rb", "def f(node); node\n  .attributes[:name]; end")
+  end
+
   def test_hash_comparison_can_hand_the_store_to_another_object
     other = Class.new do
       def to_hash = {}
