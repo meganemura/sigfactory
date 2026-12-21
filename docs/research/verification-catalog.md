@@ -2367,3 +2367,26 @@ effects, and the same two-index semantics. Recheck if projection, adapter,
 schema, inputs or caller change. A caller reading length can reuse the proof.
 A caller reading first needs a cardinality bound or a separate ordering proof.
 No application coverage change.
+
+### Which insert result does the caller read?
+
+[BatchCaller.compare](../../verification/metrics/batch_caller.rb) accepts direct
+constant-receiver literal batches with explicit `returning: [:id]` followed by
+`.rows.length`, `.rows.size` or `.rows.first`. It compares matching observation
+kinds under the same action menu. The generated theorem uses `returningIds` for
+length. For first it combines `menuFirstBound` with `firstAcross`. One representative
+per reachable table suffices because permuting the initial rows preserves the
+final length and hence the number of winners. A successful first proof covers
+the value of a singleton ID row or nil, assuming standard row representation.
+It says nothing about array identity. Prism extraction, method lookup, schema
+and the adapter contract remain trusted. Recheck after changes to those or
+the caller. A storage witness alone does not demonstrate a changed read.
+
+The [fixture](../../verification/metrics/batch_caller_test.rb) certifies length
+for swapped independent writes and leaves first unverified. A conflicting
+batch with at most one winner certifies first. The static app/lib census found
+four insert_all spellings in 516 files (Lobsters 2, CodeTriage 0, Campfire 1,
+Writebook 1). None matched the direct read. Three ended a statement list and
+one preceded another statement. All four had dynamic inputs. No application
+proofs were added. Next trace final values through enclosing contexts before
+assuming a standalone call discards its result.

@@ -12,7 +12,7 @@ module BatchMenu
     end.sort
   end
 
-  def search(left, right, actions)
+  def search(left, right, actions, observer: nil)
     owner, xs = extract(left)
     other, ys = extract(right)
     return :unsupported unless xs && ys && owner == other && actions.size <= 12
@@ -24,10 +24,13 @@ module BatchMenu
     end.uniq
     bounds = [xs, ys, menu].map { "example : ∀ x ∈ #{literal(_1)}, inRange x := by unfold inRange; decide" }
     # Only propose candidates here. Lean checks both reachability and difference.
+    multiple = false
     (0..menu.size).each do |size|
       menu.combination(size) do |rows|
         next unless [0, 1].all? { |key| rows.map { _1[key] }.uniq.size == size }
-        next if stored(rows, xs) == stored(rows, ys)
+        after = stored(rows, xs)
+        multiple ||= after.size > rows.size + 1
+        next if after == stored(rows, ys)
 
         table = literal(rows)
         proof = <<~LEAN
@@ -50,14 +53,41 @@ module BatchMenu
     return :no_witness_found if menu.size > 4 || xs.size + ys.size > 16
 
     proof = <<~LEAN
-      example (steps : List Entry) (allowed : steps ⊆ #{literal(menu)})
+      theorem storage (steps : List Entry) (allowed : steps ⊆ #{literal(menu)})
           (rng : ∀ x ∈ steps, inRange x) :
           (#{literal(xs)}.foldl accept (steps.foldl accept [])).Perm
             (#{literal(ys)}.foldl accept (steps.foldl accept [])) :=
         menuPreserved #{literal(menu)} #{literal(xs)} #{literal(ys)}
           (by decide) (by decide) steps allowed rng
     LEAN
+    status = :preserved_from_menu
+    if observer == :first && multiple
+      status = :first_unverified
+    elsif observer
+      result = observer == :first ? "a.head? = b.head?" : "a.length = b.length"
+      check = if observer == :first
+        <<~LEAN
+          have ok := (menuReachable #{literal(menu)} rows).mpr ⟨steps, allowed, rng, rfl⟩
+          have bound := menuFirstBound #{literal(menu)} #{literal(xs)} (by decide)
+            (by decide) rows ok.1 ok.2
+          exact (firstAcross rows _ _ ok.1 (by unfold inRange; decide) same).mpr bound
+        LEAN
+      else
+        "exact fun a b ha hb => (returningIds rows _ _ same a b ha hb).2"
+      end
+      proof += <<~LEAN
+        example (steps : List Entry) (allowed : steps ⊆ #{literal(menu)})
+            (rng : ∀ x ∈ steps, inRange x) :
+            ∀ a b : List Nat, a.Perm ((winners (steps.foldl accept []) #{literal(xs)}).map Entry.id) →
+              b.Perm ((winners (steps.foldl accept []) #{literal(ys)}).map Entry.id) →
+              #{result} := by
+          let rows := steps.foldl accept []
+          have same := storage steps allowed rng
+          #{check.gsub("\n", "\n  ")}
+      LEAN
+      status = :preserved_read
+    end
     SelectorReplay.verify(["import Outbox", "open Sigfactory.Outbox", *bounds, proof])
-    :preserved_from_menu
+    status
   end
 end

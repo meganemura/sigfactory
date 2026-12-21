@@ -523,6 +523,19 @@ theorem filterSubset (menu : List Entry) (p : Entry → Bool) :
   | cons x xs ih =>
     cases h : p x <;> simp [subsets, h, ih]
 
+theorem representative (menu rows : List Entry) (unique : menu.Nodup)
+    (ok : admissible rows) (sub : rows ⊆ menu) :
+    ∃ t ∈ subsets menu, rows.Perm t := by
+  let p := fun x => decide (x ∈ rows)
+  have distinct : rows.Nodup :=
+    (List.pairwise_map.mp ok.1).imp (fun h eq => h (congrArg Entry.id eq))
+  have same : rows.Perm (menu.filter p) := by
+    apply (List.perm_ext_iff_of_nodup distinct (List.Pairwise.filter p unique)).mpr
+    intro x
+    simp only [List.mem_filter, p, decide_eq_true_eq]
+    exact ⟨fun h => ⟨sub h, h⟩, And.right⟩
+  exact ⟨_, filterSubset menu p, same⟩
+
 theorem menuPreserved (menu left right : List Entry) (unique : menu.Nodup)
     (checked : ∀ t ∈ subsets menu, (t.map Entry.id).Nodup →
       (t.map Entry.alternate).Nodup →
@@ -532,15 +545,8 @@ theorem menuPreserved (menu left right : List Entry) (unique : menu.Nodup)
       (right.foldl accept (steps.foldl accept [])) := by
   let rows := steps.foldl accept []
   obtain ⟨ok, sub⟩ := (menuReachable menu rows).mpr ⟨steps, allowed, bounds, rfl⟩
-  let p := fun x => decide (x ∈ rows)
-  have distinct : rows.Nodup :=
-    (List.pairwise_map.mp ok.1).imp (fun h eq => h (congrArg Entry.id eq))
-  have same : rows.Perm (menu.filter p) := by
-    apply (List.perm_ext_iff_of_nodup distinct (List.Pairwise.filter p unique)).mpr
-    intro x
-    simp only [List.mem_filter, p, decide_eq_true_eq]
-    exact ⟨fun h => ⟨sub h, h⟩, And.right⟩
-  have result := checked _ (filterSubset menu p)
+  obtain ⟨t, mem, same⟩ := representative menu rows unique ok sub
+  have result := checked _ mem
     ((same.map Entry.id).nodup_iff.mp ok.1)
     ((same.map Entry.alternate).nodup_iff.mp ok.2.1)
   exact (preserveSuffix left _ _ same).trans
@@ -614,4 +620,22 @@ theorem firstAcross (rows left right : List Entry) (valid : admissible rows)
     exact (all _ ha.symm).symm.trans (all _ (eq.trans hb.symm))
 
 #print axioms firstAcross
+
+-- A first-row caller additionally requires a bound on all reachable tables.
+theorem menuFirstBound (menu left : List Entry) (unique : menu.Nodup)
+    (checked : ∀ t ∈ subsets menu, (t.map Entry.id).Nodup →
+      (t.map Entry.alternate).Nodup → (winners t left).length ≤ 1)
+    (rows : List Entry) (ok : admissible rows) (sub : rows ⊆ menu) :
+    (winners rows left).length ≤ 1 := by
+  obtain ⟨t, mem, same⟩ := representative menu rows unique ok sub
+  have bound := checked _ mem
+    ((same.map Entry.id).nodup_iff.mp ok.1)
+    ((same.map Entry.alternate).nodup_iff.mp ok.2.1)
+  have size := (preserveSuffix left _ _ same).length_eq
+  rw [splitWinners, splitWinners, List.length_append, List.length_append,
+      List.length_reverse, List.length_reverse, same.length_eq] at size
+  rw [Nat.add_right_cancel size]
+  exact bound
+
+#print axioms menuFirstBound
 end Sigfactory.Outbox
