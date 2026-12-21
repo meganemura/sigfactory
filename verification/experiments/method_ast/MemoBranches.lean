@@ -47,7 +47,7 @@ theorem earliest (prog : Program) (a b : Heap) (i : Nat) (l r : Bool)
   | store w next ih => exact ih _ _ hit
   | test j x p yes no iy ino =>
     cases u : p (a x.before) <;> cases v : p (b x.afterEdit) <;>
-      simp [first, u, v] at hit <;> simp only [trace, u, v, Bool.false_eq_true, if_false, if_true]
+      simp [first, u, v] at hit <;> simp only [trace, u, v, Bool.false_eq_true, ite_false, ite_true]
     · obtain ⟨ne, c, s, t, hs, ht⟩ := ino a b hit
       exact ⟨ne, (j,false)::c, s, t, by simp [hs], by simp [ht]⟩
     · obtain ⟨rfl,rfl,rfl⟩ := hit

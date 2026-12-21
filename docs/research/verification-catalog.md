@@ -196,3 +196,19 @@ Require actual dispatch implementing each predicate, ordinary field
 access and aligned caller syntax. Invalidate on changed control targets,
 side effects in guards, exceptions or unmodeled writes. The current
 fixtures do not establish these premises for arbitrary Ruby callers.
+
+### Rejoining after different decisions
+
+[MemoRejoin.rejoin and checked](../../verification/experiments/method_ast/MemoRejoin.lean)
+execute each arm independently to a common exit. Compare the field
+values of retained references and the alias relationship of every
+retained pair. Agreement is necessary and sufficient for equal read
+results in **all** shared finite continuations consisting of ordinary
+loads and constant stores on those references. A mismatch has a
+witness of at most two events, a read or a write followed by a read.
+
+Require a complete set of live references, a single mutable natural
+field, unrestricted successful writes, pure guards and a genuine join.
+Recheck on escape, freezing, custom accessors or extra effects. Each
+arm's own visible behavior needs separate verification. A rejected
+universal check may still admit a specific continuation.
