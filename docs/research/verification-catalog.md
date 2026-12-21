@@ -985,3 +985,8 @@ lookup, loading, selector or callback changes. [JointSupport.exactSet](../../ver
 checks complete positive derivations with conjunctive premises and
 independent alternatives. [Fixtures and four-app census](2026-12/21.md#can-a-definition-be-excluded-without-resolving-both-dimensions)
 do not establish application-specific bounds or enable production rules.
+
+[JointEffects.protectedLookup](../../verification/lean/JointEffects.lean)
+connects the two rules for a supplied inventory under explicit rule
+validity and per-site binding premises. Missing hook evidence blocks
+reuse. [Scope](2026-12/21.md#can-a-joint-certificate-cover-every-supplied-site).
