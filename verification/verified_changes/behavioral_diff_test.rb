@@ -77,4 +77,26 @@ class BehavioralDiffTest < Minitest::Test
     assert_equal :unknown, Diff.compare(src, src, rbs, "class")[:review].first[:verdict]
     assert_equal :unknown, Diff.compare(src, src, rbs)[:review].first[:verdict]
   end
+
+  def test_partial_review_retains_context_and_unsupported_rows
+    src = "class X::A < Base; include M; def ok = true; def f = ok; def log = puts(42); end"
+    edited = src.sub("include M", "prepend N").sub("= true", "= !false")
+    assert_equal :unknown, Diff.compare(src, edited)[:review].first[:verdict]
+    result = Diff.compare(src, edited, partial: true)
+    assert_equal %i[preserved preserved unknown unknown], result.fetch(:rows).map { _1[:verdict] }
+    assert_equal [:log, nil], result[:review].map { _1[:method] }
+    assert_match(/surrounding/, result[:review].last[:reason])
+    changed = Diff.compare(src, src.sub("= true", "= false"), partial: true)
+    assert_equal %i[changed changed unknown unknown], changed[:review].map { _1[:verdict] }
+  end
+
+  def test_partial_owner_ambiguity
+    src = "module X::A; def ok = true; end"
+    [src.sub("X::", "Y::"), src.sub("module", "class"), src + "; " + src,
+     src.sub("; end", "; def ok = false; end")].each do |edited|
+      result = Diff.compare(src, edited, partial: true)
+      refute result.key?(:rows)
+      assert_equal :unknown, result[:review].first[:verdict]
+    end
+  end
 end

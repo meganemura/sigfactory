@@ -83,4 +83,25 @@ theorem preservedOn (s : Scope) (a b : Expr) (empty : restricted s a b = []) :
 
 #print axioms exactRestricted
 #print axioms preservedOn
+-- An opaque region has no certificate. Its index must stay in review.
+abbrev Entry := Nat × Option (List Witness)
+
+def review (entries : List Entry) : List Nat :=
+  (entries.filter fun e => match e.2 with
+    | some [] => false
+    | _ => true).map Prod.fst
+
+theorem hiddenChecked (entries : List Entry) (i : Nat) (result : Option (List Witness))
+    (present : (i, result) ∈ entries) (hidden : i ∉ review entries) :
+    result = some [] := by
+  cases result with
+  | none => exact False.elim (hidden (List.mem_map.mpr ⟨(i, none),
+      List.mem_filter.mpr ⟨present, rfl⟩, rfl⟩))
+  | some xs =>
+    cases xs with
+    | nil => rfl
+    | cons x xs => exact False.elim (hidden (List.mem_map.mpr ⟨(i, some (x :: xs)),
+        List.mem_filter.mpr ⟨present, rfl⟩, rfl⟩))
+
+#print axioms hiddenChecked
 end BehavioralDiff

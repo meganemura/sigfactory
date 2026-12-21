@@ -11,20 +11,29 @@ module VerifiedChanges
 
     DOMAIN = [nil, false, true].freeze
     SCOPE = "Normal return only. Entry domains are assumed (zero = no arguments, nullable = nil/false/true, boolean = false/true). RBS conformance is unchecked. Assumes faithful Prism projection, exact local dispatch and standard ! and nil?. Excludes other inputs and effects."
-    attr_reader :owner, :methods_by_name
+    attr_reader :kind, :owner, :methods_by_name
 
-    def initialize(source)
+    def initialize(source, partial: false)
       tree = Prism.parse(source)
       raise Unknown, "invalid source" unless tree.success?
       top = tree.value.statements.body
       klass = top.first
-      unless top.one? && klass.is_a?(Prism::ClassNode) && !klass.superclass &&
-             klass.constant_path.is_a?(Prism::ConstantReadNode) && klass.body.is_a?(Prism::StatementsNode)
+      if partial
+        owners = top.select { _1.is_a?(Prism::ClassNode) || _1.is_a?(Prism::ModuleNode) }
+        raise Unknown, "ambiguous owner" unless owners.one?
+        klass = owners.first
+      end
+      unless (partial || (top.one? && klass.is_a?(Prism::ClassNode) && !klass.superclass)) &&
+             klass.body.is_a?(Prism::StatementsNode) &&
+             (klass.constant_path.is_a?(Prism::ConstantReadNode) ||
+              (partial && klass.constant_path.slice.match?(/\A[A-Z]\w*(?:::[A-Z]\w*)+\z/)))
         raise Unknown, "expected one simple class"
       end
-      @owner = klass.constant_path.name
+      @owner = klass.constant_path.slice.to_sym
+      @kind = klass.type
       @methods_by_name = {}
       klass.body.body.each do |node|
+        next if partial && !(node.is_a?(Prism::DefNode) && !node.receiver)
         unless node.is_a?(Prism::DefNode) && !node.receiver && !@methods_by_name.key?(node.name)
           raise Unknown, "unsupported declaration or duplicate method"
         end
@@ -104,16 +113,18 @@ module VerifiedChanges
       "(.#{op}#{args.map { |arg| " #{lean(arg)}" }.join})"
     end
 
-    def self.compare(before, after, before_rbs = nil, after_rbs = nil)
-      a, b = [before, after].map { new(_1) }
-      raise Unknown, "class changed" unless a.owner == b.owner
+    def self.compare(before, after, before_rbs = nil, after_rbs = nil, partial: false)
+      a, b = [before, after].map { new(_1, partial: partial) }
+      raise Unknown, "class changed" unless a.owner == b.owner && a.kind == b.kind
       code = +"import BehavioralDiff\nopen BehavioralDiff\n"
       names = a.methods_by_name.keys | b.methods_by_name.keys
       if before_rbs || after_rbs
         raise Unknown, "need both RBS snapshots" unless before_rbs && after_rbs
+        raise Unknown, "expected class for RBS" unless a.kind == :class_node
         pair = [before_rbs, after_rbs].map { contracts(_1, a.owner) }
         names |= pair.flat_map(&:keys)
       end
+      entries = []
       rows = names.map.with_index do |name, i|
         begin
           left, right = [a, b].map { _1.method_expr(name) }
@@ -129,16 +140,24 @@ module VerifiedChanges
           code << "def a#{i} : Expr := #{lean(left)}\ndef b#{i} : Expr := #{lean(right)}\n"
           code << "theorem diff#{i} : restricted .#{scope} a#{i} b#{i} = [#{witnesses.join(', ')}] := by decide\n"
           code << "def same#{i} := preservedOn .#{scope} a#{i} b#{i} diff#{i}\n" if changes.empty?
+          entries << "(#{i}, some (restricted .#{scope} a#{i} b#{i}))"
           if scope == :zero
             changes.each { |w| w.delete(:input); w[:arguments] = [] }
           end
           { method: name, domain: scope, verdict: changes.empty? ? :preserved : :changed, witnesses: changes }
         rescue Unknown => e
+          entries << "(#{i}, none)"
           { method: name, verdict: :unknown, reason: e.message }
         end
       end
+      if partial
+        entries << "(#{rows.size}, none)"
+        rows << { verdict: :unknown, reason: "Review both files for surrounding declarations, dispatch and effects" }
+      end
+      visible = rows.each_index.reject { rows[_1][:verdict] == :preserved }
+      code << "example : review [#{entries.join(', ')}] = [#{visible.join(', ')}] := by decide\n"
       Constructor.verify(code, models: ["BehavioralDiff"])
-      { scope: SCOPE, owner: a.owner, rows: rows, review: rows.reject { _1[:verdict] == :preserved } }
+      { scope: SCOPE, owner: a.owner, rows: rows, review: rows.values_at(*visible) }
     rescue Unknown => e
       { scope: SCOPE, review: [{ verdict: :unknown, reason: e.message }] }
     end
@@ -146,6 +165,7 @@ module VerifiedChanges
 end
 
 if $PROGRAM_NAME == __FILE__
-  abort "Usage: ruby behavioral_diff.rb BEFORE.rb AFTER.rb [BEFORE.rbs AFTER.rbs]" unless [2, 4].include?(ARGV.size)
-  puts JSON.pretty_generate(VerifiedChanges::BehavioralDiff.compare(*ARGV.map { File.read(_1) }))
+  partial = !!ARGV.delete("--partial")
+  abort "Usage: ruby behavioral_diff.rb [--partial] BEFORE.rb AFTER.rb [BEFORE.rbs AFTER.rbs]" unless [2, 4].include?(ARGV.size)
+  puts JSON.pretty_generate(VerifiedChanges::BehavioralDiff.compare(*ARGV.map { File.read(_1) }, partial: partial))
 end

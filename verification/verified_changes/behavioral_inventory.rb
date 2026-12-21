@@ -6,7 +6,7 @@ module VerifiedChanges
   # Syntax eligibility only. A compatible input contract is a separate
   # obligation and a single snapshot supplies no evidence of a change.
   class BehavioralInventory
-    def self.scan(root)
+    def self.scan(root, partial: false)
       counts = Hash.new(0)
       isolated = Hash.new(0)
       Dir.glob("{app,lib}/**/*.rb", base: root).sort.each do |path|
@@ -30,7 +30,7 @@ module VerifiedChanges
           false
         end
         begin
-          source = BehavioralDiff.new(text)
+          source = BehavioralDiff.new(text, partial: partial)
         rescue BehavioralDiff::Unknown
           counts[:unsupported_files] += 1
           next
@@ -41,7 +41,7 @@ module VerifiedChanges
             source.method_expr(name)
             counts[:eligible] += 1
           rescue BehavioralDiff::Unknown => e
-            counts[e.message.split(":").first] += 1
+            counts[e.message.start_with?("unsupported expression:") ? e.message : e.message.split(":").first] += 1
           end
         end
       end
@@ -51,6 +51,7 @@ module VerifiedChanges
 end
 
 if $PROGRAM_NAME == __FILE__
-  abort "Usage: ruby behavioral_inventory.rb APP ..." if ARGV.empty?
-  puts JSON.pretty_generate(ARGV.map { VerifiedChanges::BehavioralInventory.scan(_1) })
+  partial = !!ARGV.delete("--partial")
+  abort "Usage: ruby behavioral_inventory.rb [--partial] APP ..." if ARGV.empty?
+  puts JSON.pretty_generate(ARGV.map { VerifiedChanges::BehavioralInventory.scan(_1, partial: partial) })
 end
