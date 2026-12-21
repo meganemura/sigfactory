@@ -28,7 +28,7 @@ theorem exact (xs : List Read) : diff xs = [] ↔ preserves xs := by
   induction xs with
   | nil => simp [diff, preserves]
   | cons a rest ih =>
-    simp [diff, preserves, ih, List.filter_eq_nil_iff, changed, eq_iff_iff]
+    simp [diff, preserves, ih, List.filter_eq_nil_iff, changed]
 
 -- Labels are chronological read positions, unique within the trace.
 def witness (i j : Nat) : List Read → Prop
@@ -42,7 +42,7 @@ theorem reports (xs : List Read) (i j : Nat) :
   induction xs with
   | nil => simp [diff, witness]
   | cons a rest ih =>
-    simp [diff, witness, ih, changed, and_assoc, eq_iff_iff]
+    simp [diff, witness, ih, changed, and_assoc]
 
 #print axioms reports
 

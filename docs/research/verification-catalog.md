@@ -150,3 +150,21 @@ alignment. Recheck when these premises or the cache policy change.
 An empty result covers only those identity comparisons. Contents,
 exception paths, side effects and other callers need separate proofs.
 Synthetic experiment only. No change to verified method counts.
+
+### Retained references and writes
+
+[MemoMutation](../../verification/experiments/method_ast/MemoMutation.lean)
+connects identity differences to a caller reading one mutable field.
+`lookup` proves that the most recent write through an alias wins.
+`probe` shows when one write exposes an identity difference.
+`contexts` characterizes agreement for every finite sequence of aligned
+constant writes through a specified set of retained references. It holds
+exactly when each reference has the same alias relationship to the read
+target in both runs.
+
+Require aligned live records, equal initial target contents, ordinary
+successful field writes of natural numbers and no other intervening
+effects. Recheck dispatch, mutability, reference lifetimes and statement
+order on edits. A custom setter, an observed intermediate value or a
+write depending on an earlier read needs a richer model. A possible
+distinguishing caller does not establish an actual application change.
