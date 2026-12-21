@@ -5094,3 +5094,46 @@ across 617 files. Lobsters 776/797 and CodeTriage 229/322 were unchanged.
 Campfire reached 804/874 (+34) and Writebook 518/548 (+61). These are
 candidate origins only. Runtime checks used fixtures. No additional RBS
 or behavioral proofs are counted.
+
+### Controller render exits
+
+[Lean](../../verification/lean/RenderExit.lean) · [standalone regression](../../verification/lean/render_exit_test.rb)
+Run `ruby verification/lean/render_exit_test.rb` with Action Pack and Action View 8.1.4.1.
+
+**What does a normal return guarantee?** In the modeled Rails chain the
+assignment returns its RHS. The stored response can already be an Array
+when Ruby returns a String. An exception gives no return sample.
+Recheck effective dispatch through subclasses, mixins, prepends, renderer
+order, option normalization and version changes. A prepend returning an
+Array after super invalidates even a plain String call.
+
+* Template, action or partial. RenderExit.template_normal requires every
+  possible compiled exit to pass, including early returns and ensure.
+  It covers direct forwarding with no winning renderer and no supplied
+  buffer. A supplied buffer makes Template#render return nil. Check layouts,
+  partial composition and surrounding renderers independently. A genuine
+  OutputBuffer with standard conversion suffices. A syntactic buffer tail
+  can return an Array after a helper or block replaces the binding.
+  The local PlainTemplates.plain? predicate accepted the helper fixture.
+  This tests one predicate, not the complete emission gate. Require effect
+  evidence across calls. Recompute reachable files including external
+  paths, variants and handlers after lookup changes. A computed setter
+  can delegate to prepend_view_path even if its name differs.
+* JSON. RenderExit.json_check extends FormatJson.obligation. Standard
+  interpolation on a present callback produces String on normal return.
+  A blank callback follows the ordinary path. Require genuine String
+  bypass or effective to_json evidence including dependencies and encoder
+  state. A truthy Array wins, false and nil require fallback checks.
+  An application-wide absence of encoder definitions cannot certify this.
+* Plain, HTML and body. Require normalized String values, standard escaping,
+  no layout or interception and a checked fallback for nil. Streaming,
+  inline, JS, XML, unknown renderer keys and open keyword sets remain
+  outside this proposed rule. Recheck all possible overloads and all
+  selected respond_to arms separately, including arms with no block.
+
+**Status.** Lean checked the conditional model. Synthetic Rails checks
+include real ERB files and a raising encoder. The mapping from Rails
+to model inputs awaits evidence, including the locked alpha version
+in two targets. No new gem rule, RBS correspondence or measured gain.
+Next compare compiled exits against the actual template gate. Deferred
+work includes invalidation across singleton lexical scope changes.
