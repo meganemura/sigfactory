@@ -14,7 +14,7 @@ def run_action(klass, mime, variant = nil)
   request.variant = variant if variant
   controller.set_request!(request)
   controller.set_response!(ActionDispatch::Response.new)
-  keys = request.formats.map { |m| m == Mime::ALL ? 0 : { html: 1, json: 2, xml: 3 }.fetch(m.symbol) }
+  keys = request.formats.map { |m| m == Mime::ALL ? 0 : { html: 1, json: 2, xml: 3, rss: 4, svg: 5 }.fetch(m.symbol) }
   raise "empty request" if keys.empty?
   value = controller.index
   return [keys, 0] if value.nil?
@@ -30,17 +30,18 @@ end
 
 lines = ["import FormatNegotiation", "open Sigfactory.FormatSelection Sigfactory.FormatOutput"]
 counts = Hash.new(0)
-choices = %w[html json any].product(["", ' { "ok" }', " { nil }"]).map { |name, suffix| "f.#{name}#{suffix}" }
+registrars = FormatOutput::KEYS.merge(rss: 4, svg: 5)
+choices = registrars.keys.product(["", ' { "ok" }', " { nil }"]).map { |name, suffix| "f.#{name}#{suffix}" }
 choices.repeated_permutation(2) do |pair|
   text = action(pair.join("; "))
   root = FormatOutput.parse(text)
-  registrations = FormatOutput.extract(root) or raise text
+  registrations = FormatOutput.extract(root, keys: registrars) or raise text
   tags = FormatOutput.infer(root) or raise text
   arms = "[#{registrations.map { |k,t| "(#{k},#{t})" }.join(', ')}]"
   lines << "#guard accepts #{arms} #{tags.inspect}"
   klass = Class.new(ActionController::Base)
   klass.class_eval(text)
-  ["text/html", "application/json", "application/xml", "*/*",
+  ["text/html", "application/json", "application/xml", "*/*", "application/rss+xml", "image/svg+xml",
    "application/xml, application/json", "application/json, text/html"].each do |mime|
     keys, tag = run_action(klass, mime)
     counts[tag.nil? ? :unknown_format : :normal] += 1

@@ -14,7 +14,7 @@ module FormatOutput
     Steep::Source.new_parser.parse(Parser::Source::Buffer.new("(format)", 1, source: text))
   end
 
-  def extract(root)
+  def extract(root, keys: KEYS)
     return unless root&.type == :def
     _, params, body = root.children
     return unless params.children.empty? && body&.type == :block
@@ -32,8 +32,8 @@ module FormatOutput
       end
       return unless node.type == :send && node.children.size == 2
       receiver, name = node.children
-      return unless receiver&.type == :lvar && receiver.children == [slot] && KEYS.key?(name)
-      [KEYS.fetch(name), tag]
+      return unless receiver&.type == :lvar && receiver.children == [slot] && keys.key?(name)
+      [keys.fetch(name), tag]
     end
   end
 

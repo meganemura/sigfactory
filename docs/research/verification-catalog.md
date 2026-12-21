@@ -5260,3 +5260,30 @@ Setup exceptions, media conflicts and nonlocal control remain outside
 this correspondence. The replay supplies the respond_to declaration.
 It does not discharge dispatch for arbitrary collector calls or prove
 generated RBS. The earlier instance_exec counterexample still applies.
+
+### Cost of restricting collector registrations
+
+[Registration inventory](../../verification/metrics/format_registration.rb)
+uses the four revisions above, 516 tracked app/lib Ruby files, no parse
+failures. All 49 instance definitions ending in an implicit respond_to
+block passed FormatArms with placeholder call types and an assumed target.
+This isolates registration syntax from actual Scarp evidence.
+
+| Target | Terminal | HTML/JSON/any only | Additional with RSS or SVG | Custom | Other statement |
+|---|---:|---:|---:|---:|---:|
+| Lobsters | 28 | 13 | 14 | 0 | 1 |
+| CodeTriage | 3 | 2 | 1 | 0 | 0 |
+| Campfire | 3 | 2 | 0 | 1 | 0 |
+| Writebook | 15 | 11 | 0 | 4 | 0 |
+
+Require direct zero-argument registrations on the collector, no nested
+collector use and no variant parameters. Include RSS and SVG when their
+effective registration methods and MIME identities are pinned. This
+retains 43/49 syntax candidates. Markdown and Turbo Stream require
+target evidence. A name alone cannot rule out method replacement.
+
+The [expanded replay](../../verification/lean/format_output_test.rb)
+checks 225 ordered pairs against eight headers on Action Pack 8.1.4.1.
+Lean matched 1,215 normal outcomes and 585 UnknownFormat exceptions.
+The expanded keys are fixture inputs. The default reader is unchanged.
+No target-specific dispatch, branch result or RBS gain is established.
