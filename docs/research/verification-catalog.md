@@ -3486,3 +3486,27 @@ Implementation obligations for Assigned::Code follow.
   inherited initializer replacement by an unrelated include hook, a literal
   selector reaching allocate and a Psych domain callback with no permitted
   classes. Research only. No production relaxation or RBS credit.
+
+### Is an isolated constructor veto stable across files?
+
+[First-transition probe](../../verification/metrics/constructor_veto.rb)
+subclasses Assigned::Code without changing its decision. Scan Ruby files
+in app, lib and config/initializers. Group individually quiet files, add
+each rejected file separately, combine the ones that become quiet and
+retry each remaining file against that expanded base. Each base was quiet
+and every full input triggered the global veto.
+
+| Local snapshot | Files | Isolated vetoes | Expanded quiet base | Individually retriggered |
+|---|---:|---:|---:|---:|
+| Campfire | 213 | 7 | 207 | 6 |
+| Lobsters | 168 | 5 | 163 | 5 |
+| CodeTriage | 103 | 2 | 101 | 2 |
+| Writebook | 133 | 4 | 130 | 3 |
+
+[Controls](../../verification/metrics/constructor_veto_test.rb) show
+that adding a plain module definition can clear an include veto and
+adding a hook can restore it. Recompute with the entire definition
+environment on each edit. A first trigger can hide later ones. This
+experiment establishes neither a minimal removal set nor construction
+safety. Quiet means only that the global flag stayed clear. No production
+change or coverage credit. Next track dependencies of mixin classification.
