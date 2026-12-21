@@ -1358,3 +1358,8 @@ a final test hides the distinction in this subset. Require standard
 nil equality and silent non-nil operands. [Two conditional instantiations
 among 12 edges](2026-12/21.md#when-does-a-caller-hide-the-distinction-between-false-and-nil)
 do not certify the application.
+
+[ComparisonEffect.testExact, valueDiff and andExact](../../verification/lean/ComparisonEffect.lean)
+include effects of a skipped operand. A non-nil return alone cannot
+justify branch reuse. [Eight conditional contexts and 80 fixture pairs](2026-12/21.md#what-if-the-comparison-operand-is-a-call)
+are separate from application proof counts.
