@@ -5167,3 +5167,26 @@ Only Writebook combines computed-only vetoes with no refused registered
 views. Prioritize proving the effects of those sends. Unregistered files
 need target-specific handlers. Actual boot paths, handlers, gem versions,
 subclass lookup and helper effects are still open. No slot gain inferred.
+
+### Dynamic controller writes and template lookup
+
+[RenderIvar.dynamic_write](../../verification/lean/RenderIvar.lean) uses
+CoreRuby.State.writeIvar. A finite overapproximation of possible names
+disjoint from watched keys preserves every watched reference on every
+object, provided evaluation up to the primitive already preserved those
+references. This does not freeze the objects they point to. A resolver
+mutated in place needs a separate effect check.
+
+[Standalone replay](../../verification/lean/render_ivar_test.rb) checks
+four candidate names from one controller hierarchy with default host
+inflections against three watched keys. A changed inflection can produce
+a watched name. A nested argument write can also invalidate the result.
+Require closed receiver enumeration, pinned naming methods and inflections,
+standard primitive dispatch and independent argument effects. Invalidate
+on changes to any of these or to the protected set.
+
+The three computed veto files in the Writebook inventory split into a
+controller write, an association-dependent send and a test. The first is
+a candidate only. The second needs effective dispatch and effect evidence
+for every allowed selector. Excluding the third needs load-set evidence.
+No target boot, generated type change or measured gain follows yet.
