@@ -187,14 +187,19 @@ module Sigfactory
     # : (untyped, Integer, Integer) -> bool
     def holds_place?: (untyped, Integer, Integer) -> bool
 
+    # Require an independent implicit send. Neither a local nor a nested
+    # call may convey an earlier overload choice to its receiver or inputs.
+    # : (Hash[String, untyped], untyped, String) -> bool
+    def terminal_call?: (Hash[String, untyped], untyped, String) -> bool
+
     # An independent terminal literal survives an earlier overload choice.
     # @rbs file: Hash[String, untyped]
     # @rbs rows: Array[Results::Result]
     # @rbs root: untyped
     # @rbs parents: Hash[untyped, untyped]
     # @rbs unknown: Set[[Integer, String, bool]]
-    # : (Hash[String, untyped], Array[Results::Result], untyped, Hash[untyped, untyped], Set[[Integer, String, bool]]) -> Array[Results::Result]
-    def with_literal_exits: (Hash[String, untyped], Array[Results::Result], untyped, Hash[untyped, untyped], Set[[ Integer, String, bool ]]) -> Array[Results::Result]
+    # : (Hash[String, untyped], Array[Results::Result], untyped, Hash[untyped, untyped], Set[[Integer, String, bool]], ?calls: bool) -> Array[Results::Result]
+    def with_literal_exits: (Hash[String, untyped], Array[Results::Result], untyped, Hash[untyped, untyped], Set[[ Integer, String, bool ]], ?calls: bool) -> Array[Results::Result]
 
     # A research rule, on only with SIGFACTORY_RESPOND_TO=1: a def that
     # ends with a respond_to block takes the union of its arms

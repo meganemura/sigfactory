@@ -362,6 +362,7 @@ module Sigfactory
             end
           end
         end
+        rows = with_literal_exits(file, rows, root, parents, unknown, calls: true) if root && ENV["SIGFACTORY_TERMINAL_CALL"] == "1"
         rows = without_loose_splats(file, rows, root, parents) if root
         rows = with_format_arms(file, rows, root, parents) if root && ENV["SIGFACTORY_RESPOND_TO"] == "1"
         next rows unless root && ENV["SIGFACTORY_INDEX_WRITE_VALUE"] == "1"
@@ -514,14 +515,53 @@ module Sigfactory
       after_start && before_end
     end
 
+    # Require an independent implicit send. Neither a local nor a nested
+    # call may convey an earlier overload choice to its receiver or inputs.
+    #: (Hash[String, untyped], untyped, String) -> bool
+    def terminal_call?(file, node, type)
+      return false unless node.type == :send && !node.children.first && type.start_with?("::") && !type.include?("untyped")
+
+      args = node.children.drop(2)
+      keys = [] #: Array[String]
+      if args.last&.type == :kwargs
+        hash = args.pop
+        return false if hash.location.begin
+
+        hash.children.each do |pair|
+          return false unless pair.type == :pair && pair.children.first.type == :sym && %i[str int sym true false].include?(pair.children.last.type)
+
+          keys << pair.children.first.children.first.to_s
+        end
+      end
+      return false unless keys.uniq == keys && args.all? { %i[str int sym true false].include?(_1.type) }
+
+      loc = node.location.expression
+      matches = (file["calls"] || []).select do |call|
+        call["method_name"] == node.children[1].to_s && call.dig("start", "line") == loc.line &&
+          call.dig("start", "column") == loc.column && call.dig("end", "line") == loc.last_line &&
+          call.dig("end", "column") == loc.last_column
+      end
+      return false unless matches.one?
+
+      call = matches.first
+      return false unless call["kind"] == "typed" && call["receiver"].nil? && call["return_type"] == type &&
+                          call["method_decls"]&.one? && call["keyword_splats"].is_a?(Array) && call["keyword_splats"].empty?
+
+      positional = call["arguments"]
+      named = call["keywords"]
+      return false unless positional && positional.size == args.size && named && named.keys.sort == keys.sort
+
+      (positional.map { _1["type"] } + named.values).all? { _1.is_a?(String) && !_1.empty? && !_1.include?("untyped") }
+    end
+
     # An independent terminal literal survives an earlier overload choice.
     # @rbs file: Hash[String, untyped]
     # @rbs rows: Array[Results::Result]
     # @rbs root: untyped
     # @rbs parents: Hash[untyped, untyped]
     # @rbs unknown: Set[[Integer, String, bool]]
-    #: (Hash[String, untyped], Array[Results::Result], untyped, Hash[untyped, untyped], Set[[Integer, String, bool]]) -> Array[Results::Result]
-    def with_literal_exits(file, rows, root, parents, unknown)
+    #: (Hash[String, untyped], Array[Results::Result], untyped, Hash[untyped, untyped], Set[[Integer, String, bool]], ?calls: bool) -> Array[Results::Result]
+    def with_literal_exits(file, rows, root, parents, unknown, calls: false)
       nodes = [root, *parents.keys].select { _1.type == :def }.group_by { [_1.location.line, _1.children.first.to_s] }
       rows.each_with_index.map do |row, i|
         next row unless row.body == "untyped" && !row.built && !row.singleton && row.owner && row.returns.empty?
@@ -540,6 +580,11 @@ module Sigfactory
 
         last = body.children.last
         next row unless last
+
+        if calls && entry["body_type"] && terminal_call?(file, last, entry["body_type"])
+          next row.with(body: entry["body_type"])
+        end
+        next row if calls
 
         type = { str: "::String", dstr: "::String", int: "::Integer", sym: "::Symbol", float: "::Float" }[last.type]
         next row unless type && entry["body_type"] == type
