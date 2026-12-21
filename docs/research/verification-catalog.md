@@ -3959,3 +3959,25 @@ normal completion and other keys. This does not preserve order, object
 identity, effects or the entire result. A block can retain the old value.
 [Ruby replay](../../verification/metrics/record_demand_test.rb) checks
 64 before/after comparisons plus that exclusion. No RBS coverage credit.
+
+### Contract applicability across propagation
+
+[RecordRead.propagate](../../verification/lean/RecordRead.lean) combines
+ReceiverTransfer.compose with RecordDemand.reuse. The contract describes
+one output cell on applicable receivers. Both propagation edges must
+preserve applicability for every modeled alternative. Keep the receiver,
+dispatch and default evidence even when direct base dependence disappears.
+For a fixed source, unchanged read observations suffice for output reuse.
+An omitted patch also requires the original cell to agree.
+
+For ordinary nil-default Hash reads, missing and present nil agree under
+`h.merge(x: h[:x])`. In `h.merge(x: h.fetch(:x) { h[:y] })` retain
+presence and check the fallback only on a miss. These sufficient checks
+can reject equal results. A custom default such as Hash.new(2) breaks
+the first interpretation on a miss. Reject unverified overrides, default
+procs, mutation during reads, conflict blocks and unsupported fallbacks.
+Assume faithful tokens, pure normal evaluation and complete receiver edges.
+Neither dispatch nor applicability preservation is inferred from a nominal
+Hash type. [Replay](../../verification/metrics/record_read_test.rb) checks
+80 synthetic outputs and two controls. Ruby extraction, edge evidence,
+generated RBS and application coverage remain open.
