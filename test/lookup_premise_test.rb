@@ -55,6 +55,28 @@ class LookupPremiseTest < Minitest::Test
     end
   end
 
+  def test_literal_selectors_are_not_evidence_for_a_custom_implementation
+    ["def first(n) = replacement", "def self.last(n) = replacement",
+     "alias_method :first, :other", "def method_missing(...) = replacement",
+     "def public_send(...) = replacement", "def self.prepend_features(target) = replacement"].each do |body|
+      assert reasons(Source + "class Custom; #{body}; end").key?(["app/box.rb", 8]), body
+    end
+  end
+
+  def test_boot_screen_only_applies_to_an_observed_constant_splat
+    source = Source + "class Fields; attr_accessor *KEYS; end"
+    assert reasons(source).key?(["app/box.rb", 8])
+    facts = evidence
+    space = facts.space
+    field = space.defined_methods.first.class.new("title", false)
+    fields = space.class.new("class", [], [], [], [], [field])
+    facts.define_singleton_method(:namespace) { |name| name == "Fields" ? fields : super(name) }
+    refute reasons(source, facts).key?(["app/box.rb", 8])
+    assert reasons(source.sub("*KEYS", "*keys"), facts).key?(["app/box.rb", 8])
+    fields.defined_methods << field.class.new("last", false)
+    assert reasons(source, facts).key?(["app/box.rb", 8])
+  end
+
   def test_missing_or_open_module_evidence_does_not_discharge_the_prepend
     %i[includes prepends generated_methods gem_methods].each do |field|
       facts = evidence

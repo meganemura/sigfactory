@@ -23,13 +23,14 @@ module Sigfactory
           next unless node.is_a?(Prism::CallNode)
 
           calls << node
-          next unless %i[prepend public_send].include?(node.name)
+          next unless %i[prepend public_send attr_accessor attr_reader].include?(node.name)
 
           key = [path, node.location.start_offset, node.name] #: [String, Integer, Symbol]
           sites[key] = sites.key?(key) ? nil : [node, method, nested]
         end
       end
-      rows.filter_map do |row|
+      # @type var bounded: Array[Redefined::Definition]
+      bounded = rows.filter_map do |row|
         next row if row.def || row.names || row.owners
         kind = row.label == "public_send of a computed name" ? :public_send : :prepend
         site = sites[[row.path, row.offset, kind]] or next row
@@ -44,6 +45,36 @@ module Sigfactory
         end
         row
       end
+      # Literal selectors do not pin the implementation they call. Refuse
+      # the entire relaxation if any retained row could install a hook or
+      # a custom target, even on a receiver whose class is not yet known.
+      protected_names = %w[first last public_send method_missing prepend prepend_features prepended]
+      # A splatted attribute list can match every name syntactically.
+      # Only the hook screen can use the boot inventory here. Do not
+      # remove the row from ordinary replacement checks.
+      effects = bounded.reject do |row|
+        next false unless %w[attr_reader attr_accessor].include?(row.label) && row.names.nil?
+        owners = row.owners
+        next false unless owners && owners.one? && row.singleton == false
+        site = sites[[row.path, row.offset, row.label.to_sym]]
+        next false unless site
+        macro = site.first
+        next false if macro.receiver || macro.block
+        args = macro.arguments&.arguments
+        next false unless args && args.one?
+        splat = args.first
+        next false unless splat.is_a?(Prism::SplatNode) && splat.expression.is_a?(Prism::ConstantReadNode)
+
+        owners.all? do |owner|
+          space = facts.namespace(owner)
+          space && !space.defined_methods.empty? && space.gem_methods.empty? && (space.defined_methods + space.generated_methods).none? do |method|
+            !method.singleton && protected_names.include?(method.name)
+          end
+        end
+      end
+      return rows if protected_names.any? { ClosedWorld.may_define?(texts, _1, definitions: effects) }
+
+      bounded
     end
 
     #: (Prism::Node, Prism::DefNode?, bool) { (Prism::Node, Prism::DefNode?, bool) -> void } -> void

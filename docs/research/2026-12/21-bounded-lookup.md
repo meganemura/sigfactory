@@ -1,0 +1,61 @@
+# Joint evidence for bounded dispatch and prepended methods
+
+A dynamic send and two prepends can each prevent a body from providing
+evidence. Resolving just the selector left the other two blockers in
+place. The earlier broad experiment ignored all three. Can we recover
+its gain while retaining collisions with methods actually in a module?
+
+## Local replay
+
+Use Campfire 8a58768a, a partial booted sample, Ruby 3.4 and scarp,
+with body inference enabled in both copies. Use the gem at 84490c9e
+based on 1873f9d5. Set SIGFACTORY_LOOKUP_PREMISE to 0 and 1, then run
+bundle exec sigfactory rbs, stats --frozen --json and check --json
+--no-baseline --frozen. Compare declarations against the same app and
+lib outline. Group diagnostics by source position, ID and severity.
+
+| Quantity | Bodies | Bodies plus hypothesis |
+|---|---:|---:|
+| Return | 30/888 | 169/888 |
+| Parameter | 12/484 | 18/484 |
+| Instance variable | 24/151 | 26/151 |
+| Combined | 66/1523 | 213/1523 |
+| Typed call | 3277/5254 | 3321/5254 |
+| Error call | 67 | 85 |
+| Rounds | 3 | 6 |
+
+The generation log counts 144 body methods in the experiment. The
+outline matches 169 emitted returns, including downstream effects.
+These populations differ. The 147 extra slots include six parameters
+and cannot be added to the separate yield relay result. One check
+interruption remained on each side. Diagnostics went from 97 to 114,
+adding 18 NoMethod errors and removing one warning. Fourteen involve
+nullable receivers and four involve URI unions. False findings have
+not been adjudicated. No shipped gain is claimed.
+
+## Evidence and counterexamples
+
+Read the selectors of direct calls passing a literal first or last
+into a required, unchanged parameter of a singleton wrapper. Require
+boot and source agreement on simple module names, preserving private
+definitions and matching names against any owner. There are 869
+blocked path and line keys in the control. Eight remain, including
+six collisions missed by the broad hypothesis. Both generated trees
+match their corresponding earlier experimental trees byte for byte.
+
+Subsequent checks reject aliases, method references, binding writes,
+callback hooks and application replacements of the selector or
+dispatch methods. A wildcard attribute macro can appear to define
+every name. For the effect check alone, require an observed owner
+and a simple constant splat before inspecting its booted methods.
+Keep the wildcard in the original replacement inventory. The static
+screen still leaves eight blocked keys. This alone does not establish
+a gain on the stricter revision.
+
+MixinFootprint.boundedCalls requires coverage of all actual invocations.
+MixinFootprint.selected additionally needs an independent target snapshot.
+Direct callers do not establish either premise. External dispatch, a
+custom library receiver, a rebound constant or a module changed after
+boot can invalidate the result. Keep the experiment disabled. Next
+obtain receiver and method identity evidence, invalidate on changed
+paths and compare the remaining caller effects with the ordinary run.
