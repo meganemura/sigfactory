@@ -27,6 +27,7 @@ class ViewTagsTest < Minitest::Test
     builder = files.fetch("action_view/helpers/tag_helper/tag_builder.rbs")
     assert_includes helper, "def tag: () -> ::ActionView::Helpers::TagHelper::TagBuilder | "
     assert_match(/def div: .* -> ::String .* -> untyped$/, builder)
+    assert_match(/def div: .* -> ::String \| .* \?\{ \(\?\) -> untyped \} -> untyped$/, builder)
     refute_match(/def object_id: .* -> ::String/, builder)
     RBS::Parser.parse_signature(helper)
     RBS::Parser.parse_signature(builder)

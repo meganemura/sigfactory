@@ -38,3 +38,19 @@ evidence and the default-off path. It passed 14 assertions. Compare
 the same body-enabled Campfire sample with the same lookup, relay
 and controller switches. Count app declarations separately from
 library helper and builder overloads.
+
+## Anonymous block forwarding
+
+On partial Campfire 8a58768a with bodies, lookup, relay and controller
+contracts, 5c4ffa81 to 41c2588a gained four app returns and 27 typed
+calls. Diagnostics grew from 114 to 121, all seven new warnings were
+Ruby::BlockTypeMismatch. Error calls rose from 85 to 92 even though
+error diagnostics stayed at 87. An anonymous forwarded block can be
+absent. Requiring a block on the fallback overload rejects that case.
+
+Keep the precise blockless overload first and allow an optional block
+on the untyped fallback. With the emitted div overloads in an isolated
+scarp fixture this reduced error calls from one to zero and increased
+typed calls from two to three. Direct calls retained String, forwarded
+and explicit blocks retained untyped. The writer test passed 16
+assertions and focused Steep passed. Full paired recheck pending.

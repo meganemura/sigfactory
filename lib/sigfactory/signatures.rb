@@ -3879,7 +3879,9 @@ module Sigfactory
 
           if @writer.view_element?(@name, method)
             args = Signatures.parameters(method.parameters)
-            next "%a{hypothesis: H_view_tags} #{head}#{args} -> ::String | #{args} { (?) -> untyped } -> untyped"
+            # Anonymous & can forward no block at all. Keep the
+            # skeleton's optional block on the fallback overload.
+            next "%a{hypothesis: H_view_tags} #{head}#{args} -> ::String | #{args} #{BLOCK} -> untyped"
           end
           contracted = @writer.contract_type(@name, method)
           next Signatures.pure("#{head}#{contracted}") if contracted && visibility.empty? && @writer.pure_reader?(@name, method)
