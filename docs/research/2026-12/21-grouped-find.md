@@ -88,3 +88,31 @@ contracts. Keep the registry check for missing contracts. Replaying
 the Shop facts again moved the withheld signatures after the standing
 ones in line_item.rbs. The sorted lines were identical and all other
 files matched. The test inspects the writer before rendering files.
+
+## Loaded records and projected ids
+
+Measure reproduced two paths around the finder guard on Rails 8.1.
+The block form of select reads loaded rows. A loaded collection
+can answer pluck from the attributes of these rows, including nil
+for a projected-away id. An unloaded query may instead return an
+integer or raise. Database nullability alone cannot justify this read.
+
+On the same grouped markers, allow nil for the id reader without
+changing the writer. Withhold select and pluck across the class,
+relation, proxy and association relation, including inside scoping.
+This conservatively loses column select and unloaded pluck overloads.
+A future split needs evidence about projection, receiver load state
+and the current scope. This guard cannot establish that arbitrary SQL
+projections are safe. Check id aliases and calls through Enumerable
+separately. No claim of formal verification.
+
+Reproduce with the grouped-find Shop input in Measure PR 540
+(02a116d7), then run the separate grouped-finder-exits cases.
+The latter exercise the call chains through the finders. The former
+exercise the id reader itself even if the finder is untyped.
+
+The focused writer suite passed 92 assertions in six tests and
+Steep accepted signatures.rb. Order retains its nominal Order::Id
+with nil added. The registry emits eight additional untyped methods
+per affected model in this fixture, four each for select and pluck.
+The alias writer names the underlying reader directly in RBS.

@@ -89,6 +89,10 @@ module Sigfactory
     # Finders that can load a partial record from the current scope.
     RECORD_FINDERS: Array[String]
 
+    # A block select reads the loaded records. A loaded pluck can read
+    # their nil ids even when the database column cannot store NULL.
+    PARTIAL_READS: Array[String]
+
     # The reads of a relation that give a Hash by the group's values where
     # the relation is grouped.
     GROUPED_READS: Array[String]

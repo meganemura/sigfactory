@@ -75,6 +75,10 @@ class WithheldFindersTest < Minitest::Test
     untyped = "(*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped"
     [FINDERS, []].each do |contracts|
       text = Sigfactory::Signatures.of(grouped, Shop.declarations, Shop.outlines, contracts).fetch("order.rbs")
+      assert_match(/def id: \(\) -> \(?::Order::Id\?\)?$/, text.lines.grep(/def id:/).first.to_s)
+      %w[select pluck].each do |read|
+        assert_equal 4, text.lines.grep(/^  def (?:self\.)?#{read}: .* -> untyped$/).size, read
+      end
       associated = text[/^class ::Order::ActiveRecord_AssociationRelation .*?^end$/m]
       proxy = text[/^class ::Order::ActiveRecord_Associations_CollectionProxy .*?^end$/m]
       relation = text[/^class ::Order::ActiveRecord_Relation .*?^end$/m]
