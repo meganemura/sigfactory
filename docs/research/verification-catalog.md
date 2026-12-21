@@ -1420,3 +1420,10 @@ even after a clean save. The gem's bool signatures alone cannot prove this.
 model [two saves on one instance](2026-12/21.md#which-change-can-a-commit-callback-observe).
 Changing callback phase can lose a predicate match. Even equal counts
 leave timing, body effects and transaction visibility open.
+
+### Commit receiver versus final row
+
+[staleExact, sparseDiff and filtersExact](../../verification/lean/SaveBoundary.lean)
+require [two instances with a common snapshot](2026-12/21.md#does-the-commit-receiver-describe-the-final-row).
+Track load order, partial updates and callback selection independently.
+A saved predicate describes the receiver, not necessarily final readback.

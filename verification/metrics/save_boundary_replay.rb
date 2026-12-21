@@ -81,6 +81,36 @@ values.repeated_permutation(4) do |a, b, c, tail|
   end
   lines << "#guard phases ⟨#{scalar(a)}, #{scalar(a)}, #{scalar(b)}⟩ #{scalar(c)} #{scalar(tail)} == [#{expected.join(", ")}]"
 end
+# Independent snapshots of one row, no optimistic locking.
+class Twin < ActiveRecord::Base
+  self.table_name = "samples"
+  attr_accessor :log, :options
+  after_commit { log << [self, score, probes(self, options).map(&:first)] if log }
+end
+
+stale = hidden = 0
+[true, false].product([true, false]).each do |first, sparse|
+  Twin.run_commit_callbacks_on_first_saved_instances_in_transaction = first
+  Twin.partial_updates = sparse
+  values.repeated_permutation(3) do |a, x, y|
+    left = Twin.create!(score: a).reload
+    right = Twin.find(left.id)
+    log = []
+    [left, right].each { |row| row.log = log; row.options = filters }
+    Twin.transaction do
+      left.update!(score: x)
+      right.update!(score: y)
+    end
+    receiver, seen, answers = log.fetch(0)
+    raise "unexpected callback" unless log.one? && receiver.equal?(first ? left : right)
+    stored = Twin.find(left.id).score
+    stale += 1 if seen != stored
+    hidden += 1 if seen != stored && answers.first == (stored != a)
+    lines << "#guard receiverValue #{first} (#{scalar(x)} : Option Nat) #{scalar(y)} == #{scalar(seen)}"
+    lines << "#guard readback #{sparse} (#{scalar(a)} : Option Nat) #{scalar(x)} #{scalar(y)} == #{scalar(stored)}"
+    lines << "#guard (filters.map fun p => matchesPair p.1 p.2 #{scalar(a)} #{scalar(seen)}) == #{answers}"
+  end
+end
 Dir.mktmpdir do |dir|
   FileUtils.cp(File.expand_path("../lean/SaveBoundary.lean", __dir__), dir)
   file = File.join(dir, "Replay.lean")
@@ -89,3 +119,4 @@ Dir.mktmpdir do |dir|
 end
 puts "#{diffs}/#{values.size**3 * filters.size} predicate pairs differed after the extra save"
 puts "#{changes}/#{values.size**4 * filters.size} filtered firing counts differed across phases"
+puts "#{stale}/#{4 * values.size**3} receiver mismatches, #{hidden} hidden by the unfiltered flag"

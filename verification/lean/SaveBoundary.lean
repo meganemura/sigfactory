@@ -73,4 +73,41 @@ theorem commitView (src dst : Option α) (s : State α) (next tail : α) :
 
 #print axioms phaseDiff
 #print axioms commitView
+
+-- Both instances loaded the same original value before either save.
+def readback (sparse : Bool) (original x y : α) :=
+  if sparse && y == original then x else y
+
+def receiverValue (first : Bool) (x y : α) := if first then x else y
+
+theorem staleExact (first sparse : Bool) (original x y : α) :
+    receiverValue first x y ≠ readback sparse original x y ↔
+      x ≠ y ∧ first ≠ (sparse && y == original) := by
+  unfold readback receiverValue
+  cases first <;> cases h : (sparse && y == original) <;> simp [ne_comm]
+
+-- A destination filter distinguishes any unequal endpoints, even if
+-- unfiltered change flags agree. One endpoint may equal the original.
+theorem filtersExact (original x y : α) :
+    (∀ src dst, matchesPair src dst original x = matchesPair src dst original y) ↔
+      x = y := by
+  constructor
+  · intro h
+    apply Decidable.byContradiction
+    intro ne
+    have hx := h none (some x)
+    have hy := h none (some y)
+    simp [matchesPair, accepts, beq_eq_false_iff_ne.mpr ne, beq_eq_false_iff_ne.mpr (Ne.symm ne)] at hx hy
+    exact ne (hx.symm.trans hy)
+  · rintro rfl _ _
+    rfl
+
+theorem sparseDiff (original x y : α) :
+    readback true original x y ≠ readback false original x y ↔
+      y = original ∧ x ≠ y := by
+  by_cases h : y = original <;> simp [readback, h]
+
+#print axioms staleExact
+#print axioms filtersExact
+#print axioms sparseDiff
 end Sigfactory.SaveBoundary
