@@ -4943,3 +4943,26 @@ cover inheritance shadow, pending autoload without triggering it, missing
 bindings, alias, changed parent, matcher override, missing site and a
 baseline. Lean replay covers the baseline and alias projection only.
 The target parsed as seven labels. Booted target evidence is pending.
+
+### Can the runtime pair decisions be independently replayed?
+
+Run `bundle exec ruby verification/metrics/rescue_replay.rb REPORT SOURCE OWNER METHOD`
+on a schema 1 capture and its matching source. The Ruby bridge checks
+the digest, site, label order, counts and field types. It only inserts
+validated numbers, booleans and fixed alternatives into Lean.
+[RescueReplay](../../verification/lean/RescueReplay.lean) recomputes
+every adjacent decision. The count theorem covers empty and singleton
+inputs too. Given truthful parent facts and a valid class chain, a
+candidate has both standard flags and preserves pure handler selection.
+Flags do not prove standard dispatch or reflection accuracy.
+
+A missing artifact is unmeasured. A capture failure returns exit 2.
+Invalid evidence or Lean disagreement fails the command. Exit 0 reports
+the tally including rejected and unconfirmed pairs. Never count a
+successful replay as a verified edit. Independently pin the app revision,
+capture environment and loaded code. The source digest alone cannot
+establish that the process loaded this file or authenticate a report.
+
+[Controls](../../verification/metrics/rescue_runtime_test.rb) replayed
+all seven collected synthetic reports, checked a missing site, rejected
+six malformed or stale inputs and detected a flipped decision.

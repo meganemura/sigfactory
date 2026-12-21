@@ -3,6 +3,7 @@
 require_relative "rescue_runtime"
 require_relative "../lean/selector_replay"
 require "json"
+require_relative "rescue_replay"
 
 class RuntimeLeft < StandardError; end
 class RuntimeRight < StandardError; end
@@ -21,9 +22,10 @@ def snapshot
   JSON.parse(JSON.generate(RescueRuntime.capture(__FILE__, RuntimeExample, :exercise)))
 end
 
-lines = ["import RescueLookup", "open Sigfactory.RescueLookup"]
+lines = ["import RescueLookup", "import RescueReplay", "open Sigfactory.RescueLookup Sigfactory.RescueReplay"]
 def check(lines, expected)
   report = snapshot
+  lines << RescueReplay.guard(report, __FILE__, "RuntimeExample", "exercise")
   raise report.inspect unless report["pairs"] == [expected]
   return if expected == "unconfirmed"
 
@@ -36,6 +38,22 @@ def check(lines, expected)
 end
 
 check(lines, "candidate")
+baseline = snapshot
+[->(r) { r["source"] = "stale" }, ->(r) { r["rows"].reverse! },
+ ->(r) { r["rows"].pop }, ->(r) { r["pairs"].clear },
+ ->(r) { r["rows"][0]["standard"] = "true" }, ->(r) { r["rows"][0]["identity"] = -1 }].each do |mutate|
+  bad = snapshot
+  mutate.call(bad)
+  begin
+    RescueReplay.guard(bad, __FILE__, "RuntimeExample", "exercise")
+    raise "accepted invalid report"
+  rescue ArgumentError
+    next
+  end
+end
+baseline["pairs"] = ["rejected"]
+wrong = RescueReplay.guard(baseline, __FILE__, "RuntimeExample", "exercise")
+lines << wrong.sub("#guard ", "#guard !(") + ")"
 RuntimeBase.const_set(:RuntimeLeft, RuntimeRight)
 check(lines, "unconfirmed")
 RuntimeBase.send(:remove_const, :RuntimeLeft)
