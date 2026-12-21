@@ -116,4 +116,36 @@ theorem samePath (p q : Bool × List Nat) (id : Nat) (a b trigger : Bool)
 
 #print axioms repeatExact
 #print axioms samePath
+
+-- The trailing expression raises whenever reached in after_save.
+-- Report the failing save (0 for success) and persisted scalar.
+def raising {α : Type} [DecidableEq α] (shared extra trigger : Bool)
+    (p : Bool × List Nat) (id : Nat) (src dst : Option α) (s : State α) : Nat × α :=
+  let fails := fun snap => (answer p id (observe src dst snap).1).1 == trigger
+  if fails (save s) then (1, s.stored)
+  else if extra && fails (save (save s)) then (2, if shared then s.stored else s.current)
+  else (0, s.current)
+
+theorem secondFailure {α : Type} [DecidableEq α] (shared trigger : Bool)
+    (p : Bool × List Nat) (id : Nat) (src dst : Option α) (s : State α) :
+    (raising shared true trigger p id src dst s).1 = 2 ↔
+      p.1 = false ∧ (observe src dst s).2 = true ∧ trigger = false := by
+  obtain ⟨v, xs⟩ := p
+  cases v <;> cases trigger <;> cases h : (observe src dst s).2 <;>
+    simp [raising, transfer, answer, h]
+
+theorem rollbackDiff {α : Type} [DecidableEq α] (trigger : Bool)
+    (p : Bool × List Nat) (id : Nat) (src dst : Option α) (s : State α) :
+    (raising true true trigger p id src dst s).2 ≠
+      (raising false true trigger p id src dst s).2 ↔
+      (raising true true trigger p id src dst s).1 = 2 := by
+  have diff : (observe src dst s).2 = true → s.stored ≠ s.current := by
+    simp [observe, matchesPair]
+    grind
+  obtain ⟨v, xs⟩ := p
+  cases v <;> cases trigger <;> cases h : (observe src dst s).2 <;>
+    simp [raising, transfer, answer, h] <;> exact diff h
+
+#print axioms secondFailure
+#print axioms rollbackDiff
 end Sigfactory.SavePredicate

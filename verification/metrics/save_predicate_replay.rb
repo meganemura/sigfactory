@@ -80,5 +80,47 @@ counts = Hash.new { |h, k| h[k] = Hash.new(0) }
     end
   end
 end
+# Failures are rescued outside the transaction.
+class SuffixError < StandardError; end
+
+class RaisingCheck < ActiveRecord::Base
+  self.table_name = "checks"
+  attr_accessor :trigger, :prior, :armed, :attempts
+
+  after_save(if: :armed) do
+    self.attempts += 1
+    left = prior || saved_change_to_score?
+    if trigger
+      left && raise(SuffixError)
+    else
+      left || raise(SuffixError)
+    end
+  end
+end
+
+outcomes = Hash.new(0)
+scalar = ->(v) { v.nil? ? "none" : "(some #{v})" }
+[false, true].repeated_permutation(4) do |shared, extra, trigger, prior|
+  [nil, 0, 1].repeated_permutation(2) do |a, b|
+    row = RaisingCheck.create!(score: a).reload
+    row.trigger, row.prior, row.armed, row.attempts = trigger, prior, true, 0
+    run = lambda do
+      row.update!(score: b)
+      row.save! if extra
+    end
+    failed = 0
+    begin
+      shared ? RaisingCheck.transaction { run.call } : run.call
+    rescue SuffixError
+      failed = row.attempts
+    end
+    stored = RaisingCheck.find(row.id).score
+    outcomes[[extra, failed]] += 1
+    state = "(⟨#{scalar.call(a)}, #{scalar.call(a)}, #{scalar.call(b)}⟩ : State (Option Nat))"
+    lines << "#guard raising #{shared} #{extra} #{trigger} (#{prior}, []) 0 none none #{state} == " \
+             "(#{failed}, #{scalar.call(stored)})"
+  end
+end
+puts outcomes.inspect
 SelectorReplay.verify(lines.uniq)
 puts counts.inspect

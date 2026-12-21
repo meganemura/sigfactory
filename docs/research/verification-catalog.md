@@ -1498,3 +1498,10 @@ compare [caller observations after one and two saves](2026-12/21.md#does-a-chang
 Require a total suffix transformer, stable decisions and no other writes
 to the observed state. Recheck if the caller observes counts instead of
 presence or if the suffix can raise.
+
+### Raising suffix in after_save
+
+[secondFailure and rollbackDiff](../../verification/lean/SavePredicate.lean)
+characterize [second failure and persisted readback](2026-12/21.md#can-a-clean-save-roll-back-the-earlier-write).
+Check rescue scope and transaction grouping even if the same exception
+escapes. Do not transfer this rollback rule to after_commit.
