@@ -2951,3 +2951,24 @@ The four theorems require no axioms. They do not establish key extraction,
 transition coverage, observation completeness, Rails dispatch or a mapping
 from Steep types. No target or coverage gain is claimed. Next check
 whether emitted types prevent transfer through inherited constructors.
+
+### Can RBS limit route evidence to the original receiver?
+
+[Steep replay](../../verification/metrics/receiver_rbs.rb) tests four
+orderings of two intersections on a reduced fixture. Use
+`App & _BootApp` for the application and `Routes & _BootRoutes` for its
+routes. With these base declarations Steep 2.1 reports String at an Integer
+sink for both the direct path and a local alias. It reports missing helper
+lookup on five paths through construction or copying. The three option
+and block controls produce no diagnostic, which cannot establish a type.
+Reversing either intersection loses both positive results. The same
+preferred order worked in a separate experiment adapting writer fragments
+with an injected application contract.
+
+This is an implementation observation. The order dependence prevents
+treating the intersection alone as a semantic guarantee. Copying may
+retain capabilities at runtime, so a missing helper diagnostic can be a
+false finding. Before adopting the encoding, check inherited overloads,
+copies and actual generated signatures again after declaration or checker
+changes. ReceiverTransfer still requires dispatch and revision evidence.
+No application coverage or production change follows from this replay.
