@@ -1,0 +1,21 @@
+# Generated from lib/sigfactory/yield_inputs.rb with RBS::Inline
+
+module Sigfactory
+  # Experimental. A private wrapper yields the unchanged single parameter
+  # of a library block. The source of the type is the library's block
+  # contract, never the return type of the call or a use of the value.
+  module YieldInputs
+    # rbs/stdlib/net-http, Net::HTTP#request. Standard dispatch and the
+    # absence of replacement or reflective locals are still assumptions.
+    INPUTS: Hash[String, String]
+
+    # : (Hash[String, String]) -> Hash[[String, Integer], [String, Integer, String]]
+    def self.scan: (Hash[String, String]) -> Hash[[ String, Integer ], [ String, Integer, String ]]
+
+    # : (Prism::DefNode) -> Prism::CallNode?
+    def self.producer: (Prism::DefNode) -> Prism::CallNode?
+
+    # : (Hash[[String, Integer], [String, Integer, String]], Array[Results::Result], Array[Parameters::Call]) -> Hash[String, String]
+    def self.decide: (Hash[[ String, Integer ], [ String, Integer, String ]], Array[Results::Result], Array[Parameters::Call]) -> Hash[String, String]
+  end
+end

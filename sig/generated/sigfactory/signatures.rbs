@@ -724,6 +724,9 @@ module Sigfactory
       # : (Results::Decisions, ?hypotheses: Array[String]) -> Hash[String, String]
       def files_for: (Results::Decisions, ?hypotheses: Array[String]) -> Hash[String, String]
 
+      # : (String, String) -> String?
+      def block_input: (String, String) -> String?
+
       # Whether the signatures the app reads, sigfactory's own among them,
       # know the class or module.
       # @rbs name: String

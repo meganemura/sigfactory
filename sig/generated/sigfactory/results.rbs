@@ -234,12 +234,14 @@ module Sigfactory
 
       attr_reader parameters(): Array[Parameters::Decision]
 
-      def self.new: (Array[Decision] methods, Array[Variable] variables, Array[Parameters::Decision] parameters) -> instance
-                  | (methods: Array[Decision], variables: Array[Variable], parameters: Array[Parameters::Decision]) -> instance
+      attr_reader block_inputs(): Hash[String, String]
 
-      def self.members: () -> [ :methods, :variables, :parameters ]
+      def self.new: (Array[Decision] methods, Array[Variable] variables, Array[Parameters::Decision] parameters, Hash[String, String] block_inputs) -> instance
+                  | (methods: Array[Decision], variables: Array[Variable], parameters: Array[Parameters::Decision], block_inputs: Hash[String, String]) -> instance
 
-      def members: () -> [ :methods, :variables, :parameters ]
+      def self.members: () -> [ :methods, :variables, :parameters, :block_inputs ]
+
+      def members: () -> [ :methods, :variables, :parameters, :block_inputs ]
     end
 
     NONE: Decisions

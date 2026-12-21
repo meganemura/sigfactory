@@ -155,8 +155,11 @@ module Sigfactory
     Decisions = Data.define(
       :methods, #: Array[Decision]
       :variables, #: Array[Variable]
-      :parameters #: Array[Parameters::Decision]
-    )
+      :parameters, #: Array[Parameters::Decision]
+      :block_inputs #: Hash[String, String]
+    ) do
+      def initialize(methods:, variables:, parameters:, block_inputs: {}) = super
+    end
 
     NONE = Decisions.new(methods: [], variables: [], parameters: []) #: Decisions
 
@@ -1018,7 +1021,7 @@ module Sigfactory
     #: (Decisions, Decisions) -> bool
     def self.settled?(before, after)
       before.methods.to_set == after.methods.to_set && before.variables.to_set == after.variables.to_set &&
-        before.parameters.to_set == after.parameters.to_set
+        before.parameters.to_set == after.parameters.to_set && before.block_inputs == after.block_inputs
     end
 
     # The type, or nil and the reason when RBS cannot read it: the checker
