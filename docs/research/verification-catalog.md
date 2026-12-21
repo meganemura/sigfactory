@@ -860,3 +860,16 @@ shows how a singleton override during the RHS invalidates an assumed
 target. Recheck the complete evaluation path, including nonlocal exits
 and all dependencies of the suffix contract. No proof of the AST bridge,
 concrete Rails dispatch or emitted signatures. Keep the rule experimental.
+
+### Render after format selection
+
+[Journal and replay](2026-12/21.md#which-render-sources-matter-after-format-selection).
+[FormatRender.selected_normal](../../verification/lean/FormatRender.lean)
+proves String on normal return under fresh collector selection, faithful
+handler IDs, standard forwarding and assignment, and safe effective
+sources for every registered handler on every relevant input. String
+before stream passes. A winning Array renderer fails. Recheck on changes
+to registrations, reachable control flow, renderer registry, lookup,
+options, view or wrappers. Generate should retain the conservative
+contract until these obligations can be supplied. Model proved, synthetic
+observations only, no new production or RBS connection.
