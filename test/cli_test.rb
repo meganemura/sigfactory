@@ -394,6 +394,33 @@ class CLITest < Minitest::Test
     end
   end
 
+  def test_a_missing_facts_file_does_not_replace_signatures_with_an_empty_boot
+    # Deleting the facts leaves the model signatures. A boot that finds
+    # no models must not treat that as a first run: check would rewrite
+    # the signatures and then report nothing.
+    Dir.mktmpdir do |tmp|
+      dir = Shop.copy(tmp, database: true)
+      facts_path = File.join(dir, Sigfactory::Workspace::FACTS)
+      signature = File.join(dir, "sig/sigfactory/comment.rbs")
+      File.delete(facts_path)
+      before_signature = File.read(signature)
+      FileUtils.rm(File.join(dir, "db/development.sqlite3"))
+
+      status, _, err = Shop.sigfactory(dir, "facts")
+      assert_equal 1, status
+      assert_includes err, "already holds signatures"
+      refute File.exist?(facts_path)
+      assert_equal before_signature, File.read(signature)
+
+      File.write(File.join(dir, "app/probe_bad.rb"), "Comment.where(bdy: \"x\")\n")
+      check_status, check_out, check_err = Shop.sigfactory(dir, "check", "--no-baseline", "app/probe_bad.rb")
+      refute_equal 0, check_status
+      assert_includes check_err, "already holds signatures"
+      refute_includes check_out, "0 diagnostics"
+      assert_equal before_signature, File.read(signature)
+    end
+  end
+
   def test_unknown_library_message_names_rbs_version_and_facts
     in_copy do |dir|
       steepfile = File.join(dir, "Steepfile")

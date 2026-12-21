@@ -245,16 +245,22 @@ module Sigfactory
         # models replaces each model signature with an empty class, and
         # check then reports nothing. Keep the previous facts and stop.
         kept = facts()
-        facts_path = File.join(@root, FACTS)
         # facts() returns nil both when the file is missing and when it
-        # cannot be read. A missing file has nothing to keep. An unreadable
-        # file may still be the only record that models were written, and
-        # replacing it with an empty boot collapses the signatures the same
-        # way a readable file with models would.
-        if facts.models.empty? && File.file?(facts_path) && (kept.nil? || !kept.models.empty?)
-          held = kept ? "still holds #{kept.models.size}" : "could not be read"
+        # cannot be read. Either way the signatures already written can
+        # still describe models. An empty boot would replace those
+        # signatures, and check would then report nothing. A readable
+        # facts file that already held no models is the one empty boot
+        # that may rewrite them.
+        if facts.models.empty? && !(kept && kept.models.empty?) && (kept || !written_signatures.empty?)
+          held = if kept
+            "#{FACTS} still holds #{kept.models.size}"
+          elsif File.file?(File.join(@root, FACTS))
+            "#{FACTS} could not be read"
+          else
+            "#{SIGNATURES} already holds signatures"
+          end
           raise BootFailed.new(
-            "the boot found no models, and #{FACTS} #{held}; sigfactory left the facts and the signatures as they were",
+            "the boot found no models, and #{held}; sigfactory left the facts and the signatures as they were",
             output
           )
         end
