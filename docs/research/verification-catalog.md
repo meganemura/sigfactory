@@ -4310,3 +4310,26 @@ holds. Of 32 synthetic combinations only unchanged context and binding
 with a grounded cycle passed. Missing manifest evidence failed separately.
 Dispatch and claim IDs are supplied by the fixture. No automatic runtime
 invalidation, gem certification or application credit is implied.
+
+### Dispatch evidence from live method identities
+
+[DecisionDispatch.accepted](../../verification/lean/DecisionDispatch.lean)
+connects PartialLookup.sound to DecisionRevision.current. Each accepted
+origin has a current proof node and the recorded definitions win for
+every completion of the supplied lookup paths. Require a complete ordered
+selector inventory. A missing dependency must be an unresolved path,
+never silently omitted from the list.
+
+[Replay](../../verification/metrics/decision_dispatch_test.rb) interns
+selector, owner and UnboundMethod for one receiver within one Ruby process.
+It supplies the observed winner as a singleton path. Seven live snapshots
+and two unavailable-path controls passed. An unrelated addition and
+removing a temporary override allowed reuse. Redefinition and prepend
+invalidated evidence even when the final value agreed. A changed winner
+requires rechecking and alone says nothing about behavior change.
+
+Trust ordinary reflection and the lifetime of the shared identity table.
+These IDs cannot be compared across processes. The probe does not verify
+the ancestor traversal or account for refinements, super dependencies,
+mutable state, method_missing or concurrent edits. Source and claim
+binding remain fixture inputs. No application or RBS credit.
