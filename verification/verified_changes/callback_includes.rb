@@ -33,6 +33,7 @@ module VerifiedChanges
           end
           registrations = block.body.body
           unless registrations.all? { |c| c.is_a?(Prism::CallNode) && rule(c) }
+            yield block, registrations if block_given?
             raise Unknown, "unsupported included declarations"
           end
         else
@@ -65,7 +66,7 @@ module VerifiedChanges
             events << key
             next [] if included[key]
             included[key] = true
-            project(definitions.first)
+            project(definitions.first) { |block, stmts| yield block, stmts if block_given? }
           end
         end
       end
@@ -98,7 +99,7 @@ module VerifiedChanges
         events = []
         first = []
         first_seen << first
-        expand_chain(classes, modules, owner, events, first: first)
+        expand_chain(classes, modules, owner, events, first: first) { |block, stmts| yield block, stmts if block_given? }
         counts[events.empty? ? :unchanged : :expanded] += 1
       rescue Unknown => e
         counts[e.message] += 1
