@@ -225,6 +225,11 @@ end
 `SIGFACTORY_CHECKER=steep` で Steep を強制でき、`SIGFACTORY_CHECKER=scarp` を指定すると scarp が使えない場合にエラーで停止します。
 両者の結果が異なる場合は Steep が正となります。
 
+`scarp` gem は特定の `rbs` バージョン（現在は 4.2.0）に固定されているため、Gemfile に追加すると `Gemfile.lock` の `rbs` バージョンが変わることがあります。
+`rbs` が変わると、次のコマンド実行時に `.sigfactory/facts.json` が自動で更新されます（手動で更新する場合は `sigfactory facts` を実行し、固定先の `rbs` に含まれない標準ライブラリが `Steepfile` に書かれていればその `library` 行を外してください）。
+sigfactory は bundle 内の `require "scarp"` からのみ scarp を探すため、bundle 外にインストールした `scarp` バイナリは使いません。
+別の `rbs` バージョン（4.3.0 など）を維持する必要があるアプリでは、`scarp` gem を入れずに Steep で検査してください。
+
 ## しくみ
 
 `sigfactory facts` は、アプリ自身の bundle を使い、`bin/rails runner` 経由でアプリ内で `lib/sigfactory/reflect.rb` を実行します。
