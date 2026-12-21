@@ -5214,3 +5214,26 @@ dispatch snapshots, effect certificates and their extraction remain
 trusted. Recheck on reload or mutation. A matching reflection alone
 cannot discharge the template lookup veto. No real target acceptance
 or new RBS slot is claimed.
+
+### Helper restoration across rescued exceptions
+
+[RenderBuffer.normal](../../verification/lean/RenderBuffer.lean) composes
+with RenderExit.template_check. For a buffer tail, a checked sequence of
+effects preserves the entry binding through both normal and exceptional
+exits. The restore constructor requires an unconditional non-raising
+restoration of the saved binding. An ensure keyword alone cannot establish
+that premise. The model omits buffer contents, nonlocal control and changes
+to conversion methods. It does not establish behavioral equivalence.
+
+[Three synthetic ERB cases](../../verification/lean/render_buffer_test.rb)
+passed the same file predicate on Action View 8.1.4.1. A helper restoring
+only on success gave String on success and Array after a rescued exception.
+Restoring in ensure gave String after the same exception. Require separate
+exceptional effects when a path can resume. Reject unknown helper effects
+or retain the explicit assumption. Extraction is open.
+
+[Inventory](../../verification/metrics/render_rescues.rb) found no rescue
+keyword in 339 ERB bodies compiled by the host handler (128 Lobsters,
+15 CodeTriage, 109 Campfire, 87 Writebook, no parse errors). This excludes
+neither rescues inside helpers nor other handlers. Keep the regression
+case and defer a dedicated rescue extractor. No change to emitted types.
