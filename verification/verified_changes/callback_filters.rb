@@ -24,18 +24,19 @@ module VerifiedChanges
     end
 
     # Top-level classes only. This is the visible declaration list.
-    def self.chain(index, owner, seen = [])
+    def self.chain(index, owner, seen = [], &expand)
       return [] if ROOTS.include?(owner)
       definitions = index.fetch(owner, [])
       raise Unknown, "ambiguous ancestry" unless definitions.one? && !seen.include?(owner)
       klass = definitions.first
       parent = klass.superclass&.slice
       raise Unknown, "unknown parent" unless parent
-      hooks = chain(index, parent, seen + [owner])
+      hooks = chain(index, parent, seen + [owner], &expand)
       body = klass.body
       return hooks unless body
       raise Unknown, "unsupported body" unless body.is_a?(Prism::StatementsNode)
-      body.body.each do |call|
+      declarations = expand ? expand.call(body.body) : body.body
+      declarations.each do |call|
         next if call.is_a?(Prism::DefNode)
         unless call.is_a?(Prism::CallNode) && OPS.include?(call.name)
           nested = call.breadth_first_search do |n|
