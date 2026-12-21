@@ -480,3 +480,22 @@ and type evidence through callbacks, faithful extraction and normal
 block continuation for the full trace. Recheck dispatch after overrides
 or mixin changes. No body result, exception freedom, application count
 or production integration claim.
+
+### Guards around iterators
+
+[YieldRelay.universal](../../verification/lean/YieldRelay.lean) proves that
+the outer guard avoids every missing-block yield for arbitrary finite
+producer traces exactly when the absent path skips all invocations.
+One nonempty trace suffices to refute a claim based on empty samples.
+This equivalence quantifies over arbitrary traces. A producer independently
+proved always empty could satisfy a weaker condition.
+
+The arrayRelay and tapRelay theorems combine this guard with the block
+argument contract. The [reader](../../verification/lean/yield_relay.rb)
+allows sequences, bare returns and outer block_given? branches around
+one kind of iterator forwarding a single unchanged argument. Reject mixed
+selectors, direct yields and guards inside the iterator. Trust standard
+dispatch, unchanged binding, correct trace extraction and valid producer
+types throughout the iteration. A guard does not protect element types
+against alias writes. No return or termination guarantee, product change
+or application coverage claim.

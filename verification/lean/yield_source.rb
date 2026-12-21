@@ -26,9 +26,12 @@ module YieldSource
     return unless parsed.success?
     method = only(parsed.value.statements)
     return unless method.is_a?(Prism::DefNode) && !method.receiver
-    call = only(method.body)
+    producer(only(method.body), single(method.parameters))
+  end
+
+  def self.producer(call, slot)
     return unless call.is_a?(Prism::CallNode) && %i[each map tap].include?(call.name) &&
-                  !call.safe_navigation? && !call.arguments && read?(call.receiver, single(method.parameters))
+                  !call.safe_navigation? && !call.arguments && read?(call.receiver, slot)
     block = call.block
     return unless block.is_a?(Prism::BlockNode) && block.parameters.is_a?(Prism::BlockParametersNode) &&
                   block.parameters.locals.empty?
