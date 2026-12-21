@@ -232,6 +232,29 @@ module Sigfactory
       name if key.value.is_a?(Prism::TrueNode) || key.value.is_a?(Prism::FalseNode)
     end
 
+    # A missing lookup does not establish a caller. If this site does
+    # enter the guarded definition, however, it can only use the default.
+    # Check source because a failed lookup may lack argument metadata.
+    #: (Call, Hash[String, String]) -> bool
+    def self.bare_omission?(call, texts)
+      return false unless call.kind == "no_method" && !call.receiver && call.reached.empty? &&
+                          call.arguments.empty? && call.keywords.empty? && !call.spread
+
+      source = texts[call.path] or return false
+      parsed = Prism.parse(source)
+      return false unless parsed.success?
+
+      sites = [] #: Array[Prism::CallNode]
+      parsed.value.breadth_first_search do |node|
+        if node.is_a?(Prism::CallNode) && node.name.to_s == call.name && node.location.start_line == call.line
+          sites << node
+        end
+        false
+      end
+      site = sites.first
+      sites.one? && !site.nil? && !site.receiver && !site.arguments && !site.block
+    end
+
     # The decisions for the parameters of the methods.
     # @rbs methods: Array[Method]
     # @rbs calls: Array[Call]
@@ -239,7 +262,7 @@ module Sigfactory
     # @rbs unchecked: Hash[String, String]
     # @rbs arity: bool
     # @rbs new_shape: bool
-    #: (Array[Method], Array[Call], Array[Name], ?unchecked: Hash[String, String], ?arity: bool, ?new_shape: bool, ?defaults: [Assigned::Code, Hash[[String, Integer], String]]?) -> Array[Decision]
+    #: (Array[Method], Array[Call], Array[Name], ?unchecked: Hash[String, String], ?arity: bool, ?new_shape: bool, ?defaults: [Assigned::Code, Hash[[String, Integer], String], Hash[String, String]]?) -> Array[Decision]
     def self.decide(methods, calls, names, unchecked: {}, arity: false, new_shape: false, defaults: nil)
       by_name = calls.group_by(&:name)
       methods.flat_map do |method|
@@ -249,13 +272,19 @@ module Sigfactory
         # A reason the checked code gives holds whichever checker read it,
         # so it comes before a file one checker gave no answer for: the
         # same code then gets the same reason from Steep and from scarp.
-        reason = method.open || opening(method, by_name, calls, names, arity:, new_shape:) || unread(method, unchecked)
+        boolean = defaults && boolean_default(method, reaching(method, by_name), defaults[0], defaults[1])
+        candidates = by_name
+        if boolean && defaults
+          texts = defaults[2]
+          sites = by_name.fetch(method.name).reject { bare_omission?(_1, texts) }
+          candidates = by_name.merge(method.name => sites)
+        end
+        reason = method.open || opening(method, candidates, calls, names, arity:, new_shape:) || unread(method, unchecked)
         if reason
           next typed.map { Decision.new(owner: method.owner, method: method.name, parameter: _1.name.to_s, type: nil, reason: reason) }
         end
 
         reached = reaching(method, by_name)
-        boolean = defaults && boolean_default(method, reached, defaults[0], defaults[1])
         types(method, reached, boolean: boolean).map do |parameter, (type, why)|
           Decision.new(owner: method.owner, method: method.name, parameter: parameter, type: type, reason: why)
         end

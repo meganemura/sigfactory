@@ -201,6 +201,12 @@ module Sigfactory
     # : (Method, Array[Call], Assigned::Code, Hash[[String, Integer], String]) -> String?
     def self.boolean_default: (Method, Array[Call], Assigned::Code, Hash[[ String, Integer ], String]) -> String?
 
+    # A missing lookup does not establish a caller. If this site does
+    # enter the guarded definition, however, it can only use the default.
+    # Check source because a failed lookup may lack argument metadata.
+    # : (Call, Hash[String, String]) -> bool
+    def self.bare_omission?: (Call, Hash[String, String]) -> bool
+
     # The decisions for the parameters of the methods.
     # @rbs methods: Array[Method]
     # @rbs calls: Array[Call]
@@ -208,8 +214,8 @@ module Sigfactory
     # @rbs unchecked: Hash[String, String]
     # @rbs arity: bool
     # @rbs new_shape: bool
-    # : (Array[Method], Array[Call], Array[Name], ?unchecked: Hash[String, String], ?arity: bool, ?new_shape: bool, ?defaults: [Assigned::Code, Hash[[String, Integer], String]]?) -> Array[Decision]
-    def self.decide: (Array[Method], Array[Call], Array[Name], ?unchecked: Hash[String, String], ?arity: bool, ?new_shape: bool, ?defaults: [ Assigned::Code, Hash[[ String, Integer ], String] ]?) -> Array[Decision]
+    # : (Array[Method], Array[Call], Array[Name], ?unchecked: Hash[String, String], ?arity: bool, ?new_shape: bool, ?defaults: [Assigned::Code, Hash[[String, Integer], String], Hash[String, String]]?) -> Array[Decision]
+    def self.decide: (Array[Method], Array[Call], Array[Name], ?unchecked: Hash[String, String], ?arity: bool, ?new_shape: bool, ?defaults: [ Assigned::Code, Hash[[ String, Integer ], String], Hash[String, String] ]?) -> Array[Decision]
 
     # Research, on only with SIGFACTORY_CLOSED_WORLD=1: the parameters of
     # the app's public methods, from every call of the method's name in the

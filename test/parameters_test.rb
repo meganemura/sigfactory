@@ -36,10 +36,19 @@ class ParametersTest < Minitest::Test
     texts = { PATH => "class Crate\nprivate\ndef pack(fresh: true) = fresh\nend" }
     code = Sigfactory::Assigned::Code.new(texts)
     read = lambda do |calls, changed = {}, source = code|
-      P.decide([target], calls, [], defaults: [source, changed]).first.type
+      P.decide([target], calls, [], defaults: [source, changed, texts]).first.type
     end
     pair = [omitted, supplied]
     assert_equal "bool", read.call(pair)
+    missing = omitted.with(kind: "no_method", reached: [], path: "mix.rb", line: 2)
+    texts["mix.rb"] = "module Mix\n def run = pack\nend"
+    assert_equal "bool", read.call(pair + [missing])
+    assert_nil read.call([supplied, missing])
+    assert_nil read.call(pair + [missing.with(keywords: { "fresh" => "::Integer" })])
+    ["pack(fresh: 1)", "pack(**opts)", "pack; pack(fresh: 1)", "pack { 1 }", "self.pack", "pack("].each do |body|
+      texts["mix.rb"] = "module Mix\n def run = (#{body})\nend"
+      assert_nil read.call(pair + [missing]), body
+    end
     assert_nil read.call(pair, { [PATH, 3] => "another body" })
     assert_nil read.call(pair, {}, Sigfactory::Assigned::Code.new({ PATH => texts.fetch(PATH).sub("private", "public") }))
     assert_nil read.call([omitted])

@@ -33,3 +33,26 @@ alongside two exact User calls (omitted and bool). The exact-target
 guard cannot use that third call as evidence. Check concern inclusion
 and private dispatch before proposing a combined run. These are
 inventory observations, not an end-to-end run.
+
+## Conditional omission without host inference
+
+A bare call with no arguments has two relevant outcomes. If it enters
+the private definition by direct dispatch, it binds the literal default.
+Otherwise this direct call supplies no value to that definition. This
+argument gives no positive evidence that the call reaches the method.
+Require both original resolved witnesses. Retain every other opening
+check, including dynamic sends. Indirect calls through hooks still
+depend on caller completeness and need independent review.
+
+For no_method with empty checker arguments, require one matching Prism
+call on the source line with no receiver, arguments or block. Multiple
+sites, invalid source, splats and missing metadata for a supplied
+argument must fail closed. Run bundle exec ruby -Itest test/parameters_test.rb.
+
+Replay the three saved Scarp calls through Parameters.decide with the
+single private formal, User as sole caller class, empty names and no
+other openings. Without defaults and with a replacement reason the
+result is untyped in both cases. With defaults and the replacement
+reason removed it is bool. This isolates one conditional slot. The
+replay does not establish caller completeness, remove a diagnostic,
+or measure generated target signatures.

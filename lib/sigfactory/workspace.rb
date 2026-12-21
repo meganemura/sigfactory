@@ -1870,7 +1870,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
                                    mattr_writers: ENV["SIGFACTORY_MATTR_WRITER"] == "1" ? MattrWriters.decide(texts) : Set.new) +
                    CurrentAttributes.decide(current, reached, names, unchecked, read_only: hash_reads),
           variables: variables,
-          parameters: Parameters.decide(takers, reached, private_names, unchecked: unchecked, defaults: ENV["SIGFACTORY_BOOLEAN_DEFAULTS"] == "1" ? [code, redefined] : nil,
+          parameters: Parameters.decide(takers, reached, private_names, unchecked: unchecked, defaults: ENV["SIGFACTORY_BOOLEAN_DEFAULTS"] == "1" ? [code, redefined, texts] : nil,
                                                                      arity: ENV["SIGFACTORY_SEND_ARITY"] == "1",
                                                                      new_shape: strict_construction || ENV["SIGFACTORY_NEW_SHAPE"] == "1") +
                       (@closed_world ? Parameters.decide_public(writer.own_publics, reached, names, closed_world_unread(checked).merge(unchecked)) : []) +
