@@ -5764,3 +5764,23 @@ Range prepend both failed the screen. This is a single-thread observation of
 selected events, with trusted Ruby reflection, source alignment and runtime.
 It does not certify all executions, alternative boots, or the general switch.
 No Verified Coverage increment.
+
+### Can Lean replay a boot observation?
+
+[RangeCertificate.sound](../../verification/lean/RangeCertificate.lean)
+uses MapResults on the emitted IDs. Acceptance implies the expected RBS
+return label and hour sequence, the expected length and exact element ID
+order from the observed UTC returns. The Ruby observer assigns local IDs
+by identity and records C returns, block returns and final array contents
+in one invocation. Capture the hash yielded by RangeObservation.check as JSON.
+Only the block form exports evidence. Ruby checks the declaration, selected
+dispatch events, actual Array identity, UTC classes and hours.
+
+A fresh invocation in the preceding Rails test environment produced the
+[normalized sample](../../verification/metrics/range_observed.json).
+Run ruby verification/metrics/range_certificate_test.rb to replay it and
+reject six corruptions including reordering, a foreign element and missing
+block evidence. The artifact does not authenticate its origin or bind itself
+to a commit. Ruby extraction and event completeness are trusted. Consistent
+fabrication can pass. Count this as one observation only. No universal
+method proof, Verified Coverage credit or merge decision follows.

@@ -19,7 +19,19 @@ module RangeObservation
     raise "unexpected signature" unless result.to_s == "::Array[::Time]"
 
     trace = []
-    observer = TracePoint.new(:call, :c_call) do |event|
+    times = []
+    emitted = []
+    mapped = []
+    observer = TracePoint.new(:call, :c_call, :c_return, :b_return) do |event|
+      if event.event == :b_return
+        emitted << event.return_value if event.path == callable.source_location.first && event.method_id == method
+        next
+      end
+      if event.event == :c_return
+        times << event.return_value if event.callee_id == :utc
+        mapped << event.return_value if event.callee_id == :map
+        next
+      end
       next unless %i[map each utc].include?(event.callee_id)
 
       trace << [event.event, event.callee_id, event.method_id, event.defined_class]
@@ -30,6 +42,14 @@ module RangeObservation
     raise "dispatch changed" unless trace == expected
     raise "result changed" unless values.instance_of?(Array) && values.all? { |v| v.instance_of?(Time) && v.utc? } &&
                                   values.map(&:hour) == hours
+    raise "collection replaced" unless mapped.one? && mapped.first.equal?(values)
+    raise "unexpected UTC result" unless times.all? { |v| v.instance_of?(Time) && v.utc? }
+    if block_given?
+      ids = {}.compare_by_identity
+      encode = ->(list) { list.map { |v| ids[v] ||= ids.size } }
+      yield({ resultType: result.to_s, times: encode.call(times), yields: encode.call(emitted),
+              returned: encode.call(values), hours: values.map(&:hour) })
+    end
     values.length
   end
 end
