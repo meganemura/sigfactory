@@ -114,3 +114,21 @@ rule. Reject unknown dispatch, escaping closures or incomplete traces.
 This projection omits the selected collection and effects irrelevant to
 this return. It cannot certify equivalence of edits or future reads.
 Research only, no new RBS matches.
+
+### Effects of calls before a memoized read
+
+[MemoEffects.normal and exact](../../verification/experiments/method_ast/MemoEffects.lean)
+compose summaries of normal exits relative to one caller field. Start
+with a falsey field or an instance of the promised class, or mark the
+input unknown. Keep the flag for a frame-preserving call, replace it
+for a known write and clear it for unknown effects. Compose in execution
+order, intersect alternatives and include zero trips for loops. A mandatory
+nil reset after an unknown call restores the guarantee. A reset inside
+a possibly empty loop alone cannot.
+
+Require summaries covering aliases, callbacks, all dispatch candidates
+and cleanup. Recompute on changes to those dependencies. Check bypassing
+returns separately with MemoBlock and require a typed normal build.
+Exactness holds for independent nondeterministic effects in the model.
+A rejected summary can describe infeasible paths in Ruby. No production
+extractor or coverage credit yet.
