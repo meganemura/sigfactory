@@ -819,12 +819,14 @@ module Sigfactory
     def source_calls: (Pathname) -> Array[Parameters::Call]
 
     # A loop can lose the value of break before a private call sees it.
+    # An overload selected by an unknown input is also unsafe when
+    # the result goes into another call, including through a local.
     # On a shared line, pool risks for the same selector and slot.
     # @rbs calls: Array[Parameters::Call]
     # @rbs root: untyped
     # @rbs parents: Hash[untyped, untyped]
-    # : (Array[Parameters::Call], untyped, Hash[untyped, untyped]) -> Array[Parameters::Call]
-    def hold_loop_arguments: (Array[Parameters::Call], untyped, Hash[untyped, untyped]) -> Array[Parameters::Call]
+    # : (Array[Parameters::Call], untyped, Hash[untyped, untyped], Set[[Integer, String]]) -> Array[Parameters::Call]
+    def hold_loop_arguments: (Array[Parameters::Call], untyped, Hash[untyped, untyped], Set[[ Integer, String ]]) -> Array[Parameters::Call]
 
     # The call as Parameters reads it. Steep records a call with a block on
     # the block, and a call it could not read as unknown.
@@ -1039,8 +1041,8 @@ module Sigfactory
     # refer to any of its writes, including ones in a sibling block.
     # @rbs value: untyped
     # @rbs parents: Hash[untyped, untyped]
-    # : (untyped, Hash[untyped, untyped]) -> bool
-    def loop_source?: (untyped, Hash[untyped, untyped]) -> bool
+    # : (untyped, Hash[untyped, untyped], ?Set[[Integer, String]]?) -> bool
+    def loop_source?: (untyped, Hash[untyped, untyped], ?Set[[ Integer, String ]]?) -> bool
 
     # A bare break supplies nil even when the call normally returns self.
     # Nested blocks and loops establish their own jump targets.
@@ -1245,6 +1247,10 @@ module Sigfactory
 
     # : () -> untyped
     def alias_builder: () -> untyped
+
+    # A contextual record type can hide an untyped keyword value.
+    # : (untyped) -> bool
+    def literal_keyword_packet?: (untyped) -> bool
 
     # @rbs node: untyped
     # @rbs typing: untyped

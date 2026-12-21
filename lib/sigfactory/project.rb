@@ -1644,24 +1644,50 @@ module Sigfactory
       calls = [root, *parents.keys].select { %i[send csend].include?(_1.type) }
                            .sort_by { [_1.location.expression.begin_pos, _1.location.expression.end_pos] }
                            .map { call_site(path.to_s, _1, typing, parents) }
-      hold_loop_arguments(calls, root, parents)
+      choices = Set.new #: Set[[Integer, String]]
+      [root, *parents.keys].each do |node|
+        next unless %i[send csend].include?(node.type)
+        next unless node.children.drop(2).any? { untyped_argument?(_1, typing) }
+        next unless overload_by_untyped?(node, typing)
+
+        choices << [node.location.line, node.children[1].to_s]
+      end
+      hold_loop_arguments(calls, root, parents, choices)
     end
 
     # A loop can lose the value of break before a private call sees it.
+    # An overload selected by an unknown input is also unsafe when
+    # the result goes into another call, including through a local.
     # On a shared line, pool risks for the same selector and slot.
     # @rbs calls: Array[Parameters::Call]
     # @rbs root: untyped
     # @rbs parents: Hash[untyped, untyped]
-    #: (Array[Parameters::Call], untyped, Hash[untyped, untyped]) -> Array[Parameters::Call]
-    def hold_loop_arguments(calls, root, parents)
+    #: (Array[Parameters::Call], untyped, Hash[untyped, untyped], Set[[Integer, String]]) -> Array[Parameters::Call]
+    def hold_loop_arguments(calls, root, parents, choices)
       nodes = [root, *parents.keys]
-      return calls unless nodes.any? { %i[while until while_post until_post for break].include?(_1.type) }
+      # The contextual type of **{key: x} can already contain the
+      # selected overload's literal even when x is unknown. Only trust
+      # a closed packet whose entries are independently literal.
+      nodes.each do |part|
+        next unless part.type == :kwsplat
+
+        next if literal_keyword_packet?(part.children.first)
+
+        args = parents[part]
+        next unless args&.type == :kwargs
+
+        send_node = parents[args]
+        next unless send_node && %i[send csend].include?(send_node.type)
+
+        choices << [send_node.location.line, send_node.children[1].to_s]
+      end
+      return calls if choices.empty? && nodes.none? { %i[while until while_post until_post for break].include?(_1.type) }
 
       held = Set.new #: Set[[Integer, String, Integer]]
       nodes.each do |node|
         next unless %i[send csend].include?(node.type)
         node.children.drop(2).each_with_index do |arg, index|
-          next unless arg && loop_source?(arg, parents)
+          next unless arg && loop_source?(arg, parents, choices)
 
           held << [node.location.line, node.children[1].to_s, arg.type == :kwargs ? -1 : index]
         end
@@ -2353,8 +2379,8 @@ module Sigfactory
     # refer to any of its writes, including ones in a sibling block.
     # @rbs value: untyped
     # @rbs parents: Hash[untyped, untyped]
-    #: (untyped, Hash[untyped, untyped]) -> bool
-    def loop_source?(value, parents)
+    #: (untyped, Hash[untyped, untyped], ?Set[[Integer, String]]?) -> bool
+    def loop_source?(value, parents, choices = nil)
       pending = [value] #: Array[untyped]
       seen = Set.new #: Set[Symbol]
       locals = [] #: Array[untyped]
@@ -2364,6 +2390,8 @@ module Sigfactory
         next unless part.is_a?(::Parser::AST::Node)
 
         parts = part.children
+        return true if choices && %i[send csend].include?(part.type) && choices.include?([part.location.line, parts[1].to_s])
+
         case part.type
         when :while, :until, :while_post, :until_post, :for
           return true if partial_exit?(part, ->(_) { false })
@@ -2377,7 +2405,13 @@ module Sigfactory
             locals = [scope, *within(scope)].select { _1.type == :lvasgn }
           end
           locals.each do |write|
-            pending << written_value(write, parents[write]) if write.children.first == parts.first
+            next unless write.children.first == parts.first
+
+            # A parallel target has no value child. Follow its entire
+            # right side, including for a nested or splatted target.
+            parent = parents[write]
+            parent = parents[parent] while parent && %i[mlhs splat].include?(parent.type)
+            pending << (parent&.type == :masgn ? parent.children.last : written_value(write, parents[write]))
           end
         when :if, :case, :case_match then pending.concat(parts.drop(1))
         when :when, :in_pattern, :begin, :kwbegin then pending << parts.last
@@ -2922,6 +2956,17 @@ module Sigfactory
       @alias_builder ||= service.signature_services.values.first&.latest_builder
     end
 
+    # A contextual record type can hide an untyped keyword value.
+    #: (untyped) -> bool
+    def literal_keyword_packet?(packet)
+      return false unless packet&.type == :hash
+
+      packet.children.all? do |pair|
+        pair.type == :pair && pair.children.first.type == :sym &&
+          %i[true false nil int str sym].include?(pair.children.last.type)
+      end
+    end
+
     # @rbs node: untyped
     # @rbs typing: untyped
     #: (untyped, untyped) -> bool
@@ -2934,6 +2979,7 @@ module Sigfactory
           child.type == :pair ? untyped_value?(child.children[1], typing) : untyped_argument?(child, typing)
         end
       end
+      return true if node.type == :kwsplat && node.children.first&.type == :hash && !literal_keyword_packet?(node.children.first)
       return untyped_value?(node.children[0], typing) || untyped_members?(node.children[0], typing) if %i[splat kwsplat].include?(node.type)
 
       untyped_value?(node.type == :block_pass ? node.children[0] : node, typing)
