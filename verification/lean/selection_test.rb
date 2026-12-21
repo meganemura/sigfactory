@@ -122,12 +122,22 @@ class SelectionTest < Minitest::Test
     compare(writer)
   end
 
-  def partial_writer(blocker: nil, held: true)
-    chain(blocker) do |facts, contract|
+  def partial_writer(held: true, ordinary: false)
+    chain(nil) do |facts, contract|
       first = contract.typed.first.with(partial: true)
       refused = first.with(type: "() -> ::MissingType")
       rows = held ? [first, refused, first.with(type: "() -> ::Integer"), first] : [refused]
+      rows << first.with(partial: false, type: "() -> ::Symbol") if ordinary
       Observed.new(facts, Shop.declarations, [], [contract.with(typed: rows)])
+    end
+  end
+
+  def test_partial_precedence
+    [true, false].each do |held|
+      writer = partial_writer(held:, ordinary: true)
+      signature = writer.result.fetch(["First", "path"])
+      assert_equal !held, signature == "() -> ::Symbol"
+      assert_includes compare(writer)[:verified], "First#path"
     end
   end
 

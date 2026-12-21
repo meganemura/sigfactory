@@ -1097,3 +1097,10 @@ checks lookup per name under a common pinned path and stable selector.
 Invalidate on bound, wrapper, target or effective access changes. Matching
 unordered target sets is insufficient. [81 ordered pairs](2026-12/21.md#can-two-computed-calls-reach-the-same-set-but-disagree)
 are synthetic route comparisons only.
+
+### Partial overload assembly before withdrawal
+
+[Candidates.arm_iff and verified](../../verification/lean/Candidates.lean)
+connect authorized partial rows to one assembled signature used throughout
+withdrawal and emission. [Writer controls](2026-12/21.md#can-a-partial-contract-survive-as-one-verified-method)
+include fallback ordering and whole-key removal. No credit per arm.
