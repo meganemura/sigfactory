@@ -4,7 +4,7 @@ require "prism"
 
 # Static compiler correspondence only. Never load the input application.
 module MethodOrigin
-  Site = Data.define(:owner, :label, :line, :selector, :start, :shape, :side)
+  Site = Data.define(:owner, :label, :line, :selector, :start, :shape, :side, :singleton_line)
 
   def self.sites(root)
     entries = []
@@ -21,7 +21,15 @@ module MethodOrigin
       scope.body.body.grep(Prism::DefNode).each do |node|
         next if node.receiver && !node.receiver.is_a?(Prism::SelfNode)
         side = node.receiver ? :singleton : :instance
-        entries << Site.new(name, label, scope.location.start_line, node.name, node.location.start_line, shape, side)
+        entries << Site.new(name, label, scope.location.start_line, node.name, node.location.start_line, shape, side, nil)
+      end
+      scope.body.body.grep(Prism::SingletonClassNode).each do |group|
+        next unless group.expression.is_a?(Prism::SelfNode) && group.body.is_a?(Prism::StatementsNode)
+        group.body.body.grep(Prism::DefNode).each do |node|
+          next if node.receiver
+          entries << Site.new(name, label, scope.location.start_line, node.name, node.location.start_line,
+                              :singleton_body, :singleton, group.location.start_line)
+        end
       end
     end
     entries
@@ -31,9 +39,19 @@ module MethodOrigin
     result = []
     root.each_child do |scope|
       next unless scope.label == site.label && scope.first_lineno == site.line && scope.to_a[9] == :class
-      scope.each_child do |body|
-        next unless body.label == site.selector.to_s && body.first_lineno == site.start && body.to_a[9] == :method
-        result << body
+      parents = [scope]
+      if site.singleton_line
+        parents = []
+        scope.each_child do |child|
+          next unless child.label == "singleton class" && child.first_lineno == site.singleton_line && child.to_a[9] == :class
+          parents << child
+        end
+      end
+      parents.each do |parent|
+        parent.each_child do |body|
+          next unless body.label == site.selector.to_s && body.first_lineno == site.start && body.to_a[9] == :method
+          result << body
+        end
       end
     end
     result
@@ -53,9 +71,9 @@ module MethodOrigin
     direct = sites.map do |s|
       next :duplicate unless counts.fetch([s.owner, s.selector, s.side]).one?
       next :unmatched unless children(root, s).one?
-      s.side == :singleton ? :direct_self : s.shape
+      s.side == :singleton && !s.singleton_line ? :direct_self : s.shape
     end
-    remaining = defs.count(&:receiver) - sites.count { |site| site.side == :singleton }
+    remaining = defs.count(&:receiver) - sites.count { |site| site.side == :singleton && !site.singleton_line }
     direct + [:explicit_receiver] * remaining + [:other_context] * (defs.size - sites.size - remaining)
   end
 end

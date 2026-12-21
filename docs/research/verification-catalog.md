@@ -5071,3 +5071,26 @@ Static matches rose to 2,232/2,541 across the same files, including
 776/797 Lobsters, 229/322 CodeTriage, 770/874 Campfire and 457/548
 Writebook. Only synthetic fixtures exercised live origin capture.
 These are neither generated method counts nor formal coverage.
+
+### Singleton body origins
+
+Can a singleton method share the direct self definition rule? Both write
+to the same table, so duplicate screening spans both forms. But a constant
+read in a direct self definition and in a method under `class << self`
+can return different values. Keep the lexical path even after resolving
+the receiver. See [the differential fixture](../../verification/metrics/sclass_origin_test.rb).
+
+On MRI 3.4.10 the singleton body emitted no class/end trace pair in our
+probe. For a direct receiverless definition in that body, require a unique
+definition-line observation with nesting [singleton class, outer owner],
+inside the outer trace pair. Check the live method against the compiled
+child under the singleton body and reject replacement even with equal
+results. Missing observations remain unconfirmed. This assumes stable
+source and trusted MRI tracing. Constant bindings and dispatch at the
+caller still need separate checks. Rescue replay remains instance-only.
+
+Static compiler matches rose from 2,232 to 2,327 of 2,541 definitions
+across 617 files. Lobsters 776/797 and CodeTriage 229/322 were unchanged.
+Campfire reached 804/874 (+34) and Writebook 518/548 (+61). These are
+candidate origins only. Runtime checks used fixtures. No additional RBS
+or behavioral proofs are counted.
