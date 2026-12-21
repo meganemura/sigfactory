@@ -9,6 +9,7 @@ module VerifiedChanges
     def self.scan(root, partial: false)
       counts = Hash.new(0)
       isolated = Hash.new(0)
+      guard_outcomes = Hash.new(0)
       Dir.glob("{app,lib}/**/*.rb", base: root).sort.each do |path|
         counts[:files] += 1
         text = File.read(File.join(root, path))
@@ -37,16 +38,28 @@ module VerifiedChanges
         end
         source.methods_by_name.each_key do |name|
           counts[:methods_in_scope] += 1
+          body = source.methods_by_name.fetch(name).body
+          guards_only = false
+          if body.is_a?(Prism::StatementsNode) && body.body.size > 1
+            prefix = body.body[0...-1]
+            counts[:sequences] += 1
+            counts[:leading_guard] += 1 if BehavioralDiff.guard_return(prefix.first)
+            guards_only = prefix.all? { BehavioralDiff.guard_return(_1) }
+            counts[:guards_only_prefix] += 1 if guards_only
+          end
           begin
             source.method_expr(name)
             counts[:eligible] += 1
+            guard_outcomes[:eligible] += 1 if guards_only
             counts[:empty_bodies] += 1 unless source.methods_by_name.fetch(name).body
           rescue BehavioralDiff::Unknown => e
-            counts[e.message.start_with?("unsupported expression:") ? e.message : e.message.split(":").first] += 1
+            reason = e.message.start_with?("unsupported expression:") ? e.message : e.message.split(":").first
+            counts[reason] += 1
+            guard_outcomes[reason] += 1 if guards_only
           end
         end
       end
-      { app: File.basename(root), eligible: counts.delete(:eligible) || 0, counts: counts, isolated: isolated }
+      { app: File.basename(root), eligible: counts.delete(:eligible) || 0, counts: counts, guard_outcomes: guard_outcomes, isolated: isolated }
     end
   end
 end

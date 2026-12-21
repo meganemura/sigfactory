@@ -2,6 +2,7 @@
 
 require "json"
 require_relative "behavioral_contracts"
+require_relative "behavioral_guards"
 require_relative "../experiments/method_ast/constructor"
 
 module VerifiedChanges
@@ -57,6 +58,9 @@ module VerifiedChanges
       node = @methods_by_name.fetch(name)
       args = node.parameters&.compact_child_nodes || []
       return [:literal, nil] unless node.body
+      if node.body.is_a?(Prism::StatementsNode)
+        return sequence(node.body.body, args.first&.name, stack + [name])
+      end
       expr(node.body, args.first&.name, stack + [name])
     end
 
@@ -107,6 +111,9 @@ module VerifiedChanges
       when :isNil then run(a, x).nil?
       when :fallback then run(a, x) || run(b, x)
       when :both then run(a, x) && run(b, x)
+      when :guards
+        a.each { |guard, positive, result| return run(result, x) if !!run(guard, x) == positive }
+        run(b, x)
       when :branch then run(a, x) ? run(b, x) : run(term.fetch(3), x)
       when :call then run(a, run(b, x))
       else raise Unknown, "unknown operator"
@@ -119,6 +126,10 @@ module VerifiedChanges
 
     def self.lean(term)
       op, *args = term
+      if op == :guards
+        guards = args.first.map { |g, pos, ret| "⟨#{lean(g)}, #{pos}, #{lean(ret)}⟩" }
+        return "(lower #{lean(args.last)} [#{guards.join(', ')}])"
+      end
       return "(.literal #{value(args.first)})" if op == :literal
       "(.#{op}#{args.map { |arg| " #{lean(arg)}" }.join})"
     end

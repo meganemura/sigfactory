@@ -37,6 +37,31 @@ theorem omittedElse (g a : Expr) (x : Value) (h : run g x ≠ some true) :
 #print axioms unlessSwap
 #print axioms omittedElse
 
+structure Guard where
+  predicate : Expr
+  positive : Bool
+  result : Expr
+
+def firstReturn (x : Value) : List Guard → Option Value
+  | [] => none
+  | g :: gs => if (run g.predicate x).getD false = g.positive
+      then some (run g.result x) else firstReturn x gs
+
+def lower (tail : Expr) : List Guard → Expr
+  | [] => tail
+  | g :: gs => if g.positive then .branch g.predicate g.result (lower tail gs)
+      else .branch g.predicate (lower tail gs) g.result
+
+theorem guardOrder (tail : Expr) (guards : List Guard) (x : Value) :
+    run (lower tail guards) x = (firstReturn x guards).getD (run tail x) := by
+  induction guards with
+  | nil => rfl
+  | cons g gs ih =>
+    cases hp : g.positive <;> by_cases h : (run g.predicate x).getD false = true <;>
+      simp [lower, firstReturn, hp, run, h, ih]
+
+#print axioms guardOrder
+
 abbrev Witness := Value × Value × Value
 
 def delta (a b : Expr) : List Witness :=

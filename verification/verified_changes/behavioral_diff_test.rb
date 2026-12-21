@@ -135,4 +135,31 @@ class BehavioralDiffTest < Minitest::Test
       assert_equal expected, row[:witnesses]
     end
   end
+
+  def test_first_return_including_nil_stops_evaluation
+    before = "class G; def f(x); return if x.nil?; return false unless x; return true; end; end"
+    after = before.sub("return if x.nil?;", "")
+    result = Diff.compare(before, after)
+    assert_equal [{ input: nil, before: nil, after: false }], result[:review].first[:witnesses]
+    [before, after].each do |src|
+      mod = Module.new
+      mod.module_eval(src)
+      object = mod.const_get(:G).new
+      term = Diff.new(src).method_expr(:f)
+      assert_equal Diff::DOMAIN.map { object.f(_1) }, Diff::DOMAIN.map { Diff.run(term, _1) }
+    end
+  end
+
+  def test_guard_cannot_hide_effects_or_nonlocal_returns
+    src = <<~RUBY
+      class G
+        def a(x); log; return true if x; false; end
+        def b(x); if x then return true else log end; false; end
+        def c(x); return true, false if x; false; end
+        def d(x); return true if x; external; end
+        def e(x); (return true if x); false; end
+      end
+    RUBY
+    assert_equal [:unknown] * 5, Diff.compare(src, src)[:review].map { _1[:verdict] }
+  end
 end
