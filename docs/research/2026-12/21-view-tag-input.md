@@ -38,3 +38,31 @@ evidence and the default-off path. It passed 14 assertions. Compare
 the same body-enabled Campfire sample with the same lookup, relay
 and controller switches. Count app declarations separately from
 library helper and builder overloads.
+
+## Local replay
+
+The 932834b8 control and 5c4ffa81 controller run have the same
+3330/5254 typed calls, 85 error calls and 114 diagnostics, including
+one interruption. The only message change is the checker's internal
+type variable number. The 52 additional typed returns on the controller
+branch did not introduce new diagnostic locations.
+
+Compare 41c2588a with 5c4ffa81 on the same boot and settings as the
+controller replay. The newer branch also carries the contract premise
+annotation follow-up. Both runs converged in seven rounds. Four
+previously untyped helper returns became String. No earlier method,
+parameter or variable decision lost its type or changed value.
+
+Of 26 prior tag explanations, four remain on the delegated receiver.
+The next explanation now names div five times, button twice, a custom
+element twice, image_tag twice, and link, meta, time, concat, menu and
+input once each. One other case has no single named result blocker.
+Do not generalize from blockless elements to arbitrary block control
+flow. Investigate void elements and the library's exact signatures
+separately. No application gain is expected from counting builder
+overloads themselves.
+
+The generated declaration measurement gives 227 to 231 of 888
+returns, unchanged 24/484 parameters and 26/151 instance variables,
+and 277 to 281 of 1523 total (18.19% to 18.45%). Frozen call and
+diagnostic comparison for the view experiment remains pending.
