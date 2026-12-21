@@ -137,3 +137,19 @@ The total rose from 68 to 73 of 1,523 in three rounds. No prior
 decision changed or lost its type. Typed calls stayed at 3,288/5,254
 and error calls increased from 67 to 68. Keep this experiment off.
 A diagnostic review and the stricter construction pair are pending.
+
+### Diagnostic isolation
+
+For the body-enabled pair the enum seed increased typed calls from
+3,277 to 3,288 of 5,254. Both runs had 67 error calls and 97 findings
+(69 errors, 28 warnings, including one interruption) with matching
+locations, kinds and severities. A checker type variable number differed.
+Adding argument shape then introduced one NoMethod on call through
+a nullable Method ivar after parallel assignment in initialize.
+The ordinary assignment alone does not exclude constructor bypass.
+Retain nil and seek independent receiver checks from Measure.
+
+Verify's RestoreEntry model at 96a3de0d distinguishes restoration
+from constructor entry. The application loader lacks the required
+pinned input and closed dispatch evidence here. Other global blockers
+also remain, so this model does not justify lifting the guard.
