@@ -6,13 +6,15 @@ require_relative "method_origin"
 module RescueRuntime
   # Start before loading the trusted target. Only observe its class body.
   class Lexical
-    def initialize(file, owner_name, selector)
+    def initialize(file, owner_name, selector, side: :instance)
+      raise ArgumentError unless %i[instance singleton].include?(side)
+      @side = side
       @file = File.realpath(file)
       @name = owner_name
       @selector = selector
       @digest = Digest::SHA256.file(@file).hexdigest
       tree = Prism.parse_file(@file)
-      sites = MethodOrigin.sites(tree.value).select { |s| s.owner == @name && s.selector == @selector }
+      sites = MethodOrigin.sites(tree.value).select { |s| s.owner == @name && s.selector == @selector && s.side == @side }
       @site = sites.first if tree.success? && sites.one?
       @events = []
       @compiled = []
@@ -34,8 +36,13 @@ module RescueRuntime
       end
     end
 
+    def method_table(owner)
+      @side == :singleton ? Kernel.instance_method(:singleton_class).bind_call(owner) : owner
+    end
+
     def implementation(owner)
-      method = owner.instance_method(@selector)
+      owner = method_table(owner)
+      method = Module.instance_method(:instance_method).bind_call(owner, @selector)
       RubyVM::InstructionSequence.of(method) if method.owner.equal?(owner)
     rescue NameError
       nil
@@ -57,20 +64,22 @@ module RescueRuntime
 
       return { status: :unconfirmed, reason: :origin } unless @compiled.one? && @compiled.first.equal?(after)
 
-      current = owner.instance_method(@selector)
-      return missing unless current.original_name == @selector && current.owner.equal?(owner)
+      table = method_table(owner)
+      current = Module.instance_method(:instance_method).bind_call(table, @selector)
+      return missing unless current.original_name == @selector && current.owner.equal?(table)
       return missing unless Digest::SHA256.file(@file).hexdigest == @digest
       compiled = RubyVM::InstructionSequence.compile_file(current.source_location.first)
       expected = MethodOrigin.children(compiled, @site)
       return missing unless expected.one? && Marshal.dump(expected.first.to_a) == Marshal.dump(after.to_a)
       return missing unless implementation(owner).equal?(after)
 
-      { status: :observed, source: @digest, shape: @site.shape, owner: @name, selector: @selector }
+      { status: :observed, source: @digest, shape: @site.shape, side: @side, owner: @name, selector: @selector }
     rescue StandardError, SyntaxError
       { status: :unconfirmed, reason: :origin }
     end
 
     def capture(owner)
+      return { status: :unconfirmed, reason: :side } unless @side == :instance
       evidence = origin(owner)
       return evidence unless evidence[:status] == :observed
       missing = { status: :unconfirmed, reason: :drift }

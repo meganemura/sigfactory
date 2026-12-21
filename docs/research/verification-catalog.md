@@ -5050,3 +5050,24 @@ definitions including two same-leaf owners, then rejected a wrong owner,
 a replaced method and a changed file. Require trusted MRI and source,
 quiescent loading and no unobserved changes. Provenance says nothing
 about which receiver dispatches to the definition.
+
+### Do direct self definitions need a separate origin?
+
+Yes. Of 470 excluded definitions, 161 used direct self under a top-level
+class or module, two had other explicit receiver contexts, and 307 lacked
+a direct instance context. The last group includes 95 direct class <<
+self contexts and 89 immediate class or module declarations inside a
+module. Keep these separate because lexical nesting differs.
+
+[MethodOrigin](../../verification/metrics/method_origin.rb) now keys sites
+by side. Pass `side: :singleton` to the lexical watcher for direct self.
+The lexical owner remains the class or module, while the method owner is
+its singleton class. Instance-only rescue capture rejects this mode.
+[Tests](../../verification/metrics/self_origin_test.rb) reject same-line
+compiler ambiguity and invalidate a replaced singleton method without
+invalidating its instance namesake.
+
+Static matches rose to 2,232/2,541 across the same files, including
+776/797 Lobsters, 229/322 CodeTriage, 770/874 Campfire and 457/548
+Writebook. Only synthetic fixtures exercised live origin capture.
+These are neither generated method counts nor formal coverage.

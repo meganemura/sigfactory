@@ -4,7 +4,7 @@ require "prism"
 
 # Static compiler correspondence only. Never load the input application.
 module MethodOrigin
-  Site = Data.define(:owner, :label, :line, :selector, :start, :shape)
+  Site = Data.define(:owner, :label, :line, :selector, :start, :shape, :side)
 
   def self.sites(root)
     entries = []
@@ -19,8 +19,9 @@ module MethodOrigin
       label = "<#{kind}:#{name.split('::').last}>"
       shape = name.include?("::") ? :"qualified_#{kind}" : kind.to_sym
       scope.body.body.grep(Prism::DefNode).each do |node|
-        next if node.receiver
-        entries << Site.new(name, label, scope.location.start_line, node.name, node.location.start_line, shape)
+        next if node.receiver && !node.receiver.is_a?(Prism::SelfNode)
+        side = node.receiver ? :singleton : :instance
+        entries << Site.new(name, label, scope.location.start_line, node.name, node.location.start_line, shape, side)
       end
     end
     entries
@@ -48,13 +49,14 @@ module MethodOrigin
     end
     root = RubyVM::InstructionSequence.compile_file(file)
     sites = sites(parsed.value)
-    counts = sites.group_by { |s| [s.owner, s.selector] }
+    counts = sites.group_by { |s| [s.owner, s.selector, s.side] }
     direct = sites.map do |s|
-      next :duplicate unless counts.fetch([s.owner, s.selector]).one?
-      children(root, s).one? ? s.shape : :unmatched
+      next :duplicate unless counts.fetch([s.owner, s.selector, s.side]).one?
+      next :unmatched unless children(root, s).one?
+      s.side == :singleton ? :direct_self : s.shape
     end
-    direct + [:explicit_receiver] * defs.count(&:receiver) +
-      [:other_context] * (defs.size - sites.size - defs.count(&:receiver))
+    remaining = defs.count(&:receiver) - sites.count { |site| site.side == :singleton }
+    direct + [:explicit_receiver] * remaining + [:other_context] * (defs.size - sites.size - remaining)
   end
 end
 
