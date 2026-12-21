@@ -343,7 +343,7 @@ module Dashboard
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width, initial-scale=1">
       <link rel="icon" type="image/svg+xml" href="./sigfactory.svg">
-      <title>sigfactory · Verified RBS Generation</title>
+      <title>sigfactory · Verified Ruby Development</title>
       <style>#{STYLE}#{PROGRESS_STYLE}</style>
       </head>
       <body>

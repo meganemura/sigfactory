@@ -1,0 +1,118 @@
+<section id="review" class="overview" aria-labelledby="demo-title">
+  <div class="demo-head">
+    <div><p class="eyebrow">Behavioral Diff · Interactive concept</p>
+    <h2 id="demo-title">Review a checkout rewrite</h2></div>
+    <label>Patch contents
+      <select id="scenario"><option value="both">All changes</option><option value="neither">Renames only</option><option value="hook">Revert shipping change</option><option value="shipping">Remove partner hook</option></select>
+    </label>
+  </div>
+  <p>Each mark is one fictional Ruby edit. Compare returned values and checkout events for the same inputs. The verdicts are simulated. No Lean checks or merges run here.</p>
+  <div id="review-ui" hidden>
+    <div class="demo-head">
+      <div aria-live="polite" aria-atomic="true"><strong id="remaining"></strong> <span id="unit"></span></div>
+      <button id="fold" type="button" aria-controls="edits" aria-pressed="false">Fold proved edits ↓</button>
+    </div>
+    <div id="marks" aria-hidden="true"></div>
+    <div id="counts"></div>
+    <div id="edits">
+      <details data-kind="same">
+        <summary><strong>Local renames</strong> <span></span></summary>
+        <p>One example from the repeated edits. Only the local name changes.</p>
+        <pre><del>− fee = cents / 10
+− fee</del>
+<ins>+ charge = cents / 10
++ charge</ins></pre>
+        <p id="premise"></p>
+      </details>
+      <details data-kind="change">
+        <summary><strong>Free shipping starts earlier</strong> <span></span></summary>
+        <pre><del>− subtotal_cents &gt;= 5000</del>
+<ins>+ subtotal_cents &gt;= 4000</ins></pre>
+        <label for="subtotal">Try an order subtotal</label>
+        <input id="subtotal" type="range" min="3000" max="6000" value="4500" step="1">
+        <output for="subtotal" id="shipping"></output>
+        <p>Only orders from $40.00 through $49.99 change. Should they qualify? Moving the slider tests one input and leaves the review decision open.</p>
+      </details>
+      <details data-kind="unknown">
+        <summary><strong>A new checkout hook</strong> <span></span></summary>
+        <pre><ins>+ partner.after_checkout(order)</ins>
+  receipt</pre>
+        <p>The last line still returns the receipt on normal completion. The hook could send another event or raise. Its contract is missing. Inspect the implementation before deciding.</p>
+      </details>
+    </div>
+    <label class="assumption"><input type="checkbox" id="reflection"> Allow reflection on local variable names</label>
+    <p id="decision" role="status"></p>
+  </div>
+  <noscript>Of 240 edits, 238 local renames preserve behavior under the stated scope without reflection. Review a new shipping threshold and an unverified hook.</noscript>
+</section>
+<script>
+(() => {
+  const get = id => document.getElementById(id);
+  const rows = [...get('edits').querySelectorAll('details')];
+  const fold = get('fold');
+  let folded = false;
+  function render() {
+    const scenario = get('scenario').value;
+    const shipping = scenario === 'both' || scenario === 'shipping';
+    const hook = scenario === 'both' || scenario === 'hook';
+    const inspect = get('reflection').checked;
+    const changed = Number(shipping);
+    const renames = 238;
+    const total = renames + changed + Number(hook);
+    const proved = inspect ? 0 : renames;
+    const unknown = total - proved - changed;
+    const visible = total - (folded ? proved : 0);
+    get('remaining').textContent = visible;
+    get('unit').textContent = folded ? `of ${total} edits need review` : 'edits in the pull request';
+    fold.textContent = folded ? 'Show all edits ↑' : 'Fold proved edits ↓';
+    fold.setAttribute('aria-pressed', String(folded));
+    const verdicts = [inspect ? 'unknown' : 'same', 'change', 'unknown'];
+    const labels = {same:'Proved within scope', change:'Changed', unknown:'Unverified'};
+    get('counts').replaceChildren(...[proved,changed,unknown].map((n,i) => {
+      const item = document.createElement('span');
+      item.dataset.status = Object.keys(labels)[i];
+      item.textContent = n + ' ' + Object.values(labels)[i].toLowerCase();
+      return item;
+    }));
+    const marks = get('marks');
+    marks.replaceChildren();
+    for(let i=0; i<total; i++) {
+      const status = shipping && i===63 ? 'change' : hook && i===185 ? 'unknown' : verdicts[0];
+      if (folded && status==='same') continue;
+      const mark = document.createElement('i');
+      mark.dataset.status = status;
+      marks.append(mark);
+    }
+    marks.classList.toggle('reduced', visible < total);
+    rows.forEach((row,i) => {
+      row.hidden = i === 0 ? folded && !inspect : i === 1 ? !shipping : !hook;
+      row.dataset.status = verdicts[i];
+      row.querySelector('span').textContent = (i===0 ? renames + ' · ' : '') + labels[verdicts[i]];
+      row.open = folded && !row.hidden;
+    });
+    get('premise').textContent = inspect ?
+      'A binding can observe the old name. The proof no longer applies, so all renames return to review.' :
+      'Assume fresh local names, unchanged lookup and no reflection. Each method computes the same value and emits the same events.';
+    const reasons = [];
+    if (shipping) reasons.push('Decide the shipping rule.');
+    if (hook) reasons.push('Check the hook.');
+    if (inspect) reasons.push('The local-name assumption no longer holds.');
+    get('decision').textContent = proved === total ?
+      'Verified Merge · Eligible in this simulation if the combined patch passes all repository checks and policy permits it.' :
+      'Merge paused · ' + reasons.join(' ');
+  }
+  function compareShipping() {
+    const cents = Number(get('subtotal').value);
+    const amount = '$' + (cents / 100).toFixed(2);
+    const result = limit => cents >= limit ? 'free' : 'paid';
+    get('subtotal').setAttribute('aria-valuetext', amount);
+    get('shipping').textContent = amount + ' · Before: ' + result(5000) + ' → After: ' + result(4000);
+  }
+  get('subtotal').oninput = compareShipping;
+  compareShipping();
+  fold.onclick = () => { folded = !folded; render(); };
+  get('scenario').onchange = get('reflection').onchange = render;
+  render();
+  get('review-ui').hidden = false;
+})();
+</script>
