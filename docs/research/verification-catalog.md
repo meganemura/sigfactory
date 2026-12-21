@@ -3430,3 +3430,27 @@ outside this check. No generated RBS credit.
 Of the previous 20 sends with explicit arguments, Prism showed 13 single
 string literals, one symbol/string pair, four single calls and two constant
 reads. Next separate literal evaluation from lookup and nested sends.
+
+### Literal arguments and execution mode
+
+[KeywordLiterals.ready](../../verification/lean/KeywordLiterals.lean)
+specializes the argument prefix to symbol, pooled string and fresh string
+actions. In this model they complete normally, preserve prior events and
+advance the allocation cursor by the number of fresh strings. The renamed
+and aliases theorems show that shifting the starting cursor preserves
+pairwise identity within the list. This does not preserve numeric object IDs
+or prove anything about references outside the list.
+
+[Mode replay](../../verification/metrics/keyword_literals_test.rb) on Ruby
+3.4.10 varied the source directive and VM flag independently. Two evaluations
+of the same plain string site shared a frozen object in frozen mode and
+produced distinct objects with freezing disabled. The symbol was shared.
+Pool identity is supplied evidence. Do not infer it from content alone.
+The model excludes allocation failure, tracing, warnings and later mutation.
+
+[Prism inventory](../../verification/metrics/keyword_literals.rb) found
+13 single strings and one symbol/string pair with unspecified string mode
+across 516 files. All 14 need effective compiler settings for identity-sensitive
+use. Invalidate on settings, Ruby version, encoding, literal or pool changes.
+No application identity or generated RBS credit. Next isolate observations
+independent of string mode, especially payload-only comparisons.

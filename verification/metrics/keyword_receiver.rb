@@ -5,7 +5,7 @@ require "prism"
 module KeywordReceiver
   module_function
 
-  def scan(node, counts)
+  def scan(node, counts, &visit)
     if node.is_a?(Prism::CallNode)
       read = node.receiver
       if read.is_a?(Prism::CallNode) && read.name == :[] &&
@@ -19,9 +19,10 @@ module KeywordReceiver
                  :ordinary
                end
         counts[[kind, !!node.arguments, !!node.block]] += 1
+        visit&.call(node, kind)
       end
     end
-    node.compact_child_nodes.each { |child| scan(child, counts) }
+    node.compact_child_nodes.each { |child| scan(child, counts, &visit) }
   end
 end
 
