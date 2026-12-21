@@ -1,9 +1,13 @@
 # frozen_string_literal: true
 
 require_relative "reader_contracts"
+require_relative "truthiness"
 
 module VerifiedChanges
   class ReaderObservations < ReaderContracts
+    MODELS = (ReaderContracts::MODELS + ["NilGuard", Truthiness::FLOW, "Truthiness", "Negation",
+                                       "BooleanObservation", "LiteralObservation",
+                                       "ConstantObservation", "ReaderObservation"]).freeze
     QUERIES = { present?: :present, blank?: :blank }.freeze
 
     def self.classify(column, call)
@@ -23,7 +27,7 @@ module VerifiedChanges
         end
         return :unsupported
       end
-      return :boolean_negation if call.name == :! && column[:kind] == :boolean
+      return :boolean_negation if call.name == :! && !call.arguments && column[:kind] == :boolean
       return :unsupported unless QUERIES.key?(call.name) && !call.arguments
 
       case column.fetch(:kind)
@@ -76,7 +80,7 @@ module VerifiedChanges
     def check(root)
       @observations = []
       inventory = super
-      code = +"import ConstantObservation\nimport ReaderObservation\nopen ReaderObservation\n"
+      code = +"import BooleanObservation\nimport ConstantObservation\nimport ReaderObservation\nopen ReaderObservation\n"
       counts = Hash.new(0)
       @observations.each_with_index do |(decl, call, definition), i|
         category = self.class.classify(decl, call)
@@ -99,6 +103,11 @@ module VerifiedChanges
           code << "def site#{i} := LiteralObservation.fromReader #{literal}\n"
           next
         end
+        if category == :boolean_negation
+          code << "def site#{i} := BooleanObservation.checked #{!decl.fetch(:required)}\n"
+          code << "def comparison#{i} := BooleanObservation.compareRuns\n"
+          next
+        end
         next unless %i[temporal integral].include?(category)
         query = ".#{QUERIES.fetch(call.name)}"
         nullable = !decl.fetch(:required)
@@ -109,7 +118,7 @@ module VerifiedChanges
           code << "def site#{i} := integral #{query} ⟨.integer, some #{nullable}⟩ rfl\n"
         end
       end
-      Constructor.verify(code, models: ReaderContracts::MODELS + %w[LiteralObservation ConstantObservation ReaderObservation])
+      Constructor.verify(code, models: MODELS)
       inventory.merge(observations: counts,
                       needs: "reader premises and standard Ruby and Active Support predicate dispatch with compatible encodings, plus current constant binding and contents for constant templates")
     end
