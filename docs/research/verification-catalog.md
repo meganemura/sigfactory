@@ -5287,3 +5287,26 @@ checks 225 ordered pairs against eight headers on Action Pack 8.1.4.1.
 Lean matched 1,215 normal outcomes and 585 UnknownFormat exceptions.
 The expanded keys are fixture inputs. The default reader is unchanged.
 No target-specific dispatch, branch result or RBS gain is established.
+
+### Direct registrations with Scarp evidence
+
+[Replay](../../verification/metrics/format_scarp.rb) takes a clean target
+and a matching generated project. It compares tracked app/lib Ruby bytes,
+checks the existing signatures with Scarp, and applies FormatArms at
+whole-file positions. Missing or duplicate calls, ambiguous declarations
+and uncertainty flags cannot support a candidate. This is an isolated
+rule replay, without sigfactory's additional source transformations.
+
+* Lobsters 264d589, 139 files, generated signature digest 146ff058b3c2.
+  Of 27 registrations, four untyped bodies yielded String from eight
+  typed render calls. Another 22 were blocked by render and one by
+  render plus another call.
+* CodeTriage b1041cb, 70 files, digest e9421ba015ed. All three were
+  blocked by render.
+* The remaining 13 Campfire and Writebook candidates lack comparable
+  full project snapshots here. Their results are unavailable.
+
+These historical signature inputs have no verified generator provenance.
+Replay checks current source correspondence, not data freshness, actual
+dispatch, template safety, final emitted results or incremental KPI gains.
+Recheck the four candidates after the helper gate changes.
