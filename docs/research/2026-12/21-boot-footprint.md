@@ -26,3 +26,27 @@ The 213-file local census with separately collected method rows went
 from zero to one admitted selector and three candidate String exits.
 These are eligibility counts only. Focused selector and reflection tests
 passed 114 assertions in 11 tests. No default improvement is claimed.
+
+## Local CLI result and tail experiment
+
+In the partial Campfire 8a58768a replay on 6237150a the generator
+completed seven rounds. Against the saved tag-exits run, the same
+1523 source slots in the generated RBS gained three String returns.
+Returns moved from 236 to 239/888. Parameters held at 24/484 and
+ivars at 26/151. Total moved from 286 to 289/1523 (18.78% to
+18.98%). These are joint experimental results. They include the
+unresolved lookup premise and do not establish a default improvement.
+
+SIGFACTORY_JOIN_TAIL=1 allows one preceding local assignment from
+map with a literal block. The method must end in the same join on
+a compacted array literal. A return from inside the block could
+escape the method before join. Keep the nonlocal exit exclusions
+over the full def and exempt only that exact block node. Preserve
+the dispatch checks, return inventory and literal receiver test.
+No contract about the map return value is needed on a normal exit.
+This assumes no dispatch replacements during the prefix or joining.
+
+With the same 213 source files and boot facts, the selector scan
+admits four sites instead of three. One more eligible site is an
+upper bound on direct gains here. Check generated RBS and diagnostics
+separately. The focused tests passed 57 assertions.

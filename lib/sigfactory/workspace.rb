@@ -2168,7 +2168,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
     end
     
     KEYED_SWITCHES = %w[
-      SIGFACTORY_VIEW_IMAGE SIGFACTORY_BOOT_FOOTPRINT SIGFACTORY_JOIN_SELECTOR SIGFACTORY_COMPACT_JOIN SIGFACTORY_TAG_EXITS SIGFACTORY_LEAF_RESULTS SIGFACTORY_VIEW_TAGS SIGFACTORY_YIELD_INPUT SIGFACTORY_ATTRIBUTE_WRITER SIGFACTORY_BARE_ENDS SIGFACTORY_BRANCH_ENDS SIGFACTORY_CALL_SHAPES SIGFACTORY_CLASS_METHODS SIGFACTORY_CLOSED_WORLD SIGFACTORY_CONTROLLER_RENDERS SIGFACTORY_CORE_CHECKER SIGFACTORY_CORE_HYPOTHESES SIGFACTORY_CORE_ITERATOR_BLOCKS SIGFACTORY_CORE_IVAR SIGFACTORY_CORE_RESULTS SIGFACTORY_CURRENT_ATTRIBUTES SIGFACTORY_EARLY_EXIT_RENDERS SIGFACTORY_FILLED_COLLECTIONS SIGFACTORY_FOREIGN_IVARS SIGFACTORY_GENERIC_TAIL
+      SIGFACTORY_VIEW_IMAGE SIGFACTORY_BOOT_FOOTPRINT SIGFACTORY_JOIN_SELECTOR SIGFACTORY_COMPACT_JOIN SIGFACTORY_JOIN_TAIL SIGFACTORY_TAG_EXITS SIGFACTORY_LEAF_RESULTS SIGFACTORY_VIEW_TAGS SIGFACTORY_YIELD_INPUT SIGFACTORY_ATTRIBUTE_WRITER SIGFACTORY_BARE_ENDS SIGFACTORY_BRANCH_ENDS SIGFACTORY_CALL_SHAPES SIGFACTORY_CLASS_METHODS SIGFACTORY_CLOSED_WORLD SIGFACTORY_CONTROLLER_RENDERS SIGFACTORY_CORE_CHECKER SIGFACTORY_CORE_HYPOTHESES SIGFACTORY_CORE_ITERATOR_BLOCKS SIGFACTORY_CORE_IVAR SIGFACTORY_CORE_RESULTS SIGFACTORY_CURRENT_ATTRIBUTES SIGFACTORY_EARLY_EXIT_RENDERS SIGFACTORY_FILLED_COLLECTIONS SIGFACTORY_FOREIGN_IVARS SIGFACTORY_GENERIC_TAIL
       SIGFACTORY_CLEAR_EXITS SIGFACTORY_HELPER_RENDERS SIGFACTORY_HELPER_WRITE_CALLS SIGFACTORY_INDEX_WRITE_VALUE SIGFACTORY_LOOKUP_CONTRACTS SIGFACTORY_LOOKUP_PREMISE SIGFACTORY_INITIALIZE_ARGUMENTS SIGFACTORY_INTERPOLATED_EVAL SIGFACTORY_IVAR_MEMO SIGFACTORY_LAST_STATEMENT SIGFACTORY_LEDGER SIGFACTORY_LITERAL_EXIT SIGFACTORY_MACRO_SENDS SIGFACTORY_MAILER_PARAMETERS SIGFACTORY_MATTR_WRITER SIGFACTORY_MODULE_VARIABLES SIGFACTORY_NEW_SHAPE SIGFACTORY_OVERRIDES_ALIASES
       SIGFACTORY_PERMITTED_PARAMS SIGFACTORY_RELATION_READS SIGFACTORY_RENDER_CALLERS SIGFACTORY_RESPOND_TO SIGFACTORY_RESPONSE_BLOCKS SIGFACTORY_RESULT_FLOW SIGFACTORY_SEND_ARITY SIGFACTORY_STATIC_HYPOTHESIS SIGFACTORY_STRING_MACROS SIGFACTORY_SUPER_RESULT SIGFACTORY_TEST_SELF SIGFACTORY_WRITER_CALLS
       SIGFACTORY_SHARED_VIEW_VARIABLES SIGFACTORY_CALLBACK_SYMBOLS SIGFACTORY_ACCESSOR_CALLERS SIGFACTORY_HELPER_VIEW_WRITES SIGFACTORY_TEMPLATE_WRITES
@@ -2400,8 +2400,22 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
         counts = defs.map { _1.location.start_line }.tally
         defs.each do |node|
           body = node.body
-          next unless !node.receiver && counts[node.location.start_line] == 1 && body.is_a?(Prism::StatementsNode) && body.body.one?
-          join = body.body.first
+          next unless !node.receiver && counts[node.location.start_line] == 1 && body.is_a?(Prism::StatementsNode)
+          # A completed local assignment does not determine the method's
+          # result. Allow its map block only when no nonlocal exit occurs.
+          prefix = nil #: Prism::BlockNode?
+          unless body.body.one?
+            next unless ENV["SIGFACTORY_JOIN_TAIL"] == "1" && body.body.size == 2
+            assignment = body.body.first
+            next unless assignment.is_a?(Prism::LocalVariableWriteNode)
+            call = assignment.value
+            next unless call.is_a?(Prism::CallNode) && call.name == :map && !call.arguments && !call.safe_navigation?
+            block = call.block
+            next unless block.is_a?(Prism::BlockNode)
+
+            prefix = block
+          end
+          join = body.body.last
           next unless join.is_a?(Prism::CallNode) && join.name == :join && !join.block && !join.safe_navigation?
           args = join.arguments&.arguments || []
           next unless args.empty? || (args.one? && args.first.is_a?(Prism::StringNode))
@@ -2409,7 +2423,10 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
           next unless compact.is_a?(Prism::CallNode) && compact.name == :compact_blank && !compact.arguments && !compact.block && !compact.safe_navigation?
           literal = compact.receiver
           next unless literal.is_a?(Prism::ArrayNode)
-          next if node.breadth_first_search { |part| %i[block_node block_argument_node return_node break_node yield_node rescue_node ensure_node def_node].include?(part.type) && !part.equal?(node) }
+          next if node.breadth_first_search do |part|
+            %i[block_node block_argument_node return_node break_node yield_node rescue_node ensure_node def_node].include?(part.type) &&
+              !part.equal?(node) && !part.equal?(prefix)
+          end
 
           sites << [path, node.location.start_line, node.name.to_s]
         end

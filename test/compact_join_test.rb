@@ -24,6 +24,25 @@ class CompactJoinTest < Minitest::Test
     assert_includes Sigfactory::Workspace::KEYED_SWITCHES, "SIGFACTORY_COMPACT_JOIN"
   end
 
+  def test_completed_map_assignment_before_a_literal_join
+    previous = ENV["SIGFACTORY_JOIN_TAIL"]
+    text = 'def title(items); fields = items.map { |item| item.to_s }; [name, *fields].compact_blank.join(","); end'
+    sites = ->(code) { Sigfactory::Workspace.compact_join_exits({ "view.rb" => code }) }
+    ENV["SIGFACTORY_JOIN_TAIL"] = "0"
+    assert_empty sites.call(text)
+    ENV["SIGFACTORY_JOIN_TAIL"] = "1"
+    assert_equal Set[["view.rb", 1, "title"]], sites.call(text)
+    ["return 1", "break 1", "yield item", "item.map { return 2 }"].each do |exit|
+      assert_empty sites.call(text.sub("item.to_s", exit))
+    end
+    assert_empty sites.call(text.sub("items.map", "items.each"))
+    assert_empty sites.call(text.sub("name,", "(return 1 if items.empty?),"))
+    assert_empty sites.call(text.sub("[name, *fields]", "fields"))
+    assert_includes Sigfactory::Workspace::KEYED_SWITCHES, "SIGFACTORY_JOIN_TAIL"
+  ensure
+    ENV["SIGFACTORY_JOIN_TAIL"] = previous
+  end
+
   def test_replacements_in_other_files_veto_the_result
     direct = { "app/view.rb" => "def title = [name].compact_blank.join" }
     [
