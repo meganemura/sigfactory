@@ -104,6 +104,11 @@ module VerifiedChanges
       return unless node.is_a?(Prism::CallNode) || node.is_a?(Prism::ArgumentsNode) ||
                     node.is_a?(Prism::ReturnNode) || node.is_a?(Prism::InstanceVariableWriteNode) ||
                     node.is_a?(Prism::ClassVariableWriteNode) || node.is_a?(Prism::GlobalVariableWriteNode)
+      inspect_call(node, env)
+      node.compact_child_nodes.each { inspect_calls(_1, env) }
+    end
+
+    def inspect_call(node, env)
       if node.is_a?(Prism::CallNode) && node.arguments && !node.safe_navigation?
         args = node.arguments.arguments
         unless args.any? { _1.is_a?(Prism::SplatNode) || _1.is_a?(Prism::KeywordHashNode) ||
@@ -118,7 +123,6 @@ module VerifiedChanges
           end
         end
       end
-      node.compact_child_nodes.each { inspect_calls(_1, env) }
     end
 
     def self.verify(rows)
