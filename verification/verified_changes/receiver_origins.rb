@@ -43,13 +43,15 @@ module VerifiedChanges
       end
     end
 
+    def column(owner, name)
+      stem = owner.gsub("::", "_").gsub(/([a-z0-9])([A-Z])/, '\1_\2').downcase
+      table = stem.end_with?("y") && !stem.match?(/[aeiou]y$/) ? "#{stem.chop}ies" : "#{stem}s"
+      @tables.dig(table, name.to_s)
+    end
+
     def origins(owner, singleton, name)
       found = []
-      unless singleton
-        stem = owner.gsub("::", "_").gsub(/([a-z0-9])([A-Z])/, '\1_\2').downcase
-        table = stem.end_with?("y") && !stem.match?(/[aeiou]y$/) ? "#{stem.chop}ies" : "#{stem}s"
-        found << :column if @tables.dig(table, name.to_s)
-      end
+      found << :column if !singleton && column(owner, name)
       seen = {}
       queue = [[nil, owner]]
       until queue.empty?
