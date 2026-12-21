@@ -4402,3 +4402,25 @@ unordered pairs, 48 returned equal values with different execution events.
 Assume faithful normal results and pure modeled parent bodies. The event
 bit does not establish equality of effects, exceptions or full traces.
 No target execution, source lowering proof or application coverage credit.
+
+### Both arms call super with one array
+
+Of five conditional-arm sites, three use bare forwarding. The other
+two belong to one method. The [shape scan](../../verification/metrics/super_array.rb)
+identified one pair across 617 files. The arrays have five and three
+elements and both end in a read of the same formal. One arm has a
+preceding statement. A shared local name does not establish equal values.
+
+[SuperArray.same and lengthChanged](../../verification/lean/SuperArray.lean)
+separate the one positional argument from its element count. For fixed
+distinct prefixes, whole-array equality requires equal branch choice
+and equal final elements. Different prefix lengths expose a branch
+change even when the last element stays equal. A last-only observer
+depends only on the final value. Assume normal element evaluation and
+ordinary array semantics. Prefix writes, evaluation effects, actual
+parent binding and its observation remain open.
+
+[Replay](../../verification/metrics/super_array_test.rb) matched 25
+synthetic packets and rejected four unsupported forms. Of 300 unordered
+comparisons, 30 differed as arrays while agreeing on the last element.
+No application execution or RBS credit.
