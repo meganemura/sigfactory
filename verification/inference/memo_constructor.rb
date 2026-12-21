@@ -6,7 +6,12 @@ module MemoConstructor
   extend self
 
   def shape(method)
-    return if method.receiver || method.parameters || !method.body.is_a?(Prism::StatementsNode)
+    return if method.receiver || !method.body.is_a?(Prism::StatementsNode)
+    if method.parameters
+      params = method.parameters.compact_child_nodes
+      return unless params.one? && params.first.is_a?(Prism::OptionalParameterNode) &&
+                    params.first.value.is_a?(Prism::NilNode)
+    end
     return unless method.body.body.one?
     write = method.body.body.first
     return unless write.is_a?(Prism::InstanceVariableOrWriteNode)
@@ -14,6 +19,7 @@ module MemoConstructor
     return unless call.is_a?(Prism::CallNode) && call.name == :new && !call.block && !call.safe_navigation?
     return unless call.receiver.is_a?(Prism::ConstantReadNode) || call.receiver.is_a?(Prism::ConstantPathNode)
     return unless /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/.match?(call.receiver.slice)
+    return if nodes(call).any? { |n| %i[return_node break_node next_node redo_node retry_node].include?(n.type) }
     write
   end
 
@@ -55,13 +61,22 @@ module MemoConstructor
     field = MemoResult.unique(decl.members.grep(RBS::AST::Members::InstanceVariable).select { _1.name == write.name })
     member = MemoResult.unique(decl.members.grep(RBS::AST::Members::MethodDefinition).select { _1.name == name })
     raise ArgumentError unless member.kind == :instance && !member.overloading?
-    result = MemoResult.unique(member.overloads).method_type.type.return_type
+    function = MemoResult.unique(member.overloads).method_type.type
+    raise ArgumentError unless function.is_a?(RBS::Types::Function) && !function.has_keyword? &&
+                               function.required_positionals.empty? && function.trailing_positionals.empty? &&
+                               !function.rest_positionals && function.optional_positionals.size == (method.parameters ? 1 : 0)
+    result = function.return_type
     raise ArgumentError unless field.type.to_s == model && result.to_s == Sigfactory::Results.memo_type(model, row.type)
     ids = [model, row.type, result.to_s]
     args = ids.map { ids.index(_1) }
     code = "import MemoConstructor\ndef witness := MemoConstructor.emitted #{args.join(' ')} (by decide)\n"
-    Constructor.verify(code, models: VerifiedChanges::MethodInputs::MODELS +
-      ["NilGuard", VerifiedChanges::Truthiness::FLOW, "Truthiness", "MemoResult", "MemoConstructor"])
+    models = VerifiedChanges::MethodInputs::MODELS +
+      ["NilGuard", VerifiedChanges::Truthiness::FLOW, "Truthiness", "MemoResult", "MemoConstructor"]
+    if method.parameters
+      code = "import MemoOptional\ndef witness := MemoOptional.normal #{args.join(' ')} (by decide) [.cached, .reset] (by decide)\n"
+      models += %w[MemoWrites MemoOptional]
+    end
+    Constructor.verify(code, models: models)
     true
   end
 
