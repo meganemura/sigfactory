@@ -155,3 +155,11 @@ Frozen Scarp stats on a8f6c1b1 report 3296 typed, 1924 untyped and
 calls over the off baseline (62.22% to 62.73%). Explicit return
 coverage remained 27/888. Equal error counts alone cannot establish
 equal findings. Keep the experiment disabled.
+
+The frozen check without baseline also completed on both sides.
+There were 36 errors and 28 warnings each, including the same one
+NotChecked. The multiset of location, diagnostic ID and severity
+did not change. The only message text difference was the numerical
+type variable in one BlockTypeMismatch. All 17 new missing method
+reports from the earlier experiment disappeared. This comparison
+does not classify the remaining diagnostics as true or false.
