@@ -1244,3 +1244,132 @@ requires successful pure evaluations and compares Ruby truthiness.
 [256 comparisons and four static inventories](2026-12/21.md#what-can-a-caller-observe-through-a-predicate)
 separate caller observations from source opportunities. Never use this
 criterion for callers that return the value.
+
+#### Short-circuit predicates
+
+[PredicateTree.correct](../../verification/lean/PredicateTree.lean)
+projects occurrence values to branch decisions and evaluation order.
+[Evidence and exclusions](2026-12/21.md#which-predicate-operands-actually-run)
+cover 17 candidate sites. Generate may use this for conditional paths
+with independent operand evidence. Retain the original value for RBS,
+since Ruby can return zero from `0 || x`. Recheck changes to dispatch,
+grouping or evaluated operands. Research only.
+
+[PredicateTree.eraseExact and reuseValues](../../verification/lean/PredicateReuse.lean)
+characterize missing evidence and give a sufficient replacement rule
+for a fixed tree. Use trace membership only after checking dependency
+stability. [Synthetic deletion trials](2026-12/21.md#when-can-missing-evidence-be-ignored)
+do not measure production cache hits.
+
+[PredicateOperand.preserve](../../verification/lean/PredicateOperand.lean)
+connects pure dispatch to branch reuse. Standard `!nil` is true.
+An overridden `!` can return true on a truthy receiver. Require evidence
+for the actual operator and recheck lookup after overrides or mixins.
+[Operand counts and controls](2026-12/21.md#can-dispatch-evidence-justify-a-short-circuit-decision)
+are structural, with no gem or RBS credit.
+
+[Second-hop evidence](2026-12/21.md#would-searching-more-method-definitions-resolve-implicit-operands)
+found no simple local operand bodies in 13 sites. Keep missing dispatch
+unknown even when there is a unique name elsewhere.
+
+#### Generated Boolean attribute predicates
+
+[BooleanQuery.exact and preserveQueries](../../verification/lean/BooleanQuery.lean)
+permit nil to false changes for branch observations under standard
+query dispatch and a successful nullable Boolean public getter.
+Invalidate on changes to getter, query, query helpers or type evidence.
+A stored false can produce true through an overridden getter.
+[Six fixture comparisons and six distinct candidate occurrences](2026-12/21.md#does-a-boolean-column-determine-a-generated-query)
+use separate denominators. No production RBS linkage yet.
+
+[Boolean query dependency controls](2026-12/21.md#which-method-changes-invalidate-a-boolean-query-observation)
+track actual alias selectors, method identity and visibility within one
+process. Reject a changed dependency even if its owner is unchanged.
+A matching snapshot alone cannot certify the getter result.
+
+[PredicateRecheck.exact, sound and audited](../../verification/lean/PredicateRecheck.lean)
+support conditional reuse with explicit dependency inventories. Missing
+getter evidence on an executed query blocks reuse even when every listed
+check passes. [96 fixture trials and omission control](2026-12/21.md#can-a-stale-query-be-isolated-to-executed-operands)
+require independently justified keys and decision stability.
+
+[PredicateReads.soundReplay](../../verification/lean/PredicateReads.lean)
+derives stability for pure programs whose inputs all pass through
+modeled reads. Rebuild on program changes. A changed selector can
+redirect the next read. [Controls and scope](2026-12/21.md#can-the-evaluator-derive-the-required-keys)
+include 96 synthetic database trials, without production credit.
+
+[PredicateLookup.sameTarget](../../verification/lean/PredicateLookup.lean)
+records negative lookups through the first matching definition on a fixed
+chain. Invalidate on earlier shadowing or a changed definition ID.
+[60 controlled edits](2026-12/21.md#do-lookup-misses-belong-in-the-dependency-set)
+check selection only. Track super separately.
+
+[PredicateSuper.transfer](../../verification/lean/PredicateSuper.lean)
+extends the read trace through executed super calls for pure fixed
+bodies. [Eight insertion pairs](2026-12/21.md#which-later-definitions-can-a-super-call-observe)
+show that the same entry owner can yield a different caller decision.
+
+[PredicateChain.result](../../verification/lean/PredicateChain.lean)
+allows insertion of known misses and pure unconditional delegates in
+the zero-argument model. [64 edits and a four-app inventory](2026-12/21.md#does-adding-an-ancestor-preserve-the-predicate)
+show why a write before super invalidates this rule. No strict matches
+among 34 forwarding definitions.
+
+[SuperWrite.newExact and separate](../../verification/lean/SuperWrite.lean)
+compare moving a total silent field write across super. Preserve events,
+exit and final state even on exceptional paths. Direct callers can also
+observe the assignment value. [12 comparisons and application shapes](2026-12/21.md#can-a-field-assignment-move-across-super)
+exclude frozen receivers and effectful right-hand sides.
+
+[FrozenSuper.exact](../../verification/lean/FrozenSuper.lean)
+refines constructor comparisons with receiver freezing. Even a
+same-value delayed write can raise after normal parent completion.
+[Eight Ruby outcomes](2026-12/21.md#what-if-the-parent-freezes-the-receiver)
+include exceptional exits that skip the write.
+
+[WriteOrder.normalExact and distinguish](../../verification/lean/WriteOrder.lean)
+cover computations before a frozen write. Preserve evaluation order
+and stop at the first failure. [64 edit pairs](2026-12/21.md#what-changes-when-the-assignment-computes-its-value)
+include 11 differences visible only through events. Action extraction
+from applications remains open.
+
+[ArgumentPrefix.flatten and cutoff](../../verification/lean/ArgumentPrefix.lean)
+cover modeled ordinary positional sends. Once an argument fails, later
+arguments, dispatch and the store cannot contribute effects in this
+subset. [128 controls and four extracted trees](2026-12/21.md#which-later-actions-disappear-after-an-argument-fails)
+give no production RBS credit.
+
+[SafeArgument.diff](../../verification/lean/SafeArgument.lean)
+distinguishes skipped send effects from continuing work. A nil receiver
+can still lead to a frozen write. False evaluates arguments.
+[32 pairs and 203 source occurrences](2026-12/21.md#does-safe-navigation-skip-the-enclosing-assignment)
+are separate from verified method counts.
+
+[SafeChain.exact and comparisonBranch](../../verification/lean/SafeChain.lean)
+separate an observable change to a second call from propagation of nil.
+Standard nil equality with a non-nil silent operand preserves branch
+truthiness when guarded, while false becomes nil. [Replay and inventory](2026-12/21.md#which-callers-distinguish-a-second-safe-send)
+do not justify deleting argument effects.
+
+[ComparisonUse.exact](../../verification/lean/ComparisonUse.lean)
+tracks false versus nil through logical contexts. Only a left OR or
+a final test hides the distinction in this subset. Require standard
+nil equality and silent non-nil operands. [Two conditional instantiations
+among 12 edges](2026-12/21.md#when-does-a-caller-hide-the-distinction-between-false-and-nil)
+do not certify the application.
+
+[ComparisonEffect.testExact, valueDiff and andExact](../../verification/lean/ComparisonEffect.lean)
+include effects of a skipped operand. A non-nil return alone cannot
+justify branch reuse. [Eight conditional contexts and 80 fixture pairs](2026-12/21.md#what-if-the-comparison-operand-is-a-call)
+are separate from application proof counts.
+
+[CandidateAvailability.absent](../../verification/lean/CandidateAvailability.lean)
+excludes a key with no actual shape on any row after successful selection
+and withdrawal checks. [Controller fallback overlap](2026-12/21.md#does-losing-one-controller-source-exclude-a-candidate)
+still needs producer evidence. No relaxed emission comparison.
+
+[EmissionScope.unique](../../verification/lean/EmissionScope.lean)
+closes a potential gap between the surviving keys and the supplied
+scopes. [Negative controls and producer regression](2026-12/21.md#can-a-survivor-disappear-from-the-list-of-checks)
+distinguish logical definition count from full signature verification.
