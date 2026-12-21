@@ -103,3 +103,12 @@ stayed at 24/484 and ivars at 26/151. Total coverage moved from
 This is a partial Campfire replay with joint research flags, no
 production gain. Both runs used the same declaration counter from
 the local verification/targets checkout.
+
+## Narrow join replay before reflective guards
+
+Partial Campfire 8a58768a, joint tag experiment 234ecb63 compared with
+9c1d67a2 using SIGFACTORY_COMPACT_JOIN=1. The emitted source returns
+rose from 236 to 239 of 888, parameters stayed 24/484 and ivars 26/151.
+Total rose from 286 to 289 of 1523 (18.78% to 18.98%). The reflective
+counterexample invalidates this gain. The later conservative source
+scan on 81e22a63 admits zero sites. No promotion.
