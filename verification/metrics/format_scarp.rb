@@ -116,6 +116,7 @@ module FormatScarp
           raise "ambiguous definition" unless matches.one?
           blocked = {}
           rows << classify(matches.first, files[path], blocked)
+          yield path, matches.first, files[path], blocked, rows.last if block_given?
           unless blocked.empty?
             methods << blocked.values.uniq.sort.join("+")
             sites.concat(blocked.values)

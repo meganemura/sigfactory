@@ -2,7 +2,7 @@
 
 # Diagnostic perturbation only. This hypothetical overload is NOT sound.
 # Keep it confined to a disposable copy and never emit its signatures.
-require_relative "format_scarp"
+require_relative "format_input"
 
 abort "pass target and generated project" unless ARGV.size == 2
 root, generated = ARGV
@@ -14,7 +14,8 @@ Dir.mktmpdir do |dir|
   files = { common: [File.join(base, "action_controller/instrumentation.rbs")],
             local: Dir.glob("#{base}/**/*_controller.rbs") }
   files[:hash_only] = files.fetch(:local)
-  puts JSON.generate(control: FormatScarp.run(root, dir))
+  control, before = FormatInput.snapshot(root, dir)
+  puts JSON.generate(control: control)
   files.each do |mode, paths|
     saved = {}
     paths.each do |file|
@@ -25,7 +26,8 @@ Dir.mktmpdir do |dir|
       File.write(file, text.sub("  def render: ", "  def render: (json: #{input}, ?status: untyped) -> ::String | "))
     end
     abort "no declarations" if saved.empty?
-    puts JSON.generate(mode => FormatScarp.run(root, dir), changed: saved.size)
+    report, after = FormatInput.snapshot(root, dir)
+    puts JSON.generate(mode => report, changed: saved.size, new_inputs: FormatInput.check(before, after))
     saved.each { |file, text| File.write(file, text) }
   end
 end

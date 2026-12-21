@@ -5334,3 +5334,23 @@ independent input evidence or agreement of all possible outcomes,
 including fallback. Recheck effective declarations after local overrides.
 The four Hash cases still require implementation and encoder evidence.
 The measurement concerns FormatArms replay only, without final emission.
+
+### Independent JSON argument screen
+
+[Paired replay](../../verification/metrics/format_input.rb) joins each
+experimental FormatArms candidate to the original method and call spans.
+Check the control argument type and syntax before taking any information
+from the hypothetical overload. Require matching definition trees, unique
+call records, stable receiver types and declaration names. For the literal
+subset require implicit render with json and optional status keywords,
+a Hash literal with only explicit Symbol keys and no splats.
+
+Both local perturbations yielded the same breakdown of 21 newly typed
+Lobsters bodies. Seventeen lacked a control input type. Four had both a
+control Hash type with Symbol keys and literal syntax. These four can
+advance to encoder checks. This evidence concerns outer shape only.
+Argument evaluation can change dispatch, and matching declaration names
+do not pin implementations. Require standard renderer and effective
+to_json and encoder evidence as in FormatEncoder.hash_normal. This
+diagnostic neither establishes full inference independence nor adds
+verified methods. Recompute after source, signature or checker changes.
