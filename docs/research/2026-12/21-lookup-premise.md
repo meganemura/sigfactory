@@ -43,3 +43,17 @@ Neither case is ruled out by a successful boot.
 The next step is to derive a finite selector set and the effective
 methods introduced by each module, with invalidation on replacement.
 Retain both guards if either path lacks evidence.
+
+## Frozen replay
+
+At 6ead8fbb the partial Campfire 8a58768a replay reproduced both
+signature trees byte for byte. With body inference on, the additional
+lookup assumption changed returns from 30 to 169 of 888, parameters
+from 12 to 18 of 484 and fields from 24 to 26 of 151. The combined
+66 to 213 of 1523 is an experimental gain of 147. It cannot be added
+to the separate yield experiment. Frozen stats recorded 3277 to 3321
+typed calls of 5254 and 67 to 85 error calls. The unbaselined check
+changed from 97 to 114 diagnostics with one interruption each. It added
+18 NoMethod errors and removed one empty collection warning. No new
+finding has been adjudicated. Keep this assumption disabled. No shipped
+gain is claimed. Review the added findings before any narrower trial.
