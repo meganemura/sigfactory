@@ -8,7 +8,7 @@ module VerifiedChanges
     SCALARS = %i[boolean datetime].freeze
     SUPPORTED = (PLAIN.keys + SCALARS).freeze
 
-    def field(name)
+    def send_node(name)
       raise Unknown, "expected zero arguments" unless arity(name).zero?
       body = methods_by_name.fetch(name).body
       raise Unknown, "expected one statement" unless body.is_a?(Prism::StatementsNode) && body.body.one?
@@ -19,10 +19,27 @@ module VerifiedChanges
         call = args.first
       end
       unless call.is_a?(Prism::CallNode) && !call.arguments && !call.block && !call.safe_navigation? &&
-             (!call.receiver || call.receiver.is_a?(Prism::SelfNode)) && !methods_by_name.key?(call.name)
+             (!call.receiver || call.receiver.is_a?(Prism::SelfNode))
         raise Unknown, "expected plain generated reader"
       end
+      call
+    end
+
+    def field(name)
+      call = send_node(name)
+      raise Unknown, "explicit reader" if methods_by_name.key?(call.name)
       call.name
+    end
+
+    def path(name)
+      steps = []
+      loop do
+        raise Unknown, "cycle" if steps.include?(name)
+        steps << name
+        call = send_node(name)
+        name = call.name
+        return [steps, name, !call.receiver.nil?] unless methods_by_name.key?(name)
+      end
     end
 
     def reads?(name, selector)
@@ -52,11 +69,7 @@ module VerifiedChanges
       columns.size
     end
 
-    def self.check(before, after, name, column, after_column: column)
-      a, b = [before, after].map { new(_1, partial: true) }
-      raise Unknown, "owner changed" unless a.owner == b.owner && a.kind == b.kind
-      field = a.field(name)
-      raise Unknown, "reader changed" unless field == b.field(name)
+    def self.validate_column(column, after_column)
       keys = %i[kind required]
       raise Unknown, "schema changed" unless column.values_at(*keys) == after_column.values_at(*keys)
       if column[:kind] == :datetime
@@ -65,6 +78,14 @@ module VerifiedChanges
           raise Unknown, "missing or changed datetime mode"
         end
       end
+    end
+
+    def self.check(before, after, name, column, after_column: column)
+      a, b = [before, after].map { new(_1, partial: true) }
+      raise Unknown, "owner changed" unless a.owner == b.owner && a.kind == b.kind
+      field = a.field(name)
+      raise Unknown, "reader changed" unless field == b.field(name)
+      validate_column(column, after_column)
       templates([column])
       { status: :conditional, field: field, review: "Confirm same schema, standard decoding, loaded cell, reader identity, lookup and context" }
     rescue Unknown => e
