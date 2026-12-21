@@ -940,6 +940,17 @@ end
     #: (String) -> Model?
     def model(name) = models.find { _1.name == name }
 
+    # The model and the models it inherits from, nearest first.
+    # @rbs name: String
+    #: (String) -> Array[Model]
+    def model_line(name)
+      line = [model(name)].compact
+      line.each do |found|
+        above = model(found.superclass)
+        line << above if above && !line.include?(above)
+      end
+    end
+
     #: (String) -> Namespace?
     def namespace(name) = namespaces.find { _1.name == name }
 

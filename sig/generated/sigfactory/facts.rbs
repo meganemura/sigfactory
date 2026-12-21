@@ -1265,6 +1265,11 @@ module Sigfactory
     # : (String) -> Model?
     def model: (String) -> Model?
 
+    # The model and the models it inherits from, nearest first.
+    # @rbs name: String
+    # : (String) -> Array[Model]
+    def model_line: (String) -> Array[Model]
+
     # : (String) -> Namespace?
     def namespace: (String) -> Namespace?
 

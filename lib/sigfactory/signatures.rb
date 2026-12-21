@@ -11,6 +11,7 @@ require_relative "parameters"
 require_relative "current_attributes"
 require_relative "registry"
 require_relative "results"
+require_relative "scope_bodies"
 require_relative "templates"
 
 module Sigfactory
@@ -140,6 +141,13 @@ module Sigfactory
     # body the checker never reads. What it costs: a method object of two
     # parameters or more handed over with `&` gets that warning.
     LIBRARY_BLOCK = "?{ (untyped) -> untyped }" #: String
+
+    # Finders that can load a partial record from the current scope.
+    RECORD_FINDERS = %w[find find_by find_by! find_signed first first! last last! take take! sole].freeze #: Array[String]
+
+    # A block select reads the loaded records. A loaded pluck can read
+    # their nil ids even when the database column cannot store NULL.
+    PARTIAL_READS = (RECORD_FINDERS + %w[select pluck]).freeze #: Array[String]
 
     # The reads of a relation that give a Hash by the group's values where
     # the relation is grouped.
@@ -2894,6 +2902,16 @@ module Sigfactory
         broken = broken_premise(stood)
         return broken if broken
 
+        # Keep contract evidence consistent with the registry even when
+        # the association scope is active on the model's own class.
+        if member.answered_by && PARTIAL_READS.include?(member.name)
+          target = member.owner.delete_suffix(SINGLETON).sub(/::ActiveRecord_(?:AssociationRelation|Associations_CollectionProxy|Relation)\z/, "")
+          if Signatures.partial_records?(@facts.model_line(target))
+            return ["a scope may group and project partial records, so this read cannot assume a complete #{target}",
+                    "check which columns the active scope selects"]
+          end
+        end
+
         # The association relation and the proxy write this name untyped
         # when an association may extend them. Keeping the contract type
         # here would claim a signature the file does not write.
@@ -4547,6 +4565,16 @@ module Sigfactory
       type.map_type { handed_type(_1, model, unsaved) }
     end
 
+    # Whether a scope may load records of one of the models with some of
+    # their columns: a default scope or an association's scope that is not
+    # shown to give a plain relation, which may group and select. Such a
+    # record answers nil for its id, whatever the column says.
+    # @rbs models: Array[Facts::Model]
+    #: (Array[Facts::Model]) -> bool
+    def self.partial_records?(models)
+      models.any? { |model| model.untyped.any? { _1.subject == "grouped relation" || _1.subject == "grouped proxy" } }
+    end
+
     # The readers that can be nil only until the row is written: the key
     # and each column that is NOT NULL, with the aliases of those. The
     # database holds such a column to a value, and only once the row is
@@ -5096,10 +5124,13 @@ module Sigfactory
         unsaved = Signatures.unsaved_readers(@model)
         (@model.attributes + @model.virtual_attributes).flat_map do |attribute|
           reads = attribute.reads || "untyped"
+          # A projected row may lack its id even after persistence.
+          # A variable of a superclass holds its subclasses' records too.
+          projected_id = attribute.name == "id" && partial_family?
           held = columns.include?(attribute.name) && unsaved.include?(attribute.name)
           writes = attribute.writes || "untyped"
           types = {
-            reads: Signatures.reads_nil?(attribute) ? Signatures.optional(reads) : Signatures.group(reads),
+            reads: (projected_id || Signatures.reads_nil?(attribute)) ? Signatures.optional(reads) : Signatures.group(reads),
             writes: attribute.null ? Signatures.optional(writes) : Signatures.group(writes),
             compared: Signatures.optional(writes),
             was: Signatures.optional(reads),
@@ -5407,13 +5438,30 @@ module Sigfactory
         methods = [] #: Array[String?]
         unless %i[record where_chain].include?(receiver)
           unshown = @model.untyped.filter_map { _1.subject.delete_prefix("scope ") if _1.subject.start_with?("scope ") }
-          methods += scope_names.map do |scope|
+          # Even an enum lambda dispatches where on the current relation.
+          # A default extension or a replacement all can change its result.
+          scopes = scope_names
+          uncertain = !scopes.empty? && extended_scope?
+          if uncertain
+            @skeleton.leave_on(owner, "scopes #{scopes.join(", ")}", "the default scope or all may extend the relation and replace methods used by a scope")
+          elsif !scopes.empty? && %i[class associated proxy].include?(receiver)
+            # The association's extension can replace a scope itself or
+            # a query inside it. Collection types are shared. A class
+            # call also uses the association during relation.scoping.
+            # A plain relation carries its own receiver instead.
+            dispatch = scopes + ScopeBodies::RELATION + ScopeBodies::CHAIN + %w[merge _exec_scope]
+            uncertain = extended_relation?(dispatch)
+            if uncertain
+              @skeleton.leave_on(owner, "scopes #{scopes.join(", ")}", "an association may extend the relation and replace methods used by a scope")
+            end
+          end
+          methods += scopes.map do |scope|
             # Rails returns what the body gives, which is the relation only
             # where Reflect saw the body give a relation, nil, or false.
             interface = @scope_interfaces.fetch(scope, nil)
             relation = relation_of(receiver)
             result = interface && relation != "untyped" ? "(#{relation} & #{interface})" : relation
-            result = "untyped" if unshown.include?(scope)
+            result = "untyped" if uncertain || unshown.include?(scope)
             define(scope, ["(*untyped, **untyped) -> #{result}"], singleton: singleton, owner: owner)
           end
         end
@@ -5475,10 +5523,15 @@ module Sigfactory
         listed = receiver == :associated ? :relation : receiver
         entries = Registry::METHODS.select { _1.receivers.include?(listed) }
         grouped = grouped?(receiver)
+        # An association scope can reach all four receivers through scoping.
+        partial = Signatures.partial_records?(@facts.model_line(@model.name)) ? PARTIAL_READS : [] #: Array[String]
         methods += entries.map do |entry|
-          # A grouped relation answers these with a Hash by the group's
-          # values, and Reflect could not show that none is grouped.
-          types = if grouped && GROUPED_READS.include?(entry.name) then ["(*untyped, **untyped) #{LIBRARY_BLOCK} -> untyped"]
+          partial_find = partial.include?(entry.name)
+          if partial_find
+            @skeleton.leave_on(owner, singleton ? "method self.#{entry.name}" : "method #{entry.name}",
+                               "a scope may group and project partial records, so this read cannot assume a complete #{@model.name}")
+          end
+          types = if partial_find || (grouped && GROUPED_READS.include?(entry.name)) then ["(*untyped, **untyped) #{LIBRARY_BLOCK} -> untyped"]
                   elsif %i[associated proxy].include?(receiver) && extended_relation?([entry.name]) && @skeleton.shipped_contract_name?(owner, entry.name)
                     ["(*untyped, **untyped) #{LIBRARY_BLOCK} -> untyped"]
                   elsif entry.name == "group" && (kept = grouping(entry, receiver)) then kept
@@ -5489,6 +5542,16 @@ module Sigfactory
 
         methods + delegated(receiver, scope_names + entries.map(&:name) + answered.map(&:first) + withheld + ["in_batches"]) + before_enumerable(receiver)
 
+      end
+
+      # Whether a value typed as the model may be a record with some of its
+      # columns: the model, one it inherits from, or one that inherits from
+      # it has a scope that may load such records.
+      #: () -> bool
+      def partial_family?
+        return true if Signatures.partial_records?(@facts.model_line(@model.name))
+
+        @facts.models.any? { Signatures.partial_records?([_1]) && @facts.model_line(_1.name).include?(@model) }
       end
 
       # Whether Reflect left the receiver's reads that a group changes
@@ -5573,12 +5636,16 @@ module Sigfactory
       # @rbs names: Array[String]
       #: (Array[String]) -> bool
       def extended_relation?(names)
-        return true if grouped?(:associated)
+        # Active Record finds a subclass's current scope on its superclasses
+        # too, so an association of a superclass reaches the subclass.
+        line = @facts.model_line(@model.name)
+        return true if Signatures.partial_records?(line)
 
+        held = line.map(&:name)
         replaced = names + %w[method_missing respond_to_missing?]
         @facts.models.any? do |owner|
           owner.associations.any? do |association|
-            next false unless association.collection && association.model == @model.name
+            next false unless association.collection && held.include?(association.model)
             next true if owner.untyped.any? { _1.subject == "association #{association.name}" && _1.reason.start_with?("it extends a module with no name") }
 
             association.extensions.any? do |name|
