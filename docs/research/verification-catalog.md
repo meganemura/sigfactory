@@ -3247,3 +3247,27 @@ Do not apply a same-keyword contract or infer rejection from the shape
 difference. Parent dispatch, value tags, RHS evidence and parent use of
 the hash remain open. No verified method gain. Next check required hash
 reads separately from key presence and value type.
+
+### Can a parent switch its first hash read from brackets to fetch?
+
+[KeywordRead.fetchDiff](../../verification/lean/KeywordRead.lean) proves
+that on a successfully packed ordinary hash, the two modeled observations
+agree exactly for present keys. An absent key returns nil under brackets
+and raises KeyError under fetch without a fallback. Explicit nil yields
+nil under both. The typed theorem separately requires evidence about
+the final value. No packet is a binding failure.
+
+[Replay](../../verification/metrics/keyword_read.rb) compared 24 Ruby
+reads and checked an absent packet. With the same four file arguments
+as KeywordHash.audit, one partial Lobsters snapshot supplied a child
+declaration with two untyped required keywords and a matching direct
+parent source candidate. The first literal key matched one of the
+required keywords. Lean checked presence and read equivalence for every
+initial binding and sequence of writes in that normalized packet.
+
+This is conditional on reaching this parent with those keywords, trusted
+Prism extraction, ordinary symbol keys, unmodified Hash dispatch for both
+selectors and default nil. Recheck if the caller set, forwarding, lookup
+or prefix changes. Other callers may omit the key. Later reads after
+mutation, value suitability and the whole method remain unverified.
+No application edit or method coverage credit follows.
