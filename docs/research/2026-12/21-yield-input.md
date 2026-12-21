@@ -73,3 +73,24 @@ one interrupted check. The multisets of file, line, column, diagnostic
 ID and severity matched. This provides no count of adjudicated false
 findings. A caller without a block and a nonstandard request remain
 independent gates for adoption.
+
+## Caller evidence
+
+A required block may be too narrow when an invocation returns before
+the yield. A global screen for any bare call without a block removed
+the only Campfire candidate because unrelated receivers use the same
+method name. Discard that version. Join calls by resolved declaration
+and require a nonempty set of unique typed callers with a literal
+block at every observed site. Reject ambiguous source lines, block
+passes, unresolved alternative targets in a union and observed alias
+or reflective references. A direct caller resolving only to another
+owner does not count. Unknown callers absent from the check, inherited
+dispatch and library replacement are still open assumptions.
+
+At 820338ee with body inference on the same local partial sample, the
+relay still produced 18 typed parameter decisions after five rounds
+against 12 in the control. Its RBS tree matched the earlier required
+relay byte for byte. The caller tests passed with 76 assertions across
+five cases and Steep checked both changed Ruby files. This is a
+default-off experiment. The six parameters overlap the separate
+lookup experiment.
