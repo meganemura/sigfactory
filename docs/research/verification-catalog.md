@@ -1379,3 +1379,10 @@ also distinguish a branch observation from accessed_fields.
 allows a [probe-free initial observation](2026-12/21.md#can-measurement-change-the-first-read).
 Do not infer absence of a getter call from an unmarked SQL NULL.
 No inference promotion or merge eligibility follows.
+
+### Prior getter evidence
+
+[AttributeRead.prefixExact and lazyNull](../../verification/lean/AttributeRead.lean)
+cover [stable projections with arbitrary getter and probe prefixes](2026-12/21.md#can-a-prior-getter-make-a-later-read-redundant).
+For conditional use with field tracking, require numeric data and an actual
+prior getter on the same row and field. Invalidate on writes or reload.

@@ -67,6 +67,7 @@ lines << "def fresh (m : Bool) (c : Cell) : Nat × Bool := " \
          "(match (firstRead m true c).exit with | .raises => 0 | .returns .nil_ => 1 | .returns _ => 2, " \
          "(firstRead m true c).state == 1)"
 {".number 7" => Item.all, ".null" => Item.select("id, NULL AS owner_id"), ".missing" => Item.select(:id)}.each do |cell, relation|
+# Prefix replay before observing either arm.
   [:lazy, :fields, :has].each do |probe|
     row = relation.find(id)
     row.accessed_fields if probe == :fields

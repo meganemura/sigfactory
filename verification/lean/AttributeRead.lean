@@ -89,4 +89,60 @@ theorem firstExact (materialized watch : Bool) (c : Cell) :
     simp [firstRead, read, direct, state, present]
 
 #print axioms firstExact
+
+-- Stable projection, no writes. A missing read must be rescued to continue.
+inductive Event where
+  | probe
+  | getter
+
+structure Flags where
+  inspected : Bool
+  marked : Bool
+
+def step (c : Cell) (s : Flags) : Event → Flags
+  | .probe => { s with inspected := true }
+  | .getter => { s with marked := (firstRead s.inspected true c).state == 1 }
+
+def run (c : Cell) (es : List Event) := es.foldl (step c) ⟨false, false⟩
+
+theorem numericMark (n : Nat) (es : List Event) :
+    (run (.number n) es).marked = true ↔ .getter ∈ es := by
+  suffices ∀ s : Flags, (es.foldl (step (.number n)) s).marked = true ↔
+      s.marked = true ∨ .getter ∈ es by
+    simpa [run] using this ⟨false, false⟩
+  induction es with
+  | nil => simp
+  | cons e es ih =>
+    intro s
+    obtain ⟨i, m⟩ := s
+    cases e <;> cases i <;> simp [ih, step, firstRead, read, direct, state]
+
+theorem lazyNull (n : Nat) :
+    (run .null (List.replicate n .getter)) = ⟨false, false⟩ := by
+  induction n with
+  | zero => rfl
+  | succ n ih =>
+    rw [List.replicate_succ]
+    exact ih
+
+def nextRead (c : Cell) (es : List Event) (watch : Bool) :=
+  firstRead (run c es).inspected watch c
+
+theorem prefixExact (c : Cell) (es : List Event) (watch : Bool) :
+    observe true (ordinary (nextRead c es watch)) =
+      observe true (direct .nil_ (state watch (run c es).marked)) ↔
+    present c = true ∧ (watch = false ∨ .getter ∈ es) := by
+  rw [testExact]
+  unfold nextRead
+  cases c with
+  | number n =>
+    rw [← numericMark n es]
+    generalize run (.number n) es = s
+    obtain ⟨i, m⟩ := s
+    cases i <;> cases m <;> cases watch <;> simp [firstRead, read, direct, present, state]
+  | null | missing =>
+    cases h : (run _ es).inspected <;> simp [firstRead, read, direct, present]
+
+#print axioms prefixExact
+#print axioms lazyNull
 end Sigfactory.AttributeRead
