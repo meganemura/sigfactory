@@ -985,3 +985,61 @@ lookup, loading, selector or callback changes. [JointSupport.exactSet](../../ver
 checks complete positive derivations with conjunctive premises and
 independent alternatives. [Fixtures and four-app census](2026-12/21.md#can-a-definition-be-excluded-without-resolving-both-dimensions)
 do not establish application-specific bounds or enable production rules.
+
+[JointEffects.protectedLookup](../../verification/lean/JointEffects.lean)
+connects the two rules for a supplied inventory under explicit rule
+validity and per-site binding premises. Missing hook evidence blocks
+reuse. [Scope](2026-12/21.md#can-a-joint-certificate-cover-every-supplied-site).
+
+### Loader prepend selector bounds
+
+[PrependSelectors.preserved](../../verification/lean/PrependSelectors.lean)
+preserves first lookup under an added prefix whose complete entry set
+excludes the selector. Recheck on dependency, callback, generation,
+ancestry and method table changes. [Two candidate shapes and loader
+fixtures](2026-12/21.md#can-a-loader-prepend-be-bounded-by-source-selectors).
+No application exclusions verified.
+
+### Observing added lookup layers
+
+[PrefixInventory.allMiss and necessary](../../verification/lean/PrefixInventory.lean)
+use visibility lists and explicit undef observations above a stable
+suffix. Reject missing evidence, reordered ancestors and changed public
+entries. [36 synthetic calls and two invalidation controls](2026-12/21.md#which-runtime-observations-can-rule-out-a-prepend-entry)
+do not establish continuation or runtime behavior equivalence.
+
+### Super across inserted layers
+
+[SuperInventory.insert](../../verification/lean/SuperInventory.lean)
+preserves a fixed-selector continuation path across certified misses
+at any depth. Revalidate definition identities and continuation flags.
+[12 insertion cases and an ancestry counterexample](2026-12/21.md#does-the-same-public-entry-preserve-super)
+separate lookup reuse from result preservation. No application credit.
+
+### Return preservation along super
+
+[SuperResult.preserve](../../verification/lean/SuperResult.lean) requires
+a fixed pure expression grammar, matching potential dispatch and stable
+old reads. [FallbackDiff.exact](../../verification/lean/FallbackDiff.lean)
+allows branch changes for scalar result comparison. [625 synthetic
+comparisons](2026-12/21.md#when-does-a-preserved-super-path-imply-the-same-result)
+include equal results with different parent calls. Exclude side effects,
+unmodeled reads and identity observations from reuse.
+
+### Effect-sensitive fallback edits
+
+[FallbackEffects.exact and observed](../../verification/lean/FallbackEffects.lean)
+classify truthiness to nil-only edits under stable reads, ordinary nil?
+and a supplied parent outcome. Preserve state and emitted events even
+when callers see the same return. [160 synthetic pairs and a four-app
+zero-match result](2026-12/21.md#when-can-a-nil-only-fallback-hide-a-parent-effect)
+give no application change certificate.
+
+### Constructor write order
+
+[ConstructorOrder.exact](../../verification/lean/ConstructorOrder.lean)
+compares a silent assignment before and after super from a Class#new
+caller. Recheck on parent dispatch, field access, assignment effects,
+escape and exception changes. [48 synthetic pairs and nine syntax
+candidates](2026-12/21.md#can-an-initializer-move-a-field-write-across-super)
+give no production safety or type coverage credit.
