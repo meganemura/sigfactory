@@ -41,3 +41,56 @@ theorem noOmittedHit {α : Type} (tokens rows pin effects targets)
 
 #print axioms noOmittedHit
 end Sigfactory.CallerInventory
+
+namespace Sigfactory.CallerInventory
+open SendLookup Lookup PartialLookup
+
+-- This only follows the immediate forwarding chain, not ordinary callees.
+def forwards (s : String) := s == "send" || s == "__send__"
+
+-- Each hop records a selector literal, the expected forwarding primitive
+-- and its lookup snapshot. No path through a wrapper licenses exclusion.
+structure Hop where
+  literal : Option String
+  pin : Nat
+  lookup : Snapshot
+
+def reachesPublic : List Hop → Option Bool
+  | [] => none
+  | h :: hs => do
+    let name ← h.literal
+    if classify h.pin h.lookup != .primitive then none
+    else if forwards name then reachesPublic hs
+    else some (name == "public_send")
+
+-- Concrete dispatch observations stop at the first non-forwarded name.
+inductive Dispatch : List Hop → Bool → Prop where
+  | opaque (result : Bool) : Dispatch [] result
+  | step (h : Hop) (hs : List Hop) (ys : List Slot) (name : String) (result : Bool)
+      (fit : Fits h.lookup ys)
+      (literal : h.literal = none ∨ h.literal = some name)
+      (primitive : resolve ys = some h.pin →
+        forwards name = true → Dispatch hs result)
+      (stop : resolve ys = some h.pin → forwards name = false → result = (name == "public_send")) :
+      Dispatch (h :: hs) result
+
+theorem dispatchExact (xs : List Hop) (result answer : Bool)
+    (run : Dispatch xs result) (known : reachesPublic xs = some answer) :
+    result = answer := by
+  induction xs with
+  | nil => contradiction
+  | cons h hs ih =>
+    cases run with
+    | step _ _ ys name _ fit literal primitive stop =>
+      rcases literal with absent | present
+      · simp [reachesPublic, absent] at known
+      cases route : classify h.pin h.lookup with
+      | unknown => simp [reachesPublic, present, route] at known
+      | primitive =>
+        have hit := (precise _ _).mp route ys fit
+        cases f : forwards name <;> simp [reachesPublic, present, route, f] at known
+        · exact (stop hit f).trans known
+        · exact ih (primitive hit f) known
+
+#print axioms dispatchExact
+end Sigfactory.CallerInventory

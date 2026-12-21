@@ -1595,3 +1595,20 @@ Its unknown paths deliberately cannot pass dispatch validation. Symbol
 forwarding can trigger a mismatch, while reflection through a string
 can evade both inventories. Empty agreement is not caller closure.
 Revalidate file scope, generated code and indirect routes separately.
+
+### Indirect public_send spelling
+
+[CallerInventory.dispatchExact](../../verification/lean/CallerInventory.lean)
+follows strings and symbols through send and __send__. A known verdict
+agrees with every modeled dispatch satisfying the supplied primitive
+snapshots and selector facts at each hop. The first non-forwarding name
+ends the chain. A negative verdict says nothing about calls inside that
+method. A positive verdict identifies the requested name only. Check
+public_send lookup and the eventual target independently.
+
+[The replay](../../verification/metrics/reflective_inventory_replay.rb)
+checks literal and dynamic cases plus replacement of each forwarding
+primitive. Unresolved selectors, unsupported syntax and unpinned hops
+cannot justify dropping a caller. Static corpus counts classify syntax
+only. Require selector stability after argument evaluation, including
+mutable strings. No reflection closure or application credit follows.
