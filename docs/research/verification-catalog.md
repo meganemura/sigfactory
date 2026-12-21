@@ -4572,3 +4572,23 @@ and two guarded. These are syntactic counts only. A guarded continuation
 may itself raise and needs its own proof. Require lookup, effect and
 continuation evidence before removing a handler. Neither backtraces nor
 application behavior were certified.
+
+### Which value survives a guarded re-raise?
+
+[RaiseGuard.returns and removal](../../verification/lean/RaiseGuard.lean)
+compose Ruby truthiness with BareRaise.transparent. A terminal
+`raise if test` returns nil on a falsy test. A `raise unless test`
+followed by false returns false on a truthy test. Keep both literals
+distinct for nil tests and safe navigation. Neither contributes a normal
+value if the predicate raises. Removing the handler requires the original
+error and unchanged observed state, including any guard effects.
+
+[Scan and replay](../../verification/metrics/raise_guard_test.rb) found
+one of each guarded form in the four targets. Three direct tails followed
+a single call and one had a longer prefix. All four require separate
+effect evidence. Twenty synthetic outcomes matched Lean, including four
+nil, four false, eight original exceptions and four predicate failures.
+Assume matched rescue, standard raise lookup, a terminating predicate
+without nonlocal exits and a literal continuation. The scan establishes
+syntax only. Predicate reachability, effects, enclosing method returns
+and generated RBS remain open.
