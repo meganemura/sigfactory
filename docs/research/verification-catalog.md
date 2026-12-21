@@ -4898,3 +4898,25 @@ seven class nodes and 21 constant reads for seven names. This screen
 cannot rule out dynamic definitions. Require stable identity encoding,
 correct lexical paths, class links and side-effect-free constant and
 matcher resolution. The six application pairs remain conditional.
+
+### Is a fresh checker local invisible to a block consumer?
+
+[TailFrame.safe and visible](../../verification/lean/TailFrame.lean)
+model evaluating an expression in a frame extended by a nil local,
+then writing and returning a normal result. If all observable evaluation
+depends only on slots excluding that key, state and exit are preserved.
+An observer of slot presence distinguishes even a fresh name. Require
+stable parsing and non-observation throughout the method, including
+earlier expressions, defaults and transitive block consumers. Escaping
+closures that can read the slot after assignment are outside this model.
+
+Pass the [audit](../../verification/metrics/generic_tail_frame.rb)
+the path to generic_tails.rb from 76ad0140 and four target roots.
+Prism 1.9 compared 237 rewrites across 516 app/lib files. All matched
+prefix statements, added local, write/read depths and RHS structure
+after clearing only the original root NEWLINE flag. Omitted keyword
+reads and adjacent inequality controls passed. A helper reading
+`b.binding.local_variables` from the passed block observed [] versus
+[:v] despite the same structural result. This is a checker-only
+transformation. The experiment does not establish contextual typing,
+runtime equivalence of the full method or an incorrect emitted RBS.
