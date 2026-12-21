@@ -153,3 +153,8 @@ Verify's RestoreEntry model at 96a3de0d distinguishes restoration
 from constructor entry. The application loader lacks the required
 pinned input and closed dispatch evidence here. Other global blockers
 also remain, so this model does not justify lifting the guard.
+
+The stricter SIGFACTORY_INITIALIZE_ARGUMENTS pair produced identical
+RBS trees with the enum seed enabled and bodies on (68/1,523).
+It recovered none of the five shape-only gains. Do not attribute
+those gains to the guarded rule.
