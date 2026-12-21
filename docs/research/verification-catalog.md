@@ -1254,3 +1254,9 @@ cover 17 candidate sites. Generate may use this for conditional paths
 with independent operand evidence. Retain the original value for RBS,
 since Ruby can return zero from `0 || x`. Recheck changes to dispatch,
 grouping or evaluated operands. Research only.
+
+[PredicateTree.eraseExact and reuseValues](../../verification/lean/PredicateReuse.lean)
+characterize missing evidence and give a sufficient replacement rule
+for a fixed tree. Use trace membership only after checking dependency
+stability. [Synthetic deletion trials](2026-12/21.md#when-can-missing-evidence-be-ignored)
+do not measure production cache hits.

@@ -25,6 +25,7 @@ module PredicateTree
       next unless node.is_a?(Prism::AndNode) || node.is_a?(Prism::OrNode)
       leaves = []
       tree = lower(node, leaves)
+      yield tree, leaves.size if block_given?
       lines << "example (env : Nat → Option Sigfactory.ControllerRenders.Value) : " \
         "decideTree (fun i => (env i).map Sigfactory.ControllerRenders.truthy) #{tree} = " \
         "(eval env #{tree}).map project := correct env #{tree}"
