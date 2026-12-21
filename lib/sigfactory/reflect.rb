@@ -314,6 +314,10 @@ def self.spec_constants = @spec_constants
     # method it defines, and the method's own place is Rails's file.
     SCOPE_BODIES = {} #: Hash[untyped, Hash[String, [String, Integer]?]]
 
+    # Two scopes may share the same wrapper source location. Keep the
+    # method Rails installed so a later alias cannot reuse its evidence.
+    SCOPE_METHODS = {} #: Hash[untyped, Hash[String, Method]]
+
     # Records the extension of every scope defined after it is installed,
     # built from the block as Rails builds it. A scope with no block is
     # recorded too, as it replaces a superclass's scope of the same name.
@@ -325,7 +329,11 @@ def self.spec_constants = @spec_constants
         (SCOPE_EXTENSIONS[self] ||= {})[name.to_s] = block && Module.new(&block)
         file, line = body.is_a?(Proc) ? body.source_location : nil
         (SCOPE_BODIES[self] ||= {})[name.to_s] = file && line ? [file, line] : nil
-        super
+        result = super
+        if ENV["SIGFACTORY_ENUM_DEPENDENCIES"] == "1" && public_methods.include?(name.to_sym)
+          (SCOPE_METHODS[self] ||= {})[name.to_s] = public_method(name)
+        end
+        result
       end
     end
 
@@ -3630,6 +3638,10 @@ def self.spec_constants = @spec_constants
       shown = Set.new #: Set[String]
       readings.each_value.flat_map(&:scopes).uniq.each do |dependency|
         model, scope = dependency.split(".", 2)
+        if !scope && ENV["SIGFACTORY_ENUM_DEPENDENCIES"] == "1" && !readings.key?(dependency)
+          gem = Gem.loaded_specs["activerecord"]
+          shown << dependency if gem && enum_relation?(klass, dependency, gem.full_gem_path)
+        end
         other = scope && model_named(klass, model.to_s)
         shown << dependency if other && shown_scopes(other, root, dirs).include?(scope)
       end
@@ -3644,6 +3656,29 @@ def self.spec_constants = @spec_constants
       end
       SHOWN[klass] = shown
       [unshown, shown]
+    end
+
+    # Enum scopes are absent from the ordinary named scope list. Only
+    # seed a local dependency when the live Rails wrapper and recorded
+    # positive enum lambda both belong to the loaded Active Record gem.
+    #: (untyped, String, String) -> bool
+    def self.enum_relation?(klass, name, gem_root)
+      return false unless klass.public_methods.include?(name.to_sym)
+      method = klass.public_method(name)
+      return false unless method.owner == klass.singleton_class && SCOPE_METHODS.dig(klass, name) == method
+      wrapper = method.source_location&.first or return false
+      place = SCOPE_BODIES.dig(klass, name) or return false
+      return false if SCOPE_EXTENSIONS.dig(klass, name)
+
+      file, line = place
+      base = File.join(gem_root, "lib", "active_record")
+      return false unless File.identical?(wrapper, File.join(base, "scoping", "named.rb"))
+      return false unless File.identical?(file, File.join(base, "enum.rb"))
+      return false unless line.positive?
+
+      File.readlines(file, encoding: "UTF-8")[line - 1]&.strip == "klass.scope value_method_name, -> { where(name => value) }"
+    rescue NameError, SystemCallError
+      false
     end
 
     # How Reflect reads the body of the scope of this name on the model.

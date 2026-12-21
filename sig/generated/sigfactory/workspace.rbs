@@ -60,6 +60,14 @@ module Sigfactory
     # @rbs contracts: Array[Contracts::Contract]
     def initialize: (String root, ?contracts: Array[Contracts::Contract]) -> void
 
+    # A reflected scope decision persists independently of the body
+    # cache. Never load experimental facts in an ordinary run.
+    # : () -> String
+    def self.facts_file: () -> String
+
+    # : () -> String
+    def facts_path: () -> String
+
     # The facts as written, or nil when there are none this sigfactory can read.
     # : () -> Facts?
     def facts: () -> Facts?

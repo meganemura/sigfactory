@@ -109,10 +109,18 @@ module Sigfactory
       @unheld = e.message
     end
 
+    # A reflected scope decision persists independently of the body
+    # cache. Never load experimental facts in an ordinary run.
+    #: () -> String
+    def self.facts_file = ENV["SIGFACTORY_ENUM_DEPENDENCIES"] == "1" ? ".sigfactory/facts.enum.json" : FACTS
+
+    #: () -> String
+    def facts_path = File.join(@root, Workspace.facts_file)
+
     # The facts as written, or nil when there are none this sigfactory can read.
     #: () -> Facts?
     def facts
-      path = File.join(@root, FACTS)
+      path = facts_path
       File.file?(path) ? Facts.load(path) : nil
     rescue Facts::Invalid
       nil
@@ -239,7 +247,7 @@ module Sigfactory
         end
 
         facts = Facts.load(scratch)
-        File.write(File.join(@root, FACTS), facts.to_json)
+        File.write(facts_path, facts.to_json)
         facts
       ensure
         FileUtils.rm_f([scratch, request])
@@ -302,7 +310,7 @@ module Sigfactory
         untyped_constants: empty, constants: empty, anonymous_concerns: empty, application_object: nil, test_libraries: nil, rake_files: nil
       )
       FileUtils.mkdir_p(File.join(@root, ".sigfactory"))
-      path = File.join(@root, FACTS)
+      path = facts_path
       text = facts.to_json
       File.write(path, text) unless File.file?(path) && File.read(path, encoding: "UTF-8") == text
       facts
@@ -367,7 +375,7 @@ module Sigfactory
       return reflect(claims, names, referenced, reading, helpers: helpers, rake: rake) unless changes.all? { Inputs.signature_only?(_1) }
 
       refreshed = current.with(inputs: inputs, answers: claims.kept(current.answers))
-      File.write(File.join(@root, FACTS), refreshed.to_json)
+      File.write(facts_path, refreshed.to_json)
       refreshed
     end
 
@@ -2088,7 +2096,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
     
     KEYED_SWITCHES = %w[
       SIGFACTORY_ATTRIBUTE_WRITER SIGFACTORY_BARE_ENDS SIGFACTORY_BRANCH_ENDS SIGFACTORY_CALL_SHAPES SIGFACTORY_CLASS_METHODS SIGFACTORY_CLOSED_WORLD SIGFACTORY_CONTROLLER_RENDERS SIGFACTORY_CORE_CHECKER SIGFACTORY_CORE_HYPOTHESES SIGFACTORY_CORE_ITERATOR_BLOCKS SIGFACTORY_CORE_IVAR SIGFACTORY_CORE_RESULTS SIGFACTORY_CURRENT_ATTRIBUTES SIGFACTORY_EARLY_EXIT_RENDERS SIGFACTORY_FILLED_COLLECTIONS SIGFACTORY_FOREIGN_IVARS SIGFACTORY_GENERIC_TAIL
-      SIGFACTORY_CLEAR_EXITS SIGFACTORY_HELPER_RENDERS SIGFACTORY_HELPER_WRITE_CALLS SIGFACTORY_INDEX_WRITE_VALUE SIGFACTORY_INITIALIZE_ARGUMENTS SIGFACTORY_INTERPOLATED_EVAL SIGFACTORY_IVAR_MEMO SIGFACTORY_LAST_STATEMENT SIGFACTORY_LEDGER SIGFACTORY_LITERAL_EXIT SIGFACTORY_MACRO_SENDS SIGFACTORY_MAILER_PARAMETERS SIGFACTORY_MATTR_WRITER SIGFACTORY_MODULE_VARIABLES SIGFACTORY_NEW_SHAPE SIGFACTORY_OVERRIDES_ALIASES
+      SIGFACTORY_CLEAR_EXITS SIGFACTORY_ENUM_DEPENDENCIES SIGFACTORY_HELPER_RENDERS SIGFACTORY_HELPER_WRITE_CALLS SIGFACTORY_INDEX_WRITE_VALUE SIGFACTORY_INITIALIZE_ARGUMENTS SIGFACTORY_INTERPOLATED_EVAL SIGFACTORY_IVAR_MEMO SIGFACTORY_LAST_STATEMENT SIGFACTORY_LEDGER SIGFACTORY_LITERAL_EXIT SIGFACTORY_MACRO_SENDS SIGFACTORY_MAILER_PARAMETERS SIGFACTORY_MATTR_WRITER SIGFACTORY_MODULE_VARIABLES SIGFACTORY_NEW_SHAPE SIGFACTORY_OVERRIDES_ALIASES
       SIGFACTORY_PERMITTED_PARAMS SIGFACTORY_RELATION_READS SIGFACTORY_RENDER_CALLERS SIGFACTORY_RESPOND_TO SIGFACTORY_RESPONSE_BLOCKS SIGFACTORY_RESULT_FLOW SIGFACTORY_SEND_ARITY SIGFACTORY_STATIC_HYPOTHESIS SIGFACTORY_STRING_MACROS SIGFACTORY_SUPER_RESULT SIGFACTORY_TEST_SELF SIGFACTORY_WRITER_CALLS
       SIGFACTORY_SHARED_VIEW_VARIABLES SIGFACTORY_CALLBACK_SYMBOLS SIGFACTORY_ACCESSOR_CALLERS SIGFACTORY_HELPER_VIEW_WRITES SIGFACTORY_TEMPLATE_WRITES
       SIGFACTORY_UNSAVED_BODIES SIGFACTORY_UNSAVED_TO_PARAM SIGFACTORY_WRITER_READS SIGFACTORY_ATTACHMENT_SENDS SIGFACTORY_GROUPED_RELATIONS

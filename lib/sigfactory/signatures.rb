@@ -3033,7 +3033,8 @@ module Sigfactory
         end
         (constants = top_constants) && texts[CONSTANTS_PATH] = [constants]
         (concerns = anonymous_concerns) && texts[CONCERNS_PATH] = [concerns]
-        texts.sort.to_h { |path, list| [path, "#{HEADER}#{list.join("\n")}"] }
+        header = HEADER.sub(Workspace::FACTS, Workspace.facts_file)
+        texts.sort.to_h { |path, list| [path, "#{header}#{list.join("\n")}"] }
       end
 
       # The stand-in of each anonymous concern: a module whose included

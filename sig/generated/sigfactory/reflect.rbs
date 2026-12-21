@@ -225,6 +225,10 @@ module Sigfactory
     # method it defines, and the method's own place is Rails's file.
     SCOPE_BODIES: Hash[untyped, Hash[String, [ String, Integer ]?]]
 
+    # Two scopes may share the same wrapper source location. Keep the
+    # method Rails installed so a later alias cannot reuse its evidence.
+    SCOPE_METHODS: Hash[untyped, Hash[String, Method]]
+
     # Records the extension of every scope defined after it is installed,
     # built from the block as Rails builds it. A scope with no block is
     # recorded too, as it replaces a superclass's scope of the same name.
@@ -1520,6 +1524,12 @@ module Sigfactory
     # @rbs dirs: Array[String]
     # : (untyped, Array[String], String, Array[String]) -> [Hash[String, String], Set[String]]
     def self.unshown_scopes: (untyped, Array[String], String, Array[String]) -> [ Hash[String, String], Set[String] ]
+
+    # Enum scopes are absent from the ordinary named scope list. Only
+    # seed a local dependency when the live Rails wrapper and recorded
+    # positive enum lambda both belong to the loaded Active Record gem.
+    # : (untyped, String, String) -> bool
+    def self.enum_relation?: (untyped, String, String) -> bool
 
     # How Reflect reads the body of the scope of this name on the model.
     # @rbs klass: untyped

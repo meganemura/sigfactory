@@ -113,7 +113,7 @@ module Sigfactory
       # A gem that ships its own signatures is found through the bundle
       # sigfactory runs in, or a Steepfile or stale facts name a standard
       # library that this rbs version does not ship.
-      @err.puts "sigfactory: #{e.message} (rbs #{RBS::VERSION}); run sigfactory in the app's bundle, or run sigfactory facts (or remove #{Workspace::FACTS}) if the rbs version changed"
+      @err.puts "sigfactory: #{e.message} (rbs #{RBS::VERSION}); run sigfactory in the app's bundle, or run sigfactory facts (or remove #{Workspace.facts_file}) if the rbs version changed"
       2
     rescue Project::LibraryConflict => e
       @err.puts "sigfactory: #{e.message}"
@@ -155,7 +155,7 @@ module Sigfactory
                 @workspace.reflect(Declarations.read(@workspace.root, []).claims)
               end
       @out.print facts.to_json if json
-      @err.puts "sigfactory: wrote #{Workspace::FACTS} (#{facts.models.size} models)" unless json
+      @err.puts "sigfactory: wrote #{Workspace.facts_file} (#{facts.models.size} models)" unless json
       0
     end
 
@@ -415,7 +415,7 @@ module Sigfactory
       missing = project.missing_collection
       @err.puts "sigfactory: #{missing}; run bundle exec rbs collection install, then sigfactory baseline" if missing
 
-      before = text_of(Workspace::FACTS)
+      before = text_of(Workspace.facts_file)
       read_as(project, @workspace.facts)
       declared = declarations(project)
       facts = fresh_facts(project, declared)
@@ -440,7 +440,7 @@ module Sigfactory
                   "For plain Steep, add this line to a target: library #{project.added_libraries.map(&:inspect).join(", ")}"
       end
       declared, facts = declared_facts(project)
-      @out.puts(facts.to_json == before ? "#{Workspace::FACTS} is up to date" : "wrote #{Workspace::FACTS} (#{count(facts.models.size, "model")})")
+      @out.puts(facts.to_json == before ? "#{Workspace.facts_file} is up to date" : "wrote #{Workspace.facts_file} (#{count(facts.models.size, "model")})")
       sources = outlines(project, facts)
       touched, _, said = write_signatures(project, facts, declared, sources)
       said.each { @out.puts _1 }
@@ -745,7 +745,7 @@ module Sigfactory
           return nil
         end
         if (stale = @workspace.stale_signature(facts, declared, sources, decisions, written: written(project, facts), calls: @workspace.module_calls(project.checked_files)))
-          @err.puts "sigfactory: #{stale} does not match #{Workspace::FACTS}; run sigfactory rbs"
+          @err.puts "sigfactory: #{stale} does not match #{Workspace.facts_file}; run sigfactory rbs"
           return nil
         end
       else
@@ -1066,27 +1066,27 @@ module Sigfactory
     # @rbs claims: FalseSignatures::Claims
     #: (FalseSignatures::Claims) -> Facts?
     def frozen_facts(claims)
-      path = File.join(@workspace.root, Workspace::FACTS)
+      path = File.join(@workspace.root, Workspace.facts_file)
       unless File.file?(path)
-        @err.puts "sigfactory: #{Workspace::FACTS} is missing; run sigfactory rbs"
+        @err.puts "sigfactory: #{Workspace.facts_file} is missing; run sigfactory rbs"
         return nil
       end
       begin
         facts = Facts.load(path)
       rescue Facts::Invalid => e
-        @err.puts "sigfactory: #{Workspace::FACTS} cannot be read (#{e.message}); run sigfactory rbs"
+        @err.puts "sigfactory: #{Workspace.facts_file} cannot be read (#{e.message}); run sigfactory rbs"
         return nil
       end
       if (name, at = claims.unanswered(facts.answers))
-        @err.puts "sigfactory: #{at.path}:#{at.line} names #{name}, which #{Workspace::FACTS} does not answer; run sigfactory rbs"
+        @err.puts "sigfactory: #{at.path}:#{at.line} names #{name}, which #{Workspace.facts_file} does not answer; run sigfactory rbs"
         return nil
       end
       if @workspace.other_ruby?(facts)
-        @err.puts "sigfactory: #{Workspace::FACTS} was written on Ruby #{facts.ruby}, and this is Ruby #{Inputs::RUBY}; run sigfactory rbs"
+        @err.puts "sigfactory: #{Workspace.facts_file} was written on Ruby #{facts.ruby}, and this is Ruby #{Inputs::RUBY}; run sigfactory rbs"
         return nil
       end
       if (changed = @workspace.changed_input(facts))
-        @err.puts "sigfactory: #{changed} changed since #{Workspace::FACTS} was written; run sigfactory rbs"
+        @err.puts "sigfactory: #{changed} changed since #{Workspace.facts_file} was written; run sigfactory rbs"
         return nil
       end
       facts
