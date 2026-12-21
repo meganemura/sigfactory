@@ -292,3 +292,107 @@ fact only. Require complete fresh snapshots, matching receiver and
 selector identities, pinned send semantics, faithful handler summaries
 and independent treatment of other effects. Changed or uncovered paths
 require reanalysis. No runtime monitor or production coverage credit.
+
+### Scoped forwarding with three dots
+
+[ForwardingSite.exact](../../verification/lean/ForwardingSite.lean)
+checks ordinary target entry at an inner public_send with a separate
+selector and a hidden forwarded argument packet. Count arguments after
+the missing name once. For an empty keyword list, keep both positional
+and possible last-hash conversion routes. Otherwise require the actual
+keyword split. This is exact for those modeled alternatives.
+
+[Prism extraction](../../verification/lean/forwarding_site.rb) recognizes
+a local scoping block and the bare model receiver call. It does not
+identify a runtime class or guarantee that a selector local still holds
+its initial value. Supply the incoming count and keys separately.
+Require a reached site, effective forwarding semantics, normal target
+parameters and faithful packet evidence. Recheck guards, scoping,
+delegation cache, dynamic definitions, alternate super paths, selector
+writes and receiver changes separately. Do not close a call graph from
+this syntax match.
+
+### Generated relation delegation
+
+[GeneratedDelegation.exact and sound](../../verification/lean/GeneratedDelegation.lean)
+check three phases separately. At the initial miss, require evidence
+for absence, the handler and the model's public_send. For a generated
+named call require the direct template. For a generated reflective call
+also require the model's public_send. Require the effective model target
+in every phase. Capture the miss before generation, even when the
+handler installs a method before forwarding. Retain a candidate if
+any represented phase fails validation or the inventory is empty.
+
+Assume complete fresh phase coverage, faithful method identities, the
+same selector and packet, normal scoping, a public target, and the packet
+contract on each validated route. Invalidate on template, target,
+lookup or scope changes. This protects a binding exclusion. It does
+not establish equal side effects, cache state or results.
+
+### Checking generated delegation templates
+
+[DelegationTemplate.sound](../../verification/lean/DelegationTemplate.lean)
+combines the phase lookup obligations with symbolic name, positional,
+keyword and block transfer. The [source check](../../verification/lean/delegation_template_test.rb)
+pins the reviewed file by digest, inspects the two interpolation sites
+in the named template and reads local names and lexical depths from
+the reflective template. Any source drift requires fresh review.
+For a changed template do not update the digest without checking the
+enclosing control flow and bindings again.
+
+This is pre-binding transfer. Trust Prism extraction, valid selector
+interpolation, runtime capture of the expected variables, code generation
+and installation, normal scoping and Ruby forwarding semantics. The
+file check exercises template validation only. Runtime lookup evidence
+remains a separate input to the composed theorem.
+
+### Provenance of cached named delegates
+
+[DelegationCache.history, provenance and sound](../../verification/lean/DelegationCache.lean)
+cover completed, serialized, single-name batches with no alias. An
+existing owner definition bypasses generation. Otherwise the initial
+cache wins, then the earliest completed installation for the namespace
+and canonical selector, then the current template. The identity of
+the selected body must match the reviewed named delegate and current
+lookup evidence. Changing owners alone does not clear a namespace.
+
+Require a complete initial cache and request history or an independent
+observation of the selected body. Never interpret unknown history as
+empty. Require stable keys, ordinary method lookup, successful generation
+and no external mutation, reentry or concurrent installation. Evidence
+for guards, target dispatch and binding remains separate.
+
+### Observing an installed named delegate
+
+[DelegationObservation](../../verification/lean/DelegationObservation.lean)
+allows an independent check of the effective named method and its
+target. Every cache history consistent with that installation supports
+the same positive reuse decision. The direct proof of symbolic forwarding
+does not require reconstructing any history. A changed winner at either
+lookup invalidates it.
+
+The CRuby fixture retains a reviewed literal def's instruction sequence
+in memory and uses ordinary public lookup on controlled receivers.
+Trust stable model access, scoping, lexical context, visibility,
+selector, reflection and no intervening mutation. Never persist object
+IDs as evidence. Matching file and line are insufficient. Even identical
+instruction sequences do not establish equal captured values for
+define_method blocks. Reject those and unreviewed bodies. Same-source
+recompilation can cause conservative rejection.
+
+### Capturing a named delegate at compilation
+
+[DelegationBootstrap.exact and sound](../../verification/lean/DelegationBootstrap.lean)
+require one reviewed compilation event and the same child instruction
+sequence installed as the effective public method. Under the compiler
+premise this supplies the body identity used by the observation theorem.
+A cache hit alone cannot establish the initial reference. A retained
+reference from an earlier reviewed compilation may still match.
+
+The [CRuby fixture](../../verification/lean/delegation_bootstrap_test.rb)
+observes one thread within a controlled batch. Trust the compiler,
+event completeness, source comparison, ordinary reflection, a stable
+lexical context and serialized installation. Only a single literal
+definition is admitted. Recheck the effective target, model and scoping
+at use. Unknown preexisting processes, missing events, closures or
+multiple compilations need independent evidence.
