@@ -14,6 +14,20 @@ module Sigfactory
     # The directories a Steepfile checks, among those an app has.
     CHECKED: Array[String]
 
+    # The folders the app may load code from that are no code of the app
+    # itself: the tests, which check_tests hands to the checker, and the
+    # factories, whose files are blocks and define no class.
+    ASIDE: Array[String]
+
+    # The directories the app autoloads from that CHECKED does not hold,
+    # such as an extras/ that config.autoload_paths names. Rails knows a
+    # class there as it knows one under app/, so one the checker does not
+    # read has methods sigfactory can only write untyped. patterns are the
+    # ones of the facts' inputs, where Reflect adds one per directory.
+    # @rbs patterns: Array[String]
+    # : (Array[String]) -> Array[String]
+    def self.autoloaded: (Array[String]) -> Array[String]
+
     # One target that reads every signature under sig/, sigfactory's
     # included but for what only the tests may see, and checks the given directories. It reads the standard
     # libraries given, whose signatures RBS ships: sigfactory writes none

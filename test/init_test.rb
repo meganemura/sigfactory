@@ -89,6 +89,40 @@ class InitTest < Minitest::Test
     end
   end
 
+  def test_the_directories_an_app_autoloads_from_beside_the_checked_ones
+    patterns = ["config/routes/**/*.rb", "app/models/**/*.rb", "lib/**/*.rb", "extras/**/*.rb", "extras/concerns/**/*.rb", "packs/orders/app/models/**/*.rb",
+                "test/mailers/previews/**/*.rb", "spec/factories/**/*.rb", "factories/**/*.rb", "app/views/**/*", "config/boot.rb"]
+    assert_equal %w[extras packs/orders/app/models], Sigfactory::Init.autoloaded(patterns)
+  end
+
+  # Rails loads a class of an autoload path of the app's own as it loads
+  # one of app/, so the Steepfile init writes checks that folder too, and
+  # the bodies there are read. A Steepfile of the app's own stays as it is.
+  def test_a_steepfile_init_writes_checks_the_folders_the_app_autoloads_from
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      bare(dir)
+      FileUtils.mkdir_p(File.join(dir, "extras"))
+      File.write(File.join(dir, "extras/parcel_label.rb"), "class ParcelLabel\n  def title = \"parcel\"\nend\n")
+      File.write(File.join(dir, "config/initializers/extras.rb"), "Rails.autoloaders.main.push_dir(Rails.root.join(\"extras\"))\n")
+      File.write(File.join(dir, "config/sigfactory.rb"), "Sigfactory.types_from_bodies = true\n")
+      status, out, = Shop.sigfactory(dir, "init")
+      assert_equal 0, status
+      libraries = Sigfactory::Facts.load(File.join(dir, Sigfactory::Workspace::FACTS)).libraries or flunk
+      assert_includes out, %(added check "extras" to Steepfile, since the app autoloads from there\n)
+      assert_equal Sigfactory::Init.steepfile(%w[app extras], libraries.loaded), File.read(File.join(dir, "Steepfile"))
+      assert_match(/def title: .*-> ::String$/, File.read(File.join(dir, "sig/sigfactory/parcel_label.rbs")))
+
+      own = Sigfactory::Init.steepfile(%w[app], libraries.loaded)
+      File.write(File.join(dir, "Steepfile"), own)
+      status, out, = Shop.sigfactory(dir, "init")
+      assert_equal 0, status
+      assert_includes out, %(the app autoloads from extras, which Steepfile does not check, so the methods there stay untyped. ) +
+                           %(To read them, add this line to the target that checks app/: check "extras"\n)
+      assert_equal own, File.read(File.join(dir, "Steepfile"))
+    end
+  end
+
   # An app that keeps a collection gets its first check against it: the
   # Rails signatures declare the gems' classes, so sigfactory writes far
   # fewer files, and init leaves the collection's files as they are.
