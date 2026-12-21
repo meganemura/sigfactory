@@ -99,4 +99,86 @@ class BehavioralDiffTest < Minitest::Test
       assert_equal :unknown, result[:review].first[:verdict]
     end
   end
+
+  def test_implicit_nil_and_branch_order_against_ruby
+    before = <<~RUBY
+      class Decision
+        def empty; end
+        def f(x) = (true if x)
+        def g(x) = (unless x then false else true end)
+        def h(x) = (if x then true elsif x.nil? then nil else false end)
+        def opaque(x) = (x ? external : nil)
+      end
+    RUBY
+    after = <<~RUBY
+      class Decision
+        def empty = nil
+        def f(x) = !!x
+        def g(x) = (x ? true : false)
+        def h(x) = x
+        def opaque(x) = nil
+      end
+    RUBY
+    rows = Diff.compare(before, after).fetch(:rows)
+    assert_equal %i[preserved changed preserved preserved unknown], rows.map { _1[:verdict] }
+    examples = [before, after].map do |src|
+      mod = Module.new
+      mod.module_eval(src)
+      mod.const_get(:Decision).new
+    end
+    examples.each { |obj| assert_nil obj.empty }
+    rows[1..3].each do |row|
+      expected = Diff::DOMAIN.filter_map do |x|
+        a, b = examples.map { _1.public_send(row[:method], x) }
+        { input: x, before: a, after: b } unless a == b
+      end
+      assert_equal expected, row[:witnesses]
+    end
+  end
+
+  def test_first_return_including_nil_stops_evaluation
+    before = "class G; def f(x); return if x.nil?; return false unless x; return true; end; end"
+    after = before.sub("return if x.nil?;", "")
+    result = Diff.compare(before, after)
+    assert_equal [{ input: nil, before: nil, after: false }], result[:review].first[:witnesses]
+    [before, after].each do |src|
+      mod = Module.new
+      mod.module_eval(src)
+      object = mod.const_get(:G).new
+      term = Diff.new(src).method_expr(:f)
+      assert_equal Diff::DOMAIN.map { object.f(_1) }, Diff::DOMAIN.map { Diff.run(term, _1) }
+    end
+  end
+
+  def test_guard_cannot_hide_effects_or_nonlocal_returns
+    src = <<~RUBY
+      class G
+        def a(x); log; return true if x; false; end
+        def b(x); if x then return true else log end; false; end
+        def c(x); return true, false if x; false; end
+        def d(x); return true if x; external; end
+        def e(x); (return true if x); false; end
+      end
+    RUBY
+    assert_equal [:unknown] * 5, Diff.compare(src, src)[:review].map { _1[:verdict] }
+  end
+
+  def test_rails_predicates_require_explicit_contract
+    src = <<~RUBY
+      class Flag
+        def f(x); return false if x.blank?; true; end
+        def g(x) = f(x).present?
+        def h(x) = x.presence
+        def unknown(x) = missing.present?
+        def text = " ".blank?
+        def safe(x) = x&.blank?
+      end
+    RUBY
+    edited = src.sub("x.blank?", "!x").sub("f(x).present?", "!!x").sub("x.presence", "x")
+    assert_equal 6, Diff.compare(src, edited)[:review].size
+    result = Diff.compare(src, edited, rails: true)
+    assert_match(/Active Support/, result[:scope])
+    assert_equal %i[preserved preserved changed unknown unknown unknown], result[:rows].map { _1[:verdict] }
+    assert_equal [{ input: false, before: nil, after: false }], result[:review].first[:witnesses]
+  end
 end
