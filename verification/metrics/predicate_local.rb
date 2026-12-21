@@ -28,7 +28,7 @@ module PredicateLocal
       raise "parse failed" unless tree.success?
       ConstructorParent.walk([tree.value]).grep(Prism::DefNode).each { |m| names[m.name] += 1 unless m.receiver }
     end
-    PredicateBodies.count(sources) do |root, index|
+    PredicateBodies.count(sources) do |root, index, owner|
       next unless root.is_a?(Prism::AndNode) || root.is_a?(Prism::OrNode)
       PredicateTree.lower(root, []) do |leaf|
         next unless PredicateOperand.kind(leaf) == :implicit
@@ -40,6 +40,7 @@ module PredicateLocal
           else :multiple_elsewhere
           end
         end
+        yield leaf, reason, owner if block_given?
         reasons << reason
       end
     end

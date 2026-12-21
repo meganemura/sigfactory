@@ -13,13 +13,13 @@ module PredicateBodies
       nodes.each do |n|
         next unless n.is_a?(Prism::ClassNode) || n.is_a?(Prism::ModuleNode)
         index = ConstructorDispatch.index(n)
-        index.values.flatten.each { |method| owners[method] = index }
+        index.values.flatten.each { |method| owners[method] = [index, n] }
       end
       counts = sites.map do |site|
         node = parents[site]
         node = parents[node] while node && !%i[block_node lambda_node def_node class_node module_node singleton_class_node].include?(node.type)
         next :block if node && %i[block_node lambda_node].include?(node.type)
-        index = owners[node]
+        index, owner = owners[node]
         next :outside_instance_def unless index
         defs = index.fetch(site.name, [])
         next :no_local_def if defs.empty?
@@ -29,7 +29,7 @@ module PredicateBodies
         body = method.body
         next :complex unless body.is_a?(Prism::StatementsNode) && body.body.one?
         expr = body.body.first
-        yield expr, index if block_given?
+        yield expr, index, owner if block_given?
         case expr
         when Prism::CallNode then :call
         when Prism::InstanceVariableReadNode then :field

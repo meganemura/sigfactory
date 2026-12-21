@@ -1271,3 +1271,13 @@ are structural, with no gem or RBS credit.
 [Second-hop evidence](2026-12/21.md#would-searching-more-method-definitions-resolve-implicit-operands)
 found no simple local operand bodies in 13 sites. Keep missing dispatch
 unknown even when there is a unique name elsewhere.
+
+#### Generated Boolean attribute predicates
+
+[BooleanQuery.exact and preserveQueries](../../verification/lean/BooleanQuery.lean)
+permit nil to false changes for branch observations under standard
+query dispatch and a successful nullable Boolean public getter.
+Invalidate on changes to getter, query, query helpers or type evidence.
+A stored false can produce true through an overridden getter.
+[Six fixture comparisons and six distinct candidate occurrences](2026-12/21.md#does-a-boolean-column-determine-a-generated-query)
+use separate denominators. No production RBS linkage yet.
