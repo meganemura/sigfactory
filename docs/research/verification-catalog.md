@@ -2443,3 +2443,35 @@ method result) and one matching after_create symbol in Writebook. Lobsters
 and CodeTriage had no corresponding method tails. These are lexical matches
 only. No application dispatch was certified. Next separate ordinary callback
 results from callback termination and transaction effects.
+
+### When can an after_create completion change durable writes?
+
+[CreateCompletion](../../verification/lean/CreateCompletion.lean) compares
+save! replies and persistence of a new row plus one callback write. Both
+writes run before the callback finishes. Assume an ordinary joinable outer
+transaction commits, with exceptions rescued outside any inner savepoint
+but inside the outer transaction. No additional handlers, callback effects
+or database failures are modeled.
+
+| after_create exit | save! observation | standalone | joined | requires_new around save! | also roll back on nil |
+| --- | --- | --- | --- | --- | --- |
+| true, false, nil | true | kept | kept | kept | kept |
+| ActiveRecord::Rollback | nil | undone | kept | kept | undone |
+| throw :abort | UncaughtThrowError | undone | kept | undone | undone |
+| ArgumentError | ArgumentError | undone | kept | undone | undone |
+
+`ignoresValue` erases normal return tags. `differs` characterizes every
+difference from standalone in this model. A joined save! can consume
+ActiveRecord::Rollback before the enclosing savepoint sees it. `restore`
+proves that raising Rollback in the enclosing requires_new block on a nil
+reply recovers standalone observations for these exits. This is a scoped
+comparison, not general rewrite permission.
+
+The [fixture](../../verification/metrics/create_completion.rb) uses a marker
+written before the savepoint to check that unrelated outer work survives.
+ActiveRecord 8.1.4.1 on SQLite and PostgreSQL 17.12 matched all 48 cases
+within 498 replay comparisons. This tests Rails correspondence empirically.
+It does not establish dispatch for any application, object state after undo,
+sequence values, or after_commit behavior. Generate should require a normal
+completion premise before assuming a successful save! returns true. Next
+vary rescue placement and outer completion.
