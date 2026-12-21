@@ -8,11 +8,13 @@ module VerifiedChanges
   class BehavioralInventory
     def self.scan(root, partial: false, rails: false, origins: false)
       if origins
-        require_relative "receiver_origins"
+        require_relative "shared_reader"
         graph = ReceiverOrigins.new
         graph.declarations(root)
         graph.index(root)
       end
+      shared = Hash.new(0)
+      guarded_shared = Hash.new(0)
       candidates = Hash.new(0)
       guard_candidates = Hash.new(0)
       counts = Hash.new(0)
@@ -67,6 +69,19 @@ module VerifiedChanges
               if graph && e.shape.start_with?("implicit/") && e.shape.end_with?("/0")
                 matches = graph.origins(source.owner.to_s, false, e.selector)
                 category = matches.empty? ? "unresolved" : matches.join("+")
+                category = "column/#{graph.column(source.owner.to_s, e.selector).fetch(:kind)}" if matches == [:column]
+                if rails && category == "column/string"
+                  outcome = begin
+                    SharedReader.new(text, partial: partial).project(name, e.selector)
+                    :eligible
+                  rescue BehavioralDiff::UnknownCall => failure
+                    failure.selector == e.selector ? :other_use_of_field : :another_call
+                  rescue BehavioralDiff::Unknown => failure
+                    failure.message
+                  end
+                  shared[outcome] += 1
+                  guarded_shared[outcome] += 1 if guards_only
+                end
                 candidates[category] += 1
                 guard_candidates[category] += 1 if guards_only
               end
@@ -81,6 +96,7 @@ module VerifiedChanges
       end
       { app: File.basename(root), eligible: counts.delete(:eligible) || 0, counts: counts, calls: calls, guard_calls: guard_calls,
         guard_outcomes: guard_outcomes, isolated: isolated,
+        shared_string: shared, guarded_string: guarded_shared,
         implicit_candidates: candidates, guard_candidates: guard_candidates }
     end
   end
