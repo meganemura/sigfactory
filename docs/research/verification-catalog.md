@@ -5598,3 +5598,24 @@ target roots to the controls. Removing equality and inequality from READS
 retained all nine candidate lines across 516 files (seven Lobsters, two
 Writebook). This measures syntax only. The remaining whitelist and trace
 completeness require separate review before activation.
+
+### When may two calls share a read exemption?
+
+[CurrentSite.retained](../../verification/lean/CurrentSite.lean) lifts the store
+frame rule to a nonempty set of sites with nonempty trace inventories.
+Every represented alternative must avoid the protected slot. A missing
+trace inventory fails, while an explicit empty write trace can pass.
+Completeness of both inventories and source alignment remain obligations.
+
+At 52067536 the index skips calls with blocks and implicit receivers but the
+consumer uses path and line. In a synthetic method, placing
+`n.attributes[:x]; n.attributes { 1 }.clear` together qualifies the line.
+Reject ambiguous sites before filtering syntax or use exact source spans.
+A live Hash default proc can also clear the store on a missing string key.
+Require ordinary dispatch and effect evidence even for literal indexing.
+
+Run [the syntax audit](../../verification/metrics/current_site.rb) with that
+revision's lib on the load path and the four target roots. Direct literal
+string indexing kept seven of nine lines across 516 files. Two other shapes
+were excluded. These counts establish neither Current receiver identity nor
+a generated signature improvement.
