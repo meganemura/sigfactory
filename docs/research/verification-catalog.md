@@ -4720,3 +4720,25 @@ materialized between captures even with the same owner and definition.
 Capture both in one stable context. This fixture trusts public reflection
 and the initial methods, excludes refinements and concurrent changes,
 and does not certify application lookup or count generated methods.
+
+### Which equality sends must a mixed array recheck?
+
+[ArrayReach.exact and stable](../../verification/lean/ArrayReach.lean)
+check a separate expected definition for each reached comparison.
+A successful attempt returns without comparing. A truthy comparison
+re-raises and stops the scan. On a fixed attempt sequence, agreement
+on the original comparison prefix suffices to preserve both the visit
+sequence and RaiseBoundary outcome, even if later answers differ.
+
+[Replay](../../verification/metrics/array_reach_test.rb) checked 40
+synthetic sequences and 68 single-receiver overrides that invert the
+answer. All 32 unvisited edits preserved the log and outcome. All 36
+visited edits changed at least one in this fixture. Other overrides can
+preserve results. A failed lookup check means revalidate. The fixture
+supplies synthetic definition IDs and compares Ruby traces.
+
+Retain the right operand and its dependencies even when its own turn
+is unreachable. A reached method may inspect it or delegate to it.
+Require separate evidence for comparison behavior, stable attempts,
+noninterference and termination. A sample trace alone cannot exclude
+other inputs or certify application dispatch.
