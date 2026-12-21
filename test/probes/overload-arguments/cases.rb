@@ -22,12 +22,19 @@ CASES = [
       def keep(value) = value
     end
   RUBY
-  ["OA4 parallel target", <<~RUBY, "Q.new.run(false)", "Q#keep"]
+  ["OA4 parallel target", <<~RUBY, "Q.new.run(false)", "Q#keep"],
     class Q
       def run(flag)
         a, b = Integer("bad", exception: flag), 2
         keep(a)
       end
+      private
+      def keep(value) = value
+    end
+  RUBY
+  ["OA5 keyword splat", <<~RUBY, "Q.new.run(false)", "Q#keep"]
+    class Q
+      def run(flag) = keep(Integer("bad", **{ exception: flag }))
       private
       def keep(value) = value
     end

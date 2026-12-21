@@ -53,3 +53,17 @@ were changed by a882c7fa and typed parameter decisions fell from 24 to
 matching prior own-method result. That experiment is excluded. Equality
 with the previous round does not establish an independent derivation
 in a cycle. This replay cannot measure the converged result.
+
+## Contextual keyword splats
+
+Both checkers on 32b699ff still gave the private identity method
+Integer for a caller passing `Integer("bad", **{ exception: flag })`.
+The flag has no known type, and false returns nil. The raw Scarp
+0.3.3 call document gives the keyword splat type
+`{ :exception => true }`. That is already the overload's expectation.
+Inspect the source of a keyword expansion before accepting a result
+used as another argument. Hold that call unless the expansion consists
+of a literal hash with symbol keys and scalar literal values.
+The control with an explicit false flag preserves Integer or nil.
+A computed expansion can be safe too, so this guard can withdraw
+valid types. It does not resolve applicability of arbitrary overloads.

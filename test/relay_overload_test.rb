@@ -18,12 +18,16 @@ class RelayOverloadTest < Minitest::Test
             a, _b = Integer("bad", exception: flag), 2
             parallel(a)
           end
+          def spread(flag) = via_spread(Integer("bad", **{ exception: flag }))
+          def literal = via_literal(Integer("bad", **{ exception: false }))
           def fixed = exact(Integer("1"))
           private
           def sink(value) = value
           def keyed(input:) = input
           def carried(value) = value
           def parallel(value) = value
+          def via_spread(value) = value
+          def via_literal(value) = value
           def exact(value) = value
         end
       SOURCE
@@ -34,6 +38,8 @@ class RelayOverloadTest < Minitest::Test
       assert_nil reader.relay_key(false)
       assert_nil reader.relay_local(false)
       assert_nil reader.split(false)
+      assert_nil reader.spread(false)
+      assert_nil reader.literal
       assert_equal 1, reader.fixed
       Probe.write(root, "lib/reader.rb", source)
       assert_equal 0, Shop.sigfactory(root, "init").first
@@ -43,13 +49,14 @@ class RelayOverloadTest < Minitest::Test
       text = File.read(File.join(root, "sig/sigfactory/reader.rbs"))
       decl = RBS::Parser.parse_signature(text).last.fetch(0)
       methods = decl.members.to_h { |m| [m.name, m.overloads.fetch(0).method_type.type] }
-      %i[sink carried parallel].each do |name|
+      %i[sink carried parallel via_spread].each do |name|
         assert_equal "untyped", methods.fetch(name).required_positionals.first.type.to_s
         assert_equal "untyped", methods.fetch(name).return_type.to_s
       end
       assert_equal "untyped", methods.fetch(:keyed).required_keywords.fetch(:input).type.to_s
       assert_equal "untyped", methods.fetch(:keyed).return_type.to_s
       assert_equal "::Integer", methods.fetch(:exact).required_positionals.first.type.to_s
+      assert_equal "::Integer | nil", methods.fetch(:via_literal).return_type.to_s.delete("()")
       assert_equal "::Integer", methods.fetch(:fixed).return_type.to_s
       assert_equal 0, Shop.sigfactory(root, "check", "--no-baseline", "--frozen").first
     end

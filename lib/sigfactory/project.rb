@@ -1665,6 +1665,26 @@ module Sigfactory
     #: (Array[Parameters::Call], untyped, Hash[untyped, untyped], Set[[Integer, String]]) -> Array[Parameters::Call]
     def hold_loop_arguments(calls, root, parents, choices)
       nodes = [root, *parents.keys]
+      # The contextual type of **{key: x} can already contain the
+      # selected overload's literal even when x is unknown. Only trust
+      # a closed packet whose entries are independently literal.
+      nodes.each do |part|
+        next unless part.type == :kwsplat
+
+        packet = part.children.first
+        next if packet&.type == :hash && packet.children.all? do |pair|
+          pair.type == :pair && pair.children.first.type == :sym &&
+            %i[true false nil int str sym].include?(pair.children.last.type)
+        end
+
+        args = parents[part]
+        next unless args&.type == :kwargs
+
+        send_node = parents[args]
+        next unless send_node && %i[send csend].include?(send_node.type)
+
+        choices << [send_node.location.line, send_node.children[1].to_s]
+      end
       return calls if choices.empty? && nodes.none? { %i[while until while_post until_post for break].include?(_1.type) }
 
       held = Set.new #: Set[[Integer, String, Integer]]
