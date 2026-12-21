@@ -11,7 +11,7 @@ module VerifiedChanges
     Definition = Data.define(:key, :file, :node, :id)
 
     MODELS = (DirectInputs::MODELS | Constructor::MODELS) + %w[Fields Lifetime Branch LocalInput MethodInput EarlyExit]
-    RULES = %i[redirect text control union fallback boolean].freeze
+    RULES = %i[redirect text control union fallback boolean setter ivar].freeze
 
     def initialize(rules: RULES)
       @rules = rules
@@ -105,6 +105,21 @@ module VerifiedChanges
     # expression or absent local binding still uses ENTRY.
     def visit(node, env, prior = ENTRY)
       return nil_fact(@current.node.location.start_line) if !node && @rules.include?(:union)
+      if @rules.include?(:ivar) && node.is_a?(Prism::InstanceVariableWriteNode)
+        return assignment_result(visit(node.value, env))
+      end
+      if @rules.include?(:setter) && node.is_a?(Prism::CallNode) && node.attribute_write? &&
+         !node.safe_navigation? && !node.block && writes(node).empty?
+        # Only Ruby assignment syntax discards the setter's return. In
+        # particular, obj.[]=(key, value) is an ordinary method call.
+        rhs = node.arguments&.arguments&.last
+        if rhs
+          inspect_call(node, env)
+          inspect_calls(node.receiver, env)
+          node.arguments.arguments[0...-1].each { inspect_calls(_1, env) }
+          return assignment_result(visit(rhs, env.dup))
+        end
+      end
       if @rules.include?(:fallback) && node.is_a?(Prism::OrNode) && writes(node).empty?
         left = visit(node.left, env.dup)
         right = visit(node.right, env.dup)
@@ -116,6 +131,12 @@ module VerifiedChanges
         return Fact.new(term, true, kept | right.sources)
       end
       super
+    end
+
+    def assignment_result(rhs)
+      return ENTRY unless rhs.known
+      term = "(assignmentResult #{rhs.term})"
+      term.size > LIMIT ? ENTRY : Fact.new(term, true, rhs.sources)
     end
 
     def producer_fact(node, _prior)

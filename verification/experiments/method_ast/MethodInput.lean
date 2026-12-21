@@ -52,6 +52,7 @@ theorem Values.intOk (v : Values) (n : Int) : v.has .integer (v.int n) := by
 -- A normal result slice. Keys identify indexed definitions in one snapshot.
 inductive Body where
   | null
+  | assignment (rhs : Body)
   | literal (value : Bool)
   | localFlow (p : LocalInput.Flow)
   | choice (left right : Body)
@@ -69,6 +70,8 @@ def redirectResult (v : Values) (a b : Bool) (fromTarget fromOptions setter : Na
 
 inductive Returns (v : Values) : Body → Nat → Prop where
   | null : Returns v .null v.nilRef
+  | assignment {rhs obj} (run : Returns v rhs obj) (effectResult : Nat) :
+      Returns v (.assignment rhs) (assign obj effectResult)
   | literal {obj value} (tag : v.tag obj = .boolean value) : Returns v (.literal value) obj
   | leaf {p obj} (h : LocalInput.Reaches (v.has .text) p obj) : Returns v (.localFlow p) obj
   | left {a obj} (b) (h : Returns v a obj) : Returns v (.choice a b) obj
@@ -108,6 +111,13 @@ theorem fallbackResult {a b l r} (left : Safe a l) (right : Safe b r) :
     have ok := right v obj h
     unfold Values.has at ok ⊢
     cases tag : v.tag obj <;> simp_all [Kind.allows, Kind.joinDefault]
+
+-- On normal completion the setter can return an arbitrary object.
+-- This proves nothing about a subsequent field read.
+theorem assignmentResult {rhs k} (safe : Safe rhs k) : Safe (.assignment rhs) k := by
+  intro v obj run
+  cases run with
+  | assignment h _ => exact safe v _ h
 
 theorem boolResult (value : Bool) : Safe (.literal value) .boolean := by
   intro v obj h
