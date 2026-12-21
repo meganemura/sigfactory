@@ -22,6 +22,20 @@ class LookupPremiseTest < Minitest::Test
     Box.pick(xs, :last, 2)
   RUBY_SOURCE
 
+  def test_only_exact_forwarded_selectors_can_discharge_the_join_veto
+    probe = lambda do |source, facts|
+      texts = { "lib/box.rb" => source, "app/card.rb" => "def title = [name].compact_blank.join" }
+      Sigfactory::Workspace.compact_join_exits(texts, lookup: facts)
+    end
+    assert_empty probe.call(Source, nil)
+    assert_equal Set[["app/card.rb", 1, "title"]], probe.call(Source, evidence)
+    assert_empty probe.call(Source.sub(":last", "other"), evidence)
+    assert_empty probe.call(Source + "Array.send(:define_method, :join) { 7 }", evidence)
+    assert_empty probe.call(Source + "Array.public_send(selector, :join)", evidence)
+    assert_empty probe.call(Source + "Box.method(:pick)", evidence)
+    assert_includes Sigfactory::Workspace::KEYED_SWITCHES, "SIGFACTORY_JOIN_SELECTOR"
+  end
+
   def evidence
     method = Struct.new(:name, :singleton).new("hidden", false)
     space = Struct.new(:kind, :includes, :prepends, :generated_methods, :gem_methods, :defined_methods)

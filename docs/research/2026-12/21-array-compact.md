@@ -112,3 +112,22 @@ rose from 236 to 239 of 888, parameters stayed 24/484 and ivars 26/151.
 Total rose from 286 to 289 of 1523 (18.78% to 18.98%). The reflective
 counterexample invalidates this gain. The later conservative source
 scan on 81e22a63 admits zero sites. No promotion.
+
+## Selector composition
+
+SIGFACTORY_JOIN_SELECTOR=1 combines the compact join experiment
+and H_lookup. Compute the full replacement inventory from the same
+files used for the join veto. Only a computed public_send removed
+by BoundedLookup at that path and byte offset can discharge its
+own veto. An unknown caller, another reflective site, or a method
+object still blocks inference. The focused suites passed 106 assertions
+across 10 tests. This assumes exhaustive callers and stable dispatch.
+
+The 213-file partial Campfire inventory including initializers still
+admits zero of the three candidate returns. Two additional prepend
+sites lack a settled method footprint and therefore fail the check
+for first. This does not demonstrate an actual override. It shows
+why the earlier checked-file H_lookup estimate cannot be extrapolated
+to the full boot inventory. Keep the experiment off. A subsequent
+experiment needs to account for initializer-defined modules and
+the distinction between missing and empty method inventories.

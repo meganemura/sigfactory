@@ -18,9 +18,9 @@ class CompactJoinTest < Minitest::Test
       def separator = [x].compact_blank.join(other)
       def rescued = [x].compact_blank.join rescue nil
     SOURCE
-    sites = Sigfactory::Workspace.compact_join_exits("sample.rb" => source)
+    sites = Sigfactory::Workspace.compact_join_exits({ "sample.rb" => source })
     assert_equal Set[["sample.rb", 1, "title"], ["sample.rb", 2, "text"]], sites
-    assert_empty Sigfactory::Workspace.compact_join_exits("broken.rb" => "def bad = [x].compact_blank.join(")
+    assert_empty Sigfactory::Workspace.compact_join_exits({ "broken.rb" => "def bad = [x].compact_blank.join(" })
     assert_includes Sigfactory::Workspace::KEYED_SWITCHES, "SIGFACTORY_COMPACT_JOIN"
   end
 

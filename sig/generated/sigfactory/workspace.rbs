@@ -808,10 +808,15 @@ module Sigfactory
     # : (Prism::Node) -> bool
     def self.changes_join_dispatch?: (Prism::Node) -> bool
 
+    # Recheck the selector premise over the complete join inventory.
+    # Only an eliminated computed public_send can discharge a veto.
+    # : (Hash[String, String], Facts?) -> Set[[String, Integer]]
+    def self.join_selectors: (Hash[String, String], Facts?) -> Set[[ String, Integer ]]
+
     # Only the literal itself is known to be an ordinary Array.
     # A subclass may implement reject with an unrelated result type.
-    # : (Hash[String, String]) -> Set[[String, Integer, String]]
-    def self.compact_join_exits: (Hash[String, String]) -> Set[[ String, Integer, String ]]
+    # : (Hash[String, String], ?lookup: Facts?) -> Set[[String, Integer, String]]
+    def self.compact_join_exits: (Hash[String, String], ?lookup: Facts?) -> Set[[ String, Integer, String ]]
 
     # A body the checker left untyped takes the shape's type where every
     # call the checker saw at the shape's start has a Parameters receiver.

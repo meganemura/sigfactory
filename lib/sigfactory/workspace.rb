@@ -1704,7 +1704,8 @@ module Sigfactory
       join_sites = if ENV["SIGFACTORY_COMPACT_JOIN"] == "1" && join_evidence&.one? && join_evidence.first.empty?
                      sources = texts.dup
                      compact_join_files.each { |path| sources[path] ||= File.read(File.join(@root, path), encoding: "UTF-8") }
-                     Workspace.compact_join_exits(sources)
+                     selector = ENV["SIGFACTORY_JOIN_SELECTOR"] == "1" && ENV["SIGFACTORY_LOOKUP_PREMISE"] == "1" && !plain?
+                     Workspace.compact_join_exits(sources, lookup: selector ? facts : nil)
                    end
       accessor_sites = if ENV["SIGFACTORY_ACCESSOR_CALLERS"] == "1" && project.failed.empty?
                          AccessorCallers.sites(texts, attributes, facts, closed_world_unread(checked))
@@ -1762,6 +1763,7 @@ module Sigfactory
         redefined = static
       end
       @hypotheses |= ["H_leaf"] unless leaf_parents.empty?
+      @hypotheses |= ["H_join_selector"] if join_sites && !join_sites.empty? && ENV["SIGFACTORY_JOIN_SELECTOR"] == "1"
       sets = Workspace.variable_sets(texts, responders: responders(texts, facts))
       mixins = texts.sort.flat_map { |path, text| Outline.dynamic_mixins(text).map { |name, line| [name, "#{path}:#{line}"] } } #: Array[[String?, String]]
       code = Assigned::Code.new(texts, facts.templates)
@@ -2164,7 +2166,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
     end
     
     KEYED_SWITCHES = %w[
-      SIGFACTORY_VIEW_IMAGE SIGFACTORY_COMPACT_JOIN SIGFACTORY_TAG_EXITS SIGFACTORY_LEAF_RESULTS SIGFACTORY_VIEW_TAGS SIGFACTORY_YIELD_INPUT SIGFACTORY_ATTRIBUTE_WRITER SIGFACTORY_BARE_ENDS SIGFACTORY_BRANCH_ENDS SIGFACTORY_CALL_SHAPES SIGFACTORY_CLASS_METHODS SIGFACTORY_CLOSED_WORLD SIGFACTORY_CONTROLLER_RENDERS SIGFACTORY_CORE_CHECKER SIGFACTORY_CORE_HYPOTHESES SIGFACTORY_CORE_ITERATOR_BLOCKS SIGFACTORY_CORE_IVAR SIGFACTORY_CORE_RESULTS SIGFACTORY_CURRENT_ATTRIBUTES SIGFACTORY_EARLY_EXIT_RENDERS SIGFACTORY_FILLED_COLLECTIONS SIGFACTORY_FOREIGN_IVARS SIGFACTORY_GENERIC_TAIL
+      SIGFACTORY_VIEW_IMAGE SIGFACTORY_JOIN_SELECTOR SIGFACTORY_COMPACT_JOIN SIGFACTORY_TAG_EXITS SIGFACTORY_LEAF_RESULTS SIGFACTORY_VIEW_TAGS SIGFACTORY_YIELD_INPUT SIGFACTORY_ATTRIBUTE_WRITER SIGFACTORY_BARE_ENDS SIGFACTORY_BRANCH_ENDS SIGFACTORY_CALL_SHAPES SIGFACTORY_CLASS_METHODS SIGFACTORY_CLOSED_WORLD SIGFACTORY_CONTROLLER_RENDERS SIGFACTORY_CORE_CHECKER SIGFACTORY_CORE_HYPOTHESES SIGFACTORY_CORE_ITERATOR_BLOCKS SIGFACTORY_CORE_IVAR SIGFACTORY_CORE_RESULTS SIGFACTORY_CURRENT_ATTRIBUTES SIGFACTORY_EARLY_EXIT_RENDERS SIGFACTORY_FILLED_COLLECTIONS SIGFACTORY_FOREIGN_IVARS SIGFACTORY_GENERIC_TAIL
       SIGFACTORY_CLEAR_EXITS SIGFACTORY_HELPER_RENDERS SIGFACTORY_HELPER_WRITE_CALLS SIGFACTORY_INDEX_WRITE_VALUE SIGFACTORY_LOOKUP_CONTRACTS SIGFACTORY_LOOKUP_PREMISE SIGFACTORY_INITIALIZE_ARGUMENTS SIGFACTORY_INTERPOLATED_EVAL SIGFACTORY_IVAR_MEMO SIGFACTORY_LAST_STATEMENT SIGFACTORY_LEDGER SIGFACTORY_LITERAL_EXIT SIGFACTORY_MACRO_SENDS SIGFACTORY_MAILER_PARAMETERS SIGFACTORY_MATTR_WRITER SIGFACTORY_MODULE_VARIABLES SIGFACTORY_NEW_SHAPE SIGFACTORY_OVERRIDES_ALIASES
       SIGFACTORY_PERMITTED_PARAMS SIGFACTORY_RELATION_READS SIGFACTORY_RENDER_CALLERS SIGFACTORY_RESPOND_TO SIGFACTORY_RESPONSE_BLOCKS SIGFACTORY_RESULT_FLOW SIGFACTORY_SEND_ARITY SIGFACTORY_STATIC_HYPOTHESIS SIGFACTORY_STRING_MACROS SIGFACTORY_SUPER_RESULT SIGFACTORY_TEST_SELF SIGFACTORY_WRITER_CALLS
       SIGFACTORY_SHARED_VIEW_VARIABLES SIGFACTORY_CALLBACK_SYMBOLS SIGFACTORY_ACCESSOR_CALLERS SIGFACTORY_HELPER_VIEW_WRITES SIGFACTORY_TEMPLATE_WRITES
@@ -2349,15 +2351,38 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       end
     end
 
+    # Recheck the selector premise over the complete join inventory.
+    # Only an eliminated computed public_send can discharge a veto.
+    #: (Hash[String, String], Facts?) -> Set[[String, Integer]]
+    def self.join_selectors(texts, lookup)
+      sites = Set.new #: Set[[String, Integer]]
+      return sites unless lookup
+
+      require_relative "bounded_lookup"
+      rows = Redefined.definitions(texts)
+      retained = BoundedLookup.narrow(rows, texts, lookup)
+      (rows - retained).each do |row|
+        sites << [row.path, row.offset] if row.label == "public_send of a computed name"
+      end
+      sites
+    end
+
     # Only the literal itself is known to be an ordinary Array.
     # A subclass may implement reject with an unrelated result type.
-    #: (Hash[String, String]) -> Set[[String, Integer, String]]
-    def self.compact_join_exits(texts)
+    #: (Hash[String, String], ?lookup: Facts?) -> Set[[String, Integer, String]]
+    def self.compact_join_exits(texts, lookup: nil)
+      allowed = join_selectors(texts, lookup)
       sites = Set.new #: Set[[String, Integer, String]]
       texts.each do |path, text|
         parsed = Prism.parse(text)
         return Set.new unless parsed.success?
-        return Set.new if parsed.value.breadth_first_search { changes_join_dispatch?(_1) }
+        veto = parsed.value.breadth_first_search do |part|
+          next false if part.is_a?(Prism::CallNode) && part.name == :public_send &&
+                        allowed.include?([path, part.location.start_offset])
+
+          changes_join_dispatch?(part)
+        end
+        return Set.new if veto
         next unless text.include?("compact_blank")
         defs = [] #: Array[Prism::DefNode]
         parsed.value.breadth_first_search do |node|
