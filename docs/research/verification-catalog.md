@@ -1958,3 +1958,24 @@ Maximality is relative to the selected evidence. Alternative derivations
 require new evidence. The checker cannot discover an omitted dependency
 edge. The local rule for a relay still needs the premises of PinnedRelay.
 No gem decision is certified until extraction and final RBS are linked.
+
+### Missing caller evidence with stable relay output
+
+Run `ruby -I/path/to/joint/lib verification/metrics/relay_input_replay.rb ROOT...`
+with the experimental library from 0a7786af. The replay calls its actual
+scan, block_sites, decide and settled? functions. Two synthetic caller
+rows establish the baseline. Omitting one row or replacing it with an
+unresolved error leaves the same block input and settled comparison.
+Duplicating a row blocks the decision. RelayWithdrawal rejects all three
+perturbations when both source sites are mandatory.
+
+On the four roots above only Campfire yielded a wrapper pattern and
+four literal caller keys. Five structural Lean controls checked the
+full key set and each single omission. This does not establish that all
+four calls resolve to the wrapper or that an application round loses
+a row. The controls assume locally valid facts to isolate membership.
+
+Account for each candidate with current typed dispatch evidence or
+proof of disjointness. Recheck after lookup, source or caller changes.
+The lexical screen can miss indirect calls. A complete manifest, target
+pins, producer semantics and final RBS alignment remain outstanding.
