@@ -4592,3 +4592,26 @@ Assume matched rescue, standard raise lookup, a terminating predicate
 without nonlocal exits and a literal continuation. The scan establishes
 syntax only. Predicate reachability, effects, enclosing method returns
 and generated RBS remain open.
+
+### Does a guard literal reach the enclosing method?
+
+[RaiseBoundary.direct](../../verification/lean/RaiseBoundary.lean)
+restricts the normal matched exit of the direct unless handler to false.
+The other candidate is inside an each block nested in another block.
+Under standard Array iteration and nonlocal return, a skipped re-raise
+continues iteration. The block's nil never by itself establishes a nil
+method return. `origin` requires a successful attempt for a nonlocal
+return, including a nil one. `last` excludes exhaustion if the final
+attempt succeeds or re-raises. Empty input still exhausts. The guard
+compares values, so duplicates may cause an earlier re-raise.
+
+[Replay](../../verification/metrics/raise_boundary_test.rb) matched 85
+synthetic arrays of length zero through three. At 131e4024, copying
+the two Prism DefNode slices into separate plain classes in one probe
+with types_from_bodies enabled and running sigfactory init and rbs
+produced bool for the direct case and untyped for the nested one.
+The direct literal fits bool. A previously prepared controller snapshot
+instead had untyped. The isolated run omits framework facts and owner
+lookup. Neither result certifies the whole method. Require the success
+path, dispatch, iteration and wrapper contracts, exception mapping and
+a fresh full application generation before assigning credit.
