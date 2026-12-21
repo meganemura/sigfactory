@@ -1697,3 +1697,37 @@ constant resolution, read and write coverage and accurate post-guard
 binding effects. The model does not certify these facts from a boot
 snapshot. Revalidate after refinement, singleton or ancestor changes.
 The result bounds possible selector paths, not the final method body.
+
+### Importing guarded iteration lookup evidence
+
+Run `ruby verification/lean/selector_evidence.rb MANIFEST.json ROWS.json`.
+Supply an independently reviewed manifest and observations. Example
+synthetic manifest and rows for a site where push cannot execute:
+
+```json
+[[12,34,56],false,[1,3,3,2]]
+```
+
+```json
+[
+  [[12,34,56],"iterate",["miss",1]],
+  [[12,34,56],"symbolTest",[3]],
+  [[12,34,56],"hashTest",[3]]
+]
+```
+
+The stamp contains revision, execution and site identifiers in a shared
+collision-free registry. Use unsigned 64-bit integers for IDs. The flag
+means push may execute. The four expected definition IDs correspond to
+iterate, symbolTest, hashTest and append in order. Include the append row
+last exactly when the flag is true. A chain has at most 256 slots. An
+integer identifies a body, "miss" continues, "blocked" stops and null
+marks an unknown slot. Never truncate a longer chain to fit.
+
+[rowsExact](../../verification/lean/EachSelector.lean) characterizes
+acceptance by ordered membership, stamp agreement and the previous
+standard lookup condition. A nonzero exit provides no certificate.
+Agreement does not authenticate observations, establish complete
+receiver coverage or prove stability after sampling. Pass one snapshot
+only when it covers all applicable calls at that site. Keep the remaining
+pinnedDispatch premises separate. No method or KPI credit follows.

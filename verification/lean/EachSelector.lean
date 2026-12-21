@@ -163,4 +163,35 @@ theorem pinnedDispatch (mayPush pins seen) (valid : validated mayPush pins seen 
   exact framed decode initial id events only reads covered tag name visit symbol ws finalName pin snapshot chain writes fit
 
 #print axioms pinnedDispatch
+
+-- Canonical row order makes duplicate, omitted and unexpected rows invalid.
+structure Stamp where
+  revision : Nat
+  run : Nat
+  site : Nat
+  deriving DecidableEq
+
+structure Observation where
+  stamp : Stamp
+  dep : Dependency
+  slots : SendLookup.Snapshot
+
+def lookupRows (rows : List Observation) (d : Dependency) : SendLookup.Snapshot :=
+  match rows.filter (fun r => r.dep == d) with
+  | [r] => r.slots
+  | _ => []
+
+def acceptRows (stamp : Stamp) (mayPush : Bool) (pins : Pins) (rows : List Observation) :=
+  decide (rows.map Observation.dep = required mayPush) &&
+    rows.all (fun r => r.stamp == stamp) &&
+    validated mayPush pins (lookupRows rows)
+
+theorem rowsExact (stamp mayPush pins rows) :
+    acceptRows stamp mayPush pins rows = true ↔
+      rows.map Observation.dep = required mayPush ∧
+      (∀ r ∈ rows, r.stamp = stamp) ∧ Standard mayPush pins (lookupRows rows) := by
+  simp only [acceptRows, Bool.and_eq_true_iff, decide_eq_true_eq,
+    List.all_eq_true, beq_iff_eq, validatedExact, and_assoc]
+
+#print axioms rowsExact
 end Sigfactory.EachSelector
