@@ -1559,3 +1559,10 @@ connect [retry decisions to committed application counts](2026-12/21.md#can-a-du
 Require a fresh stable operation key, atomic receipt and update,
 receipt-preserving outside writers and serialized attempts. No inference
 or automatic merge eligibility follows.
+
+### Competing receipt claims
+
+[ReceiptClaim.countExact](../../verification/lean/ReceiptClaim.lean)
+requires the [actual unique insert outcome](2026-12/21.md#what-if-both-clients-saw-an-absent-receipt)
+at the serialized write point. Busy is inconclusive. At-most-once does
+not imply a successful commit.
