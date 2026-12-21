@@ -46,3 +46,81 @@ The analysis does not establish caller completeness, the runtime
 receiver or a block yield contract. A new caller can also invalidate
 an earlier union. Before inferring from a block, check the receiver
 and yield evidence separately, then rerun generation and compare RBS.
+
+## Is the block producer resolved?
+
+Match the enclosing block call by its source range independently of the
+call receiving its variable. Attribute each terminal slot once, including
+forwarding paths. Among the 52 block origins, 45 had an untyped receiver
+and seven had a typed call with a declaration. A missing or duplicate
+range is unresolved. A resolved call says nothing yet about what it yields.
+
+Six of the seven slots depended on a single wrapper. The synthetic shape
+is a nested library call yielding a value to an application block, which
+conditionally yields that same binding to its caller. The library signature
+has a nominal input. Can the caller use that input through the wrapper?
+
+On an isolated copy of the same Campfire body run, remove the cached
+decision file and rerun generation with a temporary intervention in
+Skeleton#defined_methods. In each round change only the wrapper's optional
+block input from unknown to the nominal type declared for the inner
+library block. Keep the optional marker, unknown block return and all
+other arguments. Do not change the Ruby source. Compare the initial and
+final decisions with bin/typediff and independently parse the emitted
+RBS against the same app and lib inventory. This experiment supplies an
+assumption manually. No shipped generator rule makes this change.
+
+| Measurement | Control | Assumed block input |
+|---|---:|---:|
+| Parameter decisions | 12/255 | 18/255 |
+| Emitted parameter positions | 12/484 | 18/484 |
+| Emitted returns | 30/888 | 30/888 |
+| Emitted instance variables | 24/151 | 24/151 |
+| Total emitted slots | 66/1523 | 72/1523 |
+
+Only one signature file changed. No existing typed decision was lost
+or changed. The additional block annotation itself earns no slot.
+
+The synthetic [checker test](../../../verification/metrics/yield_replay_test.rb)
+isolates a consumer calling upcase and a second one calling even? on
+the yielded value. Both calls were untyped initially. A String block
+input typed the first and exposed the second as invalid. Replacing
+the producer's String with an Integer caused an argument mismatch
+while consumers still trusted the signature.
+
+A production rule requires evidence at every yield site, stable dispatch,
+one ordinary argument, matching binding identity and a valid input type
+at the yield. Reassignment, binding mutation, destructuring, keyword
+conversion, splats, other yields and implicit forwarding through super
+can break the argument. The experiment establishes neither a yield
+count nor a return value. The proof obligation is to preserve the
+input bound along all paths, withdrawing it if any premise changes.
+
+The [single-value forwarding proof](https://github.com/meganemura/sigfactory/blob/28a1924e/verification/lean/YieldSource.lean)
+separates the producer from the binding. The [output check](https://github.com/meganemura/sigfactory/blob/b280534b/verification/lean/YieldOutput.lean)
+also requires a block or independent evidence that no yield can occur
+when the block is absent. An optional input in this replay fails that
+test. A wrapper may finish without yielding for one input but raise
+LocalJumpError without a block for another. Making the block mandatory
+would also remove the successful call.
+
+A separate syntax count traversed app and lib with Prism. Of 26 method
+definitions containing yield, seven had just one yield with a single
+local read. Two of those seven had at least one direct same-name call
+and literal blocks on all such calls. The counts by app were Campfire
+10/3/1, Writebook 2/0/0, Lobsters 10/2/0 and CodeTriage 4/2/1,
+using the pins from the generation experiment. Same-name calls mix
+owners and miss indirect dispatch. They cannot establish completeness.
+
+The stock frozen command rejected the modified signature as inconsistent
+with the facts. Rerunning frozen stats with the same temporary producer
+as generation gave 3286 typed calls of 5254, up from 3277. Error calls
+remained at 67. The checker had already stopped on one expression in
+the control. Treat both call samples as partial even though this version
+of stats did not mark the interruption.
+
+Frozen checks without a baseline reported 97 diagnostics each, including
+one interruption each. Comparing file, location, diagnostic ID and
+severity with multiplicity gave no additions or removals. Equal
+diagnostic counts establish neither runtime safety nor absence of false
+findings.

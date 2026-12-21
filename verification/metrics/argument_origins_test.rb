@@ -26,7 +26,7 @@ class ArgumentOriginsTest < Minitest::Test
       "method_decls" => ["::A##{name}"] }
   end
 
-  def measure(first: 3, duplicate: false, changed: false)
+  def measure(first: 3, duplicate: false, changed: false, yielding: [])
     methods = { "pass" => "y", "take" => "z" }
     definitions = methods.map { |name, param| { "name" => name, "parameters" => [["req", param]] } }
     facts = { "namespaces" => [{ "name" => "A", "defined_methods" => definitions }] }
@@ -36,6 +36,7 @@ class ArgumentOriginsTest < Minitest::Test
         "reason" => "the value passed at app/a.rb:#{line} is untyped, so sigfactory leaves it untyped" }
     end
     calls = [call(3, "pass(x)", "pass"), call(6, "take(y)", "take"), call(9, "pass(z)", "pass")]
+    calls.concat(yielding)
     calls << calls.first if duplicate
     calls.first["arguments"].first["type"] = "String" if changed
     document = { "files" => [{ "path" => "app/a.rb", "calls" => calls }] }
@@ -49,6 +50,15 @@ class ArgumentOriginsTest < Minitest::Test
     assert_equal({ block: 1, parameter: 1 }, report[:direct])
     assert_equal({ block: 2 }, report[:terminal])
     assert_equal 2, report[:traced_slots]
+  end
+
+  def test_yielding_call_is_matched_by_range_independently_of_the_consumer
+    each = call(3, "xs.each", "each").merge("receiver_type" => "::Array[untyped]", "method_decls" => ["::Array#each"])
+    assert_equal({ resolved_call: 2 }, measure(yielding: [each])[:block_receivers])
+    unknown = each.merge("receiver_type" => "untyped", "kind" => "untyped", "method_decls" => nil)
+    assert_equal({ untyped: 2 }, measure(yielding: [unknown])[:block_receivers])
+    assert_equal({ unresolved: 2 }, measure(yielding: [each, unknown])[:block_receivers])
+    assert_equal({ unresolved: 2 }, measure[:block_receivers])
   end
 
   def test_cycle

@@ -6,6 +6,7 @@
 require_relative "parameter_callers"
 
 class ArgumentOrigins
+  BlockOrigin = Data.define(:receiver)
   REASON = /\Athe value passed at ((?:app|lib)\/.+\.rb):(\d+) is untyped,/
 
   def self.measure(app, document)
@@ -36,12 +37,30 @@ class ArgumentOrigins
 
       edges[key] = decisions.one? ? origin(key, REASON.match(decisions.first["reason"])) : :ambiguous
     end
-    direct = edges.values.map { _1.is_a?(Array) ? :parameter : _1 }
+    direct = edges.values.map { _1.is_a?(Array) ? :parameter : category(_1) }
     ends = edges.keys.map { terminal(_1, edges, grouped) }
-    { decisions: rows.size, traced_slots: edges.size, direct: direct.tally, terminal: ends.tally }
+    receivers = ends.grep(BlockOrigin).map(&:receiver).tally
+    { decisions: rows.size, traced_slots: edges.size, direct: direct.tally,
+      terminal: ends.map { category(_1) }.tally, block_receivers: receivers }
   end
 
   private
+
+  def category(value) = value.is_a?(BlockOrigin) ? :block : value
+
+  # The call yielding a value is distinct from the call receiving it.
+  # A typed receiver alone supplies no guarantee about the yielded input.
+  def block_origin(calls, range)
+    matches = calls.select { UntypedRoots.range(_1) == range }
+    return BlockOrigin.new(:unresolved) unless matches.one?
+
+    call = matches.first
+    receiver = call["receiver_type"]
+    return BlockOrigin.new(:untyped) if receiver == "untyped"
+    return BlockOrigin.new(:unresolved) if receiver.to_s.empty? || call["kind"] != "typed" || call["method_decls"].to_a.empty?
+
+    BlockOrigin.new(:resolved_call)
+  end
 
   def terminal(key, edges, grouped)
     seen = Set.new
@@ -82,7 +101,7 @@ class ArgumentOrigins
     return :other_value unless node.is_a?(Prism::LocalVariableReadNode) || node.is_a?(Prism::ItLocalVariableReadNode)
 
     kind, detail = UntypedRoots.local_origin(source, node)
-    return :block if kind == :block
+    return block_origin(files.first["calls"], detail) if kind == :block
     return :other_value unless kind == :parameter
 
     scope = source.ancestors(node)
