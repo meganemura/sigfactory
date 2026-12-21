@@ -4111,3 +4111,26 @@ tries candidate lengths and is intended for replay, with no claim about
 production cost. [Replay](../../verification/metrics/permit_suffix_test.rb)
 includes non-ASCII digits, newlines and parenthesized base names.
 All 76 key/filter pairs matched on both Action Pack 8.1.4.1 and Rails 439aad5a. No application coverage credit.
+
+### Which scalar filter edits can a caller observe?
+
+[PermitDiff.exact](../../verification/lean/PermitDiff.lean) gives a
+decision procedure for two filter lists on the same input followed by
+the same one-key symbol merge. A pure observation of a single stored
+cell changes exactly when the merge targets another canonical key,
+retention changes and the observer distinguishes the input value from
+absence. Recompute suffix matches on each side. Overwriting x can still
+leave an observable change at x(1i).
+
+[Replay](../../verification/metrics/permit_diff_test.rb) compares four
+filter lists in all ordered pairs, including identity controls, across
+four inputs, two key spellings and two overwrite targets. Of 256
+synthetic comparisons per Rails version, 42 changed presence, 28 changed
+the indexed value and 14 changed truthiness. These overlap. Present nil
+is visible to key? alone and false also changes the indexed value.
+Action Pack 8.1.4.1 and Rails 439aad5a agreed with Lean.
+
+Assume normal completion on both sides, stable dispatch, the same scalar
+tokens and faithful observation functions. Changing filter order can
+change keys order even when every cell agrees. Do not infer preservation
+of iteration, logging, exceptions or the whole method. No target credit.
