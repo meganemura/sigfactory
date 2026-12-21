@@ -4551,3 +4551,24 @@ evidence. A Prism scan found no direct `$!` reads in the same 617 files.
 Indirect dependencies through library calls or implicit re-raise remain
 possible. Invalidate on context changes unless effect agreement or a
 skip is established. No application certificate follows from this scan.
+
+### When can a re-raising handler be removed?
+
+[BareRaise.transparent](../../verification/lean/BareRaise.lean) compares
+a matched handler with immediate propagation. Include the guard in the
+prefix. The observed state must be restored and the prefix must either
+select the bare raise or itself throw the same observed error. Logging
+before re-raising can violate the state condition. A skipped guard with
+a normal return changes the exit. `ambient` characterizes the corresponding
+ensure case where a normal body exposes the outer error or RuntimeError
+fallback. Both rules assume standard Kernel dispatch, ordinary exception
+context restoration and terminating prefixes without nonlocal jumps.
+
+[Replay and optional target scan](../../verification/metrics/bare_raise_test.rb)
+matched 12 rescue and four ensure outcomes, checking caught object identity
+on re-raise and a log count. Across 617 files the six implicit receiver
+zero-argument raise calls were in rescue bodies. Four were direct tails
+and two guarded. These are syntactic counts only. A guarded continuation
+may itself raise and needs its own proof. Require lookup, effect and
+continuation evidence before removing a handler. Neither backtraces nor
+application behavior were certified.
