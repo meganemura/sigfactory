@@ -26,3 +26,36 @@ on sigfactory-1552. No constructor guard is relaxed.
 
 The focused parameter suite passed 37 tests and 363 assertions.
 Application comparison and independent checks remain pending.
+
+## Partial application replay
+
+Body inference on, all other research flags off, partial test boot.
+The off replay used the enum dependency branch with its experiment
+disabled. The on replay used 14e77ff3. Measure independently reproduced
+the change on 97c6a93b. This is a local comparison across revisions.
+A same-commit pair remains necessary for integration.
+
+The generated private method changed from `?reconnect: untyped` to
+`?reconnect: bool`. Its explicit call passes true and the omitted
+keyword defaults to false. No other parameter changed. Source returns
+stayed 30/888 and ivars 24/151. Parameters rose from 12 to 13 of 484
+(2.48% to 2.69%). Total moved from 66 to 67 of 1523 (4.33% to 4.40%).
+There is no default configuration gain.
+
+Use verification/targets/declaration_coverage.rb (blob 98bc2612) on
+the same Ruby files for both RBS directories. From the application
+root after loading that file, run
+
+```ruby
+files = Dir.glob("{app,lib}/**/*.rb").to_h { |p| [p, File.read(p)] }
+counter = DeclarationCoverage.new(files)
+p counter.measure(Dir.glob("sig/sigfactory/**/*.rbs").map { |p| File.read(p) })
+```
+
+The internal results.json lists decisions for the inference engine.
+These were 3/946 methods, 12 to 13 of 255 parameters and 30/252
+variables. The declaration counter inventories source positions and
+matches generated RBS, including signatures supplied outside those
+decisions. Use only that inventory for the source percentages above.
+
+Typed calls stayed at 3277/5254 (62.37%) with 67 error calls.

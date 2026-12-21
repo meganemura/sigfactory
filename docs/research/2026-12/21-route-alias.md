@@ -1,7 +1,7 @@
 # Request escape and route evidence
 
 In the partial Campfire 8a58768a run, nine ivar decisions first lost
-their input at params. Four included find. An array input can change
+their input at params. Five included find. An array input can change
 the finder result into an array, so using a scalar without evidence
 would contaminate subsequent calls.
 
