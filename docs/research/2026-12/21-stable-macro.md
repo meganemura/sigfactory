@@ -63,3 +63,34 @@ three symbol targets and produced the same enabled signatures.
 Next compare the same macro switch with SIGFACTORY_ATTACHMENT_SENDS=1
 fixed on both sides, using a partial Rails test boot and the shipped
 attachment contract. The plain replay has no such evidence.
+
+## Dispatcher replacement
+
+On 6fca2452 replacing the string argument with :early and replacing
+the mutation with a separate instance method `def send(k) = super(:later)`
+still returned 9 while the macro table gave only early. Check the
+definition inventory for send, public_send and __send__ before
+accepting either source of line evidence. The regression covers
+a plain def, a singleton def, an alias and define_method. Withhold
+attachment evidence too if parsing any source fails.
+
+PrimitiveSend in the verification catalog requires evidence about
+the effective dispatcher. The inventory guard rules out a known
+counterexample. It cannot establish the full premise under runtime
+changes or dependencies outside the analyzed files.
+
+## Application scope and remaining dependency
+
+The 6fca2452 source-only pair confirmed identical RBS, 0/70 typed
+parameter decisions and matching 1227 diagnostic keys. In a separate
+117-file app and lib scan with the dispatcher guard, one prepend has
+an unknown name set. The guard refuses all three macro targets.
+Removing each library file in turn isolated a load hook containing
+an implicit include. Only omitting that file restored the three
+targets. This is a dependency diagnostic, excluded from KPI counts.
+The scan does not supply the workspace's set of non-record owners
+to the attachment reader. It cannot predict the actual CLI gain.
+
+The 36 focused tests passed 538 assertions. Steep accepted redefined.rb.
+Do not promote until effective dispatcher and load-hook assumptions
+are addressed and an unchanged full inventory shows a benefit.

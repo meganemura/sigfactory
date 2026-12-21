@@ -387,6 +387,11 @@ module Sigfactory
     # : (Prism::Node) -> Array[Prism::LocalVariableWriteNode]
     def self.dropped_writes: (Prism::Node) -> Array[Prism::LocalVariableWriteNode]
 
+    # A wrapper may change the name or arguments before forwarding.
+    # Absence of a source definition alone does not prove native dispatch.
+    # : (Hash[String, String]) -> bool
+    def self.dispatcher_changed?: (Hash[String, String]) -> bool
+
     # The names each send of a computed name may send, by path and line,
     # where the name is a parameter of the method the send is written in
     # and every call of that method passes a literal there, as the macro

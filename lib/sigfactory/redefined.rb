@@ -704,6 +704,14 @@ module Sigfactory
       found
     end
 
+    # A wrapper may change the name or arguments before forwarding.
+    # Absence of a source definition alone does not prove native dispatch.
+    #: (Hash[String, String]) -> bool
+    def self.dispatcher_changed?(texts)
+      listed = definitions(texts)
+      SENDS.any? { ClosedWorld.may_define?(texts, _1.to_s, definitions: listed) }
+    end
+
     # The names each send of a computed name may send, by path and line,
     # where the name is a parameter of the method the send is written in
     # and every call of that method passes a literal there, as the macro
@@ -722,7 +730,7 @@ module Sigfactory
 
         trees << [path, result.value]
       end
-      return {} if trees.any? { |_, tree| binds?(tree) }
+      return {} if trees.any? { |_, tree| binds?(tree) } || dispatcher_changed?(texts)
 
       macros = macro_calls(trees)
       return {} if macros.empty?
@@ -759,9 +767,11 @@ module Sigfactory
       trees = [] #: Array[[String, Prism::Node]]
       texts.each do |path, text|
         result = Prism.parse(text)
-        trees << [path, result.value] if result.success?
+        return {} unless result.success?
+
+        trees << [path, result.value]
       end
-      return {} if trees.any? { |_, tree| binds?(tree) }
+      return {} if trees.any? { |_, tree| binds?(tree) } || dispatcher_changed?(texts)
 
       attaching = trees.flat_map { |_, tree| attaching_modules(tree) }.to_set
       return {} if trees.any? { |_, tree| attachments_moved?(tree, nil, false, attaching, plain, nil) }

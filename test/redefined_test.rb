@@ -540,6 +540,15 @@ class RedefinedTest < Minitest::Test
     end
   RUBY
 
+  def test_computed_send_evidence_stops_at_an_overridden_dispatcher
+    ["def send(k) = super(:later)", "def self.public_send(k) = super(:later)",
+     "alias __send__ reroute", "define_method(:send) { |k| reroute(k) }"].each do |body|
+      extra = "class Base; #{body}; end"
+      assert_empty Sigfactory::Redefined.macro_sends({ PATH => SENDS_MACRO, "base.rb" => extra }), body
+      assert_empty Sigfactory::Redefined.attachment_sends({ PATH => ATTACHED_SENDS, "base.rb" => extra }, %w[cover]), body
+    end
+  end
+
   def test_a_resolved_send_cannot_settle_an_unrelated_name_on_its_line
     %w[alias_method define_method try try!].each do |selector|
       mixed = SENDS_MACRO.sub("send(parent)", "send(parent); #{selector}(other, :x)")
