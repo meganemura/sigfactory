@@ -1540,3 +1540,11 @@ requires [complete path and effect evidence](2026-12/21.md#can-bounded-dispatch-
 Revalidate primitive lookup, selector binding, caller closure and boot
 stability. Outside additions are safe only for the modeled hazard with
 these premises fixed. Reject unknown prepend hooks and missing rows.
+
+### Pin both stages of public dispatch
+
+[MixinFootprint.selected](../../verification/lean/MixinFootprint.lean)
+checks a [separate target snapshot](2026-12/21.md#does-a-pinned-public_send-determine-the-selected-body)
+for every covered selector. Reject duplicate targets, changed visibility,
+unknown prefix slots and receiver changes outside the snapshot. Require
+independent evidence that the expected ID denotes the reviewed body.

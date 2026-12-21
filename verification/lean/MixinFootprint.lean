@@ -76,3 +76,37 @@ theorem boundedCalls {α : Type} (pin paths rows region extra)
 #guard !separate ["first", "last"] [⟨"last", false, []⟩]
 #print axioms boundedCalls
 end Sigfactory.MixinFootprint
+
+namespace Sigfactory.MixinFootprint
+open DispatchEffects SelectorBound SendLookup Lookup PartialLookup
+
+-- Each surviving selector must have independent target evidence.
+-- A pin identifies a definition, not just an owner name.
+structure Target where
+  selector : String
+  chain : Snapshot
+  expected : Nat
+
+def checked (pin : Nat) (paths : List Path) (rows : List Row)
+    (targets : List Target) :=
+  let names := targets.map Target.selector
+  names.Nodup && clear pin paths rows names &&
+    targets.all fun t => winner t.chain == some t.expected
+
+theorem selected (pin paths rows targets extra)
+    (ok : checked pin paths rows targets = true)
+    (away : separate (targets.map Target.selector) extra = true)
+    (p : Path) (seen : p ∈ paths) (name : String) (hit : possible pin p name) :
+    (¬ Reaches (rows ++ extra) name) ∧
+    ∃ t ∈ targets, t.selector = name ∧
+      ∀ ys, Fits t.chain ys → resolve ys = some t.expected := by
+  simp only [checked, Bool.and_eq_true, List.all_eq_true, beq_iff_eq] at ok
+  have safe := DispatchEffects.sound _ _ _ _
+    (clearOutside _ _ _ _ _ ok.1.2 away) p seen name hit
+  refine ⟨safe, ?_⟩
+  have mem := inRegion _ _ _ _ ok.1.2 p seen name hit
+  obtain ⟨t, ht, eq⟩ := List.mem_map.mp mem
+  exact ⟨t, ht, eq, fun _ h => PartialLookup.sound h (ok.2 t ht)⟩
+
+#print axioms selected
+end Sigfactory.MixinFootprint

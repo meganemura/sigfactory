@@ -52,19 +52,24 @@ def clear (pin : Nat) (paths : List Path) (rows : List Row) (safe : List String)
   !paths.isEmpty && closed rows safe && paths.all fun p =>
     SendLookup.classify pin p.lookup == .primitive && covered safe p
 
-theorem sound (pin paths rows safe) (ok : clear pin paths rows safe = true)
+theorem inRegion (pin paths rows safe) (ok : clear pin paths rows safe = true)
     (p : Path) (seen : p ∈ paths) (n : String) (hit : possible pin p n) :
-    ¬ Reaches rows n := by
+    n ∈ safe := by
   simp only [clear, Bool.and_eq_true_iff, List.all_eq_true, beq_iff_eq] at ok
   obtain ⟨prim, bound⟩ := ok.2 p seen
   obtain ⟨ys, fit, direct⟩ := hit
   obtain ⟨a,b⟩ := direct ((SendLookup.precise _ _).mp prim ys fit)
-  intro bad
-  apply excludes rows safe ok.1.2 n bad
   cases p with
   | mk entry guard lookup =>
     cases entry <;> cases guard <;> simp [covered, allows] at bound a b
     all_goals first | exact bound n a | exact bound n b | exact (bound n a).resolve_left (by simpa using b)
+
+theorem sound (pin paths rows safe) (ok : clear pin paths rows safe = true)
+    (p : Path) (seen : p ∈ paths) (n : String) (hit : possible pin p n) :
+    ¬ Reaches rows n := by
+  have mem := inRegion pin paths rows safe ok p seen n hit
+  simp only [clear, Bool.and_eq_true_iff] at ok
+  exact fun bad => excludes rows safe ok.1.2 n bad mem
 
 #print axioms sound
 end Sigfactory.DispatchEffects
