@@ -1,0 +1,36 @@
+# frozen_string_literal: true
+
+require "minitest/autorun"
+require "tmpdir"
+require_relative "pages_sample"
+
+class PagesSampleTest < Minitest::Test
+  def test_partial_check_retains_default_when_the_experiment_fails
+    Dir.mktmpdir do |app|
+      %w[app sig/sigfactory config].each { FileUtils.mkdir_p(File.join(app, _1)) }
+      File.write("#{app}/Gemfile.lock", "    steep (2.1.0)\n")
+      File.write("#{app}/app/a.rb", "class A; def f(x); end; end")
+      File.write("#{app}/sig/sigfactory/a.rbs", "class A\n def f: (untyped) -> String\nend")
+      calls = { typed: 2, total: 3, incomplete: false, reason: "private" }
+      stats = JSON.generate(type_coverage: { typed: 1, total: 1 }, call_coverage: calls)
+      responses = lambda do |_, command, *_args|
+        case command
+        when "stats" then stats
+        when "check" then JSON.generate(id: "Sigfactory::NotChecked", message: "private")
+        else raise "experiment failed"
+        end
+      end
+      output = "#{app}/sample.json"
+      sampler = PagesSample.dup
+      sampler.define_singleton_method(:read, responses)
+      capture_io { assert_raises(RuntimeError) { sampler.run(app, "a", "b", output) } }
+      report = JSON.parse(File.read(output))
+      assert_equal "2.1.0", report.dig("versions", "steep")
+      assert_equal true, report.dig("default", "partial")
+      assert_equal 1, report.dig("default", "total", "typed")
+      assert_equal 2, report.dig("default", "total", "total")
+      refute report.key?("body")
+      refute_includes File.read(output), "private"
+    end
+  end
+end

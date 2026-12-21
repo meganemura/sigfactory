@@ -160,5 +160,10 @@ svg .dot:not(.early) {filter:drop-shadow(0 0 3px currentColor)}
 .snippets mark {background:#ffd6b8;color:#552600}
 .generation strong {color:var(--mint);font-size:1.12rem}
 .generation small {font-weight:400;color:var(--text-secondary)}
-.generation td:last-child {border-left:1px solid var(--grid)}
+.generation td span {display:block}
+.generation td[data-label=Calls] {border-left:1px solid var(--grid)}
+@media(max-width:700px){
+  .applications.generation td[data-label] {display:grid;grid-template-columns:1fr 1fr 1fr;align-items:center;text-align:right;border-left:0}
+  .generation td::before {text-align:left}
+}
 .intro .mission {max-width:74%}
