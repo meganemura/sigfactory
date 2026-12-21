@@ -2418,3 +2418,28 @@ verified application change. [Fixtures](../../verification/metrics/result_contex
 show why block results require a second step. Array#each ignores the normal
 block value while Array#map collects it. Next follow the method tails through
 call sites with dispatch evidence.
+
+### Can a changed association result escape into its caller?
+
+[ResultRelay.relay](../../verification/lean/ResultRelay.lean) combines two
+Lookup certificates with ResultContext. Given both successful lookups,
+the same reached frames and common suffix completions, the observed values
+agree iff the caller discards the method result, the method discards the
+inner value, or the selected inner values agree. An early method return
+ends at its own boundary. This is a value projection on normal calls.
+It does not preserve effects, establish receiver types or prove execution.
+
+In a [Rails 8.1 SQLite fixture](../../verification/metrics/result_relay_test.rb)
+a prepended proxy method ran super and returned a symbol. Rows were unchanged.
+The old lookup certificate failed, the new one passed, and distinct completion
+tags differed only in a forwarding caller. The fixture trusts reflection and
+the mapping to tags. Production evidence must bind the receiver, selector,
+lookup prefix, visibility and definition revision. Recheck on any change,
+including replacement within the same owner.
+
+The [static inventory](../../verification/metrics/result_relay.rb) counted
+five matching calls in Campfire (three discarded, one block result and one
+method result) and one matching after_create symbol in Writebook. Lobsters
+and CodeTriage had no corresponding method tails. These are lexical matches
+only. No application dispatch was certified. Next separate ordinary callback
+results from callback termination and transaction effects.
