@@ -43,4 +43,27 @@ example : membership [(1, some .absent), (1, none)] 1 = none := rfl
 example : membership [(1, some .absent), (1, some (.visibility true))] 1 = none := rfl
 #print axioms member
 #print axioms nextExact
+
+-- Once super is reached, start immediately after the active occurrence.
+def continuation (calls : Nat → Bool) (chain : List Slot) (current : Nat) (indices : List Nat) :=
+  agree (indices.map fun i =>
+    if chain[i]? = some (.body current) then path calls (chain.drop (i+1)) else none)
+
+theorem continuationExact (calls chain current indices ids) :
+    continuation calls chain current indices = some ids ↔
+      indices ≠ [] ∧ ∀ i ∈ indices, chain[i]? = some (.body current) ∧
+        path calls (chain.drop (i+1)) = some ids := by
+  simp [continuation, exact]
+
+theorem firstStep (calls chain current indices id ids)
+    (full : continuation calls chain current indices = some (id :: ids)) :
+    nextBody chain current indices = some id := by
+  obtain ⟨nonempty, ok⟩ := (continuationExact ..).mp full
+  apply (nextExact ..).mpr
+  refine ⟨nonempty, fun i hi => ?_⟩
+  obtain ⟨atFrame, route⟩ := ok i hi
+  exact ⟨atFrame, head_resolves calls _ _ _ route⟩
+
+example : continuation (fun _ => true) [.body 1, .body 2, .blocked] 1 [0] = none := rfl
+#print axioms firstStep
 end Sigfactory.OccurrenceAgreement

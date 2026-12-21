@@ -1208,3 +1208,10 @@ matching listing bits cannot validate an old position.
 permits one-step super reuse across a complete nonempty set of current
 positions with identical next bodies. [Twelve repeated-module setups](2026-12/21.md#can-repeated-occurrences-agree-without-locating-the-active-frame)
 show that deeper calls can still diverge.
+
+### Replaying a complete super continuation
+
+[OccurrenceResult.replayAt](../../verification/lean/OccurrenceResult.lean)
+requires a common path and unchanged previously read values. [18 route
+setups and 32 pure calls](2026-12/21.md#when-do-repeated-frames-share-a-complete-continuation)
+separate next-body agreement from suffix and result preservation.

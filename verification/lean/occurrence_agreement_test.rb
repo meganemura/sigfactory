@@ -2,12 +2,13 @@
 
 require_relative "selector_replay"
 
-lines = ["import OccurrenceAgreement", "open Sigfactory.OccurrenceAgreement"]
+lines = ["import OccurrenceResult", "open Sigfactory.OccurrenceAgreement"]
 counts = Hash.new(0)
-[true, false].product(%i[public protected private], [true, false]).each do |nested, visibility, local|
+%i[absent forward stop].product(%i[public protected private], [true, false]).each do |mode, visibility, local|
   inner = Module.new { def method_missing(*) = [4, *super] }
+  inner.module_eval { def method_missing(*) = [4] } if mode == :stop
   repeated = Module.new do
-    include inner if nested
+    include inner unless mode == :absent
     def method_missing(*) = [1, *super]
     send(visibility, :method_missing)
   end
@@ -28,11 +29,23 @@ counts = Hash.new(0)
   end
   indices = layers.each_index.select { layers[_1].equal?(repeated) }
   raise unless indices.size == 2
-  actual = host.new.public_send(:sf_probe)
-  targets = actual.each_cons(2).filter_map { |a,b| b if a == 1 }
-  raise unless targets.size == 2
+  receiver = host.new
+  cursor = receiver.method(:method_missing)
+  paths = []
+  while cursor && cursor.owner != BasicObject
+    paths << cursor.call(:sf_probe).drop(1) if cursor.owner.equal?(repeated)
+    cursor = cursor.super_method
+  end
+  raise unless paths.size == 2 && receiver.public_send(:sf_probe) == [1, *paths.first]
+  targets = paths.map(&:first)
+  calls = "(fun i => i == 1 || i == 2 || (i == 4 && #{mode == :forward}))"
+  full = paths.uniq.one? ? "some #{paths.first}" : "none"
+  lines << "#guard continuation #{calls} [#{slots.join(',')}] 1 #{indices} == #{full}"
+  indices.zip(paths).each do |i, path|
+    lines << "#guard continuation #{calls} [#{slots.join(',')}] 1 [#{i}] == some #{path}"
+  end
   expected = targets.uniq.one? ? "some #{targets.first}" : "none"
-  counts[expected] += 1
+  counts[[expected, full]] += 1
   lines << "#guard membership [#{rows.join(',')}] 1 == some #{visibility != :private}"
   lines << "#guard nextBody [#{slots.join(',')}] 1 #{indices} == #{expected}"
   indices.zip(targets).each do |i, target|
