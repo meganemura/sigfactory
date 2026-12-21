@@ -4485,3 +4485,24 @@ and 48 changed truthiness. Assume a parent returning the last element,
 a direct reader, fixed exception matching and no intervening effects.
 The caller observation excludes later state reads, ensure, backtraces
 and retries. No application or generated signature credit.
+
+### Can cleanup hide a return difference while preserving a state difference?
+
+[SuperEnsure.changed](../../verification/lean/SuperEnsure.lean) adds a
+fixed write to the second field in an outer ensure. On a mutable object
+the pending result survives, even if the cleanup computes another value.
+On a frozen object the new FrozenError escapes the earlier handler. Thus
+a return difference requires the explicit failure path and a matching
+handler in addition to the falsy target, mutable start and distinct writes.
+For identical incoming state, `visible` also characterizes when a change
+to cleanup or the pending result changes the combined observation.
+
+[Replay](../../verification/metrics/super_ensure_test.rb) checked both
+fields, frozen status and outcome for 320 synthetic Ruby executions.
+Across 480 pairs, 36 returned different values and 24 differed in
+truthiness. Another 72 retained different field values despite the same
+exception class. A diff that considers only the return or exception class
+can therefore miss a later read through an alias. Keep the state dependency
+until the object is known to be unobservable. Assume standard field writes
+and the preceding rescue model. Exception identity, cause chains, arbitrary
+cleanup and explicit returns from ensure remain outside this result.
