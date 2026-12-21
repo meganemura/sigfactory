@@ -167,6 +167,79 @@ retry_counts = Hash.new(0)
   retry_counts[[kind, :flag_only]] += 1 if before[1] == after[1] && before[2] != after[2]
 end
 puts retry_counts.inspect
+# Audit rows measure committed applications independently of receipt lookup.
+ActiveRecord::Base.connection.create_table(:receipts) { |t| t.integer :request_id, null: false, index: {unique: true} }
+ActiveRecord::Base.connection.create_table(:applications) { |t| t.integer :request_id, null: false }
+class Receipt < ActiveRecord::Base; end
+class Application < ActiveRecord::Base; end
+
+def apply_request(id)
+  row = RaisingCheck.find(id)
+  row.update!(score: row.score + 1)
+  Application.create!(request_id: id)
+end
+
+receipt_counts = Hash.new(0)
+[0, 1, 2].product([false, true], [false, true], [0, 1, 2], [:add, :set]).each do |a, written, recorded, arg, kind|
+  # One fresh operation per row in this fixture.
+  id = RaisingCheck.create!(score: a).id
+  begin
+    RaisingCheck.transaction do
+      Receipt.create!(request_id: id) if recorded || !written
+      apply_request(id) if written || !recorded
+      raise SuffixError unless written || recorded
+    end
+    raise SuffixError
+  rescue SuffixError
+    raise unless Receipt.exists?(request_id: id) == recorded
+    raise unless Application.where(request_id: id).count == (written ? 1 : 0)
+  end
+
+  other = RaisingCheck.find(id)
+  other.update!(score: kind == :add ? other.score + arg : arg)
+  term = kind == :add ? "(fun x : Nat => x + #{arg})" : "(fun _ : Nat => #{arg})"
+  2.times do
+    RaisingCheck.transaction do
+      next if Receipt.exists?(request_id: id)
+      Receipt.create!(request_id: id)
+      apply_request(id)
+    end
+  end
+  value = RaisingCheck.find(id).score
+  count = Application.where(request_id: id).count
+  receipt_counts[count] += 1
+  lines << "#guard (let result := recover Nat.succ #{term} #{a} #{written} #{recorded}; " \
+           "(result.value, result.applications)) == (#{value}, #{count})"
+end
+puts "Committed applications: #{receipt_counts.inspect}"
+def attempt_once(id, commit)
+  RaisingCheck.transaction do
+    next if Receipt.exists?(request_id: id)
+    Receipt.create!(request_id: id)
+    apply_request(id)
+    raise ActiveRecord::Rollback unless commit
+  end
+end
+
+actions = {abort: ".attempt false", commit: ".attempt true",
+           overwrite: ".outside (fun _ => 0)", double: ".outside (fun x => x * 2)"}
+actions.keys.repeated_permutation(3) do |schedule|
+  id = RaisingCheck.create!(score: 1).id
+  schedule.each do |action|
+    case action
+    when :abort, :commit then attempt_once(id, action == :commit)
+    when :overwrite then RaisingCheck.find(id).update!(score: 0)
+    when :double
+      writer = RaisingCheck.find(id)
+      writer.update!(score: writer.score * 2)
+    end
+  end
+  attempt_once(id, true)
+  raise unless Application.where(request_id: id).count == 1 && Receipt.exists?(request_id: id)
+  terms = schedule.map { actions.fetch(_1) }.join(", ")
+  lines << "#guard orderedOnce Nat.succ 1 [#{terms}] == #{RaisingCheck.find(id).score}"
+end
+puts "Ordered receipt schedules: #{actions.size**3}"
 # Independent objects in a fixed serial order, not a concurrent workload.
 observed = Hash.new { |h, k| h[k] = [] }
 matches = Hash.new(0)

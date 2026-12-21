@@ -1551,3 +1551,11 @@ or inputs from concurrent writers.
 [limit of scalar-only recovery](2026-12/21.md#can-the-caller-infer-whether-to-retry-from-the-current-value)
 for exactly-once application in commit order. Require independent evidence
 of the attempt outcome or restrict the intervening operations.
+
+### Atomic operation receipts
+
+[serialOrder and receiptExact](../../verification/lean/SavePredicate.lean)
+connect [retry decisions to committed application counts](2026-12/21.md#can-a-durable-receipt-resolve-ambiguous-retry-histories).
+Require a fresh stable operation key, atomic receipt and update,
+receipt-preserving outside writers and serialized attempts. No inference
+or automatic merge eligibility follows.

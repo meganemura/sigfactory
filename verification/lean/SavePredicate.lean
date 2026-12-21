@@ -295,4 +295,85 @@ theorem readbackLimit {α : Type} (f : α → α) (a : α) :
     cases b <;> simp [onceResult, h]
 
 #print axioms readbackLimit
+
+-- One fresh operation identity. Outside writes preserve its receipt.
+inductive Action (α : Type) where
+  | attempt (commits : Bool)
+  | outside (change : α → α)
+
+structure Ledger (α : Type) where
+  value : α
+  recorded : Bool
+  applications : Nat
+
+def advance {α : Type} (f : α → α) (s : Ledger α) : Action α → Ledger α
+  | .outside g => { s with value := g s.value }
+  | .attempt success =>
+    if success && !s.recorded then ⟨f s.value, true, s.applications + 1⟩ else s
+
+theorem bounded {α : Type} (f : α → α) (s : Ledger α) (xs : List (Action α))
+    (inv : s.applications = s.recorded.toNat) :
+    (xs.foldl (advance f) s).applications = (xs.foldl (advance f) s).recorded.toNat := by
+  induction xs generalizing s with
+  | nil => exact inv
+  | cons x xs ih =>
+    apply ih
+    obtain ⟨a, b, n⟩ := s
+    cases x with
+    | outside => exact inv
+    | attempt ok => cases ok <;> cases b <;> simp_all [advance]
+
+theorem oneApplication {α : Type} (f : α → α) (a : α) (xs : List (Action α)) :
+    (advance f (xs.foldl (advance f) ⟨a, false, 0⟩) (.attempt true)).applications = 1 := by
+  have inv := bounded f ⟨a, false, 0⟩ xs rfl
+  generalize xs.foldl (advance f) ⟨a, false, 0⟩ = s at *
+  obtain ⟨v, b, n⟩ := s
+  cases b <;> simp_all [advance]
+
+def recover {α : Type} (f g : α → α) (a : α) (written recorded : Bool) :=
+  advance f ⟨freshInput f g a written, recorded, written.toNat⟩ (.attempt true)
+
+theorem receiptExact {α : Type} (f g : α → α) (a : α) (written recorded : Bool) :
+    ((recover f g a written recorded).value = onceResult f g a written ∧
+      (recover f g a written recorded).applications = 1) ↔ written = recorded := by
+  cases written <;> cases recorded <;> simp [recover, advance, onceResult]
+
+#print axioms oneApplication
+#print axioms receiptExact
+
+-- Independent specification: apply f at the first committed attempt,
+-- replay only outside operations afterwards. Append a successful attempt
+-- if no earlier one committed.
+def outsideOnly {α : Type} (a : α) : List (Action α) → α
+  | [] => a
+  | .attempt _ :: rest => outsideOnly a rest
+  | .outside g :: rest => outsideOnly (g a) rest
+
+def orderedOnce {α : Type} (f : α → α) (a : α) : List (Action α) → α
+  | [] => f a
+  | .attempt true :: rest => outsideOnly (f a) rest
+  | .attempt false :: rest => orderedOnce f a rest
+  | .outside g :: rest => orderedOnce f (g a) rest
+
+theorem recordedOrder {α : Type} (f : α → α) (a : α) (xs : List (Action α)) :
+    xs.foldl (advance f) ⟨a, true, 1⟩ = ⟨outsideOnly a xs, true, 1⟩ := by
+  induction xs generalizing a with
+  | nil => rfl
+  | cons x xs ih =>
+    cases x <;> simp [advance, outsideOnly, ih]
+
+theorem serialOrder {α : Type} (f : α → α) (a : α) (xs : List (Action α)) :
+    advance f (xs.foldl (advance f) ⟨a, false, 0⟩) (.attempt true) =
+      ⟨orderedOnce f a xs, true, 1⟩ := by
+  induction xs generalizing a with
+  | nil => rfl
+  | cons x xs ih =>
+    cases x with
+    | outside g => exact ih (g a)
+    | attempt ok =>
+      cases ok
+      · exact ih a
+      · simp [advance, orderedOnce, recordedOrder]
+
+#print axioms serialOrder
 end Sigfactory.SavePredicate
