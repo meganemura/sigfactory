@@ -3802,3 +3802,31 @@ This reduces uncertainty for those executions only. TracePoint coverage,
 source-to-body provenance, stable lookup during observation and primitive
 semantics remain assumptions. It does not establish safety of every
 accepted forwarding graph. Next check the guarded graph fixed point.
+
+### Least closure for read-only record forwarding
+
+[RecordClosure](../../verification/lean/RecordClosure.lean) models the
+in-place scan in Parameters.record_sites at 3abea36f. Each rule names one
+candidate and the consumers that must already be admitted. Begin empty.
+A pass only adds new names. A strict pass increases cardinality, bounded
+by the number of rules. With N rules, N+1 passes suffice including the
+final unchanged pass. The result contains exactly the names with finite
+derivations (least). Permuting rules preserves membership (order). A set
+where every rule for a member needs another member stays excluded (blocked).
+This covers self-dependency, mutual recursion without independent support,
+missing definitions and callers depending on them.
+
+Transfer lifts any locally preserved predicate to the result. For record
+safety this leaves substantial obligations. Every action on the packet
+must be modeled, every possible callee included, and every local rule
+must preserve the field given safe consumers. In particular, distinct
+runtime targets must be conjunctive dependencies. Separate rules with
+the same head represent alternatives. Rebuild from empty after removing
+a rule or adding an obligation. This is not a proof of the AST classifier.
+
+[Replay](../../verification/metrics/record_closure_test.rb) runs with
+`bundle exec ruby -Ilib SCRIPT` in the pinned Generate checkout. All 512
+directed three-node graphs including self edges were encoded as synthetic
+Ruby methods and compared in forward and reverse definition order with
+Lean membership. A separate Lean guard covers an absent dependency.
+No application slots or method certificates are claimed.
