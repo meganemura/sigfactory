@@ -15,6 +15,7 @@ module PredicateDelegates
           nodes.concat(node.compact_child_nodes)
         end
         next unless nodes.any? { |node| node.is_a?(Prism::ForwardingSuperNode) }
+        yield method, nodes.grep(Prism::ForwardingSuperNode) if block_given?
         kind = PredicateLocal.classify([method])
         %i[delegate fallback parameters block].include?(kind) ? kind : :other_body
       end

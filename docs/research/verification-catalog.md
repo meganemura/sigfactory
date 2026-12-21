@@ -1315,3 +1315,9 @@ allows insertion of known misses and pure unconditional delegates in
 the zero-argument model. [64 edits and a four-app inventory](2026-12/21.md#does-adding-an-ancestor-preserve-the-predicate)
 show why a write before super invalidates this rule. No strict matches
 among 34 forwarding definitions.
+
+[SuperWrite.newExact and separate](../../verification/lean/SuperWrite.lean)
+compare moving a total silent field write across super. Preserve events,
+exit and final state even on exceptional paths. Direct callers can also
+observe the assignment value. [12 comparisons and application shapes](2026-12/21.md#can-a-field-assignment-move-across-super)
+exclude frozen receivers and effectful right-hand sides.
