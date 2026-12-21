@@ -345,3 +345,19 @@ interpolation, runtime capture of the expected variables, code generation
 and installation, normal scoping and Ruby forwarding semantics. The
 file check exercises template validation only. Runtime lookup evidence
 remains a separate input to the composed theorem.
+
+### Provenance of cached named delegates
+
+[DelegationCache.history, provenance and sound](../../verification/lean/DelegationCache.lean)
+cover completed, serialized, single-name batches with no alias. An
+existing owner definition bypasses generation. Otherwise the initial
+cache wins, then the earliest completed installation for the namespace
+and canonical selector, then the current template. The identity of
+the selected body must match the reviewed named delegate and current
+lookup evidence. Changing owners alone does not clear a namespace.
+
+Require a complete initial cache and request history or an independent
+observation of the selected body. Never interpret unknown history as
+empty. Require stable keys, ordinary method lookup, successful generation
+and no external mutation, reentry or concurrent installation. Evidence
+for guards, target dispatch and binding remains separate.
