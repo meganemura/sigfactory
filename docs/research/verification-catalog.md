@@ -1566,3 +1566,10 @@ or automatic merge eligibility follows.
 requires the [actual unique insert outcome](2026-12/21.md#what-if-both-clients-saw-an-absent-receipt)
 at the serialized write point. Busy is inconclusive. At-most-once does
 not imply a successful commit.
+
+### Nested rollback boundaries
+
+[allRollbacks](../../verification/lean/ReceiptClaim.lean) compares
+[effective rollback paths](2026-12/21.md#which-nested-rollback-boundaries-must-coincide)
+for operations that both execute. Check parent joinability, savepoint
+identity and control flow before applying the rule.

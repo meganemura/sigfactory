@@ -73,4 +73,71 @@ theorem countExact {α : Type} (f : α → α) (a : α) (xs : List Attempt) :
   simpa using inv
 
 #print axioms countExact
+
+-- An explicit ActiveRecord::Rollback is caught by the inner call.
+-- In a joinable parent only a separate savepoint undoes inner writes.
+def survives (outerCommit savepoint innerRollback inside : Bool) : Bool :=
+  outerCommit && !(savepoint && innerRollback && inside)
+
+theorem splitExact (outerCommit savepoint innerRollback dataInside receiptInside : Bool) :
+    survives outerCommit savepoint innerRollback dataInside ≠
+      survives outerCommit savepoint innerRollback receiptInside ↔
+    outerCommit = true ∧ savepoint = true ∧ innerRollback = true ∧
+      dataInside ≠ receiptInside := by
+  cases outerCommit <;> cases savepoint <;> cases innerRollback <;>
+    cases dataInside <;> cases receiptInside <;> decide
+
+theorem nestedRecovery {α : Type} (f g : α → α) (a : α)
+    (outerCommit savepoint innerRollback dataInside receiptInside : Bool) :
+    (let written := survives outerCommit savepoint innerRollback dataInside
+     let recorded := survives outerCommit savepoint innerRollback receiptInside
+     let result := recover f g a written recorded
+     result.value = onceResult f g a written ∧ result.applications = 1) ↔
+    ¬ (outerCommit = true ∧ savepoint = true ∧ innerRollback = true ∧
+      dataInside ≠ receiptInside) := by
+  simp only [receiptExact, ← splitExact]
+  exact Classical.not_not.symm
+
+-- When placement agrees, changing the nesting option can still change
+-- whether the operation runs before or after an intervening writer.
+theorem moveAcross {α : Type} (f g : α → α) (a : α) :
+    (recover f g a (survives true false true true) (survives true false true true)).value =
+      (recover f g a (survives true true true true) (survives true true true true)).value ↔
+      g (f a) = f (g a) := by
+  rfl
+
+#print axioms nestedRecovery
+#print axioms moveAcross
+
+-- Each list names the rollback boundaries enclosing a write.
+-- Joined blocks add no boundary. Numeric ids identify occurrences.
+def retained (rollback : Nat → Bool) (path : List Nat) :=
+  !path.any rollback
+
+theorem domains (data receipt : List Nat) :
+    (∀ rollback, retained rollback data = retained rollback receipt) ↔
+      ∀ i, i ∈ data ↔ i ∈ receipt := by
+  constructor
+  · intro h i
+    have single := h (fun j => j == i)
+    unfold retained at single
+    have eq := congrArg Bool.not single
+    simp only [Bool.not_not] at eq
+    have test := Bool.eq_iff_iff.mp eq
+    simpa [List.any_eq_true] using test
+  · intro h rollback
+    unfold retained
+    apply congrArg Bool.not
+    apply Bool.eq_iff_iff.mpr
+    rw [List.any_eq_true, List.any_eq_true]
+    simp only [h]
+
+theorem allRollbacks {α : Type} (f g : α → α) (a : α) (data receipt : List Nat) :
+    (∀ rb, let w := retained rb data
+           let r := recover f g a w (retained rb receipt)
+           r.value = onceResult f g a w ∧ r.applications = 1) ↔
+      ∀ i, i ∈ data ↔ i ∈ receipt := by
+  simp only [receiptExact, domains]
+
+#print axioms allRollbacks
 end Sigfactory.ReceiptClaim
