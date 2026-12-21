@@ -1015,3 +1015,13 @@ preserves a fixed-selector continuation path across certified misses
 at any depth. Revalidate definition identities and continuation flags.
 [12 insertion cases and an ancestry counterexample](2026-12/21.md#does-the-same-public-entry-preserve-super)
 separate lookup reuse from result preservation. No application credit.
+
+### Return preservation along super
+
+[SuperResult.preserve](../../verification/lean/SuperResult.lean) requires
+a fixed pure expression grammar, matching potential dispatch and stable
+old reads. [FallbackDiff.exact](../../verification/lean/FallbackDiff.lean)
+allows branch changes for scalar result comparison. [625 synthetic
+comparisons](2026-12/21.md#when-does-a-preserved-super-path-imply-the-same-result)
+include equal results with different parent calls. Exclude side effects,
+unmodeled reads and identity observations from reuse.
