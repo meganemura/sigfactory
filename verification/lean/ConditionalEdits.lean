@@ -43,4 +43,71 @@ theorem preserved (p : Program) (s : State) (ok : (effects p).all (safe s) = tru
   (recheck _ _).mp ((unordered _ _).mp ok _ (covered p s))
 
 #print axioms preserved
+
+-- Track one pure predicate of the fallback chain. None means unknown.
+abbrev Test := List Lookup.Slot → Bool
+def fact (t : Test) (s : State) := t s.fallbackSlots
+def fits (t : Test) (b : Option Bool) (s : State) :=
+  b = none ∨ b = some (fact t s)
+
+inductive Tree where
+  | skip
+  | write (e : Edit)
+  | seq (x y : Tree)
+  | branch (yes no : Tree)
+
+def compile (t : Test) : Tree → Program
+  | .skip => .skip
+  | .write e => .write e
+  | .seq x y => .seq (compile t x) (compile t y)
+  | .branch x y => .branch (fact t) (compile t x) (compile t y)
+
+def transfer (t : Test) (b : Option Bool) : Edit → Option Bool
+  | .replace s => some (fact t s)
+  | .handlers hs => some (t hs)
+  | .lookup _ => b
+
+def analyze (t : Test) (b : Option Bool) : Tree → Program × Option Bool
+  | .skip => (.skip, b)
+  | .write e => (.write e, transfer t b e)
+  | .seq x y =>
+    let a := analyze t b x
+    let z := analyze t a.2 y
+    (.seq a.1 z.1, z.2)
+  | .branch x y =>
+    match b with
+    | some true => analyze t b x
+    | some false => analyze t b y
+    | none => (.branch (fact t) (analyze t (some true) x).1 (analyze t (some false) y).1, none)
+
+theorem correct (t : Test) (p : Tree) (b : Option Bool) (s : State) (h : fits t b s) :
+    log s (analyze t b p).1 = log s (compile t p) ∧
+    fits t (analyze t b p).2 ((log s (compile t p)).foldl applyEdit s) := by
+  induction p generalizing b s with
+  | skip => exact ⟨rfl, h⟩
+  | write e =>
+    refine ⟨rfl, ?_⟩
+    cases e <;> first | exact h | exact Or.inr rfl
+  | seq x y hx hy =>
+    obtain ⟨ex, fx⟩ := hx b s h
+    obtain ⟨ey, fy⟩ := hy _ _ fx
+    simp only [analyze, compile, log, ex, ey, List.foldl_append]
+    exact ⟨trivial, fy⟩
+  | branch x y hx hy =>
+    rcases h with rfl | rfl
+    · refine ⟨?_, Or.inl rfl⟩
+      cases e : fact t s
+      · simpa [analyze, compile, log, e] using (hy (some false) s (.inr (congrArg some e.symm))).1
+      · simpa [analyze, compile, log, e] using (hx (some true) s (.inr (congrArg some e.symm))).1
+    · cases e : fact t s
+      · simpa [analyze, compile, log, e] using hy (some false) s (.inr (congrArg some e.symm))
+      · simpa [analyze, compile, log, e] using hx (some true) s (.inr (congrArg some e.symm))
+
+theorem refined (t p b s) (h : fits t b s)
+    (ok : (effects (analyze t b p).1).all (safe s) = true) :
+    check s (log s (compile t p)) = true := by
+  rw [← (correct t p b s h).1]
+  exact (unordered _ _).mp ok _ (covered _ _)
+
+#print axioms refined
 end Sigfactory.ConditionalEdits

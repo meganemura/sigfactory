@@ -1166,3 +1166,10 @@ illustrate the distinction. No inferred write bound or application credit.
 covers syntactic writes in both branches under pure guards and fixed
 effects. [Nine ordered pairs](2026-12/21.md#can-conditional-writes-be-bounded-without-running-the-branch)
 include two conservative rejections. Template lowering is fixture-specific.
+
+### Propagating a handler guard
+
+[ConditionalEdits.correct and refined](../../verification/lean/ConditionalEdits.lean)
+preserve the modeled edit log and certify prefix stability from a consistent
+initial fact. [Pairs and triples](2026-12/21.md#can-guard-propagation-recover-the-two-withheld-pairs)
+recover both withheld pairs only with evidence of initial absence.
