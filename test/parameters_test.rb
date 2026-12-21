@@ -84,7 +84,7 @@ class ParametersTest < Minitest::Test
     sent = call("pack", [], line: 1, keywords: { "code" => "::String", "state" => "untyped" })
     sites = P.record_sites({ PATH => "pack(code: token, state: state)\ndef pack(item) = item[:code]" }, [method])
     value = P.decide([method], [sent], [], records: sites).first.type
-    assert_equal "{ code: ::String, state: untyped }", value
+    assert_equal "{ :code => ::String, :state => untyped }", value
     RBS::Parser.parse_type(value, require_eof: true)
     assert_nil P.decide([method], [sent], []).first.type
     assert_nil P.decide([method], [sent.with(spread: "a keyword splat")], [], records: sites).first.type
@@ -97,6 +97,19 @@ class ParametersTest < Minitest::Test
       "pack(code: token, key => other)", "pack(code: token); pack(state: value)",
       "pack({code: token})", "pack('code' => token)", "pack(code:"
     ].each { |source| assert_empty P.record_sites({ PATH => "#{source}\ndef pack(item) = item[:code]" }, [method]), source }
+  end
+
+  def test_forwarded_record_does_not_duplicate_a_direct_symbol_field
+    direct = call("pack", [], line: 1, keywords: { "code" => "::String" })
+    sites = P.record_sites({ PATH => "pack(code: token)\ndef pack(item) = item[:code]" }, [method])
+    forwarded = call("pack", [["lvar", "{ :code => ::String }"]], line: 4)
+    [direct, forwarded].permutation.each do |calls|
+      result = P.decide([method], calls, [], records: sites).first.type
+      assert_equal "{ :code => ::String }", result
+      assert_equal [:code], RBS::Parser.parse_type(result, require_eof: true).fields.keys
+    end
+    other = call("pack", [["lvar", "{ :code => nil }"]], line: 5)
+    assert_equal "{ :code => ::String } | { :code => nil }", P.decide([method], [direct, other], [], records: sites).first.type
   end
 
   def test_record_evidence_requires_a_read_only_chain

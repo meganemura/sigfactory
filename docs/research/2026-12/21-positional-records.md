@@ -109,3 +109,31 @@ scan found no dispatcher definition veto on bd0fc1a9. The running
 paired generation uses 3abea36f and cannot certify this revision.
 Focused parameter tests passed 417 assertions in 40 tests and Steep
 reported no errors in parameters.rb. No default change.
+
+### Forwarded record spelling
+
+On the 3abea36f partial Writebook 55b7c89f generation with body
+inference and positional records, enabling send arity changed inferred
+parameters from 0 to 13 in four rounds. The generator reported 181
+method decisions on both sides. That count is distinct from the
+return coverage denominator and numerator. The earlier arity-only
+artifact differs in two parameter annotations in one RBS file. The
+matched arity-only check is pending. Both additional records contain
+unknown field types. Do not count them as complete field inference.
+
+One downstream union had five arms, two of which expressed exactly
+the same field and type. The generator used label syntax on a direct
+call and the checker used a symbol and hash rocket after forwarding.
+Results.union compares strings. Match the checker at the construction
+site, keeping its stable sorted labels. No change to general union
+semantics. Reversing call order yields the same single record and a
+nil-valued field remains a separate alternative. This representation
+change has no expected slot gain. It relies on the existing restriction
+to plain literal symbol labels. No claim of semantic equivalence for
+arbitrary RBS strings or of safe open-record reads is intended.
+
+The 3abea36f joint frozen stats reported 171/544 returns, 2442/3322
+typed calls and 35 error calls against 171/544, 2416/3322 and 34 for
+records alone. Keep disabled pending diagnosis. The spelling change
+passed 41 parameter tests with 422 assertions and both CLI suites
+with 36 assertions each under Scarp and Steep.

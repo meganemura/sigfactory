@@ -75,7 +75,7 @@ class PositionalRecordFlowTest < Minitest::Test
         written = File.read(File.join(root, "sig/sigfactory/parcel.rbs"))
         RBS::Parser.parse_signature(written)
         if flag == "1"
-          assert_match(/def deliver: .*label: ::String/, written)
+          assert_match(/def deliver: .*:label => ::String/, written)
           assert_match(/def extract: .*(?:label:|:label =>) ::String/, written)
           assert_match(/def run: .*-> ::String$/, written)
           status, out, err = Shop.sigfactory(root, "check", "--no-baseline", "--frozen")

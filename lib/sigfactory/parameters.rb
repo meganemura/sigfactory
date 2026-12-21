@@ -297,7 +297,9 @@ module Sigfactory
 
       fields = call.keywords.sort.map do |name, type|
         value = %w[::String ::Integer ::Symbol bool nil].include?(type) ? type : "untyped"
-        "#{name}: #{value}"
+        # Match the checker spelling on a later forwarding round so the
+        # same symbol field does not add a second arm to Results.union.
+        ":#{name} => #{value}"
       end
       call.with(arguments: [["hash", "{ #{fields.join(", ")} }"]], keywords: {})
     end
