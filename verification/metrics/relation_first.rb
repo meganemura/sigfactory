@@ -36,6 +36,49 @@ module RelationFirst
     end
   end
 
+  def observe(scope, original, action = :reuse)
+    selects = 0
+    counter = lambda do |*args|
+      payload = args.last
+      next unless payload[:sql].match?(/\ASELECT .*first_trials/i)
+      raise if payload[:cached]
+      selects += 1
+    end
+    result = ActiveSupport::Notifications.subscribed(counter, "sql.active_record") do
+      scope.public_send(action) unless action == :reuse
+      first(scope)
+    end
+    same = !original.nil? && original.equal?(result)
+    [result, selects, same]
+  end
+
+  def invalidation(lines)
+    changes = %i[updateAll deleteAll insertAll createBang]
+    [false,true].product([nil,1], [:alias, :copy, :fresh], changes).each do |loaded, memo, via, op|
+      FirstTrial.delete_all
+      FirstTrial.create!(marker: memo) if memo
+      reader = FirstTrial.order(:id)
+      reader.load if loaded
+      original = first(reader)
+      writer = case via
+      when :alias then reader
+      when :copy then reader.dup
+      when :fresh then FirstTrial.order(:id)
+      end
+      raise unless reader.to_sql == writer.to_sql && reader.equal?(writer) == (via == :alias)
+      case op
+      when :updateAll then writer.update_all(marker: 2)
+      when :deleteAll then writer.delete_all
+      when :insertAll then writer.insert_all([{marker: 2}])
+      when :createBang then writer.create!(marker: 2)
+      end
+      db = FirstTrial.order(:id).pick(:marker)
+      result, selects, same = observe(reader, original)
+      event = "⟨#{reader.equal?(writer) ? 0 : 1}, .#{op}⟩"
+      lines << "#guard Sigfactory.RelationFirst.afterWrites 0 #{loaded} #{opt(memo)} #{opt(db)} [#{event}] == ⟨#{opt(result&.marker)}, #{selects}, #{same}⟩"
+    end
+  end
+
   def compare(config, lines)
     FirstTrial.establish_connection(config)
     FirstTrial.connection.create_table(:first_trials) { |t| t.integer :marker, null: false }
@@ -43,6 +86,7 @@ module RelationFirst
     stale = queried = 0
     FirstTrial.uncached do
       third_reads(lines)
+      invalidation(lines)
       [false,true].product([nil,1,3], [nil,1,2], %i[reuse load reset reload]).each do |loaded, memo, db, action|
         FirstTrial.delete_all
         FirstTrial.create!(marker: 1) if memo
@@ -58,18 +102,7 @@ module RelationFirst
         else
           FirstTrial.create!(marker: db)
         end
-        selects = 0
-        counter = lambda do |*args|
-          payload = args.last
-          next unless payload[:sql].match?(/\ASELECT .*first_trials/i)
-          raise if payload[:cached]
-          selects += 1
-        end
-        result = ActiveSupport::Notifications.subscribed(counter, "sql.active_record") do
-          scope.public_send(action) unless action == :reuse
-          first(scope)
-        end
-        same = !original.nil? && original.equal?(result)
+        result, selects, same = observe(scope, original, action)
         if result&.marker != db
           stale += 1
           queried += 1 if selects.positive?

@@ -2714,3 +2714,31 @@ They differ in loaded state. Under a subsequent database change, thirdDiff
 proves the next marker or exception differs exactly after a miss followed
 by an insert. Preserve the distinction for Behavioral Diff. Next test which
 writes invalidate the offset memo on the original receiver versus a copy.
+
+### Can equal SQL substitute for receiver identity after writes?
+
+No. [RelationFirst.summarize](../../verification/lean/RelationFirst.lean)
+reduces any finite list of completed writes between first! observations to
+whether one of them cleared the reader. In this model update_all, delete_all
+and insert_all clear their receiver. Relation#create! leaves the memo intact.
+There are no intervening reads or explicit resets. Receiver tokens represent
+object identity. The final SQL marker is supplied independently.
+
+For an identical final database observation, receiverDiff characterizes
+when replacing the writer by a distinct relation changes the combined
+marker, SELECT count or instance reuse. The operation must clear the
+receiver and the reader must already be loaded or have a successful memo.
+staleAfter isolates marker differences alone. createInsertMiss shows that
+after an initial miss followed by a successful insertion, a same-receiver
+create! can leave first! raising while insert_all lets it succeed exactly
+when the reader was loaded. This compares only the subsequent read under
+equal final rows. It does not equate callbacks or write return types.
+
+[Adapter replay](../../verification/metrics/relation_first.rb) checked
+an alias, dup and a fresh relation with equal to_sql, both load states,
+an initial hit or miss and four operations. SQLite and PostgreSQL passed
+96 added checks (1,728 combined). Assume standard synchronous ActiveRecord
+8.1.4.1, ordered reads, no query cache, callbacks or overrides, successful
+writes and no implicit reads by user code. Rails reset behavior is an
+empirical premise. Recheck when aliases, methods or framework versions
+change. Next separate successful invalidation from exceptional write exits.

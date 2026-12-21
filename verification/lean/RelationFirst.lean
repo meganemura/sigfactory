@@ -60,4 +60,60 @@ theorem thirdDiff (db later : Option Nat) :
   cases db <;> cases later <;> simp [third, second]
 
 #print axioms thirdDiff
+
+-- Only completed writes between observations, with no intervening reads.
+-- A receiver token denotes object identity, never relation SQL equality.
+inductive Write where
+  | updateAll | deleteAll | insertAll | createBang
+  deriving DecidableEq
+
+structure Event where
+  receiver : Nat
+  op : Write
+
+def clears (reader : Nat) (e : Event) :=
+  e.receiver == reader && e.op != .createBang
+
+def afterWrites (reader : Nat) (loaded : Bool) (memo db : Option Nat)
+    (events : List Event) : Observation :=
+  match events with
+  | [] => second loaded memo db .reuse
+  | e :: rest =>
+    if clears reader e then afterWrites reader false none db rest
+    else afterWrites reader loaded memo db rest
+
+theorem summarize (reader loaded memo db events) :
+    afterWrites reader loaded memo db events =
+    second loaded memo db (if events.any (clears reader) then .reset else .reuse) := by
+  induction events generalizing loaded memo with
+  | nil => rfl
+  | cons e rest ih =>
+    cases h : clears reader e <;> simp [afterWrites, h, ih]
+    cases loaded <;> split <;> rfl
+
+theorem staleAfter (reader loaded memo db events) :
+    (afterWrites reader loaded memo db events).marker ≠ db ↔
+    (∀ e ∈ events, clears reader e = false) ∧
+      (loaded = true ∨ memo.isSome = true) ∧ memo ≠ db := by
+  rw [summarize, stale]
+  split <;> simp_all <;> grind
+
+theorem receiverDiff (reader other : Nat) (ne : reader ≠ other) (op loaded memo db) :
+    afterWrites reader loaded memo db [⟨reader,op⟩] ≠
+      afterWrites reader loaded memo db [⟨other,op⟩] ↔
+    op ≠ .createBang ∧ (loaded = true ∨ memo.isSome = true) := by
+  cases op <;> cases loaded <;> cases memo <;>
+    simp [afterWrites, clears, Ne.symm ne, second]
+
+#print axioms staleAfter
+#print axioms receiverDiff
+
+-- A successful write of the same first row need not preserve first! success.
+theorem createInsertMiss (reader : Nat) (loaded : Bool) (m : Nat) :
+    (afterWrites reader loaded none (some m) [⟨reader,.createBang⟩]).marker = none ∧
+    (afterWrites reader loaded none (some m) [⟨reader,.insertAll⟩]).marker = some m ↔
+    loaded = true := by
+  cases loaded <;> simp [afterWrites, clears, second]
+
+#print axioms createInsertMiss
 end Sigfactory.RelationFirst
