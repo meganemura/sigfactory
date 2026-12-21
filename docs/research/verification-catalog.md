@@ -3385,3 +3385,26 @@ Campfire and Writebook parsed 516 files and matched zero of 2,507 DefNodes.
 Of 93 local-receiver bracket calls with a first symbol argument, 40 had
 a direct CallNode parent. Next examine receiver evaluation before an
 outer send. These are syntactic counts only.
+
+### Observe the receiver before evaluating arguments
+
+[KeywordReceiver.atReceivers](../../verification/lean/KeywordReceiver.lean)
+lifts the site checker to the decision before outer arguments. With the
+same navigation mode, agreement of these decisions is equivalent to
+agreement on the inner read. The boundary retains the receiver token on
+proceed. Safe navigation skips nil only. On a missing key, bracket with
+ordinary defaults yields nil while fetch raises before navigation.
+A present false value proceeds even under safe navigation.
+
+[Replay](../../verification/metrics/keyword_receiver_test.rb) checked 16
+Ruby combinations with an observable argument. [Inventory](../../verification/metrics/keyword_receiver.rb)
+found 40 direct receiver shapes in the same 516 files. Of 39 ordinary
+calls, 20 have explicit arguments, three have a block without arguments
+and 16 have neither. One safe call has neither. These are syntax counts.
+They establish neither Hash identity nor presence.
+
+Require the previous trace obligations, token zero exclusively for nil,
+unchanged outer syntax, and identical observable state after the read.
+Composition assumes the same continuation. Dispatch, argument effects,
+block execution and caller rescue are outside the proof. No RBS credit.
+Next distinguish argument effects from eventual send outcomes.
