@@ -1120,3 +1120,11 @@ characterizes trace divergence after a common prefix of exact name and
 arity guards with unchanged forwarding. Reject argument mutation and
 unknown bodies. [Nine of twelve synthetic inputs](2026-12/21.md#which-inputs-expose-a-deeper-handler-edit)
 changed the log while returning the same symbol.
+
+### Projecting a guarded handler
+
+[HandlerSource.correct](../../verification/lean/HandlerSource.lean) connects
+projected selector and rest tests to GuardedHandler. The
+[Prism reader](../../verification/lean/handler_source.rb) requires a literal
+return and unchanged bare forwarding. [30 observations and 13 exclusions](2026-12/21.md#can-a-handler-guard-be-extracted-from-a-ruby-definition)
+test the trusted projection. No app dispatch or signature credit.
