@@ -65,4 +65,71 @@ theorem combined (ordinary : Bool) (s : Shape) (k : Keywords)
   · exact typed c (covers ordinary s k sites enters inventory entry c h) v hv
 
 #print axioms combined
+
+-- Binary composition of nested conversion effects. Unknown nodes can
+-- produce any target trace. A plain conversion may still restore a field.
+inductive Tree where
+  | plain
+  | unknown
+  | pair (left right : Tree)
+
+def closed : Tree → Bool
+  | .plain => true
+  | .unknown => false
+  | .pair l r => closed l && closed r
+
+inductive Runs : Tree → List Event → Prop where
+  | plain (n : Nat) : Runs .plain [.restore n]
+  | unknown (xs : List Event) : Runs .unknown xs
+  | pair (a : Runs l xs) (b : Runs r ys) : Runs (.pair l r) (xs ++ ys)
+
+theorem appendArgs (xs ys) : args (xs ++ ys) = args xs ++ args ys := by
+  induction xs with
+  | nil => rfl
+  | cons e xs ih => cases e <;> simp [args, ih]
+
+theorem feasible (t : Tree) : ∃ xs, Runs t xs := by
+  induction t with
+  | plain => exact ⟨_, .plain 0⟩
+  | unknown => exact ⟨_, .unknown []⟩
+  | pair l r a b =>
+    obtain ⟨_, ha⟩ := a
+    obtain ⟨_, hb⟩ := b
+    exact ⟨_, .pair ha hb⟩
+
+theorem closedExact (t : Tree) :
+    closed t = true ↔ ∀ xs, Runs t xs → args xs = [] := by
+  constructor
+  · intro h xs run
+    induction run with
+    | plain => rfl
+    | unknown => contradiction
+    | pair _ _ ih jh =>
+      simp [closed] at h
+      rw [appendArgs, ih h.1, jh h.2]
+      rfl
+  · induction t with
+    | plain => intro; rfl
+    | unknown =>
+      intro h
+      have bad := h _ (.unknown [.entry 0])
+      contradiction
+    | pair l r ih jh =>
+      intro h
+      obtain ⟨xs, a⟩ := feasible l
+      obtain ⟨ys, b⟩ := feasible r
+      apply Bool.and_eq_true_iff.mpr
+      constructor
+      · apply ih
+        intro zs c
+        have eq := h _ (.pair c b)
+        simp [appendArgs] at eq
+        exact eq.1
+      · apply jh
+        intro zs c
+        have eq := h _ (.pair a c)
+        simp [appendArgs] at eq
+        exact eq.2
+
+#print axioms closedExact
 end Sigfactory.RestoreEntry

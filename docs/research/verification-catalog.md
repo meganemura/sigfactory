@@ -2898,3 +2898,29 @@ not verify the association of boot methods with source bytes, reflection,
 lexical refinements, later mutation, argument aliasing or Rails internals.
 Recapture after changes to those premises. The synthetic replay establishes
 no application coverage.
+
+### Can nested restoration bypass constructor argument inference?
+
+[RestoreEntry.closedExact](../../verification/lean/RestoreEntry.lean)
+proves that a tree is closed iff every modeled run supplies zero constructor
+entries. A plain leaf restores data directly. A pair concatenates traces.
+An unknown subtree admits any trace, including an initializer call, so
+one nested unknown defeats this universal guarantee. This is exact for
+the abstract runs. Refusal does not imply an actual call.
+
+[Replay](../../verification/metrics/restore_tree.rb) checks 11 synthetic
+Psych input classifications in Lean. The candidate subset uses bounded
+ASCII documents with quoted leaves and simple collections. Nested tags,
+aliases, merge keys and implicit dates are examples of refusals.
+The Ruby extraction is experimental. Applying the theorem requires
+pinning the exact bytes, parser and dispatch, excluding callbacks, custom
+handlers, path effects and overrides, and justifying the plain leaf and
+collection traces. Changes to any of these invalidate reuse. Restored
+fields and later consumers need separate evidence.
+
+Passing four checkout roots to the replay scanned 139 Lobsters, 70
+CodeTriage, 190 Campfire and 117 Writebook Ruby files under app and lib.
+The direct constant spelling filter found one matching loader call,
+with a local path argument and no pinned bytes. No site was discharged.
+Aliases and dynamic sends are outside this inventory. Keep the constructor
+guard in place. No generated RBS or slot gain was measured.
