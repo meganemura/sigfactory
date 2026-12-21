@@ -315,3 +315,25 @@ trailing values. An omitted optional has no caller value.
   visibility alone cannot close the caller set. A reflective send or a
   callback can supply a different type. Require exhaustive caller evidence
   and sound argument types before certifying a union. No measured gain.
+
+### Reusing caller unions after adding calls
+
+[CallerUnion.reuse](../../verification/lean/CallerUnion.lean) characterizes
+reuse of an exact set of atomic tags under additions. Every new call must
+supply a nonempty set contained in the old output. Each output tag must
+also have a witness. Recompute after deletion, retargeting or a change
+to earlier evidence. The check concerns tag identity, without subtyping.
+
+* With x already typed String or nil, explicitly supplying nil preserves
+  the set. Supplying Integer requires widening. Omitting x, spreading
+  arguments or passing untyped invalidates the certificate. Omission
+  may execute a default and needs a separate evaluation proof.
+* Use ParameterPositions.match_exact on valid positional splits.
+  CallerUnion.value_covered carries a value from the reference slot to
+  the output under sound input tags and inclusion of that call's evidence.
+  Establish both for every possible dispatch before claiming coverage.
+* Parameters.types already implements this policy for the tested subset.
+  The [replay](../../verification/lean/caller_union_test.rb) parses its
+  output type with RBS for String, Integer and nil. It does not check the
+  final RBS file, normalization of arbitrary types or closed-world discovery.
+  No change to coverage.
