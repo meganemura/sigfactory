@@ -31,11 +31,13 @@ module ShapeBinding
     counts = Hash.new(0)
     failures = 0
     paths.each do |path|
-      matches = scan(git.call("show", "#{rev}:#{path}").b)
+      text = git.call("show", "#{rev}:#{path}").b
+      matches = scan(text)
       unless matches
         failures += 1
         next
       end
+      yield text, matches if block_given?
       matches.each do |name, ds, cs|
         reason = ds.size != 1 ? "def_collision" : cs.size != 1 ? "call_collision" : "unique"
         counts["#{name}/#{reason}"] += 1

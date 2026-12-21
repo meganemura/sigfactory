@@ -923,3 +923,13 @@ missing or ambiguous call anchors even if a definition is unique.
 [Eight synthetic checks and four-app scan](2026-12/21.md#can-line-keys-bind-evidence-across-edits)
 exercise the direct scanner. Checker completeness and generated RBS
 correspondence remain open.
+
+### Call range consensus
+
+[CallAnchor.consensus](../../verification/lean/CallAnchor.lean) accepts
+one static site with nonempty unanimous observations. Normalize full
+expression spans to character columns. Reject mixed evidence and
+rebind on source or checker changes. [Two checker replays and static
+survey](2026-12/21.md#does-the-checker-preserve-the-call-range).
+The production Parameters::Call omits columns. No receiver or output
+type certification follows from this rule alone.
