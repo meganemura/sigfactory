@@ -33,3 +33,26 @@ and account for rescue paths. Require stable non-nil dispatch, no
 responding nil method, refinement or method_missing fallback, and
 independent evidence of the reader contract. An unchecked writer
 or a nil implementation returning a value invalidates the experiment.
+
+## Replaying the original nullable report
+
+Run ruby verification/inference/nullable_replay.rb ROOT C.json rooms
+with C's signature directory and original report. The report is parsed
+frozen. No signature on NilClass is used. The last argument is an
+explicit research premise that nil cannot normally return from that
+selector. Supply no premise to the projection and it returns no result.
+
+Restrict the body to a single chain of ordinary no-argument calls on
+a constant reader. Require unique call spans, a nullable reader result,
+a matching no_method and direct declarations admitting zero arguments.
+Stop before a second nullable receiver. Keep a final nullable result.
+The output is separate from the original diagnostics and signatures.
+
+On C the replay projects five helper results. Four room_scope bodies
+give a collection proxy or association relation. One default_room gives
+Room or nil. All five match the D checker experiment. These results
+are conditional on the supplied nil failure, effective dispatch, exact
+reader contract and matched source and checker inputs. The declaration
+index alone cannot prove these or rule out overrides. The five are
+not additional typed calls or shipped gains. Run the sibling
+nullable_chain_test.rb for five tests and 18 assertions.
