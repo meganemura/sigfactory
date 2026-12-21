@@ -4265,3 +4265,28 @@ Two of four overload fixtures at 32b699ff were representable. Keyword
 and parallel assignment cases were held. The four-app screen found zero
 direct implicit-receiver sole arguments of the supported Integer call
 form in 617 files. No application or RBS credit.
+
+### Argument provenance for adjacent parallel writes
+
+[DecisionSlots.position](../../verification/lean/DecisionSlots.lean)
+proves name lookup selects the corresponding evaluated RHS position for
+distinct local targets of equal arity. DecisionSlots.originRequired
+requires the matching slot, call offset, source offset and normal
+alternative alongside a derivation. Within one file revision require
+unique call offsets, one formal per call and an independently validated
+keyword ID table. Rebuild the proof mapping when the source changes.
+
+[Prism extraction](../../verification/metrics/decision_slots.rb) handles
+a sole positional or named keyword argument and a directly preceding
+flat parallel write. Reject unknown origins, duplicate targets, rest,
+nested destructuring and intervening statements. All four direct and
+indirect fixtures at 32b699ff yielded origins. The nullable flags were
+true, true, false and true. This assumes ordinary Integer dispatch,
+no captured-local mutation and a faithful formal binding. Extraction
+and proof-to-source association remain trusted.
+
+[Replay](../../verification/metrics/decision_slots_test.rb) matched 58
+Ruby bindings against Lean, rejected eight unsupported inputs and
+checked a direct keyword. Separate Lean controls rejected changed
+keyword, positional substitution and source substitution. No gem or
+application verification credit.
