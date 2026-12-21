@@ -292,3 +292,22 @@ fact only. Require complete fresh snapshots, matching receiver and
 selector identities, pinned send semantics, faithful handler summaries
 and independent treatment of other effects. Changed or uncovered paths
 require reanalysis. No runtime monitor or production coverage credit.
+
+### Scoped forwarding with three dots
+
+[ForwardingSite.exact](../../verification/lean/ForwardingSite.lean)
+checks ordinary target entry at an inner public_send with a separate
+selector and a hidden forwarded argument packet. Count arguments after
+the missing name once. For an empty keyword list, keep both positional
+and possible last-hash conversion routes. Otherwise require the actual
+keyword split. This is exact for those modeled alternatives.
+
+[Prism extraction](../../verification/lean/forwarding_site.rb) recognizes
+a local scoping block and the bare model receiver call. It does not
+identify a runtime class or guarantee that a selector local still holds
+its initial value. Supply the incoming count and keys separately.
+Require a reached site, effective forwarding semantics, normal target
+parameters and faithful packet evidence. Recheck guards, scoping,
+delegation cache, dynamic definitions, alternate super paths, selector
+writes and receiver changes separately. Do not close a call graph from
+this syntax match.
