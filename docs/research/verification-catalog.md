@@ -3604,3 +3604,28 @@ declaration identity in one load epoch. Retain repeated observations,
 distinguish missing from conflicting samples and reject cross-run object
 ID comparisons. A final ancestor list alone cannot establish which call
 introduced a module.
+
+### Agreement over one recorded load
+
+[MixinSamples.exactLog and covered](../../verification/lean/MixinSamples.lean)
+reuse OccurrenceAgreement. A site passes exactly when the log is nonempty,
+its indices are zero through count minus one in order, and every sample
+has the requested key and receiver/module pair. Given faithful rows,
+agreement follows at each index below count. This says nothing about
+other executions, eventual dispatch or the effects of a hook.
+
+[Reference adapter](../../verification/metrics/mixin_samples.rb) uses
+nonnegative integer tokens. Intern the full source revision, process/load
+epoch and site (file, byte span, operation, argument ordinal) injectively.
+Pass that triple, an independently recorded final count, and the expected
+receiver and declaration object tokens from the same epoch. Each row is
+the triple followed by index and both observed tokens. A four-element row
+marks an unresolved observation. Use stable object handles throughout the
+run. Keep the original indices. Do not derive the expected pair from the
+samples or count from surviving rows. Truncated suffixes would then pass.
+
+Only observed passes. Invalid, stale, incomplete, unobserved, conflict
+and unknown remain separate diagnostics. The checker trusts capture,
+partitioning, identity and final count. [Replay](../../verification/metrics/mixin_samples_test.rb)
+covers 13 Ruby/Lean cases and four malformed inputs. No application
+observations or RBS credit. Next test the producer against repeated sites.
