@@ -362,12 +362,14 @@ module VerifiedGeneration
       def direct : Keys := #{direct.to_json}
       #guard Emission.checkOn graph evidence initial survivors direct
       def registryScope : Keys := #{result_keys.to_json}
+      #guard EmissionScope.complete survivors evidence.declared direct registryScope
       def resultTypes : List (String × String) := #{table(results)}
       def resultOf : RegistryResults.ResultOf := fun sig => resultTypes.lookup sig
       #guard RegistryResults.checkOn graph evidence resultOf registryScope
       def registryEntries : List RegistryShape.Entry := [#{shapes.values.join(",\n")}]
       #guard registryEntries.map RegistryShape.key == #{shapes.keys.to_json}
       #guard RegistryShape.checkAll evidence survivors registryScope registryEntries
+      #guard EmissionScope.agrees (EmissionScope.verifiedKeys survivors evidence.declared direct (registryEntries.map RegistryShape.key)) #{report.fetch(:verified).to_json}
       #{negative.join("\n")}
     LEAN
     detail = { initial: keys, survivors: states.last, declared:, all:, where:, direct:, registry:, interfaces:,
@@ -421,7 +423,7 @@ module VerifiedGeneration
     LEAN
     Dir.mktmpdir do |dir|
       file = File.join(dir, "Check.lean")
-      names = %w[Withdrawal Emission Candidates RegistryResults RegistryShape RegistryToggle
+      names = %w[Withdrawal Emission Candidates RegistryResults EmissionScope RegistryShape RegistryToggle
                  RegistryColumn RegistryAssignments RegistryColumnValues RegistryArguments RecordEmission]
       models = names.map { File.read(File.join(__dir__, "#{_1}.lean")) }
       File.write(file, models.join("\n").gsub(/^import (#{names.join("|")})$/, "") + "\n" + source)

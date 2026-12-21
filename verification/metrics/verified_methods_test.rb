@@ -184,6 +184,7 @@ class VerifiedMethodsTest < Minitest::Test
     assert_equal "verified", increment["status"]
     assert_equal "Withdrawal.RegistryShape.verified", increment.dig("evidence", "theorem")
     assert_includes increment.dig("evidence", "checkers"), "Withdrawal.RegistryShape.checkAll"
+    assert_includes increment.dig("evidence", "checkers"), "Withdrawal.EmissionScope.complete"
     %w[increment! decrement! update_column update_columns update update! assign_attributes].each do |name|
       row = rows.fetch("Comment##{name}")
       assert_equal "verified", row["status"]
