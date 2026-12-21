@@ -255,3 +255,21 @@ This rule only addresses **entry to a direct method body**. A failed
 binding can still raise. Argument evaluation, method_missing forwarding,
 reflective calls, aliases and method replacement require their own edges.
 Do not use the rule alone to release a dynamic replacement refusal.
+
+### Re-splatting a missing call
+
+[MissingBinding](../../verification/lean/MissingBinding.lean) starts
+after an ordinary method_missing handler consumes the name. For a
+verified drop of leading arguments and append of plain values, compute
+the new count and inspect the **new** final value. A keyword-flagged
+Hash can turn into keywords on a splat. For unknown tail evidence keep
+the positional possibility and any keyword list on one fewer argument,
+including an empty list. Testing just required keys suffices alongside
+the positional possibility in this binding model. The theorem is exact
+for the abstract alternatives. Ruby-to-model transfer remains conditional.
+
+Only use with a known final array splat, ordinary dispatch, faithful
+parameter extraction and represented symbol keys. Invalidate on handler
+or target changes, uncertain array edits, conversions, explicit keywords
+or other forwarding forms. Retain arbitrary routes in those cases.
+Never infer that a rejected target makes the handler itself unreachable.
