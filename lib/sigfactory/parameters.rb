@@ -259,7 +259,8 @@ module Sigfactory
           next typed.map { Decision.new(owner: method.owner, method: method.name, parameter: _1.name.to_s, type: nil, reason: reason) }
         end
 
-        types(method, reaching(method, by_name), defaults.fetch(method, {})).map do |parameter, (type, why)|
+        fallback = {} #: Hash[String, String]
+        types(method, reaching(method, by_name), defaults.fetch(method, fallback)).map do |parameter, (type, why)|
           Decision.new(owner: method.owner, method: method.name, parameter: parameter, type: type, reason: why)
         end
       end

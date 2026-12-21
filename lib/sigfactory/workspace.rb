@@ -1717,7 +1717,8 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       if strict_construction
         takers = Parameters.initializers(takers, code, facts.models.to_set { _1.name.delete_prefix("::") }, texts)
       end
-      defaults = ENV["SIGFACTORY_KEYWORD_DEFAULT"] == "1" ? Parameters.literal_defaults(takers, code, texts) : {}
+      defaults = {} #: Hash[Parameters::Method, Hash[String, String]]
+      defaults = Parameters.literal_defaults(takers, code, texts) if ENV["SIGFACTORY_KEYWORD_DEFAULT"] == "1"
       # A variable an attribute reader hands out, or one the texts read by
       # reflection, may hold a collection that code outside changes.
       exposed = { CollectionFlow::ANY_OWNER => CollectionFlow.reflected(texts.values) } #: Hash[String, Set[String]]
