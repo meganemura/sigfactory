@@ -399,6 +399,10 @@ module Sigfactory
       root = @workspace.root
       checked = Init::CHECKED.select { File.directory?(File.join(root, _1)) }
       wrote_steepfile = write_once(Init::STEEPFILE) { Init.steepfile(checked) }
+      # A Steepfile whose text is still the one init writes before it adds
+      # the libraries is one an init wrote and did not finish, as when the
+      # app failed to boot: init finishes it. Any other one is the app's.
+      unfinished = wrote_steepfile || File.read(File.join(root, Init::STEEPFILE)) == Init.steepfile(checked)
       project = Project.open(root)
       reads = project.reads?(SIGNATURE)
       @out.puts(
@@ -427,7 +431,7 @@ module Sigfactory
       # and sigfactory untyped names the ones a collection leaves out.
       read_as(project, facts)
       libraries = missing.nil? ? (project.added_libraries | Signatures.standard_libraries(facts, declared)).sort : [] #: Array[String]
-      if wrote_steepfile && !libraries.empty?
+      if unfinished && !libraries.empty?
         File.write(File.join(root, Init::STEEPFILE), Init.steepfile(checked, libraries))
         @out.puts "added library #{libraries.map(&:inspect).join(", ")} to #{Init::STEEPFILE}"
         project = Project.open(root)

@@ -659,6 +659,7 @@ class CheckTest < Minitest::Test
           Order.where("total > ?", 3).rewhere(status: "shipped")
           Order.where(customer: customer, placed_at: Time.now..)
           Order.joins(:customer).where(customer: { name: "Ann" })
+          Coupon.joins(orders: :line_items).where(line_items: { sku: "A-1" })
           Order.find_by(id: 1)&.status
           Order.find(1).customer&.name
           Order.exists?

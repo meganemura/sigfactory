@@ -38,6 +38,10 @@ sigfactory は、起動した Rails アプリからモデルを読み取り、�
 Ruby 3.4 以上と Steep 2.1 が必要です。
 Rails 8.1.4.1 と SQLite で動作を確認しています。
 
+sigfactory はモデルを読むために `bin/rails runner` でアプリを起動します（`init`、`facts`、`rbs` と、facts が古いときの `check`）。
+そのため、development 環境のデータベースに接続できる必要があります。
+`check --frozen` はアプリを起動しません。
+
 ## クイックスタート
 
 アプリの `Gemfile` に sigfactory を追加します。
@@ -58,6 +62,14 @@ bundle exec sigfactory init
 sigfactory は RBS コレクションなしでも動作します。
 Rails や他の gem のシグネチャは、起動したアプリから構造を読み取って生成し、型が分からない箇所を `untyped` にします。
 アプリに `rbs_collection.yaml` がある場合はそのまま活用し、コレクションに含まれない部分だけを sigfactory が補います。
+
+`init` は最後に、コミットするファイルを示します（`Steepfile`、`config/sigfactory.rb`、`.sigfactory/`、`sig/sigfactory/`）。
+大きなアプリでは後ろの 2 つが数十 MB になり、その大半は `.sigfactory/facts.json` です。
+これらをコミットすると、CI で `sigfactory check --frozen` を実行できます。
+`--frozen` はコミットされた facts とシグネチャを読み、アプリを起動しないので、データベースも要りません。
+facts やシグネチャが古いと終了コード 2 で終わるため、新しい facts が要る変更は、誰かが `sigfactory rbs` を実行して書かれたものをコミットするまで CI で失敗します。
+`.sigfactory/cache/` はなければ書き直されるので、git に入れなくてもかまいません。
+facts とシグネチャも git に入れない場合は、CI でデータベースを起動し、`sigfactory check` の前に `sigfactory rbs` を実行します。
 
 手動でセットアップする場合は、`sig` を読み込む `Steepfile` を用意して `sigfactory rbs` と `sigfactory check` を実行します。
 
