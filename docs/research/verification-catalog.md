@@ -1363,3 +1363,8 @@ do not certify the application.
 include effects of a skipped operand. A non-nil return alone cannot
 justify branch reuse. [Eight conditional contexts and 80 fixture pairs](2026-12/21.md#what-if-the-comparison-operand-is-a-call)
 are separate from application proof counts.
+
+[CandidateAvailability.absent](../../verification/lean/CandidateAvailability.lean)
+excludes a key with no actual shape on any row after successful selection
+and withdrawal checks. [Controller fallback overlap](2026-12/21.md#does-losing-one-controller-source-exclude-a-candidate)
+still needs producer evidence. No relaxed emission comparison.
