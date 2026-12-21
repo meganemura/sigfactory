@@ -950,3 +950,12 @@ separate stable inputs from missing-block behavior. Permit skipped-arm
 writes under fresh binding, test stability and no reentry. Exclude
 implicit forwarding through ellipsis. [Fixture and measurement](2026-12/21.md#does-a-write-on-the-skipping-branch-matter)
 cover one static candidate and no certified signatures.
+
+### HTTP wrapper output replay
+
+[Dual-checker replay](../../verification/lean/http_output_test.rb)
+links the experimental scanner and decision to emitted Shop fixture RBS,
+Lean block checking and one recheck of the method. Supplied outer
+parameters must remain supported. Invalidate after receiver withdrawal.
+[Results and open premises](2026-12/21.md#does-the-generated-http-block-input-survive-rechecking)
+are conditional on the external Generate revision. No app coverage credit.
