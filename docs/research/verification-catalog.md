@@ -393,3 +393,24 @@ sound default domains per prefix. No effect or exception claim.
 [Definition experiment](../../verification/lean/trailing_definitions_test.rb)
 shows why passing caller tests alone cannot authorize a writer change.
 Keep the overload proposal experimental. No production integration.
+
+### Grounded forwarding cycles
+
+[CallerRoots.exactFlow, nonempty and extend](../../verification/lean/CallerRoots.lean)
+characterize finite reachability per (parameter, atomic alternative).
+Require each fact to be an external root or derived from an earlier
+fact by identity forwarding. Require closure under every edge and every
+root, a nonempty result for each requested slot, and no unresolved
+input in the submitted slice. Emit the derivation in discovery order.
+
+A cycle seeded only with String can propagate String but cannot justify
+Integer. A rootless cycle cannot support a requested slot. With roots
+and targets unchanged, adding edges preserves the certificate exactly
+when the existing facts are closed under them. Rebuild on deletions,
+retargeting, new unknowns or changed seeds.
+
+Trust complete caller discovery, correct slots, stable binding and
+sound root tags. A block variable is not itself evidence of yield type.
+No transforming edges or implicit conversions. The theorem establishes
+graph reachability, not concrete execution of each edge. Research only,
+without generated RBS or application coverage credit.
