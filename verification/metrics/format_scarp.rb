@@ -9,7 +9,26 @@ module FormatScarp
   extend self
   RULE = Sigfactory::FormatArms
 
-  def classify(node, file)
+  # Scarp argument types describe the outer shape only, not encoder dispatch.
+  def form(call)
+    return :other_call unless call["method_name"] == "render"
+    return :open unless call["keyword_splats"] == [] && call["arguments"] == []
+    kw = call.fetch("keywords")
+    return :template_options if (kw.keys - %w[action template partial formats layout locals status content_type]).empty?
+    return :mixed if (kw.keys - %w[json plain html status content_type layout]).any?
+    modes = kw.keys & %w[json plain html]
+    return :mixed unless modes.one?
+    mode = modes.first
+    return mode.to_sym unless mode == "json"
+    case kw.fetch(mode)
+    when /\A::Hash\[/ then :json_hash
+    when "untyped" then :json_unknown
+    when "::String" then :json_string
+    else :json_other
+    end
+  end
+
+  def classify(node, file, blocked = {})
     return :missing_file unless file && file["status"] == "typed"
     body = node.children.last
     tail = body
@@ -34,6 +53,7 @@ module FormatScarp
       if key == location
         problems << :dispatch unless decls == [RULE::MIME_RESPONDS]
       elsif call["return_type"].to_s.include?("untyped")
+        blocked[key] = form(call)
         problems << (call["method_name"] == "render" ? :render : :other_call)
       end
       [call["return_type"].to_s, decls]
@@ -79,6 +99,9 @@ module FormatScarp
       JSON.parse(File.read(output)).fetch("files").to_h { |f| [f.fetch("path"), f] }
     end
     rows = []
+    methods = []
+    sites = []
+    owners = []
     paths.each do |path|
       text = File.read(File.join(root, path))
       parsed = Prism.parse(text)
@@ -91,12 +114,23 @@ module FormatScarp
             n.type == :def && n.children.first == m.name && n.location.line == m.location.start_line
           end
           raise "ambiguous definition" unless matches.one?
-          rows << classify(matches.first, files[path])
+          blocked = {}
+          rows << classify(matches.first, files[path], blocked)
+          unless blocked.empty?
+            methods << blocked.values.uniq.sort.join("+")
+            sites.concat(blocked.values)
+            files[path].fetch("calls").each do |c|
+              next unless c["method_name"] == "render"
+              next unless blocked.key?(%w[start end].flat_map { |k| c.fetch(k).values_at("line", "column") })
+              owners << (c["method_decls"] == ["::ActionController::Instrumentation#render"] ? :instrumentation : :other)
+            end
+          end
         end
         false
       end
     end
-    { files: paths.size, signatures: digest.hexdigest, candidates: rows.size, results: rows.tally }
+    { files: paths.size, signatures: digest.hexdigest, candidates: rows.size, results: rows.tally,
+      blocked_methods: methods.tally, blocked_sites: sites.tally, render_declarations: owners.tally }
   end
 end
 

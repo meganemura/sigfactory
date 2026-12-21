@@ -5310,3 +5310,27 @@ These historical signature inputs have no verified generator provenance.
 Replay checks current source correspondence, not data freshness, actual
 dispatch, template safety, final emitted results or incremental KPI gains.
 Recheck the four candidates after the helper gate changes.
+
+### Where a JSON contract reaches the checker
+
+[Placement replay](../../verification/metrics/format_placement.rb) uses
+isolated copies of the historical Lobsters project above. The added
+overloads are deliberately hypothetical diagnostics. Never count these
+results as sound gains. Among 23 blocked definitions, 19 have an untyped
+JSON argument and four have a Hash argument. Two of the 19 have a further
+obstacle. CodeTriage has two String JSON arguments and one plain call.
+
+| Lobsters diagnostic | Candidate bodies of 27 |
+|---|---:|
+| Existing signatures | 4 |
+| Add JSON to Instrumentation only | 4 |
+| Add JSON to 43 controller declarations | 25 |
+| Restrict the latter overload to Hash with Symbol keys | 25 |
+
+The last two runs each yielded 20 String and five other candidate types.
+Even the restricted overload reached calls with untyped arguments.
+An overload match alone cannot certify the encoder receiver. Require
+independent input evidence or agreement of all possible outcomes,
+including fallback. Recheck effective declarations after local overrides.
+The four Hash cases still require implementation and encoder evidence.
+The measurement concerns FormatArms replay only, without final emission.

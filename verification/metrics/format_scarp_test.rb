@@ -4,6 +4,14 @@ require "minitest/autorun"
 require_relative "format_scarp"
 
 class FormatScarpTest < Minitest::Test
+  def test_blocker_shapes
+    call = {"method_name" => "render", "arguments" => [], "keyword_splats" => [], "keywords" => {"json" => "untyped"}}
+    assert_equal :json_unknown, FormatScarp.form(call)
+    assert_equal :open, FormatScarp.form(call.merge("keyword_splats" => ["untyped"]))
+    assert_equal :mixed, FormatScarp.form(call.merge("keywords" => {"json" => "::String", "plain" => "::String"}))
+    assert_equal :json_hash, FormatScarp.form(call.merge("keywords" => {"json" => "::Hash[::Symbol, untyped]"}))
+  end
+
   def test_rejects_incomplete_and_ambiguous_evidence
     node = FormatOutput.parse("def index; respond_to { |f| f.html { render } }; end")
     terminal = node.children.last
