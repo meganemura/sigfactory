@@ -13,9 +13,9 @@ module Sigfactory
     # absence of replacement or reflective locals are still assumptions.
     INPUTS = { "::Net::HTTP#request" => "::Net::HTTPResponse" }.freeze #: Hash[String, String]
 
-    #: (Hash[String, String]) -> Hash[[String, Integer], [String, Integer, String]]
+    #: (Hash[String, String]) -> Hash[[String, Integer], [String, Integer, String, Integer]]
     def self.scan(texts)
-      sites = {} #: Hash[[String, Integer], [String, Integer, String]]
+      sites = {} #: Hash[[String, Integer], [String, Integer, String, Integer]]
       texts.each do |path, text|
         next unless text.include?("yield")
         tree = Prism.parse(text)
@@ -28,7 +28,7 @@ module Sigfactory
           line = fn.location.start_line
           next if fn.receiver || lines[line] != 1 || fn.parameters&.block
           first = producer(fn) or next
-          sites[[path, line]] = [fn.name.to_s, first.location.start_line, first.name.to_s]
+          sites[[path, line]] = [fn.name.to_s, first.location.start_line, first.name.to_s, fn.parameters&.requireds&.size || 0]
         end
       end
       sites
@@ -37,12 +37,15 @@ module Sigfactory
     # Absence of a block is legal on a path that skips yield. A literal
     # block at a different receiver or on a second call at the same line
     # does not establish that the wrapper's caller supplied one.
-    #: (Hash[String, String], Hash[[String, Integer], [String, Integer, String]]) -> Set[[String, Integer, String]]
+    #: (Hash[String, String], Hash[[String, Integer], [String, Integer, String, Integer]]) -> Set[[String, Integer, String]]
     def self.block_sites(texts, sites)
       found = Set.new #: Set[[String, Integer, String]]
       return found if sites.empty?
 
-      names = sites.values.map(&:first).uniq
+      minimum = {} #: Hash[String, Integer]
+      sites.each_value do |name, _, _, count|
+        minimum[name] = [minimum.fetch(name, count), count].min
+      end
       blocked = Set.new #: Set[String]
       seen = Set.new #: Set[[String, Integer, String]]
       texts.each do |path, text|
@@ -61,13 +64,18 @@ module Sigfactory
               end
             end
           end
-          next unless node.is_a?(Prism::CallNode) && names.include?(node.name.to_s)
+          next unless node.is_a?(Prism::CallNode)
+          needed = minimum[node.name.to_s] or next
+          # Counting keywords too gives an upper bound on positional
+          # arguments. A splat or forwarding defeats that bound.
+          args = node.arguments&.arguments || []
+          next if args.size < needed && args.none? { _1.is_a?(Prism::SplatNode) || _1.is_a?(Prism::ForwardingArgumentsNode) }
 
           key = [path, node.location.start_line, node.name.to_s] #: [String, Integer, String]
           if seen.add?(key) && node.block.is_a?(Prism::BlockNode)
             found << key
           else
-            found.delete(key)
+            blocked << node.name.to_s
           end
         end
       end
@@ -115,7 +123,7 @@ module Sigfactory
       end
     end
 
-    #: (Hash[[String, Integer], [String, Integer, String]], Array[Results::Result], Array[Parameters::Call], Set[[String, Integer, String]]) -> Hash[String, String]
+    #: (Hash[[String, Integer], [String, Integer, String, Integer]], Array[Results::Result], Array[Parameters::Call], Set[[String, Integer, String]]) -> Hash[String, String]
     def self.decide(sites, results, calls, blocks)
       inputs = {} #: Hash[String, String]
       return inputs if sites.empty?
@@ -128,9 +136,18 @@ module Sigfactory
         matches = seen[[row.path, site[1], site[2]]]
         next unless matches&.one?
         call = matches.first
-        next unless call.reached == ["#{call.receiver_type}##{call.name}"]
+        next unless call.kind == "typed" && call.reached == ["#{call.receiver_type}##{call.name}"]
         input = INPUTS[call.reached.first] or next
         target = "#{row.owner}##{row.name}"
+        # The source inventory must survive the join. An omitted caller
+        # cannot disappear just because the checker lost its target.
+        next unless blocks.all? do |key|
+          next true unless key.last == row.name
+
+          observations = seen[key]
+          observations && observations.one? && observations.first.kind == "typed" &&
+            observations.first.reached.one? && observations.first.reached.first == target
+        end
         uses = calls.select { _1.reached.include?(target) }
         next if uses.empty?
         next unless uses.all? do |use|

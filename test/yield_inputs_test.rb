@@ -24,10 +24,14 @@ class YieldInputsTest < Minitest::Test
       assert_empty lookup.call(source + "; " + other), other
     end
     assert_empty lookup.call("def")
+    assert_equal lookup.call(source), lookup.call(source + "\nother.relay(client)")
+    ["relay(client, req)", "relay(*args)", "relay(client, req, &maybe)"].each do |other|
+      assert_empty lookup.call(source + "\n" + other)
+    end
   end
 
   def test_only_the_original_binding_can_flow
-    assert_equal({ [PATH, 1] => ["forward", 1, "request"] }, scan("yield value if ready?"))
+    assert_equal({ [PATH, 1] => ["forward", 1, "request", 2] }, scan("yield value if ready?"))
     ["yield nil", "yield value, value", "yield value; yield value", "value = 1; yield value",
      "value ||= 1; yield value", "value, other = a; yield value", "yield value if block_given?",
      "other { |value| yield value }", "eval(code); yield value", "yield value; super"].each do |body|
@@ -82,6 +86,14 @@ class YieldInputsTest < Minitest::Test
     typed = Rule.decide(sites, [result], [call, caller], blocks)
     assert_equal({ "::Forwarder#forward" => "::Net::HTTPResponse" }, typed)
     refute Results.settled?(Results::NONE, Results::NONE.with(block_inputs: typed))
+    both = blocks | [[PATH, 9, "forward"]]
+    second = caller.with(line: 9)
+    assert_equal typed, Rule.decide(sites, [result], [call, caller, second], both)
+    assert_empty Rule.decide(sites, [result], [call, caller], both)
+    [second.with(kind: "error", reached: []), second.with(reached: []), second.with(reached: ["::Other#forward"])].each do |lost|
+      assert_empty Rule.decide(sites, [result], [call, caller, lost], both)
+    end
+    assert_empty Rule.decide(sites, [result], [call.with(kind: "error"), caller], blocks)
     other = caller.with(line: 9, reached: ["::Other#forward"])
     assert_equal typed, Rule.decide(sites, [result], [call, caller, other], blocks)
     [[call], [call, caller, caller.with(line: 9)], [call, caller, caller],

@@ -1735,7 +1735,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       filled = collections.filled(code, texts, exposed) if ENV["SIGFACTORY_FILLED_COLLECTIONS"] == "1"
       concerns = Assigned.concerns(code, facts.controllers, hierarchy)
       shapes = call_shapes(texts, facts)
-      yield_sites = ENV["SIGFACTORY_YIELD_INPUT"] == "1" ? YieldInputs.scan(texts) : {} #: Hash[[String, Integer], [String, Integer, String]]
+      yield_sites = ENV["SIGFACTORY_YIELD_INPUT"] == "1" ? YieldInputs.scan(texts) : {} #: Hash[[String, Integer], [String, Integer, String, Integer]]
       yield_blocks = YieldInputs.block_sites(texts, yield_sites)
       replaced = Replaced.writes(code, facts.controllers)
       lets = memoized(texts, facts)
