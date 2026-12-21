@@ -4443,3 +4443,26 @@ and parent lookup. Supply the RHS outcome and write-time frozen flag.
 The model excludes other mutations, exception details and effects after
 entry. Equal observations on a frozen write do not imply equivalent RHS
 effects. No target or generated RBS credit.
+
+### State left behind by a failing RHS
+
+[SuperEffects.residual](../../verification/lean/SuperEffects.lean) models
+an RHS as a finite sequence of writes to another field, receiver freezes
+and explicit failure. On normal parent entry the packet uses the current
+first field and the assigned value. On failure the assignment target
+retains its original presence and value. The RHS cannot itself write the
+target in this fragment.
+
+SuperEffects.edit compares two writes followed by an explicit failure
+or a freeze before the outer assignment. For an initially mutable receiver
+and a falsy or absent target the exit class agrees, but the observed states
+agree exactly when the written values agree. Comparing only exceptions
+misses the state visible to a rescuing caller.
+
+[Replay](../../verification/metrics/super_effects_test.rb) covered 168
+synthetic runs including empty sequences and all one- and two-step sequences
+over two values, freeze and failure. 63 reached the parent, 63 raised
+FrozenError and 42 raised ArgumentError. In 12 failed runs the first field
+changed. The model stops at parent entry or failure. It excludes arbitrary
+callbacks, alias mutation, exception details and rescue handling. No
+application or RBS credit.
