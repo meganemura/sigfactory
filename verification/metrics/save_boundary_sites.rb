@@ -31,8 +31,29 @@ def registrations(owner)
   end
 end
 
+# Follow only the direct predicate of the first statement. Count OR
+# operands in evaluation order, without assuming any of them returns.
+def test_positions(method)
+  return {} if method.parameters || !method.body.is_a?(Prism::StatementsNode)
+  head = method.body.body.first
+  return {} unless head.is_a?(Prism::IfNode) || head.is_a?(Prism::UnlessNode)
+
+  stack = [head.predicate]
+  terms = []
+  until stack.empty?
+    term = stack.pop
+    if term.is_a?(Prism::OrNode)
+      stack.push(term.right, term.left)
+    else
+      terms << term
+    end
+  end
+  terms.each_with_index.to_h
+end
+
 ARGV.each do |root|
   counts = Hash.new(0)
+  placement = Hash.new(0)
   Dir.glob("{app,lib}/**/*.rb", base: root).each do |file|
     parsed = Prism.parse_file(File.join(root, file))
     if !parsed.success?
@@ -40,11 +61,13 @@ ARGV.each do |root|
       next
     end
     links = {}
+    positions = {}
     stack = [[parsed.value, nil, nil]]
     until stack.empty?
       node, enclosing, parent = stack.pop
       links.merge!(registrations(node)) if node.is_a?(Prism::ClassNode) || node.is_a?(Prism::ModuleNode)
       hook = if node.is_a?(Prism::DefNode)
+               positions.merge!(test_positions(node)) if links[node].is_a?(Array)
                links[node]
              elsif node.is_a?(Prism::CallNode) && !node.receiver && HOOKS.include?(node.name)
                node.name
@@ -82,7 +105,11 @@ ARGV.each do |root|
                    :symbol
                  end
       counts[[match[1], shape, receiver, enclosing || :unknown]] += 1
+      if enclosing.is_a?(Array) && enclosing.last == :body
+        placement[[shape, positions.fetch(node, :unknown)]] += 1
+      end
     end
   end
   puts "#{File.basename(root)} #{counts.inspect}"
+  puts "Initial predicate [shape, prior OR operands] #{placement.inspect}" unless placement.empty?
 end

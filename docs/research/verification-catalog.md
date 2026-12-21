@@ -1476,3 +1476,10 @@ Empty reports do not certify absence of callback effects.
 distinguish [body entry from reporting](2026-12/21.md#does-a-silent-report-mean-the-callback-did-not-run).
 Require the same scalar history. Entry indices do not include phase or
 the effects of evaluating registration conditions.
+
+### Short-circuit dirty predicates
+
+[SavePredicate.savedDiff](../../verification/lean/SavePredicate.lean)
+requires [a stable prefix and a fresh occurrence](2026-12/21.md#does-entering-a-registered-method-reach-the-dirty-test).
+Reuse only with evidence of normal evaluation and preserved dirty state.
+An initial conditional alone cannot establish reachability of its right operand.

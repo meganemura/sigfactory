@@ -18,6 +18,13 @@ class SaveBoundarySitesTest < Minitest::Test
           def both = saved_change_to_name?
           def self.record = saved_change_to_name?
         end
+        class Placement
+          after_save :guarded
+          def guarded
+            return unless saved_change_to_a? || saved_change_to_b? || saved_change_to_c?
+            saved_change_to_d?
+          end
+        end
         class B
           def record = saved_change_to_name?
         end
@@ -25,10 +32,11 @@ class SaveBoundarySitesTest < Minitest::Test
       out, status = Open3.capture2(RbConfig.ruby, File.join(__dir__, "save_boundary_sites.rb"), root)
       assert status.success?
       out = out.gsub(/ *=> */, "=>")
-      assert_includes out, "[:after_save, :body]]=>1"
+      assert_includes out, "[:after_save, :body]]=>5"
       assert_includes out, "[:after_save, :condition]]=>1"
       assert_includes out, ":ambiguous]=>1"
       assert_includes out, ":unknown]=>2"
+      [0, 1, 2, :unknown].each { |index| assert_includes out, "[:plain, #{index.inspect}]=>#{index == :unknown ? 2 : 1}" }
     end
   end
 end
