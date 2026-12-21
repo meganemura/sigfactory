@@ -1373,3 +1373,24 @@ still needs producer evidence. No relaxed emission comparison.
 closes a potential gap between the surviving keys and the supplied
 scopes. [Negative controls and producer regression](2026-12/21.md#can-a-survivor-disappear-from-the-list-of-checks)
 distinguish logical definition count from full signature verification.
+
+### Verification run outcomes
+
+Generation can finish independently. Preserve its original measurements
+before attempting verification. Match application revision, generator
+revision, options and emitted RBS before joining results. A rerun on a
+different input cannot fill a missing result for an earlier run.
+
+| Run outcome | Evidence and publication |
+| --- | --- |
+| Not measured | No attempt or insufficient provenance. Leave ratios absent. |
+| Failed | Extraction, Lean, guard or reconciliation failure. Keep diagnostics private and verified ratios absent. Preserve independent generation data. |
+| Completed | Require complete global checks and reconciled evidence. Count only verified methods. Zero is meaningful only with a measured positive denominator. |
+
+These are run semantics, not new method status strings.
+[VerifiedMethods](../../verification/metrics/verified_methods.rb)
+reconciles generated, contract and verified totals and the exact verified
+key set. Keep checked and unchecked rows with their reasons outside the
+verified numerator. Publish generated and contract denominators separately.
+An unverified method in a completed report is not a failed run. Missing
+or failed verification never satisfies a required verification gate.

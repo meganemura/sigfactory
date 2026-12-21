@@ -24,6 +24,20 @@ module VerifiedGeneration
     text + "def #{name} : List #{type} := [#{names.join(",")}].flatten\n"
   end
 
+  def key_definition(name, keys)
+    list_definition(name, "String", keys.map(&:to_json))
+  end
+
+  def withdrawal_checks(states)
+    raise ArgumentError, "missing initial state" if states.empty?
+
+    source = states.each_with_index.map { |keys, i| key_definition("roundKeys#{i}", keys) }.join
+    (states.size - 1).times do |i|
+      source << "#guard round graph roundKeys#{i} == roundKeys#{i + 1}\n"
+    end
+    source << "#guard accepts graph roundKeys0 roundKeys#{states.size - 1}\n"
+  end
+
   class Observed < Sigfactory::Signatures::Writer
     attr_reader :members, :answers, :rounds, :result
 
@@ -354,8 +368,8 @@ module VerifiedGeneration
     end
     owners = routes.keys.map { _1.split("#", 2).first }.uniq
     source = <<~LEAN
-      def initial : Keys := #{keys.to_json}
-      def survivors : Keys := #{states.last.to_json}
+      #{key_definition("initial", keys)}
+      #{key_definition("survivors", states.last)}
       def readDefs (xs : List (String × List Emission.Overloads)) (k : String) :=
         (xs.lookup k).getD []
       def parsed : List (String × Emission.Overloads) := #{table(parsed)}
@@ -375,13 +389,14 @@ module VerifiedGeneration
       #guard RecordEmission.checkOn recordLayout evidence recordRoutes
       #{list_definition("direct", "String", direct.map(&:to_json))}
       #guard Emission.checkOn graph evidence initial survivors direct
-      def registryScope : Keys := #{result_keys.to_json}
+      #{key_definition("registryScope", result_keys)}
       #guard EmissionScope.complete survivors evidence.declared direct registryScope
       def resultTypes : List (String × String) := #{table(results)}
       def resultOf : RegistryResults.ResultOf := fun sig => resultTypes.lookup sig
       #guard RegistryResults.checkOn graph evidence resultOf registryScope
       #{list_definition("registryEntries", "RegistryShape.Entry", shapes.values)}
-      #guard registryEntries.map RegistryShape.key == #{shapes.keys.to_json}
+      #{key_definition("expectedShapeKeys", shapes.keys)}
+      #guard registryEntries.map RegistryShape.key == expectedShapeKeys
       #guard RegistryShape.checkAll evidence survivors registryScope registryEntries
       #{negative.join("\n")}
     LEAN
@@ -416,9 +431,6 @@ module VerifiedGeneration
       "(#{key.to_json}, #{deps.to_json}, [#{entries.join(",")}], #{initial.fetch([owner, name], "").to_json})"
     end
     states = (writer.rounds + [writer.result]).map { |table| table.keys.map { _1.join("#") } }
-    checks = states.each_cons(2).map do |before, after|
-      "#guard round graph #{before.to_json} == #{after.to_json}"
-    end
     output, report, seen = emission(writer, initial, states, mutations)
     source = <<~LEAN
       open Withdrawal
@@ -428,8 +440,7 @@ module VerifiedGeneration
         byKey k := (rows.lookup k).map Prod.fst |>.getD []
         ahead k := (rows.lookup k).map (·.2.1) |>.getD []
         signature k := (rows.lookup k).map (·.2.2) |>.getD ""
-      #{checks.join("\n")}
-      #guard accepts graph #{states.first.to_json} #{states.last.to_json}
+      #{withdrawal_checks(states)}
       #{output}
       #{writer.candidates}
     LEAN
