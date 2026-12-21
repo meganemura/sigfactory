@@ -1,0 +1,2 @@
+- The experimental generic tail rewrite avoids capturing omitted keyword values and leaves visible frame inspection alone.
+- The experimental generic tail rewrite can now be limited to no-argument map and transaction calls for comparison.

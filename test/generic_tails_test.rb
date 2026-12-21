@@ -42,6 +42,26 @@ class GenericTailsTest < Minitest::Test
     assert_equal "w=Box.within { v + @w + w2 };w\n", found.text.lines[1]
   end
 
+  def test_implicit_keyword_and_adjacent_operator_keep_their_method_binding
+    ["take(v:)", "v!=1"].each do |expression|
+      source = "def v = 1\ndef take(v:) = v\ndef get\n  [1].map { #{expression} }\nend\n"
+      result = rewrite(source)
+      assert_equal [3], result.defs
+      assert_includes result.text, "w=[1].map"
+      run = ->(text) { Class.new { class_eval(text) }.new.get }
+      assert_equal run.call(source), run.call(result.text)
+    end
+  end
+
+  def test_a_frame_observer_can_see_even_a_fresh_local
+    ["local_variables", "binding.local_variables", 'eval("local_variables")', "send(:local_variables)"].each do |expression|
+      source = "def get\n  [1].map { #{expression} }\nend\n"
+      result = rewrite(source)
+      assert_empty result.defs, expression
+      assert_same source, result.text
+    end
+  end
+
   def test_the_shapes_outside_the_list_are_read_as_written
     [
       "def get = Box.within { 1 }\n",
@@ -59,6 +79,28 @@ class GenericTailsTest < Minitest::Test
       assert_empty found.defs, text
       assert_same text, found.text
     end
+  end
+
+  def test_map_transaction_experiment_rejects_other_calls_and_exits
+    selected = ->(tail) { Sigfactory::GenericTails.rewrite("def get\n  #{tail}\nend\n", map_transaction: true) }
+    ["items.map { _1 }", "transaction { 1 }"].each { |tail| assert_equal [1], selected.call(tail).defs }
+    ["items.each { _1 }", "items&.map { _1 }", "transaction(key: true) { 1 }",
+     "items.map { return 1 }", "transaction { throw :done }", "items.map { redo }",
+     "items.map { break }", "transaction { binding }"].each do |tail|
+      assert_empty selected.call(tail).defs, tail
+    end
+  end
+
+  # This demonstrates the missing premise. A selector match is not a
+  # dispatch certificate, even if the method text has no frame observer.
+  def test_an_overridden_map_can_distinguish_a_checker_local
+    items = Object.new
+    def items.map(&block) = block.binding.local_variable_defined?(:v)
+    source = "def get(items)\n  items.map { 1 }\nend\n"
+    changed = Sigfactory::GenericTails.rewrite(source, map_transaction: true)
+    run = ->(text) { Class.new { class_eval(text) }.new.get(items) }
+    refute run.call(source)
+    assert run.call(changed.text)
   end
 
   def test_nested_defs_are_each_rewritten

@@ -411,7 +411,7 @@ module Sigfactory
 
       # sigfactory's own notes go in after, so they stay.
       text = Asserted.blank(text) if @plain_inference
-      text = GenericTails.rewrite(text).text if @generic_tails
+      text = GenericTails.rewrite(text, map_transaction: ENV["SIGFACTORY_GENERIC_TAIL"] == "map_transaction").text if @generic_tails
       notes = @unsaved_at[path]
       text = Implements.noted(text, notes) if notes
       guarded = @guarded_at[path]

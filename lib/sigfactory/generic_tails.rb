@@ -41,8 +41,8 @@ module Sigfactory
     )
 
     # @rbs text: String
-    #: (String) -> Rewritten
-    def self.rewrite(text)
+    #: (String, ?map_transaction: bool) -> Rewritten
+    def self.rewrite(text, map_transaction: false)
       unchanged = Rewritten.new(text: text, defs: [])
       return unchanged unless text.include?("def ")
 
@@ -58,9 +58,18 @@ module Sigfactory
         next unless node.is_a?(Prism::DefNode)
 
         range = tail_range(node, bytes)
+        next unless range
+        next if map_transaction && !selected?(node)
+
         spelled = node.slice
-        name = NAMES.find { |each| !spelled.match?(/(?<![\w@$:])#{each}(?![\w?!:])/) }
-        next unless range && name
+        # A fresh local is still observable through the frame, including
+        # a literal selector in send(:local_variables).
+        next if spelled.match?(/\b(?:local_variables|binding|eval)\b/)
+
+        # A label can read its omitted value (take(v:)), and the bang
+        # after a bare call can begin an operator (v!=1).
+        name = NAMES.find { |each| !spelled.match?(/(?<![\w@$])#{each}(?!\w)/) }
+        next unless name
 
         # The write takes the two spaces before the statement, and the
         # read of it goes after the statement's end, where only blanks
@@ -72,6 +81,23 @@ module Sigfactory
 
       edits.sort_by { -_1.first }.each { |at, length, written| bytes[at, length] = written }
       Rewritten.new(text: bytes.force_encoding(text.encoding), defs: defs.sort)
+    end
+
+    # This limits an experiment. A selector alone does not prove
+    # effective dispatch or that the callee forwards the block result.
+    #: (Prism::DefNode) -> bool
+    def self.selected?(node)
+      body = node.body
+      return false unless body.is_a?(Prism::StatementsNode)
+
+      last = body.body.last
+      return false unless last.is_a?(Prism::CallNode) && %i[map transaction].include?(last.name)
+      return false if last.safe_navigation? || last.arguments
+
+      last.breadth_first_search do |part|
+        part.is_a?(Prism::ReturnNode) || part.is_a?(Prism::RedoNode) || part.is_a?(Prism::RetryNode) ||
+          (part.is_a?(Prism::CallNode) && %i[throw catch].include?(part.name))
+      end.nil?
     end
 
     # The byte offsets where the def's last statement starts and ends,

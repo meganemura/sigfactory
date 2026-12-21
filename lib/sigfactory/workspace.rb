@@ -1602,7 +1602,7 @@ module Sigfactory
       # checker takes as given: the rounds read the text without them
       # (Asserted), so a body gives only the type its code gives.
       project.plain_inference(true) if plain?
-      project.generic_tails(true) if ENV["SIGFACTORY_GENERIC_TAIL"] == "1"
+      project.generic_tails(true) if %w[1 map_transaction].include?(ENV["SIGFACTORY_GENERIC_TAIL"].to_s)
       checked = project.checked_files.select { _1.end_with?(".rb") }
       project.raise_ends(raise_ends?(checked, facts)) if ENV["SIGFACTORY_BRANCH_ENDS"] == "1"
       key = results_key(facts, checked + project.dependency_signatures)

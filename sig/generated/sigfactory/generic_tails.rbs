@@ -46,8 +46,13 @@ module Sigfactory
     end
 
     # @rbs text: String
-    # : (String) -> Rewritten
-    def self.rewrite: (String) -> Rewritten
+    # : (String, ?map_transaction: bool) -> Rewritten
+    def self.rewrite: (String, ?map_transaction: bool) -> Rewritten
+
+    # This limits an experiment. A selector alone does not prove
+    # effective dispatch or that the callee forwards the block result.
+    # : (Prism::DefNode) -> bool
+    def self.selected?: (Prism::DefNode) -> bool
 
     # The byte offsets where the def's last statement starts and ends,
     # where the rule lists the def, else nil.
