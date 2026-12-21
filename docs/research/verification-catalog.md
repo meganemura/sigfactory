@@ -1229,3 +1229,11 @@ distinguish path reuse from accidental return equality.
 permits falsey substitutions before the final returned read under the
 same old-input path. [256 synthetic comparisons](2026-12/21.md#which-read-values-must-stay-equal)
 recover eight additional result-and-read traces. Excludes field observers.
+
+### Branch-only callers
+
+[CallerDecision.exact](../../verification/lean/CallerDecision.lean)
+requires successful pure evaluations and compares Ruby truthiness.
+[256 comparisons and four static inventories](2026-12/21.md#what-can-a-caller-observe-through-a-predicate)
+separate caller observations from source opportunities. Never use this
+criterion for callers that return the value.
