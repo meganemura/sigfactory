@@ -959,3 +959,11 @@ Lean block checking and one recheck of the method. Supplied outer
 parameters must remain supported. Invalidate after receiver withdrawal.
 [Results and open premises](2026-12/21.md#does-the-generated-http-block-input-survive-rechecking)
 are conditional on the external Generate revision. No app coverage credit.
+
+### Recheck stability with fixed inputs
+
+[YieldRecheck.uniqueStable](../../verification/lean/YieldRecheck.lean)
+checks both prior block decisions for each fixed environment. Recompute
+after parameter or checker changes. [All eight synthetic tables](2026-12/21.md#is-block-rechecking-independent-of-the-previous-decision)
+stabilized, including the insufficiently constrained request case.
+Keep stability separate from runtime evidence and joint convergence.

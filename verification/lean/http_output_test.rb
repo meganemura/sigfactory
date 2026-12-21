@@ -49,7 +49,7 @@ def decode(text)
 end
 
 Dir.mktmpdir do |tmp|
-  lines = ["import YieldSplit", "open Sigfactory.YieldOutput"]
+  lines = ["import YieldSplit", "import YieldRecheck", "open Sigfactory.YieldOutput Sigfactory.YieldRecheck"]
   File.write(File.join(tmp, "Steepfile"), "target :app do\n  check 'a.rb'\n  signature 'a.rbs'\nend\n")
   File.write(File.join(tmp, "a.rb"), source)
   File.write(File.join(tmp, "a.rbs"), <<~RBS)
@@ -71,18 +71,19 @@ Dir.mktmpdir do |tmp|
     params = {"http" => "::Net::HTTP", "req" => "::Net::HTTPRequest"}.map do |name, type|
       Sigfactory::Parameters::Decision.new("::Checkout", "relay_http", name, type, nil)
     end
-    [[params, inputs, true], [[], inputs, false], [params, {}, false]].each do |ds, blocks, ok|
+    tables = Hash.new { |h, key| h[key] = {} }
+    [params, params.take(1), params.drop(1), []].product([{}, inputs]).each do |ds, blocks|
+      ok = ds == params && blocks == inputs
       data = Sigfactory::Results::NONE.with(block_inputs: blocks, parameters: ds)
       text = Sigfactory::Signatures.of(facts, declared, [], [], data).fetch("checkout.rbs")
       lines << "#guard check [1] false #{decode(text)} == #{ok}"
-      unless blocks.empty?
-        line = text.lines.grep(/relay_http/).fetch(0)
-        File.write(File.join(tmp, "a.rbs"), "class Checkout\n#{line}end\n")
-        replay = engine.new(tmp)
-        replay.reading(["net-http"])
-        again = Sigfactory::YieldInputs.decide(sites, replay.results(["a.rb"]), replay.calls(["a.rb"]))
-        raise "unstable recheck" unless again == (ok ? inputs : {})
-      end
+      line = text.lines.grep(/relay_http/).fetch(0)
+      File.write(File.join(tmp, "a.rbs"), "class Checkout\n#{line}end\n")
+      replay = engine.new(tmp)
+      replay.reading(["net-http"])
+      again = Sigfactory::YieldInputs.decide(sites, replay.results(["a.rb"]), replay.calls(["a.rb"]))
+      raise unless [inputs, {}].include?(again)
+      tables[ds][!blocks.empty?] = !again.empty?
       next unless ok
       puts "#{engine}: #{text.lines.grep(/relay_http/).first.strip}"
       ["?{ (::Net::HTTPResponse)", "{ (::String)"].each do |replacement|
@@ -90,8 +91,14 @@ Dir.mktmpdir do |tmp|
         lines << "#guard !(check [1] false #{decode(changed)})"
       end
     end
+    tables.each do |ds, row|
+      expected = ds.include?(params.first)
+      table = "(⟨#{row.fetch(false)}, #{row.fetch(true)}⟩ : Table)"
+      lines << "#guard step #{table} false == #{expected}"
+      lines << "example : ∃ b, ∀ seed n, run #{table} seed (n+1) = b := (uniqueStable _).mp rfl"
+    end
   end
-  %w[YieldSource YieldOutput YieldBranch YieldSplit].each { FileUtils.cp(File.join(__dir__, "#{_1}.lean"), tmp) }
+  %w[YieldSource YieldOutput YieldBranch YieldSplit YieldRecheck].each { FileUtils.cp(File.join(__dir__, "#{_1}.lean"), tmp) }
   file = File.join(tmp, "Replay.lean")
   File.write(file, lines.join("\n"))
   raise unless system({"SIGFACTORY_LEAN_CACHE" => tmp}, File.expand_path("../../bin/lean-run", __dir__), "--check", file)
