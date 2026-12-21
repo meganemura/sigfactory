@@ -28,7 +28,11 @@ module AttachmentsConformance
   end
 end
 
-Contracts::Conformance.run("attachments", on: :archives, dependencies_of: %w[rails sqlite3], plan: :required) do |check|
+# Load the engines this check uses. The rails metagem additionally
+# depends on the Bundler toolchain, which may have no archive in the
+# application lock. The in-memory adapter is a fixture dependency.
+Contracts::Conformance.run("attachments", on: :archives, dependencies_of: %w[railties activestorage],
+                           fixture_gems: %w[sqlite3], plan: :required) do |check|
   ENV["RAILS_ENV"] = "test"
   require "tmpdir"
   require "fileutils"

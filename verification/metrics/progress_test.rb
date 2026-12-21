@@ -21,6 +21,25 @@ class ProgressTest < Minitest::Test
                        targets: { "codetriage" => row }, pending:)
   end
 
+  def test_required_comparisons_after_attachment
+    row = CoverageSummary.of(example)
+    kpi = {}
+    document = { "target" => "lobsters", "kpi" => kpi }
+    assert_equal %w[verified_rbs], CoverageSummary.missing(document)
+    [nil, {}, { "status" => "failed" }, row.merge("generated" => 0), row.merge("generated" => 1),
+     row.merge("contracts" => 3), row.merge("registry" => 1.0), row.merge("withdrawn" => -1),
+     row.except("interface")].each do |invalid|
+      kpi["verified_rbs"] = invalid
+      assert_equal %w[verified_rbs], CoverageSummary.missing(document)
+    end
+    kpi["verified_rbs"] = row.merge("verified" => 0, "contracts" => 2)
+    assert_empty CoverageSummary.missing(document)
+    document["target"] = "codetriage"
+    assert_equal %w[shop_rbs], CoverageSummary.missing(document)
+    kpi["shop_rbs"] = row
+    assert_empty CoverageSummary.missing(document)
+  end
+
   def test_history_does_not_publish_method_lists
     aggregate = CoverageSummary.of(example)
     assert_equal 2, aggregate.fetch("verified")

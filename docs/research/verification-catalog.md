@@ -1373,3 +1373,303 @@ still needs producer evidence. No relaxed emission comparison.
 closes a potential gap between the surviving keys and the supplied
 scopes. [Negative controls and producer regression](2026-12/21.md#can-a-survivor-disappear-from-the-list-of-checks)
 distinguish logical definition count from full signature verification.
+
+### Verified contract numerator
+
+[EmissionScope.agrees_exact](../../verification/lean/EmissionScope.lean)
+checks the [reported logical keys](2026-12/21.md#does-the-verified-numerator-name-exactly-the-checked-methods)
+against surviving undeclared direct checks and full Registry shapes.
+Generate must retain distinct logical keys even when routing through
+interfaces. Result-only checks cannot substitute for a full shape.
+
+[Implicit comparison operand inventory](2026-12/21.md#where-could-the-implicit-comparison-operands-come-from)
+found six potential non-null column reads. Do not infer an unconditional
+non-nil getter from schema syntax.
+
+[AttributeRead.afterEdits](../../verification/lean/AttributeRead.lean)
+tracks projected numeric cells in materialized attributes. Clean and
+persisted flags alone do not certify a getter. [48 histories](2026-12/21.md#does-a-clean-persisted-record-guarantee-a-non-nil-comparison-operand)
+also distinguish a branch observation from accessed_fields.
+
+### Lazy first reads
+
+[AttributeRead.firstExact](../../verification/lean/AttributeRead.lean)
+allows a [probe-free initial observation](2026-12/21.md#can-measurement-change-the-first-read).
+Do not infer absence of a getter call from an unmarked SQL NULL.
+No inference promotion or merge eligibility follows.
+
+### Prior getter evidence
+
+[AttributeRead.prefixExact and lazyNull](../../verification/lean/AttributeRead.lean)
+cover [stable projections with arbitrary getter and probe prefixes](2026-12/21.md#can-a-prior-getter-make-a-later-read-redundant).
+For conditional use with field tracking, require numeric data and an actual
+prior getter on the same row and field. Invalidate on writes or reload.
+
+### Invalidation on clean rows
+
+[reuseExact and cleanExact](../../verification/lean/AttributeRead.lean)
+require fresh evidence after even a same-value setter. [Dirty checks](2026-12/21.md#does-a-clean-row-preserve-prior-read-evidence)
+can restore a mark if they reach a pending assignment. Never use a clean
+dirty flag alone to reuse an earlier access proof.
+
+### Ordered dirty scans
+
+[skipAfterScan and callerDiff](../../verification/lean/AttributeRead.lean)
+require ordered preceding verdicts when a pending assignment may be read.
+[SELECT order replay](2026-12/21.md#can-select-order-change-a-caller-branch)
+isolates caller membership tests. Do not reuse for array equality.
+
+### Field arrays and first elements
+
+[visiblePerm, fullExact, swapExact](../../verification/lean/AttributeRead.lean)
+separate [membership, first element and sequence](2026-12/21.md#can-rereading-make-setter-order-more-visible).
+Preserve first assignment order for sequence consumers even after reread.
+
+### Saved and pending changes
+
+[SaveBoundary](../../verification/lean/SaveBoundary.lean) separates
+[filtered predicate results across saves](2026-12/21.md#is-an-extra-clean-save-invisible-to-dirty-predicates).
+Preserve omitted versus explicit nil keywords. Invalidate saved history
+even after a clean save. The gem's bool signatures alone cannot prove this.
+
+### Callback phase and count
+
+[phaseDiff and commitView](../../verification/lean/SaveBoundary.lean)
+model [two saves on one instance](2026-12/21.md#which-change-can-a-commit-callback-observe).
+Changing callback phase can lose a predicate match. Even equal counts
+leave timing, body effects and transaction visibility open.
+
+### Commit receiver versus final row
+
+[staleExact, sparseDiff and filtersExact](../../verification/lean/SaveBoundary.lean)
+require [two instances with a common snapshot](2026-12/21.md#does-the-commit-receiver-describe-the-final-row).
+Track load order, partial updates and callback selection independently.
+A saved predicate describes the receiver, not necessarily final readback.
+
+### Moving a load across a write
+
+[jointExact](../../verification/lean/SaveBoundary.lean) characterizes
+[readback and saved predicates together](2026-12/21.md#does-moving-a-load-across-a-write-preserve-the-observation).
+Require read-your-writes and two successful unlocked saves. Equal final
+values alone cannot establish preservation of the callback observation.
+
+### Optimistic locking and load timing
+
+[lockedExact, staleRollback, silentDiff](../../verification/lean/SaveBoundary.lean)
+separate [skipped updates from version checks](2026-12/21.md#does-optimistic-locking-make-a-load-move-safe).
+Require the actual update policy, version column and outer rescue boundary.
+Success alone does not certify final value equality.
+
+### Conditional callback observations
+
+[gatedDiff](../../verification/lean/SaveBoundary.lean) requires
+[stable eligibility at the final save and commit](2026-12/21.md#can-symbol-registrations-identify-dirty-predicate-phases).
+Recheck condition dependencies after in-memory edits. Same-body links are
+candidates only and do not establish dispatch or execution.
+
+### Live conditions and saved pairs
+
+[payloadExact and masked](../../verification/lean/SaveBoundary.lean)
+compare [ordered transitions](2026-12/21.md#can-equal-callback-counts-hide-a-different-transition)
+under independent guard outcomes. Equal counts do not certify equal
+callback inputs.
+
+### Repeated callback payloads
+
+[historyExact](../../verification/lean/SaveBoundary.lean) permits arbitrary
+[earlier saves](2026-12/21.md#can-matching-payloads-come-from-different-saves).
+A matching transition can recur at another index. Preserve event origin
+separately when the caller observes it.
+
+### Callback origin
+
+[originExact](../../verification/lean/SaveBoundary.lean) compares
+[save indices and transitions](2026-12/21.md#which-save-produced-a-matching-pair).
+Require no earlier reported changes even when the same values recur.
+Empty reports do not certify absence of callback effects.
+
+### Callback body entry
+
+[entryExact and entryRefines](../../verification/lean/SaveBoundary.lean)
+distinguish [body entry from reporting](2026-12/21.md#does-a-silent-report-mean-the-callback-did-not-run).
+Require the same scalar history. Entry indices do not include phase or
+the effects of evaluating registration conditions.
+
+### Short-circuit dirty predicates
+
+[SavePredicate.savedDiff](../../verification/lean/SavePredicate.lean)
+requires [a stable prefix and a fresh occurrence](2026-12/21.md#does-entering-a-registered-method-reach-the-dirty-test).
+Reuse only with evidence of normal evaluation and preserved dirty state.
+An initial conditional alone cannot establish reachability of its right operand.
+
+### Equal branches with different calls
+
+[hiddenExact](../../verification/lean/SavePredicate.lean) isolates
+[masked OR and AND suffixes](2026-12/21.md#when-does-a-suffix-hide-an-extra-call).
+Check suffix effects and exceptions separately before treating an equal
+decision as preserved behavior.
+
+### Cumulative callback effects
+
+[callerExact, hiddenCaller and repeatExact](../../verification/lean/SavePredicate.lean)
+compare [caller observations after one and two saves](2026-12/21.md#does-a-changed-trace-imply-a-changed-caller-observation).
+Require a total suffix transformer, stable decisions and no other writes
+to the observed state. Recheck if the caller observes counts instead of
+presence or if the suffix can raise.
+
+### Raising suffix in after_save
+
+[secondFailure and rollbackDiff](../../verification/lean/SavePredicate.lean)
+characterize [second failure and persisted readback](2026-12/21.md#can-a-clean-save-roll-back-the-earlier-write).
+Check rescue scope and transaction grouping even if the same exception
+escapes. Do not transfer this rollback rule to after_commit.
+
+### Ordered evidence blocks
+
+[consume and greatest](../../verification/lean/ChunkPreservation.lean)
+preserve a single global check after ordered reconstruction.
+[Scale replay and counterexample](2026-12/21.md#can-lean-split-evidence-without-splitting-withdrawal)
+cover dependencies spanning blocks. Require consecutive slices, unchanged
+terms and first-match order. Never union per-block survivors. Recheck the
+Ruby emitter and graph projection on changes to either.
+
+### Exception delivery and persistence
+
+[separateError and phaseReadback](../../verification/lean/SavePredicate.lean)
+distinguish [failure position and durable value](2026-12/21.md#does-the-same-exception-mean-the-same-persisted-result).
+Never infer rollback from the exception class alone. Verify callback
+phase, transaction ownership and whether the caller retries.
+
+### Reload and retry
+
+[retryExact and retryHistory](../../verification/lean/SavePredicate.lean)
+separate [final scalar equality and change-history equality](2026-12/21.md#does-reloading-before-retry-make-callback-phases-interchangeable).
+Check whether a retry recomputes from persisted state, succeeds and exposes
+the saved flag. Idempotence of the value alone is insufficient for that flag.
+
+### Mixed persistence histories
+
+[allRetries](../../verification/lean/SavePredicate.lean) checks
+[scalar idempotence at the starting value](2026-12/21.md#which-retry-histories-preserve-the-scalar-result).
+Invalidate when subsequent attempts use another operation, stale state
+or inputs from concurrent writers.
+
+### Retry under intervening writes
+
+[readbackLimit](../../verification/lean/SavePredicate.lean) shows the
+[limit of scalar-only recovery](2026-12/21.md#can-the-caller-infer-whether-to-retry-from-the-current-value)
+for exactly-once application in commit order. Require independent evidence
+of the attempt outcome or restrict the intervening operations.
+
+### Atomic operation receipts
+
+[serialOrder and receiptExact](../../verification/lean/SavePredicate.lean)
+connect [retry decisions to committed application counts](2026-12/21.md#can-a-durable-receipt-resolve-ambiguous-retry-histories).
+Require a fresh stable operation key, atomic receipt and update,
+receipt-preserving outside writers and serialized attempts. No inference
+or automatic merge eligibility follows.
+
+### Competing receipt claims
+
+[ReceiptClaim.countExact](../../verification/lean/ReceiptClaim.lean)
+requires the [actual unique insert outcome](2026-12/21.md#what-if-both-clients-saw-an-absent-receipt)
+at the serialized write point. Busy is inconclusive. At-most-once does
+not imply a successful commit.
+
+### Nested rollback boundaries
+
+[allRollbacks](../../verification/lean/ReceiptClaim.lean) compares
+[effective rollback paths](2026-12/21.md#which-nested-rollback-boundaries-must-coincide)
+for operations that both execute. Check parent joinability, savepoint
+identity and control flow before applying the rule.
+
+### Reachability before rollback equivalence
+
+[guardedRecovery and exitRecovery](../../verification/lean/ReceiptClaim.lean)
+extend the rollback criterion to [skipped writes](2026-12/21.md#can-an-early-exit-split-writes-in-the-same-transaction).
+Require equal reachability and matching effective boundaries on reached
+paths for arbitrary rollback assignments. Recompute at every changed
+exit or rescue. A shared transaction can commit only the first write.
+This is a retry model with empirical Rails exit semantics, no RBS credit.
+
+### Guard movement and write counts
+
+[Flow.recovery and changedExactly](../../verification/lean/ReceiptFlow.lean)
+derive write counts and isolate a [moved return](2026-12/21.md#which-inputs-change-the-write-trace-when-a-guard-moves).
+Require immutable boolean inputs and successful tagged writes. Reject
+repeated tags for retry analysis. Recheck changed predicates, dispatch
+and rollback boundaries. Matching output types cannot certify this edit.
+
+### Validation failure and rescue placement
+
+[Validation.bangChange and movedHandler](../../verification/lean/ReceiptFlow.lean)
+classify [durable differences](2026-12/21.md#when-does-moving-rescue-change-a-durable-pair)
+for two independent saves. An invalid first row may skip a valid second
+one under save!. Require ignored false returns, a passive RecordInvalid
+handler and a top-level transaction. Retry counts assume a successful
+unmarked retry. No inference about callback effects or database errors.
+
+### Caller views across savepoints
+
+[Validation.callerChange and nestedRetry](../../verification/lean/ReceiptFlow.lean)
+separate [pre-commit observations from persisted effects](2026-12/21.md#can-the-caller-see-a-change-that-a-rollback-erases).
+For a joinable parent and passive outer handler, switching to a savepoint
+can change an existence check even when final rows agree. Require a pure
+projection of same-connection reads. Recheck non-joinable parents.
+
+### Transaction option propagation
+
+[Boundary.inferred, sameFate and toggle](../../verification/lean/ReceiptFlow.lean)
+derive [rollback paths](2026-12/21.md#which-transaction-options-create-rollback-boundaries)
+from the effective parent. Ignore joinable on joined blocks. Require
+distinct occurrence IDs and one connection. Recompute on parent option
+changes. Excludes callback timing, isolation errors and failed commits.
+
+### Early record callback dispatch
+
+[Boundary.firedThenLost](../../verification/lean/ReceiptFlow.lean)
+classifies [commit events without durable rows](2026-12/21.md#can-a-commit-callback-outlive-its-row).
+Include the implicit save boundary under non-joinable parents. One successful
+create and a passive callback only. A fired callback cannot certify durability.
+
+### Last explicit transaction option
+
+[lastOption and callbackOnly](../../verification/lean/ReceiptFlow.lean)
+separate [callback presence from equal row survival](2026-12/21.md#can-a-joinability-edit-preserve-rows-but-change-callbacks).
+Require the same rollback decisions and no further explicit children.
+
+### Caller checkpoint equivalence
+
+[Boundary.sampledDiff](../../verification/lean/ReceiptFlow.lean) identifies
+[the first differing checkpoint](2026-12/21.md#when-is-the-first-observable-callback-difference)
+for a last-block joinability edit. Require the same enclosing blocks and
+rollback decisions and one passive create callback. Equal event counts
+cannot justify dropping intermediate observations.
+
+### Projected callback observations
+
+[Boundary.review](../../verification/lean/ReceiptFlow.lean) localizes
+[caller differences](2026-12/21.md#which-differences-reach-selected-caller-reads)
+for a fixed, complete list of aligned reads. Reject unknown read sets
+and recheck when callers change.
+
+### Incomplete caller evidence
+
+[Boundary.classified](../../verification/lean/ReceiptFlow.lean) requires
+[known aligned inventories](2026-12/21.md#can-missing-caller-evidence-look-like-preservation).
+Missing, reordered or out-of-range reads require review. Only a proven
+empty inventory permits an empty projection. Prism extraction and
+checkpoint identity remain trusted.
+
+### Identity of observations
+
+[Boundary.labeledExact](../../verification/lean/ReceiptFlow.lean)
+requires [one ordered, unique label per checkpoint](2026-12/21.md#can-the-same-index-refer-to-a-different-checkpoint).
+Invalidate on operation or phase substitution. Stable naming across
+revisions is an extraction obligation. A shared numeric index is insufficient.
+
+### Source names for transaction checkpoints
+
+[Boundary.grounded](../../verification/lean/ReceiptFlow.lean) requires
+[matching ordered receiver and selector names](2026-12/21.md#can-syntax-supply-checkpoint-identities).
+Keep constant resolution and runtime dispatch as separate obligations.

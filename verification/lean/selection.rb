@@ -12,6 +12,18 @@ module VerifiedGeneration
   C = Sigfactory::Contracts
   F = Sigfactory::Facts
 
+  # Bound the depth of each literal that Lean elaborates. Keep duplicates
+  # and order, including the last fallback arm. Every guard still reads
+  # the entire list. Each fragment has its own elaboration budget.
+  def list_definition(name, type, terms)
+    chunks = terms.each_slice(256).to_a
+    return "def #{name} : List #{type} := [#{terms.join(",")}]\n" if chunks.size <= 1
+
+    names = chunks.each_index.map { "#{name}Chunk#{_1}" }
+    text = chunks.zip(names).map { |part, id| "def #{id} : List #{type} := [#{part.join(",")}]\n" }.join
+    text + "def #{name} : List #{type} := [#{names.join(",")}].flatten\n"
+  end
+
   class Observed < Sigfactory::Signatures::Writer
     attr_reader :members, :answers, :rounds, :result
 
@@ -79,10 +91,10 @@ module VerifiedGeneration
       end
       <<~LEAN
         def contextData : Candidates.Context := ⟨#{@written.keys.to_json}, #{known.to_json}⟩
-        def candidates : List Candidates.Row := [
-          #{input.join(",\n  ")}]
+        #{VerifiedGeneration.list_definition("candidates", "Candidates.Row", input)}
+        #{VerifiedGeneration.list_definition("expectedEligibility", "Bool", decisions.map(&:to_json))}
         #{standing_checks.join("\n")}
-        #guard candidates.map (Candidates.eligible contextData) == #{decisions.to_json}
+        #guard candidates.map (Candidates.eligible contextData) == expectedEligibility
         #guard Candidates.checks contextData candidates graph initial
         #guard !Candidates.checks contextData candidates graph ("extra" :: initial)
         #guard initial.isEmpty || !Candidates.checks contextData candidates graph (initial.drop 1)
@@ -104,7 +116,7 @@ module VerifiedGeneration
                end
       parameters = if member.answered_by
                      base = member.owner.delete_suffix("::<<self")
-                     (a&.parameters || []) if model_made?(base, base != member.owner) || (base == member.owner && (configured_application?(base) || route_parameters?(base)))
+                     (a&.parameters || []) if model_made?(base, base != member.owner) || (base == member.owner && (configured_application?(base) || route_parameters?(base) || controller_renders?(base)))
                    else
                      contracted_method(member.owner, member.name)&.parameters
                    end
@@ -301,7 +313,8 @@ module VerifiedGeneration
     routes.each { |key, physical| written[key] = all.fetch(physical) }
     direct = keys - registry - (interfaces - routes.keys)
     covered = scope & direct
-    raise "Missing direct method" unless (covered - written.keys).empty?
+    missing = covered - written.keys
+    raise "Missing direct method #{missing.size}: #{missing.sort.take(8).join(", ")}" unless missing.empty?
 
     result_keys = (scope & registry).sort
     shapes = registry_entries(writer, result_keys)
@@ -346,10 +359,11 @@ module VerifiedGeneration
       def readDefs (xs : List (String × List Emission.Overloads)) (k : String) :=
         (xs.lookup k).getD []
       def parsed : List (String × Emission.Overloads) := #{table(parsed)}
+      #{list_definition("writtenMethods", "(String × List Emission.Overloads)", written.map { |k, v| "(#{k.to_json}, #{v.to_json})" })}
       def evidence : Emission.Evidence where
         parse t := (parsed.lookup t).getD []
         declared := #{declared.to_json}
-        written := readDefs #{table(written)}
+        written := readDefs writtenMethods
         fallback := readDefs #{table(fallback)}
       def recordLayout : RecordEmission.Layout where
         includes k := (#{table(layout[:includes].slice(*owners))} : List (String × Keys)).lookup k |>.getD []
@@ -359,16 +373,17 @@ module VerifiedGeneration
       #guard recordRoutes.map RecordEmission.logical == #{routes.keys.to_json}
       #guard recordRoutes.map RecordEmission.physical == #{routes.values.to_json}
       #guard RecordEmission.checkOn recordLayout evidence recordRoutes
-      def direct : Keys := #{direct.to_json}
+      #{list_definition("direct", "String", direct.map(&:to_json))}
       #guard Emission.checkOn graph evidence initial survivors direct
       def registryScope : Keys := #{result_keys.to_json}
       #guard EmissionScope.complete survivors evidence.declared direct registryScope
       def resultTypes : List (String × String) := #{table(results)}
       def resultOf : RegistryResults.ResultOf := fun sig => resultTypes.lookup sig
       #guard RegistryResults.checkOn graph evidence resultOf registryScope
-      def registryEntries : List RegistryShape.Entry := [#{shapes.values.join(",\n")}]
+      #{list_definition("registryEntries", "RegistryShape.Entry", shapes.values)}
       #guard registryEntries.map RegistryShape.key == #{shapes.keys.to_json}
       #guard RegistryShape.checkAll evidence survivors registryScope registryEntries
+      #guard EmissionScope.agrees (EmissionScope.verifiedKeys survivors evidence.declared direct (registryEntries.map RegistryShape.key)) #{report.fetch(:verified).to_json}
       #{negative.join("\n")}
     LEAN
     detail = { initial: keys, survivors: states.last, declared:, all:, where:, direct:, registry:, interfaces:,
@@ -408,8 +423,7 @@ module VerifiedGeneration
     output, report, seen = emission(writer, initial, states, mutations)
     source = <<~LEAN
       open Withdrawal
-      def rows : List (String × Keys × List Ahead × String) := [
-        #{rows.join(",\n  ")}]
+      #{list_definition("rows", "(String × Keys × List Ahead × String)", rows)}
       def graph : Graph where
         members := rows.map Prod.fst
         byKey k := (rows.lookup k).map Prod.fst |>.getD []
@@ -427,7 +441,16 @@ module VerifiedGeneration
       models = names.map { File.read(File.join(__dir__, "#{_1}.lean")) }
       File.write(file, models.join("\n").gsub(/^import (#{names.join("|")})$/, "") + "\n" + source)
       log, status = Open3.capture2e("lean", file)
-      raise log.lines.first(30).join unless status.success?
+      unless status.success?
+        lines = File.readlines(file)
+        failures = log.scan(/Check\.lean:(\d+):\d+: error[^\n]*/).flatten.map do |number|
+          line = lines.fetch(number.to_i - 1, "")
+          label = line[/^\s*(?:#guard |def )!?([A-Za-z.]+)/, 1] || "input"
+          "#{number}/#{label}"
+        end
+        kind = log[/maximum recursion depth|deterministic timeout|out of memory|stack overflow|guard expression|type mismatch/i] || "other"
+        raise "Lean #{kind}: #{failures.uniq.take(12).join(", ")}\n" + log.lines.first(30).join
+      end
     end
     detail ? [report, seen] : report
   end

@@ -294,6 +294,29 @@ end
     end
   end
 
+  def test_fixture_gems_ignore_absent_roots_but_verify_locked_archives
+    with_archives do |given|
+      options = ", on: :archives, fixture_gems: %w[letter_box extra_adapter]"
+      body = %(require "letter_box"\ncheck.holds("adapter") { LetterBox::SLOTS == 2 }\n)
+      passed, printed, errors = run_conformance(body, plan: stamp_plan, keywords: options, given:)
+      assert passed, errors
+      assert_equal 1, JSON.parse(printed).fetch("checks")
+
+      File.open(File.join(given.last, "letter_box-2.0.0.gem"), "ab") { _1.write("changed") }
+      passed, = run_conformance(body, plan: stamp_plan, keywords: options, given:)
+      refute passed
+    end
+  end
+
+  def test_fixture_gems_do_not_hide_a_missing_required_root
+    with_archives do |given|
+      options = ", on: :archives, dependencies_of: %w[missing], fixture_gems: %w[missing]"
+      passed, _, errors = run_conformance("", plan: stamp_plan, keywords: options, given:)
+      refute passed
+      assert_includes errors, "missing"
+    end
+  end
+
   def test_a_shared_folder_does_not_offer_other_versions_or_unrelated_gems
     with_archives do |given|
       cache = given.last
