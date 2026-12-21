@@ -437,3 +437,25 @@ block via another reference. Freezing the array does not freeze elements.
 
 Extraction, actual method identities, source snapshots and external
 type evidence remain trusted. No gem integration or RBS coverage credit.
+
+### Block arguments and missing blocks
+
+[YieldOutput.checked](../../verification/lean/YieldOutput.lean)
+requires every possible producer tag to be admitted by the one block
+parameter. A wider type is sufficient here. It also requires a mandatory
+block or independent evidence that no yield site is reached when the
+block is absent. The latter must cover every allowed input. An empty
+array succeeding without a block cannot justify omission for all arrays.
+
+[Replay](../../verification/lean/yield_output_test.rb) uses three synthetic
+Shop methods, injected parameter decisions and Signatures.of. The current
+optional untyped blocks supply no certificate. Replacing only the block
+parameter type still fails when a missing block can reach yield. Requiring
+a block is conservative and can exclude successful empty calls. It is
+not a behavior-preserving change by itself.
+
+Trust producer tags at each yield, standard dispatch, binding identity,
+RBS extraction and trace coverage. A required String block on an array
+relay still needs protection against alias writes during iteration.
+No claims about block results, termination, other exceptions, caller
+compatibility, production integration or application coverage.
