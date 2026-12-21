@@ -2972,3 +2972,28 @@ false finding. Before adopting the encoding, check inherited overloads,
 copies and actual generated signatures again after declaration or checker
 changes. ReceiverTransfer still requires dispatch and revision evidence.
 No application coverage or production change follows from this replay.
+
+### What must a reusable lookup key distinguish?
+
+[ReceiverTransfer.keyExact](../../verification/lean/ReceiverTransfer.lean)
+characterizes reuse of every universal observation guarantee in both
+directions. States with equal keys must have identical possible outcomes.
+For a single guarantee or one direction this can be stronger than needed.
+`copyLookup` suffices when resolution factors through a shared table,
+its revision and dispatch evidence. This factorization is a premise.
+Include receiver identity when methods depend on additional local state.
+
+[Local replay](../../verification/metrics/receiver_key.rb) on Action Pack
+8.1.4.1 found that both copies shared the named route table and exposed
+the helper. After a singleton override on the original, a new clone kept
+the override and a new dup lost it. A lexical refinement also changed
+Array join on the same object from String to Integer. Consequently,
+invalidate on changed singleton lookup or lexical context even with
+identical data. The earlier intersection experiment can flag valid copies.
+
+The join normal-return contract remains conditional. A separate synthetic
+experiment with reflective method definition bypassed a syntactic selector
+filter. Require evidence of the actual target before using that contract.
+Next connect revision changes to dependency extraction and decline reuse
+when lookup is unknown. No completeness of Ruby extraction, runtime
+coverage or generated method gain is implied.

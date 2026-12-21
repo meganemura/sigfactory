@@ -66,3 +66,48 @@ theorem nonempty {obs : K → A → Prop} {step : K → K → Prop}
 
 #print axioms nonempty
 end Sigfactory.ReceiverTransfer
+
+namespace Sigfactory.ReceiverTransfer
+variable {K A Key : Type}
+
+-- A cache may reuse a universal observation guarantee in either direction
+-- exactly when equal keys cannot hide a difference in possible outcomes.
+theorem keyExact (obs : K → A → Prop) (key : K → Key) :
+    (∀ allowed : A → Prop, Safe (fun k => ∀ a, obs k a → allowed a)
+      (fun x y => key x = key y)) ↔
+    ∀ x y, key x = key y → ∀ a, obs x a ↔ obs y a := by
+  rw [transfer]
+  constructor
+  · intro h x y e a
+    exact ⟨h y x e.symm a, h x y e a⟩
+  · intro h x y e a
+    exact (h x y e a).mpr
+
+-- A shallow copy may share table and lookup evidence at one revision.
+-- The table alone cannot distinguish a lexical or singleton override.
+structure Snapshot where
+  table : Nat
+  revision : Nat
+  dispatch : Nat
+  receiver : Nat
+
+def evidence (s : Snapshot) := (s.table, s.revision, s.dispatch)
+
+theorem copyLookup (resolve : Nat × Nat × Nat → A → Prop) (allowed : A → Prop) :
+    Safe (fun s => ∀ a, resolve (evidence s) a → allowed a)
+      (fun x y => evidence x = evidence y) := by
+  apply (keyExact (fun s => resolve (evidence s)) evidence).mpr _ allowed
+  intro x y h a
+  rw [h]
+
+example : ¬ (∀ allowed : Nat → Prop,
+    Safe (fun s : Snapshot => ∀ a, s.dispatch = a → allowed a)
+      (fun x y => (x.table, x.revision) = (y.table, y.revision))) := by
+  intro h
+  have bad := h (fun a => a = 0) ⟨0,0,0,0⟩ ⟨0,0,1,0⟩
+    (fun _ e => e.symm) rfl 1 rfl
+  contradiction
+
+#print axioms keyExact
+#print axioms copyLookup
+end Sigfactory.ReceiverTransfer
