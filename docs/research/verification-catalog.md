@@ -3095,3 +3095,27 @@ bodies. The generic observer is a mathematical function. Ruby equality
 overrides, identity, effects, exceptions and caller behavior beyond that
 observation remain outside the claim. No automatic source extraction or
 application gain follows. Next bind these premises to source evidence.
+
+### Which source fragments qualify for the argument fallback?
+
+[GuardedSource](../../verification/metrics/guarded_source.rb) accepts one
+unchanged ordinary instance definition reading its sole required argument
+on the left of an OR and forwarding with bare super on the right. Both
+supplied parents must have the same selector, one required argument and a
+single short lowercase ASCII string literal. The leading byte in the numeric
+encoding distinguishes the empty string. The [replay](../../verification/metrics/guarded_source_test.rb)
+checks two pairs and 13 refusals including reassignment, explicit argument
+lists, blocks, optional parameters and interpolation.
+
+GuardedSuper.lowerCorrect and sourceDiff cover the normalized model for
+all inputs and text IDs. The value changes exactly for falsey inputs and
+unequal IDs. Truthiness stays fixed. Prism extraction, encoding, parent
+selection and unchanged argument forwarding remain external. Recheck on
+any source or dispatch change. This does not model string object identity.
+
+Across 516 tracked app and lib files with no parse failures the instance
+super inventory found 16/8/16/8 definitions in Lobsters, CodeTriage,
+Campfire and Writebook. Zero matched the argument fallback. A sequence
+ending in bare super occurred in 3/4/1/1 definitions. These nine are
+candidates for prefix analysis, with no inferred slot or proof credit.
+Check for changed argument bindings, early exits and dispatch effects first.

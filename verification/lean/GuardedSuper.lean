@@ -76,3 +76,25 @@ theorem changedInputs (arg : Value) :
 
 #print axioms changedInputs
 end Sigfactory.GuardedSuper
+
+namespace Sigfactory.GuardedSuper
+open SuperResult ControllerRenders
+
+-- A normalized single argument read followed by implicit forwarding.
+-- Parent bodies are constants and ignore the forwarded argument.
+def lower (arg : Value) (text : Nat) :=
+  run wrapper (fun k => if k == 0 then arg else .string text) [.body 0, .body 1]
+
+theorem lowerCorrect (arg : Value) (text : Nat) :
+    (lower arg text).map Prod.fst =
+      some (if truthy arg then arg else .string text) := by
+  cases arg <;> simp [lower, wrapper, run, truthy]
+
+theorem sourceDiff (arg : Value) (a b : Nat) :
+    diff id (lower arg a) (lower arg b) = some (!truthy arg && (a != b)) ∧
+    diff truthy (lower arg a) (lower arg b) = some false := by
+  by_cases h : a = b <;> cases arg <;> simp [diff, lower, wrapper, run, truthy, h, bne_iff_ne]
+
+#print axioms lowerCorrect
+#print axioms sourceDiff
+end Sigfactory.GuardedSuper
