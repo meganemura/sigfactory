@@ -1144,3 +1144,10 @@ requires post-guard receiver identity even on a negative answer when
 that state is observable. Invalidate on hook effects and mutable delegate
 reads. [24 combinations and three hook observations](2026-12/21.md#can-a-negative-reflection-answer-still-change-state)
 use a real recorder with synthetic delegates. Hook outcomes remain inputs.
+
+### Stability through the second delegate read
+
+[DelegateWindow.recheck](../../verification/lean/DelegateWindow.lean)
+checks every prefix of a supplied edit sequence after a positive guard.
+Endpoint equality misses temporary replacements. [Twelve synthetic reads](2026-12/21.md#are-matching-endpoints-enough-for-a-second-delegate-read)
+exercise the release recorder. No automatic event completeness or app credit.
