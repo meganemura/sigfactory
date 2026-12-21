@@ -276,6 +276,41 @@ module Sigfactory
         name != "to_proc" && !ClosedWorld::STRING_EVALS.include?(Literal.symbol(name))
     end
 
+    # Recover only omitted literal keywords. A later computed default
+    # can overwrite any earlier binding before the body begins.
+    #: (Method, Array[Call], Assigned::Code, Hash[[String, Integer], String]) -> Hash[String, String]
+    def self.scalar_defaults(method, calls, code, changed)
+      return {} unless method.parameters.any? { _1.kind == "key" }
+      return {} unless method.callers == [method.owner] && method.forwarders.empty? && method.name != "initialize"
+      return {} unless calls.all? { !_1.spread && _1.arguments.empty? && _1.reached == [target(method)] }
+
+      found = code.find(method.owner, method.name.to_sym)
+      return {} unless found && found.first == method.owner
+
+      definition = found.last
+      return {} unless definition.visibility == :private && !definition.node.receiver
+      return {} if changed.key?([definition.path, definition.node.location.start_line])
+
+      params = definition.node.parameters
+      return {} unless params && params.compact_child_nodes == params.keywords && params.keywords.size == method.parameters.size
+
+      defaults = {} #: Hash[String, String]
+      params.keywords.each_with_index do |key, index|
+        formal = method.parameters.fetch(index)
+        return {} unless formal.name && formal.name.to_s == key.name.to_s
+        next if key.is_a?(Prism::RequiredKeywordParameterNode) && formal.kind == "keyreq"
+        return {} unless key.is_a?(Prism::OptionalKeywordParameterNode) && formal.kind == "key"
+
+        type = case key.value
+               when Prism::StringNode then "::String"
+               when Prism::IntegerNode then "::Integer"
+               else return {}
+               end
+        defaults[key.name.to_s] = type
+      end
+      defaults
+    end
+
     # The decisions for the parameters of the methods.
     # @rbs methods: Array[Method]
     # @rbs calls: Array[Call]
@@ -283,8 +318,8 @@ module Sigfactory
     # @rbs unchecked: Hash[String, String]
     # @rbs arity: bool
     # @rbs new_shape: bool
-    #: (Array[Method], Array[Call], Array[Name], ?unchecked: Hash[String, String], ?arity: bool, ?new_shape: bool) -> Array[Decision]
-    def self.decide(methods, calls, names, unchecked: {}, arity: false, new_shape: false)
+    #: (Array[Method], Array[Call], Array[Name], ?unchecked: Hash[String, String], ?arity: bool, ?new_shape: bool, ?source: [Assigned::Code, Hash[[String, Integer], String]]?) -> Array[Decision]
+    def self.decide(methods, calls, names, unchecked: {}, arity: false, new_shape: false, source: nil)
       by_name = calls.group_by(&:name)
       methods.flat_map do |method|
         typed = method.parameters.select { TYPED_KINDS.include?(_1.kind) && _1.name }
@@ -298,7 +333,9 @@ module Sigfactory
           next typed.map { Decision.new(owner: method.owner, method: method.name, parameter: _1.name.to_s, type: nil, reason: reason) }
         end
 
-        types(method, reaching(method, by_name)).map do |parameter, (type, why)|
+        reached = reaching(method, by_name)
+        defaults = source ? scalar_defaults(method, reached, source[0], source[1]) : {} #: Hash[String, String]
+        types(method, reached, defaults: defaults).map do |parameter, (type, why)|
           Decision.new(owner: method.owner, method: method.name, parameter: parameter, type: type, reason: why)
         end
       end
@@ -656,8 +693,8 @@ module Sigfactory
     # and the first reason it cannot be.
     # @rbs method: Method
     # @rbs calls: Array[Call]
-    #: (Method, Array[Call]) -> Array[[String, [String?, String?]]]
-    def self.types(method, calls)
+    #: (Method, Array[Call], ?defaults: Hash[String, String]) -> Array[[String, [String?, String?]]]
+    def self.types(method, calls, defaults: {})
       left = "so sigfactory leaves it untyped"
       typed = method.parameters.select { TYPED_KINDS.include?(_1.kind) && _1.name }
       passed = typed.to_h { [_1.name.to_s, []] } #: Hash[String, Array[String]]
@@ -683,6 +720,7 @@ module Sigfactory
         typed.each do |parameter|
           name = parameter.name.to_s
           type = matched[name]
+          type = defaults[name] if type.nil? && !call.keywords.key?(name)
           if type.nil?
             refused[name] ||= "the call at #{place} leaves it to its default, #{left}"
           elsif held.include?(type)

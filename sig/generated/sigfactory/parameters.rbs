@@ -206,6 +206,11 @@ module Sigfactory
     # : (String) -> bool
     def self.harmless_selector?: (String) -> bool
 
+    # Recover only omitted literal keywords. A later computed default
+    # can overwrite any earlier binding before the body begins.
+    # : (Method, Array[Call], Assigned::Code, Hash[[String, Integer], String]) -> Hash[String, String]
+    def self.scalar_defaults: (Method, Array[Call], Assigned::Code, Hash[[ String, Integer ], String]) -> Hash[String, String]
+
     # The decisions for the parameters of the methods.
     # @rbs methods: Array[Method]
     # @rbs calls: Array[Call]
@@ -213,8 +218,8 @@ module Sigfactory
     # @rbs unchecked: Hash[String, String]
     # @rbs arity: bool
     # @rbs new_shape: bool
-    # : (Array[Method], Array[Call], Array[Name], ?unchecked: Hash[String, String], ?arity: bool, ?new_shape: bool) -> Array[Decision]
-    def self.decide: (Array[Method], Array[Call], Array[Name], ?unchecked: Hash[String, String], ?arity: bool, ?new_shape: bool) -> Array[Decision]
+    # : (Array[Method], Array[Call], Array[Name], ?unchecked: Hash[String, String], ?arity: bool, ?new_shape: bool, ?source: [Assigned::Code, Hash[[String, Integer], String]]?) -> Array[Decision]
+    def self.decide: (Array[Method], Array[Call], Array[Name], ?unchecked: Hash[String, String], ?arity: bool, ?new_shape: bool, ?source: [ Assigned::Code, Hash[[ String, Integer ], String] ]?) -> Array[Decision]
 
     # Research, on only with SIGFACTORY_CLOSED_WORLD=1: the parameters of
     # the app's public methods, from every call of the method's name in the
@@ -382,8 +387,8 @@ module Sigfactory
     # and the first reason it cannot be.
     # @rbs method: Method
     # @rbs calls: Array[Call]
-    # : (Method, Array[Call]) -> Array[[String, [String?, String?]]]
-    def self.types: (Method, Array[Call]) -> Array[[ String, [ String?, String? ] ]]
+    # : (Method, Array[Call], ?defaults: Hash[String, String]) -> Array[[String, [String?, String?]]]
+    def self.types: (Method, Array[Call], ?defaults: Hash[String, String]) -> Array[[ String, [ String?, String? ] ]]
 
     # The type each typed parameter gets from the call, nil for one the
     # call leaves to its default; nil for the whole when the arguments do
