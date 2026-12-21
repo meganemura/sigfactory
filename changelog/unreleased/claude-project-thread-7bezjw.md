@@ -1,0 +1,1 @@
+- A `where` or `order` hash takes the table of a model that a nested join reaches, as in `Coupon.joins(orders: :line_items).where(line_items: { sku: "A-1" })`. Only the tables of the model's direct associations were taken, so `sigfactory check` refused the key with `Coupon has no column line_items.`
