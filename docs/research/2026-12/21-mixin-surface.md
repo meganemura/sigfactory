@@ -72,3 +72,53 @@ snapshot test passed 18. These are guard checks, not application gains.
 The e4d32b47 enabled replay completed four rounds and matched all
 generated RBS files of the earlier enabled run byte for byte, with
 11 inferred parameters. That replay predates the reflection veto.
+
+## Same-revision macro comparison and overload selection
+
+Both 6fca2452 runs now completed generation and stats with only
+SIGFACTORY_MACRO_SENDS changing. SIGFACTORY_ATTACHMENT_SENDS and
+body inference were enabled on both. The off files match the saved
+body baseline. The on files match the e4d32b47 enabled replay.
+This confirms the 11 parameter and 23 typed-call gains for the
+6fca2452 experiment and the additional error call. It does not
+measure a default change.
+
+A standalone scarp 0.3.3 reproduction uses the following signatures.
+
+```rbs
+class Inputs
+  def []: (:id | "id") -> ::String
+        | (untyped key) -> untyped
+end
+class Sample
+  def params: () -> Inputs
+  def ids: (untyped key) -> untyped
+end
+```
+
+```ruby
+class Sample
+  def ids(key)
+    Array(params[key]).map(&:to_i)
+  end
+end
+```
+
+Run scarp check --format=json --calls with a Steepfile reading
+lib and sig. Change only the type of key on Sample#ids.
+With untyped the checker selects the first overload, infers
+[::String] for Array and reports four typed calls. With Symbol
+or :a | :b it selects the fallback, infers [] for Array and
+classifies map as an error call with a BlockTypeMismatch warning.
+A Ruby control using a hash with id "3", a ["5", "6"] and b nil
+returns [3], [5, 6] and [] respectively. The first overload does
+not establish the type of arbitrary keys. Neither a narrower symbol
+union nor reverting to untyped resolves this underlying mismatch.
+
+Capturing the call inventory supplied to Stats.call_coverage in both
+original frozen workspaces confirmed 24 untyped calls becoming typed
+and one typed map becoming an error call. All other locations retained
+their classifications. The raw diagnostic delta is one new warning
+at the block argument, with zero new error-severity diagnostics. The
+receiver transitions match the standalone control above. Keep the
+warning visible pending independent review.
