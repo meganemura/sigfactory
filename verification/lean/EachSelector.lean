@@ -94,4 +94,73 @@ theorem framed (decode : Nat → Value) (initial : List Nat) (id events)
     reads covered tag name visit symbol ws finalName pin snapshot actual writes fit
 
 #print axioms framed
+
+-- Restricted to exact Array receivers and Symbol/Hash elements.
+-- A conditional push counts as required unless its branch is ruled out.
+inductive Dependency where
+  | iterate | append | symbolTest | hashTest
+  deriving DecidableEq
+
+def required (mayPush : Bool) : List Dependency :=
+  [.iterate, .symbolTest, .hashTest] ++ if mayPush then [.append] else []
+
+abbrev Pins := Dependency → Nat
+abbrev Observations := Dependency → SendLookup.Snapshot
+
+def validated (mayPush : Bool) (pins : Pins) (seen : Observations) :=
+  (required mayPush).all fun d => winner (seen d) == some (pins d)
+
+def Standard (mayPush : Bool) (pins : Pins) (seen : Observations) :=
+  ∀ d ∈ required mayPush, ∀ actual, Fits (seen d) actual →
+    Lookup.resolve actual = some (pins d)
+
+theorem validatedExact (mayPush pins seen) :
+    validated mayPush pins seen = true ↔ Standard mayPush pins seen := by
+  simp only [validated, Standard, List.all_eq_true, beq_iff_eq, exactWinner]
+
+-- Invalidating a proof requires only a possible competing resolution.
+theorem stale (mayPush pins seen) :
+    validated mayPush pins seen = false ↔
+      ∃ d ∈ required mayPush, ∃ actual, Fits (seen d) actual ∧
+        Lookup.resolve actual ≠ some (pins d) := by
+  constructor
+  · intro failed
+    apply Classical.byContradiction
+    intro absent
+    have ok := (validatedExact mayPush pins seen).mpr fun d mem actual fit =>
+      Classical.byContradiction fun ne => absent ⟨d, mem, actual, fit, ne⟩
+    simp [ok] at failed
+  · rintro ⟨d, mem, actual, fit, ne⟩
+    cases h : validated mayPush pins seen with
+    | false => rfl
+    | true => exact (ne ((validatedExact _ _ _).mp h d mem actual fit)).elim
+
+#print axioms validatedExact
+#print axioms stale
+
+-- Separate the primitive contracts from the proof that lookup selects
+-- them. The test receiver is classified by actual tag, not test result.
+theorem pinnedDispatch (mayPush pins seen) (valid : validated mayPush pins seen = true)
+    (actual : Dependency → List Lookup.Slot)
+    (fits : ∀ d ∈ required mayPush, Fits (seen d) (actual d))
+    (decode : Nat → Value) (initial : List Nat) (id events)
+    (pushes : (mayPush = true → Lookup.resolve (actual .append) = some (pins .append)) →
+      ∀ e ∈ events, ∃ t, e.2 = ArrayWrites.Op.push t ∧ decode t = none)
+    (reads : List (List Nat))
+    (covered : ∀ xs ∈ reads, xs ∈ ArrayWrites.snapshots id initial events)
+    (tag name)
+    (iteration : Lookup.resolve (actual .iterate) = some (pins .iterate) →
+      tag ∈ YieldSource.scan 0 reads)
+    (test : ∀ d : Dependency, d = (if (decode tag).isSome then .symbolTest else .hashTest) →
+      Lookup.resolve (actual d) = some (pins d) → decode tag = some name)
+    (ws finalName pin snapshot chain)
+    (writes : Run ws name finalName) (fit : Fits snapshot chain) :
+    possible pin ⟨ws.foldl update (some (names (initial.map decode))), none, snapshot⟩ finalName := by
+  have hit := fun d h => (validatedExact _ _ _).mp valid d h _ (fits d h)
+  have only := pushes (fun h => hit .append (by simp [required, h]))
+  have visit := iteration (hit .iterate (by simp [required]))
+  have symbol := test _ rfl (hit _ (by split <;> simp [required]))
+  exact framed decode initial id events only reads covered tag name visit symbol ws finalName pin snapshot chain writes fit
+
+#print axioms pinnedDispatch
 end Sigfactory.EachSelector

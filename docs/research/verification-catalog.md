@@ -1678,3 +1678,22 @@ implicit access, overridden push, each or is_a?, or an unmodeled write.
 The theorem requires actual event coverage, faithful symbol tags and
 the existing dispatch premises. Do not issue a method certificate from
 a clean local use inventory alone.
+
+### Lookup prerequisites for guarded Array iteration
+
+[EachSelector.pinnedDispatch](../../verification/lean/EachSelector.lean)
+combines the selector bound with independent pins for Array#each,
+Array#push when reachable and is_a? on both Symbol and Hash receivers.
+A Hash singleton override could admit an unexpected branch. Check the
+actual receiver class independently of the predicate answer. A dead
+push needs a separate reachability argument. Unknown lookup prefixes
+invalidate a required pin, while unknown suffixes after the winner do
+not affect selection.
+
+[Replay](../../verification/metrics/selector_primitive_replay.rb) checks
+162 synthetic combinations. Require exact receiver coverage at each
+execution, stable definition IDs, standard primitive contracts, Symbol
+constant resolution, read and write coverage and accurate post-guard
+binding effects. The model does not certify these facts from a boot
+snapshot. Revalidate after refinement, singleton or ancestor changes.
+The result bounds possible selector paths, not the final method body.
