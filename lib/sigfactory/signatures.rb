@@ -1391,6 +1391,26 @@ module Sigfactory
         end
       end
 
+      # Called only after view_tag? proves the local tag shape. AssetTagHelper
+      # itself can be included by arbitrary classes with a different tag.
+      #: (String) -> bool
+      def view_image?(owner)
+        return false unless ENV["SIGFACTORY_VIEW_IMAGE"] == "1" && @view_tags
+        source = @library["ActionView::Helpers::AssetTagHelper"]
+        return false unless source && source.library == "actionview" && !source.app_method?(false, "image_tag")
+        images = source.namespace.defined_methods.select { !_1.singleton && _1.name == "image_tag" }
+        return false unless images.one? && images.fetch(0).visibility == "public" &&
+                            images.fetch(0).parameters.map(&:kind) == %w[req opt]
+
+        views = @facts.views.select { _1.helpers.include?(owner) }
+        !views.empty? && views.all? do |view|
+          view.helper_methods.none? { _1.name == "image_tag" } && view.helpers.all? do |name|
+            space = namespace_named(name)
+            space && space.defined_methods.none? { !_1.singleton && _1.name == "image_tag" }
+          end
+        end
+      end
+
       #: (String, Facts::Method) -> bool
       def view_element?(owner, method)
         @view_tags && owner == Workspace::TAG_BUILDER && !method.singleton &&
@@ -4063,7 +4083,11 @@ module Sigfactory
 
           fallback = "#{Signatures.parameters(method.parameters)} #{BLOCK} -> untyped"
           if @writer.view_tag?(@name, method)
-            next "%a{hypothesis: H_view_tags} def tag: () -> ::#{Workspace::TAG_BUILDER} | #{fallback}"
+            line = "%a{hypothesis: H_view_tags} def tag: () -> ::#{Workspace::TAG_BUILDER} | #{fallback}"
+            if @writer.view_image?(@name) && !defines?(false, "image_tag")
+              line += "\n%a{hypothesis: H_image} def image_tag: (untyped source, ?untyped options) #{BLOCK} -> ::String"
+            end
+            next line
           end
           "def #{Signatures.method_name(method.name)}: #{fallback}"
         end
