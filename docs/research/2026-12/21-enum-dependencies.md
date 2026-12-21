@@ -83,3 +83,46 @@ scope now resolves, but another computed receiver still blocks 48
 initializer parameter decisions. This is a shared first obstacle,
 not a forecast of 48 gains. Compare the existing argument shape
 experiment and stricter construction checks separately.
+
+## Constructor follow-up
+
+Using the body-on enum run, select parameters whose method equals
+initialize in .sigfactory/results.json. Build Assigned::Code once
+from all app and lib Ruby texts. Calling built_by_new? for each owner
+rejected all 54 slots, including the 48 sharing an unresolved call.
+Building Code separately per file and testing a fresh unrelated
+owner identified five independently blocking files, including loader
+and mixin sites. Parameters.indirect_construction on each single-file
+hash found two named block forwards and one computed public_send.
+Its first reported site per file is a lower bound. The visible callers
+use literal blocks and first or last selectors, but other callers are
+not excluded. Resolving just the three sites cannot clear the stricter
+construction condition.
+
+A local Ruby check distinguished object state from parameter entry.
+An ordinary Marshal round trip copied the existing array of observed
+arguments. Adding the hooks below instead entered initialize with
+a String after the visible Sample.new(1) supplied an Integer.
+
+```ruby
+class Sample
+  def initialize(value)
+    (@observed ||= []) << value
+  end
+  attr_reader :observed
+end
+sample = Sample.new(1)
+raise unless Marshal.load(Marshal.dump(sample)).observed == [1]
+class Sample
+  def marshal_dump = nil
+  def marshal_load(_) = initialize("hook")
+end
+raise unless Marshal.load(Marshal.dump(sample)).observed == ["hook"]
+def entry(&block) = block.call(Sample, "selector")
+raise unless entry(&:new).observed == ["selector"]
+```
+
+Keep both guards. Asked Verify on sigfactory-1552 to characterize
+when a state restoration path can be excluded from parameter entry
+without excluding it from ivar safety. No coverage attributed to this
+census or the synthetic examples.
