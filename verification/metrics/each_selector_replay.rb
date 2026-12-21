@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "prism"
+require_relative "receiver_tokens"
 require_relative "../lean/selector_replay"
 
 # Candidate discovery, not a proof of dispatch, aliasing or collection stability.
@@ -81,6 +82,11 @@ def guarded_arrays(source)
       status = frame_status(statements, writes.first, call, pushes)
       if block_given? && %i[only_each hash_push].include?(status)
         # Offset tags are local to this source revision and site.
+        tokens = ReceiverTokens.inventory(source, writes.first.location.start_offset, input.location.start_offset)
+        extracted = [items, pushes].map do |group|
+          group.map { |n| [n.is_a?(Prism::SymbolNode) ? :symbol : :hash, n.location.start_offset] }
+        end
+        raise "token mismatch" unless tokens == extracted
         yield items, pushes
       end
       [items.grep(Prism::SymbolNode).length, refs, status]

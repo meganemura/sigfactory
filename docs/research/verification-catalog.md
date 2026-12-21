@@ -1786,3 +1786,18 @@ AST occurrence. A source tag may represent several runtime objects.
 Require a common lookup guarantee or split the tag before using it.
 Hidden mutation, extraction fidelity and runtime dispatch remain open.
 No methods are certified by this experiment.
+
+### Independent receiver token replay
+
+The each-selector replay now checks ordered pairs of element kind and
+byte offset against [Ripper tokens](../../verification/metrics/receiver_tokens.rb)
+before emitting the Lean controls. Ripper scans the original file and
+tracks nested separators including interpolation. An unsupported inventory
+or mismatch stops the replay. Both Lobsters sites agreed on all 25 initial
+occurrences and the one conditional append. The other three roots had no
+eligible sites. The 34 Lean inventory controls still pass.
+
+This checks extraction within Prism-selected boundaries. Both paths
+can miss a whole site, use incorrect boundaries or overlook nonlexical
+writes. Token agreement supplies experimental evidence only. Next check
+site discovery independently and compare the unmatched sets.
