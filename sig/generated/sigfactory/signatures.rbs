@@ -984,6 +984,9 @@ module Sigfactory
       # : () -> bool
       def attachment_proxy?: () -> bool
 
+      # : () -> Array[Hash[String, String]]
+      def attachment_forwards: () -> Array[Hash[String, String]]
+
       # The generated attachment reader memoizes a proxy even when no
       # file is attached. Its writer has different semantics.
       # : (String, String) -> bool

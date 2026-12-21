@@ -1615,6 +1615,9 @@ module Sigfactory
           outside?("ActiveStorage::Attached::One") && !@declared.declared?("ActiveStorage::Attached::One")
       end
 
+      #: () -> Array[Hash[String, String]]
+      def attachment_forwards = @facts.expansions&.fetch("attachment_forwards", nil) || []
+
       # The generated attachment reader memoizes a proxy even when no
       # file is attached. Its writer has different semantics.
       #: (String, String) -> bool
@@ -3620,9 +3623,16 @@ module Sigfactory
         return [] unless @writer.attachment_proxy?
 
         own = (@namespace.defined_methods + @namespace.generated_methods).reject(&:singleton).map(&:name)
-        { "blob" => "()", "variable?" => "()", "variant" => "(untyped)" }.filter_map do |name, args|
+        @writer.attachment_forwards.group_by { _1["method"] }.filter_map do |name, rows|
+          next unless rows.size == 1 && name.match?(/\A[a-z_]+[?]?\z/)
           next if own.include?(name) || declares?(@name, :instance, name)
 
+          args = case rows.first&.fetch("shape", nil)
+                 when "zero" then "()"
+                 when "one" then "(untyped)"
+                 when "open" then "(?tmpdir: untyped) { (untyped) -> untyped }"
+                 else next
+                 end
           "def #{name}: #{args} -> untyped"
         end
       end

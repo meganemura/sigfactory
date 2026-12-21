@@ -226,7 +226,7 @@ module Sigfactory
           { owner: member.owner, name: member.name, bodies: Contracts.asked([contract]).map(&:to_h) }
         end
         expanded = Contracts.expanded(@contracts)
-        expanded |= ["attachment_readers"] if ENV["SIGFACTORY_ATTACHMENT_READERS"] == "1"
+        expanded |= %w[attachment_readers attachment_forwards] if ENV["SIGFACTORY_ATTACHMENT_READERS"] == "1"
         File.write(request, JSON.generate({ answers: claims.request.transform_values(&:to_h), declared: declared, referenced: referenced&.map(&:to_h), libraries: libraries,
                                             bodies: (bodies unless bodies.empty?), typed_methods: (typed unless typed.empty?),
                                             expansions: (expanded unless expanded.empty?),
@@ -374,8 +374,10 @@ module Sigfactory
       # parse of the checked files, as the outlines do, and boots nothing.
       return reflect(claims, names, (unknown_references(checked, declared) if libraries), reading, checked: checked) if plain?
       current = facts
-      attachment_rows = current&.expansions&.key?("attachment_readers") || false
-      current = nil if attachment_rows != (ENV["SIGFACTORY_ATTACHMENT_READERS"] == "1")
+      # Refresh incomplete evidence from earlier reader-only experiments.
+      if %w[attachment_readers attachment_forwards].any? { |key| (current&.expansions&.key?(key) || false) != (ENV["SIGFACTORY_ATTACHMENT_READERS"] == "1") }
+        current = nil
+      end
       referenced = (unknown_references(checked, declared) if libraries)
       asked = current&.referenced
       unasked = referenced && (asked.nil? || !(referenced - asked).empty?)

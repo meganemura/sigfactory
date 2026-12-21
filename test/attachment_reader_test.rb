@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require "sigfactory/reflect"
 
 class AttachmentReaderTest < Minitest::Test
   ONE = "ActiveStorage::Attached::One"
@@ -32,7 +33,34 @@ class AttachmentReaderTest < Minitest::Test
     ENV["SIGFACTORY_ATTACHMENT_READERS"] = previous
   end
 
-  def render(rows, proxy: true)
+  FORWARDS = [{ "method" => "blob", "shape" => "zero" }, { "method" => "preview", "shape" => "one" },
+              { "method" => "open", "shape" => "open" }].freeze
+
+  def test_only_public_unshadowed_targets_with_known_parameters
+    one = Class.new do
+      def method_missing(*) = nil
+      private def audio? = false
+    end
+    attachment = Class.new do
+      def method_missing(*) = nil
+      def blob = nil
+      def preview(transformations) = transformations
+      def variant(required, extra) = extra
+      private def filename = nil
+    end
+    blob = Class.new do
+      def filename = nil
+      def audio? = false
+      def open(tmpdir: nil, &block) = block
+      private def video? = false
+    end
+    assert_equal FORWARDS, Sigfactory::Reflect::Attachments.forward_shapes(one, attachment, blob)
+    assert_empty Sigfactory::Reflect::Attachments.forward_shapes(Class.new(one), attachment, blob)
+    one.class_eval { private def open = nil }
+    refute_includes Sigfactory::Reflect::Attachments.forward_shapes(one, attachment, blob), FORWARDS.last
+  end
+
+  def render(rows, proxy: true, forwards: FORWARDS)
     facts = Shop.facts
     outside = facts.outside.dup
     if proxy
@@ -41,7 +69,7 @@ class AttachmentReaderTest < Minitest::Test
       outside << Sigfactory::Facts::Outside.new(library: nil, namespace: space)
     end
     models = facts.models.map { _1.name == "Order" ? _1.with(accessors: _1.accessors + ["receipt"]) : _1 }
-    updated = facts.with(models: models, outside: outside, expansions: (facts.expansions || {}).merge("attachment_readers" => rows))
+    updated = facts.with(models: models, outside: outside, expansions: (facts.expansions || {}).merge("attachment_readers" => rows, "attachment_forwards" => forwards))
     Sigfactory::Signatures.of(updated, Shop.declarations, Shop.outlines)
   end
 
@@ -54,6 +82,9 @@ class AttachmentReaderTest < Minitest::Test
     assert_includes order, "def receipt=: (untyped) -> untyped"
     one = output.fetch("active_storage/attached/one.rbs")
     assert_includes one, "def blob: () -> untyped"
+    assert_includes one, "def preview: (untyped) -> untyped"
+    assert_includes one, "def open: (?tmpdir: untyped) { (untyped) -> untyped } -> untyped"
+    refute_includes render([ROW], forwards: []).fetch("active_storage/attached/one.rbs"), "def blob:"
     [order, one].each { RBS::Parser.parse_signature(_1) }
     [[], [ROW.merge("model" => "Other")], [ROW.merge("definition" => "Other")], [ROW, ROW], [ROW, ROW.merge("definition" => "Other")]].each do |rows|
       assert_includes render(rows).fetch("order.rbs"), "def receipt: () -> untyped"

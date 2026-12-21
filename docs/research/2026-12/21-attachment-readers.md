@@ -110,3 +110,23 @@ reported 16 errors and five warnings on both sides, with no changes
 by path, line, column, diagnostic ID and severity. No files were
 reported as NotChecked. These are raw diagnostics. No independent
 false finding classification was performed.
+
+## Forwarded calls in Campfire
+
+Local partial boot 8a58768a with 9398a1c4, body inference disabled,
+produced eight One readers. Frozen stats gave 3279/5254 typed calls,
+1924 untyped and 51 errors. The saved default had 3269, 1951 and 34.
+There were 17 missing methods on One across nine names. The explicit
+return count stayed at 27/888. Reject promotion with this regression.
+
+Observe the public parameter shapes on Attachment or Blob after
+generating attribute methods. Refuse shadowing at each prior receiver.
+In a Rails runner using the actual One and Attachment classes with
+substituted links and a terminal block echo, proxy.open passed the
+block to Blob despite private Kernel#open on both intermediate classes.
+An explicit receiver invokes method_missing in this case. Exempt only
+the inherited private Kernel implementation for open. Require the
+observed optional tmpdir keyword and block. Keep all forwarded results
+untyped because delegation can return nil. A replacement method_missing
+on the same owner, another target at runtime or a post-boot monkey patch
+can invalidate the assumptions. This remains experimental.

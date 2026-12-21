@@ -401,6 +401,14 @@ module Sigfactory
       NAME: Regexp
 
       # Only the original generated reader on its declaring model.
+      # One delegates to Attachment, which delegates missing calls to Blob.
+      # Reject shadowing at either step, including private definitions.
+      # : () -> Array[Hash[String, String]]
+      def self.forwards: () -> Array[Hash[String, String]]
+
+      # : (untyped, untyped, untyped) -> Array[Hash[String, String]]
+      def self.forward_shapes: (untyped, untyped, untyped) -> Array[Hash[String, String]]
+
       # A subclass can inherit the reflection and replace the reader.
       # : () -> Array[Hash[String, String]]
       def self.readers: () -> Array[Hash[String, String]]

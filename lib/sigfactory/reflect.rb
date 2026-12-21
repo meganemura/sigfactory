@@ -882,6 +882,7 @@ def self.spec_constants = @spec_constants
       "route_parameters" => %w[controller names parameters],
       "plain_renders" => [], #: Array[String]
       "controller_renders" => %w[controller partials templates],
+      "attachment_forwards" => %w[method shape],
       "attachment_readers" => %w[accessor definition model],
       "attachment_names" => %w[names]
     }.freeze #: Hash[String, Array[String]]
@@ -1055,6 +1056,7 @@ def self.spec_constants = @spec_constants
       # merges it into the class attribute (Attachments.names). One value
       # where every reader of the name is the class attribute's own, none
       # where not.
+      "attachment_forwards" => -> { Attachments.forwards },
       "attachment_readers" => -> { Attachments.readers },
       "attachment_names" => lambda do
         names = Attachments.names
@@ -1087,6 +1089,47 @@ def self.spec_constants = @spec_constants
       NAME = /\A[a-z_]\w*\z/ #: Regexp
 
       # Only the original generated reader on its declaring model.
+      # One delegates to Attachment, which delegates missing calls to Blob.
+      # Reject shadowing at either step, including private definitions.
+      #: () -> Array[Hash[String, String]]
+      def self.forwards
+        blob = Object.const_get("ActiveStorage::Blob") #: untyped
+        blob.define_attribute_methods if blob.table_exists?
+        forward_shapes(Object.const_get("ActiveStorage::Attached::One"), Object.const_get("ActiveStorage::Attachment"), blob)
+      rescue NameError
+        []
+      end
+
+      #: (untyped, untyped, untyped) -> Array[Hash[String, String]]
+      def self.forward_shapes(one, attachment, blob)
+        return [] unless one.instance_method(:method_missing).owner.equal?(one) && attachment.instance_method(:method_missing).owner.equal?(attachment)
+
+        direct = %w[blob variant representation preview destroy]
+        (direct + %w[variable? previewable? representable? audio? video? filename metadata byte_size content_type analyze open]).filter_map do |name|
+          # An explicit receiver sends private Kernel#open to method_missing.
+          chain = direct.include?(name) ? [one] : [one, attachment]
+          next if chain.any? do |proxy|
+            proxy.method_defined?(name) || (proxy.private_method_defined?(name) &&
+              !(name == "open" && proxy.instance_method(name).owner.equal?(Kernel)))
+          end
+
+          target = direct.include?(name) ? attachment : blob
+          params = target.public_instance_method(name).parameters
+          shape = if name == "open" && params == [[:key, :tmpdir], [:block, :block]]
+                    "open"
+                  elsif %w[variant preview representation].include?(name)
+                    "one" if params == [[:req, :transformations]]
+                  elsif params.empty?
+                    "zero"
+                  end
+          { "method" => name, "shape" => shape } if shape
+        rescue NameError
+          nil
+        end
+      rescue NameError
+        []
+      end
+
       # A subclass can inherit the reflection and replace the reader.
       #: () -> Array[Hash[String, String]]
       def self.readers
