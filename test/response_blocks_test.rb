@@ -16,7 +16,7 @@ class ResponseBlocksTest < Minitest::Test
   end
 
   def test_the_format_blocks_of_respond_to_write_on_the_controller
-    text = controller("respond_to do |format|\n  @a = 1\n  format.html { @b = 2 }\n  format.json do\n    @c = 3\n  end\nend")
+    text = controller("respond_to do |format|\n  format.rss { @a = 1 }\n  format.html { @b = 2 }\n  format.json do\n    @c = 3\n  end\nend")
     assert_empty names(text)
     assert_equal %w[@a @b @c], names(text, responders: Set.new).sort
   end
@@ -28,9 +28,24 @@ class ResponseBlocksTest < Minitest::Test
       "format.html { @x = 1; save(format) }",
       "format.html { @x = 1 }; format.json { later { save(format) } }",
       "format.html { @x = 1; save(binding) }",
+      'format.html { @x = 1; save(eval("format")) }',
+      'format.html { @x = 1; save(send(:eval, "format")) }',
+      'format.html { @x = 1; save(other.instance_eval("format")) }',
+      'format.html { @x = 1; save(method(:eval).call("format")) }',
       "format.html { |variant| @x = 1 }"
     ].each do |body|
       assert_includes names(controller("respond_to { |format| #{body} }")), "@x", body
+    end
+  end
+
+  def test_only_direct_controller_registrations_in_reviewed_formats
+    [
+      "respond_to { |f| f.csv { @x = 1 } }",
+      "respond_to { |f| @x = 1; f.html { @y = 2 } }",
+      "other.instance_exec { respond_to { |f| f.html { @x = 1 } } }",
+      "later { respond_to { |f| f.html { @x = 1 } } }"
+    ].each do |body|
+      assert_includes names(controller(body)), "@x", body
     end
   end
 

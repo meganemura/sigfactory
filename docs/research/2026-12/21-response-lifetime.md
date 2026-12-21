@@ -26,3 +26,34 @@ new scan and Verify's additional screen agree on counts and vetoes
 across 139 sources. The prior joint estimate of 29 slots still needs
 a matched run. No default gain is claimed.
 Full scarp check --severity-level=hint --jobs=2 passed.
+
+## Narrowing the proof obligations
+
+Follow-up on 686e63de. ResponseCertificate.receiver at 314ea9cf
+depends on sound effect summaries. Ruby can recover the collector
+with send(:eval, "format") and other.instance_eval("format") without
+a lexical read. The former already produced a global veto in the
+fixture. The registration classifier itself now rejects the full
+observer set from that experiment. It also skips sites inside blocks
+and lambdas since the enclosing receiver may have changed before
+respond_to even runs.
+
+Adopt the smaller surface of c223ff5b. Accept only direct HTML, JSON
+and RSS registrations, no other outer statements, and at least one
+literal handler. Reject the entire site on failure. The earlier
+allowance for outer literal writes no longer applies. The controller
+dispatch and indirect capture premises remain open.
+
+Run the same unit test and response_escape.rb from 314ea9cf. Run
+response_footprint.rb from c223ff5b with response_screen.rb
+beside it and the checkout on the Ruby load path. Nine unit tests
+passed with 72 assertions. Both Rails transfer examples now retain
+the named veto, and the eight syntax controls passed.
+
+The Lobsters run kept 22 unique writes in 139 files (15 HTML, six
+RSS, one JSON). Named vetoes fell from 11 to three when enabled.
+Allowing just HTML and JSON kept 12 sites, HTML and RSS kept five.
+A mixed registration needs every format to qualify, even when one
+arm accounts for no writes. Banning any handler containing a nested
+block kept 16 sites. The implementation instead continues to treat
+writes inside nested blocks separately. These are source counts only.

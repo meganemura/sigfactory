@@ -503,13 +503,13 @@ module Sigfactory
       !owner.nil? && iterators.include?("#{owner}##{call.name}")
     end
 
-    # The names of the formats Action Pack registers, whose collector
-    # methods it writes as `custom(Mime[:name], ...)`, and Turbo's stream
-    # format. Any other name a collector answers, such as instance_exec or
-    # define_singleton_method, may run the block with the collector as
-    # self, and `any` is a method the contract does not stand on.
-    RESPONSE_FORMATS = %w[html text js css ics csv vcf vtt md png jpeg gif bmp tiff svg webp mpeg mp3 ogg m4a webm mp4 otf ttf woff woff2
-                          xml rss atom yaml multipart_form url_encoded_form json pdf zip gzip turbo_stream].freeze #: Array[String]
+    # Limit the experimental collector contract to direct registrations
+    # in the three formats covered by the response write inventory.
+    RESPONSE_FORMATS = %w[html json rss].freeze #: Array[String]
+
+    # A handler can reach the collector without a lexical read, for
+    # example with send(:eval, "format") or instance_eval("format").
+    RESPONSE_OBSERVERS = (OTHER_SELF + %i[binding eval send public_send __send__ method public_method]).freeze #: Array[Symbol]
 
     # The blocks that Action Controller's `respond_to` runs with `call`,
     # so with the self of the def that wrote them, in the defs of the
@@ -533,8 +533,8 @@ module Sigfactory
       queue = [[tree, [], false]] #: Array[[Prism::Node, Array[String], bool]]
       queue.each do |node, nesting, inside|
         case node
-        when Prism::SingletonClassNode
-          # An unqualified def here belongs to a singleton class.
+        when Prism::SingletonClassNode, Prism::BlockNode, Prism::LambdaNode
+          # Singleton defs and blocks can run with another self.
           next
         when Prism::ClassNode, Prism::ModuleNode
           path = node.constant_path
@@ -593,23 +593,23 @@ module Sigfactory
       # and let another object execute it with a different self.
       receivers = Set.new #: Set[Prism::Node]
       statements.each do |statement|
-        next if statement.is_a?(Prism::InstanceVariableWriteNode) &&
-                %i[integer_node float_node string_node symbol_node true_node false_node nil_node].include?(statement.value.type)
-        return [block] unless statement.is_a?(Prism::CallNode) && statement.arguments.nil? && formats.include?(statement.name.to_s)
+        return nil unless statement.is_a?(Prism::CallNode) && statement.arguments.nil? && formats.include?(statement.name.to_s)
 
         receiver = statement.receiver
-        return [block] unless receiver.is_a?(Prism::LocalVariableReadNode) && receiver.name == name && receiver.depth.zero?
+        return nil unless receiver.is_a?(Prism::LocalVariableReadNode) && receiver.name == name && receiver.depth.zero?
 
         receivers << receiver
         inner = statement.block
         next unless inner
-        return [block] unless inner.is_a?(Prism::BlockNode) && inner.parameters.nil?
+        return nil unless inner.is_a?(Prism::BlockNode) && inner.parameters.nil?
 
         blocks << inner
       end
+      return nil if blocks.one?
+
       nodes.each do |node|
-        return [block] if node.is_a?(Prism::LocalVariableReadNode) && node.name == name && !receivers.include?(node)
-        return [block] if node.is_a?(Prism::CallNode) && %i[binding eval].include?(node.name)
+        return nil if node.is_a?(Prism::LocalVariableReadNode) && node.name == name && !receivers.include?(node)
+        return nil if node.is_a?(Prism::CallNode) && RESPONSE_OBSERVERS.include?(node.name)
       end
       blocks
     end
