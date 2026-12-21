@@ -12,6 +12,18 @@ module VerifiedGeneration
   C = Sigfactory::Contracts
   F = Sigfactory::Facts
 
+  # Bound the depth of each literal that Lean elaborates. Keep duplicates
+  # and order, including the last fallback arm. Every guard still reads
+  # the entire list. Each fragment has its own elaboration budget.
+  def list_definition(name, type, terms)
+    chunks = terms.each_slice(256).to_a
+    return "def #{name} : List #{type} := [#{terms.join(",")}]\n" if chunks.size <= 1
+
+    names = chunks.each_index.map { "#{name}Chunk#{_1}" }
+    text = chunks.zip(names).map { |part, id| "def #{id} : List #{type} := [#{part.join(",")}]\n" }.join
+    text + "def #{name} : List #{type} := [#{names.join(",")}].flatten\n"
+  end
+
   class Observed < Sigfactory::Signatures::Writer
     attr_reader :members, :answers, :rounds, :result
 
@@ -79,10 +91,10 @@ module VerifiedGeneration
       end
       <<~LEAN
         def contextData : Candidates.Context := ⟨#{@written.keys.to_json}, #{known.to_json}⟩
-        def candidates : List Candidates.Row := [
-          #{input.join(",\n  ")}]
+        #{VerifiedGeneration.list_definition("candidates", "Candidates.Row", input)}
+        #{VerifiedGeneration.list_definition("expectedEligibility", "Bool", decisions.map(&:to_json))}
         #{standing_checks.join("\n")}
-        #guard candidates.map (Candidates.eligible contextData) == #{decisions.to_json}
+        #guard candidates.map (Candidates.eligible contextData) == expectedEligibility
         #guard Candidates.checks contextData candidates graph initial
         #guard !Candidates.checks contextData candidates graph ("extra" :: initial)
         #guard initial.isEmpty || !Candidates.checks contextData candidates graph (initial.drop 1)
@@ -347,10 +359,11 @@ module VerifiedGeneration
       def readDefs (xs : List (String × List Emission.Overloads)) (k : String) :=
         (xs.lookup k).getD []
       def parsed : List (String × Emission.Overloads) := #{table(parsed)}
+      #{list_definition("writtenMethods", "(String × List Emission.Overloads)", written.map { |k, v| "(#{k.to_json}, #{v.to_json})" })}
       def evidence : Emission.Evidence where
         parse t := (parsed.lookup t).getD []
         declared := #{declared.to_json}
-        written := readDefs #{table(written)}
+        written := readDefs writtenMethods
         fallback := readDefs #{table(fallback)}
       def recordLayout : RecordEmission.Layout where
         includes k := (#{table(layout[:includes].slice(*owners))} : List (String × Keys)).lookup k |>.getD []
@@ -360,14 +373,14 @@ module VerifiedGeneration
       #guard recordRoutes.map RecordEmission.logical == #{routes.keys.to_json}
       #guard recordRoutes.map RecordEmission.physical == #{routes.values.to_json}
       #guard RecordEmission.checkOn recordLayout evidence recordRoutes
-      def direct : Keys := #{direct.to_json}
+      #{list_definition("direct", "String", direct.map(&:to_json))}
       #guard Emission.checkOn graph evidence initial survivors direct
       def registryScope : Keys := #{result_keys.to_json}
       #guard EmissionScope.complete survivors evidence.declared direct registryScope
       def resultTypes : List (String × String) := #{table(results)}
       def resultOf : RegistryResults.ResultOf := fun sig => resultTypes.lookup sig
       #guard RegistryResults.checkOn graph evidence resultOf registryScope
-      def registryEntries : List RegistryShape.Entry := [#{shapes.values.join(",\n")}]
+      #{list_definition("registryEntries", "RegistryShape.Entry", shapes.values)}
       #guard registryEntries.map RegistryShape.key == #{shapes.keys.to_json}
       #guard RegistryShape.checkAll evidence survivors registryScope registryEntries
       #guard EmissionScope.agrees (EmissionScope.verifiedKeys survivors evidence.declared direct (registryEntries.map RegistryShape.key)) #{report.fetch(:verified).to_json}
@@ -410,8 +423,7 @@ module VerifiedGeneration
     output, report, seen = emission(writer, initial, states, mutations)
     source = <<~LEAN
       open Withdrawal
-      def rows : List (String × Keys × List Ahead × String) := [
-        #{rows.join(",\n  ")}]
+      #{list_definition("rows", "(String × Keys × List Ahead × String)", rows)}
       def graph : Graph where
         members := rows.map Prod.fst
         byKey k := (rows.lookup k).map Prod.fst |>.getD []
