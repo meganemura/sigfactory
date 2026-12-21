@@ -58,9 +58,17 @@ module Sigfactory
         next unless node.is_a?(Prism::DefNode)
 
         range = tail_range(node, bytes)
+        next unless range
+
         spelled = node.slice
-        name = NAMES.find { |each| !spelled.match?(/(?<![\w@$:])#{each}(?![\w?!:])/) }
-        next unless range && name
+        # A fresh local is still observable through the frame, including
+        # a literal selector in send(:local_variables).
+        next if spelled.match?(/\b(?:local_variables|binding|eval)\b/)
+
+        # A label can read its omitted value (take(v:)), and the bang
+        # after a bare call can begin an operator (v!=1).
+        name = NAMES.find { |each| !spelled.match?(/(?<![\w@$])#{each}(?!\w)/) }
+        next unless name
 
         # The write takes the two spaces before the statement, and the
         # read of it goes after the statement's end, where only blanks

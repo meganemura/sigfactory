@@ -1,0 +1,1 @@
+- The experimental generic tail rewrite avoids capturing omitted keyword values and leaves visible frame inspection alone.

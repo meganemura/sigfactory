@@ -42,6 +42,26 @@ class GenericTailsTest < Minitest::Test
     assert_equal "w=Box.within { v + @w + w2 };w\n", found.text.lines[1]
   end
 
+  def test_implicit_keyword_and_adjacent_operator_keep_their_method_binding
+    ["take(v:)", "v!=1"].each do |expression|
+      source = "def v = 1\ndef take(v:) = v\ndef get\n  [1].map { #{expression} }\nend\n"
+      result = rewrite(source)
+      assert_equal [3], result.defs
+      assert_includes result.text, "w=[1].map"
+      run = ->(text) { Class.new { class_eval(text) }.new.get }
+      assert_equal run.call(source), run.call(result.text)
+    end
+  end
+
+  def test_a_frame_observer_can_see_even_a_fresh_local
+    ["local_variables", "binding.local_variables", 'eval("local_variables")', "send(:local_variables)"].each do |expression|
+      source = "def get\n  [1].map { #{expression} }\nend\n"
+      result = rewrite(source)
+      assert_empty result.defs, expression
+      assert_same source, result.text
+    end
+  end
+
   def test_the_shapes_outside_the_list_are_read_as_written
     [
       "def get = Box.within { 1 }\n",
