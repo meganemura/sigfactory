@@ -22,6 +22,7 @@ module BatchMenu
       return :unsupported unless target == owner
       entries.first
     end.uniq
+    bounds = [xs, ys, menu].map { "example : ∀ x ∈ #{literal(_1)}, inRange x := by unfold inRange; decide" }
     # Only propose candidates here. Lean checks both reachability and difference.
     (0..menu.size).each do |size|
       menu.combination(size) do |rows|
@@ -40,12 +41,23 @@ module BatchMenu
             rw [built]
             decide
         LEAN
-        bounds = [xs, ys, menu].map { "example : ∀ x ∈ #{literal(_1)}, inRange x := by unfold inRange; decide" }
         SelectorReplay.verify(["import Outbox", "open Sigfactory.Outbox", *bounds, proof])
         yield rows.reverse if block_given?
         return :changed_from_menu
       end
     end
-    :no_witness_found
+    # Limit exponential kernel work. Larger negative searches stay open.
+    return :no_witness_found if menu.size > 4 || xs.size + ys.size > 16
+
+    proof = <<~LEAN
+      example (steps : List Entry) (allowed : steps ⊆ #{literal(menu)})
+          (rng : ∀ x ∈ steps, inRange x) :
+          (#{literal(xs)}.foldl accept (steps.foldl accept [])).Perm
+            (#{literal(ys)}.foldl accept (steps.foldl accept [])) :=
+        menuPreserved #{literal(menu)} #{literal(xs)} #{literal(ys)}
+          (by decide) (by decide) steps allowed rng
+    LEAN
+    SelectorReplay.verify(["import Outbox", "open Sigfactory.Outbox", *bounds, proof])
+    :preserved_from_menu
   end
 end

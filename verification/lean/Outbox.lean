@@ -511,4 +511,40 @@ theorem menuReachable (menu rows : List Entry) :
     exact ⟨validAfter xs [] (by simp [admissible]) rng, fromMenu menu xs [] (by simp) sub⟩
 
 #print axioms menuReachable
+
+def subsets : List Entry → List (List Entry)
+  | [] => [[]]
+  | x :: xs => subsets xs ++ (subsets xs).map (x :: ·)
+
+theorem filterSubset (menu : List Entry) (p : Entry → Bool) :
+    menu.filter p ∈ subsets menu := by
+  induction menu with
+  | nil => simp [subsets]
+  | cons x xs ih =>
+    cases h : p x <;> simp [subsets, h, ih]
+
+theorem menuPreserved (menu left right : List Entry) (unique : menu.Nodup)
+    (checked : ∀ t ∈ subsets menu, (t.map Entry.id).Nodup →
+      (t.map Entry.alternate).Nodup →
+      (left.foldl accept t).Perm (right.foldl accept t))
+    (steps : List Entry) (allowed : steps ⊆ menu) (bounds : ∀ x ∈ steps, inRange x) :
+    (left.foldl accept (steps.foldl accept [])).Perm
+      (right.foldl accept (steps.foldl accept [])) := by
+  let rows := steps.foldl accept []
+  obtain ⟨ok, sub⟩ := (menuReachable menu rows).mpr ⟨steps, allowed, bounds, rfl⟩
+  let p := fun x => decide (x ∈ rows)
+  have distinct : rows.Nodup :=
+    (List.pairwise_map.mp ok.1).imp (fun h eq => h (congrArg Entry.id eq))
+  have same : rows.Perm (menu.filter p) := by
+    apply (List.perm_ext_iff_of_nodup distinct (List.Pairwise.filter p unique)).mpr
+    intro x
+    simp only [List.mem_filter, p, decide_eq_true_eq]
+    exact ⟨fun h => ⟨sub h, h⟩, And.right⟩
+  have result := checked _ (filterSubset menu p)
+    ((same.map Entry.id).nodup_iff.mp ok.1)
+    ((same.map Entry.alternate).nodup_iff.mp ok.2.1)
+  exact (preserveSuffix left _ _ same).trans
+    (result.trans (preserveSuffix right _ _ same.symm))
+
+#print axioms menuPreserved
 end Sigfactory.Outbox

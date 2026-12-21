@@ -2324,8 +2324,24 @@ and up to twelve same-owner singleton insert_all expressions. Ruby proposes subs
 Lean checks the exact returned setup against the menu, bounds and final row difference
 modulo permutation. In the [fixture](../../verification/metrics/batch_menu_test.rb)
 the two original independent writes yield no witness, while adding (3,1,0)
-exposes a difference hidden on empty. A negative search remains unverified.
+exposes a difference hidden on empty. A negative search alone remains unverified.
 The menu is supplied by the caller. Authorization, guards, transactional grouping,
 source extraction, actual schema and runtime dispatch remain external.
-No new application or RBS coverage is claimed. Next, certify negative searches
-using permutation invariance and finite subset enumeration.
+No new application or RBS coverage is claimed.
+
+### Can finite checks certify arbitrarily long histories?
+
+Yes for stored rows in this model. `Outbox.menuPreserved` filters the deduplicated
+menu to the rows that survived an arbitrary history. Uniqueness makes this
+representative a permutation of the actual table. Both batches respect that
+permutation by `preserveSuffix`. Lean therefore checks each subset with distinct
+keys once, including empty, regardless of history length or write order.
+
+`BatchMenu.search` reports `preserved_from_menu` only after this check succeeds.
+The experimental limit is four distinct writes and sixteen total batch rows
+because subset enumeration is exponential. Larger unsuccessful searches report
+`no_witness_found`. A checker failure raises and supplies no verdict.
+A regression deliberately suppresses the Ruby witness and expects Lean to reject
+the resulting preservation claim. Adding a permitted write can invalidate an
+existing certificate. Recheck whenever either batch, menu or model changes.
+This covers neither RETURNING nor intermediate states or other side effects.
