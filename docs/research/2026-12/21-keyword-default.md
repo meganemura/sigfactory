@@ -59,3 +59,14 @@ matches generated RBS, including signatures supplied outside those
 decisions. Use only that inventory for the source percentages above.
 
 Typed calls stayed at 3277/5254 (62.37%) with 67 error calls.
+
+## Fixed point control
+
+Run test/keyword_default_flow_test.rb with SIGFACTORY_CHECKER set to
+scarp and steep separately. Both runs passed 23 assertions. The
+isolated plain Ruby fixture omits text or supplies a String. With
+body inference enabled, the experiment types the keyword, the ivar
+and its reader with String and nil. Generated RBS parses and the
+frozen check exits successfully. Turning the experiment off again
+in the same directory restores the three unresolved positions.
+These are fixture gains only.
