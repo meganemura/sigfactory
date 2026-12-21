@@ -4466,3 +4466,22 @@ FrozenError and 42 raised ArgumentError. In 12 failed runs the first field
 changed. The model stops at parent entry or failure. It excludes arbitrary
 callbacks, alias mutation, exception details and rescue handling. No
 application or RBS credit.
+
+### When a rescue exposes an earlier write
+
+[SuperRescue.changed](../../verification/lean/SuperRescue.lean) compares
+two writes to a second field followed by an explicit failure or a freeze
+before the outer assignment. A caller reads the second field on a matched
+exception. Its observation differs exactly when the original target is
+falsy or undefined, the receiver starts mutable, the handler matches
+the subsequent error and the observation distinguishes the two writes.
+An already frozen receiver fails at the first write and exposes neither
+replacement. Uncaught errors remain separate from returned nil.
+
+[Replay](../../verification/metrics/super_rescue_test.rb) matched 320
+synthetic Ruby outcomes with Lean across four handlers. Of 480 unordered
+write comparisons within fixed contexts, 72 changed the returned value
+and 48 changed truthiness. Assume a parent returning the last element,
+a direct reader, fixed exception matching and no intervening effects.
+The caller observation excludes later state reads, ensure, backtraces
+and retries. No application or generated signature credit.
