@@ -3072,3 +3072,26 @@ admit arbitrary completions including blockers. Conditional super,
 multiple calls, exceptions, argument effects and lookup mutation need
 additional evidence. This does not certify equal results or application
 coverage. Next investigate input-dependent continuation decisions.
+
+### Which callers observe a conditional super change?
+
+[GuardedSuper.exactDiff](../../verification/lean/GuardedSuper.lean)
+lifts the pure SuperResult evaluator to two partially known lookup paths.
+For a chosen observation of the return value, a definite change or
+preservation verdict holds iff every independent completion produces
+that verdict. A reached hole admits a blocker, so no verdict is available.
+An earlier truthy fallback can skip that hole and retain a verdict.
+
+For `x || super`, changing a terminal parent from one string to another
+changes the returned value exactly for nil and false. A caller branching
+only on Ruby truthiness takes the same branch for every modeled value.
+This is the all-input theorem `changedInputs`. The [Ruby replay](../../verification/metrics/guarded_super.rb)
+checked 16 comparisons on eight inputs including zero and the empty string,
+plus eight controls with missing parent evidence.
+
+The model treats x as a stable environment read. Require unchanged
+forwarding, trusted lookup slots and pure terminal, delegation or fallback
+bodies. The generic observer is a mathematical function. Ruby equality
+overrides, identity, effects, exceptions and caller behavior beyond that
+observation remain outside the claim. No automatic source extraction or
+application gain follows. Next bind these premises to source evidence.
