@@ -3751,3 +3751,28 @@ send. The property ends before entering the callee. Method selection,
 Prism extraction, the initial tag and linking record labels to reads are
 still trusted. This is research-only evidence. Next check actual callee
 reads and reject mismatched labels or replacement dispatch.
+
+### From literal label to caller-visible result
+
+[KeywordResult.preserves](../../verification/lean/KeywordResult.lean)
+specializes the same lowering theorem as required-field checking to the
+result of a primitive bracket read. A missing field produces nil under
+ordinary Hash defaults. A nil-compatible return can therefore pass while
+a required field fails. Both forwarding methods must return their final
+send directly for the caller to observe this same result.
+
+[Linker](../../verification/metrics/keyword_result.rb) follows a single
+string label through a local forwarding body to a literal symbol read on
+the reader parameter. It rejects ambiguous local definitions and unsupported
+syntax. The pinned 50aae6cd replay parsed three return types per class.
+All three matched the unchanged sample. The other two samples each
+disagreed with all three String returns. These are two synthetic mutation
+cases with propagated results, not six independent findings. The replay
+passed 18 assertions. [Controls](../../verification/metrics/keyword_result_test.rb)
+checked one link, eight refusals and four result projections.
+
+The theorem concerns the lowered fragment. Source and RBS parsing, scalar
+tag encoding, actual method selection and unchanged default behavior are
+assumptions. A unique local definition cannot rule out a prepended method,
+a reopened class or a subclass override. Next pin each send to its actual
+implementation before accepting a linked result.
