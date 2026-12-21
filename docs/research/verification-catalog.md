@@ -2506,3 +2506,34 @@ copy failed Lean checking. This supports the existing nullable declaration.
 It does not prove extraction, full contract applicability, every Rails
 completion or persistence from the reply. Next inspect whether a surviving
 row and the in-memory record can diverge after rollback.
+
+### Does a clean object imply that retrying save! writes its current value?
+
+[RollbackObject](../../verification/lean/RollbackObject.lean) distinguishes the
+SQL value from the dirty baseline and current attribute. It reuses SaveBoundary.save
+for the successful write. In the partial-write model, retryMismatch holds exactly
+when the write rolled back without restoring the baseline, the previous SQL
+value differed from the attempted write, and the current value still equals
+that write. The object then reports clean even though SQL differs.
+
+The [replay](../../verification/metrics/rollback_object.rb) uses ActiveRecord
+8.1.4.1, one non-null integer without a default, generated IDs, no callbacks
+or concurrent changes, and a joinable outer transaction. It checks new and
+existing records, standalone saves, nested saves and a second save of the
+same instance inside a savepoint after an outer save. For the latter shape
+only, the model predicts no baseline restoration on inner rollback. Rails
+uses transaction state depth in restore_transaction_record_state. This
+mapping is empirical and must be revisited on version or wrapper changes.
+
+SQLite and PostgreSQL 17.12 each matched 48 cases including ID and persisted?
+checks in Ruby and three Lean checks per case (822 combined replay comparisons
+including earlier suites). In two cases per adapter the outer value was 4,
+the inner write was 2 and the current value was 2. After inner rollback
+and outer commit, marker_in_database reported 2. Retrying save! left 4
+in SQL. Counts describe a constructed grid, not application incidence.
+
+Do not infer database equality from a clean dirty tracker. The theorem is
+conditional on the restoration decision and on partial writes. ID lifecycle
+is not proved. A separate SQLite probe with update! in a savepoint left a
+fresh instance reporting persisted? after its row disappeared. Next model
+wrapper depth and generated identity before extending this result to update!.
