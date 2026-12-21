@@ -140,3 +140,29 @@ blockers remain. These are conditional opportunities, with no additions
 to Type, Call or Verified Coverage. Run memo_receivers_test.rb and
 memo_writes_test.rb under bundle for siblings, nested classes, descendants,
 unknown parents, module methods, changed self and reopenings.
+
+## Attribute lists and dynamic writes
+
+Run `ruby verification/inference/memo_attributes.rb ROOT...` with the same
+roots. Three previously blocked reads shared a single syntactic cause,
+a splat of a constant directly after a symbol-array assignment. One
+other read remains blocked by a reflective write with a dynamic name.
+After receiver and attribute checks the counts without observed blockers
+are 0/0, 4/4, 3/3 and 0/1. These are candidates, not type gains.
+
+MemoAttributes.outcome proves the exact field-name exclusion criterion
+for a list of generated writers that can store arbitrary values. The
+adapter interns symbol names and fields together, allowing only adjacent
+statements in the same class body with a single plain constant splat.
+Assume standard attribute macros, stable constant resolution and array
+contents between the assignment and expansion, including absence of
+intervening hooks. Workspace.variable_sets blockers still take precedence.
+Run memo_attributes_test.rb and memo_writes_test.rb under bundle. The
+tests include a real Ruby setter, a mismatched constant, a mutation
+between statements and an independent reflective write.
+
+This narrows an experimental blocker. Outline already treats implicit
+receiver macros separately from reflective writes. No gem switch changed.
+Paired output, call statistics and revision-matched proof reports remain
+unavailable. Next measure the actual return gains separately from this
+syntactic screen before expanding the reflective rule.

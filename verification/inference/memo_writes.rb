@@ -6,7 +6,7 @@ require_relative "../../lib/sigfactory/workspace"
 module MemoWrites
   extend self
 
-  def scan(texts, receivers = nil)
+  def scan(texts, receivers = nil, attributes = nil)
     names, any, own = Sigfactory::Workspace.variable_sets(texts)
     direct = Hash.new { |h, k| h[k] = [] }
     setters = Set.new
@@ -15,6 +15,7 @@ module MemoWrites
       parsed = Prism.parse(source)
       raise ArgumentError unless parsed.success?
       receivers&.index(parsed.value)
+      attributes&.index(parsed.value)
       MemoConstructor.nodes(parsed.value).each do |n|
         if n.is_a?(Prism::DefNode)
           write = MemoConstructor.shape(n)
@@ -25,6 +26,8 @@ module MemoWrites
           (n.arguments&.arguments || []).each do |arg|
             if arg.is_a?(Prism::StringNode) || arg.is_a?(Prism::SymbolNode)
               setters << "@#{arg.unescaped}"
+            elsif (names_for_arg = attributes&.expand(arg))
+              setters.merge(names_for_arg)
             else
               any ||= :dynamic_attribute
             end
