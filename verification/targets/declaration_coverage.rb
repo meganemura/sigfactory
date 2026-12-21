@@ -1,0 +1,149 @@
+# frozen_string_literal: true
+
+# Compare two generated signature directories against a single inventory
+# of application Ruby. This reads the target statically, including when
+# default init has no results.json. It neither executes the target nor
+# estimates which calls or contracts have been verified.
+require_relative "../../lib/sigfactory"
+require "json"
+
+class DeclarationCoverage
+  def initialize(files)
+    @methods = Hash.new { |hash, key| hash[key] = Set.new }
+    files.each do |path, text|
+      raise ArgumentError, "invalid Ruby in #{path}" unless Prism.parse(text).success?
+
+      Sigfactory::Outline.of(text, hooks: Sigfactory::Workspace::HOOKS).each do |ns|
+        ns.defined_methods.each do |method|
+          name = ns.name.delete_prefix("::") + (method.singleton ? "." : "#") + method.name
+          @methods[name] << parameter_keys(method.parameters)
+        end
+      end
+    end
+    @variables = Set.new
+    code = Sigfactory::Assigned::Code.new(files)
+    [code.classes, code.modules].each do |bodies|
+      bodies.each do |owner, body|
+        body.defs.each_value do |definition|
+          Sigfactory::Assigned::Code.writes(definition.node).each do |variable|
+            @variables << [owner.delete_prefix("::"), variable]
+          end
+        end
+      end
+    end
+  end
+
+  def measure(signatures)
+    return unavailable("no generated RBS") if signatures.empty?
+
+    methods = Hash.new { |hash, key| hash[key] = [] }
+    variables = Set.new
+    returns = Set.new
+    signatures.each do |text|
+      _, _, declarations = RBS::Parser.parse_signature(text)
+      Sigfactory::Stats.collect_typed(declarations, [], returns)
+      collect(declarations, "", methods, variables)
+    end
+
+    parameters = typed = 0
+    @methods.each do |key, shapes|
+      # Count each binding position once. A reopening with another shape
+      # or an incompatible overload supplies no reliable correspondence.
+      slots = shapes.reduce(:|)
+      parameters += slots.size
+      next unless shapes.size == 1 && !methods[key].empty?
+
+      mappings = methods[key].map { |function| parameter_types(function) }
+      next unless mappings.all? { |mapping| mapping.keys.to_set == slots }
+
+      typed += slots.count { |slot| mappings.all? { |mapping| concrete?(mapping.fetch(slot)) } }
+    end
+    results = (@methods.keys.to_set & returns).size
+    ivars = (@variables & variables).size
+    {
+      results: ratio(results, @methods.size),
+      parameters: ratio(typed, parameters),
+      ivars: ratio(ivars, @variables.size),
+      total: ratio(results + typed + ivars, @methods.size + parameters + @variables.size)
+    }
+  rescue RBS::ParsingError => e
+    unavailable("invalid generated RBS: #{e.message.lines.first.strip}")
+  end
+
+  private
+
+  def unavailable(reason)
+    { results: nil, parameters: nil, ivars: nil, total: nil, reason: reason }
+  end
+
+  def ratio(typed, total)
+    return { typed: 0, total: 0, percentage: nil, reason: "no slots in scope" } if total.zero?
+
+    { typed: typed, total: total, percentage: (100.0 * typed / total).round(2) }
+  end
+
+  def concrete?(type)
+    !type.is_a?(RBS::Types::Bases::Any)
+  end
+
+  def parameter_keys(parameters)
+    counts = Hash.new(0)
+    trailing = false
+    parameters.each_with_object(Set.new) do |param, keys|
+      kind = param.kind
+      next if %w[block nokey].include?(kind)
+
+      trailing = true if %w[opt rest].include?(kind)
+      kind = "post" if trailing && kind == "req"
+      index = %w[key keyreq].include?(kind) ? param.name : counts[kind]
+      keys << [kind, index]
+      counts[kind] += 1
+    end
+  end
+
+  def parameter_types(function)
+    return {} unless function.is_a?(RBS::Types::Function)
+
+    types = {}
+    { "req" => function.required_positionals, "opt" => function.optional_positionals,
+      "post" => function.trailing_positionals }.each do |kind, params|
+      params.each_with_index { |param, index| types[[kind, index]] = param.type }
+    end
+    types[["rest", 0]] = function.rest_positionals.type if function.rest_positionals
+    types[["keyrest", 0]] = function.rest_keywords.type if function.rest_keywords
+    function.required_keywords.each { |name, param| types[["keyreq", name.to_s]] = param.type }
+    function.optional_keywords.each { |name, param| types[["key", name.to_s]] = param.type }
+    types
+  end
+
+  def collect(declarations, owner, methods, variables)
+    declarations.each do |decl|
+      case decl
+      when RBS::AST::Declarations::Class, RBS::AST::Declarations::Module
+        name = decl.name.to_s.delete_prefix("::")
+        name = "#{owner}::#{name}" unless owner.empty? || decl.name.absolute?
+        collect(decl.members, name, methods, variables)
+      when RBS::AST::Members::MethodDefinition
+        functions = decl.overloads.map { _1.method_type.type }
+        methods["#{owner}##{decl.name}"].concat(functions) if decl.instance?
+        methods["#{owner}.#{decl.name}"].concat(functions) if decl.singleton?
+      when RBS::AST::Members::InstanceVariable
+        variables << [owner, decl.name] if concrete?(decl.type)
+      end
+    end
+  end
+end
+
+if $PROGRAM_NAME == __FILE__
+  abort "usage: ruby #{$PROGRAM_NAME} TARGET DEFAULT_SIG FULL_SIG" unless ARGV.size == 3
+  root, *folders = ARGV
+  patterns = Sigfactory::Init::CHECKED.map { "#{_1}/**/*.rb" }
+  files = Dir.glob(patterns, base: root).sort.to_h { [_1, File.read(File.join(root, _1))] }
+  abort "no Ruby sources in app/ or lib/" if files.empty?
+  inventory = DeclarationCoverage.new(files)
+  reports = %w[default full].zip(folders).to_h do |setting, folder|
+    signatures = Dir.glob(File.join(folder, "**/*.rbs")).sort.map { File.read(_1) }
+    [setting, inventory.measure(signatures)]
+  end
+  puts JSON.pretty_generate({ files: files.size }.merge(reports))
+end

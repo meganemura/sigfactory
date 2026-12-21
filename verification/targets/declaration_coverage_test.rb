@@ -1,0 +1,77 @@
+# frozen_string_literal: true
+
+require "minitest/autorun"
+require_relative "declaration_coverage"
+
+class DeclarationCoverageTest < Minitest::Test
+  def inventory(text)
+    DeclarationCoverage.new("app/one.rb" => text)
+  end
+
+  def test_shared_denominator_includes_missing_methods_and_deduplicates_writes
+    data = inventory(<<~RUBY)
+      module Outer
+        class A
+          def save(value, key:, mode: nil, &block)
+            @value = value
+            @value ||= key
+          end
+          def self.save(value)
+            @other = value
+          end
+          def absent = nil
+        end
+      end
+    RUBY
+    default = data.measure(["class ::Outer::A\n  def save: (untyped, key: untyped, ?mode: untyped) -> untyped\nend"])
+    full = data.measure([<<~RBS])
+      module Outer
+        class A
+          @value: String?
+          @other: String
+          def save: (String, ?mode: untyped, key: Integer) -> bool
+          def self.save: (Integer) -> untyped
+          def extra: () -> bool
+        end
+      end
+    RBS
+    assert_equal({ typed: 0, total: 8, percentage: 0.0 }, default[:total])
+    assert_equal({ typed: 5, total: 8, percentage: 62.5 }, full[:total])
+    assert_equal 3, full[:parameters][:typed]
+    assert_equal 1, full[:ivars][:total]
+    assert_equal 3, full[:results][:total]
+  end
+
+  def test_binding_shapes_and_overloads
+    data = inventory("class A; def f(x, y = 1, *args, z, k:, **opts); end; end")
+    report = data.measure([<<~RBS])
+      class A
+        def f: (String, ?Integer, *Integer, Symbol, k: String, **Integer) -> untyped
+             | (String, ?untyped, *Integer, Symbol, k: untyped, **Integer) -> Integer
+      end
+    RBS
+    assert_equal 6, report[:parameters][:total]
+    assert_equal 4, report[:parameters][:typed]
+    assert_equal 1, report[:results][:typed]
+    mismatched = data.measure(["class A\n  def f: (*String) -> String\nend"])
+    assert_equal 0, mismatched[:parameters][:typed]
+  end
+
+  def test_reopenings_and_different_keyword_names_do_not_supply_parameter_evidence
+    data = DeclarationCoverage.new(
+      "app/a.rb" => "class A; def f(x); end; def g(a:); end; end",
+      "lib/a.rb" => "class A; def f(x, y); end; end"
+    )
+    report = data.measure(["class A\n  def f: (Integer, Integer) -> Integer\n  def g: (b: Integer) -> Integer\nend"])
+    assert_equal 3, report[:parameters][:total]
+    assert_equal 0, report[:parameters][:typed]
+  end
+
+  def test_unknown_is_distinct_from_zero
+    data = inventory("class A; def f; end; end")
+    assert_nil data.measure(["class A\nend"])[:parameters][:percentage]
+    assert_match(/no generated/, data.measure([])[:reason])
+    assert_match(/invalid generated/, data.measure(["class A\nend", "class"])[:reason])
+    assert_raises(ArgumentError) { inventory("def") }
+  end
+end
