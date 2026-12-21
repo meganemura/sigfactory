@@ -1292,3 +1292,9 @@ support conditional reuse with explicit dependency inventories. Missing
 getter evidence on an executed query blocks reuse even when every listed
 check passes. [96 fixture trials and omission control](2026-12/21.md#can-a-stale-query-be-isolated-to-executed-operands)
 require independently justified keys and decision stability.
+
+[PredicateReads.soundReplay](../../verification/lean/PredicateReads.lean)
+derives stability for pure programs whose inputs all pass through
+modeled reads. Rebuild on program changes. A changed selector can
+redirect the next read. [Controls and scope](2026-12/21.md#can-the-evaluator-derive-the-required-keys)
+include 96 synthetic database trials, without production credit.

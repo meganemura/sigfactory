@@ -13,7 +13,22 @@ end
 
 probe = BooleanQueryDispatch
 lines = [<<~LEAN]
-  import PredicateRecheck
+  import PredicateReads
+  open Sigfactory.PredicateReads
+  -- A zero version denotes the original method. A changed method has
+  -- no modeled semantics. The final key holds the nullable input.
+  def sample : List Nat → Program
+    | [] => .read 6 fun cell =>
+      match cell with
+      | 0 => .result (Sigfactory.BooleanQuery.query none)
+      | 1 => .result (Sigfactory.BooleanQuery.query (some false))
+      | 2 => .result (Sigfactory.BooleanQuery.query (some true))
+      | _ => .stop
+    | key :: rest => .read key fun version => if version == 0 then sample rest else .stop
+  def adaptive : Program := .read 0 fun k => .read k fun v => .result (v == 1)
+  #guard run (fun i => [2,0,1][i]?) adaptive == some (true, [0,2])
+  #guard run (fun i => [1,0,1][i]?) adaptive == some (false, [0,1])
+  #guard run (fun i => [2,0][i]?) adaptive == none
   open Sigfactory.PredicateRecheck
   def deps : Inventory := fun i => if i == 0 then some [] else some [0,1,2,3,4,5,6]
   #guard replay (fun _ => some true) (.leaf 1) deps (fun _ => none) == none
@@ -24,7 +39,11 @@ counts = Hash.new(0)
 [nil, false, true].product(probe::PATH + %i[cell unrelated]).each do |cell, edit|
   row = Sample.create!(flag: cell).reload
   old = row.flag?
-  raise unless probe.trace(row) == probe::PATH
+  trace = probe.trace(row)
+  raise unless trace == probe::PATH
+  path = trace.map { |name| probe::PATH.index(name) }
+  codes = {nil => 0, false => 1, true => 2}
+  start = [0] * path.length << codes.fetch(cell)
   before = probe.snapshot(row)
   if edit == :cell
     row.flag = !cell
@@ -33,6 +52,7 @@ counts = Hash.new(0)
   end
   after = probe.snapshot(row)
   checks = before.zip(after).map { |a, b| a == b } << (cell == row[:flag])
+  finish = checks.take(path.length).map { |equal| equal ? 0 : 1 } << codes.fetch(row[:flag])
   raise unless checks.all? == (edit == :unrelated)
   [true, false].product([true, false]).each do |gate, left|
     touched = []
@@ -45,7 +65,13 @@ counts = Hash.new(0)
     else
       counts[:unknown] += 1
     end
+    program = "(fun i => if i == 0 then Program.result #{left} else sample #{path})"
+    s = "(fun k => #{start}[k]?)"
+    t = "(fun k => #{finish}[k]?)"
+    lines << "#guard run #{s} (sample #{path}) == some (#{old}, #{path + [6]})"
     result = keep ? "some (#{actual}, #{[0] + touched})" : "none"
+    lines << "#guard replay (decisions #{s} #{program}) (.gate #{gate} (.leaf 0) (.leaf 1)) " \
+      "(required #{s} #{program}) (check #{s} #{t}) == #{result}"
     lines << "#guard replay (fun i => some (if i == 0 then #{left} else #{old})) " \
       "(.gate #{gate} (.leaf 0) (.leaf 1)) (audit deps deps) (fun k => #{checks}[k]?) == #{result}"
   end
