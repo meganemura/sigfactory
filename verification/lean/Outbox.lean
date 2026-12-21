@@ -75,4 +75,61 @@ theorem ambiguous (plan : Bool × Bool → List Step) :
   omega
 
 #print axioms ambiguous
+
+-- Independent commit bits also model failures between split writes.
+structure Delivery where
+  key : Nat
+  receipt : Bool
+  effect : Bool
+
+structure Receiver where
+  seen : Bool
+  updates : Nat
+  deriving DecidableEq
+
+def consume (key : Nat) (s : Receiver) (d : Delivery) : Receiver :=
+  if s.seen || d.key != key then s
+  else ⟨d.receipt, s.updates + if d.effect then 1 else 0⟩
+
+def receive (key : Nat) (ds : List Delivery) :=
+  ds.foldl (consume key) ⟨false,0⟩
+
+theorem onceSeen (key n) (ds : List Delivery) :
+    ds.foldl (consume key) ⟨true,n⟩ = ⟨true,n⟩ := by
+  induction ds <;> simp_all [consume]
+
+theorem atomic (key ds) (paired : ∀ d ∈ ds, d.receipt = d.effect) :
+    receive key ds =
+      if ds.any (fun d => d.key == key && d.receipt) then ⟨true,1⟩ else ⟨false,0⟩ := by
+  unfold receive
+  induction ds with
+  | nil => rfl
+  | cons d ds ih =>
+    have eq := paired d (by simp)
+    specialize ih (fun _ h => paired _ (by simp [h]))
+    by_cases hk : d.key = key <;> cases he : d.effect <;>
+      simp [consume, hk, eq, he, onceSeen, ih]
+
+theorem bounded (key ds) (paired : ∀ d ∈ ds, d.receipt = d.effect) :
+    (receive key ds).updates ≤ 1 := by
+  rw [atomic _ _ paired]
+  split <;> decide
+
+-- A later successful retry cannot repair split commits.
+#guard decide (receive 1 [⟨1,true,false⟩, ⟨1,true,true⟩] = ⟨true,0⟩)
+#guard decide (receive 1 [⟨1,false,true⟩, ⟨1,true,true⟩] = ⟨true,2⟩)
+#print axioms atomic
+#print axioms bounded
+
+-- Completion of dispatch alone says nothing about worker progress.
+theorem completed (key events) (ds : List Delivery)
+    (marked : (run true events).pending = false)
+    (progress : 0 < (run true events).accepted →
+      ∃ d ∈ ds, d.key = key ∧ d.receipt = true)
+    (paired : ∀ d ∈ ds, d.receipt = d.effect) :
+    (receive key ds).updates = 1 := by
+  have sent := (recoverable events).resolve_left (by simp [marked])
+  obtain ⟨d, mem, hk, hr⟩ := progress sent
+  rw [atomic _ _ paired, ite_eq_left (List.any_eq_true.mpr ⟨d, mem, by simp [hk, hr]⟩)]
+#print axioms completed
 end Sigfactory.Outbox

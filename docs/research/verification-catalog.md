@@ -2099,3 +2099,26 @@ uncommitted changes. All 80 commit/rollback histories through three
 dispatch attempts matched. Connection closure simulates transaction loss.
 No physical crash, concurrent dispatch or worker effect was tested.
 Next examine durable receiver deduplication with a stable event key.
+
+### One durable receiver update per event
+
+[Outbox.atomic and bounded](../../verification/lean/Outbox.lean) project
+a sequential delivery history onto one stable event key. Initially no
+receipt or effect exists. Skip processed keys. If each new receipt and
+its business update commit together, the update count is one exactly
+when a matching delivery commits, and zero otherwise. Other keys can
+interleave. The completed theorem combines sender recovery with this
+result under an explicit progress premise from acceptance to a committed
+receiver attempt. A durable sender mark alone cannot establish progress.
+
+[Receiver replay](../../verification/metrics/receiver_replay.rb) checked
+200 key projections across 100 SQLite histories including connection
+closure before commit, split writes and a final retry. Receipt-only
+commit followed by retry loses the update. Effect-only commit followed
+by retry duplicates it. The 80 sender controls also passed.
+
+Require distinct keys for different logical events, stable identity on
+redelivery, durable receipts and one atomic database boundary. External
+effects such as email, receipt expiry and concurrent claims are outside
+the theorem. Next investigate whether racing database claims refine
+the sequential model.
