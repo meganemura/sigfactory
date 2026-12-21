@@ -31,8 +31,8 @@ module RescueReplay
 
   def guard(report, file, owner, selector)
     digest, _, names = RescueRuntime.source(file, owner, selector.to_sym)
-    raise ArgumentError unless report.fetch_values("schema", "status", "source", "owner", "selector") ==
-                               [1, "collected", digest, owner, selector] && report["schema"].is_a?(Integer)
+    raise ArgumentError unless report.fetch_values("schema", "code", "status", "source", "owner", "selector") ==
+                               [2, "iseq_match", "collected", digest, owner, selector] && report["schema"].is_a?(Integer)
     raise ArgumentError unless report["ruby"].is_a?(String) && !report["ruby"].empty?
     rows, pairs = report.fetch_values("rows", "pairs")
     raise ArgumentError unless rows.is_a?(Array) && rows.map { |r| r.fetch("name") } == names

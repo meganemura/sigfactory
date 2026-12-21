@@ -39,6 +39,13 @@ end
 
 check(lines, "candidate")
 baseline = snapshot
+legacy = baseline.merge("schema" => 1).reject { |k, _| k == "code" }
+begin
+  RescueReplay.guard(legacy, __FILE__, "RuntimeExample", "exercise")
+  raise "accepted legacy evidence"
+rescue KeyError, ArgumentError
+  # Recapture required.
+end
 [->(r) { r["source"] = "stale" }, ->(r) { r["rows"].reverse! },
  ->(r) { r["rows"].pop }, ->(r) { r["pairs"].clear },
  ->(r) { r["rows"][0]["standard"] = "true" }, ->(r) { r["rows"][0]["identity"] = -1 }].each do |mutate|

@@ -4966,3 +4966,23 @@ establish that the process loaded this file or authenticate a report.
 [Controls](../../verification/metrics/rescue_runtime_test.rb) replayed
 all seven collected synthetic reports, checked a missing site, rejected
 six malformed or stale inputs and detected a flipped decision.
+
+### Can the loaded rescue body differ at the same source location?
+
+Schema 2 supersedes schema 1 for [capture](../../verification/metrics/rescue_runtime.rb)
+and [replay](../../verification/metrics/rescue_replay.rb). Recapture old
+reports. In one MRI process, compile the trusted source without executing
+it and compare the serialized instruction sequence arrays of the unique
+direct method and the live method. Require the same file and original
+selector. Recheck the source digest and method after observation. Missing
+VM support or mismatched code leaves the capture unconfirmed. The report
+contains a match flag only. Offline replay trusts the collector.
+
+[Controls](../../verification/metrics/rescue_loaded_test.rb) detected an
+edited rescue header with stale loaded code and a replacement using
+the original filename and line number. A matching reload passed. The
+runtime suite also rejected legacy reports. This is an experimental
+MRI check. Compiler options and paths may cause conservative misses.
+Matching bytecode cannot pin a lexical environment, the objects behind
+constants, all compiler metadata or later changes. Require trusted
+compilation, a stable process and the existing independent lookup checks.

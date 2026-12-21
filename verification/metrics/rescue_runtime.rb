@@ -39,12 +39,31 @@ module RescueRuntime
     [Digest::SHA256.hexdigest(text), defs.first.location.start_line, chains.first]
   end
 
+  # Compare within one MRI process. Never execute the freshly compiled file.
+  def loaded?(file, owner, selector, impl)
+    return false unless defined?(RubyVM::InstructionSequence) && impl.original_name == selector
+    live = RubyVM::InstructionSequence.of(impl)
+    return false unless live && File.identical?(file, live.path)
+
+    candidates = []
+    RubyVM::InstructionSequence.compile_file(impl.source_location.first).each_child do |scope|
+      next unless scope.label == "<class:#{owner.name}>" && scope.to_a[9] == :class
+
+      scope.each_child do |body|
+        candidates << body if body.label == selector.to_s && body.to_a[9] == :method
+      end
+    end
+    candidates.one? && Marshal.dump(candidates.first.to_a) == Marshal.dump(live.to_a)
+  end
+
   def capture(file, owner, selector)
     digest, line, names = source(file, owner.name, selector)
     impl = owner.instance_method(selector)
     path, start = impl.source_location
     return { status: :unconfirmed, reason: :source } unless impl.owner.equal?(owner) &&
       path && File.identical?(file, path) && start == line
+
+    return { status: :unconfirmed, reason: :code } unless loaded?(file, owner, selector, impl)
 
     chain = [owner] + owner.ancestors.take_while { |m| !m.equal?(Object) }
     return { status: :unconfirmed, reason: :root } unless owner.ancestors.include?(Object)
@@ -72,9 +91,12 @@ module RescueRuntime
         :candidate
       end
     end
-    { schema: 1, source: digest, ruby: RUBY_DESCRIPTION, owner: owner.name, selector: selector,
+    unless owner.instance_method(selector) == impl && Digest::SHA256.file(file).hexdigest == digest
+      return { status: :unconfirmed, reason: :drift }
+    end
+    { schema: 2, code: :iseq_match, source: digest, ruby: RUBY_DESCRIPTION, owner: owner.name, selector: selector,
       status: :collected, rows: rows, pairs: pairs }
-  rescue StandardError => e
+  rescue StandardError, SyntaxError => e
     { status: :unconfirmed, reason: e.class.name }
   end
 end
