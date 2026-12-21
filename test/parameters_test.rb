@@ -29,6 +29,21 @@ class ParametersTest < Minitest::Test
 
   def decide(method, calls, names = []) = P.decide([method], calls, names).to_h { [_1.parameter, _1.type || _1.reason] }
 
+  def test_held_string_keywords_require_a_unique_literal_and_checker_agreement
+    input = call("pack", [], line: 1, keywords: { "label" => "::String" })
+    read = ->(source, sent = input) { P.held_string_keywords(source, sent).fetch("label") }
+    literal = 'pack(label: "ok")'
+    assert_equal "::String", read.call(literal)
+    [literal + "; pack(label: x)", "pack(label: x)", 'pack(label: "ok", **x)',
+     'pack(label: "ok", label: x)', 'pack(label: "ok", extra: 1)', 'pack(label: "ok"',
+     'pack(**x, label: "ok")', 'pack(label: "#{x}")'].each do |source|
+      assert_equal "untyped", read.call(source), source
+    end
+    assert_equal "untyped", read.call(literal, input.with(kind: "error"))
+    assert_equal "untyped", read.call(literal, input.with(spread: "a splat"))
+    assert_equal "untyped", read.call(literal, input.with(keywords: { "label" => "untyped" }))
+  end
+
   def test_a_parameter_gets_the_union_of_what_every_call_passes
     calls = [call, call("pack", [["str", "::String"]], line: 4), call("pack", [["nil", "nil"]], line: 5)]
     assert_equal({ "item" => "::Integer | ::String | nil" }, decide(method, calls))
