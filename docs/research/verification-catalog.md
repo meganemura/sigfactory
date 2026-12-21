@@ -1097,3 +1097,11 @@ checks lookup per name under a common pinned path and stable selector.
 Invalidate on bound, wrapper, target or effective access changes. Matching
 unordered target sets is insufficient. [81 ordered pairs](2026-12/21.md#can-two-computed-calls-reach-the-same-set-but-disagree)
 are synthetic route comparisons only.
+
+### Correlated handler evidence
+
+[SharedHandlers.preserved](../../verification/lean/SharedHandlers.lean)
+permits shared unknown slots across snapshots with independent equality
+evidence. Use fresh keys on uncertainty or redefinition. [Empty prepend
+and replacement controls](2026-12/21.md#can-a-shared-unknown-handler-survive-a-lookup-edit)
+check route reuse only. No runtime key extractor or application credit.
