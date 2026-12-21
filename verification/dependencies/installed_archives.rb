@@ -59,6 +59,17 @@ module InstalledArchives
   end
 
   def self.install(archives, folder)
+    # Native extconf scripts run in a separate Ruby. Let them load
+    # dependencies installed earlier in this closure, outside the
+    # verifier's bundle. Restore the environment before yielding.
+    require "bundler"
+    Bundler.with_unbundled_env do
+      ENV["GEM_PATH"] = ([folder] + Gem.path).join(File::PATH_SEPARATOR)
+      install_files(archives, folder)
+    end
+  end
+
+  def self.install_files(archives, folder)
     # The conformances print their result as JSON on standard output, so the
     # installer's progress lines go to standard error.
     Gem::DefaultUserInteraction.use_ui(Gem::StreamUI.new($stdin, $stderr, $stderr, false)) do
