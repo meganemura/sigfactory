@@ -41,20 +41,56 @@ module VerifiedChanges
       "(String.ofList [#{chars.join(', ')}])"
     end
 
+    # The nearest lexical class body supplies a candidate only. Runtime
+    # constant lookup and generation tracking remain separate obligations.
+    def self.constant_candidate(definition, read)
+      return unless read.is_a?(Prism::ConstantReadNode)
+      tree = definition.fetch(:tree)
+      method = definition.fetch(:method)
+      owner = tree.statements.body.find do |node|
+        node.is_a?(Prism::ClassNode) && node.body.is_a?(Prism::StatementsNode) &&
+          node.body.body.any? { |stmt| stmt.is_a?(Prism::DefNode) && stmt.location.start_offset == method.location.start_offset }
+      end
+      return unless owner
+      writes = []
+      GeneratedConstructors.walk(owner) do |node, _|
+        next unless node.type.to_s.start_with?("constant_") && node.respond_to?(:name) && node.name == read.name
+        writes << node if node.type.to_s.end_with?("write_node", "target_node")
+      end
+      return unless writes.one? && owner.body.body.include?(writes.first)
+      write = writes.first
+      return unless write.is_a?(Prism::ConstantWriteNode) && write.location.end_offset < method.location.start_offset
+      value = write.value
+      return unless value.is_a?(Prism::StringNode) && value.frozen?
+      text = value.unescaped
+      value if text.valid_encoding? && (text.ascii_only? || text.encoding == Encoding::UTF_8)
+    end
+
     def column(owner, name)
       super.tap do |decl|
         next unless decl
-        @observations << [decl, @current.node.body.body.last]
+        @observations << [decl, @current.node.body.body.last, @current]
       end
     end
 
     def check(root)
       @observations = []
       inventory = super
-      code = +"import LiteralObservation\nimport ReaderObservation\nopen ReaderObservation\n"
+      code = +"import ConstantObservation\nimport ReaderObservation\nopen ReaderObservation\n"
       counts = Hash.new(0)
-      @observations.each_with_index do |(decl, call), i|
+      @observations.each_with_index do |(decl, call, definition), i|
         category = self.class.classify(decl, call)
+        if category == :constant_lookup && decl[:kind] == :string
+          tree = Prism.parse_file(File.join(root, definition.file)).value
+          value = self.class.constant_candidate({ tree: tree, method: definition.node }, call.arguments.arguments.first)
+          if value
+            category = :constant_template
+            literal = self.class.literal_term(:text_equality, value)
+            code << "def binding#{i} := ConstantObservation.reuse #{literal}\n"
+            code << "def comparison#{i} := LiteralObservation.exactResult #{literal}\n"
+            code << "def site#{i} := LiteralObservation.fromReader #{literal}\n"
+          end
+        end
         counts[category] += 1
         if %i[text_equality integer_equality].include?(category)
           literal = self.class.literal_term(category, call.arguments.arguments.first)
@@ -73,9 +109,9 @@ module VerifiedChanges
           code << "def site#{i} := integral #{query} ⟨.integer, some #{nullable}⟩ rfl\n"
         end
       end
-      Constructor.verify(code, models: ReaderContracts::MODELS + %w[LiteralObservation ReaderObservation])
+      Constructor.verify(code, models: ReaderContracts::MODELS + %w[LiteralObservation ConstantObservation ReaderObservation])
       inventory.merge(observations: counts,
-                      needs: "reader premises and standard Ruby and Active Support predicate dispatch with compatible encodings")
+                      needs: "reader premises and standard Ruby and Active Support predicate dispatch with compatible encodings, plus current constant binding and contents for constant templates")
     end
   end
 end
