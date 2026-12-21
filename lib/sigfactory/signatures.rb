@@ -1000,6 +1000,7 @@ module Sigfactory
       # @rbs @shared: Hash[String, Array[String]]
       # @rbs @model_class_methods: Array[[String, String]]?
       # @rbs @before_enumerable: Hash[String, Array[[String, String]]]
+      # @rbs @route_chain: String?
       # @rbs @contracted: Hash[[String, String], String]
       # @rbs @answered: Array[[String, String]]
       # @rbs @registered: Hash[[String, String], String]
@@ -1175,6 +1176,7 @@ module Sigfactory
           end
         end
         @contracted = contracted(standing, patch_methods.empty? ? merged.typed_methods : patch_methods + (merged.typed_methods || []))
+        @route_chain = route_chain
         @answered_names = answered_names(standing, outlines, merged.typed_methods)
         @guards = [] #: Array[Guards::Guard]
         @guard_types = {} #: Hash[String, String]
@@ -2749,6 +2751,40 @@ module Sigfactory
         "module Sigfactory\n  module RouteParameters\n#{body.join("\n\n")}\n  end\nend\n"
       end
 
+      # Only the object returned by the surviving Rails.application contract
+      # gets this route set. Engines and unrelated instances share no helpers.
+      #: () -> String?
+      def route_chain
+        return unless ENV["SIGFACTORY_ROUTE_CHAIN"] == "1" && @written["H_routes"]
+        return if @facts.route_helpers.empty? || @facts.application_object
+        return unless known?("ActionDispatch::Routing::RouteSet")
+        return if %w[RoutedApplication ApplicationRoutes ApplicationHelpers].any? { known?("Sigfactory::#{_1}") }
+
+        key = ["Rails::<<self", "application"] #: [String, String]
+        app = @contracted[key]&.delete_prefix("() -> ::")
+        return unless app && app.match?(CONSTANT_PATH) && @contracted[key] == "() -> ::#{app}"
+        namespace = namespace_named(app)
+        return unless namespace && namespace.superclass == "Rails::Application"
+        return if namespace.defined_methods.any? { _1.name == "routes" } || @declared.member?(app, :instance, "routes")
+
+        @contracted[key] = "() -> ::Sigfactory::RoutedApplication"
+        @assumed << ["Rails.application", "H_routes assumes stable Rails dispatch, the boot route set and its unmodified named helpers."]
+        <<~RBS
+          module Sigfactory
+            class RoutedApplication < ::#{app}
+              def routes: () -> ::Sigfactory::ApplicationRoutes | () #{BLOCK} -> untyped
+            end
+            class ApplicationRoutes < ::ActionDispatch::Routing::RouteSet
+              def url_helpers: () -> singleton(::Sigfactory::ApplicationHelpers) | (?untyped) #{BLOCK} -> untyped
+            end
+            module ApplicationHelpers
+              extend ::#{ROUTE_PATHS}
+              extend ::#{ROUTE_URLS}
+            end
+          end
+        RBS
+      end
+
       # The singleton class of Rails.application, for an object with
       # methods of its own: a subclass of the object's class in RBS alone,
       # with each method of its own untyped, which replaces the class's
@@ -3056,6 +3092,7 @@ module Sigfactory
         (views = view_classes) && texts[VIEWS_PATH] = [views]
         (interfaces = guard_interfaces) && texts[GUARDS_PATH] = [interfaces]
         (object = application_object) && texts[APPLICATION_OBJECT_PATH] = [object]
+        (chain = @route_chain) && texts["_application_routes.rbs"] = [chain]
         (parameters = route_parameter_classes) && texts[ROUTE_PARAMETERS_PATH] = [parameters]
         extends = @facts.rake_files&.extends || []
         texts[RAKE_PATH] = [RakeFiles.signature(extends)] unless extends.empty?

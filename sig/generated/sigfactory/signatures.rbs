@@ -617,6 +617,8 @@ module Sigfactory
 
       @answered: Array[[ String, String ]]
 
+      @route_chain: String?
+      def route_chain: () -> String?
       @contracted: Hash[[ String, String ], String]
 
       @before_enumerable: Hash[String, Array[[ String, String ]]]
