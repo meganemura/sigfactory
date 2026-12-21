@@ -49,3 +49,23 @@ attempt exited 2 at the final frozen check during a source edit. The
 workspace digest includes library source. The rerun captured diagnostic
 output on failure and completed without edits. Parameter tests passed
 37 cases and 365 assertions. Focused static checks passed.
+
+## Exact call sites after review
+
+Verify's SiblingEntry.literal/entry (795ee8ad) and SiblingFormal.retained
+(db13111b) require unique labels and an exact site. In the initial
+experiment the first switch used line and selector pooling and retained
+several literal kinds. A pair of calls with the same name on a single
+line therefore lacked the site evidence needed for this proof, even
+when both labels were strings. Use the second switch's unique-site
+check at both holds. Retain only a checker-confirmed ::String with a
+plain string literal, explicit distinct symbol keys and matching packet.
+Two calls sharing a line and selector are now a negative control.
+
+The formal model also assumes successful binding, stable dispatch,
+complete callers and constant defaults without a keyword rest or hash
+conversion. These source checks do not establish those premises or
+exclude a later default overwriting a parameter. Keep the rule off.
+
+Both checkers retained the table above and passed 135 assertions each.
+The focused Steep check of Project also passed.

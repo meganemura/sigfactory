@@ -1684,24 +1684,11 @@ module Sigfactory
       return calls if choices.empty? && nodes.none? { %i[while until while_post until_post for break].include?(_1.type) }
 
       held = Set.new #: Set[[Integer, String, Integer]]
-      unsafe_keys = Set.new #: Set[[Integer, String, String]]
       nodes.each do |node|
         next unless %i[send csend].include?(node.type)
         node.children.drop(2).each_with_index do |arg, index|
           next unless arg && loop_source?(arg, parents, choices)
 
-          # A literal sibling has no dependency on the uncertain result.
-          # Never split a packet with a spread or computed key. Pool all
-          # nonliteral occurrences, including repeated keys on one line.
-          if arg.type == :kwargs && ENV["SIGFACTORY_SIBLING_KEYWORDS"] == "1" &&
-             arg.children.all? { |pair| pair.type == :pair && pair.children.first.type == :sym }
-            arg.children.each do |pair|
-              next if %i[true false nil int str sym].include?(pair.children.last.type)
-
-              unsafe_keys << [node.location.line, node.children[1].to_s, pair.children.first.children.first.to_s]
-            end
-            next
-          end
           held << [node.location.line, node.children[1].to_s, arg.type == :kwargs ? -1 : index]
         end
       end
@@ -1709,11 +1696,15 @@ module Sigfactory
         args = call.arguments.each_with_index.map do |pair, index|
           held.include?([call.line, call.name, index]) ? [pair.first, "untyped"] : pair
         end #: Array[[String, String]]
-        keys = held.include?([call.line, call.name, -1]) ? call.keywords.transform_values { "untyped" } : call.keywords
-        unless unsafe_keys.empty?
-          keys = keys.to_h do |key, type|
-            [key, unsafe_keys.include?([call.line, call.name, key]) ? "untyped" : type]
-          end
+        keys = call.keywords
+        if held.include?([call.line, call.name, -1])
+          # A pooled line and selector identify a risk, not a unique
+          # packet. Require the same source evidence at both holds.
+          keys = if ENV["SIGFACTORY_SIBLING_KEYWORDS"] == "1"
+                   Parameters.held_string_keywords(root.location.expression.source_buffer.source, call)
+                 else
+                   keys.transform_values { "untyped" }
+                 end
         end
         call.with(arguments: args, keywords: keys)
       end

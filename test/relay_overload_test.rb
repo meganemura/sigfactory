@@ -11,6 +11,9 @@ class RelayOverloadTest < Minitest::Test
           def relay(flag) = sink(Integer("bad", exception: flag))
           def relay_key(flag) = keyed(input: Integer("bad", exception: flag))
           def siblings(flag) = mixed(label: "code", input: Integer("bad", exception: flag))
+          def twice(flag)
+            twins(label: "one", input: Integer("bad", exception: flag)); twins(label: "two", input: 2)
+          end
           def through_local(flag)
             choice = Integer("bad", exception: flag)
             indirect(label: "fixed", input: choice)
@@ -32,6 +35,7 @@ class RelayOverloadTest < Minitest::Test
           def sink(value) = value
           def keyed(input:) = input
           def mixed(label:, input:) = label
+          def twins(label:, input:) = label
           def indirect(label:, input:) = label
           def packed(label:, input:) = label
           def carried(value) = value
@@ -88,6 +92,7 @@ class RelayOverloadTest < Minitest::Test
             assert_equal expected, methods.fetch(name).return_type.to_s
             assert_equal "untyped", methods.fetch(name).required_keywords.fetch(:input).type.to_s
           end
+          assert_equal "untyped", methods.fetch(:twins).required_keywords.fetch(:label).type.to_s
           assert_equal "untyped", methods.fetch(:packed).required_keywords.fetch(:label).type.to_s
         end
       ensure
