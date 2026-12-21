@@ -301,7 +301,8 @@ module VerifiedGeneration
     routes.each { |key, physical| written[key] = all.fetch(physical) }
     direct = keys - registry - (interfaces - routes.keys)
     covered = scope & direct
-    raise "Missing direct method" unless (covered - written.keys).empty?
+    missing = covered - written.keys
+    raise "Missing direct method #{missing.size}: #{missing.sort.take(8).join(", ")}" unless missing.empty?
 
     result_keys = (scope & registry).sort
     shapes = registry_entries(writer, result_keys)
