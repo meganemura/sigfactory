@@ -167,6 +167,35 @@ retry_counts = Hash.new(0)
   retry_counts[[kind, :flag_only]] += 1 if before[1] == after[1] && before[2] != after[2]
 end
 puts retry_counts.inspect
+schedules = 0
+(0..3).each do |size|
+  [false, true].repeated_permutation(size) do |phases|
+    [:set, :add].each do |kind|
+      op = kind == :set ? ->(_) { 1 } : ->(x) { x + 1 }
+      term = kind == :set ? "(fun _ : Nat => 1)" : "Nat.succ"
+      id = RaisingCheck.create!(score: 0).id
+      phases.each do |persisted|
+        row = RaisingCheck.find(id)
+        row.trigger = row.prior = true
+        row.armed = persisted ? :committed : :raising
+        begin
+          row.update!(score: op.call(row.score))
+          raise "expected injected fault"
+        rescue SuffixError
+          next
+        end
+      end
+      row = RaisingCheck.find(id)
+      initial = row.score
+      row.update!(score: op.call(initial))
+      final = RaisingCheck.find(id).score
+      lines << "#guard reloads #{term} 0 #{phases} == #{initial}"
+      lines << "#guard #{term} (applyN #{term} 0 #{phases.count(true)}) == #{final}"
+      schedules += 1
+    end
+  end
+end
+puts "Mixed retry schedules: #{schedules}"
 puts "Phase readback changes: #{changed}, including #{same_failure} at equal failure positions"
 SelectorReplay.verify(lines.uniq)
 puts counts.inspect

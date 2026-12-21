@@ -204,4 +204,42 @@ theorem retryHistory {α : Type} [DecidableEq α] (op : α → α) (a : α) :
 
 #print axioms retryExact
 #print axioms retryHistory
+
+-- True means this failed attempt committed before raising.
+def reloads {α : Type} (f : α → α) (a : α) : List Bool → α
+  | [] => a
+  | persisted :: rest => reloads f (if persisted then f a else a) rest
+
+def applyN {α : Type} (f : α → α) (a : α) : Nat → α
+  | 0 => a
+  | n + 1 => applyN f (f a) n
+
+theorem byCommits {α : Type} (f : α → α) (a : α) (xs : List Bool) :
+    reloads f a xs = applyN f a (xs.count true) := by
+  induction xs generalizing a with
+  | nil => rfl
+  | cons b xs ih => cases b <;> simp [reloads, applyN, ih]
+
+theorem allRetries {α : Type} (f : α → α) (a : α) :
+    (∀ xs, f (reloads f a xs) = f a) ↔ f (f a) = f a := by
+  constructor
+  · intro h
+    exact h [true]
+  · intro h
+    suffices ∀ xs, reloads f a xs = a ∨ reloads f a xs = f a by
+      intro xs
+      rcases this xs with e | e <;> rw [e] <;> simp [h]
+    intro xs
+    rw [byCommits]
+    have fix : ∀ n, applyN f (f a) n = f a := by
+      intro n
+      induction n with
+      | zero => rfl
+      | succ n ih => rw [applyN, h, ih]
+    cases xs.count true with
+    | zero => exact .inl rfl
+    | succ n => exact .inr (fix n)
+
+#print axioms byCommits
+#print axioms allRetries
 end Sigfactory.SavePredicate

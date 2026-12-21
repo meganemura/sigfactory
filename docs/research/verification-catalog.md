@@ -1537,3 +1537,10 @@ phase, transaction ownership and whether the caller retries.
 separate [final scalar equality and change-history equality](2026-12/21.md#does-reloading-before-retry-make-callback-phases-interchangeable).
 Check whether a retry recomputes from persisted state, succeeds and exposes
 the saved flag. Idempotence of the value alone is insufficient for that flag.
+
+### Mixed persistence histories
+
+[allRetries](../../verification/lean/SavePredicate.lean) checks
+[scalar idempotence at the starting value](2026-12/21.md#which-retry-histories-preserve-the-scalar-result).
+Invalidate when subsequent attempts use another operation, stale state
+or inputs from concurrent writers.
