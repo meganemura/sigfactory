@@ -3940,3 +3940,22 @@ config/initializers across the four targets found no one-argument merge
 with direct if expressions on both sides among 54 calls. The screen
 allows one layer of parentheses and does not follow locals. No AST proof,
 gem implementation or generated RBS credit follows from this experiment.
+
+### When can a merge forget the base value?
+
+Of the 54 syntax sites above, 12 have a direct local operand, none on
+both sides. Nine use a local receiver and explicit symbol keyword keys
+without a block. These are candidates only. Receiver class, lookup and
+value dependencies remain unchecked.
+
+[RecordDemand.dropBase](../../verification/lean/RecordDemand.lean)
+characterizes independence from arbitrary base cells for each allowed
+patch cell. Every patch alternative must contain the key, including
+present nil. Separately establish reachability and patch coverage.
+For a fixed patch, `reuse` preserves the output cell exactly when the
+patch contains the key or the base cell stays equal. Keep dependencies
+of patch evaluation itself (consider `h.merge(x: h[:x])`), dispatch,
+normal completion and other keys. This does not preserve order, object
+identity, effects or the entire result. A block can retain the old value.
+[Ruby replay](../../verification/metrics/record_demand_test.rb) checks
+64 before/after comparisons plus that exclusion. No RBS coverage credit.
