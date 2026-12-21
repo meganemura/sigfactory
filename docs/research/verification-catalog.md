@@ -5137,3 +5137,33 @@ to model inputs awaits evidence, including the locked alpha version
 in two targets. No new gem rule, RBS correspondence or measured gain.
 Next compare compiled exits against the actual template gate. Deferred
 work includes invalidation across singleton lexical scope changes.
+
+### Render gate replay
+
+[Shop replay](../../verification/metrics/render_gate_test.rb) generates facts
+and RBS in a disposable Rails fixture. Run with
+`SIGFACTORY_FIXTURE=required bundle exec ruby verification/metrics/render_gate_test.rb`.
+On the parent revision 1cf7a97e the global gate opened. The first render
+overload accepted template and layout keywords and declared String.
+A normal file returned a String, a helper replacing the output buffer
+returned an Array under the same signature. The shipped contract explicitly
+assumes helpers restore the buffer. This demonstrates the cost of that
+assumption. The replay checks the emitted overload shape and actual values.
+It leaves overload selection by a downstream checker open. Revisit this
+snapshot test if the gate begins checking helper effects.
+
+[Static inventory](../../verification/metrics/render_inventory.rb) takes
+application roots. Host Action View 8.1.4.1 screens files in app/views and
+checks veto counts against moved? without loading target code.
+
+| Target revision | Computed send veto files | Named veto files | Accepted views | Refused | Unregistered |
+|---|---:|---:|---:|---:|---:|
+| Lobsters 264d589 | 0 | 0 | 132 | 1 | 0 |
+| CodeTriage b1041cb | 0 | 1 | 15 | 0 | 31 |
+| Campfire 8a58768 | 2 | 0 | 108 | 1 | 9 |
+| Writebook 45422f2 | 3 | 0 | 87 | 0 | 14 |
+
+Only Writebook combines computed-only vetoes with no refused registered
+views. Prioritize proving the effects of those sends. Unregistered files
+need target-specific handlers. Actual boot paths, handlers, gem versions,
+subclass lookup and helper effects are still open. No slot gain inferred.
