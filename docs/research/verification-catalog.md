@@ -337,3 +337,25 @@ to earlier evidence. The check concerns tag identity, without subtyping.
   output type with RBS for String, Integer and nil. It does not check the
   final RBS file, normalization of arbitrary types or closed-world discovery.
   No change to coverage.
+
+### Omission and nil in generated RBS
+
+[CallerOutput.exactInputs](../../verification/lean/CallerOutput.lean)
+connects one emitted positional slot to the exact caller union. A missing
+argument is allowed exactly when the source parameter is optional. A
+supplied nil needs a nil tag in the evidence. A default value is outside
+the supplied argument set. Recheck on any change to parameter kind, caller
+evidence, owner, overloads or type rendering.
+
+The [Shop fixture replay](../../verification/lean/caller_output_test.rb)
+runs Parameters.types and Signatures.of with synthetic private methods,
+then parses checkout.rbs. It accepts only a unique private instance
+declaration with one named positional parameter, no required block,
+and the String or String-plus-nil fragment. The fact injection, calls,
+input types, RBS parser and decoder are trusted. No application-level
+caller closure, body result or published coverage is established.
+
+A required positional after an optional currently yields *untyped.
+The installed RBS parser accepts (?::String x, ::Integer z) with one
+optional and one trailing parameter. Check the type checker's call
+semantics and actual output impact before changing the writer.
