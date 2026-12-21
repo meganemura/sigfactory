@@ -8,7 +8,7 @@ require_relative "../lean/selector_replay"
 module BatchDiff
   extend self
 
-  def extract(source)
+  def extract(source, singleton: false)
     tree = Prism.parse(source)
     return unless tree.success? && tree.value.statements.body.one?
     call = tree.value.statements.body.first
@@ -16,7 +16,7 @@ module BatchDiff
     return unless call.receiver.is_a?(Prism::ConstantReadNode) && !call.block
     return unless call.arguments&.arguments&.one?
     array = call.arguments.arguments.first
-    return unless array.is_a?(Prism::ArrayNode) && array.elements.size.between?(2, 24)
+    return unless array.is_a?(Prism::ArrayNode) && (singleton ? array.elements.one? : array.elements.size.between?(2, 24))
     rows = array.elements.map do |row|
       return unless row.is_a?(Prism::HashNode) && row.elements.size == 3
       row.elements.zip(%w[id: alternate: payload:]).map do |pair, field|

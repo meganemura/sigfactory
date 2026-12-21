@@ -2310,3 +2310,22 @@ test materializes a generated two-row fixture through Active Record and
 observes different final rows. Three tests passed 25 assertions. Direct
 write access is a premise. Application validations, authorized request
 paths, generated IDs and callbacks may restrict reachable states.
+
+### Which batch differences survive a restricted setup?
+
+[menuReachable](../../verification/lean/Outbox.lean) characterizes every table reachable
+from empty by independently repeatable singleton writes. Both unique indexes must
+hold, every row must be in range, and every stored row must occur in the menu.
+Rejected writes introduce no new rows. Conversely, inserting the table in reverse
+order builds it exactly. This removes an arbitrary initial database from a witness.
+
+[BatchMenu.search](../../verification/metrics/batch_menu.rb) accepts two literal batches
+and up to twelve same-owner singleton insert_all expressions. Ruby proposes subsets.
+Lean checks the exact returned setup against the menu, bounds and final row difference
+modulo permutation. In the [fixture](../../verification/metrics/batch_menu_test.rb)
+the two original independent writes yield no witness, while adding (3,1,0)
+exposes a difference hidden on empty. A negative search remains unverified.
+The menu is supplied by the caller. Authorization, guards, transactional grouping,
+source extraction, actual schema and runtime dispatch remain external.
+No new application or RBS coverage is claimed. Next, certify negative searches
+using permutation invariance and finite subset enumeration.

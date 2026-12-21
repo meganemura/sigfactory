@@ -486,4 +486,29 @@ theorem shortestSetup (inputs rows : List Entry) :
 
 #print axioms reachable
 #print axioms shortestSetup
+
+-- A menu lists independent, repeatable singleton writes.
+theorem fromMenu (menu inputs rows : List Entry) (start : rows ⊆ menu)
+    (steps : inputs ⊆ menu) : inputs.foldl accept rows ⊆ menu := by
+  induction inputs generalizing rows with
+  | nil => exact start
+  | cons x xs ih =>
+    apply ih _ _ (fun _ h => steps (List.mem_cons_of_mem _ h))
+    unfold accept
+    split
+    · exact start
+    · exact List.cons_subset.mpr ⟨steps (by simp), start⟩
+
+theorem menuReachable (menu rows : List Entry) :
+    admissible rows ∧ rows ⊆ menu ↔
+    ∃ inputs : List Entry, inputs ⊆ menu ∧ (∀ x ∈ inputs, inRange x) ∧
+      inputs.foldl accept [] = rows := by
+  constructor
+  · rintro ⟨ok, sub⟩
+    exact ⟨rows.reverse, fun _ h => sub (List.mem_reverse.mp h),
+      fun x h => ok.2.2 x (List.mem_reverse.mp h), buildTable rows ok⟩
+  · rintro ⟨xs, sub, rng, rfl⟩
+    exact ⟨validAfter xs [] (by simp [admissible]) rng, fromMenu menu xs [] (by simp) sub⟩
+
+#print axioms menuReachable
 end Sigfactory.Outbox
