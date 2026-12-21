@@ -18,4 +18,34 @@ class ListDefinitionTest < Minitest::Test
       assert status.success?, log
     end
   end
+
+  def test_large_rounds_preserve_global_dependencies
+    keys = Array.new(4001) { |i| "key#{i}" }
+    states = [keys, keys.take(4000), keys[1...-1]]
+    source = File.read(File.join(__dir__, "Withdrawal.lean")) + <<~LEAN
+
+      open Withdrawal
+      def graph : Graph where
+        members := (List.range 4001).map fun i => "key" ++ toString i
+        byKey k := if k == "key0" then ["key4000"] else []
+        ahead k := if k == "key4000" then [.other] else []
+      #{VerifiedGeneration.withdrawal_checks(states)}
+      #guard graph.members == roundKeys0
+      #guard !accepts graph roundKeys0 roundKeys1
+    LEAN
+    Dir.mktmpdir do |dir|
+      file = File.join(dir, "Rounds.lean")
+      File.write(file, source)
+      log, status = Open3.capture2e("lean", file)
+      assert status.success?, log
+    end
+  end
+
+  def test_checks_every_transition_even_when_final_state_is_unchanged
+    checks = VerifiedGeneration.withdrawal_checks([%w[a b], %w[b a], %w[a b]])
+    assert_equal ["#guard round graph roundKeys0 == roundKeys1",
+                  "#guard round graph roundKeys1 == roundKeys2",
+                  "#guard accepts graph roundKeys0 roundKeys2"], checks.lines.grep(/^#guard/).map(&:chomp)
+    assert_raises(ArgumentError) { VerifiedGeneration.withdrawal_checks([]) }
+  end
 end

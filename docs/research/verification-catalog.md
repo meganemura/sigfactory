@@ -1373,3 +1373,32 @@ still needs producer evidence. No relaxed emission comparison.
 closes a potential gap between the surviving keys and the supplied
 scopes. [Negative controls and producer regression](2026-12/21.md#can-a-survivor-disappear-from-the-list-of-checks)
 distinguish logical definition count from full signature verification.
+
+### Generate, Verify and Measure handoff
+
+Generate owns inference and gem changes. Verify owns Ruby semantics,
+Lean models, evidence extraction and serialization (including Ruby code),
+checker failures and the meaning of Verified Coverage. Measure owns CI,
+environments, artifacts, KPI histories, resource measurement and Pages.
+Use the shared coordination epic and one child per independent incident
+or research request. Record owner, dependencies, premises, counterexamples,
+completion test and pinned revisions before closing a handoff.
+
+Generate can finish independently. Preserve its original measurements
+before attempting verification. Match application revision, generator
+revision, options and emitted RBS before joining results. A rerun on a
+different input cannot fill a missing result for an earlier run.
+
+| Run outcome | Evidence and publication |
+| --- | --- |
+| Not measured | No attempt or insufficient provenance. Leave ratios absent. |
+| Failed | Extraction, Lean, guard or reconciliation failure. Keep diagnostics private and verified ratios absent. Preserve independent Generate data. |
+| Completed | Require complete global checks and reconciled evidence. Count only verified methods. Zero is meaningful only with a measured positive denominator. |
+
+These are run semantics, not new method status strings.
+[VerifiedMethods](../../verification/metrics/verified_methods.rb)
+reconciles generated, contract and verified totals and the exact verified
+key set. Keep checked and unchecked rows with their reasons outside the
+verified numerator. Publish generated and contract denominators separately.
+An unverified method in a completed report is not a failed run. Missing
+or failed verification never satisfies a required verification gate.
