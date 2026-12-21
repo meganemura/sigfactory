@@ -652,7 +652,18 @@ module Sigfactory
           file = with_index_arguments(file, root, parents) if root
         end
         calls = self.class.unread_hashes(File.read(File.join(@root, path), encoding: "UTF-8"), self.class.calls_from(file))
-        root ? hold_loop_arguments(calls, root, parents) : calls
+        next calls unless root
+
+        # The calls document lacks overload alternatives. A typed result
+        # selected with an unknown input cannot certify another argument.
+        choices = Set.new #: Set[[Integer, String]]
+        (file["calls"] || []).each do |entry|
+          next unless entry["kind"] == "typed" && entry["return_type"] != "untyped"
+          next unless (entry["arguments"] || []).any? { _1["type"] == "untyped" } || (entry["keywords"] || {}).value?("untyped")
+
+          choices << [entry.dig("start", "line"), entry.fetch("method_name")]
+        end
+        hold_loop_arguments(calls, root, parents, choices)
       end
     end
 

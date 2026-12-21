@@ -1,0 +1,51 @@
+# frozen_string_literal: true
+
+require "test_helper"
+
+class RelayOverloadTest < Minitest::Test
+  def test_an_unknown_overload_cannot_certify_the_next_argument
+    Dir.mktmpdir do |root|
+      Probe.write(root, "parcel.gemspec", 'Gem::Specification.new { |s| s.name = "parcel" }')
+      source = <<~SOURCE
+        class Reader
+          def relay(flag) = sink(Integer("bad", exception: flag))
+          def relay_key(flag) = keyed(input: Integer("bad", exception: flag))
+          def relay_local(flag)
+            local = Integer("bad", exception: flag)
+            carried(local)
+          end
+          def fixed = exact(Integer("1"))
+          private
+          def sink(value) = value
+          def keyed(input:) = input
+          def carried(value) = value
+          def exact(value) = value
+        end
+      SOURCE
+      scope = Module.new
+      scope.module_eval(source)
+      reader = scope.const_get(:Reader).new
+      assert_nil reader.relay(false)
+      assert_nil reader.relay_key(false)
+      assert_nil reader.relay_local(false)
+      assert_equal 1, reader.fixed
+      Probe.write(root, "lib/reader.rb", source)
+      assert_equal 0, Shop.sigfactory(root, "init").first
+      File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.types_from_bodies = true\n")
+      status, out, err = Shop.sigfactory(root, "rbs")
+      assert_equal 0, status, out + err
+      text = File.read(File.join(root, "sig/sigfactory/reader.rbs"))
+      decl = RBS::Parser.parse_signature(text).last.fetch(0)
+      methods = decl.members.to_h { |m| [m.name, m.overloads.fetch(0).method_type.type] }
+      %i[sink carried].each do |name|
+        assert_equal "untyped", methods.fetch(name).required_positionals.first.type.to_s
+        assert_equal "untyped", methods.fetch(name).return_type.to_s
+      end
+      assert_equal "untyped", methods.fetch(:keyed).required_keywords.fetch(:input).type.to_s
+      assert_equal "untyped", methods.fetch(:keyed).return_type.to_s
+      assert_equal "::Integer", methods.fetch(:exact).required_positionals.first.type.to_s
+      assert_equal "::Integer", methods.fetch(:fixed).return_type.to_s
+      assert_equal 0, Shop.sigfactory(root, "check", "--no-baseline", "--frozen").first
+    end
+  end
+end
