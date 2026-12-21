@@ -124,6 +124,7 @@ class RouteReachTest < Minitest::Test
       "pp = request.path_parameters", "request.path_parameters.to_h",
       'request.env["action_dispatch.request.path_parameters"][:id] = 1', "request.env",
       'request.headers["action_dispatch.request.path_parameters"]', 'request.set_header("action_dispatch.request.parameters", {})',
+      "params.each {}", "kept = params.each {}; kept.clear", "params.each { params.clear }; nil",
       "params.each {}[:id] = []", "params.each_pair {}.clear",
       "self.params.each_key {}.replace({})", "params.each_value {}.delete(:id)",
       "params.each.each {}[:id] = 1", "request.params.each {}.clear",
@@ -140,6 +141,7 @@ class RouteReachTest < Minitest::Test
   def test_a_read_on_the_list_writes_nothing
     [
       "params.require(:parcel).permit(:note)", "params.fetch(:page, 1)", "params.to_unsafe_h", "params.key?(:id)",
+      "params.each { |key, value| log(key, value) }; nil", "request.params.each_key {}; nil",
       "request.params.fetch(:id)", "request.parameters[:id]", "request.path_parameters[:id]", 'request.env["HTTP_ACCEPT"]', 'request.headers["X-Depot"]',
       'request.get_header("HTTP_ACCEPT")', "request.remote_ip",
       "log(query: request.query_parameters, body: request.request_parameters)"

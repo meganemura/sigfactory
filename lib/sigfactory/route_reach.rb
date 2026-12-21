@@ -273,11 +273,22 @@ module Sigfactory
     #: (Prism::Node?) -> Array[String]
     def self.writes_in(node)
       written = [] #: Array[String]
+      discarded = {} #: Hash[Prism::Node, bool]
       stack = [[node, nil]] #: Array[[Prism::Node?, Prism::Node?]]
       while (pair = stack.pop)
         current, parent = pair
         next unless current
 
+        # In a sequence only its final expression can return the store.
+        # Still visit the block and every argument for independent writes.
+        if current.is_a?(Prism::StatementsNode)
+          current.body.each do |expr|
+            next if expr.equal?(current.body.last) || !expr.is_a?(Prism::CallNode)
+            next unless %i[each each_pair each_key each_value].include?(expr.name)
+            next unless expr.block.is_a?(Prism::BlockNode) && !expr.arguments
+            discarded[expr] = true if params_call?(expr.receiver) || request_parameters?(expr.receiver)
+          end
+        end
         if current.is_a?(Prism::CallNode)
           if current.name == :[]= && params_call?(current.receiver)
             key = literal(current.arguments&.arguments&.first)
@@ -286,7 +297,7 @@ module Sigfactory
             written << "*"
           elsif WRITERS.include?(current.name) && (params_call?(current.receiver) || request_parameters?(current.receiver))
             written << "*"
-          elsif !reached_as_read?(current, parent)
+          elsif !(parent && discarded[parent] && receiver_of?(current, parent)) && !reached_as_read?(current, parent)
             written << "*"
           end
         end
