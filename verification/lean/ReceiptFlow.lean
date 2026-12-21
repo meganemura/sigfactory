@@ -419,4 +419,52 @@ theorem classified (xs ys : List Bool) (before after : Option (List Nat)) (chang
 #guard classify [true] [false] (some [0]) (some [0]) == some true
 
 #print axioms classified
+
+-- A stable operation name and its observation phase. Repeated operation
+-- names need distinct occurrence identifiers supplied by extraction.
+inductive Phase where
+  | created | exited
+  deriving DecidableEq, Repr
+
+abbrev Label := String × Phase
+
+def labeled (xs ys : List Bool) (left right : List Label)
+    (before after : Option (List Nat)) : Option Bool :=
+  if left = right ∧ left.Nodup ∧ left.length = xs.length ∧ right.length = ys.length then
+    classify xs ys before after
+  else none
+
+theorem labeledExact (xs ys : List Bool) (left right : List Label)
+    (before after : Option (List Nat)) (changed : Bool) :
+    labeled xs ys left right before after = some changed ↔
+    left = right ∧ left.Nodup ∧ left.length = xs.length ∧ right.length = ys.length ∧
+    ∃ sites, before = some sites ∧ after = some sites ∧ xs.length = ys.length ∧
+      (∀ i ∈ sites, i < xs.length) ∧
+      (changed = true ↔ ∃ i ∈ sites, xs[i]? ≠ ys[i]?) := by
+  unfold labeled
+  split
+  · rename_i h
+    rw [classified]
+    exact ⟨fun p => ⟨h.1, h.2.1, h.2.2.1, h.2.2.2, p⟩, fun p => p.2.2.2.2⟩
+  · rename_i h
+    exact ⟨fun p => by contradiction, fun p => (h ⟨p.1, p.2.1, p.2.2.1, p.2.2.2.1⟩).elim⟩
+
+#guard labeled [true] [true] [("save", .created)] [("save", .exited)] (some [0]) (some [0]) == none
+#guard labeled [true] [true] [("save", .created)] [("other", .created)] (some [0]) (some [0]) == none
+#guard labeled [true] [true] [] [] (some []) (some []) == none
+
+#print axioms labeledExact
+
+def labels (operation : String) (name : Nat → String) (bs : List Block) : List Label :=
+  (operation, .created) :: bs.reverse.map (fun b => (name b.id, .exited))
+
+theorem labelsLength (operation : String) (name : Nat → String)
+    (rb : Nat → Bool) (parent : Bool) (bs : List Block) :
+    (labels operation name bs).length = (samples rb parent bs).length := by
+  simp only [labels, List.length_cons, List.length_map, List.length_reverse]
+  induction bs generalizing parent with
+  | nil => rfl
+  | cons b bs ih => simp [samples, ← ih]
+
+#print axioms labelsLength
 end Sigfactory.ReceiptClaim.Boundary

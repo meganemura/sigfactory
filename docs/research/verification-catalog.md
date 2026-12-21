@@ -1660,3 +1660,10 @@ and recheck when callers change.
 Missing, reordered or out-of-range reads require review. Only a proven
 empty inventory permits an empty projection. Prism extraction and
 checkpoint identity remain trusted.
+
+### Identity of observations
+
+[Boundary.labeledExact](../../verification/lean/ReceiptFlow.lean)
+requires [one ordered, unique label per checkpoint](2026-12/21.md#can-the-same-index-refer-to-a-different-checkpoint).
+Invalidate on operation or phase substitution. Stable naming across
+revisions is an extraction obligation. A shared numeric index is insufficient.

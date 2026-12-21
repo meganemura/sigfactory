@@ -51,5 +51,13 @@ lines << compare("[samples[2]]", "[samples[2]]", "none")
   raise "accepted unsupported caller" unless evidence(body) == "none"
   lines << compare(body, body, "none")
 end
+created = '("save", .created)'
+exited = '("save", .exited)'
+labels = "[#{created}, #{exited}]"
+duplicate = "[#{created}, #{created}]"
+[[labels, labels, "some false"], [labels, "[#{exited}, #{created}]", "none"],
+ [duplicate, duplicate, "none"], [labels, "[#{created}]", "none"]].each do |left, right, expected|
+  lines << "#guard labeled [true,true] [true,true] #{left} #{right} #{evidence(a)} #{evidence(a)} == #{expected}"
+end
 SelectorReplay.verify(lines)
 puts "#{lines.length - 2} caller pairs checked"

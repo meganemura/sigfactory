@@ -114,9 +114,10 @@ lines << "def sites : List (List Nat) := #{sites}"
   raise "duplicate event" if Effect::EVENTS.size > 1
   fired = Effect::EVENTS.any?
   kept = Effect.exists?(kind: "2")
+  schema = %((labels "create" toString [#{blocks.join(",")}]))
   key = [fresh, joinable.take(2), rollback]
   if joinable.last
-    prior_row, prior_event, prior_samples = paired.fetch(key)
+    prior_row, prior_event, prior_samples, prior_schema = paired.fetch(key)
     raise "row changed" unless prior_row == kept
     if prior_event && fired
       counts[:both] += 1
@@ -125,10 +126,12 @@ lines << "def sites : List (List Nat) := #{sites}"
     flags = sites.map { |indexes| prior_samples.values_at(*indexes) != samples.values_at(*indexes) }
     counts[:read_diffs] += flags.count(true)
     lines << "#guard sites.map (fun s => reads #{prior_samples} s != reads #{samples} s) == #{flags}"
+    lines << "#guard sites.map (fun s => labeled #{prior_samples} #{samples} #{prior_schema} #{schema} " \
+             "(some s) (some s)) == (#{flags} : List Bool).map some"
     counts[:first_changed] += 1 if prior_samples.first != samples.first
     counts[:callback_only] += 1 if prior_event != fired
   else
-    paired[key] = [kept, fired, samples]
+    paired[key] = [kept, fired, samples, schema]
   end
   counts[:leaf_kept] += 1 if kept
   counts[:fired] += 1 if fired
