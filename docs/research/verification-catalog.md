@@ -1058,3 +1058,11 @@ combines a resolved helper with disjoint fixed writes. Invalidate on
 overrides (including private), aliasing effects, freeze, changed arguments
 or observable intermediate states. [Two static write projections](2026-12/21.md#which-initializer-writes-commute-under-child-dispatch)
 passed the commutation check. Actual dispatch remains open.
+
+### Bare super and field retention
+
+[ConstructorDispatch.forwarded](../../verification/lean/ConstructorDispatch.lean)
+checks one unchanged required positional through both bindings and disjoint
+stores, including helper non-overwrite. Reject optional parameters, local
+mutation and uncertain targets. [Two projections](2026-12/21.md#does-the-forwarded-value-survive-the-helper)
+are conditional heap results only. No generated signature or merge credit.

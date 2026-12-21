@@ -27,14 +27,19 @@ class ConstructorWrites
     assignment = methods.first.body.body.grep(Prism::InstanceVariableWriteNode).first
     return :rhs unless assignment.value.is_a?(Prism::StringNode)
     return :arguments unless methods.first.body.body.any? { |n| n.is_a?(Prism::ForwardingSuperNode) && !n.block }
+    [methods.first, init].each do |m|
+      params = m.parameters&.compact_child_nodes
+      return :binding unless params&.one? && params.first.is_a?(Prism::RequiredParameterNode)
+    end
+    return :binding unless first.value.name == init.parameters.requireds.first.name
+    return :overwrite if writes.any? { |w| w.name == first.name }
     ids = ([tracked.first,first.name] + writes.map(&:name)).uniq
     fields = [first, *writes].map { |w| ids.index(w.name) }
     return :overlap if fields.include?(0)
     rest = fields.drop(1).map { |i| "(#{i},0)" }.join(",")
     @lines << "example (h : Heap) (v arg : Nat) : " \
-      "([(#{fields.first},arg),#{rest}] : List Write).foldl put (put h (0,v)) = " \
-      "put (([(#{fields.first},arg),#{rest}] : List Write).foldl put h) (0,v) := " \
-      "commute (0,v) [(#{fields.first},arg),#{rest}] h (by simp [disjoint])"
+      "Stored (0,v) #{fields.first} [#{rest}] h arg := " \
+      "forwarded _ _ _ _ _ (by simp [disjoint]) (by simp [disjoint])"
     :disjoint_writes
   end
 
@@ -43,7 +48,9 @@ class ConstructorWrites
       %w[Lookup PartialLookup].each do |name|
         FileUtils.cp(File.expand_path("../experiments/method_ast/#{name}.lean", __dir__), dir)
       end
-      FileUtils.cp(File.expand_path("../lean/ConstructorDispatch.lean", __dir__), dir)
+      %w[Positionals ParameterPositions ConstructorDispatch].each do |name|
+        FileUtils.cp(File.expand_path("../lean/#{name}.lean", __dir__), dir)
+      end
       file = File.join(dir, "Replay.lean")
       File.write(file, @lines.join("\n"))
       raise unless system({"SIGFACTORY_LEAN_CACHE" => dir}, File.expand_path("../../bin/lean-run", __dir__), "--check", file)

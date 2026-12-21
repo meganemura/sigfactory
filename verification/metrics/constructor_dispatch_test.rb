@@ -29,6 +29,8 @@ class ConstructorDispatchTest < Minitest::Test
     override = SOURCE.sub("class Child < Base", "class Child < Base; private def setup; @seen = @field; end")
     assert_equal({override: 1}, ConstructorParent.count([override], dispatch: reader))
     assert_equal({"child+read": 1}, ConstructorParent.count([override], dispatch: ConstructorDispatch))
+    assert_equal({overwrite: 1}, ConstructorParent.count([SOURCE.sub("@other", "@base")], dispatch: reader))
+    assert_equal({binding: 1}, ConstructorParent.count([SOURCE.sub("initialize(arg)", "initialize(arg, extra)")], dispatch: reader))
     reader.verify
   end
 
@@ -46,6 +48,8 @@ class ConstructorDispatchTest < Minitest::Test
       obj = klass.new(7)
       obj.instance_variables.to_h { [_1, obj.instance_variable_get(_1)] }
     end
+    token = Object.new
+    [early, late].each { |k| assert_same token, k.new(token).instance_variable_get(:@base) }
     assert_equal snapshot.call(early), snapshot.call(late)
     [early,late].each do |klass|
       klass.class_eval do
