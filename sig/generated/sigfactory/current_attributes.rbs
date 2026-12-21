@@ -44,9 +44,9 @@ module Sigfactory
 
     LEFT: String
 
-    # The methods of a Hash that read it and give another value, never
-    # the hash itself: a value used only so cannot be the store a key
-    # writes into.
+    # Assume the returned store may be live unless the contract proves
+    # a copy. Iterators can return the receiver or an enumerator that
+    # exposes it later, so only keep simple reads here.
     READS: Array[String]
 
     # Research (H11b): the lines of the text where every call of a reader

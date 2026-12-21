@@ -41,12 +41,11 @@ module Sigfactory
 
     LEFT = "so sigfactory leaves it untyped" #: String
 
-    # The methods of a Hash that read it and give another value, never
-    # the hash itself: a value used only so cannot be the store a key
-    # writes into.
+    # Assume the returned store may be live unless the contract proves
+    # a copy. Iterators can return the receiver or an enumerator that
+    # exposes it later, so only keep simple reads here.
     READS = %w[[] fetch dig key? has_key? include? member? value? has_value? keys values size length count empty? any?
-               none? all? each each_pair each_key each_value map flat_map filter_map select reject find detect min_by
-               max_by sort_by sum to_a == !=].freeze #: Array[String]
+               none? all? to_a == !=].freeze #: Array[String]
 
     # Research (H11b): the lines of the text where every call of a reader
     # named `attributes` with a receiver and no argument gives a value that
@@ -106,6 +105,11 @@ module Sigfactory
       when Prism::OrNode, Prism::AndNode, Prism::ParenthesesNode
         read?(tree, parent, depth + 1)
       when Prism::LocalVariableWriteNode
+        # The assignment itself returns its RHS, even if nobody reads
+        # the local. Only follow a standalone, discarded assignment.
+        statements = tree.parents[parent.object_id]
+        return false unless statements.is_a?(Prism::StatementsNode) && !statements.body.last.equal?(parent)
+
         uses = [] #: Array[Prism::Node]
         local_uses(tree.scopes.fetch(node.object_id), parent.name, uses)
         uses.all? { _1.is_a?(Prism::LocalVariableReadNode) && read?(tree, _1, depth + 1) }

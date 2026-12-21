@@ -50,6 +50,24 @@ class CurrentAttributesTest < Minitest::Test
     assert_includes C.decide([attribute], [typed, untyped.with(line: 8)], [], {}, read_only: [["app/models/shelf.rb", 3]]).first.reason, "by key"
   end
 
+  def test_an_assignment_also_returns_the_live_store
+    [
+      "store = node.attributes",
+      "save(store = node.attributes)",
+      "first = second = node.attributes; first.clear",
+      "node.attributes.each { |_| nil }[:shopper] = 1",
+      "node.attributes.each_pair { |_| nil }.clear",
+      "node.attributes.map.with_index",
+      "node.attributes.size; save(node.attributes)"
+    ].each do |body|
+      assert_empty C.read_only_lines("example.rb", "def f(node); #{body}; end"), body
+    end
+    store = { shopper: 1 }
+    assert_same store, store.each { |_| nil }
+    assert_same store, store.each_pair { |_| nil }
+    assert_equal [["example.rb", 1]], C.read_only_lines("example.rb", "def f(node); h = node.attributes; h.size; end")
+  end
+
   def test_a_way_in_the_checker_does_not_show_keeps_it_untyped
     typed = call("shopper=", "::Customer", reached: ["::Current.shopper="])
     assert_includes decide([typed, call("shopper=", "untyped", reached: [], kind: "untyped", line: 9)]).first.last, "could not resolve the call"

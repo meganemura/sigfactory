@@ -1,0 +1,1 @@
+- Experimental CurrentAttributes inference now holds a store that escapes through an assignment result or iterator.

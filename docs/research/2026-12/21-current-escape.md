@@ -1,0 +1,27 @@
+# Assignment values in the CurrentAttributes experiment
+
+Base 688acc43. Before relying on nullable readers, check how the
+experimental writer inventory rules out additional writes. Under H11b
+an attributes call can expose a live hash. A local assignment also
+returns its right-hand side. Consequently a method ending in
+`store = node.attributes` can hand out the store even without a
+subsequent read of store. The first added test failed on the base.
+
+Only follow local assignments discarded in statement position. Keep
+the existing check on all local uses. Remove iterators from the list
+of simple reads. Hash#each and each_pair with blocks return the store,
+and a deferred enumerator can keep the receiver. The unit suite
+(bundle exec ruby -Itest test/current_attributes_test.rb) passed four
+tests and 39 assertions, including the discarded assignment control.
+
+This concerns a possible live store. On ActiveSupport 8.1.4.1 the
+standard reader returns a shallow copy. Assigning another user in that
+copy did not change the original reader. A separate contract with
+stable dispatch could exploit this. Mutable values, reflection and
+external writers remain independent assumptions. Keep
+SIGFACTORY_CURRENT_ATTRIBUTES off by default.
+
+Calling CurrentAttributes.read_only_lines on app and lib before and
+after the change gave identical path and line sets for all 516 Ruby
+files. Seven sites qualified in Lobsters, two in Writebook and none
+in CodeTriage or Campfire. No additional slots are expected.
