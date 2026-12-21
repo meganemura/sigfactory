@@ -359,3 +359,22 @@ A required positional after an optional currently yields *untyped.
 The installed RBS parser accepts (?::String x, ::Integer z) with one
 optional and one trailing parameter. Check the type checker's call
 semantics and actual output impact before changing the writer.
+
+### Trailing required parameters as fixed overloads
+
+[TrailingOverloads.complete, uniqueVariant and positions](../../verification/lean/TrailingOverloads.lean)
+cover ordinary positional parameters without rest. For each k from zero
+through the number of optionals, emit the leading required parameters,
+the first k optionals as required, then every trailing required parameter.
+Keep their types in that order. Exactly one alternative has each accepted
+arity. Its offsets agree with greedy Ruby binding. Recompute on any
+signature or evidence change.
+
+For f(x = "", z), use (Integer z) and (String x, Integer z).
+The single RBS spelling (?String x, Integer z) parsed but both tested
+checkers rejected f(1) and missed f(). Keep the production fallback
+pending checks of method definitions, default evaluation, generated
+blocks, forwarding, untyped inputs and downstream overload selection.
+The theorem concerns counts and offsets. The hand-written signatures
+in the [checker experiment](../../verification/lean/trailing_overloads_test.rb)
+do not establish writer correctness. No measured application gain.
