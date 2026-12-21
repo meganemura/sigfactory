@@ -250,4 +250,32 @@ theorem callerDiff (reread pending marked : Bool) (a b : List Bool) :
   cases reread <;> simp [callerMark, reorderDiff]
 
 #print axioms callerDiff
+
+-- Distinct first assignments, in insertion order. Each flag records
+-- whether scan reached that setter. Remaining fields follow projection order.
+def visible (reread : Bool) (writes : List (Nat × Bool)) (remaining : List Nat) :=
+  (writes.filter (fun w => reread || w.2)).map Prod.fst ++
+    if reread then remaining else []
+
+theorem visiblePerm (reread : Bool) (a b : List (Nat × Bool)) (rest : List Nat)
+    (h : a.Perm b) : (visible reread a rest).Perm (visible reread b rest) := by
+  exact ((h.filter _).map _).append_right _
+
+theorem fullExact (a b : List (Nat × Bool)) (rest : List Nat) :
+    visible true a rest = visible true b rest ↔ a.map Prod.fst = b.map Prod.fst := by
+  simp [visible, List.filter_eq_self.mpr]
+
+theorem swapExact (r : Bool) (x y : Nat × Bool) (suffix : List (Nat × Bool))
+    (rest : List Nat) (distinct : x.1 ≠ y.1) :
+    (visible r (x :: y :: suffix) rest).head? ≠
+      (visible r (y :: x :: suffix) rest).head? ↔
+      r = true ∨ (x.2 = true ∧ y.2 = true) := by
+  obtain ⟨i, a⟩ := x
+  obtain ⟨j, b⟩ := y
+  change i ≠ j at distinct
+  cases r <;> cases a <;> cases b <;> simp [visible, distinct]
+
+#print axioms visiblePerm
+#print axioms fullExact
+#print axioms swapExact
 end Sigfactory.AttributeRead

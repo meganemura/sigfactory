@@ -1400,3 +1400,9 @@ dirty flag alone to reuse an earlier access proof.
 require ordered preceding verdicts when a pending assignment may be read.
 [SELECT order replay](2026-12/21.md#can-select-order-change-a-caller-branch)
 isolates caller membership tests. Do not reuse for array equality.
+
+### Field arrays and first elements
+
+[visiblePerm, fullExact, swapExact](../../verification/lean/AttributeRead.lean)
+separate [membership, first element and sequence](2026-12/21.md#can-rereading-make-setter-order-more-visible).
+Preserve first assignment order for sequence consumers even after reread.
