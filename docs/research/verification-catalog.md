@@ -446,3 +446,25 @@ necessary for absence of abstract hazards. A hazard can still be masked
 by method lookup. Trust lexical slot resolution, stable object tokens,
 event ordering and completeness of callback effects. Recompute the
 region on new installation, autoload effects or host-chain mutation.
+
+### Lowering constant operations into alias events
+
+[MixinAst.preserves and sound](../../verification/lean/MixinAst.lean)
+connect a successful straight-line run to the exact sequence of owners
+written for one selector. Given a closed dispatch region containing the
+root, acceptance excludes a modeled hazard reachable from that root.
+Check the whole run even for writes to other selectors.
+
+* Accept a write to a fresh replacement outside the installed region.
+  Invalidate on a matching write through a saved alias of the installed
+  module, even if its old constant has been removed.
+* [Prism reader](../../verification/lean/mixin_ast.rb) supports simple
+  constant copies, Module.new, remove_const and literal symbol method
+  definitions returning a symbol. Refuse unknown bindings, shadowing of
+  Module, conditional execution and unsupported statements.
+* Trust extraction, one ordinary scope without fallback or autoload,
+  accurate initial identities, unique fresh tokens per execution,
+  standard operations without hooks or exceptions, and complete edges
+  and writes. Recompute on changes to any of these inputs.
+* Research replay only. No gem integration, emitted RBS link or measured
+  coverage gain. Establish the region and execution boundary before use.
