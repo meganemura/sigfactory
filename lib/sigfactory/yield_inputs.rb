@@ -123,6 +123,14 @@ module Sigfactory
       end
     end
 
+    # A parameter and a return can keep each other typed after their
+    # original block input disappears. Rebuild from the skeleton once
+    # without relays, even if the other decisions appear unchanged.
+    #: (Results::Decisions, Results::Decisions) -> bool
+    def self.withdrawn?(before, after)
+      before.block_inputs.any? { |target, input| after.block_inputs[target] != input }
+    end
+
     #: (Hash[[String, Integer], [String, Integer, String, Integer]], Array[Results::Result], Array[Parameters::Call], Set[[String, Integer, String]]) -> Hash[String, String]
     def self.decide(sites, results, calls, blocks)
       inputs = {} #: Hash[String, String]

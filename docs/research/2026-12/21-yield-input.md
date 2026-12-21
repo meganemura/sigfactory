@@ -95,3 +95,33 @@ five cases and Steep checked both changed Ruby files. This is a
 default-off experiment. Comparing owner, method and parameter against the
 84490c9e lookup replay found zero shared additions between the two
 sets of six. A joint run must check whether the gains compose.
+
+## Rechecking the caller set and losing support
+
+Verify supplied a counterexample to the observation-only join. One of
+two possible callers disappears from the checker output. All remaining
+calls agree, but the missing site has no evidence. At c760e887 every
+syntactically feasible direct call must have a literal block and one
+typed observation reaching just the wrapper. A positional lower bound
+can exclude a short call only when no splat or forwarding can supply
+more arguments. Counting keywords in the upper bound is conservative.
+This does not prove discovery of reflective callers or rule out an
+exception at an excluded site.
+
+A second question concerns the history of the fixed point. If an input
+is removed or replaced, dependent parameter and result decisions can
+survive one or more rounds. Snapshot equality alone cannot certify
+their independence. Disable the entire relay for the remaining rounds,
+clear the core premise cache and rebuild decisions from the skeleton.
+Keep the original round budget and the conservative cap fallback.
+Pure additions leave earlier support intact under the same assumptions.
+
+A forked CLI regression injects one input, withdraws it on round two
+and offers it again if the candidate remains. At c760e887 the candidate
+survives rounds three and four. With the restart there are zero candidates
+on round three, no injected block type and an independently recovered
+Integer result. This tests the transition, not real dispatch. The
+eight focused tests pass with 116 assertions. No application coverage
+gain is claimed. Verify should check whether other persistent checker
+state can carry withdrawn evidence across a skeleton rewrite. Measure
+should compare cache-warm and cold runs before any promotion.
