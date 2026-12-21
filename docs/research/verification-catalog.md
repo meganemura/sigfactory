@@ -4092,3 +4092,22 @@ remain outside this result. No application or RBS credit.
 synthetic cases per version on Action Pack 8.1.4.1 and Rails 439aad5a.
 Seven spellings, six values and three filter selections include repeated
 selections when the base name and the exact key coincide.
+
+### Checking multiparameter names
+
+[PermitSuffix.exact](../../verification/lean/PermitSuffix.lean) proves
+that the finite recognizer accepts precisely a given base followed by
+an opening parenthesis, one or more ASCII digits, an optional lowercase
+i or f and the closing parenthesis at the absolute end. PermitSuffix.selected
+replaces the supplied parent in PermitTransfer.retained with a search of
+the active scalar filters. Recompute when filters change. A failed search
+only excludes a suffix match against these filters. Exact keys still pass
+the name check. For example x(1)(2) matches x(1) and does not match x.
+
+Assume canonical key IDs with faithful codepoints and exact name equality,
+standard scalar classification and normal Rails completion. This checks
+a grammar independently of the Ruby regexp engine. The bounded search
+tries candidate lengths and is intended for replay, with no claim about
+production cost. [Replay](../../verification/metrics/permit_suffix_test.rb)
+includes non-ASCII digits, newlines and parenthesized base names.
+All 76 key/filter pairs matched on both Action Pack 8.1.4.1 and Rails 439aad5a. No application coverage credit.
