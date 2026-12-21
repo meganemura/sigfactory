@@ -11,12 +11,30 @@ destination=$1
 shift
 methods=${destination%.json}-methods.json
 mkdir -p "$(dirname "$destination")"
-rm -f "$methods"
+phase_file="$destination.phase"
+rm -f "$methods" "$phase_file"
+export SIGFACTORY_VERIFICATION_PHASE_FILE="$phase_file"
 if timeout 240s bundle exec ruby verification/metrics/verified_rbs.rb --methods "$methods" --attribute-until 200 ${TARGET:+--app "$TARGET"} "$@" 2>"$destination.log" |
    ruby verification/metrics/coverage_summary.rb >"$destination.tmp" 2>>"$destination.log"; then
   mv "$destination.tmp" "$destination"
 else
-  echo "::warning::Verified RBS comparison failed or timed out"
+  codes=("${PIPESTATUS[@]}")
+  phase=startup
+  if [[ -f $phase_file ]]; then
+    case "$(cat "$phase_file")" in
+      workspace) phase=workspace ;;
+      compare) phase=compare ;;
+      attribution) phase=attribution ;;
+      report) phase=report ;;
+      *) phase=unknown ;;
+    esac
+  fi
+  case "${codes[0]}" in
+    124) reason=timeout ;;
+    0) reason=summary ;;
+    *) reason=producer ;;
+  esac
+  echo "::warning::Verified RBS check failed (reason=$reason phase=$phase)"
   echo '{"status":"failed"}' >"$destination"
   # A timeout kills the run before it writes its failure.
   if [[ ! -s $methods ]]; then
