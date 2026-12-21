@@ -92,5 +92,6 @@ relay still produced 18 typed parameter decisions after five rounds
 against 12 in the control. Its RBS tree matched the earlier required
 relay byte for byte. The caller tests passed with 76 assertions across
 five cases and Steep checked both changed Ruby files. This is a
-default-off experiment. The six parameters overlap the separate
-lookup experiment.
+default-off experiment. Comparing owner, method and parameter against the
+84490c9e lookup replay found zero shared additions between the two
+sets of six. A joint run must check whether the gains compose.
