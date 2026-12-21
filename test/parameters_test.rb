@@ -29,6 +29,28 @@ class ParametersTest < Minitest::Test
 
   def decide(method, calls, names = []) = P.decide([method], calls, names).to_h { [_1.parameter, _1.type || _1.reason] }
 
+  def test_omitted_scalar_keywords_need_an_exact_private_definition
+    target = method("pack", [parameter("key", "label"), parameter("key", "size")])
+    site = call("pack", [], line: 4)
+    source = "class Crate\nprivate\ndef pack(label: 'box', size: 1) = label\ndef run = pack\nend"
+    read = lambda do |text, caller = site, replacements = {}|
+      code = Sigfactory::Assigned::Code.new({ PATH => text })
+      P.decide([target], [caller], [], source: [code, replacements, { PATH => text }]).map(&:type)
+    end
+    assert_equal %w[::String ::Integer], read.call(source)
+    ["pack(label: 1)", "pack(**opts)", "pack; pack", "pack { 1 }", "other", "pack(...)"].each do |body|
+      assert_equal [nil, nil], read.call(source.sub("run = pack", "run = (#{body})")), body
+    end
+    assert_equal [nil, nil], read.call(source, site.with(path: "other.rb"))
+    assert_equal [nil, nil], read.call(source, site, { [PATH, 3] => "replacement" })
+    assert_equal [nil, nil], read.call(source.sub("private", "public"))
+    assert_equal [nil, nil], read.call(source.sub("size: 1", "size: (label = 1)"))
+    assert_equal [nil, nil], read.call(source.sub("size:", "other:"))
+    assert_equal [nil, nil], read.call(source, site.with(spread: "a splat"))
+    assert_equal [nil, nil], read.call(source, site.with(reached: ["::Crate#pack", "::Other#pack"]))
+    assert_equal [nil, "::Integer"], read.call(source.sub("run = pack", "run = pack(label: x)"), site.with(keywords: { "label" => "untyped" }))
+  end
+
   def test_a_parameter_gets_the_union_of_what_every_call_passes
     calls = [call, call("pack", [["str", "::String"]], line: 4), call("pack", [["nil", "nil"]], line: 5)]
     assert_equal({ "item" => "::Integer | ::String | nil" }, decide(method, calls))
