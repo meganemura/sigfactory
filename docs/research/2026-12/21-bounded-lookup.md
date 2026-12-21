@@ -155,3 +155,29 @@ method decisions includes explicit switch dependencies. This is not
 the 1523 declaration population. External callers, aliases outside the
 inventory, mutable method tables and unknown dispatch still require
 independent evidence. Leave the entire hypothesis disabled.
+
+### Deferred calls through enumerators
+
+On 8b7f10fc the computed-wrapper regression failed with the first
+enumerator below. Iterating an enumerator dispatches the method named
+at construction even when the method itself never yields.
+
+```ruby
+class Box
+  def self.pick(items, key, n) = items.public_send(key, n)
+end
+p Box.pick([1, 2], :first, 1)                       # [1]
+name = %w[pi ck].join.to_sym
+p Box.enum_for(name, [1, 2], :drop, 1).each {}     # [2]
+p Box.to_enum(name, [1, 2], :drop, 1).each {}      # [2]
+```
+
+Reject computed enumerator targets and dispatcher chains through
+either spelling. A literal unrelated ordinary target remains eligible.
+This conservative filter also rejects an omitted name, which could
+implicitly invoke an each wrapper. It cannot establish caller closure
+outside the checked source.
+
+Nine tests passed with 80 assertions. The same 190-file Campfire
+replay retained 8 of 869 blocked keys, unchanged from 8b7f10fc.
+No default change or additional coverage is attributed to this guard.

@@ -157,10 +157,10 @@ module Sigfactory
         end
       end
 
-      # A computed method object or Active Support try can invoke this
+      # Deferred enumeration, a method object or try can invoke this
       # wrapper without a direct CallNode naming it. A literal dispatcher
       # can also enter a second dispatch with a computed selector.
-      accessors = ClosedWorld::SENDS + ClosedWorld::METHOD_OBJECTS + %i[try try!]
+      accessors = ClosedWorld::SENDS + ClosedWorld::METHOD_OBJECTS + %i[try try! enum_for to_enum]
       return false if calls.any? do |other|
         next false if other.equal?(call) || !accessors.include?(other.name)
 

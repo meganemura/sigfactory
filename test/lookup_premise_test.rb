@@ -87,6 +87,9 @@ class LookupPremiseTest < Minitest::Test
 
   def test_computed_wrapper_access_keeps_the_unknown_selector
     [
+      "Box.enum_for(chosen, xs, :drop, 1).each {}",
+      "Box.to_enum(chosen, xs, :drop, 1).each {}",
+      "Box.send(:enum_for, chosen, xs, :drop, 1).each {}",
       "Box.try(chosen, xs, :eval, 2)",
       "Box.try!(chosen, xs, :eval, 2)",
       "Box.send(:try, chosen, xs, :eval, 2)",
@@ -97,6 +100,7 @@ class LookupPremiseTest < Minitest::Test
       assert reasons(Source + access).key?(["app/box.rb", 8]), access
     end
     refute reasons(Source + "Box.method(:other)").key?(["app/box.rb", 8])
+    refute reasons(Source + "Box.enum_for(:other)").key?(["app/box.rb", 8])
     refute reasons(Source + "Box.try(:other)").key?(["app/box.rb", 8])
   end
 
