@@ -5807,3 +5807,20 @@ records changed, one map result and four union order differences. The
 observed 24-element result passed bound replay. [Controls](../../verification/metrics/range_snapshot_test.rb)
 rejected edits to either file, wrong owner, reversed IDs and capture after
 an unmonitored reload. No general switch approval or verification credit.
+
+### Historical replay and live dispatch
+
+RangeSnapshot.replay reads files and checks a historical certificate.
+It still succeeds after a same-byte reload or runtime-only prepend.
+RangeSnapshot.reobserve first replays the certificate, then **executes**
+the caller-selected trusted method on a monitored load and compares the
+normalized records. Use only with a method safe to invoke in that setting.
+It rejected an unmonitored reload and a forwarding Range prepend in
+range_snapshot_test.rb. A newly monitored load of the original source passed.
+
+A second CodeTriage test boot with bootsnap disabled accepted the saved
+4fb62ce1 record for 24 hours. Each run checks local object identity and
+dispatch shape. Across runs the comparison covers the recorded alias
+pattern, type label and ordered UTC hours. Changes to dates, minutes,
+other state or unobserved effects can pass. Neither check guarantees
+behavioral equivalence or detects every change between observations.

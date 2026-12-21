@@ -30,6 +30,23 @@ Dir.mktmpdir do |dir|
     reject("stale inputs", &replay)
     File.binwrite(path, original)
   end
+  live = -> { snapshot.reobserve(record, RangeProbe.new, :hours, 2) }
+  raise unless live.call
   load source
-  reject("unbound source") { snapshot.capture(RangeProbe.new, :hours, [0, 1]) }
+  raise unless replay.call
+  reject("unbound source", &live)
+  replacement = RangeSnapshot.new(source, sig)
+  replacement.load_target { load source }
+  raise unless replacement.reobserve(record, RangeProbe.new, :hours, 2)
+  # Keep the process-wide prepend isolated from the test runner.
+  pid = fork do
+    Range.prepend(Module.new do
+      def map(&block)
+        super(&block)
+      end
+    end)
+    raise unless replay.call
+    reject("dispatch changed") { replacement.reobserve(record, RangeProbe.new, :hours, 2) }
+  end
+  raise unless Process.wait2(pid).last.success?
 end

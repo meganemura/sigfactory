@@ -41,6 +41,18 @@ class RangeSnapshot
     { inputs: @inputs, owner: method.owner.name, method: name.to_s, evidence: evidence }
   end
 
+  # Executes the explicitly supplied trusted method again. Compare only
+  # the normalized observation, never process-local object addresses.
+  def reobserve(record, receiver, name, count)
+    owner = receiver.public_method(name).owner.name
+    replay(record, owner, name, count)
+    fresh = JSON.parse(JSON.generate(capture(receiver, name, (0...count).to_a)))
+    raise "observation changed" unless fresh == record
+
+    true
+  end
+
+  # Historical evidence only. No runtime dispatch or reload check.
   def replay(record, owner, name, count)
     raise "wrong target" unless record.fetch("owner") == owner && record.fetch("method") == name.to_s
     saved = record.fetch("inputs")
