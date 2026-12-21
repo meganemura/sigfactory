@@ -3830,3 +3830,29 @@ directed three-node graphs including self edges were encoded as synthetic
 Ruby methods and compared in forward and reverse definition order with
 Lean membership. A separate Lean guard covers an absent dependency.
 No application slots or method certificates are claimed.
+
+### Right-biased record merge
+
+[RecordMerge.original, membership and exact](../../verification/lean/RecordMerge.lean)
+model a single key of a primitive non-destructive merge into a distinct
+destination. The source cell is unchanged. Every present patch value wins,
+including nil and false. Keep the old alternatives only if the patch can
+omit the key. The computed result set is exact for the Cartesian product
+of input alternatives. Require nonempty input sets for coverage credit.
+Correlated alternatives may make the result conservative.
+
+[Replay](../../verification/metrics/record_merge_test.rb) at bd0fc1a9
+with the positional-record experiment enabled passed 174 assertions and
+69 Lean guards. It checks 49 packet pairs, a shared mutable string and
+five generated three-method flows. All 15 generated return unions contain
+the observed result but also additional alternatives. In the synthetic
+integer overwrite, the generated result retains String and nil. This
+suggests precision potential, not an application coverage gain.
+
+Require known symbol keys, primitive lookup, no merge block, ordinary
+defaults, unchanged source during argument evaluation and stable state
+until the read. The model starts after argument evaluation. Unlisted
+keys of an open record are not necessarily absent. A fresh outer hash
+does not imply fresh values. Mutating a retained string through the copy
+was observable through the source. No whole-object equivalence follows.
+Next separate guaranteed presence from possible extra keys.
