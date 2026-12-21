@@ -499,3 +499,23 @@ dispatch, unchanged binding, correct trace extraction and valid producer
 types throughout the iteration. A guard does not protect element types
 against alias writes. No return or termination guarantee, product change
 or application coverage claim.
+
+### Array writes and concatenation before a yield
+
+[ArrayWrites.preserves_iff, reads_safe and concat_reads](../../verification/lean/ArrayWrites.lean)
+derive the iterator invariant from the initial tags and a complete log
+of writes to resolved identities. A push must add an allowed tag.
+A nonnegative indexed write must also allow nil if the index exceeds
+the current length. At exactly the length there is no gap. A shift or
+clear preserves the invariant. Writes to another array do not change
+this array's slots. Recompute lengths after every edit.
+
+For standard Array#+, require both operands to satisfy the proposed
+element predicate at concatenation. Empty operands contribute no tags.
+A known first element cannot justify an unknown tail. The outer result
+is fresh but referenced elements are shared. Track writes through aliases
+of the result. No claim about mutable element contents or coercion via
+to_ary. Require actual arrays, fixed dispatch, completed operations,
+accurate identity and read coverage. Reject unknown effects. The check
+can refuse a temporary violation even if a later write repairs it before
+the next read. No production integration or RBS coverage credit.
