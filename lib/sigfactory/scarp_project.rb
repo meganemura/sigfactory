@@ -533,7 +533,7 @@ module Sigfactory
           keys << pair.children.first.children.first.to_s
         end
       end
-      return false unless keys.uniq == keys && args.all? { %i[str int sym true false].include?(_1.type) }
+      return false unless keys.uniq == keys
 
       loc = node.location.expression
       matches = (file["calls"] || []).select do |call|
@@ -551,7 +551,18 @@ module Sigfactory
       named = call["keywords"]
       return false unless positional && positional.size == args.size && named && named.keys.sort == keys.sort
 
-      (positional.map { _1["type"] } + named.values).all? { _1.is_a?(String) && !_1.empty? && !_1.include?("untyped") }
+      types = positional.map { _1["type"] } + named.values
+      return false unless types.all? { _1.is_a?(String) && !_1.empty? && !_1.include?("untyped") }
+
+      args.each_with_index.all? do |arg, index|
+        next true if %i[str int sym true false].include?(arg.type)
+
+        # A zero-input helper has its own evidence. Do not use the
+        # outer argument type alone to certify the inner overload.
+        input = positional[index]
+        arg.type == :send && arg.children.size == 2 && input["node"] == "send" &&
+          terminal_call?(file, arg, input.fetch("type"))
+      end
     end
 
     # An independent terminal literal survives an earlier overload choice.

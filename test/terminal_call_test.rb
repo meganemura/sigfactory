@@ -24,6 +24,27 @@ class TerminalCallTest < Minitest::Test
     refute accepts.call(call.merge("keyword_splats" => ["untyped"]))
   end
 
+  def test_nested_send_requires_the_inner_record
+    project = Sigfactory::ScarpProject.allocate
+    source = "deliver route"
+    node = Steep::Source.new_parser.parse(Parser::Source::Buffer.new("example.rb", 1, source: source))
+    outer = {
+      "method_name" => "deliver", "kind" => "typed", "return_type" => "::Integer",
+      "method_decls" => ["::Page#deliver"], "arguments" => [{ "node" => "send", "type" => "::String" }],
+      "keyword_splats" => [], "keywords" => {},
+      "start" => { "line" => 1, "column" => 0 }, "end" => { "line" => 1, "column" => source.size }
+    }
+    inner = outer.merge("method_name" => "route", "return_type" => "::String", "arguments" => [],
+                        "start" => { "line" => 1, "column" => 8 }, "method_decls" => ["::Page#route"])
+    accepts = ->(*rows) { project.send(:terminal_call?, { "calls" => [outer, *rows] }, node, "::Integer") }
+    assert accepts.call(inner)
+    refute accepts.call
+    refute accepts.call(inner, inner)
+    refute accepts.call(inner.merge("return_type" => "::Symbol"))
+    refute accepts.call(inner.merge("kind" => "no_method"))
+    refute accepts.call(inner.merge("arguments" => [{ "type" => "untyped" }]))
+  end
+
   def test_discarded_choice
     checker = ENV["SIGFACTORY_CHECKER"]
     old = ENV["SIGFACTORY_TERMINAL_CALL"]
@@ -36,6 +57,11 @@ class TerminalCallTest < Minitest::Test
           def independent(flag)
             Integer("1", exception: flag)
             Integer("2")
+          end
+          def helper = "2"
+          def composed(flag)
+            Integer("1", exception: flag)
+            Integer(helper)
           end
           def dependent(flag)
             value = Integer("1", exception: flag)
@@ -57,8 +83,11 @@ class TerminalCallTest < Minitest::Test
         text = File.read(File.join(root, "sig/sigfactory/parcel.rbs"))
         expected = flag == "1" ? "::Integer" : "untyped"
         assert_match(/def independent: .* -> #{expected}$/, text)
+        assert_match(/def composed: .* -> #{expected}$/, text)
         assert_match(/def dependent: .* -> untyped$/, text)
         assert_match(/def early: .* -> untyped$/, text)
+        status, out, err = Shop.sigfactory(root, "check", "--no-baseline", "--frozen")
+        assert_equal 0, status, out + err
       end
     end
   ensure
