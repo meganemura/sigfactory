@@ -4355,3 +4355,26 @@ Do not infer this flag for all inputs from one execution. Conditional
 super, changed arguments, other sends, mutable state and exceptions need
 separate obligations. Trust live method identity in one process, stable
 lookup, complete paths and faithful flags. No application or RBS credit.
+
+### Conditional super and caller-visible change
+
+[DecisionConditional.replayTicket](../../verification/lean/DecisionConditional.lean)
+computes forwarding from each input environment. For the same definition
+table across revisions, matching reached IDs and equal reads from the old
+trace preserve the modeled result and read trace on compatible paths.
+Assign a fresh ID to a changed body. Compare each input separately.
+
+For x || super with a replaced terminal parent, affected distinguishes
+the two terminal read slots exactly on nil and false. The visible theorem
+additionally requires the chosen observation of the two parent results
+to differ. A fallback changing nil to false changes the returned value
+but preserves a caller's truthiness branch. Zero and empty strings skip
+the parent.
+
+[Replay](../../verification/metrics/decision_conditional_test.rb) matched
+216 synthetic comparisons using Ruby call traces. The replaced method
+was reached in 72, the value changed in 60 and truthiness changed in 32.
+The counts overlap. Assume faithful pure bodies, fixed input forwarding,
+stable reads, complete dispatch evidence and ordinary completion. Effects,
+exceptions, arbitrary guards and automatic body extraction are outside
+this result. No application or RBS credit.
