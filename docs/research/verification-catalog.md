@@ -4333,3 +4333,25 @@ These IDs cannot be compared across processes. The probe does not verify
 the ancestor traversal or account for refinements, super dependencies,
 mutable state, method_missing or concurrent edits. Source and claim
 binding remain fixture inputs. No application or RBS credit.
+
+### Rechecking a reached super continuation
+
+[DecisionSuper.accepted](../../verification/lean/DecisionSuper.lean)
+specializes revision tickets to one selector with a fixed continuation
+per definition. PartialSuper.pathExact makes the recorded sequence valid
+for every filling of unknown slots on the supplied path. An unknown or
+blocked required step rejects reuse. Unknowns after the first stopping
+body are irrelevant to this observation.
+
+[Replay](../../verification/metrics/decision_super_test.rb) compared
+Method#super_method with TracePoint call owners across five synthetic
+snapshots and three partial paths. The entry method stayed fixed.
+Redefining the parent changed the result and rejected reuse. Redefining
+the grandparent while the parent stopped preserved reuse. Inserting a
+forwarding module changed the reached sequence even with equal results.
+
+The single-selector fixture knows which definitions always forward.
+Do not infer this flag for all inputs from one execution. Conditional
+super, changed arguments, other sends, mutable state and exceptions need
+separate obligations. Trust live method identity in one process, stable
+lookup, complete paths and faithful flags. No application or RBS credit.
