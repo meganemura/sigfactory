@@ -63,3 +63,9 @@ generated population. Keep the contract partition separate from the
 generated denominator. Replaying targets history rejects c0adb0c7 and
 accepts 18eb6744 (CodeTriage) and d7060f34 (Writebook). Recovery still
 requires a supported selection check and a fresh run on main.
+
+A local shop run under CPU contention reached the 240 second limit
+after writing both a measured method report and temporary aggregate.
+Discard both successes if the pipeline fails, retaining an explicit
+failure reason when available. A simulated exit 124 covers completed,
+truncated and already failed method reports. Keep the original timeout.
