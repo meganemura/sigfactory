@@ -4637,3 +4637,23 @@ whose self-comparison is false. Nonemptiness alone cannot exclude the
 array from a return type. Check the final comparison, lookup and producer
 before narrowing. Timeout implementation, interrupts, cleanup failures
 and actual application input constraints remain outside the proof.
+
+### Which producer evidence survives an alias write?
+
+[NonemptyProducer.reuse](../../verification/lean/NonemptyProducer.lean)
+composes an empty-array rejection with EachWrapper.edit. A successful
+producer supplies a nonempty snapshot. Retaining the same last key
+through the start of iteration suffices to reuse its comparison premise
+under stable key semantics. Only the two ordinary-completion edits on
+the **same current snapshot** are compared. Changing earlier elements
+can still change which attempt succeeds. Reject mutation during iteration
+and recheck equality dispatch and element state even for the same object.
+
+[Replay and syntax scan](../../verification/metrics/nonempty_producer_test.rb)
+found one matching if/else expression across the four targets. The replay
+checked 15 producer inputs and 56 pairs of wrapper executions. All 36
+last-preserving cases hid the edit. Clearing through an alias exposed it
+in 14 cases. Six changed-last cases still hid it, so lost evidence means
+recheck. Assume ordinary Array empty? and raise, and verify separately
+that the expression reaches method exit. The scan proves neither runtime
+class nor lookup, equality stability or application coverage.
