@@ -1393,3 +1393,10 @@ prior getter on the same row and field. Invalidate on writes or reload.
 require fresh evidence after even a same-value setter. [Dirty checks](2026-12/21.md#does-a-clean-row-preserve-prior-read-evidence)
 can restore a mark if they reach a pending assignment. Never use a clean
 dirty flag alone to reuse an earlier access proof.
+
+### Ordered dirty scans
+
+[skipAfterScan and callerDiff](../../verification/lean/AttributeRead.lean)
+require ordered preceding verdicts when a pending assignment may be read.
+[SELECT order replay](2026-12/21.md#can-select-order-change-a-caller-branch)
+isolates caller membership tests. Do not reuse for array equality.

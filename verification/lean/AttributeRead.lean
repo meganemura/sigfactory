@@ -208,4 +208,46 @@ theorem cleanExact (n : Nat) (xs : List Action) :
 #guard !lastRead false (project 7 false [.getter, .same])
 #guard !lastRead false (project 7 false [.same, .clear, .dirty])
 #print axioms cleanExact
+
+-- Each preceding field supplies its dirty verdict. A short-circuit
+-- suppresses the target check, including its possible access mark.
+def scan (pending marked : Bool) : List Bool → Bool
+  | [] => marked || pending
+  | dirty :: rest => if dirty then marked else scan pending marked rest
+
+theorem scanExact (pending marked : Bool) (before : List Bool) :
+    scan pending marked before = true ↔
+      marked = true ∨ (pending = true ∧ true ∉ before) := by
+  induction before with
+  | nil => simp [scan]
+  | cons d ds ih => cases d <;> simp [scan, ih]
+
+theorem skipAfterScan (n : Nat) (pending marked : Bool) (before : List Bool) :
+    agrees true ⟨.number n, scan pending marked before⟩ ↔
+      marked = true ∨ (pending = true ∧ true ∉ before) := by
+  rw [exact]
+  simp [present, scanExact]
+
+
+#print axioms skipAfterScan
+theorem reorderDiff (pending marked : Bool) (a b : List Bool) :
+    scan pending marked a ≠ scan pending marked b ↔
+      marked = false ∧ pending = true ∧ ¬ (true ∈ a ↔ true ∈ b) := by
+  have ha := scanExact pending marked a
+  have hb := scanExact pending marked b
+  grind
+
+#print axioms reorderDiff
+
+-- A caller branching on accessed_fields.include? can see the mark.
+-- An unconditional numeric getter before the branch erases this difference.
+def callerMark (reread pending marked : Bool) (before : List Bool) :=
+  reread || scan pending marked before
+
+theorem callerDiff (reread pending marked : Bool) (a b : List Bool) :
+    callerMark reread pending marked a ≠ callerMark reread pending marked b ↔
+      reread = false ∧ marked = false ∧ pending = true ∧ ¬ (true ∈ a ↔ true ∈ b) := by
+  cases reread <;> simp [callerMark, reorderDiff]
+
+#print axioms callerDiff
 end Sigfactory.AttributeRead
