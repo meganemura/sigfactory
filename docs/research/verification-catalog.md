@@ -412,3 +412,21 @@ aliases, dynamic code, forwarding and method_missing. A familiar name
 does not imply purity. Use distinct summaries for definition writes
 and changes to lookup order. This proves absence within supplied rows.
 It does not validate extraction or authorize changing production defaults.
+
+### Localizing changes to modules contributing lookup entries
+
+[MixinFootprint.safe and exposed](../../verification/lean/MixinFootprint.lean)
+reuse the effect graph with owner identities as nodes. Start at a
+prepended module and follow every module whose methods it can contribute.
+For a queried method, check absence of local hazards including undef
+and closure under all such edges. Additional rows on owners outside
+this region cannot introduce a reachable hazard. At every reachable
+owner a hypothetical local hazard has a path to the root. That path
+does not prove a particular lookup winner.
+
+Require all affected owners including those written by callbacks.
+Invalidate on unknown receivers, alias uncertainty, new edges crossing
+the boundary, missing module summaries or changes to the host chain.
+A module including the protected root need not itself contribute to
+the root. Check the direction of the edge. Keep unrelated definition
+writes and host dispatch obligations separate.
