@@ -1368,3 +1368,8 @@ are separate from application proof counts.
 excludes a key with no actual shape on any row after successful selection
 and withdrawal checks. [Controller fallback overlap](2026-12/21.md#does-losing-one-controller-source-exclude-a-candidate)
 still needs producer evidence. No relaxed emission comparison.
+
+[EmissionScope.unique](../../verification/lean/EmissionScope.lean)
+closes a potential gap between the surviving keys and the supplied
+scopes. [Negative controls and producer regression](2026-12/21.md#can-a-survivor-disappear-from-the-list-of-checks)
+distinguish logical definition count from full signature verification.
