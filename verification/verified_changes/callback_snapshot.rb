@@ -33,7 +33,7 @@ module VerifiedChanges
       raise Unknown, "missing callback method"
     end
 
-    def self.check(old, current, action, effects)
+    def self.check(old, current, action, effects, summaries: nil)
       raise Unknown, "controller changed" unless old.controller.equal?(current.controller)
       ids = {}
       actions = { action.to_s => 0 }
@@ -48,7 +48,7 @@ module VerifiedChanges
         "[#{terms.join(', ')}]"
       end
       same = old == current
-      code = +"import CallbackSnapshot\nopen CallbackRoot CallbackSnapshot\n"
+      code = +"import #{summaries ? "CallbackBody" : "CallbackSnapshot"}\nopen CallbackRoot CallbackSnapshot\n"
       code << "def old : List Entry := #{left}\ndef current : List Entry := #{right}\n"
       code << "example : reusable old current = #{same} := by decide\n"
       status = :invalidated
@@ -60,7 +60,12 @@ module VerifiedChanges
         steps = ids.keys.map do |entry|
           effect = effects.fetch(entry.name) { raise Unknown, "missing effect" }
           raise Unknown, "unsupported effect" unless %i[keep set clear halt].include?(effect)
-          ".#{effect}"
+          if summaries
+            terms = summaries.fetch(entry.name).map { |id, value| "(#{Integer(id)}, #{!!value})" }
+            "(CallbackBody.summary 0 [#{terms.join(', ')}])"
+          else
+            ".#{effect}"
+          end
         end
         status = CallbackRoot.verify_steps(active.map { effects.fetch(_1.name) })
         code << "def fx (i : Nat) : Step := ([#{steps.join(', ')}] : List Step)[i]?.getD .halt\n"
@@ -68,7 +73,7 @@ module VerifiedChanges
         code << "example : initialized (plan 0 fx old) = #{status == :initialized} := by decide\n"
         code << "def checked := transfer old current (by decide) 0 fx (by decide)\n" if status == :initialized
       end
-      Constructor.verify(code, models: %w[CallbackRoot CallbackSnapshot])
+      Constructor.verify(code, models: %w[CallbackRoot CallbackSnapshot] + (summaries ? ["CallbackBody"] : []))
       status
     end
   end
