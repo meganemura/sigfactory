@@ -770,11 +770,16 @@ module Sigfactory
       # Each member's own modules decide which classes are aside from it,
       # so one member's modules take no class away from another's.
       found = {} #: Hash[String, String]
+      # Share only the source inventory for this pass. Which definitions
+      # can answer still depends on each member's receiver and side.
+      late = ClosedWorld.late_mixins(texts).first unless closed.empty?
+      inventory = [] #: Array[Redefined::Definition]
+      inventory = Redefined.definitions(texts) unless closed.empty? || late
       closed.each do |member|
         names = [member.name, *member.calls.map { _1.split("#", 2).last.to_s }].uniq
         held = [member.owner, *member.calls.map { _1.split("#", 2).first.to_s }].uniq
         instance = !member.owner.include?(Signatures::SINGLETON) && member.calls.none? { _1.include?(Signatures::SINGLETON) }
-        answered_ahead(texts, names, aside(facts, texts, held), instance:).each { |name, place| found[name] ||= place }
+        answered_ahead(texts, names, aside(facts, texts, held), inventory, late, instance:).each { |name, place| found[name] ||= place }
       end
       hierarchy = receivers(texts.values, facts) unless readers.empty?
       texts.each do |path, text|
@@ -810,12 +815,13 @@ module Sigfactory
     # @rbs names: Array[String]
     # @rbs aside: Set[String]
     # @rbs instance: bool
-    #: (Hash[String, String], Array[String], Set[String], ?instance: bool) -> Hash[String, String]
-    def answered_ahead(texts, names, aside, instance: false)
+    # @rbs inventory: Array[Redefined::Definition]
+    # @rbs late: String?
+    #: (Hash[String, String], Array[String], Set[String], Array[Redefined::Definition], String?, ?instance: bool) -> Hash[String, String]
+    def answered_ahead(texts, names, aside, inventory, late, instance: false)
       return {} if names.empty?
 
-      late = ClosedWorld.late_mixins(texts).first
-      definitions = Redefined.definitions(texts).reject do |definition|
+      definitions = inventory.reject do |definition|
         owners = definition.owners #: Array[String]?
         next false unless owners && !owners.empty?
         next true if instance && definition.singleton == true && !owners.include?(Redefined::ANY)

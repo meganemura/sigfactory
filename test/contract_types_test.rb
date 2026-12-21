@@ -2,6 +2,7 @@
 
 require "test_helper"
 require "sigfactory/contracts"
+require "sigfactory/workspace"
 
 # A type that a contract gives a library's method is written where the
 # app's answers say that the app holds the method the type was checked
@@ -51,6 +52,23 @@ class ContractTypesTest < Minitest::Test
   end
 
   def ahead(name, kind) = F::Ahead.new(name: name, kind: kind)
+
+  def test_closed_members_share_a_scan_but_keep_their_own_receiver_side
+    instance = MEMBER.with(closed: true)
+    singleton = instance.with(owner: "#{OWNER}#{Sigfactory::Signatures::SINGLETON}", name: "lookup")
+    contract = PATHS.with(typed: [instance, singleton])
+    Dir.mktmpdir do |root|
+      workspace = Sigfactory::Workspace.new(root, contracts: [contract])
+      file = File.join(root, "app.rb")
+      check = -> { workspace.send(:written_variables, ["app.rb"], facts) }
+      File.write(file, "module Extra\n  def self.controller_path = 1\n  def self.lookup = 2\nend")
+      assert_equal({ "#lookup" => "app.rb:3" }, check.call)
+      File.write(file, "def later = target.prepend(Extra)")
+      assert_equal({ "#controller_path" => "app.rb:1", "#lookup" => "app.rb:1" }, check.call)
+      File.write(file, "")
+      assert_empty check.call
+    end
+  end
 
   def test_a_contract_that_stands_types_its_method_and_nothing_else
     bare = written(Shop.facts, [])
