@@ -5444,3 +5444,23 @@ write checks. Do not inherit the enclosing receiver proof into them.
 These are static sensitivity counts, not verified sites or gains in typed
 slots. Effective dispatch, hidden capture, boot facts and the final RBS
 remain separate obligations.
+
+### Response dispatch drift across boot
+
+[ResponseBoot](../../verification/metrics/response_boot.rb) records a
+trusted pre-initializer baseline in the same Ruby process. Compare
+controller dispatch, collector construction, registration and response
+methods, Proc call and three MIME identities. Missing evidence must block
+reuse. [Disposable Shop test](../../verification/metrics/response_boot_test.rb)
+ran with `SIGFACTORY_FIXTURE=required bundle exec ruby verification/metrics/response_boot_test.rb`.
+The normal boot matched. Eight isolated changes including same-owner
+replacement, prepend, visibility and MIME removal invalidated the check.
+
+A singleton override on one collector passed the class screen. Observing
+the actual objects detected that override and a controller singleton
+override. A fresh probe instance cannot establish the live receiver fact.
+The optional singleton check may materialize a singleton class. Use it
+only in a controlled observation. Neither screen proves the baseline,
+absence of intervening mutations, lexical refinement behavior or block
+confinement. Loading Action Pack early may affect initialization order.
+No target boot or generated signature change is claimed.
