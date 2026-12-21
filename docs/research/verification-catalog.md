@@ -5190,3 +5190,27 @@ controller write, an association-dependent send and a test. The first is
 a candidate only. The second needs effective dispatch and effect evidence
 for every allowed selector. Excluding the third needs load-set evidence.
 No target boot, generated type change or measured gain follows yet.
+
+### Reflection before a computed send
+
+[RenderReflection.guarded](../../verification/lean/RenderReflection.lean)
+uses SendLookup.precise and PartialLookup.sound. Collect every suffix of
+a matching prefixed association key for each possible receiver. Require
+primitive public_send and a known approved effective public method for
+each suffix. If the tested name survives to dispatch, the actual selector
+belongs to that list and lookup resolves to an approved implementation.
+A hole before a winner or a newly reachable unclassified suffix blocks reuse.
+
+[Active Record replay](../../verification/lean/render_reflection_test.rb)
+compares reflected keys and UnboundMethod identities in four synthetic
+classes and checks generated examples in Lean. The baseline passes.
+A prepend changes the getter without changing the association. A wrapper
+changes dispatch. A subclass adds an unchecked suffix. All three fail
+closed. A missing association skips the send.
+
+The fixture encodes effective methods as single slots. Receiver coverage,
+reflection completeness, stable String or Symbol conversion, visibility,
+dispatch snapshots, effect certificates and their extraction remain
+trusted. Recheck on reload or mutation. A matching reflection alone
+cannot discharge the template lookup veto. No real target acceptance
+or new RBS slot is claimed.
