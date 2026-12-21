@@ -6,8 +6,9 @@ require "fileutils"
 module SelectorReplay
   def self.verify(lines)
     Dir.mktmpdir do |dir|
-      %w[Positionals NewBinding PrimitiveSend SendLookup SelectorBound SelectorBinding MissingBinding MissingRecheck ForwardingSite GeneratedDelegation DelegationTemplate DelegationCache DelegationObservation DelegationBootstrap DispatchEffects MixinFootprint MixinAlias MixinAst MixinBranch].each { |n| FileUtils.cp(File.join(__dir__, "#{n}.lean"), dir) }
-      %w[Lookup PartialLookup].each { |n| FileUtils.cp(File.join(__dir__, "../experiments/method_ast/#{n}.lean"), dir) }
+      %w[Positionals NewBinding PublicForward RespondBranch ReflectionEdit DelegateWindow ConditionalEdits HandlerMembership OccurrenceAgreement OccurrenceResult ExecutedSuper CallerDecision PredicateTree SaveBoundary SavePredicate ReceiptClaim ReceiptFlow PredicateReuse PredicateOperand BooleanQuery PredicateRecheck PredicateReads PredicateLookup PredicateSuper PredicateChain FallbackDiff FallbackEffects SuperWrite FrozenSuper WriteOrder ArgumentPrefix SafeArgument SafeChain ComparisonUse ComparisonEffect AttributeRead PrefixInventory SuperInventory SuperResult SharedHandlers HandlerPath GuardedHandler HandlerSource SelectorRoutes PrimitiveSend SendLookup SelectorBound SelectorBinding MissingBinding MissingRecheck ForwardingSite GeneratedDelegation DelegationTemplate DelegationCache DelegationObservation DelegationBootstrap DispatchEffects MixinFootprint MixinAlias MixinAst MixinBranch].each { |n| FileUtils.cp(File.join(__dir__, "#{n}.lean"), dir) }
+      %w[Lookup PartialLookup Super].each { |n| FileUtils.cp(File.join(__dir__, "../experiments/method_ast/#{n}.lean"), dir) }
+      FileUtils.cp(File.expand_path("../contracts/gems/actionpack/controller_renders/ControllerRenders.lean", __dir__), dir)
       file = File.join(dir, "Compare.lean")
       File.write(file, lines.join("\n"))
       runner = File.expand_path("../../bin/lean-run", __dir__)

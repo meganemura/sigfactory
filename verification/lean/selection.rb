@@ -119,7 +119,7 @@ module VerifiedGeneration
       fields = [member.method_name.to_json, member.type.to_json, "[#{premises.join(",")}]",
                 member.gem.to_json, member.path.to_json, option(member.reads), option(member.reaches),
                 member.writers.to_json, option(member.generator), option(member.defined_by),
-                member.shape.to_json, option(shape), C.names([member]).to_json, answer]
+                member.shape.to_json, option(shape), C.names([member]).to_json, answer, member.partial.to_json]
       "⟨#{fields.join(", ")}⟩"
     end
 
@@ -362,12 +362,14 @@ module VerifiedGeneration
       def direct : Keys := #{direct.to_json}
       #guard Emission.checkOn graph evidence initial survivors direct
       def registryScope : Keys := #{result_keys.to_json}
+      #guard EmissionScope.complete survivors evidence.declared direct registryScope
       def resultTypes : List (String × String) := #{table(results)}
       def resultOf : RegistryResults.ResultOf := fun sig => resultTypes.lookup sig
       #guard RegistryResults.checkOn graph evidence resultOf registryScope
       def registryEntries : List RegistryShape.Entry := [#{shapes.values.join(",\n")}]
       #guard registryEntries.map RegistryShape.key == #{shapes.keys.to_json}
       #guard RegistryShape.checkAll evidence survivors registryScope registryEntries
+      #guard EmissionScope.agrees (EmissionScope.verifiedKeys survivors evidence.declared direct (registryEntries.map RegistryShape.key)) #{report.fetch(:verified).to_json}
       #{negative.join("\n")}
     LEAN
     detail = { initial: keys, survivors: states.last, declared:, all:, where:, direct:, registry:, interfaces:,
@@ -384,7 +386,6 @@ module VerifiedGeneration
   # same Lean check, so it never describes a run the check refused.
   def compare(writer, mutations: [], detail: false)
     initial = writer.rounds.first || writer.result
-    raise "Partial overload assembly needs its own model" if writer.members.any?(&:partial)
     keys = writer.members.group_by(&:method_name)
     raise "Ambiguous key" unless keys.size == writer.members.map { [_1.owner, _1.name] }.uniq.size
     raise "Changed type" unless initial.slice(*writer.result.keys) == writer.result
@@ -422,7 +423,7 @@ module VerifiedGeneration
     LEAN
     Dir.mktmpdir do |dir|
       file = File.join(dir, "Check.lean")
-      names = %w[Withdrawal Emission Candidates RegistryResults RegistryShape RegistryToggle
+      names = %w[Withdrawal Emission Candidates RegistryResults EmissionScope RegistryShape RegistryToggle
                  RegistryColumn RegistryAssignments RegistryColumnValues RegistryArguments RecordEmission]
       models = names.map { File.read(File.join(__dir__, "#{_1}.lean")) }
       File.write(file, models.join("\n").gsub(/^import (#{names.join("|")})$/, "") + "\n" + source)

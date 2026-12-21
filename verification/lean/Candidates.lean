@@ -40,6 +40,7 @@ structure Row where
   actual : Option String
   names : Keys
   answer : Option Answer
+  isPartial : Bool
 
 structure Context where
   written : Keys
@@ -93,13 +94,32 @@ def applies (c : Context) (k : String) (r : Row) := r.key == k && eligible c r
 def chosen (c : Context) (rs : List Row) (k : String) :=
   rs.reverse.find? (applies c k)
 
+-- Writer overwrites ordinary assignments only when a held partial exists.
+def held (c : Context) (rs : List Row) :=
+  rs.filter fun r => r.isPartial && eligible c r
+
+def arms (parts : List Row) :=
+  (parts.map Row.signature).eraseDups.mergeSort (fun a b => decide (a ≤ b))
+
+theorem arm_iff (c : Context) (rs : List Row) (k sig : String) :
+    sig ∈ arms ((held c rs).filter fun r => r.key == k) ↔
+      ∃ r ∈ rs, r.key = k ∧ r.isPartial = true ∧ Authorized c r ∧ r.signature = sig := by
+  simp [arms, held, List.mem_eraseDups, eligible_iff, and_assoc]
+
+def assembled (parts : List Row) (k ordinary : String) :=
+  match parts.filter (fun r => r.key == k) with
+  | [] => ordinary
+  | first :: rest =>
+    String.intercalate " | " (arms (first :: rest) ++
+      [first.shape ++ " ?{ (untyped) -> untyped } -> untyped"])
+
 def checks (c : Context) (rs : List Row) (g : Graph) (initial : Keys) :=
-  initial.all (fun k => (chosen c rs k).any (fun r => r.signature == g.signature k)) &&
+  initial.all (fun k => (chosen c rs k).any (fun r => assembled (held c rs) k r.signature == g.signature k)) &&
   rs.all (fun r => !eligible c r || decide (r.key ∈ initial))
 
 def Exact (c : Context) (rs : List Row) (g : Graph) (initial : Keys) : Prop :=
   (∀ k ∈ initial, ∃ r before later, rs = before ++ r :: later ∧
-    r.key = k ∧ Authorized c r ∧ r.signature = g.signature k ∧
+    r.key = k ∧ Authorized c r ∧ assembled (held c rs) k r.signature = g.signature k ∧
     ∀ x ∈ later, x.key = k → ¬Authorized c x) ∧
   (∀ r ∈ rs, Authorized c r → r.key ∈ initial)
 
@@ -129,7 +149,7 @@ theorem verified (c : Context) (rs : List Row) (g : Graph) (e : Emission.Evidenc
     (em : Emission.checks g e initial out = true) :
     Exact c rs g initial ∧ Greatest g initial out ∧
     ∀ k ∈ out, k ∉ e.declared → ∃ r ∈ rs, Authorized c r ∧ r.key = k ∧
-      e.written k = [e.parse r.signature] := by
+      e.written k = [e.parse (assembled (held c rs) k r.signature)] := by
   have table := exact_table c rs g initial h
   obtain ⟨best, written, _⟩ := Emission.verified g e initial out em
   refine ⟨table, best, ?_⟩
@@ -144,7 +164,7 @@ theorem verified_on (c : Context) (rs : List Row) (g : Graph) (e : Emission.Evid
     (em : Emission.checkOn g e initial out scope = true) :
     Exact c rs g initial ∧ Greatest g initial out ∧
     ∀ k ∈ scope, k ∈ out → k ∉ e.declared → ∃ r ∈ rs, Authorized c r ∧ r.key = k ∧
-      e.written k = [e.parse r.signature] := by
+      e.written k = [e.parse (assembled (held c rs) k r.signature)] := by
   simp only [Emission.checkOn, Bool.and_eq_true, List.all_eq_true, beq_iff_eq] at em
   have table := exact_table c rs g initial h
   have best := accepted g initial out em.1

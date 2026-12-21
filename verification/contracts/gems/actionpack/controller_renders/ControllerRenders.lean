@@ -10,11 +10,11 @@
    instrumented one run code that may raise and then give what the
    render they call gave.
 
-   So a returning render gives a String exactly when each of the three
+   So a returning render gives a String whenever each of the three
    sources is a String or passes (nil or false): `sources_allowed` is the
    hypothesis that the contract's assumptions stand for, and
-   `a_stream_breaks_it` and `a_body_of_another_value_breaks_it` show that
-   it cannot be dropped. Ruby decodes the observations of one run. -/
+   `a_stream_breaks_it` and `a_body_of_another_value_breaks_it` show why
+   some restriction is needed. Ruby decodes the observations of one run. -/
 namespace Sigfactory.ControllerRenders
 
 /-- A Ruby value, as far as render tells values apart. A String is a

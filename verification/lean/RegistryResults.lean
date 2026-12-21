@@ -46,7 +46,7 @@ theorem verified_on (c : Context) (rs : List Row) (g : Graph) (e : Emission.Evid
     Greatest g initial out ∧
     ∀ k ∈ scope, k ∈ out → k ∉ e.declared →
       ∃ r ∈ rs, Authorized c r ∧ r.key = k ∧
-        ∃ contract first rest t, e.parse r.signature = [contract] ∧
+        ∃ contract first rest t, e.parse (Candidates.assembled (Candidates.held c rs) k r.signature) = [contract] ∧
           e.written k = [first :: rest] ∧ result contract = some t ∧
           ∀ sig ∈ first :: rest, result sig = some t := by
   obtain ⟨table, best, _⟩ := Candidates.verified_on c rs g e initial out direct h em
