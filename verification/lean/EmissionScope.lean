@@ -34,4 +34,27 @@ theorem unique (g : Graph) (e : Emission.Evidence) (result : RegistryResults.Res
 #guard !complete ["missing"] [] [] []
 #guard !complete ["a", "b"] [] ["a", "a"] []
 #guard complete ["a", "b", "c"] ["a"] ["b"] ["c"]
+
+-- Result-only checks do not certify overloads. Only count full shapes.
+def verifiedKeys (out declared direct shapes : Keys) : Keys :=
+  (out.filter fun k => decide (k ∉ declared ∧ k ∈ direct)) ++ shapes
+
+def agrees (expected reported : Keys) : Bool :=
+  decide reported.Nodup && expected.all (· ∈ reported) && reported.all (· ∈ expected)
+
+theorem agrees_exact (out declared direct shapes reported : Keys) :
+    agrees (verifiedKeys out declared direct shapes) reported = true ↔
+    reported.Nodup ∧ ∀ k, k ∈ reported ↔ (k ∈ out ∧ k ∉ declared ∧ k ∈ direct) ∨ k ∈ shapes := by
+  simp only [agrees, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true,
+    verifiedKeys, List.mem_append, List.mem_filter]
+  grind
+
+section
+private def sample := verifiedKeys ["a", "b", "c", "d"] ["c"] ["a", "c"] ["b"]
+#guard agrees sample ["b", "a"]
+#guard !agrees sample ["a", "d"]
+#guard !agrees sample ["a", "b", "b"]
+#guard !agrees sample ["a"]
+#guard !agrees sample ["a", "b", "c"]
+end
 end Withdrawal.EmissionScope
