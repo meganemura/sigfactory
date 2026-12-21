@@ -61,6 +61,8 @@ module Dashboard
     HTML
   end
 
+  DEMO = File.read(File.join(__dir__, "behavior.html")).freeze
+
   def self.progress(runs, targets)
     rows = coverage_rows(runs, "shop")
     run, report = rows.reverse.find { |r, data| r.official? && data["status"] == "checked" }
@@ -75,41 +77,50 @@ module Dashboard
     list = gaps.sort_by { |_, count| -count }.map { |name, count| "<li>#{name} <strong>#{count}</strong></li>" }.join
     <<~HTML
       <header class="intro">
-        <nav><strong><img src="./sigfactory.svg" alt="" width="36" height="36">sigfactory</strong><a href="#verified">Coverage</a><a href="#apps">Apps</a><a href="#roadmap">Roadmap</a><a href="#kpis">KPIs</a><a href="#{REPOSITORY}">GitHub</a></nav>
+        <nav><strong><img src="./sigfactory.svg" alt="" width="36" height="36">sigfactory</strong><a href="#review">Demo</a><a href="#research">Research</a><a href="#verified">Coverage</a><a href="#roadmap">Roadmap</a><a href="#{REPOSITORY}">GitHub</a></nav>
         <img class="hero-mark" src="./sigfactory.svg" alt="" width="256" height="256">
-        <h1>Find bugs. Change Ruby safely.</h1>
-        <p class="mission">Our goal is to show where Rails code can fail today and which guarantees a change could break. With Verified RBS Generation, sigfactory infers types and checks the reasoning behind them in Lean.</p>
-        <a href="#{REPOSITORY}#quick-start">Try sigfactory</a> &nbsp; <a href="#{RESEARCH}">Read the proofs</a> &nbsp; <a href="#finding">See a finding</a>
+        <p class="eyebrow">Verified Ruby Development</p>
+        <h1>Review behavior, <span>not code.</span></h1>
+        <p class="mission">Let machines prove what stays the same. <br>Let humans decide what should change.</p>
+        <a href="#review">Try the review demo ↓</a> &nbsp; <a href="#{REPOSITORY}#quick-start">Try sigfactory</a>
       </header>
-      <div class="aims"><div><strong>Type every method</strong>100% of application methods</div>
-      <div><strong>Verify every signature</strong>100% of generated methods</div>
-      <div><strong>Earn trust</strong>Zero false findings</div></div>
+      #{DEMO}
+      <section id="research" class="overview">
+        <p class="eyebrow">Research today</p>
+        <h2>What can we prove about Ruby?</h2>
+        <a href="#finding">Verified Findings</a> · <a href="#changes">Verified Changes</a>
+        <p>sigfactory generates RBS for Rails and uses Lean to check specific claims about types, failures and edits. Each claim depends on evidence from a particular version of the code.</p>
+        <div class="research-lines">
+          <article><h3>Verified RBS Generation</h3>
+          <p>Why trust a signature? Lean checks which contract types survive when dependencies disappear. We compare the plan with generated RBS, including supported overloads and record interfaces.</p>
+          <a href="#verified">See measured coverage</a> · <a href="#proofs">Proof steps</a></article>
+          <article id="finding"><h3>Verified Findings</h3>
+          <p>Where does evaluation stop? In a modeled call like <code>format(missing_name)</code>, Ruby must evaluate the argument first. If lookup fails there, the formatter never runs.</p>
+          <p>This depends on the observed lookup order and execution path. Production reachability is a separate question.</p>
+          <a href="#{REPOSITORY}/tree/main/verification/experiments/method_ast">Explore the models</a></article>
+          <article id="changes"><h3>Verified Changes</h3>
+          <p>Can a rewrite preserve the returned text? For selected substitutions, Lean checks the result under assumptions about ownership, dispatch and encoding.</p>
+          <p>A shared string or a different method definition can invalidate the proof. Equal text alone says nothing about other effects.</p>
+          <a href="#{REPOSITORY}/blob/main/verification/experiments/method_ast/Substitution.lean">Read the theorem</a></article>
+        </div>
+      </section>
+      <section class="overview" id="vision">
+        <p class="eyebrow">Future work · No automated merge decisions today</p>
+        <h2>What still needs a human?</h2>
+        <p><strong>Behavioral Diff</strong> would compare what callers observe before and after a change, including return values, exceptions, writes and external events. Reviewers could inspect the smallest remaining set of decisions, reopen any proof and see what is still unknown.</p>
+        <p><strong>Verified Merge</strong> would allow automatic merging only when the combined patch preserves every behavior required by repository policy against the current base. A changed outcome needs a decision. Missing evidence keeps the change in review.</p>
+        <a href="#{REPOSITORY}/blob/main/docs/research/behavioral-review.md">Read the research plan</a> · <a href="#apps">Apps</a> · <a href="#kpis">Detailed KPIs</a>
+      </section>
       <section id="verified" class="overview">
         <p class="eyebrow">Shop · example Rails application</p>
         <h2>How far do the proofs reach?</h2>
         <p>#{stamp}</p><p class="bad">#{notices.join(' ')}</p>
         <div class="scores">#{coverage_number(report, 'generated', 'All generated methods')}
         #{coverage_number(report, 'contracts', 'Contract-derived methods')}</div>
-        <p>Both figures count the same methods checked from selection through direct RBS output. The first includes untyped skeletons in its total. The second counts surviving contract methods that need a definition.</p>
-        <h3>Contract methods outside direct verification</h3><ul class="gaps">#{list}</ul>
+        <p>Both figures count the same methods checked from selection through supported RBS output. The first includes untyped skeletons in its total. The second counts surviving contract methods that need a definition.</p>
+        <h3>Remaining contract verification gaps</h3><ul class="gaps">#{list}</ul>
         <p class="note">Registry entries can generate new argument types. Other methods move to an interface. Each method counts once. <a href="#{REPOSITORY}/blob/main/docs/metrics.md#verified-rbs-generation-coverage">How we count</a></p>
         #{coverage_history(rows)}
-      </section>
-      <section class="overview finding" id="finding">
-        <p class="eyebrow">Verified Finding · CodeTriage at b1041cb</p>
-        <h2>Why does Ruby never reach File.join?</h2>
-        <p>Ruby has to evaluate <code>path</code> before it can call <code>File.join</code>. On a fresh <code>Repo</code> in the Rails test app, Ruby found no method or attribute with that name.</p>
-        <div class="finding-example">
-          <code>File.join "repos", <mark>path</mark></code>
-          <dl>
-            <dt>Calling <code>Repo.new.repo_path</code></dt>
-            <dd><code>NameError</code> at line 217</dd>
-            <dt>Giving the same object a <code>path</code> method that returns <code>"sample"</code></dt>
-            <dd><code>"repos/sample"</code></dd>
-          </dl>
-        </div>
-        <p>Lean proves where evaluation stops under the observed lookup conditions. We reproduced the direct call in a test environment. Whether a production request reaches it is unknown.</p>
-        <a href="#{REPOSITORY}/blob/main/docs/research/verified-findings.md">Read the evidence and reproduce the finding</a>
       </section>
       <section class="overview" id="proofs"><h2>How verification works</h2>
       <p>Suppose a method gets its return type from another method. If the second definition changes, which types can we still keep?</p>
@@ -117,7 +128,7 @@ module Dashboard
       <li><small>Trusted input</small><strong>Observe Rails</strong>Read definitions, method lookup and writes.</li>
       <li><small>Proved in Lean</small><a href="#{RESEARCH}#fourth-result--which-contracts-enter-the-table">Select candidates</a>Check the premises behind each type.</li>
       <li><small>Proved in Lean</small><a href="#{RESEARCH}#second-result--the-full-removal-loop">Withdraw types</a>Keep the largest set whose dependencies still hold.</li>
-      <li><small>Checked per run</small><a href="#{RESEARCH}#third-result--from-withdrawal-to-generated-rbs">Read back RBS</a>Match each direct definition and its overloads against the plan.</li>
+      <li><small>Checked per run</small><a href="#{RESEARCH}#third-result--from-withdrawal-to-generated-rbs">Read back RBS</a>Match supported definitions and overloads against the plan.</li>
       </ol>
       <p>Lean proves properties of these checks. We rely on Ruby to collect evidence and parse RBS. The proof does not cover all generator paths or the type checker itself.</p></section>
       #{applications(runs, targets)}

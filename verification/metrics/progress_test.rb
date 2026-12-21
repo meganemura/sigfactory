@@ -57,11 +57,22 @@ class ProgressTest < Minitest::Test
     page = Dashboard.progress([], ["codetriage"])
     assert_includes page, "Verified RBS Generation"
     assert_includes page, %q[href="#finding"]
-    section = page.split(%q[id="finding">]).last.split("</section>").first
-    assert_includes section, "Repo.new.repo_path"
-    assert_includes section, "production request reaches it is unknown"
-    assert_includes section, "docs/research/verified-findings.md"
+    section = page.split(%q[id="finding">]).last.split("</article>").first
+    refute_includes section, "Repo.new.repo_path"
+    assert_includes section, "Production reachability"
+    assert_includes section, "observed lookup order"
     refute_includes section, "class=\"scores\""
+  end
+
+  def test_behavior_demo_is_distinct_from_reviewed_measurements
+    page = Dashboard.page([])
+    assert_includes page, "Verified Ruby Development"
+    assert_includes page, "Review behavior,"
+    assert_includes page, "The verdicts are simulated."
+    assert_includes page, "No automated merge decisions today"
+    assert_includes page, "docs/research/behavioral-review.md"
+    assert_operator page.index('id="review"'), :<, page.index('id="verified"')
+    assert_includes page, "Reference measurement"
   end
 
   def test_page_icon_and_badge
