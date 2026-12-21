@@ -1667,3 +1667,9 @@ checkpoint identity remain trusted.
 requires [one ordered, unique label per checkpoint](2026-12/21.md#can-the-same-index-refer-to-a-different-checkpoint).
 Invalidate on operation or phase substitution. Stable naming across
 revisions is an extraction obligation. A shared numeric index is insufficient.
+
+### Source names for transaction checkpoints
+
+[Boundary.grounded](../../verification/lean/ReceiptFlow.lean) requires
+[matching ordered receiver and selector names](2026-12/21.md#can-syntax-supply-checkpoint-identities).
+Keep constant resolution and runtime dispatch as separate obligations.

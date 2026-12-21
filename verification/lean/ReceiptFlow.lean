@@ -467,4 +467,41 @@ theorem labelsLength (operation : String) (name : Nat → String)
   | cons b bs ih => simp [samples, ← ih]
 
 #print axioms labelsLength
+
+-- Single-child syntax tree. Keep structural names independent of options.
+structure Chain where
+  createName : String
+  scopes : List (String × Block)
+
+def schema (c : Chain) : List Label :=
+  (c.createName, .created) :: c.scopes.reverse.map (fun p => (p.1, .exited))
+
+theorem schemaExact (a b : Chain) :
+    schema a = schema b ↔
+      a.createName = b.createName ∧ a.scopes.map Prod.fst = b.scopes.map Prod.fst := by
+  have shape (c : Chain) :
+      schema c = (c.createName, .created) ::
+        (c.scopes.map Prod.fst).reverse.map (fun s => (s, Phase.exited)) := by
+    simp [schema, List.map_reverse, Function.comp_def]
+  rw [shape, shape, List.cons.injEq]
+  constructor
+  · rintro ⟨headEq, tailEq⟩
+    refine ⟨congrArg Prod.fst headEq, ?_⟩
+    have h := congrArg (fun xs : List Label => (xs.map Prod.fst).reverse) tailEq
+    simpa [Function.comp_def] using h
+  · rintro ⟨ha, hb⟩
+    rw [ha, hb]
+    exact ⟨rfl, rfl⟩
+
+def sourceCheck (a b : Chain) (before after : Option (List Nat)) :=
+  labeled (samples (fun _ => false) false (a.scopes.map Prod.snd))
+    (samples (fun _ => false) false (b.scopes.map Prod.snd))
+    (schema a) (schema b) before after
+
+theorem grounded (a b : Chain) (before after : Option (List Nat)) (v : Bool)
+    (h : sourceCheck a b before after = some v) :
+    a.createName = b.createName ∧ a.scopes.map Prod.fst = b.scopes.map Prod.fst :=
+  (schemaExact a b).mp ((labeledExact _ _ _ _ _ _ _).mp h).1
+
+#print axioms grounded
 end Sigfactory.ReceiptClaim.Boundary
