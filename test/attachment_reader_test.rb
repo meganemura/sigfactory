@@ -14,6 +14,8 @@ class AttachmentReaderTest < Minitest::Test
       workspace = Sigfactory::Workspace.new(dir)
       read = -> { workspace.with_checked(facts, ["sample.rb"], Shop.declarations).expansions["attachment_readers"] }
       [
+        "record.instance_variable_get(key)[:receipt] = 1", "record.send(:instance_variable_get, key).clear",
+        "record.public_send(:instance_variable_set, key, {})",
         "@active_storage_attached[:receipt] = 1", "keep(@active_storage_attached)",
         'instance_variable_set("@active_storage_\x61ttached", {})',
         "record.instance_variable_set(key, value)", "attr_accessor :active_storage_attached"
@@ -21,7 +23,7 @@ class AttachmentReaderTest < Minitest::Test
         Probe.write(dir, "sample.rb", text)
         assert_empty read.call, text
       end
-      Probe.write(dir, "sample.rb", "def label = @label")
+      Probe.write(dir, "sample.rb", "def label = instance_variable_get(:@label)")
       assert_equal [ROW], read.call
       Probe.write(dir, "config/initializers/patch.rb", "alias_cache = @active_storage_attached")
       assert_empty read.call
@@ -53,7 +55,7 @@ class AttachmentReaderTest < Minitest::Test
     one = output.fetch("active_storage/attached/one.rbs")
     assert_includes one, "def blob: () -> untyped"
     [order, one].each { RBS::Parser.parse_signature(_1) }
-    [[], [ROW.merge("model" => "Other")], [ROW.merge("definition" => "Other")], [ROW, ROW]].each do |rows|
+    [[], [ROW.merge("model" => "Other")], [ROW.merge("definition" => "Other")], [ROW, ROW], [ROW, ROW.merge("definition" => "Other")]].each do |rows|
       assert_includes render(rows).fetch("order.rbs"), "def receipt: () -> untyped"
     end
     assert_includes render([ROW], proxy: false).fetch("order.rbs"), "def receipt: () -> untyped"

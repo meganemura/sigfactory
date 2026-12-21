@@ -85,4 +85,28 @@ filter, 8b9db8b5 with the switch on produced 2352/3322 typed calls,
 951 untyped calls and 19 error calls. The saved default replay
 produced 2345, 958 and 19 respectively. Both reported 6/544 typed
 explicit method results. Do not count the seven resolved calls as
-seven new source declarations. Matched off replay is pending.
+seven new source declarations.
+
+The matched 8b9db8b5 off replay after enabling the experiment
+reproduced the saved default counts. It retained a skeleton for One,
+so equality of counts here does not imply equality of boot facts.
+
+## Computed reads and conflicting observations
+
+A computed read can leak an alias even without a reflective write.
+
+```ruby
+record.instance_variable_get(key)[:receipt] = 1
+```
+
+Withdraw the reader for dynamic keys and reflective method references.
+A literal unrelated key remains eligible. Also require exactly one
+row per model and accessor before comparing its definition. Otherwise
+a competing definition could be filtered away before counting rows.
+These checks do not cover arbitrary dynamically constructed sends.
+
+For the matched 8b9db8b5 pair, frozen check without a baseline
+reported 16 errors and five warnings on both sides, with no changes
+by path, line, column, diagnostic ID and severity. No files were
+reported as NotChecked. These are raw diagnostics. No independent
+false finding classification was performed.

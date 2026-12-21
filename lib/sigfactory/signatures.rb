@@ -1623,7 +1623,8 @@ module Sigfactory
         return false unless attachment_proxy? && known?("ActiveStorage::Attached::One")
 
         rows = @facts.expansions&.fetch("attachment_readers", nil) || []
-        rows.one? { _1["model"] == owner && _1["accessor"] == name && _1["definition"] == "ActiveStorage::Attached::One" }
+        matches = rows.select { _1["model"] == owner && _1["accessor"] == name }
+        matches.size == 1 && matches.first&.fetch("definition", nil) == "ActiveStorage::Attached::One"
       end
 
       # The attributes of each subclass of ActiveSupport::CurrentAttributes

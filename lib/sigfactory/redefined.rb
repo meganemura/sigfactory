@@ -785,8 +785,17 @@ module Sigfactory
 
       root = parsed.value
       return true if root.breadth_first_search do |node|
-        (node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode)) &&
-          %w[@active_storage_attached active_storage_attached].include?(node.unescaped)
+        case node
+        when Prism::SymbolNode, Prism::StringNode
+          %w[@active_storage_attached active_storage_attached instance_variable_get instance_variable_set remove_instance_variable].include?(node.unescaped)
+        when Prism::CallNode
+          next false unless node.name == :instance_variable_get
+
+          key = node.arguments&.arguments&.first
+          !key.is_a?(Prism::StringNode) && !key.is_a?(Prism::SymbolNode)
+        else
+          false
+        end
       end
 
       attachments_moved?(root, nil, false, Set.new, plain, nil)
