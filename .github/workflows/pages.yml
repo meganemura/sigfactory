@@ -6,6 +6,15 @@ name: Pages
 # keep_runs.rb writes; nothing is committed to main.
 # verification/metrics/dashboard.rb builds the page from that file and the roadmap.
 on:
+  push:
+    branches: [main]
+    paths:
+      - "lib/**"
+      - "Gemfile.lock"
+      - "sigfactory.gemspec"
+      - "verification/targets/*"
+      - "verification/metrics/**"
+      - ".github/workflows/pages.yml"
   workflow_run:
     workflows: [Targets]
     types: [completed]
@@ -21,12 +30,71 @@ permissions:
   pull-requests: read
 
 concurrency:
-  group: pages
+  group: pages-${{ github.ref }}
   cancel-in-progress: false
 
 # Actions are pinned to a commit. A tag can be moved to another commit.
 jobs:
+  # Each target runs in isolation without credentials or deployment rights.
+  measure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [lobsters, codetriage, campfire, writebook]
+    services:
+      postgres:
+        image: ${{ matrix.target == 'codetriage' && 'postgres:16' || '' }}
+        env:
+          POSTGRES_PASSWORD: password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      TARGET: ${{ matrix.target }}
+      LANG: C.UTF-8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: git submodule update --init --depth 1 "verification/targets/$TARGET"
+      - uses: ruby/setup-ruby@95ef2b042f9d7a56d8268cba8559e2842e2ad01b # v1.321.0
+        with:
+          ruby-version: "3.4"
+          bundler-cache: true
+      - if: matrix.target != 'codetriage'
+        run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends libvips
+      - name: Measure the installed gem and retain only aggregate counts
+        run: |
+          source_dir=verification/targets/$TARGET
+          pin=$(git -C "$source_dir" rev-parse HEAD)
+          test "$pin" = "$(git rev-parse "HEAD:$source_dir")"
+          test ! -e "$source_dir/rbs_collection.yaml"
+          test ! -e "$source_dir/config/sigfactory.rb"
+          test -z "$(find "$source_dir/sig" -name '*.rbs' -print -quit 2>/dev/null || true)"
+          app=$RUNNER_TEMP/app
+          exec 3>&1
+          exec > "$RUNNER_TEMP/measurement.log" 2>&1
+          trap 'echo "Failed at line $LINENO" >&3' ERR
+          bash verification/targets/run.sh "$TARGET" "$RUNNER_TEMP/prep" --prepare-only
+          bash verification/targets/gem_app.sh "$TARGET" "$app"
+          bundle exec ruby verification/targets/pages_sample.rb "$app" "$pin" "$GITHUB_SHA" "$RUNNER_TEMP/$TARGET.json"
+          # Display aggregate counts only, with no diagnostic text.
+          ruby -rjson -e 'JSON.parse(File.read(ARGV.first)).values_at("default","body").each { |x| p x.values_at("results","parameters","ivars","total","calls").map { |r| [Integer(r.fetch("typed")), Integer(r.fetch("total"))] } }' "$RUNNER_TEMP/$TARGET.json" >&3
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: generation-${{ matrix.target }}
+          path: ${{ runner.temp }}/${{ matrix.target }}.json
+          retention-days: 7
+
   build:
+    needs: measure
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     steps:
       # The whole history, so the page can tell which runs measured a
@@ -58,14 +126,20 @@ jobs:
         run: |
           bin/review-pending --json --all > "$RUNNER_TEMP/review.json"
           ruby -rjson -e 'puts "#{JSON.parse(File.read(ARGV[0])).fetch("pending").size} awaiting review"' "$RUNNER_TEMP/review.json"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: generation-*
+          path: ${{ runner.temp }}/samples
+          merge-multiple: true
       - name: Build the page
-        run: ruby verification/metrics/dashboard.rb "$RUNNER_TEMP/kpi.jsonl" "$RUNNER_TEMP/site" "$RUNNER_TEMP/review.json"
+        run: ruby verification/metrics/dashboard.rb "$RUNNER_TEMP/kpi.jsonl" "$RUNNER_TEMP/site" "$RUNNER_TEMP/review.json" "$RUNNER_TEMP/samples"
       - uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4.0.0
         with:
           path: ${{ runner.temp }}/site
 
   publish:
     needs: build
+    if: ${{ !cancelled() && needs.build.result == 'success' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     permissions:
       pages: write

@@ -1,0 +1,84 @@
+# frozen_string_literal: true
+
+module Dashboard
+  APPS = %w[lobsters codetriage campfire writebook].freeze
+  COLUMNS = %w[Returns Parameters Ivars Total Calls].freeze
+
+  def self.generation_cell(count)
+    typed, total = count&.values_at("typed", "total")
+    return "Unavailable" unless total.is_a?(Integer) && typed.is_a?(Integer) && typed.between?(0, total)
+    return "No slots" if total.zero?
+
+    "<strong>#{format('%.2f%%', 100.0 * typed / total)}</strong><br>#{typed} / #{total}"
+  end
+
+  def self.generation_table(samples, setting)
+    rows = APPS.map do |app|
+      sample = samples[app]
+      data = sample&.fetch(setting, nil)
+      status = if !sample then "Not measured"
+               elsif !data then "Measurement failed"
+               elsif data["partial"] then "Partial check"
+               else "Measured"
+               end
+      unless data
+        next %(<tr><th scope="row">#{NAMES.fetch(app)}</th><td colspan="5">#{status}</td></tr>)
+      end
+      cells = %w[results parameters ivars total calls].zip(COLUMNS).map do |key, label|
+        %(<td data-label="#{label}">#{generation_cell(data[key])}</td>)
+      end
+      pin = sample["pin"].to_s[/\A[0-9a-f]{40}\z/]
+      stamp = "<br>#{h(sample['at'])} · #{revision(sample['sha'])}"
+      "<tr><th scope=\"row\">#{NAMES.fetch(app)} <code>#{pin&.slice(0, 8)}</code><br><small>#{status}#{stamp}</small></th>#{cells.join}</tr>"
+    end
+    <<~HTML
+      <div class="wide"><table class="applications generation"><thead><tr><th>App · revision</th>
+      #{COLUMNS.map { "<th>#{_1}</th>" }.join}</tr></thead><tbody>#{rows.join}</tbody></table></div>
+    HTML
+  end
+
+  def self.generate(samples, preliminary)
+    <<~HTML
+      <section class="overview" id="generate">
+        <p class="eyebrow">01 / Generate</p>
+        <h2>Start with the Rails app you have</h2>
+        <p>Use Ruby 3.4+ and a working development database. Add the gem, then let Rails boot for the first check.</p>
+        <div class="snippets">
+          <article><h3>Gemfile</h3><pre>group :development do
+        gem "sigfactory", require: false
+      end</pre></article>
+          <article><h3>Terminal</h3><pre>bundle install
+      bundle exec sigfactory init</pre></article>
+        </div>
+        <h3>From a Rails enum to a caught typo</h3>
+        <p>In the sample shop, Order declares three possible states. The generated reader also allows nil. Try a misspelled column in a query and run <code>bundle exec sigfactory check</code>.</p>
+        <div class="snippets">
+          <article><h3>Ruby · Order</h3><pre>enum :status, {
+        pending: "pending",
+        paid: "paid",
+        shipped: "shipped"
+      }, default: "pending"</pre></article>
+          <article><h3>Generated RBS</h3><pre>%a{pure} def status: () -&gt; ("pending" | "paid" | "shipped")?</pre>
+          <h3>Type check</h3><pre>Order.where(<mark>staus</mark>: %w[paid shipped])</pre>
+          Order has no column staus. Did you mean <strong>status</strong>?</article>
+        </div>
+        <p>Where evidence runs out, signatures keep <code>untyped</code>. Reaching 100% is a long-term research goal.</p>
+        <a href="#{REPOSITORY}#quick-start">Full setup guide</a> · <a href="#{REPOSITORY}/tree/main/test/fixture/shop">Explore Shop</a>
+      </section>
+      <section class="overview" id="generation">
+        <h2>How much of my app gets typed?</h2>
+        <p>Live benchmarks · Default <code>init</code> on four pinned Rails apps in the test environment, without handwritten RBS or a collection. Each measured row shows the app revision, UTC measurement time and sigfactory commit.</p>
+        #{'<p class="bad">Preliminary measurements · review pending</p>' if preliminary}
+        #{generation_table(samples, "default")}
+        <p>We count application declarations in <code>app/</code> and <code>lib/</code>. Total combines method returns, parameter positions and instance variables written directly in instance methods. Each cell shows typed / eligible.</p>
+        <p><strong>Calls count separately.</strong> Steep reports typed calls over typed, untyped and error calls. A partial check may miss calls. Rails can type a query even when your own method has an unknown return type.</p>
+        <details class="trend"><summary>Experiment · infer types from method bodies</summary>
+        <p>Same apps with <code>Sigfactory.types_from_bodies = true</code>. These measurements stay separate from the defaults.</p>
+        #{generation_table(samples, "body")}</details>
+        <p>Default skeletons preserve method shapes. To fill in parameters we need evidence about callers. Dynamic dispatch can hide those callers, and a later write can invalidate a field type. Tracking these dependencies is an open research problem.</p>
+        <a href="#{REPOSITORY}/blob/main/docs/research/2026-12/21-pages.md">Counting rules and limitations</a> ·
+        <a href="#{REPOSITORY}/actions/workflows/pages.yml">Measurement runs</a>
+      </section>
+    HTML
+  end
+end

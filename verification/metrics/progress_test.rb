@@ -71,8 +71,32 @@ class ProgressTest < Minitest::Test
     assert_includes page, "The verdicts are simulated."
     assert_includes page, "No automated merge decisions today"
     assert_includes page, "docs/research/behavioral-review.md"
-    assert_operator page.index('id="review"'), :<, page.index('id="verified"')
+    assert_operator page.index('id="verified"'), :<, page.index('id="review"')
     assert_includes page, "Reference measurement"
+  end
+
+  def test_generation_separates_scope_status_and_provenance
+    zero = { "typed" => 0, "total" => 3 }
+    samples = { "campfire" => { "pin" => "a" * 40, "sha" => "b" * 40, "at" => "<x>",
+                               "default" => { "results" => zero, "partial" => true,
+                                              "calls" => { "typed" => 1, "total" => 3 } } },
+                "writebook" => {} }
+    page = Dashboard.page([], samples:, preliminary: true)
+    assert_operator page.index('id="generate"'), :<, page.index('id="generation"')
+    assert_operator page.index('id="generation"'), :<, page.index('id="research"')
+    assert_includes page, "Preliminary measurements"
+    section = page.split('id="generation"').last.split("</section>").first
+    ["Partial check", "Measurement failed", "Not measured", "0.00%", "33.33%", "1 / 3",
+     "aaaaaaaa", "bbbbbbbb", "&lt;x&gt;"].each { assert_includes section, _1 }
+    refute_includes section.split("<details").last, "33.33%"
+    assert_equal "Unavailable", Dashboard.generation_cell("typed" => 4, "total" => 3)
+    assert_equal "No slots", Dashboard.generation_cell("typed" => 0, "total" => 0)
+  end
+
+  def test_example_tracks_shop_signature
+    order = File.read(File.expand_path("../../test/fixture/shop/sig/sigfactory/order.rbs", __dir__))
+    reader = order.lines.find { _1.include?("def status:") }.strip
+    assert_includes Dashboard.page([]), reader.gsub(">", "&gt;")
   end
 
   def test_page_icon_and_badge
