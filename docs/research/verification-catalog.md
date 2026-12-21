@@ -1034,3 +1034,12 @@ and a supplied parent outcome. Preserve state and emitted events even
 when callers see the same return. [160 synthetic pairs and a four-app
 zero-match result](2026-12/21.md#when-can-a-nil-only-fallback-hide-a-parent-effect)
 give no application change certificate.
+
+### Constructor write order
+
+[ConstructorOrder.exact](../../verification/lean/ConstructorOrder.lean)
+compares a silent assignment before and after super from a Class#new
+caller. Recheck on parent dispatch, field access, assignment effects,
+escape and exception changes. [48 synthetic pairs and nine syntax
+candidates](2026-12/21.md#can-an-initializer-move-a-field-write-across-super)
+give no production safety or type coverage credit.
