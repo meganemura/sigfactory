@@ -2329,7 +2329,11 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
         when :using, :refine, :remove_method, :undef_method then true
         when :define_method, :alias_method, :define_singleton_method
           target = part.arguments&.arguments&.first
-          !(target.is_a?(Prism::SymbolNode) || target.is_a?(Prism::StringNode)) || names.include?(target.unescaped)
+          case target
+          when Prism::SymbolNode then names.include?(target.unescaped)
+          when Prism::StringNode then names.include?(target.unescaped)
+          else true
+          end
         else false
         end
       else false
