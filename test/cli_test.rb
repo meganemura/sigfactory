@@ -367,6 +367,33 @@ class CLITest < Minitest::Test
     end
   end
 
+  def test_an_unreadable_facts_file_is_not_replaced_by_an_empty_boot
+    # facts() treats an unreadable file as missing. Without this refusal
+    # the empty boot writes 0 models, check rewrites the model signature,
+    # and a bad column query exits 0.
+    Dir.mktmpdir do |tmp|
+      dir = Shop.copy(tmp, database: true)
+      facts_path = File.join(dir, Sigfactory::Workspace::FACTS)
+      signature = File.join(dir, "sig/sigfactory/comment.rbs")
+      File.write(facts_path, "{not json")
+      before_signature = File.read(signature)
+      FileUtils.rm(File.join(dir, "db/development.sqlite3"))
+
+      status, _, err = Shop.sigfactory(dir, "facts")
+      assert_equal 1, status
+      assert_includes err, "could not be read"
+      assert_equal "{not json", File.read(facts_path)
+      assert_equal before_signature, File.read(signature)
+
+      File.write(File.join(dir, "app/probe_bad.rb"), "Comment.where(bdy: \"x\")\n")
+      check_status, check_out, check_err = Shop.sigfactory(dir, "check", "--no-baseline", "app/probe_bad.rb")
+      refute_equal 0, check_status
+      assert_includes check_err, "could not be read"
+      refute_includes check_out, "0 diagnostics"
+      assert_equal before_signature, File.read(signature)
+    end
+  end
+
   def test_unknown_library_message_names_rbs_version_and_facts
     in_copy do |dir|
       steepfile = File.join(dir, "Steepfile")
