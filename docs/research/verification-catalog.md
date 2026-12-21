@@ -1128,3 +1128,11 @@ projected selector and rest tests to GuardedHandler. The
 [Prism reader](../../verification/lean/handler_source.rb) requires a literal
 return and unchanged bare forwarding. [30 observations and 13 exclusions](2026-12/21.md#can-a-handler-guard-be-extracted-from-a-ruby-definition)
 test the trusted projection. No app dispatch or signature credit.
+
+### Reflection guard and delegation
+
+[RespondBranch.exactStep](../../verification/lean/RespondBranch.lean)
+requires separate guard and second-read lookup evidence for the
+[CommandRecorder pattern](2026-12/21.md#what-does-a-positive-respond_to-guard-guarantee).
+A positive answer can still reach method_missing. Recheck receiver and
+reflection hooks. Four release observations, no application dispatch credit.
