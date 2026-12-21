@@ -967,3 +967,12 @@ checks both prior block decisions for each fixed environment. Recompute
 after parameter or checker changes. [All eight synthetic tables](2026-12/21.md#is-block-rechecking-independent-of-the-previous-decision)
 stabilized, including the insufficiently constrained request case.
 Keep stability separate from runtime evidence and joint convergence.
+
+### Self-supporting block decisions
+
+[YieldCycle.rootless and selfSupport](../../verification/lean/YieldCycle.lean)
+separate closure from independent support. After removing a seed,
+rebuild derivations before reusing a cyclic set. Only unary implications
+are modeled. [Two-checker experiment](2026-12/21.md#can-a-block-type-support-its-own-receiver)
+against ad0fbfd4 exercises two initial decisions and an independent
+receiver control. No production cache or runtime claim.
