@@ -13,12 +13,37 @@ class InstalledArchivesTest < Minitest::Test
       metadata.summary = summary
       metadata.authors = ["Shop Fixture"]
     end
+    yield spec if block_given?
     path = File.join(cache, "#{spec.full_name}.gem")
     capture_io { Gem::Package.build(spec, true, false, path) }
     path
   end
 
   def installed(folder) = Dir.children(File.join(folder, "specifications")).sort
+
+  def test_extension_can_require_a_dependency_installed_earlier
+    original = ENV["GEM_PATH"]
+    Dir.mktmpdir do |dir|
+      Dir.chdir(dir) do
+        Dir.mkdir("lib")
+        File.write("lib/fixture_ink.rb", "module FixtureInk; end")
+        ink = archive(dir, "fixture_ink", "1.0") { _1.files = ["lib/fixture_ink.rb"] }
+        File.write("extconf.rb", <<~RUBY)
+          require "fixture_ink"
+          require "mkmf"
+          create_makefile("fixture_paper")
+        RUBY
+        paper = archive(dir, "fixture_paper", "1.0") do |spec|
+          spec.files = spec.extensions = ["extconf.rb"]
+          spec.add_runtime_dependency "fixture_ink"
+        end
+        InstalledArchives.within([ink, paper], "") do |folder|
+          assert_equal [original], [ENV["GEM_PATH"]]
+          assert_equal %w[fixture_ink-1.0.gemspec fixture_paper-1.0.gemspec], installed(folder)
+        end
+      end
+    end
+  end
 
   def test_a_kept_folder_is_installed_once_for_the_same_archives
     Dir.mktmpdir do |dir|
