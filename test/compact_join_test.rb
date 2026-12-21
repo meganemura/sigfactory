@@ -32,10 +32,15 @@ class CompactJoinTest < Minitest::Test
       "using Alternate", "refine Array do; end",
       "alias join other", "alias_method :reject, :other",
       'define_method("jo\x69n") { 1 }', "define_method(name) { 1 }",
+      "Array.send(:define_method, :join) { 7 }",
+      'Array.__send__("alias_method", :join, :size)',
+      "Array.public_send(:send, :define_method, :reject) { 7 }",
+      "receiver.public_send(direction, size)",
+      'Array.class_eval("def join = 7")',
       "remove_method :join", "undef reject", "def invalid("
     ].each do |code|
       assert_empty Sigfactory::Workspace.compact_join_exits(direct.merge("lib/ext.rb" => code)), code
     end
-    assert_equal 1, Sigfactory::Workspace.compact_join_exits(direct.merge("ok.rb" => "# using X\nitems.reject(&:blank?)")).size
+    assert_equal 1, Sigfactory::Workspace.compact_join_exits(direct.merge("ok.rb" => "# using X\nitems.reject(&:blank?)\nThing.send(:public, :foo)")).size
   end
 end

@@ -76,3 +76,22 @@ Changing only SIGFACTORY_ARRAY_COMPACT from 0 to 1 left source returns
 at 27/888. Typed calls rose from 3269 to 3280 of 5254 and error calls
 rose from 34 to 35. False findings remain unclassified. The subclass
 counterexample rules out adopting this contract despite the call gain.
+
+## Reflective replacement
+
+Measure found that Array.send(:define_method, :join) { 7 } bypassed
+the direct selector check in 37c9348f. Refuse reflective calls with
+unknown selectors, nested sends and eval sites. Visibility changes
+with literal selectors remain admissible under standard dispatch.
+The focused suite passes 38 assertions. In 213 Campfire source files
+the conservative filter removes all three candidate exits because of
+one computed public_send. Do not promote this experiment. A future
+rule needs evidence about receiver and selector reachability, including
+whether a send can mutate the library between boot and dispatch.
+
+The rejected broad contract added seven internal method decisions
+(six String, one array with nullable string elements) and no parameters
+or variables against tag-exits in the body-enabled joint experiment.
+These decisions are not declaration counts. In the body-disabled
+comparison the extra diagnostic was Ruby::UnresolvedOverloading.
+Both runs had one interrupted file.

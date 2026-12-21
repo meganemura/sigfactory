@@ -830,6 +830,11 @@ module Sigfactory
       # : (String, Facts::Method) -> bool
       def view_tag?: (String, Facts::Method) -> bool
 
+      # Called only after view_tag? proves the local tag shape. AssetTagHelper
+      # itself can be included by arbitrary classes with a different tag.
+      # : (String) -> bool
+      def view_image?: (String) -> bool
+
       # : (String, Facts::Method) -> bool
       def view_element?: (String, Facts::Method) -> bool
 

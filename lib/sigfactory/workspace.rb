@@ -2326,7 +2326,16 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       when Prism::UndefNode then true
       when Prism::CallNode
         case part.name
-        when :using, :refine, :remove_method, :undef_method then true
+        when :using, :refine, :remove_method, :undef_method, :eval, :class_eval, :module_eval, :instance_eval then true
+        when :send, :public_send, :__send__
+          # A computed selector can dispatch to another send or a mutator.
+          # Only literal visibility changes leave the result type intact.
+          selector = part.arguments&.arguments&.first
+          case selector
+          when Prism::SymbolNode then !%w[public protected private].include?(selector.unescaped)
+          when Prism::StringNode then !%w[public protected private].include?(selector.unescaped)
+          else true
+          end
         when :define_method, :alias_method, :define_singleton_method
           target = part.arguments&.arguments&.first
           case target

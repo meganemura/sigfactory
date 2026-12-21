@@ -800,15 +800,25 @@ module Sigfactory
     # : (Hash[String, String], Facts) -> Hash[[String, Integer], CallShapes::Found]
     def call_shapes: (Hash[String, String], Facts) -> Hash[[ String, Integer ], CallShapes::Found]
 
+    # A refinement or reopen in a library outside the Steep target can
+    # invalidate the boot observation and any decisions made with it.
+    # : () -> Array[String]
+    def compact_join_files: () -> Array[String]
+
+    # : (Prism::Node) -> bool
+    def self.changes_join_dispatch?: (Prism::Node) -> bool
+
+    # Only the literal itself is known to be an ordinary Array.
+    # A subclass may implement reject with an unrelated result type.
+    # : (Hash[String, String]) -> Set[[String, Integer, String]]
+    def self.compact_join_exits: (Hash[String, String]) -> Set[[ String, Integer, String ]]
+
     # A body the checker left untyped takes the shape's type where every
     # call the checker saw at the shape's start has a Parameters receiver.
     # @rbs results: Array[Results::Result]
     # @rbs shapes: Hash[[String, Integer], CallShapes::Found]
     # @rbs calls: Array[Parameters::Call]
     # : (Array[Results::Result], Hash[[String, Integer], CallShapes::Found], Array[Parameters::Call]) -> Array[Results::Result]
-    def compact_join_files: () -> Array[String]
-    def self.changes_join_dispatch?: (Prism::Node) -> bool
-    def self.compact_join_exits: (Hash[String, String]) -> Set[[String, Integer, String]]
     def shaped: (Array[Results::Result], Hash[[ String, Integer ], CallShapes::Found], Array[Parameters::Call]) -> Array[Results::Result]
 
     # The class of a controller's params that the route parameters contract

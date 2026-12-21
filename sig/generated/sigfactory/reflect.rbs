@@ -887,6 +887,11 @@ module Sigfactory
       def self.calls: (untyped) -> Array[String]
     end
 
+    # The inherited Enumerable implementation delegates to reject.
+    # Only specialize the core Array receiver, whose reject is native.
+    # : (String) -> bool
+    def self.array_compact_blank?: (String) -> bool
+
     # The values of each expansion a row of the request names, or the
     # request names alone, as it does for a name a library answers in
     # method_missing, which has no def to ask about; nil when it names
@@ -895,7 +900,6 @@ module Sigfactory
     # @rbs request: Array[Hash[String, untyped]]?
     # @rbs named: Array[String]?
     # : (Array[Hash[String, untyped]]?, ?Array[String]?) -> Hash[String, Array[Hash[String, String]]]?
-    def self.array_compact_blank?: (String) -> bool
     def self.expansions: (Array[Hash[String, untyped]]?, ?Array[String]?) -> Hash[String, Array[Hash[String, String]]]?
 
     # The classes an expansion's values name that a filled type returns or
