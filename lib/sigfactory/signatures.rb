@@ -1024,6 +1024,7 @@ module Sigfactory
       # @rbs @relation_forwards: bool
       # @rbs @namespaces_by_name: Hash[String, Facts::Namespace]?
       # @rbs @patches_by_name: Hash[String, Facts::Patch]?
+      # @rbs @shipped_contract_names: Set[[String, String]]?
 
       attr_reader :files #: Hash[String, String]
       attr_reader :untyped #: Array[[String, Facts::Untyped]]
@@ -2332,8 +2333,14 @@ module Sigfactory
       # @rbs name: String
       #: (String, String) -> bool
       def shipped_contract_name?(owner, name)
-        @shipped_contract_names ||= Contracts.expand(Contracts.shipped, @facts.expansions).flat_map { |contract| contract.typed.map { |member| [member.owner, member.name] } }.to_set
-        @shipped_contract_names.include?([owner, name])
+        unless (names = @shipped_contract_names)
+          names = Set.new #: Set[[String, String]]
+          Contracts.expand(Contracts.shipped, @facts.expansions).each do |contract|
+            contract.typed.each { |member| names << [member.owner, member.name] }
+          end
+          @shipped_contract_names = names
+        end
+        names.include?([owner, name])
       end
 
       private

@@ -603,6 +603,8 @@ module Sigfactory
     # Writes every file and gathers what it leaves untyped, in one pass, so
     # the two never disagree.
     class Writer
+      @shipped_contract_names: Set[[ String, String ]]?
+
       @module_calls: Hash[String, Array[String]?]?
 
       @written: Hash[String, String]
