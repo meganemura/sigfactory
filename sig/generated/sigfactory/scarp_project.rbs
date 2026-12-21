@@ -226,6 +226,11 @@ module Sigfactory
     # : (?Array[String]) -> Array[Reassigned::LocalWrite]
     def local_writes: (?Array[String]) -> Array[Reassigned::LocalWrite]
 
+    # Only a direct local assignment in this document can witness a
+    # constructor result. Method names alone collapse distinct overloads.
+    # : (Hash[String, untyped], Hash[untyped, untyped]) -> Set[Integer]
+    def local_constructors: (Hash[String, untyped], Hash[untyped, untyped]) -> Set[Integer]
+
     # @rbs paths: Array[String]
     # : (?Array[String]) -> Array[Parameters::Call]
     def calls: (?Array[String]) -> Array[Parameters::Call]

@@ -638,6 +638,33 @@ module Sigfactory
       end
     end
 
+    # Only a direct local assignment in this document can witness a
+    # constructor result. Method names alone collapse distinct overloads.
+    #: (Hash[String, untyped], Hash[untyped, untyped]) -> Set[Integer]
+    def local_constructors(file, parents)
+      found = Set.new #: Set[Integer]
+      return found unless ENV["SIGFACTORY_LOCAL_CHOICE"] == "1" && @with_results && self.class.with_fixes_supported?
+
+      writes = (file["locals"] || []).group_by { [_1.dig("start", "line"), _1.dig("start", "column"), _1["name"]] }
+      parents.each do |node, parent|
+        next unless node.type == :send && node.children[1] == :new && node.children.first&.type == :const
+        next unless parent.type == :lvasgn && parent.children.last.equal?(node)
+        next unless node.children.drop(2).all? { _1.type == :lvar }
+
+        entry = entry_of(file, node) or next
+        type = entry["return_type"]
+        next unless type && type.match?(/\A::[A-Z]\w*(?:::[A-Z]\w*)*\z/)
+        next unless entry["receiver_type"] == "singleton(#{type})" && entry["method_decls"] == ["#{type}.new"]
+
+        at = parent.location.expression
+        rows = writes[[at.line, at.column, parent.children.first.to_s]]
+        next unless rows && rows.one? && self.class.exact(rows.first, rows.first["type"]) == type
+
+        found << entry.object_id
+      end
+      found
+    end
+
     # @rbs paths: Array[String]
     #: (?Array[String]) -> Array[Parameters::Call]
     def calls(paths = [])
@@ -656,10 +683,13 @@ module Sigfactory
 
         # The calls document lacks overload alternatives. A typed result
         # selected with an unknown input cannot certify another argument.
+        witnessed = local_constructors(file, parents)
         choices = Set.new #: Set[[Integer, String]]
         (file["calls"] || []).each do |entry|
           next unless entry["kind"] == "typed" && entry["return_type"] != "untyped"
           next unless (entry["arguments"] || []).any? { _1["type"] == "untyped" } || (entry["keywords"] || {}).value?("untyped")
+
+          next if witnessed.include?(entry.object_id)
 
           choices << [entry.dig("start", "line"), entry.fetch("method_name")]
         end
