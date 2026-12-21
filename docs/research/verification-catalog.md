@@ -3221,3 +3221,29 @@ No generated application contract, dynamic lookup or RHS inference was
 verified here. Require matching selector, actual declaration, complete
 write evidence and stable lookup. Recheck when any changes. Next link
 the packet to generated signatures and classify missing evidence.
+
+### What if the parent accepts a positional hash?
+
+[KeywordHash](../../verification/lean/KeywordHash.lean) connects the
+ArgumentBinding shape rule with KeywordPacket's final bindings. Given
+zero positional inputs and exactly one required positional parent slot
+without keyword parameters, binding succeeds iff the keyword list is
+nonempty. The packed entry model returns the final executed value for
+each present name and no value for an absent name. Explicit nil remains
+present. This assumes ordinary forwarding of distinct keyword names.
+It does not establish Hash iteration order, identity, mutation behavior,
+or the conversion from actual VM frames.
+
+[Replay](../../verification/metrics/keyword_hash.rb) checked 96 lookups
+from 32 Ruby calls plus empty and no-keyword controls. Its optional
+inventory takes four paths in order, for child source, snapshot source,
+parent source and generated child RBS. It requires byte-identical child
+files and matches direct lexical declarations. It does not infer lookup.
+
+Four partial Lobsters artifacts with the same source at 264d5897 matched
+one candidate, not four methods. Both required child keywords were
+untyped. The locked dependency source had one positional formal.
+Do not apply a same-keyword contract or infer rejection from the shape
+difference. Parent dispatch, value tags, RHS evidence and parent use of
+the hash remain open. No verified method gain. Next check required hash
+reads separately from key presence and value type.
