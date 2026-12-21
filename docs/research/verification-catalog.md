@@ -1367,3 +1367,8 @@ are separate from application proof counts.
 [Implicit comparison operand inventory](2026-12/21.md#where-could-the-implicit-comparison-operands-come-from)
 found six potential non-null column reads. Do not infer an unconditional
 non-nil getter from schema syntax.
+
+[AttributeRead.afterEdits](../../verification/lean/AttributeRead.lean)
+tracks projected numeric cells in materialized attributes. Clean and
+persisted flags alone do not certify a getter. [48 histories](2026-12/21.md#does-a-clean-persisted-record-guarantee-a-non-nil-comparison-operand)
+also distinguish a branch observation from accessed_fields.
