@@ -2849,3 +2849,32 @@ This certifies the modeled return pair only. The caller must dispatch to
 the supplied view, held must be the instance memoized by scope, and reads
 must use the assumed Rails implementations. Prism translation and those
 bindings remain external. Next connect lookup evidence to this call edge.
+
+### Can state restoration be excluded from initializer entry analysis?
+
+[RestoreEntry](../../verification/lean/RestoreEntry.lean) separates the
+argument tags entering one resolved parameter from values reaching one
+field. For arbitrary candidate predicates, excludeExact permits ignoring
+a supplemental trace iff its entry tags are covered by the visible tags.
+Without any information about visible tags, bypassOnly requires zero
+entries. For a specific candidate type, combined uses NewBinding.covers
+and requires that all additional entries satisfy that type. independent
+shows that the argument guarantee need not hold for restored fields.
+
+The [Ruby replay](../../verification/metrics/restore_entry.rb) uses only
+local round trips and TracePoint. After an Integer construction and a
+String assignment, plain Marshal restoration copied a String with zero
+initializer entries. A marshal_load hook and a load callback each entered
+the tracked initializer with a String. A later constructor consuming the
+restored field did too, despite zero entries during load. Eight projection
+checks passed. The trace groups field observations after argument events
+and makes no temporal claim. This is not a proof of Ruby hook coverage.
+
+Keep Assigned::Code#built_by_new? for field reasoning. A separate parameter
+check needs resolved loader dispatch, a complete reachable class and hook
+inventory including nested objects, callback and indirect call coverage,
+and sound argument values at later sites independent of the proposed field
+type. Unknown effects, mixin changes, selector forwarding and reflective
+entry remain blockers. Invalidate on changes to those dependencies. No
+parameter gain follows from counting blocked slots. Next seek a verifiable
+closed subset of loader effects.
