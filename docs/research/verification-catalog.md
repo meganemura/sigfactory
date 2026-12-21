@@ -4195,3 +4195,27 @@ covered. Logging, other exceptions and side effects remain outside scope.
 [Replay](../../verification/metrics/permit_policy_test.rb) matched 24
 normal sequences and 12 ordered exception payloads per version on Rails
 439aad5a and Action Pack 8.1.4.1. No application coverage credit.
+
+### Restoring prior decisions without circular evidence
+
+[DecisionReuse.conservative](../../verification/lean/DecisionReuse.lean)
+characterizes adding cached claims as facts in a fixed positive rule graph.
+The least closure stays identical exactly when every added claim already
+has a finite derivation from current rules. DecisionReuse.witness allows
+rechecking a smaller subgraph. Check each witness rule against current
+evidence, then solve the witness from empty. Never initialize it with
+the claims being validated. A two-node cycle alone yields neither claim.
+Restoring one past result into that cycle yields both.
+
+Use identities covering the exact slot, type and premises. For overloads,
+revalidate the full alternatives and argument provenance before admitting
+a rule. A changed dependency can remove a rule even when its displayed
+return type stays the same. The theorem concerns equality of derivable
+sets. Soundness still needs RecordClosure.transfer's local obligations.
+It does not establish that a Ruby checker, cache key, negative guard or
+bounded iteration implements this graph.
+
+[Replay](../../verification/metrics/decision_reuse_test.rb) compared all
+256 two-node graphs over subset premises with four cache subsets each.
+Lean matched the independent Ruby closure in 1024 cases. Adding cached
+seeds changed the closure in 320. This is synthetic, with no KPI credit.
