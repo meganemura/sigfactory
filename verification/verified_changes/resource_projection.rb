@@ -87,15 +87,21 @@ module VerifiedChanges
       results
     end
 
-    def self.inventory(root)
-      snapshot = routes(File.read(File.join(root, "config/routes.rb")))
-      groups = []
+    def self.each_request(root)
       measure(root) do |m, klass|
         k = key(m)
         next unless k
         controller = klass.constant_path.slice.delete_suffix("Controller").underscore
         hooks = klass.body.body.grep(Prism::CallNode).filter_map { rule(_1) }.select { _1.first == m.name.to_s }
         filter, names = hooks.one? && hooks.first.last
+        yield controller, k, filter, names
+      end
+    end
+
+    def self.inventory(root)
+      snapshot = routes(File.read(File.join(root, "config/routes.rb")))
+      groups = []
+      each_request(root) do |controller, k, filter, names|
         actions = case filter
                   when :only then names
                   when :all then snapshot.filter_map { |r| r.defaults[:action] if r.defaults[:controller] == controller }
