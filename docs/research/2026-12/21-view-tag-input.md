@@ -74,3 +74,16 @@ unknown exit, another declaration and a missing marker. Six assertions
 passed. The local Campfire hypothesis is up to three recovered returns.
 No target gain claimed yet. Marker spelling alone does not prove
 runtime dispatch or immutability. Keep this high-risk experiment off.
+
+### Local result
+
+On partial Campfire 8a58768a compare 89a6f345 with 234ecb63, enabling
+only the additional direct exit rule over the same experimental stack.
+Returns rose from 233 to 236 of 888. All three new results were String.
+Parameters stayed at 24/484 and ivars at 26/151. Total coverage went
+from 283 to 286 of 1,523 (18.58% to 18.78%). No prior type changed or
+disappeared. Both runs had 3,364 typed and 85 error calls of 5,254
+with the same 114 diagnostic positions, kinds and severities including
+one interruption. Compared with 76cf4486 only the builder signature
+file differed. The seven additional forwarding warnings did not recur.
+This is not a default result.
