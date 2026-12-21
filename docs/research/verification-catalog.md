@@ -2272,3 +2272,24 @@ the difference. Eight new state checks brought the adapter replay to
 434 comparisons. Source-pair tests passed 13 assertions. The CLI prints
 the witness after checking it. Existence under two indexes does not
 establish reachability under application-specific constraints.
+
+### Restricting batch witnesses to a schema dump
+
+Pass an optional third argument to batch_diff.rb for a shared schema.rb.
+[BatchSchema](../../verification/metrics/batch_schema.rb) accepts only
+the canonical Rails 8.1 single-table shape exercised by the test.
+It checks the whole dump alongside Schema.tables because the general
+reader intentionally skips indexes and checks. Unsupported schema
+returns a separate refusal. Without a dump the result remains model-only.
+
+[validAfter](../../verification/lean/Outbox.lean) proves preservation of
+both uniqueness constraints and the modeled nonnegative integer ranges.
+The checker validates both input lists and the generated initial table.
+The actual Active Record SQLite dump passed. Six mutations covering
+uniqueness, nullability, extra checks, extra indexes, table identity and
+additional code were rejected. The 13 source-pair assertions passed.
+
+Assume a conventional lowercase plural ending in s, the default primary
+key, matching live schema and standard dispatch. The dump check cannot
+verify application reachability, custom model mappings, trigger behavior
+or schema drift. No multi-table application coverage is claimed.

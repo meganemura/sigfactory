@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "prism"
+require_relative "batch_schema"
 require_relative "../lean/selector_replay"
 
 # Only fixed syntax and bounded decimal integers reach Lean.
@@ -36,10 +37,11 @@ module BatchDiff
     "([#{rows.map { entry(_1) }.join(",")}] : List Entry)"
   end
 
-  def classify(left, right)
+  def classify(left, right, schema: nil)
     owner, xs = extract(left)
     other, ys = extract(right)
     return :unsupported unless xs && ys && owner == other && xs.size == ys.size
+    return :unsupported_schema if schema && !BatchSchema.accepts?(schema, owner)
     changed = xs.each_index.reject { xs[_1] == ys[_1] }
     i = changed.first
     return :unsupported unless i && changed == [i, i + 1] && xs[i, 2].reverse == ys[i, 2]
@@ -71,21 +73,24 @@ module BatchDiff
       end
       table = literal(witness)
       proof = <<~LEAN
-        example : (#{table}.map Entry.id).Nodup := by decide
-        example : (#{table}.map Entry.alternate).Nodup := by decide
+        example : admissible #{table} := by unfold admissible inRange; decide
         example : ¬ #{statement.gsub('rows', table)} := by decide
       LEAN
       status = witness.empty? ? :changed_on_empty_table : :changed_on_witness
     end
-    SelectorReplay.verify(["import Outbox", "open Sigfactory.Outbox", proof])
+    inputs = [xs, ys].map do |entries|
+      "example : ∀ x ∈ #{literal(entries)}, inRange x := by unfold inRange; decide"
+    end
+    SelectorReplay.verify(["import Outbox", "open Sigfactory.Outbox", *inputs, proof])
     yield witness if block_given? && witness
     status
   end
 end
 
 if $PROGRAM_NAME == __FILE__
-  abort "usage: batch_diff.rb BEFORE.rb AFTER.rb" unless ARGV.size == 2
-  verdict = BatchDiff.classify(*ARGV.map { File.read(_1) }) { |rows| puts "Initial rows (id, alternate, payload) #{rows.inspect}" }
+  abort "usage: batch_diff.rb BEFORE.rb AFTER.rb [schema.rb]" unless [2, 3].include?(ARGV.size)
+  schema = File.read(ARGV.pop) if ARGV.size == 3
+  verdict = BatchDiff.classify(*ARGV.map { File.read(_1) }, schema: schema) { |rows| puts "Initial rows (id, alternate, payload) #{rows.inspect}" }
   puts "Stored rows under the two-index model: #{verdict}"
   exit(verdict == :preserved_for_all_initial_tables ? 0 : 1)
 end

@@ -422,4 +422,30 @@ theorem shielded (before tail : List Entry) (a b : Entry)
   · exact Or.inr (Or.inl (List.any_eq_true.mpr ⟨r, hr, h⟩))
 
 #print axioms shielded
+
+-- Nonnegative subset of the signed database column domains.
+def inRange (x : Entry) :=
+  x.id < 2^63 ∧ x.alternate < 2^31 ∧ x.payload < 2^31
+
+def admissible (xs : List Entry) :=
+  (xs.map Entry.id).Nodup ∧ (xs.map Entry.alternate).Nodup ∧ ∀ x ∈ xs, inRange x
+
+theorem validAfter (xs rows : List Entry) (valid : admissible rows)
+    (inputs : ∀ x ∈ xs, inRange x) : admissible (xs.foldl accept rows) := by
+  induction xs generalizing rows with
+  | nil => exact valid
+  | cons x xs ih =>
+    apply ih _ _ (fun _ h => inputs _ (by simp [h]))
+    unfold accept
+    split
+    · exact valid
+    · rename_i fresh
+      have hx := inputs x (by simp)
+      simp only [admissible, List.map_cons, List.nodup_cons, List.forall_mem_cons]
+      simp only [List.any_eq_true, conflicts, Bool.or_eq_true, beq_iff_eq] at fresh
+      unfold admissible at valid
+      simp only [List.mem_map]
+      grind
+
+#print axioms validAfter
 end Sigfactory.Outbox
