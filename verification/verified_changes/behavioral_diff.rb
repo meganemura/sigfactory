@@ -11,10 +11,11 @@ module VerifiedChanges
     class Unknown < StandardError; end
 
     class UnknownCall < Unknown
-      attr_reader :shape, :selector
+      attr_reader :shape, :selector, :node
 
       def initialize(node, reason)
         @selector = node.name
+        @node = node
         receiver = node.receiver&.type || :implicit
         api = %i[== != blank? present? presence empty? include?].include?(node.name) ? node.name : :other
         @shape = [receiver, api, node.arguments&.arguments&.size || 0].join("/")
