@@ -130,3 +130,28 @@ observed optional tmpdir keyword and block. Keep all forwarded results
 untyped because delegation can return nil. A replacement method_missing
 on the same owner, another target at runtime or a post-boot monkey patch
 can invalidate the assumptions. This remains experimental.
+
+## Evidence validation and matched replay
+
+The first CLI boot at a53c7dd7 exposed a missing validator for the
+method field. Both Reflect and Facts must accept the same rows.
+a8f6c1b1 restricts the selector spelling and accepts only zero, one
+and open shapes. The boot still checks the reflected arity and
+visibility evidence. Four focused tests passed 76 assertions and
+the Facts expansion key parity test passed.
+
+On Campfire 8a58768a with types_from_bodies disabled, the matched
+9398a1c4 off run reproduced 3269 typed, 1951 untyped and 34 error
+calls out of 5254. Switching on gave 17 new Ruby::NoMethod diagnostics
+on One with no other location or ID change. Both sides included one
+NotChecked. These counts cannot establish the number of false findings.
+
+With a8f6c1b1 the CLI generated all nine previously missing names.
+Only active_storage/attached/one.rbs changed relative to 9398a1c4 on.
+
+Frozen Scarp stats on a8f6c1b1 report 3296 typed, 1924 untyped and
+34 error calls in the same 5254 calls and 190 files. This recovers
+17 calls from the first implementation, giving 27 additional resolved
+calls over the off baseline (62.22% to 62.73%). Explicit return
+coverage remained 27/888. Equal error counts alone cannot establish
+equal findings. Keep the experiment disabled.
