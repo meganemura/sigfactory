@@ -5422,3 +5422,25 @@ the whole registration list rejected both fixtures and retained the
 109-block, 44-write approximation above. Eight syntax controls passed.
 The denylist cannot certify absence of indirect effects through arbitrary
 callees. Unknown effects must remain explicit assumptions or be rejected.
+
+### Minimum registration surface in the Lobsters replay
+
+[Footprint replay](../../verification/metrics/response_footprint.rb)
+uses the same header-based approximation on Lobsters 264d589 with
+ab8099cd on Ruby's load path. Deduplication by file and AST start offset
+reduces 44 nested counts to 22 distinct ivar write sites. The nearest
+followed registration was HTML for 15, RSS for six and JSON for one.
+Workspace.variable_sets returned 11 named vetoes without response tracking
+and three with it. The full result matched before and after the experimental
+whole-body and explicit observer checks.
+
+Restricting every outer statement to direct HTML, JSON or RSS registrations
+retained the identical 22 sites and complete result. HTML and JSON alone
+retained 12 sites and removed three veto names. Rejecting every arm with
+a nested block retained 16 sites and removed three names. A narrower
+release can retain ordinary nested blocks under their own independent
+write checks. Do not inherit the enclosing receiver proof into them.
+
+These are static sensitivity counts, not verified sites or gains in typed
+slots. Effective dispatch, hidden capture, boot facts and the final RBS
+remain separate obligations.
