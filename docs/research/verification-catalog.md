@@ -3454,3 +3454,35 @@ across 516 files. All 14 need effective compiler settings for identity-sensitive
 use. Invalidate on settings, Ruby version, encoding, literal or pool changes.
 No application identity or generated RBS credit. Next isolate observations
 independent of string mode, especially payload-only comparisons.
+
+### Per-owner constructor exclusion
+
+[ConstructorRegion.arguments and buildExact](../../verification/lean/ConstructorRegion.lean)
+combine MixinFootprint and RestoreEntry. For initializer arguments,
+acceptsArgs proves that listed roots cannot reach a modeled hazard and
+listed loader trees cannot introduce initializer arguments. For a
+built-by-new claim use the stronger acceptsBuild guard. Every restoration
+tree, even plain, admits an arbitrary field in this abstraction. An empty
+list means no restoration of this owner. A separately proved field invariant
+could allow a weaker property. Neither checker establishes Ruby completeness.
+
+Implementation obligations for Assigned::Code follow.
+
+- Preserve existing chain and family exclusions. Require complete roots
+  for singleton new and allocate, VM allocation bypasses, inherited
+  initialize, super, subclasses, all reentry and post-load hooks. Include
+  external callbacks or keep the global veto. Unknown effects are hazards.
+- Close each owner/selector graph over all dispatch alternatives, including
+  method_missing, send overrides, aliases, method changes and undef.
+  An outside addition may include a protected module only when its hooks
+  cannot modify the region. Record the effect destination, not just the
+  lexical host. Reject missing rows, unbounded targets and stale snapshots.
+- Rebuild on changes to load order, files, constants, ancestry, dispatch,
+  loader options, implementation or callback registries. Epoch equality
+  depends on complete invalidation. Never classify a load by method name
+  or permitted_classes alone. Require a separately justified data-only
+  decoder with no target allocation, callback or field effects.
+- [Replays](../../verification/metrics/constructor_region_test.rb) cover
+  inherited initializer replacement by an unrelated include hook, a literal
+  selector reaching allocate and a Psych domain callback with no permitted
+  classes. Research only. No production relaxation or RBS credit.
