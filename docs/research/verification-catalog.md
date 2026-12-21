@@ -3629,3 +3629,26 @@ and unknown remain separate diagnostics. The checker trusts capture,
 partitioning, identity and final count. [Replay](../../verification/metrics/mixin_samples_test.rb)
 covers 13 Ruby/Lean cases and four malformed inputs. No application
 observations or RBS credit. Next test the producer against repeated sites.
+
+### Loss during observation delivery
+
+[MixinCapture.delivery](../../verification/lean/MixinCapture.lean)
+models a serial stream of attempts, including unresolved samples, and
+order-preserving delivery with arbitrary losses. With the original entry
+count, acceptance is equivalent to full delivery of a nonempty stream
+in which every attempt resolved to the expected pair.
+
+[Reference producer](../../verification/metrics/mixin_capture.rb) reserves
+an index before yielding, retains unresolved rows on exceptions and uses
+strong identity keys for one site. A nested callback can finish first
+without changing entry order. Never combine token tables across logs.
+The counter is independent of delivered rows but shares the entry hook.
+An entirely missed hook or a premature close still requires an independent
+lifecycle check. Concurrent collection, actual hook installation, forged
+rows and runtime completeness are outside this result.
+
+[Replay](../../verification/metrics/mixin_capture_test.rb) compares 259
+Ruby and Lean checks across all traces through length three with matching,
+conflicting or failed observations and every delivery subsequence. A nested
+conflict also failed closed. This is synthetic evidence only. Next examine
+how to detect skipped callbacks using independent site counts.
