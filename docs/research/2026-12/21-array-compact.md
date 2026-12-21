@@ -67,3 +67,12 @@ files found three eligible sites. This is an upper bound for direct
 exits on that census. It excludes effects on callers. Dynamic code,
 external files and reentrant changes can still invalidate dispatch.
 The CLI run for 9c1d67a2 predates this screen.
+
+## Body-disabled replay of 28a6744b
+
+Partial Campfire 8a58768a, Ruby 3.4, test environment, scarp, fresh
+`sigfactory rbs` then `sigfactory stats --frozen --json` on 190 files.
+Changing only SIGFACTORY_ARRAY_COMPACT from 0 to 1 left source returns
+at 27/888. Typed calls rose from 3269 to 3280 of 5254 and error calls
+rose from 34 to 35. False findings remain unclassified. The subclass
+counterexample rules out adopting this contract despite the call gain.
