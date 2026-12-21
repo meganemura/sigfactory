@@ -1050,3 +1050,11 @@ give no production safety or type coverage credit.
 requires post-super writability on normal return and tracks the receiver
 exposed by FrozenError. [96 synthetic pairs and nine parent candidates](2026-12/21.md#what-if-super-freezes-the-new-object)
 do not certify runtime parent dispatch or RHS effects.
+
+### Child dispatch during initialization
+
+[ConstructorDispatch.selected](../../verification/lean/ConstructorDispatch.lean)
+combines a resolved helper with disjoint fixed writes. Invalidate on
+overrides (including private), aliasing effects, freeze, changed arguments
+or observable intermediate states. [Two static write projections](2026-12/21.md#which-initializer-writes-commute-under-child-dispatch)
+passed the commutation check. Actual dispatch remains open.
