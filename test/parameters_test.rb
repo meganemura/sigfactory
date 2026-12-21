@@ -432,4 +432,36 @@ end
     symbol = P::Name.new(path: PATH, line: 9, owner: "::ParcelSender", name: "notice", how: "symbol", passes: nil)
     assert_match(/:notice at .* names it/, P.decide_public([action], [on_class.("::Order")], [symbol], {}).first.reason)
   end
+
+  def filter_names(source, actions: ["pack"])
+    path = "app/controllers/boxes_controller.rb"
+    text = "class BoxesController < ActionController::Base\n#{source}\nend"
+    callback = F::ActionCallback.new(method: "prepare", only: ["pack"], except: [], conditional: false)
+    host = F::Controller.new(name: "::BoxesController", actions: actions, callbacks: [callback], defined: {})
+    P.without_action_lists({ path => text }, [host], P.names_in(path, text)).map(&:name)
+  end
+
+  def test_only_a_matching_filter_can_discount_a_symbol
+    source = "before_action :prepare, only: [:pack]"
+    assert_equal ["prepare"], filter_names(source)
+    assert_includes filter_names(source, actions: []), "pack"
+    [
+      "self.#{source}", "other.#{source}", "#{source}, if: :ready",
+      "before_action :other, only: [:pack]", "before_action :prepare, except: [:pack]",
+      "before_action :prepare, only: [[:pack]]", "before_action :prepare, only: [:pack, *more]",
+      "before_action :prepare, only: ['pack']", "before_action :prepare, only: :pack",
+      "def self._insert_callbacks(...) = super; #{source}",
+      "def self.before_action(...) = super; #{source}",
+      "class << self; def before_action(...) = super; end; #{source}",
+      "def change; extend Extra; end; #{source}", "if ready; #{source}; end"
+    ].each { |code| assert_includes filter_names(code), "pack", code }
+  end
+
+  def test_each_other_occurrence_on_the_filter_line_still_counts
+    Hegel.test(test_cases: 20, seed: 304) do |tc|
+      count = tc.draw(integers(min_value: 0, max_value: 18))
+      source = "before_action :prepare, only: [:pack]; " + ("record(:pack); " * count)
+      assert_equal count, filter_names(source).count("pack")
+    end
+  end
 end

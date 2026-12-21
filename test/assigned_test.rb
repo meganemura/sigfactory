@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require "hegel"
 require "sigfactory/assigned"
 
 # Whether each read of an instance variable is reached only after a
@@ -10,6 +11,8 @@ require "sigfactory/assigned"
 # the class calls after a write, initialize, and each case the text does
 # not settle.
 class AssignedTest < Minitest::Test
+  include Hegel::Syntax::Methods
+
   APPLICATION = <<~RUBY
     class ApplicationController < ActionController::Base
       before_action :find_courier
@@ -39,8 +42,8 @@ class AssignedTest < Minitest::Test
         @label.upcase
       end
 
-      def update = @parcel.update(weight: 1)
-      def destroy = @parcel.destroy
+      def update = @parcel.save(weight: 1)
+      def destroy = @parcel.delete
       def new = @draft.title
 
       def report
@@ -181,6 +184,50 @@ class AssignedTest < Minitest::Test
     found = verdicts
     assert found.fetch("::ApplicationController @courier").settled?
     assert found.fetch("::ParcelsController @parcel").settled?
+  end
+
+  def test_calls_outside_dispatch_do_not_inherit_callback_writes
+    [
+      "ParcelsController.new.show", "receiver = ParcelsController.new; receiver&.show",
+      "receiver.send_action(:show)", "receiver.send(:show)", "receiver.public_send(name)", "receiver.__send__(:send, :show)",
+      "receiver.method('show').call", "receiver.public_method(name).call",
+      "ParcelsController.instance_method(:show).bind_call(receiver)",
+      "receivers.map(&:show)", "receiver.instance_eval(source)", "receiver.update", "receiver.destroy"
+    ].each do |call|
+      files = PLAIN.merge("lib/visitor.rb" => "class Visitor; def visit(receiver, name); #{call}; end; end")
+      parcel = verdicts(files:).fetch("::ParcelsController @parcel")
+      refute parcel.settled?, call
+      assert_match(/without running its callbacks/, parcel.reason) if call == "receiver.destroy"
+    end
+  end
+
+  def test_a_call_in_a_template_and_an_alias_are_also_entries
+    page = Sigfactory::Facts::Template.new(default_render: [], path: "app/views/cards/show.html.erb", handler: "erb",
+      format: "html", owner: nil, owners: [], rendered_by: nil, locals: nil, undeclared_locals: nil,
+      streamed: nil, unrendered: nil, code: "controller.show", unread: nil)
+    rows = Sigfactory::Assigned.variables(PLAIN, controllers, templates: [page])
+    refute rows.find { _1.owner == "::ParcelsController" && _1.name == "@parcel" }.settled?
+    code = Sigfactory::Assigned::Code.new({ "lib/other.rb" => "class Other; alias display show; end" })
+    assert code.bypasses_callbacks?("show")
+    refute code.bypasses_callbacks?("index")
+  end
+
+  def test_direct_call_inside_the_controller_and_a_local_write
+    path = "app/controllers/parcels_controller.rb"
+    files = PLAIN.merge(path => PLAIN.fetch(path).sub("def index", "def index\n    show"))
+    found = verdicts(files:)
+    refute found.fetch("::ParcelsController @parcel").settled?
+    assert found.fetch("::ParcelsController @parcels").settled?
+  end
+
+  def test_callback_proof_is_independent_of_caller_file_order
+    Hegel.test(test_cases: 20, seed: 303) do |tc|
+      method = tc.draw(sampled_from(%w[show destroy update]))
+      caller_file = { "lib/caller.rb" => "def visit(record) = record.#{method}" }
+      [PLAIN.merge(caller_file), caller_file.merge(PLAIN)].each do |files|
+        refute verdicts(files:).fetch("::ParcelsController @parcel").settled?
+      end
+    end
   end
 
   def test_an_action_the_callback_does_not_run_for_keeps_nil

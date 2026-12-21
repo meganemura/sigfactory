@@ -382,6 +382,22 @@ module Sigfactory
     # : (Array[Facts::Parameter], Call) -> Hash[String, String?]?
     def self.match: (Array[Facts::Parameter], Call) -> Hash[String, String?]?
 
+    # Only a bare, top-level filter registration on a reflected controller
+    # can lend its action list. The same symbol elsewhere, even on the
+    # same line, must still be counted. Keep the selector itself too.
+    # @rbs texts: Hash[String, String]
+    # @rbs controllers: Array[Facts::Controller]
+    # @rbs names: Array[Name]
+    # : (Hash[String, String], Array[Facts::Controller], Array[Name]) -> Array[Name]
+    def self.without_action_lists: (Hash[String, String], Array[Facts::Controller], Array[Name]) -> Array[Name]
+
+    # The live callback chain must agree with the source. Refuse
+    # conditions, splats, multiple options and computed values.
+    # @rbs call: Prism::CallNode
+    # @rbs host: Facts::Controller
+    # : (Prism::CallNode, Facts::Controller) -> Array[Prism::SymbolNode]
+    def self.action_list: (Prism::CallNode, Facts::Controller) -> Array[Prism::SymbolNode]
+
     # The names in a text that something may call: each symbol and each
     # plain string written as an argument of a call or as a value, and each
     # call of the send family on self whose name is no literal, with the

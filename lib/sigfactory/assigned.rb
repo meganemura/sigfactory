@@ -16,7 +16,7 @@ module Sigfactory
   #
   # A read is settled when one of these holds for the def that holds it:
   # a write comes before it on every path of the def; the def is an
-  # action and every controller that runs it has a before_action that
+  # dispatched action with no Ruby caller and each host has a filter that
   # writes the variable on every path that goes on to the action; the def
   # is private or protected and the class calls it only where the
   # variable is written; or initialize writes the variable. A callback
@@ -66,9 +66,10 @@ module Sigfactory
     # @rbs controllers: Array[Facts::Controller]
     # @rbs plain: bool
     # @rbs models: Array[String]
-    #: (Hash[String, String], Array[Facts::Controller], ?plain: bool, ?models: Array[String]) -> Array[Variable]
-    def self.variables(files, controllers, plain: false, models: [])
-      code = Code.new(files)
+    # @rbs templates: Array[Facts::Template]
+    #: (Hash[String, String], Array[Facts::Controller], ?plain: bool, ?models: Array[String], ?templates: Array[Facts::Template]) -> Array[Variable]
+    def self.variables(files, controllers, plain: false, models: [], templates: [])
+      code = Code.new(files, templates)
       code.classes.keys.sort.flat_map do |owner|
         code.written(owner).sort.map { |name| Verdict.new(code, controllers, owner, name).variable(plain, models.to_set) }
       end
@@ -170,14 +171,17 @@ module Sigfactory
       # @rbs @fetches_any: bool
       # @rbs @files: Hash[String, String]
       # @rbs @definitions: Array[Redefined::Definition]?
+      # @rbs @action_calls: Set[Symbol]
+      # @rbs @any_action: bool
       # @rbs @loud: bool
       # @rbs @opened: Set[String]
       # @rbs @hooked: Set[String]
       # @rbs @mixes: Hash[String, Array[Prism::Node]]
 
       # @rbs files: Hash[String, String]
-      #: (Hash[String, String]) -> void
-      def initialize(files)
+      # @rbs templates: Array[Facts::Template]
+      #: (Hash[String, String], ?Array[Facts::Template]) -> void
+      def initialize(files, templates = [])
         @classes = {}
         @modules = {}
         @module_reads = Set.new
@@ -185,7 +189,16 @@ module Sigfactory
         @readers = {}
         @fetched = Set.new
         @fetches_any = false
+        @action_calls = Set.new
+        @any_action = false
         @loud = false
+        templates.each do |template|
+          next unless (source = template.code)
+
+          parsed = Prism.parse(source)
+          @any_action ||= !parsed.success?
+          action_calls(parsed.value)
+        end
         @opened = Set.new
         @hooked = Set.new
         @mixes = {}
@@ -196,6 +209,7 @@ module Sigfactory
           trees << tree
           @loud ||= !result.success?
           visit(tree, [], path, nil)
+          action_calls(tree)
           fetches(tree)
           allocations(tree, nil)
         end
@@ -288,10 +302,61 @@ module Sigfactory
       #: (Symbol) -> bool
       def fetches?(name) = @fetches_any || @fetched.include?(name)
 
+      # Dispatch runs callbacks. A Ruby send of the same name does not,
+      # even through a local, an alias, or a method object. There is no
+      # receiver type at this stage, so an ambiguous receiver counts too.
+      #: (String) -> bool
+      def bypasses_callbacks?(action)
+        @loud || @any_action || @action_calls.include?(action.to_sym)
+      end
+
+      # Rails exposes the Ruby send primitive as send_action.
+      ACTION_SENDS = (ClosedWorld::SENDS + [:send_action]).freeze #: Array[Symbol]
+
+      # A send of another dispatcher can reach a name in a later
+      # argument. A computed name may reach any action.
+      #: (Prism::Node?) -> void
+      def indirect_action(node)
+        name = Code.literal_name(node)
+        if !name || BY_NAME.include?(name) || ClosedWorld::STRING_EVALS.include?(name) || %i[send_action alias_method to_proc].include?(name)
+          @any_action = true
+        else
+          @action_calls << name
+        end
+      end
+
+      #: (Prism::Node) -> void
+      def action_calls(tree)
+        return if @any_action
+
+        pending = [tree] #: Array[Prism::Node]
+        while (node = pending.pop)
+          pending.concat(node.compact_child_nodes)
+          case node
+          when Prism::AliasMethodNode then indirect_action(node.old_name)
+          when Prism::BlockArgumentNode then indirect_action(node.expression)
+          when Prism::CallNode
+            @action_calls << node.name
+            args = node.arguments&.arguments || []
+            if ACTION_SENDS.include?(node.name) || (ClosedWorld::METHOD_OBJECTS.include?(node.name) && ClosedWorld.method_object?(args))
+              indirect_action(args.first)
+            elsif node.name == :alias_method
+              indirect_action(args[1])
+            elsif node.name == :to_proc
+              indirect_action(node.receiver)
+            elsif ClosedWorld::STRING_EVALS.include?(node.name) && !args.empty?
+              @any_action = true
+            end
+          end
+        end
+      end
+
       # The facts already omit skipped callbacks. A conditional earlier
       # callback may still read the variable, even if it need not run.
       #: (Facts::Controller, String, String, Symbol) -> bool
       def before_read?(host, action, method, name)
+        return false if bypasses_callbacks?(action)
+
         host.callbacks.each do |callback|
           next if (only = callback.only) && !only.include?(action)
           next if callback.except.include?(action)
@@ -383,7 +448,7 @@ module Sigfactory
       LOADERS = %w[Marshal YAML Psych Oj Ox].to_set.freeze #: Set[String]
 
       # The calls that reach a method by a name given as an argument.
-      BY_NAME = %i[send __send__ public_send method public_method instance_method public_instance_method singleton_method].to_set.freeze #: Set[Symbol]
+      BY_NAME = (ClosedWorld::SENDS + ClosedWorld::METHOD_OBJECTS).to_set.freeze #: Set[Symbol]
 
       # The calls that run a block or a string with a class as self, or
       # define, remove, or rename a method of it.
@@ -1072,7 +1137,7 @@ module Sigfactory
       # written.
       #: (Array[[String, Symbol, Def]]) -> Hash[[String, Symbol], bool]
       def settle(defs)
-        entries = defs.to_h { |klass, name, found| [[klass, name], found.visibility == :public && action?(klass, name, found)] } #: Hash[[String, Symbol], bool]
+        entries = defs.to_h { |klass, name, found| [[klass, name], found.visibility == :public && !@code.bypasses_callbacks?(name.to_s) && action?(klass, name, found)] } #: Hash[[String, Symbol], bool]
         loop do
           @calls = Hash.new { |hash, at| hash[at] = [] } #: Hash[[String, Symbol], Array[bool]]
           defs.each { |klass, name, found| Flow.new(self, klass, @name, halts: false).run(found.node.body, entries.fetch([klass, name])) }
@@ -1119,6 +1184,8 @@ module Sigfactory
       def why(klass, name, found)
         if found.visibility == :public
           return "#{klass}##{name} reads it before a write" unless @controllers.any? { _1.actions.include?(name.to_s) }
+
+          return "#{klass}##{name} can be called without running its callbacks" if @code.bypasses_callbacks?(name.to_s) && action?(klass, name, found)
 
           "#{klass}##{name} is an action that no before_action writes it for"
         elsif named?(name)
