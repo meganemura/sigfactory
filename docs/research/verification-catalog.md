@@ -2537,3 +2537,35 @@ conditional on the restoration decision and on partial writes. ID lifecycle
 is not proved. A separate SQLite probe with update! in a savepoint left a
 fresh instance reporting persisted? after its row disappeared. Next model
 wrapper depth and generated identity before extending this result to update!.
+
+### Can update! replace assignment followed by save! on a fresh record?
+
+[RollbackObject.replaceSave](../../verification/lean/RollbackObject.lean)
+compares row presence, persisted?, ID presence and row presence after retry.
+The projection differs exactly on a rolled-back non-full boundary in this
+model. The scalar retry proof above requires a row or an insert path.
+`agreesWhenPresent` makes this premise explicit. An UPDATE of a missing row
+cannot recreate it, even if a subsequent attribute edit makes it dirty.
+
+ActiveRecord 8.1.4.1 Persistence#update! wraps assignment and save! in
+with_transaction_returning_status. Transactions#save! also enters that
+wrapper. Each entry increments the remembered record level. During rollback
+restore_transaction_record_state checks force_restore_state or level at
+most one. This level counts remembered state entries, not SQL nesting.
+The [fixture](../../verification/metrics/rollback_object.rb) observes those
+arguments before calling super and checks the predicted levels (1 and 2).
+The mapping from Rails source to this rule is empirical.
+
+On SQLite and PostgreSQL 17.12 each, 16 cases crossed wrapper, full versus
+savepoint boundary, commit versus rollback and a later edit. In the two
+update! savepoint rollback cases per adapter, the fresh record retained its
+generated ID and reported persisted? with no row. Retrying save! returned
+true without inserting a row in both cases. The full replay passed 934
+comparisons. These are synthetic cases, not counts of affected applications.
+
+Assume a single fresh record, a successful initial write, no prior enrollment,
+a generated key, no key reuse by another writer, no optimistic locking or
+extra hooks, and a committing outer transaction around the savepoint.
+Recheck after wrapper or transaction changes. Neither persisted? nor a true
+save! reply proves row existence. Next inspect whether subsequent reads
+require a reload or a separate identity check.
