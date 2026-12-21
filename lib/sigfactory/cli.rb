@@ -431,13 +431,22 @@ module Sigfactory
       # and sigfactory untyped names the ones a collection leaves out.
       read_as(project, facts)
       libraries = missing.nil? ? (project.added_libraries | Signatures.standard_libraries(facts, declared)).sort : [] #: Array[String]
-      if unfinished && !libraries.empty?
-        File.write(File.join(root, Init::STEEPFILE), Init.steepfile(checked, libraries))
-        @out.puts "added library #{libraries.map(&:inspect).join(", ")} to #{Init::STEEPFILE}"
+      # So are the directories it autoloads from beside app/ and lib/. One
+      # that holds no Ruby file yet has nothing to check.
+      autoloaded = Init.autoloaded(facts.inputs.patterns).select { |directory| Dir.glob("#{directory}/**/*.rb", base: root).any? }
+      if unfinished && !(libraries.empty? && autoloaded.empty?)
+        File.write(File.join(root, Init::STEEPFILE), Init.steepfile(checked + autoloaded, libraries))
+        @out.puts "added library #{libraries.map(&:inspect).join(", ")} to #{Init::STEEPFILE}" unless libraries.empty?
+        @out.puts "added check #{autoloaded.map(&:inspect).join(", ")} to #{Init::STEEPFILE}, since the app autoloads from there" unless autoloaded.empty?
         project = Project.open(root)
       elsif !project.added_libraries.empty?
         @out.puts "#{Init::STEEPFILE} does not name every standard library the app can call; sigfactory reads them all the same. " \
                   "For plain Steep, add this line to a target: library #{project.added_libraries.map(&:inspect).join(", ")}"
+      end
+      unread = autoloaded.reject { |directory| Dir.glob("#{directory}/**/*.rb", base: root).any? { project.reads?(_1) } }
+      unless unread.empty?
+        @out.puts "the app autoloads from #{unread.join(", ")}, which #{Init::STEEPFILE} does not check, so the methods there stay untyped. " \
+                  "To read them, add this line to the target that checks app/: check #{unread.map(&:inspect).join(", ")}"
       end
       declared, facts = declared_facts(project)
       @out.puts(facts.to_json == before ? "#{Workspace::FACTS} is up to date" : "wrote #{Workspace::FACTS} (#{count(facts.models.size, "model")})")

@@ -1,0 +1,1 @@
+- `sigfactory init` writes a Steepfile that also checks the folders the app autoloads from beside `app/` and `lib/`, such as an `extras/` that `config.autoload_paths` names, so the methods defined there get types from their bodies. Where the app has a Steepfile of its own that does not check such a folder, `init` names the line to add.
