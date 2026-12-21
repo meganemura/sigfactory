@@ -46,6 +46,7 @@ class WithheldFindersTest < Minitest::Test
   # Without the contract, the registry writes the finders as before.
   def test_with_no_contract_the_registry_types_take
     text = Sigfactory::Signatures.of(Shop.facts, Shop.declarations, Shop.outlines, []).fetch("order.rbs")
+    assert_equal 4, text.lines.grep(/^  def (?:self\.)?find: .* -> ::Order$/).size
     assert_includes text, "  def take: () -> ::Order?\n          | (::Integer) -> ::Array[::Order]\n"
   end
 
@@ -79,8 +80,8 @@ class WithheldFindersTest < Minitest::Test
       relation = text[/^class ::Order::ActiveRecord_Relation .*?^end$/m]
       assert_includes associated, "  def find: #{untyped}\n"
       assert_includes proxy, "  def find: #{untyped}\n"
-      assert_match(/^  def find: .* -> ::Order$/, relation)
-      assert_match(/^  def self\.find: .* -> ::Order$/, text)
+      assert_includes relation, "  def find: #{untyped}\n"
+      assert_includes text, "  def self.find: #{untyped}\n"
       assert_includes associated, "  def take: #{untyped}\n"
       assert_includes proxy, "  def take: #{untyped}\n"
       refute_includes relation, "  def take: #{untyped}\n"

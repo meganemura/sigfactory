@@ -16,7 +16,7 @@ signature promises Integer for id.
 
 Run facts and rbs on the same fixture before and after the change.
 The grouped proxy marker is present in both. Before, all four find
-declarations returned a complete record for one id. After, only the
+declarations returned a complete record for one id. In 61afe625, only the
 model and its ordinary relation keep that type. The association
 relation and proxy withhold all find overloads, including block and
 multi-id forms. A grouped default scope reaches all four receivers.
@@ -29,3 +29,31 @@ loses its find signature if a sibling can group. A per-association
 receiver distinction would be needed to restore it. The guard depends
 on accurate grouping evidence. It makes no claim about arbitrary
 projections or mutations after boot. No coverage gain is claimed.
+
+
+## Ambient scope invalidates the plain receiver control
+
+The first guard missed ambient scopes. On a fresh Order for each run,
+wrap each of the four controls below in the following block.
+
+```ruby
+order.grouped_lines.where(quantity: 2).scoping do
+  LineItem.find(1)
+  LineItem.all.find(1)
+  order.line_items.find(1)
+  order.line_items.where(quantity: 2).find(1)
+end
+```
+
+Before and after the block, each record has id 1 and a selected sku.
+Inside, the first two have nil id and no sku. With scoping(all_queries:
+true), all four lose both fields. A receiver distinction alone cannot
+restore find safely. The revised guard withholds the registry overloads
+for all four receivers when either grouping marker is present. It
+retains ordinary find types on models with neither marker. Restoring
+precision requires evidence that no partial projection can enter the
+current scope, including from callers and callbacks.
+
+With the revised writer, regenerating the same Shop copy changes only
+line_item.rbs. The four LineItem find declarations now return untyped.
+All four Order find declarations keep their record result.
