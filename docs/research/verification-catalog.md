@@ -1345,3 +1345,9 @@ distinguishes skipped send effects from continuing work. A nil receiver
 can still lead to a frozen write. False evaluates arguments.
 [32 pairs and 203 source occurrences](2026-12/21.md#does-safe-navigation-skip-the-enclosing-assignment)
 are separate from verified method counts.
+
+[SafeChain.exact and comparisonBranch](../../verification/lean/SafeChain.lean)
+separate an observable change to a second call from propagation of nil.
+Standard nil equality with a non-nil silent operand preserves branch
+truthiness when guarded, while false becomes nil. [Replay and inventory](2026-12/21.md#which-callers-distinguish-a-second-safe-send)
+do not justify deleting argument effects.
