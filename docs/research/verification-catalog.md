@@ -1373,3 +1373,11 @@ still needs producer evidence. No relaxed emission comparison.
 closes a potential gap between the surviving keys and the supplied
 scopes. [Negative controls and producer regression](2026-12/21.md#can-a-survivor-disappear-from-the-list-of-checks)
 distinguish logical definition count from full signature verification.
+
+### Verified contract numerator
+
+[EmissionScope.agrees_exact](../../verification/lean/EmissionScope.lean)
+checks the [reported logical keys](2026-12/21.md#does-the-verified-numerator-name-exactly-the-checked-methods)
+against surviving undeclared direct checks and full Registry shapes.
+Generate must retain distinct logical keys even when routing through
+interfaces. Result-only checks cannot substitute for a full shape.
