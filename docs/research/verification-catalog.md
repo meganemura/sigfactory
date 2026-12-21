@@ -976,3 +976,12 @@ rebuild derivations before reusing a cyclic set. Only unary implications
 are modeled. [Two-checker experiment](2026-12/21.md#can-a-block-type-support-its-own-receiver)
 against ad0fbfd4 exercises two initial decisions and an independent
 receiver control. No production cache or runtime claim.
+
+### Dynamic definitions and joint support
+
+[DefinitionEffects.excludesThreat](../../verification/lean/DefinitionEffects.lean)
+requires per-context exclusion plus closed hook effects. Invalidate on
+lookup, loading, selector or callback changes. [JointSupport.exactSet](../../verification/lean/JointSupport.lean)
+checks complete positive derivations with conjunctive premises and
+independent alternatives. [Fixtures and four-app census](2026-12/21.md#can-a-definition-be-excluded-without-resolving-both-dimensions)
+do not establish application-specific bounds or enable production rules.
