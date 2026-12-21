@@ -1298,3 +1298,9 @@ derives stability for pure programs whose inputs all pass through
 modeled reads. Rebuild on program changes. A changed selector can
 redirect the next read. [Controls and scope](2026-12/21.md#can-the-evaluator-derive-the-required-keys)
 include 96 synthetic database trials, without production credit.
+
+[PredicateLookup.sameTarget](../../verification/lean/PredicateLookup.lean)
+records negative lookups through the first matching definition on a fixed
+chain. Invalidate on earlier shadowing or a changed definition ID.
+[60 controlled edits](2026-12/21.md#do-lookup-misses-belong-in-the-dependency-set)
+check selection only. Track super separately.
