@@ -59,12 +59,10 @@ module VerifiedChanges
       candidates.size
     end
 
-    def self.scan(root)
+    def self.each_transform(root)
       graph = ReceiverOrigins.new
       graph.declarations(root)
       graph.index(root)
-      counts = Hash.new(0)
-      candidates = []
       Dir.glob("{app,lib}/**/*.rb", base: root).sort.each do |file|
         begin
           source = new(File.read(File.join(root, file)), partial: true)
@@ -75,10 +73,18 @@ module VerifiedChanges
           field, node = source.expression(name)
           next unless field && graph.origins(source.owner.to_s, false, field) == [:column]
           column = graph.column(source.owner.to_s, field)
-          candidates << [column, node.name] if rewrite(node, column)
-          op = OPS.include?(node.name) ? node.name : :other
-          counts[[column[:kind], op, node.arguments&.arguments&.size || 0].join("/")] += 1
+          yield column, node
         end
+      end
+    end
+
+    def self.scan(root)
+      counts = Hash.new(0)
+      candidates = []
+      each_transform(root) do |column, node|
+        candidates << [column, node.name] if rewrite(node, column)
+        op = OPS.include?(node.name) ? node.name : :other
+        counts[[column[:kind], op, node.arguments&.arguments&.size || 0].join("/")] += 1
       end
       { app: File.basename(root), counts: counts, conditional_rewrites: verify(candidates) }
     end
