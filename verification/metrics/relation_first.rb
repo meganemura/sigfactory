@@ -79,6 +79,45 @@ module RelationFirst
     end
   end
 
+  def rollback_reads(lines)
+    phases = %i[failed resetOnly readFirst loadedFirst]
+    [false,true].product(%i[insert update delete], phases).each do |loaded, op, phase|
+      next if phase == :failed && op == :delete
+      FirstTrial.delete_all
+      db = op == :insert ? nil : 1
+      transient = op == :delete ? nil : 2
+      FirstTrial.create!(marker: db) if db
+      reader = FirstTrial.order(:id)
+      reader.load if loaded
+      reference = first(reader)
+      reference.marker = 3 if reference
+      memo = reference&.marker
+      begin
+        FirstTrial.transaction do
+          marker = phase == :failed ? nil : 2
+          case op
+          when :insert then reader.insert_all([{marker: marker}])
+          when :update then reader.update_all(marker: marker)
+          when :delete then reader.delete_all
+          end
+          raise "expected constraint failure" if phase == :failed
+          raise unless FirstTrial.order(:id).pick(:marker) == transient
+          if %i[readFirst loadedFirst].include?(phase)
+            reader.load if phase == :loadedFirst
+            reference = first(reader)
+            raise unless reference&.marker == transient
+          end
+          raise ActiveRecord::Rollback
+        end
+      rescue ActiveRecord::NotNullViolation
+        raise unless phase == :failed
+      end
+      raise unless FirstTrial.order(:id).pick(:marker) == db
+      result, selects, same = observe(reader, reference)
+      lines << "#guard Sigfactory.RelationFirst.afterUndo #{loaded} #{opt(memo)} #{opt(db)} #{opt(transient)} .#{phase} == ⟨#{opt(result&.marker)}, #{selects}, #{same}⟩"
+    end
+  end
+
   def compare(config, lines)
     FirstTrial.establish_connection(config)
     FirstTrial.connection.create_table(:first_trials) { |t| t.integer :marker, null: false }
@@ -87,6 +126,7 @@ module RelationFirst
     FirstTrial.uncached do
       third_reads(lines)
       invalidation(lines)
+      rollback_reads(lines)
       [false,true].product([nil,1,3], [nil,1,2], %i[reuse load reset reload]).each do |loaded, memo, db, action|
         FirstTrial.delete_all
         FirstTrial.create!(marker: 1) if memo

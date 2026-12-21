@@ -116,4 +116,44 @@ theorem createInsertMiss (reader : Nat) (loaded : Bool) (m : Nat) :
   cases loaded <;> simp [afterWrites, clears, second]
 
 #print axioms createInsertMiss
+
+-- The same relation receives a resetting bulk operation. A statement
+-- failure precedes reset. A transaction rollback does not rewind the memo.
+inductive Phase where
+  | failed | resetOnly | readFirst | loadedFirst
+
+def afterUndo (loaded : Bool) (memo db transient : Option Nat) : Phase → Observation
+  | .failed => afterWrites 0 loaded memo db []
+  | .resetOnly => afterWrites 0 loaded memo db [⟨0,.updateAll⟩]
+  | .readFirst => second false transient db .reuse
+  | .loadedFirst => second true transient db .reuse
+
+theorem failureDiff (loaded memo db transient) :
+    afterUndo loaded memo db transient .failed ≠
+      afterUndo loaded memo db transient .resetOnly ↔
+    loaded = true ∨ memo.isSome = true := by
+  cases loaded <;> cases memo <;> simp [afterUndo, afterWrites, clears, second]
+
+theorem undoStale (loaded memo db transient phase) :
+    (afterUndo loaded memo db transient phase).marker ≠ db ↔
+      match phase with
+      | .failed => (loaded = true ∨ memo.isSome = true) ∧ memo ≠ db
+      | .resetOnly => False
+      | .readFirst => transient.isSome = true ∧ transient ≠ db
+      | .loadedFirst => transient ≠ db := by
+  cases phase <;> simp [afterUndo, staleAfter, stale, clears]
+
+theorem undoMiss (loaded memo db transient phase) :
+    (afterUndo loaded memo db transient phase).marker = none ↔
+      match phase with
+      | .failed => memo = none ∧ (loaded = true ∨ db = none)
+      | .resetOnly => db = none
+      | .readFirst => transient = none ∧ db = none
+      | .loadedFirst => transient = none := by
+  cases phase <;> cases loaded <;> cases memo <;> cases transient <;>
+    simp [afterUndo, afterWrites, clears, second]
+
+#print axioms failureDiff
+#print axioms undoStale
+#print axioms undoMiss
 end Sigfactory.RelationFirst

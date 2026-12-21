@@ -2742,3 +2742,32 @@ an initial hit or miss and four operations. SQLite and PostgreSQL passed
 writes and no implicit reads by user code. Rails reset behavior is an
 empirical premise. Recheck when aliases, methods or framework versions
 change. Next separate successful invalidation from exceptional write exits.
+
+### Can an undone write still change first!?
+
+Yes. [RelationFirst.failureDiff, undoStale and undoMiss](../../verification/lean/RelationFirst.lean)
+separate statement failure before receiver reset from successful bulk SQL
+followed by transaction rollback. Both paths leave the same SQL rows.
+When the initial relation was loaded or held a successful offset lookup,
+the paths differ in at least one subsequent observation (marker or absence,
+SELECT count, reuse of the last observed instance). A successful reset
+without another read forces a fresh lookup. A failed statement can retain
+an unsaved local edit on the original instance.
+
+An intervening read changes the conclusion. A successful first! before
+rollback can retain the transient row even after an insert is undone.
+A miss on an unloaded relation is retried. Loading an empty result after
+a delete can instead leave first! raising RecordNotFound after rollback
+restores the row. These are reasons to track the order of reads and writes
+when checking an edit that moves a query across a transaction boundary.
+
+[Replay](../../verification/metrics/relation_first.rb) added 22 cases per
+adapter with loaded and unloaded readers, insert_all, update_all and
+delete_all. Insert and update failures used a NOT NULL constraint and
+rescue outside the transaction. SQLite and PostgreSQL matched all 44
+added cases within 1,772 comparisons. No failure case for delete was
+tested. Assume the same receiver, an ordinary synchronous single-row
+query, query cache disabled, no concurrent changes or callback resets.
+The position of reset and survival of relation-local state remain Rails
+assumptions. Next check whether explicit reset after rollback suffices
+when callers also retain a separate reference to the returned object.
