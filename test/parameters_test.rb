@@ -302,6 +302,25 @@ end
 
   def public_decide(method, calls, names = [], unread = {}) = P.decide_public([method], calls, names, unread).to_h { [_1.parameter, _1.type || _1.reason] }
 
+  def test_a_literal_dispatch_can_pass_another_selector
+    ['public_send(:send, n, 1)', 'other.send("__send__", n, 1)', 'try(:method, n).call(1)',
+     'public_send(:public_send, :send, n, 1)'].each do |expr|
+      names = P.names_in(PATH, "class Other; def go(other, n) = #{expr}; end")
+      [false, true].each do |arity|
+        decision = P.decide([method], [call], names, arity: arity).first
+        assert_nil decision.type, expr
+        assert_match(/forward another method name/, decision.reason, expr)
+      end
+      assert_match(/forward another method name/, public_decide(method, [call], names).fetch("item"), expr)
+    end
+    named = P.names_in(PATH, 'class Crate; def go = public_send(:send, :pack, 1); end')
+    assert_match(/:pack at/, decide(method, [call], named).fetch("item"))
+    other = P.names_in(PATH, 'class Crate; def go = public_send(:send, :size); end')
+    assert_equal({ "item" => "::Integer" }, decide(method, [call], other))
+    names = P.names_in(PATH, 'class Crate; def go = public_send(:size); end')
+    assert_equal({ "item" => "::Integer" }, decide(method, [call], names))
+  end
+
   def test_names_in_counts_the_plain_arguments_a_send_passes
     text = "class Crate\n  def a(n) = send(n)\n  def b(n) = send(n, 1, 2)\n  def c(n, *r) = send(n, *r)\n  def d(n) = send(n, k: 1)\nend\n"
     assert_equal [0, 2, nil, nil], P.names_in(PATH, text).select { _1.how == "dynamic" }.map(&:passes)
