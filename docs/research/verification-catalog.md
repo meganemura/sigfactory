@@ -5784,3 +5784,26 @@ block evidence. The artifact does not authenticate its origin or bind itself
 to a commit. Ruby extraction and event completeness are trusted. Consistent
 fabrication can pass. Count this as one observation only. No universal
 method proof, Verified Coverage credit or merge decision follows.
+
+### Does the observed method belong to the captured file?
+
+[RangeSnapshot](../../verification/metrics/range_snapshot.rb) records source
+and signature digests before a single monitored MRI load, checks the exact
+method instruction sequence belongs to the compiled file and checks both
+digests again. Serialize capture as JSON. Replay with the independently
+selected paths, owner, method and count. Replay checks the original file
+digests around RangeCertificate execution. It only validates the historical
+record. Reobserve after dependency, runtime or dispatch changes. Trust the
+capture process, absence of concurrent edits, file provenance and record
+integrity. This cannot detect edits restored between checks. Disable bootsnap
+for capture and reject missing compilation events.
+
+On 4fb62ce1 the fresh CodeTriage test pair with SIGFACTORY_GENERIC_TAIL=0
+and map_transaction produced identical format 77 facts and five rounds each.
+The only changed generated declaration was the range helper's Array[Time]
+refinement. Both Scarp checks exited 1 with identical 89 diagnostics.
+Of 2,116 app/lib calls, 1,388 were classified typed on each side. Five raw
+records changed, one map result and four union order differences. The
+observed 24-element result passed bound replay. [Controls](../../verification/metrics/range_snapshot_test.rb)
+rejected edits to either file, wrong owner, reversed IDs and capture after
+an unmonitored reload. No general switch approval or verification credit.
