@@ -2,6 +2,8 @@
 
 We track how [the goals](../goals.md) translate into application signatures and safe edits. Each entry records what changed our understanding, including failed hypotheses. A fixture result alone does not establish a change in a released version.
 
+See [From proof to generated Ruby signatures](inference-transfer.md) for the rule inventory and measurement protocol.
+
 ## Entries
 
 ### 2026
