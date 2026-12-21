@@ -3640,7 +3640,7 @@ def self.spec_constants = @spec_constants
         model, scope = dependency.split(".", 2)
         if !scope && ENV["SIGFACTORY_ENUM_DEPENDENCIES"] == "1" && !readings.key?(dependency)
           gem = Gem.loaded_specs["activerecord"]
-          shown << dependency if gem && enum_relation?(klass, dependency, gem.full_gem_path)
+          shown << dependency if gem && enum_relation?(klass, dependency, gem.full_gem_path) && enum_dispatch?(klass, gem.full_gem_path)
         end
         other = scope && model_named(klass, model.to_s)
         shown << dependency if other && shown_scopes(other, root, dirs).include?(scope)
@@ -3656,6 +3656,29 @@ def self.spec_constants = @spec_constants
       end
       SHOWN[klass] = shown
       [unshown, shown]
+    end
+
+    # Do not execute all or a default scope to inspect the receiver.
+    # Resolve the ordinary model delegate without building a relation.
+    #: (untyped, String) -> bool
+    def self.enum_dispatch?(klass, gem_root)
+      return false if default_scoped?(klass)
+      return false unless klass.respond_to?(:relation_delegate_class)
+
+      delegate = klass.relation_delegate_class(ActiveRecord::Relation)
+      return false unless delegate
+
+      base = File.join(gem_root, "lib", "active_record")
+      [
+        [klass.public_method(:all), ActiveRecord::Scoping::Named::ClassMethods, "scoping/named.rb"],
+        [delegate.public_instance_method(:where), ActiveRecord::QueryMethods, "relation/query_methods.rb"],
+        [delegate.public_instance_method(:_exec_scope), ActiveRecord::Relation, "relation.rb"]
+      ].all? do |method, owner, path|
+        location = method.source_location
+        method.owner == owner && !location.nil? && File.identical?(location.first, File.join(base, path))
+      end
+    rescue NameError, SystemCallError
+      false
     end
 
     # Enum scopes are absent from the ordinary named scope list. Only

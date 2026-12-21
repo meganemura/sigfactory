@@ -158,3 +158,19 @@ The stricter SIGFACTORY_INITIALIZE_ARGUMENTS pair produced identical
 RBS trees with the enum seed enabled and bodies on (68/1,523).
 It recovered none of the five shape-only gains. Do not attribute
 those gains to the guarded rule.
+
+## Guarded seed
+
+The default extension counterexample in 21-default-scope-dispatch.md
+also invalidated the dependency experiment. The old seed put active,
+available and recent into the shown set even when all three returned
+String. Veto any default scope before examining delegate methods.
+Check the owner and gem source of all, where and _exec_scope on the
+ordinary dispatch path without calling all or executing a scope.
+Require the earlier identity check on the enum wrapper as well.
+
+The same Active Record 8.1.4.1 SQLite replay retained all three shown
+names for the plain class and none for the extended class. Remaining
+uncertainties include association-specific receivers, ambient scopes,
+post-reflection changes and overwritten delegation. The previous
+Campfire delta is not evidence for the guarded branch. Keep it off.

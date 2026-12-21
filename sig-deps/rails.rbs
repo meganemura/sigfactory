@@ -19,6 +19,14 @@ module Rails
 end
 
 module ActiveRecord
+  module Scoping
+    module Named
+      module ClassMethods
+      end
+    end
+  end
+  module QueryMethods
+  end
   # The module whose new Active Record extends every model with.
   module Inheritance
     module ClassMethods

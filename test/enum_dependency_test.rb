@@ -39,6 +39,15 @@ class EnumDependencyTest < Minitest::Test
     Reflect::SCOPE_EXTENSIONS.delete(model)
   end
 
+  def test_default_scope_blocks_dependency_without_invoking_application_code
+    model = Class.new do
+      def self.default_scopes = [-> { raise "do not execute a default scope" }]
+      def self.all = raise("do not query")
+      def self.relation_delegate_class(*) = raise("the default already rules it out")
+    end
+    refute Reflect.enum_dispatch?(model, "/missing")
+  end
+
   def test_facts_and_results_are_isolated_in_both_directions
     before = ENV[FLAG]
     Dir.mktmpdir do |root|

@@ -1529,6 +1529,7 @@ module Sigfactory
     # seed a local dependency when the live Rails wrapper and recorded
     # positive enum lambda both belong to the loaded Active Record gem.
     # : (untyped, String, String) -> bool
+    def self.enum_dispatch?: (untyped, String) -> bool
     def self.enum_relation?: (untyped, String, String) -> bool
 
     # How Reflect reads the body of the scope of this name on the model.
