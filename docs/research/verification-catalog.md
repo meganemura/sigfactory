@@ -3408,3 +3408,25 @@ unchanged outer syntax, and identical observable state after the read.
 Composition assumes the same continuation. Dispatch, argument effects,
 block execution and caller rescue are outside the proof. No RBS credit.
 Next distinguish argument effects from eventual send outcomes.
+
+### Stop argument evaluation at the first failure
+
+[KeywordArguments.insensitive and sharedFailure](../../verification/lean/KeywordArguments.lean)
+reuse ArgumentPrefix. Arbitrary suffixes cannot affect the modeled result
+exactly when no argument evaluation starts or the common prefix exits
+abnormally. For the same successful receiver decision, initial state and
+failing prefix, both versions preserve the prefix state and ordered events
+including effects of the failing argument. A successful prefix permits
+distinguishing suffixes. Particular suffixes may still agree.
+
+[Replay](../../verification/metrics/keyword_arguments_test.rb) checked 48 Ruby
+traces with two positional arguments and a probe send. The receiver decision
+separately distinguishes missing fetch and skipped navigation even though
+both produce no argument events. Exit tags abstract exception details.
+Require faithful deterministic actions and identical state at entry.
+Rescue, ensure, implicit conversions and actual application dispatch remain
+outside this check. No generated RBS credit.
+
+Of the previous 20 sends with explicit arguments, Prism showed 13 single
+string literals, one symbol/string pair, four single calls and two constant
+reads. Next separate literal evaluation from lookup and nested sends.
