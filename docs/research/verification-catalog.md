@@ -5722,3 +5722,22 @@ Require pinned map and iteration semantics, frame isolation, exhaustive
 control flow and stable element typing across actual yields and subsequent
 effects. The theorem does not verify extraction or dispatch. The two historical
 application bodies remain candidates. Only the synthetic RBS was regenerated.
+
+### Does the range improvement survive withdrawal?
+
+A conditional CodeTriage replay reached final RBS. Two isolated copies of
+the historical project used the saved format 75 library with only
+generic_tails.rb replaced from c84c285c. The latter revision's full engine
+requires format 77 and refused the snapshot. The experiment pinned
+CLI.fresh_facts to the existing Workspace facts (SHA256
+a2d4d6214b7ba075dd5f397b2e671b9b926431849175d138026095f8c59d3ac9)
+and ran the rbs command with Scarp and SIGFACTORY_GENERIC_TAIL=0 then 1.
+
+Both completed five rounds with 83 body methods, 39 instance variables
+and seven parameters. The only generated signature difference was the
+UsersHelper range result changing from Array[untyped] to Array[Time].
+RBS parsed the new declaration. In isolation the helper returned 24 Time
+objects with hours zero through 23 in order. This refines an existing
+outer type. No new method count, full Rails boot, current-engine measurement
+or verified coverage credit follows. Repeat with fresh compatible facts
+and verify Range iteration and Time.utc dispatch before enabling.
