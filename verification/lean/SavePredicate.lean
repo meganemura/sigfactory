@@ -61,4 +61,59 @@ theorem hiddenExact {α : Type} [DecidableEq α] (p q : Bool × List Nat) (id : 
 
 #print axioms extendTree
 #print axioms hiddenExact
+
+-- The second invocation inherits the first one's state. The prefix
+-- and dirty predicate are pure with respect to this particular state.
+def effect {σ : Type} (step : σ → σ) (trigger : Bool) (lhs : Bool × List Nat) (s : σ) :=
+  if lhs.1 == trigger then step s else s
+
+def cumulative {σ : Type} (step : σ → σ) (trigger : Bool)
+    (first second : Bool × List Nat) (s : σ) :=
+  let mid := effect step trigger first s
+  (mid, effect step trigger second mid)
+
+theorem callerExact {σ β : Type} (step : σ → σ) (view : σ → β)
+    (trigger : Bool) (first second : Bool × List Nat) (s : σ) :
+    (let pair := cumulative step trigger first second s
+     view pair.1 ≠ view pair.2) ↔
+      second.1 = trigger ∧
+      view (effect step trigger first s) ≠ view (step (effect step trigger first s)) := by
+  unfold cumulative
+  by_cases h : second.1 = trigger <;> simp [effect, h]
+
+theorem hiddenCaller {α σ β : Type} [DecidableEq α]
+    (p q : Bool × List Nat) (id : Nat) (src dst : Option α) (s : State α)
+    (trigger : Bool) (step : σ → σ) (view : σ → β) (initial : σ)
+    (masked : hidden (extend trigger (answer p id (observe src dst (save s)).1) q)
+      (extend trigger (answer p id (observe src dst (save (save s))).1) q)) :
+    (let pair := cumulative step trigger (answer p id (observe src dst (save s)).1)
+       (answer p id (observe src dst (save (save s))).1) initial
+     view pair.1 ≠ view pair.2) ↔
+      trigger = false ∧ view initial ≠ view (step initial) := by
+  obtain ⟨hp, hm, _, _⟩ := (hiddenExact p q id src dst s trigger).mp masked
+  cases trigger <;> simp [cumulative, effect, answer, transfer, hp, hm]
+
+#print axioms callerExact
+#print axioms hiddenCaller
+
+-- Repeating the same path is harmless for this observation precisely
+-- when the second application is invisible or the suffix never runs.
+theorem repeatExact {σ β : Type} (step : σ → σ) (view : σ → β)
+    (trigger : Bool) (lhs : Bool × List Nat) (s : σ) :
+    (let pair := cumulative step trigger lhs lhs s
+     view pair.1 ≠ view pair.2) ↔
+      lhs.1 = trigger ∧ view (step s) ≠ view (step (step s)) := by
+  rw [callerExact]
+  by_cases h : lhs.1 = trigger <;> simp [effect, h]
+
+theorem samePath (p q : Bool × List Nat) (id : Nat) (a b trigger : Bool)
+    (nonempty : q.2 ≠ [])
+    (eq : extend trigger (answer p id a) q = extend trigger (answer p id b) q) :
+    answer p id a = answer p id b := by
+  obtain ⟨l, xs⟩ := p
+  cases l <;> cases trigger <;> cases a <;> cases b <;>
+    simp_all [extend, answer, List.append_assoc]
+
+#print axioms repeatExact
+#print axioms samePath
 end Sigfactory.SavePredicate

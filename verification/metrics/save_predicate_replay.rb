@@ -7,7 +7,7 @@ require_relative "../lean/selector_replay"
 ActiveRecord::Base.establish_connection(adapter: "sqlite3", database: ":memory:")
 ActiveRecord::Base.connection.create_table(:checks) { |t| t.integer :score }
 class Check < ActiveRecord::Base
-  attr_accessor :flags, :events, :gate, :suffix
+  attr_accessor :flags, :events, :gate, :suffix, :calls
   after_save :observe_test, if: :events
 
   def test(i)
@@ -17,6 +17,7 @@ class Check < ActiveRecord::Base
 
   def trailing
     @seen << flags.size + 1
+    self.calls += 1
     suffix
   end
 
@@ -30,6 +31,7 @@ class Check < ActiveRecord::Base
 end
 
 lines = ["import SavePredicate", "open Sigfactory.PredicateTree Sigfactory.SaveBoundary"]
+lines << "open Sigfactory.SavePredicate"
 counts = Hash.new { |h, k| h[k] = Hash.new(0) }
 [1, 2].each do |n|
   [true, false].repeated_permutation(n) do |flags|
@@ -39,8 +41,11 @@ counts = Hash.new { |h, k| h[k] = Hash.new(0) }
         row.flags = flags
         row.gate, row.suffix = gate, suffix
         row.events = []
+        row.calls = 0
         row.update!(score: b)
+        mid = row.calls
         row.save!
+        final = row.calls
         raise unless row.events.size == 2
         summary = counts[gate]
         summary[:total] += 1
@@ -50,9 +55,20 @@ counts = Hash.new { |h, k| h[k] = Hash.new(0) }
           summary[:branch] += 1
         elsif before.last != after.last
           summary[:hidden] += 1
+          summary[:hidden_state] += 1 if mid != final
+        end
+        if gate && before == after && mid != final
+          summary[:same_trace_changed_state] += 1
+          summary[:same_trace_changed_presence] += 1 if mid.positive? != final.positive?
         end
         scalar = ->(v) { v.nil? ? "none" : "(some #{v})" }
         state = "(⟨#{scalar.call(a)}, #{scalar.call(a)}, #{scalar.call(b)}⟩ : State (Option Nat))"
+        if gate
+          lhs = "(#{flags.any?}, [])"
+          first = "(answer #{lhs} #{n} (observe none none (save #{state})).1)"
+          second = "(answer #{lhs} #{n} (observe none none (save (save #{state}))).1)"
+          lines << "#guard cumulative Nat.succ #{gate == :and} #{first} #{second} 0 == (#{mid}, #{final})"
+        end
         tree = n.times.reduce("(.leaf 0)") { |lhs, i| "(.gate false #{lhs} (.leaf #{i + 1}))" }
         tree = "(.gate #{gate == :and} #{tree} (.leaf #{n+1}))" if gate
         row.events.each do |value, trace|

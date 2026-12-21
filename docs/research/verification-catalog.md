@@ -1490,3 +1490,11 @@ An initial conditional alone cannot establish reachability of its right operand.
 [masked OR and AND suffixes](2026-12/21.md#when-does-a-suffix-hide-an-extra-call).
 Check suffix effects and exceptions separately before treating an equal
 decision as preserved behavior.
+
+### Cumulative callback effects
+
+[callerExact, hiddenCaller and repeatExact](../../verification/lean/SavePredicate.lean)
+compare [caller observations after one and two saves](2026-12/21.md#does-a-changed-trace-imply-a-changed-caller-observation).
+Require a total suffix transformer, stable decisions and no other writes
+to the observed state. Recheck if the caller observes counts instead of
+presence or if the suffix can raise.
