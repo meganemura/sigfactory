@@ -1599,3 +1599,11 @@ for two independent saves. An invalid first row may skip a valid second
 one under save!. Require ignored false returns, a passive RecordInvalid
 handler and a top-level transaction. Retry counts assume a successful
 unmarked retry. No inference about callback effects or database errors.
+
+### Caller views across savepoints
+
+[Validation.callerChange and nestedRetry](../../verification/lean/ReceiptFlow.lean)
+separate [pre-commit observations from persisted effects](2026-12/21.md#can-the-caller-see-a-change-that-a-rollback-erases).
+For a joinable parent and passive outer handler, switching to a savepoint
+can change an existence check even when final rows agree. Require a pure
+projection of same-connection reads. Recheck non-joinable parents.

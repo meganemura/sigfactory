@@ -134,4 +134,59 @@ theorem bangChange (inside dataFirst firstOK secondOK : Bool) :
   cases inside <;> cases dataFirst <;> cases firstOK <;> cases secondOK <;> decide
 
 #print axioms bangChange
+
+-- Rescue just outside a joined block still runs inside the outer transaction.
+def visible (separate bang inside dataFirst firstOK secondOK : Bool) :=
+  observed bang (inside || !separate) dataFirst firstOK secondOK
+
+def durable (commit separate bang inside dataFirst firstOK secondOK : Bool) :=
+  if commit then visible separate bang inside dataFirst firstOK secondOK else (false, false)
+
+theorem visibleChange (bang inside dataFirst firstOK secondOK : Bool) :
+    visible false bang inside dataFirst firstOK secondOK ≠
+      visible true bang inside dataFirst firstOK secondOK ↔
+    inside = false ∧ bang = true ∧ firstOK = true ∧ secondOK = false := by
+  cases inside <;> simp [visible, movedHandler]
+
+theorem durableChange (commit bang inside dataFirst firstOK secondOK : Bool) :
+    durable commit false bang inside dataFirst firstOK secondOK ≠
+      durable commit true bang inside dataFirst firstOK secondOK ↔
+    commit = true ∧ inside = false ∧ bang = true ∧ firstOK = true ∧ secondOK = false := by
+  cases commit <;> simp [durable, visibleChange]
+
+theorem nestedRetry {α : Type} (f g : α → α) (a : α)
+    (commit separate bang inside dataFirst firstOK secondOK : Bool) :
+    (let p := durable commit separate bang inside dataFirst firstOK secondOK
+     let r := recover f g a p.1 p.2
+     r.value = onceResult f g a p.1 ∧ r.applications = 1) ↔
+    (commit = false ∨
+      (if bang then ¬ ((inside || !separate) = true ∧ firstOK = true ∧ secondOK = false)
+       else firstOK = secondOK)) := by
+  cases commit
+  · simp [durable, receiptExact]
+  · simp only [durable, visible, ite_true, Bool.true_eq_false, false_or]
+    exact safeRetry f g a bang (inside || !separate) dataFirst firstOK secondOK
+
+#print axioms visibleChange
+#print axioms durableChange
+#print axioms nestedRetry
+
+-- A caller can return an observation taken before the outer rollback.
+theorem callerChange {α : Type} (read : Bool × Bool → α)
+    (bang inside dataFirst firstOK secondOK : Bool) :
+    read (visible false bang inside dataFirst firstOK secondOK) ≠
+      read (visible true bang inside dataFirst firstOK secondOK) ↔
+    inside = false ∧ bang = true ∧ firstOK = true ∧ secondOK = false ∧
+      read (dataFirst, !dataFirst) ≠ read (false, false) := by
+  constructor
+  · intro diff
+    obtain ⟨rfl, rfl, rfl, rfl⟩ :=
+      (visibleChange bang inside dataFirst firstOK secondOK).mp
+        (fun h => diff (congrArg read h))
+    refine ⟨rfl, rfl, rfl, rfl, ?_⟩
+    cases dataFirst <;> exact diff
+  · rintro ⟨rfl, rfl, rfl, rfl, diff⟩
+    cases dataFirst <;> exact diff
+
+#print axioms callerChange
 end Sigfactory.ReceiptClaim.Validation
