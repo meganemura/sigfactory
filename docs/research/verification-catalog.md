@@ -396,3 +396,91 @@ lexical context and serialized installation. Only a single literal
 definition is admitted. Recheck the effective target, model and scoping
 at use. Unknown preexisting processes, missing events, closures or
 multiple compilations need independent evidence.
+
+### Separate definition and lookup effects
+
+[DispatchEffects.sound](../../verification/lean/DispatchEffects.lean)
+checks a finite set of names for **one effect at a time**. Cover every
+effective dispatch path with a pinned primitive and an entry or guard
+bound. Every allowed name needs at least one row. Every row for that
+name must exclude the effect locally and call only names in the set.
+Induction on a finite path to a hazard handles recursive calls without
+assuming termination. Missing summaries and unresolved paths fail closed.
+
+Require a complete conservative call graph, including reentry, callbacks,
+aliases, dynamic code, forwarding and method_missing. A familiar name
+does not imply purity. Use distinct summaries for definition writes
+and changes to lookup order. This proves absence within supplied rows.
+It does not validate extraction or authorize changing production defaults.
+
+### Localizing changes to modules contributing lookup entries
+
+[MixinFootprint.safe and exposed](../../verification/lean/MixinFootprint.lean)
+reuse the effect graph with owner identities as nodes. Start at a
+prepended module and follow every module whose methods it can contribute.
+For a queried method, check absence of local hazards including undef
+and closure under all such edges. Additional rows on owners outside
+this region cannot introduce a reachable hazard. At every reachable
+owner a hypothetical local hazard has a path to the root. That path
+does not prove a particular lookup winner.
+
+Require all affected owners including those written by callbacks.
+Invalidate on unknown receivers, alias uncertainty, new edges crossing
+the boundary, missing module summaries or changes to the host chain.
+A module including the protected root need not itself contribute to
+the root. Check the direction of the edge. Keep unrelated definition
+writes and host dispatch obligations separate.
+
+### Constant aliases after module installation
+
+[MixinAlias](../../verification/lean/MixinAlias.lean) fixes the region
+by installed object identities. A copy snapshots the source binding.
+Rebinding the original slot leaves that copy intact. Resolve each
+hazardous write against its environment at that event. Reject unknown
+write targets. A temporary unknown slot overwritten before any use
+need not invalidate the check.
+
+With a closed hazard-free region, separation suffices. If all region
+members are reachable and all writes are resolved, separation is also
+necessary for absence of abstract hazards. A hazard can still be masked
+by method lookup. Trust lexical slot resolution, stable object tokens,
+event ordering and completeness of callback effects. Recompute the
+region on new installation, autoload effects or host-chain mutation.
+
+### Lowering constant operations into alias events
+
+[MixinAst.preserves and sound](../../verification/lean/MixinAst.lean)
+connect a successful straight-line run to the exact sequence of owners
+written for one selector. Given a closed dispatch region containing the
+root, acceptance excludes a modeled hazard reachable from that root.
+Check the whole run even for writes to other selectors.
+
+* Accept a write to a fresh replacement outside the installed region.
+  Invalidate on a matching write through a saved alias of the installed
+  module, even if its old constant has been removed.
+* [Prism reader](../../verification/lean/mixin_ast.rb) supports simple
+  constant copies, Module.new, remove_const and literal symbol method
+  definitions returning a symbol. Refuse unknown bindings, shadowing of
+  Module, conditional execution and unsupported statements.
+* Trust extraction, one ordinary scope without fallback or autoload,
+  accurate initial identities, unique fresh tokens per execution,
+  standard operations without hooks or exceptions, and complete edges
+  and writes. Recompute on changes to any of these inputs.
+* Research replay only. No gem integration, emitted RBS link or measured
+  coverage gain. Establish the region and execution boundary before use.
+
+### Branch-dependent module aliases
+
+[MixinBranch.allSafe](../../verification/lean/MixinBranch.lean) checks
+both outcomes of one local-variable test. Replay the common suffix
+with each branch's own bindings. If either arm saves the installed
+module, a later matching definition through that alias blocks reuse.
+Replacing the alias with a fresh module on **both** paths before the
+write can restore eligibility. A missing binding on either path fails
+even for a different selector.
+
+The [reader](../../verification/lean/mixin_branch.rb) assumes a known
+local in scope and the same premises as the straight-line reader.
+A predicate call could mutate dispatch and is unsupported. The theorem
+quantifies over both outcomes regardless of feasibility. Recheck both
+paths after any edit. Research only, no generated RBS or coverage claim.
