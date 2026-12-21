@@ -10,7 +10,11 @@ class CLITest < Minitest::Test
   end
 
   def test_roots_count_each_call_in_the_receiver_chain_once
-    in_copy do |dir|
+    # A new file under app/ makes the facts stale, so untyped boots the
+    # copy. A copy with no database boots to no models, and that boot
+    # must not replace the facts this count reads.
+    Dir.mktmpdir do |tmp|
+      dir = Shop.copy(tmp, database: true)
       File.write(File.join(dir, "app/parcel.rb"), "class Parcel\n  def label(box)\n    box.wrap.print\n  end\nend\n")
       File.write(File.join(dir, "sig/parcel.rbs"), "class Parcel\n  def label: (untyped) -> untyped\nend\n")
       status, out, err = Shop.sigfactory(dir, "untyped", "--roots", "--json")
@@ -314,7 +318,10 @@ class CLITest < Minitest::Test
   end
 
   def test_facts_refresh_when_old_facts_name_a_library_this_rbs_lacks
-    in_copy do |dir|
+    # The refresh boots the app. A copy with no database boots to no
+    # models, which is the refusal below, not this refresh.
+    Dir.mktmpdir do |tmp|
+      dir = Shop.copy(tmp, database: true)
       facts_path = File.join(dir, Sigfactory::Workspace::FACTS)
       data = JSON.parse(File.read(facts_path, encoding: "UTF-8"))
       %w[asked loaded read].each { data["libraries"][_1] << "not_a_real_stdlib" }
@@ -326,6 +333,91 @@ class CLITest < Minitest::Test
       %w[asked loaded read].each do |key|
         refute_includes refreshed["libraries"][key], "not_a_real_stdlib"
       end
+      assert_equal 8, refreshed["models"].size
+    end
+  end
+
+  def test_a_boot_that_finds_no_models_does_not_replace_the_facts
+    # The stale library name is what makes rbs boot again. A missing
+    # database makes that boot find no models. The facts and the model
+    # signature must stay, and check must not exit 0.
+    Dir.mktmpdir do |tmp|
+      dir = Shop.copy(tmp, database: true)
+      facts_path = File.join(dir, Sigfactory::Workspace::FACTS)
+      signature = File.join(dir, "sig/sigfactory/comment.rbs")
+      data = JSON.parse(File.read(facts_path, encoding: "UTF-8"))
+      %w[asked loaded read].each { data["libraries"][_1] << "not_a_real_stdlib" }
+      File.write(facts_path, JSON.pretty_generate(data))
+      before_facts = File.read(facts_path)
+      before_signature = File.read(signature)
+      FileUtils.rm(File.join(dir, "db/development.sqlite3"))
+
+      status, _, err = Shop.sigfactory(dir, "rbs")
+      assert_equal 1, status
+      assert_includes err, "the boot found no models"
+      assert_equal before_facts, File.read(facts_path)
+      assert_equal before_signature, File.read(signature)
+      assert_equal 8, JSON.parse(File.read(facts_path))["models"].size
+
+      File.write(File.join(dir, "app/probe_bad.rb"), "Comment.where(bdy: \"x\")\n")
+      check_status, check_out, check_err = Shop.sigfactory(dir, "check", "--no-baseline", "app/probe_bad.rb")
+      refute_equal 0, check_status
+      assert_includes check_err, "the boot found no models"
+      refute_includes check_out, "0 diagnostics"
+    end
+  end
+
+  def test_an_unreadable_facts_file_is_not_replaced_by_an_empty_boot
+    # facts() treats an unreadable file as missing. Without this refusal
+    # the empty boot writes 0 models, check rewrites the model signature,
+    # and a bad column query exits 0.
+    Dir.mktmpdir do |tmp|
+      dir = Shop.copy(tmp, database: true)
+      facts_path = File.join(dir, Sigfactory::Workspace::FACTS)
+      signature = File.join(dir, "sig/sigfactory/comment.rbs")
+      File.write(facts_path, "{not json")
+      before_signature = File.read(signature)
+      FileUtils.rm(File.join(dir, "db/development.sqlite3"))
+
+      status, _, err = Shop.sigfactory(dir, "facts")
+      assert_equal 1, status
+      assert_includes err, "could not be read"
+      assert_equal "{not json", File.read(facts_path)
+      assert_equal before_signature, File.read(signature)
+
+      File.write(File.join(dir, "app/probe_bad.rb"), "Comment.where(bdy: \"x\")\n")
+      check_status, check_out, check_err = Shop.sigfactory(dir, "check", "--no-baseline", "app/probe_bad.rb")
+      refute_equal 0, check_status
+      assert_includes check_err, "could not be read"
+      refute_includes check_out, "0 diagnostics"
+      assert_equal before_signature, File.read(signature)
+    end
+  end
+
+  def test_a_missing_facts_file_does_not_replace_signatures_with_an_empty_boot
+    # Deleting the facts leaves the model signatures. A boot that finds
+    # no models must not treat that as a first run: check would rewrite
+    # the signatures and then report nothing.
+    Dir.mktmpdir do |tmp|
+      dir = Shop.copy(tmp, database: true)
+      facts_path = File.join(dir, Sigfactory::Workspace::FACTS)
+      signature = File.join(dir, "sig/sigfactory/comment.rbs")
+      File.delete(facts_path)
+      before_signature = File.read(signature)
+      FileUtils.rm(File.join(dir, "db/development.sqlite3"))
+
+      status, _, err = Shop.sigfactory(dir, "facts")
+      assert_equal 1, status
+      assert_includes err, "already holds signatures"
+      refute File.exist?(facts_path)
+      assert_equal before_signature, File.read(signature)
+
+      File.write(File.join(dir, "app/probe_bad.rb"), "Comment.where(bdy: \"x\")\n")
+      check_status, check_out, check_err = Shop.sigfactory(dir, "check", "--no-baseline", "app/probe_bad.rb")
+      refute_equal 0, check_status
+      assert_includes check_err, "already holds signatures"
+      refute_includes check_out, "0 diagnostics"
+      assert_equal before_signature, File.read(signature)
     end
   end
 

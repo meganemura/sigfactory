@@ -239,6 +239,31 @@ module Sigfactory
         end
 
         facts = Facts.load(scratch)
+        # A missing SQLite file is created empty, and the boot still
+        # succeeds. Every model then fails table_exists?, so the facts
+        # hold no models. Writing that boot over facts that already held
+        # models replaces each model signature with an empty class, and
+        # check then reports nothing. Keep the previous facts and stop.
+        kept = facts()
+        # facts() returns nil both when the file is missing and when it
+        # cannot be read. Either way the signatures already written can
+        # still describe models. An empty boot would replace those
+        # signatures, and check would then report nothing. A readable
+        # facts file that already held no models is the one empty boot
+        # that may rewrite them.
+        if facts.models.empty? && !(kept && kept.models.empty?) && (kept || !written_signatures.empty?)
+          held = if kept
+            "#{FACTS} still holds #{kept.models.size}"
+          elsif File.file?(File.join(@root, FACTS))
+            "#{FACTS} could not be read"
+          else
+            "#{SIGNATURES} already holds signatures"
+          end
+          raise BootFailed.new(
+            "the boot found no models, and #{held}; sigfactory left the facts and the signatures as they were",
+            output
+          )
+        end
         File.write(File.join(@root, FACTS), facts.to_json)
         facts
       ensure
