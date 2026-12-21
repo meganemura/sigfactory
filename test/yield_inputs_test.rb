@@ -56,6 +56,20 @@ class YieldInputsTest < Minitest::Test
     end
   end
 
+  def test_a_relay_that_disappeared_earlier_cannot_leave_a_stale_parameter_at_the_limit
+    decision = Sigfactory::Parameters::Decision.new(owner: "::Client", method: "consume",
+      parameter: "value", type: "::Net::HTTPResponse", reason: nil)
+    after = Results::NONE.with(parameters: [decision])
+    Dir.mktmpdir do |dir|
+      workspace = Sigfactory::Workspace.new(dir, contracts: [])
+      assert_equal after, workspace.send(:unsettled, after, after)
+      limited = workspace.send(:unsettled, after, after, relay_used: true)
+      assert_nil limited.parameters.first.type
+      assert_match(/block input/, limited.parameters.first.reason)
+      assert_empty limited.block_inputs
+    end
+  end
+
   def test_declaration_receiver_and_site_must_agree
     sites = scan("yield value")
     result = Results::Result.new(path: PATH, line: 1, owner: "::Forwarder", name: "forward",
