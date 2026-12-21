@@ -50,3 +50,20 @@ collection. Five assertions cover positive and negative syntax and
 cache switch registration. Subclass inputs are excluded. Refinements,
 changes after boot and reentrant method replacement remain outside
 the evidence. No formal verification or measured gain claimed.
+
+### Dispatch invalidation
+
+A refinement of Array#join returning 42 changed [1, 2].join to
+Integer under using. The boot witness cannot see that lexical change.
+Reject visible using, refine, direct method replacement, aliases,
+undefinition and computed define_method targets in checked sources
+and additional Ruby files from app, lib and config/initializers.
+Invalidate cached decisions when those additional files change.
+A parse failure disables the rule. This deliberately sacrifices
+precision for unrelated definitions with the same selectors.
+
+Two tests passed 28 assertions. A source census of 213 Campfire
+files found three eligible sites. This is an upper bound for direct
+exits on that census. It excludes effects on callers. Dynamic code,
+external files and reentrant changes can still invalidate dispatch.
+The CLI run for 9c1d67a2 predates this screen.

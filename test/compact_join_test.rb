@@ -23,4 +23,19 @@ class CompactJoinTest < Minitest::Test
     assert_empty Sigfactory::Workspace.compact_join_exits("broken.rb" => "def bad = [x].compact_blank.join(")
     assert_includes Sigfactory::Workspace::KEYED_SWITCHES, "SIGFACTORY_COMPACT_JOIN"
   end
+
+  def test_replacements_in_other_files_veto_the_result
+    direct = { "app/view.rb" => "def title = [name].compact_blank.join" }
+    [
+      "class Array; def join(*) = 1; end",
+      "module Enumerable; def compact_blank = 1; end",
+      "using Alternate", "refine Array do; end",
+      "alias join other", "alias_method :reject, :other",
+      'define_method("jo\x69n") { 1 }', "define_method(name) { 1 }",
+      "remove_method :join", "undef reject", "def invalid("
+    ].each do |code|
+      assert_empty Sigfactory::Workspace.compact_join_exits(direct.merge("lib/ext.rb" => code)), code
+    end
+    assert_equal 1, Sigfactory::Workspace.compact_join_exits(direct.merge("ok.rb" => "# using X\nitems.reject(&:blank?)")).size
+  end
 end

@@ -806,6 +806,8 @@ module Sigfactory
     # @rbs shapes: Hash[[String, Integer], CallShapes::Found]
     # @rbs calls: Array[Parameters::Call]
     # : (Array[Results::Result], Hash[[String, Integer], CallShapes::Found], Array[Parameters::Call]) -> Array[Results::Result]
+    def compact_join_files: () -> Array[String]
+    def self.changes_join_dispatch?: (Prism::Node) -> bool
     def self.compact_join_exits: (Hash[String, String]) -> Set[[String, Integer, String]]
     def shaped: (Array[Results::Result], Hash[[ String, Integer ], CallShapes::Found], Array[Parameters::Call]) -> Array[Results::Result]
 

@@ -1702,7 +1702,9 @@ module Sigfactory
       texts = checked.to_h { |path| [path, File.read(File.join(@root, path), encoding: "UTF-8")] }
       join_evidence = facts.expansions&.fetch("array_compact_join", nil)
       join_sites = if ENV["SIGFACTORY_COMPACT_JOIN"] == "1" && join_evidence&.one? && join_evidence.first.empty?
-                     Workspace.compact_join_exits(texts)
+                     sources = texts.dup
+                     compact_join_files.each { |path| sources[path] ||= File.read(File.join(@root, path), encoding: "UTF-8") }
+                     Workspace.compact_join_exits(sources)
                    end
       accessor_sites = if ENV["SIGFACTORY_ACCESSOR_CALLERS"] == "1" && project.failed.empty?
                          AccessorCallers.sites(texts, attributes, facts, closed_world_unread(checked))
@@ -2304,15 +2306,46 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       found
     end
 
+    # A refinement or reopen in a library outside the Steep target can
+    # invalidate the boot observation and any decisions made with it.
+    #: () -> Array[String]
+    def compact_join_files
+      return [] unless ENV["SIGFACTORY_COMPACT_JOIN"] == "1"
+
+      Dir.glob("{app,lib,config/initializers}/**/*.rb", File::FNM_DOTMATCH, base: @root).sort.select { File.file?(File.join(@root, _1)) }
+    end
+
+    #: (Prism::Node) -> bool
+    def self.changes_join_dispatch?(part)
+      names = %w[compact_blank reject join]
+      case part
+      when Prism::DefNode then names.include?(part.name.to_s)
+      when Prism::AliasMethodNode
+        name = part.new_name
+        !name.is_a?(Prism::SymbolNode) || names.include?(name.unescaped)
+      when Prism::UndefNode then true
+      when Prism::CallNode
+        case part.name
+        when :using, :refine, :remove_method, :undef_method then true
+        when :define_method, :alias_method, :define_singleton_method
+          target = part.arguments&.arguments&.first
+          !(target.is_a?(Prism::SymbolNode) || target.is_a?(Prism::StringNode)) || names.include?(target.unescaped)
+        else false
+        end
+      else false
+      end
+    end
+
     # Only the literal itself is known to be an ordinary Array.
     # A subclass may implement reject with an unrelated result type.
     #: (Hash[String, String]) -> Set[[String, Integer, String]]
     def self.compact_join_exits(texts)
       sites = Set.new #: Set[[String, Integer, String]]
       texts.each do |path, text|
-        next unless text.include?("compact_blank")
         parsed = Prism.parse(text)
-        next unless parsed.success?
+        return Set.new unless parsed.success?
+        return Set.new if parsed.value.breadth_first_search { changes_join_dispatch?(_1) }
+        next unless text.include?("compact_blank")
         defs = [] #: Array[Prism::DefNode]
         parsed.value.breadth_first_search do |node|
           defs << node if node.is_a?(Prism::DefNode)
@@ -2388,7 +2421,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       end
       digest << JSON.generate(facts.to_h) << "\0"
       own = Dir.glob("**/*.rb", base: File.dirname(__FILE__)).sort.map { File.join(File.dirname(__FILE__), _1) }
-      files = [*Declarations.app_files(@root), Init::STEEPFILE, "rbs_collection.lock.yaml", *checked].uniq
+      files = [*Declarations.app_files(@root), Init::STEEPFILE, "rbs_collection.lock.yaml", *checked, *compact_join_files].uniq
       files.each { |path| digest << path << "\0" << (File.file?(File.join(@root, path)) ? File.read(File.join(@root, path), mode: "rb") : "") << "\0" }
       own.each { |path| digest << File.read(path, mode: "rb") << "\0" }
       digest.hexdigest
