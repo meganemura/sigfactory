@@ -28,12 +28,12 @@ def lower(n)
   nil
 end
 
-lines = ["import ConditionalEdits", "open Sigfactory.ConditionalEdits Sigfactory.DelegateWindow",
-  "def start : Sigfactory.ReflectionEdit.State := ⟨1, [.body true 1], [.body 3]⟩",
-  "def install : Tree := .write (.handlers [.body 4])",
-  "def clearHandler : Tree := .write (.handlers [.body 3])",
+lines = ["import HandlerMembership", "open Sigfactory.ConditionalEdits Sigfactory.DelegateWindow",
+  "def start : Sigfactory.ReflectionEdit.State := ⟨1, [.body true 1], [.miss, .body 3]⟩",
+  "def install : Tree := .write (.handlers [.body 4, .body 3])",
+  "def clearHandler : Tree := .write (.handlers [.miss, .body 3])",
   "def hide : Tree := .write (.lookup [.body false 1])",
-  "def testHandler : Test := fun hs => Lookup.resolve hs == some 4"]
+  "def testHandler : Test := Sigfactory.HandlerMembership.localBody"]
 base = Class.new do
   def sf_probe = 1
   private def method_missing(name, *) = 3
@@ -68,7 +68,7 @@ end
   x = first == "nil" ? ".skip" : lower(node(first)) || raise
   y = lower(node(second)) || raise
   lines << "#guard (effects (analyze testHandler none (.seq #{x} #{y})).1).all (safe start) == #{results.all?}"
-  lines << "#guard (effects (analyze testHandler none (.seq #{x} #{y})).1).all (safe { start with fallbackSlots := [.body 4] }) == #{results.all?}"
+  lines << "#guard (effects (analyze testHandler none (.seq #{x} #{y})).1).all (safe { start with fallbackSlots := [.body 4, .body 3] }) == #{results.all?}"
 end
 raise if lower(node("#{HIDE} unless other?")) || lower(node("private :other"))
 SelectorReplay.verify(lines)

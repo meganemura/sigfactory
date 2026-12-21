@@ -1180,3 +1180,10 @@ recover both withheld pairs only with evidence of initial absence.
 keeps only a common known fact. [Six two-start programs](2026-12/21.md#what-survives-a-branch-join)
 exercise handler installation and removal. Local membership remains a
 fixture-specific premise.
+
+### Local membership versus body lookup
+
+[HandlerMembership.impossible and guarded](../../verification/lean/HandlerMembership.lean)
+show why visibility evidence is required and how to retain both branches
+when missing. [24 class variants](2026-12/21.md#can-body-lookup-recover-local-membership)
+exercise public, protected and private entries. No application credit.
