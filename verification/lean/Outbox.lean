@@ -132,4 +132,65 @@ theorem completed (key events) (ds : List Delivery)
   obtain ⟨d, mem, hk, hr⟩ := progress sent
   rw [atomic _ _ paired, ite_eq_left (List.any_eq_true.mpr ⟨d, mem, by simp [hk, hr]⟩)]
 #print axioms completed
+
+-- Project to a single event. Losing a claim has no durable effect.
+inductive Action where
+  | claim (worker : Nat)
+  | finish (worker : Nat) (commit : Bool)
+
+structure Race where
+  owner : Option Nat
+  durable : Receiver
+  deriving DecidableEq
+
+def advance (r : Race) : Action → Race
+  | .claim w =>
+    if r.owner.isNone && !r.durable.seen then { r with owner := some w } else r
+  | .finish w commit =>
+    if r.owner == some w then
+      if commit then ⟨none, ⟨true, r.durable.updates + 1⟩⟩
+      else { r with owner := none }
+    else r
+
+def serial (r : Race) : Action → List Delivery
+  | .claim _ => []
+  | .finish w commit =>
+    if r.owner == some w then [⟨0,commit,commit⟩] else []
+
+def FreeAfterCommit (r : Race) := r.durable.seen = true → r.owner = none
+
+theorem stepSerial (r : Race) (a : Action) (h : FreeAfterCommit r) :
+    FreeAfterCommit (advance r a) ∧
+    (advance r a).durable = (serial r a).foldl (consume 0) r.durable := by
+  obtain ⟨owner, seen, n⟩ := r
+  cases a <;> cases seen <;> cases owner <;>
+    simp [FreeAfterCommit, advance, serial] at h ⊢ <;>
+    grind [consume]
+
+def initialRace : Race := ⟨none, ⟨false,0⟩⟩
+
+theorem serialize (actions : List Action) (r : Race) (ds : List Delivery)
+    (free : FreeAfterCommit r) (eq : r.durable = receive 0 ds)
+    (paired : ∀ d ∈ ds, d.receipt = d.effect) :
+    ∃ out, (actions.foldl advance r).durable = receive 0 out ∧
+      ∀ d ∈ out, d.receipt = d.effect := by
+  induction actions generalizing r ds with
+  | nil => exact ⟨ds, eq, paired⟩
+  | cons a tail ih =>
+    obtain ⟨inv, step⟩ := stepSerial r a free
+    apply ih (advance r a) (ds ++ serial r a) inv
+    · rw [step, eq, receive, receive, List.foldl_append]
+    · intro d hd
+      rcases List.mem_append.mp hd with old | added
+      · exact paired d old
+      · cases a <;> simp [serial] at added
+        rw [added.2]
+
+theorem raceBound (actions : List Action) :
+    (actions.foldl advance initialRace).durable.updates ≤ 1 := by
+  obtain ⟨ds, eq, paired⟩ := serialize actions initialRace [] (by simp [FreeAfterCommit, initialRace]) rfl (by simp)
+  rw [eq]
+  exact bounded 0 ds paired
+
+#print axioms raceBound
 end Sigfactory.Outbox

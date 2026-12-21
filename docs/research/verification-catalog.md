@@ -2122,3 +2122,24 @@ redelivery, durable receipts and one atomic database boundary. External
 effects such as email, receipt expiry and concurrent claims are outside
 the theorem. Next investigate whether racing database claims refine
 the sequential model.
+
+### Interleaved claims on one event
+
+[Outbox.raceBound](../../verification/lean/Outbox.lean) projects a race
+onto one key. A worker can claim an unseen key when no other worker
+holds it. Only the owner may commit a receipt and one local effect
+together, or roll back and release. stepSerial projects each transition
+to zero or one sequential deliveries. serialize and bounded give at
+most one committed effect for any finite interleaving. An abandoned
+claim may prevent progress. Reusing worker identities requires ruling
+out stale completions.
+
+[SQLite replay](../../verification/metrics/receiver_claim_replay.rb)
+matched ten schedules across two WAL connections, swapping their roles.
+The second writer encountered BUSY while the first held its transaction.
+After commit a retry inserted nothing. After rollback it could acquire
+the key. Without retry both receipt and effect can remain absent.
+Use the affected-row count to gate the business update. Treat contention
+as distinct from a duplicate. The 200 receiver and 80 sender comparisons
+also passed. SQLite serializes writers across keys. PostgreSQL row-level
+conflicts, lease expiry and actual worker scheduling remain unverified.
