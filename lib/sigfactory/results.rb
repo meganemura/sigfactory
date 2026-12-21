@@ -157,11 +157,14 @@ module Sigfactory
       :variables, #: Array[Variable]
       :parameters, #: Array[Parameters::Decision]
       :block_inputs #: Hash[String, String]
-    ) do
+    )
+
+    class Decisions
+      #: (methods: Array[Decision], variables: Array[Variable], parameters: Array[Parameters::Decision], ?block_inputs: Hash[String, String]) -> void
       def initialize(methods:, variables:, parameters:, block_inputs: {}) = super
     end
 
-    NONE = Decisions.new(methods: [], variables: [], parameters: []) #: Decisions
+    NONE = Decisions.new(methods: [], variables: [], parameters: [], block_inputs: {}) #: Decisions
 
     # The types a result or a variable may not be. untyped as a whole would
     # say nothing; self, instance, and class mean another type in each

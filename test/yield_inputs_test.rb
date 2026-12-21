@@ -23,6 +23,25 @@ class YieldInputsTest < Minitest::Test
     assert_empty scan("yield value", formals: "value = 3")
   end
 
+  def test_forwarding_can_invoke_the_outer_block_with_another_value
+    ["def f(...); delegate(...);", "def f(&); delegate(&);", "def f(&handler); delegate(&handler);"].each do |prefix|
+      assert_empty Rule.scan(PATH => "#{prefix} http.request(req) { |r| yield r }; end")
+    end
+  end
+
+  def test_a_cached_block_input_round_trips_and_is_withdrawn_at_the_limit
+    Dir.mktmpdir do |dir|
+      workspace = Sigfactory::Workspace.new(dir, contracts: [])
+      input = Results::NONE.with(block_inputs: { "::Forwarder#forward" => "::Net::HTTPResponse" })
+      workspace.send(:write_decisions, "experiment", input)
+      assert_equal input, workspace.decisions("experiment")
+      assert_nil workspace.decisions("other")
+      assert_empty workspace.send(:unsettled, Results::NONE, input).block_inputs
+      workspace.send(:write_decisions, "control", Results::NONE)
+      assert_equal Results::NONE, workspace.decisions("control")
+    end
+  end
+
   def test_declaration_receiver_and_site_must_agree
     sites = scan("yield value")
     result = Results::Result.new(path: PATH, line: 1, owner: "::Forwarder", name: "forward",

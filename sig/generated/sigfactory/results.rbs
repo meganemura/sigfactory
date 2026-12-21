@@ -244,6 +244,11 @@ module Sigfactory
       def members: () -> [ :methods, :variables, :parameters, :block_inputs ]
     end
 
+    class Decisions
+      # : (methods: Array[Decision], variables: Array[Variable], parameters: Array[Parameters::Decision], ?block_inputs: Hash[String, String]) -> void
+      def initialize: (methods: Array[Decision], variables: Array[Variable], parameters: Array[Parameters::Decision], ?block_inputs: Hash[String, String]) -> void
+    end
+
     NONE: Decisions
 
     # The types a result or a variable may not be. untyped as a whole would

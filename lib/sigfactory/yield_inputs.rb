@@ -21,7 +21,7 @@ module Sigfactory
         next unless tree.success?
         nodes = [tree.value] #: Array[Prism::Node]
         nodes.each { nodes.concat(_1.compact_child_nodes) }
-        defs = nodes.grep(Prism::DefNode)
+        defs = nodes.filter_map { _1 if _1.is_a?(Prism::DefNode) }
         lines = defs.map { _1.location.start_line }.tally
         defs.each do |fn|
           line = fn.location.start_line
@@ -37,14 +37,20 @@ module Sigfactory
     def self.producer(fn)
       nodes = [fn] #: Array[Prism::Node]
       nodes.each { nodes.concat(_1.compact_child_nodes) }
-      yields = nodes.grep(Prism::YieldNode)
-      return unless yields.one? && nodes.grep(Prism::DefNode).one?
-      return if nodes.any? { _1.is_a?(Prism::SuperNode) || _1.is_a?(Prism::ForwardingSuperNode) || _1.is_a?(Prism::LambdaNode) }
+      yields = nodes.filter_map { _1 if _1.is_a?(Prism::YieldNode) }
+      return unless yields.one? && nodes.filter_map { _1 if _1.is_a?(Prism::DefNode) }.one?
+      # Anonymous forwarding also carries the caller's block. Another
+      # method could invoke it with a completely different value.
+      return if nodes.any? do |node|
+        node.is_a?(Prism::SuperNode) || node.is_a?(Prism::ForwardingSuperNode) ||
+          node.is_a?(Prism::LambdaNode) || node.is_a?(Prism::ForwardingParameterNode) ||
+          node.is_a?(Prism::ForwardingArgumentsNode)
+      end
       args = yields.first.arguments&.arguments
       return unless args && args.size == 1
       value = args.first
       return unless value.is_a?(Prism::LocalVariableReadNode) && value.depth.zero?
-      calls = nodes.grep(Prism::CallNode)
+      calls = nodes.filter_map { _1 if _1.is_a?(Prism::CallNode) }
       return if calls.any? { %i[binding eval local_variable_set block_given?].include?(_1.name) }
       calls.find do |call|
         next false unless INPUTS.keys.any? { _1.end_with?("##{call.name}") }
@@ -58,7 +64,11 @@ module Sigfactory
         next false unless arg.is_a?(Prism::RequiredParameterNode) && arg.name == value.name
         next false unless block.breadth_first_search { _1.equal?(value) }
         next false if block.breadth_first_search { |node|
-          node != arg && node.respond_to?(:name) && node.name == value.name && !node.is_a?(Prism::LocalVariableReadNode)
+          (node.is_a?(Prism::LocalVariableWriteNode) || node.is_a?(Prism::LocalVariableTargetNode) ||
+            node.is_a?(Prism::LocalVariableOperatorWriteNode) || node.is_a?(Prism::LocalVariableOrWriteNode) ||
+            node.is_a?(Prism::LocalVariableAndWriteNode)) && node.name == value.name ||
+            node.is_a?(Prism::BlockNode) && node != block ||
+            node.is_a?(Prism::MatchWriteNode)
         }
         calls.one? { _1.name == call.name && _1.location.start_line == call.location.start_line }
       end

@@ -2045,7 +2045,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
 
       @hypotheses = found.fetch("hypotheses", []).map(&:to_s)
       Results::Decisions.new(
-        block_inputs: found.fetch("block_inputs", {}),
+        block_inputs: found.fetch("block_inputs", Results::NONE.block_inputs),
         methods: found.fetch("methods").map do
           Results::Decision.new(owner: _1.fetch("owner"), name: _1.fetch("name"), singleton: _1.fetch("singleton"), type: _1["type"], reason: _1["reason"], pure: _1["pure"] == true)
         end,
@@ -2348,6 +2348,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       held = before.variables.to_set
       taken = before.parameters.to_set
       Results::Decisions.new(
+        block_inputs: Results::NONE.block_inputs,
         methods: after.methods.map { kept.include?(_1) ? _1 : _1.with(type: nil, reason: reason) },
         variables: after.variables.map { held.include?(_1) ? _1 : _1.with(type: nil, reason: reason) },
         parameters: after.parameters.map { taken.include?(_1) ? _1 : _1.with(type: nil, reason: reason) }
