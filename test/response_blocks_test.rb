@@ -40,8 +40,45 @@ class ResponseBlocksTest < Minitest::Test
     end
   end
 
+  def test_a_computed_rebinding_can_change_the_format_blocks_self
+    body = <<~'RUBY'
+      respond_to do |format|
+        eval("format = other")
+        format.html { @x = 1 }
+      end
+    RUBY
+    alternate = Object.new
+    def alternate.html(&block) = instance_exec(&block)
+    receiver = Class.new do
+      define_method(:other) { alternate }
+      def respond_to = yield Object.new
+      class_eval("def index\n#{body}end")
+    end.new
+    receiver.index
+    refute receiver.instance_variable_defined?(:@x)
+    assert_equal 1, alternate.instance_variable_get(:@x)
+    assert_includes names(controller(body)), "@x"
+  end
+
+  def test_an_escaped_collector_or_argument_effect_is_not_an_exact_receiver
+    [
+      "replace(format); format.html { @x = 1 }",
+      "format.html(replace(format)) { @x = 1 }",
+      "format.html; replace(format); format.json { @x = 1 }",
+      "format.html(&handler); format.json { @x = 1 }"
+    ].each do |body|
+      assert_includes names(controller("respond_to { |format| #{body} }")), "@x", body
+    end
+    assert_empty names(controller("respond_to { |format| format.html; format.json { @x = 1 } }"))
+  end
+
   def test_a_class_that_is_not_a_responder_keeps_its_writes
     text = "class Parcel\n  def show\n    respond_to { |format| format.html { @x = 1 } }\n  end\nend\n"
+    assert_equal %w[@x], names(text)
+  end
+
+  def test_an_implicit_def_in_a_singleton_class_is_not_a_controller_action
+    text = "class ParcelsController\nclass << self\ndef index\nrespond_to { |f| f.html { @x = 1 } }\nend\nend\nend"
     assert_equal %w[@x], names(text)
   end
 

@@ -533,6 +533,9 @@ module Sigfactory
       queue = [[tree, [], false]] #: Array[[Prism::Node, Array[String], bool]]
       queue.each do |node, nesting, inside|
         case node
+        when Prism::SingletonClassNode
+          # An unqualified def here belongs to a singleton class.
+          next
         when Prism::ClassNode, Prism::ModuleNode
           path = node.constant_path
           name = path.is_a?(Prism::ConstantReadNode) || path.is_a?(Prism::ConstantPathNode) ? path.full_name.delete_prefix("::") : nil
@@ -586,13 +589,23 @@ module Sigfactory
       end
       blocks = [block] #: Array[Prism::Node]
       statements = block.body.is_a?(Prism::StatementsNode) ? block.body.body : [] #: Array[Prism::Node]
+      # Only follow an uninterrupted sequence of known registrations.
+      # Earlier code can rebind the local through eval or pass the
+      # collector to code that replaces its format methods. A direct
+      # literal ivar write cannot do either.
       statements.each do |statement|
-        next unless statement.is_a?(Prism::CallNode)
+        next if statement.is_a?(Prism::InstanceVariableWriteNode) &&
+                %i[integer_node float_node string_node symbol_node true_node false_node nil_node].include?(statement.value.type)
+        break unless statement.is_a?(Prism::CallNode) && statement.arguments.nil? && formats.include?(statement.name.to_s)
 
         receiver = statement.receiver
+        break unless receiver.is_a?(Prism::LocalVariableReadNode) && receiver.name == name && receiver.depth.zero?
+
         inner = statement.block
-        blocks << inner if receiver.is_a?(Prism::LocalVariableReadNode) && receiver.name == name && receiver.depth.zero? && inner.is_a?(Prism::BlockNode) &&
-                           formats.include?(statement.name.to_s)
+        next unless inner
+        break unless inner.is_a?(Prism::BlockNode)
+
+        blocks << inner
       end
       blocks
     end
