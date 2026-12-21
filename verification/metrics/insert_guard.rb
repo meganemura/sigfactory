@@ -6,6 +6,9 @@ require "prism"
 class ReplayClaim < ActiveRecord::Base
 end
 
+class ReplayPair < ActiveRecord::Base
+end
+
 module InsertGuard
   def self.compare(config, lines)
     ActiveRecord::Base.establish_connection(config)
@@ -20,6 +23,7 @@ module InsertGuard
       end
     end
     batches(lines)
+    pairs(lines)
   ensure
     ActiveRecord::Base.connection_pool.disconnect!
   end
@@ -34,6 +38,25 @@ module InsertGuard
       raise unless ids == (keys.uniq - seen).sort
       raise unless result.affected_rows == ids.size
       lines << "#guard (batch #{seen} #{keys}).mergeSort == #{ids}"
+    end
+  end
+
+  def self.pairs(lines)
+    ReplayPair.connection.create_table(:replay_pairs) do |t|
+      t.integer :alternate, null: false, index: {unique: true}
+      t.integer :payload, null: false
+    end
+    ReplayPair.reset_column_information
+    columns = %i[id alternate payload]
+    entries = [[1, 1, 1], [1, 1, 2], [2, 1, 3], [1, 2, 4], [2, 2, 5]]
+    literal = ->(xs) { "[" + xs.map { |x| "⟨#{x.join(",")}⟩" }.join(",") + "]" }
+    entries.repeated_permutation(3) do |inputs|
+      ReplayPair.delete_all
+      rows = inputs.map { |x| columns.zip(x).to_h }
+      result = ReplayPair.insert_all(rows, returning: columns)
+      stored = ReplayPair.order(:id).pluck(*columns)
+      raise unless result.rows.sort == stored && result.affected_rows == stored.size
+      lines << "#guard (#{literal.call(inputs)}.foldl accept []).mergeSort (fun a b => a.id <= b.id) == #{literal.call(stored)}"
     end
   end
 

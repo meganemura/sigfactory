@@ -315,4 +315,57 @@ theorem countInsufficient (predict : List Nat → Nat → Bool) :
 
 #print axioms returnedOnce
 #print axioms countInsufficient
+
+-- Separate non-null unique indexes on id and alternate.
+structure Entry where
+  id : Nat
+  alternate : Nat
+  payload : Nat
+  deriving DecidableEq
+
+def conflicts (a b : Entry) := a.id == b.id || a.alternate == b.alternate
+
+def accept (rows : List Entry) (a : Entry) :=
+  if rows.any (conflicts a) then rows else a :: rows
+
+theorem swapExact (rows : List Entry) (a b : Entry) :
+    (accept (accept rows a) b).Perm (accept (accept rows b) a) ↔
+      rows.any (conflicts a) = true ∨ rows.any (conflicts b) = true ∨
+      conflicts a b = false ∨ a = b := by
+  have sym : conflicts b a = conflicts a b := by
+    apply Bool.eq_iff_iff.mpr
+    simp only [conflicts, Bool.or_eq_true, beq_iff_eq]; grind
+  by_cases ha : rows.any (conflicts a) = true <;>
+    by_cases hb : rows.any (conflicts b) = true <;>
+    cases h : conflicts a b <;>
+    simp [accept, List.any_cons, ha, hb, sym, h, List.Perm.swap]
+  constructor
+  · intro p
+    have n := p.count_eq a
+    apply Classical.byContradiction
+    intro ne
+    simp [Ne.symm ne] at n
+  · rintro rfl; exact .refl _
+
+-- Swapping two rows can change even the final cardinality.
+#guard ([⟨1,1,0⟩,⟨2,1,0⟩,⟨1,2,0⟩].foldl accept []).length == 1
+#guard ([⟨2,1,0⟩,⟨1,1,0⟩,⟨1,2,0⟩].foldl accept []).length == 2
+#print axioms swapExact
+
+theorem preserveSuffix (tail left right : List Entry) (eq : left.Perm right) :
+    (tail.foldl accept left).Perm (tail.foldl accept right) := by
+  induction tail generalizing left right with
+  | nil => exact eq
+  | cons a tail ih =>
+    apply ih
+    have same : left.any (conflicts a) = right.any (conflicts a) := by
+      apply Bool.eq_iff_iff.mpr
+      simp only [List.any_eq_true, eq.mem_iff]
+    unfold accept
+    rw [same]
+    split
+    · exact eq
+    · exact .cons a eq
+
+#print axioms preserveSuffix
 end Sigfactory.Outbox

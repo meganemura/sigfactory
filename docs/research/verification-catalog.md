@@ -2207,3 +2207,25 @@ Returning all inserted keys remains an adapter premise. Multiple unique
 constraints, triggers, partial indexes, concurrent changes and conflicting
 payloads for the same key require separate treatment. No claim about
 input order, payload selection or application coverage follows.
+
+### Reordering a conflict-skipping batch
+
+[Outbox.swapExact](../../verification/lean/Outbox.lean) compares the
+stored rows immediately after two adjacent inserts, modulo permutation.
+With separate non-null unique indexes on id and alternate, swapping is
+safe exactly when the preceding rows already block at least one input,
+the two inputs do not conflict, or both full entries are equal.
+preserveSuffix extends equality through any common remaining inputs.
+The model visits entries in supplied order and skips any conflict.
+
+For (id, alternate) pairs (1,1), (2,1), (1,2) only the first survives.
+Swap the first two and two survive. For identical keys with different
+payloads the returned IDs can agree while stored values differ. A change
+that sorts batches therefore needs evidence about payloads and indexes.
+
+[Active Record replay](../../verification/metrics/insert_guard.rb)
+compared full returned and persisted rows for all 125 triples from five
+entries on each adapter. All 250 SQLite and PostgreSQL comparisons and
+176 prior controls passed. Input processing order is an experimental
+premise. No guarantee covers triggers, concurrent writes, nullable keys,
+a named conflict target or externally observable ordering.
