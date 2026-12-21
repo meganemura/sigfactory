@@ -55,6 +55,11 @@ module Contracts
 
     def self.write(page)
       page.observed(**SEEN)
+      # CoreExt writes these two standalone reopenings even when the
+      # literal evidence is unavailable. Keep Object and other owners.
+      page.rewrite do |text|
+        text.gsub(/^class ::ActiveSupport::TimeWithZone\n  def (?:blank|present)\?: \(\) -> bool\nend\n/, "")
+      end
       FILES.each_key do |owner|
         page.add("class ::#{owner}\n  def blank?: () -> false\n  def present?: () -> true\nend\n")
       end

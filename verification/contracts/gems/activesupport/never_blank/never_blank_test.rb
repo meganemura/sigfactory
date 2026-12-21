@@ -7,6 +7,7 @@
 require "minitest/autorun"
 require_relative "../../../contract_case"
 require_relative "never_blank"
+require_relative "../core_ext/core_ext"
 
 class NeverBlankTest < Minitest::Test
   include Contracts::ContractCase
@@ -22,6 +23,20 @@ class NeverBlankTest < Minitest::Test
     %w[Numeric Time Date DateTime ActiveSupport::TimeWithZone].each do |owner|
       assert_includes text, "class ::#{owner}\n  def blank?: () -> false\n  def present?: () -> true\nend\n"
     end
+  end
+
+  def test_composition_replaces_only_the_zoned_fallbacks_after_conformance
+    sources = { "lib/active_support/time_with_zone.rb" => { zoned_readers: [] },
+                "lib/active_support/core_ext/time/calculations.rb" => { time_minus: nil, time_compare: nil } }
+    before, = written("core_ext", text: BEFORE, sources:, seen: Contracts::CoreExt::SEEN)
+    assert_equal before, written("never_blank", text: before).first
+    text, = written("never_blank", text: before, sources: SOURCES, seen: SEEN)
+    %w[blank? present?].each do |name|
+      assert_includes before, "class ::ActiveSupport::TimeWithZone\n  def #{name}: () -> bool\nend\n"
+      assert_includes text, "class ::Object\n  def #{name}: () -> bool\nend\n"
+    end
+    zoned = text.scan(/^class ::ActiveSupport::TimeWithZone\n(.*?)^end$/m).flatten.join
+    assert_equal ["blank?: () -> false", "present?: () -> true"], zoned.scan(/def ((?:blank|present)\?: .*?)$/).flatten
   end
 
   def test_no_conformance_leaves_the_signatures_as_they_are

@@ -31,3 +31,10 @@ Each body is one literal and reads nothing, so the reviewed body is the proof.
 ## What it assumes
 
 - No file of the application defines these methods again, on an owner or on a subclass of one. The gem checks this where it ships the types: it asks the booted application where each method is defined, and what answers the name ahead of the owner.
+
+## Composition with core_ext
+
+Without literal evidence, keep both boolean predicates on TimeWithZone.
+After checking the observations, replace the two standalone boolean
+reopenings from core_ext with the literal pair. Keeping both copies
+makes RBS reject the class. Object keeps its boolean predicates.
