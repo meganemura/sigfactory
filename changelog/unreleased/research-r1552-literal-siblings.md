@@ -1,0 +1,1 @@
+- A disabled experiment retains literal String and bool keywords independently of unresolved arguments when the formal parameters match.

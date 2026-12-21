@@ -137,12 +137,12 @@ module Sigfactory
     # rest, and a block stay untyped.
     TYPED_KINDS = %w[req opt keyreq key].freeze #: Array[String]
 
-    # A held local cannot influence a literal string in a sibling
-    # keyword. Retain only checker-confirmed String at a unique source site.
+    # A held local cannot influence a literal in a sibling
+    # keyword. Retain only checker-confirmed String or bool at a unique source site.
     #: (String, Call) -> Hash[String, String]
-    def self.held_string_keywords(text, call)
+    def self.literal_keywords(text, call)
       held = call.keywords.transform_values { "untyped" }
-      return held unless call.kind == "typed" && !call.spread && call.keywords.value?("::String")
+      return held unless call.kind == "typed" && !call.spread && (call.keywords.value?("::String") || call.keywords.value?("bool"))
 
       parsed = Prism.parse(text)
       return held unless parsed.success? && literal_formals?(parsed.value, call)
@@ -158,28 +158,33 @@ module Sigfactory
       packet = args&.last
       return held unless args && args.size == call.arguments.size + 1 && packet.is_a?(Prism::KeywordHashNode)
 
+      return held if args.any? { _1.is_a?(Prism::SplatNode) || _1.is_a?(Prism::ForwardingArgumentsNode) }
+
       kept = held.dup
       labels = packet.elements.filter_map do |pair|
         next unless pair.is_a?(Prism::AssocNode) && pair.key.is_a?(Prism::SymbolNode)
 
         name = pair.key.unescaped
         kept[name] = "::String" if call.keywords[name] == "::String" && pair.value.is_a?(Prism::StringNode)
+        kept[name] = "bool" if call.keywords[name] == "bool" && (pair.value.is_a?(Prism::TrueNode) || pair.value.is_a?(Prism::FalseNode))
         name
       end
       labels.size == packet.elements.size && labels.sort == call.keywords.keys.sort ? kept : held
     end
 
     # A later default can overwrite an earlier keyword before the body
-    # runs. Match one same-file instance definition with only named
+    # runs. Match one same-file instance definition with fixed positional inputs, named
     # keywords and literal defaults. No positional hash conversion.
     #: (Prism::ProgramNode, Call) -> bool
     def self.literal_formals?(tree, call)
-      return false unless call.arguments.empty? && call.reached.one?
+      return false unless call.reached.one?
 
       definitions = [] #: Array[Prism::DefNode]
       tree.statements.body.each do |node|
-        next unless node.is_a?(Prism::ClassNode) && node.constant_path.is_a?(Prism::ConstantReadNode)
-        next unless call.reached.first == "::#{node.constant_path.slice}##{call.name}"
+        next unless node.is_a?(Prism::ClassNode)
+        path = node.constant_path.slice
+        next unless path.match?(/\A[A-Z]\w*(?:::[A-Z]\w*)*\z/)
+        next unless call.reached.first == "::#{path}##{call.name}"
 
         body = node.body
         next unless body.is_a?(Prism::StatementsNode)
@@ -191,7 +196,8 @@ module Sigfactory
       return false unless definitions.one?
 
       params = definitions.first&.parameters
-      return false unless params && params.compact_child_nodes == params.keywords
+      return false unless params && params.compact_child_nodes == params.requireds + params.keywords
+      return false unless params.requireds.size == call.arguments.size && params.requireds.all? { _1.is_a?(Prism::RequiredParameterNode) }
 
       remaining = call.keywords.keys
       params.keywords.each do |key|

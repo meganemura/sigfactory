@@ -29,11 +29,11 @@ class ParametersTest < Minitest::Test
 
   def decide(method, calls, names = []) = P.decide([method], calls, names).to_h { [_1.parameter, _1.type || _1.reason] }
 
-  def test_held_string_keywords_require_a_unique_literal_and_checker_agreement
+  def test_literal_keywords_require_a_unique_literal_and_checker_agreement
     input = call("pack", [], line: 1, keywords: { "label" => "::String" })
     read = lambda do |source, sent = input, parameters = "label:", owner = "Crate"|
       text = "class #{owner}; def run; #{source}; end; def pack(#{parameters}) = label; end"
-      P.held_string_keywords(text, sent).fetch("label")
+      P.literal_keywords(text, sent).fetch("label")
     end
     literal = 'pack(label: "ok")'
     assert_equal "::String", read.call(literal)
@@ -60,6 +60,30 @@ class ParametersTest < Minitest::Test
     assert_equal "untyped", read.call(literal, input.with(kind: "error"))
     assert_equal "untyped", read.call(literal, input.with(spread: "a splat"))
     assert_equal "untyped", read.call(literal, input.with(keywords: { "label" => "untyped" }))
+  end
+
+  def test_literal_keyword_evidence_requires_fixed_inputs_in_the_same_owner
+    args = [["lvar", "untyped"], ["lvar", "untyped"]]
+    input = call("push", args, line: 2, reached: ["::Store::Writer#push"], keywords: { "fresh" => "bool" })
+    read = lambda do |arguments, formals = "a, b, fresh:", sent = input|
+      text = <<~RUBY
+        class Store::Writer
+          def run(a,b) = push(#{arguments})
+          def push(#{formals}) = fresh
+        end
+      RUBY
+      P.literal_keywords(text, sent).fetch("fresh")
+    end
+    %w[true false].each { |value| assert_equal "bool", read.call("a, b, fresh: #{value}") }
+    plain = "a, b, fresh: true"
+    ["a, b = nil, fresh:", "a, *b, fresh:", "(a,b), fresh:", "a, b, fresh:, **rest",
+     "a, b, fresh:, other: (fresh = nil)"].each do |formals|
+      assert_equal "untyped", read.call(plain, formals), formals
+    end
+    ["a, b, fresh: a", "a, *b, fresh: true", "a, b, fresh: !b", "a, b, fresh: true, **a"].each do |arguments|
+      assert_equal "untyped", read.call(arguments), arguments
+    end
+    assert_equal "untyped", read.call(plain, "a, b, fresh:", input.with(reached: ["::Writer#push"]))
   end
 
   def test_a_parameter_gets_the_union_of_what_every_call_passes

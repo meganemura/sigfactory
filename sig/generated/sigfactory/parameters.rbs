@@ -179,13 +179,13 @@ module Sigfactory
     # rest, and a block stay untyped.
     TYPED_KINDS: Array[String]
 
-    # A held local cannot influence a literal string in a sibling
-    # keyword. Retain only checker-confirmed String at a unique source site.
+    # A held local cannot influence a literal in a sibling
+    # keyword. Retain only checker-confirmed String or bool at a unique source site.
     # : (String, Call) -> Hash[String, String]
-    def self.held_string_keywords: (String, Call) -> Hash[String, String]
+    def self.literal_keywords: (String, Call) -> Hash[String, String]
 
     # A later default can overwrite an earlier keyword before the body
-    # runs. Match one same-file instance definition with only named
+    # runs. Match one same-file instance definition with fixed positional inputs, named
     # keywords and literal defaults. No positional hash conversion.
     # : (Prism::ProgramNode, Call) -> bool
     def self.literal_formals?: (Prism::ProgramNode, Call) -> bool

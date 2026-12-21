@@ -1700,8 +1700,8 @@ module Sigfactory
         if held.include?([call.line, call.name, -1])
           # A pooled line and selector identify a risk, not a unique
           # packet. Require the same source evidence at both holds.
-          keys = if ENV["SIGFACTORY_SIBLING_KEYWORDS"] == "1"
-                   Parameters.held_string_keywords(root.location.expression.source_buffer.source, call)
+          keys = if ENV["SIGFACTORY_LITERAL_SIBLINGS"] == "1"
+                   Parameters.literal_keywords(root.location.expression.source_buffer.source, call)
                  else
                    keys.transform_values { "untyped" }
                  end

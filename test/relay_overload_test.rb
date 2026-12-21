@@ -60,14 +60,11 @@ class RelayOverloadTest < Minitest::Test
       Probe.write(root, "lib/reader.rb", source)
       assert_equal 0, Shop.sigfactory(root, "init").first
       File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.types_from_bodies = true\n")
-      switch = "SIGFACTORY_SIBLING_KEYWORDS"
-      held = "SIGFACTORY_HELD_STRINGS"
+      switch = "SIGFACTORY_LITERAL_SIBLINGS"
       previous = ENV[switch]
-      prior = ENV[held]
       begin
-        %w[00 10 01 11 00].each do |mode|
-          ENV[switch] = mode[0]
-          ENV[held] = mode[1]
+        %w[0 1 0].each do |mode|
+          ENV[switch] = mode
           status, out, err = Shop.sigfactory(root, "rbs")
           assert_equal 0, status, out + err
           text = File.read(File.join(root, "sig/sigfactory/reader.rbs"))
@@ -87,7 +84,7 @@ class RelayOverloadTest < Minitest::Test
           check, stdout, stderr = Shop.sigfactory(root, "check", "--no-baseline", "--frozen")
           assert_equal 0, check, stdout + stderr
           %i[mixed indirect].each do |name|
-            expected = mode[0] == "1" && (name == :mixed || mode[1] == "1") ? "::String" : "untyped"
+            expected = mode == "1" ? "::String" : "untyped"
             assert_equal expected, methods.fetch(name).required_keywords.fetch(:label).type.to_s
             assert_equal expected, methods.fetch(name).return_type.to_s
             assert_equal "untyped", methods.fetch(name).required_keywords.fetch(:input).type.to_s
@@ -97,7 +94,6 @@ class RelayOverloadTest < Minitest::Test
         end
       ensure
         ENV[switch] = previous
-        ENV[held] = prior
       end
     end
   end

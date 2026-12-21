@@ -104,3 +104,26 @@ the app or prove that the real checker emitted that row.
 Parameter tests passed 37 cases and 377 assertions. Each checker passed
 135 assertions in the off/on matrix including frozen validation. The
 focused Steep check passed. Synthetic recovery remained 0/2/0/4/0.
+
+## One rule for both checker holds
+
+On f0e3571a with the 3d5e6dee formal checks, use a single experimental
+SIGFACTORY_LITERAL_SIBLINGS switch for both holds. It replaces the two
+strings-only switches on this branch. Bool evidence also requires a
+literal true or false and checker agreement. Allow qualified class
+names in top-level class statements and fixed positional parameters
+matching the number supplied. Reject destructuring, optional positions,
+forwarding, splats and mismatched owners. Do not recover the positions.
+
+On the saved Campfire 8a58768a Scarp calls inventory, six call sites
+passed the literal check, including both sites for send_over. This
+is an eligibility replay only. In the previous off run, three other
+methods remained blocked by a symbolic reference, omission of a
+defaulted keyword and an unknown value at another call respectively.
+Only send_over had a previously demonstrated declaration gain. Do not
+add the six sites to application coverage.
+
+The two synthetic CLI suites together passed 104 assertions per
+checker with the switch off/on/off and frozen checks. Parameter tests
+passed 38 cases and 389 assertions. The combined rule still requires
+independent review and paired target generation.
