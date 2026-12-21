@@ -2624,3 +2624,34 @@ equivalence claim covers callbacks or application behavior. Recheck on
 changes to predicates, isolation, key semantics or result consumers.
 Next separate protection against replacement from detecting intervening
 edits to the same insertion.
+
+### Does optimistic locking detect every intervening write?
+
+[RevisionGuard](../../verification/lean/RevisionGuard.lean) tracks an insertion
+generation and a lock revision at a fixed key. A tracked write increments
+the revision even for an unchanged value. Replacement advances the generation
+and resets the revision. A silent write changes only the marker.
+`exactGuard` proves that comparing both tokens succeeds exactly when every
+intervening event was silent (including an empty history). `trackedExact`
+reduces this to no intervening events if all writers participate.
+`markerDiff` characterizes the difference from comparing the marker alone
+on tracked histories. A nonempty history ending at the original marker
+distinguishes the two, including an edit followed by a reversal.
+
+The [ActiveRecord replay](../../verification/metrics/revision_guard.rb)
+enumerates 43 histories of length zero through two on each adapter. It checks
+ID-only, marker, revision and combined update_all predicates plus update!
+on the original instance. An affected count of one and a successful update!
+both project to acceptance. StaleObjectError projects to rejection. These
+APIs still differ in exception behavior. Each comparison also checks the
+final generation, marker and revision via a fresh find. Reusing first! on a
+previously queried relation produced stale observations in the initial probe.
+
+ActiveRecord 8.1.4.1 hash update_all incremented lock_version. The tested
+update_columns did not. Revision alone missed replacement with a reset
+revision. SQLite and PostgreSQL matched 430 new comparisons (1,472 combined).
+Assume single-row atomic writes, no overflow, no extra callbacks or triggers,
+monotone generation labels and no missing row at the final write. These are
+controlled sequential histories. No literal lock_version column was found in
+the four baseline schema.rb files. Custom locking and live schema are unknown.
+Next distinguish a cached relation read from a new database observation.
