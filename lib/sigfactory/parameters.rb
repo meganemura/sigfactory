@@ -198,6 +198,45 @@ module Sigfactory
         name != "to_proc" && !ClosedWorld::STRING_EVALS.include?(Literal.symbol(name))
     end
 
+    # Research only. Match an own definition and require a unique source
+    # occurrence of the optional keyword on that selector across the scan.
+    # Never evaluate defaults or use omission as the only call evidence.
+    #: (Array[Method], Assigned::Code, Hash[String, String]) -> Hash[Method, Hash[String, String]]
+    def self.literal_defaults(methods, code, texts)
+      counts = Hash.new(0) #: Hash[[Symbol, Symbol], Integer]
+      texts.each_value do |source|
+        parsed = Prism.parse(source)
+        return {} unless parsed.success?
+
+        parsed.value.breadth_first_search do |node|
+          if node.is_a?(Prism::DefNode)
+            node.parameters&.keywords&.each { |key| counts[[node.name, key.name]] += 1 }
+          end
+          false
+        end
+      end
+      defaults = {} #: Hash[Method, Hash[String, String]]
+      methods.each do |method|
+        next if method.open || method.name.start_with?("self.") || method.callers != [method.owner]
+        next unless method.parameters.any? { _1.kind == "key" }
+        found = code.find(method.owner, method.name.to_sym)
+        next unless found && found.first == method.owner
+
+        node = found.last.node
+        next if node.receiver
+        node.parameters&.keywords&.each do |key|
+          next unless key.is_a?(Prism::OptionalKeywordParameterNode) && counts[[node.name, key.name]] == 1
+          type = case key.value
+                 when Prism::NilNode then "nil"
+                 when Prism::TrueNode, Prism::FalseNode then "bool"
+                 else next
+                 end
+          (defaults[method] ||= {})[key.name.to_s] = type
+        end
+      end
+      defaults
+    end
+
     # The decisions for the parameters of the methods.
     # @rbs methods: Array[Method]
     # @rbs calls: Array[Call]
@@ -205,8 +244,8 @@ module Sigfactory
     # @rbs unchecked: Hash[String, String]
     # @rbs arity: bool
     # @rbs new_shape: bool
-    #: (Array[Method], Array[Call], Array[Name], ?unchecked: Hash[String, String], ?arity: bool, ?new_shape: bool) -> Array[Decision]
-    def self.decide(methods, calls, names, unchecked: {}, arity: false, new_shape: false)
+    #: (Array[Method], Array[Call], Array[Name], ?unchecked: Hash[String, String], ?arity: bool, ?new_shape: bool, ?defaults: Hash[Method, Hash[String, String]]) -> Array[Decision]
+    def self.decide(methods, calls, names, unchecked: {}, arity: false, new_shape: false, defaults: {})
       by_name = calls.group_by(&:name)
       methods.flat_map do |method|
         typed = method.parameters.select { TYPED_KINDS.include?(_1.kind) && _1.name }
@@ -220,7 +259,7 @@ module Sigfactory
           next typed.map { Decision.new(owner: method.owner, method: method.name, parameter: _1.name.to_s, type: nil, reason: reason) }
         end
 
-        types(method, reaching(method, by_name)).map do |parameter, (type, why)|
+        types(method, reaching(method, by_name), defaults.fetch(method, {})).map do |parameter, (type, why)|
           Decision.new(owner: method.owner, method: method.name, parameter: parameter, type: type, reason: why)
         end
       end
@@ -578,8 +617,8 @@ module Sigfactory
     # and the first reason it cannot be.
     # @rbs method: Method
     # @rbs calls: Array[Call]
-    #: (Method, Array[Call]) -> Array[[String, [String?, String?]]]
-    def self.types(method, calls)
+    #: (Method, Array[Call], ?Hash[String, String]) -> Array[[String, [String?, String?]]]
+    def self.types(method, calls, defaults = {})
       left = "so sigfactory leaves it untyped"
       typed = method.parameters.select { TYPED_KINDS.include?(_1.kind) && _1.name }
       passed = typed.to_h { [_1.name.to_s, []] } #: Hash[String, Array[String]]
@@ -605,7 +644,9 @@ module Sigfactory
         typed.each do |parameter|
           name = parameter.name.to_s
           type = matched[name]
-          if type.nil?
+          if type.nil? && parameter.kind == "key" && defaults.key?(name) && calls.any? { _1.keywords.key?(name) }
+            passed.fetch(name) << defaults.fetch(name)
+          elsif type.nil?
             refused[name] ||= "the call at #{place} leaves it to its default, #{left}"
           elsif held.include?(type)
             refused[name] ||= "the value passed at #{place} is an instance variable that may be nil there, and a guard may hold it, which sigfactory notes only after the rounds, #{left}"

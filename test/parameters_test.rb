@@ -27,6 +27,27 @@ class ParametersTest < Minitest::Test
                 arguments: arguments, keywords: keywords, spread: spread)
   end
 
+  def test_literal_keyword_defaults_require_an_explicit_input_and_one_own_definition
+    target = method("pack", [parameter("key", "flag")])
+    absent = call("pack", [])
+    explicit = absent.with(keywords: { "flag" => "::String" })
+    infer = lambda do |source, calls = [absent, explicit]|
+      texts = { PATH => "class Crate; def pack(flag: #{source}); end; end" }
+      defaults = P.literal_defaults([target], Sigfactory::Assigned::Code.new(texts, []), texts)
+      P.decide([target], calls, [], defaults: defaults).first.type
+    end
+    assert_equal "::String | nil", infer.call("nil")
+    assert_equal "::String | bool", infer.call("false")
+    assert_equal "::String", infer.call("true", [explicit])
+    assert_nil infer.call("false", [absent])
+    assert_nil infer.call("maybe_nil")
+    assert_nil infer.call("nil", [absent, explicit.with(keywords: { "flag" => "untyped" })])
+    assert_nil infer.call("nil", [absent, explicit.with(spread: "a splat")])
+    assert_nil infer.call("nil); end; def pack(flag: nil")
+    assert_nil infer.call("nil); end; end; class Other; def pack(flag: false")
+    assert_nil P.decide([target], [absent, explicit], []).first.type
+  end
+
   def decide(method, calls, names = []) = P.decide([method], calls, names).to_h { [_1.parameter, _1.type || _1.reason] }
 
   def test_a_parameter_gets_the_union_of_what_every_call_passes
