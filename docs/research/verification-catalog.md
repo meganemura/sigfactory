@@ -1748,3 +1748,21 @@ batch. Dropping its row alone fails. Dropping both its key and its row can
 pass if another iterator remains. Generate must justify inventory completeness
 independently of the trace, including aliases and alternate dispatch paths.
 Recheck on inventory, stamp, lookup or pin changes. Coverage remains unmeasured.
+
+### Receiver coverage across conditional pushes
+
+[reachableTest](../../verification/lean/EachSelector.lean) derives the lookup
+result for any yielded tag from a checked inventory covering the initial
+tags and every possible push tag. It composes array write preservation,
+iteration and context dispatch. Repeated pushes and skipped branches are
+allowed. A write targeting another array is irrelevant only given correct
+identity resolution. Reject unclassified mutations of the receiver.
+
+A Hash with a singleton override of `is_a?` can pass a Symbol test.
+Class-only keys lose this distinction. Split tags by lookup context and
+invalidate on singleton changes. The
+[replay](../../verification/metrics/selector_evidence_replay.rb) checks
+the missing alternate, conflicting body and standard-body control.
+It uses synthetic pins. The contexts CLI alone does not check coversTests.
+Source extraction of alternatives, tag-to-test mapping, actual snapshot
+fit and standard iteration remain obligations. No application count changes.

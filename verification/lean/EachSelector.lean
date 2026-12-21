@@ -230,4 +230,40 @@ theorem contextDispatch (s push pins keys samples)
   exact hit actual (recorded r hr eq)
 
 #print axioms contextDispatch
+
+-- Here positive tags refine payloads by lookup context. Zero is nil.
+-- The caller supplies the static alternatives, including untaken writes.
+def coversTests (keys : List Key) (testKey : Nat → Key) (xs alternatives : List Nat) :=
+  (xs ++ alternatives).all fun t => keys.contains (testKey t)
+
+theorem reachableTest (s push pins keys samples)
+    (ok : acceptContexts s push pins keys samples = true)
+    (testKey : Nat → Key) (id : Nat) (xs alternatives : List Nat)
+    (complete : coversTests keys testKey xs alternatives = true)
+    (events : List ArrayWrites.Event)
+    (writes : ∀ e ∈ events, e.1 = id → ∃ t ∈ alternatives, e.2 = .push t)
+    (reads : List (List Nat))
+    (covered : ∀ ys ∈ reads, ys ∈ ArrayWrites.snapshots id xs events)
+    (tag) (visit : tag ∈ YieldSource.scan 0 reads) (actual)
+    (recorded : ∀ r ∈ samples, r.key = testKey tag → Fits r.slots actual) :
+    Lookup.resolve actual = some (pins (testKey tag).1) := by
+  let p := fun t => keys.contains (testKey t)
+  have both : xs.all p = true ∧ alternatives.all p = true := by
+    simpa only [coversTests, List.all_append, Bool.and_eq_true_iff, p] using complete
+  have safe (ys : List Nat) (es : List ArrayWrites.Event) (sub : es ⊆ events) :
+      ArrayWrites.check p id ys es = true := by
+    induction es generalizing ys with
+    | nil => rfl
+    | cons e rest ih =>
+      apply Bool.and_eq_true_iff.mpr
+      refine ⟨?_, ih _ (fun _ h => sub (List.mem_cons_of_mem _ h))⟩
+      by_cases hit : e.1 = id
+      · obtain ⟨t, ht, eq⟩ := writes e (sub (by simp)) hit
+        simp [eq, ArrayWrites.permitted, List.all_eq_true.mp both.2 t ht]
+      · simp [hit]
+  have mem := ArrayWrites.reads_safe p id xs events both.1 (safe xs events (by exact fun _ h => h))
+    reads covered tag visit
+  exact contextDispatch _ _ _ _ _ ok _ (by simpa [p] using mem) _ recorded
+
+#print axioms reachableTest
 end Sigfactory.EachSelector

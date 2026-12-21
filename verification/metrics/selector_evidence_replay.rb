@@ -52,5 +52,21 @@ batch.call(keys + [keys.last], samples + [samples.last], false)
 [[stamp, [99]], [stamp.reverse, [1]], [stamp, [nil, 1]]].each do |ids, slots|
   batch.call(keys, samples.take(4) + [[ids, keys.last, slots]], false)
 end
+# Same class, different lookup. A trace of only the first path misses it.
+extra = {}
+def extra.is_a?(_klass) = true
+raise unless extra.class == Hash && extra.is_a?(Symbol) && !{}.is_a?(Symbol)
+
+# Tags 1 and 2 are initial, 3 is a possible push on the other path.
+lines << "def testKey : Nat → Key | 1 => (.symbolTest, 0) | 2 => (.hashTest, 0) | _ => (.hashTest, 1)"
+alternate = ["hashTest", 1]
+full = keys + [alternate]
+[ [keys, samples, false],
+  [full, samples + [[stamp, alternate, [99]]], false],
+  [full, samples + [[stamp, alternate, [3]]], true] ].each do |inventory, evidence, expected|
+  accepted = SelectorEvidence.term([stamp, true, pins, inventory], evidence, contexts: true)
+  list = inventory.map { SelectorEvidence.key(_1) }.join(",")
+  lines << "#guard ((#{accepted}) && coversTests [#{list}] testKey [1,2] [3]) == #{expected}"
+end
 SelectorReplay.verify(lines)
-puts "#{lines.size - 2} checks and five rejected malformed inputs"
+puts "#{lines.count { _1.start_with?("#guard") }} checks and five rejected malformed inputs"
