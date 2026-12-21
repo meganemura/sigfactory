@@ -7,7 +7,7 @@ class RouteChainTest < Minitest::Test
     original = ENV["SIGFACTORY_ROUTE_CHAIN"]
     ENV["SIGFACTORY_ROUTE_CHAIN"] = "1"
     facts = Shop.facts
-    template = facts.namespaces.first
+    template = facts.namespaces.find { _1.name == "ApplicationCable" }
     app = template.with(name: "Example::Application", superclass: "Rails::Application", defined_methods: [])
     routes = template.with(name: "ActionDispatch::Routing::RouteSet", superclass: nil, defined_methods: [])
     render = lambda do |application, evidence, contract|
@@ -32,6 +32,25 @@ class RouteChainTest < Minitest::Test
     assert_nil render.call(app.with(defined_methods: [method]), evidence, contract)
     ENV.delete("SIGFACTORY_ROUTE_CHAIN")
     assert_nil render.call(app, evidence, contract)
+  ensure
+    ENV["SIGFACTORY_ROUTE_CHAIN"] = original
+  end
+
+  def test_shipped_application_contract_feeds_the_emitted_routes
+    original = ENV["SIGFACTORY_ROUTE_CHAIN"]
+    ENV["SIGFACTORY_ROUTE_CHAIN"] = "1"
+    facts = Shop.facts
+    template = facts.namespaces.find { _1.name == "ApplicationCable" }
+    application = Sigfactory::Facts::Method.new(name: "application", singleton: true, visibility: "public", attribute_writer: false, parameters: [])
+    rails = template.with(name: "Rails", kind: "module", superclass: nil, defined_methods: [application])
+    routes = template.with(name: "ActionDispatch::Routing::RouteSet", kind: "class", superclass: nil, defined_methods: [])
+    outside = facts.outside.find { _1.namespace.name == "Shop::Application" }
+    input = facts.with(outside: facts.outside + [outside.with(namespace: rails), outside.with(namespace: routes)], route_helpers: ["article_path"])
+    files = Sigfactory::Signatures.of(input, Sigfactory::Declarations.new, [], Sigfactory::Contracts.shipped,
+                                    written: { "H_routes" => "checked" })
+    assert_includes files.fetch("rails.rbs"), "def self.application: () -> ::Sigfactory::RoutedApplication"
+    assert_includes files.fetch("_application_routes.rbs"), "class RoutedApplication < ::Shop::Application"
+    assert_includes files.fetch("_route_helpers.rbs"), "def article_path: (*untyped, **untyped) -> ::String"
   ensure
     ENV["SIGFACTORY_ROUTE_CHAIN"] = original
   end
