@@ -845,4 +845,48 @@ end
   ensure
     ENV["SIGFACTORY_TEMPLATE_WRITES"] = previous
   end
+
+  def shared_page(body, enabled: true, child_type: "::Box", extra: "", parent: "")
+    previous = ENV["SIGFACTORY_SHARED_VIEW_VARIABLES"]
+    ENV["SIGFACTORY_SHARED_VIEW_VARIABLES"] = enabled ? "1" : "0"
+    text = "class ParcelsController < ApplicationController\n def show; @parcel = Parcel.new; end\n #{parent}\nend"
+    child = "class CratesController < ParcelsController\n def show; #{body}; end\n #{extra}\nend"
+    path = "app/controllers/crates_controller.rb"
+    base = controller(text, parent.empty? ? ["show"] : %w[show update], [])
+    places = base.defined.merge("show" => Sigfactory::Facts::Place.new(path: path, line: 2))
+    host = base.with(name: "::CratesController", defined: places)
+    data = facts([base, host])
+    data = data.with(views: data.views + [Sigfactory::Facts::View.new(owner: host.name, helpers: [], helper_methods: [])])
+    page = template("app/views/parcels/show.html.erb", "@parcel")
+    texts = { "app/controllers/parcels_controller.rb" => text, path => child }
+    rows = [row("::Parcel"), row(child_type, owner: host.name)]
+    Sigfactory::ViewVariables.decide(texts, data, [page], rows, []).fetch(0)
+  ensure
+    ENV["SIGFACTORY_SHARED_VIEW_VARIABLES"] = previous
+  end
+
+  def test_shared_page_requires_a_write_on_every_receiver
+    write = "@parcel = Box.new"
+    assert_match(/runs the action show too/, shared_page(write, enabled: false).reason)
+    assert_equal "::Box | ::Parcel", shared_page(write).type
+    assert_nil shared_page(write, child_type: nil).type
+    assert_nil shared_page(write, extra: "private; def preview; render :show; end").type
+    assert_nil shared_page(write, parent: "def update; render :show; end").type
+    assert_equal "::Box | ::Parcel", shared_page(write, parent: "def update; @parcel = Parcel.new; render :show; end").type
+    ["nil", "return if ready; #{write}", "#{write} if ready", "render :show; #{write}", "#{write}; render target"].each do |body|
+      assert_nil shared_page(body).type, body
+    end
+  end
+
+  def test_an_inherited_render_needs_the_store_first_in_both_actions
+    Hegel.test(test_cases: 16, seed: 305) do |tc|
+      early = tc.draw(booleans)
+      skips = tc.draw(booleans)
+      write = "@parcel = Parcel.new"
+      update = early ? "render :show; #{write}" : "#{write}; render :show"
+      child = skips ? "return if closed?; @parcel = Box.new" : "@parcel = Box.new"
+      result = shared_page(child, parent: "def update; #{update}; end")
+      assert_equal !early && !skips, result.type == "::Box | ::Parcel"
+    end
+  end
 end
