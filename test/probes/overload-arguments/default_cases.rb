@@ -29,9 +29,10 @@ CASES = [
       def take(value) = value
     end
   RUBY
-  ["keyword rebinding through ivar", <<~RUBY, "Q.new.get", "Q@value"],
+  ["keyword rebinding through ivar", <<~RUBY, "q = Q.new; q.get; q.read", "Q#read"],
     class Q
       def get = pack(label: "s", other: 0)
+      def read = @value
       private
       def pack(label:, other: (label = 1))
         @value = label
