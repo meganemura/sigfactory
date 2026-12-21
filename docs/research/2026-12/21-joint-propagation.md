@@ -51,3 +51,30 @@ relay participated and the run fails to converge, discard inferred
 decisions conservatively, including unrelated ones. The measured runs
 converged before that limit. The regression is a local test, separate
 from the application results above.
+
+## Mandatory caller replay
+
+At ee8d5b4c the source inventory is independent of the checker's
+observations. Require a unique typed row reaching the wrapper for
+each candidate. An omitted row, an error or a changed target now
+withdraws support. Replay the same Campfire sample twice, once via
+the ordinary CLI with both switches and once preloading Verify's
+verification/metrics/relay_rounds.rb from 692be66b. Both RBS trees
+match 0a7786af byte for byte. The plain frozen stats still report
+175/888 returns and 3330/5254 typed calls with 85 error calls.
+No verification evidence was loaded.
+
+All seven instrumented rounds saw two source keys, two observations,
+two typed sites and one block input. The six adjacent comparisons
+agreed on input and caller rows, including receiver and reached target.
+This supports reproducibility on the observed paths only. It cannot
+establish caller completeness or runtime method identity.
+
+Of the earlier 18 additional NoMethod diagnostics, 14 involve a lookup
+that can return nil on empty data and four involve repeated nullable
+reads. A prior guard does not establish that a later read is stable.
+False findings remain unadjudicated.
+
+The later combined branch 932834b8 includes super exclusions, restart
+on withdrawal and hypothesis annotations. Its 50 local tests passed
+with 700 assertions. The application replay above predates those changes.
