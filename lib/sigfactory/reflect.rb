@@ -849,6 +849,7 @@ def self.spec_constants = @spec_constants
     # go into a method's name, and a model and a listed class are class
     # names, as is an application.
     EXPANSION_FORMS = {
+      "method" => /\A[a-z_]+[?]?\z/, "shape" => /\A(?:zero|one|open)\z/,
       "scope" => /\A[a-z_]\w*\z/, "model" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/,
       "listed" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "singular" => /\A[a-z_]\w*\z/,
       "application" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "accessor" => /\A[a-z_]\w*\z/,

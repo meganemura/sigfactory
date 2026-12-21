@@ -36,6 +36,17 @@ class AttachmentReaderTest < Minitest::Test
   FORWARDS = [{ "method" => "blob", "shape" => "zero" }, { "method" => "preview", "shape" => "one" },
               { "method" => "open", "shape" => "open" }].freeze
 
+  def test_forwarding_evidence_fits_the_boot_expansion_schema
+    fields = Sigfactory::Reflect::EXPANSION_FILLS.fetch("attachment_forwards")
+    forms = Sigfactory::Reflect::EXPANSION_FORMS
+    (FORWARDS + [{ "method" => "video?", "shape" => "zero" }]).each do |row|
+      assert_equal fields, row.keys.sort
+      row.each { |key, text| assert_match forms.fetch(key), text }
+    end
+    refute_match forms.fetch("method"), "preview: () -> String"
+    refute_match forms.fetch("shape"), "unknown"
+  end
+
   def test_only_public_unshadowed_targets_with_known_parameters
     one = Class.new do
       def method_missing(*) = nil

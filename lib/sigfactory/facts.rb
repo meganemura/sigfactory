@@ -424,6 +424,7 @@ module Sigfactory
     # class are class names, as is an application. A value holds the keys
     # of its expansion.
     EXPANSION_KEYS = {
+      "method" => /\A[a-z_]+[?]?\z/, "shape" => /\A(?:zero|one|open)\z/,
       "scope" => /\A[a-z_]\w*\z/, "model" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/,
       "listed" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "singular" => /\A[a-z_]\w*\z/,
       "application" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "accessor" => /\A[a-z_]\w*\z/,
