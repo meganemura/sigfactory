@@ -207,6 +207,9 @@ module Sigfactory
     # @rbs new_shape: bool
     #: (Array[Method], Array[Call], Array[Name], ?unchecked: Hash[String, String], ?arity: bool, ?new_shape: bool) -> Array[Decision]
     def self.decide(methods, calls, names, unchecked: {}, arity: false, new_shape: false)
+      # An override can add arguments through super. Without a dispatch
+      # proof even a definition in another file can invalidate the count.
+      arity = false if arity && names.any? { _1.how == "dispatcher_def" }
       by_name = calls.group_by(&:name)
       methods.flat_map do |method|
         typed = method.parameters.select { TYPED_KINDS.include?(_1.kind) && _1.name }
@@ -681,6 +684,10 @@ module Sigfactory
         inner = nesting + [node.constant_path.slice.delete_prefix("::")]
         node.compact_child_nodes.each { walk(_1, inner, path, found, false) }
         return
+      when Prism::DefNode
+        if IMMEDIATE.include?(node.name.to_s)
+          found << Name.new(path: path, line: node.location.start_line, owner: owner, name: node.name.to_s, how: "dispatcher_def", passes: nil)
+        end
       when Prism::AssocNode
         # `price: 1` keys a hash or a keyword; the value may still name one.
         walk(node.value, nesting, path, found, false) if node.value

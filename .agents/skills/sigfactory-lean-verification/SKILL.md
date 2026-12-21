@@ -342,3 +342,11 @@ report finder provenance separately from exclusion of nil and false.
 
 For Ruby ||, validate a changed or missing fallback summary. Separate
 expression truthiness from the type of either arm and from method counts.
+
+## Check a dispatch experiment
+
+When a rule counts arguments at a send, include an override that passes
+an extra argument through super. Compare the generated method against
+its runtime value with both checkers (see test/probes/send-arity).
+If the home directory is read-only, set
+`SIGFACTORY_PROBE_CACHE="$PWD/tmp/probes"` before invoking bin/probe.

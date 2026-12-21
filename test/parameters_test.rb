@@ -417,6 +417,21 @@ end
     assert_equal({ "item" => "::Integer" }, arity.(method, [call], [dynamic]))
     assert_match(/names the method it calls at run time/, arity.(method, [call], [dynamic.with(passes: nil)]).fetch("item"))
   end
+  def test_an_override_can_change_the_count_before_super
+    dynamic = P.names_in(PATH, "class Crate; def poke(name) = send(name); end")
+    infer = lambda do |source|
+      names = dynamic + P.names_in("other.rb", source)
+      P.decide([method], [call], names, arity: true).fetch(0)
+    end
+    assert_equal "::Integer", infer.call("def sender(name) = name").type
+    %w[send __send__].each do |dispatcher|
+      decision = infer.call("class Parent; def #{dispatcher}(name) = super(name, 'extra'); end")
+      assert_nil decision.type
+      assert_match(/names the method it calls at run time/, decision.reason)
+    end
+    assert_nil infer.call("def self.send(name) = super(name, 2)").type
+  end
+
   # Research (SIGFACTORY_MAILER_PARAMETERS): a mailer action's class call
   # reaches the action, so its type comes from the calls; deliver_later
   # then keeps a type only where Active Job gives every class of it back
