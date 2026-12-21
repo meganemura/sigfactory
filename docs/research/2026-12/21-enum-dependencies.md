@@ -126,3 +126,14 @@ Keep both guards. Asked Verify on sigfactory-1552 to characterize
 when a state restoration path can be excluded from parameter entry
 without excluding it from ivar safety. No coverage attributed to this
 census or the synthetic examples.
+
+### Argument shape alone
+
+With the enum seed and bodies held on, adding SIGFACTORY_NEW_SHAPE=1
+raised emitted parameters from 12 to 14 of 484, ivars from 26 to 28
+of 151 and returns from 30 to 31 of 888. The two inputs (Method and
+String) propagated into nullable ivars and a nullable String reader.
+The total rose from 68 to 73 of 1,523 in three rounds. No prior
+decision changed or lost its type. Typed calls stayed at 3,288/5,254
+and error calls increased from 67 to 68. Keep this experiment off.
+A diagnostic review and the stricter construction pair are pending.
