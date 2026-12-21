@@ -1244,3 +1244,13 @@ requires successful pure evaluations and compares Ruby truthiness.
 [256 comparisons and four static inventories](2026-12/21.md#what-can-a-caller-observe-through-a-predicate)
 separate caller observations from source opportunities. Never use this
 criterion for callers that return the value.
+
+#### Short-circuit predicates
+
+[PredicateTree.correct](../../verification/lean/PredicateTree.lean)
+projects occurrence values to branch decisions and evaluation order.
+[Evidence and exclusions](2026-12/21.md#which-predicate-operands-actually-run)
+cover 17 candidate sites. Generate may use this for conditional paths
+with independent operand evidence. Retain the original value for RBS,
+since Ruby can return zero from `0 || x`. Recheck changes to dispatch,
+grouping or evaluated operands. Research only.
