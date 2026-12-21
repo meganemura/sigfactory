@@ -484,7 +484,7 @@ module Sigfactory
         return [nil, "a local it reads holds a value the checker typed while a part of it is untyped (the def at #{place}), so the type the local carries leaves that part out, #{left}"]
       end
       if unfollowed.include?(place)
-        return [nil, "a local it reads is written again in a block, a lambda, a loop, a rescue, or an ensure, or spread from a value that is no array literal (the def at #{place}), a write the checker does not follow, #{left}"]
+        return [nil, "a local may be written in a parameter default, a block, a lambda, a loop, a rescue, or an ensure, or spread from a value that is no array literal (the def at #{place}), a write the checker does not follow, #{left}"]
       end
 
       # The write alone says nothing about a truthy old value. For a

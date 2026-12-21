@@ -152,7 +152,7 @@ module Sigfactory
     #: (String) -> Found
     def self.scan(text)
       none = Found.new(defs: [], lines: Set.new, checks: [])
-      return none unless text.include?("def ")
+      return none unless text.include?("def")
 
       result = Prism.parse(text)
       return none unless result.success?
@@ -163,7 +163,27 @@ module Sigfactory
       queue = [result.value] #: Array[Prism::Node]
       while (node = queue.pop)
         queue.concat(node.compact_child_nodes)
-        next unless node.is_a?(Prism::DefNode) && node.body
+        next unless node.is_a?(Prism::DefNode)
+
+        # A default runs only on omission. A local it writes can keep
+        # another value when the argument is supplied. The checker may
+        # take the write as unconditional, even through copies or later
+        # defaults. No single local-write record proves both paths.
+        params = node.parameters
+        if params && (!params.optionals.empty? || params.keywords.any? { _1.is_a?(Prism::OptionalKeywordParameterNode) })
+          bindings = Locals.new
+          walk(params, 0, true, false, bindings, [])
+          unless bindings.writes.empty?
+            first = node.location.start_line
+            last = node.location.end_line
+            affected = (first..last).to_set
+            defs << first
+            lines.merge(affected)
+            checks << Check.new(line: first, last: last, name: ANY.to_s, first: nil, again: [], same: [], lines: affected)
+            next
+          end
+        end
+        next unless node.body
 
         locals = Locals.new
         walk(node.body, 0, false, retried?(node), locals, [])

@@ -9,6 +9,25 @@ require "sigfactory/reassigned"
 class ReassignedTest < Minitest::Test
   def defs(text) = Sigfactory::Reassigned.defs(text)
 
+  def test_optional_defaults_can_write_only_when_omitted
+    scan = Sigfactory::Reassigned.scan(<<~RUBY)
+      def pack(label:, other: (label = 1))
+        copy = label
+        @copy = relay(copy)
+      end
+    RUBY
+    assert_equal [1], scan.defs
+    assert_includes scan.lines, 3
+    assert_empty Sigfactory::Reassigned.followed(scan.checks, {}, Set.new)
+    assert_equal [1], defs("def pack(x, y = (x = 1)) = x")
+    assert_equal [1], defs("def pack(x, y = (x ||= 1)) = x")
+    assert_equal [1], defs("def pack(x, y = (x, z = [1, 2])) = x")
+    assert_equal [1], defs("def pack(x, y = [1].each { |i| x = i }) = x")
+    assert_empty defs("def pack(x, y = [1].each { |i| i = 2 }) = x")
+    assert_empty defs("def pack(x, y = 1) = x")
+    assert_empty defs("def pack(x:, y: x.to_s) = x")
+  end
+
   def test_a_local_written_again_in_a_block_counts
     assert_equal [1], defs(<<~RUBY)
       def last(items)
