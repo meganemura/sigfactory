@@ -1612,3 +1612,19 @@ primitive. Unresolved selectors, unsupported syntax and unpinned hops
 cannot justify dropping a caller. Static corpus counts classify syntax
 only. Require selector stability after argument evaluation, including
 mutable strings. No reflection closure or application credit follows.
+
+### Selector parameter origins and overwrites
+
+[CallerInventory.finalPossible](../../verification/lean/CallerInventory.lean)
+propagates one resolved selector binding into a dispatch path. Optional
+writes join alternatives. Definite writes replace them. An unknown
+optional write destroys a finite bound. Never intersect an overwritten
+value with its original parameter bound. Require a covering entry set,
+all writes in evaluation order through dispatch and sound right-hand
+bounds. Model captured or reflective mutation conservatively.
+
+[The origin census](../../verification/metrics/selector_origins.rb)
+uses Prism lexical depth for direct local first arguments to send and
+__send__. It reports possible binders only. A block parameter needs
+yield evidence, a method parameter needs caller evidence. An each name
+alone cannot establish collection contents or standard iteration.

@@ -43,7 +43,7 @@ theorem noOmittedHit {α : Type} (tokens rows pin effects targets)
 end Sigfactory.CallerInventory
 
 namespace Sigfactory.CallerInventory
-open SendLookup Lookup PartialLookup
+open SendLookup Lookup PartialLookup SelectorBound
 
 -- This only follows the immediate forwarding chain, not ordinary callees.
 def forwards (s : String) := s == "send" || s == "__send__"
@@ -93,4 +93,54 @@ theorem dispatchExact (xs : List Hop) (result answer : Bool)
         · exact ih (primitive hit f) known
 
 #print axioms dispatchExact
+
+-- One pre-resolved selector binding, including reads captured by blocks.
+-- A branch may skip an assignment. Unknown values admit any selector.
+structure Write where
+  optional : Bool
+  values : Bound
+
+def update (prior : Bound) (w : Write) : Bound :=
+  if w.optional then
+    match prior, w.values with
+    | some xs, some ys => some (xs ++ ys)
+    | _, _ => none
+  else w.values
+
+inductive Step (w : Write) (x : String) : String → Prop where
+  | skip (h : w.optional = true) : Step w x x
+  | set (y : String) (h : allows w.values y = true) : Step w x y
+
+theorem transfer (prior w x y) (known : allows prior x = true) (h : Step w x y) :
+    allows (update prior w) y = true := by
+  cases w with
+  | mk optional values =>
+    cases h <;> cases optional <;> cases prior <;> cases values <;>
+      simp_all [allows, update]
+
+inductive Run : List Write → String → String → Prop where
+  | done (x : String) : Run [] x x
+  | next (w ws x y z) (step : Step w x y) (rest : Run ws y z) : Run (w :: ws) x z
+
+theorem finalBound (prior ws x y) (known : allows prior x = true) (run : Run ws x y) :
+    allows (ws.foldl update prior) y = true := by
+  induction run generalizing prior with
+  | done => exact known
+  | next w ws x y z step _ ih => exact ih _ (transfer prior w x y known step)
+
+-- Supply the post-write bound to the existing path checker. The original
+-- parameter bound cannot be intersected with a reassigned value.
+theorem finalPossible (prior ws x y pin snapshot actual)
+    (known : allows prior x = true) (run : Run ws x y)
+    (fit : Fits snapshot actual) :
+    possible pin ⟨ws.foldl update prior, none, snapshot⟩ y :=
+  ⟨actual, fit, fun _ => ⟨finalBound prior ws x y known run, rfl⟩⟩
+
+#print axioms finalPossible
+
+#guard update (some ["first"]) ⟨true, some ["last"]⟩ == some ["first", "last"]
+#guard update (some ["first"]) ⟨false, some ["last"]⟩ == some ["last"]
+#guard update (some ["first"]) ⟨true, none⟩ == none
+#guard update none ⟨true, some ["last"]⟩ == none
+#guard update none ⟨false, some ["last"]⟩ == some ["last"]
 end Sigfactory.CallerInventory
