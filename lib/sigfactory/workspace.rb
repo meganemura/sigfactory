@@ -374,7 +374,8 @@ module Sigfactory
       # parse of the checked files, as the outlines do, and boots nothing.
       return reflect(claims, names, (unknown_references(checked, declared) if libraries), reading, checked: checked) if plain?
       current = facts
-      current = nil if ENV["SIGFACTORY_ATTACHMENT_READERS"] == "1" && !current&.expansions&.key?("attachment_readers")
+      attachment_rows = current&.expansions&.key?("attachment_readers") || false
+      current = nil if attachment_rows != (ENV["SIGFACTORY_ATTACHMENT_READERS"] == "1")
       referenced = (unknown_references(checked, declared) if libraries)
       asked = current&.referenced
       unasked = referenced && (asked.nil? || !(referenced - asked).empty?)
@@ -410,6 +411,14 @@ module Sigfactory
       local = SpecConstants.new if facts.check_tests && facts.spec_constants
       names = [] #: Array[String]
       rows = {} #: Hash[String, Array[Hash[String, String]]]
+      if ENV["SIGFACTORY_ATTACHMENT_READERS"] == "1" && facts.expansions&.fetch("attachment_readers", nil)&.any?
+        plain = unrecorded(facts)
+        initializers = Dir.glob("config/initializers/**/*.rb", base: @root)
+        open_cache = (checked | initializers).any? do |path|
+          path.end_with?(".rb") && Redefined.attachment_cache_open?(File.read(File.join(@root, path), encoding: "UTF-8"), plain)
+        end
+        rows["attachment_readers"] = [] if open_cache
+      end
       checked.sort.each do |path|
         next unless local || path.end_with?(".rb")
         text = File.read(File.join(@root, path), encoding: "UTF-8")

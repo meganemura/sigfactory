@@ -6,6 +6,30 @@ class AttachmentReaderTest < Minitest::Test
   ONE = "ActiveStorage::Attached::One"
   ROW = { "model" => "Order", "accessor" => "receipt", "definition" => ONE }.freeze
 
+  def test_memo_table_writes_and_aliases_withdraw_the_reader
+    previous = ENV["SIGFACTORY_ATTACHMENT_READERS"]
+    ENV["SIGFACTORY_ATTACHMENT_READERS"] = "1"
+    facts = Shop.facts.with(expansions: { "attachment_readers" => [ROW] })
+    Dir.mktmpdir do |dir|
+      workspace = Sigfactory::Workspace.new(dir)
+      read = -> { workspace.with_checked(facts, ["sample.rb"], Shop.declarations).expansions["attachment_readers"] }
+      [
+        "@active_storage_attached[:receipt] = 1", "keep(@active_storage_attached)",
+        'instance_variable_set("@active_storage_\x61ttached", {})',
+        "record.instance_variable_set(key, value)", "attr_accessor :active_storage_attached"
+      ].each do |text|
+        Probe.write(dir, "sample.rb", text)
+        assert_empty read.call, text
+      end
+      Probe.write(dir, "sample.rb", "def label = @label")
+      assert_equal [ROW], read.call
+      Probe.write(dir, "config/initializers/patch.rb", "alias_cache = @active_storage_attached")
+      assert_empty read.call
+    end
+  ensure
+    ENV["SIGFACTORY_ATTACHMENT_READERS"] = previous
+  end
+
   def render(rows, proxy: true)
     facts = Shop.facts
     outside = facts.outside.dup

@@ -773,6 +773,25 @@ module Sigfactory
     # The reads of the hash attachment_reflections gives that change
     # nothing, so a call on it that is none of them may change its keys.
     ATTACHMENT_READS = %i[each each_pair each_key each_value keys values key? include? [] fetch dig size length empty? any?].freeze #: Array[Symbol]
+    # Reading the memo table can hand out an alias. Also reject an
+    # accessor macro naming the ivar, escaped literal names and computed
+    # writes whose receiver could be a record.
+    #: (String, Set[String]) -> bool
+    def self.attachment_cache_open?(text, plain)
+      return true if text.include?("@active_storage_attached")
+
+      parsed = Prism.parse(text)
+      return true unless parsed.success?
+
+      root = parsed.value
+      return true if root.breadth_first_search do |node|
+        (node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode)) &&
+          %w[@active_storage_attached active_storage_attached].include?(node.unescaped)
+      end
+
+      attachments_moved?(root, nil, false, Set.new, plain, nil)
+    end
+
     # The names whose call, def, or mention may give attachment_reflections
     # another value or another reader.
     ATTACHMENT_WRITERS = %w[attachment_reflections= add_attachment_reflection @attachment_reflections].freeze #: Array[String]

@@ -57,3 +57,32 @@ methods. All three forwarded results stayed untyped. In particular,
 the actual writer does not assign the synthetic control's bool
 result to attached?. The focused Shop test passed 20 assertions.
 These generated readers do not increase the explicit def denominator.
+
+## Memoization and the off transition
+
+A generated method returning the contents of a memo table is only as
+reliable as the table. A record method could run the following code
+before the reader. The generated method still has the same owner,
+arity and location.
+
+```ruby
+@active_storage_attached ||= {}
+@active_storage_attached[:receipt] = 1
+```
+
+Withdraw the experiment across the inventory for direct references,
+literal accessor names, escaped names, possible reflective writes or
+parse errors. Include initializers in the scan. Reuse the existing
+non-record exception for a reflective write on self. Remove the
+expansion only for this checked run. Changing the flag in either
+direction now refreshes reflection so that an outside proxy class
+collected solely for the experiment does not persist after disabling it.
+This is not a proof against external mutation or dynamic evaluation.
+
+The new checked-input filter retained 5 of 5 boot observations on
+Writebook's 117 checked Ruby files plus initializers. Before that
+filter, 8b9db8b5 with the switch on produced 2352/3322 typed calls,
+951 untyped calls and 19 error calls. The saved default replay
+produced 2345, 958 and 19 respectively. Both reported 6/544 typed
+explicit method results. Do not count the seven resolved calls as
+seven new source declarations. Matched off replay is pending.

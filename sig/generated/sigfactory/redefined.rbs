@@ -425,6 +425,12 @@ module Sigfactory
     # nothing, so a call on it that is none of them may change its keys.
     ATTACHMENT_READS: Array[Symbol]
 
+    # Reading the memo table can hand out an alias. Also reject an
+    # accessor macro naming the ivar, escaped literal names and computed
+    # writes whose receiver could be a record.
+    # : (String, Set[String]) -> bool
+    def self.attachment_cache_open?: (String, Set[String]) -> bool
+
     # The names whose call, def, or mention may give attachment_reflections
     # another value or another reader.
     ATTACHMENT_WRITERS: Array[String]
