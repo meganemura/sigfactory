@@ -1892,3 +1892,23 @@ reinsertion with the same ID returned 3. An unsaved record without an ID
 failed serialization. These five controls exercise the argument codec
 without running a queue. Record identity and enqueue-time field values
 must not be inferred from a matching key.
+
+### Visibility of a saved job argument
+
+[visibleDiff and inserted](../../verification/lean/RestReceiver.lean)
+connect SaveBoundary.save to reload. Model one attempted save at a
+single key, an isolated reader and no competing writes. A changed
+observation requires and suffices for successful persistence, commit,
+a fresh worker snapshot and a changed stored observation. For a new key
+and present payload the first three conditions suffice and are necessary.
+The visibility rule is a model assumption. It abstracts away isolation
+implementation, callbacks, replica lag and job scheduling.
+
+[Two-connection replay](../../verification/metrics/job_visibility_replay.rb)
+crossed insert/update, validation success/failure and commit/rollback in
+SQLite WAL. All 24 reads agreed before transaction completion, under the
+same reader snapshot afterwards and after refreshing. The default reader
+transaction contended with the writer, so the replay explicitly opens a
+deferred SQLite read transaction. These controls do not establish the
+isolation policy of any application. Check the worker snapshot separately
+even when enqueue runs after commit. Next inspect enqueue timing.

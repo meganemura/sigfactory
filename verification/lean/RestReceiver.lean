@@ -1,3 +1,4 @@
+import SaveBoundary
 import Positionals
 import YieldSource
 
@@ -94,4 +95,29 @@ theorem reloadedRead (table key tag allowed calls)
 
 #print axioms reloadSame
 #print axioms reloadedRead
+
+-- One attempted save, one key, no other writers. A worker pinned to
+-- an older snapshot cannot see the commit until it refreshes.
+def worker (s : SaveBoundary.State (Option Nat)) (key : Nat)
+    (saved committed fresh : Bool) (k : Nat) :=
+  if k = key then
+    if saved && committed && fresh then (SaveBoundary.save s).stored else s.stored
+  else none
+
+theorem visibleDiff (s key saved committed fresh) :
+    reload (worker s key saved committed fresh) key ≠
+      reload (worker s key saved false true) key ↔
+    saved = true ∧ committed = true ∧ fresh = true ∧ s.current ≠ s.stored := by
+  rw [ne_eq, reloadSame]
+  cases saved <;> cases committed <;> cases fresh <;> simp [worker, SaveBoundary.save]
+
+theorem inserted (s : SaveBoundary.State (Option Nat)) (key saved committed fresh tag)
+    (newRow : s.stored = none) (value : s.current = some tag) :
+    reload (worker s key saved committed fresh) key = some [tag] ↔
+      saved = true ∧ committed = true ∧ fresh = true := by
+  cases saved <;> cases committed <;> cases fresh <;>
+    simp [reload, worker, SaveBoundary.save, newRow, value]
+
+#print axioms visibleDiff
+#print axioms inserted
 end Sigfactory.RestReceiver
