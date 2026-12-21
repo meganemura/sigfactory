@@ -1652,3 +1652,11 @@ cannot justify dropping intermediate observations.
 [caller differences](2026-12/21.md#which-differences-reach-selected-caller-reads)
 for a fixed, complete list of aligned reads. Reject unknown read sets
 and recheck when callers change.
+
+### Incomplete caller evidence
+
+[Boundary.classified](../../verification/lean/ReceiptFlow.lean) requires
+[known aligned inventories](2026-12/21.md#can-missing-caller-evidence-look-like-preservation).
+Missing, reordered or out-of-range reads require review. Only a proven
+empty inventory permits an empty projection. Prism extraction and
+checkpoint identity remain trusted.

@@ -385,4 +385,38 @@ theorem review (xs ys : List Bool) (sites : List Nat) :
     · simp [h]
 
 #print axioms review
+
+-- Independent ordered inventories, under a common checkpoint numbering.
+-- Only a known empty inventory means there are no reads.
+def classify (xs ys : List Bool) (before after : Option (List Nat)) : Option Bool :=
+  match before, after with
+  | some a, some b =>
+    if a = b ∧ xs.length = ys.length ∧ ∀ i ∈ a, i < xs.length then
+      some (decide (reads xs a ≠ reads ys a))
+    else none
+  | _, _ => none
+
+theorem classified (xs ys : List Bool) (before after : Option (List Nat)) (changed : Bool) :
+    classify xs ys before after = some changed ↔
+      ∃ sites, before = some sites ∧ after = some sites ∧ xs.length = ys.length ∧
+        (∀ i ∈ sites, i < xs.length) ∧
+        (changed = true ↔ ∃ i ∈ sites, xs[i]? ≠ ys[i]?) := by
+  cases before with
+  | none => simp [classify]
+  | some a =>
+    cases after with
+    | none => simp [classify]
+    | some b =>
+      by_cases same : a = b
+      · subst b
+        cases changed <;> simp [classify, review, and_assoc]
+      · simp [classify, same, Ne.symm same]
+
+#guard classify [true] [false] none none == none
+#guard classify [true] [false] (some []) (some []) == some false
+#guard classify [true] [false] (some [1]) (some [1]) == none
+#guard classify [true] [false] (some [0]) (some []) == none
+#guard classify [true] [false] (some [0]) (some [0]) == some true
+
+#print axioms classified
 end Sigfactory.ReceiptClaim.Boundary
