@@ -14,7 +14,14 @@ INSTALL = "def method_missing(name, *) = 4"
 HIDE = "private :sf_probe"
 TEST = "instance_methods(false).include?(:method_missing)"
 
+ENSURE_HANDLER = "unless #{TEST}; #{INSTALL}; end"
+HIDE_ABSENT = "#{HIDE} unless #{TEST}"
+CLEAR = "remove_method :method_missing if #{TEST}"
+
 def lower(n)
+  return "(.branch .skip install)" if node(ENSURE_HANDLER) === n
+  return "(.branch .skip hide)" if node(HIDE_ABSENT) === n
+  return "(.branch clearHandler .skip)" if node(CLEAR) === n
   return "install" if node(INSTALL) === n
   return "hide" if node(HIDE) === n
   return "(.branch hide .skip)" if node("#{HIDE} if #{TEST}") === n
@@ -24,6 +31,7 @@ end
 lines = ["import ConditionalEdits", "open Sigfactory.ConditionalEdits Sigfactory.DelegateWindow",
   "def start : Sigfactory.ReflectionEdit.State := ⟨1, [.body true 1], [.body 3]⟩",
   "def install : Tree := .write (.handlers [.body 4])",
+  "def clearHandler : Tree := .write (.handlers [.body 3])",
   "def hide : Tree := .write (.lookup [.body false 1])",
   "def testHandler : Test := fun hs => Lookup.resolve hs == some 4"]
 base = Class.new do
@@ -47,6 +55,21 @@ forms = [INSTALL, HIDE, "#{HIDE} if #{TEST}"]
   lines << "#guard check start (log start (compile testHandler #{program})) == #{stable}"
   lines << "#guard ((effects (compile testHandler #{program})).all (safe start)) == #{pair.all?(INSTALL)}"
 end
-raise if lower(node("#{HIDE} unless #{TEST}")) || lower(node("private :other"))
+# Check both possible initial facts. Agreement on one input is insufficient.
+[ENSURE_HANDLER, CLEAR, "nil"].product([HIDE_ABSENT, "#{HIDE} if #{TEST}"]).each do |first, second|
+  results = [false, true].map do |present|
+    obj = base.new
+    sc = obj.singleton_class
+    sc.class_eval(INSTALL) if present
+    sc.class_eval(first)
+    sc.class_eval(second)
+    obj.public_send(:sf_probe) == 1
+  end
+  x = first == "nil" ? ".skip" : lower(node(first)) || raise
+  y = lower(node(second)) || raise
+  lines << "#guard (effects (analyze testHandler none (.seq #{x} #{y})).1).all (safe start) == #{results.all?}"
+  lines << "#guard (effects (analyze testHandler none (.seq #{x} #{y})).1).all (safe { start with fallbackSlots := [.body 4] }) == #{results.all?}"
+end
+raise if lower(node("#{HIDE} unless other?")) || lower(node("private :other"))
 SelectorReplay.verify(lines)
 p counts

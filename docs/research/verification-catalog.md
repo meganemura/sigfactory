@@ -1173,3 +1173,10 @@ include two conservative rejections. Template lowering is fixture-specific.
 preserve the modeled edit log and certify prefix stability from a consistent
 initial fact. [Pairs and triples](2026-12/21.md#can-guard-propagation-recover-the-two-withheld-pairs)
 recover both withheld pairs only with evidence of initial absence.
+
+### Joining branch facts
+
+[ConditionalEdits.mergeExact](../../verification/lean/ConditionalEdits.lean)
+keeps only a common known fact. [Six two-start programs](2026-12/21.md#what-survives-a-branch-join)
+exercise handler installation and removal. Local membership remains a
+fixture-specific premise.

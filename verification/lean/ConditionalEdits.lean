@@ -67,6 +67,20 @@ def transfer (t : Test) (b : Option Bool) : Edit → Option Bool
   | .handlers hs => some (t hs)
   | .lookup _ => b
 
+def mergeFact (a b : Option Bool) := if a = b then a else none
+
+theorem mergeExact (a b : Option Bool) (v : Bool) :
+    mergeFact a b = some v ↔ a = some v ∧ b = some v := by
+  unfold mergeFact
+  split <;> grind
+
+theorem mergeFits {t s a b} (h : fits t a s ∨ fits t b s) :
+    fits t (mergeFact a b) s := by
+  unfold mergeFact
+  split
+  · grind
+  · exact Or.inl rfl
+
 def analyze (t : Test) (b : Option Bool) : Tree → Program × Option Bool
   | .skip => (.skip, b)
   | .write e => (.write e, transfer t b e)
@@ -78,7 +92,10 @@ def analyze (t : Test) (b : Option Bool) : Tree → Program × Option Bool
     match b with
     | some true => analyze t b x
     | some false => analyze t b y
-    | none => (.branch (fact t) (analyze t (some true) x).1 (analyze t (some false) y).1, none)
+    | none =>
+      let yes := analyze t (some true) x
+      let no := analyze t (some false) y
+      (.branch (fact t) yes.1 no.1, mergeFact yes.2 no.2)
 
 theorem correct (t : Test) (p : Tree) (b : Option Bool) (s : State) (h : fits t b s) :
     log s (analyze t b p).1 = log s (compile t p) ∧
@@ -95,10 +112,13 @@ theorem correct (t : Test) (p : Tree) (b : Option Bool) (s : State) (h : fits t 
     exact ⟨trivial, fy⟩
   | branch x y hx hy =>
     rcases h with rfl | rfl
-    · refine ⟨?_, Or.inl rfl⟩
-      cases e : fact t s
-      · simpa [analyze, compile, log, e] using (hy (some false) s (.inr (congrArg some e.symm))).1
-      · simpa [analyze, compile, log, e] using (hx (some true) s (.inr (congrArg some e.symm))).1
+    · cases e : fact t s
+      · obtain ⟨ex, fx⟩ := hy (some false) s (.inr (congrArg some e.symm))
+        simp only [analyze, compile, log, e, Bool.false_eq_true, ↓reduceIte]
+        exact ⟨ex, mergeFits (.inr fx)⟩
+      · obtain ⟨ex, fx⟩ := hx (some true) s (.inr (congrArg some e.symm))
+        simp only [analyze, compile, log, e, ↓reduceIte]
+        exact ⟨ex, mergeFits (.inl fx)⟩
     · cases e : fact t s
       · simpa [analyze, compile, log, e] using hy (some false) s (.inr (congrArg some e.symm))
       · simpa [analyze, compile, log, e] using hx (some true) s (.inr (congrArg some e.symm))
