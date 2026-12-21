@@ -142,4 +142,85 @@ theorem retainedKey (key : Nat) :
 #print axioms checkThenReload
 #print axioms insufficient
 #print axioms retainedKey
+
+-- One UPDATE at a fixed key. The result counts matched rows, including
+-- assignments of the existing marker. No triggers or extra effects.
+structure WriteResult where
+  count : Nat
+  stored : Option Version
+  deriving DecidableEq
+
+def writeAt (expected : Option Nat) (marker : Nat) (slot : Option Version) : WriteResult :=
+  let matched := match expected with
+    | none => slot
+    | some generation => guardedRead generation slot
+  match matched with
+  | none => ⟨0, slot⟩
+  | some row => ⟨1, some {row with marker}⟩
+
+theorem matchedExact (g m slot) :
+    (writeAt (some g) m slot).count = 1 ↔
+      ∃ v, slot = some v ∧ v.generation = g := by
+  simp only [← guardedExact]
+  unfold writeAt
+  cases h : guardedRead g slot <;> simp [h]
+
+theorem protectsReplacement (g m) (v : Version) (other : v.generation ≠ g) :
+    writeAt (some g) m (some v) = ⟨0, some v⟩ := by
+  have miss : guardedRead g (some v) = none := by
+    cases h : guardedRead g (some v) with
+    | none => rfl
+    | some w =>
+      obtain ⟨eq, hit⟩ := (guardedExact _ _ _).mp h
+      grind
+  simp [writeAt, miss]
+
+theorem writeDiff (g m slot) :
+    writeAt none m slot ≠ writeAt (some g) m slot ↔
+      ∃ v, slot = some v ∧ v.generation ≠ g := by
+  cases slot with
+  | none => simp [writeAt, guardedRead]
+  | some v =>
+    by_cases h : v.generation = g
+    · have hit := (guardedExact g (some v) v).mpr ⟨rfl,h⟩
+      simp [writeAt, hit, h]
+    · rw [protectsReplacement _ _ _ h]
+      simp [writeAt, h]
+
+theorem storageDiff (g m slot) :
+    (writeAt none m slot).stored ≠ (writeAt (some g) m slot).stored ↔
+      ∃ v, slot = some v ∧ v.generation ≠ g ∧ v.marker ≠ m := by
+  cases slot with
+  | none => simp [writeAt, guardedRead]
+  | some v =>
+    by_cases h : v.generation = g
+    · have hit := (guardedExact g (some v) v).mpr ⟨rfl,h⟩
+      simp [writeAt, hit, h]
+    · rw [protectsReplacement _ _ _ h]
+      cases v
+      simp [writeAt] at *
+      grind
+
+#print axioms matchedExact
+#print axioms writeDiff
+#print axioms storageDiff
+
+-- READ COMMITTED, one original row and a delete + fresh insert. A
+-- statement already waiting on the deleted tuple cannot target the
+-- replacement inserted after its snapshot. This scheduling rule is trusted.
+inductive Timing where
+  | beforeSnapshot | duringWait | cancelled
+
+def scheduled (t : Timing) (guard : Bool) (old fresh : Version) (m : Nat) :=
+  let expected := if guard then some old.generation else none
+  match t with
+  | .beforeSnapshot => writeAt expected m (some fresh)
+  | .duringWait => (⟨0, some fresh⟩ : WriteResult)
+  | .cancelled => writeAt expected m (some old)
+
+theorem scheduledDiff (t : Timing) (old fresh : Version) (m : Nat) (distinct : fresh.generation ≠ old.generation) :
+    scheduled t false old fresh m ≠ scheduled t true old fresh m ↔ t = .beforeSnapshot := by
+  cases t <;> simp [scheduled, writeDiff, distinct]
+
+#print axioms scheduledDiff
 end Sigfactory.RollbackObject

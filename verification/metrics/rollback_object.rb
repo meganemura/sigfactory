@@ -106,6 +106,33 @@ module RollbackObject
     end
   end
 
+  def writes(lines)
+    ns = "Sigfactory.RollbackObject"
+    [:same, :edited, :deleted, :replaced].product([2, 3, 4]).each do |change, desired|
+      [false, true].each do |guard|
+        RollbackTrial.delete_all
+        original = RollbackTrial.create!(marker: 2, generation: 1)
+        key = original.id
+        token = original.generation
+        raise unless RollbackTrial.exists?(id: key, generation: token)
+        case change
+        when :edited
+          RollbackTrial.where(id: key).update_all(marker: 3)
+        when :deleted, :replaced
+          RollbackTrial.delete_all
+          RollbackTrial.insert_all!([{id: key, generation: 2, marker: 2}]) if change == :replaced
+        end
+        before = RollbackTrial.find_by(id: key)
+        query = RollbackTrial.where(id: key)
+        query = query.where(generation: token) if guard
+        count = query.update_all(marker: desired)
+        after = RollbackTrial.find_by(id: key)
+        expected = opt(guard ? token : nil)
+        lines << "#guard #{ns}.writeAt #{expected} #{desired} #{version(before)} == ⟨#{Integer(count)}, #{version(after)}⟩"
+      end
+    end
+  end
+
   def compare(config, lines)
     RollbackTrial.establish_connection(config)
     RollbackTrial.connection.create_table(:rollback_trials) do |t|
@@ -115,6 +142,7 @@ module RollbackObject
     RollbackTrial.reset_column_information
     identities(lines)
     reloads(lines)
+    writes(lines)
     mismatches = 0
     [false,true].product(%i[solo nested repeated], [false,true], [1,2,3,4]).each do |existing, scope, undo, current|
       RollbackTrial.delete_all

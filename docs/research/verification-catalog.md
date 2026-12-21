@@ -2596,3 +2596,31 @@ reads. The synthetic generation column does not establish those invariants in
 an application. A separate exists? cannot guarantee a subsequent read.
 Nor does a successful guarded read protect a later write. Next check whether
 a single conditional update preserves replacement rows under the same premise.
+
+### What changes when an UPDATE also checks insertion identity?
+
+[RollbackObject.writeDiff and storageDiff](../../verification/lean/RollbackObject.lean)
+compare an ID-only update with a generation predicate in the same statement.
+At one fixed key, the count and stored row together differ exactly when a
+different generation is present. Storage alone differs only if its marker
+also differs from the assigned value. For example, writing 2 over 2 can
+return one versus zero with identical stored data. A missing row matches
+neither query. A concurrent edit of the same insertion still matches both.
+
+[ActiveRecord replay](../../verification/metrics/rollback_object.rb) checked
+48 cases across SQLite and PostgreSQL after a positive existence check.
+[Two PostgreSQL connections](../../verification/metrics/pg_receiver_replay.rb)
+checked 12 more READ COMMITTED schedules, including eight observed waits.
+When delete and reinsert committed before the UPDATE snapshot, only the
+ID-only query matched the replacement. Commit during the wait produced zero
+matches for both. Rollback let both match the original. The combined replay
+passed 1,042 checks.
+
+`scheduledDiff` proves the difference criterion under this modeled visibility
+rule. PostgreSQL correspondence remains experimental. Assume a unique key,
+a captured immutable generation never reused for that key, non-null values,
+ordinary matched-row counts and no triggers or additional effects. No
+equivalence claim covers callbacks or application behavior. Recheck on
+changes to predicates, isolation, key semantics or result consumers.
+Next separate protection against replacement from detecting intervening
+edits to the same insertion.
