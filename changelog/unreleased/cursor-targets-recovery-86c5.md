@@ -1,0 +1,1 @@
+- A controller gets its own `render` and `params` signatures only when the app has a namespace to write them on. An engine controller that the facts list without a skeleton no longer receives those inherited answers.
