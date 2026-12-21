@@ -147,3 +147,4 @@ After the work, follow [Keep a skill current](../README.md#keep-a-skill-current)
 
 - A filter list establishes which callbacks a dispatched request runs. Check a direct Ruby call in another class as well, with the call in the checked source. Probe both the action result and its caller. Keep an unrelated action as a precision control.
 - A missing writer in the slot dependency table does not establish callback order. Trace the dependency back to its owner. A soundness correction from String to String | nil changes a signature while leaving the typed slot count unchanged.
+- When excluding a symbol occurrence, keep the selector and count every other use even on the same line. Match the reflected filter against the source. An unrelated opaque method generator can already prevent the positive control from firing. Check the inferred type in a minimal booted fixture, then put computed calls in a separate fixture.
