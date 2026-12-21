@@ -133,16 +133,24 @@ puts "Live guard: #{payload_diffs}/81 payload differences, #{masked} with equal 
 puts "Symbol callbacks: #{stable_diffs} stable differences, #{counterexamples} live gate counterexamples"
 class IndexedSave < ActiveRecord::Base
   self.table_name = "samples"
-  attr_accessor :enabled, :position, :history
-  after_save(if: :enabled) { history[0] << [position, saved_change_to_score] if saved_change_to_score? }
-  after_commit(if: :enabled) { history[1] << [position, saved_change_to_score] if saved_change_to_score? }
+  attr_accessor :enabled, :position, :history, :entries
+  after_save(if: :enabled) { record_entry(0) }
+  after_commit(if: :enabled) { record_entry(1) }
+
+  def record_entry(arm)
+    entries[arm] << position
+    history[arm] << [position, saved_change_to_score] if saved_change_to_score?
+  end
 end
 
+entry_matches = silent_divergence = 0
+entry_guards = []
 aliases = exact_origins = silent_origins = 0
 [0, 1].repeated_permutation(4) do |a, b, c, d|
   [false, true].repeated_permutation(4) do |g1, g2, g3, gc|
     row = IndexedSave.create!(score: a).reload
     row.history = [[], []]
+    row.entries = [[], []]
     IndexedSave.transaction do
       [[g1, b], [g2, c], [g3, d]].each_with_index do |(gate, value), i|
         row.position = i
@@ -151,6 +159,12 @@ aliases = exact_origins = silent_origins = 0
       end
       row.enabled = gc
     end
+    before, after = row.entries
+    entry_guards << "#guard entries 0 #{[g1, g2, g3]} == #{before}"
+    entry_guards << "#guard enter 2 #{gc} == #{after}"
+    entry_matches += 1 if before == after
+    silent_divergence += 1 if row.history.all?(&:empty?) && before != after
+    raise "entry refinement failed" if before == after && row.history[0] != row.history[1]
     saved, committed = row.history.map { _1.map(&:last) }
     aliases += 1 if saved == committed && row.history[0] != row.history[1]
     earlier = "[(#{g1}, #{b}), (#{g2}, #{c})]"
@@ -165,6 +179,8 @@ aliases = exact_origins = silent_origins = 0
     lines << "#guard tagged 2 #{gc} #{last} #{d} == [#{outputs[1]}]"
   end
 end
+lines.concat(entry_guards.uniq)
+puts "Same entry positions: #{entry_matches}/256, different despite silence: #{silent_divergence}/#{silent_origins}"
 raise unless aliases == 2
 puts "Origin matches: #{exact_origins}/256, both silent: #{silent_origins}"
 puts "Three saves: #{aliases}/256 equal payloads from distinct positions"

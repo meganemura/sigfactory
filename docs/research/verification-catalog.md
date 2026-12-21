@@ -1469,3 +1469,10 @@ separately when the caller observes it.
 [save indices and transitions](2026-12/21.md#which-save-produced-a-matching-pair).
 Require no earlier reported changes even when the same values recur.
 Empty reports do not certify absence of callback effects.
+
+### Callback body entry
+
+[entryExact and entryRefines](../../verification/lean/SaveBoundary.lean)
+distinguish [body entry from reporting](2026-12/21.md#does-a-silent-report-mean-the-callback-did-not-run).
+Require the same scalar history. Entry indices do not include phase or
+the effects of evaluating registration conditions.

@@ -316,4 +316,42 @@ theorem originExact (a : α) (xs : List (Bool × α)) (g k : Bool) (y : α) :
     exact ne (congrArg Prod.fst hq.symm)
 
 #print axioms originExact
+
+-- Entry is recorded before testing the saved change in the body.
+def enter (i : Nat) (enabled : Bool) : List Nat := if enabled then [i] else []
+
+def entries (i : Nat) : List Bool → List Nat
+  | [] => []
+  | g :: gs => enter i g ++ entries (i+1) gs
+
+theorem entryExact (i : Nat) (gs : List Bool) (g k : Bool) :
+    entries i gs ++ enter (i + gs.length) g = enter (i + gs.length) k ↔
+      true ∉ gs ∧ g = k := by
+  induction gs generalizing i with
+  | nil => cases g <;> cases k <;> simp [entries, enter]
+  | cons head rest ih =>
+    cases head
+    · have shift : i + (false :: rest).length = i + 1 + rest.length := by simp; omega
+      simpa only [entries, shift, show enter i false = [] from rfl, List.nil_append,
+        List.mem_cons, Bool.true_eq_false, false_or] using ih (i+1)
+    · cases k <;> simp [entries, enter]
+
+theorem disabled (i : Nat) (a : α) (xs : List (Bool × α))
+    (h : true ∉ xs.map Prod.fst) : indexed i a xs = [] := by
+  induction xs generalizing i a with
+  | nil => rfl
+  | cons e rest ih =>
+    rcases e with ⟨g,b⟩
+    cases g <;> simp_all [indexed, tagged, emit]
+
+theorem entryRefines (a : α) (xs : List (Bool × α)) (g k : Bool) (y : α)
+    (h : entries 0 (xs.map Prod.fst) ++ enter xs.length g = enter xs.length k) :
+    indexed 0 a xs ++ tagged xs.length g (endpoint a xs) y =
+      tagged xs.length k (endpoint a xs) y := by
+  have test := entryExact 0 (xs.map Prod.fst) g k
+  simp only [List.length_map, Nat.zero_add] at test
+  obtain ⟨off, eq⟩ := test.mp h
+  simp [disabled 0 a xs off, eq]
+
+#print axioms entryRefines
 end Sigfactory.SaveBoundary
