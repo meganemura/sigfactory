@@ -1097,3 +1097,65 @@ checks lookup per name under a common pinned path and stable selector.
 Invalidate on bound, wrapper, target or effective access changes. Matching
 unordered target sets is insufficient. [81 ordered pairs](2026-12/21.md#can-two-computed-calls-reach-the-same-set-but-disagree)
 are synthetic route comparisons only.
+
+### Correlated handler evidence
+
+[SharedHandlers.preserved](../../verification/lean/SharedHandlers.lean)
+permits shared unknown slots across snapshots with independent equality
+evidence. Use fresh keys on uncertainty or redefinition. [Empty prepend
+and replacement controls](2026-12/21.md#can-a-shared-unknown-handler-survive-a-lookup-edit)
+check route reuse only. No runtime key extractor or application credit.
+
+### Handler super dependencies
+
+[HandlerPath.preserved](../../verification/lean/HandlerPath.lean) checks
+entered IDs including unresolved prefixes for a supplied delegation map.
+Keep tails after shared unknown slots. [Two of six include edits](2026-12/21.md#does-the-first-handler-determine-the-super-path)
+changed traces despite unchanged first handlers. Synthetic only.
+
+### Input conditions for delegated edits
+
+[GuardedHandler.changed](../../verification/lean/GuardedHandler.lean)
+characterizes trace divergence after a common prefix of exact name and
+arity guards with unchanged forwarding. Reject argument mutation and
+unknown bodies. [Nine of twelve synthetic inputs](2026-12/21.md#which-inputs-expose-a-deeper-handler-edit)
+changed the log while returning the same symbol.
+
+### Projecting a guarded handler
+
+[HandlerSource.correct](../../verification/lean/HandlerSource.lean) connects
+projected selector and rest tests to GuardedHandler. The
+[Prism reader](../../verification/lean/handler_source.rb) requires a literal
+return and unchanged bare forwarding. [30 observations and 13 exclusions](2026-12/21.md#can-a-handler-guard-be-extracted-from-a-ruby-definition)
+test the trusted projection. No app dispatch or signature credit.
+
+### Reflection guard and delegation
+
+[RespondBranch.exactStep](../../verification/lean/RespondBranch.lean)
+requires separate guard and second-read lookup evidence for the
+[CommandRecorder pattern](2026-12/21.md#what-does-a-positive-respond_to-guard-guarantee).
+A positive answer can still reach method_missing. Recheck receiver and
+reflection hooks. Four release observations, no application dispatch credit.
+
+### Reflection edits and receiver identity
+
+[ReflectionEdit.reuse](../../verification/lean/ReflectionEdit.lean)
+requires post-guard receiver identity even on a negative answer when
+that state is observable. Invalidate on hook effects and mutable delegate
+reads. [24 combinations and three hook observations](2026-12/21.md#can-a-negative-reflection-answer-still-change-state)
+use a real recorder with synthetic delegates. Hook outcomes remain inputs.
+
+### Stability through the second delegate read
+
+[DelegateWindow.recheck](../../verification/lean/DelegateWindow.lean)
+checks every prefix of a supplied edit sequence after a positive guard.
+Endpoint equality misses temporary replacements. [Twelve synthetic reads](2026-12/21.md#are-matching-endpoints-enough-for-a-second-delegate-read)
+exercise the release recorder. No automatic event completeness or app credit.
+
+### Order-independent delegate checks
+
+[DelegateWindow.unordered and bounded](../../verification/lean/DelegateWindow.lean)
+cover arbitrary finite sequences of supplied component overwrites.
+State-dependent writes need coverage across the whole observation class.
+[85 words and 16 pools](2026-12/21.md#can-the-order-of-delegate-edits-be-forgotten)
+illustrate the distinction. No inferred write bound or application credit.
