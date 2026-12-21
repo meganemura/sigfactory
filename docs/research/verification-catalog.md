@@ -4840,3 +4840,22 @@ counterexample overrides Module#=== on two objects. Swapping preserved
 the return but removed a log entry. Check evaluation effects, lookup,
 exceptions and handler behavior before using this projection. No
 application swap is certified.
+
+### Can a matcher swap be checked locally with effects?
+
+[RescueEffects.contextual](../../verification/lean/RescueEffects.lean)
+characterizes equality in every prefix and suffix by equality of the
+two orders alone on every incoming state. Compare both final state and
+the decision to continue, select a handler or propagate a matcher error.
+The second matcher sees the first one's writes only on a miss.
+`pureSelection` recovers RescueOrder for unchanged state and total tests.
+
+[Replay](../../verification/metrics/rescue_effects_test.rb) compared 256
+Ruby outcomes including state-dependent matches and replacement errors.
+Of 128 swaps, 39 preserved both observations, 30 changed only the log,
+17 changed only the decision and 42 changed both. Retain earlier writes
+in the proof context even when the earlier handler does not run.
+Assume deterministic terminating matchers and a state carrying all
+relevant effects. The fixture observes a log and identity tokens for
+errors and handlers. Handler bodies, backtraces, nonlocal control and
+exhaustive state coverage in applications remain open.
