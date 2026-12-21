@@ -1043,3 +1043,57 @@ caller. Recheck on parent dispatch, field access, assignment effects,
 escape and exception changes. [48 synthetic pairs and nine syntax
 candidates](2026-12/21.md#can-an-initializer-move-a-field-write-across-super)
 give no production safety or type coverage credit.
+
+### Freezing during initialization
+
+[ConstructorFreeze.exact](../../verification/lean/ConstructorFreeze.lean)
+requires post-super writability on normal return and tracks the receiver
+exposed by FrozenError. [96 synthetic pairs and nine parent candidates](2026-12/21.md#what-if-super-freezes-the-new-object)
+do not certify runtime parent dispatch or RHS effects.
+
+### Child dispatch during initialization
+
+[ConstructorDispatch.selected](../../verification/lean/ConstructorDispatch.lean)
+combines a resolved helper with disjoint fixed writes. Invalidate on
+overrides (including private), aliasing effects, freeze, changed arguments
+or observable intermediate states. [Two static write projections](2026-12/21.md#which-initializer-writes-commute-under-child-dispatch)
+passed the commutation check. Actual dispatch remains open.
+
+### Bare super and field retention
+
+[ConstructorDispatch.forwarded](../../verification/lean/ConstructorDispatch.lean)
+checks one unchanged required positional through both bindings and disjoint
+stores, including helper non-overwrite. Reject optional parameters, local
+mutation and uncertain targets. [Two projections](2026-12/21.md#does-the-forwarded-value-survive-the-helper)
+are conditional heap results only. No generated signature or merge credit.
+
+### Public selection through inherited visibility
+
+[PublicForward.certified](../../verification/lean/PublicForward.lean)
+requires first-entry public access in addition to a body winner. Invalidate
+on changed visibility even with unchanged body. [48 synthetic cases](2026-12/21.md#can-a-body-certificate-survive-an-access-change)
+exercise delegation. No fallback or emitted RBS guarantee.
+
+### Reusing public dispatch after a visibility edit
+
+[PublicForward.reuse](../../verification/lean/PublicForward.lean) assumes a
+stable underlying winner. Recheck access after ancestor edits, even for
+a repeated public declaration. Compare handler targets on denied paths.
+[27 synthetic triples](2026-12/21.md#when-does-an-inherited-visibility-edit-redirect-a-call)
+cover both directions of redirection. This certifies route identity only.
+
+### Partial handler chains
+
+[PublicForward.routeComplete](../../verification/lean/PublicForward.lean)
+checks all completions for fixed direct lookup and handler chain length.
+Unknown before a handler blocks certification on fallback. An explicit
+undef barrier proves lookup absence only. [Five computed calls](2026-12/21.md#can-incomplete-fallback-evidence-certify-a-route)
+lack sufficient evidence from syntax. No RBS credit.
+
+### Comparing finite dynamic selectors
+
+[SelectorRoutes.preserved](../../verification/lean/SelectorRoutes.lean)
+checks lookup per name under a common pinned path and stable selector.
+Invalidate on bound, wrapper, target or effective access changes. Matching
+unordered target sets is insufficient. [81 ordered pairs](2026-12/21.md#can-two-computed-calls-reach-the-same-set-but-disagree)
+are synthetic route comparisons only.
