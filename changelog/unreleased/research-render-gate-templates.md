@@ -1,0 +1,3 @@
+- A controller's `render json:`, and `render plain:`, `html:`, and `body:` with a String and no layout, now give `::String` whatever the app's templates end with. `render json:` stays untyped where the app adds its own `json` renderer or defines `to_json`.
+- The gate of a controller's `render` reads the Ruby that each template's handler compiles to, so Jbuilder, Slim, Haml, and other template engines pass where that Ruby ends with a String. A `send` whose name the code computes no longer closes the gate where the visible part of the name rules out a method that moves the template lookup.
+- `increment!`, `update_attribute`, `update_columns`, and `none!` keep their types on Rails 8.2.0.alpha.

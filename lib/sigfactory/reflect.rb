@@ -852,6 +852,7 @@ def self.spec_constants = @spec_constants
       "scope" => /\A[a-z_]\w*\z/, "model" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/,
       "listed" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "singular" => /\A[a-z_]\w*\z/,
       "application" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "accessor" => /\A[a-z_]\w*\z/,
+      "rendered" => /\A(?:::String|untyped)\z/, "json" => /\A(?:::String|untyped)\z/,
       "names" => /\A(?::[a-z_]\w*|"[a-z_]\w*")(?: \| (?::[a-z_]\w*|"[a-z_]\w*"))*\z/,
       "templates" => /\A(?:bot|(?::[a-z_]\w*|"[a-z_]\w*")(?: \| (?::[a-z_]\w*|"[a-z_]\w*"))*)\z/,
       "partials" => /\A(?:bot|(?::[a-z_]\w*|"[a-z_]\w*")(?: \| (?::[a-z_]\w*|"[a-z_]\w*"))*)\z/,
@@ -880,8 +881,8 @@ def self.spec_constants = @spec_constants
       "migration_statements" => %w[statement],
       "migration_tables" => %w[definition table],
       "route_parameters" => %w[controller names parameters],
-      "plain_renders" => [], #: Array[String]
-      "controller_renders" => %w[controller partials templates],
+      "plain_renders" => %w[json rendered],
+      "controller_renders" => %w[controller json partials templates],
       "attachment_names" => %w[names]
     }.freeze #: Hash[String, Array[String]]
 
@@ -889,6 +890,10 @@ def self.spec_constants = @spec_constants
     # controller renders contract writes them, and the template it names
     # first.
     RENDER_KEYS = %w[action template partial plain html body status layout formats content_type locals location].freeze #: Array[String]
+    # The keys its overload for `render json:` takes beside json: and those
+    # of RENDER_KEYS: the one Action Controller's renderer reads, and the
+    # ones as_json does.
+    JSON_KEYS = %w[callback only except include methods root].freeze #: Array[String]
 
     # The values a template of a shipped contract is filled with, by the
     # name the template gives (its `expands`), each read from the booted
@@ -1016,10 +1021,11 @@ def self.spec_constants = @spec_constants
       # named first, since a gem adds its renderer in their load hooks.
       # A render of a template gives what the template's compiled method
       # ends with, made a String where it is Action View's buffer
-      # (Template#render), so it holds also where every template a render
-      # can reach ends with the buffer (PlainTemplates).
-      # The value is a gate: one empty value where it holds, none where it
-      # does not.
+      # (Template#render), so that overload gives a String only where every
+      # template a render can reach ends so (PlainTemplates), which
+      # "rendered" says; a render of plain:, html:, or body: with no layout
+      # reaches no file. "json" says what render json: gives (JsonText).
+      # There is no value where a renderer sits under one of the keys.
       "plain_renders" => lambda do
         next [] unless Object.const_defined?(:ActionController)
 
@@ -1027,8 +1033,10 @@ def self.spec_constants = @spec_constants
         next [] unless controller.const_defined?(:Renderers)
 
         %i[Base API].each { controller.const_get(_1) if controller.const_defined?(_1) }
-        added = controller.const_get(:Renderers).const_get(:RENDERERS).map(&:to_s) #: Array[String]
-        (added & RENDER_KEYS).empty? && PlainTemplates.hold? ? [{}] : [] #: Array[Hash[String, String]]
+        next [] unless (JsonText.added & (RENDER_KEYS + JSON_KEYS)).empty?
+
+        json = JsonText.rendered?
+        [{ "json" => json ? "::String" : "untyped", "rendered" => PlainTemplates.hold? ? "::String" : "untyped" }]
       rescue NameError
         [] #: Array[Hash[String, String]]
       end,
@@ -1043,8 +1051,10 @@ def self.spec_constants = @spec_constants
         next [] unless controller.const_defined?(:Renderers)
 
         %i[Base API].each { controller.const_get(_1) if controller.const_defined?(_1) }
-        added = controller.const_get(:Renderers).const_get(:RENDERERS).map(&:to_s) #: Array[String]
-        (added & RENDER_KEYS).empty? ? PlainTemplates.controllers : [] #: Array[Hash[String, String]]
+        next [] unless (JsonText.added & (RENDER_KEYS + JSON_KEYS)).empty?
+
+        json = JsonText.rendered? ? "::String" : "untyped"
+        PlainTemplates.controllers.map { _1.merge("json" => json) } #: Array[Hash[String, String]]
       rescue NameError
         [] #: Array[Hash[String, String]]
       end,
@@ -1129,22 +1139,149 @@ def self.spec_constants = @spec_constants
       end
     end
 
+    # Whether the JSON of a render is a String: what to_json gives, and
+    # what Action Controller's own renderer makes of it.
+    module JsonText
+      # Folders of the app's root that hold the code of its bundle.
+      BUNDLED = %r{\A(?:vendor/bundle|vendor/gems|node_modules|\.bundle)/} #: Regexp
+
+      # Whether no class or module of the process has a to_json that a
+      # file of the app's own defines. What Ruby's json, Active Support,
+      # and a gem define gives a String, which the contract assumes.
+      #: () -> bool
+      def self.string?
+        root = "#{Rails.root}/"
+        ObjectSpace.each_object(Module).none? do |mod|
+          next false unless Module.instance_method(:instance_methods).bind_call(mod, false).include?(:to_json)
+
+          file = Module.instance_method(:instance_method).bind_call(mod, :to_json).source_location&.first
+          file.nil? ? false : file.start_with?(root) && !file.delete_prefix(root).match?(BUNDLED)
+        end
+      end
+
+      # Whether render json: gives a String in every class whose render is
+      # the instrumented one: each reads json: and answers the renderer
+      # with the one Action Controller's renderers.rb adds, whose block ends with a String (ends_with_text?), and
+      # to_json gives one.
+      #: () -> bool
+      def self.rendered?
+        controller = Object.const_get(:ActionController) #: untyped
+        instrumentation = controller.const_get(:Instrumentation)
+        controllers = controller.const_get(:Metal).descendants.select { _1 < instrumentation } #: Array[untyped]
+        renderers = controller.const_get(:Renderers)
+        name = renderers._render_with_renderer_method_name(:json)
+        method = renderers.instance_method(name)
+        file, line = method.source_location
+        return false unless method.owner.equal?(renderers) && file && line && file == renderers.method(:add).source_location&.first
+        # A controller that reads no json: renders its action's template.
+        return false unless controllers.all? { _1.method_defined?(name) && _1.instance_method(name).owner.equal?(renderers) && read_by(_1).include?(:json) }
+
+        ends_with_text?(File.read(file), line) && string?
+      rescue StandardError, ScriptError
+        false
+      end
+
+      # The names of the renderers a controller's render looks for.
+      # @rbs controller: untyped
+      #: (untyped) -> untyped
+      def self.read_by(controller)
+        # Rails 8.2 joins what the class uses with every renderer added.
+        return controller._renderers unless controller.method_defined?(:_all_renderers) || controller.private_method_defined?(:_all_renderers)
+
+        controller.instance_method(:_all_renderers).bind_call(controller.allocate)
+      end
+
+      # The names of the renderers the process holds, by the reader Rails
+      # 8.2 gives them where there is one, since it warns of the constant.
+      #: () -> Array[String]
+      def self.added
+        renderers = Object.const_get(:ActionController).const_get(:Renderers) #: untyped
+        (renderers.respond_to?(:all) ? renderers.all : renderers.const_get(:RENDERERS)).map(&:to_s)
+      end
+
+      # Whether the `add :json` block on the line ends with a String: one
+      # of its statements makes its first parameter what to_json gives
+      # unless it is a String already, nothing after assigns the
+      # parameter, and it ends with an if and an else that each end with
+      # the parameter or with a String literal.
+      # @rbs text: String
+      # @rbs line: Integer
+      #: (String, Integer) -> bool
+      def self.ends_with_text?(text, line)
+        block = block_on(Ripper.sexp(text), line) or return false
+        name = block.dig(1, 1, 1, 0, 1)
+        statements = PlainTemplates.shape(block.dig(2, 1)).reject { _1 == [:void_stmt] }
+        made = statements.index { made_text?(_1, name) } or return false
+        last = statements.last
+        return false unless last.first == :if && last[3].is_a?(Array) && last[3].first == :else
+        return false if statements.drop(made + 1).flatten.each_cons(3).any? { _1 == [:var_field, :@ident, name] }
+
+        [last[2].last, last[3][1].last].all? { _1.first == :string_literal || _1 == [:var_ref, [:@ident, name]] }
+      end
+
+      # Whether the statement is `x = x.to_json(...) unless x.kind_of?(String)`.
+      # @rbs statement: untyped
+      # @rbs name: String
+      #: (untyped, String) -> bool
+      def self.made_text?(statement, name)
+        assigned = statement[2]
+        statement.first == :unless_mod && statement[1] == PlainTemplates.written("#{name}.kind_of?(String)", "#{name} = nil") &&
+          assigned.first == :assign && assigned[1] == [:var_field, [:@ident, name]] &&
+          assigned.dig(2, 1, 1) == [:var_ref, [:@ident, name]] && assigned.dig(2, 1, 3) == [:@ident, "to_json"]
+      end
+
+      # The do block of the call written on the line.
+      # @rbs node: untyped
+      # @rbs line: Integer
+      #: (untyped, Integer) -> untyped
+      def self.block_on(node, line)
+        return nil unless node.is_a?(Array)
+
+        if node.first == :method_add_block && node.dig(1, 0) == :command && node.dig(1, 1, 2, 0) == line && node.dig(2, 0) == :do_block
+          body = node[2]
+          # Ripper gives a do block's body as a bodystmt with its clauses.
+          return body[2].drop(2).none? ? [:do_block, body[1], [:bodystmt, body.dig(2, 1)]] : nil
+        end
+        node.each do |child|
+          found = block_on(child, line)
+          return found if found
+        end
+        nil
+      end
+    end
+
     # Whether every template a controller's render can reach ends its
-    # compiled method with Action View's buffer, which Template#render
-    # makes a String: each file under each view path of every controller
-    # class the app holds has a handler of Action View's own that ends
-    # with the buffer (ERB, Builder, Raw), and its compiled Ruby holds no
-    # `return` outside a def or a lambda, which would end the method with
-    # another value, and no write of the buffer or of a variable by a name
-    # it does not spell. A view path that is no folder of files holds
-    # templates nobody can list, so it does not hold there.
+    # compiled method with a String or nothing: each file under each view
+    # path of every controller class the app holds. The template is
+    # compiled as Action View does it, by calling its handler, and the Ruby
+    # the handler gives is read: its last statement is one of ENDINGS,
+    # such as Action View's buffer, which Template#render makes a String,
+    # whichever handler or ERB engine wrote it. The body has no rescue of
+    # its own, holds no `return` outside a def or a lambda, which would end
+    # the method with another value, and no write of the buffer or of a
+    # variable by a name it does not spell. A view path that is no folder
+    # of files holds templates nobody can list, so it does not hold there.
     module PlainTemplates
-      # The handlers whose compiled method ends with the buffer, by the
-      # extension Action View registers each under.
-      HANDLERS = { "erb" => "ERB", "builder" => "Builder", "raw" => "Raw" }.freeze #: Hash[String, String]
+      # The last statements that give a String (or, for the last, nil, in
+      # whose place render_to_body gives " "): the buffer as ERB's engines
+      # and Temple's (Slim, Haml) end with it, as Builder does, and a view
+      # component of Jbuilder, whose target! JSON_ENDINGS holds to its text.
+      BUFFERS = ["@output_buffer", "output_buffer.to_s"].freeze #: Array[String]
+      # How Jbuilder's handler starts and ends every template, and the
+      # bodies of target! that give the cached String or what to_json gives.
+      JBUILDER_HEAD = "json||=JbuilderTemplate.new(self)" #: String
+      JBUILDER_END = 'json.target! unless (__already_defined && __already_defined != "method")' #: String
+      JBUILDER_TARGETS = { "JbuilderTemplate" => "def target!\n@cached_root || super\nend", "Jbuilder" => "def target!\n@attributes.to_json\nend" }.freeze #: Hash[String, String]
+      # The one write of the buffer a compiled template may hold: Temple
+      # starts with it, and either side is a buffer of Action View's.
+      BUFFER_START = "@output_buffer = output_buffer || ActionView::OutputBuffer.new" #: String
       # Calls that may write the buffer, or run code the text does not
       # spell, so a template that names one is not read as ending with it.
       UNSPELLED = %w[output_buffer= instance_variable_set eval instance_eval instance_exec class_eval module_eval binding send public_send __send__ define_method].freeze #: Array[String]
+      # Calls that run the method their first argument names, which a
+      # template may use where the text shows that the name is none of
+      # UNSPELLED, as `public_send("#{setting}?")` does.
+      SENDERS = %w[send public_send __send__ try try!].freeze #: Array[String]
 
       # A literal that names a template or a partial in a render, as the
       # literal types of RBS write it: a name of word characters only.
@@ -1156,10 +1293,16 @@ def self.spec_constants = @spec_constants
 
       #: () -> bool
       def self.hold?
-        return false unless ready? && !moved?(Rails.root.to_s)
+        return false unless ready?
+
+        root = Rails.root.to_s
+        moved = moves(root)
+        return false if moved == :named
 
         base = Object.const_get(:ActionController).const_get(:Base) #: untyped
-        files([base, *base.descendants]).values.all? { _1&.values&.all? }
+        return false unless files([base, *base.descendants]).values.all? { _1&.values&.all? }
+
+        moved.nil? || root_plain?(root)
       rescue StandardError, ScriptError
         false
       end
@@ -1181,7 +1324,7 @@ def self.spec_constants = @spec_constants
       # the files under those prefixes.
       #: () -> Array[Hash[String, String]]
       def self.controllers
-        return [] unless ready? && !moved?(Rails.root.to_s)
+        return [] unless ready? && moves(Rails.root.to_s).nil?
 
         base = Object.const_get(:ActionController).const_get(:Base) #: untyped
         classes = base.descendants #: Array[untyped]
@@ -1275,27 +1418,120 @@ def self.spec_constants = @spec_constants
         names.empty? ? "bot" : names.flat_map { [":#{_1}", "\"#{_1}\""] }.join(" | ")
       end
 
+      # Whether the file's compiled method ends with a String or nothing.
       # @rbs file: String
       # @rbs parsed: untyped
       # @rbs handler_name: Symbol
       #: (String, untyped, Symbol) -> bool
       def self.plain?(file, parsed, handler_name)
-        owner = HANDLERS[handler_name.to_s] or return false
-        handler = ActionView::Template.handler_for_extension(handler_name)
-        handlers = Object.const_get(:ActionView).const_get(:Template).const_get(:Handlers) #: untyped
-        return false unless handler.instance_of?(handlers.const_get(owner))
-        # ERB compiles through the engine its class attribute names.
-        return false if owner == "ERB" && !handler.class.erb_implementation.equal?(handlers.const_get(:ERB).const_get(:Erubi))
-
         source = File.binread(file).force_encoding(Encoding::UTF_8)
         return false unless source.valid_encoding?
 
+        handler = ActionView::Template.handler_for_extension(handler_name)
         template = ActionView::Template.new(source.dup, file, handler, locals: [], format: parsed.details.format, variant: parsed.details.variant, virtual_path: parsed.path.virtual)
-        # The compiled Ruby is the body of a method (Template#compile), so
-        # it is read as one: a `yield` there is no error.
-        tree = Ripper.sexp("def __template\n#{handler.call(template, source.dup)}\nend")
-        body = tree&.dig(1, 0, 3)
-        !body.nil? && ends_with_buffer?(body)
+        ends_plain?(handler.call(template, source.dup))
+      rescue StandardError, ScriptError
+        # A handler that cannot read the file as it is now gives no text.
+        false
+      end
+
+      # Whether a compiled template ends with a String or nothing. The
+      # compiled Ruby is the body of a method (Template#compile), so it is
+      # read as one: a `yield` there is no error.
+      # @rbs compiled: String
+      #: (String) -> bool
+      def self.ends_plain?(compiled)
+        _, statements, *clauses = Ripper.sexp("def __template\n#{compiled}\nend")&.dig(1, 0, 3)
+        # A rescue ends the method with its own last value, and an else too.
+        return false unless statements.is_a?(Array) && clauses.none?
+
+        kept = statements.reject { _1.first == :void_stmt }
+        shapes = kept.map { shape(_1) }
+        last = kept.last or return false
+        if BUFFERS.any? { shapes.last == written(_1) } || text?(last)
+          kept.shift if shapes.first == written(BUFFER_START)
+        elsif shapes.include?(written(JBUILDER_HEAD, "json = nil")) && shapes.last == written(JBUILDER_END, "json = __already_defined = nil") && jbuilder?
+          # A template that writes json itself, or fills it from the cache,
+          # ends with what it wrote.
+          return false if kept.any? { rewrites_json?(_1) }
+        else
+          return false
+        end
+        kept.all? { ends_with_buffer?(_1) }
+      end
+
+      # Whether a statement is the text of a file with its String made
+      # safe, as Action View's Raw and Html handlers write it.
+      # @rbs node: untyped
+      #: (untyped) -> bool
+      def self.text?(node)
+        node = node.dig(4, 1, 0) if node.first == :command_call && node.dig(3, 1) == "new" && shape(node[1]) == written("ActionView::OutputBuffer.new")[1]
+        return false unless node.is_a?(Array) && node.first == :call && node.dig(3, 1) == "html_safe"
+
+        node.dig(1, 0) == :string_literal && node.dig(1, 1).drop(1).all? { _1.first == :@tstring_content }
+      end
+
+      # Whether the Jbuilder the app holds gives a template's JSON as the
+      # String to_json gives.
+      #: () -> bool
+      def self.jbuilder?
+        return @jbuilder if defined?(@jbuilder)
+
+        @jbuilder = JsonText.string? && JBUILDER_TARGETS.all? do |owner, text|
+          Object.const_defined?(owner) && written_as?(Object.const_get(owner).instance_method(:target!), owner, text)
+        end
+      end
+
+      # Whether a method is its owner's own def with the text given,
+      # whatever its layout and comments.
+      # @rbs method: UnboundMethod
+      # @rbs owner: String
+      # @rbs text: String
+      #: (UnboundMethod, String, String) -> bool
+      def self.written_as?(method, owner, text)
+        file, line = method.source_location
+        return false unless method.owner.name == owner && file && line
+
+        lines = File.readlines(file).drop(line - 1)
+        length = lines.index { _1.match?(/\A\s*end\b/) } or return false
+        found = Ripper.sexp(lines.first(length + 1).join)&.dig(1, 0)
+        !found.nil? && shape(found) == written(text)
+      end
+
+      # Whether a statement assigns the local json, but for the handler's
+      # own first write, or calls Jbuilder's cache_root!.
+      # @rbs node: untyped
+      #: (untyped) -> bool
+      def self.rewrites_json?(node)
+        return false unless node.is_a?(Array)
+        return false if shape(node) == written(JBUILDER_HEAD, "json = nil")
+        return true if node.first == :var_field && node.dig(1, 1) == "json"
+        return true if node.first == :@ident && node[1] == "cache_root!"
+
+        # A multiple assignment and a block's parameter name it bare.
+        return true if %i[mlhs params].include?(node.first) && node.flatten.each_cons(2).any? { |kind, name| kind == :@ident && name == "json" }
+
+        node.any? { rewrites_json?(_1) }
+      end
+
+      # A Ripper tree with no line and no column, to compare two by.
+      # @rbs node: untyped
+      #: (untyped) -> untyped
+      def self.shape(node)
+        return node unless node.is_a?(Array)
+        return [node[0], node[1]] if node[0].is_a?(Symbol) && node[0].start_with?("@")
+
+        node.map { shape(_1) }
+      end
+
+      # The shape of one statement, read after another that declares the
+      # locals it reads.
+      # @rbs text: String
+      # @rbs before: String?
+      #: (String, ?String?) -> untyped
+      def self.written(text, before = nil)
+        @written ||= {} #: Hash[untyped, untyped]
+        @written[[text, before]] ||= shape(Ripper.sexp([before, text].compact.join("\n")).dig(1, before ? 1 : 0))
       end
 
       # Action View's lookup details that the lookup context also answers
@@ -1316,7 +1552,6 @@ def self.spec_constants = @spec_constants
       # computes: such a call may run any method of ViewPaths.
       SENDS = %w[send public_send __send__ try try! method public_method instance_method define_method alias_method
                  instance_variable_set eval instance_eval class_eval module_eval].freeze #: Array[String]
-      # Of SENDS, the ones that run a text as code: any argument is one.
       # Of SENDS, the ones that call the name they compute with the rest of
       # their arguments. Every method of ViewPaths that moves the lookup
       # takes an argument (view_paths=, prepend_view_path, append_view_path,
@@ -1325,6 +1560,7 @@ def self.spec_constants = @spec_constants
       # on a record reads a value. One with none may give the lookup
       # context, and LOOKUP names each way to move it.
       CALLERS = %w[send public_send __send__ try try!].freeze #: Array[String]
+      # Of SENDS, the ones that run a text as code: any argument is one.
       EVALS = %w[eval instance_eval class_eval module_eval].freeze #: Array[String]
       # Folders of the app's root that hold no code of the app's own.
       UNREAD = %w[vendor node_modules tmp log storage .git].freeze #: Array[String]
@@ -1345,98 +1581,169 @@ def self.spec_constants = @spec_constants
         (own + own.map { _1.delete_suffix("=") } + LOOKUP).uniq.sort
       end
 
+      # The classes a lookup context may hold that read no file by its
+      # path. An app that names one may hand a render a template that no
+      # file holds.
+      RESOLVERS = /\b(?:(?:Optimized)?FileSystemResolver|FixtureResolver|NullResolver|ActionView::(?:Resolver|Template|LookupContext|PathSet|PathRegistry))\b/ #: Regexp
+
       # Whether a Ruby or Rake file of the app's own may move where a
-      # render looks a template up after boot: it names one of the
-      # lookup_names anywhere, as a call, a symbol, a string, or a
-      # variable, or it may send a name it computes (computed_first?). A call a class body runs while it loads
-      # counts too: an allowlist reads no order of runs. What a gem calls
-      # is assumed. A file that does not parse counts.
+      # render looks a template up after boot: `:named` where it names one
+      # of the lookup_names anywhere, as a call, a symbol, a string, or a
+      # variable, or in a text it runs; `:computed` where it only may send
+      # a name it computes (computed_first?); nil where it does neither. A
+      # call a class body runs while it loads counts too: an allowlist
+      # reads no order of runs. What a gem calls is assumed. A file that
+      # does not parse counts as naming one, and so does a class of
+      # RESOLVERS beside a computed name.
       # @rbs root: String
-      #: (String) -> bool
-      def self.moved?(root)
+      #: (String) -> Symbol?
+      def self.moves(root)
         names = lookup_names
         pattern = Regexp.union(names + SENDS)
-        Dir.glob("**/*.{rb,rake}", base: root).any? do |inside|
-          next false if UNREAD.include?(inside.split("/").first)
+        found = nil #: Symbol?
+        resolver = false
+        Dir.glob("**/*.{rb,rake}", base: root).each do |inside|
+          next if UNREAD.include?(inside.split("/").first)
 
           text = File.read(File.join(root, inside), encoding: "UTF-8")
-          next false unless text.valid_encoding? && text.match?(pattern)
+          next unless text.valid_encoding?
 
-          tree = Ripper.sexp(text)
-          tree.nil? || lookup_moved?(tree, names)
+          resolver ||= text.match?(RESOLVERS)
+          next unless text.match?(pattern)
+
+          tree = Ripper.sexp(text) or return :named
+          return :named if lookup_named?(tree, names)
+
+          found ||= :computed if lookup_computed?(tree, names)
         end
+        found && resolver ? :named : found
       rescue SystemCallError, NameError
-        true
+        :named
       end
 
-      # Whether a Ripper tree names one of the names, or sends a computed
-      # one.
+      # Whether every file of the app's root that a handler of Action View
+      # reads ends with a String or nothing, so a view path that a computed
+      # name moved gives such a template too, wherever under the root it
+      # points. A path outside the root is assumed away.
+      # @rbs root: String
+      #: (String) -> bool
+      def self.root_plain?(root)
+        parser = ActionView::Resolver::PathParser.new
+        handlers = ActionView::Template.template_handler_extensions
+        Dir.glob("**/*.{#{handlers.join(",")}}", base: root).all? do |inside|
+          next true if UNREAD.include?(inside.split("/").first) && !inside.match?(%r{\Avendor/(?!bundle/)})
+
+          file = File.join(root, inside)
+          parsed = parser.parse(inside)
+          handler_name = parsed.details.handler
+          !File.file?(file) || handler_name.nil? || plain?(file, parsed, handler_name)
+        end
+      end
+
+      # Whether a Ripper tree names one of the names.
       # @rbs node: untyped
       # @rbs names: Array[String]
       #: (untyped, Array[String]) -> bool
-      def self.lookup_moved?(node, names)
+      def self.lookup_named?(node, names)
         return false unless node.is_a?(Array)
 
         case node.first
         when :@ident, :@ivar, :@tstring_content
           return names.include?(node[1])
-        when :method_add_arg
-          return true if sent?(node[1]) && computed_first?(node[2], node[1].first == :fcall ? node[1][1] : node[1][3])
-        when :command
-          return true if send_name?(node[1]) && computed_first?(node[2], node[1])
-        when :command_call
-          return true if send_name?(node[3]) && computed_first?(node[4], node[3])
+        when :method_add_arg, :command, :command_call
+          token, args = sent(node)
+          # A text run as code names it inside a longer literal.
+          return true if token && args && EVALS.include?(token) && args.flatten.grep(String).any? { _1.match?(/(?<!\w)#{Regexp.union(names)}(?!\w)/) }
         end
-        node.any? { lookup_moved?(_1, names) }
+        node.any? { lookup_named?(_1, names) }
       end
 
-      # Whether the head of a call with parentheses names one of SENDS.
-      # @rbs head: untyped
-      #: (untyped) -> bool
-      def self.sent?(head)
-        return false unless head.is_a?(Array)
+      # Whether a Ripper tree may send one of the names by a name it
+      # computes.
+      # @rbs node: untyped
+      # @rbs names: Array[String]
+      #: (untyped, Array[String]) -> bool
+      def self.lookup_computed?(node, names)
+        return false unless node.is_a?(Array)
 
-        case head.first
-        when :fcall then send_name?(head[1])
-        when :call then send_name?(head[3])
-        else false
+        if %i[method_add_arg command command_call].include?(node.first)
+          token, args = sent(node)
+          return true if token && args && computed_first?(args, token, names)
         end
+        node.any? { lookup_computed?(_1, names) }
       end
 
-      # @rbs name: untyped
-      #: (untyped) -> bool
-      def self.send_name?(name)
-        name.is_a?(Array) && name.first == :@ident && SENDS.include?(name[1])
-      end
+      # The name of one of SENDS a call with arguments calls, and its
+      # arguments; nil for another call.
+      # @rbs node: untyped
+      #: (untyped) -> [String, Array[untyped]]?
+      def self.sent(node)
+        token, args =
+          case node.first
+          when :command then [node[1], node[2]]
+          when :command_call then [node[3], node[4]]
+          else
+            head = node[1].is_a?(Array) ? node[1] : [] #: Array[untyped]
+            [{ fcall: head[1], call: head[3] }[head.first], node[2]]
+          end
+        return nil unless token.is_a?(Array) && token.first == :@ident && SENDS.include?(token[1])
 
-      # Whether a call of one of SENDS may run a name it computes: its first
-      # argument is no plain Symbol or String literal, whose name
-      # lookup_moved? reads as a token, and, for one of CALLERS, an
-      # argument follows it. A call with none sends nothing
-      # (`request.method`, `class_eval do`); one of EVALS with any runs code
-      # the tree does not hold.
-      # @rbs args: untyped
-      # @rbs name: untyped
-      #: (untyped, untyped) -> bool
-      def self.computed_first?(args, name)
         args = args[1] if args.is_a?(Array) && args.first == :arg_paren
         args = args[1] if args.is_a?(Array) && args.first == :args_add_block
-        return false unless args.is_a?(Array)
+        [token[1], args.is_a?(Array) ? args : []]
+      end
+
+      # What the text shows of the name a call's first argument gives: the
+      # characters it starts and ends with, and whether that is all of it;
+      # nil where it shows none.
+      # @rbs args: Array[untyped]
+      #: (Array[untyped]) -> [String, String, bool]?
+      def self.spelled(args)
+        first = args.first
+        return nil unless first.is_a?(Array)
+        return [first.dig(1, 1, 1).to_s, "", true] if first.first == :symbol_literal
+        return nil unless %i[string_literal dyna_symbol].include?(first.first) && first[1].is_a?(Array)
+
+        parts = first[1].drop(1)
+        # An escape writes a character the token does not show.
+        return nil if parts.any? { _1.is_a?(Array) && _1.first == :@tstring_content && _1[1].include?("\\") }
+
+        ends = [parts.first, parts.last].map { _1.is_a?(Array) && _1.first == :@tstring_content ? _1[1].to_s : "" }
+        [ends[0].to_s, ends[1].to_s, parts.size == 1 && ends[0] != ""]
+      end
+
+      # Whether the name a call's first argument gives may be one of the
+      # names.
+      # @rbs args: Array[untyped]
+      # @rbs names: Array[String]
+      #: (Array[untyped], Array[String]) -> bool
+      def self.may_name?(args, names)
+        start, finish, whole = spelled(args)
+        return true if start.nil? || finish.nil?
+        return names.include?(start) if whole
+
+        names.any? { _1.start_with?(start) && _1.end_with?(finish) && _1.length >= start.length + finish.length }
+      end
+
+      # Whether a call of one of SENDS may run one of the names by a name
+      # it computes: its first argument is no plain Symbol or String
+      # literal, whose name lookup_named? reads as a token, the characters
+      # an interpolated one shows do not rule every name out, and, for one
+      # of CALLERS, an argument follows it. A call with none sends nothing
+      # (`request.method`, `class_eval do`); one of EVALS with any runs code
+      # the tree does not hold.
+      # @rbs args: Array[untyped]
+      # @rbs token: String
+      # @rbs names: Array[String]
+      #: (Array[untyped], String, Array[String]) -> bool
+      def self.computed_first?(args, token, names)
         # A splat or a forwarded list: Ripper heads it with its own name.
         return true if args.first.is_a?(Symbol)
+        return false unless args.first.is_a?(Array)
+        return true if EVALS.include?(token)
+        return false if CALLERS.include?(token) && args.length < 2
 
-        first = args.first
-        return false unless first.is_a?(Array)
-        return true if EVALS.include?(name[1])
-        return false if CALLERS.include?(name[1]) && args.length < 2
-
-        case first.first
-        when :symbol_literal then false
-        when :string_literal
-          content = first[1]
-          !(content.is_a?(Array) && content.drop(1).all? { _1.is_a?(Array) && _1.first == :@tstring_content })
-        else true
-        end
+        !spelled(args)&.last && may_name?(args, names + SENDS)
       end
 
       # Whether a Ripper tree holds none of what may end the method with
@@ -1458,6 +1765,17 @@ def self.spec_constants = @spec_constants
         when :field
           name = node[3]
           return false if name.is_a?(Array) && name[1] == "output_buffer"
+        when :method_add_arg, :command, :command_call
+          token, args = sent(node)
+          if token && args && SENDERS.include?(token)
+            return false if may_name?(args, UNSPELLED + SENDS)
+
+            # The sender's own name is no more to refuse; its receiver and
+            # its arguments are.
+            receiver = node.first == :method_add_arg ? node[1][1] : node[1]
+            receiver = nil if node.first == :command || node[1].first == :fcall
+            return [receiver, args].all? { ends_with_buffer?(_1, inner) }
+          end
         when :@ident
           return false if UNSPELLED.include?(node[1])
         end

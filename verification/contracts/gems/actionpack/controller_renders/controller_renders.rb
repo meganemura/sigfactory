@@ -12,20 +12,24 @@
 # with the buffer, unless the template ends the method early with
 # `return` or writes the buffer itself.
 #
-# The type has two overloads. The first takes only the keys whose
-# value the chain above settles: a template name, the template and
-# layout options, and plain:, html:, and body: with Strings. A streamed
-# render (stream: true), a body: of another value, inline: (whose text
-# may end with `return`), and a renderer's key such as json: are not
-# among them, so such a render reaches the second overload, which gives
-# untyped, and sigfactory keeps the value of a call with an untyped
-# argument only where both overloads agree.
-# The booted app says whether a renderer is added under a key the first
-# overload takes, and whether every template under the view paths of its
-# controllers has one of those handlers and ends with the buffer (the
-# plain_renders gate); where not, render keeps the skeleton's type. What
-# is left to take for true is in the `assumes` lines. README.md beside
-# this file says what it stands on.
+# The type has an overload for each way a render's value is settled, the
+# checker's first match first. render json: gives what Action
+# Controller's own renderer makes, a String wherever to_json gives one.
+# plain:, html:, and body: with a String, and no layout, give that text
+# and reach no file. A template, or a layout around a text, gives a
+# String where every template ends with one. Any other render reaches
+# the last overload, which gives untyped: a streamed render
+# (stream: true), a body: of another value, inline: (whose text may end
+# with `return`), another renderer's key such as xml:. sigfactory keeps
+# the value of a call with an untyped argument only where every overload
+# its shape reaches agrees.
+# The booted app says whether a renderer is added under a key the
+# overloads take, whether json: is Action Controller's own renderer and no
+# file of the app defines to_json, and whether every template under the
+# view paths of its controllers ends with a String (the plain_renders
+# values); where not, that overload gives untyped. What is left to take
+# for true is in the `assumes` lines. README.md beside this file says
+# what it stands on.
 #
 # Boundary: this file writes no signature of its own: the gem ships the
 # type. It loads no gem; controller_renders_conformance.rb loads Action
@@ -35,7 +39,7 @@ require_relative "../../../contract"
 
 module Contracts
   class ControllerRenders < Contract
-    about "A controller's render gives the String body it set when it passes only template options and String values for plain:, html:, and body:, in an app whose templates end with their buffer; any other render is untyped."
+    about "A controller's render gives the String body it set when it passes json:, String values for plain:, html:, and body:, or only template options in an app whose templates end with a String; any other render is untyped."
     after "controller_results"
 
     stands_on "actionpack",
@@ -48,7 +52,8 @@ module Contracts
         "ActionController::Rendering#render_to_body: super || _render_in_priorities(options) || \" \""
       ],
       "lib/action_controller/metal/renderers.rb" => [
-        "ActionController::Renderers#render_to_body: _render_to_body_with_renderer(options) || super"
+        "ActionController::Renderers#render_to_body: _render_to_body_with_renderer(options) || super",
+        "ActionController::Renderers#_render_to_body_with_renderer: return send(method_name, options.delete(name), options)"
       ],
       "lib/action_controller/metal/instrumentation.rb" => [
         "ActionController::Instrumentation#render: render_output = nil",
@@ -91,29 +96,37 @@ module Contracts
       "lib/action_view/template/handlers/raw.rb" => [
         'ActionView::Template::Handlers::Raw#call: "#{source.inspect}.html_safe;"'
       ]
-    at_run_time "ActionController::Renderers::RENDERERS", guarded: "the booted app holds no renderer under a key the first overload takes " \
-      "(the plain_renders gate), so a render through it reaches no renderer; where it holds one, render keeps the skeleton's type"
-    at_run_time "ActionView::Template.template_handler_extensions", guarded: "the booted app registers Action View's own ERB, Builder, and Raw handlers " \
-      "under the extensions of every template under the view paths of its controllers, and ERB's erb_implementation is Action View's Erubi " \
-      "(the plain_renders gate); where not, render keeps the skeleton's type"
+    at_run_time "ActionController::Renderers::RENDERERS", guarded: "the booted app holds no renderer but json under a key the overloads take " \
+      "(the plain_renders values), so a render through them reaches no other renderer; where it holds one, render keeps the skeleton's type"
+    at_run_time "ActionView::Template.template_handler_extensions", guarded: "the booted app compiles every template under the view paths of its controllers " \
+      "with the handler registered for it and reads that the Ruby ends with Action View's buffer, with the text of the file, or with Jbuilder's target! " \
+      "(the plain_renders values); where not, a render of a template gives untyped"
     observed_by "controller_renders_conformance"
     assumes "no gem mixes a module into a controller after the app booted that defines render; what the app's own code may mix in or define later, the gem asks the checked code on each run (closed: true)"
-    assumes "no helper a template calls replaces the view's buffer without putting it back, and no gem adds a view path to a controller or changes its lookup context after the app booted; the app's own Ruby files are read at boot for a call that may (the plain_renders and controller_renders gates)"
+    assumes "no helper a template calls replaces the view's buffer without putting it back, and no gem adds a view path to a controller or changes its lookup context after the app booted; the app's own Ruby files are read at boot for a call that may (the plain_renders and controller_renders values)"
+    assumes "a view path that a file of the app adds after boot by a name it computes is a folder of the app's own root, outside node_modules, tmp, log, and storage; every template there is read at boot"
+    assumes "a template handler compiles a file to the same Ruby each time"
+    assumes "to_json gives a String where Ruby's json, Active Support, or a gem defines it; the booted app defines none in a file of its own (the plain_renders values)"
     assumes "no layout method or Proc of a controller gives a template object of its own in place of a name"
 
-    # The keys the first overload takes. A render that passes another key,
-    # stream: true among them, a renderer's key such as json:, or a hash
-    # the text does not spell, reaches only the second overload, which
-    # gives untyped. plain:, html:, and body: take a String, so
-    # the body render_to_body gives back is that String; body: nil gives
-    # " ".
+    # The keys the overload of a template takes. A render that passes
+    # another key, stream: true among them, or a hash the text does not
+    # spell, reaches only the last overload, which gives untyped. plain:,
+    # html:, and body: take a String, so the body render_to_body gives
+    # back is that String; body: nil gives " ".
     OPTIONS = "?action: untyped, ?template: untyped, ?partial: untyped, ?plain: ::String, ?html: ::String, " \
               "?body: ::String?, ?status: untyped, ?layout: untyped, ?formats: untyped, ?content_type: untyped, ?locals: untyped, ?location: untyped"
-    TYPE = "(?(::String | ::Symbol) template, #{OPTIONS}) -> ::String | (*untyped, **untyped) -> untyped"
+    # The keys of a render that reaches no template: a renderer answers
+    # json: before Action View is asked, whatever the layout, and a text
+    # takes a layout only where layout: is given.
+    HEADERS = "?status: untyped, ?content_type: untyped, ?location: untyped"
+    JSON = "(json: untyped, #{HEADERS}, ?layout: untyped, ?callback: untyped, ?only: untyped, ?except: untyped, ?include: untyped, ?methods: untyped, ?root: untyped) -> %{json}"
+    TEXTS = "(plain: ::String, #{HEADERS}) -> ::String | (html: ::String, #{HEADERS}) -> ::String | (body: ::String?, #{HEADERS}) -> ::String"
+    TYPE = "#{JSON} | #{TEXTS} | (?(::String | ::Symbol) template, #{OPTIONS}) -> %{rendered} | (*untyped, **untyped) -> untyped"
 
     gives "ActionController::Instrumentation#render", TYPE,
       by: ["ActionController::Instrumentation#render", "ActionController::Rendering#render", "AbstractController::Rendering#render",
-           "ActionController::Rendering#render_to_body", "ActionController::Renderers#render_to_body", "ActionView::Rendering#render_to_body",
+           "ActionController::Rendering#render_to_body", "ActionController::Renderers#render_to_body", "ActionController::Renderers#_render_to_body_with_renderer", "ActionView::Rendering#render_to_body",
            "ActionView::Rendering#_render_template", "ActionController::Streaming#_render_template", "ActionView::Template#render"],
       expands: "plain_renders", closed: true
 
@@ -133,11 +146,11 @@ module Contracts
     # anywhere.
     NAMED_OPTIONS = "?action: (%{templates}), ?partial: (%{partials}), ?plain: ::String, ?html: ::String, ?body: ::String?, ?status: untyped, " \
                     "?layout: (::String | bool | :default | nil), ?formats: untyped, ?content_type: untyped, ?locals: untyped, ?location: untyped"
-    NAMED_TYPE = "(?(%{templates}) template, #{NAMED_OPTIONS}) -> ::String | (*untyped, **untyped) -> untyped"
+    NAMED_TYPE = "#{JSON} | #{TEXTS} | (?(%{templates}) template, #{NAMED_OPTIONS}) -> ::String | (*untyped, **untyped) -> untyped"
 
     gives "%{controller}#render", NAMED_TYPE,
       by: ["ActionController::Instrumentation#render", "ActionController::Rendering#render", "AbstractController::Rendering#render",
-           "ActionController::Rendering#render_to_body", "ActionController::Renderers#render_to_body", "ActionView::Rendering#render_to_body",
+           "ActionController::Rendering#render_to_body", "ActionController::Renderers#render_to_body", "ActionController::Renderers#_render_to_body_with_renderer", "ActionView::Rendering#render_to_body",
            "ActionView::Rendering#_render_template", "ActionController::Streaming#_render_template", "ActionView::Template#render",
            "ActionView::Rendering#_normalize_args", "ActionView::Rendering#_process_render_template_options", "ActionView::ViewPaths#_prefixes",
            "ActionView::ViewPaths#lookup_context", "ActionView::PartialRenderer#find_template", "ActionView::Layouts#_layout_for_option",
@@ -148,7 +161,7 @@ module Contracts
 
     # What the conformance must see: the class of what each render gave,
     # and whether it is the body of the response.
-    SEEN = { "plain" => ["String", true], "html" => ["ActiveSupport::SafeBuffer", true], "json" => ["String", true],
+    SEEN = { "plain" => ["String", true], "html" => ["ActiveSupport::SafeBuffer", true], "json" => ["String", true], "callback" => ["String", true],
              "inline" => ["ActiveSupport::SafeBuffer", true], "nothing" => ["String", true],
              "named" => ["ActiveSupport::SafeBuffer", true], "action" => ["ActiveSupport::SafeBuffer", true],
              "partial" => ["ActiveSupport::SafeBuffer", true] }.freeze
@@ -175,13 +188,15 @@ module Contracts
 
     def self.examples(probe, _report)
       rbs = "class Desk\n  include ActionController::Instrumentation\nend\n" \
-            "module ActionController\n  module Instrumentation\n    def render: #{TYPE}\n  end\nend\n"
+            "module ActionController\n  module Instrumentation\n    def render: #{format(TYPE, json: "::String", rendered: "::String")}\n  end\nend\n"
       probe.with(ruby: "", rbs:)
       probe.accepts "desk.render(plain: \"ok\")", desk: "::Desk", as: "::String"
       # An untyped value passes for any type, so a refusal shows the String
       # and an Integer that passes shows untyped.
       probe.refuses "desk.render(:show, status: 422)", desk: "::Desk", as: "::Integer"
       probe.accepts "desk.render(json: {}, stream: true)", desk: "::Desk", as: "::Integer"
+      probe.refuses "desk.render(json: { a: 1 }, status: 422)", desk: "::Desk", as: "::Integer"
+      probe.accepts "desk.render(xml: {})", desk: "::Desk", as: "::Integer"
       probe.accepts "desk.render(body: 1)", desk: "::Desk", as: "::Integer"
       # inline: compiles its text as a template, which `return` can end.
       probe.accepts "desk.render(inline: \"<% return 5 %>\")", desk: "::Desk", as: "::Integer"

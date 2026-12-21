@@ -239,21 +239,29 @@ class BootedContractsTest < Minitest::Test
     end
   end
 
+  # What the booted app says of a render of a template and of json:.
+  STRINGS = [{ "json" => "::String", "rendered" => "::String" }].freeze
+  NO_TEMPLATES = [{ "json" => "::String", "rendered" => "untyped" }].freeze
+
   # A template whose compiled method may end with another value than its
   # buffer gives render that value: a `.ruby` template gives its last
-  # value, and an ERB template that returns gives what it returns. Each
-  # takes the gate away, and render keeps the skeleton's type.
+  # value, an ERB template that returns gives what it returns, and one
+  # whose text rescues gives what the rescue ends with. Each leaves a
+  # render of a template untyped.
   def test_a_template_that_may_not_end_with_its_buffer_keeps_render_untyped
     Shop.require!(self)
     { "app/views/notes/sum.html.ruby" => "1 + 1\n", "app/views/notes/early.html.erb" => "<% return 5 %>\n",
       "app/views/notes/swap.html.erb" => "<% @output_buffer = 5 %>\n",
-      "app/views/notes/named.html.erb" => "<% instance_variable_set(\"@\#{action_name}\", 5) %>\n" }.each do |path, text|
+      "app/views/notes/named.html.erb" => "<% instance_variable_set(\"@\#{action_name}\", 5) %>\n",
+      "app/views/notes/sent.html.erb" => "<% public_send(\"output_\#{action_name}\", 5) %>\n",
+      "app/views/notes/tried.html.erb" => "<% try(\"output_buffer=\", 5) %>\n",
+      "app/views/notes/saved.html.erb" => "<% 5 %><% rescue %>\n" }.each do |path, text|
       Dir.mktmpdir do |dir|
         Shop.copy(dir, database: true)
         Probe.write(dir, path, text)
         assert_equal 0, Shop.sigfactory(dir, "facts").first
         facts = Sigfactory::Workspace.new(dir).facts or flunk("no facts")
-        assert_equal [], facts.expansions.fetch("plain_renders"), path
+        assert_equal NO_TEMPLATES, facts.expansions.fetch("plain_renders"), path
       end
     end
     Dir.mktmpdir do |dir|
@@ -262,9 +270,60 @@ class BootedContractsTest < Minitest::Test
       Probe.write(dir, "app/views/notes/feed.xml.builder", "xml.note 1\n")
       # A layout yields to the template, which a method body allows.
       Probe.write(dir, "app/views/layouts/notes.html.erb", "<%= yield %>\n")
+      # The text shows that this name is no writer of the buffer.
+      Probe.write(dir, "app/views/notes/sent.html.erb", "<%= public_send(\"\#{action_name}?\") %>\n")
+      # A handler of another gem counts by the Ruby it writes, as Slim's
+      # starts with a buffer of its own; a handler's class says nothing.
+      Probe.write(dir, "config/initializers/plain_handler.rb", <<~RUBY)
+        ActiveSupport.on_load(:action_view) do
+          ActionView::Template.register_template_handler(:note, ->(_template, source) { "@output_buffer = output_buffer || ActionView::OutputBuffer.new; @output_buffer.safe_concat(\#{source.dump}); @output_buffer" })
+        end
+      RUBY
+      Probe.write(dir, "app/views/notes/plain.html.note", "a note")
       assert_equal 0, Shop.sigfactory(dir, "facts").first
       facts = Sigfactory::Workspace.new(dir).facts or flunk("no facts")
-      assert_equal [{}], facts.expansions.fetch("plain_renders")
+      assert_equal STRINGS, facts.expansions.fetch("plain_renders")
+    end
+  end
+
+  # A name the app computes may move a view path after boot, so a render
+  # of a template is typed beside one only where every template of the
+  # app's own root ends with a String.
+  def test_a_computed_send_beside_a_template_that_returns_keeps_a_render_of_a_template_untyped
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      Probe.write(dir, "app/controllers/notes_controller.rb", "class NotesController < ActionController::Base\n  before_action { send(params[:k], params[:v]) }\n\n  def index = render(:index)\nend\n")
+      Probe.write(dir, "app/views/notes/index.html.erb", "<%= 1 %>\n")
+      read = lambda do
+        assert_equal 0, Shop.sigfactory(dir, "facts").first
+        (Sigfactory::Workspace.new(dir).facts or flunk("no facts")).expansions.fetch("plain_renders")
+      end
+      assert_equal STRINGS, read.()
+      Probe.write(dir, "themes/notes/index.html.erb", "<% return 5 %>\n")
+      Probe.write(dir, "app/controllers/notes_controller.rb", "class NotesController < ActionController::Base\n  before_action { send(params[:k], params[:v]) }\n\n  def index = render(:index)\n  def show = render(:index)\nend\n")
+      assert_equal NO_TEMPLATES, read.()
+      FileUtils.rm_r(File.join(dir, "themes"))
+      Probe.write(dir, "app/controllers/notes_controller.rb", "class NotesController < ActionController::Base\n  before_action { send(params[:k], ActionView::FixtureResolver.new) }\n\n  def index = render(:index)\nend\n")
+      assert_equal NO_TEMPLATES, read.()
+    end
+  end
+
+  # render json: gives what to_json gives, so a to_json of the app's own,
+  # which may give any value, keeps it untyped; and so does a gem that
+  # answers the renderer in Action Controller's place.
+  def test_a_to_json_of_the_app_or_another_json_renderer_keeps_render_json_untyped
+    Shop.require!(self)
+    { "app/models/tally.rb" => "class Tally\n  def to_json(*) = 5\nend\n",
+      "config/initializers/json_renderer.rb" => "ActiveSupport.on_load(:action_controller) { ActionController.add_renderer(:json) { |value, _| value } }\n" }.each do |path, text|
+      Dir.mktmpdir do |dir|
+        Shop.copy(dir, database: true)
+        Probe.write(dir, "app/controllers/notes_controller.rb", "class NotesController < ActionController::Base\n  def index = render(json: { a: 1 })\nend\n")
+        Probe.write(dir, path, text)
+        assert_equal 0, Shop.sigfactory(dir, "facts").first
+        facts = Sigfactory::Workspace.new(dir).facts or flunk("no facts")
+        assert_equal [{ "json" => "untyped", "rendered" => "::String" }], facts.expansions.fetch("plain_renders"), path
+      end
     end
   end
 
@@ -279,7 +338,7 @@ class BootedContractsTest < Minitest::Test
         Probe.write(dir, path, text)
         assert_equal 0, Shop.sigfactory(dir, "facts").first
         facts = Sigfactory::Workspace.new(dir).facts or flunk("no facts")
-        assert_equal [], facts.expansions.fetch("plain_renders"), path
+        assert_equal NO_TEMPLATES, facts.expansions.fetch("plain_renders"), path
       end
     end
   end
@@ -303,13 +362,13 @@ class BootedContractsTest < Minitest::Test
       Probe.write(dir, "app/controllers/crates/notes_controller.rb", "module Crates\n  class NotesController < ::NotesController\n  end\nend\n")
       assert_equal 0, Shop.sigfactory(dir, "facts").first
       facts = Sigfactory::Workspace.new(dir).facts or flunk("no facts")
-      assert_equal [], facts.expansions.fetch("plain_renders")
+      assert_equal NO_TEMPLATES, facts.expansions.fetch("plain_renders")
       listed = facts.expansions.fetch("controller_renders")
-      assert_equal [{ "controller" => "BoxesController", "templates" => ':_row | "_row" | :show | "show"', "partials" => ':row | "row"' },
-                    { "controller" => "CratesController", "templates" => "bot", "partials" => "bot" }], listed
+      assert_equal [{ "controller" => "BoxesController", "json" => "::String", "templates" => ':_row | "_row" | :show | "show"', "partials" => ':row | "row"' },
+                    { "controller" => "CratesController", "json" => "::String", "templates" => "bot", "partials" => "bot" }], listed
       assert_equal 0, Shop.sigfactory(dir, "rbs").first
       boxes = File.read(File.join(dir, "sig/sigfactory/boxes_controller.rbs"))
-      assert_includes boxes, 'def render: (?(:_row | "_row" | :show | "show") template, ?action: (:_row | "_row" | :show | "show"), ?partial: (:row | "row")'
+      assert_includes boxes, '| (?(:_row | "_row" | :show | "show") template, ?action: (:_row | "_row" | :show | "show"), ?partial: (:row | "row")'
       refute_includes File.read(File.join(dir, "sig/sigfactory/notes_controller.rbs")), "def render:"
       begin
         ENV["SIGFACTORY_CONTROLLER_RENDERS"] = "0"
@@ -874,7 +933,7 @@ end
     assert_equal({ "attachment_names" => [], "configured_application" => [], "controller_renders" => [], "delegated_types" => [], "devise_mappings" => [], "factory_attributes" => [], "factory_called_back" => [], "factory_called_back_traited" => [], "factory_saved" => [], "factory_saved_traited" => [],
                    "factory_unsaved" => [], "factory_unsaved_traited" => [], "fixture_sets" => [], "models" => models, "sqlite_models" => models,
                    "migration_tables" => [{ "definition" => "ActiveRecord::ConnectionAdapters::SQLite3::TableDefinition", "table" => "ActiveRecord::ConnectionAdapters::Table" }],
-                   "plain_renders" => [{}], "rails_application" => [{ "application" => "Shop::Application" }], "route_parameters" => [], "unsettled_fixture_sets" => [] }, expansions.except("migration_statements"))
+                   "plain_renders" => STRINGS, "rails_application" => [{ "application" => "Shop::Application" }], "route_parameters" => [], "unsettled_fixture_sets" => [] }, expansions.except("migration_statements"))
     assert_equal C.typed(C.expand(C.shipped, Shop.facts.expansions)).map { _1.take(2) }, Shop.facts.typed_methods.map { [_1.owner, _1.name] }.sort
     assert_equal Sigfactory::Facts::FORMAT, JSON.parse(File.read(File.join(Shop::DIR, Sigfactory::Workspace::FACTS))).fetch("sigfactory")
   end

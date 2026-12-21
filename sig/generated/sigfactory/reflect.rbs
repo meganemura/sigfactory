@@ -373,6 +373,11 @@ module Sigfactory
     # first.
     RENDER_KEYS: Array[String]
 
+    # The keys its overload for `render json:` takes beside json: and those
+    # of RENDER_KEYS: the one Action Controller's renderer reads, and the
+    # ones as_json does.
+    JSON_KEYS: Array[String]
+
     # The values a template of a shipped contract is filled with, by the
     # name the template gives (its `expands`), each read from the booted
     # app as the scope and the model it fills. A library that defines
@@ -415,23 +420,96 @@ module Sigfactory
       def self.own?: (untyped) -> bool
     end
 
+    # Whether the JSON of a render is a String: what to_json gives, and
+    # what Action Controller's own renderer makes of it.
+    module JsonText
+      # Folders of the app's root that hold the code of its bundle.
+      BUNDLED: Regexp
+
+      # Whether no class or module of the process has a to_json that a
+      # file of the app's own defines. What Ruby's json, Active Support,
+      # and a gem define gives a String, which the contract assumes.
+      # : () -> bool
+      def self.string?: () -> bool
+
+      # Whether render json: gives a String in every class whose render is
+      # the instrumented one: each reads json: and answers the renderer
+      # with the one Action Controller's renderers.rb adds, whose block ends with a String (ends_with_text?), and
+      # to_json gives one.
+      # : () -> bool
+      def self.rendered?: () -> bool
+
+      # The names of the renderers a controller's render looks for.
+      # @rbs controller: untyped
+      # : (untyped) -> untyped
+      def self.read_by: (untyped) -> untyped
+
+      # The names of the renderers the process holds, by the reader Rails
+      # 8.2 gives them where there is one, since it warns of the constant.
+      # : () -> Array[String]
+      def self.added: () -> Array[String]
+
+      # Whether the `add :json` block on the line ends with a String: one
+      # of its statements makes its first parameter what to_json gives
+      # unless it is a String already, nothing after assigns the
+      # parameter, and it ends with an if and an else that each end with
+      # the parameter or with a String literal.
+      # @rbs text: String
+      # @rbs line: Integer
+      # : (String, Integer) -> bool
+      def self.ends_with_text?: (String, Integer) -> bool
+
+      # Whether the statement is `x = x.to_json(...) unless x.kind_of?(String)`.
+      # @rbs statement: untyped
+      # @rbs name: String
+      # : (untyped, String) -> bool
+      def self.made_text?: (untyped, String) -> bool
+
+      # The do block of the call written on the line.
+      # @rbs node: untyped
+      # @rbs line: Integer
+      # : (untyped, Integer) -> untyped
+      def self.block_on: (untyped, Integer) -> untyped
+    end
+
     # Whether every template a controller's render can reach ends its
-    # compiled method with Action View's buffer, which Template#render
-    # makes a String: each file under each view path of every controller
-    # class the app holds has a handler of Action View's own that ends
-    # with the buffer (ERB, Builder, Raw), and its compiled Ruby holds no
-    # `return` outside a def or a lambda, which would end the method with
-    # another value, and no write of the buffer or of a variable by a name
-    # it does not spell. A view path that is no folder of files holds
-    # templates nobody can list, so it does not hold there.
+    # compiled method with a String or nothing: each file under each view
+    # path of every controller class the app holds. The template is
+    # compiled as Action View does it, by calling its handler, and the Ruby
+    # the handler gives is read: its last statement is one of ENDINGS,
+    # such as Action View's buffer, which Template#render makes a String,
+    # whichever handler or ERB engine wrote it. The body has no rescue of
+    # its own, holds no `return` outside a def or a lambda, which would end
+    # the method with another value, and no write of the buffer or of a
+    # variable by a name it does not spell. A view path that is no folder
+    # of files holds templates nobody can list, so it does not hold there.
     module PlainTemplates
-      # The handlers whose compiled method ends with the buffer, by the
-      # extension Action View registers each under.
-      HANDLERS: Hash[String, String]
+      # The last statements that give a String (or, for the last, nil, in
+      # whose place render_to_body gives " "): the buffer as ERB's engines
+      # and Temple's (Slim, Haml) end with it, as Builder does, and a view
+      # component of Jbuilder, whose target! JSON_ENDINGS holds to its text.
+      BUFFERS: Array[String]
+
+      # How Jbuilder's handler starts and ends every template, and the
+      # bodies of target! that give the cached String or what to_json gives.
+      JBUILDER_HEAD: String
+
+      JBUILDER_END: String
+
+      JBUILDER_TARGETS: Hash[String, String]
+
+      # The one write of the buffer a compiled template may hold: Temple
+      # starts with it, and either side is a buffer of Action View's.
+      BUFFER_START: String
 
       # Calls that may write the buffer, or run code the text does not
       # spell, so a template that names one is not read as ending with it.
       UNSPELLED: Array[String]
+
+      # Calls that run the method their first argument names, which a
+      # template may use where the text shows that the name is none of
+      # UNSPELLED, as `public_send("#{setting}?")` does.
+      SENDERS: Array[String]
 
       # A literal that names a template or a partial in a render, as the
       # literal types of RBS write it: a name of word characters only.
@@ -494,11 +572,56 @@ module Sigfactory
       # : (Array[String]) -> String
       def self.union: (Array[String]) -> String
 
+      # Whether the file's compiled method ends with a String or nothing.
       # @rbs file: String
       # @rbs parsed: untyped
       # @rbs handler_name: Symbol
       # : (String, untyped, Symbol) -> bool
       def self.plain?: (String, untyped, Symbol) -> bool
+
+      # Whether a compiled template ends with a String or nothing. The
+      # compiled Ruby is the body of a method (Template#compile), so it is
+      # read as one: a `yield` there is no error.
+      # @rbs compiled: String
+      # : (String) -> bool
+      def self.ends_plain?: (String) -> bool
+
+      # Whether a statement is the text of a file with its String made
+      # safe, as Action View's Raw and Html handlers write it.
+      # @rbs node: untyped
+      # : (untyped) -> bool
+      def self.text?: (untyped) -> bool
+
+      # Whether the Jbuilder the app holds gives a template's JSON as the
+      # String to_json gives.
+      # : () -> bool
+      def self.jbuilder?: () -> bool
+
+      # Whether a method is its owner's own def with the text given,
+      # whatever its layout and comments.
+      # @rbs method: UnboundMethod
+      # @rbs owner: String
+      # @rbs text: String
+      # : (UnboundMethod, String, String) -> bool
+      def self.written_as?: (UnboundMethod, String, String) -> bool
+
+      # Whether a statement assigns the local json, but for the handler's
+      # own first write, or calls Jbuilder's cache_root!.
+      # @rbs node: untyped
+      # : (untyped) -> bool
+      def self.rewrites_json?: (untyped) -> bool
+
+      # A Ripper tree with no line and no column, to compare two by.
+      # @rbs node: untyped
+      # : (untyped) -> untyped
+      def self.shape: (untyped) -> untyped
+
+      # The shape of one statement, read after another that declares the
+      # locals it reads.
+      # @rbs text: String
+      # @rbs before: String?
+      # : (String, ?String?) -> untyped
+      def self.written: (String, ?String?) -> untyped
 
       # Action View's lookup details that the lookup context also answers
       # through ViewPaths (its delegate line). They pick among the files of
@@ -520,7 +643,6 @@ module Sigfactory
       # computes: such a call may run any method of ViewPaths.
       SENDS: Array[String]
 
-      # Of SENDS, the ones that run a text as code: any argument is one.
       # Of SENDS, the ones that call the name they compute with the rest of
       # their arguments. Every method of ViewPaths that moves the lookup
       # takes an argument (view_paths=, prepend_view_path, append_view_path,
@@ -530,6 +652,7 @@ module Sigfactory
       # context, and LOOKUP names each way to move it.
       CALLERS: Array[String]
 
+      # Of SENDS, the ones that run a text as code: any argument is one.
       EVALS: Array[String]
 
       # Folders of the app's root that hold no code of the app's own.
@@ -546,42 +669,77 @@ module Sigfactory
       # : () -> Array[String]
       def self.lookup_names: () -> Array[String]
 
+      # The classes a lookup context may hold that read no file by its
+      # path. An app that names one may hand a render a template that no
+      # file holds.
+      RESOLVERS: Regexp
+
       # Whether a Ruby or Rake file of the app's own may move where a
-      # render looks a template up after boot: it names one of the
-      # lookup_names anywhere, as a call, a symbol, a string, or a
-      # variable, or it may send a name it computes (computed_first?). A call a class body runs while it loads
-      # counts too: an allowlist reads no order of runs. What a gem calls
-      # is assumed. A file that does not parse counts.
+      # render looks a template up after boot: `:named` where it names one
+      # of the lookup_names anywhere, as a call, a symbol, a string, or a
+      # variable, or in a text it runs; `:computed` where it only may send
+      # a name it computes (computed_first?); nil where it does neither. A
+      # call a class body runs while it loads counts too: an allowlist
+      # reads no order of runs. What a gem calls is assumed. A file that
+      # does not parse counts as naming one, and so does a class of
+      # RESOLVERS beside a computed name.
+      # @rbs root: String
+      # : (String) -> Symbol?
+      def self.moves: (String) -> Symbol?
+
+      # Whether every file of the app's root that a handler of Action View
+      # reads ends with a String or nothing, so a view path that a computed
+      # name moved gives such a template too, wherever under the root it
+      # points. A path outside the root is assumed away.
       # @rbs root: String
       # : (String) -> bool
-      def self.moved?: (String) -> bool
+      def self.root_plain?: (String) -> bool
 
-      # Whether a Ripper tree names one of the names, or sends a computed
-      # one.
+      # Whether a Ripper tree names one of the names.
       # @rbs node: untyped
       # @rbs names: Array[String]
       # : (untyped, Array[String]) -> bool
-      def self.lookup_moved?: (untyped, Array[String]) -> bool
+      def self.lookup_named?: (untyped, Array[String]) -> bool
 
-      # Whether the head of a call with parentheses names one of SENDS.
-      # @rbs head: untyped
-      # : (untyped) -> bool
-      def self.sent?: (untyped) -> bool
+      # Whether a Ripper tree may send one of the names by a name it
+      # computes.
+      # @rbs node: untyped
+      # @rbs names: Array[String]
+      # : (untyped, Array[String]) -> bool
+      def self.lookup_computed?: (untyped, Array[String]) -> bool
 
-      # @rbs name: untyped
-      # : (untyped) -> bool
-      def self.send_name?: (untyped) -> bool
+      # The name of one of SENDS a call with arguments calls, and its
+      # arguments; nil for another call.
+      # @rbs node: untyped
+      # : (untyped) -> [String, Array[untyped]]?
+      def self.sent: (untyped) -> [ String, Array[untyped] ]?
 
-      # Whether a call of one of SENDS may run a name it computes: its first
-      # argument is no plain Symbol or String literal, whose name
-      # lookup_moved? reads as a token, and, for one of CALLERS, an
-      # argument follows it. A call with none sends nothing
+      # What the text shows of the name a call's first argument gives: the
+      # characters it starts and ends with, and whether that is all of it;
+      # nil where it shows none.
+      # @rbs args: Array[untyped]
+      # : (Array[untyped]) -> [String, String, bool]?
+      def self.spelled: (Array[untyped]) -> [ String, String, bool ]?
+
+      # Whether the name a call's first argument gives may be one of the
+      # names.
+      # @rbs args: Array[untyped]
+      # @rbs names: Array[String]
+      # : (Array[untyped], Array[String]) -> bool
+      def self.may_name?: (Array[untyped], Array[String]) -> bool
+
+      # Whether a call of one of SENDS may run one of the names by a name
+      # it computes: its first argument is no plain Symbol or String
+      # literal, whose name lookup_named? reads as a token, the characters
+      # an interpolated one shows do not rule every name out, and, for one
+      # of CALLERS, an argument follows it. A call with none sends nothing
       # (`request.method`, `class_eval do`); one of EVALS with any runs code
       # the tree does not hold.
-      # @rbs args: untyped
-      # @rbs name: untyped
-      # : (untyped, untyped) -> bool
-      def self.computed_first?: (untyped, untyped) -> bool
+      # @rbs args: Array[untyped]
+      # @rbs token: String
+      # @rbs names: Array[String]
+      # : (Array[untyped], String, Array[String]) -> bool
+      def self.computed_first?: (Array[untyped], String, Array[String]) -> bool
 
       # Whether a Ripper tree holds none of what may end the method with
       # another value. A def and a lambda are methods and blocks of their

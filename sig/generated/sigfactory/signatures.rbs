@@ -129,6 +129,10 @@ module Sigfactory
     # the values (Reflect::EXPANSIONS).
     UNFILLED: Hash[String, String]
 
+    # Why an overload of render gives untyped where the booted app fills
+    # its result so, by the key of the value.
+    UNFILLED_RENDERS: Hash[String, String]
+
     # The values of the controller renders expansion, none where
     # SIGFACTORY_CONTROLLER_RENDERS=0 turns them off.
     # @rbs expansions: Hash[String, Array[Hash[String, String]]]?
@@ -1434,6 +1438,13 @@ module Sigfactory
       # @rbs expansions: Hash[String, Array[Hash[String, String]]]?
       # : (Array[Contracts::Contract], Hash[String, Array[Hash[String, String]]]?) -> void
       def unfilled: (Array[Contracts::Contract], Hash[String, Array[Hash[String, String]]]?) -> void
+
+      # Why an overload of a controller's render stays untyped, where the
+      # booted app says that what it gives may be no String.
+      # @rbs member: Contracts::Member
+      # @rbs expansions: Hash[String, Array[Hash[String, String]]]?
+      # : (Contracts::Member, Hash[String, Array[Hash[String, String]]]?) -> void
+      def unfilled_renders: (Contracts::Member, Hash[String, Array[Hash[String, String]]]?) -> void
 
       # The expansions with the names of RSpec's dynamic matchers the
       # checked files call cut to the ones Specs.predicate_matchers keeps:

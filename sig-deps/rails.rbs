@@ -98,6 +98,7 @@ module ActionView
     STRICT_LOCALS_REGEX: Regexp
 
     def self.handler_for_extension: (Symbol) -> untyped
+    def self.template_handler_extensions: () -> Array[String]
     def initialize: (String source, String identifier, untyped handler, locals: Array[untyped], format: Symbol?, variant: Symbol?, virtual_path: String) -> void
   end
 

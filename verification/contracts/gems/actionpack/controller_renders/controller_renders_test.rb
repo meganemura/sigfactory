@@ -28,14 +28,14 @@ class ControllerRendersTest < Minitest::Test
 
   def test_the_checker_holds_the_uses_of_the_examples
     text, report = written("controller_renders", text: BEFORE, sources: SOURCES, seen: SEEN)
-    assert_equal 2, Contracts::ControllerRenders.probe(text, report.merge(written: true))
+    assert_equal 3, Contracts::ControllerRenders.probe(text, report.merge(written: true))
   end
 
-  # Reflect's gate asks whether a renderer holds a key of the first
-  # overload, so it must name exactly those keys.
-  def test_the_gate_names_the_keys_of_the_first_overload
-    keys = Contracts::ControllerRenders::OPTIONS.scan(/\?(\w+):/).flatten
-    assert_equal keys.sort, Sigfactory::Reflect::RENDER_KEYS.sort
+  # Reflect's gate asks whether a renderer holds a key of an overload, so
+  # it must name exactly those keys.
+  def test_the_gate_names_the_keys_of_the_overloads
+    keys = Contracts::ControllerRenders::TYPE.scan(/(\w+): /).flatten.uniq - ["json"]
+    assert_equal keys.sort, (Sigfactory::Reflect::RENDER_KEYS + Sigfactory::Reflect::JSON_KEYS).sort
   end
 
   def test_no_conformance_leaves_the_signatures_as_they_are

@@ -86934,6 +86934,15 @@
       "gem": "actionpack",
       "version": "8.1.4.1",
       "path": "lib/action_controller/metal/renderers.rb",
+      "key": "ActionController::Renderers#_render_to_body_with_renderer@0",
+      "digest": "724f0f39b49d85562c162604ab3a7604a32b0c68ab339a19ea93dfdcd3214ccd",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "actionpack",
+      "version": "8.1.4.1",
+      "path": "lib/action_controller/metal/renderers.rb",
       "key": "ActionController::Renderers#render_to_body@0",
       "digest": "57afd7d35985ddd334d98361f3464ca94ab33a460785eab459b55a0480f62826",
       "state": "active",
@@ -102452,7 +102461,10 @@
       }
     ],
     "plain_renders": [
-      {}
+      {
+        "json": "::String",
+        "rendered": "::String"
+      }
     ],
     "rails_application": [
       {

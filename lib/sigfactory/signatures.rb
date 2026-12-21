@@ -187,10 +187,17 @@ module Sigfactory
       "migration_statements" => "it sends each name it does not define to the connection of the database being migrated, and the booted app does not settle one adapter " \
                                 "(its database configurations name several, its migration strategy is not Active Record's own, or its adapter picks a compatibility behavior of its own), so sigfactory declares none of them",
       "plain_renders" => "sigfactory types a render that passes only template options and Strings, and here a renderer was added under one of those keys " \
-                         "(ActionController.add_renderer), or a template under a controller's view paths may end with another value than its buffer " \
-                         "(a handler other than Action View's ERB, Builder, and Raw, a `return`, or a write of the buffer), " \
-                         "or a file of the app's own may move where a render looks a template up after boot " \
-                         "(it names a method of ActionView::ViewPaths or lookup_context, or sends a name it computes), so render stays untyped"
+                         "(ActionController.add_renderer), so render stays untyped"
+    }.freeze #: Hash[String, String]
+    # Why an overload of render gives untyped where the booted app fills
+    # its result so, by the key of the value.
+    UNFILLED_RENDERS = {
+      "rendered" => "sigfactory types a render of a template where every template ends with a String, and here one under a controller's view paths may end with another value " \
+                    "(a `return`, a write of the buffer, or a handler whose Ruby ends with neither Action View's buffer nor Jbuilder's JSON), " \
+                    "or a file of the app's own may move where a render looks a template up after boot " \
+                    "(it names a method of ActionView::ViewPaths or lookup_context, or sends a name it computes beside a template that may end so), so a render of a template stays untyped",
+      "json" => "sigfactory types render json: where Action Controller's own renderer makes a String of it, and here a gem answers the renderer in its place, " \
+                "or a file of the app's own defines to_json, so render json: stays untyped"
     }.freeze #: Hash[String, String]
     # The values of the controller renders expansion, none where
     # SIGFACTORY_CONTROLLER_RENDERS=0 turns them off.
@@ -2568,7 +2575,9 @@ module Sigfactory
       def unfilled(contracts, expansions)
         contracts.flat_map(&:typed).each do |member|
           source = member.expands
-          next if source.nil? || member.generator || !(expansions&.fetch(source, nil) || []).empty?
+          next if source.nil? || member.generator
+          next unfilled_renders(member, expansions) if source == "plain_renders" && !(expansions&.fetch(source, nil) || []).empty?
+          next unless (expansions&.fetch(source, nil) || []).empty?
           # A replaced receiver leaves no owner to fill the template.
           if source == "configured_application"
             leave("Rails", "application.configure", UNFILLED.fetch(source)) if @facts.check_config
@@ -2589,6 +2598,21 @@ module Sigfactory
           next unless source && UNFILLED.key?(source) && (expansions&.fetch(source, nil) || []).empty? && outside?(answer.owner)
 
           leave(answer.owner, "the names #{answer.answered_by} answers", UNFILLED.fetch(source), "declare the ones the app calls on #{answer.owner} in the app's own signature files")
+        end
+      end
+
+      # Why an overload of a controller's render stays untyped, where the
+      # booted app says that what it gives may be no String.
+      # @rbs member: Contracts::Member
+      # @rbs expansions: Hash[String, Array[Hash[String, String]]]?
+      #: (Contracts::Member, Hash[String, Array[Hash[String, String]]]?) -> void
+      def unfilled_renders(member, expansions)
+        value = expansions&.fetch("plain_renders", nil)&.first || {} #: Hash[String, String]
+        UNFILLED_RENDERS.each do |key, reason|
+          next unless value[key] == "untyped"
+
+          leave(member.owner, "method #{member.name}, #{key == "json" ? "a render of json:" : "a render of a template"}", reason,
+                "declare #{member.name} on #{member.owner} in the app's own signature files if you know its type there")
         end
       end
 

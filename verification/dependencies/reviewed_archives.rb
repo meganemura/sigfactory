@@ -56,6 +56,12 @@ module ReviewedArchives
     raise "#{id} is no gem archive name" unless name
 
     body, status = Open3.capture2(*CURL, "https://rubygems.org/api/v2/rubygems/#{name}/versions/#{version}.json?platform=ruby")
+    # A body read in a git checkout, such as Rails' next version, has no
+    # archive; the builder reads the ones of the released versions.
+    if !status.success? && version.match?(/[a-z]/)
+      warn "RubyGems holds no #{id}: skipped"
+      return
+    end
     raise "RubyGems gives no checksum for #{id}" unless status.success?
 
     checksum = JSON.parse(body).fetch("sha")

@@ -36,7 +36,7 @@ Contracts::Conformance.run("controller_renders", plan: :required) do |check|
 
   seen = check.observing do
     found = {
-      "plain" => run.(plain: "ok"), "html" => run.(html: "<b>ok</b>".html_safe), "json" => run.(json: { "a" => 1 }),
+      "plain" => run.(plain: "ok"), "html" => run.(html: "<b>ok</b>".html_safe), "json" => run.(json: { "a" => 1 }), "callback" => run.(json: { "a" => 1 }, callback: "seen"),
       "inline" => run.(inline: "<%= 1 + 1 %>"), "nothing" => run.(body: nil)
     }
     Dir.mktmpdir do |folder|

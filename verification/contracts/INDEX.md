@@ -724,15 +724,18 @@ A controller's redirect_to and redirect_back_or_to give the Integer status they 
 
 ### controller_renders
 
-A controller's render gives the String body it set when it passes only template options and String values for plain:, html:, and body:, in an app whose templates end with their buffer; any other render is untyped.
+A controller's render gives the String body it set when it passes json:, String values for plain:, html:, and body:, or only template options in an app whose templates end with a String; any other render is untyped.
 
 - Folder: [gems/actionpack/controller_renders](gems/actionpack/controller_renders/)
 - Reads the signatures after: `controller_results`
-- Stands on actionpack: 8 lines of 5 files
+- Stands on actionpack: 9 lines of 5 files
 - Stands on actionview: 15 lines of 9 files
 - Conformance: runs on the gems that the conformances share
 - Takes for true: no gem mixes a module into a controller after the app booted that defines render; what the app's own code may mix in or define later, the gem asks the checked code on each run (closed: true)
-- Takes for true: no helper a template calls replaces the view's buffer without putting it back, and no gem adds a view path to a controller or changes its lookup context after the app booted; the app's own Ruby files are read at boot for a call that may (the plain_renders and controller_renders gates)
+- Takes for true: no helper a template calls replaces the view's buffer without putting it back, and no gem adds a view path to a controller or changes its lookup context after the app booted; the app's own Ruby files are read at boot for a call that may (the plain_renders and controller_renders values)
+- Takes for true: a view path that a file of the app adds after boot by a name it computes is a folder of the app's own root, outside node_modules, tmp, log, and storage; every template there is read at boot
+- Takes for true: a template handler compiles a file to the same Ruby each time
+- Takes for true: to_json gives a String where Ruby's json, Active Support, or a gem defines it; the booted app defines none in a file of its own (the plain_renders values)
 - Takes for true: no layout method or Proc of a controller gives a template object of its own in place of a name
 - Lean model: [ControllerRenders.lean](gems/actionpack/controller_renders/ControllerRenders.lean)
 

@@ -846,6 +846,17 @@
           "where_written": false
         },
         {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/renderers.rb",
+          "key": "ActionController::Renderers#_render_to_body_with_renderer@0",
+          "bodies": [
+            "724f0f39b49d85562c162604ab3a7604a32b0c68ab339a19ea93dfdcd3214ccd",
+            "c4cb55d01357aaef2f980dc2f0f917721c48a00de666e9aded6b0aeb201e92cc"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
           "gem": "actionview",
           "path": "lib/action_view/rendering.rb",
           "key": "ActionView::Rendering#render_to_body@0",
@@ -979,7 +990,7 @@
           "gem": "actionpack",
           "path": "lib/action_controller/metal/instrumentation.rb",
           "shape": "(*untyped)",
-          "type": "(?(%{templates}) template, ?action: (%{templates}), ?partial: (%{partials}), ?plain: ::String, ?html: ::String, ?body: ::String?, ?status: untyped, ?layout: (::String | bool | :default | nil), ?formats: untyped, ?content_type: untyped, ?locals: untyped, ?location: untyped) -> ::String | (*untyped, **untyped) -> untyped",
+          "type": "(json: untyped, ?status: untyped, ?content_type: untyped, ?location: untyped, ?layout: untyped, ?callback: untyped, ?only: untyped, ?except: untyped, ?include: untyped, ?methods: untyped, ?root: untyped) -> %{json} | (plain: ::String, ?status: untyped, ?content_type: untyped, ?location: untyped) -> ::String | (html: ::String, ?status: untyped, ?content_type: untyped, ?location: untyped) -> ::String | (body: ::String?, ?status: untyped, ?content_type: untyped, ?location: untyped) -> ::String | (?(%{templates}) template, ?action: (%{templates}), ?partial: (%{partials}), ?plain: ::String, ?html: ::String, ?body: ::String?, ?status: untyped, ?layout: (::String | bool | :default | nil), ?formats: untyped, ?content_type: untyped, ?locals: untyped, ?location: untyped) -> ::String | (*untyped, **untyped) -> untyped",
           "defined_by": null,
           "statement": null,
           "reads": null,
@@ -994,6 +1005,7 @@
             "AbstractController::Rendering#render",
             "ActionController::Rendering#render_to_body",
             "ActionController::Renderers#render_to_body",
+            "ActionController::Renderers#_render_to_body_with_renderer",
             "ActionView::Rendering#render_to_body",
             "ActionView::Rendering#_render_template",
             "ActionController::Streaming#_render_template",
@@ -1023,7 +1035,10 @@
       "answered": [],
       "assumed": [
         "no gem mixes a module into a controller after the app booted that defines render; what the app's own code may mix in or define later, the gem asks the checked code on each run (closed: true)",
-        "no helper a template calls replaces the view's buffer without putting it back, and no gem adds a view path to a controller or changes its lookup context after the app booted; the app's own Ruby files are read at boot for a call that may (the plain_renders and controller_renders gates)",
+        "no helper a template calls replaces the view's buffer without putting it back, and no gem adds a view path to a controller or changes its lookup context after the app booted; the app's own Ruby files are read at boot for a call that may (the plain_renders and controller_renders values)",
+        "a view path that a file of the app adds after boot by a name it computes is a folder of the app's own root, outside node_modules, tmp, log, and storage; every template there is read at boot",
+        "a template handler compiles a file to the same Ruby each time",
+        "to_json gives a String where Ruby's json, Active Support, or a gem defines it; the booted app defines none in a file of its own (the plain_renders values)",
         "no layout method or Proc of a controller gives a template object of its own in place of a name"
       ],
       "string_ids": false,
@@ -1091,6 +1106,17 @@
           "where_written": false
         },
         {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/renderers.rb",
+          "key": "ActionController::Renderers#_render_to_body_with_renderer@0",
+          "bodies": [
+            "724f0f39b49d85562c162604ab3a7604a32b0c68ab339a19ea93dfdcd3214ccd",
+            "c4cb55d01357aaef2f980dc2f0f917721c48a00de666e9aded6b0aeb201e92cc"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
           "gem": "actionview",
           "path": "lib/action_view/rendering.rb",
           "key": "ActionView::Rendering#render_to_body@0",
@@ -1141,7 +1167,7 @@
           "gem": "actionpack",
           "path": "lib/action_controller/metal/instrumentation.rb",
           "shape": "(*untyped)",
-          "type": "(?(::String | ::Symbol) template, ?action: untyped, ?template: untyped, ?partial: untyped, ?plain: ::String, ?html: ::String, ?body: ::String?, ?status: untyped, ?layout: untyped, ?formats: untyped, ?content_type: untyped, ?locals: untyped, ?location: untyped) -> ::String | (*untyped, **untyped) -> untyped",
+          "type": "(json: untyped, ?status: untyped, ?content_type: untyped, ?location: untyped, ?layout: untyped, ?callback: untyped, ?only: untyped, ?except: untyped, ?include: untyped, ?methods: untyped, ?root: untyped) -> %{json} | (plain: ::String, ?status: untyped, ?content_type: untyped, ?location: untyped) -> ::String | (html: ::String, ?status: untyped, ?content_type: untyped, ?location: untyped) -> ::String | (body: ::String?, ?status: untyped, ?content_type: untyped, ?location: untyped) -> ::String | (?(::String | ::Symbol) template, ?action: untyped, ?template: untyped, ?partial: untyped, ?plain: ::String, ?html: ::String, ?body: ::String?, ?status: untyped, ?layout: untyped, ?formats: untyped, ?content_type: untyped, ?locals: untyped, ?location: untyped) -> %{rendered} | (*untyped, **untyped) -> untyped",
           "defined_by": null,
           "statement": null,
           "reads": null,
@@ -1156,6 +1182,7 @@
             "AbstractController::Rendering#render",
             "ActionController::Rendering#render_to_body",
             "ActionController::Renderers#render_to_body",
+            "ActionController::Renderers#_render_to_body_with_renderer",
             "ActionView::Rendering#render_to_body",
             "ActionView::Rendering#_render_template",
             "ActionController::Streaming#_render_template",
@@ -1171,7 +1198,10 @@
       "answered": [],
       "assumed": [
         "no gem mixes a module into a controller after the app booted that defines render; what the app's own code may mix in or define later, the gem asks the checked code on each run (closed: true)",
-        "no helper a template calls replaces the view's buffer without putting it back, and no gem adds a view path to a controller or changes its lookup context after the app booted; the app's own Ruby files are read at boot for a call that may (the plain_renders and controller_renders gates)",
+        "no helper a template calls replaces the view's buffer without putting it back, and no gem adds a view path to a controller or changes its lookup context after the app booted; the app's own Ruby files are read at boot for a call that may (the plain_renders and controller_renders values)",
+        "a view path that a file of the app adds after boot by a name it computes is a folder of the app's own root, outside node_modules, tmp, log, and storage; every template there is read at boot",
+        "a template handler compiles a file to the same Ruby each time",
+        "to_json gives a String where Ruby's json, Active Support, or a gem defines it; the booted app defines none in a file of its own (the plain_renders values)",
         "no layout method or Proc of a controller gives a template object of its own in place of a name"
       ],
       "string_ids": false,
@@ -9880,7 +9910,8 @@
           "path": "lib/active_record/persistence.rb",
           "key": "ActiveRecord::Persistence#increment!@0",
           "bodies": [
-            "3ba7e69d5332730989246fb9cc4714eb7451c5150c29cd6c55234b8eb0304080"
+            "3ba7e69d5332730989246fb9cc4714eb7451c5150c29cd6c55234b8eb0304080",
+            "f56468fddae08af5b5330fb1980b37c9b9b5f66cd25ad3cf34ca0998c99bfa57"
           ],
           "where_loaded": false,
           "where_written": false
@@ -10121,7 +10152,8 @@
           "path": "lib/active_record/persistence.rb",
           "key": "ActiveRecord::Persistence#increment!@0",
           "bodies": [
-            "3ba7e69d5332730989246fb9cc4714eb7451c5150c29cd6c55234b8eb0304080"
+            "3ba7e69d5332730989246fb9cc4714eb7451c5150c29cd6c55234b8eb0304080",
+            "f56468fddae08af5b5330fb1980b37c9b9b5f66cd25ad3cf34ca0998c99bfa57"
           ],
           "where_loaded": false,
           "where_written": false
@@ -10503,6 +10535,7 @@
           "path": "lib/active_record/persistence.rb",
           "key": "ActiveRecord::Persistence#update_attribute@0",
           "bodies": [
+            "5450e2d7bf34aaefe192edd837fd8ad9dc0a74bb8bdf58a05ac4a085b85051c7",
             "c316c96a8b7a86e94efa4015da31a64acb0a80b4dd3c1d146abda24d51cc21e3"
           ],
           "where_loaded": false,
@@ -10921,6 +10954,7 @@
           "path": "lib/active_record/persistence.rb",
           "key": "ActiveRecord::Persistence#update_columns@0",
           "bodies": [
+            "5746b3ac1c57bcff581bdb61681b74bfc74e996690bde0d991cb8f4e586ad05a",
             "8d32b9da8649dae5a62831847284ffda7d607e42ffc486ebdf0e84cfb07d4d34"
           ],
           "where_loaded": false,
@@ -10976,6 +11010,7 @@
           "path": "lib/active_record/persistence.rb",
           "key": "ActiveRecord::Persistence#update_columns@0",
           "bodies": [
+            "5746b3ac1c57bcff581bdb61681b74bfc74e996690bde0d991cb8f4e586ad05a",
             "8d32b9da8649dae5a62831847284ffda7d607e42ffc486ebdf0e84cfb07d4d34"
           ],
           "where_loaded": false,
