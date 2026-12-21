@@ -64,4 +64,34 @@ theorem guarded (l : Local) (b yes no t s)
   exact (DelegateWindow.unordered _ _).mp chosen _ (covered _ _)
 
 #print axioms guarded
+
+-- Each entry belongs to one occurrence, not to the winning owner.
+-- Unobserved layer or missing origin must not imply absence.
+def atOrigin (rows : List (Option Local)) (origin : Option Nat) : Option Bool :=
+  origin.bind fun i => (rows[i]?.join).map listed
+
+theorem located (pre post : List (Option Local)) (l : Local) :
+    atOrigin (pre ++ some l :: post) (some pre.length) = some (listed l) := by
+  simp [atOrigin]
+
+theorem relocated (pre extra post : List (Option Local)) (l : Local) :
+    atOrigin (extra ++ pre ++ some l :: post) (some (extra.length + pre.length)) =
+    atOrigin (pre ++ some l :: post) (some pre.length) := by
+  rw [← List.length_append, located, located]
+
+theorem hidden (pre post : List Slot) (x y : Local) (id : Nat)
+    (hit : resolve pre = some id) :
+    resolve (pre ++ erase x :: post) = resolve (pre ++ erase y :: post) := by
+  induction pre with
+  | nil => contradiction
+  | cons s xs ih =>
+    cases s with
+    | miss => exact ih hit
+    | _ => rfl
+
+example : atOrigin [none, some .absent] (some 0) = none := rfl
+example : atOrigin [some .absent] (some 1) = none := rfl
+example : atOrigin [some .absent] none = none := rfl
+#print axioms relocated
+#print axioms hidden
 end Sigfactory.HandlerMembership

@@ -1187,3 +1187,10 @@ fixture-specific premise.
 show why visibility evidence is required and how to retain both branches
 when missing. [24 class variants](2026-12/21.md#can-body-lookup-recover-local-membership)
 exercise public, protected and private entries. No application credit.
+
+### Membership below prepended modules
+
+[HandlerMembership.relocated and hidden](../../verification/lean/HandlerMembership.lean)
+require a refreshed origin offset and stable local entry. A winning
+prefix does not identify that entry. [56 synthetic setups](2026-12/21.md#does-prepending-a-handler-change-the-local-membership-test)
+check local listings and handler traces separately.
