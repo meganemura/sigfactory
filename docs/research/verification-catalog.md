@@ -95,3 +95,22 @@ cover two distinct questions for `x = prepare; @v ||= C.new(x)`.
   gained signature with a block-bearing prefix in the paired sample.
   Its post-prefix invariant and control effects remain open. No additional
   connected signature or coverage increment.
+
+### Inline iterator before a memoized read
+
+[MemoBlock.exact](../../verification/experiments/method_ast/MemoBlock.lean)
+characterizes normal return typing per finite trace. For a synchronous
+inline block, continue on ordinary completion or next, resume after the
+iterator on break, and check a method return immediately. On entry to
+the memo expression, accept nil, false or an instance of the output class.
+A foreign truthy write followed by reset is safe for this read. A break
+between the write and reset exposes the foreign value. Even a cache hit
+cannot protect against an earlier block returning nil from the method.
+
+Require all possible traces, including indirect writes, and a constructor
+whose normal result has the promised class for every reachable input.
+Encode cleanup effects and actual control targets before applying the
+rule. Reject unknown dispatch, escaping closures or incomplete traces.
+This projection omits the selected collection and effects irrelevant to
+this return. It cannot certify equivalence of edits or future reads.
+Research only, no new RBS matches.
