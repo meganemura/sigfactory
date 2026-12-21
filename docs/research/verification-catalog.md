@@ -212,3 +212,83 @@ field, unrestricted successful writes, pure guards and a genuine join.
 Recheck on escape, freezing, custom accessors or extra effects. Each
 arm's own visible behavior needs separate verification. A rejected
 universal check may still admit a specific continuation.
+
+### Bounding direct public_send names
+
+[SelectorBound.excluded](../../verification/lean/SelectorBound.lean)
+decides exclusion per name in a model of independent name bounds and
+lookup completions. Represent **every** path to dispatch. Add an unrestricted
+entry for any unaccounted caller, including external invocation of a
+public method. No rows means no pruning. On each path intersect the
+entry bound with the surviving guard bound, then union across paths.
+An unrestricted side contributes no restriction. Require the effective
+primitive on every possible completing lookup. An unknown wrapper may
+retarget arbitrarily. Invalidate the corresponding exclusion on any
+new path, changed pin or stale name bound.
+
+For example, a final identity check against the symbols alpha and beta
+can bound even a public parameter if the tests are standard and dominate
+the call. Two observed callers passing those literals cannot. Bounds
+describe the actual selector **after** argument evaluation. Drop stale
+bounds on reassignment, alias mutation, conversion or uncertain encoding.
+Preserve separate edges for method_missing, reflection, eval and all
+other indirect effects. The theorem addresses direct selector names only.
+It does not show that a target exists or that dynamic replacement is absent.
+
+Run `bundle exec ruby verification/lean/selector_bound_test.rb`. The
+checker is ready for synthetic integration with explicit evidence.
+Production extraction, effect closure and measured gains remain open.
+
+### Correlating a selector with its arguments
+
+[SelectorBinding.sound, one and invalidated](../../verification/lean/SelectorBinding.lean)
+retain a direct entry if the same represented path admits its name and
+its binding shape. For pinned primitive dispatch with an unrestricted
+name and one plain argument, the exact test is binding one positional
+and no keywords. A single optional positional works. A keyword-only
+method or two mandatory positionals do not. An empty path set or a
+possible wrapper keeps the candidate. Spread and forwarding supply no
+arity restriction. Invalidate on selector, argument, lookup or target
+definition changes. Require faithful ordinary parameter extraction.
+
+This rule only addresses **entry to a direct method body**. A failed
+binding can still raise. Argument evaluation, method_missing forwarding,
+reflective calls, aliases and method replacement require their own edges.
+Do not use the rule alone to release a dynamic replacement refusal.
+
+### Re-splatting a missing call
+
+[MissingBinding](../../verification/lean/MissingBinding.lean) starts
+after an ordinary method_missing handler consumes the name. For a
+verified drop of leading arguments and append of plain values, compute
+the new count and inspect the **new** final value. A keyword-flagged
+Hash can turn into keywords on a splat. For unknown tail evidence keep
+the positional possibility and any keyword list on one fewer argument,
+including an empty list. Testing just required keys suffices alongside
+the positional possibility in this binding model. The theorem is exact
+for the abstract alternatives. Ruby-to-model transfer remains conditional.
+
+Only use with a known final array splat, ordinary dispatch, faithful
+parameter extraction and represented symbol keys. Invalidate on handler
+or target changes, uncertain array edits, conversions, explicit keywords
+or other forwarding forms. Retain arbitrary routes in those cases.
+Never infer that a rejected target makes the handler itself unreachable.
+
+### Rechecking an excluded missing-call route
+
+[MissingRecheck](../../verification/lean/MissingRecheck.lean) checks
+three lookup chains on each represented path. The original selector
+must still miss, the handler and forwarded target must still resolve
+to the definitions supporting the transform and binding evidence, and
+the current forwarded shape must still fail to bind. A new direct body
+can bypass both pins. An unknown slot before a winner invalidates the
+lookup evidence. A hole after an effective winner or undef barrier need
+not. An empty path inventory never authorizes reuse.
+
+Recompute current routes, argument counts and tail evidence. With the
+same count and pinned definitions, a rejection covering an unknown
+tail also covers any refinement of that tail. This reuses a binding
+fact only. Require complete fresh snapshots, matching receiver and
+selector identities, pinned send semantics, faithful handler summaries
+and independent treatment of other effects. Changed or uncovered paths
+require reanalysis. No runtime monitor or production coverage credit.
