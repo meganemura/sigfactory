@@ -3531,3 +3531,27 @@ one veto, with no generated RBS finding. Require resolved identities,
 invalidate on alias, lexical scope, load or hook changes, and rebuild on
 unknown dependencies. The proof does not establish source extraction,
 actual dispatch coverage or loader safety.
+
+### Lexical constant snapshots
+
+[ConstantSnapshot.stable](../../verification/lean/ConstantSnapshot.lean)
+requires unchanged bindings through the first hit, including earlier
+misses. On a fixed ordered path this preserves the selected slot and
+object. Snapshot connects that hit to MixinAlias.copy. Rebinding another
+slot, even the original source, leaves the copied reference intact.
+A later modification to the object itself remains observable.
+
+[Extraction](../../verification/metrics/constant_snapshot.rb) accepts
+direct nested modules and bare constant copies in order. Require fresh
+namespaces, stable identities, complete load order, direct lexical hits
+and no autoloads, hooks, inherited fallback or concurrent changes. Reject
+qualified module openings and unknown syntax. Path construction and Ruby
+correspondence remain experimental. Rebuild for changes in lexical nesting
+or earlier assignments, including newly introduced shadowing.
+
+[Replay](../../verification/metrics/constant_snapshot_test.rb) covers two
+Ruby scope choices, five refusals and six Lean controls. In 617 files one
+simple constant copy occurred and none passed the whole-file fragment.
+Of 228 arguments to calls named include, prepend or extend, 124 were bare
+constants and 93 constant paths. These names alone do not identify Module
+dispatch. Next resolve direct arguments at their lexical use sites.
