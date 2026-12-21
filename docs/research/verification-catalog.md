@@ -1097,3 +1097,150 @@ checks lookup per name under a common pinned path and stable selector.
 Invalidate on bound, wrapper, target or effective access changes. Matching
 unordered target sets is insufficient. [81 ordered pairs](2026-12/21.md#can-two-computed-calls-reach-the-same-set-but-disagree)
 are synthetic route comparisons only.
+
+### Correlated handler evidence
+
+[SharedHandlers.preserved](../../verification/lean/SharedHandlers.lean)
+permits shared unknown slots across snapshots with independent equality
+evidence. Use fresh keys on uncertainty or redefinition. [Empty prepend
+and replacement controls](2026-12/21.md#can-a-shared-unknown-handler-survive-a-lookup-edit)
+check route reuse only. No runtime key extractor or application credit.
+
+### Handler super dependencies
+
+[HandlerPath.preserved](../../verification/lean/HandlerPath.lean) checks
+entered IDs including unresolved prefixes for a supplied delegation map.
+Keep tails after shared unknown slots. [Two of six include edits](2026-12/21.md#does-the-first-handler-determine-the-super-path)
+changed traces despite unchanged first handlers. Synthetic only.
+
+### Input conditions for delegated edits
+
+[GuardedHandler.changed](../../verification/lean/GuardedHandler.lean)
+characterizes trace divergence after a common prefix of exact name and
+arity guards with unchanged forwarding. Reject argument mutation and
+unknown bodies. [Nine of twelve synthetic inputs](2026-12/21.md#which-inputs-expose-a-deeper-handler-edit)
+changed the log while returning the same symbol.
+
+### Projecting a guarded handler
+
+[HandlerSource.correct](../../verification/lean/HandlerSource.lean) connects
+projected selector and rest tests to GuardedHandler. The
+[Prism reader](../../verification/lean/handler_source.rb) requires a literal
+return and unchanged bare forwarding. [30 observations and 13 exclusions](2026-12/21.md#can-a-handler-guard-be-extracted-from-a-ruby-definition)
+test the trusted projection. No app dispatch or signature credit.
+
+### Reflection guard and delegation
+
+[RespondBranch.exactStep](../../verification/lean/RespondBranch.lean)
+requires separate guard and second-read lookup evidence for the
+[CommandRecorder pattern](2026-12/21.md#what-does-a-positive-respond_to-guard-guarantee).
+A positive answer can still reach method_missing. Recheck receiver and
+reflection hooks. Four release observations, no application dispatch credit.
+
+### Reflection edits and receiver identity
+
+[ReflectionEdit.reuse](../../verification/lean/ReflectionEdit.lean)
+requires post-guard receiver identity even on a negative answer when
+that state is observable. Invalidate on hook effects and mutable delegate
+reads. [24 combinations and three hook observations](2026-12/21.md#can-a-negative-reflection-answer-still-change-state)
+use a real recorder with synthetic delegates. Hook outcomes remain inputs.
+
+### Stability through the second delegate read
+
+[DelegateWindow.recheck](../../verification/lean/DelegateWindow.lean)
+checks every prefix of a supplied edit sequence after a positive guard.
+Endpoint equality misses temporary replacements. [Twelve synthetic reads](2026-12/21.md#are-matching-endpoints-enough-for-a-second-delegate-read)
+exercise the release recorder. No automatic event completeness or app credit.
+
+### Order-independent delegate checks
+
+[DelegateWindow.unordered and bounded](../../verification/lean/DelegateWindow.lean)
+cover arbitrary finite sequences of supplied component overwrites.
+State-dependent writes need coverage across the whole observation class.
+[85 words and 16 pools](2026-12/21.md#can-the-order-of-delegate-edits-be-forgotten)
+illustrate the distinction. No inferred write bound or application credit.
+
+### Partial overload assembly before withdrawal
+
+[Candidates.arm_iff and verified](../../verification/lean/Candidates.lean)
+connect authorized partial rows to one assembled signature used throughout
+withdrawal and emission. [Writer controls](2026-12/21.md#can-a-partial-contract-survive-as-one-verified-method)
+include fallback ordering and whole-key removal. No credit per arm.
+
+### Bounding conditional writes
+
+[ConditionalEdits.preserved](../../verification/lean/ConditionalEdits.lean)
+covers syntactic writes in both branches under pure guards and fixed
+effects. [Nine ordered pairs](2026-12/21.md#can-conditional-writes-be-bounded-without-running-the-branch)
+include two conservative rejections. Template lowering is fixture-specific.
+
+### Propagating a handler guard
+
+[ConditionalEdits.correct and refined](../../verification/lean/ConditionalEdits.lean)
+preserve the modeled edit log and certify prefix stability from a consistent
+initial fact. [Pairs and triples](2026-12/21.md#can-guard-propagation-recover-the-two-withheld-pairs)
+recover both withheld pairs only with evidence of initial absence.
+
+### Joining branch facts
+
+[ConditionalEdits.mergeExact](../../verification/lean/ConditionalEdits.lean)
+keeps only a common known fact. [Six two-start programs](2026-12/21.md#what-survives-a-branch-join)
+exercise handler installation and removal. Local membership remains a
+fixture-specific premise.
+
+### Local membership versus body lookup
+
+[HandlerMembership.impossible and guarded](../../verification/lean/HandlerMembership.lean)
+show why visibility evidence is required and how to retain both branches
+when missing. [24 class variants](2026-12/21.md#can-body-lookup-recover-local-membership)
+exercise public, protected and private entries. No application credit.
+
+### Membership below prepended modules
+
+[HandlerMembership.relocated and hidden](../../verification/lean/HandlerMembership.lean)
+require a refreshed origin offset and stable local entry. A winning
+prefix does not identify that entry. [56 synthetic setups](2026-12/21.md#does-prepending-a-handler-change-the-local-membership-test)
+check local listings and handler traces separately.
+
+### Rechecking cached class offsets
+
+[HandlerMembership.valid and stale](../../verification/lean/HandlerMembership.lean)
+require unique live identity and fresh listing evidence. [Four repeated
+module setups](2026-12/21.md#can-stale-origin-offsets-look-valid) show why
+matching listing bits cannot validate an old position.
+
+### Agreement across repeated frames
+
+[OccurrenceAgreement.nextExact](../../verification/lean/OccurrenceAgreement.lean)
+permits one-step super reuse across a complete nonempty set of current
+positions with identical next bodies. [Twelve repeated-module setups](2026-12/21.md#can-repeated-occurrences-agree-without-locating-the-active-frame)
+show that deeper calls can still diverge.
+
+### Replaying a complete super continuation
+
+[OccurrenceResult.replayAt](../../verification/lean/OccurrenceResult.lean)
+requires a common path and unchanged previously read values. [18 route
+setups and 32 pure calls](2026-12/21.md#when-do-repeated-frames-share-a-complete-continuation)
+separate next-body agreement from suffix and result preservation.
+
+### Unexecuted super suffixes
+
+[ExecutedSuper.preserve](../../verification/lean/ExecutedSuper.lean)
+allows changed suffixes behind a truthy read with stable executed body IDs
+and read values. [64 paired inputs](2026-12/21.md#can-an-unexecuted-super-suffix-change)
+distinguish path reuse from accidental return equality.
+
+### Guard-only reads
+
+[ExecutedSuper.changeExact](../../verification/lean/ExecutedSuper.lean)
+permits falsey substitutions before the final returned read under the
+same old-input path. [256 synthetic comparisons](2026-12/21.md#which-read-values-must-stay-equal)
+recover eight additional result-and-read traces. Excludes field observers.
+
+### Branch-only callers
+
+[CallerDecision.exact](../../verification/lean/CallerDecision.lean)
+requires successful pure evaluations and compares Ruby truthiness.
+[256 comparisons and four static inventories](2026-12/21.md#what-can-a-caller-observe-through-a-predicate)
+separate caller observations from source opportunities. Never use this
+criterion for callers that return the value.

@@ -21,7 +21,8 @@ with verification of the rules those applications exercise.
    Keep the shop and altered-output tests in [selection_test.rb](lean/selection_test.rb)
    green. See the [scope and trust boundary](../docs/verified-rbs-generation.md#third-result--from-withdrawal-to-generated-rbs).
 4. **Initial selection — checker proved in Lean.** [Candidates.verified](lean/Candidates.lean)
-   composes eligibility, the last successful assignment per key, withdrawal
+   composes eligibility, the last successful ordinary assignment or assembled
+   held partial overloads per key, whole-key withdrawal
    and emission. Compare premise and row decisions as well as the final table.
    Contract expansion, method lookup and evidence extraction remain inputs.
 5. **Coverage — scheduled with Targets.** [Reproduce the two fractions](../docs/metrics.md#verified-rbs-generation-coverage).
