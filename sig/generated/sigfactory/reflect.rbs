@@ -400,6 +400,11 @@ module Sigfactory
     module Attachments
       NAME: Regexp
 
+      # Only the original generated reader on its declaring model.
+      # A subclass can inherit the reflection and replace the reader.
+      # : () -> Array[Hash[String, String]]
+      def self.readers: () -> Array[Hash[String, String]]
+
       # : () -> Array[String]?
       def self.names: () -> Array[String]?
 

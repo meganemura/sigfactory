@@ -1608,6 +1608,24 @@ module Sigfactory
         "%a{delegates_to: ::#{target}::ActiveRecord_Associations_CollectionProxy##{name}} "
       end
 
+      #: () -> bool
+      def attachment_proxy?
+        rows = @facts.expansions&.fetch("attachment_readers", nil) || []
+        ENV["SIGFACTORY_ATTACHMENT_READERS"] == "1" && rows.any? { _1["definition"] == "ActiveStorage::Attached::One" } &&
+          outside?("ActiveStorage::Attached::One") && !@declared.declared?("ActiveStorage::Attached::One")
+      end
+
+      # The generated attachment reader memoizes a proxy even when no
+      # file is attached. Its writer has different semantics.
+      #: (String, String) -> bool
+      def attachment_reader?(owner, name)
+        return false unless ENV["SIGFACTORY_ATTACHMENT_READERS"] == "1"
+        return false unless attachment_proxy? && known?("ActiveStorage::Attached::One")
+
+        rows = @facts.expansions&.fetch("attachment_readers", nil) || []
+        rows.one? { _1["model"] == owner && _1["accessor"] == name && _1["definition"] == "ActiveStorage::Attached::One" }
+      end
+
       # The attributes of each subclass of ActiveSupport::CurrentAttributes
       # of the app's: a reader and a writer that Active Support generates on
       # the instance and on the class, for CurrentAttributes. A writer the
@@ -3590,8 +3608,26 @@ module Sigfactory
         lines.uniq
       end
 
+      #: (String) -> bool
+      def attachment_reader?(name) = @writer.attachment_reader?(@name, name)
+
+      # One forwards missing calls to the attachment with allow_nil.
+      # A forwarded call must never inherit a non-null target result.
       #: () -> Array[String]
-      def members = [*constants, *variable_lines, *included_hook, *class_of_includers, *test_blocks, *spec_blocks, *controller_macros, *record_methods, *defined_methods, *generated_methods, *answered_methods, *mailer_actions, *model_class_methods]
+      def attachment_forwards
+        return [] unless ENV["SIGFACTORY_ATTACHMENT_READERS"] == "1" && @name == "ActiveStorage::Attached::One"
+        return [] unless @writer.attachment_proxy?
+
+        own = (@namespace.defined_methods + @namespace.generated_methods).reject(&:singleton).map(&:name)
+        { "blob" => "()", "variable?" => "()", "variant" => "(untyped)" }.filter_map do |name, args|
+          next if own.include?(name) || declares?(@name, :instance, name)
+
+          "def #{name}: #{args} -> untyped"
+        end
+      end
+
+      #: () -> Array[String]
+      def members = [*constants, *attachment_forwards, *variable_lines, *included_hook, *class_of_includers, *test_blocks, *spec_blocks, *controller_macros, *record_methods, *defined_methods, *generated_methods, *answered_methods, *mailer_actions, *model_class_methods]
 
       # The instance variables of a class that the checker's answers type,
       # and of a module, which only a research switch types
@@ -5162,7 +5198,10 @@ module Sigfactory
 
       #: () -> Array[String?]
       def accessor_methods
-        @model.accessors.flat_map { [define(_1, ["() -> untyped"]), define("#{_1}=", ["(untyped) -> untyped"])] }
+        @model.accessors.flat_map do |name|
+          result = @skeleton.attachment_reader?(name) ? "::ActiveStorage::Attached::One" : "untyped"
+          [define(name, ["() -> #{result}"]), define("#{name}=", ["(untyped) -> untyped"])]
+        end
       end
 
       #: () -> Array[String?]

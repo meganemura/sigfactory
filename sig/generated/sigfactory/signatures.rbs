@@ -981,6 +981,14 @@ module Sigfactory
       # : (String, Facts::Method) -> String
       def delegate_link: (String, Facts::Method) -> String
 
+      # : () -> bool
+      def attachment_proxy?: () -> bool
+
+      # The generated attachment reader memoizes a proxy even when no
+      # file is attached. Its writer has different semantics.
+      # : (String, String) -> bool
+      def attachment_reader?: (String, String) -> bool
+
       # The attributes of each subclass of ActiveSupport::CurrentAttributes
       # of the app's: a reader and a writer that Active Support generates on
       # the instance and on the class, for CurrentAttributes. A writer the
@@ -1801,6 +1809,14 @@ module Sigfactory
 
       # : () -> Array[String]
       def route_helpers: () -> Array[String]
+
+      # : (String) -> bool
+      def attachment_reader?: (String) -> bool
+
+      # One forwards missing calls to the attachment with allow_nil.
+      # A forwarded call must never inherit a non-null target result.
+      # : () -> Array[String]
+      def attachment_forwards: () -> Array[String]
 
       # : () -> Array[String]
       def members: () -> Array[String]

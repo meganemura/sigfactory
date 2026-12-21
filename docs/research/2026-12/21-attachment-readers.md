@@ -1,0 +1,59 @@
+# Active Storage reader experiment
+
+## Motivation
+
+In the partial Campfire and Writebook boots, 10 and 5 attachment
+accessors respectively lack reader types. A syntactic scan found
+48 and 12 calls immediately following a possible attachment read.
+These are upper bounds including unrelated methods of the same name.
+A generated reader does not itself add a source declaration.
+
+## Isolated proxy experiment
+
+In a copy of Writebook 55b7c89f with the body-enabled macro experiment,
+change only the two application has_one_attached results to
+ActiveStorage::Attached::One and add a minimal proxy signature.
+Run scarp 0.3.3 check --format=json --calls on each copy. These direct
+runs read different inputs from the gem's prepared checker directory.
+They are not stats measurements.
+
+The baseline has 2389 typed calls of 3322. The direct proxy has 2392
+but adds four missing calls across blob, variable? and variant. Reject
+this variant. Adding untyped forwarded results raises typed calls to
+2396 with no diagnostic delta. The proxy uses delegate_missing_to
+with allow_nil. Its caller cannot assume the non-null type of the
+attachment's own blob. A call resolving to an untyped result is
+distinct from inferring a useful return type.
+
+## Experimental gate
+
+Enable SIGFACTORY_ATTACHMENT_READERS=1. Require the named declaration
+on its own model, an effective public reader with no arguments on the
+generated association module, and the matching generated source in
+the loaded Active Storage gem. Require the ordinary constructor and
+look for dispatchers and delegated targets at boot. Let the ordinary
+outside-namespace collector describe One. Preserve the writer.
+
+Before the final dispatcher checks, an isolated Rails runner observed
+two own readers. Replacing the first on the model removed only the
+first from the inventory. Merely starting a process before the models
+load can yield an empty inventory.
+
+This is a partial forwarding surface. Other delegated names can still
+be missing. Runtime replacement, a write through an alias to the
+memoization hash or a shadowed constant can invalidate the proxy
+assumption. No proof of cache integrity is claimed. Keep disabled.
+
+## Generated signatures
+
+In the actual Writebook replay, use the partial test boot with body
+inference disabled, the experimental switch enabled and no application
+signatures or collection. Reflection gathered five rows. Four emitted
+readers return ActiveStorage::Attached::One, including two application
+readers. The remaining reflection was outside the generated models.
+The many-reader control and both application writers stayed untyped.
+The collector described the proxy's 13 direct public and private
+methods. All three forwarded results stayed untyped. In particular,
+the actual writer does not assign the synthetic control's bool
+result to attached?. The focused Shop test passed 20 assertions.
+These generated readers do not increase the explicit def denominator.

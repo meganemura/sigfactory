@@ -882,6 +882,7 @@ def self.spec_constants = @spec_constants
       "route_parameters" => %w[controller names parameters],
       "plain_renders" => [], #: Array[String]
       "controller_renders" => %w[controller partials templates],
+      "attachment_readers" => %w[accessor definition model],
       "attachment_names" => %w[names]
     }.freeze #: Hash[String, Array[String]]
 
@@ -1054,6 +1055,7 @@ def self.spec_constants = @spec_constants
       # merges it into the class attribute (Attachments.names). One value
       # where every reader of the name is the class attribute's own, none
       # where not.
+      "attachment_readers" => -> { Attachments.readers },
       "attachment_names" => lambda do
         names = Attachments.names
         names ? [{ "names" => names.map { %("#{_1}") }.join(" | ") }] : [] #: Array[Hash[String, String]]
@@ -1083,6 +1085,46 @@ def self.spec_constants = @spec_constants
     # and where no class declares an attachment.
     module Attachments
       NAME = /\A[a-z_]\w*\z/ #: Regexp
+
+      # Only the original generated reader on its declaring model.
+      # A subclass can inherit the reflection and replace the reader.
+      #: () -> Array[Hash[String, String]]
+      def self.readers
+        allowed = names or return []
+        root = Gem.loaded_specs["activestorage"]&.full_gem_path or return []
+        file = File.join(root, "lib/active_storage/attached/model.rb")
+        source = File.readlines(file, encoding: "UTF-8").map(&:strip)
+        one = Object.const_get("ActiveStorage::Attached::One") #: untyped
+        return [] unless one.name == "ActiveStorage::Attached::One" && one.method(:new).owner == Class
+
+        attachment = Object.const_get("ActiveStorage::Attachment") #: untyped
+        blob = Object.const_get("ActiveStorage::Blob") #: untyped
+        return [] unless one.instance_method(:method_missing).owner.equal?(one) && attachment.instance_method(:method_missing).owner.equal?(attachment)
+        return [] unless attachment.public_method_defined?(:blob) && attachment.public_method_defined?(:variant) && blob.public_method_defined?(:variable?)
+
+        base = Object.const_get("ActiveRecord::Base") #: untyped
+        classes = base.descendants #: Array[untyped]
+        classes.flat_map do |klass|
+          next [] unless klass.name && klass.respond_to?(:attachment_reflections)
+
+          klass.attachment_reflections.filter_map do |name, reflection|
+            next unless allowed.include?(name) && reflection.macro == :has_one_attached && reflection.active_record.equal?(klass)
+
+            reader = klass.public_instance_method(name)
+            next unless reader.owner.equal?(klass.send(:generated_association_methods)) && reader.parameters.empty? && reader.original_name.to_s == name
+
+            path, line = reader.source_location
+            next unless path == file && line && source[line - 1, 4] == ['def #{name}', '@active_storage_attached ||= {}',
+              '@active_storage_attached[:#{name}] ||= ActiveStorage::Attached::One.new("#{name}", self)', 'end']
+
+            { "accessor" => name, "definition" => one.name, "model" => klass.name }
+          rescue NameError
+            nil
+          end
+        end
+      rescue NameError, NoMethodError, SystemCallError
+        []
+      end
 
       #: () -> Array[String]?
       def self.names
