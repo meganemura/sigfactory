@@ -540,6 +540,17 @@ class RedefinedTest < Minitest::Test
     end
   RUBY
 
+  def test_macro_sends_need_stable_values_and_unique_keyword_keys
+    mutable = SENDS_MACRO.sub(":book", '"book"').sub("define_method(:up)", 'parent.replace("other"); define_method(:up)')
+    assert_nil Sigfactory::Redefined.macro_sends({ PATH => mutable })[[PATH, 3]]
+    ["via: :leaves, via: :other", "via: :leaves, key => :other"].each do |arguments|
+      source = SENDS_MACRO.sub("via: :leaves", arguments)
+      assert Prism.parse(source).success?
+      assert_nil Sigfactory::Redefined.macro_sends({ PATH => source })[[PATH, 4]]
+    end
+    assert_empty Sigfactory::Redefined.macro_sends({ PATH => SENDS_MACRO, "other.rb" => "def unfinished(" })
+  end
+
   def test_a_send_of_a_macro_parameter_sends_the_literals_its_calls_pass
     assert_equal({ [PATH, 3] => ["book"], [PATH, 4] => ["leaves"] }, Sigfactory::Redefined.macro_sends({ PATH => SENDS_MACRO }))
     {

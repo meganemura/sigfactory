@@ -718,7 +718,9 @@ module Sigfactory
       trees = [] #: Array[[String, Prism::Node]]
       texts.each do |path, text|
         result = Prism.parse(text)
-        trees << [path, result.value] if result.success?
+        return {} unless result.success?
+
+        trees << [path, result.value]
       end
       return {} if trees.any? { |_, tree| binds?(tree) }
 
@@ -973,8 +975,16 @@ module Sigfactory
       last = arguments.last
       return unless last.is_a?(Prism::KeywordHashNode)
 
-      pair = last.elements.find { _1.is_a?(Prism::AssocNode) && _1.key.is_a?(Prism::SymbolNode) && _1.key.unescaped == name.to_s }
-      pair.value if pair.is_a?(Prism::AssocNode)
+      # A later key can overwrite the first, including a computed key.
+      value = nil #: Prism::Node?
+      last.elements.each do |pair|
+        return unless pair.is_a?(Prism::AssocNode) && pair.key.is_a?(Prism::SymbolNode)
+        next unless pair.key.unescaped == name.to_s
+        return if value
+
+        value = pair.value
+      end
+      value
     end
 
     # @rbs node: Prism::Node
@@ -988,7 +998,7 @@ module Sigfactory
     end
 
     # The literal names a parameter read may hold: every call of its method
-    # passes a symbol or a string there. nil where that is not so.
+    # passes a symbol. A captured string can change through an alias.
     # @rbs read: Prism::Node
     # @rbs definition: Prism::DefNode?
     # @rbs level: Integer
@@ -1005,11 +1015,11 @@ module Sigfactory
       return unless (index || keyword) && calls && !calls.empty? && !writes?(definition, read.name)
 
       values = calls.map { |arguments| index ? arguments[index] : keyword_value(arguments, read.name) }
-      return unless values.all? { _1.is_a?(Prism::SymbolNode) || _1.is_a?(Prism::StringNode) }
+      return unless values.all? { _1.is_a?(Prism::SymbolNode) }
 
       values.filter_map do |value|
         case value
-        when Prism::SymbolNode, Prism::StringNode then value.unescaped
+        when Prism::SymbolNode then value.unescaped
         end
       end
     end
