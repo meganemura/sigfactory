@@ -137,3 +137,21 @@ typed calls and 35 error calls against 171/544, 2416/3322 and 34 for
 records alone. Keep disabled pending diagnosis. The spelling change
 passed 41 parameter tests with 422 assertions and both CLI suites
 with 36 assertions each under Scarp and Steep.
+
+### Matched control completed
+
+Both sides used 3abea36f, SIGFACTORY_SEND_ARITY=1, body inference,
+Scarp 0.3.3 and the same partial Writebook 55b7c89f test boot. Only
+SIGFACTORY_POSITIONAL_RECORDS changed. After four rounds the emitted
+trees differed in one file. Two private parameter annotations gained
+record shapes. Each still has an unknown field in at least one arm.
+The 74 parameter decisions had 11 versus 13 inferred types. All 601
+method and 138 field decisions were identical. These internal counts
+are not declaration coverage. Frozen stats had 171/544 source returns
+on each side and 2439 versus 2442 typed calls out of 3322, with 35
+error calls on each side. The two frozen checks without a baseline
+matched by path, line, column, diagnostic ID and severity. Each had
+31 errors and six warnings, with no interrupted file. This does not
+classify false findings. The extra warning relative to the records-only
+run was already present with send arity alone. These runs predate
+the later dispatch and spelling guards. Neither flag is ready to ship.
