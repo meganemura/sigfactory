@@ -48,7 +48,7 @@ def retry_count(lines, written, recorded, counts, scope)
   lines << "#guard (recover Nat.succ id 0 #{written} #{recorded}).applications == #{n}"
 end
 
-lines = ["import ReceiptFlow", "open Sigfactory.ReceiptClaim.Validation Sigfactory.SavePredicate"]
+lines = ["import ReceiptFlow", "open Sigfactory.ReceiptClaim.Boundary Sigfactory.ReceiptClaim.Validation Sigfactory.SavePredicate"]
 counts = Hash.new(0)
 views = {}
 [false, true].repeated_permutation(5) do |bang, inside, data_first, first_ok, second_ok|
@@ -61,30 +61,50 @@ views = {}
   lines << "#guard observed #{args} == (#{written}, #{recorded})"
   retry_count(lines, written, recorded, counts, :top)
   counts[:top_split] += 1 if written != recorded
-  [false, true].repeated_permutation(2) do |commit, separate|
+  [false, true].repeated_permutation(3) do |commit, separate, parent|
+    boundary = "(opens #{parent} ⟨0, #{separate}, true⟩)"
     Effect.delete_all
-    Effect.transaction do
+    Effect.transaction(joinable: parent) do
       Effect.create!(kind: "outer", allowed: true)
       attempt(order, bang, inside, first_ok, second_ok, separate)
       w, r = read_pair
-      views[[base, commit, separate]] = [w, r, w || r, w && r]
-      lines << "#guard visible #{separate} #{args} == (#{w}, #{r})"
-      counts[:visible_split] += 1 if w != r
+      views[[base, commit, parent, separate]] = [w, r, w || r, w && r]
+      lines << "#guard visible #{boundary} #{args} == (#{w}, #{r})"
+      counts[[:visible_split, parent]] += 1 if w != r
       raise ActiveRecord::Rollback unless commit
     end
     raise "outer mismatch" unless Effect.exists?(kind: "outer") == commit
     w, r = read_pair
-    lines << "#guard durable #{commit} #{separate} #{args} == (#{w}, #{r})"
-    counts[:durable_split] += 1 if w != r
+    lines << "#guard durable #{commit} #{boundary} #{args} == (#{w}, #{r})"
+    counts[[:durable_split, parent]] += 1 if w != r
     retry_count(lines, w, r, counts, :nested)
   end
 end
-changes = Array.new(4, 0)
-views.each do |(base, commit, separate), view|
+changes = [true, false].to_h { |parent| [parent, Array.new(4, 0)] }
+views.each do |(base, commit, parent, separate), view|
   next if separate
-  other = views.fetch([base, commit, true])
-  view.each_index { |i| changes[i] += 1 if view[i] != other[i] }
+  other = views.fetch([base, commit, parent, true])
+  view.each_index { |i| changes[parent][i] += 1 if view[i] != other[i] }
 end
-raise "unexpected caller changes" unless changes == [2, 2, 4, 0]
+raise "unexpected caller changes" unless changes == {true => [2, 2, 4, 0], false => [0, 0, 0, 0]}
+# Force each parent to materialize before entering its child.
+[false, true].repeated_permutation(8) do |bits|
+  Effect.delete_all
+  fresh = [false, *bits.take(2)]
+  joinable = bits[2, 3]
+  rollback = bits.last(3)
+  blocks = 3.times.map { |i| "⟨#{i}, #{fresh[i]}, #{joinable[i]}⟩" }
+  visit = lambda do |i|
+    Effect.transaction(requires_new: fresh[i], joinable: joinable[i]) do
+      Effect.create!(kind: i.to_s, allowed: true)
+      visit.call(i + 1) if i < 2
+      raise ActiveRecord::Rollback if rollback[i]
+    end
+  end
+  visit.call(0)
+  kept = Effect.exists?(kind: "2")
+  counts[:leaf_kept] += 1 if kept
+  lines << "#guard unwind (fun i => (#{rollback} : List Bool)[i]?.getD false) false [#{blocks.join(",")}] == #{kept}"
+end
 SelectorReplay.verify(lines)
 p counts

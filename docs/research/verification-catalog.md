@@ -1607,3 +1607,11 @@ separate [pre-commit observations from persisted effects](2026-12/21.md#can-the-
 For a joinable parent and passive outer handler, switching to a savepoint
 can change an existence check even when final rows agree. Require a pure
 projection of same-connection reads. Recheck non-joinable parents.
+
+### Transaction option propagation
+
+[Boundary.inferred, sameFate and toggle](../../verification/lean/ReceiptFlow.lean)
+derive [rollback paths](2026-12/21.md#which-transaction-options-create-rollback-boundaries)
+from the effective parent. Ignore joinable on joined blocks. Require
+distinct occurrence IDs and one connection. Recompute on parent option
+changes. Excludes callback timing, isolation errors and failed commits.

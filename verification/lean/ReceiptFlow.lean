@@ -190,3 +190,58 @@ theorem callerChange {α : Type} (read : Bool × Bool → α)
 
 #print axioms callerChange
 end Sigfactory.ReceiptClaim.Validation
+
+namespace Sigfactory.ReceiptClaim.Boundary
+open Validation
+
+structure Block where
+  id : Nat
+  fresh : Bool
+  joinable : Bool
+
+def opens (parent : Bool) (b : Block) := b.fresh || !parent
+
+-- A joined block cannot change the effective parent's joinability.
+def nextParent (parent : Bool) (b : Block) :=
+  if opens parent b then b.joinable else parent
+
+def path (parent : Bool) : List Block → List Nat
+  | [] => []
+  | b :: bs =>
+    let rest := path (nextParent parent b) bs
+    if opens parent b then b.id :: rest else rest
+
+-- Execute the single leaf write, then unwind each enclosing block.
+def unwind (rb : Nat → Bool) (parent : Bool) : List Block → Bool
+  | [] => true
+  | b :: bs =>
+    let inner := unwind rb (nextParent parent b) bs
+    if !b.fresh && parent then inner else inner && !rb b.id
+
+theorem inferred (rb : Nat → Bool) (parent : Bool) (bs : List Block) :
+    unwind rb parent bs = retained rb (path parent bs) := by
+  induction bs generalizing parent with
+  | nil => rfl
+  | cons b bs ih =>
+    rw [unwind, ih, path]
+    cases parent <;> cases h : b.fresh <;>
+      simp [opens, h, retained, Bool.and_comm]
+
+theorem toggle (parent bang inside dataFirst firstOK secondOK : Bool) :
+    visible (opens parent ⟨0, false, true⟩) bang inside dataFirst firstOK secondOK ≠
+      visible (opens parent ⟨0, true, true⟩) bang inside dataFirst firstOK secondOK ↔
+    parent = true ∧ inside = false ∧ bang = true ∧ firstOK = true ∧ secondOK = false := by
+  cases parent <;> simp [opens, visibleChange]
+
+#print axioms inferred
+#print axioms toggle
+
+-- Start with no open transaction. Shared block occurrences must use
+-- identical IDs on both paths, and distinct occurrences need fresh IDs.
+theorem sameFate (data receipt : List Block) :
+    (∀ rb, unwind rb false data = unwind rb false receipt) ↔
+      ∀ i, i ∈ path false data ↔ i ∈ path false receipt := by
+  simp only [inferred, domains]
+
+#print axioms sameFate
+end Sigfactory.ReceiptClaim.Boundary
