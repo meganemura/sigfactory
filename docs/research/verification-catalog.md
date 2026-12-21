@@ -168,3 +168,15 @@ effects. Recheck dispatch, mutability, reference lifetimes and statement
 order on edits. A custom setter, an observed intermediate value or a
 write depending on an earlier read needs a richer model. A possible
 distinguishing caller does not establish an actual application change.
+
+### Intermediate reads in caller order
+
+[MemoObservations.exact](../../verification/experiments/method_ast/MemoObservations.lean)
+proves that scanning prior writes per load yields exactly the ordered
+list of differing reads from executing two heaps. Each row contains
+the load label and both values. Repeated labels retain multiplicity.
+The heaps may start with different contents. Require an aligned finite
+event stream, ordinary successful field access, live references and
+the same constant writes on both sides. Revalidate alignment if a read
+feeds control flow or a subsequent write. An empty report covers only
+the listed reads. It says nothing about unobserved final heap contents.
