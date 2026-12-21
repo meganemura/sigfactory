@@ -1579,3 +1579,19 @@ path outside the reviewed region. Use replay, and invalidate the baseline
 when effect rows change. The 588 synthetic Lean comparisons include
 unknown lookups and invalid indices. They establish no speedup or Ruby
 caller completeness. Missing current paths remain an extraction risk.
+
+### Independent direct caller inventory
+
+[CallerInventory.noOmittedHit](../../verification/lean/CallerInventory.lean)
+connects unique lexical occurrences to ordered evidence rows and the
+bounded dispatch checker. Rebuild both inventories against one identical
+file manifest and byte sequence. Require every execution to have a
+lexical witness, every witness to have a faithful path, and independent
+target and effect checks. Reject unmatched, duplicate or missing rows.
+
+[The replay](../../verification/metrics/caller_inventory_replay.rb)
+compares Ripper identifiers with Prism direct public_send positions.
+Its unknown paths deliberately cannot pass dispatch validation. Symbol
+forwarding can trigger a mismatch, while reflection through a string
+can evade both inventories. Empty agreement is not caller closure.
+Revalidate file scope, generated code and indirect routes separately.
