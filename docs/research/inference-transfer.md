@@ -166,3 +166,61 @@ receiver macros separately from reflective writes. No gem switch changed.
 Paired output, call statistics and revision-matched proof reports remain
 unavailable. Next measure the actual return gains separately from this
 syntactic screen before expanding the reflective rule.
+
+## Paired text-only generation on four application trees
+
+The production CLI can measure an isolated **plain project** even when
+the Rails bundle cannot boot. This is a controlled experiment on real
+Ruby sources. Rails facts, application signatures, dependencies and
+runtime contracts are absent. Do not compare its levels to booted
+application statistics or publish them as dashboard coverage.
+
+Use the revisions above and the gem code at 67ed36ff, Ruby 3.4.10 and
+Scarp (binary SHA-256 prefix 9387d6044f3856). For each root run:
+
+```sh
+out=$(mktemp -d)
+for mode in 0 1; do
+  bundle exec ruby verification/inference/memo_paired.rb "$root" "$out/$mode" "$mode"
+done
+bundle exec ruby verification/inference/memo_compare.rb "$out/0" "$out/1"
+ruby verification/inference/memo_evidence.rb "$out/0" "$out/1"
+```
+
+Each tree contains only app/ and lib/ Ruby files under a fresh lib/
+directory, with a minimal gemspec. Use the same bundle and environment
+for both runs. Init, enable types_from_bodies, generate RBS and run
+stats --json. Only SIGFACTORY_IVAR_MEMO varies. Keep the temporary
+copies and raw traces private. The comparison requires matching files,
+defined keys, distinct call locations and complete checker reads. Counts
+are cross-checked against Stats. A separate frozen stats replay produced
+identical summaries. The error column counts call classifications, not
+independently confirmed defects.
+
+| Target | Files | Typed methods off → on / total | Typed calls off → on / total | Error calls off → on |
+| --- | ---: | ---: | ---: | ---: |
+| Lobsters | 139 | 91 → 91 / 843 | 1331 → 1331 / 9888 | 3252 → 3252 |
+| CodeTriage | 70 | 53 → 60 / 359 | 543 → 558 / 2116 | 521 → 522 |
+| Campfire | 190 | 21 → 21 / 888 | 1146 → 1146 / 5252 | 1608 → 1608 |
+| Writebook | 117 | 57 → 57 / 544 | 863 → 863 / 3322 | 1119 → 1119 |
+
+No typed method was lost. CodeTriage moved from 14.76% to 16.71% Type
+Coverage and 25.66% to 26.37% Call Coverage. All seven gains had memo
+expressions in the previous refusal. Fifteen calls moved from untyped
+to typed and one to no_method. The latter receiver gained a named type
+whose generated surface lacked the requested method. This needs a booted
+comparison before drawing conclusions. No default change is proposed.
+
+Four of the seven gains passed the conditional constructor result check
+with actual assignment traces and parsed RBS. Three fall outside the
+adapter. The three Campfire candidates passed the write screen but did
+not gain a type. Verified Coverage remains unavailable for every run.
+The proof still assumes faithful traces, stable dependencies including
+literal requires, constructor behavior and complete receiver/write facts.
+
+For prioritization, match untyped keys to results.json by owner, side
+and method. The callee-result refusal text occurs for 378, 140, 0 and
+288 remaining methods respectively. In Campfire, 277 match a possible
+method replacement and 291 lack a unique row. These are diagnostics,
+not predicted gains. Next inspect the three unsupported gains and
+prioritize callee evidence over more speculative write exclusions.

@@ -34,7 +34,13 @@ module MemoConstructor
   def check(source, path, rbs, name, assignments)
     tree = Prism.parse(source)
     raise ArgumentError unless tree.success?
-    klass = MemoResult.unique(tree.value.statements.body)
+    statements = tree.value.statements.body
+    # A literal require is a trusted dependency, not a declaration.
+    statements = statements.drop_while do |n|
+      n.is_a?(Prism::CallNode) && n.name == :require && !n.receiver && !n.block &&
+        n.arguments&.arguments&.one? && n.arguments.arguments.first.is_a?(Prism::StringNode)
+    end
+    klass = MemoResult.unique(statements)
     decl = MemoResult.unique(RBS::Parser.parse_signature(rbs).last)
     raise ArgumentError unless klass.is_a?(Prism::ClassNode) && decl.is_a?(RBS::AST::Declarations::Class) &&
                                decl.name.to_s == "::#{klass.constant_path.slice}"
