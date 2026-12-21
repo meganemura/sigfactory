@@ -3698,3 +3698,33 @@ RBS records for successes and distinguished empty double-splat from an
 explicit empty hash. Tag classification, RBS subtyping, actual gem output
 and application coverage remain open. Next check the implicit packet
 against the implementation's positional slot and actual RBS.
+
+### Entry records versus later reads
+
+[KeywordTransfer.entry and exact](../../verification/lean/KeywordTransfer.lean)
+connect the least field union to entry and classify preservation at a later
+boundary. Given complete effects on one resolved location, a required field
+must be present with an allowed tag in every possible final state. Deletion,
+an incompatible overwrite and unknown effects invalidate transfer. A later
+definite compatible write restores this field property on reaching paths.
+The model assumes normal continuation, faithful value tags and stable
+identity. Rebinding the parameter requires new location evidence.
+
+[Counterexample replay](../../verification/metrics/keyword_transfer_test.rb)
+runs from a separate checkout of 50aae6cd with
+`bundle exec ruby -Itest /absolute/path/to/keyword_transfer_test.rb`.
+The original flow test passed 19 assertions. The new replay passed nine
+assertions and eight Lean guards. It exercises actual experimental gem
+generation and parses the two positional field types for each synthetic
+class. All three entry records were compatible. Direct clear and deletion
+through an alias invalidated the downstream field, while the unchanged
+case passed. The experimental generator emitted String for all three
+public results. Ruby returned a string and two nils. The frozen check
+reported zero diagnostics. This replay deliberately detects the historical
+discrepancy and must be revised for a repaired generator.
+
+Do not promote this rule on entry agreement alone. Require transitive
+mutation and escape evidence before every subsequent use. Effects and
+the initial literal tag are supplied manually here. The checker does not
+prove extraction, the whole method, or any application result. Next
+derive the alias and deletion events from the fixture AST.
