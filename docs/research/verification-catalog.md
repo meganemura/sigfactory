@@ -4506,3 +4506,28 @@ can therefore miss a later read through an alias. Keep the state dependency
 until the object is known to be unobservable. Assume standard field writes
 and the preceding rescue model. Exception identity, cause chains, arbitrary
 cleanup and explicit returns from ensure remain outside this result.
+
+### Does safe navigation in ensure preserve a pending exit?
+
+[Screen](../../verification/metrics/ensure_shapes.rb) the four target roots
+under app, lib and config/initializers. Lobsters, CodeTriage, Campfire and
+Writebook yielded 4/168, 1/103, 9/213 and 0/133 ensure clauses per files
+scanned respectively. Eleven bodies were single calls. Two used a local
+`&.close` without arguments or block. These are syntax candidates only.
+
+[EnsureSend.edit and pending](../../verification/lean/EnsureSend.lean)
+compare final state and return value or error. Changing a direct send to
+safe navigation changes this pair exactly for nil when dispatch would
+change state or raise an error distinct from the pending exit. False still
+dispatches. A difference in pending exits survives exactly when cleanup
+is skipped or completes normally, given identical receiver, input state
+and dispatch independent of the pending exit. A normal cleanup result
+never supplies the enclosing return type.
+
+[Ruby replay](../../verification/metrics/ensure_send_test.rb) matched 16
+outcomes including a write before raising. Two of eight edit pairs differed.
+The observation tracks call count and exception class or return. A method
+reading Ruby's current exception can violate dispatch independence. Require
+lookup evidence and recheck overrides, refinements and effects before reuse.
+Neither application dispatch nor exception identity, causes or nonlocal
+control flow were checked. No verified method credit.
