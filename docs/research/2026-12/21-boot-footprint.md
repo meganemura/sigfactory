@@ -114,3 +114,26 @@ preserve an incoming Proc, but its producer and any reassignment
 still matter. The pagination selector requires the receiver and
 effect checks above. Clearing only one file cannot discharge the
 global check. Keep the original guard.
+
+### Seven-round result
+
+Campfire 8a58768a, same partial boot and joint flags as join-tail,
+with only SIGFACTORY_INITIALIZE_ARGUMENTS added. At 25d80066
+the output tree compared byte-for-byte equal to the original
+join-tail signatures. The CLI reported 215 internal method decisions,
+32 variable decisions and 24 parameter decisions, unchanged. The
+source inventory therefore remains 240/888 returns, 24/484 parameters
+and 26/151 fields. All 54 initializer parameters remain untyped.
+Only 48 refusal reasons changed, from the first unresolved new to
+the first indirect call.
+
+Reapplying the parameter decision function to the final call rows
+without the indirect veto and with arity filtering admits exactly
+two inputs, Method and String, the same as in the first round.
+Without arity filtering the count returns to zero. The two are
+conditional candidates. Do not promote the arity-only screen.
+
+Six unresolved new calls remained in the last snapshot. In a
+diagnostic replay only, removing all six along with the indirect
+veto gave exactly the same two parameter decisions. Further effort
+on these six receivers alone has little observed leverage here.
