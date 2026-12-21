@@ -49,3 +49,30 @@ theorem exposed (rows root target) (path : Uses rows root target) :
 #print axioms safe
 #print axioms exposed
 end Sigfactory.MixinFootprint
+
+namespace Sigfactory.MixinFootprint
+open DispatchEffects SelectorBound
+
+-- A closed selector effect table may be extended outside the region.
+-- The path inventory and primitive snapshots must remain valid.
+theorem clearOutside (pin paths rows region extra)
+    (ok : clear pin paths rows region = true) (away : separate region extra = true) :
+    clear pin paths (rows ++ extra) region = true := by
+  simp only [clear, Bool.and_eq_true_iff] at ok ⊢
+  exact ⟨⟨ok.1.1, stable _ _ _ ok.1.2 away⟩, ok.2⟩
+
+-- Quantify over actual invocations rather than assuming enumeration by name.
+theorem boundedCalls {α : Type} (pin paths rows region extra)
+    (ok : clear pin paths rows region = true) (away : separate region extra = true)
+    (actual : α → String)
+    (cover : ∀ a, ∃ p ∈ paths, possible pin p (actual a)) :
+    ∀ a, ¬ Reaches (rows ++ extra) (actual a) := by
+  intro a
+  obtain ⟨p, seen, hit⟩ := cover a
+  exact sound _ _ _ _ (clearOutside _ _ _ _ _ ok away) p seen _ hit
+
+#guard !closed [⟨"first", false, ["hook"]⟩] ["first"]
+#guard !closed [⟨"first", false, []⟩, ⟨"first", true, []⟩] ["first"]
+#guard !separate ["first", "last"] [⟨"last", false, []⟩]
+#print axioms boundedCalls
+end Sigfactory.MixinFootprint

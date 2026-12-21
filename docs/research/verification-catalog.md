@@ -1532,3 +1532,11 @@ preserve a single global check after ordered reconstruction.
 cover dependencies spanning blocks. Require consecutive slices, unchanged
 terms and first-match order. Never union per-block survivors. Recheck the
 Ruby emitter and graph projection on changes to either.
+
+### Finite dispatch under extension
+
+[MixinFootprint.boundedCalls](../../verification/lean/MixinFootprint.lean)
+requires [complete path and effect evidence](2026-12/21.md#can-bounded-dispatch-survive-extra-definitions).
+Revalidate primitive lookup, selector binding, caller closure and boot
+stability. Outside additions are safe only for the modeled hazard with
+these premises fixed. Reject unknown prepend hooks and missing rows.
