@@ -53,6 +53,7 @@ theorem Values.intOk (v : Values) (n : Int) : v.has .integer (v.int n) := by
 inductive Body where
   | null
   | assignment (rhs : Body)
+  | number (value : Int)
   | literal (value : Bool)
   | localFlow (p : LocalInput.Flow)
   | choice (left right : Body)
@@ -72,6 +73,7 @@ inductive Returns (v : Values) : Body → Nat → Prop where
   | null : Returns v .null v.nilRef
   | assignment {rhs obj} (run : Returns v rhs obj) (effectResult : Nat) :
       Returns v (.assignment rhs) (assign obj effectResult)
+  | number (n : Int) : Returns v (.number n) (v.int n)
   | literal {obj value} (tag : v.tag obj = .boolean value) : Returns v (.literal value) obj
   | leaf {p obj} (h : LocalInput.Reaches (v.has .text) p obj) : Returns v (.localFlow p) obj
   | left {a obj} (b) (h : Returns v a obj) : Returns v (.choice a b) obj
@@ -118,6 +120,11 @@ theorem assignmentResult {rhs k} (safe : Safe rhs k) : Safe (.assignment rhs) k 
   intro v obj run
   cases run with
   | assignment h _ => exact safe v _ h
+
+theorem integerResult (n : Int) : Safe (.number n) .integer := by
+  intro v obj h
+  cases h with
+  | number n => exact v.intOk n
 
 theorem boolResult (value : Bool) : Safe (.literal value) .boolean := by
   intro v obj h

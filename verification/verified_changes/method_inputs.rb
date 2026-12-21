@@ -11,7 +11,7 @@ module VerifiedChanges
     Definition = Data.define(:key, :file, :node, :id)
 
     MODELS = (DirectInputs::MODELS | Constructor::MODELS) + %w[Fields Lifetime Branch LocalInput MethodInput EarlyExit]
-    RULES = %i[redirect text control union fallback boolean setter ivar].freeze
+    RULES = %i[redirect text control union fallback boolean setter ivar integer].freeze
 
     def initialize(rules: RULES)
       @rules = rules
@@ -141,6 +141,9 @@ module VerifiedChanges
 
     def producer_fact(node, _prior)
       return nil_fact(node.location.start_line) if @rules.include?(:union) && node.is_a?(Prism::NilNode)
+      if @rules.include?(:integer) && node.is_a?(Prism::IntegerNode)
+        return Fact.new("(integerResult (#{node.value}))", true, [[node.location.start_line, 11]])
+      end
       if @rules.include?(:boolean) && (node.is_a?(Prism::TrueNode) || node.is_a?(Prism::FalseNode))
         return Fact.new("(boolResult #{node.is_a?(Prism::TrueNode)})", true, [[node.location.start_line, 10]])
       end
@@ -196,7 +199,7 @@ module VerifiedChanges
     end
 
     def report(root)
-      @types = { 2 => "String", 4 => "String", 6 => "String", 7 => "Integer", 8 => "String", 9 => "nil", 10 => "bool" }
+      @types = { 2 => "String", 4 => "String", 6 => "String", 7 => "Integer", 8 => "String", 9 => "nil", 10 => "bool", 11 => "Integer" }
       @proofs.clear
       @index.clear
       defs = index(root)
