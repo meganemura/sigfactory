@@ -540,6 +540,15 @@ class RedefinedTest < Minitest::Test
     end
   RUBY
 
+  def test_a_resolved_send_cannot_settle_an_unrelated_name_on_its_line
+    %w[alias_method define_method try try!].each do |selector|
+      mixed = SENDS_MACRO.sub("send(parent)", "send(parent); #{selector}(other, :x)")
+      assert_nil Sigfactory::Redefined.macro_sends({ PATH => mixed })[[PATH, 3]], selector
+    end
+    pair = SENDS_MACRO.sub("send(parent)", "send(parent); public_send(via)")
+    assert_equal %w[book leaves], Sigfactory::Redefined.macro_sends({ PATH => pair })[[PATH, 3]]
+  end
+
   def test_macro_sends_need_stable_values_and_unique_keyword_keys
     mutable = SENDS_MACRO.sub(":book", '"book"').sub("define_method(:up)", 'parent.replace("other"); define_method(:up)')
     assert_nil Sigfactory::Redefined.macro_sends({ PATH => mutable })[[PATH, 3]]
@@ -589,6 +598,7 @@ class RedefinedTest < Minitest::Test
     plain = "module Finder\n  def found(name) = instance_variable_set(\"@\#{name}\", 1)\nend\n"
     assert_equal({ [PATH, 5] => names }, Sigfactory::Redefined.attachment_sends({ PATH => ATTACHED_SENDS, "app/x.rb" => plain }, names, Set["Finder"]))
     {
+      "a different selector on the same line" => { PATH => ATTACHED_SENDS.sub("new.send(name)", "try(other); new.send(name)") },
       "one parameter, which takes the pair" => { PATH => ATTACHED_SENDS.sub("|name, _|", "|name|") },
       "the key written" => { PATH => ATTACHED_SENDS.sub("new.send(name)", "name = other\n      new.send(name)") },
       "another hash" => { PATH => ATTACHED_SENDS.sub("leafable.attachment_reflections.each", "leafable.reflections.each") },

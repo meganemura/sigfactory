@@ -31,6 +31,10 @@ module Sigfactory
     # called or bound anywhere: Module#public_instance_method hands out
     # the same UnboundMethod as instance_method.
     METHOD_OBJECTS = %i[method public_method instance_method public_instance_method singleton_method].freeze #: Array[Symbol]
+
+    # All selectors Parameters records as by-name calls. Line-based
+    # evidence for send must account for other calls sharing its line.
+    BY_NAME = [*SENDS, *METHOD_OBJECTS, :define_method, :alias_method, :try, :try!].freeze #: Array[Symbol]
     # Whether a call of one of METHOD_OBJECTS with these arguments can hand
     # out a callable: each takes the name it holds as its one argument and
     # raises without it, so a call with none, as an HTTP request's own

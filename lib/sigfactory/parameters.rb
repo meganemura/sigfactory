@@ -114,7 +114,7 @@ module Sigfactory
     # a name that is no literal may call any private method of self, or of
     # its receiver.
     # The sends and method objects are ClosedWorld's, which every rule reads.
-    BY_NAME = [*ClosedWorld::SENDS, *ClosedWorld::METHOD_OBJECTS, :define_method, :alias_method, :try, :try!].map(&:to_s).uniq.freeze #: Array[String]
+    BY_NAME = ClosedWorld::BY_NAME.map(&:to_s).freeze #: Array[String]
 
     # A Method object can receive its arguments later. Only immediate
     # dispatch consumes one selector and forwards the remaining arguments.

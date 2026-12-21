@@ -29,6 +29,10 @@ module Sigfactory
     # the same UnboundMethod as instance_method.
     METHOD_OBJECTS: Array[Symbol]
 
+    # All selectors Parameters records as by-name calls. Line-based
+    # evidence for send must account for other calls sharing its line.
+    BY_NAME: Array[Symbol]
+
     # Whether a call of one of METHOD_OBJECTS with these arguments can hand
     # out a callable: each takes the name it holds as its one argument and
     # raises without it, so a call with none, as an HTTP request's own

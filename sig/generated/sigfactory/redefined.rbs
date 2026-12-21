@@ -513,7 +513,7 @@ module Sigfactory
     def self.binds?: (Prism::Node) -> bool
 
     # The literal names a parameter read may hold: every call of its method
-    # passes a symbol or a string there. nil where that is not so.
+    # passes a symbol. A captured string can change through an alias.
     # @rbs read: Prism::Node
     # @rbs definition: Prism::DefNode?
     # @rbs level: Integer

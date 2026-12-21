@@ -871,9 +871,9 @@ module Sigfactory
         return
       when Prism::CallNode
         first = node.arguments&.arguments&.first
-        if SENDS.include?(node.name) && !first.nil? && !first.is_a?(Prism::SymbolNode) && !first.is_a?(Prism::StringNode)
+        if ClosedWorld::BY_NAME.include?(node.name) && first && !first.is_a?(Prism::SymbolNode) && !first.is_a?(Prism::StringNode)
           key = [path, node.location.start_line] #: [String, Integer]
-          read = first.is_a?(Prism::LocalVariableReadNode) && first.depth < scopes.size ? scopes[-1 - first.depth] : nil
+          read = SENDS.include?(node.name) && first.is_a?(Prism::LocalVariableReadNode) && first.depth < scopes.size ? scopes[-1 - first.depth] : nil
           read && first.is_a?(Prism::LocalVariableReadNode) && read == first.name ? (found[key] ||= []).concat(names) : open << key
         end
         block = node.block
@@ -943,11 +943,11 @@ module Sigfactory
         level += 1
       when Prism::CallNode
         first = node.arguments&.arguments&.first
-        if SENDS.include?(node.name) && !first.nil? && !first.is_a?(Prism::SymbolNode) && !first.is_a?(Prism::StringNode)
+        if ClosedWorld::BY_NAME.include?(node.name) && first && !first.is_a?(Prism::SymbolNode) && !first.is_a?(Prism::StringNode)
           key = [path, node.location.start_line] #: [String, Integer]
           # Only in the body of a method the macro makes: a send in the
           # macro's own body runs on whatever its caller passes.
-          names = made ? sent_values(first, definition, level, macros) : nil
+          names = made && SENDS.include?(node.name) ? sent_values(first, definition, level, macros) : nil
           names ? (found[key] ||= []).concat(names) : open << key
         end
         if MADE_BY.include?(node.name) && node.block.is_a?(Prism::BlockNode)
