@@ -2,6 +2,7 @@
 # rbs_inline: enabled
 
 require "prism"
+require "set"
 
 module Sigfactory
   # Experimental. A private wrapper yields the unchanged single parameter
@@ -31,6 +32,46 @@ module Sigfactory
         end
       end
       sites
+    end
+
+    # Absence of a block is legal on a path that skips yield. A literal
+    # block at a different receiver or on a second call at the same line
+    # does not establish that the wrapper's caller supplied one.
+    #: (Hash[String, String], Hash[[String, Integer], [String, Integer, String]]) -> Set[[String, Integer, String]]
+    def self.block_sites(texts, sites)
+      found = Set.new #: Set[[String, Integer, String]]
+      return found if sites.empty?
+
+      names = sites.values.map(&:first).uniq
+      blocked = Set.new #: Set[String]
+      seen = Set.new #: Set[[String, Integer, String]]
+      texts.each do |path, text|
+        parsed = Prism.parse(text)
+        return Set.new unless parsed.success?
+
+        nodes = [parsed.value] #: Array[Prism::Node]
+        nodes.each do |node|
+          nodes.concat(node.compact_child_nodes)
+          if node.is_a?(Prism::AliasMethodNode) || (node.is_a?(Prism::CallNode) &&
+              %i[alias_method send public_send __send__ method public_method instance_method].include?(node.name))
+            node.compact_child_nodes.each do |arg|
+              fields = arg.is_a?(Prism::ArgumentsNode) ? arg.arguments : [arg]
+              fields.each do |field|
+                blocked << field.unescaped if field.is_a?(Prism::SymbolNode) || field.is_a?(Prism::StringNode)
+              end
+            end
+          end
+          next unless node.is_a?(Prism::CallNode) && names.include?(node.name.to_s)
+
+          key = [path, node.location.start_line, node.name.to_s] #: [String, Integer, String]
+          if seen.add?(key) && node.block.is_a?(Prism::BlockNode)
+            found << key
+          else
+            found.delete(key)
+          end
+        end
+      end
+      found.delete_if { blocked.include?(_1.last) }
     end
 
     #: (Prism::DefNode) -> Prism::CallNode?
@@ -74,8 +115,8 @@ module Sigfactory
       end
     end
 
-    #: (Hash[[String, Integer], [String, Integer, String]], Array[Results::Result], Array[Parameters::Call]) -> Hash[String, String]
-    def self.decide(sites, results, calls)
+    #: (Hash[[String, Integer], [String, Integer, String]], Array[Results::Result], Array[Parameters::Call], Set[[String, Integer, String]]) -> Hash[String, String]
+    def self.decide(sites, results, calls, blocks)
       inputs = {} #: Hash[String, String]
       return inputs if sites.empty?
       seen = calls.group_by { [_1.path, _1.line, _1.name] }
@@ -89,7 +130,16 @@ module Sigfactory
         call = matches.first
         next unless call.reached == ["#{call.receiver_type}##{call.name}"]
         input = INPUTS[call.reached.first] or next
-        inputs["#{row.owner}##{row.name}"] = input
+        target = "#{row.owner}##{row.name}"
+        uses = calls.select { _1.reached.include?(target) }
+        next if uses.empty?
+        next unless uses.all? do |use|
+          key = [use.path, use.line, use.name] #: [String, Integer, String]
+          use.kind == "typed" && use.name == row.name && use.reached == [target] &&
+            seen.fetch(key).one? && blocks.include?(key)
+        end
+
+        inputs[target] = input
       end
       inputs
     end

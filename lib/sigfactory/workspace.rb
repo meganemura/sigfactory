@@ -1728,6 +1728,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       concerns = Assigned.concerns(code, facts.controllers, hierarchy)
       shapes = call_shapes(texts, facts)
       yield_sites = ENV["SIGFACTORY_YIELD_INPUT"] == "1" ? YieldInputs.scan(texts) : {} #: Hash[[String, Integer], [String, Integer, String]]
+      yield_blocks = YieldInputs.block_sites(texts, yield_sites)
       replaced = Replaced.writes(code, facts.controllers)
       lets = memoized(texts, facts)
       decisions = Results::NONE
@@ -1841,7 +1842,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
         variables = Workspace.set_writes(variables, sets, related)
         variables = Workspace.mixed_writes(variables, assignments, mixins, modules)
         found = Results::Decisions.new(
-          block_inputs: YieldInputs.decide(yield_sites, results, observed),
+          block_inputs: YieldInputs.decide(yield_sites, results, observed, yield_blocks),
           methods: Results.decide(methods, results, in_blocks: in_blocks, unfollowed: unfollowed, loose: loose, memos: Workspace.memos(memo_ends, assignments), readers: readers, variables: variables, forwards: forwards, unforwarded: unforwarded,
                                    class_forwards: class_forwards, class_unforwarded: class_unforwarded,
                                    delegations: delegations, undelegated: undelegated, nil_answers: nil_methods, written: readers_written, aliases: aliases,

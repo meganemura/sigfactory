@@ -12,10 +12,16 @@ module Sigfactory
     # : (Hash[String, String]) -> Hash[[String, Integer], [String, Integer, String]]
     def self.scan: (Hash[String, String]) -> Hash[[ String, Integer ], [ String, Integer, String ]]
 
+    # Absence of a block is legal on a path that skips yield. A literal
+    # block at a different receiver or on a second call at the same line
+    # does not establish that the wrapper's caller supplied one.
+    # : (Hash[String, String], Hash[[String, Integer], [String, Integer, String]]) -> Set[[String, Integer, String]]
+    def self.block_sites: (Hash[String, String], Hash[[ String, Integer ], [ String, Integer, String ]]) -> Set[[ String, Integer, String ]]
+
     # : (Prism::DefNode) -> Prism::CallNode?
     def self.producer: (Prism::DefNode) -> Prism::CallNode?
 
-    # : (Hash[[String, Integer], [String, Integer, String]], Array[Results::Result], Array[Parameters::Call]) -> Hash[String, String]
-    def self.decide: (Hash[[ String, Integer ], [ String, Integer, String ]], Array[Results::Result], Array[Parameters::Call]) -> Hash[String, String]
+    # : (Hash[[String, Integer], [String, Integer, String]], Array[Results::Result], Array[Parameters::Call], Set[[String, Integer, String]]) -> Hash[String, String]
+    def self.decide: (Hash[[ String, Integer ], [ String, Integer, String ]], Array[Results::Result], Array[Parameters::Call], Set[[ String, Integer, String ]]) -> Hash[String, String]
   end
 end

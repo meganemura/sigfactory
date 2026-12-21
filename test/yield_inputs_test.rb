@@ -12,6 +12,20 @@ class YieldInputsTest < Minitest::Test
     Rule.scan(PATH => "def forward(http, req); http.request(req) { |#{formals}| #{body} }; end")
   end
 
+  def test_required_blocks_need_a_witness_and_no_blockless_calls
+    wrapper = "def relay(http, req); http.request(req) { |r| yield r if ready? }; end"
+    sites = Rule.scan(PATH => wrapper)
+    lookup = ->(text) { Rule.block_sites({ PATH => text }, sites) }
+    assert_empty lookup.call(wrapper)
+    source = "relay(client, req) { |r| consume(r) }"
+    assert_equal Set[[PATH, 1, "relay"]], lookup.call(source)
+    ["relay(client, req)", "self.relay(client, req)", "relay(client, req, &maybe)",
+     "send(:relay, client, req)", "method(:relay)", "alias copy relay"].each do |other|
+      assert_empty lookup.call(source + "; " + other), other
+    end
+    assert_empty lookup.call("def")
+  end
+
   def test_only_the_original_binding_can_flow
     assert_equal({ [PATH, 1] => ["forward", 1, "request"] }, scan("yield value if ready?"))
     ["yield nil", "yield value, value", "yield value; yield value", "value = 1; yield value",
@@ -49,13 +63,19 @@ class YieldInputsTest < Minitest::Test
     call = Sigfactory::Parameters::Call.new(path: PATH, line: 1, name: "request", kind: "typed",
       receiver: "lvar", receiver_type: "::Net::HTTP", reached: ["::Net::HTTP#request"],
       arguments: [], keywords: {}, spread: nil)
-    typed = Rule.decide(sites, [result], [call])
+    caller = call.with(name: "forward", line: 8, reached: ["::Forwarder#forward"])
+    blocks = Set[[PATH, 8, "forward"]]
+    typed = Rule.decide(sites, [result], [call, caller], blocks)
     assert_equal({ "::Forwarder#forward" => "::Net::HTTPResponse" }, typed)
     refute Results.settled?(Results::NONE, Results::NONE.with(block_inputs: typed))
-    assert_empty Rule.decide(sites, [result], [call, call])
-    assert_empty Rule.decide(sites, [result], [call.with(reached: [])])
-    assert_empty Rule.decide(sites, [result], [call.with(receiver_type: "::Other")])
-    assert_empty Rule.decide(sites, [result, result], [call])
-    assert_empty Rule.decide(sites, [result.with(singleton: true)], [call])
+    other = caller.with(line: 9, reached: ["::Other#forward"])
+    assert_equal typed, Rule.decide(sites, [result], [call, caller, other], blocks)
+    [[call], [call, caller, caller.with(line: 9)], [call, caller, caller],
+     [call, caller.with(reached: caller.reached + other.reached)], [call, caller.with(kind: "error")],
+     [call, call, caller], [call.with(reached: []), caller], [call.with(receiver_type: "::Other"), caller]].each do |calls|
+      assert_empty Rule.decide(sites, [result], calls, blocks)
+    end
+    assert_empty Rule.decide(sites, [result, result], [call, caller], blocks)
+    assert_empty Rule.decide(sites, [result.with(singleton: true)], [call, caller], blocks)
   end
 end
