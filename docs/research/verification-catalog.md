@@ -873,3 +873,14 @@ to registrations, reachable control flow, renderer registry, lookup,
 options, view or wrappers. Generate should retain the conservative
 contract until these obligations can be supplied. Model proved, synthetic
 observations only, no new production or RBS connection.
+
+### JSON render without callback
+
+[FormatJson.json_normal](../../verification/lean/FormatJson.lean)
+composes all-JSON selection with the render rule. Verify effective
+renderer, absence of callback, standard kind_of? and either String input
+or safe encoding with fallback. Recheck on changes to encoder dispatch,
+options, input types or any render dependency. A String bypasses to_json.
+A custom to_json returning Array defeats unconditional inference.
+[Evidence and scope](2026-12/21.md#does-a-json-option-imply-a-string).
+No generated signature certified. Keep inference conditional.
