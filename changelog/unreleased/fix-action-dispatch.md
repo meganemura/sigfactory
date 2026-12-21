@@ -1,0 +1,1 @@
+- A controller action that Ruby code can call directly keeps nil for a variable that only a callback initializes. A direct call skips the callback chain, even if the action is in the filter's `only:` list. A call with an unknown receiver can also withhold the non-nil type from an action of the same name.

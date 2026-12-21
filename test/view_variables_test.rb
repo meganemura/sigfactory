@@ -85,6 +85,14 @@ class ViewVariablesTest < Minitest::Test
     assert_equal ["::Parcel", nil], found.fetch([VIEW, "@parcel"])
   end
 
+  def test_a_direct_call_cannot_rely_on_a_filter_before_render
+    page = template("app/views/parcels/edit.html.erb", "@parcel.weight")
+    files = { "lib/preview.rb" => "def preview(controller) = controller.edit" }
+    type, reason = decide([page], files:).fetch([VIEW, "@parcel"])
+    assert_nil type
+    assert_match(/can end before it writes/, reason)
+  end
+
   def test_a_return_to_the_action_needs_a_write
     page = template("app/views/parcels/edit.html.erb", "@parcel.weight")
     write = "@parcel = Parcel.find(params[:id])"
