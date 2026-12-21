@@ -1936,3 +1936,25 @@ itself validate resolution evidence. Workspace#unsettled clears block
 inputs and retains equal decisions. Recheck dependent decisions after
 withdrawal or invalidate them transitively before verification. No
 individual application decision has been certified by this review.
+
+### Withdrawal after a bounded relay round
+
+[RelayWithdrawal.exactReplay](../../verification/lean/RelayWithdrawal.lean)
+reuses Withdrawal.run for one fixed justification per claim. Key by slot,
+value and evidence version. Enumerate mandatory dependencies even when
+absent from the pool. Replay local checks against current sources, pins,
+caller inventory and effects. Unknown keys must fail validation. Give each
+premise a strictly lower natural rank than its conclusion. Rank describes
+proof order, which may differ from iteration number.
+
+Survivors are exactly claims with finite derivations respecting those
+ranks and checks. The sound theorem lifts local semantic implications to
+all survivors. A bad lookup removes both relay and downstream result.
+An omitted caller fact also removes both. An independent fact survives.
+A self-supporting loop fails even if its output type never changed.
+Four Lean controls exercise these cases including invalid ranks.
+
+Maximality is relative to the selected evidence. Alternative derivations
+require new evidence. The checker cannot discover an omitted dependency
+edge. The local rule for a relay still needs the premises of PinnedRelay.
+No gem decision is certified until extraction and final RBS are linked.
