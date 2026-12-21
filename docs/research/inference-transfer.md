@@ -224,3 +224,24 @@ and method. The callee-result refusal text occurs for 378, 140, 0 and
 method replacement and 291 lack a unique row. These are diagnostics,
 not predicted gains. Next inspect the three unsupported gains and
 prioritize callee evidence over more speculative write exclusions.
+
+## Optional inputs to memoized constructors
+
+Run memo_optional_test.rb and memo_constructor_test.rb under bundle,
+then repeat memo_evidence.rb with the paired outputs above. The adapter
+now checks the positional arity of the emitted RBS and accepts one
+optional positional input with a literal nil default. MemoOptional.normal
+uses the closed history of memo writes and resets. A miss may fail to
+return normally. A hit keeps its old identity regardless of the argument.
+Omission and explicit nil bind identically, while false remains distinct.
+No input-type claim or exception-freedom claim follows. In particular,
+an untyped optional argument is still untyped.
+
+The same generated signatures now admit six conditional result checks
+among seven CodeTriage gains, up from four. The other trees have zero
+additional checks. The last gain executes a block-bearing prefix before
+the memo read, even on a hit. Treat its effect as outstanding. The
+additional no_method call has a named receiver with no matching method
+in the inspected generated class or parent. Plain signatures cannot
+distinguish missing runtime surface from a genuine application error.
+Keep the switch opt-in and the official verified numerator unchanged.
