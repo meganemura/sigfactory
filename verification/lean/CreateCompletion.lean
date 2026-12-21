@@ -54,4 +54,50 @@ theorem restore (x : Finish) : observe .guarded x = observe .solo x := by
 #print axioms ignoresValue
 #print axioms differs
 #print axioms restore
+
+inductive CatchSite where
+  | inside | between | outside
+  deriving DecidableEq
+
+structure Trace where
+  reply : Reply
+  prior : Bool
+  written : Bool
+  deriving DecidableEq
+
+def escapes : Reply → Bool
+  | .raised | .uncaught => true
+  | _ => false
+
+-- A rescue converts the exception into a tag. Writes survive only the
+-- transaction boundaries that the original exception did not cross.
+def trace (site : CatchSite) (x : Finish) : Trace :=
+  let s := save false x
+  let inner := if site == .inside then s else enclosing false s
+  let commit := !(site == .outside && escapes inner.reply)
+  ⟨inner.reply, commit, commit && inner.kept⟩
+
+theorem relocation (a b : CatchSite) (x : Finish) :
+    trace a x = trace b x ↔ a = b ∨ escapes (save false x).reply = false := by
+  cases a <;> cases b <;> cases x <;> simp [trace, save, enclosing, escapes]
+
+-- Evaluate the RBS return only on normal completions of save! itself.
+def normalValue : Reply → Option (Option Bool)
+  | .success => some (some true)
+  | .nilResult => some none
+  | _ => none
+
+def covers (nullable : Bool) : Prop :=
+  ∀ x v, normalValue (save false x).reply = some v →
+    v = some true ∨ (nullable = true ∧ v = none)
+
+theorem nullableExact (nullable : Bool) : covers nullable ↔ nullable = true := by
+  constructor
+  · intro h
+    exact (h .rollback none rfl).resolve_left (by decide) |>.1
+  · intro h x v hv
+    cases x <;> simp [save, normalValue] at hv <;> simp [hv, h]
+
+#print axioms relocation
+#print axioms nullableExact
 end Sigfactory.CreateCompletion

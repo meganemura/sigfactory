@@ -2475,3 +2475,34 @@ It does not establish dispatch for any application, object state after undo,
 sequence values, or after_commit behavior. Generate should require a normal
 completion premise before assuming a successful save! returns true. Next
 vary rescue placement and outer completion.
+
+### Does moving a rescue preserve save! behavior?
+
+[CreateCompletion.relocation](../../verification/lean/CreateCompletion.lean)
+compares three rescue positions around a requires_new block nested in a
+joinable outer transaction. The handler records the exception kind and
+finishes normally. For distinct positions the reply tag and both groups of
+rows agree iff no exception escapes save! in this model.
+
+| Handler for ArgumentError or uncaught abort | Prior work | Record and callback write |
+| --- | --- | --- |
+| Inside savepoint | kept | kept |
+| Between boundaries | kept | undone |
+| Outside outer transaction | undone | undone |
+
+A swallowed ActiveRecord::Rollback produces nil and keeps both groups here.
+No explicit nil guard is present. Assume the exception occurs after both
+writes, no other handlers, no SQL failures and normal outer completion if
+reached. Recheck on edits to transaction nesting, exception classes or
+recovery code. SQLite and PostgreSQL matched 36 additional cases, bringing
+the controlled replay to 534 checks. No public application was executed.
+
+[CreateCompletionRBS](../../verification/metrics/create_completion_rbs.rb)
+parses the shipped model contract and seven checked-in top-level Shop file
+declarations, including Labelled::_Shared. For the two candidate return
+types true and true?, nullableExact shows only true? covers all modeled
+normal replies. All eight passed. Narrowing Order#save! to true in a temporary
+copy failed Lean checking. This supports the existing nullable declaration.
+It does not prove extraction, full contract applicability, every Rails
+completion or persistence from the reply. Next inspect whether a surviving
+row and the in-memory record can diverge after rollback.

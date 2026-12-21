@@ -32,12 +32,42 @@ module CreateCompletion
       record.save!
     end
     {true => :success, nil => :nilResult}.fetch(result)
+  end
+
+  def capture
+    yield
   rescue UncaughtThrowError => e
     raise unless e.tag == :abort
     :uncaught
   rescue ArgumentError => e
     raise unless e.message == "trial"
     :raised
+  end
+
+  def at(site, here, &block)
+    site == here ? capture(&block) : yield
+  end
+
+  def relocation(modes, lines)
+    %i[inside between outside].product(modes.keys).each do |site, mode|
+      CompletionTrial.delete_all
+      record = CompletionTrial.new(marker: 1, mode: mode)
+      reply = at(site, :outside) do
+        CompletionTrial.transaction do
+          CompletionTrial.insert_all!([{marker: 0}])
+          at(site, :between) do
+            CompletionTrial.transaction(requires_new: true) do
+              at(site, :inside) { attempt(record, :joined) }
+            end
+          end
+        end
+      end
+      rows = CompletionTrial.order(:marker).pluck(:marker)
+      prior = rows.first == 0
+      rows.shift if prior
+      written = {[] => false, [1,2] => true}.fetch(rows)
+      lines << "#guard trace .#{site} (.#{modes.fetch(mode)}) == ⟨.#{reply}, #{prior}, #{written}⟩"
+    end
   end
 
   def compare(config, lines)
@@ -50,11 +80,11 @@ module CreateCompletion
       CompletionTrial.delete_all
       record = CompletionTrial.new(marker: 1, mode: mode)
       reply = if scope == :solo
-        attempt(record, scope)
+        capture { attempt(record, scope) }
       else
         CompletionTrial.transaction do
           CompletionTrial.insert_all!([{marker: 0}])
-          attempt(record, scope)
+          capture { attempt(record, scope) }
         end
       end
       rows = CompletionTrial.order(:marker).pluck(:marker)
@@ -62,6 +92,7 @@ module CreateCompletion
       kept = {[] => false, [1,2] => true}.fetch(rows)
       lines << "#guard observe .#{scope} (.#{modes.fetch(mode)}) == ⟨.#{reply}, #{kept}⟩"
     end
+    relocation(modes, lines)
   ensure
     CompletionTrial.connection_pool.disconnect!
   end
