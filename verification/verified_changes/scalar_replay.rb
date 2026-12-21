@@ -28,7 +28,7 @@ module VerifiedChanges
         t.boolean :visible
       end
       Time.zone = "UTC"
-      code = +"import ScalarReader\nopen ScalarReader\n"
+      code = +"import ReaderObservation\nopen ScalarReader\n"
       counts = Hash.new(0)
       [false, true].each do |aware|
         model = Class.new(ActiveRecord::Base)
@@ -41,6 +41,9 @@ module VerifiedChanges
             boolean: [{ false => 0, true => 1, nil => nil }.fetch(flag), row.visible] }.each do |kind, (n, actual)|
             cell = n.nil? ? ".null" : "(.integer #{n})"
             code << "example : decode .#{kind} #{aware} #{cell} = some (#{observed(actual)}) := by decide\n"
+            { present: actual.present?, blank: actual.blank?, negate: !actual }.each do |query, answer|
+              code << "example : ReaderObservation.observe .#{query} (decode .#{kind} #{aware} #{cell}) = some #{answer} := by decide\n"
+            end
             counts[actual.class.name] += 1
           end
         end
@@ -58,7 +61,9 @@ module VerifiedChanges
         example : ¬ valid .datetime false (.varchar "not-a-time") := by simp [valid]
         example : decode .datetime false (.varchar "not-a-time") = none := rfl
       LEAN
-      Constructor.verify(code, models: ReaderContracts::MODELS)
+      raise "integer contract changed" unless [0, -1, 42].all? { |i| i.present? && !i.blank? }
+      raise "counterexample lost" unless "".blank? && !"x".blank? && false.blank?
+      Constructor.verify(code, models: ReaderContracts::MODELS + ["ReaderObservation"])
       { rails: ActiveRecord::VERSION::STRING, sqlite: SQLite3::SQLITE_VERSION, counts: counts, invalid_timestamp: "excluded" }
     end
   end
