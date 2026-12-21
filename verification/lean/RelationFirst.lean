@@ -209,4 +209,41 @@ theorem safeReads (m db) (reads : List Read) :
 
 #print axioms exactDiff
 #print axioms safeReads
+
+-- Three representatives cover arbitrary non-null markers and absence.
+def representative (m : Nat) : Option Nat → Option Nat
+  | none => none
+  | some n => some (if m = n then 0 else 1)
+
+theorem classifyAll (m db reads) :
+    List.filter (differs m db) reads =
+    reads.filter (differs 0 (representative m db)) := by
+  have eq : differs m db = differs 0 (representative m db) := by
+    funext k
+    cases db with
+    | none => cases k <;> rfl
+    | some n =>
+      by_cases h : m = n
+      · subst n
+        cases k <;> simp [differs, representative]
+      · cases k <;> simp [differs, representative, h]
+        apply Bool.eq_iff_iff.mpr
+        simp [Ne.symm h]
+  rw [eq]
+
+theorem callerEquivalent (reads : List Read) :
+    (∀ m db, reads.map (project (viaRelation m db)) =
+      reads.map (project (viaRecord m db))) ↔
+    ∀ db ∈ [none, some 0, some 1], reads.filter (differs 0 db) = [] := by
+  simp only [safeReads]
+  constructor
+  · exact fun h db _ => h 0 db
+  · intro h m db
+    rw [classifyAll]
+    apply h
+    cases db with
+    | none => simp [representative]
+    | some n => by_cases e : m = n <;> simp [representative, e]
+
+#print axioms callerEquivalent
 end Sigfactory.RelationFirst

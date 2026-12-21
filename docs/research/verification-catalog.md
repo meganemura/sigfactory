@@ -2801,3 +2801,27 @@ fixed key, no intervening writes, no key reuse, normal model equality,
 standard instance reload and no other cache resets. A missing row and an
 existing row with a null marker are not interchangeable. The fixture uses
 non-null markers. Next extract observed uses from a restricted Ruby caller.
+
+### Can the caller supply its own observation list?
+
+[ReloadSource.compare](../../verification/metrics/reload_source.rb) takes
+two Ruby methods. Prism must match the entire restricted template with
+the same ordered array of one to 32 scalar reads. Only the refresh expression
+changes. Unrecognized uses, leaks, extra statements and different rescue
+clauses stay unverified. The CLI never executes either input.
+
+[RelationFirst.classifyAll and callerEquivalent](../../verification/lean/RelationFirst.lean)
+reduce all natural-number markers to three cases. Absence, the same marker
+and a different marker suffice to decide equality of the returned projections.
+Lean checks both partitions and a universal return equality or its negation.
+A changed verdict means at least one modeled input distinguishes the methods.
+The parser, mapping from expression to projection, stable dispatch and
+retained-record premises remain trusted. Neither SQL count nor changes to
+objects observed outside this method are covered.
+
+Run `ruby verification/metrics/reload_source_replay.rb` to extract the two
+[fixed fixture methods](../../verification/metrics/reload_source_replay.rb)
+and compare all five projections with actual SQLite execution. The three
+cases matched. The [tests](../../verification/metrics/reload_source_test.rb)
+also cover a preserved two-read return and eight rejected inputs. No real
+application coverage is claimed. Next trace aliases beyond the return array.
