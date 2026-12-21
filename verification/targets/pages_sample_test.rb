@@ -5,6 +5,18 @@ require "tmpdir"
 require_relative "pages_sample"
 
 class PagesSampleTest < Minitest::Test
+  def test_resource_samples_only_accept_elapsed_seconds_and_peak_kib
+    Dir.mktmpdir do |dir|
+      file = File.join(dir, "stats.time")
+      File.write(file, "1.23 2048\n")
+      assert_equal({ seconds: 1.23, peak_kib: 2048 }, PagesSample.resources(file))
+      File.write(file, "0,02 4096\n")
+      assert_equal({ seconds: 0.02, peak_kib: 4096 }, PagesSample.resources(file))
+      File.write(file, "diagnostic\n0.20 4096\n")
+      assert_nil PagesSample.resources(file)
+    end
+  end
+
   def test_partial_check_retains_default_when_the_experiment_fails
     Dir.mktmpdir do |app|
       %w[app sig/sigfactory config].each { FileUtils.mkdir_p(File.join(app, _1)) }

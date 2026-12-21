@@ -142,3 +142,13 @@ an unknown argument and add two methods with literal keys. Both Steep
 and scarp produced a checked String for :name and left both the unknown
 and :other wrappers untyped. There was no observed return-type mismatch.
 No false finding has been adjudicated from this experiment.
+
+## Cost of the commands
+
+On the Linux runner, GNU time records elapsed seconds and peak RSS
+in KiB around bundle exec sigfactory init and around each frozen stats
+invocation. The dashboard converts KiB to MiB. The first measurement
+excludes bundle install and database setup. Frozen stats excludes the
+regeneration step. The second sample can benefit from warm caches.
+Use the same runner class and tool versions for comparisons. A single
+run gives no variance estimate. Concurrent RSS is not summed.

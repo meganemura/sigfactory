@@ -46,6 +46,13 @@ module Dashboard
       next unless versions
 
       names = %w[ruby rails rbs scarp steep].filter_map { |name| "#{name} #{h(versions[name])}" if versions[name] }
+      { "init" => ["init_cost"], "frozen stats" => ["default", "stats_cost"],
+        "frozen stats with bodies" => ["body", "stats_cost"] }.each do |label, path|
+        cost = samples.dig(app, *path)
+        next unless cost && cost["seconds"].is_a?(Numeric) && cost["peak_kib"].is_a?(Integer)
+
+        names << "#{label} #{cost['seconds']} s / #{(cost['peak_kib'] / 1024.0).round(1)} MiB peak RSS"
+      end
       "<li>#{NAMES.fetch(app)} · #{names.join(' · ')}</li>"
     end
     <<~HTML
@@ -82,7 +89,7 @@ module Dashboard
         #{generation_table(samples, "default")}
         <p>We count application declarations in <code>app/</code> and <code>lib/</code>. Total combines method returns, parameter positions and instance variables written directly in instance methods. Each cell shows typed / eligible.</p>
         <p><strong>Calls count separately.</strong> Call coverage divides typed calls by all typed, untyped and error calls. A partial check may miss calls. Rails can type a query even when your own method has an unknown return type.</p>
-        #{%(<details class="trend"><summary>Runtime and gem versions</summary><ul>#{environment.join}</ul></details>) unless environment.empty?}
+        #{%(<details class="trend"><summary>Runtime and gem versions</summary><p>Single CI runs on Linux. Wall time includes Bundler startup. Peak RSS is the largest resident set reported by GNU time across processes, without adding concurrent workers.</p><ul>#{environment.join}</ul></details>) unless environment.empty?}
         <details class="trend"><summary>Experiment · infer types from method bodies</summary>
         <p>The same applications with <code>Sigfactory.types_from_bodies = true</code>. These measurements stay separate from the defaults.</p>
         #{generation_table(samples, "body")}</details>
