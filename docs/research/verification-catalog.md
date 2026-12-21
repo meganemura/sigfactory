@@ -990,3 +990,12 @@ do not establish application-specific bounds or enable production rules.
 connects the two rules for a supplied inventory under explicit rule
 validity and per-site binding premises. Missing hook evidence blocks
 reuse. [Scope](2026-12/21.md#can-a-joint-certificate-cover-every-supplied-site).
+
+### Loader prepend selector bounds
+
+[PrependSelectors.preserved](../../verification/lean/PrependSelectors.lean)
+preserves first lookup under an added prefix whose complete entry set
+excludes the selector. Recheck on dependency, callback, generation,
+ancestry and method table changes. [Two candidate shapes and loader
+fixtures](2026-12/21.md#can-a-loader-prepend-be-bounded-by-source-selectors).
+No application exclusions verified.
