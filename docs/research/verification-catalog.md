@@ -3119,3 +3119,30 @@ Campfire and Writebook. Zero matched the argument fallback. A sequence
 ending in bare super occurred in 3/4/1/1 definitions. These nine are
 candidates for prefix analysis, with no inferred slot or proof credit.
 Check for changed argument bindings, early exits and dispatch effects first.
+
+### Can a literal write before super affect the parent result?
+
+[SuperPrefixFrame.exactReads](../../verification/lean/SuperPrefixFrame.lean)
+compares distinct literal writes to one field before forwarding one
+positional argument. Given a successful original pessimistic evaluation,
+every completion preserves the parent's value and read sequence iff
+the original trace skipped the field. A string is truthy, so a read of
+that field in the pure fallback model determines the result. This does
+not generalize to arbitrary Ruby reads whose values may be discarded.
+The store preserves the argument and supplied lookup suffix by construction.
+A frozen receiver blocks entry. The changed field remains observable even
+when the parent result agrees.
+
+[Replay](../../verification/metrics/super_prefix_frame_test.rb) checked
+nil, false, zero and empty string with a parent returning the argument
+or falling back to the field. Only the first two results changed.
+A frozen receiver raised before the parent. The model does not establish
+parent purity, argument binding, receiver mutability, absence of callbacks,
+concurrent effects or actual dispatch from source.
+
+[Inventory](../../verification/metrics/super_prefix_frame.rb) classified
+nine tails across 516 tracked files with zero parse failures. Six had
+branches, one had indexed updates, one matched the literal store shape
+and one had another prefix. Counts use the classifier's priority order.
+No parent was certified from application source. Next classify branch
+exits and condition effects before extending the forwarding rule.
