@@ -519,3 +519,19 @@ to_ary. Require actual arrays, fixed dispatch, completed operations,
 accurate identity and read coverage. Reject unknown effects. The check
 can refuse a temporary violation even if a later write repairs it before
 the next read. No production integration or RBS coverage credit.
+
+### Reading a known prefix with an unknown suffix
+
+[ArrayPrefix.boundary and result](../../verification/lean/ArrayPrefix.lean)
+show that before edits, a nonnegative index has a fixed tag for every
+possible suffix exactly when it is inside the known prefix. This
+justifies first or [0] on a nonempty prefix, never an all-elements
+contract from the head alone.
+
+After resolved writes, shift consumes one known position, push preserves
+an open prefix, assignment at its boundary extends it, and clear closes
+the array. Unknown and a known nil are distinct. A write beyond the
+boundary may leave a known island that this prefix model cannot express.
+Recompute on dispatch, alias, input or write changes. Trust standard
+Array operations, complete writes, stable tags and normal execution.
+No negative indices, coercions, implementation or RBS coverage claim.
