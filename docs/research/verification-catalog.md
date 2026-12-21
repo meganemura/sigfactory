@@ -3317,3 +3317,27 @@ objects and any reflection or callback effects for the whole call.
 A block that reads the enclosing hash already has access to it. Analyze
 its actual writes separately before applying isolation to a nested call.
 Opaque effects still invalidate the guarantee. No target coverage credit.
+
+### Does a block read an outer local?
+
+[KeywordCaptures](../../verification/lean/KeywordCaptures.lean) collects
+possible objects for reads whose lexical depth exceeds the number of
+blocks and lambdas nested inside the analyzed block. Empty object
+evidence for such a binding prevents acceptance. The resulting roots plus
+ambient roots must fit a closed region excluding the target. Under confined
+writes, preserves then transfers the key guarantee.
+
+[Prism inventory](../../verification/metrics/keyword_captures.rb) counted
+308 of 942 BlockNodes with an outer local read across 516 app and lib files
+(118/398 Lobsters, 18/51 CodeTriage, 118/322 Campfire, 54/171 Writebook).
+608 had no detected outer read and 26 were unsupported. Nested blocks
+are counted separately. The dependency's eligible first-read block reads
+the outer hash, so whole-block isolation cannot justify later lookups.
+This is evidence of access only. Next distinguish reads from mutations.
+
+[Tests](../../verification/metrics/keyword_captures_test.rb) cover nine
+syntax cases including shadowing and 32 Lean controls. The inventory
+does not establish absence of effects. The mapping from Prism to depths
+and binding IDs, aliases over time, ambient roots including self, implicit
+reads, dynamic dispatch and write confinement remain external. Unknown
+captures or reference edges require refusal. No verified method credit.
