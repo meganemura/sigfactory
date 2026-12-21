@@ -1327,3 +1327,9 @@ refines constructor comparisons with receiver freezing. Even a
 same-value delayed write can raise after normal parent completion.
 [Eight Ruby outcomes](2026-12/21.md#what-if-the-parent-freezes-the-receiver)
 include exceptional exits that skip the write.
+
+[WriteOrder.normalExact and distinguish](../../verification/lean/WriteOrder.lean)
+cover computations before a frozen write. Preserve evaluation order
+and stop at the first failure. [64 edit pairs](2026-12/21.md#what-changes-when-the-assignment-computes-its-value)
+include 11 differences visible only through events. Action extraction
+from applications remains open.
