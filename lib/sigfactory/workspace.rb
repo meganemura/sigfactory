@@ -1786,7 +1786,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
         unfollowed, unfollowed_lines, loose = unfollowed_locals(project, reassigned, typed, literal_exits)
         unfollowed_lines.merge(collections.lines)
         unfollowed_lines.merge(early_lines)
-        observed = project.calls(typed)
+        observed = project.is_a?(ScarpProject) ? project.calls(typed, own: decisions.methods) : project.calls(typed)
         results = shaped(results, shapes, observed) unless shapes.empty?
         reasons = early.merge(redefined)
         unless lets.empty?

@@ -639,8 +639,17 @@ module Sigfactory
     end
 
     # @rbs paths: Array[String]
-    #: (?Array[String]) -> Array[Parameters::Call]
-    def calls(paths = [])
+    #: (?Array[String], ?own: Array[Results::Decision]) -> Array[Parameters::Call]
+    def calls(paths = [], own: [])
+      # Results excludes declared and overloaded methods. Keep this
+      # witness local to the round that actually wrote those decisions.
+      witnessed = {} #: Hash[String, String]
+      own.each do |decision|
+        type = decision.type
+        next unless type && type != "untyped"
+
+        witnessed["#{decision.owner}#{decision.singleton ? "." : "#"}#{decision.name}"] = type
+      end
       files = @files || check
       files.keys.sort.flat_map do |path|
         file = files.fetch(path)
@@ -660,6 +669,9 @@ module Sigfactory
         (file["calls"] || []).each do |entry|
           next unless entry["kind"] == "typed" && entry["return_type"] != "untyped"
           next unless (entry["arguments"] || []).any? { _1["type"] == "untyped" } || (entry["keywords"] || {}).value?("untyped")
+
+          targets = entry["method_decls"] || []
+          next if targets.size == 1 && entry["return_type"] && witnessed[targets.first] == entry["return_type"]
 
           choices << [entry.dig("start", "line"), entry.fetch("method_name")]
         end

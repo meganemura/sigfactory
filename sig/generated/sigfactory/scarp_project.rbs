@@ -227,8 +227,8 @@ module Sigfactory
     def local_writes: (?Array[String]) -> Array[Reassigned::LocalWrite]
 
     # @rbs paths: Array[String]
-    # : (?Array[String]) -> Array[Parameters::Call]
-    def calls: (?Array[String]) -> Array[Parameters::Call]
+    # : (?Array[String], ?own: Array[Results::Decision]) -> Array[Parameters::Call]
+    def calls: (?Array[String], ?own: Array[Results::Decision]) -> Array[Parameters::Call]
 
     # The files of scarp's document, which is the calls JSON a rename tool
     # reads, templates included: path, kind, status, calls, and

@@ -35,3 +35,15 @@ Keyword packets currently share a hold. This experiment does not
 establish completeness across aliasing, splats, generated calls or
 mutable stores. Compare lost candidates before adoption. No proof or
 independent verification is claimed.
+
+## Rejected restoration experiment
+
+This separate experiment matches exactly one reported target and its
+return type against an own method in the last round. A replay of
+Campfire 8a58768a with 4469f1a4 final inputs retained 24 of 24 typed
+parameters instead of 23. The replay had 5233 checker calls. Of the 94
+changed argument packets, 85 matched a unique identical final call.
+Both checkers passed the extended CLI test with 18 assertions each.
+This experiment does not prove independence from the held argument.
+A previous result can be supported by a cycle, and a stale or changed
+dispatch invalidates it. Exclude this branch from integration.

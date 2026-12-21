@@ -15,11 +15,14 @@ class RelayOverloadTest < Minitest::Test
             carried(local)
           end
           def fixed = exact(Integer("1"))
+          def stable(flag) = consume(constant(flag))
+          def constant(flag) = "ready"
           private
           def sink(value) = value
           def keyed(input:) = input
           def carried(value) = value
           def exact(value) = value
+          def consume(value) = value
         end
       SOURCE
       scope = Module.new
@@ -29,6 +32,7 @@ class RelayOverloadTest < Minitest::Test
       assert_nil reader.relay_key(false)
       assert_nil reader.relay_local(false)
       assert_equal 1, reader.fixed
+      assert_equal "ready", reader.stable(nil)
       Probe.write(root, "lib/reader.rb", source)
       assert_equal 0, Shop.sigfactory(root, "init").first
       File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.types_from_bodies = true\n")
@@ -45,6 +49,8 @@ class RelayOverloadTest < Minitest::Test
       assert_equal "untyped", methods.fetch(:keyed).return_type.to_s
       assert_equal "::Integer", methods.fetch(:exact).required_positionals.first.type.to_s
       assert_equal "::Integer", methods.fetch(:fixed).return_type.to_s
+      assert_equal "::String", methods.fetch(:consume).required_positionals.first.type.to_s
+      assert_equal "::String", methods.fetch(:consume).return_type.to_s
       assert_equal 0, Shop.sigfactory(root, "check", "--no-baseline", "--frozen").first
     end
   end
