@@ -1656,16 +1656,16 @@ module Sigfactory
     end
 
     # A loop can lose the value of break before a private call sees it.
+    # An overload selected by an unknown input is also unsafe when
+    # the result goes into another call, including through a local.
     # On a shared line, pool risks for the same selector and slot.
     # @rbs calls: Array[Parameters::Call]
     # @rbs root: untyped
     # @rbs parents: Hash[untyped, untyped]
-    # An overload selected by an unknown input is also unsafe when
-    # the result goes into another call, including through a local.
     #: (Array[Parameters::Call], untyped, Hash[untyped, untyped], Set[[Integer, String]]) -> Array[Parameters::Call]
     def hold_loop_arguments(calls, root, parents, choices)
       nodes = [root, *parents.keys]
-      return calls unless !choices.empty? || nodes.any? { %i[while until while_post until_post for break].include?(_1.type) }
+      return calls if choices.empty? && nodes.none? { %i[while until while_post until_post for break].include?(_1.type) }
 
       held = Set.new #: Set[[Integer, String, Integer]]
       nodes.each do |node|
@@ -2389,7 +2389,13 @@ module Sigfactory
             locals = [scope, *within(scope)].select { _1.type == :lvasgn }
           end
           locals.each do |write|
-            pending << written_value(write, parents[write]) if write.children.first == parts.first
+            next unless write.children.first == parts.first
+
+            # A parallel target has no value child. Follow its entire
+            # right side, including for a nested or splatted target.
+            parent = parents[write]
+            parent = parents[parent] while parent && %i[mlhs splat].include?(parent.type)
+            pending << (parent&.type == :masgn ? parent.children.last : written_value(write, parents[write]))
           end
         when :if, :case, :case_match then pending.concat(parts.drop(1))
         when :when, :in_pattern, :begin, :kwbegin then pending << parts.last

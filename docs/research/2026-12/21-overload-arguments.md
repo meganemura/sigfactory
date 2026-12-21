@@ -35,3 +35,21 @@ Keyword packets currently share a hold. This experiment does not
 establish completeness across aliasing, splats, generated calls or
 mutable stores. Compare lost candidates before adoption. No proof or
 independent verification is claimed.
+
+## Multiple assignment
+
+Independent testing found a remaining counterexample on a882c7fa.
+For `a, b = Integer("bad", exception: flag), 2` the local write for a
+has no value child. With flag false the identity sink returns nil.
+Walk up the multiple assignment targets and follow the entire right
+side. This may hold a safe sibling. It does not require a one-to-one
+match between targets and elements after destructuring. The regression
+suite passed 18 assertions in each checker mode including actual Ruby
+values, generated signatures and frozen checks.
+
+On a separate partial Campfire final-input replay, 87 exact call matches
+were changed by a882c7fa and typed parameter decisions fell from 24 to
+23. A separate experiment recovered the lost decision by accepting a
+matching prior own-method result. That experiment is excluded. Equality
+with the previous round does not establish an independent derivation
+in a cycle. This replay cannot measure the converged result.

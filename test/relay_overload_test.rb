@@ -14,11 +14,16 @@ class RelayOverloadTest < Minitest::Test
             local = Integer("bad", exception: flag)
             carried(local)
           end
+          def split(flag)
+            a, _b = Integer("bad", exception: flag), 2
+            parallel(a)
+          end
           def fixed = exact(Integer("1"))
           private
           def sink(value) = value
           def keyed(input:) = input
           def carried(value) = value
+          def parallel(value) = value
           def exact(value) = value
         end
       SOURCE
@@ -28,6 +33,7 @@ class RelayOverloadTest < Minitest::Test
       assert_nil reader.relay(false)
       assert_nil reader.relay_key(false)
       assert_nil reader.relay_local(false)
+      assert_nil reader.split(false)
       assert_equal 1, reader.fixed
       Probe.write(root, "lib/reader.rb", source)
       assert_equal 0, Shop.sigfactory(root, "init").first
@@ -37,7 +43,7 @@ class RelayOverloadTest < Minitest::Test
       text = File.read(File.join(root, "sig/sigfactory/reader.rbs"))
       decl = RBS::Parser.parse_signature(text).last.fetch(0)
       methods = decl.members.to_h { |m| [m.name, m.overloads.fetch(0).method_type.type] }
-      %i[sink carried].each do |name|
+      %i[sink carried parallel].each do |name|
         assert_equal "untyped", methods.fetch(name).required_positionals.first.type.to_s
         assert_equal "untyped", methods.fetch(name).return_type.to_s
       end

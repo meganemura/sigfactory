@@ -819,12 +819,12 @@ module Sigfactory
     def source_calls: (Pathname) -> Array[Parameters::Call]
 
     # A loop can lose the value of break before a private call sees it.
+    # An overload selected by an unknown input is also unsafe when
+    # the result goes into another call, including through a local.
     # On a shared line, pool risks for the same selector and slot.
     # @rbs calls: Array[Parameters::Call]
     # @rbs root: untyped
     # @rbs parents: Hash[untyped, untyped]
-    # An overload selected by an unknown input is also unsafe when
-    # the result goes into another call, including through a local.
     # : (Array[Parameters::Call], untyped, Hash[untyped, untyped], Set[[Integer, String]]) -> Array[Parameters::Call]
     def hold_loop_arguments: (Array[Parameters::Call], untyped, Hash[untyped, untyped], Set[[ Integer, String ]]) -> Array[Parameters::Call]
 

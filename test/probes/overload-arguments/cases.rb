@@ -15,9 +15,19 @@ CASES = [
       def keep(value:) = value
     end
   RUBY
-  ["OA3 known conversion", <<~RUBY, "Q.new.run", "Q#keep"]
+  ["OA3 known conversion", <<~RUBY, "Q.new.run", "Q#keep"],
     class Q
       def run = keep(Integer("1"))
+      private
+      def keep(value) = value
+    end
+  RUBY
+  ["OA4 parallel target", <<~RUBY, "Q.new.run(false)", "Q#keep"]
+    class Q
+      def run(flag)
+        a, b = Integer("bad", exception: flag), 2
+        keep(a)
+      end
       private
       def keep(value) = value
     end
