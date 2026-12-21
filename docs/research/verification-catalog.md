@@ -1631,3 +1631,45 @@ changes. Excludes callback timing, isolation errors and failed commits.
 classifies [commit events without durable rows](2026-12/21.md#can-a-commit-callback-outlive-its-row).
 Include the implicit save boundary under non-joinable parents. One successful
 create and a passive callback only. A fired callback cannot certify durability.
+
+### Last explicit transaction option
+
+[lastOption and callbackOnly](../../verification/lean/ReceiptFlow.lean)
+separate [callback presence from equal row survival](2026-12/21.md#can-a-joinability-edit-preserve-rows-but-change-callbacks).
+Require the same rollback decisions and no further explicit children.
+
+### Caller checkpoint equivalence
+
+[Boundary.sampledDiff](../../verification/lean/ReceiptFlow.lean) identifies
+[the first differing checkpoint](2026-12/21.md#when-is-the-first-observable-callback-difference)
+for a last-block joinability edit. Require the same enclosing blocks and
+rollback decisions and one passive create callback. Equal event counts
+cannot justify dropping intermediate observations.
+
+### Projected callback observations
+
+[Boundary.review](../../verification/lean/ReceiptFlow.lean) localizes
+[caller differences](2026-12/21.md#which-differences-reach-selected-caller-reads)
+for a fixed, complete list of aligned reads. Reject unknown read sets
+and recheck when callers change.
+
+### Incomplete caller evidence
+
+[Boundary.classified](../../verification/lean/ReceiptFlow.lean) requires
+[known aligned inventories](2026-12/21.md#can-missing-caller-evidence-look-like-preservation).
+Missing, reordered or out-of-range reads require review. Only a proven
+empty inventory permits an empty projection. Prism extraction and
+checkpoint identity remain trusted.
+
+### Identity of observations
+
+[Boundary.labeledExact](../../verification/lean/ReceiptFlow.lean)
+requires [one ordered, unique label per checkpoint](2026-12/21.md#can-the-same-index-refer-to-a-different-checkpoint).
+Invalidate on operation or phase substitution. Stable naming across
+revisions is an extraction obligation. A shared numeric index is insufficient.
+
+### Source names for transaction checkpoints
+
+[Boundary.grounded](../../verification/lean/ReceiptFlow.lean) requires
+[matching ordered receiver and selector names](2026-12/21.md#can-syntax-supply-checkpoint-identities).
+Keep constant resolution and runtime dispatch as separate obligations.

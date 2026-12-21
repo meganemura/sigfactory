@@ -89,6 +89,9 @@ views.each do |(base, commit, parent, separate), view|
   view.each_index { |i| changes[parent][i] += 1 if view[i] != other[i] }
 end
 raise "unexpected caller changes" unless changes == {true => [2, 2, 4, 0], false => [0, 0, 0, 0]}
+paired = {}
+sites = (0..4).flat_map { |n| (0..3).to_a.combination(n).to_a }
+lines << "def sites : List (List Nat) := #{sites}"
 # Force each parent to materialize before entering its child.
 [false, true].repeated_permutation(8) do |bits|
   Effect.delete_all
@@ -96,23 +99,46 @@ raise "unexpected caller changes" unless changes == {true => [2, 2, 4, 0], false
   joinable = bits[2, 3]
   rollback = bits.last(3)
   blocks = 3.times.map { |i| "⟨#{i}, #{fresh[i]}, #{joinable[i]}⟩" }
+  samples = []
   visit = lambda do |i|
     Effect.transaction(requires_new: fresh[i], joinable: joinable[i]) do
       Effect.create!(kind: i.to_s, allowed: true)
+      samples << Effect::EVENTS.any? if i == 2
       visit.call(i + 1) if i < 2
       raise ActiveRecord::Rollback if rollback[i]
     end
+    samples << Effect::EVENTS.any?
   end
   Effect::EVENTS.clear
   visit.call(0)
   raise "duplicate event" if Effect::EVENTS.size > 1
   fired = Effect::EVENTS.any?
   kept = Effect.exists?(kind: "2")
+  schema = %((labels "create" toString [#{blocks.join(",")}]))
+  key = [fresh, joinable.take(2), rollback]
+  if joinable.last
+    prior_row, prior_event, prior_samples, prior_schema = paired.fetch(key)
+    raise "row changed" unless prior_row == kept
+    if prior_event && fired
+      counts[:both] += 1
+      counts[:timing_only] += 1 if prior_samples != samples
+    end
+    flags = sites.map { |indexes| prior_samples.values_at(*indexes) != samples.values_at(*indexes) }
+    counts[:read_diffs] += flags.count(true)
+    lines << "#guard sites.map (fun s => reads #{prior_samples} s != reads #{samples} s) == #{flags}"
+    lines << "#guard sites.map (fun s => labeled #{prior_samples} #{samples} #{prior_schema} #{schema} " \
+             "(some s) (some s)) == (#{flags} : List Bool).map some"
+    counts[:first_changed] += 1 if prior_samples.first != samples.first
+    counts[:callback_only] += 1 if prior_event != fired
+  else
+    paired[key] = [kept, fired, samples, schema]
+  end
   counts[:leaf_kept] += 1 if kept
   counts[:fired] += 1 if fired
   counts[:fired_then_lost] += 1 if fired && !kept
   rb = "(fun i => (#{rollback} : List Bool)[i]?.getD false)"
   path = "[#{blocks.join(",")}]"
+  lines << "#guard samples #{rb} false #{path} == #{samples}"
   lines << "#guard unwind #{rb} false #{path} == #{kept}"
   lines << "#guard event #{rb} false #{path} == .#{fired ? 'fired' : 'cancelled'}"
   lines << "#guard (early #{rb} false #{path} && !unwind #{rb} false #{path}) == #{fired && !kept}"

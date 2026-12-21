@@ -291,4 +291,217 @@ theorem firedThenLost (rb : Nat → Bool) (bs : List Block) :
   cases early rb false bs <;> cases unwind rb false bs <;> decide
 
 #print axioms firedThenLost
+
+theorem callbackOnly (rb : Nat → Bool) (a b : List Block)
+    (same : unwind rb false a = unwind rb false b) :
+    event rb false a ≠ event rb false b ↔
+      unwind rb false b = false ∧ early rb false a ≠ early rb false b := by
+  rw [eventExact, eventExact, same]
+  cases unwind rb false b <;> cases early rb false a <;> cases early rb false b <;> decide
+
+theorem lastOption (parent : Bool) (bs : List Block) (i : Nat) (fresh : Bool) :
+    path parent (bs ++ [⟨i, fresh, false⟩]) = path parent (bs ++ [⟨i, fresh, true⟩]) := by
+  induction bs generalizing parent with
+  | nil => simp [path, opens]
+  | cons b bs ih => simp only [List.cons_append, path, ih]
+
+#print axioms callbackOnly
+#print axioms lastOption
+
+-- First sample immediately after create!, then after each transaction call.
+def samples (rb : Nat → Bool) (parent : Bool) : List Block → List Bool
+  | [] => [!parent]
+  | b :: bs => samples rb (nextParent parent b) bs ++ [event rb parent (b :: bs) == .fired]
+
+def effective (parent : Bool) (bs : List Block) :=
+  bs.foldl nextParent parent
+
+theorem immediate (rb : Nat → Bool) (parent : Bool) (bs : List Block) :
+    (samples rb parent bs).head? = some (!effective parent bs) := by
+  induction bs generalizing parent with
+  | nil => rfl
+  | cons b bs ih =>
+    rw [samples, List.head?_append, ih]
+    rfl
+
+def leaf (bs : List Block) (i : Nat) (fresh joinable : Bool) :=
+  bs ++ [⟨i, fresh, joinable⟩]
+
+theorem immediateDiff (rb : Nat → Bool) (bs : List Block) (i : Nat) (fresh : Bool) :
+    (samples rb false (leaf bs i fresh false)).head? ≠
+      (samples rb false (leaf bs i fresh true)).head? ↔
+    fresh = true ∨ effective false bs = false := by
+  rw [immediate, immediate]
+  unfold leaf effective
+  simp only [List.foldl_append, List.foldl_cons, List.foldl_nil]
+  cases bs.foldl nextParent false <;> cases fresh <;> simp [nextParent, opens]
+
+#print axioms immediateDiff
+
+theorem joinedLeaf (rb : Nat → Bool) (parent : Bool) (bs : List Block) (i : Nat)
+    (joins : effective parent bs = true) :
+    event rb parent (leaf bs i false false) = event rb parent (leaf bs i false true) ∧
+    samples rb parent (leaf bs i false false) = samples rb parent (leaf bs i false true) := by
+  induction bs generalizing parent with
+  | nil =>
+    change parent = true at joins
+    subst parent
+    exact ⟨rfl, rfl⟩
+  | cons b bs ih =>
+    obtain ⟨he, hs⟩ := ih (nextParent parent b) joins
+    change event rb parent (b :: leaf bs i false false) = event rb parent (b :: leaf bs i false true) ∧
+      samples rb parent (b :: leaf bs i false false) = samples rb parent (b :: leaf bs i false true)
+    constructor
+    · rw [event, event, he]
+    · rw [samples, samples, hs, event, event, he]
+
+theorem sampledDiff (rb : Nat → Bool) (bs : List Block) (i : Nat) (fresh : Bool) :
+    samples rb false (leaf bs i fresh false) ≠ samples rb false (leaf bs i fresh true) ↔
+    fresh = true ∨ effective false bs = false := by
+  constructor
+  · intro h
+    cases fresh with
+    | true => exact Or.inl rfl
+    | false =>
+      cases hp : effective false bs with
+      | false => exact Or.inr rfl
+      | true => exact (h (joinedLeaf rb false bs i hp).2).elim
+  · exact fun h eq => (immediateDiff rb bs i fresh).mpr h (congrArg List.head? eq)
+
+#print axioms sampledDiff
+
+-- Optional reads preserve missing checkpoints. A caller cannot silently
+-- substitute false for an absent observation.
+def reads (xs : List Bool) (sites : List Nat) := sites.map (fun i => xs[i]?)
+
+theorem review (xs ys : List Bool) (sites : List Nat) :
+    reads xs sites ≠ reads ys sites ↔ ∃ i ∈ sites, xs[i]? ≠ ys[i]? := by
+  induction sites with
+  | nil => simp [reads]
+  | cons i is ih =>
+    change xs[i]? :: reads xs is ≠ ys[i]? :: reads ys is ↔ _
+    by_cases h : xs[i]? = ys[i]?
+    · simp [h, ih]
+    · simp [h]
+
+#print axioms review
+
+-- Independent ordered inventories, under a common checkpoint numbering.
+-- Only a known empty inventory means there are no reads.
+def classify (xs ys : List Bool) (before after : Option (List Nat)) : Option Bool :=
+  match before, after with
+  | some a, some b =>
+    if a = b ∧ xs.length = ys.length ∧ ∀ i ∈ a, i < xs.length then
+      some (decide (reads xs a ≠ reads ys a))
+    else none
+  | _, _ => none
+
+theorem classified (xs ys : List Bool) (before after : Option (List Nat)) (changed : Bool) :
+    classify xs ys before after = some changed ↔
+      ∃ sites, before = some sites ∧ after = some sites ∧ xs.length = ys.length ∧
+        (∀ i ∈ sites, i < xs.length) ∧
+        (changed = true ↔ ∃ i ∈ sites, xs[i]? ≠ ys[i]?) := by
+  cases before with
+  | none => simp [classify]
+  | some a =>
+    cases after with
+    | none => simp [classify]
+    | some b =>
+      by_cases same : a = b
+      · subst b
+        cases changed <;> simp [classify, review, and_assoc]
+      · simp [classify, same, Ne.symm same]
+
+#guard classify [true] [false] none none == none
+#guard classify [true] [false] (some []) (some []) == some false
+#guard classify [true] [false] (some [1]) (some [1]) == none
+#guard classify [true] [false] (some [0]) (some []) == none
+#guard classify [true] [false] (some [0]) (some [0]) == some true
+
+#print axioms classified
+
+-- A stable operation name and its observation phase. Repeated operation
+-- names need distinct occurrence identifiers supplied by extraction.
+inductive Phase where
+  | created | exited
+  deriving DecidableEq, Repr
+
+abbrev Label := String × Phase
+
+def labeled (xs ys : List Bool) (left right : List Label)
+    (before after : Option (List Nat)) : Option Bool :=
+  if left = right ∧ left.Nodup ∧ left.length = xs.length ∧ right.length = ys.length then
+    classify xs ys before after
+  else none
+
+theorem labeledExact (xs ys : List Bool) (left right : List Label)
+    (before after : Option (List Nat)) (changed : Bool) :
+    labeled xs ys left right before after = some changed ↔
+    left = right ∧ left.Nodup ∧ left.length = xs.length ∧ right.length = ys.length ∧
+    ∃ sites, before = some sites ∧ after = some sites ∧ xs.length = ys.length ∧
+      (∀ i ∈ sites, i < xs.length) ∧
+      (changed = true ↔ ∃ i ∈ sites, xs[i]? ≠ ys[i]?) := by
+  unfold labeled
+  split
+  · rename_i h
+    rw [classified]
+    exact ⟨fun p => ⟨h.1, h.2.1, h.2.2.1, h.2.2.2, p⟩, fun p => p.2.2.2.2⟩
+  · rename_i h
+    exact ⟨fun p => by contradiction, fun p => (h ⟨p.1, p.2.1, p.2.2.1, p.2.2.2.1⟩).elim⟩
+
+#guard labeled [true] [true] [("save", .created)] [("save", .exited)] (some [0]) (some [0]) == none
+#guard labeled [true] [true] [("save", .created)] [("other", .created)] (some [0]) (some [0]) == none
+#guard labeled [true] [true] [] [] (some []) (some []) == none
+
+#print axioms labeledExact
+
+def labels (operation : String) (name : Nat → String) (bs : List Block) : List Label :=
+  (operation, .created) :: bs.reverse.map (fun b => (name b.id, .exited))
+
+theorem labelsLength (operation : String) (name : Nat → String)
+    (rb : Nat → Bool) (parent : Bool) (bs : List Block) :
+    (labels operation name bs).length = (samples rb parent bs).length := by
+  simp only [labels, List.length_cons, List.length_map, List.length_reverse]
+  induction bs generalizing parent with
+  | nil => rfl
+  | cons b bs ih => simp [samples, ← ih]
+
+#print axioms labelsLength
+
+-- Single-child syntax tree. Keep structural names independent of options.
+structure Chain where
+  createName : String
+  scopes : List (String × Block)
+
+def schema (c : Chain) : List Label :=
+  (c.createName, .created) :: c.scopes.reverse.map (fun p => (p.1, .exited))
+
+theorem schemaExact (a b : Chain) :
+    schema a = schema b ↔
+      a.createName = b.createName ∧ a.scopes.map Prod.fst = b.scopes.map Prod.fst := by
+  have shape (c : Chain) :
+      schema c = (c.createName, .created) ::
+        (c.scopes.map Prod.fst).reverse.map (fun s => (s, Phase.exited)) := by
+    simp [schema, List.map_reverse, Function.comp_def]
+  rw [shape, shape, List.cons.injEq]
+  constructor
+  · rintro ⟨headEq, tailEq⟩
+    refine ⟨congrArg Prod.fst headEq, ?_⟩
+    have h := congrArg (fun xs : List Label => (xs.map Prod.fst).reverse) tailEq
+    simpa [Function.comp_def] using h
+  · rintro ⟨ha, hb⟩
+    rw [ha, hb]
+    exact ⟨rfl, rfl⟩
+
+def sourceCheck (a b : Chain) (before after : Option (List Nat)) :=
+  labeled (samples (fun _ => false) false (a.scopes.map Prod.snd))
+    (samples (fun _ => false) false (b.scopes.map Prod.snd))
+    (schema a) (schema b) before after
+
+theorem grounded (a b : Chain) (before after : Option (List Nat)) (v : Bool)
+    (h : sourceCheck a b before after = some v) :
+    a.createName = b.createName ∧ a.scopes.map Prod.fst = b.scopes.map Prod.fst :=
+  (schemaExact a b).mp ((labeledExact _ _ _ _ _ _ _).mp h).1
+
+#print axioms grounded
 end Sigfactory.ReceiptClaim.Boundary
