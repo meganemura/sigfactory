@@ -359,6 +359,15 @@ class ContractsTest < Minitest::Test
     assert_equal({ "first_place" => %w[early_stage late_stage] }, after.transform_values { _1.map(&:name) })
   end
 
+  def test_only_missing_ancestor_names_enter_a_probe
+    text = "class ::Child < ::GemSpace::Parent\nend\n"
+    suffix = "module ::GemSpace\nend\nclass ::GemSpace::Parent\n  def extra: () -> untyped\nend\nclass ::Other\nend\n"
+    stages = Contracts::Stages.allocate
+    assert_equal "module ::GemSpace\nend\nclass ::GemSpace::Parent\nend\n", stages.ancestor_declarations(text, suffix)
+    assert_empty stages.ancestor_declarations(text + suffix, suffix)
+    assert_empty stages.ancestor_declarations("class ::Child\nend\n", suffix)
+  end
+
   def test_model_probes_get_the_gem_suffix_without_later_contracts
     probe = "\n    def self.probe(text, _) = text.scan(/^class ::(\\w+)/).flatten"
     dir = root("shapes/open_reader" => "    after \"model_surface\"\n" + format(WRITE, "Reader") + probe,
