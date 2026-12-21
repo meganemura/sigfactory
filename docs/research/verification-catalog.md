@@ -4801,3 +4801,23 @@ A Prism screen of 617 files found 162 implicit-receiver raise calls
 with arguments and no explicit literal cause label in the final keyword
 packet. Dynamic packets and runtime lookup remain unchecked. No method
 or change coverage credit.
+
+### Does removing explicit exception construction preserve a caller?
+
+[RaiseFactory.edit](../../verification/lean/RaiseFactory.lean)
+characterizes message visibility for a fixed exception kind. Uncaught
+errors expose kind and message. A selected handler exposes its index
+and optionally the message. The conditional rewrite lemma requires
+agreement between class exception and new on the supplied message,
+and identity of the instance exception hook on the constructed error.
+These are semantic obligations. A class name alone establishes neither.
+
+[Screen and replay](../../verification/metrics/raise_factory_test.rb)
+found 45 constant-plus-string raises and 17 explicit new calls with one
+string among 162 argument-bearing implicit raises. Strings include
+interpolation. Four of eight synthetic caller comparisons changed.
+Overriding new or class exception changed the observed message. An
+instance exception override changed the selected rescue to an escape.
+Lean checked caller projections from supplied hook results against Ruby.
+No runtime hook extraction, message evaluation effects, identity, cause,
+backtrace or whole-application equivalence is claimed.
