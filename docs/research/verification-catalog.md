@@ -3271,3 +3271,28 @@ selectors and default nil. Recheck if the caller set, forwarding, lookup
 or prefix changes. Other callers may omit the key. Later reads after
 mutation, value suitability and the whole method remain unverified.
 No application edit or method coverage credit follows.
+
+### When can later reads reuse a keyword presence proof?
+
+[KeywordEffects.afterWrites](../../verification/lean/KeywordEffects.lean)
+characterizes agreement between ordinary bracket reads and single-argument
+fetch after a modeled history. A successful initial packet supplies the
+presence bit. A write through an alias uses the same object ID. A primitive
+write to another object or symbol preserves the bit. Unknown code permits
+either bit, so the checker forgets presence until a later known insertion.
+An insertion of nil is sufficient. The proof characterizes all allowed
+final states for one key, without proving value stability.
+
+[Replay](../../verification/metrics/keyword_effects.rb) enumerated 156
+synthetic histories of length zero through three from an initially present
+nil. All 62 accepted and 94 refused histories matched Ruby for the tested
+alternatives. Opaque calls had retaining and deleting witnesses. The Lean
+model also permits arbitrary insertion. This is a test distribution.
+
+For the parent candidate, an ordinary array element update alone does
+not delete a key in the enclosing hash. Iteration and conversion calls
+may have other effects. Treat them as unknown until dispatch, aliases
+and effects are justified. Even after restoring a key, independently
+recheck Hash dispatch, normal completion and the identity of the object
+read. The model excludes changed hash defaults, lookup hooks and races.
+No later application read is certified from syntax alone.
