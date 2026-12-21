@@ -4069,3 +4069,26 @@ All 32 cases and the plain Hash control passed on both 439aad5a
 (8.2.0.alpha) and 8.1.4.1. The former accepts variadic inputs and a
 block while the latter declares one required argument. This comparison
 only exercises their common single-argument subset.
+
+### Passing a scalar permit result into a merge
+
+[PermitTransfer.retained and transfer](../../verification/lean/PermitTransfer.lean)
+reuse StrongParameters.permittedScalar, ArgumentBinding.takes_iff_binds
+and ParametersMerge.observation. Under normal completion a scalar filter
+can retain a key by exact name or by the base name of a Rails multiparameter
+key. For example, permit(:x) can keep x(1i). A present nil is distinct
+from omission. Inferring a closed record from filter names alone is unsound.
+
+The one-argument shape binds. The modeled callee receives that value
+unchanged and immediately merges one symbol constant. The resulting
+permission flag is true and unrelated cells retain their filtered state.
+Binding alone does not establish argument identity, intervening effects
+or target resolution. Require a successful Parameters input, ordinary
+dispatch, stable cells, faithful scalar classification and suffix parsing.
+Nested filters, config-dependent rejection and arbitrary pre-merge code
+remain outside this result. No application or RBS credit.
+
+[Replay](../../verification/metrics/permit_transfer_test.rb) matched 126
+synthetic cases per version on Action Pack 8.1.4.1 and Rails 439aad5a.
+Seven spellings, six values and three filter selections include repeated
+selections when the base name and the exact key coincide.
