@@ -69,3 +69,11 @@ after writing both a measured method report and temporary aggregate.
 Discard both successes if the pipeline fails, retaining an explicit
 failure reason when available. A simulated exit 124 covers completed,
 truncated and already failed method reports. Keep the original timeout.
+
+Run 50742921147 at 467ac21b exposed a regression on CodeTriage.
+The attachment probe stopped in Steep after the full gem suffix was
+added. Its verified comparison still reported 629/17308, but its slots
+were missing. Restrict the addition to missing superclass and namespace
+headers declared in the suffix. Copy no methods or unrelated constants.
+The full pipeline still checks the complete gem surface. Contract tests
+pass with 392 assertions, including a nested superclass and a reopening.
