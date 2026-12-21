@@ -896,6 +896,10 @@ def self.spec_constants = @spec_constants
     # methods for each value at boot keeps the values here, and the
     # template's names are the ones it made for them.
     EXPANSIONS = {
+      "array_compact_blank" => lambda do
+        gem = Gem.loaded_specs["activesupport"]
+        gem && array_compact_blank?(gem.full_gem_path) ? [{}] : []
+      end,
       # Devise defines current_<scope> and its other helpers for each
       # mapping that devise_for made; the mapping's class is the user it
       # signs in. Devise.mappings is keyed by the scope.
@@ -2061,6 +2065,24 @@ def self.spec_constants = @spec_constants
         found = node.is_a?(Prism::CallNode) && node.receiver.nil? ? [node.name.to_s] : [] #: Array[String]
         found + node.compact_child_nodes.flat_map { calls(_1) }
       end
+    end
+
+    # The inherited Enumerable implementation delegates to reject.
+    # Only specialize the core Array receiver, whose reject is native.
+    #: (String) -> bool
+    def self.array_compact_blank?(root)
+      method = Array.public_instance_method(:compact_blank)
+      reject = Array.public_instance_method(:reject)
+      return false unless method.owner == Enumerable && reject.owner == Array && reject.source_location.nil?
+      return false unless reject.original_name == :reject && method.original_name == :compact_blank
+      location = method.source_location or return false
+      file, line = location
+      return false unless file && line && line.positive?
+      return false unless File.identical?(file, File.join(root, "lib/active_support/core_ext/enumerable.rb"))
+
+      File.readlines(file, encoding: "UTF-8").drop(line - 1).take(3).map(&:strip) == ["def compact_blank", "reject(&:blank?)", "end"]
+    rescue NameError, SystemCallError
+      false
     end
 
     # The values of each expansion a row of the request names, or the

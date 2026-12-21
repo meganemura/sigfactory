@@ -895,6 +895,7 @@ module Sigfactory
     # @rbs request: Array[Hash[String, untyped]]?
     # @rbs named: Array[String]?
     # : (Array[Hash[String, untyped]]?, ?Array[String]?) -> Hash[String, Array[Hash[String, String]]]?
+    def self.array_compact_blank?: (String) -> bool
     def self.expansions: (Array[Hash[String, untyped]]?, ?Array[String]?) -> Hash[String, Array[Hash[String, String]]]?
 
     # The classes an expansion's values name that a filled type returns or
