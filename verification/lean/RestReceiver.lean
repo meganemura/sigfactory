@@ -64,4 +64,34 @@ theorem jobRead (s : Shape) (allowed calls sent received)
   exact List.mem_flatMap.mpr ⟨sent, site, List.mem_flatMap.mpr ⟨t, List.mem_of_getElem? src, possible⟩⟩
 
 #print axioms jobRead
+
+-- One persisted record, fixed model and locator. A tag represents the
+-- chosen observation on the loaded row, not Ruby object identity.
+def reload (table : Nat → Option Nat) (key : Nat) :=
+  (table key).map fun tag => [tag]
+
+theorem reloadSame (before after : Nat → Option Nat) (key : Nat) :
+    reload before key = reload after key ↔ before key = after key := by
+  unfold reload
+  cases before key <;> cases after key <;> simp
+
+theorem reloadedRead (table key tag allowed calls)
+    (queued : [key] ∈ calls)
+    (loaded : reload table key = some [tag])
+    (schema : ∀ k t, table k = some t → t ∈ allowed k)
+    (snapshots : List (List Nat))
+    (stable : ∀ xs ∈ snapshots, xs ⊆ [tag])
+    (x) (visit : x ∈ YieldSource.scan 0 snapshots) :
+    x ∈ candidates ⟨0,0,true,0⟩ allowed calls := by
+  have hit : table key = some tag := by
+    cases h : table key <;> simp [reload, h] at loaded <;> simp [loaded]
+  apply jobRead ⟨0,0,true,0⟩ allowed calls [key] [tag] queued _ snapshots stable x visit
+  refine ⟨rfl, ?_⟩
+  intro i hi
+  have zero : i = 0 := by simp at hi; omega
+  subst i
+  exact ⟨key, rfl, schema key tag hit⟩
+
+#print axioms reloadSame
+#print axioms reloadedRead
 end Sigfactory.RestReceiver

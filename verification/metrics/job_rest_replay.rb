@@ -14,7 +14,11 @@ ARGV.each_with_index do |root, index|
     raise "parse failed" unless result.success?
     result.value
   end
-  nodes.each { |n| nodes.concat(n.compact_child_nodes) }
+  parents = {}
+  nodes.each do |n|
+    n.compact_child_nodes.each { |child| parents[child] = n; nodes << child }
+  end
+  origins = []
   calls = nodes.grep(Prism::CallNode)
   sites = []
   nodes.grep(Prism::ClassNode).each do |klass|
@@ -33,9 +37,28 @@ ARGV.each_with_index do |root, index|
       matches = calls.select do |c|
         c.name == :perform_later && c.receiver.is_a?(Prism::ConstantReadNode) && c.receiver.name == klass.name
       end
+      matches.each do |call|
+        args = call.arguments&.arguments
+        next unless args&.one? && args.first.is_a?(Prism::InstanceVariableReadNode)
+        owner = call
+        owner = parents[owner] until !owner || owner.is_a?(Prism::DefNode)
+        writes = []
+        queue = [owner].compact
+        queue.each do |n|
+          next if n != owner && (n.is_a?(Prism::DefNode) || n.is_a?(Prism::ClassNode))
+          queue.concat(n.compact_child_nodes)
+          next unless n.is_a?(Prism::InstanceVariableWriteNode) && n.name == args.first.name
+          next unless n.location.end_offset <= call.location.start_offset
+          rhs = n.value
+          kind = rhs.is_a?(Prism::CallNode) && %i[new create create! find find_by find_by! build].include?(rhs.name) ? rhs.name : rhs.type
+          writes << [kind, rhs.is_a?(Prism::CallNode) && rhs.receiver&.type, parents[n].equal?(owner.body)]
+        end
+        origins << writes
+      end
       sites << matches.map { |c| Array(c.arguments&.arguments).map(&:type) }.tally
     end
   end
+  puts "Earlier same-method ivar assignment shapes #{origins.tally}"
   puts "Corpus #{index}: #{sites.size} sites, argument shapes #{sites}"
 end
 

@@ -1866,3 +1866,29 @@ A String subclass returned as String. Exact class preservation would
 therefore be unsound. This experiment omits the queue and worker.
 Next establish instance variable origins and model record reloading.
 No application delivery, return type or method is certified.
+
+### One record across a job boundary
+
+All five argument reads had one earlier plain same-method assignment
+by source position. Four were direct statements (two constant new,
+one chained new and one chained build). One was a nested implicit call.
+This does not establish dominance, persistence, absence of later writes
+or even an Active Record receiver. Check save outcomes before inferring
+a GlobalID and check worker visibility separately.
+
+[reloadSame and reloadedRead](../../verification/lean/RestReceiver.lean)
+model a fixed locator and model with a single key. The result preserves
+exactly the optional observation at that key. Successful delivery bounds
+each yield by the allowed observations of the worker-visible row under
+a table invariant and stable iteration. The invariant is external.
+Missing rows have no delivery in the model. Generation identity,
+exception details, retries, callbacks and transaction visibility are
+outside this observation.
+
+[SQLite replay](../../verification/metrics/job_reload_replay.rb) used
+one serialized GlobalID. An unchanged row returned 1, update returned 2,
+deletion raised a deserialization error caused by RecordNotFound, and
+reinsertion with the same ID returned 3. An unsaved record without an ID
+failed serialization. These five controls exercise the argument codec
+without running a queue. Record identity and enqueue-time field values
+must not be inferred from a matching key.
