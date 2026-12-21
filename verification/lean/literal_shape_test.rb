@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "json"
+require_relative "literal_visibility"
 require "tmpdir"
 require "fileutils"
 require_relative "../contracts/gems/activesupport/never_blank/never_blank"
@@ -12,6 +13,15 @@ variants = ["self.blank?: () -> false", "blank?: (Integer) -> false",
             "blank?: () -> false | (String) -> false", "blank?: () -> bool"]
 cases = [[base, true]] + variants.map { [base.sub("blank?: () -> false", _1), false] }
 cases << [base + "class Time\n def blank?: () -> false\nend\n", false]
+cases << [base.sub("def blank?", "private def blank?"), false]
+cases << [base.sub("def blank?", "private\n def blank?"), false]
+cases << [base.sub("def blank?", "private\n public def blank?"), false]
+cases << [base.sub("def blank?", "private\n public\n def blank?"), true]
+cases << [base.sub("def blank?", "private\nend\nclass Numeric\n def blank?"), true]
+inherited = base.sub("class Numeric\n def blank?: () -> false", "class Numeric < Parent")
+cases << ["class Parent\n def blank?: () -> false\nend\n" + inherited, false]
+shadow = "module Shadow\n private def blank?: () -> false\nend\n"
+cases << [shadow + base.sub("class Numeric", "class Numeric\n prepend Shadow"), false]
 lines = ["import LiteralShape", "open Sigfactory.LiteralShape Sigfactory.NeverBlank"]
 cases = cases.map { |text, expected| [text, expected, contract::GAVE] }
 cases << [base, false, contract::GAVE.except("Time")]
@@ -23,13 +33,15 @@ unless ARGV.empty?
   cases << [ARGV[1] ? File.read(ARGV[1]) : base, true, observed]
 end
 cases.each_with_index do |(text, expected, observed), index|
+  visibility = LiteralVisibility.index(text)
   w = Contracts::Written.new(text)
   lines << "def written#{index} : Owner → List Decl × List Decl"
   rows = contract::OWNERS.filter_map do |owner, tag|
+    simple = LiteralVisibility.simple?(w.members(owner))
     declarations = %w[blank? present?].map do |name|
       entries = w.methods(owner, name).map do |m|
         types = m.overloads.map { _1.method_type.to_s }.map { ["() -> true", "() -> false"].include?(_1) ? _1 : "other" }
-        "⟨#{m.kind == :instance}, #{m.overloading?}, #{types.inspect}⟩"
+        "⟨#{m.kind == :instance}, #{visibility.fetch(m.location.start_pos)}, #{simple}, #{m.overloading?}, #{types.inspect}⟩"
       end
       "[#{entries.join(', ')}]"
     end

@@ -4,12 +4,14 @@ open NeverBlank
 
 structure Decl where
   instanceOnly : Bool
+  publiclyVisible : Bool
+  localScope : Bool
   extendsParent : Bool
   overloads : List String
   deriving DecidableEq
 
 def expected (value : String) : List Decl :=
-  [⟨true, false, ["() -> " ++ value]⟩]
+  [⟨true, true, true, false, ["() -> " ++ value]⟩]
 
 abbrev Row := Owner × (Bool × Bool) × (String × String)
 
