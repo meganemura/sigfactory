@@ -1267,3 +1267,7 @@ An overridden `!` can return true on a truthy receiver. Require evidence
 for the actual operator and recheck lookup after overrides or mixins.
 [Operand counts and controls](2026-12/21.md#can-dispatch-evidence-justify-a-short-circuit-decision)
 are structural, with no gem or RBS credit.
+
+[Second-hop evidence](2026-12/21.md#would-searching-more-method-definitions-resolve-implicit-operands)
+found no simple local operand bodies in 13 sites. Keep missing dispatch
+unknown even when there is a unique name elsewhere.

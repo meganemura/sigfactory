@@ -29,7 +29,7 @@ module PredicateBodies
         body = method.body
         next :complex unless body.is_a?(Prism::StatementsNode) && body.body.one?
         expr = body.body.first
-        yield expr if block_given?
+        yield expr, index if block_given?
         case expr
         when Prism::CallNode then :call
         when Prism::InstanceVariableReadNode then :field
