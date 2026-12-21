@@ -781,3 +781,22 @@ a universal claim. Reject unknown blocks, destructuring, keywords and
 unmodeled effects. Recheck after changes to the block, defaults, call
 graph or dispatch. Prove purity or compare effects separately before
 using equal bindings to justify a change. No merge authorization.
+
+### Effects of skipping a block default
+
+[YieldDefaultEffects.exact and basis](../../verification/lean/YieldDefaultEffects.lean)
+compare omitted input with explicit nil for a single optional block
+parameter. Observe entry binding or failure before entry, final natural
+number state and ordered event tags. Equality requires normal nil,
+restored state and no events. Any common continuation using only these
+observations then agrees.
+
+Only constant assignments, zero tests, event emission, constant results
+and one failure category are modeled. Zero and two distinct positive
+initial states suffice for the universal comparison. Until assignment,
+all positive states follow the same branch. After a constant assignment
+the original state is inaccessible, so two distinct initial values
+cannot both be restored. Do not generalize this shortcut to other tests,
+saved state, external reads, exceptions with payloads or concurrent
+observers. A temporary write may be visible outside the model. No AST
+certificate, application coverage or automatic merge decision.
