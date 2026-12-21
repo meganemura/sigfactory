@@ -1151,3 +1151,11 @@ use a real recorder with synthetic delegates. Hook outcomes remain inputs.
 checks every prefix of a supplied edit sequence after a positive guard.
 Endpoint equality misses temporary replacements. [Twelve synthetic reads](2026-12/21.md#are-matching-endpoints-enough-for-a-second-delegate-read)
 exercise the release recorder. No automatic event completeness or app credit.
+
+### Order-independent delegate checks
+
+[DelegateWindow.unordered and bounded](../../verification/lean/DelegateWindow.lean)
+cover arbitrary finite sequences of supplied component overwrites.
+State-dependent writes need coverage across the whole observation class.
+[85 words and 16 pools](2026-12/21.md#can-the-order-of-delegate-edits-be-forgotten)
+illustrate the distinction. No inferred write bound or application credit.

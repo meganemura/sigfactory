@@ -66,4 +66,62 @@ theorem recheck (s : State) (es : List Edit) :
   simp only [everyRead, positive]
 
 #print axioms recheck
+
+-- These edits overwrite whole components. A relative edit (e.g. pop a
+-- lookup layer) need not respect this equivalence.
+theorem congruent (s t : State) (eq : key s = key t) (e : Edit) :
+    safe s e = safe t e := by
+  have r := congrArg Prod.snd eq
+  change route s.entries s.fallbackSlots = route t.entries t.fallbackSlots at r
+  cases e with
+  | replace => simp [safe, eq]
+  | lookup es =>
+    cases a : direct s.entries <;> cases b : direct t.entries <;>
+      simp [route, a, b] at r <;> simp [safe, a, b, r]
+  | handlers hs =>
+    cases a : direct s.entries <;> cases b : direct t.entries <;>
+      simp [route, a, b] at r <;> simp [safe, a, b, r]
+
+theorem unordered (s : State) (pool : List Edit) :
+    pool.all (safe s) = true ↔
+      ∀ es : List Edit, (∀ e ∈ es, e ∈ pool) → check s es = true := by
+  rw [List.all_eq_true]
+  constructor
+  · intro all es
+    induction es generalizing s with
+    | nil => intros; rfl
+    | cons e tail ih =>
+      intro sub
+      have ok := all e (sub e (by simp))
+      rw [check, ok, Bool.true_and]
+      apply ih
+      · intro x hx
+        rw [← congruent s _ ((exactEdit s e).mp ok) x]
+        exact all x hx
+      · exact fun x hx => sub x (List.mem_cons_of_mem _ hx)
+  · intro all e he
+    simpa [check] using all [e] (by simpa)
+
+#print axioms unordered
+
+-- A state-dependent operation is admissible if its possible effects
+-- are covered at every state with the original observation.
+theorem bounded (s : State) (pool : List Edit) (ok : pool.all (safe s) = true)
+    (ops : List (State → Edit))
+    (cover : ∀ op ∈ ops, ∀ t, key s = key t → op t ∈ pool) :
+    key s = key (ops.foldl (fun t op => applyEdit t (op t)) s) := by
+  induction ops generalizing s with
+  | nil => rfl
+  | cons op ops ih =>
+    have hit := List.all_eq_true.mp ok (op s) (cover op (by simp) s rfl)
+    have eq := (exactEdit _ _).mp hit
+    rw [List.foldl_cons]
+    refine eq.trans (ih _ ?_ ?_)
+    · apply List.all_eq_true.mpr
+      intro e he
+      rw [← congruent _ _ eq e]
+      exact List.all_eq_true.mp ok _ he
+    · exact fun f hf t ht => cover f (List.mem_cons_of_mem _ hf) t (eq.trans ht)
+
+#print axioms bounded
 end Sigfactory.DelegateWindow
