@@ -5741,3 +5741,26 @@ objects with hours zero through 23 in order. This refines an existing
 outer type. No new method count, full Rails boot, current-engine measurement
 or verified coverage credit follows. Repeat with fresh compatible facts
 and verify Range iteration and Time.utc dispatch before enabling.
+
+### Fresh Rails replay of the range refinement
+
+On d9bd12a6, two disposable CodeTriage copies (app matching b1041cb9)
+used the test environment, Ruby 3.4.10, Rails 8.1.4.1 and a fresh local
+PostgreSQL 17 schema. Run sigfactory rbs with body inference and Scarp,
+SIGFACTORY_GENERIC_TAIL=0 and 1, without prior signatures or cached facts.
+Both generated identical format 77 facts (SHA256 c952efdd0d177e4dac69623eba5a8630e74c03460db8bc95f66bd6728135f03c).
+The only generated difference was the range result Array[untyped] to
+Array[Time]. Both took five rounds, reporting 89 body methods, 39 instance
+variables and two parameters. A separate Scarp check on unchanged source
+reported 1,388 calls classified typed in each run and identical diagnostics
+(89 across 70 app/lib files, both exited 1). These are raw checker counts.
+
+After test boot, [RangeObservation](../../verification/metrics/range_observation.rb)
+checked the generated declaration for UsersHelper#available_times_of_day
+and one invocation on an extended object with expected hours (0...24).to_a.
+The monitored calls were Enumerable#map, Range#each and 24 Time.utc calls.
+The 24 UTC Time results matched in order. The prior signature and a forwarding
+Range prepend both failed the screen. This is a single-thread observation of
+selected events, with trusted Ruby reflection, source alignment and runtime.
+It does not certify all executions, alternative boots, or the general switch.
+No Verified Coverage increment.
