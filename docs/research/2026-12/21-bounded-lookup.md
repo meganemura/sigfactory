@@ -59,3 +59,15 @@ custom library receiver, a rebound constant or a module changed after
 boot can invalidate the result. Keep the experiment disabled. Next
 obtain receiver and method identity evidence, invalidate on changed
 paths and compare the remaining caller effects with the ordinary run.
+
+## Confirmation after guard changes
+
+Repeating generation at 513340ab reproduced the enabled 84490c9e RBS
+tree byte for byte. Frozen stats recorded 3321 typed and 85 error calls
+out of 5254. The 114 diagnostic positions, IDs and severities matched.
+One added parameter has a Hash with an unknown value type. The metric
+counts outer types and does not imply that every nested type is known.
+
+The two experimental sets of six new parameters have distinct keys
+when indexed by owner, method and parameter. Neither lost a previously
+typed parameter. This comparison alone cannot establish joint behavior.
