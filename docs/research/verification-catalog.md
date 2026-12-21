@@ -4680,3 +4680,22 @@ cannot generally identify one site.
 explicit calls in both orders. A default assigning nil to an earlier
 parameter and a spread overwriting its label both defeated propagation
 to the body. No generated RBS or coverage claim.
+
+### Does an independent literal reach a named formal?
+
+[SiblingFormal.retained](../../verification/lean/SiblingFormal.lean)
+connects SiblingEntry.literal to Defaults.bindArgs. Successful binding
+excludes unknown keys in this restricted binder, so declaration of the
+selected key follows from acceptance and its unique known token.
+Projection into formal order preserves that token even for an optional
+keyword with a different default. Explicit nil is a supplied value.
+
+[Replay](../../verification/metrics/sibling_formal_test.rb) compared
+540 Ruby calls against the binder. All 108 accepted projections and
+432 rejections agreed. Ruby splats here transport concrete arrays and
+hashes for the test. Extraction of source splats is outside the theorem.
+The model assumes fixed positional arity bounds, named keywords and
+constant defaults. A keyword rest can absorb an undeclared key.
+Reject that extension, positional hash conversion, effectful defaults
+and post-binding assignments without independent evidence. Caller
+coverage and dispatch still gate any inference for a generated method.
