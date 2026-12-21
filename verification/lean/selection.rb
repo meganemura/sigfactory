@@ -429,7 +429,16 @@ module VerifiedGeneration
       models = names.map { File.read(File.join(__dir__, "#{_1}.lean")) }
       File.write(file, models.join("\n").gsub(/^import (#{names.join("|")})$/, "") + "\n" + source)
       log, status = Open3.capture2e("lean", file)
-      raise log.lines.first(30).join unless status.success?
+      unless status.success?
+        lines = File.readlines(file)
+        failures = log.scan(/Check\.lean:(\d+):\d+: error[^\n]*/).flatten.map do |number|
+          line = lines.fetch(number.to_i - 1, "")
+          label = line[/^\s*(?:#guard |def )!?([A-Za-z.]+)/, 1] || "input"
+          "#{number}/#{label}"
+        end
+        kind = log[/maximum recursion depth|deterministic timeout|out of memory|stack overflow|guard expression|type mismatch/i] || "other"
+        raise "Lean #{kind}: #{failures.uniq.take(12).join(", ")}\n" + log.lines.first(30).join
+      end
     end
     detail ? [report, seen] : report
   end
