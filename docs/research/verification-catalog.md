@@ -1455,3 +1455,10 @@ candidates only and do not establish dispatch or execution.
 compare [ordered transitions](2026-12/21.md#can-equal-callback-counts-hide-a-different-transition)
 under independent guard outcomes. Equal counts do not certify equal
 callback inputs.
+
+### Repeated callback payloads
+
+[historyExact](../../verification/lean/SaveBoundary.lean) permits arbitrary
+[earlier saves](2026-12/21.md#can-matching-payloads-come-from-different-saves).
+A matching transition can recur at another index. Preserve event origin
+separately when the caller observes it.

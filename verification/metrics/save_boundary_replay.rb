@@ -131,6 +131,36 @@ end
 raise unless counterexamples == 24 && masked.positive?
 puts "Live guard: #{payload_diffs}/81 payload differences, #{masked} with equal counts"
 puts "Symbol callbacks: #{stable_diffs} stable differences, #{counterexamples} live gate counterexamples"
+class IndexedSave < ActiveRecord::Base
+  self.table_name = "samples"
+  attr_accessor :enabled, :position, :history
+  after_save(if: :enabled) { history[0] << [position, saved_change_to_score] if saved_change_to_score? }
+  after_commit(if: :enabled) { history[1] << [position, saved_change_to_score] if saved_change_to_score? }
+end
+
+aliases = 0
+[0, 1].repeated_permutation(4) do |a, b, c, d|
+  [false, true].repeated_permutation(4) do |g1, g2, g3, gc|
+    row = IndexedSave.create!(score: a).reload
+    row.history = [[], []]
+    IndexedSave.transaction do
+      [[g1, b], [g2, c], [g3, d]].each_with_index do |(gate, value), i|
+        row.position = i
+        row.enabled = gate
+        row.update!(score: value)
+      end
+      row.enabled = gc
+    end
+    saved, committed = row.history.map { _1.map(&:last) }
+    aliases += 1 if saved == committed && row.history[0] != row.history[1]
+    earlier = "[(#{g1}, #{b}), (#{g2}, #{c})]"
+    outputs = [saved, committed].map { |pairs| pairs.map { |x, y| "(#{x}, #{y})" }.join(", ") }
+    lines << "#guard priorEvents (#{a} : Nat) #{earlier} ++ " \
+             "emit #{g3} (endpoint #{a} #{earlier}) #{d} == [#{outputs[0]}]"
+    lines << "#guard emit #{gc} (#{c} : Nat) #{d} == [#{outputs[1]}]"
+  end
+end
+puts "Three saves: #{aliases}/256 equal payloads from distinct positions"
 # Independent snapshots of one row, no optimistic locking.
 class Twin < ActiveRecord::Base
   self.table_name = "samples"

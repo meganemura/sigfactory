@@ -240,4 +240,28 @@ theorem masked (first second commit : Bool) (a b c : α) :
 
 #print axioms payloadExact
 #print axioms masked
+
+-- Each pair gives the guard and the value at one earlier save.
+def priorEvents (initial : α) : List (Bool × α) → List (α × α)
+  | [] => []
+  | (enabled, v) :: xs => emit enabled initial v ++ priorEvents v xs
+
+def endpoint (initial : α) (xs : List (Bool × α)) := xs.foldl (fun _ e => e.2) initial
+
+theorem listExact (prefixEvents : List (α × α)) (lastGate commitGate : Bool) (x y : α) :
+    prefixEvents ++ emit lastGate x y = emit commitGate x y ↔
+      (prefixEvents = [] ∧ (lastGate = commitGate ∨ x = y)) ∨
+      (prefixEvents = [(x, y)] ∧ lastGate = false ∧ commitGate = true ∧ x ≠ y) := by
+  by_cases h : x = y <;> cases lastGate <;> cases commitGate <;>
+    simp_all [emit, matchesPair, accepts]
+
+theorem historyExact (initial : α) (xs : List (Bool × α)) (lastGate commitGate : Bool) (y : α) :
+    (let x := endpoint initial xs
+     let earlier := priorEvents initial xs
+     earlier ++ emit lastGate x y = emit commitGate x y ↔
+       (earlier = [] ∧ (lastGate = commitGate ∨ x = y)) ∨
+       (earlier = [(x, y)] ∧ lastGate = false ∧ commitGate = true ∧ x ≠ y)) :=
+  listExact _ _ _ _ _
+
+#print axioms historyExact
 end Sigfactory.SaveBoundary
