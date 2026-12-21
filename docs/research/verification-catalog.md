@@ -311,3 +311,20 @@ parameters and faithful packet evidence. Recheck guards, scoping,
 delegation cache, dynamic definitions, alternate super paths, selector
 writes and receiver changes separately. Do not close a call graph from
 this syntax match.
+
+### Generated relation delegation
+
+[GeneratedDelegation.exact and sound](../../verification/lean/GeneratedDelegation.lean)
+check three phases separately. At the initial miss, require evidence
+for absence, the handler and the model's public_send. For a generated
+named call require the direct template. For a generated reflective call
+also require the model's public_send. Require the effective model target
+in every phase. Capture the miss before generation, even when the
+handler installs a method before forwarding. Retain a candidate if
+any represented phase fails validation or the inventory is empty.
+
+Assume complete fresh phase coverage, faithful method identities, the
+same selector and packet, normal scoping, a public target, and the packet
+contract on each validated route. Invalidate on template, target,
+lookup or scope changes. This protects a binding exclusion. It does
+not establish equal side effects, cache state or results.
