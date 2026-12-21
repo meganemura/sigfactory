@@ -8,6 +8,7 @@ require_relative "insert_guard"
 require_relative "create_completion"
 require_relative "rollback_object"
 require_relative "revision_guard"
+require_relative "relation_first"
 
 def claim_sql(key)
   <<~SQL
@@ -92,13 +93,14 @@ def compare(a, b, lines, level, same, commit, second_commit)
 end
 
 lines = ["import Outbox", "open Sigfactory.Outbox"]
-lines.insert(0, "import CreateCompletion", "import RevisionGuard")
+lines.insert(0, "import CreateCompletion", "import RevisionGuard", "import RelationFirst")
 lines << "open Sigfactory.CreateCompletion"
 ARGV.each_with_index { |root, i| puts "Corpus #{i}: #{InsertGuard.census(root)}" }
 InsertGuard.compare({adapter: "sqlite3", database: ":memory:"}, lines)
 CreateCompletion.compare({adapter: "sqlite3", database: ":memory:"}, lines)
 RollbackObject.compare({adapter: "sqlite3", database: ":memory:"}, lines)
 RevisionGuard.compare({adapter: "sqlite3", database: ":memory:"}, lines)
+RelationFirst.compare({adapter: "sqlite3", database: ":memory:"}, lines)
 Dir.mktmpdir do |dir|
   data = File.join(dir, "data")
   system("initdb", "-D", data, "--no-locale", "-A", "trust", out: File::NULL, exception: true)
@@ -109,6 +111,7 @@ Dir.mktmpdir do |dir|
     CreateCompletion.compare({adapter: "postgresql", host: dir, database: "postgres"}, lines)
     RollbackObject.compare({adapter: "postgresql", host: dir, database: "postgres"}, lines)
     RevisionGuard.compare({adapter: "postgresql", host: dir, database: "postgres"}, lines)
+    RelationFirst.compare({adapter: "postgresql", host: dir, database: "postgres"}, lines)
     opts = {host: dir, dbname: "postgres", options: "-c statement_timeout=5000"}
     PG.connect(**opts) do |a|
       PG.connect(**opts) do |b|
@@ -125,4 +128,4 @@ Dir.mktmpdir do |dir|
   end
 end
 SelectorReplay.verify(lines)
-puts "#{lines.length - 5} guard, reply and key comparisons"
+puts "#{lines.length - 6} guard, reply and key comparisons"

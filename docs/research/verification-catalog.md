@@ -2682,3 +2682,35 @@ for that lookup alone. Invalidate dependent results on changes to effective
 definitions, extension order, receiver sets or scope construction. Reject
 unknown contexts. The theorem assumes path coverage and faithful chains.
 It does not certify Ruby extraction, method contracts or the experiment.
+
+### Does loading a relation refresh first!?
+
+[RelationFirst](../../verification/lean/RelationFirst.lean) models the second
+first! on one ordered relation. Rails 8.1.4.1 find_nth memoizes a successful
+offset lookup with ||=. A miss on an unloaded relation can query again.
+A loaded empty collection can answer the same miss without SQL. The offset
+entry can survive load even when load fetches fresh records. Reset clears
+both caches. Reload resets and loads.
+
+The stale theorem compares one non-null marker (absence means RecordNotFound)
+with the current database snapshot. Reuse or load differs exactly when the
+relation was loaded or the first lookup succeeded, and the retained marker
+or absence differs from SQL. Alias separately tracks Ruby identity. Equal
+markers do not imply identical objects. A local unsaved edit can be visible
+through an alias. A SELECT alone cannot establish freshness.
+
+[Controlled replay](../../verification/metrics/relation_first.rb) disabled
+the SQL query cache and checked value, SELECT count and object identity.
+On each of SQLite and PostgreSQL 17.12, 24 of 72 constructed cases differed
+from SQL, including five with a SELECT. Eight extra cases per adapter checked
+a third read (1,632 comparisons in the combined replay). These are test
+grid counts. The model assumes synchronous standard lookup, at most one
+row, no callbacks, no changes during an individual observation and external
+writes through a separate relation. Extraction and Rails correspondence
+remain empirical.
+
+Reset then first! and reload then first! agree on these immediate observations.
+They differ in loaded state. Under a subsequent database change, thirdDiff
+proves the next marker or exception differs exactly after a miss followed
+by an insert. Preserve the distinction for Behavioral Diff. Next test which
+writes invalidate the offset memo on the original receiver versus a copy.

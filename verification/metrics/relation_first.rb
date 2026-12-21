@@ -1,0 +1,90 @@
+# frozen_string_literal: true
+
+require "active_record"
+require_relative "../lean/selector_replay"
+
+class FirstTrial < ActiveRecord::Base
+end
+
+module RelationFirst
+  extend self
+
+  def first(scope)
+    scope.first!
+  rescue ActiveRecord::RecordNotFound
+    nil
+  end
+
+  def opt(marker)
+    marker.nil? ? "none" : "(some #{Integer(marker)})"
+  end
+
+  def third_reads(lines)
+    [false,true].product([nil,1], [nil,2]).each do |reload, db, later|
+      FirstTrial.delete_all
+      FirstTrial.create!(marker: 0)
+      scope = FirstTrial.order(:id)
+      scope.first!
+      FirstTrial.delete_all
+      FirstTrial.create!(marker: db) if db
+      reload ? scope.reload : scope.reset
+      raise unless first(scope)&.marker == db && !!scope.loaded? == reload
+      FirstTrial.delete_all
+      FirstTrial.create!(marker: later) if later
+      actual = first(scope)
+      lines << "#guard (Sigfactory.RelationFirst.third #{reload} #{opt(db)} #{opt(later)}).marker == #{opt(actual&.marker)}"
+    end
+  end
+
+  def compare(config, lines)
+    FirstTrial.establish_connection(config)
+    FirstTrial.connection.create_table(:first_trials) { |t| t.integer :marker, null: false }
+    FirstTrial.reset_column_information
+    stale = queried = 0
+    FirstTrial.uncached do
+      third_reads(lines)
+      [false,true].product([nil,1,3], [nil,1,2], %i[reuse load reset reload]).each do |loaded, memo, db, action|
+        FirstTrial.delete_all
+        FirstTrial.create!(marker: 1) if memo
+        scope = FirstTrial.order(:id)
+        scope.load if loaded
+        original = first(scope)
+        raise unless !!original == !!memo && !!scope.loaded? == loaded
+        original.marker = memo if original
+        if db.nil?
+          FirstTrial.delete_all
+        elsif memo
+          FirstTrial.update_all(marker: db)
+        else
+          FirstTrial.create!(marker: db)
+        end
+        selects = 0
+        counter = lambda do |*args|
+          payload = args.last
+          next unless payload[:sql].match?(/\ASELECT .*first_trials/i)
+          raise if payload[:cached]
+          selects += 1
+        end
+        result = ActiveSupport::Notifications.subscribed(counter, "sql.active_record") do
+          scope.public_send(action) unless action == :reuse
+          first(scope)
+        end
+        same = !original.nil? && original.equal?(result)
+        if result&.marker != db
+          stale += 1
+          queried += 1 if selects.positive?
+        end
+        lines << "#guard Sigfactory.RelationFirst.second #{loaded} #{opt(memo)} #{opt(db)} .#{action} == ⟨#{opt(result&.marker)}, #{selects}, #{same}⟩"
+      end
+    end
+    puts "#{config[:adapter]} first! stale #{stale}/72, including #{queried} with SELECT"
+  ensure
+    FirstTrial.connection_pool.disconnect!
+  end
+end
+
+if __FILE__ == $PROGRAM_NAME
+  lines = ["import RelationFirst"]
+  RelationFirst.compare({adapter: "sqlite3", database: ":memory:"}, lines)
+  SelectorReplay.verify(lines)
+end
