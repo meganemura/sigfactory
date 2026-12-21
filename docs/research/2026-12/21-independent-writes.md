@@ -36,3 +36,25 @@ Each spelling may belong to several owners and a single slot may depend
 on several writes. No target coverage gain is inferred from these counts.
 Next compare actual declarations and evaluate separate evidence for
 method calls with independent arguments. Keep the switch off.
+
+## Interpolated strings
+
+On a9658b7b the remaining Lobsters assignment expressions include seven
+interpolated strings and nine calls to new on a constant. A constructor
+can be overridden. Interpolation has a more limited premise. When it
+completes normally the outer assigned value is a string, even if Ruby
+read a changed element while building it. A nonlocal exit does not
+complete the assignment. This does not justify typing an embedded write
+or the element. Keep other holds and the checker's own assignment type.
+
+With SIGFACTORY_SCALAR_WRITES=1 the additional disabled switch
+SIGFACTORY_STRING_WRITES=1 changes the source inventory above from 23
+to 30 eligible writes on Lobsters, still seven spellings. CodeTriage
+and Campfire do not change. These sites may help complete evidence for
+a variable written in several places. No application slot count follows.
+
+The synthetic app now includes a string built from an array read and
+another with an embedded write on the same line. With both switches off,
+only scalar writes on, both on and both off again, the first gains a
+String declaration only in the third run. The shared line remains held.
+Steep and Scarp each passed 25 assertions including frozen checks.

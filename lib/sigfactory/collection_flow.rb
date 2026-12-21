@@ -69,7 +69,11 @@ module Sigfactory
           shared << line unless seen.add?(line)
           next unless node.is_a?(Prism::InstanceVariableWriteNode) && @lines.include?([path, line])
           next if @unsafe_targets.include?([path, node.name.to_s])
-          next unless %i[integer_node float_node string_node symbol_node true_node false_node nil_node].include?(node.value.type)
+          # Interpolation can observe a changed element. The completed
+          # string never carries the element itself. Keep the checker
+          # result only for the outer assignment, never an embedded one.
+          string = ENV["SIGFACTORY_STRING_WRITES"] == "1" && node.value.is_a?(Prism::InterpolatedStringNode)
+          next unless string || %i[integer_node float_node string_node symbol_node true_node false_node nil_node].include?(node.value.type)
 
           found << [path, line, node.name.to_s]
         end

@@ -1,0 +1,1 @@
+- An additional disabled switch tests interpolated strings beside mutable collections.
