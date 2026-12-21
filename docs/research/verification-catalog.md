@@ -1424,3 +1424,102 @@ isolates caller membership tests. Do not reuse for array equality.
 [visiblePerm, fullExact, swapExact](../../verification/lean/AttributeRead.lean)
 separate [membership, first element and sequence](2026-12/21.md#can-rereading-make-setter-order-more-visible).
 Preserve first assignment order for sequence consumers even after reread.
+
+### Saved and pending changes
+
+[SaveBoundary](../../verification/lean/SaveBoundary.lean) separates
+[filtered predicate results across saves](2026-12/21.md#is-an-extra-clean-save-invisible-to-dirty-predicates).
+Preserve omitted versus explicit nil keywords. Invalidate saved history
+even after a clean save. The gem's bool signatures alone cannot prove this.
+
+### Callback phase and count
+
+[phaseDiff and commitView](../../verification/lean/SaveBoundary.lean)
+model [two saves on one instance](2026-12/21.md#which-change-can-a-commit-callback-observe).
+Changing callback phase can lose a predicate match. Even equal counts
+leave timing, body effects and transaction visibility open.
+
+### Commit receiver versus final row
+
+[staleExact, sparseDiff and filtersExact](../../verification/lean/SaveBoundary.lean)
+require [two instances with a common snapshot](2026-12/21.md#does-the-commit-receiver-describe-the-final-row).
+Track load order, partial updates and callback selection independently.
+A saved predicate describes the receiver, not necessarily final readback.
+
+### Moving a load across a write
+
+[jointExact](../../verification/lean/SaveBoundary.lean) characterizes
+[readback and saved predicates together](2026-12/21.md#does-moving-a-load-across-a-write-preserve-the-observation).
+Require read-your-writes and two successful unlocked saves. Equal final
+values alone cannot establish preservation of the callback observation.
+
+### Optimistic locking and load timing
+
+[lockedExact, staleRollback, silentDiff](../../verification/lean/SaveBoundary.lean)
+separate [skipped updates from version checks](2026-12/21.md#does-optimistic-locking-make-a-load-move-safe).
+Require the actual update policy, version column and outer rescue boundary.
+Success alone does not certify final value equality.
+
+### Conditional callback observations
+
+[gatedDiff](../../verification/lean/SaveBoundary.lean) requires
+[stable eligibility at the final save and commit](2026-12/21.md#can-symbol-registrations-identify-dirty-predicate-phases).
+Recheck condition dependencies after in-memory edits. Same-body links are
+candidates only and do not establish dispatch or execution.
+
+### Live conditions and saved pairs
+
+[payloadExact and masked](../../verification/lean/SaveBoundary.lean)
+compare [ordered transitions](2026-12/21.md#can-equal-callback-counts-hide-a-different-transition)
+under independent guard outcomes. Equal counts do not certify equal
+callback inputs.
+
+### Repeated callback payloads
+
+[historyExact](../../verification/lean/SaveBoundary.lean) permits arbitrary
+[earlier saves](2026-12/21.md#can-matching-payloads-come-from-different-saves).
+A matching transition can recur at another index. Preserve event origin
+separately when the caller observes it.
+
+### Callback origin
+
+[originExact](../../verification/lean/SaveBoundary.lean) compares
+[save indices and transitions](2026-12/21.md#which-save-produced-a-matching-pair).
+Require no earlier reported changes even when the same values recur.
+Empty reports do not certify absence of callback effects.
+
+### Callback body entry
+
+[entryExact and entryRefines](../../verification/lean/SaveBoundary.lean)
+distinguish [body entry from reporting](2026-12/21.md#does-a-silent-report-mean-the-callback-did-not-run).
+Require the same scalar history. Entry indices do not include phase or
+the effects of evaluating registration conditions.
+
+### Short-circuit dirty predicates
+
+[SavePredicate.savedDiff](../../verification/lean/SavePredicate.lean)
+requires [a stable prefix and a fresh occurrence](2026-12/21.md#does-entering-a-registered-method-reach-the-dirty-test).
+Reuse only with evidence of normal evaluation and preserved dirty state.
+An initial conditional alone cannot establish reachability of its right operand.
+
+### Equal branches with different calls
+
+[hiddenExact](../../verification/lean/SavePredicate.lean) isolates
+[masked OR and AND suffixes](2026-12/21.md#when-does-a-suffix-hide-an-extra-call).
+Check suffix effects and exceptions separately before treating an equal
+decision as preserved behavior.
+
+### Cumulative callback effects
+
+[callerExact, hiddenCaller and repeatExact](../../verification/lean/SavePredicate.lean)
+compare [caller observations after one and two saves](2026-12/21.md#does-a-changed-trace-imply-a-changed-caller-observation).
+Require a total suffix transformer, stable decisions and no other writes
+to the observed state. Recheck if the caller observes counts instead of
+presence or if the suffix can raise.
+
+### Raising suffix in after_save
+
+[secondFailure and rollbackDiff](../../verification/lean/SavePredicate.lean)
+characterize [second failure and persisted readback](2026-12/21.md#can-a-clean-save-roll-back-the-earlier-write).
+Check rescue scope and transaction grouping even if the same exception
+escapes. Do not transfer this rollback rule to after_commit.

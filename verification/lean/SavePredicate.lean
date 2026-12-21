@@ -1,0 +1,151 @@
+import PredicateTree
+import SaveBoundary
+
+namespace Sigfactory.SavePredicate
+open PredicateTree SaveBoundary
+
+-- The last leaf is a fresh occurrence of a dirty predicate. Even if
+-- the same Ruby selector occurred earlier, its occurrence id differs.
+def answer (prefixResult : Bool × List Nat) (id : Nat) (flag : Bool) :=
+  if prefixResult.1 then prefixResult else (flag, prefixResult.2 ++ [id])
+
+theorem appendTest (env : Nat → Option Bool) (prefixTree : Expr) (p : Bool × List Nat)
+    (id : Nat) (flag : Bool) (prior : decideTree env prefixTree = some p)
+    (known : env id = some flag) :
+    decideTree env (.gate false prefixTree (.leaf id)) = some (answer p id flag) := by
+  obtain ⟨v, xs⟩ := p
+  cases v <;> simp [decideTree, prior, known, answer]
+
+theorem reached (p : Bool × List Nat) (id : Nat) (flag : Bool) (fresh : id ∉ p.2) :
+    id ∈ (answer p id flag).2 ↔ p.1 = false := by
+  cases p with
+  | mk v xs => cases v <;> simp_all [answer]
+
+theorem savedDiff {α : Type} [DecidableEq α] (p : Bool × List Nat) (id : Nat)
+    (src dst : Option α) (s : State α) :
+    answer p id (observe src dst (save s)).1 ≠
+      answer p id (observe src dst (save (save s))).1 ↔
+      p.1 = false ∧ (observe src dst s).2 = true := by
+  simp only [transfer]
+  obtain ⟨v, xs⟩ := p
+  cases v <;> cases (observe src dst s).2 <;> simp [answer]
+
+#print axioms appendTest
+#print axioms reached
+#print axioms savedDiff
+
+-- false triggers an OR suffix, true triggers an AND suffix.
+def extend (trigger : Bool) (lhs rhs : Bool × List Nat) :=
+  if lhs.1 == trigger then (rhs.1, lhs.2 ++ rhs.2) else lhs
+
+theorem extendTree (env : Nat → Option Bool) (trigger : Bool) (x y : Expr)
+    (p q : Bool × List Nat) (left : decideTree env x = some p)
+    (right : decideTree env y = some q) :
+    decideTree env (.gate trigger x y) = some (extend trigger p q) := by
+  obtain ⟨l, xs⟩ := p
+  obtain ⟨r, ys⟩ := q
+  cases trigger <;> cases l <;> simp [decideTree, left, right, extend]
+
+def hidden (a b : Bool × List Nat) := a.1 = b.1 ∧ a.2 ≠ b.2
+
+theorem hiddenExact {α : Type} [DecidableEq α] (p q : Bool × List Nat) (id : Nat)
+    (src dst : Option α) (s : State α) (trigger : Bool) :
+    hidden (extend trigger (answer p id (observe src dst (save s)).1) q)
+      (extend trigger (answer p id (observe src dst (save (save s))).1) q) ↔
+      p.1 = false ∧ (observe src dst s).2 = true ∧ q.1 ≠ trigger ∧ q.2 ≠ [] := by
+  simp only [transfer]
+  obtain ⟨l, xs⟩ := p
+  obtain ⟨r, ys⟩ := q
+  cases trigger <;> cases l <;> cases r <;> cases (observe src dst s).2 <;>
+    simp [hidden, extend, answer, List.append_assoc]
+
+#print axioms extendTree
+#print axioms hiddenExact
+
+-- The second invocation inherits the first one's state. The prefix
+-- and dirty predicate are pure with respect to this particular state.
+def effect {σ : Type} (step : σ → σ) (trigger : Bool) (lhs : Bool × List Nat) (s : σ) :=
+  if lhs.1 == trigger then step s else s
+
+def cumulative {σ : Type} (step : σ → σ) (trigger : Bool)
+    (first second : Bool × List Nat) (s : σ) :=
+  let mid := effect step trigger first s
+  (mid, effect step trigger second mid)
+
+theorem callerExact {σ β : Type} (step : σ → σ) (view : σ → β)
+    (trigger : Bool) (first second : Bool × List Nat) (s : σ) :
+    (let pair := cumulative step trigger first second s
+     view pair.1 ≠ view pair.2) ↔
+      second.1 = trigger ∧
+      view (effect step trigger first s) ≠ view (step (effect step trigger first s)) := by
+  unfold cumulative
+  by_cases h : second.1 = trigger <;> simp [effect, h]
+
+theorem hiddenCaller {α σ β : Type} [DecidableEq α]
+    (p q : Bool × List Nat) (id : Nat) (src dst : Option α) (s : State α)
+    (trigger : Bool) (step : σ → σ) (view : σ → β) (initial : σ)
+    (masked : hidden (extend trigger (answer p id (observe src dst (save s)).1) q)
+      (extend trigger (answer p id (observe src dst (save (save s))).1) q)) :
+    (let pair := cumulative step trigger (answer p id (observe src dst (save s)).1)
+       (answer p id (observe src dst (save (save s))).1) initial
+     view pair.1 ≠ view pair.2) ↔
+      trigger = false ∧ view initial ≠ view (step initial) := by
+  obtain ⟨hp, hm, _, _⟩ := (hiddenExact p q id src dst s trigger).mp masked
+  cases trigger <;> simp [cumulative, effect, answer, transfer, hp, hm]
+
+#print axioms callerExact
+#print axioms hiddenCaller
+
+-- Repeating the same path is harmless for this observation precisely
+-- when the second application is invisible or the suffix never runs.
+theorem repeatExact {σ β : Type} (step : σ → σ) (view : σ → β)
+    (trigger : Bool) (lhs : Bool × List Nat) (s : σ) :
+    (let pair := cumulative step trigger lhs lhs s
+     view pair.1 ≠ view pair.2) ↔
+      lhs.1 = trigger ∧ view (step s) ≠ view (step (step s)) := by
+  rw [callerExact]
+  by_cases h : lhs.1 = trigger <;> simp [effect, h]
+
+theorem samePath (p q : Bool × List Nat) (id : Nat) (a b trigger : Bool)
+    (nonempty : q.2 ≠ [])
+    (eq : extend trigger (answer p id a) q = extend trigger (answer p id b) q) :
+    answer p id a = answer p id b := by
+  obtain ⟨l, xs⟩ := p
+  cases l <;> cases trigger <;> cases a <;> cases b <;>
+    simp_all [extend, answer, List.append_assoc]
+
+#print axioms repeatExact
+#print axioms samePath
+
+-- The trailing expression raises whenever reached in after_save.
+-- Report the failing save (0 for success) and persisted scalar.
+def raising {α : Type} [DecidableEq α] (shared extra trigger : Bool)
+    (p : Bool × List Nat) (id : Nat) (src dst : Option α) (s : State α) : Nat × α :=
+  let fails := fun snap => (answer p id (observe src dst snap).1).1 == trigger
+  if fails (save s) then (1, s.stored)
+  else if extra && fails (save (save s)) then (2, if shared then s.stored else s.current)
+  else (0, s.current)
+
+theorem secondFailure {α : Type} [DecidableEq α] (shared trigger : Bool)
+    (p : Bool × List Nat) (id : Nat) (src dst : Option α) (s : State α) :
+    (raising shared true trigger p id src dst s).1 = 2 ↔
+      p.1 = false ∧ (observe src dst s).2 = true ∧ trigger = false := by
+  obtain ⟨v, xs⟩ := p
+  cases v <;> cases trigger <;> cases h : (observe src dst s).2 <;>
+    simp [raising, transfer, answer, h]
+
+theorem rollbackDiff {α : Type} [DecidableEq α] (trigger : Bool)
+    (p : Bool × List Nat) (id : Nat) (src dst : Option α) (s : State α) :
+    (raising true true trigger p id src dst s).2 ≠
+      (raising false true trigger p id src dst s).2 ↔
+      (raising true true trigger p id src dst s).1 = 2 := by
+  have diff : (observe src dst s).2 = true → s.stored ≠ s.current := by
+    simp [observe, matchesPair]
+    grind
+  obtain ⟨v, xs⟩ := p
+  cases v <;> cases trigger <;> cases h : (observe src dst s).2 <;>
+    simp [raising, transfer, answer, h] <;> exact diff h
+
+#print axioms secondFailure
+#print axioms rollbackDiff
+end Sigfactory.SavePredicate
