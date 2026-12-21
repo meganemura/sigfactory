@@ -999,3 +999,11 @@ excludes the selector. Recheck on dependency, callback, generation,
 ancestry and method table changes. [Two candidate shapes and loader
 fixtures](2026-12/21.md#can-a-loader-prepend-be-bounded-by-source-selectors).
 No application exclusions verified.
+
+### Observing added lookup layers
+
+[PrefixInventory.allMiss and necessary](../../verification/lean/PrefixInventory.lean)
+use visibility lists and explicit undef observations above a stable
+suffix. Reject missing evidence, reordered ancestors and changed public
+entries. [36 synthetic calls and two invalidation controls](2026-12/21.md#which-runtime-observations-can-rule-out-a-prepend-entry)
+do not establish continuation or runtime behavior equivalence.
