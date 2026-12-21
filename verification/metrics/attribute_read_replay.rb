@@ -62,9 +62,19 @@ initial.each do |base, load|
     end
   end
 end
-# Separate control for the lazy database NULL path. Materialization itself
-# changes whether a subsequent read is reflected in accessed_fields.
-lazy = Item.select("id, NULL AS owner_id").find(id)
-raise unless lazy.owner_id.nil? && !lazy.accessed_fields.include?("owner_id")
+# Do not inspect accessed_fields before the lazy arm.
+lines << "def fresh (m : Bool) (c : Cell) : Nat × Bool := " \
+         "(match (firstRead m true c).exit with | .raises => 0 | .returns .nil_ => 1 | .returns _ => 2, " \
+         "(firstRead m true c).state == 1)"
+{".number 7" => Item.all, ".null" => Item.select("id, NULL AS owner_id"), ".missing" => Item.select(:id)}.each do |cell, relation|
+  [:lazy, :fields, :has].each do |probe|
+    row = relation.find(id)
+    row.accessed_fields if probe == :fields
+    row.has_attribute?(:owner_id) if probe == :has
+    branch, marked = observe(row, false)
+    code = {missing: 0, yes: 1, no: 2}.fetch(branch)
+    lines << "#guard fresh #{probe != :lazy} (#{cell}) == (#{code}, #{marked})"
+  end
+end
 SelectorReplay.verify(lines)
 puts counts.inspect

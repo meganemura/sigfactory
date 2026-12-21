@@ -1372,3 +1372,10 @@ non-nil getter from schema syntax.
 tracks projected numeric cells in materialized attributes. Clean and
 persisted flags alone do not certify a getter. [48 histories](2026-12/21.md#does-a-clean-persisted-record-guarantee-a-non-nil-comparison-operand)
 also distinguish a branch observation from accessed_fields.
+
+### Lazy first reads
+
+[AttributeRead.firstExact](../../verification/lean/AttributeRead.lean)
+allows a [probe-free initial observation](2026-12/21.md#can-measurement-change-the-first-read).
+Do not infer absence of a getter call from an unmarked SQL NULL.
+No inference promotion or merge eligibility follows.

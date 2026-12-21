@@ -73,4 +73,20 @@ theorem afterEdits (watch : Bool) (r : Row) (es : List Edit) :
 
 #print axioms exact
 #print axioms afterEdits
+
+-- A fresh projection can still be lazy. Inspecting accessed_fields
+-- before the comparison can itself materialize the attribute.
+def firstRead (materialized watch : Bool) (c : Cell) : Obs :=
+  match materialized, c with
+  | false, .null => direct .nil_ 0
+  | _, _ => read watch ⟨c, false⟩
+
+theorem firstExact (materialized watch : Bool) (c : Cell) :
+    observe true (ordinary (firstRead materialized watch c)) =
+      observe true (direct .nil_ 0) ↔ present c = true ∧ watch = false := by
+  rw [testExact]
+  cases c <;> cases materialized <;> cases watch <;>
+    simp [firstRead, read, direct, state, present]
+
+#print axioms firstExact
 end Sigfactory.AttributeRead
