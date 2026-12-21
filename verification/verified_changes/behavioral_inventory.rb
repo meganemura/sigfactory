@@ -6,13 +6,32 @@ module VerifiedChanges
   # Syntax eligibility only. A compatible input contract is a separate
   # obligation and a single snapshot supplies no evidence of a change.
   class BehavioralInventory
+    def self.field_use(source, name, call)
+      body = source.methods_by_name.fetch(name).body
+      return :direct_return if body.is_a?(Prism::StatementsNode) && body.body.last.equal?(call)
+      parent = body.breadth_first_search { |n| n.compact_child_nodes.include?(call) }
+      case parent
+      when Prism::CallNode
+        return :negation if parent.name == :!
+        return :nil_test if parent.name == :nil?
+        return :presence if parent.name == :presence
+        :receiver
+      when Prism::OrNode, Prism::AndNode then "short_circuit_#{parent.right.type}"
+      when Prism::IfNode, Prism::UnlessNode then :condition
+      when Prism::StatementsNode then :statement
+      when Prism::ArgumentsNode then :argument
+      else :other
+      end
+    end
+
     def self.scan(root, partial: false, rails: false, origins: false)
       if origins
-        require_relative "shared_reader"
+        require_relative "direct_reader"
         graph = ReceiverOrigins.new
         graph.declarations(root)
         graph.index(root)
       end
+      columns = []
       shared = Hash.new(0)
       guarded_shared = Hash.new(0)
       candidates = Hash.new(0)
@@ -72,12 +91,16 @@ module VerifiedChanges
                 category = "column/#{graph.column(source.owner.to_s, e.selector).fetch(:kind)}" if matches == [:column]
                 if rails && category == "column/string"
                   outcome = begin
-                    SharedReader.new(text, partial: partial).project(name, e.selector)
+                    probe = SharedReader.new(text, partial: partial)
+                    probe.project(name, e.selector)
                     :eligible
                   rescue BehavioralDiff::UnknownCall => failure
-                    failure.selector == e.selector ? :other_use_of_field : :another_call
+                    failure.selector == e.selector ? field_use(probe, name, failure.node) : :another_call
                   rescue BehavioralDiff::Unknown => failure
                     failure.message
+                  end
+                  if outcome == :direct_return && DirectReader.new(text, partial: partial).reads?(name, e.selector)
+                    columns << graph.column(source.owner.to_s, e.selector)
                   end
                   shared[outcome] += 1
                   guarded_shared[outcome] += 1 if guards_only
@@ -96,6 +119,8 @@ module VerifiedChanges
       end
       { app: File.basename(root), eligible: counts.delete(:eligible) || 0, counts: counts, calls: calls, guard_calls: guard_calls,
         guard_outcomes: guard_outcomes, isolated: isolated,
+        direct_required: columns.count { _1.fetch(:required) },
+        direct_templates: columns.empty? ? 0 : DirectReader.templates(columns),
         shared_string: shared, guarded_string: guarded_shared,
         implicit_candidates: candidates, guard_candidates: guard_candidates }
     end
