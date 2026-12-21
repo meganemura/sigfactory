@@ -4023,3 +4023,22 @@ Assume faithful normal symbol-key cells, trusted primitive tokens, pure
 supported expressions, valid value-producing fallbacks and complete edges.
 The theorem does not check Ruby parsing, evidence provenance or the
 library contracts themselves. No application or RBS credit.
+
+### Lowering one-key merge syntax
+
+[RecordSyntax.preserves and guarded](../../verification/lean/RecordSyntax.lean)
+prove that normalized expressions lower to valid value sources and preserve
+their result under the modeled checks. The [Prism adapter](../../verification/metrics/record_syntax.rb)
+accepts a single symbol keyword on a local receiver, nil, registered symbol
+constants, same-local indexing and parameterless single-expression fetch
+fallbacks up to depth 16. Require an error-free parse. Carry the key table
+and a fixed, injective symbol table with the term. Reserve zero for nil,
+1 through table size for symbols and disjoint tokens for other values.
+Re-encode on table changes. The proof starts after lexical validation.
+
+[Replay](../../verification/metrics/record_syntax_test.rb) matched 63 Ruby
+outputs and rejected 15 unsupported forms including shadowing and mutation.
+In the 54-call screen the initial subset matched zero. Registering literal
+symbols found two syntax candidates, one each in Campfire and Writebook.
+No target code was executed. Receiver identity, primitive lookup, faithful
+table extraction and actual RBS correspondence remain unchecked.
