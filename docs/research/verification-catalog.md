@@ -4986,3 +4986,25 @@ MRI check. Compiler options and paths may cause conservative misses.
 Matching bytecode cannot pin a lexical environment, the objects behind
 constants, all compiler metadata or later changes. Require trusted
 compilation, a stable process and the existing independent lookup checks.
+
+### Can identical instructions run under a different lexical scope?
+
+Yes. [Replay](../../verification/metrics/rescue_lexical_test.rb) loaded
+the same class through a wrapper module binding two different names to
+one error class. Selection changed from handler 2 to handler 1 while
+schema 2 still reported a candidate. Treat schema 2 as diagnostic only.
+The replay CLI now requires schema 3. The Lean pair projection is unchanged.
+
+Require [rescue_lexical.rb](../../verification/metrics/rescue_lexical.rb)
+before loading a trusted target. Create a fresh
+`pin = RescueRuntime::Lexical.new(file, owner_name, selector_symbol)`,
+wrap the load in `pin.during_load { ... }`, then use `pin.capture(owner)`.
+The probe checks one class entry and exit with only the owner in
+Module.nesting, a new method instruction object at exit and that same
+object at capture. Missing observation, wrapped load and stale pin were
+rejected. A fresh ordinary reload passed.
+
+This screen trusts MRI tracing, reflection and ordinary direct method
+definition during the observed body. It does not establish method origin
+under arbitrary hooks, dynamic installation, refinements or concurrency.
+The collector still requires independent process and revision evidence.

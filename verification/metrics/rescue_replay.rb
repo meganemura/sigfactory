@@ -31,8 +31,10 @@ module RescueReplay
 
   def guard(report, file, owner, selector)
     digest, _, names = RescueRuntime.source(file, owner, selector.to_sym)
-    raise ArgumentError unless report.fetch_values("schema", "code", "status", "source", "owner", "selector") ==
-                               [2, "iseq_match", "collected", digest, owner, selector] && report["schema"].is_a?(Integer)
+    raise ArgumentError unless [2, 3].include?(report["schema"]) && report["schema"].is_a?(Integer)
+    raise ArgumentError if report["schema"] == 3 && report["lexical"] != "top_level_definition"
+    raise ArgumentError unless report.fetch_values("code", "status", "source", "owner", "selector") ==
+                               ["iseq_match", "collected", digest, owner, selector]
     raise ArgumentError unless report["ruby"].is_a?(String) && !report["ruby"].empty?
     rows, pairs = report.fetch_values("rows", "pairs")
     raise ArgumentError unless rows.is_a?(Array) && rows.map { |r| r.fetch("name") } == names
@@ -54,6 +56,7 @@ if $PROGRAM_NAME == __FILE__
     puts "unconfirmed"
     exit 2
   end
+  abort "lexical evidence missing: recapture with RescueRuntime::Lexical" unless report["schema"] == 3
   line = RescueReplay.guard(report, *ARGV)
   SelectorReplay.verify(["import RescueReplay", "open Sigfactory.RescueReplay", line])
   puts JSON.generate(report.fetch("pairs").tally)
