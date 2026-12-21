@@ -1979,3 +1979,25 @@ Account for each candidate with current typed dispatch evidence or
 proof of disjointness. Recheck after lookup, source or caller changes.
 The lexical screen can miss indirect calls. A complete manifest, target
 pins, producer semantics and final RBS alignment remain outstanding.
+
+### Arity exclusions for relay body entry
+
+[RelayArity](../../verification/lean/RelayArity.lean) proves that every
+unchecked candidate in an accepted inventory has a known shape that
+raises argument error before the modeled body runs. Preserve diagnostics.
+This does not prove lookup disjointness. Unknown shapes require separate
+checks. Never infer shape from a splat length without evidence.
+
+[Static replay](../../verification/metrics/relay_arity_replay.rb) with
+the same experimental lib found two one-positional calls against two
+required positions and a required keyword. The other two supply both
+positions and that keyword. They still require dispatch evidence.
+The four Lean comparisons check extracted syntax only.
+
+Preload [relay_rounds](../../verification/metrics/relay_rounds.rb) before
+the experimental CLI to compare observed call rows and decisions. An
+isolated gem probe using 190 Campfire sources under lib with body typing
+and both switches on reached two rounds. Both had four rows, two typed
+and zero block inputs. Observed rows were unchanged. This probe lacks
+the target bundle and cannot reproduce the separate seven-round Rails
+sample. It provides no evidence about that sample's six joint decisions.
