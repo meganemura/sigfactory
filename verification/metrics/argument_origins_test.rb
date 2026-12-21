@@ -56,7 +56,10 @@ class ArgumentOriginsTest < Minitest::Test
     each = call(3, "xs.each", "each").merge("receiver_type" => "::Array[untyped]", "method_decls" => ["::Array#each"])
     assert_equal({ resolved_call: 2 }, measure(yielding: [each])[:block_receivers])
     unknown = each.merge("receiver_type" => "untyped", "kind" => "untyped", "method_decls" => nil)
-    assert_equal({ untyped: 2 }, measure(yielding: [unknown])[:block_receivers])
+    report = measure(yielding: [unknown])
+    assert_equal({ untyped: 2 }, report[:block_receivers])
+    assert_equal({ parameter: { slots: 2, sites: 1, largest: 2 } }, report[:untyped_sources])
+    assert_empty measure(yielding: [each])[:untyped_sources]
     assert_equal({ unresolved: 2 }, measure(yielding: [each, unknown])[:block_receivers])
     assert_equal({ unresolved: 2 }, measure[:block_receivers])
   end

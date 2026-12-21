@@ -124,3 +124,23 @@ one interruption each. Comparing file, location, diagnostic ID and
 severity with multiplicity gave no additions or removals. Equal
 diagnostic counts establish neither runtime safety nor absence of false
 findings.
+
+## Counting receiver expressions
+
+Deduplicating the 45 untyped receiver slots by file and block call
+range leaves 17 sites. Twelve direct calls account for 25 slots, one
+addition for ten, one local assigned from a call for five, one constant
+for three and two outer block inputs for two. Parentheses around a
+single expression do not change its category. Addition alone gives no
+evidence of an array or of element types.
+
+For the largest site, a temporary signature experiment gave each operand
+an array of pairs. Starting with the same Campfire body output, run
+scarp directly with calls enabled in a fresh copy of app, lib, sig and
+Steepfile. The control yielded 3247 typed calls out of 5254. Trying
+a String first component, a Hash[String, untyped] second component,
+or both produced 3254 in each case. The other component was untyped
+when only one was specified. All four runs had 94 error calls and 143
+diagnostics. These checker runs did not regenerate signatures. The
+extra seven calls are not evidence for the component types. No guarantee
+about external data or mutation has been established.
