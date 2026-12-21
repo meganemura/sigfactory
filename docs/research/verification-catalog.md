@@ -4219,3 +4219,25 @@ bounded iteration implements this graph.
 256 two-node graphs over subset premises with four cache subsets each.
 Lean matched the independent Ruby closure in 1024 cases. Adding cached
 seeds changed the closure in 320. This is synthetic, with no KPI credit.
+
+### Restoring a decision across multiple call paths
+
+[DecisionPaths.sound](../../verification/lean/DecisionPaths.lean) requires
+a nonempty inventory and at least one sufficient proof for **each**
+required path. Distinguish the call site, argument slot and feasible
+normal alternative. A different proof of the same obligation can replace
+a lost proof. A proof for another alternative cannot. For fixed paths
+and claim mapping, DecisionPaths.restore transfers the cached closure
+criterion. Rebuild the inventory when callers or overloads change.
+
+[Replay](../../verification/metrics/decision_paths_test.rb) compares 256
+synthetic tables. An existential check would accept 22 partially supported
+tables. Two calls on one line share a selector but have distinct byte
+offsets. Integer conversion at the second site can deliver an Integer
+or nil. A raising conversion never enters the second call. Keep exception
+effects separate from argument types.
+
+The Ruby fixture and proof IDs are manually connected. Require an
+independently complete path inventory, current rule soundness and faithful
+proof-to-slot binding. An omitted path is invisible to this check.
+No automatic extraction, gem certification or RBS coverage credit.
