@@ -47,7 +47,7 @@ module VerifiedChanges
           if routes.one?
             expected, depth, required = routes.first
             result = origin(call, parents, expected) do |method, receiver|
-              yield :indirect, method, receiver if block_given?
+              yield :indirect, method, receiver, expected if block_given?
             end
             yield :direct, required, depth if block_given? && result == :matching_constant
             counts[result] += 1

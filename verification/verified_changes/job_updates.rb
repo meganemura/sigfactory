@@ -6,7 +6,7 @@ module VerifiedChanges
   class JobUpdates < JobReceivers
     # Diagnose possible associations by selector. No receiver identity
     # follows from a matching declaration.
-    def self.associations(method, scope, edges)
+    def self.selectors(method, scope)
       return :unknown unless scope.is_a?(Prism::CallNode) && !scope.arguments && !scope.block &&
                              scope.receiver.is_a?(Prism::LocalVariableReadNode)
       writes = method.body.body.grep(Prism::LocalVariableWriteNode).select { _1.name == scope.receiver.name }
@@ -14,7 +14,13 @@ module VerifiedChanges
       find = writes.first.value
       return :unknown unless find.is_a?(Prism::CallNode) && find.name == :find && !find.block &&
                              find.receiver.is_a?(Prism::CallNode)
-      [find.receiver.name, scope.name].map do |selector|
+      [find.receiver.name, scope.name]
+    end
+
+    def self.associations(method, scope, edges)
+      names = selectors(method, scope)
+      return :unknown if names == :unknown
+      names.map do |selector|
         matches = edges.select { _1[:name] == selector.to_s && _1[:kind].to_s == "has_many" }
         next :missing if matches.empty?
         next :unsupported_options if matches.all? { _1[:reason] == "unsupported options" }
