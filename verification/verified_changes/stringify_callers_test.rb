@@ -30,7 +30,9 @@ class StringifyCallersTest < Minitest::Test
           def unrelated = other.label
         end
       RUBY
-      report = Probe.scan(root)
+      evidence = []
+      report = Probe.scan(root) { |_, _, _, owner, required| evidence << [owner, required] }
+      assert_equal [[:Note, false]], evidence
       assert_equal 1, report[:targets]
       assert_equal 5, report[:local_callers]
       assert_equal 3, report[:sites][:name_only]

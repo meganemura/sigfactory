@@ -72,8 +72,10 @@ module VerifiedChanges
           if !targets.key?([file, call.name]) || (call.receiver && !call.receiver.is_a?(Prism::SelfNode))
             counts[:name_only] += 1
             if by_name.fetch(call.name).one? && keyword?(call, parents, method)
-              yield method, call, parents, owners.fetch(by_name.fetch(call.name).first) if block_given?
-              hypotheses << [:keyword, targets.fetch(by_name.fetch(call.name).first)]
+              target = by_name.fetch(call.name).first
+              required = targets.fetch(target)
+              hypotheses << [:keyword, required]
+              yield method, call, parents, owners.fetch(target), required if block_given?
               keyword_methods[[file, method.location.start_offset]] = true
             end
             next

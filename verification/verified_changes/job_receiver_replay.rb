@@ -32,3 +32,15 @@ rescue ActiveJob::SerializationError
   # No supported wire reference.
 end
 puts "Reload retained model and id, observed updated content and rejected missing records and unsaved inputs."
+
+values = [nil, "", "new"]
+values.product(values).each do |sent, delivered|
+  record = Note.create!(body: sent)
+  payload = JSON.generate(ActiveJob::Arguments.serialize([record]))
+  record.update!(body: delivered)
+  loaded = ActiveJob::Arguments.deserialize(JSON.parse(payload)).fetch(0)
+  raise "execution snapshot mismatch" unless loaded.body == delivered
+  raise "removal witness mismatch" unless (loaded.body.to_s != loaded.body) == delivered.nil?
+  raise "fallback mismatch" unless loaded.body.to_s == (loaded.body || "")
+end
+puts "Nine enqueue and delivery combinations agree with execution-time comparison."
