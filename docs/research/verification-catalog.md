@@ -5354,3 +5354,29 @@ do not pin implementations. Require standard renderer and effective
 to_json and encoder evidence as in FormatEncoder.hash_normal. This
 diagnostic neither establishes full inference independence nor adds
 verified methods. Recompute after source, signature or checker changes.
+
+### A registered response block can run twice
+
+[Standalone regression](../../verification/metrics/response_escape.rb)
+runs with `ruby -I/path/to/checkout/lib verification/metrics/response_escape.rb [target]`.
+On ab8099cd a synthetic Action Pack 8.1.4.1 controller registers a literal
+HTML block, then reads the stored Proc through the collector and installs
+it as a method on another object. Both objects receive the instance
+variable write. The four closed-world name checks pass. With the controller
+and HTML supplied as eligible, Workspace.variable_sets reports neither a
+named nor a global veto. The registration prefix alone is insufficient.
+This does not refute the stronger premise that the collector never escapes.
+
+The experimental screen keeps only direct no-argument registrations
+throughout the collector body, allows scalar ivar writes, rejects variant
+parameters and rejects further collector reads inside handler bodies.
+An unsupported suffix invalidates earlier handler exemptions. Six syntax
+controls and the runtime case passed. This screen assumes standard effective
+dispatch, no indirect binding access, no other Proc exposure and stable
+controller identity. It is a regression experiment, not a sufficient proof.
+
+On Lobsters 264d589 the same 139-file approximation (46 controller
+headers, 37 formats) went from 110 to 109 followed blocks. Both totals
+included 44 write occurrences with nested duplicates. Named veto keys
+and global veto presence agreed. Boot facts and actual slot impact
+require independent replay.
