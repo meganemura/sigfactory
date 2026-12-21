@@ -3,6 +3,7 @@
 # Run from Generate revision 50aae6cd with bundle exec ruby -Itest SCRIPT.
 # This is a pinned counterexample replay, not a green production gate.
 require "test_helper"
+require_relative "keyword_alias_ast"
 require_relative "../lean/selector_replay"
 
 class KeywordTransferTest < Minitest::Test
@@ -10,7 +11,7 @@ class KeywordTransferTest < Minitest::Test
     prior = ENV["SIGFACTORY_POSITIONAL_RECORDS"]
     ENV["SIGFACTORY_POSITIONAL_RECORDS"] = "1"
     bodies = ["", "fields.clear", "other = fields; other.delete(:label)"]
-    lines = ["import KeywordTransfer", "open Sigfactory.KeywordTransfer Sigfactory.KeywordFields",
+    lines = ["import KeywordAliasAst", "open Sigfactory.KeywordTransfer Sigfactory.KeywordFields",
              "def call : Call := ⟨[1], fun _ => 1, fun _ => []⟩"]
     Dir.mktmpdir do |root|
       Probe.write(root, "parcel.gemspec", 'Gem::Specification.new { |s| s.name = "parcel" }')
@@ -46,9 +47,13 @@ class KeywordTransferTest < Minitest::Test
         end
         assert_equal "::String", methods.fetch("run").return_type.to_s
         assert_equal i.zero?, result.is_a?(String)
-        effects = i.zero? ? "[]" : "[.replace none]"
+        ast = Prism.parse(source)
+        assert ast.success?
+        method = ast.value.breadth_first_search { |node| node.is_a?(Prism::DefNode) && node.name == :"deliver#{i}" }
+        effects = KeywordAliasAst.lower(method, :"extract#{i}", :label)
+        refute_nil effects
         lines << "#guard keeps id [#{entry}] (get call 1) []"
-        lines << "#guard keeps id [#{downstream}] (get call 1) #{effects} == #{result.is_a?(String)}"
+        lines << "#guard (#{effects}).map (keeps id [#{downstream}] (get call 1)) == some #{result.is_a?(String)}"
       end
     end
     lines << "#guard !keeps id [1] (get call 1) [.replace (some 2)]"

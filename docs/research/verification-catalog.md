@@ -3728,3 +3728,26 @@ mutation and escape evidence before every subsequent use. Effects and
 the initial literal tag are supplied manually here. The checker does not
 prove extraction, the whole method, or any application result. Next
 derive the alias and deletion events from the fixture AST.
+
+### Derive field transfer effects from local aliases
+
+[KeywordAliasAst.preserves](../../verification/lean/KeywordAliasAst.lean)
+proves that lowering a straight-line fragment to newest-first effects
+preserves the field check, including refusal, relative to direct evaluation
+of the fragment. Start with one parameter and empty effects. Every admitted
+local is an alias of the entry packet. Copies preserve it. Clear removes
+the field and delete removes it only on a matching symbol.
+
+[Prism adapter](../../verification/metrics/keyword_alias_ast.rb) now feeds
+the pinned 50aae6cd replay above without a manually selected mutation
+trace. All three prior classifications reproduced with 15 assertions.
+[Alias replay](../../verification/metrics/keyword_alias_ast_test.rb) matched
+42 Ruby executions, rejected nine unsupported shapes and checked one
+unbound local. Unknown syntax is not evidence of preservation.
+
+Require a normal path, primitive operations on an ordinary symbol-keyed
+Hash, correct local binding, no intervening mutation and a pinned final
+send. The property ends before entering the callee. Method selection,
+Prism extraction, the initial tag and linking record labels to reads are
+still trusted. This is research-only evidence. Next check actual callee
+reads and reject mismatched labels or replacement dispatch.
