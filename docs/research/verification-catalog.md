@@ -396,3 +396,19 @@ lexical context and serialized installation. Only a single literal
 definition is admitted. Recheck the effective target, model and scoping
 at use. Unknown preexisting processes, missing events, closures or
 multiple compilations need independent evidence.
+
+### Separate definition and lookup effects
+
+[DispatchEffects.sound](../../verification/lean/DispatchEffects.lean)
+checks a finite set of names for **one effect at a time**. Cover every
+effective dispatch path with a pinned primitive and an entry or guard
+bound. Every allowed name needs at least one row. Every row for that
+name must exclude the effect locally and call only names in the set.
+Induction on a finite path to a hazard handles recursive calls without
+assuming termination. Missing summaries and unresolved paths fail closed.
+
+Require a complete conservative call graph, including reentry, callbacks,
+aliases, dynamic code, forwarding and method_missing. A familiar name
+does not imply purity. Use distinct summaries for definition writes
+and changes to lookup order. This proves absence within supplied rows.
+It does not validate extraction or authorize changing production defaults.
