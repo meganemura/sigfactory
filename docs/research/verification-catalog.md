@@ -459,3 +459,24 @@ RBS extraction and trace coverage. A required String block on an array
 relay still needs protection against alias writes during iteration.
 No claims about block results, termination, other exceptions, caller
 compatibility, production integration or application coverage.
+
+### Optional blocks guarded by block_given?
+
+[YieldGuard.exact and direct](../../verification/lean/YieldGuard.lean)
+compute whether execution without a block avoids every yield attempt.
+The direct proof constructs the argument trace for one unchanged formal
+and checks its type against YieldOutput. No externally supplied bound on
+the number of sites is needed for this subset.
+
+[Reader](../../verification/lean/yield_guard.rb) accepts an instance
+method with one required positional parameter, nil, bare return, yield
+of that parameter, sequences and if/unless on bare block_given?.
+A return unless block_given? protects the suffix. A guarded yield
+followed by an unconditional yield fails. Reject ensure, reassignment,
+other predicates, forwarding and argument expansion.
+
+Require standard Kernel#block_given? in this method frame, stable local
+and type evidence through callbacks, faithful extraction and normal
+block continuation for the full trace. Recheck dispatch after overrides
+or mixin changes. No body result, exception freedom, application count
+or production integration claim.
