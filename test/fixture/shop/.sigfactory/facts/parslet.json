@@ -1,0 +1,9 @@
+{
+ "gem": "parslet",
+ "version": null,
+ "bodies": [
+  {"path":"lib/parslet.rb","key":"Parslet::ClassMethods#rule@0","digest":null,"state":"missing","detail":"the bundle has no such gem"},
+  {"path":"lib/parslet/atoms/entity.rb","key":"Parslet::Atoms::Entity#initialize@0","digest":null,"state":"missing","detail":"the bundle has no such gem"},
+  {"path":"lib/parslet/atoms/entity.rb","key":"Parslet::Atoms::Entity#parslet@0","digest":null,"state":"missing","detail":"the bundle has no such gem"}
+ ]
+}

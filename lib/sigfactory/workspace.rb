@@ -44,7 +44,8 @@ require_relative "mattr_writers"
 require_relative "memo_ends"
 
 module Sigfactory
-  # The files sigfactory owns in an app: .sigfactory/facts.json,
+  # The files sigfactory owns in an app: .sigfactory/facts.json with the
+  # files of the gems in .sigfactory/facts/,
   # .sigfactory/baseline.json, the signatures under sig/sigfactory/, and the
   # caches under .sigfactory/cache/: the library signatures, which only
   # Declarations reads and writes, and what Steep said of the refused calls
@@ -53,6 +54,8 @@ module Sigfactory
   # when a file the facts depend on changed.
   class Workspace
     FACTS = ".sigfactory/facts.json" #: String
+    # What GitHub folds in a diff.
+    ATTRIBUTES = "facts.json linguist-generated=true\nfacts/*.json linguist-generated=true\n" #: String
     BASELINE = ".sigfactory/baseline.json" #: String
     RESULTS = ".sigfactory/results.json" #: String
     # Research (SIGFACTORY_LEDGER=1): each decision with what it stands on
@@ -132,6 +135,29 @@ module Sigfactory
       File.file?(path) ? Facts.load(path) : nil
     rescue Facts::Invalid
       nil
+    end
+
+    # Writes the files of the facts that changed, and removes the file of
+    # each gem that gives nothing now. facts.json goes first and comes back
+    # last: a run that stops halfway leaves no facts, which the next run
+    # reads again from the app, and never those of two runs.
+    # @rbs facts: Facts
+    #: (Facts) -> void
+    def write_facts(facts)
+      folder = File.dirname(File.join(@root, FACTS))
+      files = facts.files
+      gone = Dir.glob("facts/*.json", base: folder) - files.keys
+      changed = files.reject { |path, text| (full = File.join(folder, path)) && File.file?(full) && File.read(full, encoding: "UTF-8") == text }
+      gems = changed.except("facts.json")
+      FileUtils.mkdir_p(File.join(folder, "facts")) unless gems.empty?
+      FileUtils.rm_f(File.join(@root, FACTS)) unless gems.empty? && gone.empty?
+      gone.each { FileUtils.rm_f(File.join(folder, _1)) }
+      gems.each { |path, text| File.write(File.join(folder, path), text) }
+      File.write(File.join(@root, FACTS), files.fetch("facts.json")) unless changed.empty? && gone.empty?
+      # A review reads what changed in the code, and these are written from
+      # it. A file the app has is the app's to keep.
+      attributes = File.join(folder, ".gitattributes")
+      File.write(attributes, ATTRIBUTES) unless File.exist?(attributes)
     end
 
     # The shelf as committed, or nil when the app has none. A file this
@@ -281,7 +307,7 @@ module Sigfactory
             output
           )
         end
-        File.write(File.join(@root, FACTS), facts.to_json)
+        write_facts(facts)
         facts
       ensure
         FileUtils.rm_f([scratch, request])
@@ -414,10 +440,7 @@ module Sigfactory
         types_from_bodies: switches.fetch("types_from_bodies"), check_templates: switches.fetch("check_templates"), check_tests: switches.fetch("check_tests"), check_db: switches.fetch("check_db"), check_tasks: switches.fetch("check_tasks"), check_scripts: switches.fetch("check_scripts"), check_config: switches.fetch("check_config"), spec_constants: switches.fetch("spec_constants"),
         untyped_constants: empty, constants: empty, held_constants: {}, anonymous_concerns: empty, application_object: nil, test_libraries: nil, rake_files: nil
       )
-      FileUtils.mkdir_p(File.join(@root, ".sigfactory"))
-      path = File.join(@root, FACTS)
-      text = facts.to_json
-      File.write(path, text) unless File.file?(path) && File.read(path, encoding: "UTF-8") == text
+      write_facts(facts)
       facts
     end
 
@@ -480,7 +503,7 @@ module Sigfactory
       return reflect(claims, names, referenced, reading, helpers: helpers, rake: rake) unless changes.all? { Inputs.signature_only?(_1) }
 
       refreshed = current.with(inputs: inputs, answers: claims.kept(current.answers))
-      File.write(File.join(@root, FACTS), refreshed.to_json)
+      write_facts(refreshed)
       refreshed
     end
 

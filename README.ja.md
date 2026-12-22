@@ -67,7 +67,8 @@ Rails や他の gem のシグネチャは、起動したアプリから構造を
 アプリに `rbs_collection.yaml` がある場合はそのまま活用し、コレクションに含まれない部分だけを sigfactory が補います。
 
 `init` は最後に、コミットするファイルを示します（`Steepfile`、`config/sigfactory.rb`、`.sigfactory/`、`sig/sigfactory/`）。
-大きなアプリでは後ろの 2 つが数十 MB になり、その大半は `.sigfactory/facts.json` です。
+大きなアプリでは後ろの 2 つが数十 MB になり、その大半は facts です。
+アプリの分は `.sigfactory/facts.json` に、gem の分は `.sigfactory/facts/<gem 名>.json` に分かれています。
 これらをコミットすると、CI で `sigfactory check --frozen` を実行できます。
 `--frozen` はコミットされた facts とシグネチャを読み、アプリを起動しないので、データベースも要りません。
 facts やシグネチャが古いと終了コード 2 で終わるため、新しい facts が要る変更は、誰かが `sigfactory rbs` を実行して書かれたものをコミットするまで CI で失敗します。
@@ -204,12 +205,13 @@ sigfactory 独自の型はまだ付きません。
 | `sigfactory unchecked [PATH ...]` | レシーバが `untyped` のため検査できないクエリ呼び出しと候補モデルを一覧表示する |
 | `sigfactory untyped` | `untyped` のまま残した箇所、理由、対処方法を一覧表示する。シグネチャのない gem のクラスは gem ごとの数で出し、`--all` で 1 つずつ出す |
 | `sigfactory untyped --roots` | レシーバーの型が最初に分からなくなった原因ごとに呼び出しを一度ずつ数え、多い順に表示します。型を一つ書けば直る件数の予測ではありません。`--json` で 1 行に 1 件を出します。 |
+| `sigfactory untyped --lines` | RBS を 1 行書くと型が決まる呼び出しの多いメソッドを、多い順に表示します。型の分からないレシーバーをたどってそのメソッドの引数に行き着く呼び出しの数、呼び出し側が渡している型を入れた書き始めの 1 行、private にするだけで足りるかどうかを出します。件数は 1 行で決まる上限です。`--json` で 1 行に 1 件を出します。 |
 | `sigfactory assumed [PATH ...]` | `check` が前提を置いて通した箇所（モデルのメソッドは保存済みのレコードで実行される、など）と、出荷する型それぞれの前提を一覧表示する。アプリで成り立たない前提があれば、その文を `config/sigfactory.rb` に `Sigfactory.does_not_hold "..."` と書き写すと、それに立つ型は untyped のままになる |
 | `sigfactory templates DIR` | アプリのテンプレートを、各行をテンプレートの同じ行に置いた Ruby として書き出す。型検査器が注釈をつけて読む Ruby ファイルも書き出し、型検査器が見つけた呼び出しを添える。リネームの道具が読む形（`templates.json`、コンパイルしたファイル、`noted/`、`calls.json`） |
 | `DIR` 内のルート | Rails 8 以降では `templates.json` の `routes` に変換先を記録し、ルートの定義行にアクションの呼び出しを置きます。`unsettled_routes` に変換できない宛先と理由を、各ビューの `default_render` に既定で表示するアクションを記録します。`check_templates` でルートも検査します。 |
 | `sigfactory checked [--frozen] DIR` | 同じものを書く。`--frozen` なら `check --frozen` と同じく記録済みの facts と署名を使う。ただしテンプレートは `check_templates` が on のときだけ。`check` がファイルの代わりに読むもの。Steepfile は検査に使うものに、アプリのすべての Ruby ファイル（テスト、`db/`、`config/`、Rake タスク、スクリプト）の検査を足したもので、リネームの道具がすべての呼び出しを見られる |
 
-| `sigfactory facts [--json]` | アプリを起動してモデル情報を読み取り、`.sigfactory/facts.json` に書き出す |
+| `sigfactory facts [--json]` | アプリを起動してモデル情報を読み取り、`.sigfactory/facts.json` と `.sigfactory/facts/` に書き出す |
 
 ## scarp による型検査
 
