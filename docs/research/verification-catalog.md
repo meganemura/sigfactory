@@ -5851,3 +5851,27 @@ Run ruby verification/metrics/option_diff_test.rb for synthetic controls.
 The checker expects a JSON pair of arrays of label and value strings.
 It rejects unchanged values, reordered labels and partial overlap. Rejection
 means the particular disjointness claim did not hold.
+
+### Where does a date shift disappear?
+
+[OptionCast](../../verification/metrics/option_cast.rb) observes option markup,
+model assignment and a separate read-only PostgreSQL query. After CodeTriage
+test boot, pass User, :email_time_of_day, the original and shifted option
+pairs from the preceding experiment, and ApplicationController.helpers.
+Format the model getter with to_formatted_s(:iso8601) in the supplied block.
+Encode the resulting rows as JSON for bin/lean-run verification/lean/OptionCast.lean.
+
+For each of 24 prior times, options_for_select marked exactly the old value
+before the shift and none after. At the same choice index the model getter
+formatted identically and the typed PostgreSQL 17 time parameters produced
+equal text. Raw ISO strings sent directly to PostgreSQL time failed parsing
+in this setup. The adapter conversion matters.
+
+[OptionCast.split](../../verification/lean/OptionCast.lean) relates the
+observed stages. Under a first-option fallback, the observed SQL value
+changes exactly when the previous value differs from the first shifted
+choice (23 of 24 rows). No browser result was obtained. This is conditional
+on that client behavior. The experiment does not submit a form, persist a
+record, or prove Rails conversion generally. Run ruby
+verification/metrics/option_cast_test.rb for one positive and three negative
+controls. No inference change is required for this counterfactual.
