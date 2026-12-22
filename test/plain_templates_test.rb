@@ -14,12 +14,12 @@ class PlainTemplatesTest < Minitest::Test
     'method(:instance_variable_set).call("@#{n}_buffer", v)', "xs.each(&:send)", "%i[send]", "alias write instance_variable_set",
     'assign({ "#{n}_buffer" => v })', 'assign("#{n}_buffer" => v)', "assign n => v", "assign(h)", "assign(**h)", "assign(*h)",
     "assign(n, v)", "self.assign h", "view&.assign(h)", "view.assign({ a: 1, **h })", "public_send(:assign, h)",
-    "render(assigns: h)", "render(:assigns => h)", 'render("assigns" => h)', "def view_assigns = {}"
+    "render(assigns: h)", "render(:assigns => h)", 'render("assigns" => h)', "def view_assigns = {}", "def self.view_assigns = {}", "define_method(:view_assigns) { h }", "alias view_assigns other"
   ].freeze
   # Each spells every name it writes, or writes none.
   SPELLED = [
     "assign(:user, u)", 'assign("user", u)', "assign(user: u)", 'assign({ user: u, "b" => 1, :c => 2 })', "assign({})", "assign()",
-    "assign = 1; assign", "assigns(:story)", 'link_to("x", method: :delete)', 'params["method"]', "send(:foo, 1)", "try(:foo)"
+    "assign = 1; assign", "assigns(:story)", 'controller.view_assigns["story"]', 'link_to("x", method: :delete)', 'params["method"]', "send(:foo, 1)", "try(:foo)"
   ].freeze
 
   def test_a_computed_write_of_a_view_variable_closes_the_gate

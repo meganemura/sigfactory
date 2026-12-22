@@ -1333,7 +1333,9 @@ def self.spec_constants = @spec_constants
       HANDED = (SENDS - %w[method]).freeze #: Array[String]
       # What hands a render the variables of its view: Action View writes
       # each pair of `render(assigns: hash)` and of a call of `assign`.
-      ASSIGNED = %w[assign assigns].freeze #: Array[String]
+      # `view_assigns` gives the pairs of a controller, and a def of it
+      # may give others.
+      ASSIGNED = %w[assign assigns view_assigns].freeze #: Array[String]
       # The view's buffer: its variable, its writer, its text, its class,
       # and the methods named after it. A template ends by reading
       # `@output_buffer`, so a helper it calls that writes one of them, as
@@ -1399,7 +1401,7 @@ def self.spec_constants = @spec_constants
       #: (String) -> bool
       def self.moved?(root)
         names = lookup_names
-        pattern = Regexp.union(names + SENDS + ASSIGNED + ["view_assigns", BUFFER])
+        pattern = Regexp.union(names + SENDS + ASSIGNED + [BUFFER])
         Dir.glob("**/*.{rb,rake}", base: root).any? do |inside|
           next false if UNREAD.include?(inside.split("/").first)
 
@@ -1425,7 +1427,11 @@ def self.spec_constants = @spec_constants
         when :@ident, :@ivar, :@tstring_content
           return true if node.first == :@tstring_content && (HANDED.include?(node[1]) || ASSIGNED.include?(node[1]))
 
-          return names.include?(node[1]) || node[1] == "view_assigns" || node[1].b.match?(BUFFER)
+          return names.include?(node[1]) || node[1].b.match?(BUFFER)
+        when :def
+          return true if overrides_assigns?(node[1])
+        when :defs
+          return true if overrides_assigns?(node[3])
         when :@const
           return node[1].match?(BUFFER)
         when :@label
@@ -1444,6 +1450,13 @@ def self.spec_constants = @spec_constants
         end
         node.any? { lookup_moved?(_1, names) }
       end
+
+      # Whether the name of a def is the method whose hash a controller
+      # hands its view. A call of it reads a new hash and changes nothing:
+      # a controller spec asks `controller.view_assigns["story"]`.
+      # @rbs name: untyped
+      #: (untyped) -> bool
+      def self.overrides_assigns?(name) = name.is_a?(Array) && name[1] == "view_assigns"
 
       # Whether a symbol names a method of HANDED or a key of ASSIGNED:
       # `send(:instance_variable_set, "@#{n}", v)` and
