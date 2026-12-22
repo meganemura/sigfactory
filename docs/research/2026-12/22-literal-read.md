@@ -1,0 +1,44 @@
+# When can one literal assignment type every read?
+
+A Rails boot shows the final binding. A method can run earlier. This experiment asks when a nominal type for a literal constant remains sound at every successful read, including reads during class definition.
+
+## Two observations
+
+The [Shop examples](../../../verification/literal_read/) use identical application sources in each pair. The candidate supplies only a hypothetical RBS declaration in a temporary app. The probes compare one generated method result with both runtime values. They do not infer a separate result at each call site.
+
+| Case | During definition | After boot | Candidate method result |
+| --- | --- | --- | --- |
+| A nested reader first sees an inherited constant, then a new lexical binding | 90 | :shadow | Symbol |
+| A missing constant invokes a custom fallback before its only assignment | :early | 90 | Integer |
+
+Both candidate declarations match the final values. Both miss the earlier result. An explicitly qualified read and a literal method returning 90 serve as controls. The application examples are synthetic. No gain on a target application is claimed.
+
+## Admission and invalidation
+
+Use a resolved owner and an unconditional literal binding. Calls such as freeze require separate dispatch evidence. Container element types require separate mutation and alias evidence. Without those proofs, withhold unsupported types.
+
+For one constant name, all possible initial bindings and later assignments must be represented as writes. Include the normal results of missing-constant hooks. Standard missing lookup that only raises contributes no normal result. If a report cannot account for an effect, mark it missing. Recheck on path, source or relevant context changes.
+
+The modules in verification/literal_read give two sufficient strategies.
+
+* LiteralRead.read permits a known lookup prefix that misses before the assignment and remains untouched along with the owner. Edits behind the owner do not matter.
+* LiteralRead.accept_iff checks candidate membership and uniform nominal tags. It is exact for arbitrary finite sequences drawn from the supplied edits, arbitrary paths and any listed fallback. A rejection can correspond to a history impossible in a specific application.
+
+LiteralRead.missing_denied rejects absent listed reports. LiteralRead.across_sources requires coverage of every event in the trace. LiteralRead.same_verdict proves equality to a fresh check for deterministic extraction using complete inputs and receipts with proven origin.
+
+The file inventory, Ruby lookup paths, source extraction, completeness of context, and correspondence between nominal tags and RBS remain external assumptions. The Lean model does not verify Ruby parsing or the production cache. No gem behavior or verified coverage changes here.
+
+## Replay
+
+Run from the repository root with Lean 4.36.0 and the Shop bundle installed.
+
+```sh
+bash verification/literal_read/check.sh
+bundle exec bin/probe -j 1 verification/literal_read/*_shop_cases.rb
+```
+
+A HOLE on an early candidate read is the expected falsifier. The files named scope and single are the baselines. The files named model and single_candidate inject the hypothetical declarations. Keep the checks separate from release probes. When an implementation arrives, rerun the baselines without injected declarations and compare generated signatures before deciding whether to enable it.
+
+## Results on 63456ae6
+
+Ruby 3.4.10 and Lean 4.36.0. Two Shop runtime checks passed eight assertions. Steep and Scarp each produced the same result on each pair. Across both engines, the baselines had two correct scalar observations and ten untyped observations. The hypothetical declarations had eight matches and four mismatches, one per engine and early read. These are witness comparisons, not distinct methods or coverage gains.
