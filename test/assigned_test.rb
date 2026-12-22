@@ -502,6 +502,23 @@ end
   # Psych.safe_load with the class permitted, YAML.unsafe_load, and
   # Marshal.load build an object with allocate inside the library, so the
   # text names no allocate; a reflection or an eval can do the same.
+  # RevivedTest has the forms. This one checks that the texts' own classes, the
+  # files the check leaves out, and a template no one parsed all reach them.
+  def test_a_loader_told_to_build_a_class_of_the_texts_is_one_that_builds_any
+    files = { "box.rb" => "class Box; def initialize; @x = 1; end; def v = @x; end" }
+    library = Sigfactory::Assigned::UNREAD.with(plain: false, safe_yaml: true)
+    settled = ->(use, others = {}, unread = []) { Sigfactory::Assigned.variables(files.merge("use.rb" => use), [], library: library.with(others:, unread:)).find { _1.owner == "::Box" }.settled? }
+    assert settled.("YAML.safe_load(text, permitted_classes: [Date]); YAML.dump(text)")
+    refute settled.("YAML.safe_load(text, permitted_classes: [Date, Box])")
+    refute settled.("Low = Box; YAML.safe_load(text, permitted_classes: [Low])")
+    refute settled.("YAML.safe_load(text, permitted_classes: [Low])", { "lib/tasks/low.rake" => "Low = Box" })
+    refute settled.("1", { "lib/tasks/move.rake" => "YAML.parse(text).to_ruby" })
+    refute settled.("1", { "config/box.yml" => "box: !ruby/object:Box {}\n" })
+    assert settled.("1", { "config/box.yml" => "box: !ruby/symbol a\n<% 1 %>\n", "test/fixtures/boxes.yml" => "box: !ruby/object:Box {}\n" })
+    refute settled.("1", {}, ["%p= Marshal.load(text)"])
+    assert settled.("1", {}, ["%p Write it as YAML."])
+  end
+
   # A template is code of the app, whether its handler gives Ruby or not.
   def test_a_template_can_build_an_object_behind_initialize
     files = { "box.rb" => "class Box; def initialize; @x = 1; end; def v = @x; end" }

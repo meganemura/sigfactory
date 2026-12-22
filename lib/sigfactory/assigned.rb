@@ -9,6 +9,7 @@ require_relative "receivers"
 require_relative "closed_world"
 require_relative "computed_names"
 require_relative "given_names"
+require_relative "loaders"
 require_relative "outline"
 
 module Sigfactory
@@ -242,7 +243,7 @@ module Sigfactory
       # @rbs @builds: bool
       # @rbs @taken: Array[Taken]
       # @rbs @at: String
-      # @rbs @safe: Set[Prism::Node]
+      # @rbs @loaders: Loaders
       # @rbs @asked: Set[Prism::Node]
       # @rbs @opened: Set[String]
       # @rbs @hooked: Set[String]
@@ -277,8 +278,6 @@ module Sigfactory
         @builds = false
         @taken = []
         @at = ""
-        safe = Set.new #: Set[Prism::Node]
-        @safe = safe.compare_by_identity
         asked = Set.new #: Set[Prism::Node]
         @asked = asked.compare_by_identity
         templates.each do |template|
@@ -320,7 +319,7 @@ module Sigfactory
         others = @library.others.transform_values { Prism.parse(_1) }.partition { |path, result| result.success? && !path.end_with?(".erb", ".haml", ".slim") }.map(&:to_h)
         read = others.fetch(0).values.map(&:value) #: Array[Prism::Node]
         unread = @library.unread + others.fetch(1).keys.map { @library.others.fetch(_1) }
-        @loud = @builds = true if unread.any? { _1.match?(UNREAD_BUILDS) }
+        @loud = @builds = true if unread.any? { _1.match?(UNREAD_BUILDS) } || Assigned.run(@library.others).any? { |path, text| path.end_with?(".yml", ".yaml") && text.match?(Loaders::TAG) }
         @given = GivenNames.new(trees.map(&:last) + rendered, unread, read)
         @receives = (trees.map(&:last) + rendered + read).any? { Code.receives?(_1) }
         @foreign = read.flat_map { Code.defined_names(_1) }.to_set
@@ -332,6 +331,7 @@ module Sigfactory
           surveyed(tree)
           allocations(tree, nil)
         end
+        @loaders = Loaders.new((trees + apart).map { |_, tree| Loaders.owned(tree) }.reduce(Set.new, :|))
         named = @defined + @foreign
         computed = ComputedNames.new(ComputedNames.callables(@values, named), named)
         (trees + apart).each do |path, tree|
@@ -582,42 +582,9 @@ module Sigfactory
       # Calls of a string or a method the text does not give whole.
       COMPUTED = %i[eval binding bind bind_call].to_set.freeze #: Set[Symbol]
 
-      # Psych's loaders that build no class but its own plain ones. Psych 4
-      # and later, which every supported Ruby has, reads `load` so too.
-      SAFE_LOADS = %i[load load_file safe_load safe_load_file].to_set.freeze #: Set[Symbol]
-
-      # A safe load of YAML or Psych, with no class it is told to permit: a
-      # second positional argument was that list before Psych 4, and a
-      # keyword splat can hold it.
-      #: (Prism::CallNode) -> bool
-      def safe_load?(node)
-        receiver = node.receiver
-        return false unless SAFE_LOADS.include?(node.name) && (receiver.is_a?(Prism::ConstantReadNode) || receiver.is_a?(Prism::ConstantPathNode))
-        return false unless %w[YAML Psych].include?(receiver.slice.delete_prefix("::"))
-
-        first, *rest = node.arguments&.arguments || []
-        return false if first.nil? || first.is_a?(Prism::SplatNode) || first.is_a?(Prism::KeywordHashNode)
-
-        rest.all? do |arg|
-          arg.is_a?(Prism::KeywordHashNode) && arg.elements.all? do
-            _1.is_a?(Prism::AssocNode) && (key = _1.key).is_a?(Prism::SymbolNode) && key.unescaped != "permitted_classes"
-          end
-        end
-      end
-
       # The names that mark a program loud wherever the text spells them,
       # as a call, a symbol, or a string.
-      LOUD = %i[
-        unsafe_load unsafe_load_file safe_load safe_load_file load_file load_stream parse_stream to_ruby
-        init_with encode_with marshal_load marshal_dump _load _dump yaml_tag revive
-        remove_instance_variable eval binding bind bind_call
-      ].to_set.freeze #: Set[Symbol]
-
-      # A def of one of these says that a loader builds the class.
-      HOOKS = %i[init_with encode_with marshal_load marshal_dump _load _dump].to_set.freeze #: Set[Symbol]
-
-      # The libraries that build objects from data without initialize.
-      LOADERS = %w[Marshal YAML Psych Oj Ox].to_set.freeze #: Set[String]
+      LOUD = %i[remove_instance_variable eval binding bind bind_call].to_set.freeze #: Set[Symbol]
 
       # The calls that reach a method by a name given as an argument.
       BY_NAME = ComputedNames::BY_NAME #: Set[Symbol]
@@ -635,7 +602,7 @@ module Sigfactory
       # The same calls in a template that no one parsed, where a word may be
       # text: a call on a receiver, and of a call by a name, one whose name is
       # no literal.
-      UNREAD_BUILDS = /[.:]allocate\b|\.(?:#{Regexp.union([*LOUD, *CHANGES].map(&:to_s).sort)})(?![\w?!])|\.(?:#{Regexp.union([*ComputedNames::BY_NAME, *ComputedNames::ENUMERATORS].map(&:to_s).sort)})(?:\(\s*|[ \t]+)(?:[\w@*&]|:?"[^"]*#\{)/ #: Regexp
+      UNREAD_BUILDS = /[.:]allocate\b|\b(?:#{Regexp.union([*Loaders::REVIVERS, *Loaders::YAMLS].sort)})\.\w|\.(?:#{Regexp.union([*LOUD, *Loaders::WORDS, *CHANGES].map(&:to_s).sort)})(?![\w?!])|\.(?:#{Regexp.union([*ComputedNames::BY_NAME, *ComputedNames::ENUMERATORS].map(&:to_s).sort)})(?:\(\s*|[ \t]+)(?:[\w@*&]|:?"[^"]*#\{)/ #: Regexp
 
       # Modules of Ruby's own that define no initialize and no hook.
       PLAIN_MIXINS = %w[Comparable Enumerable].to_set.freeze #: Set[String]
@@ -686,6 +653,7 @@ module Sigfactory
 
       #: (Prism::Node, Around) -> void
       def opens(node, at)
+        loud(node) if @loaders.builds?(node)
         case node
         when Prism::ClassNode
           at = NOWHERE.with(host: absolute(node.constant_path.slice, (host = at.host) ? [host] : []))
@@ -697,7 +665,7 @@ module Sigfactory
           at = at.with(host: nil, mod: nil, meta: false, inst: false, top: false, locals: at.locals.reject { |name, _| GivenNames.bindings(node, name).positive? || name == :it })
         when Prism::DefNode
           host = at.host
-          @opened << host if host && HOOKS.include?(node.name)
+          @opened << host if host && Loaders::HOOKS.include?(node.name)
           at = NOWHERE.with(inst: !host.nil? && node.receiver.nil? && !of_classes?(host), method: (host ? [node, host.split("::").last.to_s] : nil))
         when Prism::AliasMethodNode
           names = [node.new_name, node.old_name]
@@ -705,7 +673,6 @@ module Sigfactory
         when Prism::SymbolNode, Prism::StringNode
           loud(node) if LOUD.include?(Literal.symbol(node.unescaped))
         when Prism::ConstantReadNode, Prism::ConstantPathNode
-          loud(node) if LOADERS.include?(node.name.to_s) && !@safe.include?(node)
           loud(node, "a use of Class the text does not follow") if node.name == :Class && names_class?(node) && !@asked.include?(node)
         when Prism::WhenNode then node.conditions.each { asked(_1) }
         when Prism::InNode then asked(node.pattern)
@@ -761,8 +728,7 @@ module Sigfactory
         args = node.arguments&.arguments || []
         [node.receiver, *args].each { asked(_1) } if ASKS.include?(node.name)
         asked(node.receiver) if node.name == :new
-        if safe_load?(node) && (receiver = node.receiver)
-          @safe << receiver
+        if Loaders.load?(node)
           loud(node, "a safe load of YAML") unless @library.safe_yaml
         elsif LOUD.include?(node.name) && !binds_text?(node, args)
           loud(node, COMPUTED.include?(node.name) ? "a call of #{node.name}" : nil)
@@ -998,7 +964,7 @@ module Sigfactory
       #: (Prism::Node) -> bool
       def self.shapes?(node)
         case node
-        when Prism::DefNode then return true if HOOKS.include?(node.name) || node.name == :initialize
+        when Prism::DefNode then return true if Loaders::HOOKS.include?(node.name) || node.name == :initialize
         when Prism::CallNode then return true if CHANGES.include?(node.name) || BY_NAME.include?(node.name)
         when Prism::AliasMethodNode then return true
         end
@@ -1246,7 +1212,7 @@ module Sigfactory
         return false unless name == :define_singleton_method && args.size == 1 && (block = node.block).is_a?(Prism::BlockNode)
 
         given = Code.literal_name(args.first) or return false
-        !BUILDERS.include?(given.to_s) && !HOOKS.include?(given) && !MIX_HOOKS.include?(given) && Outline.ivar_writes(block).empty?
+        !BUILDERS.include?(given.to_s) && !Loaders::HOOKS.include?(given) && !MIX_HOOKS.include?(given) && Outline.ivar_writes(block).empty?
       end
 
       # Whether a tree names allocate, which the allocations of the texts

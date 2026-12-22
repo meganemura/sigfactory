@@ -327,8 +327,9 @@ module Sigfactory
                     (File.extname(path).empty? && %w[bin script exe].include?(path.split("/").first))
 
         text = File.read(full, encoding: "UTF-8").scrub
-        # Rails runs the ERB of a configuration file; other YAML holds no code.
-        next if path.end_with?(".yml", ".yaml") && !text.include?("<%")
+        # Rails runs the ERB of a configuration file, and builds an object for
+        # a tag that names a class; other YAML holds no code.
+        next if path.end_with?(".yml", ".yaml") && !text.include?("<%") && !text.match?(Loaders::TAG)
 
         [path, text]
       end.to_h
@@ -1725,9 +1726,12 @@ module Sigfactory
       names = {} #: Hash[String, String]
       all = nil #: String?
       own = {} #: Hash[[String, String], String]
+      owned = texts.values.map { Loaders.owned(Prism.parse(_1).value) }.reduce(Set.new, :|) #: Set[String?]
       texts.sort.each do |path, text|
         Outline.own_variable_sets(text).each { |owner, name, line, _| own[[owner, name]] ||= "#{path}:#{line}" }
-        Outline.variable_sets(text, iterators:, responders:, formats:).each do |name, line|
+        tag = text.lines.index { _1.match?(Loaders::TAG) } if path.end_with?(".yml", ".yaml")
+        all ||= "#{path}:#{tag + 1}" if tag
+        Outline.variable_sets(text, iterators:, responders:, formats:, owned:).each do |name, line|
           place = "#{path}:#{line}"
           name ? names[name] ||= place : all ||= place
         end

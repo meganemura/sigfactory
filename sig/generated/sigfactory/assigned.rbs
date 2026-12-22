@@ -219,7 +219,7 @@ module Sigfactory
 
       attr_reader module_reads: Set[Symbol]
 
-      @safe: Set[Prism::Node]
+      @loaders: Loaders
 
       @at: String
 
@@ -404,25 +404,9 @@ module Sigfactory
       # Calls of a string or a method the text does not give whole.
       COMPUTED: Set[Symbol]
 
-      # Psych's loaders that build no class but its own plain ones. Psych 4
-      # and later, which every supported Ruby has, reads `load` so too.
-      SAFE_LOADS: Set[Symbol]
-
-      # A safe load of YAML or Psych, with no class it is told to permit: a
-      # second positional argument was that list before Psych 4, and a
-      # keyword splat can hold it.
-      # : (Prism::CallNode) -> bool
-      def safe_load?: (Prism::CallNode) -> bool
-
       # The names that mark a program loud wherever the text spells them,
       # as a call, a symbol, or a string.
       LOUD: Set[Symbol]
-
-      # A def of one of these says that a loader builds the class.
-      HOOKS: Set[Symbol]
-
-      # The libraries that build objects from data without initialize.
-      LOADERS: Set[String]
 
       # The calls that reach a method by a name given as an argument.
       BY_NAME: Set[Symbol]
