@@ -61,4 +61,22 @@ class DbReplay < Minitest::Test
       RSpec::Moks.space
     CODE
   end
+
+  def test_shadowed
+    check_file("db/seeds.rb", <<~CODE, 3, NameError, "RSpec")
+      def self.require(feature) = false
+      require "rspec/mocks"
+      RSpec::Mocks.space
+      RSpec::Moks.space
+    CODE
+  end
+
+  def test_private
+    check_file("db/seeds.rb", <<~CODE, 3, NameError, "Mocks")
+      require "rspec/mocks"
+      RSpec.private_constant :Mocks
+      RSpec::Mocks.space
+      RSpec::Moks.space
+    CODE
+  end
 end
