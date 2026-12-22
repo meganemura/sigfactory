@@ -1059,6 +1059,14 @@ module Sigfactory
     # : (Pathname, untyped, String, untyped) -> untyped
     def context_at: (Pathname, untyped, String, untyped) -> untyped
 
+    # The body a node is evaluated in: the block, lambda, method, class, or
+    # module around it, nil at the top. The call a block is passed to and a
+    # superclass belong to the body outside.
+    # @rbs node: untyped
+    # @rbs parents: Hash[untyped, untyped]
+    # : (untyped, Hash[untyped, untyped]) -> untyped
+    def body_around: (untyped, Hash[untyped, untyped]) -> untyped
+
     # @rbs node: untyped
     # @rbs typing: untyped
     # @rbs parents: Hash[untyped, untyped]
