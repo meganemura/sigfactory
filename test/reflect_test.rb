@@ -47,7 +47,7 @@ class ReflectTest < Minitest::Test
     end
     ["begin; save!; rescue ActiveRecord::RecordInvalid => error; error.record; end", "begin; save!; rescue Odd, ActiveRecord::RecordInvalid; end",
      "rescue_from ActiveRecord::RecordInvalid, with: :invalid", "rescue_from \"ActiveRecord::RecordInvalid\" do; end", "error.is_a?(ActiveRecord::RecordInvalid)",
-     "case error when ActiveRecord::RecordInvalid then 1 end", "assert_raises(ActiveRecord::RecordInvalid) { save! }", "raise Money::RecordInvalid", "# raise ActiveRecord::RecordInvalid"].each do |text|
+     "case error when ActiveRecord::RecordInvalid then 1 end", "assert_raises(ActiveRecord::RecordInvalid) { save! }", "raise Money::RecordInvalid", "ActiveRecord::RecordInvalid.include Note", %q(data.start_with?("\xFF") rescue ActiveRecord::Base), "# raise ActiveRecord::RecordInvalid"].each do |text|
       refute Sigfactory::Reflect::InvalidRecords.makes?(text), text
     end
   end

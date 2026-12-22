@@ -1870,7 +1870,8 @@ def self.spec_constants = @spec_constants
           when Prism::WhenNode then asking = node.conditions
           when Prism::CallNode
             asking = [*node.arguments&.arguments] if ASKS.include?(node.name)
-            asking += [node.receiver] if node.name == :===
+            # A module mixed into the class is behind its own reader.
+            asking += [node.receiver] if %i[=== include].include?(node.name)
           end
           node.compact_child_nodes.each do |child|
             # The arguments of a call are one node, with each of them under it.
@@ -1897,7 +1898,7 @@ def self.spec_constants = @spec_constants
           when Prism::ConstantReadNode, Prism::ConstantPathNode then parent.name == :ActiveRecord
           else true
           end
-        when Prism::SymbolNode, Prism::StringNode then node.unescaped.match?(/(?:\A|::)RecordInvalid\z/)
+        when Prism::SymbolNode, Prism::StringNode then %w[RecordInvalid ActiveRecord::RecordInvalid ::ActiveRecord::RecordInvalid].include?(node.unescaped)
         else false
         end
       end

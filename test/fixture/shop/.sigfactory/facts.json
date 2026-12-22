@@ -126880,6 +126880,17 @@
       ]
     },
     {
+      "owner": "ActiveRecord::RecordInvalid",
+      "name": "record",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/validations.rb",
+      "defined_as": "statement",
+      "defined_by": "a8bb299a0b299492232afeb13ae8eae6eebac518702b89c219e5d02fd57e1f31",
+      "reads": "@record",
+      "ahead": []
+    },
+    {
       "owner": "ActiveRecord::Schema::<<self",
       "name": "[]",
       "state": "defined",
@@ -128392,7 +128403,9 @@
         "model": "Tracking::Shipment"
       }
     ],
-    "passed_records": [],
+    "passed_records": [
+      {}
+    ],
     "plain_renders": [
       {}
     ],
