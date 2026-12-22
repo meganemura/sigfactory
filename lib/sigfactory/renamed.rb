@@ -29,6 +29,11 @@ module Sigfactory
     WATCHED = (ClosedWorld::MIXERS + ClosedWorld::SENDS + ClosedWorld::BODIES + ClosedWorld::STRING_EVALS +
                %i[define_method define_singleton_method alias_method remove_method undef_method instance_variable_set const_set]).to_set.freeze #: Set[Symbol]
 
+    # Those whose other names are put back. The readers of a class_eval find
+    # its other names themselves, and trust a call under one less than the
+    # same call by Ruby's name.
+    PUT_BACK = (WATCHED - ClosedWorld::BODIES - ClosedWorld::STRING_EVALS).freeze #: Set[Symbol]
+
     # The calls that give a method another name, or make a method of a
     # method object.
     NAMERS = %i[alias_method define_method define_singleton_method def_delegator def_instance_delegator def_single_delegator instance_delegate delegate].to_set.freeze #: Set[Symbol]
@@ -178,7 +183,7 @@ module Sigfactory
     # @rbs node: Prism::CallNode
     #: (Prism::CallNode) -> bool
     def runs_a_name?(node)
-      return false unless ClosedWorld::STRING_EVALS.include?(original(node.name) || node.name)
+      return false unless ClosedWorld::STRING_EVALS.include?(node.name)
 
       code = node.arguments&.slice or return false
       @names.each_key.any? { code.include?(_1.name) }
@@ -302,10 +307,10 @@ module Sigfactory
       end
     end
 
-    # The method of Ruby that a name means.
+    # The method of Ruby that a name means, where it is one to put back.
     # @rbs name: Symbol
     #: (Symbol) -> Symbol?
-    def original(name) = WATCHED.include?(name) ? name : @names[name]
+    def original(name) = PUT_BACK.include?(name) ? name : @names[name]
 
     # The names an argument spells, in an array or in a call that gives a
     # method object too.
