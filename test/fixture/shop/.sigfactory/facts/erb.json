@@ -1,0 +1,33 @@
+{
+ "gem": "erb",
+ "version": null,
+ "patches": [
+  {
+   "name": "ERB::Util",
+   "kind": "module",
+   "includes": [],
+   "extends": ["ActiveSupport::CoreExt::ERBUtil"],
+   "prepends": ["ActiveSupport::CoreExt::ERBUtilPrivate"],
+   "methods": [],
+   "library_methods": [
+    {"name":"html_escape_once","singleton":true,"visibility":"public","parameters":[["req","s"]]},
+    {"name":"json_escape","singleton":true,"visibility":"public","parameters":[["req","s"]]},
+    {"name":"tokenize","singleton":true,"visibility":"public","parameters":[["req","source"]]},
+    {"name":"xml_name_escape","singleton":true,"visibility":"public","parameters":[["req","name"]]}
+   ],
+   "ruby": true,
+   "ancestors": ["ActiveSupport::CoreExt::ERBUtilPrivate","ActiveSupport::CoreExt::ERBUtil","ERB::Util","ERB::Escape"],
+   "superclasses": ["ERB::Util"],
+   "extended": [
+    "ActiveSupport::CoreExt::ERBUtil",
+    "Zeitwerk::ConstAdded",
+    "Module::Concerning",
+    "ActiveSupport::Dependencies::RequireDependency",
+    "ActiveSupport::ToJsonWithActiveSupportEncoder",
+    "JSON::GeneratorMethods",
+    "ActiveSupport::Tryable",
+    "Kernel"
+   ]
+  }
+ ]
+}

@@ -1,0 +1,5 @@
+{
+ "gem": "mocha",
+ "version": null,
+ "bodies": [{"path":"lib/mocha/class_methods.rb","key":"Mocha::ClassMethods#any_instance@0","digest":null,"state":"missing","detail":"the bundle has no such gem"}]
+}

@@ -1,0 +1,22 @@
+{
+ "gem": "devise",
+ "version": null,
+ "bodies": [
+  {"path":"lib/devise.rb","key":"Devise.add_mapping@0","digest":null,"state":"missing","detail":"the bundle has no such gem"},
+  {
+   "path": "lib/devise/controllers/helpers.rb",
+   "key": "Devise::Controllers::Helpers#devise_controller?@0",
+   "digest": null,
+   "state": "missing",
+   "detail": "the bundle has no such gem"
+  },
+  {"path":"lib/devise/controllers/helpers.rb","key":"Devise::Controllers::Helpers#warden@0","digest":null,"state":"missing","detail":"the bundle has no such gem"},
+  {
+   "path": "lib/devise/controllers/helpers.rb",
+   "key": "Devise::Controllers::Helpers.define_helpers@0",
+   "digest": null,
+   "state": "missing",
+   "detail": "the bundle has no such gem"
+  }
+ ]
+}
