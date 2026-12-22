@@ -22,8 +22,8 @@ class PastColumnsTest < Minitest::Test
     Sigfactory::PastColumns.new(files, Shop.facts) { files }.settle(diagnostic, call)
   end
 
-  def keyword(name, type = "::String") = Sigfactory::Argument.new(keyword: name, symbol: nil, type: type, at: [3, 10], value_at: [3, 16])
-  def symbol(name) = Sigfactory::Argument.new(keyword: nil, symbol: name, type: "::Symbol", at: [3, 10], value_at: [3, 10])
+  def keyword(name, type = "::String") = Sigfactory::Argument.new(keyword: name, symbol: nil, type: type, at: [3, 10], value_at: [3, 16], inside: [])
+  def symbol(name) = Sigfactory::Argument.new(keyword: nil, symbol: name, type: "::Symbol", at: [3, 10], value_at: [3, 10], inside: [])
   def call(method, receiver, *arguments) = Sigfactory::Call.new(method: method, receiver: receiver, arguments: arguments)
   def where(*names) = call("where", "singleton(::Order)", *names.map { keyword(_1) })
   def reader(name, type = "::Order") = STEEP.with(id: "Ruby::NoMethod", message: "Type `#{type}` does not have method `#{name}`")
