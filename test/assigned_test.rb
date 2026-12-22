@@ -510,7 +510,7 @@ end
      'YAML.unsafe_load(text)', "Marshal.load(bytes)", "::Psych.load(text)", "Oj.load(text)",
      "box.remove_instance_variable(:@x)",
      "eval(code)", "Box.class_eval(code)", "Other.class_eval('def self.make = Box.allocate')",
-     "Box.define_method(:reset) { @x = nil }", "Box.prepend(mod)", "Skip.prepend_features(Box)", "module Skip; def self.go = prepend_features(Box); end", "Skip.send(:append_features, Box)", "Skip.append_features(klass)", "Skip.method(:prepend_features).call(Box)", "[Box].each { Skip.send(:prepend_features, _1) }", "klass.prepend", 'klass.prepend("a", Mod)', 'klass.include("Mod")',
+     "Box.define_method(:reset) { @x = nil }", "Box.prepend(mod)", "Skip.prepend_features(Box)", "module Skip; def self.go = prepend_features(Box); end", "Skip.send(:append_features, Box)", "Skip.append_features(klass)", "Loader.new.class.try(\"lo\" + \"ad\", Box, name)", "Box.try(name)", "Box.try(:prepend, Mod)", "Skip.method(:prepend_features).call(Box)", "[Box].each { Skip.send(:prepend_features, _1) }", "klass.prepend", 'klass.prepend("a", Mod)', 'klass.include("Mod")',
      'Box.prepend("Mod")', 'class Box; prepend "Mod"; end', 'class Module; def prepend(n) = super(Object.const_get(n)); end; to.prepend("Mod")',
      'class Module; alias prepend by_name; end; to.prepend("Mod")', 'Module.define_method(:prepend) { }; to.prepend("Mod")',
      'class Mixer < SimpleDelegator; def method_missing(m, *a) = super(m, *a.map { Object.const_get(_1) }); end; to.prepend("Mod")',
@@ -554,7 +554,7 @@ end
     # A write by reflection is for the variable-set analysis to type. A
     # library class reopened, a module of the texts with no initialize or
     # hook, and Comparable reach no Box built without initialize.
-    ["Box.new.v", "Box.send(:new).v", "JSON.parse(text)", "Object.const_get(:Box)", "box.instance_exec { @y = 2 }", "box.instance_eval('@y = 2')", "class Other; def go(name) = send(name); end",
+    ["Box.new.v", "Box.send(:new).v", "Box.try(:new).v", "box.try { v }", "Box.try(:size)", "JSON.parse(text)", "Object.const_get(:Box)", "box.instance_exec { @y = 2 }", "box.instance_eval('@y = 2')", "class Other; def go(name) = send(name); end",
      "class Other; def go(name) = [1].each { send(name) }; end", "class Other; def go(name); list = []; list.each { send(name) }; end; end",
      "Box.send(:new)", "Other.send(:prepend, Mod)", "Class.new(Other) { def initialize = nil }", "Class.new(Box) { def w = v }", "Class.new.include(Mod)",
      'class Box; def fill(key, value) = send("#{key}=", value); end', "span.public_send(unit).ago", "class Box; class << self; include Mod; end; end",

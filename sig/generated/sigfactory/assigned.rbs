@@ -505,6 +505,11 @@ module Sigfactory
       # : (Prism::CallNode, Around) -> void
       def called: (Prism::CallNode, Around) -> void
 
+      # Whether the call is a try that runs its block and calls no method by
+      # a name.
+      # : (Symbol, Array[Prism::Node]) -> bool
+      def tries_block?: (Symbol, Array[Prism::Node]) -> bool
+
       # Whether a bind takes a string, as the address in Puma's
       # `bind "tcp://0.0.0.0:3000"`. A method bound to a string runs on that
       # string, and builds nothing.

@@ -27,6 +27,9 @@ module Sigfactory
 
     # Calls that run their first argument as a method name on the receiver.
     SENDS = %i[send public_send __send__].freeze #: Array[Symbol]
+    # Active Support's calls that do so where the receiver has the method, or
+    # run their block where they take no argument.
+    TRIES = %i[try try!].freeze #: Array[Symbol]
     # Calls that return a callable of the method they name, which may be
     # called or bound anywhere: Module#public_instance_method hands out
     # the same UnboundMethod as instance_method.

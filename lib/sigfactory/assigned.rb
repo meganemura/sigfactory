@@ -422,7 +422,7 @@ module Sigfactory
       end
 
       # Rails exposes the Ruby send primitive as send_action.
-      ACTION_SENDS = (ClosedWorld::SENDS + [:send_action]).freeze #: Array[Symbol]
+      ACTION_SENDS = (ClosedWorld::SENDS + ClosedWorld::TRIES + [:send_action]).freeze #: Array[Symbol]
 
       # A send of another dispatcher can reach a name in a later
       # argument. A computed name may reach any action.
@@ -449,7 +449,7 @@ module Sigfactory
           when Prism::CallNode
             @action_calls << node.name
             args = node.arguments&.arguments || []
-            if ACTION_SENDS.include?(node.name) || (ClosedWorld::METHOD_OBJECTS.include?(node.name) && ClosedWorld.method_object?(args))
+            if (ACTION_SENDS.include?(node.name) && !tries_block?(node.name, args)) || (ClosedWorld::METHOD_OBJECTS.include?(node.name) && ClosedWorld.method_object?(args))
               indirect_action(args.first)
             elsif node.name == :alias_method
               indirect_action(args[1])
@@ -612,7 +612,7 @@ module Sigfactory
       LOADERS = %w[Marshal YAML Psych Oj Ox].to_set.freeze #: Set[String]
 
       # The calls that reach a method by a name given as an argument.
-      BY_NAME = (ClosedWorld::SENDS + ClosedWorld::METHOD_OBJECTS).to_set.freeze #: Set[Symbol]
+      BY_NAME = (ClosedWorld::SENDS + ClosedWorld::TRIES + ClosedWorld::METHOD_OBJECTS).to_set.freeze #: Set[Symbol]
 
       # The calls that run a block or a string with a class as self, or
       # define, remove, or rename a method of it.
@@ -737,7 +737,8 @@ module Sigfactory
         elsif LOUD.include?(node.name) && !binds_text?(node, args)
           loud(node, COMPUTED.include?(node.name) ? "a call of #{node.name}" : nil)
         end
-        if BY_NAME.include?(node.name) then sent(node, node.name, args, at)
+        if tries_block?(node.name, args) then return
+        elsif BY_NAME.include?(node.name) then sent(node, node.name, args, at)
         elsif CHANGES.include?(node.name) then changed(node, node.name, args, at)
         elsif node.name == :new && (block = node.block) && (block.is_a?(Prism::BlockArgumentNode) || Code.shapes?(block)) then derived(node, block)
         elsif node.name == :const_set then assigned(node, Code.literal_name(args.first)&.to_s, args[1])
@@ -746,6 +747,11 @@ module Sigfactory
           loud(node, "a method object of #{name}") if name && CHANGES.include?(name)
         end
       end
+
+      # Whether the call is a try that runs its block and calls no method by
+      # a name.
+      #: (Symbol, Array[Prism::Node]) -> bool
+      def tries_block?(name, args) = ClosedWorld::TRIES.include?(name) && args.empty?
 
       # Whether a bind takes a string, as the address in Puma's
       # `bind "tcp://0.0.0.0:3000"`. A method bound to a string runs on that
