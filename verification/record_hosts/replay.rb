@@ -8,6 +8,7 @@ class LateRecordHost < Minitest::Test
     object: ["Other.new.extend(Order::Printable)"],
     model: ["Coupon.send(:include, Order::Printable); Coupon.new"],
     alias_keyword: ["Other.new.attach(Order::Printable)", "alias attach extend"],
+    watched: ["Other.new.send(Order::Printable)", "alias send extend"],
     alias_method: ["Other.new.attach(Order::Printable)", "alias_method :attach, :extend"]
   }.each do |mode, (make, setup)|
     define_method("test_#{mode}") do
