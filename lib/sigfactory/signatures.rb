@@ -5058,6 +5058,11 @@ module Sigfactory
       entities.to_h { |entity| [entity.name, entity.reads.reject { hidden.include?(_1.name) || _1.name.include?("`") }] }.reject { |_, reads| reads.empty? }
     end
 
+    # A signature file's text without the marks.
+    # @rbs text: String
+    #: (String) -> String
+    def self.unmarked(text) = text.gsub(/%a\{pure\}\s+/, "")
+
     # The declarations of the readers marked pure, and of the methods
     # Rails generates for a model that change nothing of the record, each
     # as the checker names what a call reached (`::Story::_Record#domain`).
@@ -5094,6 +5099,21 @@ module Sigfactory
     # shipped contract says changes the column and the belongs_to keyed by
     # it alone (Contracts.unwritten).
     COLUMN_WRITE = "ActiveRecord::AttributeMethods::Write#_write_attribute" #: String
+
+    # The columns that key a belongs_to of a name in any model, and their
+    # aliases: a writer of the association sets them too.
+    # @rbs facts: Facts
+    #: (Facts) -> Hash[String, Set[String]]
+    def self.association_keys(facts)
+      keys = {} #: Hash[String, Set[String]]
+      facts.models.each do |model|
+        model.associations.select { _1.macro == "belongs_to" }.each do |association|
+          columns = [*association.foreign_key, "#{association.name}_type"]
+          (keys[association.name] ||= Set.new).merge(columns + model.aliases.select { |_, column| columns.include?(column) }.keys)
+        end
+      end
+      keys
+    end
 
     # For each column writer Rails generates for a model, by its
     # declarations as the checker names what a call reached

@@ -249,6 +249,37 @@ class ChangedReadsTest < Minitest::Test
                  reads_with_helpers("return unless @crate.box\nrenew\n@crate.box.open\n")
   end
 
+  # A test in one arm says nothing of a change in the other, and an arm that
+  # returns after its change does not reach the read.
+  def test_each_way_to_the_read_is_followed_on_its_own
+    ["return unless box\nif label\n  seal\nelse\n  return unless box\nend\nbox.open\n", "return unless box\nunless label\n  return unless box\nelse\n  seal\nend\nbox.open\n",
+     "return unless box\nseal\nitems.each { return unless box }\nbox.open\n", "return unless box\nif label\n  seal\n  return if note\nend\nbox.open\n",
+     "return unless box\nwhile label\n  seal\n  break if note\n  return\nend\nbox.open\n", "return unless box\nif label\n  seal\n  pack = -> { return }\nend\nbox.open\n",
+     "begin\n  return unless box\n  if label\n    seal\n    raise note\n  end\nrescue\n  box.open\nend\n"].each { assert_equal 1, reads(_1).size, _1 }
+    ["return unless box\nif label\n  seal\n  return\nend\nbox.open\n", "return unless box\nif label\n  seal\n  raise note\nend\nbox.open\n",
+     "return unless box\nif label\n  seal\n  return unless box\nend\nbox.open\n", "return unless box\nseal if label\nreturn unless box\nbox.open\n",
+     "return unless box\nseal\nreturn if box.nil?\nbox.open\n", "return unless box\nseal\nbox || label\n", "return unless box\nseal\nbox.open if label && box\n", "return unless box\nseal\nif label\n  return unless box\n  box.open\nend\n"].each { assert_empty reads(_1), _1 }
+  end
+
+  # `other = crate` is one record under two names.
+  def test_a_change_through_another_name_of_the_record_is_named
+    ["other = crate\nreturn unless crate.box\nother.box_id = nil\ncrate.box.open\n", "other = crate\nreturn unless other.box\ncrate.reload\nother.box.open\n",
+     "other = self\nreturn unless box\nother.seal\nbox.open\n", "one = crate\nother = one\nreturn unless crate.box\nother.box_id = nil\ncrate.box.open\n"].each do |body|
+      assert_equal 1, reads(body).size, body
+    end
+    ["other = crate\nreturn unless crate.box\nother.note = nil\ncrate.box.open\n", "other = crate.copy\nreturn unless crate.box\nother.reload\ncrate.box.open\n",
+     "other = crate\nother = label\nreturn unless crate.box\nother.reload\ncrate.box.open\n",
+     "other = crate\nreturn unless crate.box\nother = label\ncrate.box.open\n"].each { assert_empty reads(_1), _1 }
+  end
+
+  # A writer of an association sets the column that keys it.
+  def test_a_record_handed_to_a_writer_of_an_association_loses_its_key
+    text = "class Crate\n  def swap(other) = other.box = label\n\n  def pack\n    return unless box_id\n    swap(self)\n    box_id\n  end\nend\n"
+    found = calls(text).map { _1.name == "box_id" ? _1.with(reached: ["::Crate::_Record#box_id"]) : _1 }
+    named = ->(keys) { Sigfactory::ChangedReads.of({ PATH => text }, found, Set["::Crate::_Record#box_id"], READ_ONLY, WRITES, keys:).size }
+    assert_equal [0, 1], [named.({}), named.({ "box" => Set["box_id"] })]
+  end
+
   def test_a_read_the_checker_did_not_narrow_is_left_to_the_checker
     assert_empty reads("return unless box\nseal\nbox&.open\n")
     assert_empty reads("seal\nbox.open\n")

@@ -23,6 +23,7 @@ require_relative "outline"
 require_relative "reassigned"
 require_relative "frame_writes"
 require_relative "next_values"
+require_relative "repeated_reads"
 require_relative "overrides"
 require_relative "parameters"
 require_relative "plain"
@@ -2589,10 +2590,13 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       shapes = call_shapes(texts, facts)
       replaced = Replaced.writes(code, facts.controllers)
       lets = memoized(texts, facts).map { |path, owner, name, line, refused| [path, owner, name, line, refused || named[[path, line]]] } #: Array[[String, String, String, Integer, String?]]
+      # The readers whose value the checker takes to stand (RepeatedReads).
+      pure = declared.pure | RepeatedReads::KNOWN
+      repeated = RepeatedReads::Rounds.new
       decisions = Results::NONE
       # What the last round saw, which the ledger reads its deps from.
       seen = nil #: [Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment]]?
-      touched = [] #: Array[String]
+      before = written_signatures.to_h { [_1, held_text(_1)] } #: Hash[String, String?]
       rounds = 0
       core_hypotheses = {} #: Hash[String, Array[String]]
       bounded = false
@@ -2602,10 +2606,11 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       template_stores = [] #: Array[Results::Assignment]
       typed = checked - project.without_nil(checked)
       loop do
-        files = rounds.zero? ? writer.files : writer.files_for(decisions, hypotheses: @hypotheses)
-        changed = write_wanted(files)
-        touched |= changed
-        project.reread_signatures(changed)
+        # A pure reader keeps what a test of it said past a change that the
+        # checker does not follow, and no result may stand on that: in the
+        # rounds a column that can be nil can be nil at each read.
+        files = (rounds.zero? ? writer.files : writer.files_for(decisions, hypotheses: @hypotheses)).transform_values { Signatures.unmarked(_1) }
+        project.reread_signatures(write_wanted(files))
         literal_exits = Set.new #: Set[String]
         results = project.is_a?(ScarpProject) ? project.results(typed, literal_exits: literal_exits) : project.results(typed)
         # The same switch: an override of a method a signature declares
@@ -2617,6 +2622,8 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
           methods = methods.map { |method| (library = method.library) ? method.with(bounds: project.declared_bounds(library, method.name, method.singleton)) : method }
         end
         observed = project.calls(typed)
+        repeats = repeated.add(RepeatedReads.of(texts, observed, pure))
+        repeat_lines = repeats.flat_map { |(path, _), found| found.lines.map { [path, _1] } }.to_set #: Set[[String, Integer]]
         # Which names hold a collection is the checker's to say, and each
         # round may type more of them.
         assigned = project.assignments(typed)
@@ -2633,11 +2640,12 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
         # The holds of every rule but the collections': a write that stands
         # apart from its def's collections still answers to them
         # (SIGFACTORY_COLLECTION_WRITES=1).
-        other_lines = unfollowed_lines | early_lines
+        other_lines = unfollowed_lines | early_lines | repeat_lines
         unfollowed_lines.merge(collections.lines)
         unfollowed_lines.merge(early_lines)
+        unfollowed_lines.merge(repeat_lines)
         results = shaped(results, shapes, observed) unless shapes.empty?
-        reasons = named.merge(early, redefined)
+        reasons = named.merge(repeats.transform_values(&:why), early, redefined)
         unless lets.empty?
           rows, refused = let_results(project, lets)
           results += rows
@@ -2778,12 +2786,15 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
           # The types that still moved are not ones the checker accepted
           # the code at, so only the ones two rounds agree on stand.
           decisions = unsettled(decisions, found)
-          touched |= write_wanted(writer.files_for(decisions, hypotheses: @hypotheses))
           bounded = true
           break
         end
         decisions = found
       end
+      marked = write_wanted(writer.files_for(decisions, hypotheses: @hypotheses))
+      project.reread_signatures(marked) unless marked.empty?
+      # The rounds write files that the end writes back.
+      touched = (before.keys | written_signatures).reject { before[_1] == held_text(_1) }
       write_decisions(key, decisions)
       write_ledger(decisions, seen, texts, readers, delegations, aliases, writer.hypotheses, core_hypotheses) if seen && ENV["SIGFACTORY_LEDGER"] == "1"
       Settled.new(decisions: decisions, rounds: rounds, touched: touched.sort, bounded: bounded)

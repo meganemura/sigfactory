@@ -1,0 +1,83 @@
+# frozen_string_literal: true
+
+require "test_helper"
+require "prism"
+require "sigfactory/repeated_reads"
+
+# RepeatedReads names the defs that read a value again where something
+# between the two reads may change it, with no checker and no file. Here host
+# is a pure reader, `[]` one of a Hash, size a method of a String, and any
+# other call reached a method of the texts.
+class RepeatedReadsTest < Minitest::Test
+  PATH = "lib/box.rb"
+  REACHED = { host: "::Address#host", port: "::Address#port", "[]": "::Hash#[]", size: "::String#size" }.freeze
+  PURE = Set["::Address#host", "::Address#port", "::Hash#[]"].freeze
+
+  def calls(text)
+    found = []
+    pending = [Prism.parse(text).value]
+    while (node = pending.pop)
+      if node.is_a?(Prism::CallNode)
+        found << Sigfactory::Parameters::Call.new(path: PATH, line: node.location.start_line, name: node.name.to_s, kind: "typed", receiver: nil, receiver_type: nil,
+                                                  reached: [REACHED.fetch(node.name, "::Box##{node.name}")], arguments: [], keywords: {}, spread: nil)
+      end
+      pending.concat(node.compact_child_nodes)
+    end
+    found
+  end
+
+  def reasons(body, others = "")
+    text = "def go(uri, held, key)\n#{body.join("\n")}\nend\n#{others}"
+    Sigfactory::RepeatedReads.of({ PATH => text }, calls(text), PURE).values.map(&:why)
+  end
+
+  def test_a_call_between_two_reads_may_change_the_value
+    assert_equal ["it reads `uri.host` again at line 4, and the call clear on line 3 may change it"], reasons(["return unless uri.host", "clear(other)", "uri.host"])
+    [["return unless uri.host", "other.host = nil", "uri.host"], ["return unless uri.host", "other.port += 1", "uri.host"],
+     ["return unless uri.host", "yield", "uri.host"], ["return unless uri.host", "super", "uri.host"],
+     ["return unless uri.host", "uri = other", "uri.host"], ["uri.host && clear && uri.host"],
+     ["return unless @uri.host", "@uri = 1", "@uri.host"], ["return unless uri.host.port", "clear", "uri.host.port"],
+     ["return unless HOME.host", "clear", "HOME.host"], ["return unless uri&.host", "clear", "uri.host"],
+     ["uri.host ||= 1", "clear", "uri.host"], ["held[:a] ||= 1", "clear", "held[:a]"],
+     ["return unless held[:a]", "other[:a] = nil", "held[:a]"], ["return unless held['a']", "clear", 'held["a"]'],
+     ["return unless held[key]", "key = 1", "held[key]"], ["return unless held[[key, 1]]", "clear", "held[[key, 1]]"],
+     ["return unless uri.host", "list.each(&:clear)", "uri.host"], ["return unless uri.host", "uri.host.size(&step)", "uri.host"],
+     ["(clear; uri.host) if uri.host"]].each { assert_equal 1, reasons(_1).size, _1.inspect }
+  end
+
+  def test_a_body_that_runs_again_or_later_follows_the_nodes_after_it
+    [["return unless uri.host", "while true", "uri.host", "clear", "end"], ["return unless uri.host", "read = -> { uri.host }", "clear", "read"],
+     ["begin", "return unless uri.host", "uri.host", "clear", "rescue", "retry", "end"]].each { assert_equal 1, reasons(_1).size, _1.inspect }
+    assert_empty reasons(["uri = clear", "return unless uri.host", "3.times { uri.host }"].then { |a, b, _| [a, b, "while true", "uri.host", "end"] })
+  end
+
+  def test_a_read_stands_where_nothing_between_changes_an_object
+    [["return unless uri.host", "uri.host"], ["return unless uri.host", "uri.port", "uri.host.size", "held[:a]", "uri.host"],
+     ["return unless uri.host", "uri.host", "clear"], ["clear", "return unless uri.host", "uri.host"],
+     ["return unless uri.host", "clear", "uri.port"], ["return unless held[:a]", "clear", "held[:b]"],
+     ["if uri.host", "clear", "else", "uri.host", "end"], ["return unless uri.host", "raise 'x' if uri.host.nil?", "uri.host"],
+     ["host = uri.host", "clear", "host"], ["uri.host if uri.host"]].each { assert_empty reasons(_1), _1.inspect }
+  end
+
+  def test_a_name_that_changes_nothing_may_do_so_where_the_texts_define_it
+    body = ["return unless uri.host", "uri.host.size", "uri.present?", "uri.host"]
+    assert_empty reasons(body)
+    assert_equal 1, reasons(body, "def present? = clear\n").size
+    assert_equal 1, reasons(body, "def size = clear\n").size
+  end
+
+  def test_the_lines_that_carry_a_value_out_of_the_def
+    text = "def go(uri)\n  return unless uri.host\n  clear\n  @host = uri.host\nend\n\ndef other = clear\n"
+    assert_equal [[[PATH, 1], Set[2, 3, 4]]], Sigfactory::RepeatedReads.of({ PATH => text }, calls(text), PURE).map { [_1, _2.lines] }
+  end
+
+  # A def whose type comes and goes with the types around it settles.
+  def test_a_def_withheld_a_second_time_stays_withheld
+    rounds = Sigfactory::RepeatedReads::Rounds.new
+    row = Sigfactory::RepeatedReads::Found.new(why: "x", lines: Set[1])
+    one = { [PATH, 1] => row }
+    assert_equal [one, {}, one, one, one], [one, {}, one, {}, {}].map { rounds.add(_1) }
+    assert_equal one.merge([PATH, 2] => row), rounds.add({ [PATH, 2] => row })
+    assert_equal one, rounds.add({})
+  end
+end
