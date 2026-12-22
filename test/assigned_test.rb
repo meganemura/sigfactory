@@ -502,6 +502,20 @@ end
   # Psych.safe_load with the class permitted, YAML.unsafe_load, and
   # Marshal.load build an object with allocate inside the library, so the
   # text names no allocate; a reflection or an eval can do the same.
+  # Time.at, Hash[], and Date.today build an object of the class they are
+  # called on and never run its initialize. A library's class may do so too.
+  def test_a_superclass_can_build_the_object_without_initialize
+    body = "def initialize; @x = 1; end; def v = @x; end"
+    settled = ->(text) { Sigfactory::Assigned.variables({ "box.rb" => text }, [], plain: true).fetch(0).settled? }
+    ["class Box < Time; #{body}", "class Box < ::Hash; #{body}", "class Up < Date; end; class Box < Up; #{body}", "class Box < Gem::Base; #{body}",
+     "Base = Time; class Box < Base; #{body}", "class Box < Class.new(Time); #{body}", "class Box < Data.define(:a); #{body}", "class Time; #{body}",
+     "Box = Class.new(Time); class Box; #{body}", "Box ||= Class.new(Hash) { }; class Box; #{body}", "Box = Time; class Box; #{body}", "Up = Class.new(Array); class Box < Up; #{body}",
+     "module M; Box = Class.new(Time); class Box; #{body}; end"].each { refute settled.(_1), _1 }
+    ["class Box; #{body}", "class Box < Object; #{body}", "class Up < StandardError; end; class Box < Up; #{body}", "class Box < Struct.new(:a, :b); #{body}", "class Box < ActiveJob::Base; #{body}",
+     "Box = Struct.new(:a); class Box; #{body}", "Box = Class.new; class Box; #{body}", "Box = Class.new(StandardError); class Box; #{body}",
+     "module M; class Time; end; class Box < Time; #{body}; end", "class Box; #{body}; class Low < Time; end"].each { assert settled.(_1), _1 }
+  end
+
   # Only a program that names none of them settles a read by initialize.
   def test_a_loader_or_reflection_can_skip_the_constructor_write
     src = "class Box; def initialize; @x = 1; end; def v = @x; end"
@@ -510,7 +524,7 @@ end
      'YAML.unsafe_load(text)', "Marshal.load(bytes)", "::Psych.load(text)", "Oj.load(text)",
      "box.remove_instance_variable(:@x)",
      "eval(code)", "Box.class_eval(code)", "Other.class_eval('def self.make = Box.allocate')",
-     "Box.define_method(:reset) { @x = nil }", "Box.prepend(mod)", "klass.prepend", 'klass.prepend("a", Mod)', 'klass.include("Mod")',
+     "Box.define_method(:reset) { @x = nil }", "Box.prepend(mod)", "Skip.prepend_features(Box)", "module Skip; def self.go = prepend_features(Box); end", "Skip.send(:append_features, Box)", "Skip.append_features(klass)", "Loader.new.class.try(\"lo\" + \"ad\", Box, name)", "Box.try(name)", "Box.try(:prepend, Mod)", "Skip.method(:prepend_features).call(Box)", "[Box].each { Skip.send(:prepend_features, _1) }", "klass.prepend", 'klass.prepend("a", Mod)', 'klass.include("Mod")',
      'Box.prepend("Mod")', 'class Box; prepend "Mod"; end', 'class Module; def prepend(n) = super(Object.const_get(n)); end; to.prepend("Mod")',
      'class Module; alias prepend by_name; end; to.prepend("Mod")', 'Module.define_method(:prepend) { }; to.prepend("Mod")',
      'class Mixer < SimpleDelegator; def method_missing(m, *a) = super(m, *a.map { Object.const_get(_1) }); end; to.prepend("Mod")',
@@ -554,7 +568,7 @@ end
     # A write by reflection is for the variable-set analysis to type. A
     # library class reopened, a module of the texts with no initialize or
     # hook, and Comparable reach no Box built without initialize.
-    ["Box.new.v", "Box.send(:new).v", "JSON.parse(text)", "Object.const_get(:Box)", "box.instance_exec { @y = 2 }", "box.instance_eval('@y = 2')", "class Other; def go(name) = send(name); end",
+    ["Box.new.v", "Box.send(:new).v", "Box.try(:new).v", "box.try { v }", "Box.try(:size)", "JSON.parse(text)", "Object.const_get(:Box)", "box.instance_exec { @y = 2 }", "box.instance_eval('@y = 2')", "class Other; def go(name) = send(name); end",
      "class Other; def go(name) = [1].each { send(name) }; end", "class Other; def go(name); list = []; list.each { send(name) }; end; end",
      "Box.send(:new)", "Other.send(:prepend, Mod)", "Class.new(Other) { def initialize = nil }", "Class.new(Box) { def w = v }", "Class.new.include(Mod)",
      'class Box; def fill(key, value) = send("#{key}=", value); end', "span.public_send(unit).ago", "class Box; class << self; include Mod; end; end",
@@ -562,7 +576,7 @@ end
      "Box.is_a?(Class)", "case value when Class then 1 end", "value.class == Class", "Class.new(StandardError)", "class Low < Other; def make(name) = send(name); end",
      "Kid = Class.new(Other); Kid.class_eval { def initialize = nil }", "Kid = Other; Other = Kid; Kid.prepend(Mod)", "LIST = [1]; LIST.extend(Mod)", "self.class.new(value, &body)",
      "Kid = Class.new(Other); class Kid; end", "Kid = Struct.new(:a); class Kid; end", "Kid = Class.new(Box)", "Kid = [1]; class Lid; end",
-     "Other.class_eval { def initialize = nil }", "Other.singleton_class.prepend(Mod)",
+     "Other.class_eval { def initialize = nil }", "Other.singleton_class.prepend(Mod)", "Skip.prepend_features(Other)", "module Skip; def self.go = append_features(Other); end",
      "module M; def helper = 1; end; class Box; include M; end", "class Box; include Comparable; end",
      'url.prepend("https://")', '@url&.prepend("#{scheme}://")',
      "class Other; def marshal_load(data) = nil; end", "class Box; alias_method :heading, :v; alias label v; end"].each do |line|
@@ -618,6 +632,24 @@ end
     assert settled.call(timed, { "config/a.rb" => "x = 1" })
     ["error.receiver", "error.public_send(:receiver)", "class Object; def ago = self; end", "def method_missing(*) = self"].each { refute settled.call(timed, { "config/a.rb" => _1 }), _1 }
     refute settled.call("#{timed}; error.receiver", {})
+  end
+
+  # A file the check leaves out can build an object behind initialize, or
+  # change a class, as directly as a checked one. A test runs in no app.
+  def test_a_file_the_check_leaves_out_is_read_for_what_it_does_itself
+    box = "class Box; def initialize; @x = 1; end; def v = @x; end"
+    settled = ->(text, path = "config/initializers/a.rb") { Sigfactory::Assigned.variables({ "box.rb" => box }, [], library: Sigfactory::Assigned::UNREAD.with(plain: false, others: { path => text })).fetch(0).settled? }
+    direct = ["Box.allocate", "Box.class_eval { def initialize; end }", "Class.new(Box) { def initialize; end }", "Box.prepend(Skip)", "class Box; def initialize; end; prepend Skip; end",
+              "Kid = Box; class Kid; def initialize; end; end", "eval(code)", "Marshal.load(data)", "YAML.load_stream(file) { |it| it }", "box.remove_instance_variable(:@x)", "on.send(name, 1)"]
+    direct.each do |text|
+      refute settled.call(text), text
+      refute settled.call("task(:a) { #{text} }", "lib/tasks/a.rake"), text unless text.include?("class ")
+      assert settled.call(text, "test/a_test.rb"), text unless text.include?("eval(code)")
+    end
+    ["include FileUtils", "extend Rake::DSL", "bind 'tcp://0.0.0.0:3000'", "bind \"tcp://0.0.0.0:\#{port}\"", "port.define_singleton_method(:to_s) { '80' }", "old.settings = old.send(\"old_\#{key}\")",
+     "class << Rails.application; def domain = 'example.com'; end"].each { assert settled.call(_1), _1 }
+    ["on.include(Skip)", "def go = extend(Skip)", "bind box", "on.define_singleton_method(:allocate) { }", "on.define_singleton_method(name) { }", "on.define_singleton_method(:a) { @x = nil }",
+     "on.define_singleton_method(:a, &b)", "on.send(\"\#{key}\", 1)", "on.send(\"al\#{key}\")", "on.send(\"remove_instance_\#{key}\", :@x)"].each { refute settled.call(_1), _1 }
   end
 
   # Ruby calls a hook with a name no text spells, and asks a class for a

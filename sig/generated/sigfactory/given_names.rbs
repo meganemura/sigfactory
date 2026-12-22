@@ -21,9 +21,6 @@ module Sigfactory
     # that holds it, so a constant they are called on is handed on.
     KEEPERS: Set[Symbol]
 
-    # The calls that mix a module into a class.
-    MIXERS: Set[Symbol]
-
     # The calls that find a class by a name or from another class, and the
     # ones that give many at once.
     LOOKUPS: Set[Symbol]

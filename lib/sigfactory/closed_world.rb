@@ -27,6 +27,9 @@ module Sigfactory
 
     # Calls that run their first argument as a method name on the receiver.
     SENDS = %i[send public_send __send__].freeze #: Array[Symbol]
+    # Active Support's calls that do so where the receiver has the method, or
+    # run their block where they take no argument.
+    TRIES = %i[try try!].freeze #: Array[Symbol]
     # Calls that return a callable of the method they name, which may be
     # called or bound anywhere: Module#public_instance_method hands out
     # the same UnboundMethod as instance_method.
@@ -135,8 +138,13 @@ module Sigfactory
       found
     end
 
+    # The calls Ruby's own mixing calls make in turn. Each mixes its receiver
+    # into its argument, where the others mix their arguments into their
+    # receiver.
+    MIXES_INTO = %i[extend_object append_features prepend_features].freeze #: Array[Symbol]
+
     # Calls that put a module's methods ahead of a class's own.
-    MIXERS = %i[include prepend extend extend_object append_features prepend_features].freeze #: Array[Symbol]
+    MIXERS = [:include, :prepend, :extend, *MIXES_INTO].freeze #: Array[Symbol]
 
     # Whether, after the app booted, something in the texts may answer the
     # name ahead of the method a library defines: a definition of the name

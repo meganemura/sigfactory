@@ -1,4 +1,5 @@
 import LedgerCheck
+import Lean.Data.Json
 import Std.Data.HashMap
 
 /-!
@@ -13,16 +14,29 @@ def main (args : List String) : IO UInt32 := do
   let path :: refuted := args | IO.eprintln "usage: LedgerMain LEDGER.tsv [REFUTED_ID ...]"; return 2
   let lines := (← IO.FS.readFile path).splitOn "\n" |>.filter (· ≠ "")
   let head := (lines.headD "").splitOn "\t"
+  if head != ["row_id", "layer", "assumes_json", "deps", "kind", "type", "reason"] then
+    IO.eprintln "Unsupported ledger header. Regenerate the ledger with JSON hypotheses."
+    return 1
   let col := fun (name : String) => head.idxOf name
   let body := lines.drop 1 |>.map (·.splitOn "\t")
   let split := fun (s : String) => (s.splitOn ",").filter (· ≠ "")
   let ids : Std.HashMap String Nat := body.foldl (init := {}) fun m f => m.insert (f.getD (col "row_id") "") m.size
+  if ids.size != body.length then
+    IO.eprintln "Duplicate row ID"
+    return 1
   let mut missing := 0
   let mut rows : Array Row := #[]
   for f in body do
+    if f.length != head.length then
+      IO.eprintln "Invalid ledger row"
+      return 1
+    let .ok assumptions := Lean.Json.parse (f.getD (col "assumes_json") "") >>= Lean.fromJson? (α := List String)
+      | IO.eprintln "Invalid ledger hypotheses"; return 1
+    let some layer := (f.getD (col "layer") "").toNat?
+      | IO.eprintln "Invalid ledger layer"; return 1
     let deps := (split (f.getD (col "deps") "")).filterMap fun d => ids.get? d
     missing := missing + (split (f.getD (col "deps") "")).length - deps.length
-    rows := rows.push ⟨(f.getD (col "layer") "0").toNat!, split (f.getD (col "assumes") ""), deps⟩
+    rows := rows.push ⟨layer, assumptions, deps⟩
   if missing > 0 then
     IO.println s!"missing_dep\t{missing}"; return 1
   if ok : allLower rows = true then
