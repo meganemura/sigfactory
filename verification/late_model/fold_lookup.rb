@@ -21,17 +21,25 @@ class FoldMetric < Minitest::Test
           def total = ::GiftCoupon.count
         end
       RB
+      registry = JSON.parse(File.read("lib/sigfactory/contracts/activerecord/relation_reads.json"))
+      contract = registry.fetch("contracts").find { _1.fetch("name").end_with?("::<<self#count") }
+      expected = contract.fetch("typed").find { _1.fetch("name") == "count" }.fetch("answered_by")
       script = <<~RB
         require "./config/environment"
         Rails.application.eager_load!
         obj = CountProbe.new
         abort unless obj.total.is_a?(Integer)
+        before = GiftCoupon.method(:count).owner.name
         obj.change
         abort unless obj.total == "local" && GiftCoupon.method(:count).owner == LocalCount
         abort unless Comment.count.is_a?(Integer) && Coupon.count.is_a?(Integer)
+        puts JSON.generate([before, GiftCoupon.method(:count).owner.name])
       RB
-      _, err, ok = Bundler.with_unbundled_env { Open3.capture3(RbConfig.ruby, "-e", script, chdir: root) }
+      out, err, ok = Bundler.with_unbundled_env { Open3.capture3(RbConfig.ruby, "-e", script, chdir: root) }
       assert ok.success?, err
+      owners = JSON.parse(out.lines.last)
+      puts JSON.generate(expected_owner: expected, observed_owners: owners, contract_assumptions: contract.fetch("assumed"))
+      assert_equal [expected, "LocalCount"], owners
       code, msg, err = Shop.sigfactory(root, "rbs")
       assert_equal 0, code, msg + err
       state = snapshot(root)
