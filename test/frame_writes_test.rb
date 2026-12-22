@@ -44,6 +44,19 @@ class FrameWritesTest < Minitest::Test
     ["assert_difference('Box.count', 1) { x }", "assert_no_changes(-> { x }) { x }", "assert_difference({ 'Box.count' => 1 }) { x }"].each { |text| assert_nil anywhere(text), text }
   end
 
+  # The assertion's block is written out, so the string runs in a frame of
+  # this text and no other text loses a type.
+  def test_a_string_with_a_value_in_it_counts_in_the_text_of_its_assertion_alone
+    ["assert_difference(\"Box.find(\#{box.id}).count\", 1) { x }", "assert_changes([\"\#{name}.count\", 'Box.count']) { x }", "assert_no_difference({ \"\#{name}.count\" => 1 }) { x }"].each do |call|
+      assert_nil anywhere(call), call
+      found = Sigfactory::FrameWrites.scan("class BoxTest\n  def one = 1\n  def two(x) = take(x)\n  test(\"it\") do\n    x = 1\n    #{call}\n    take(x)\n  end\nend\n", nil)
+      assert_equal [3], found.defs.keys, call
+      assert_equal [3, 4, 6, 7], found.lines.to_a.sort, call
+    end
+    ["assert_difference(\"\#{name}.count\", &blk)", "assert_difference(\"\#{name}.binding\") { x }", "assert_difference(\"\#{blk.binding}\") { x }",
+     "assert_difference([\"\#{name}.count\", code]) { x }", "assert_difference({ **codes, \"\#{name}.count\" => 1 }) { x }"].each { |call| assert_equal "app/models/a.rb:1", anywhere(call), call }
+  end
+
   def test_two_names_the_text_does_not_spell_can_give_a_binding_and_write_through_it
     assert_nil anywhere("blk.public_send(name)")
     assert_nil anywhere("frame.public_send(name, :x, 1)")

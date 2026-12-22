@@ -1,0 +1,1 @@
+- A test that hands `assert_difference` a string with a value in it, as `"Repo.find(#{repo.id}).count"`, no longer takes the type of every method that reads a local. The string runs in the frame of the assertion's block, so only the file of the assertion loses types.

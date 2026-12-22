@@ -131,7 +131,7 @@ module Sigfactory
           return [line, nil, nil] if EVALS.include?(node.name) && args.first&.slice&.match?(/\bbinding\b/)
 
           # The first argument is the code; what follows says the difference.
-          return [line, nil, nil] if BindingUses::ASSERTIONS.include?(node.name) && args.first&.then { BindingUses.writes?(_1) }
+          return [line, nil, nil] if asserts?(node) && !own_frame?(node)
 
           if BY_NAME.include?(node.name) && computed?(args.first)
             more = args.size > 1 || args.any? { _1.is_a?(Prism::SplatNode) || _1.is_a?(Prism::ForwardingArgumentsNode) }
@@ -144,6 +144,37 @@ module Sigfactory
         queue.concat(node.compact_child_nodes)
       end
       [nil, gives, takes]
+    end
+
+    # Whether one of Active Support's assertions gets a string that may write
+    # a local.
+    #: (Prism::CallNode) -> bool
+    def self.asserts?(node)
+      code = node.arguments&.arguments&.first
+      BindingUses::ASSERTIONS.include?(node.name) && !code.nil? && BindingUses.writes?(code)
+    end
+
+    # Whether that string runs in a frame of the text that holds the call,
+    # and nothing in it names a way to another: the assertion runs it in the
+    # frame of its block, which is written out here. What the string takes
+    # from a value, as the id in "Repo.find(#{repo.id}).count", counts for
+    # that frame alone, as it does in a string that `eval` runs in its own.
+    #: (Prism::CallNode) -> bool
+    def self.own_frame?(node)
+      node.block.is_a?(Prism::BlockNode) && strings(node.arguments&.arguments&.first).all? do |code|
+        !BindingUses.writes?(code) || (code.is_a?(Prism::InterpolatedStringNode) && !code.slice.match?(/\b(?:#{HELD.join("|")})\b/))
+      end
+    end
+
+    # The strings of code an assertion's first argument holds.
+    #: (Prism::Node?) -> Array[Prism::Node]
+    def self.strings(node)
+      case node
+      when nil then []
+      when Prism::ArrayNode then node.elements.flat_map { strings(_1) }
+      when Prism::HashNode, Prism::KeywordHashNode then node.elements.map { _1.is_a?(Prism::AssocNode) ? _1.key : _1 }
+      else [node]
+      end
     end
 
     # Whether a symbol or a string is one of the names, or holds code that
@@ -160,8 +191,9 @@ module Sigfactory
     end
 
     # The defs of a text whose locals may be written so: each one that reads
-    # a local where place says that any frame may be, and otherwise each
-    # one that runs a string in its own frame.
+    # a local where place says that any frame may be, or where an assertion of
+    # the text runs a string in a frame of the text, and otherwise each one
+    # that runs a string in its own frame.
     # @rbs text: String
     # @rbs place: String?
     #: (String, String?) -> Found
@@ -174,13 +206,20 @@ module Sigfactory
       result = Prism.parse(text)
       return found unless result.success?
 
+      own = result.value.breadth_first_search { |node| node.is_a?(Prism::CallNode) && asserts?(node) }&.location&.start_line
       queue = [result.value] #: Array[Prism::Node]
       while (node = queue.pop)
         queue.concat(node.compact_child_nodes)
+        # A test's block is no def, and what it passes on is a call all the same.
+        if own && (node.is_a?(Prism::ProgramNode) || SCOPES.any? { node.is_a?(_1) })
+          around = [] #: Array[Integer]
+          reads(node, [], around)
+          lines.merge(around)
+        end
         body = body_of(node)
         next unless body
 
-        at = place || runs_string(body)
+        at = place || own || runs_string(body)
         next unless at
 
         around = [] #: Array[Integer]
@@ -251,6 +290,6 @@ module Sigfactory
       own
     end
 
-    private_class_method :named?, :reach, :names?, :computed?, :body_of, :runs_string, :harmless?, :reads
+    private_class_method :named?, :reach, :asserts?, :own_frame?, :strings, :names?, :computed?, :body_of, :runs_string, :harmless?, :reads
   end
 end
