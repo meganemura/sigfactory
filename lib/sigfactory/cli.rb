@@ -10,6 +10,7 @@ require_relative "changed_reads"
 require_relative "guarded"
 require_relative "guards"
 require_relative "init"
+require_relative "literal_constants"
 require_relative "workspace"
 require_relative "project"
 require_relative "scarp_project"
@@ -561,6 +562,10 @@ module Sigfactory
       contracts = Signatures.assumed(facts, declared, sources, @workspace.contracts, written: written(project, facts))
       contracts.each { |method, sentence| @out.puts(json ? JSON.generate({ method: method, assumed: sentence }) : "#{method}: #{sentence}") }
       built_with_new(ruby_texts(project), facts, json:) if facts.types_from_bodies
+      unless facts.held_constants.empty?
+        method = "#{count(facts.held_constants.size, "constant")} written with a literal"
+        @out.puts(json ? JSON.generate({ method:, assumed: LiteralConstants::PREMISE }) : "#{method}: #{LiteralConstants::PREMISE}")
+      end
       wanted = paths.map { @workspace.relative(_1) }
       taken = taken_as_saved(project, facts, unsaved, wanted, project.diagnostics(wanted).map(&:first))
       taken.each { @out.puts(json ? JSON.generate(_1.to_h) : "#{_1.path}:#{_1.line}:#{_1.column}: #{_1.message}") }

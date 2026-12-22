@@ -199,6 +199,16 @@ module Sigfactory
     # : (Facts, Array[String], Declarations) -> Facts
     def with_checked: (Facts, Array[String], Declarations) -> Facts
 
+    # The type of each constant the booted app holds that the app's texts
+    # settle (LiteralConstants), where the class of the value agrees. Every
+    # Ruby file of the app is read, checked or not, since each may write the
+    # constant, as a test that stubs it does. Off by default
+    # (SIGFACTORY_LITERAL_CONSTANTS=1 turns it on), since it stands on
+    # LiteralConstants::PREMISE.
+    # @rbs held: Hash[String, String]
+    # : (Hash[String, String]) -> Hash[String, String]
+    def literal_constants: (Hash[String, String]) -> Hash[String, String]
+
     # The test helpers that load the libraries of the tests, from the root.
     TEST_HELPERS: Array[String]
 

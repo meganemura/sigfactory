@@ -1,0 +1,157 @@
+# frozen_string_literal: true
+
+# What LiteralConstants gives for the texts alone. Each text of the second
+# table runs as written: some code in it makes a read of the constant give
+# a value of another type, so the constant has none.
+require "test_helper"
+require "hegel"
+require "sigfactory/literal_constants"
+
+class LiteralConstantsTest < Minitest::Test
+  include Hegel::Syntax::Methods
+
+  def types(*texts, unread: []) = Sigfactory::LiteralConstants.types(texts.each_with_index.to_h { |text, index| ["#{index}.rb", text] }, unread)
+
+  VALUES = {
+    "90" => "::Integer", "-1" => "::Integer", "1.5" => "::Float", "60 * 60 + 1" => "::Integer", "(2 - 1)" => "::Integer",
+    '"a"' => "::String", '"a#{1}"' => "::String", '"a".freeze' => "::String", ":a" => "::Symbol", "/a/" => "::Regexp", "true" => "bool",
+    "1..2" => "::Range[::Integer]", "[1]" => "::Array[untyped]", "[1].freeze" => "::Array[::Integer]",
+    '[1, "a"].freeze' => "::Array[::Integer | ::String]", "[].freeze" => "::Array[untyped]", "[1, *LIST].freeze" => "::Array[untyped]",
+    "[build].freeze" => "::Array[untyped]", "[[1].freeze].freeze" => "::Array[::Array[::Integer]]", "[[1]].freeze" => "::Array[::Array[untyped]]",
+    "{ a: 1 }" => "::Hash[untyped, untyped]", "{ a: 1 }.freeze" => "::Hash[::Symbol, ::Integer]", "{ a: 1, **rest }.freeze" => "::Hash[untyped, untyped]"
+  }.freeze
+
+  def test_the_type_of_each_literal
+    VALUES.each { |value, type| assert_equal({ "Shop::NAME" => type }, types("class Shop\n  NAME = #{value}\nend\n"), value) }
+  end
+
+  def test_other_values_have_no_type
+    ["nil", "build", "60 / 7", "60.5 * 2", "ENV[\"A\"]", "[1].map { _1 }", "[1].sort.freeze", "OTHER", "1..nil", "[1]&.freeze"].each do |value|
+      assert_empty types("class Shop\n  NAME = #{value}\nend\n"), value
+    end
+  end
+
+  def test_the_path_is_the_nesting
+    assert_equal({ "A::B::ONE" => "::Integer", "C::D::TWO" => "::Integer" }, types("module A\n  class B\n    ONE = 1\n  end\nend\nclass C::D\n  TWO = 2\nend\n"))
+    ["class A\n  class << self\n    ONE = 1\n  end\nend", "module A\n  class B::C\n    ONE = 1\n  end\nend", "Class.new { ONE = 1 }", "ONE = 1",
+     "class A\n  build { ONE = 1 }\nend"].each { assert_empty types(_1), _1 }
+  end
+
+  HELD = "class Shop\n  LIMIT = 90\nend\n"
+
+  # Each writes the name with another type somewhere.
+  WRITES = [
+    "class Late < Shop\n  LIMIT = :late\nend", "LIMIT = :top", "Shop::LIMIT = :late", "class Shop\n  LIMIT ||= build\nend", "class Shop\n  LIMIT, B = :a, 1\nend",
+    "Shop.const_set(:LIMIT, :late)", 'Shop.const_set("LIMIT", build)', "Shop.send(:const_set, :LIMIT, :late)", 'stub_const("Shop::LIMIT", :late)',
+    "stub_const(Shop, :LIMIT, :late)", "Shop.stub_const(:LIMIT, :late) { }", "class Shop\n  autoload :LIMIT, \"x\"\nend",
+    "Shop.autoload(:LIMIT, \"x\")", "class LIMIT\nend", "module Other\n  class LIMIT\n  end\nend",
+    "Shop.class_eval(\"LIMIT = :late\")", "Shop.class_eval { const_set(:LIMIT, :late) }", "def Shop.write = const_set(:LIMIT, build)"
+  ].freeze
+
+  # Each may write a name the text does not give, or run code it hides.
+  HIDDEN = [
+    "Shop.const_set(name, :late)", "Shop.public_send(name, :LIMIT, :late)", "Shop.send(*args)", "Shop.method(:const_set).call(:LIMIT, :late)",
+    "Shop.instance_method(name)", "eval(code)", "Shop.class_eval(code)", 'Shop.class_eval("#{name} = 1")', "ERB.new(code).result", "RubyVM::InstructionSequence.compile(code)",
+    "Object.const_get(:ERB).new(code)", "names.each(&:eval)", "alias put const_set", "class Shop\n  alias_method :put, :const_set\nend", "[Shop, :LIMIT].inject(:const_set)",
+    "class Shop\n  def self.const_missing(name) = :early\nend", "class Module\n  def const_added(name) = super\nend", "class Module\n  define_method(name) { |*| 1 }\nend",
+    "class Module\n  define_method(:const_missing) { |_| 1 }\nend", "class Module\n  alias_method :const_missing, :other\nend",
+    "render(inline: code)", "class ??? broken",
+    "def put(name) = Shop.send(name, :LIMIT, :late)\nput(:const_set)", "def put(name) = Shop.send(name, :LIMIT, :late)\nput(:other)\nput(given)",
+    "def put(name) = Shop.send(name, :LIMIT, :late)\nput(:other)\nsend(:put, :const_set)", "def put(name) = Shop.send(name, :LIMIT, :late)\nput(\"other\".replace(\"const_set\"))",
+    "def put(name)\n  name.replace(\"const_set\")\n  Shop.send(name, :LIMIT, :late)\nend\nput(\"other\")"
+  ].freeze
+
+  def test_a_write_of_another_type_takes_the_type_away
+    assert_equal({ "Shop::LIMIT" => "::Integer" }, types(HELD))
+    WRITES.each { |text| assert_nil types(HELD, text)["Shop::LIMIT"], text }
+    HIDDEN.each { |text| assert_empty types(HELD, text), text }
+  end
+
+  def test_what_writes_no_other_type_keeps_it
+    ["class Late < Shop\n  LIMIT = 3\nend", 'stub_const("Shop::LIMIT", 1)', "Shop.const_set(:OTHER, build)", "Shop.send(:limit)", "Shop.send(name)", "Shop.const_get(name)",
+     "names.map(&:to_s)", "values.inject(:+)", "def put(name) = Shop.send(name, 1)\nput(:other)", "Shop.class_eval(\"def a = 1\")", "Shop.class_eval { attr_reader name }",
+     "def make(name) = Shop.class_eval(\"def \#{name} = 1\")\nmake(:other)"]
+      .each { |text| assert_equal "::Integer", types(HELD, text)["Shop::LIMIT"], text }
+  end
+
+  def test_a_template_that_may_write_takes_every_type_away
+    assert_equal({ "Shop::LIMIT" => "::Integer" }, types(HELD, unread: ["<%= Shop::LIMIT %>"]))
+    assert_empty types(HELD, unread: ["<% Shop.const_set(name, 1) %>"])
+  end
+
+  def test_a_method_of_the_value_takes_the_type_away
+    ["def (Shop::LIST).first = :own", "class << Shop::LIST\nend", "Shop::LIST.extend(Own)", "Shop::LIST.define_singleton_method(:first) { :own }"].each do |text|
+      assert_empty types("class Shop\n  LIST = [1]\nend", text), text
+    end
+  end
+
+  def test_another_freeze_or_arithmetic_takes_the_types_that_stand_on_it
+    held = "class Shop\n  LIST = [1].freeze\n  SUM = 1 + 1\n  ONE = 1\nend"
+    assert_equal %w[Shop::LIST Shop::ONE Shop::SUM], types(held).keys.sort
+    ["module Own\n  refine(Array) { def freeze = 7 }\nend", "class Array\n  alias_method :freeze, :first\nend"].each { |text| assert_equal %w[Shop::ONE Shop::SUM], types(held, text).keys.sort, text }
+    assert_equal %w[Shop::LIST Shop::ONE], types(held, "class Money\n  def +(other) = other\nend").keys.sort
+  end
+
+  # Programs built from statements that write, remove, and read constants of
+  # two names on three owners, then run: every read, whenever it runs,
+  # gives a value of the type.
+  OWNERS = %w[Base Kid Outer].freeze
+  SAMPLES = ["1", "2", ":a", '"s"', "[1].freeze", '["x"].freeze', "[]", "nil", "3 * 4", "{ a: 1 }.freeze"].freeze
+
+  def holds?(type, value)
+    case type
+    when "bool" then [true, false].include?(value)
+    when /\A::(Array)\[(.*)\]\z/ then value.is_a?(Array) && (::Regexp.last_match(2) == "untyped" || value.all? { holds?(::Regexp.last_match(2), _1) })
+    when /\A::Hash\[(.*), (.*)\]\z/ then value.is_a?(Hash)
+    else type.split(" | ").any? { value.is_a?(Object.const_get(_1)) }
+    end
+  end
+
+  def test_every_read_gives_the_type
+    typed = 0
+    Hegel.test(test_cases: 200) do |tc|
+      statements = Array.new(tc.draw(integers(min_value: 1, max_value: 6))) do
+        owner = tc.draw(sampled_from(OWNERS))
+        name = tc.draw(sampled_from(%w[ONE TWO]))
+        value = tc.draw(sampled_from(SAMPLES))
+        kind = tc.draw(sampled_from(%i[body body body set path send remove]))
+        case kind
+        when :body then "class #{owner}\n  #{name} = #{value}\nend"
+        when :set then "#{owner}.const_set(:#{name}, #{value})"
+        when :path then "#{owner}::#{name} = #{value}"
+        when :send then "#{owner}.send(:const_set, :#{name}, #{value})"
+        else "#{owner}.send(:remove_const, :#{name}) if #{owner}.const_defined?(:#{name}, false)"
+        end
+      end
+      written = types(statements.join("\n"))
+      typed += written.size
+      reads = statements.flat_map { |statement| [statement, "READS << [ONE_READ.call, TWO_READ.call]"] }.join("\n")
+      room = Module.new
+      seen = without_warnings do
+        room.module_eval(<<~RUBY)
+          READS = []
+          class Base; end
+          class Kid < Base; end
+          class Outer; end
+          read = ->(name) { [Base, Kid, Outer].to_h { |owner| [owner.name.split("::").last, owner.const_defined?(name) ? [owner.const_get(name)] : []] } }
+          ONE_READ = -> { read.(:ONE) }
+          TWO_READ = -> { read.(:TWO) }
+          #{reads}
+          READS
+        RUBY
+      end
+      written.each do |path, type|
+        owner, name = path.split("::")
+        seen.each { |pair| pair[name == "ONE" ? 0 : 1].fetch(owner).each { |value| assert holds?(type, value), "#{path}: #{type} holds #{value.inspect}\n#{statements.join("\n")}" } }
+      end
+    end
+    assert_operator typed, :>, 0
+  end
+
+  def without_warnings
+    before, $VERBOSE = $VERBOSE, nil
+    yield
+  ensure
+    $VERBOSE = before
+  end
+end

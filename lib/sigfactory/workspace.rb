@@ -25,6 +25,7 @@ require_relative "plain"
 require_relative "plain_shadows"
 require_relative "closed_world"
 require_relative "redefined"
+require_relative "literal_constants"
 require_relative "rake_files"
 require_relative "receivers"
 require_relative "replaced"
@@ -333,7 +334,7 @@ module Sigfactory
         outside: (empty if declared), referenced: referenced, indexed: {}, installations: {}, delegate_links: {}, libraries: libraries, bodies: nil, typed_methods: nil, expansions: nil,
         patches: empty, views: empty, controllers: empty, templates: empty, config_options: empty, load_hooks: empty, answers: empty,
         types_from_bodies: switches.fetch("types_from_bodies"), check_templates: switches.fetch("check_templates"), check_tests: switches.fetch("check_tests"), check_db: switches.fetch("check_db"), check_tasks: switches.fetch("check_tasks"), check_scripts: switches.fetch("check_scripts"), check_config: switches.fetch("check_config"), spec_constants: switches.fetch("spec_constants"),
-        untyped_constants: empty, constants: empty, anonymous_concerns: empty, application_object: nil, test_libraries: nil, rake_files: nil
+        untyped_constants: empty, constants: empty, held_constants: {}, anonymous_concerns: empty, application_object: nil, test_libraries: nil, rake_files: nil
       )
       FileUtils.mkdir_p(File.join(@root, ".sigfactory"))
       path = File.join(@root, FACTS)
@@ -414,6 +415,7 @@ module Sigfactory
     # @rbs declared: Declarations
     #: (Facts, Array[String], Declarations) -> Facts
     def with_checked(facts, checked, declared)
+      facts = facts.with(held_constants: literal_constants(facts.held_constants))
       local = SpecConstants.new if facts.check_tests && facts.spec_constants
       names = [] #: Array[String]
       rows = {} #: Hash[String, Array[Hash[String, String]]]
@@ -437,6 +439,39 @@ module Sigfactory
       return facts if rows.empty?
 
       facts.with(expansions: (facts.expansions || {}).merge(rows.transform_values(&:uniq)))
+    end
+
+    # The type of each constant the booted app holds that the app's texts
+    # settle (LiteralConstants), where the class of the value agrees. Every
+    # Ruby file of the app is read, checked or not, since each may write the
+    # constant, as a test that stubs it does. Off by default
+    # (SIGFACTORY_LITERAL_CONSTANTS=1 turns it on), since it stands on
+    # LiteralConstants::PREMISE.
+    # @rbs held: Hash[String, String]
+    #: (Hash[String, String]) -> Hash[String, String]
+    def literal_constants(held)
+      none = {} #: Hash[String, String]
+      return none if held.empty? || ENV["SIGFACTORY_LITERAL_CONSTANTS"] != "1"
+
+
+      texts = {} #: Hash[String, String]
+      unread = [] #: Array[String]
+      Dir.glob("**/*", File::FNM_DOTMATCH, base: @root).sort.each do |path|
+        next if %w[.git .sigfactory node_modules tmp log vendor public coverage sig].include?(path.split("/").first)
+
+        full = File.join(@root, path)
+        next unless File.file?(full)
+
+        kind = File.extname(path)
+        script = kind.empty? && %w[bin script exe].include?(path.split("/").first) && File.read(full, 100).to_s.b.match?(/\A#!.*ruby/n)
+        if %w[.rb .rake .ru .gemspec].include?(kind) || %w[Rakefile Gemfile].include?(File.basename(path)) || script
+          texts[path] = File.read(full, encoding: "UTF-8")
+        elsif %w[.erb .haml .slim .jbuilder .builder .rabl].include?(kind)
+          unread << File.read(full, encoding: "UTF-8").scrub
+        end
+      end
+      types = LiteralConstants.types(texts, unread)
+      held.filter_map { |path, name| (type = types[path]) && (type == "bool" ? name.match?(/\A(?:True|False)Class\z/) : type.match?(/\A::#{name}\b/)) ? [path, type] : nil }.to_h
     end
 
     # The test helpers that load the libraries of the tests, from the root.
@@ -2144,7 +2179,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       SIGFACTORY_CLEAR_EXITS SIGFACTORY_HELPER_RENDERS SIGFACTORY_HELPER_WRITE_CALLS SIGFACTORY_INDEX_WRITE_VALUE SIGFACTORY_INITIALIZE_ARGUMENTS SIGFACTORY_INTERPOLATED_EVAL SIGFACTORY_IVAR_MEMO SIGFACTORY_LAST_STATEMENT SIGFACTORY_LEDGER SIGFACTORY_LITERAL_EXIT SIGFACTORY_MACRO_SENDS SIGFACTORY_MAILER_PARAMETERS SIGFACTORY_MATTR_WRITER SIGFACTORY_MODULE_VARIABLES SIGFACTORY_NEW_SHAPE SIGFACTORY_OVERRIDES_ALIASES
       SIGFACTORY_PERMITTED_PARAMS SIGFACTORY_RELATION_READS SIGFACTORY_RENDER_CALLERS SIGFACTORY_RESPOND_TO SIGFACTORY_RESPONSE_BLOCKS SIGFACTORY_RESULT_FLOW SIGFACTORY_SEND_ARITY SIGFACTORY_STATIC_HYPOTHESIS SIGFACTORY_STRING_MACROS SIGFACTORY_SUPER_RESULT SIGFACTORY_TEST_SELF SIGFACTORY_WRITER_CALLS
       SIGFACTORY_SHARED_VIEW_VARIABLES SIGFACTORY_CALLBACK_SYMBOLS SIGFACTORY_ACCESSOR_CALLERS SIGFACTORY_HELPER_VIEW_WRITES SIGFACTORY_TEMPLATE_WRITES
-      SIGFACTORY_BUILT_WITH_NEW SIGFACTORY_UNSAVED_BODIES SIGFACTORY_UNSAVED_TO_PARAM SIGFACTORY_WRITER_READS SIGFACTORY_ATTACHMENT_SENDS SIGFACTORY_GROUPED_RELATIONS
+      SIGFACTORY_BUILT_WITH_NEW SIGFACTORY_UNSAVED_BODIES SIGFACTORY_UNSAVED_TO_PARAM SIGFACTORY_WRITER_READS SIGFACTORY_ATTACHMENT_SENDS SIGFACTORY_GROUPED_RELATIONS SIGFACTORY_LITERAL_CONSTANTS
     ].freeze #: Array[String]
 
     # The switches whose value names a file the rounds read.

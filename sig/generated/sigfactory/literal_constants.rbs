@@ -1,0 +1,236 @@
+# Generated from lib/sigfactory/literal_constants.rb with RBS::Inline
+
+module Sigfactory
+  # The type of each constant the app writes with a literal, as in
+  # `MAX_EDIT_MINS = 90`. It is pure: the Ruby texts of the app and the text
+  # of its other code in, the type of each constant by its path out. It
+  # knows Prism and nothing of Steep, Rails, or files.
+  #
+  # A read of a constant names its last part, and which class Ruby finds it
+  # in depends on when the read runs: before the assignment a class above
+  # or around may answer. So the rule asks about the last part alone: every
+  # write of the name, on any owner, gives one type. Which owner answers,
+  # and when, then does not matter. What a library holds under the name
+  # only the booted app can say (Facts#held_constants).
+  #
+  # A text that may write a constant it does not name gives no constant a
+  # type, and `nil` gives none either: a constant that is always nil is
+  # written to be replaced.
+  module LiteralConstants
+    # Taken as given, as a def body's type takes ClosedWorld::METHOD_PREMISE.
+    PREMISE: String
+
+    # The methods the types of a compound literal stand on: a text that may
+    # define one, on any owner or in a refinement, takes those types away.
+    FREEZE: Array[String]
+
+    ARITHMETIC: Array[String]
+
+    EVALS: Array[Symbol]
+
+    # The calls that run a method by the name in their first argument.
+    SENDS: Array[Symbol]
+
+    # The calls that run a method by a name on what a collection holds.
+    FOLDS: Array[Symbol]
+
+    # The names that write a constant, run a string, or reach one that does.
+    RUNNERS: Array[String]
+
+    # The calls on a constant that give its value methods of its own.
+    REOPENERS: Array[Symbol]
+
+    # The hooks that can answer a name with no write, or write one unasked.
+    HOOKS: Array[String]
+
+    # The calls that define a method by the name in their first argument.
+    DEFINERS: Array[Symbol]
+
+    # What a template or another text no parser here reads may hold.
+    UNREAD: Regexp
+
+    # One write of a constant. path is its full name where the text settles
+    # it: a statement of a class or module body, nested by plain names.
+    # value is the node written, nil where the text does not show it.
+    class Write < Data
+      attr_reader name(): String
+
+      attr_reader path(): String?
+
+      attr_reader value(): Prism::Node?
+
+      def self.new: (String name, String? path, Prism::Node? value) -> instance
+                  | (name: String, path: String?, value: Prism::Node?) -> instance
+
+      def self.members: () -> [ :name, :path, :value ]
+
+      def members: () -> [ :name, :path, :value ]
+    end
+
+    # The type of each constant, by its path, that the texts settle.
+    # @rbs texts: Hash[String, String]
+    # @rbs unread: Array[String]
+    # : (Hash[String, String], ?Array[String]) -> Hash[String, String]
+    def self.types: (Hash[String, String], ?Array[String]) -> Hash[String, String]
+
+    # The names a computed call can run: literals, or what the callers of
+    # the method around it spell for one of its parameters.
+    #
+    # A method whose callers are asked about must not be run by a name
+    # itself, since such a call would not show among its callers. The names
+    # some call runs are literals (@run) or were given by callers (@passed);
+    # a computed name that is neither makes the reader withhold every type,
+    # so the two sets are complete wherever a type is written.
+    class Selectors
+      @calls: Hash[Symbol, Array[Prism::CallNode]]
+
+      @defs: Hash[Symbol, Integer]
+
+      @run: Set[String]
+
+      @passed: Set[String]
+
+      @asked: Set[String]
+
+      @evaluated: Set[String]
+
+      # : (Array[Prism::Node]) -> void
+      def initialize: (Array[Prism::Node]) -> void
+
+      # Whether a method whose callers gave a name may have callers the
+      # inventory does not hold: a call runs it by its name, or a string
+      # an eval runs calls it.
+      # : () -> bool
+      def hidden_callers?: () -> bool
+
+      # Notes what the code of an eval names.
+      # : (Prism::Node) -> void
+      def evaluated: (Prism::Node) -> void
+
+      # Whether the node may give one of the names, those of RUNNERS unless
+      # the caller asks about others.
+      # @rbs node: Prism::Node?
+      # @rbs around: Prism::DefNode?
+      # @rbs names: Array[String]
+      # : (Prism::Node?, Prism::DefNode?, ?Array[String]) -> bool
+      def runner?: (Prism::Node?, Prism::DefNode?, ?Array[String]) -> bool
+
+      # The names the callers write for a required parameter, nil where a
+      # call the texts do not show may give another: another def has the
+      # method's name, a call hides its arguments, or a string may be
+      # changed in place on the way.
+      # @rbs method: Prism::DefNode
+      # @rbs name: Symbol
+      # : (Prism::DefNode, Symbol) -> Array[String]?
+      def given: (Prism::DefNode, Symbol) -> Array[String]?
+
+      private
+
+      # : (Prism::Node?) -> void
+      def run: (Prism::Node?) -> void
+
+      # Whether the def does more with the parameter than run a method by
+      # its name or write it into another string.
+      # : (Prism::DefNode, Symbol) -> bool
+      def handed?: (Prism::DefNode, Symbol) -> bool
+    end
+
+    # Collects the writes of every text, and whether one may write a name
+    # it does not give.
+    class Reader
+      @unknown: bool
+
+      @reopened: Set[String]
+
+      @writes: Array[Write]
+
+      @selectors: Selectors
+
+      @defined: Set[String]
+
+      # : (Selectors) -> void
+      def initialize: (Selectors) -> void
+
+      # : () -> Hash[String, String]
+      def types: () -> Hash[String, String]
+
+      # nesting is the names of the classes and modules around the node, nil
+      # where a constant written there has no path the text settles.
+      # @rbs node: Prism::Node
+      # @rbs nesting: Array[String]?
+      # @rbs around: Prism::DefNode?
+      # : (Prism::Node, ?Array[String]?, ?Prism::DefNode?) -> void
+      def read: (Prism::Node, ?Array[String]?, ?Prism::DefNode?) -> void
+
+      private
+
+      # @rbs name: String?
+      # @rbs value: Prism::Node?
+      # @rbs path: String?
+      # : (String?, ?Prism::Node?, ?String?) -> void
+      def write: (String?, ?Prism::Node?, ?String?) -> void
+
+      # : (String) -> void
+      def define: (String) -> void
+
+      # The names a call or an alias defines, of those the types stand on.
+      # : (Prism::Node?, Prism::DefNode?) -> void
+      def defines: (Prism::Node?, Prism::DefNode?) -> void
+
+      # : (Array[String]) -> bool
+      def rubys?: (Array[String]) -> bool
+
+      # : (Array[String]?, String?) -> Array[String]?
+      def nested: (Array[String]?, String?) -> Array[String]?
+
+      # A value the text gives methods of its own answers them ahead of its class.
+      # : (Prism::Node?) -> void
+      def reopen: (Prism::Node?) -> void
+
+      # A class that turns a string into code that runs.
+      # : (Prism::ConstantReadNode | Prism::ConstantPathNode) -> bool
+      def compiler?: (Prism::ConstantReadNode | Prism::ConstantPathNode) -> bool
+
+      # : (Prism::CallNode, Prism::DefNode?) -> void
+      def call: (Prism::CallNode, Prism::DefNode?) -> void
+
+      # : (Array[Prism::Node]) -> bool
+      def hidden?: (Array[Prism::Node]) -> bool
+
+      # `stub_const("Shop::LIMIT", 1)` of RSpec, and the forms that take the
+      # module, as an argument or as the receiver.
+      # : (Prism::CallNode, Array[Prism::Node]) -> void
+      def stub: (Prism::CallNode, Array[Prism::Node]) -> void
+
+      # An eval of a literal is read as the text it is, and so is a string
+      # whose every interpolation is a parameter that the callers of the
+      # method spell. Any other string is code the texts do not show.
+      # @rbs argument: Prism::Node?
+      # @rbs around: Prism::DefNode?
+      # : (Prism::Node?, Prism::DefNode?) -> void
+      def evaluate: (Prism::Node?, Prism::DefNode?) -> void
+
+      # The string with each name its one parameter is given, empty where the
+      # text does not settle it.
+      # : (Prism::InterpolatedStringNode, Prism::DefNode?) -> Array[String]
+      def filled: (Prism::InterpolatedStringNode, Prism::DefNode?) -> Array[String]
+
+      # : (Prism::Node?) -> String?
+      def literal: (Prism::Node?) -> String?
+
+      # The type of a literal, nil for any other value.
+      # @rbs node: Prism::Node?
+      # @rbs frozen: bool
+      # : (Prism::Node?, ?bool) -> String?
+      def type: (Prism::Node?, ?bool) -> String?
+
+      # What a container holds stays as written only where it is frozen as
+      # it is made: before a freeze on another line, any code may add to it.
+      # : (Array[Prism::Node], bool) -> String
+      def held: (Array[Prism::Node], bool) -> String
+
+      # : (Prism::CallNode) -> String?
+      def called: (Prism::CallNode) -> String?
+    end
+  end
+end

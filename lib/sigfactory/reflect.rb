@@ -433,7 +433,7 @@ def self.spec_constants = @spec_constants
       expansions = expansions(asked["typed_methods"], asked["expansions"])
       object = application_object
       facts = {
-        sigfactory: 77,
+        sigfactory: 78,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
@@ -443,6 +443,7 @@ def self.spec_constants = @spec_constants
         routes: routes(root),
         namespaces: namespaces,
         constants: reader.values,
+        held_constants: reader.held_constants,
         models: read.map(&:last),
         tableless: tableless.map { { name: _1.name, table: _1.table_name } },
         unloaded: unloaded(root, inputs),
@@ -4527,6 +4528,7 @@ def self.spec_constants = @spec_constants
         @root = root
         @real = {} #: Hash[String, String?]
         @route_extensions = []
+        @read = {} #: Hash[String, untyped]
         @classes = ObjectSpace.each_object(Class).to_a #: Array[untyped]
         routes = Rails.application.routes
         # The modules Rails includes for the named routes: a controller's
@@ -4538,7 +4540,7 @@ def self.spec_constants = @spec_constants
       #: () -> Array[Hash[Symbol, untyped]]
       def read
         @route_extensions.clear
-        found = {} #: Hash[String, untyped]
+        found = @read = {} #: Hash[String, untyped]
         queue = tops
         while (mod = queue.shift)
           name = MODULE_NAME.bind_call(mod)
@@ -4575,6 +4577,45 @@ def self.spec_constants = @spec_constants
         rescue StandardError, ScriptError
           nil
         end
+      end
+
+      # The classes whose value a literal writes.
+      PLAIN = [Integer, Float, String, Symbol, Regexp, Range, Array, Hash, TrueClass, FalseClass].freeze #: Array[Class]
+      # What the types of a literal stand on: Ruby's own, not a gem's.
+      LITERAL_METHODS = [[Array, :freeze], [Hash, :freeze], [String, :freeze], [Integer, :+], [Integer, :-], [Integer, :*]].freeze #: Array[[Class, Symbol]]
+
+      # The constants the app's files set in the classes and modules read,
+      # by path, with the class of the value, where it is one of PLAIN with
+      # no method of its own. A name that any module holds from outside the
+      # app's files is left out, wherever that module is: a read before the
+      # app's assignment runs, or after a later mixin, could find that one.
+      # So is every name where a class read, or one around it, answers
+      # const_missing itself.
+      #: () -> Hash[String, String]
+      def held_constants
+        none = {} #: Hash[String, String]
+        return none unless LITERAL_METHODS.all? { |owner, name| owner.instance_method(name).source_location.nil? }
+
+        around = @read.keys.flat_map { |name| parts = name.split("::"); (1..parts.size).map { parts.take(_1).join("::") } }.uniq.filter_map { lookup(_1) }
+        ask = Kernel.instance_method(:method)
+        return none unless around.all? { |mod| (missing = ask.bind_call(mod, :const_missing)).owner.equal?(Module) && missing.source_location.nil? }
+
+        found = {} #: Hash[String, [Symbol, String]]
+        @read.each do |path, mod|
+          loadable(mod).each do |name, value|
+            kind = Kernel.instance_method(:class).bind_call(value)
+            next unless PLAIN.include?(kind) && Kernel.instance_method(:singleton_methods).bind_call(value).empty?
+
+            found["#{path}::#{name}"] = [name, kind.name.to_s] if app_constant?(mod, name)
+          end
+        end
+        names = found.values.map(&:first).uniq
+        defined = Module.instance_method(:const_defined?)
+        elsewhere = Set.new #: Set[Symbol]
+        ObjectSpace.each_object(Module) do |mod|
+          names.each { |name| elsewhere << name if defined.bind_call(mod, name, false) && !app_constant?(mod, name) }
+        end
+        found.reject { |_, (name, _)| elsewhere.include?(name) }.transform_values(&:last).sort.to_h
       end
 
       # The classes and modules outside the app's own code that the read
@@ -5118,6 +5159,15 @@ def self.spec_constants = @spec_constants
       # @rbs path: String
       #: (untyped, String) -> untyped
       def named(value, path) = Module === value && MODULE_NAME.bind_call(value) == path ? value : nil
+
+      # Whether a file of the app wrote the constant the module holds.
+      # @rbs mod: untyped
+      # @rbs name: Symbol
+      #: (untyped, Symbol) -> bool
+      def app_constant?(mod, name)
+        file, = Module.instance_method(:const_source_location).bind_call(mod, name, false)
+        !file.nil? && !file.empty? && app_file?(file)
+      end
 
       # @rbs path: String
       #: (String) -> bool
