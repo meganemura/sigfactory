@@ -10,8 +10,8 @@ class DiagnosisTest < Minitest::Test
     message: "Cannot find compatible overloading of method `where`", model: nil, kind: nil, name: nil, suggestion: nil, nil_read: nil
   )
 
-  def keyword(name, type = "::String") = Sigfactory::Argument.new(keyword: name, symbol: nil, type: type, at: [3, 10], value_at: [3, 16])
-  def symbol(name) = Sigfactory::Argument.new(keyword: nil, symbol: name, type: "::Symbol", at: [3, 10], value_at: [3, 10])
+  def keyword(name, type = "::String") = Sigfactory::Argument.new(keyword: name, symbol: nil, type: type, at: [3, 10], value_at: [3, 16], inside: [])
+  def symbol(name) = Sigfactory::Argument.new(keyword: nil, symbol: name, type: "::Symbol", at: [3, 10], value_at: [3, 10], inside: [])
 
   def rewrite(method, receiver, *arguments)
     Sigfactory::Diagnosis.rewrite(STEEP, Sigfactory::Call.new(method: method, receiver: receiver, arguments: arguments), Shop.facts)

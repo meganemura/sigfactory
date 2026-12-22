@@ -43,15 +43,16 @@ module Sigfactory
     def self.file?(path) = path.end_with?(".rake") || File.basename(path) == "Rakefile"
 
     # The text the checker reads for a Rake file's text, or nil with the
-    # reason it is read as it is.
+    # reason it is read as it is. LibraryFiles names another class.
     # @rbs text: String
-    #: (String) -> [String?, String?]
-    def self.wrap(text)
+    # @rbs main: String
+    #: (String, ?String) -> [String?, String?]
+    def self.wrap(text, main = MAIN)
       result = Prism.parse(text)
       return [nil, "it does not parse"] unless result.success?
       return [nil, "it has data after __END__"] if result.data_loc
 
-      ["#{text}#{"\n" unless text.empty? || text.end_with?("\n")}# @type self: ::#{MAIN}\n", nil]
+      ["#{text}#{"\n" unless text.empty? || text.end_with?("\n")}# @type self: ::#{main}\n", nil]
     end
 
     # The RBS of MAIN, given the modules main is extended with.

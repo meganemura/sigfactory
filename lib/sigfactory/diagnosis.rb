@@ -42,13 +42,16 @@ module Sigfactory
 
   # One argument of a call. keyword is the key of a keyword argument, symbol
   # the name of a symbol literal; type is Steep's type of the value; at is
-  # where the key or the symbol is, and value_at where the value is.
+  # where the key or the symbol is, and value_at where the value is. inside is
+  # what an Array or a Hash literal at the value names: the symbols and the
+  # keys in it, each as an argument of its own.
   Argument = Data.define(
     :keyword, #: String?
     :symbol, #: String?
     :type, #: String
     :at, #: [Integer, Integer]
-    :value_at #: [Integer, Integer]
+    :value_at, #: [Integer, Integer]
+    :inside #: Array[Argument]
   )
 
   # A call that Steep refused on what another call returned: in
@@ -199,7 +202,7 @@ module Sigfactory
         missing_column(model, call.arguments.select(&:keyword), Signatures.assignments(model).keys) ||
           wrong_type(model, call.arguments, Signatures.assignments(model).keys, query: false)
       when :columns
-        missing_column(model, call.arguments.select { _1.symbol || _1.keyword }, Signatures.queried(model).map(&:name))
+        entry.many ? missing_in_list(model, call.arguments, facts) : missing_column(model, call.arguments.select { _1.symbol || _1.keyword }, Signatures.queried(model).map(&:name))
       when :column_values
         names = Signatures.column_values(model, facts).keys
         missing_column(model, call.arguments.select(&:keyword), names) || wrong_type(model, call.arguments, names, query: false)
@@ -267,6 +270,33 @@ module Sigfactory
 
       message = "#{model.name} has no column #{name}.#{suggestion && " Did you mean #{suggestion}?"} (columns: #{columns.join(", ")})"
       Explained.new(at: argument.at, message: message, model: model.name, kind: "missing_column", name: name, suggestion: suggestion)
+    end
+
+    # The first name that is no column where a query takes several: an
+    # argument, a name in an Array, a key that is neither a column nor a
+    # table the model reaches, or a name under such a table that is no
+    # column of it.
+    # @rbs model: Facts::Model
+    # @rbs arguments: Array[Argument]
+    # @rbs facts: Facts
+    #: (Facts::Model, Array[Argument], Facts) -> Explained?
+    def self.missing_in_list(model, arguments, facts)
+      names = Signatures.queried(model).map(&:name)
+      tables = Signatures.tables(model, facts)
+      listed = arguments.flat_map { _1.keyword || _1.symbol ? [_1] : _1.inside }.select { _1.keyword || _1.symbol }
+      missing = missing_column(model, listed.reject { tables.include?(_1.keyword) }, names)
+      return missing if missing
+
+      listed.each do |argument|
+        next unless argument.keyword && tables.include?(argument.keyword)
+
+        holders = facts.models.select { _1.table == argument.keyword }
+        held = holders.flat_map { Signatures.queried(_1) }.map(&:name)
+        holder = holders.first or next
+        under = missing_column(holder, argument.inside.select { _1.keyword || _1.symbol }, held)
+        return under if under
+      end
+      nil
     end
 
     # @rbs model: Facts::Model

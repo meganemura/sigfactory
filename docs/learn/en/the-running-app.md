@@ -115,6 +115,8 @@ or "I do not know"
 
 **Sora**: Then a type from sigfactory is never wrong?
 
+**Haru**: :think:
+
 **Haru**: That is the aim. But today there are two exceptions.
 
 1. Assumptions that it does not check, like "this record was saved". `sigfactory assumed` lists all of them.

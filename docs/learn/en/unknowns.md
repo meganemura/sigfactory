@@ -98,7 +98,7 @@ It reads the files in the rest of `sig/`, and never changes them.
 0 diagnostics (38 in the baseline)
 ```
 
-**Haru**: +🎉
+**Haru**: :ok:
 
 **Sora**: I only told it about the order, and it checked the customer too.
 
