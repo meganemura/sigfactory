@@ -47,7 +47,7 @@ WHOLE = [
   ["var: swapped by the set that reads", :whole, { "a" => "def go(coupon) = coupon.instance_variable_set(slot = :@held, coupon.instance_variable_get(slot) + \"7\")" }],
   ["var: a string that is run", :whole, { "a" => "CODE = \"@held = 7\"", "b" => "def go(coupon) = coupon.instance_eval(CODE)" }],
   ["var: a heredoc that is run", :whole, { "a" => "def go(coupon) = coupon.instance_eval(<<~CODE)\n  @held = 7\nCODE" }],
-  ["var: attr_writer, list elsewhere", :other, { "a" => "NAMES = %i[held].freeze", "b" => "class Coupon\n  attr_writer(*NAMES)\nend\ndef go(coupon) = coupon.held = 7" }],
+  ["var: attr_writer, list elsewhere", :other, { "a" => "class Coupon\n  attr_writer(*NAMES)\nend\ndef go(coupon) = coupon.held = 7", "b" => "NAMES = %i[held].freeze" }],
   ["def: a literal, block handed", :whole, { "a" => "def go(coupon) = On.it(coupon) { def code = 7 }", "b" => "module On\n  def self.it(on, &block) = on.instance_eval(&block)\nend" }],
   ["def: class_eval of a handed block", :whole, { "a" => "def go(coupon) = On.it(coupon) { define_method(:code) { 7 } }", "b" => "module On\n  def self.it(on, &block) = on.singleton_class.class_eval(&block)\nend" }],
   ["def: a module elsewhere, extended by a variable", :whole, { "a" => "module Odd\n  def code = 7\nend\ndef go(coupon) = On.it(coupon, Odd)", "b" => "module On\n  def self.it(on, mod) = on.extend(mod)\nend" }],
