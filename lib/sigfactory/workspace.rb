@@ -1152,6 +1152,12 @@ module Sigfactory
         answered_ahead(texts, names, aside(facts, lines, held), inventory, late, instance:).each { |name, place| found[name] ||= place }
       end
       found.merge!(replaced_readers(typed, every, facts)) unless typed.empty?
+      typed.reject { _1.makes.empty? }.each do |member|
+        { member.method_name => member.name, **member.makes.to_h { ["#{Contracts.factory(_1)}#new", _1] } }.each do |key, name|
+          place = ClosedWorld.spelled(every.merge(uncompiled), name)
+          found[key] ||= place if place
+        end
+      end
       hierarchy = receivers(every.values, facts) unless readers.empty?
       parents = hierarchy ? library_parents(facts).merge(hierarchy.parents) : {} #: Hash[String, String?]
       # Two classes whose superclasses are all known share no object when
@@ -1263,9 +1269,11 @@ module Sigfactory
     # object, and so does one in a module which that module holds; a prepend
     # there puts a body ahead of that module's own, whose text is read. mixed
     # is nil where that code may mix in any module: there a definition
-    # counts unless the facts call its owner a class. A method that a typed
-    # one calls by name (Contracts::Member#calls) is asked for the same way,
-    # keyed by "#" and its name, as answered_ahead keys it.
+    # counts unless the facts call its owner a class. The new that makes a
+    # member's value (makes) is such a method too, which Ruby's Class
+    # answers. A method that a typed one calls by name
+    # (Contracts::Member#calls) is asked for the same way, keyed by "#" and
+    # its name, as answered_ahead keys it.
     # @rbs typed: Array[Contracts::Member]
     # @rbs texts: Hash[String, String]
     # @rbs facts: Facts
@@ -1299,7 +1307,7 @@ module Sigfactory
       end.to_set.compare_by_identity
       any = definitions.select { _1.names.nil? && (_1.label.start_with?("define_singleton_method") || (anywhere.include?(_1) && !_1.label.start_with?("prepend"))) }
       found = {} #: Hash[String, String]
-      asked = typed.map { [_1.name, _1.owner, _1.method_name] } #: Array[[String, String, String]]
+      asked = typed.map { [_1.name, _1.owner, _1.method_name] } + typed.flat_map(&:makes).uniq.map { ["new", Contracts.factory(_1), "#{Contracts.factory(_1)}#new"] } #: Array[[String, String, String]]
       typed.flat_map(&:calls).uniq.each do |call|
         owner, _, name = call.partition("#")
         asked << [name, owner, "##{name}"]
@@ -1312,7 +1320,7 @@ module Sigfactory
         next if giving.empty?
 
         rows.each do |_, owner, key|
-          place = giving.find { anywhere.include?(_1) || replaces?(_1, owner, chains, kinds, parents, boot: at_boot.(_1), ran: booted.include?(_1.path)) }
+          place = giving.find { anywhere.include?(_1) || replaces?(_1, owner, chains, kinds, parents, boot: at_boot.(_1), ran: booted.include?(_1.path)) || (name == "new" && makes?(_1, owner, chains)) }
           found[key] ||= "#{place.path}:#{place.line}" if place
         end
       end
@@ -1338,6 +1346,21 @@ module Sigfactory
       end
       found
     end
+
+    # Whether a definition of `new` may answer in place of Ruby's own on a
+    # class: one on a class it inherits from, or one of what Class holds.
+    # @rbs definition: Redefined::Definition
+    # @rbs owner: String
+    # @rbs chains: Hash[String, Set[String]?]
+    #: (Redefined::Definition, String, Hash[String, Set[String]?]) -> bool
+    def makes?(definition, owner, chains)
+      owners = (definition.owners || []).map { _1.delete_prefix("::") }
+      chain = chains[owner.delete_suffix(Signatures::SINGLETON)]
+      owners.intersect?(FACTORIES) || (definition.singleton != false && (chain.nil? || chain.intersect?(owners)))
+    end
+
+    # Where a class finds its methods: the ancestors of Class.
+    FACTORIES = %w[Class Module Object Kernel BasicObject].freeze #: Array[String]
 
     # The classes that a class inherits from and a module does not.
     RUBY_ROOTS = Set["Object", "BasicObject"].freeze #: Set[String]
