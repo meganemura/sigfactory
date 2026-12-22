@@ -13,4 +13,4 @@ SHOP = {
     RUBY
   }
 }.freeze
-CASES = [["replacement duplicate", nil, "SlugProbe.new", "SlugProbe#slug"]].freeze
+CASES = [["replacement duplicate", nil, "Instance[%w[SlugProbe Object Kernel BasicObject]]", "SlugProbe#slug"]].freeze
