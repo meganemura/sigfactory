@@ -135,7 +135,8 @@ class ParametersTest < Minitest::Test
        "class Other\n  def crate.#{name}(x) = super(5)\nend", "class Case < Crate\n  define_method(name) { |x| super(5) }\nend"].each do |text|
         assert opened.(name, 2, text), text
       end
-      ["module Loud\n  def size(x) = super(5)\nend", "class Other < Crate\n  def #{name}(x) = super(5)\nend", "class Other\n  def #{name}(x) = [1].each { super(_1) }\nend"].each do |text|
+      ["module Loud\n  def size(x) = super(5)\nend", "class Other < Crate\n  def #{name}(x) = super(5)\nend", "class Other\n  def #{name}(x) = [1].each { super(_1) }\nend",
+       "class Other < Data.define(:x)\n  def #{name}(x) = super\nend", "Other = Struct.new(:x) do\n  def #{name}(x) = super\nend"].each do |text|
         refute opened.(name, 2, text), text
       end
     end

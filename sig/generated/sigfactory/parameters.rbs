@@ -510,6 +510,12 @@ module Sigfactory
     # : (Prism::CallNode, Frame) -> Frame
     def self.block_frame: (Prism::CallNode, Frame) -> Frame
 
+    # Whether the node makes a class of Ruby's own Data or Struct. A super
+    # in its body or below it goes to that class, never to one of the app's.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.record?: (Prism::Node) -> bool
+
     # The names a `public` or `protected` call with arguments may publish:
     # each literal, and nil for an argument the text does not settle. A def
     # and a call around one (`public attr_reader :price`) give the names

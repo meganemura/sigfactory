@@ -885,7 +885,7 @@ module Sigfactory
       when Prism::ClassNode, Prism::ModuleNode
         inner = nesting + [node.constant_path.slice.delete_prefix("::")]
         above = node.is_a?(Prism::ClassNode) ? node.superclass : nil
-        plain = above.nil? || above.is_a?(Prism::ConstantReadNode) || above.is_a?(Prism::ConstantPathNode)
+        plain = above.nil? || above.is_a?(Prism::ConstantReadNode) || above.is_a?(Prism::ConstantPathNode) || record?(above)
         kind = node.is_a?(Prism::ModuleNode) ? "module" : (plain ? "class" : "loose")
         node.compact_child_nodes.each { walk(_1, inner, path, found, false, nil, Frame.new(kind: kind, name: nil)) }
         return
@@ -964,7 +964,15 @@ module Sigfactory
         literal = name.is_a?(Prism::SymbolNode) || name.is_a?(Prism::StringNode) ? name.unescaped : nil
         return Frame.new(kind: "loose", name: literal)
       end
-      frame.name ? frame : Frame.new(kind: "loose", name: nil)
+      frame.name ? frame : Frame.new(kind: record?(call) ? "class" : "loose", name: nil)
+    end
+
+    # Whether the node makes a class of Ruby's own Data or Struct. A super
+    # in its body or below it goes to that class, never to one of the app's.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> bool
+    def self.record?(node)
+      node.is_a?(Prism::CallNode) && [["Data", :define], ["Struct", :new]].include?([node.receiver&.slice.to_s.delete_prefix("::"), node.name])
     end
 
     # The names a `public` or `protected` call with arguments may publish:
