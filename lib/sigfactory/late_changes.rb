@@ -242,13 +242,17 @@ module Sigfactory
     #: (Array[Prism::Node]) -> Array[String]
     def patterns(nodes)
       every(nodes, code: false).flat_map do |node|
-        next [] unless node.is_a?(Prism::InterpolatedSymbolNode) || node.is_a?(Prism::InterpolatedStringNode)
-
-        parts = node.parts.map { _1.is_a?(Prism::StringNode) ? Literal.pattern(_1.unescaped) : ".*" }
-        next [] if parts.all?(".*")
-
-        @names.grep(/\A#{parts.join}\z/)
+        shape = shape(node)
+        shape ? @names.grep(shape) : []
       end.uniq
+    end
+
+    #: (Prism::Node) -> Regexp?
+    def shape(node)
+      return unless node.is_a?(Prism::InterpolatedSymbolNode) || node.is_a?(Prism::InterpolatedStringNode)
+
+      parts = node.parts.map { _1.is_a?(Prism::StringNode) ? Literal.pattern(_1.unescaped) : ".*" }
+      /\A#{parts.join}\z/ unless parts.all?(".*")
     end
 
     # The nodes and all below them, but the code of a block or a lambda
@@ -397,8 +401,11 @@ module Sigfactory
     #: (Prism::CallNode, Array[String]?, Symbol?, Array[Prism::Node], Frame, certain: bool) -> void
     def change(node, on, name, arguments, frame, certain:)
       if name && @passing.include?(name)
+        return if from_caller?(arguments, frame)
+
         # The method may be on any object, and may take any class.
-        note(node, nil, handed(arguments) | (@made[name] || [])) unless from_caller?(arguments, frame)
+        note(node, nil, handed(arguments) | (@made[name] || []))
+        note(node, on, handed(arguments, on)) if on && computed?(arguments)
       elsif on&.empty? then constant(node, name, arguments)
       elsif name && MACROS.include?(name)
         # An object whose class the text does not show may have a method of
@@ -408,6 +415,14 @@ module Sigfactory
       elsif name && (STATE.include?(name) || STATE_WRITERS.include?(name)) then note(node, on, @columns)
       elsif name && SCOPE_WRITERS.include?(name) then note(node, on, [DEFAULT_SCOPE])
       elsif name && CONSTANT_CALLS.include?(name) then constant(node, name, arguments)
+      elsif on && name && Redefined::NAMED_DEFINERS.include?(name) && computed?(arguments)
+        # Redefined counts a def of a name that the text does not give on no
+        # object, since on most it says nothing of theirs. Here it is a model's.
+        note(node, on, handed(arguments, on)) unless from_caller?(arguments, frame)
+      elsif on && name && ClosedWorld::STRING_EVALS.include?(name) && !arguments.empty? && !arguments.first.is_a?(Prism::StringNode)
+        # Code that the text does not show may change any of them.
+        note(node, on, @names.to_a)
+        note(node, on, [DEFAULT_SCOPE])
       elsif ClosedWorld::METHOD_OBJECTS.include?(node.name) && SCOPE_WRITERS.include?(Redefined.literal_name(arguments.first)) then note(node, on, [DEFAULT_SCOPE])
       elsif ClosedWorld::METHOD_OBJECTS.include?(node.name) && macro?(arguments.first) then note(node, on, on ? @names.to_a : file_names)
       elsif certain && !(name && (HARMLESS.include?(name) || READ_ELSEWHERE.include?(name) || @own.include?(name)))
@@ -431,7 +446,7 @@ module Sigfactory
       return spelled(arguments) unless computed?(arguments)
 
       found = patterns(arguments)
-      return found | spelled(arguments) unless found.empty?
+      return found | spelled(arguments) if !found.empty? || arguments.all? { literal?(_1) || shape(_1) }
 
       on ? @names.to_a : file_names
     end

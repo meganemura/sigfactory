@@ -113,6 +113,17 @@ class LateChangesTest < Minitest::Test
 
   # The name of the model is then the name of another class.
   # A default scope may group the relation or extend it with a module.
+  # Redefined takes a def of a name that the text does not give for one of
+  # no object. On a model it may be of any column.
+  def test_code_on_a_model_that_the_text_does_not_show
+    ["Order.define_method(ENV.fetch(\"READER\")) { 7 }", "Order.class_eval(File.read(\"a.txt\"))", "Order.class_eval(\"def \#{KEY} = 7\")", "Order.attr_accessor(*KEYS)"].each do |code|
+      assert_includes found(go(code)), [ORDER, NAMES.to_a], code
+    end
+    assert_equal [[ORDER, ["placed_at"]]], found(go("Order.define_method(:\"placed_\#{KEY}\") { 7 }"))
+    assert_equal [[ORDER, NAMES.to_a]], found("class Order\n  def self.go = add(ENV.fetch(\"READER\"))\n  def self.add(name) = define_method(name) { 7 }\nend")
+    ["Order.class_eval(\"def total = 7\")", "Order.define_method(:total) { 7 }", "Late.class_eval(File.read(\"a.txt\"))"].each { assert_empty found(go(_1)), _1 }
+  end
+
   def test_another_default_scope
     scope = [Sigfactory::LateChanges::DEFAULT_SCOPE]
     ["Order.default_scope { extending(Local) }", "Order.send(:default_scope) { extending(Local) }", "Order.class_eval { default_scope { group(:id) } }", "Order.default_scopes = []",

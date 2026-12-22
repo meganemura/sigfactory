@@ -284,7 +284,7 @@ module Sigfactory
     # @rbs definitions: Array[Redefined::Definition]
     #: (Hash[String, String], Set[String], Array[Redefined::Definition]) -> Boot
     def self.boot(texts, hooks, definitions)
-      asked = [*BODIES, *BOOT_CALLS, :new, :configure, :on_load, :singleton_class].map(&:to_s)
+      asked = [*BODIES, *BOOT_CALLS, :new, :configure, :on_load, :singleton_class, :each].map(&:to_s)
       own = asked.select { |name| definitions.any? { gives?(_1, name) && (name != "new" || (_1.owners || []).any? { |owner| MAKERS.include?(owner.split("::").last) }) } }
       constants = MAKERS.select { |name| texts.each_value.any? { _1.match?(/\b(?:class|module)\s+(?:\w+::)*#{name}\b|\b#{name}\s*(?:\|\|)?=[^=~]/) } }
       Boot.new(hooks:, own: [*own, *constants].to_set, made: made(texts, definitions))
@@ -614,8 +614,9 @@ module Sigfactory
     # app's own `configure`, and a load hook that the boot ran. A name that
     # a text defines is not Ruby's, and `tap` and `then` are left out, since
     # a library's object may have its own. An `each` runs its block for no
-    # element of an empty list, and a load hook of a class that the boot
-    # did not load runs its block later, if ever.
+    # element of an empty list, so only one on a list that the text writes
+    # with an element counts, and a load hook of a class that the boot did
+    # not load runs its block later, if ever.
     #: (Prism::CallNode, Boot) -> bool
     def self.runs_block?(call, boot)
       return false if boot.own.include?(call.name.to_s) && call.name != :new
@@ -625,6 +626,7 @@ module Sigfactory
       case call.name
       when :new then MAKERS.include?(receiver) && !boot.own.include?(receiver) && !boot.own.include?("new")
       when :configure then receiver == "Rails.application"
+      when :each then given.is_a?(Prism::ArrayNode) && given.elements.any? { !_1.is_a?(Prism::SplatNode) }
       when :on_load
         named = call.arguments&.arguments&.first
         receiver == "ActiveSupport" && named.is_a?(Prism::SymbolNode) && boot.hooks.include?(named.unescaped)

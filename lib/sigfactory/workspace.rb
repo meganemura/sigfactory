@@ -1369,7 +1369,9 @@ module Sigfactory
         concern, offset = hosted[place]
         concern.nil? || offset.nil? || (mixed && !mixed.include?(concern) && at_boot.(definition.with(settled: true, offset:), files))
       end
-      late = definitions.reject { _1.names.nil? ? !any.include?(_1) : held.(_1) }
+      # The boot ran the def of a module that code after it mixes in, and
+      # the facts hold no more than that: the mixing comes later.
+      late = definitions.reject { _1.names.nil? ? !any.include?(_1) : held.(_1) && !anywhere.include?(_1) }
       made.each do |owner|
         late.each do |definition|
           next unless anywhere.include?(definition) || replaces?(definition, owner, chains, kinds, parents, boot: false, ran: booted.include?(definition.path))
