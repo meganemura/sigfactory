@@ -11,6 +11,7 @@ require "rbs"
 class FoldMetric < Minitest::Test
   def test_count
     op = {
+      "coerced" => '[::GiftCoupon, LocalCount].reduce([])',
       "bound" => '[::GiftCoupon, LocalCount].method(:reduce).call("extend")',
       "direct" => '[::GiftCoupon, LocalCount].reduce("extend")',
       "ignored" => '[LocalCount].reduce(::GiftCoupon, "extend") { nil }',
@@ -22,6 +23,7 @@ class FoldMetric < Minitest::Test
       FileUtils.rm_f(File.join(root, Sigfactory::Workspace::FACTS))
       Probe.write(root, "app/models/local_count.rb", "module LocalCount\n  def count = 'local'\nend\n")
       Probe.write(root, "app/models/count_probe.rb", <<~RB)
+        #{"class Array; def to_str = 'extend'; end" if ENV["FORM"] == "coerced"}
         class CountProbe
           def change = #{op}
           def total = ::GiftCoupon.count

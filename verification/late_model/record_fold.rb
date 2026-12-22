@@ -5,6 +5,7 @@ require "open3"
 
 class LateRecordHost < Minitest::Test
   {
+    coerced: %q{[Other.new, Order::Printable].reduce([])},
     captured: %q{[Other.new, Order::Printable].method(:reduce).call("extend")},
     direct: %q{[Other.new, Order::Printable].reduce("extend")},
     object: "Other.new.extend(Order::Printable)",
@@ -19,6 +20,7 @@ class LateRecordHost < Minitest::Test
         File.unlink(File.join(root, Sigfactory::Workspace::FACTS))
         dest = "Other"
         Probe.write(root, "app/models/other.rb", <<~SRC)
+          #{"class Array; def to_str = 'extend'; end" if mode == :coerced}
           class #{dest}#{" < ApplicationRecord" if mode == :model}
             def note = "foreign"
             def status = "paid"
