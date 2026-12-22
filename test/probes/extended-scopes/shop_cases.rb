@@ -16,6 +16,8 @@ SHOP = {
       def scoped_enum = shadowed_orders.scoping { Order.pending }
       def scoped_named = shadowed_orders.scoping { Order.placed }
       def extended_where = shadowed_orders.where(id: 1)
+      def extended_twice = shadowed_orders.order(:id).where(id: 1)
+      def class_where = Order.where(id: 1)
 
     RUBY
   ]
@@ -24,5 +26,7 @@ CASES = [
   ["enum scope of an extended association", nil, '"other"', "Customer#extended_enum"],
   ["enum scope of the class in an extended scope", nil, '"other"', "Customer#scoped_enum"],
   ["named scope of the class in an extended scope", nil, '"other"', "Customer#scoped_named"],
-  ["where of an extended association", nil, '"other"', "Customer#extended_where"]
+  ["where of an extended association", nil, '"other"', "Customer#extended_where"],
+  ["where after another query of an extended association", nil, '"other"', "Customer#extended_twice"],
+  ["where of the class, called inside shadowed_orders.scoping", nil, '"other"', "Customer#class_where"]
 ].freeze

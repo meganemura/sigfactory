@@ -158,6 +158,10 @@ module Sigfactory
     # relation's class declares untyped.
     GROUPED_UNKEPT = %w[minimum maximum count size sum average calculate or].freeze #: Array[String]
 
+    # The registry's methods that a model's class defines itself, where
+    # Active Record hands the others on to a relation (Querying).
+    OWN_QUERIES = %w[find_signed new create create!].freeze #: Array[String]
+
     # Research: whether group gives the model's grouped relation.
     #: () -> bool
     def self.grouped_relations? = ENV["SIGFACTORY_GROUPED_RELATIONS"] == "1"
@@ -5535,6 +5539,13 @@ module Sigfactory
         listed = receiver == :associated ? :relation : receiver
         entries = Registry::METHODS.select { _1.receivers.include?(listed) }
         grouped = grouped?(receiver)
+        # The extension answers a query method in place of Active Record's, and
+        # its result can be anything. The arguments stay as they are, so that a
+        # misspelled column is still refused.
+        replaced = entries.map(&:name).select { extension_answers?(_1, receiver) }
+        unless replaced.empty?
+          @skeleton.leave_on(owner, "results of #{replaced.join(", ")}", "a scope or an association may extend the relation, and the extension may answer them in place of Active Record")
+        end
         # An association scope can reach all four receivers through scoping.
         partial = Signatures.partial_records?(@facts.model_line(@model.name)) ? PARTIAL_READS : [] #: Array[String]
         methods += entries.map do |entry|
@@ -5549,11 +5560,28 @@ module Sigfactory
                   elsif entry.name == "group" && (kept = grouping(entry, receiver)) then kept
                   else overloads(entry, receiver)
                   end
+          types = types.map { "#{_1[/\A.* -> /m]}untyped" } if replaced.include?(entry.name)
           define(entry.name, types, singleton: singleton, owner: owner)
         end
 
         methods + delegated(receiver, scope_names + entries.map(&:name) + answered.map(&:first) + withheld + ["in_batches"]) + before_enumerable(receiver)
 
+      end
+
+      # Whether a module that extends the relation may answer the query
+      # method on the receiver. A class's query starts from all, which
+      # gives the default scope's relation, or the association's while the
+      # association scopes the class. The class answers OWN_QUERIES itself.
+      # @rbs name: String
+      # @rbs receiver: Symbol
+      #: (String, Symbol) -> bool
+      def extension_answers?(name, receiver)
+        case receiver
+        when :class then !OWN_QUERIES.include?(name) && (extended_scope? || extended_relation?([name]))
+        when :relation then extended_scope?
+        when :associated, :proxy then extended_relation?([name])
+        else false
+        end
       end
 
       # Whether a value typed as the model may be a record with some of its

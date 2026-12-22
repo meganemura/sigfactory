@@ -102,6 +102,10 @@ module Sigfactory
     # relation's class declares untyped.
     GROUPED_UNKEPT: Array[String]
 
+    # The registry's methods that a model's class defines itself, where
+    # Active Record hands the others on to a relation (Querying).
+    OWN_QUERIES: Array[String]
+
     # Research: whether group gives the model's grouped relation.
     # : () -> bool
     def self.grouped_relations?: () -> bool
@@ -2690,6 +2694,15 @@ module Sigfactory
       # @rbs receiver: Symbol
       # : (Symbol) -> Array[String?]
       def query: (Symbol) -> Array[String?]
+
+      # Whether a module that extends the relation may answer the query
+      # method on the receiver. A class's query starts from all, which
+      # gives the default scope's relation, or the association's while the
+      # association scopes the class. The class answers OWN_QUERIES itself.
+      # @rbs name: String
+      # @rbs receiver: Symbol
+      # : (String, Symbol) -> bool
+      def extension_answers?: (String, Symbol) -> bool
 
       # Whether a value typed as the model may be a record with some of its
       # columns: the model, one it inherits from, or one that inherits from

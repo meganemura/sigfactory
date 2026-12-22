@@ -46,4 +46,23 @@ class DefaultScopeDispatchTest < Minitest::Test
       RBS::Parser.parse_signature(text)
     end
   end
+
+  def test_an_extension_that_defines_where_takes_the_result_of_where_and_keeps_its_arguments
+    facts = Shop.facts
+    extension = facts.with(namespaces: facts.namespaces.map do |space|
+      next space unless space.name == "OrderListing"
+
+      space.with(defined_methods: [space.defined_methods.first.with(name: "where")])
+    end)
+    text = Sigfactory::Signatures.of(extension, Shop.declarations, Shop.outlines).fetch("order.rbs")
+    results = lambda do |name, keyword|
+      text.split(/^(?=  def )/).grep(/\A  def (?:self\.)?#{name}: /).flat_map(&:lines).grep(/\?#{keyword}: /).map { _1[/ -> (\S+)$/, 1] }.tally
+    end
+    # The class, the proxy, and the association relation can all run the
+    # extension's where. A plain relation cannot. Each has two overloads by
+    # column: keywords and one Hash.
+    assert_equal({ "untyped" => 6, "::Order::ActiveRecord_Relation" => 2 }, results.call("where", "note"))
+    refute_includes results.call("rewhere", "note"), "untyped"
+    RBS::Parser.parse_signature(text)
+  end
 end
