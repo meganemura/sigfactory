@@ -960,6 +960,8 @@ module Sigfactory
       # : (Facts::Controller, String) -> bool
       def before?: (Facts::Controller, String) -> bool
 
+      # Whether something may run the method with no call of it in the text:
+      # a symbol names it, or Ruby calls a method of that name itself.
       # : (Symbol) -> bool
       def named?: (Symbol) -> bool
 

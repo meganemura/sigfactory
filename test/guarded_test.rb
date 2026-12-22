@@ -92,6 +92,15 @@ class GuardedTest < Minitest::Test
     Sigfactory::Guarded.notes(FILES, controllers, VARIABLES, **options).map { [_1.path, _1.line, _1.name, _1.type] }
   end
 
+  # The same private method, by a name Ruby calls itself (`1 + courier`),
+  # starts with nothing guarded.
+  def test_a_private_method_that_ruby_itself_calls_starts_unguarded
+    line = COURIER.lines.index("  def measure\n") + 1
+    named = ->(files) { Sigfactory::Guarded.notes(files, [PARCELS_CONTROLLER], VARIABLES).select { _1.path == "courier.rb" }.map(&:line) }
+    assert_includes named.(FILES), line
+    refute_includes named.(FILES.merge("courier.rb" => COURIER.gsub("measure", "coerce"))), line
+  end
+
   def test_a_chain_does_not_guard_the_skipped_path_or_a_later_read
     body = "if @box && !@box.empty? && @box.ready?\n      @box.size\n    end"
     [body, "#{body}\n    @box.size", "return unless @box\n    if (@box = find_box)\n      return\n    end\n    @box.size",

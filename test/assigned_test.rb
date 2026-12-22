@@ -252,6 +252,14 @@ class AssignedTest < Minitest::Test
     assert_equal "::ParcelsController#weigh is called before a write, or nothing in the class calls it", parcel.reason
   end
 
+  # `1 + controller` runs a private coerce, before any action does.
+  def test_a_private_method_that_ruby_itself_calls_can_run_before_a_write
+    files = PLAIN.transform_values { _1.gsub(/\bweigh\b/, "coerce") }
+    parcel = verdicts(files:).fetch("::ParcelsController @parcel")
+    refute parcel.settled?
+    assert_equal "Ruby itself may call ::ParcelsController#coerce, private or not, before a write", parcel.reason
+  end
+
   def test_a_method_a_symbol_names_can_run_before_a_write
     parcel = verdicts(files: FILES).fetch("::ParcelsController @parcel")
     refute parcel.settled?

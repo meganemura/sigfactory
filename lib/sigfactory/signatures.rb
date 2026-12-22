@@ -12,7 +12,6 @@ require_relative "parameters"
 require_relative "current_attributes"
 require_relative "registry"
 require_relative "results"
-require_relative "ruby_calls"
 require_relative "scope_bodies"
 require_relative "templates"
 
@@ -1754,7 +1753,7 @@ module Sigfactory
         found.keys.sort.map do |key|
           owner, name = key
           callers = own.select { reach.fetch(_1).include?(owner) }
-          reason = name == "initialize" ? built(owner, callers) : overridden(owner, name, callers) || run_by_ruby(name)
+          reason = name == "initialize" ? built(owner, callers) : overridden(owner, name, callers)
           if reason.nil? && !templates && helpers.include?(owner)
             reason = "a view mixes in #{owner}, and the check does not read the templates that may call it"
           end
@@ -1904,15 +1903,6 @@ module Sigfactory
         return "the initialize of #{below} may reach it through super" if below
 
         nil
-      end
-
-      # Why Ruby itself may call the private method, nil when it does not: C
-      # code calls a method by name whether it is private or not. An operator
-      # counts too, as `sort` runs `<=>`.
-      # @rbs name: String
-      #: (String) -> String?
-      def run_by_ruby(name)
-        "Ruby itself may call #{name} on an object it is handed" if RubyCalls::NAMES.include?(name)
       end
 
       # Why a private method's calls cannot decide its parameters because

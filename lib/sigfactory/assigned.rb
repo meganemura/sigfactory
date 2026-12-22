@@ -6,6 +6,7 @@ require "prism"
 require "set"
 require_relative "facts"
 require_relative "receivers"
+require_relative "ruby_calls"
 require_relative "closed_world"
 require_relative "computed_names"
 require_relative "given_names"
@@ -1855,8 +1856,10 @@ module Sigfactory
         end
       end
 
+      # Whether something may run the method with no call of it in the text:
+      # a symbol names it, or Ruby calls a method of that name itself.
       #: (Symbol) -> bool
-      def named?(name) = @code.family(@owner).any? { @code.classes.fetch(_1).named.include?(name) }
+      def named?(name) = RubyCalls.may_call?(name) || @code.family(@owner).any? { @code.classes.fetch(_1).named.include?(name) }
 
       #: (String, Symbol, Def) -> String
       def why(klass, name, found)
@@ -1867,6 +1870,8 @@ module Sigfactory
 
           "#{klass}##{name} is an action that no before_action writes it for"
         elsif named?(name)
+          return "Ruby itself may call #{klass}##{name}, private or not, before a write" if RubyCalls.may_call?(name)
+
           "#{klass}##{name} is named by a symbol, so Rails or a send can run it before a write"
         else
           "#{klass}##{name} is called before a write, or nothing in the class calls it"
