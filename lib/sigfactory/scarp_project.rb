@@ -1334,7 +1334,7 @@ module Sigfactory
         index += 1 unless child.type == :kwargs
         case child.type
         when :sym
-          [Argument.new(keyword: nil, symbol: child.children[0].to_s, type: "::Symbol", at: place(child), value_at: place(child))]
+          [Argument.new(keyword: nil, symbol: child.children[0].to_s, type: "::Symbol", at: place(child), value_at: place(child), inside: [])]
         when :kwargs, :hash
           types = child.type == :kwargs ? entry["keywords"] : positional.dig(index, "entries")
           child.children.filter_map do |pair|
@@ -1342,11 +1342,11 @@ module Sigfactory
 
             key, value = pair.children
             type = chosen_by_untyped?(file, value, parents) ? "untyped" : ((types || {})[key.children[0].to_s] || "untyped")
-            Argument.new(keyword: key.children[0].to_s, symbol: nil, type: type, at: place(key), value_at: place(value))
+            Argument.new(keyword: key.children[0].to_s, symbol: nil, type: type, at: place(key), value_at: place(value), inside: Project.named_in(value))
           end
         else
           type = chosen_by_untyped?(file, child, parents) ? "untyped" : (positional.dig(index, "type") || "untyped")
-          [Argument.new(keyword: nil, symbol: nil, type: type, at: place(child), value_at: place(child))]
+          [Argument.new(keyword: nil, symbol: nil, type: type, at: place(child), value_at: place(child), inside: Project.named_in(child))]
         end
       end
     end

@@ -42,7 +42,7 @@ class CheckTestsTest < Minitest::Test
       assert_includes on, "statsu"
       status, _, err = Shop.sigfactory(dir, "checked", "--frozen", "tmp/checked")
       assert_equal 0, status, err
-      assert_includes File.read(File.join(dir, "tmp/checked/Steepfile")), 'check("test")'
+      assert_includes File.read(File.join(dir, "tmp/checked/Steepfile")), 'check("test", "db")'
       assert_equal STEEPFILE, File.read(File.join(dir, "Steepfile"))
       assert Sigfactory::Facts.load(File.join(dir, ".sigfactory/facts.json")).check_tests
     end

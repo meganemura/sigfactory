@@ -97,7 +97,7 @@ theorem present_is_true (record : Rec) :
 
 **Sora**: The theorem says "for any record, `present` is `true`". I can read it!
 
-**Haru**: +👏
+**Haru**: :wow:
 
 **Haru**: `rfl` is a proof that says "look, they are the same". This contract is very short, so the proof is short too.
 

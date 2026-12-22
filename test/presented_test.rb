@@ -16,7 +16,7 @@ class PresentedTest < Minitest::Test
   # where it is dropped.
   def said(text, object: "::Order", receiver: "::Grape::Endpoint", reads: [read("sum"), read("nmae")], id: REFUSED.id, others: {}, answering: [], queried: [])
     facts = Shop.facts.with(endpoints: Sigfactory::Facts::Endpoints.new(helpers: [], places: [], files: [], scopes: [], inputs: [], entities: [], answering: answering))
-    argument = Sigfactory::Argument.new(keyword: nil, symbol: nil, type: object, at: [1, 8], value_at: [1, 8])
+    argument = Sigfactory::Argument.new(keyword: nil, symbol: nil, type: object, at: [1, 8], value_at: [1, 8], inside: [])
     call = Sigfactory::Call.new(method: "present", receiver: receiver, arguments: [argument])
     Sigfactory::Presented.of([[REFUSED.with(id: id), call]], text, { "Entities::OrderEntity" => reads, **others }, facts, -> { Sigfactory::QueryNames.of(queried, facts) }).dig(0, 0)&.message
   end
@@ -155,7 +155,7 @@ class PresentedTest < Minitest::Test
     assert_nil said("present order, with: Order", others: { "Outer::Order" => [read("nmae")] })
     assert_equal({ [2, 2] => ["Order::Printable", "Printable"] }, Sigfactory::Presented.calls("class Order\n  present order, with: Printable\nend\n").transform_values(&:names))
     entities = { "Printable" => [read("nmae")] }
-    argument = Sigfactory::Argument.new(keyword: nil, symbol: nil, type: "::Order", at: [2, 10], value_at: [2, 10])
+    argument = Sigfactory::Argument.new(keyword: nil, symbol: nil, type: "::Order", at: [2, 10], value_at: [2, 10], inside: [])
     call = Sigfactory::Call.new(method: "present", receiver: "::Grape::Endpoint", arguments: [argument])
     refused = REFUSED.with(line: 2, column: 2)
     found = ->(owner) { Sigfactory::Presented.of([[refused, call]], "class #{owner}\n  present order, with: Printable\nend\n", entities, Shop.facts, -> { Set[] }) }
