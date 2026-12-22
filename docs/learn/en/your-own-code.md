@@ -1,9 +1,9 @@
 ---
-title: "How it works · Chat 6: Types for your own code"
+title: "How it works · Chat 8: Types for your own code"
 ---
 
 ::: summary In this chat
-In chat 3, Sora wrote the RBS of a class by hand. This time sigfactory finds the types in the code, so nobody has to write them.
+In chat 5, Sora wrote the RBS of a class by hand. This time sigfactory finds the types in the code, so nobody has to write them.
 :::
 
 ## 1. Start with what you know
@@ -21,12 +21,12 @@ class GiftNote
   def title = "Gift note"
   def width = title.length
   def wide? = width > 20
-  def memo = JSON.parse(@order.note)
+  def config = JSON.parse(File.read("gift.json"))
 end
 ```
 :::
 
-**Haru**: With only the skeleton from chat 4, every result is `untyped`.
+**Haru**: With only the skeleton from chat 6, every return value is `untyped`.
 But you can tell some of them from the code.
 
 **Sora**: `title` is a string!
@@ -41,7 +41,7 @@ But you can tell some of them from the code.
 
 ::: big
 Know one,
-and you know the next
+know the next
 :::
 
 **Haru**: sigfactory does the same.
@@ -53,15 +53,15 @@ class ::GiftNote
   def title: () -> ::String
   def width: () -> ::Integer
   def wide?: () -> bool
-  def memo: () -> untyped
+  def config: () -> untyped
 end
 ```
 
-**Haru**: I left out the part about blocks, to keep it short.
+**Haru**: I left out the parts that do not matter here.
 
-**Sora**: Only `memo` is `untyped`.
+**Sora**: Only `config` is `untyped`.
 
-**Haru**: Nobody knows what is in the JSON until the app reads it. The code does not say, so sigfactory does not say either.
+**Haru**: Nobody knows what is in the file until the app reads it. The code does not say, so sigfactory says that it does not know.
 
 ::: unpin
 :::
@@ -84,20 +84,28 @@ end
 **Haru**: Correct. So sigfactory leaves `@size` as `untyped`.
 With `attr_reader`, nobody can write it that way, and sigfactory says it is a number.
 
+**Sora**: Why not say that the `"L"` is the mistake?
+
+**Haru**: In a language where people write the types, that is right. The author said what they meant.
+But in Ruby code with no types, somebody may put `"L"` there, and it may work well.
+
+**Sora**: So you do not want to say that working code is wrong.
+
 **Sora**: I guess Ruby has more surprises like this.
 
-**Haru**: Many. A `next` that ends a block early, a method that is defined again later, a `send` that calls a method by name.
+**Haru**: Many. Another file can define the same method again. `send("size=", "L")` calls a method by a name in a string.
 
-**Haru**: So the rules are not a list of dangerous code to refuse.
+**Haru**: So when we teach sigfactory a new rule, we do not list the dangerous code and refuse it.
 
 **Sora**: Why not?
 
 **Haru**: If we forget to list something, it gets through.
-The rules list the code that we checked to be safe. Anything else is `untyped`.
+A new rule lists the code that we checked to be safe. Anything else is `untyped`.
+Some of the older rules still list the dangerous forms.
 
 ::: big accent
-If we do not know it,
-it does not pass
+Not known?
+It does not pass
 :::
 
 ## 3. Collect the failures
@@ -115,7 +123,7 @@ We call it a **probe**.
 
 **Sora**: +👏
 
-## 4. Still off at first
+## 4. Off by default
 
 **Haru**: This part has a switch.
 
@@ -124,22 +132,24 @@ We call it a **probe**.
 Sigfactory.infer_types = true
 ```
 
-**Sora**: It is not on from the start?
+**Sora**: It is off by default?
 
-**Haru**: Not today. With it on, you get more types, and sigfactory can check code that it could not see before.
-But it also says more often that correct code is wrong.
+**Haru**: Today it is. With it on, you get more types, and sigfactory can check code that it could not see before.
+But it also still says, in some places, that correct code is wrong.
 
-**Sora**: So being right comes before being useful early.
+**Sora**: So being right matters more than being useful soon.
 
 **Haru**: Yes. We are fixing the causes one at a time.
 
 ::: summary What Sora learned
 - Types in your own code come one after another, from what is already known.
-- Only code that was checked to be safe gets a type. Anything else is `untyped`.
+- A new rule passes only code that was checked to be safe. Anything else is `untyped`.
 - Each failure becomes an example that runs on every change.
-- This part is still off at first.
+- This part is still off by default.
 :::
 
 **Sora**: But a collection of failures does not show that no hole is left.
 
-**Haru**: It does not. That is why [the next chat](07-lean.md) is about proofs.
+**Haru**: It does not. However many examples you collect, they are only what you tried.
+
+**Haru**: To speak about every case, you need another tool. [The next chat](test-and-proof.md) starts with proofs, from zero.
