@@ -9,6 +9,7 @@ require_relative "receivers"
 require_relative "ruby_calls"
 require_relative "closed_world"
 require_relative "computed_names"
+require_relative "folds"
 require_relative "given_names"
 require_relative "loaders"
 require_relative "outline"
@@ -750,9 +751,10 @@ module Sigfactory
         elsif CHANGES.include?(node.name) then changed(node, node.name, args, at)
         elsif node.name == :new && (block = node.block) && (block.is_a?(Prism::BlockArgumentNode) || Code.shapes?(block)) then derived(node, block)
         elsif node.name == :const_set then assigned(node, Code.literal_name(args.first)&.to_s, args[1])
-        elsif %i[inject reduce to_proc].include?(node.name)
-          name = Code.literal_name(node.name == :to_proc ? node.receiver : args.last)
-          loud(node, "a method object of #{name}") if name && CHANGES.include?(name)
+        elsif node.name == :to_proc || Folds::NAMES.include?(node.name)
+          given = node.name == :to_proc ? [node.receiver] : Folds.names(args, node.block)
+          name = given.filter_map { Code.literal_name(_1) }.find { CHANGES.include?(_1) }
+          loud(node, "a method object of #{name}") if name
         end
       end
 

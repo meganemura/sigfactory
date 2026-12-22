@@ -18,6 +18,11 @@ CASES = [
   ["=== by case", "#{PIC.("def self.===(name)", "self === :other")}#{GO.("case named when Pic then 1 end")}", "Go.go; Pic.new.size", "Pic#size"],
   ["== by include?", "#{PIC.("def self.==(name)", "self == :other")}#{GO.("[Pic].include?(named)")}", "Go.go; Pic.new.size", "Pic#size"],
   ["inject by a computed name", "#{MK}#{GO.("[Pic, named].inject(%w[m k].join.to_sym)")}", "Go.go; Pic.new.size", "Pic#size"],
+  ["a captured fold", "#{MK}#{GO.("[Pic, named].method(:reduce).call(%w[m k].join)")}", "Go.go; Pic.new.size", "Pic#size"],
+  ["a fold taken from its module", "#{MK}#{GO.("Enumerable.instance_method(:inject).bind_call([Pic, named], %w[m k].join)")}", "Go.go; Pic.new.size", "Pic#size"],
+  ["another name of a fold", "class Rows < Array\n  alias combine reduce\nend\n#{MK}#{GO.("Rows[Pic, named].combine(%w[m k].join)")}", "Go.go; Pic.new.size", "Pic#size"],
+  ["a sent to_proc", "#{MK}#{GO.("%w[m k].join.to_sym.public_send(:to_proc).call(Pic, named)")}", "Go.go; Pic.new.size", "Pic#size"],
+  ["a captured to_proc", "#{MK}#{GO.("%w[m k].join.to_sym.method(:to_proc).call.call(Pic, named)")}", "Go.go; Pic.new.size", "Pic#size"],
   ["method_missing", "#{PIC.("def self.method_missing(name)", "method_missing(:other)")}#{GO.("Pic.size")}", "Go.go; Pic.new.size", "Pic#size"],
   ["const_missing", "#{PIC.("def self.const_missing(name)", "const_missing(:other)")}class Pic\n  def Size = 1\nend\n#{GO.("Pic::Size")}", "Go.go; Pic.new.Size", "Pic#Size"],
   ["call, by >>", "#{PIC.("def self.call(name)", "call(:other)")}#{GO.("(proc { named } >> Pic).call")}", "Go.go; Pic.new.size", "Pic#size"]
