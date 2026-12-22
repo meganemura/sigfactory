@@ -502,6 +502,18 @@ end
   # Psych.safe_load with the class permitted, YAML.unsafe_load, and
   # Marshal.load build an object with allocate inside the library, so the
   # text names no allocate; a reflection or an eval can do the same.
+  # A template is code of the app, whether its handler gives Ruby or not.
+  def test_a_template_can_build_an_object_behind_initialize
+    files = { "box.rb" => "class Box; def initialize; @x = 1; end; def v = @x; end" }
+    page = ->(code) { Sigfactory::Facts::Template.new(default_render: [], path: "app/views/boxes/show.html.erb", handler: "erb", format: "html", owner: nil, owners: [], rendered_by: nil, locals: nil, undeclared_locals: nil, streamed: nil, unrendered: nil, code:, unread: nil) }
+    settled = ->(code, unread) { Sigfactory::Assigned.variables(files, [], templates: [page.(code)], library: Sigfactory::Assigned::UNREAD.with(plain: false, unread: [unread])).fetch(0).settled? }
+    ["Box.allocate.v", "[Box].map(&name)", "Box.send(name, 1)"].each do |line|
+      refute settled.(line, ""), line
+      refute settled.("Box.new.v", "= #{line}\n"), line unless line.include?("&name")
+    end
+    assert settled.("Box.new.v", "p Please send(1) and allocate it.\n= Box.new.try(:v)\n= list.include?(request.method)\n")
+  end
+
   # A method runs by a computed name through more than a send, and may be
   # allocate, or one that hands allocate on for a caller that names new.
   def test_a_computed_name_counts_however_it_is_called

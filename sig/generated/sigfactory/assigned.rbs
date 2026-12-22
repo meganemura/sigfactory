@@ -434,6 +434,11 @@ module Sigfactory
       # Every call that can change how a class builds its objects.
       CHANGES: Set[Symbol]
 
+      # The same calls in a template that no one parsed, where a word may be
+      # text: a call on a receiver, and of a call by a name, one whose name is
+      # no literal.
+      UNREAD_BUILDS: Regexp
+
       # Modules of Ruby's own that define no initialize and no hook.
       PLAIN_MIXINS: Set[String]
 

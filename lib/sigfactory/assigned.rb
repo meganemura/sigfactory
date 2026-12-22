@@ -315,15 +315,19 @@ module Sigfactory
         # mixed in, read before any mixin of them is judged.
         trees.each { |_, tree| modules_of(tree, nil) }
         trees.each { |_, tree| surveyed(tree) }
-        rendered = templates.filter_map { |template| (source = template.code) && Prism.parse(source).value } #: Array[Prism::Node]
+        views = templates.filter_map { |template| (source = template.code) && [template.path, Prism.parse(source).value] } #: Array[[String, Prism::Node]]
+        rendered = views.map(&:last)
         others = @library.others.transform_values { Prism.parse(_1) }.partition { |path, result| result.success? && !path.end_with?(".erb", ".haml", ".slim") }.map(&:to_h)
         read = others.fetch(0).values.map(&:value) #: Array[Prism::Node]
-        @given = GivenNames.new(trees.map(&:last) + rendered, @library.unread + others.fetch(1).keys.map { @library.others.fetch(_1) }, read)
+        unread = @library.unread + others.fetch(1).keys.map { @library.others.fetch(_1) }
+        @loud = @builds = true if unread.any? { _1.match?(UNREAD_BUILDS) }
+        @given = GivenNames.new(trees.map(&:last) + rendered, unread, read)
         @receives = (trees.map(&:last) + rendered + read).any? { Code.receives?(_1) }
         @foreign = read.flat_map { Code.defined_names(_1) }.to_set
-        # A file the check leaves out can change a class or build an object of
-        # it as directly as a checked one. A test runs in no app.
-        apart = Assigned.run(@library.others).keys.filter_map { |path| (result = others.fetch(0)[path]) && [path, result.value] } #: Array[[String, Prism::Node]]
+        # A file the check leaves out, or a template, can change a class or
+        # build an object of it as directly as a checked one. A test runs in no
+        # app.
+        apart = Assigned.run(@library.others).keys.filter_map { |path| (result = others.fetch(0)[path]) && [path, result.value] } + views #: Array[[String, Prism::Node]]
         apart.each do |_, tree|
           surveyed(tree)
           allocations(tree, nil)
@@ -627,6 +631,11 @@ module Sigfactory
 
       # Every call that can change how a class builds its objects.
       CHANGES = (REOPENS + ClosedWorld::MIXERS).freeze #: Set[Symbol]
+
+      # The same calls in a template that no one parsed, where a word may be
+      # text: a call on a receiver, and of a call by a name, one whose name is
+      # no literal.
+      UNREAD_BUILDS = /[.:]allocate\b|\.(?:#{Regexp.union([*LOUD, *CHANGES].map(&:to_s).sort)})(?![\w?!])|\.(?:#{Regexp.union([*ComputedNames::BY_NAME, *ComputedNames::ENUMERATORS].map(&:to_s).sort)})(?:\(\s*|[ \t]+)(?:[\w@*&]|:?"[^"]*#\{)/ #: Regexp
 
       # Modules of Ruby's own that define no initialize and no hook.
       PLAIN_MIXINS = %w[Comparable Enumerable].to_set.freeze #: Set[String]
