@@ -1433,7 +1433,7 @@ module Sigfactory
       written = open.to_set { claimed(_1) }
       closed.each { |claim| methods[claimed(claim)]&.parameters&.each { settled << "#{claimed(claim)} #{_1.name}" } }
       advice = LineAdvice.new(texts, calls: project.calls(project.checked_files.select { _1.end_with?(".rb") }), methods:, results:, written:, settled:)
-      rows = advice.rows
+      rows = advice.rows(project.classes_answering(advice.asks.values.uniq))
       rows.each { |row| @out.puts(json ? JSON.generate(row.to_h) : row.to_s) }
       @err.puts "#{count(rows.sum(&:count), "call")} of #{advice.untyped_calls} with an untyped receiver lead back to a parameter; " \
                 "each count is the most a line can settle, since a call may meet the next untyped value behind it"
