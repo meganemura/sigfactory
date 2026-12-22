@@ -45,7 +45,7 @@ class MethodReviewTest < Minitest::Test
     @dir = Dir.mktmpdir
     @cache = File.join(@dir, "cache")
     Dir.mkdir(@cache)
-    MethodDigests.lock_path = File.join(@dir, "premises.lock.json")
+    MethodDigests.lock_path = File.join(@dir, "premises.lock")
     MethodDigests.reload
     MethodReview.premises = Premises.of("paper/contract.rb", CONTRACT)
     @locks = { "1.0.0" => SHEET, "1.1.0" => CHANGED, "1.2.0" => LOST, "1.3.0" => STRAY }.to_h do |version, source|

@@ -4,6 +4,7 @@ require "minitest/autorun"
 require "open3"
 require "tmpdir"
 require_relative "split"
+require_relative "build_gem"
 
 class ContractSplitTest < Minitest::Test
   C = Sigfactory::Contracts
@@ -53,6 +54,30 @@ class ContractSplitTest < Minitest::Test
       assert_equal C.dump(all.map { contract(_1) }), C.dump(C.decode(C.rows(lib)))
       assert_equal reviews(all), ContractFiles.read_reviews(locks)
       assert_equal 3, Dir.glob("#{lib}/paper/*.json").size
+    end
+  end
+
+  def test_package_uses_the_same_rows_without_writing_a_combined_file_in_the_source
+    Dir.mktmpdir do |root|
+      text = C.dump([contract("ink"), contract("ink_pad")])
+      dir = File.join(root, ContractGem::DIRECTORY)
+      files = ContractFiles.contracts(text)
+      ContractFiles.write(dir, files)
+      spec = Gem::Specification.new do |gem|
+        gem.name = "fixture-contracts"
+        gem.version = "1.0.0"
+        gem.summary = "Contract fixture"
+        gem.authors = ["Fixture"]
+        gem.files = Dir.glob("lib/**/*.json", base: root)
+      end
+      capture_io { ContractGem.build(spec, root) }
+      package = Gem::Package.new(File.join(root, spec.file_name))
+      assert_equal ["lib/sigfactory/contracts.json"], package.contents
+      installed = File.join(root, "installed")
+      package.extract_files(installed)
+      assert_equal text, File.read(File.join(installed, "lib/sigfactory/contracts.json"))
+      refute File.exist?("#{dir}.json")
+      assert ContractFiles.matches?(dir, files)
     end
   end
 

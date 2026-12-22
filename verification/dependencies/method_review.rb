@@ -77,9 +77,9 @@ module MethodReview
 
   def self.read = MethodDigests.read_list(MethodDigests.lock_path)
 
-  # One method a line, sorted, so two agents adding methods touch two lines.
+  # Keep each reviewed method under its gem. Legacy lists are single JSON files.
   def self.write(lock)
-    if MethodDigests.lock_path == MethodDigests::DIRECTORY
+    unless MethodDigests.lock_path.end_with?(".json")
       doc = lock.transform_values { _1.slice(*FIELDS) }.merge(MethodDigests::FORM => MethodDigests.form_entry)
       ContractFiles.write(MethodDigests.lock_path, ContractFiles.reviews(doc))
       return MethodDigests.reload
