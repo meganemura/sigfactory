@@ -683,8 +683,9 @@ module Sigfactory
       verified_cov = Stats.verified_coverage(
         evidence_path,
         app_name: app_name,
-        app_revision: git_head(@workspace.root),
-        sigfactory_revision: git_head(File.expand_path("../..", __dir__ || "."))
+        app_revision: git(@workspace.root, "rev-parse", "HEAD"),
+        app_root: git(@workspace.root, "rev-parse", "--show-prefix"),
+        sigfactory_revision: own_revision(File.expand_path("../..", __dir__ || "."))
       )
       report = Stats::Report.new(type_coverage: type_cov, call_coverage: call_cov, verified_coverage: verified_cov, scope: wanted)
       if json
@@ -695,12 +696,23 @@ module Sigfactory
       0
     end
 
-    # The git HEAD commit SHA of a directory, or nil when not a git checkout.
+    # The commit of a sigfactory checkout, or nil for an installed gem. One
+    # that sits inside another repository, as in an app's vendor/, would give
+    # that repository's commit, which says nothing of the gem.
     # @rbs dir: String
     #: (String) -> String?
-    def git_head(dir)
-      out, _err, status = Open3.capture3("git", "-C", dir, "rev-parse", "HEAD")
-      status.success? ? out.strip : nil
+    def own_revision(dir)
+      git(dir, "rev-parse", "HEAD") if git(dir, "rev-parse", "--show-prefix") == ""
+    end
+
+    # What a git command prints in a directory, or nil when it fails, as it
+    # does outside a git checkout.
+    # @rbs dir: String
+    # @rbs *command: String
+    #: (String, *String) -> String?
+    def git(dir, *command)
+      out, _err, status = Open3.capture3("git", "-C", dir, *command)
+      status.success? ? out.chomp : nil
     rescue Errno::ENOENT
       nil
     end

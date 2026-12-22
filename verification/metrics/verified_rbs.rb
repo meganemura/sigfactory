@@ -28,9 +28,14 @@ module VerifiedRbs
     File.write(path, name) if path
   end
 
-  def self.revision(dir, path = nil)
-    out, status = Open3.capture2e("git", "-C", dir, "rev-parse", path ? "HEAD:#{path}" : "HEAD")
-    status.success? ? out.strip : nil
+  def self.revision(dir, path = nil) = git(dir, path ? "HEAD:#{path}" : "HEAD")
+
+  # The folder of an app in its repository, "" at the repository's root.
+  def self.prefix(dir) = git(dir, "--show-prefix")
+
+  def self.git(dir, argument)
+    out, status = Open3.capture2e("git", "-C", dir, "rev-parse", argument)
+    status.success? ? out.chomp : nil
   end
 end
 
@@ -55,7 +60,7 @@ if $PROGRAM_NAME == __FILE__
   shop = ARGV.empty?
   root = File.expand_path(ARGV.first || File.join(checkout, "test/fixture/shop"))
   identity = { app: app || (shop ? "shop" : File.basename(root)), revision: VerifiedRbs.revision(checkout),
-               app_revision: shop ? nil : VerifiedRbs.revision(root),
+               app_revision: shop ? nil : VerifiedRbs.revision(root), app_root: VerifiedRbs.prefix(root),
                fixture: shop ? VerifiedRbs.revision(checkout, "test/fixture/shop") : nil }
   begin
     VerifiedRbs.phase(:workspace)

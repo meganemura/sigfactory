@@ -184,10 +184,10 @@ class StatsTest < Minitest::Test
     Dir.mktmpdir do |dir|
       path = File.join(dir, "verified-methods.json")
       right = { app: "shop", app_revision: "abcdef123456", revision: "111122223333", verified: 1, generated: 2 }
-      read = lambda do |head: "abcdef123456", failure: nil, **changes|
+      read = lambda do |head: "abcdef123456", at: "", failure: nil, **changes|
         write_evidence(path, **right, **changes)
         File.write(path, JSON.generate(JSON.parse(File.read(path)).merge("failure" => failure)))
-        Sigfactory::Stats.verified_coverage(path, app_name: "shop", app_revision: head, sigfactory_revision: "111122223333")
+        Sigfactory::Stats.verified_coverage(path, app_name: "shop", app_revision: head, app_root: at, sigfactory_revision: "111122223333")
       end
       measured = read.call
       assert_equal 50.0, measured.percentage
@@ -197,6 +197,9 @@ class StatsTest < Minitest::Test
         "evidence names no app" => { app: nil },
         "evidence is stale: app_revision a does not match HEAD abcdef12" => { app_revision: "a" },
         "the app has no git commit to compare the evidence with" => { head: nil },
+        "evidence is for the app at first/shop/, not second/shop/" => { app_root: "first/shop/", at: "second/shop/" },
+        "evidence is for the app at first/shop/, not the repository's root" => { app_root: "first/shop/" },
+        "evidence does not name the app's folder in the repository" => { app_root: nil },
         "evidence is stale: sigfactory revision (none) does not match 11112222" => { revision: nil },
         "verification evidence has impossible totals: 3 verified of 2 generated" => { verified: 3 },
         "verification evidence has impossible totals: -1 verified of 2 generated" => { verified: -1 },
@@ -209,13 +212,30 @@ class StatsTest < Minitest::Test
     end
   end
 
+  # A gem kept in an app repository has no commit of its own.
+  def test_only_a_checkout_of_its_own_gives_the_revision_of_sigfactory
+    Dir.mktmpdir do |dir|
+      vendored = File.join(dir, "vendor/sigfactory")
+      FileUtils.mkdir_p(vendored)
+      File.write(File.join(vendored, "a.rb"), "")
+      git = ->(*command) { system("git", "-C", dir, "-c", "user.name=a", "-c", "user.email=a@example.com", "-c", "commit.gpgsign=false", *command, out: File::NULL, exception: true) }
+      cli = Sigfactory::CLI.allocate
+      assert_nil cli.send(:own_revision, dir)
+      git.("init", "-q")
+      git.("add", ".")
+      git.("commit", "-q", "-m", "a")
+      assert_match(/\A\h{40}\z/, cli.send(:own_revision, dir))
+      assert_nil cli.send(:own_revision, vendored)
+    end
+  end
   private
 
-  def write_evidence(path, app:, app_revision:, revision:, verified:, generated:)
+  def write_evidence(path, app:, app_revision:, revision:, verified:, generated:, app_root: "")
     File.write(path, JSON.generate({
       "format" => 1,
       "app" => app,
       "app_revision" => app_revision,
+      "app_root" => app_root,
       "revision" => revision,
       "measured" => true,
       "failure" => nil,
