@@ -108,7 +108,7 @@ module Contracts
     }, part: :underscored
     stands_on "activerecord", "lib/active_record/querying.rb" => []
     stands_on "activesupport",
-      "lib/active_support/core_ext/module/delegation.rb" => ["def delegate(*methods, to: nil, prefix: nil, allow_nil: nil, private: nil)"],
+      "lib/active_support/core_ext/module/delegation.rb" => ["Module#delegate: def delegate(*methods, to: nil, prefix: nil, allow_nil: nil, private: nil)"],
       "lib/active_support/delegation.rb" => ["ActiveSupport::Delegation::<<self#generate: owner.module_eval(method_def.join(\";\"), file, line)"]
     at_run_time "the scope open on the model when spawn, all, or an association's scope runs",
       free: "the scoping of a relation or an association relation of the model, or none, and the class's type names both"

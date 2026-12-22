@@ -60,7 +60,7 @@ module Contracts
         "ActiveRecord::Calculations#execute_simple_calculation: type_cast_calculated_value(result.cast_values.first, operation, type)",
         "ActiveRecord::Calculations#type_cast_calculated_value: value.to_i"
       ],
-      "lib/active_record/relation/delegation.rb" => ["delegate :to_xml, :encode_with, :length, :each, :join, :intersect?,"],
+      "lib/active_record/relation/delegation.rb" => [],
       "lib/active_record/association_relation.rb" => ["ActiveRecord::AssociationRelation#exec_queries: super do |record|"],
       "lib/active_record/associations/collection_proxy.rb" => [
         "ActiveRecord::Associations::CollectionProxy#records: load_target",
@@ -86,7 +86,7 @@ module Contracts
     # body.
     stands_on "activerecord", "lib/active_record/querying.rb" => []
     stands_on "activesupport",
-      "lib/active_support/core_ext/module/delegation.rb" => ["def delegate(*methods, to: nil, prefix: nil, allow_nil: nil, private: nil)"],
+      "lib/active_support/core_ext/module/delegation.rb" => ["Module#delegate: def delegate(*methods, to: nil, prefix: nil, allow_nil: nil, private: nil)"],
       "lib/active_support/delegation.rb" => ["ActiveSupport::Delegation::<<self#generate: owner.module_eval(method_def.join(\";\"), file, line)"],
       "lib/active_support/core_ext/enumerable.rb" => ["Enumerable#many?: any? { (cnt += 1) > 1 }"]
     at_run_time "loaded?, @none, and @association_ids", free: "each branch gives an Array, a count, or a truth value of the same class, whichever is read"

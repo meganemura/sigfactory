@@ -1041,7 +1041,7 @@ to_a and records of a model's relation, association relation, and collection giv
 
 - Folder: [gems/activerecord/relation_reads](gems/activerecord/relation_reads/)
 - Reads the signatures after: `record_finders`
-- Stands on activerecord: 40 lines of 10 files
+- Stands on activerecord: 39 lines of 10 files
 - Stands on activesupport: 3 lines of 3 files
 - Conformance: runs on the gems that the conformances share
 - Takes for true: no code runs these inside the scoping of a grouped relation that the checked text does not show: a scoping call, or a class method called on what group gives
