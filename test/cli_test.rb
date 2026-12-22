@@ -180,7 +180,7 @@ class CLITest < Minitest::Test
     in_copy do |dir|
       status, out, err = Shop.sigfactory(dir, "untyped")
       assert_equal [0, ""], [status, err]
-      assert_equal 73, out.lines.count { !_1.start_with?("  ") }
+      assert_equal 74, out.lines.count { !_1.start_with?("  ") }
       refute_includes out, "ActiveRecord::Base methods:"
       assert_includes out, "Tracking::Carrier methods: the signatures the app reads do not declare Tracking::Carrier, so sigfactory writes its methods untyped, as the booted app reports them\n  fix: declare it in a signature file under sig/\n"
       assert out.end_with?(<<~TEXT), out
@@ -198,7 +198,7 @@ class CLITest < Minitest::Test
 
       status, all, = Shop.sigfactory(dir, "untyped", "--all")
       assert_equal 0, status
-      assert_equal 584, all.lines.count { !_1.start_with?("  ") }
+      assert_equal 585, all.lines.count { !_1.start_with?("  ") }
       assert_includes all, "ActiveRecord::Base methods: the signatures the app reads do not declare ActiveRecord::Base, so sigfactory writes its methods untyped, as the booted app reports them (it comes from activerecord)\n"
       refute_includes all, "sigfactory untyped --all lists each"
       refute_match(/ReceiptMailer what its actions return/, out)
@@ -267,6 +267,7 @@ class CLITest < Minitest::Test
         GiftCoupon::ActiveRecord_AssociationRelation methods delete_all, in_batches, update_all: a shipped contract types them on GiftCoupon::ActiveRecord_Relation, and no contract has read the association relation's answers, which load its records with a def of its own (exec_queries), so they stay untyped
         Kernel added methods: libraries add methods to Ruby's module, and no signature declares 1 of them, so sigfactory writes them untyped, as the booted app reports them
           fix: declare a method in one of the app's signature files to give it a type
+        LineItem method summary: app/services/overrides/error_summary_override.rb:6 may give it another body after the boot, so its result stays untyped
         LineItem::ActiveRecord_AssociationRelation methods delete_all, in_batches, update_all: a shipped contract types them on LineItem::ActiveRecord_Relation, and no contract has read the association relation's answers, which load its records with a def of its own (exec_queries), so they stay untyped
         OpenSSL::Random added methods: libraries add methods to Ruby's module, and no signature declares 1 of them, so sigfactory writes them untyped, as the booted app reports them
           fix: declare a method in one of the app's signature files to give it a type
@@ -323,7 +324,7 @@ class CLITest < Minitest::Test
       assert_includes entries, { "owner" => "ActiveRecord::Base", "subject" => "methods",
                                  "reason" => "the signatures the app reads do not declare ActiveRecord::Base, so sigfactory writes its methods untyped, as the booted app reports them (it comes from activerecord)",
                                  "fix" => nil, "library" => "activerecord" }
-      assert_equal 584, entries.size
+      assert_equal 585, entries.size
     end
   end
 

@@ -162,6 +162,21 @@ module Sigfactory
     # `class << self` the same way.
     SINGLETON: String
 
+    # The key, among what the app's files write, of a name that code run
+    # after the boot may give another body on a class that Rails fills: the
+    # class, its own object marked as SINGLETON, and the name as a pattern.
+    LATE: String
+
+    # @rbs owner: String
+    # @rbs name: String | Regexp
+    # : (String, String | Regexp) -> String
+    def self.late_key: (String, String | Regexp) -> String
+
+    # The classes that Rails fills for a model, as late_key names them.
+    # @rbs model: String
+    # : (String) -> Array[String]
+    def self.made_classes: (String) -> Array[String]
+
     # The same for a relation and for an association's proxy.
     RELATION_METHODS: String
 
@@ -636,13 +651,15 @@ module Sigfactory
     # Writes every file and gathers what it leaves untyped, in one pass, so
     # the two never disagree.
     class Writer
-      @resting: Array[[ String, Contracts::Contract ]]
+      @results: Hash[[ String, bool, String ], Results::Decision]
 
       @results: Hash[[ String, bool, String ], Results::Decision]
 
       @hypotheses: Array[String]
 
       @module_calls: Hash[String, Array[String]?]?
+
+      @late: Hash[String, Array[[ Regexp, String ]]]
 
       @written: Hash[String, String]
 
@@ -677,6 +694,8 @@ module Sigfactory
       @endpoint_names: Array[String]?
 
       @relation_names: Array[String]?
+
+      @resting: Array[[ String, Contracts::Contract ]]
 
       @shipped_contract_names: Set[[ String, String ]]?
 
@@ -1454,6 +1473,14 @@ module Sigfactory
       # : (String, String) -> bool
       def shipped_contract_name?: (String, String) -> bool
 
+      # Where code that runs after the boot may give the method of a class
+      # that Rails fills another body (Workspace#replaced_readers), or nil.
+      # @rbs owner: String
+      # @rbs singleton: bool
+      # @rbs name: String
+      # : (String, bool, String) -> String?
+      def late: (String, bool, String) -> String?
+
       # The class of the endpoints that run the block or the def which
       # opens at a line of a file, nil where none does.
       # @rbs path: String
@@ -2097,6 +2124,14 @@ module Sigfactory
       # @rbs name: String
       # : (bool, String) -> bool
       def defines?: (bool, String) -> bool
+
+      # Where code that runs after the boot may give a method of a class
+      # that Rails fills another body (Writer#late), or nil.
+      # @rbs owner: String
+      # @rbs singleton: bool
+      # @rbs name: String
+      # : (String, bool, String) -> String?
+      def late: (String, bool, String) -> String?
 
       # Whether the model inherits a class method of the name from the app's
       # own code (Writer#inherits_class_method?).
