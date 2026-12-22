@@ -5895,3 +5895,28 @@ order of one test library's patches. Both runs took five rounds, with
 1,388 typed calls, 89 identical diagnostics and Scarp exit 1. The bound
 observation matched the previous record. An independent check of the
 specific application does not establish general dispatch completeness.
+
+### Does a single declaration name identify the range element result?
+
+[RangeOverloads.coverage](../../verification/lean/RangeOverloads.lean)
+requires one positional alternative covering all integer inputs and agreement
+on the result across all arity-compatible alternatives. This sufficient
+condition is deliberately conservative for disjoint domains. The mapped
+theorem composes it with MapResults given a complete yield trace, no break,
+and a valid applicable contract for every emitted value.
+
+Run ruby verification/metrics/range_overloads.rb ::Time utc 6 ::Time
+inside the target bundle and pass its JSON to bin/lean-run on RangeOverloads.lean.
+The CodeTriage RBS 4.2.0 core environment returned one alternative with
+one required and six optional positions. The six-argument check passed.
+Scarp records include a month union and Numeric seconds. Integer coverage
+uses union membership and the Integer subtype of Numeric. The observed
+Ruby 3.4.10 call Time.utc(2000,1,1,0,0,0,0,0) succeeded despite failing
+the eight-position RBS check. Absence of coverage does not imply an exception.
+
+Run ruby verification/metrics/range_overloads_test.rb for eight controls,
+including conflicting alternatives in both orders. The extractor omits
+project overlays by design and rejects unsupported shapes. Before use in
+inference require the complete effective environment, pinned iteration and
+dispatch, trusted library behavior and actual integer argument evidence.
+No additional verified method or generated type is claimed.
