@@ -1,0 +1,232 @@
+{
+  "code": "688acc43",
+  "checker": "scarp",
+  "unit": "calls in app/ and lib/ with an explicit receiver that is no constant and no self",
+  "calls": {
+    "codetriage": 1075,
+    "writebook": 1480,
+    "campfire": 2526,
+    "lobsters": 5535
+  },
+  "typed_receivers": {
+    "base": {
+      "codetriage": 439,
+      "writebook": 641,
+      "campfire": 669,
+      "lobsters": 2574
+    },
+    "small_library_types": {
+      "codetriage": 490,
+      "writebook": 674,
+      "campfire": 775,
+      "lobsters": 2718
+    },
+    "respond_to_block": {
+      "codetriage": 443,
+      "writebook": 679,
+      "campfire": 675,
+      "lobsters": 2657
+    },
+    "waiting_for_each_other": {
+      "lobsters": 2711
+    },
+    "compound_assignment": {
+      "codetriage": 439,
+      "writebook": 641,
+      "campfire": 669,
+      "lobsters": 2636
+    },
+    "job_and_mailer_arguments": {
+      "codetriage": 484,
+      "lobsters": 2700
+    },
+    "joint": {
+      "codetriage": 528,
+      "writebook": 733,
+      "campfire": 825,
+      "lobsters": 3000
+    },
+    "joint_with_public_parameters": {
+      "codetriage": 539,
+      "lobsters": 3133
+    },
+    "templates_read": {
+      "codetriage": 439,
+      "writebook": 641,
+      "campfire": 669,
+      "lobsters": 2574
+    },
+    "current_user": {
+      "writebook": 651,
+      "campfire": 713
+    },
+    "computed_send_rewritten": {
+      "campfire": 669
+    }
+  },
+  "waiting_calls": {
+    "codetriage": 636,
+    "writebook": 839,
+    "campfire": 1857,
+    "lobsters": 2961
+  },
+  "waiting_by_group": {
+    "plain library results": {
+      "alone": 1093,
+      "involved": 1798
+    },
+    "outside data: params, JSON, HTML": {
+      "alone": 670,
+      "involved": 1081
+    },
+    "variables that wait for each other": {
+      "alone": 232,
+      "involved": 232
+    },
+    "error or nil call": {
+      "alone": 209,
+      "involved": 846
+    },
+    "view helper arguments": {
+      "alone": 203,
+      "involved": 267
+    },
+    "Current.user reader": {
+      "alone": 163,
+      "involved": 184
+    },
+    "local or line withheld": {
+      "alone": 147,
+      "involved": 500
+    },
+    "job arguments": {
+      "alone": 144,
+      "involved": 226
+    },
+    "respond_to block": {
+      "alone": 131,
+      "involved": 131
+    },
+    "x ||= as result (untyped body)": {
+      "alone": 121,
+      "involved": 145
+    },
+    "not explained by the trace": {
+      "alone": 119,
+      "involved": 130
+    },
+    "generated methods other than Current.user": {
+      "alone": 112,
+      "involved": 561
+    },
+    "computed send": {
+      "alone": 106,
+      "involved": 872
+    },
+    "folder the check does not read": {
+      "alone": 97,
+      "involved": 109
+    },
+    "unresolved call with the name": {
+      "alone": 92,
+      "involved": 160
+    },
+    "core form (yield, super, multiple assignment)": {
+      "alone": 84,
+      "involved": 276
+    },
+    "library or constant: constant": {
+      "alone": 84,
+      "involved": 252
+    },
+    "mailer arguments": {
+      "alone": 72,
+      "involved": 87
+    },
+    "other library blocks": {
+      "alone": 69,
+      "involved": 279
+    },
+    "element of a collection": {
+      "alone": 60,
+      "involved": 144
+    },
+    "public name a library declares": {
+      "alone": 54,
+      "involved": 101
+    },
+    "no caller read": {
+      "alone": 50,
+      "involved": 100
+    },
+    "computed variable write": {
+      "alone": 43,
+      "involved": 53
+    },
+    "reader of an untyped variable": {
+      "alone": 37,
+      "involved": 42
+    },
+    "no write of the instance variable is read": {
+      "alone": 31,
+      "involved": 61
+    },
+    "variable of a module": {
+      "alone": 28,
+      "involved": 76
+    },
+    "forwards to an untyped method": {
+      "alone": 27,
+      "involved": 27
+    },
+    "other override": {
+      "alone": 20,
+      "involved": 22
+    },
+    "no def was read": {
+      "alone": 18,
+      "involved": 21
+    },
+    "receiver not explained by the trace": {
+      "alone": 17,
+      "involved": 59
+    },
+    "request object and session": {
+      "alone": 17,
+      "involved": 446
+    },
+    "the arguments do not match": {
+      "alone": 10,
+      "involved": 26
+    },
+    "file the check does not read": {
+      "alone": 8,
+      "involved": 106
+    },
+    "symbol or string with the name": {
+      "alone": 8,
+      "involved": 462
+    },
+    "self as an argument": {
+      "alone": 4,
+      "involved": 44
+    },
+    "Ruby or a library calls url= by its form": {
+      "alone": 3,
+      "involved": 33
+    },
+    "attribute writer": {
+      "alone": 2,
+      "involved": 53
+    },
+    "default": {
+      "alone": 0,
+      "involved": 25
+    },
+    "Ruby or a library calls [] by its form": {
+      "alone": 0,
+      "involved": 24
+    }
+  },
+  "note": "Ceilings: every added type was written by hand and none is proved. joint_with_public_parameters also assumes that no unread code calls a public method."
+}

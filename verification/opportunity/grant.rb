@@ -31,11 +31,30 @@
 #            each line (carries?), so set SIGFACTORY_RESULT_FLOW=1 with and
 #            without it.
 #
+#   reply    a render, a redirect_to, and a head carry nothing of a changed
+#            collection they are given, since what they return is a text or
+#            a status. A respond_to carries what its arms end with. Set
+#            SIGFACTORY_RESULT_FLOW=1 with and without it, too.
+#
+#   compound a def that ends by reading a local which `x ||= value` or
+#            `x &&= value` writes keeps the type that the checker gave the
+#            read, where the value has no unknown part. The rounds hold
+#            each such def, since the write alone, when a def ends with it,
+#            is typed without the old value. The read joins both.
+#
 #   OPPORTUNITY_TYPES names a file of declarations to put in place of an
 #   untyped one, a line each: `::Owner#name<TAB>() -> ::String`,
 #   `::Owner.name<TAB>...` for a class method, and `::Owner::NAME<TAB>type`
 #   for a constant. It says what a contract would be worth before anyone
 #   proves it, and it proves nothing about the library.
+#   OPPORTUNITY_SHELLS names, with a comma between two, the classes
+#   that such a type names and no signature declares. Each is declared
+#   with nothing in it.
+#
+#   OPPORTUNITY_SLOTS names a file of slots of the app to take as typed
+#   where the rounds leave them untyped, a line each, as graph.rb names
+#   them: `v:::Owner @name<TAB>type` or `p:::Owner method name<TAB>type`.
+#   It measures what follows from one place once its evidence is read.
 #
 #   OPPORTUNITY_GRANT=private bundle exec ruby grant.rb <new record file> rbs
 #
@@ -264,6 +283,52 @@ module OpportunityGrant
     end
   end
 
+  # partial_result? follows a local read at an exit to every write of the
+  # local, and partial_exit? then holds each compound write.
+  module Compound
+    def partial_result?(body, ...)
+      outer = @compound_body
+      @compound_body = body
+      super
+    ensure
+      @compound_body = outer
+    end
+
+    # Only a write that a read led to starts here outside another exit. A
+    # body that is itself the write, or that ends with it, stays held.
+    def partial_exit?(node, check, member = false, open = ->(_) { false })
+      outer = @compound_nested
+      @compound_nested = true
+      return super unless !outer && node.is_a?(::Parser::AST::Node) && %i[or_asgn and_asgn].include?(node.type) &&
+                          node.children.first.type == :lvasgn && !node.equal?(@compound_body)
+
+      partial_exit?(node.children[1], check, member, open)
+    ensure
+      @compound_nested = outer
+    end
+  end
+
+  # CollectionFlow takes every value read below an exit for a part of the
+  # exit's value. A reply of a controller is none: it names what it reads,
+  # and the collection stays in the response.
+  module Reply
+    REPLIES = %i[render render_to_string redirect_to redirect_back redirect_back_or_to head].freeze
+
+    def carries?(fn, node, unsafe, tainted)
+      return super unless node.is_a?(Prism::CallNode) && node.receiver.nil?
+      return false if REPLIES.include?(node.name)
+      return super unless node.name == :respond_to && node.block.is_a?(Prism::BlockNode) && node.block.body.is_a?(Prism::StatementsNode)
+
+      node.block.body.body.any? do |arm|
+        next true unless arm.is_a?(Prism::CallNode) && arm.receiver.is_a?(Prism::LocalVariableReadNode)
+        next false if arm.block.nil?
+
+        body = arm.block.body if arm.block.is_a?(Prism::BlockNode)
+        !body.is_a?(Prism::StatementsNode) || carries?(fn, body.body.last, unsafe, tainted)
+      end
+    end
+  end
+
   # The type of each constant that the texts set once to a literal.
   class Constants
     SIZES = %i[byte bytes kilobyte kilobytes megabyte megabytes gigabyte gigabytes terabyte terabytes].freeze
@@ -317,6 +382,7 @@ module OpportunityGrant
       files = files.transform_values { OpportunityGrant.declared(_1) } unless OpportunityGrant.types.empty?
       names = OpportunityGrant.nil_names
       files = files.merge("_opportunity_nil.rbs" => OpportunityGrant.raising(names)) if names.any?
+      files = files.merge("_opportunity_shells.rbs" => OpportunityGrant.shells(files.values.join)) unless OpportunityGrant.types.empty?
       super(files)
     end
   end
@@ -332,6 +398,20 @@ module OpportunityGrant
     File.readlines(file, chomp: true).reject { _1.empty? || _1.start_with?("#") }.to_h { _1.split("\t", 2) }
   end
 
+  def self.slots
+    @slots ||= ENV["OPPORTUNITY_SLOTS"].to_s.then { |file| file.empty? ? {} : File.readlines(file, chomp: true).reject(&:empty?).to_h { _1.split("\t", 2) } }
+  end
+
+  module GivenVariables
+    def mixed_writes(...) = super.map { |row| (given = OpportunityGrant.slots["v:#{row.owner} #{row.name}"]) && !row.type ? row.with(type: given, reason: nil) : row }
+  end
+
+  module GivenParameters
+    def decide(...) = given(super)
+    def decide_public(...) = given(super)
+    def given(rows) = rows.map { |row| (type = OpportunityGrant.slots["p:#{row.owner} #{row.method} #{row.parameter}"]) && !row.type ? row.with(type:, reason: nil) : row }
+  end
+
   def self.nil_names
     file = ENV["OPPORTUNITY_NIL"].to_s
     file.empty? ? [] : File.readlines(file, chomp: true).reject(&:empty?).uniq
@@ -340,6 +420,21 @@ module OpportunityGrant
   # bot joins with the result on T without a trace.
   def self.raising(names)
     "class ::NilClass\n#{names.map { "  def #{_1}: (*untyped, **untyped) ?{ (?) -> untyped } -> bot\n" }.join}end\n"
+  end
+
+  def self.shelled = @shelled ||= ENV["OPPORTUNITY_SHELLS"].to_s.split(",").to_set
+
+  # The classes that a granted type names and no signature declares, each
+  # with nothing in it, so that the type can be read. A call on one is then
+  # a call on a typed receiver, and what it gives stays untyped.
+  def self.shells(text)
+    declared = text.scan(/^(?:class|module) (::[\w:]+)/).flatten.to_set
+    wanted = {}
+    shelled.each do |name|
+      parts = name.delete_prefix("::").split("::")
+      parts.each_index { |last| wanted["::#{parts[0..last].join("::")}"] ||= last == parts.size - 1 ? "class" : "module" }
+    end
+    wanted.reject { |name, _| declared.include?(name) }.map { |name, kind| "#{kind} #{name}\nend\n" }.join
   end
 
   def self.constants
@@ -360,7 +455,9 @@ module OpportunityGrant
         given = types["#{owner}#{found[2] ? "." : "#"}#{found[3]}"]
         dropping = !given.nil?
         next "  #{found[1]}def #{found[2]}#{found[3]}: #{given}\n" if given
-      elsif (constant = line[/\A  ([A-Z]\w*): untyped$/, 1]) && (given = types["#{owner}::#{constant}"])
+      elsif (constant = line[/\A  ([A-Z]\w*): untyped$/, 1]) && shelled.include?("#{owner}::#{constant}")
+        next
+      elsif constant && (given = types["#{owner}::#{constant}"])
         next "  #{constant}: #{given}\n"
       elsif dropping && line.match?(/\A\s+\|/)
         next
@@ -387,4 +484,10 @@ end
 Sigfactory::Parameters.singleton_class.prepend OpportunityGrant::Openings, OpportunityGrant::Values
 Sigfactory::Workspace.prepend OpportunityGrant::Signatures
 Sigfactory::CollectionFlow.prepend OpportunityGrant::Lines if OpportunityGrant::GRANTS.include?("lines")
+Sigfactory::CollectionFlow.prepend OpportunityGrant::Reply if OpportunityGrant::GRANTS.include?("reply")
+Sigfactory::ScarpProject.prepend OpportunityGrant::Compound if OpportunityGrant::GRANTS.include?("compound")
+if OpportunityGrant.slots.any?
+  Sigfactory::Workspace.singleton_class.prepend OpportunityGrant::GivenVariables
+  Sigfactory::Parameters.singleton_class.prepend OpportunityGrant::GivenParameters
+end
 load File.join(__dir__, "record.rb")

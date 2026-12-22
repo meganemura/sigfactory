@@ -54,7 +54,7 @@ module OpportunityGraph
 
   # One file's syntax and what the checker said of its calls.
   class Page
-    attr_reader :path, :defs
+    attr_reader :path, :root, :defs
 
     def initialize(path, text, calls)
       @path = path
@@ -587,11 +587,20 @@ module OpportunityGraph
       before = held.size == raw.size ? held.zip(raw).to_h.compare_by_identity : {}.compare_by_identity
       held.each_with_index { |call, index| before[call] = raw[index] if held.size == raw.size }
       methods = takers.to_h { [[_1.owner, _1.name], _1] }
+      # A public method has a list of its own (decide_public), and its first
+      # reason stands in for the rest of what may open it.
+      publics = (@last.dig(:publics, :args, 0) || []).to_h { [[_1.owner, _1.name], _1] }
       openings = {}
       @decisions.parameters.map do |decision|
         key = "p:#{decision.owner} #{decision.method} #{decision.parameter}"
         next row(key, decision.type, nil, []) if decision.type
 
+        if (method = publics[[decision.owner, decision.method]])
+          reason = decision.reason.to_s
+          needs = passed(method, decision.parameter, PARAMETERS.reaching(method, by_name), before)
+          needs << "guard:#{OpportunityGraph.cause(reason)}" unless reason.start_with?("the value passed at") && !reason.include?("is self")
+          next row(key, nil, reason, needs)
+        end
         method = methods[[decision.owner, decision.method]]
         next row(key, nil, decision.reason, Set["guard:#{OpportunityGraph.cause(decision.reason)}"]) unless method
 

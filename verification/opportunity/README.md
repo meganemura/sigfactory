@@ -9,6 +9,10 @@ They change no decision of sigfactory and ship in no gem. Every number they give
 - `rank.rb` ranks the gaps over several apps, sorts the untyped slots by who can free them, and finds the pairs that give more together than alone.
 - `grant.rb` measures a ceiling: it takes one refusal away, or puts one declaration in, and lets the real checker and the real rounds run.
 - `compare.rb` compares two runs, or the four runs of two changes, by their slots.
+- `useful.rb` counts what a run gives the author of the app: calls whose receiver has a type, and arguments that have one, per folder.
+- `receivers.rb` counts those calls by the place where the type of the receiver is first lost.
+- `waiting.rb` lists, for each such call, every gap between it and an exact type.
+- `ordinary.rb` and `evidence.rb` are kept as the record of an experiment that was refused: guards replaced by assumptions, and types guessed from names ([record](../../docs/research/2026-12/22-ordinary-ruby.md)). Do not use them to choose a type.
 
 ## Three kinds of number
 
@@ -36,13 +40,13 @@ The app needs `Sigfactory.types_from_bodies = true` in `config/sigfactory.rb`.
 Set `SCARP_RBS_DIR` to the rbs gem's folder, as for scarp. Without it, the graph cannot tell a library method that gives its block's value from one that says `untyped`.
 A run keeps its decisions in `.sigfactory/results.json`. Remove the file before a run, or no round is recorded.
 
-For a ceiling, run the same command with `grant.rb` in place of `record.rb` and set `OPPORTUNITY_GRANT`, `OPPORTUNITY_TYPES`, or `OPPORTUNITY_NIL`. The head of `grant.rb` lists them.
+For a ceiling, run the same command with `grant.rb` in place of `record.rb` and set `OPPORTUNITY_GRANT`, `OPPORTUNITY_TYPES`, `OPPORTUNITY_SLOTS`, or `OPPORTUNITY_NIL`. The head of `grant.rb` lists them.
 
 ## Limits
 
 - A call behind an untyped receiver has an unknown result. The upper bound takes it as typed, the lower bound as untyped. On the apps measured so far, the truth was near the lower bound.
 - A slot may have a further reason that the rounds reach only after the first is gone. So a prediction is too high more often than too low.
 - A declaration in `OPPORTUNITY_TYPES` replaces only the declaration of that owner. Where a controller has a `render` of its own, a type for the library's `render` changes nothing. Read the written signature first.
-- A type that no signature declares makes the rounds go back and forth until the limit of 12. Use only declared types.
+- A type that no signature declares makes the rounds go back and forth until the limit of 12. Name such a class in `OPPORTUNITY_SHELLS`.
 
 `ruby verification/opportunity/opportunity_test.rb` runs the tests, in sigfactory's bundle.
