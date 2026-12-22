@@ -33,6 +33,12 @@ module Sigfactory
 
     STATE_WRITERS: Set[Symbol]
 
+    # What gives a model another default scope, which may group its relation
+    # or extend it with a module, and the name such a change is noted by.
+    SCOPE_WRITERS: Set[Symbol]
+
+    DEFAULT_SCOPE: String
+
     # Calls that give a constant another value or take it away.
     CONSTANT_CALLS: Array[Symbol]
 
@@ -82,33 +88,33 @@ module Sigfactory
 
     NO_CLASS: Array[String]
 
-    @texts: Hash[String, String]
+    # the names that a method makes from the ones it is given
+    @made: Hash[Symbol, Array[String]]
 
-    @names: Set[String]
-
-    @columns: Array[String]
-
-    @models: Hash[String, Array[String]]
-
-    @trees: Hash[String, Prism::Node]
-
-    @written: Set[String]
-
-    @passing: Set[Symbol]
-
-    @own: Set[Symbol]
-
-    @found: Array[Redefined::Definition]
-
-    @path: String
+    @spelled: Hash[String, Array[String]]
 
     # the call whose string is read as code
     @at: Prism::Node?
 
-    @spelled: Hash[String, Array[String]]
+    @path: String
 
-    # the names that a method makes from the ones it is given
-    @made: Hash[Symbol, Array[String]]
+    @found: Array[Redefined::Definition]
+
+    @own: Set[Symbol]
+
+    @passing: Set[Symbol]
+
+    @written: Set[String]
+
+    @trees: Hash[String, Prism::Node]
+
+    @models: Hash[String, Array[String]]
+
+    @columns: Array[String]
+
+    @names: Set[String]
+
+    @texts: Hash[String, String]
 
     # names are the ones that the models have a column, an association, or a
     # scope of, and columns those of columns. models gives, for each class or
