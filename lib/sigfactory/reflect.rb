@@ -436,7 +436,7 @@ def self.spec_constants = @spec_constants
       expansions = expansions(asked["typed_methods"], asked["expansions"])
       object = application_object
       facts = {
-        sigfactory: 82,
+        sigfactory: 83,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
