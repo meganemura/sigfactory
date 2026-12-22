@@ -5945,3 +5945,28 @@ were Comment? and the fallback find was Comment. This satisfies the
 nominal inclusion check only. Multiple receiver alternatives, scalar
 lookup inputs, stable bindings and actual contract applicability remain
 obligations. No measured gain follows from this proof alone.
+
+#### Isolated guarded-local downstream replay
+
+Run against a trusted generated project with Scarp on PATH.
+
+```sh
+ruby verification/metrics/return_overlay.rb "$project" sig/sigfactory/comments_controller.rbs \
+  'private def find_comment: () ?{ (?) -> untyped } -> untyped' '::Comment?'
+```
+
+Two paired runs on a historical Lobsters snapshot (controller RBS SHA-256
+211a8b2dc0d5b55b4f834c67c542c40d0a250effd1b3cd4fe167f010ea2c8d7d)
+matched 9,892 app/lib call sites each. Changing only this return in a
+temporary copy moved 16 calls from untyped to typed and none back.
+Another 12 typed sites changed receiver or result. Both sides exited 1
+with identical per-file status, unchecked and diagnostic data. This is
+conditional downstream impact, not a production gain or Verified Coverage.
+
+GuardedLocal.nullable needs independent evidence for both writes. The
+saved find_by result is optional and the fallback find result is scalar
+under the observed String argument. Check the second argument read at
+its own site. An array ID selects a collection result, even for one ID.
+Reject unknown parameter shapes, changed dispatch, additional local writes
+or escaping bindings. Scarp's argument type does not prove runtime route
+constraints. No gem change or method certificate here.
