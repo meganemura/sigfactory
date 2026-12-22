@@ -35,6 +35,14 @@ module Sigfactory
     # cannot be named either.
     UNREAD = %w[group regroup merge extending].freeze #: Array[String]
 
+    # The query methods left out of RELATION that only group. A relation
+    # they give answers every other query method as an ungrouped one does.
+    GROUPING = %w[group regroup].freeze #: Array[String]
+
+    # What Reflect adds to the reason of a scope that is unshown for its
+    # grouping alone, which Signatures reads: no module extends the relation.
+    GROUPS_ALONE = "; the scope only groups, and extends the relation with no module" #: String
+
     # The methods of `where` with no argument (its chain) that give a relation.
     CHAIN = %w[not missing associated].freeze #: Array[String]
 
@@ -62,9 +70,11 @@ module Sigfactory
     # @rbs text: String
     # @rbs line: Integer
     # @rbs name: String
+    # With grouping, a body that only groups counts as shown too.
     # @rbs kind: Symbol
-    #: (String, Integer, String, ?Symbol) -> Reading
-    def self.read(text, line, name, kind = :scope)
+    # @rbs grouping: bool
+    #: (String, Integer, String, ?Symbol, ?grouping: bool) -> Reading
+    def self.read(text, line, name, kind = :scope, grouping: false)
       root = Prism.parse(text).value
       blocks = [] #: Array[Prism::Node]
       calls = [] #: Array[Prism::CallNode]
@@ -83,15 +93,24 @@ module Sigfactory
 
       scopes = [] #: Array[String]
       Thread.current[LOCALS] = settled_locals(statements)
+      Thread.current[GROUPED] = grouping
       reason = exits.lazy.filter_map { next_value(_1, scopes) }.first || value(statements, scopes)
       Reading.new(scopes: scopes.uniq, reason: reason)
     ensure
       Thread.current[LOCALS] = nil
+      Thread.current[GROUPED] = nil
     end
 
     # Where the reading keeps the locals of the body it reads, by name:
     # the value of the one write of each, nil for one written otherwise.
     LOCALS = :sigfactory_scope_locals
+
+    # Whether the reading takes a call of GROUPING as one that gives a relation.
+    GROUPED = :sigfactory_scope_grouped
+
+    # @rbs name: String
+    #: (String) -> bool
+    def self.gives_relation?(name) = RELATION.include?(name) || (Thread.current[GROUPED] == true && GROUPING.include?(name))
 
     # Each local the body writes, with the value of its one plain write
     # outside any block, lambda, or loop, else nil: a local written more
@@ -284,7 +303,7 @@ module Sigfactory
       end
       if model.nil? && (receiver.nil? || receiver.is_a?(Prism::SelfNode))
         return chain_reason(node) if name == "where" && !passes_one?(node)
-        return nil if RELATION.include?(name)
+        return nil if gives_relation?(name)
         return unknown unless scope_name?(name)
 
         scopes << name
@@ -297,7 +316,7 @@ module Sigfactory
         return relation_or_self(receiver.receiver, scopes, unknown, model)
       end
       return chain_reason(node) if name == "where" && !passes_one?(node)
-      return relation_or_self(receiver, scopes, unknown, model) if RELATION.include?(name)
+      return relation_or_self(receiver, scopes, unknown, model) if gives_relation?(name)
       return unknown unless scope_name?(name)
 
       # A relation answers a scope of its model as the class does, with the

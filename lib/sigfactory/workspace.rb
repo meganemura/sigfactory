@@ -800,7 +800,7 @@ module Sigfactory
         typed.select { _1.owner.include?(Signatures::SINGLETON) }.flat_map(&:writers) - expanded.flat_map(&:answered).flat_map(&:overridden_by)
       classes = on_objects.empty? ? Set.new : class_constants(texts.values, facts) #: Set[String]
       texts.each do |path, text|
-        Outline.writes_on(text, readers.keys).each do |name, owner|
+        Outline.writes_on(text, readers.keys, possible: true).each do |name, owner|
           next if found.key?(name)
 
           lands = owner.nil? || hierarchy.nil? || readers.fetch(name).any? { !apart.(_1, owner) && Receivers.shared?(hierarchy, _1, owner) }

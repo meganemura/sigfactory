@@ -166,6 +166,10 @@ module Sigfactory
     # relation's class declares untyped.
     GROUPED_UNKEPT = %w[minimum maximum count size sum average calculate or].freeze #: Array[String]
 
+    # The registry's methods that a model's class defines itself, where
+    # Active Record hands the others on to a relation (Querying).
+    OWN_QUERIES = %w[find_signed new create create!].freeze #: Array[String]
+
     # Research: whether group gives the model's grouped relation.
     #: () -> bool
     def self.grouped_relations? = ENV["SIGFACTORY_GROUPED_RELATIONS"] == "1"
@@ -4668,6 +4672,16 @@ module Sigfactory
       models.any? { |model| model.untyped.any? { _1.subject == "grouped relation" || _1.subject == "grouped proxy" } }
     end
 
+    # Whether one of the models has a scope that is not shown to give a
+    # relation and is unshown for more than its grouping, so that it may
+    # extend the relation with a module.
+    # @rbs models: Array[Facts::Model]
+    # @rbs subjects: Array[String]
+    #: (Array[Facts::Model], ?Array[String]) -> bool
+    def self.unshown_scope?(models, subjects = ["grouped relation", "grouped proxy"])
+      models.any? { |model| model.untyped.any? { subjects.include?(_1.subject) && !_1.reason.end_with?(ScopeBodies::GROUPS_ALONE) } }
+    end
+
     # The readers that can be nil only until the row is written: the key
     # and each column that is NOT NULL, with the aliases of those. The
     # database holds such a column to a value, and only once the row is
@@ -4759,6 +4773,7 @@ module Sigfactory
       # @rbs @either: String
       # @rbs @joinless: bool
       # @rbs @extended_scope: bool?
+      # @rbs @own_all: bool?
       # @rbs @key_reads: String
       # @rbs @string_id: bool
       # @rbs @scanned: bool
@@ -4795,6 +4810,7 @@ module Sigfactory
         # class the signatures name, so those results stay untyped.
         @joinless = facts.models.any? { |each| each.associations.any? { _1.collection && _1.disable_joins && _1.model == model.name } } #: bool
         @extended_scope = nil
+        @own_all = nil
         @either = @joinless ? "untyped" : "(#{@relation} | #{@associated})"
         key = model.key_attribute
         # The database casts an id used in a lookup. An assignment and
@@ -5620,6 +5636,13 @@ module Sigfactory
         listed = receiver == :associated ? :relation : receiver
         entries = Registry::METHODS.select { _1.receivers.include?(listed) }
         grouped = grouped?(receiver)
+        # The extension answers a query method in place of Active Record's, and
+        # its result can be anything. The arguments stay as they are, so that a
+        # misspelled column is still refused.
+        replaced = entries.map(&:name).select { extension_answers?(_1, receiver) }
+        unless replaced.empty?
+          @skeleton.leave_on(owner, "results of #{replaced.join(", ")}", "a scope or an association may extend the relation, and the extension may answer them in place of Active Record")
+        end
         # An association scope can reach all four receivers through scoping.
         partial = Signatures.partial_records?(@facts.model_line(@model.name)) ? PARTIAL_READS : [] #: Array[String]
         methods += entries.map do |entry|
@@ -5634,11 +5657,35 @@ module Sigfactory
                   elsif entry.name == "group" && (kept = grouping(entry, receiver)) then kept
                   else overloads(entry, receiver)
                   end
+          types = types.map { "#{_1[/\A.* -> /m]}untyped" } if replaced.include?(entry.name)
           define(entry.name, types, singleton: singleton, owner: owner)
         end
 
         methods + delegated(receiver, scope_names + entries.map(&:name) + answered.map(&:first) + withheld + ["in_batches"]) + before_enumerable(receiver)
 
+      end
+
+      # Whether a module that extends the relation may answer the query
+      # method on the receiver. A class's query starts from all, which
+      # gives the default scope's relation, or the association's while the
+      # association scopes the class. The class answers OWN_QUERIES itself.
+      # @rbs name: String
+      # @rbs receiver: Symbol
+      #: (String, Symbol) -> bool
+      def extension_answers?(name, receiver)
+        case receiver
+        when :class then !OWN_QUERIES.include?(name) && (scope_extends? || extended_relation?([name], grouping: false))
+        when :relation then scope_extends?
+        when :associated, :proxy then extended_relation?([name], grouping: false)
+        else false
+        end
+      end
+
+      # What extended_scope? says, less a default scope that only groups:
+      # its relation answers with Active Record's own methods.
+      #: () -> bool
+      def scope_extends?
+        Signatures.unshown_scope?([@model], ["grouped relation"]) || own_all?
       end
 
       # Whether a value typed as the model may be a record with some of its
@@ -5681,8 +5728,20 @@ module Sigfactory
 
       #: () -> bool
       def read_extended_scope?
-        return true if grouped?(:relation)
+        grouped?(:relation) || own_all?
+      end
 
+      # Whether the app defines an all that the class answers.
+      #: () -> bool
+      def own_all?
+        decided = @own_all
+        return decided unless decided.nil?
+
+        @own_all = read_own_all?
+      end
+
+      #: () -> bool
+      def read_own_all?
         # The model and its superclasses the facts hold, nearest first; each
         # walks the ones it appends.
         chain = [@facts.namespace(@model.name)].compact
@@ -5739,13 +5798,15 @@ module Sigfactory
       # among the facts' namespaces; a module with no name Reflect leaves out
       # of the facts and says why on the owner; a mixin or a method_missing
       # may answer any name.
+      # Without grouping, a scope that only groups extends nothing.
       # @rbs names: Array[String]
-      #: (Array[String]) -> bool
-      def extended_relation?(names)
+      # @rbs grouping: bool
+      #: (Array[String], ?grouping: bool) -> bool
+      def extended_relation?(names, grouping: true)
         # Active Record finds a subclass's current scope on its superclasses
         # too, so an association of a superclass reaches the subclass.
         line = @facts.model_line(@model.name)
-        return true if Signatures.partial_records?(line)
+        return true if grouping ? Signatures.partial_records?(line) : Signatures.unshown_scope?(line)
 
         held = line.map(&:name)
         replaced = names + %w[method_missing respond_to_missing?]
