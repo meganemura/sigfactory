@@ -20,16 +20,43 @@ class OtherTextsTest < Minitest::Test
     end
   end
 
-  # The templates and checked commands write copies of the app's files into a
-  # folder. A copy runs nowhere, whatever the app names it.
-  def test_a_folder_that_sigfactory_wrote_for_another_tool_is_left_out
+  # The checked command writes copies of the app's files into a folder. A copy
+  # that says what its file says now adds nothing. One of an older text, and a
+  # file that someone put beside the copies, run what no file of the app shows
+  # once a program loads them.
+  def test_only_a_copy_that_says_what_its_file_says_is_left_out
     Dir.mktmpdir do |root|
-      { "lib/box.rb" => "require 'lid'\n", "tmp/lid.rb" => "Lid.new\n", "tmp/out/noted/lid.rb" => "Lid.new\n", "tmp/out/templates.json" => "{}\n",
-        "tmp/out/calls.json" => %({"version":1,"files":[]}\n), "docs/api/lid.rb" => "Lid.new\n", "docs/api/calls.json" => "{}\n" }.each do |path, text|
+      write = lambda do |path, text|
         FileUtils.mkdir_p(File.dirname(File.join(root, path)))
         File.write(File.join(root, path), text)
       end
-      assert_equal %w[docs/api/lid.rb lib/box.rb tmp/lid.rb], Sigfactory::Workspace.new(root).send(:other_texts, []).keys.sort
+      %w[box lid].each do |name|
+        write.("lib/#{name}.rb", "#{name.capitalize}.new\n")
+        write.("out/noted/lib/#{name}.rb", "#{name.capitalize}.new # noted\n")
+      end
+      noted = %w[box lid].map do |name|
+        { "path" => "lib/#{name}.rb", "text" => "noted/lib/#{name}.rb", "original" => Digest::SHA256.hexdigest("#{name.capitalize}.new\n"),
+          "digest" => Digest::SHA256.hexdigest("#{name.capitalize}.new # noted\n") }
+      end
+      write.("out/templates.json", JSON.generate("noted" => noted))
+      write.("out/calls.json", %({"version":1,"files":[]}\n))
+      app = %w[lib/box.rb lib/lid.rb]
+      texts = -> { Sigfactory::Workspace.new(root).send(:other_texts, app).keys.sort }
+      assert_empty texts.()
+
+      write.("out/extra.rb", "Lid.new\n")
+      assert_equal %w[out/extra.rb], texts.()
+
+      write.("lib/lid.rb", "Lid.new(1)\n")
+      write.("out/noted/lib/box.rb", "Box.new(1) # noted\n")
+      assert_equal %w[out/extra.rb out/noted/lib/box.rb out/noted/lib/lid.rb], texts.()
+
+      workspace = Sigfactory::Workspace.new(root)
+      workspace.replacing(File.join(root, "out"))
+      assert_empty workspace.send(:other_texts, app), "the command deletes the folder before it writes it"
+
+      write.("out/calls.json", %({"version":1,"files":[]}; Box.new\n))
+      assert_includes texts.(), "out/calls.json"
     end
   end
 end

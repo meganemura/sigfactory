@@ -62,6 +62,8 @@ module Sigfactory
 
     @code_files: [ Hash[String, String], Hash[String, String], Hash[String, String] ]?
 
+    @replaced: String?
+
     @renamed: Renamed?
 
     @other_texts: Hash[String, String]?
@@ -193,6 +195,12 @@ module Sigfactory
     # : (Array[String]) -> Hash[String, String]
     def other_texts: (Array[String]) -> Hash[String, String]
 
+    # Leaves a folder out of the app's texts, for a command that is about to
+    # delete it and write it again.
+    # @rbs folder: String
+    # : (String) -> void
+    def replacing: (String) -> void
+
     # The files by which a folder that the templates and checked commands
     # wrote is known: the list of its texts, and the checker's calls over
     # them.
@@ -202,11 +210,18 @@ module Sigfactory
 
     CALLS_HEAD: String
 
-    # Whether a folder holds the texts that sigfactory wrote for another
-    # tool: copies of the app's own files, which run nowhere.
+    # The files of a folder that hold nothing the app's own files do not:
+    # the two lists, which are data, and each noted copy that still says what
+    # the app's file says now. Anything else there counts as the app's: a
+    # program may load a file that someone added, or a copy of an older text.
     # @rbs folder: String
-    # : (String) -> bool
-    def copied?: (String) -> bool
+    # : (String) -> Array[String]
+    def copies: (String) -> Array[String]
+
+    # The digest of the bytes of a file of the app, or nil where it is gone.
+    # @rbs path: String?
+    # : (String?) -> String?
+    def digest_of: (String?) -> String?
 
     # The texts as the readers of what the app may replace read them: with
     # Ruby's own names where the app gives another to one of Ruby's methods
