@@ -30,6 +30,8 @@ class LateWrites < Minitest::Test
   STABLE = %i[scalar glob_unchanged].freeze
   GLOB = 'Dir.glob("#{Rails.root}/config/limits*.rb")'
   EXTRA = {
+    public_method: [nil, 'method(:load).call("public/limits.rules")'],
+    public_direct: [nil, 'load Rails.root.join("public", "limits.rules")'],
     loader_method: [nil, 'method(:load).call("config/limits.rules")'],
     loader_each: [nil, '%w[config/limits.rules].each(&method(:load))'],
     loader_bind: [nil, 'Kernel.instance_method(:load).bind_call(self, "config/limits.rules")'],
@@ -60,7 +62,9 @@ class LateWrites < Minitest::Test
             #{HOOK if name == :implicit}
           end
         SRC
-        if name.to_s.start_with?("glob_", "loader_")
+        if name.to_s.start_with?("public_")
+          Probe.write(root, "public/limits.rules", "RefUse.const_set(%i[VERIFY_LIMIT].first, false)\n")
+        elsif name.to_s.start_with?("glob_", "loader_")
           Probe.write(root, "config/limits.rb", "puts :loaded_original_path\n")
           Probe.write(root, "config/limits.rules", "RefUse.const_set(%i[VERIFY_LIMIT].first, false)\n")
         end
