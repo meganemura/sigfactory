@@ -4,7 +4,7 @@ require "minitest/autorun"
 require "open3"
 require "tmpdir"
 require_relative "split"
-require_relative "build_gem"
+require "rubygems/package"
 
 class ContractSplitTest < Minitest::Test
   C = Sigfactory::Contracts
@@ -73,27 +73,22 @@ class ContractSplitTest < Minitest::Test
     end
   end
 
-  def test_package_uses_the_same_rows_without_writing_a_combined_file_in_the_source
+  def test_gemspec_ships_each_contract
+    gemspec = File.expand_path("../../sigfactory.gemspec", __dir__)
     Dir.mktmpdir do |root|
       text = C.dump([contract("ink"), contract("ink_pad")])
-      dir = File.join(root, ContractGem::DIRECTORY)
+      dir = "lib/sigfactory/contracts"
       files = ContractFiles.contracts(text)
-      ContractFiles.write(dir, files)
-      spec = Gem::Specification.new do |gem|
-        gem.name = "fixture-contracts"
-        gem.version = "1.0.0"
-        gem.summary = "Contract fixture"
-        gem.authors = ["Fixture"]
-        gem.files = Dir.glob("lib/**/*.json", base: root)
+      ContractFiles.write(File.join(root, dir), files)
+      Dir.chdir(root) do
+        FileUtils.mkdir_p("exe")
+        FileUtils.cp(File.expand_path("../../exe/sigfactory", __dir__), "exe/")
+        spec = Gem::Specification.load(gemspec)
+        assert_equal files.keys.sort.map { "#{dir}/#{_1}" }, spec.files.grep(/\.json$/).sort
+        capture_io { Gem::Package.build(spec) }
+        Gem::Package.new(spec.file_name).extract_files("installed")
+        assert_equal text, C.dump(C.decode(C.rows(File.join("installed", dir))))
       end
-      capture_io { ContractGem.build(spec, root) }
-      package = Gem::Package.new(File.join(root, spec.file_name))
-      assert_equal ["lib/sigfactory/contracts.json"], package.contents
-      installed = File.join(root, "installed")
-      package.extract_files(installed)
-      assert_equal text, File.read(File.join(installed, "lib/sigfactory/contracts.json"))
-      refute File.exist?("#{dir}.json")
-      assert ContractFiles.matches?(dir, files)
     end
   end
 

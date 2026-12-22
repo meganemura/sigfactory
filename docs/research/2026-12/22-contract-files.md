@@ -23,9 +23,11 @@ A synthetic load benchmark with 292 rows across 52 contract folders,
 five premises per row, alternated the two representations and discarded
 four warm-up pairs. Median uncached reads over 31 pairs took 35.0 ms for
 the single document and 36.7 ms for the folder layout on Ruby 3.4.10.
-This is a microbenchmark. The runtime memoizes the result. A separate
-staging build can pack a single JSON file into a gem without writing that
-file in the source checkout. A synthetic package round trip passed.
+This is a microbenchmark. The runtime memoizes the result.
+The 1.7 ms difference does not justify a second release format. Retain
+the ordinary gem build and test that the gemspec ships nested JSON files.
+Recheck with real data after migration and report a difference above
+roughly 10 ms to Integrate before considering a release workflow change.
 
 The migration must use the main revision containing the library contract
 changes in #593. The synthetic exercise establishes neither real contract
