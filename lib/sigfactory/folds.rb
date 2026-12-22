@@ -32,10 +32,18 @@ module Sigfactory
       held.reject { |each| NO_NAMES.any? { each.is_a?(_1) } }
     end
 
-    # Whether the argument stands for any number of them.
+    # Whether the argument stands for any number of them. Keywords that are
+    # all splats are no argument where each is empty, as in
+    # `reduce("extend", **{})`.
     # @rbs node: Prism::Node
     #: (Prism::Node) -> bool
-    def self.open?(node) = node.is_a?(Prism::SplatNode) || node.is_a?(Prism::ForwardingArgumentsNode)
+    def self.open?(node)
+      case node
+      when Prism::SplatNode, Prism::ForwardingArgumentsNode then true
+      when Prism::KeywordHashNode then node.elements.all?(Prism::AssocSplatNode)
+      else false
+      end
+    end
 
     # Whether the call is sure to get a block: a value handed on as one may
     # be nil, as a method's own `&block` is where its caller gives none.

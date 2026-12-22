@@ -29,6 +29,14 @@ class FoldsTest < Minitest::Test
     assert_equal ["first", "*list"], names("list.reduce(first, *list) { nil }")
   end
 
+  def test_keywords_that_may_be_empty_are_no_argument
+    ["list.reduce(way, **{})", "list.reduce(way, **options)", "list.reduce(way, **nil, **options)", "list.reduce(way, **{}, &nil)"].each do |text|
+      assert_equal ["way"], names(text), text
+    end
+    assert_equal %w[first way], names("list.reduce(first, way, **{})")
+    assert_empty names("list.reduce(way, key: 1)")
+  end
+
   # What Ruby itself does with each form, so that the rule above is the one
   # of the Ruby the tests run on.
   def test_ruby_reads_the_name_there
@@ -36,6 +44,7 @@ class FoldsTest < Minitest::Test
     $VERBOSE = nil
     none = nil
     assert_equal 6, [1, 2, 3].reduce(:+, &none)
+    assert_equal 6, [1, 2, 3].reduce(:+, **{})
     assert_equal 7, [1, 2, 3].reduce(1, :+) { nil }
     assert_equal 7, [1, 2, 3].reduce(1, :+, &none)
     assert_nil [1, 2, 3].reduce(:+) { nil }

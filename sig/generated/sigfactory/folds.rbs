@@ -21,7 +21,9 @@ module Sigfactory
     # : (Array[Prism::Node], Prism::Node?) -> Array[Prism::Node]
     def self.names: (Array[Prism::Node], Prism::Node?) -> Array[Prism::Node]
 
-    # Whether the argument stands for any number of them.
+    # Whether the argument stands for any number of them. Keywords that are
+    # all splats are no argument where each is empty, as in
+    # `reduce("extend", **{})`.
     # @rbs node: Prism::Node
     # : (Prism::Node) -> bool
     def self.open?: (Prism::Node) -> bool
