@@ -341,6 +341,15 @@ module Sigfactory
     # : (?Array[String], ?untyped: bool) -> Array[[Diagnostic, (Call | Read)?]]
     def diagnostics: (?Array[String], ?untyped: bool) -> Array[[ Diagnostic, (Call | Read)? ]]
 
+    # Where in the files the checker refused a call only because of the
+    # overload it took for an untyped argument (OtherOverloads): the path,
+    # line, column, and id of each such diagnostic. ScarpProject asks a
+    # Steep project, because scarp's document does not say what the other
+    # overloads return.
+    # @rbs paths: Array[String]
+    # : (Array[String]) -> Set[[String, Integer, Integer, String]]
+    def refused_by_choice: (Array[String]) -> Set[[ String, Integer, Integer, String ]]
+
     # Every Ruby file some target of the Steepfile type checks, by its path
     # from the root, found as Steep finds them: by the check patterns.
     # : () -> Array[String]
@@ -913,6 +922,13 @@ module Sigfactory
     # @rbs untyped: bool
     # : (Pathname, untyped: bool) -> Array[[Diagnostic, (Call | Read)?]]
     def source_diagnostics: (Pathname, untyped: bool) -> Array[[ Diagnostic, (Call | Read)? ]]
+
+    # @rbs path: Pathname
+    # @rbs target: untyped
+    # @rbs file: untyped
+    # @rbs parents: Hash[untyped, untyped]
+    # : (Pathname, untyped, untyped, Hash[untyped, untyped]) -> OtherOverloads?
+    def other_overloads: (Pathname, untyped, untyped, Hash[untyped, untyped]) -> OtherOverloads?
 
     # A file Steep has no typing for: it did not parse, or Steep raised on it
     # and checked none of it.

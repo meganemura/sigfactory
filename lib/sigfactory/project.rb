@@ -11,6 +11,7 @@ require_relative "diagnosis"
 require_relative "registry"
 require_relative "results"
 require_relative "nil_reads"
+require_relative "other_overloads"
 require_relative "overloads"
 require_relative "signatures"
 require_relative "steepfile"
@@ -555,6 +556,32 @@ module Sigfactory
         end
       end
       in_templates(found)
+    end
+
+    # Where in the files the checker refused a call only because of the
+    # overload it took for an untyped argument (OtherOverloads): the path,
+    # line, column, and id of each such diagnostic. ScarpProject asks a
+    # Steep project, because scarp's document does not say what the other
+    # overloads return.
+    # @rbs paths: Array[String]
+    #: (Array[String]) -> Set[[String, Integer, Integer, String]]
+    def refused_by_choice(paths)
+      load
+      found = Set.new #: Set[[String, Integer, Integer, String]]
+      paths.each do |name|
+        path = Pathname(name)
+        target = @steep.target_for_source_path(path) or next
+        diagnostics = typecheck(path, target) || []
+        file = service.source_files.fetch(path)
+        next unless file.typing
+
+        others = other_overloads(path, target, file, parents_of(file.node)) or next
+        diagnostics.each do |diagnostic|
+          line, column = start_of(diagnostic.location)
+          found << [name, line, column, diagnostic.diagnostic_code] if others.explains?(diagnostic)
+        end
+      end
+      found
     end
 
     # Every Ruby file some target of the Steepfile type checks, by its path
@@ -2000,11 +2027,14 @@ module Sigfactory
     
       parents = parents_of(file.node)
       formatter = Steep::Diagnostic::LSPFormatter.new(target.code_diagnostics_config)
+      others = other_overloads(path, target, file, parents)
       found = diagnostics.filter_map do |diagnostic|
         line, column = start_of(diagnostic.location)
         next [not_checked(path, line, column, "Steep stopped on this code, so it is not checked: #{diagnostic.header_line}"), nil] if diagnostic.diagnostic_code == UNEXPECTED
     
         severity = SEVERITIES[formatter.severity_for(diagnostic)] or next
+        next if others&.explains?(diagnostic)
+
         self_type = ->(node) { context_at(path, target, file.content, node)&.self_type&.to_s } #: ^(untyped) -> String?
         row = build(path, line, column, severity, diagnostic)
         if row.id == NO_METHOD
@@ -2016,6 +2046,18 @@ module Sigfactory
       found
     end
     
+    # @rbs path: Pathname
+    # @rbs target: untyped
+    # @rbs file: untyped
+    # @rbs parents: Hash[untyped, untyped]
+    #: (Pathname, untyped, untyped, Hash[untyped, untyped]) -> OtherOverloads?
+    def other_overloads(path, target, file, parents)
+      subtyping = service.signature_services.fetch(target.name).current_subtyping or return nil
+      contexts = {} #: Hash[untyped, untyped]
+      contexts.compare_by_identity
+      OtherOverloads.new(file.typing, parents, subtyping, ->(node) { contexts[node] ||= context_at(path, target, file.content, node) })
+    end
+
     # A file Steep has no typing for: it did not parse, or Steep raised on it
     # and checked none of it.
     # @rbs path: Pathname
@@ -2226,16 +2268,7 @@ module Sigfactory
         scope = parents[value]
         scope = parents[scope] while scope && !LOCAL_SCOPES.include?(scope.type) && parents[scope]
         name = value.children[0]
-        if scope
-          stack = [scope] #: Array[untyped]
-          while (node = stack.pop)
-            next unless node.is_a?(::Parser::AST::Node)
-            return "untyped" if node.type == :lvasgn && node.children[0] == name && overload_by_untyped?(node.children[1], typing)
-            next if !node.equal?(scope) && LOCAL_SCOPES.include?(node.type)
-
-            stack.concat(node.children)
-          end
-        end
+        return "untyped" if scope && OtherOverloads.writes_in(scope, name).any? { overload_by_untyped?(_1.children[1], typing) }
       end
       type_of(value, typing)
     end
