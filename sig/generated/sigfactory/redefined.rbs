@@ -48,6 +48,17 @@ module Sigfactory
 
     METHOD_OBJECTS: Array[Symbol]
 
+    # Active Support's forms of a definer of Ruby's, each read as that one.
+    SAME_AS: Hash[Symbol, Symbol]
+
+    # Forwardable's calls, by which arguments name the methods they define:
+    # each after the accessor, the last of two or three, or a hash's keys.
+    # `delegate` is one of them too, where it is given no more than a hash.
+    FORWARDERS: Hash[Symbol, Symbol]
+
+    # Every call the walk reads as one that defines the names it is given.
+    NAMED_DEFINERS: Array[Symbol]
+
     # Whether a name may be one that defines, runs code, or hands on a
     # name: a definer, an eval, a send, or a method object.
     # @rbs name: String | Regexp
@@ -1029,20 +1040,6 @@ module Sigfactory
 
       @def_params: Array[Symbol]
 
-      # at is the call whose string this walk reads, where each definition
-      # is placed, none of them a def of the file's.
-      # @rbs path: String
-      # @rbs tables: Hash[Symbol, Prism::ArrayNode]
-      # @rbs found: Array[Definition]
-      # @rbs hierarchy: Hierarchy
-      # @rbs at: Prism::Node?
-      # @rbs aliases: Hash[Symbol | Regexp, Symbol]
-      # @rbs pairs: Array[[Array[String | Regexp]?, Array[String | Regexp]? | Symbol, String]]
-      # @rbs prepends: Array[[Definition, Array[String]?]]
-      # @rbs assigned: Set[Symbol]
-      # @rbs code: Array[Symbol]
-      # @rbs macros: Hash[Symbol, Array[Array[Prism::Node]]]?
-      # @rbs interpolated: Hash[String, Hash[Symbol, Array[String]?]]
       # : (String, Hash[Symbol, Prism::ArrayNode], Array[Definition], Hierarchy, ?Prism::Node?, ?Hash[Symbol | Regexp, Symbol], ?Array[[Array[String | Regexp]?, Array[String | Regexp]? | Symbol, String]], ?Array[[Definition, Array[String]?]], ?Set[Symbol], ?Array[Symbol], ?Hash[Symbol, Array[Array[Prism::Node]]]?, ?Hash[String, Hash[Symbol, Array[String]?]]) -> void
       def initialize: (String, Hash[Symbol, Prism::ArrayNode], Array[Definition], Hierarchy, ?Prism::Node?, ?Hash[Symbol | Regexp, Symbol], ?Array[[ Array[String | Regexp]?, Array[String | Regexp]? | Symbol, String ]], ?Array[[ Definition, Array[String]? ]], ?Set[Symbol], ?Array[Symbol], ?Hash[Symbol, Array[Array[Prism::Node]]]?, ?Hash[String, Hash[Symbol, Array[String]?]]) -> void
 
@@ -1066,6 +1063,23 @@ module Sigfactory
       # @rbs scope: Scope
       # : (Prism::CallNode, Scope) -> void
       def call: (Prism::CallNode, Scope) -> void
+
+      # Whether a call sends a name it is given. `try` with no argument
+      # runs its block.
+      # @rbs name: Symbol
+      # @rbs arguments: Array[Prism::Node]
+      # : (Symbol, Array[Prism::Node]) -> bool
+      def sends?: (Symbol, Array[Prism::Node]) -> bool
+
+      # A call of Forwardable. The same names define on a class's instances
+      # after `extend Forwardable` and on the object itself after `extend
+      # SingleForwardable`, so the definition is on either side.
+      # @rbs node: Prism::CallNode
+      # @rbs scope: Scope
+      # @rbs name: Symbol
+      # @rbs arguments: Array[Prism::Node]
+      # : (Prism::CallNode, Scope, Symbol, Array[Prism::Node]) -> void
+      def forwarder: (Prism::CallNode, Scope, Symbol, Array[Prism::Node]) -> void
 
       # A macro of Active Support or Active Model, on the owner the call's
       # receiver names, with the names its arguments give.
@@ -1120,8 +1134,6 @@ module Sigfactory
       # : (Prism::CallNode, Prism::Node) -> Array[Prism::Node]?
       def expansions: (Prism::CallNode, Prism::Node) -> Array[Prism::Node]?
 
-      # The method a call runs and the arguments it gets: for a send of a
-      # literal name, the named method with the arguments after the name.
       # @rbs node: Prism::CallNode
       # : (Prism::CallNode) -> [Symbol, Array[Prism::Node]]
       def sent: (Prism::CallNode) -> [ Symbol, Array[Prism::Node] ]

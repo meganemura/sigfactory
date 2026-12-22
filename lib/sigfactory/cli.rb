@@ -1126,7 +1126,8 @@ module Sigfactory
       files = ruby_texts(project)
       pure, read_only, writes = readers(facts)
       calls = calls_named(project, facts, paths)
-      effects = ChangedReads.effects(files, calls, pure, read_only, writes)
+      keys = Signatures.association_keys(facts)
+      effects = ChangedReads.effects(files, calls, pure, read_only, writes, keys)
       columns = facts.models.to_h { |model| ["::#{model.name}", model.attributes.to_set(&:name)] }
       # A change of a column of its own row leaves the reader that gave the
       # record as it was.
@@ -1137,13 +1138,13 @@ module Sigfactory
       places = ReaderTests.of(files, calls, pure, rows, changes_nothing, single_defs(files, facts))
       return found if places.empty?
 
-      before = ChangedReads.of(files, calls, pure, read_only, writes).map { [_1.path, _1.line, _1.owner, _1.name] }
+      before = ChangedReads.of(files, calls, pure, read_only, writes, keys:).map { [_1.path, _1.line, _1.owner, _1.name] }
       gone = ReaderTests.turns(places).flat_map do |turn|
         told = files.to_h { |path, text| [path, turn.key?(path) ? ReaderTests.written(text, turn.fetch(path)) : text] }
         changed = [] #: Array[ChangedReads::Read]
         after = project.telling(turn) do
           again = project.diagnostics(turn.keys).map(&:first)
-          changed = ChangedReads.of(told, calls_named(project, facts, turn.keys), pure, read_only, writes, guessed: true)
+          changed = ChangedReads.of(told, calls_named(project, facts, turn.keys), pure, read_only, writes, keys:, guessed: true)
           # A file the checker fails on has no refusal left, and shows none gone.
           turn = turn.except(*project.failed.keys)
           again
@@ -1190,7 +1191,7 @@ module Sigfactory
       files = ruby_texts(project)
       files = files.slice(*paths) unless paths.empty?
       pure, read_only, writes = readers(facts)
-      ChangedReads.of(files, calls_named(project, facts, paths), pure, read_only, writes).map(&:diagnostic)
+      ChangedReads.of(files, calls_named(project, facts, paths), pure, read_only, writes, keys: Signatures.association_keys(facts)).map(&:diagnostic)
     end
 
     # The checker's calls, where a method of a model's record that a file of
