@@ -859,7 +859,7 @@ module Sigfactory
         instance = !member.owner.include?(Signatures::SINGLETON) && member.calls.none? { _1.include?(Signatures::SINGLETON) }
         answered_ahead(texts, names, aside(facts, lines, held), inventory, late, instance:).each { |name, place| found[name] ||= place }
       end
-      found.merge!(replaced_readers(typed, Redefined.definitions(every), ClosedWorld.mixed_later(every, ran: ran(facts), held: booted_names(facts)), facts)) unless typed.empty?
+      found.merge!(replaced_readers(typed, every, facts)) unless typed.empty?
       hierarchy = receivers(every.values, facts) unless readers.empty?
       parents = hierarchy ? library_parents(facts).merge(hierarchy.parents) : {} #: Hash[String, String?]
       # Two classes whose superclasses are all known share no object when
@@ -961,22 +961,33 @@ module Sigfactory
     # another body where the booted app cannot say so, each with the place:
     # on one object (`def response.headers`, `define_singleton_method`,
     # `class << zone`), or on a class by code that runs after the boot. A
-    # definition a class body runs is the boot's to answer, unless it stands
-    # in the method's owner itself, which a file the boot does not load may
-    # reopen. A definition counts where its text gives the name, or where
+    # definition that a class body runs is the boot's to answer where the
+    # boot ran the file and cannot have skipped the statement
+    # (ClosedWorld.skipped), unless it stands in the method's owner itself.
+    # A definition counts where its text gives the name, or where
     # it is a define_singleton_method of a computed one, and where nothing
     # shows that its owner is no class whose objects have the method. One in
     # a module that code run after the boot mixes in (mixed) counts on any
     # object, and so does one in a module which that module holds; a prepend
     # there puts a body ahead of that module's own, whose text is read. mixed
     # is nil where that code may mix in any module: there a definition
-    # counts unless the facts call its owner a class.
+    # counts unless the facts call its owner a class. A method that a typed
+    # one calls by name (Contracts::Member#calls) is asked for the same way,
+    # keyed by "#" and its name, as answered_ahead keys it.
     # @rbs typed: Array[Contracts::Member]
-    # @rbs definitions: Array[Redefined::Definition]
-    # @rbs mixed: Set[String]?
+    # @rbs texts: Hash[String, String]
     # @rbs facts: Facts
-    #: (Array[Contracts::Member], Array[Redefined::Definition], Set[String]?, Facts) -> Hash[String, String]
-    def replaced_readers(typed, definitions, mixed, facts)
+    #: (Array[Contracts::Member], Hash[String, String], Facts) -> Hash[String, String]
+    def replaced_readers(typed, texts, facts)
+      definitions = Redefined.definitions(texts)
+      booted = ran(facts)
+      hooks = facts.load_hooks.to_set(&:name)
+      mixed = ClosedWorld.mixed_later(texts, ran: booted, held: booted_names(facts), hooks:)
+      skipped = {} #: Hash[String, Array[Range[Integer]]]
+      at_boot = lambda do |definition|
+        path = definition.path
+        definition.settled && booted.include?(path) && (skipped[path] ||= ClosedWorld.skipped(texts.fetch(path), hooks)).none? { _1.cover?(definition.offset) }
+      end
       named, settled = known_classes(facts)
       chains = { "Object" => Set["Object"], "Kernel" => Set["Kernel"], "BasicObject" => Set["BasicObject"] } #: Hash[String, Set[String]?]
       [*named.keys, *settled.keys].each { |name| chains[name] ||= ancestors_of(name, named, settled, Set.new) }
@@ -994,13 +1005,18 @@ module Sigfactory
       end.to_set.compare_by_identity
       any = definitions.select { _1.names.nil? && (_1.label.start_with?("define_singleton_method") || (anywhere.include?(_1) && !_1.label.start_with?("prepend"))) }
       found = {} #: Hash[String, String]
-      typed.group_by(&:name).each do |name, members|
+      asked = typed.map { [_1.name, _1.owner, _1.method_name] } #: Array[[String, String, String]]
+      typed.flat_map(&:calls).uniq.each do |call|
+        owner, _, name = call.partition("#")
+        asked << [name, owner, "##{name}"]
+      end
+      asked.group_by(&:first).each do |name, rows|
         giving = any + definitions.select { ClosedWorld.gives?(_1, name) }
         next if giving.empty?
 
-        members.each do |member|
-          place = giving.find { anywhere.include?(_1) || replaces?(_1, member.owner, chains) }
-          found["#{member.owner}##{name}"] = "#{place.path}:#{place.line}" if place
+        rows.each do |_, owner, key|
+          place = giving.find { anywhere.include?(_1) || replaces?(_1, owner, chains, named, boot: at_boot.(_1)) }
+          found[key] ||= "#{place.path}:#{place.line}" if place
         end
       end
       found
@@ -1013,27 +1029,54 @@ module Sigfactory
     # one its owner has (replaced_readers). A method of a class's own object
     # is replaced on that object or a subclass's, and one of instances on an
     # instance or in a class. Where the names a constant may resolve to
-    # include classes the facts know, it is one of those.
+    # include classes the facts know, it is one of those. boot says that the
+    # boot ran the definition, so the facts hold it. A class that the facts
+    # do not know is one that a body makes for itself, unless a call
+    # reached it by name.
     # @rbs definition: Redefined::Definition
     # @rbs owner: String
     # @rbs chains: Hash[String, Set[String]?]
-    #: (Redefined::Definition, String, Hash[String, Set[String]?]) -> bool
-    def replaces?(definition, owner, chains)
+    # @rbs named: Hash[String, Facts::Namespace]
+    # @rbs boot: bool
+    #: (Redefined::Definition, String, Hash[String, Set[String]?], Hash[String, Facts::Namespace], boot: bool) -> bool
+    def replaces?(definition, owner, chains, named, boot:)
       owners = definition.owners
       return true if owners.nil? || owners.include?(Redefined::ANY)
 
       extended = owner.end_with?("::ClassMethods")
       on_class = extended || owner.end_with?(Signatures::SINGLETON)
-      return false if definition.singleton == !on_class
-
       base = owner.delete_suffix(Signatures::SINGLETON)
       names = owners.map { _1.delete_prefix("::") }
-      return true if names.include?(base)
-      return false if definition.settled
-      return true if extended
+      other_side = definition.singleton == !on_class
+      return true if names.include?(base) && !other_side
+      return false if boot
 
       known = names.select { chains.key?(_1) }
-      known.empty? || known.any? { |name| chains.fetch(name)&.include?(base) != false }
+      return on_class && known.any? { mixed_into?(_1, base, chains, named, extended: true) } if other_side
+      return !definition.settled if known.empty?
+
+      extended || known.any? { |name| chains.fetch(name)&.include?(base) != false || mixed_into?(name, base, chains, named, extended: false) }
+    end
+
+    # Whether the booted app shows a class that mixes in a module, or that
+    # its own object extends (extended), and that inherits from another
+    # class, so a method that the module gets later answers ahead of that
+    # class's own there. A class with an ancestor the facts do not know may.
+    # @rbs name: String
+    # @rbs base: String
+    # @rbs chains: Hash[String, Set[String]?]
+    # @rbs named: Hash[String, Facts::Namespace]
+    # @rbs extended: bool
+    #: (String, String, Hash[String, Set[String]?], Hash[String, Facts::Namespace], extended: bool) -> bool
+    def mixed_into?(name, base, chains, named, extended:)
+      return false unless named[name]&.kind == "module"
+
+      holds = ->(each) { each == name || (chains[each] || [each, *named[each]&.includes, *named[each]&.prepends].to_set { |above| above.delete_prefix("::") }).include?(name) }
+      named.any? do |other, namespace|
+        next false unless chains[other].nil? || chains.fetch(other)&.include?(base)
+
+        extended ? namespace.extends.any? { holds.(_1.delete_prefix("::")) } : other != name && holds.(other)
+      end
     end
 
     # The superclasses of the errors Ruby itself defines that a library's
