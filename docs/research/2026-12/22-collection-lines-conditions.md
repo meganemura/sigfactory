@@ -32,17 +32,23 @@ On main (1d7b322c) all 15 read `untyped`. With the rule, the controls should hol
 ## Beside the rule: a frame written from the method that takes the block
 
 One way to write a local has no node in the def at all: the def hands a block on, and the method that takes it writes through the block's binding.
-Main withholds where that method spells `binding` as a call, and for `eval` on it. It does not where the name is an argument:
+`run` holds `x = 1`, hands a block to `Other.swap`, and then gives `x` back or stores it in `@v`. On main (1d7b322c), with scarp and with Steep alike:
 
-| The callee | scarp | Steep |
+| `swap` reaches the binding by | `run` gives `x` back | `run` stores `x` |
 | --- | --- | --- |
-| `blk.binding.local_variable_set(:x, value)` | untyped | untyped |
-| `blk.binding.eval("x = ...")` | untyped | untyped |
-| `blk.send(:binding).local_variable_set(:x, value)` | HOLE, `::Integer \| nil` for "s" | HOLE |
+| nothing, it leaves the block alone | ok, `::Integer` | ok, `::Integer \| nil` |
+| `blk.binding.eval("x = ...")` | untyped, for the string | untyped, for the string |
+| `blk.binding.local_variable_set(:x, value)` | HOLE, `::Integer` for "s" | untyped |
+| `blk.send(:binding).local_variable_set(:x, value)` | HOLE | HOLE, `::Integer \| nil` for "s" |
 | `blk.public_send(:binding).local_variable_set(:x, value)` | HOLE | HOLE |
 | `:binding.to_proc.call(blk).local_variable_set(:x, value)` | HOLE | HOLE |
 
-The def here holds no collection, so this is not of the candidate: `verification/collection_lines/frame_cases.rb`. One name closes it wherever it is spelled: `local_variable_set`, as a call, a symbol, or a string.
+The one stored row that is untyped is held for another reason: a call of `binding` is read as a way to write any instance variable. Nothing on main reads it as a way to write a local of another def, so the result rows are open in the plainest spelling.
+The def here holds no collection, so this is not of the candidate: `verification/collection_lines/frame_cases.rb`.
+
+The condition that closes it is about the frame, not about a list of spellings. A def's locals are its own unless its frame leaves it, and it leaves in two ways: the def reaches its own frame (`binding` or `eval` with no receiver, which main reads today), or the def makes a block, a lambda, or a proc, each of which carries the frame to whoever gets it.
+For the second, the key is `Proc#binding`: where a text takes the binding of a value that is not self (`binding` with a receiver other than self or `Kernel`), or spells the name as a symbol or a string, every def that makes a block has no local the checker's type stands for. Where no text does, the app's code cannot reach such a frame.
+That leaves the libraries a block is handed to. That none of them writes the caller's locals through it is taken for granted today and is written nowhere.
 
 ## Replay
 
@@ -56,4 +62,4 @@ bundle exec bin/probe PATH/frame_cases.rb
 ## Decision and next test
 
 The candidate's claim holds with the six conditions. The cases are the test: run them on the candidate's head with its switch on before it is handed on.
-The frame cases are a fault on main today and go to the rule that reads `binding`.
+The frame cases are a fault on main today: 14 rows of 24 read HOLE. They go to the reading of locals, with the condition above.
