@@ -1,0 +1,1 @@
+- Account for instance variable writes when `...` can forward a setter and its arguments through a dynamic call.

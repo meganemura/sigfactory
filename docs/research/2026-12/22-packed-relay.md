@@ -51,3 +51,19 @@ agreed in both comparisons. Neither focused comparison added a hole or
 error. These are four Ruby examples checked twice. The focused parameter
 and replacement suites passed 38 tests with 453 assertions and 34 tests
 with 518 assertions respectively. Scarp and Steep accepted both modules.
+
+## Forwarded instance variable writes
+
+An object initialized with @item = 1 can run public_send(...) with
+:instance_variable_set, :@item and a string. The prior replacement
+screen protects method bodies but 6c1c42b1 still emitted @item: ::Integer.
+Treat forwarding like a splat when counting potential variable writes.
+This also covers send(name, ...) with a computed selector. Zero of the
+50 calls above had forwarding in any position.
+
+The direct variable probe originally reported a hole on both checkers.
+When a variable is withheld the probe reports a missing declaration as an
+error. A separate Scarp init and rbs replay confirmed the incorrect
+declaration disappears and results.json records the unknown write.
+The unit regression checks this decision directly. Use Q#get for a
+comparable end-to-end probe with a declaration on both sides.
