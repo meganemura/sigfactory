@@ -270,6 +270,51 @@ module Sigfactory
       Boot.new(hooks:, own: [*own, *constants].to_set, made: made(texts, definitions))
     end
 
+    # The statements that run on an object the text settles though the text
+    # does not name its class: each statement of a concern's `included` and
+    # `class_methods` blocks, with the concern's last name and the offset of
+    # the call, since it runs where the concern is mixed in, and each of a
+    # body on Rails.application, with nil. Keyed by the path and the offset,
+    # as a definition is.
+    # @rbs texts: Hash[String, String]
+    # @rbs definitions: Array[Redefined::Definition]
+    #: (Hash[String, String], Array[Redefined::Definition]) -> Hash[[String, Integer], [String, Integer]?]
+    def self.hosted(texts, definitions)
+      found = {} #: Hash[[String, Integer], [String, Integer]?]
+      texts.each do |path, text|
+        next unless text.match?(/\bincluded\b|\bclass_methods\b|Rails\.application\b/)
+
+        nodes = [Prism.parse(text).value] #: Array[Prism::Node]
+        nodes.each do |node|
+          nodes.concat(node.compact_child_nodes)
+          case node
+          when Prism::ModuleNode
+            concern = node.name.to_s
+            statements_of(node.body).each do |call|
+              next unless call.is_a?(Prism::CallNode) && %i[included class_methods].include?(call.name) && call.receiver.nil? && call.arguments.nil?
+              # Another method of the name may run the block on another object.
+              next if definitions.any? { |one| gives?(one, call.name.to_s) && (one.owners.nil? || one.owners.any? { [concern, Redefined::ANY, *CONCERNED].include?(_1.split("::").last) }) }
+
+              block = call.block
+              statements_of(block.is_a?(Prism::BlockNode) ? block.body : nil).each { found[[path, _1.location.start_offset]] = [concern, call.location.start_offset] }
+            end
+          when Prism::SingletonClassNode
+            statements_of(node.body).each { found[[path, _1.location.start_offset]] = nil } if node.expression.slice == "Rails.application"
+          when Prism::DefNode
+            found[[path, node.location.start_offset]] = nil if node.receiver&.slice == "Rails.application"
+          end
+        end
+      end
+      found
+    end
+
+    # The last names of what a module gets `included` and `class_methods` from.
+    CONCERNED = %w[Concern Module Object Kernel BasicObject].freeze #: Array[String]
+
+    #: (Prism::Node?) -> Array[Prism::Node]
+    def self.statements_of(body) = body.is_a?(Prism::StatementsNode) ? body.body : []
+    private_class_method :statements_of
+
     # The methods on a constant that end with a Module.new and leave nowhere
     # else, as "Search.[]", by the constant's last name, where nothing else
     # in the texts may answer the name there.
