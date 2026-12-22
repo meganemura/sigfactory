@@ -48,6 +48,11 @@ module Sigfactory
     # name of a mixer in its place mixes one into the other.
     PAIRED: Array[Symbol]
 
+    # The calls above and Symbol#to_proc, which run a method on values they
+    # hold. A text that spells the name of one apart from a call of it, as
+    # `method(:reduce)` does, may run it anywhere with any name.
+    RUNS: Array[Symbol]
+
     # The calls that ask about a name and run nothing by it.
     ASKS: Array[Symbol]
 

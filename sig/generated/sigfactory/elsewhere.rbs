@@ -23,16 +23,21 @@ module Sigfactory
 
     NAMED: Set[Symbol]
 
+    # The calls above, and the ones that run a string as code. One of them
+    # handed on as a name takes its own name from the arguments after it.
+    HANDED: Set[Symbol]
+
     # Code in a template, and the forms above in a text that Prism does not
     # parse: a call that takes a name or a string as code, with an argument
-    # that is no literal, and a `new` on what is no constant.
+    # that is no literal alone, one of these calls handed on as a name, and
+    # a `new` on what is no constant.
     TAG: Regexp
+
+    ALONE: Regexp
 
     VALUE: Regexp
 
     SENT: Regexp
-
-    SENT_PUBLIC: Regexp
 
     BUILT: Regexp
 
@@ -47,6 +52,13 @@ module Sigfactory
     # @rbs texts: Hash[String, String]
     # : (Hash[String, String]) -> void
     def initialize: (Hash[String, String]) -> void
+
+    # The Ruby of an ERB template, with each tag on its own line, as the body
+    # of a method, since a layout yields. What stands between the tags is text
+    # of the page.
+    # @rbs text: String
+    # : (String) -> String
+    def self.ruby_of: (String) -> String
 
     # Why a file the checker does not read may call the method, nil when
     # none may. built says that the method is an initialize, and names holds
@@ -64,12 +76,18 @@ module Sigfactory
     # : (String, Prism::Node) -> void
     def read: (String, Prism::Node) -> void
 
-    # Whether the call takes the name of a method, or code, from a value
-    # that the text does not spell. A string's own words are among the
-    # words of the text.
-    # @rbs node: Prism::CallNode
-    # : (Prism::CallNode) -> bool
-    def computed?: (Prism::CallNode) -> bool
+    # Which methods the call may reach by a name, or code, that it takes
+    # from a value the text does not spell: any one, a public one alone, or
+    # none (nil). A string's own words are among the words of the text.
+    # @rbs name: Symbol
+    # @rbs arguments: Array[Prism::Node]
+    # : (Symbol, Array[Prism::Node]) -> Symbol?
+    def reach: (Symbol, Array[Prism::Node]) -> Symbol?
+
+    # The name a symbol or a string spells, nil for another value.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Symbol?
+    def spelt: (Prism::Node) -> Symbol?
 
     # Whether the node builds an object of a class that the text need not
     # spell: a new on what is no constant, or `new` handed on as a name.
