@@ -74,10 +74,10 @@ Calls whose result has a type, off and on for the switch. The two columns are wi
 
 | App | Types from bodies off | Types from bodies on | Constants typed |
 | --- | ---: | ---: | ---: |
-| CodeTriage | 1,319 → 1,328 | 1,402 → 1,411 | 7 |
+| CodeTriage | 1,320 → 1,329 | 1,403 → 1,412 | 7 |
 | Writebook | 2,251 → 2,251 | 2,322 → 2,322 | 0 |
 | Campfire | 3,294 → 3,294 | 3,334 → 3,334 | 0 |
-| Lobsters | 7,070 → 7,119 | 7,183 → 7,232 | 69 |
+| Lobsters | 7,071 → 7,120 | 7,184 → 7,233 | 69 |
 
 Writebook had 48 and Campfire 68 under the first rule.
 One line in each takes them all away: a `class_eval` of `"def #{name}"` in Writebook, and `public_send(direction, size)` in Campfire.
