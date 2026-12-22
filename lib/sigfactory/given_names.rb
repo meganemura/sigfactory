@@ -102,7 +102,7 @@ module Sigfactory
       return nil if GivenNames.rubys?(method.name) || spelled?(owner, method.name.to_s) || @supers.include?(method.name)
       return nil if @partly.any? { method.name.match?(_1) }
       return nil unless GivenNames.bindings(method, name) == 1
-      return nil if @unread.any? { _1.match?(/\b(?:#{owner}|#{Regexp.escape(method.name.to_s)}|constantize|safe_constantize|const_get)\b|\.class\b/) }
+      return nil if @unread.any? { _1.match?(/\b(?:#{owner}|#{Literal.pattern(method.name.to_s)}|constantize|safe_constantize|const_get)\b|\.class\b/) }
 
       index = (method.parameters&.requireds || []).index { _1.is_a?(Prism::RequiredParameterNode) && _1.name == name } or return nil
       # Every call of the name counts, also one with no receiver in another
