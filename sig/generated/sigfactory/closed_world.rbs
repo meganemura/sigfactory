@@ -130,17 +130,28 @@ module Sigfactory
     # : (Hash[String, String]) -> Array[String]
     def self.late_mixins: (Hash[String, String]) -> Array[String]
 
-    # The last names of the modules that code run after the boot mixes in
-    # or prepends, on anything: each constant that a def, a lambda, or a
-    # block that may run later hands to a mixer, by its name or through a
-    # send, and the receiver of append_features and its kin. nil where a
-    # mixer there is handed something else, such as a splat or a local, or
-    # a constant that a text writes, as `Other = Odd` and `Odd = Module.new`
-    # do: it may be any module. A send of a name the text does not give is
-    # no mixer in sight, and does not count.
+    # The last names of the modules that code run after the boot mixes in or
+    # prepends, on anything: each constant that a def, a lambda, a block
+    # that may run later, or a statement that the boot may have skipped
+    # (may_skip?, leaves?) hands to a mixer, by its name or through a send,
+    # and the receiver of append_features and its kin. A file that the boot
+    # loaded may be loaded again, by its path or in the next process, and
+    # run then what it skipped. In a file that ran does not name, which the
+    # boot did not load, all code is such code. nil where a mixer there is
+    # handed something else, such as a splat or a local, or a constant that
+    # a text writes, as `Other = Odd` and `Odd = Module.new` do: it may be
+    # any module. A send of a name the text does not give is no mixer in
+    # sight, and does not count. held names the classes of the booted app,
+    # by their last names: a class statement of another name, in a file the
+    # boot did not load, makes a class of its own, and what its body mixes
+    # in changes no object of the library's. hooks names the load hooks that
+    # the boot ran.
     # @rbs texts: Hash[String, String]
-    # : (Hash[String, String]) -> Set[String]?
-    def self.mixed_later: (Hash[String, String]) -> Set[String]?
+    # @rbs ran: Set[String]
+    # @rbs held: Set[String]
+    # @rbs hooks: Set[String]
+    # : (Hash[String, String], ran: Set[String], held: Set[String], ?hooks: Set[String]) -> Set[String]?
+    def self.mixed_later: (Hash[String, String], ran: Set[String], held: Set[String], ?hooks: Set[String]) -> Set[String]?
 
     # What a call hands to a mixer, nil standing for self and for the
     # argument that a method object of a mixer gets later, or nil where the
@@ -152,11 +163,62 @@ module Sigfactory
     # in a block other than BOOT_BLOCKS, which runs when it is called (a
     # block of IMMEDIATE_BLOCKS runs where the code around it does), with
     # whether it is one with no receiver on a module that the block around
-    # it makes, or on an example of RSpec's, which is none.
+    # it makes, or on an example of RSpec's, which is none. Given the load
+    # hooks that the boot ran, a call that the boot may have skipped counts
+    # too: only what runs whenever the file does is left out. Every call
+    # counts where held is given: the boot did not run the file, and a class
+    # statement there of a name that held lacks makes a class.
     # @rbs path: String
     # @rbs text: String
-    # : (String, String) -> Array[[Prism::CallNode, bool]]
-    def self.late_calls: (String, String) -> Array[[ Prism::CallNode, bool ]]
+    # @rbs held: Set[String]?
+    # @rbs hooks: Set[String]?
+    # : (String, String, ?held: Set[String]?, ?hooks: Set[String]?) -> Array[[Prism::CallNode, bool]]
+    def self.late_calls: (String, String, ?held: Set[String]?, ?hooks: Set[String]?) -> Array[[ Prism::CallNode, bool ]]
+
+    # The parts of a text, as ranges of bytes, that the boot may have left
+    # out when it ran the file: the bodies of its defs and lambdas, the
+    # blocks that may run later, and the statements that may be skipped.
+    # hooks names the load hooks that the boot ran.
+    # @rbs text: String
+    # @rbs hooks: Set[String]
+    # : (String, Set[String]) -> Array[Range[Integer]]
+    def self.skipped: (String, Set[String]) -> Array[Range[Integer]]
+
+    # Each part of a node, with whether the node may leave it out where it
+    # runs itself: the body of a def or a lambda, and a block that may run
+    # later. Given the load hooks that the boot ran, what a condition, a
+    # loop, a rescue, or a statement that leaves early may skip is one too.
+    # : (Prism::Node, Set[String]?) -> Array[[Prism::Node, bool]]
+    def self.parts: (Prism::Node, Set[String]?) -> Array[[ Prism::Node, bool ]]
+
+    # Whether the code inside a node may be left out when the node runs. The
+    # nodes that always run all of it are listed, so a branch, a loop, a
+    # rescue, an `||=`, and whatever Ruby adds next may skip it.
+    # : (Prism::Node) -> bool
+    def self.may_skip?: (Prism::Node) -> bool
+
+    RUNS_WHOLE: Array[singleton(Prism::Node)]
+
+    # Calls whose block runs once, whenever the call does, or whenever the
+    # app boots.
+    SURE_BLOCKS: Array[Symbol]
+
+    # Whether the boot ran the block of a call that it ran: one of
+    # SURE_BLOCKS, one that makes a class or a module, the app's own
+    # `configure`, and a load hook that the boot ran. An `each` runs its
+    # block for no element of an empty list, and a load hook of a class that
+    # the boot did not load runs its block later, if ever.
+    # : (Prism::CallNode, Set[String]) -> bool
+    def self.runs_block?: (Prism::CallNode, Set[String]) -> bool
+
+    # Whether a statement may end the code around it before the next one runs:
+    # one with a return, a next, a throw, or a raise outside every def in it.
+    # : (Prism::Node) -> bool
+    def self.leaves?: (Prism::Node) -> bool
+
+    JUMPS: Array[singleton(Prism::Node)]
+
+    LEAVING_CALLS: Array[Symbol]
 
     # : (String) -> bool
     def self.spec?: (String) -> bool

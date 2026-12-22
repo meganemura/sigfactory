@@ -181,22 +181,33 @@ module Sigfactory
       end
     end
 
-    # The last names of the modules that code run after the boot mixes in
-    # or prepends, on anything: each constant that a def, a lambda, or a
-    # block that may run later hands to a mixer, by its name or through a
-    # send, and the receiver of append_features and its kin. nil where a
-    # mixer there is handed something else, such as a splat or a local, or
-    # a constant that a text writes, as `Other = Odd` and `Odd = Module.new`
-    # do: it may be any module. A send of a name the text does not give is
-    # no mixer in sight, and does not count.
+    # The last names of the modules that code run after the boot mixes in or
+    # prepends, on anything: each constant that a def, a lambda, a block
+    # that may run later, or a statement that the boot may have skipped
+    # (may_skip?, leaves?) hands to a mixer, by its name or through a send,
+    # and the receiver of append_features and its kin. A file that the boot
+    # loaded may be loaded again, by its path or in the next process, and
+    # run then what it skipped. In a file that ran does not name, which the
+    # boot did not load, all code is such code. nil where a mixer there is
+    # handed something else, such as a splat or a local, or a constant that
+    # a text writes, as `Other = Odd` and `Odd = Module.new` do: it may be
+    # any module. A send of a name the text does not give is no mixer in
+    # sight, and does not count. held names the classes of the booted app,
+    # by their last names: a class statement of another name, in a file the
+    # boot did not load, makes a class of its own, and what its body mixes
+    # in changes no object of the library's. hooks names the load hooks that
+    # the boot ran.
     # @rbs texts: Hash[String, String]
-    #: (Hash[String, String]) -> Set[String]?
-    def self.mixed_later(texts)
+    # @rbs ran: Set[String]
+    # @rbs held: Set[String]
+    # @rbs hooks: Set[String]
+    #: (Hash[String, String], ran: Set[String], held: Set[String], ?hooks: Set[String]) -> Set[String]?
+    def self.mixed_later(texts, ran:, held:, hooks: Set.new)
       found = Set.new #: Set[String]
       texts.each do |path, text|
         next unless text.match?(/\b(?:#{MIXERS.join("|")})\b/)
 
-        late_calls(path, text).each do |node, own|
+        late_calls(path, text, held: (held unless ran.include?(path)), hooks:).each do |node, own|
           # `include` with no receiver in a spec is RSpec's matcher.
           next if own || (node.receiver.nil? && spec?(path))
 
@@ -236,36 +247,140 @@ module Sigfactory
     # in a block other than BOOT_BLOCKS, which runs when it is called (a
     # block of IMMEDIATE_BLOCKS runs where the code around it does), with
     # whether it is one with no receiver on a module that the block around
-    # it makes, or on an example of RSpec's, which is none.
+    # it makes, or on an example of RSpec's, which is none. Given the load
+    # hooks that the boot ran, a call that the boot may have skipped counts
+    # too: only what runs whenever the file does is left out. Every call
+    # counts where held is given: the boot did not run the file, and a class
+    # statement there of a name that held lacks makes a class.
     # @rbs path: String
     # @rbs text: String
-    #: (String, String) -> Array[[Prism::CallNode, bool]]
-    def self.late_calls(path, text)
+    # @rbs held: Set[String]?
+    # @rbs hooks: Set[String]?
+    #: (String, String, ?held: Set[String]?, ?hooks: Set[String]?) -> Array[[Prism::CallNode, bool]]
+    def self.late_calls(path, text, held: nil, hooks: nil)
       spec = spec?(path)
       late = [] #: Array[[Prism::CallNode, bool]]
-      pending = [[Prism.parse(text).value, false, false]] #: Array[[Prism::Node, bool, bool]]
+      pending = [[Prism.parse(text).value, !held.nil?, false]] #: Array[[Prism::Node, bool, bool]]
       until pending.empty?
         node, deferred, fresh = pending.pop || break
-        late << [node, fresh && node.receiver.nil?] if deferred && node.is_a?(Prism::CallNode)
-        inner = deferred || node.is_a?(Prism::DefNode) || node.is_a?(Prism::LambdaNode)
-        if node.is_a?(Prism::CallNode) && node.block.is_a?(Prism::BlockNode)
+        late << [node, fresh && node.receiver.nil?] if node.is_a?(Prism::CallNode) && (deferred || (hooks && node.safe_navigation?))
+        fresh = !held.include?(node.name.to_s) if held && node.is_a?(Prism::ClassNode)
+        fresh &&= node.expression.is_a?(Prism::SelfNode) if node.is_a?(Prism::SingletonClassNode)
+        block = (node.block if node.is_a?(Prism::CallNode) && node.block.is_a?(Prism::BlockNode))
+        if block && node.is_a?(Prism::CallNode)
           made = node.name == :new && %w[Module Class].include?(node.receiver&.slice&.delete_prefix("::"))
           made ||= spec && spec_self?(node)
           # A block that runs where it is written with the self around it
           # keeps what self is there.
           made ||= fresh && LEXICAL_BLOCKS.include?(node.name)
-          node.compact_child_nodes.each do |child|
-            next pending << [child, inner, false] unless child.equal?(node.block)
-
-            pending << [child, inner || !(BOOT_BLOCKS + IMMEDIATE_BLOCKS).include?(node.name), made]
-          end
-        else
-          node.compact_child_nodes.each { pending << [_1, inner, fresh && !node.is_a?(Prism::DefNode)] }
+        end
+        parts(node, hooks).each do |part, left|
+          pending << [part, deferred || left, block ? part.equal?(block) && made == true : fresh && !node.is_a?(Prism::DefNode)]
         end
       end
       late
     end
     private_class_method :late_calls
+
+    # The parts of a text, as ranges of bytes, that the boot may have left
+    # out when it ran the file: the bodies of its defs and lambdas, the
+    # blocks that may run later, and the statements that may be skipped.
+    # hooks names the load hooks that the boot ran.
+    # @rbs text: String
+    # @rbs hooks: Set[String]
+    #: (String, Set[String]) -> Array[Range[Integer]]
+    def self.skipped(text, hooks)
+      found = [] #: Array[Range[Integer]]
+      pending = [Prism.parse(text).value] #: Array[Prism::Node]
+      while (node = pending.pop)
+        found << (node.location.start_offset...node.location.end_offset) if node.is_a?(Prism::CallNode) && node.safe_navigation?
+        parts(node, hooks).each do |part, left|
+          next pending << part unless left
+
+          # The body of a def with a rescue has the place of the def itself.
+          inside = part.is_a?(Prism::BeginNode) && part.begin_keyword_loc.nil? ? part.compact_child_nodes : [part]
+          inside.each { found << (_1.location.start_offset...part.location.end_offset) }
+        end
+      end
+      found
+    end
+
+    # Each part of a node, with whether the node may leave it out where it
+    # runs itself: the body of a def or a lambda, and a block that may run
+    # later. Given the load hooks that the boot ran, what a condition, a
+    # loop, a rescue, or a statement that leaves early may skip is one too.
+    #: (Prism::Node, Set[String]?) -> Array[[Prism::Node, bool]]
+    def self.parts(node, hooks)
+      left = node.is_a?(Prism::DefNode) || node.is_a?(Prism::LambdaNode) || (!hooks.nil? && may_skip?(node))
+      block = node.block if node.is_a?(Prism::CallNode) && node.block.is_a?(Prism::BlockNode)
+      later = block && node.is_a?(Prism::CallNode) && !(hooks ? runs_block?(node, hooks) : (BOOT_BLOCKS + IMMEDIATE_BLOCKS).include?(node.name))
+      node.compact_child_nodes.map do |child|
+        part = [child, left || (later == true && child.equal?(block))] #: [Prism::Node, bool]
+        left ||= !hooks.nil? && node.is_a?(Prism::StatementsNode) && leaves?(child)
+        part
+      end
+    end
+    private_class_method :parts
+
+    # Whether the code inside a node may be left out when the node runs. The
+    # nodes that always run all of it are listed, so a branch, a loop, a
+    # rescue, an `||=`, and whatever Ruby adds next may skip it.
+    #: (Prism::Node) -> bool
+    def self.may_skip?(node)
+      return true if node.is_a?(Prism::BeginNode) && node.rescue_clause
+      return node.safe_navigation? if node.is_a?(Prism::CallNode)
+
+      RUNS_WHOLE.none? { node.is_a?(_1) }
+    end
+    private_class_method :may_skip?
+
+    RUNS_WHOLE = [
+      Prism::ProgramNode, Prism::StatementsNode, Prism::BeginNode, Prism::EnsureNode, Prism::ParenthesesNode, Prism::PreExecutionNode, Prism::BlockNode,
+      Prism::ClassNode, Prism::ModuleNode, Prism::SingletonClassNode, Prism::ArgumentsNode, Prism::BlockArgumentNode, Prism::SplatNode,
+      Prism::ArrayNode, Prism::HashNode, Prism::KeywordHashNode, Prism::AssocNode, Prism::AssocSplatNode, Prism::ConstantPathNode,
+      Prism::LocalVariableWriteNode, Prism::InstanceVariableWriteNode, Prism::GlobalVariableWriteNode, Prism::ConstantWriteNode, Prism::ConstantPathWriteNode, Prism::MultiWriteNode,
+      Prism::InterpolatedStringNode, Prism::InterpolatedSymbolNode, Prism::EmbeddedStatementsNode
+    ].freeze #: Array[singleton(Prism::Node)]
+
+    # Calls whose block runs once, whenever the call does, or whenever the
+    # app boots.
+    SURE_BLOCKS = [*BODIES, :tap, :then, :to_prepare, :after_initialize, :before_initialize].freeze #: Array[Symbol]
+
+    # Whether the boot ran the block of a call that it ran: one of
+    # SURE_BLOCKS, one that makes a class or a module, the app's own
+    # `configure`, and a load hook that the boot ran. An `each` runs its
+    # block for no element of an empty list, and a load hook of a class that
+    # the boot did not load runs its block later, if ever.
+    #: (Prism::CallNode, Set[String]) -> bool
+    def self.runs_block?(call, hooks)
+      receiver = call.receiver&.slice.to_s.delete_prefix("::")
+      case call.name
+      when :new then %w[Module Class Struct].include?(receiver)
+      when :configure then receiver == "Rails.application"
+      when :on_load
+        named = call.arguments&.arguments&.first
+        receiver == "ActiveSupport" && named.is_a?(Prism::SymbolNode) && hooks.include?(named.unescaped)
+      else SURE_BLOCKS.include?(call.name)
+      end
+    end
+    private_class_method :runs_block?
+
+    # Whether a statement may end the code around it before the next one runs:
+    # one with a return, a next, a throw, or a raise outside every def in it.
+    #: (Prism::Node) -> bool
+    def self.leaves?(statement)
+      pending = [statement] #: Array[Prism::Node]
+      while (node = pending.pop)
+        return true if JUMPS.any? { node.is_a?(_1) } || (node.is_a?(Prism::CallNode) && LEAVING_CALLS.include?(node.name))
+
+        pending.concat(node.compact_child_nodes) unless node.is_a?(Prism::DefNode) || node.is_a?(Prism::LambdaNode)
+      end
+      false
+    end
+    private_class_method :leaves?
+
+    JUMPS = [Prism::ReturnNode, Prism::BreakNode, Prism::NextNode, Prism::RedoNode, Prism::RetryNode].freeze #: Array[singleton(Prism::Node)]
+    LEAVING_CALLS = %i[raise fail throw exit exit! abort].freeze #: Array[Symbol]
 
     #: (String) -> bool
     def self.spec?(path) = path.start_with?("spec/") || path.include?("/spec/") || path.end_with?("_spec.rb")
@@ -292,7 +407,7 @@ module Sigfactory
     # Literals that are never a module, so a mixer handed only those raises
     # and mixes in nothing.
     NOT_MODULES = [Prism::StringNode, Prism::InterpolatedStringNode, Prism::SymbolNode, Prism::IntegerNode, Prism::FloatNode,
-                   Prism::ArrayNode, Prism::HashNode, Prism::NilNode, Prism::TrueNode, Prism::FalseNode, Prism::RegularExpressionNode].freeze #: Array[singleton(Prism::Node)]
+                   Prism::ArrayNode, Prism::HashNode, Prism::KeywordHashNode, Prism::NilNode, Prism::TrueNode, Prism::FalseNode, Prism::RegularExpressionNode].freeze #: Array[singleton(Prism::Node)]
 
     #: (Prism::CallNode) -> bool
     def self.late_mixin?(node)

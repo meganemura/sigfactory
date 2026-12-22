@@ -15,6 +15,8 @@ module Sigfactory
     # @rbs @hashes: Set[[String, Integer, String, Integer]]
     # @rbs @named: Set[String]
     # @rbs @result_flow: bool
+    # @rbs @apart: Hash[[String, Integer, String], Prism::Node]
+    # @rbs @held: Set[[String, Integer, String]]
 
     MUTATORS = %i[push << append prepend unshift insert concat replace []= fill map! collect! flatten!
                   store merge! update transform_values! transform_keys! default= default_proc=].freeze #: Array[Symbol]
@@ -42,6 +44,12 @@ module Sigfactory
 
     attr_reader :defs #: Set[[String, Integer]]
     attr_reader :lines #: Set[[String, Integer]]
+
+    # Whether the write of an instance variable on a line of a held def
+    # stores a value the def's collections cannot reach (apart?). A line
+    # that also holds another write of the variable keeps its hold.
+    #: (String, Integer, String) -> bool
+    def apart?(path, line, name) = @apart.key?([path, line, name]) && !@held.include?([path, line, name])
 
     # A fresh empty literal contributes no elements. Give its assignment
     # the union of all later stores only when no caller can obtain an alias.
@@ -426,6 +434,8 @@ module Sigfactory
       @result_flow = result_flow
       @defs = Set.new
       @lines = Set.new
+      @apart = {} #: Hash[[String, Integer, String], Prism::Node]
+      @held = Set.new #: Set[[String, Integer, String]]
       @literal = Set.new #: Set[Prism::Node]
       @keys = Set.new #: Set[[String, Integer, String, String]]
       @hashes = Set.new #: Set[[String, Integer, String, Integer]]
@@ -585,6 +595,7 @@ module Sigfactory
         independent = last && %i[integer_node float_node string_node symbol_node true_node false_node nil_node].include?(last.type) &&
                       !entry.node.breadth_first_search { _1.is_a?(Prism::ReturnNode) }
         (loc.start_line..loc.end_line).each { @lines << [entry.path, _1] }
+        part_writes(entry, arrays)
         next if independent
         # Research (SIGFACTORY_RESULT_FLOW): the def's own calls and writes
         # stay untyped through lines, so its result can carry a changed
@@ -594,6 +605,86 @@ module Sigfactory
         @defs << [entry.path, loc.start_line]
       end
       variables
+    end
+
+    # Sorts the instance variable writes of a held def into the ones that
+    # stand apart from its collections and the ones that keep the hold.
+    # Every node that names a variable and is no plain write is held.
+    # @rbs entry: Assigned::Def
+    # @rbs arrays: Set[String]
+    #: (Assigned::Def, Set[String]) -> void
+    def part_writes(entry, arrays)
+      nodes = [entry.node] #: Array[Prism::Node]
+      nodes.each { nodes.concat(_1.compact_child_nodes) }
+      named = nodes.filter_map { naming(_1) }.tally
+      # A super with no arguments and a frame handed out read every
+      # parameter without naming it.
+      open = nodes.any? do |node|
+        node.is_a?(Prism::ForwardingSuperNode) ||
+          (node.is_a?(Prism::CallNode) && (FRAMES.include?(node.name) || SENDS.include?(node.name)))
+      end
+      required = open ? Set.new : plain_parameters(entry.node) #: Set[Symbol]
+      nodes.each do |node|
+        case node
+        when Prism::InstanceVariableWriteNode
+          place = [entry.path, node.location.start_line, node.name.to_s] #: [String, Integer, String]
+          # A class is scanned twice, so the same node may come again; a
+          # second one on the line cannot be told from it by the checker's row.
+          if apart_value?(entry.node, node, named, required, arrays) && (@apart[place] ||= node).equal?(node)
+            next
+          end
+
+          @held << place
+        when Prism::InstanceVariableTargetNode, Prism::InstanceVariableOrWriteNode, Prism::InstanceVariableAndWriteNode,
+             Prism::InstanceVariableOperatorWriteNode
+          @held << [entry.path, node.location.start_line, node.name.to_s]
+        end
+      end
+    end
+
+    # A literal that holds nothing has its type whatever the def does. A
+    # parameter does where the def names it and the variable at this write
+    # alone: the write then says what it would say in a def of its own.
+    # @rbs fn: Prism::DefNode
+    # @rbs write: Prism::InstanceVariableWriteNode
+    # @rbs named: Hash[Symbol, Integer]
+    # @rbs required: Set[Symbol]
+    # @rbs arrays: Set[String]
+    #: (Prism::DefNode, Prism::InstanceVariableWriteNode, Hash[Symbol, Integer], Set[Symbol], Set[String]) -> bool
+    def apart_value?(fn, write, named, required, arrays)
+      value = write.value
+      return true if scalar?(value)
+      return false unless value.is_a?(Prism::LocalVariableReadNode) && required.include?(value.name)
+
+      # The parameter itself and this read are the two nodes that name it.
+      named[value.name] == 2 && named[write.name] == 1 &&
+        !arrays.include?("#{fn.name}:#{value.name}") && !arrays.include?(write.name.to_s)
+    end
+
+    # The parameters a caller always gives, so the value is the caller's.
+    # @rbs fn: Prism::DefNode
+    #: (Prism::DefNode) -> Set[Symbol]
+    def plain_parameters(fn)
+      params = fn.parameters or return Set.new
+      [*params.requireds, *params.posts, *params.keywords].filter_map do |param|
+        param.name if param.is_a?(Prism::RequiredParameterNode) || param.is_a?(Prism::RequiredKeywordParameterNode)
+      end.to_set
+    end
+
+    # The local or instance variable a node reads, writes, or binds.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> Symbol?
+    def naming(node)
+      case node
+      when Prism::LocalVariableReadNode, Prism::LocalVariableWriteNode, Prism::LocalVariableTargetNode,
+           Prism::LocalVariableOrWriteNode, Prism::LocalVariableAndWriteNode, Prism::LocalVariableOperatorWriteNode,
+           Prism::InstanceVariableReadNode, Prism::InstanceVariableWriteNode, Prism::InstanceVariableTargetNode,
+           Prism::InstanceVariableOrWriteNode, Prism::InstanceVariableAndWriteNode, Prism::InstanceVariableOperatorWriteNode,
+           Prism::RequiredParameterNode, Prism::OptionalParameterNode, Prism::RequiredKeywordParameterNode,
+           Prism::OptionalKeywordParameterNode, Prism::RestParameterNode, Prism::KeywordRestParameterNode,
+           Prism::BlockParameterNode, Prism::BlockLocalVariableNode
+        node.name
+      end
     end
 
     # Whether a value the def ends with or returns may carry one of the
