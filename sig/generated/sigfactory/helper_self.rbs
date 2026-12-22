@@ -126,6 +126,15 @@ module Sigfactory
     # it, so its name before them says nothing of who runs its defs.
     OPENS: Array[Symbol]
 
+    # Calls whose block, or whose string, runs on another self. The name
+    # alone, as in `method(:instance_eval)`, may reach a caller the text
+    # does not show, and with it any code.
+    ELSEWHERE: Set[String]
+
+    # Calls whose block is a method of another object, or of every object
+    # of a class.
+    DEFINES: Array[Symbol]
+
     # The routes whose action the facts do not fix.
     OPEN_ROUTES: Array[String]
 
@@ -269,6 +278,10 @@ module Sigfactory
       # @rbs place: Place
       # : (Prism::Node?, Place) -> void
       def run: (Prism::Node?, Place) -> void
+
+      # Counts a call by any name on any object.
+      # : () -> void
+      def any: () -> void
 
       # Whether the node spells a method's name, and not that of another
       # call by a name, whose own argument may be computed.

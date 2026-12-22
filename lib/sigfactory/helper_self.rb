@@ -94,6 +94,15 @@ module Sigfactory
     # it, so its name before them says nothing of who runs its defs.
     OPENS = (ClosedWorld::METHOD_OBJECTS + ClosedWorld::BODIES + ClosedWorld::SENDS + %i[extend module_function include? itself then tap dup clone]).freeze #: Array[Symbol]
 
+    # Calls whose block, or whose string, runs on another self. The name
+    # alone, as in `method(:instance_eval)`, may reach a caller the text
+    # does not show, and with it any code.
+    ELSEWHERE = (ClosedWorld::BODIES + ClosedWorld::STRING_EVALS).to_set(&:to_s).freeze #: Set[String]
+
+    # Calls whose block is a method of another object, or of every object
+    # of a class.
+    DEFINES = %i[define_method define_singleton_method].freeze #: Array[Symbol]
+
     # The routes whose action the facts do not fix.
     OPEN_ROUTES = ["the controller is not fixed", "the action is not fixed"].freeze #: Array[String]
 
@@ -192,7 +201,7 @@ module Sigfactory
       def start(tree, path, kind, checked: false)
         # A name computed another way than by a send may be any, on any
         # object. A test calls nothing on a class of the app.
-        @names.places(tree).each { @computed << Computed.new(owner: nil, passes: nil) } unless kind == :test
+        @names.places(tree).each { any } unless kind == :test
         walk(tree, Place.new(path:, kind:, checked:, nesting: [], method: nil, rebound: kind == :run))
       end
 
@@ -272,10 +281,15 @@ module Sigfactory
           walk(node.value, place)
           return
         when Prism::SymbolNode, Prism::StringNode
-          @outside << node.unescaped unless place.kind == :test
-          hand(node.unescaped) unless place.kind == :test
+          return if place.kind == :test
+
+          @outside << node.unescaped
+          hand(node.unescaped)
+          any if ELSEWHERE.include?(node.unescaped)
         when Prism::ConstantReadNode, Prism::ConstantPathNode
           hand(node.slice.delete_prefix("::"))
+          # `ERB.new` is read where it is called.
+          any if node.slice.delete_prefix("::") == "ERB" && place.kind != :test
           walk(node.parent, place) if node.is_a?(Prism::ConstantPathNode) && node.parent && !constant?(node.parent)
           return
         when Prism::CallOrWriteNode, Prism::CallAndWriteNode, Prism::CallOperatorWriteNode
@@ -314,8 +328,12 @@ module Sigfactory
         walk(receiver, place) if receiver && !(constant?(receiver) && !OPENS.include?(node.name))
         node.arguments&.arguments&.each { walk(_1, place) unless mixed_in?(node, _1, place) }
         body = node.block or return
-        # The block of instance_eval runs on another self.
-        place = place.with(rebound: true) if body.is_a?(Prism::BlockNode) && ClosedWorld::BODIES.include?(node.name)
+        # The block of instance_eval runs on another self, and so does one
+        # that is made a method of another object.
+        away = ClosedWorld::BODIES.include?(node.name) || (DEFINES.include?(node.name) && (!receiver.nil? || !place.method.nil?))
+        place = place.with(rebound: true) if body.is_a?(Prism::BlockNode) && away
+        # A block written elsewhere may call any name there.
+        any if away && body.is_a?(Prism::BlockArgumentNode) && !body.expression.is_a?(Prism::SymbolNode) && place.kind != :test
         walk(body, place)
       end
 
@@ -345,7 +363,11 @@ module Sigfactory
         return if place.kind == :test
 
         given = node.arguments&.arguments || [] #: Array[Prism::Node]
-        return run(given.first, place) if ClosedWorld::STRING_EVALS.include?(node.name) && !given.empty?
+        if ClosedWorld::STRING_EVALS.include?(node.name)
+          return run(given.first, place) unless given.empty?
+          # Code compiled before, as an instruction sequence's.
+          return any if node.block.nil?
+        end
         # A template written in the call calls what its words say.
         named = given.first
         return words(named.unescaped) if node.name == :new && named.is_a?(Prism::StringNode) && node.receiver&.slice&.delete_prefix("::") == "ERB"
@@ -369,9 +391,15 @@ module Sigfactory
       #: (Prism::Node?, Place) -> void
       def run(node, place)
         code = Prism.parse(node.unescaped) if node.is_a?(Prism::StringNode)
-        return @computed << Computed.new(owner: nil, passes: nil) unless code&.success?
+        return any unless code&.success?
 
         start(code.value, place.path, :run)
+      end
+
+      # Counts a call by any name on any object.
+      #: () -> void
+      def any
+        @computed << Computed.new(owner: nil, passes: nil)
       end
 
       # Whether the node spells a method's name, and not that of another

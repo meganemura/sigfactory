@@ -79,6 +79,23 @@ class HelperSelfTest < Minitest::Test
     assert_equal({ "price_tag" => VIEW }, selves(views: { "app/views/a.html.erb" => "send(name, 1)" }))
   end
 
+  # Handed on by its name, an evaluator may run any code on any object, and
+  # so may one whose block or whose code stands elsewhere.
+  def test_an_evaluator_the_text_hands_on_may_reach_any_name
+    ["def show = public_send(:instance_eval, \"price\\x5ftag(1)\")", "def show = method(:instance_eval).call(\"price\\x5ftag(1)\")", "alias run instance_eval", "alias_method \"run\", \"instance_eval\"",
+     "def show = [self].map(&:instance_eval)", "def show(code) = instance_eval(&code)", "def show(code) = RubyVM::InstructionSequence.compile(code).eval", "def show(code) = ERB.method(:new).call(code)", "MAKER = ERB",
+     "def show(code) = method(:eval).to_proc.call(code)"].each do |line|
+      assert_equal({ "price_tag" => BOTH }, selves(in_controller(line)), line)
+    end
+    ["controller.public_send(:instance_exec) { price_tag(1) }", "controller.define_singleton_method(:show) { price_tag(1) }"].each do |line|
+      assert_equal({ "price_tag" => BOTH }, selves(views: { "app/views/a.html.erb" => line }), line)
+    end
+    # The escapes of ERB and a block handed on elsewhere run no code.
+    ["def show = ERB::Util.html_escape(\"x\")", "def show(&block) = [1].each(&block)", "def show = Order.class_eval { total }"].each do |line|
+      assert_equal({ "price_tag" => VIEW }, selves(in_controller(line)), line)
+    end
+  end
+
   # A call by a computed name counts only where it may land on the class
   # and hands as many arguments as the method takes.
   def test_a_computed_name_that_cannot_reach_the_method_leaves_it_to_the_view
