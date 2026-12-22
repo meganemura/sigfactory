@@ -69,6 +69,22 @@ In a mailer, `message` is `() -> ::Mail::Message` and `mail` is `(?untyped heade
 
 `Rails.application` is `() -> ::Shop::Application`, the app's own subclass of `Rails::Application`, which the booted app names. Railties keeps the instance in `@application`, so the type stays untyped where a file of the app's checked code calls `Rails.application =` or writes `@application` on an object that may be `Rails`. When the object has its own methods, `Rails.application` returns `::Sigfactory::ApplicationObject`. This class exists only in RBS. It inherits from the app's application class and declares the object's methods with the parameters Ruby reports and untyped results. An override replaces the inherited signature. The class and `Rails::Application` get untyped skeletons with the methods the booted app reports. `sigfactory assumed` says that the application installed at boot stays the instance of that class.
 
+#### The premise on values a library holds
+
+The types above of `Rails.application`, `request`, `response`, `flash`, `session`, and `errors`, those of `Time.zone` and `Time.current`, of a mailer's `message`, and of Devise's `current_user` are types of a value that a library keeps in a variable. Ruby lets any code put another value there. Where the checked code does so in plain sight, the type stays untyped. Code can also hide the name of what it writes:
+
+```ruby
+Rails.public_send(writer, other)               # the name of a method comes from a variable
+controller.instance_variable_set(name, other)  # so does the name of an instance variable
+modules.first.define_method(reader) { other }  # the class is reached without its constant
+```
+
+No reading of the code finds every such form. Where the text still says enough, the type stays untyped: `Time.now.class.zone_default = zone` spells the name of the writer, and `Rails.public_send("#{name}=", other)` may spell `application=`. For the rest these types share one premise, named **library values**: no code, of the app or of a gem, replaces a value that a library holds in a way that hides the name of what it writes. The premise covers only values that a library holds. sigfactory takes nothing of the kind for granted about the app's own classes, constants, and variables.
+
+- **Which types rest on it.** `sigfactory assumed | grep "library values"` prints each one the app gets.
+- **What they are worth.** Copy the sentence that `sigfactory assumed` prints into `config/sigfactory.rb`. Each of these types is then untyped, and `sigfactory stats` before and after gives the number of calls that need the premise.
+- **Where it does not hold.** Keep that line: `Sigfactory.does_not_hold "library values: ..."`.
+
 ### Result types from the method bodies
 
 This is off by default. One line in `config/sigfactory.rb` turns it on:

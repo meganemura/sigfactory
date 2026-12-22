@@ -275,6 +275,40 @@ class ContractsTest < Minitest::Test
     assert_equal [FOLDS.with(typed: members)], C.read(C.dump([FOLDS.with(typed: members)]))
   end
 
+  # Every type that rests on the premise on values a library holds. One
+  # sentence stands for all of them, so a contract that starts to lean on it
+  # must show here, and one that no longer does leaves the list.
+  def test_the_types_that_rest_on_the_values_a_library_holds
+    withdrawn = C.withdraw(C.shipped, [C::LIBRARY_VALUES]).first.select(&:withdrawn)
+    assert_equal <<~TYPES, withdrawn.map { "#{_1.name}\n" }.join
+      actionmailbox/mailbox_mail: ActionMailbox::Base#inbound_email
+      actionmailbox/mailbox_mail: ActionMailbox::Base#mail
+      actionmailer/mailer_mail: ActionMailer::Base#headers
+      actionmailer/mailer_mail: ActionMailer::Base#mail
+      actionmailer/mailer_mail: ActionMailer::Base#message
+      actionmailer/message_delivery: ActionMailer::MessageDelivery#deliver_now
+      actionpack/flash_and_session: ActionController::Base#flash
+      actionpack/flash_and_session: ActionController::Metal#session
+      actionpack/flash_and_session: ActionView::Helpers::ControllerHelper#flash
+      actionpack/flash_and_session: ActionView::Helpers::ControllerHelper#session
+      actionpack/request_and_response: ActionController::Metal#headers
+      actionpack/request_and_response: ActionController::Metal#request
+      actionpack/request_and_response: ActionController::Metal#response
+      actionpack/request_and_response: ActionDispatch::Response#headers
+      activemodel/model_errors: ActiveModel::Validations#errors
+      activesupport/zone_times: Time::<<self#current
+      activesupport/zone_times: Time::<<self#zone
+      activesupport/zone_times: Time::<<self#zone_default
+      devise/devise: Devise::Controllers::Helpers#current_%{scope}
+      devise/devise: guard Devise::Controllers::Helpers#authenticate_%{scope}!
+      mocha/any_instance: Mocha::ClassMethods#any_instance
+      railties/application_surface: Rails::<<self#application
+      railties/application_surface: Rails::<<self#configuration
+      railties/application_surface: Rails::Application#config
+    TYPES
+    assert_empty C.standing(withdrawn, []).select(&:stands?)
+  end
+
   def test_the_committed_contracts_are_shipped
     assert File.directory?(C::DIRECTORY)
     assert_equal C.decode(C.rows(C::DIRECTORY)), C.shipped

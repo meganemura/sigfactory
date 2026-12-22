@@ -40,8 +40,8 @@ module Contracts
     at_run_time "the zone of a request", free: "Time.zone= writes what find_zone! gives: a time zone, or the nil or the false it was handed, and Time.zone " \
       "then gives the default"
     at_run_time "the zones of ActiveSupport::TimeZone.all", free: "each is made by create, which is new"
-    at_run_time "the writes of the zone", assumed: "nothing writes ActiveSupport::IsolatedExecutionState[:time_zone] but Time.zone=, and nothing calls " \
-      "Time.zone_default= after the boot through a name built at run time"
+    at_run_time "the writes of the zone", guarded: "the booted app gives no type where a text of the app names " \
+      "ActiveSupport::IsolatedExecutionState (the default_time_zone gate), and a call of zone_default= in the checked code takes the types away"
     observed_by "zone_times_conformance"
 
     ZONE = "() -> ::ActiveSupport::TimeZone"

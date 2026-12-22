@@ -63,6 +63,10 @@ class GuardTypesTest < Minitest::Test
     assert_equal "#{Sigfactory::Signatures::HEADER}#{INTERFACE}", Sigfactory::Signatures.of(facts, Shop.declarations, Shop.outlines, [TELLERS]).fetch("_guards.rbs")
     assert_empty reasons(facts)
     assert_equal [["#{OWNER}#authenticate_customer!", "a session holds one customer"]], Sigfactory::Signatures.assumed(facts, Shop.declarations, Shop.outlines, [TELLERS])
+    # The checker reaches the reader through the interface, so the ledger
+    # finds what the guard takes for granted under that name.
+    assert_equal({ "::Sigfactory::Guards::_AuthenticateCustomer#current_customer" => ["contract:teller/helpers", "assumed:a session holds one customer"] },
+                 Sigfactory::Signatures::Writer.new(facts, Shop.declarations, Shop.outlines, [TELLERS]).hypotheses)
   end
 
   # The reader a guard reads is written pure, so the checker keeps what a

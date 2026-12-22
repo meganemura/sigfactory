@@ -68,7 +68,7 @@ module Dashboard
       bundle exec sigfactory init</pre></article>
         </div>
         <h3>From a Rails enum to a caught typo</h3>
-        <p>In the sample shop, Order declares three possible states. The generated reader also allows nil. Try a misspelled column in a query and run <code>bundle exec sigfactory check</code>.</p>
+        <p>In the sample shop, Order declares three possible states. The generated reader also allows nil, and <code>%a{pure}</code> says that a call changes nothing, so a nil check holds for the next call. Try a misspelled column in a query and run <code>bundle exec sigfactory check</code>.</p>
         <div class="snippets">
           <article><h3>Ruby · Order</h3><pre>enum :status, {
         pending: "pending",

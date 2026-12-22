@@ -328,12 +328,14 @@ end
     shipped = mentioning({ STAMP => SEALS }) { locked({ STAMP => SEALS }) { text(dir, reviewed:) } }
     contract = C.read(shipped).first
     assert_equal [STAMP, "()", "@_seal", nil], contract.typed.first.then { [_1.path, _1.shape, _1.reads, _1.defined_by] }
-    # What it reads at run time comes first, then what it assumes of the app.
-    assert_equal ["a stamp is pressed before it is read", "no app presses a stamp twice"], contract.assumed
+    # What it reads at run time comes first, then what it assumes of the app,
+    # and last the premise on every value a library holds, which the build
+    # adds, so no contract can leave it out.
+    assert_equal ["a stamp is pressed before it is read", "no app presses a stamp twice", C::LIBRARY_VALUES], contract.assumed
     # A type derived on a condition of its own ships it with that type alone.
     own = root("gems/parcel_post/stamp_waxed" => head.sub(%(writers: ["press"]\n), %(writers: ["press"], assumes: "no app waxes a stamp"\n)))
     waxed_contract = C.read(mentioning({ STAMP => SEALS }) { locked({ STAMP => SEALS }) { text(own, reviewed:) } }).first
-    assert_equal ["a stamp is pressed before it is read", "no app presses a stamp twice", "no app waxes a stamp"], waxed_contract.assumed
+    assert_equal ["a stamp is pressed before it is read", "no app presses a stamp twice", "no app waxes a stamp", C::LIBRARY_VALUES], waxed_contract.assumed
     # Another class of the file may name a reader of the same name.
     waxed = SEALS.sub("end\nend\n", "end\n  class Wax\n    attr_reader :seal\n  end\nend\n")
     shipped = mentioning({ STAMP => waxed }) { locked({ STAMP => waxed }) { text(dir, reviewed:) } }

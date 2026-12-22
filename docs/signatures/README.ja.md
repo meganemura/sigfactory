@@ -139,6 +139,32 @@ Railties はそのインスタンスを `@application` に持ちます。
 そのクラスと `Rails::Application` には、起動したアプリが答えるメソッドを持つ `untyped` のスケルトンを書きます。
 `sigfactory assumed` は、起動時に入れたアプリケーションがそのクラスのインスタンスのままであることを前提として出します。
 
+#### ライブラリが持つ値についての前提
+
+上に挙げた `Rails.application`、`request`、`response`、`flash`、`session`、`errors` の型と、`Time.zone`、`Time.current`、メーラーの `message`、Devise の `current_user` の型は、ライブラリが変数に持っている値の型です。
+Ruby では、どのコードからもその値を別の値に差し替えられます。
+検査するコードが見える形で差し替えているときは、型は `untyped` のままです。
+ただし、コードは何に書くのかという名前を隠すこともできます。
+
+```ruby
+Rails.public_send(writer, other)               # メソッドの名前が変数に入っている
+controller.instance_variable_set(name, other)  # インスタンス変数の名前が変数に入っている
+modules.first.define_method(reader) { other }  # 定数を書かずにクラスにたどり着いている
+```
+
+コードを読むだけでは、こうした書き方をすべて見つけることはできません。
+コードに手がかりが残っているときは、型は `untyped` のままです。
+例えば `Time.now.class.zone_default = zone` には書き込むメソッドの名前が書いてあり、`Rails.public_send("#{name}=", other)` は `application=` になるかもしれません。
+それ以外の書き方について、これらの型は 1 つの前提を共有します。
+名前は **library values** です。
+アプリのコードも gem のコードも、ライブラリが持つ値を、書く先の名前を隠した形で差し替えない、という前提です。
+対象はライブラリが持つ値だけです。
+アプリ自身のクラス、定数、変数については、sigfactory はこのような前提を置きません。
+
+- **どの型が頼っているか。** `sigfactory assumed | grep "library values"` で、アプリが受け取るそういう型を 1 つずつ表示します。
+- **どれだけの呼び出しが頼っているか。** `sigfactory assumed` が出す文を `config/sigfactory.rb` に書き写すと、これらの型はすべて `untyped` になります。その前後の `sigfactory stats` の差が、この前提を必要とする呼び出しの数です。
+- **前提が成り立たないアプリ。** その行を `Sigfactory.does_not_hold "library values: ..."` として残してください。
+
 ### メソッドの本体から結果の型を書く
 
 これは既定ではオフです。
