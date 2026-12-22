@@ -167,12 +167,29 @@ module Sigfactory
     # a library's code, where the rest of vendor/ is the app's to load.
     INSTALLED_GEMS: Regexp
 
+    # The endings of the files that hold the app's code by their kind.
+    CODE_KINDS: Array[String]
+
     # The app's files with code that the caller does not read, each with its
-    # text: Ruby that the check leaves out, and templates. Every reader that
-    # asks who else calls a method reads this one list.
+    # text: Ruby that the check leaves out, templates, and a file of any
+    # other name that Ruby would run, since a load takes it all the same. In
+    # a folder where tools write, a file counts once one of the texts names
+    # it, and so does a file of another name under vendor/ or public/, which
+    # hold another language's code too. Every reader that asks who else calls
+    # a method reads this one list.
     # @rbs read: Array[String]
     # : (Array[String]) -> Hash[String, String]
     def other_texts: (Array[String]) -> Hash[String, String]
+
+    # Whether a file holds code by its kind.
+    # @rbs path: String
+    # : (String) -> bool
+    def code_kind?: (String) -> bool
+
+    # The text of a file that holds code, or nil.
+    # @rbs path: String
+    # : (String) -> String?
+    def code_of: (String) -> String?
 
     # The facts of a plain project, from its text alone, written as
     # reflect writes a booted app's. Its classes and modules come from the
