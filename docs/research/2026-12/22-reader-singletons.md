@@ -1,0 +1,46 @@
+# Five ways past the premises of `Time.zone`, `request`, and `headers`
+
+A shipped type of a library's reader holds while only the library writes what the reader reads, and while the library's own method answers the call.
+A review after the merge found three places where the app takes one of these away and the type stayed, a search for ways past the next types found a fourth, and a second review found the fifth.
+
+**A class that passes the call on.**
+`Current.request = request` writes no controller, so a call of a writer on one of the app's classes did not count.
+A class with a `method_missing` can pass `Relay.request = 7` to a controller, and `request` stayed `::ActionDispatch::Request` where it held 7.
+The check now asks the booted app: such a call is left out only where the class, or a superclass of it, has a method of that name on itself, as `CurrentAttributes` makes one for `attribute :request`.
+
+**A file the check does not read.**
+A Rake task with `Time.zone_default = nil` runs in the app's process, and no checked file holds that call.
+Writes and calls of writers are now looked for in every file of the app that holds code: Rake tasks, initializers, scripts, tests, and templates, the last through the Ruby their handler makes of them.
+A template writes on its view, so such a write counts only for a variable whose reader the view itself answers: Lobsters names a variable of a view at run time in one template, and counting that as a write of every variable took 369 types away.
+In a test file, a call with no receiver in an example runs on the example, so `process(mail)` in a spec of a mailbox calls no writer. In a block that runs on another object, such as one given to `instance_eval`, it counts.
+The types kept from the last run are decided again when one of these files changes.
+
+**A method of one object.**
+`def Time.zone = 7`, `response.define_singleton_method(:headers) { 7 }`, and `class << zone` answer ahead of the library's method, and no variable is written.
+One check now covers every library method with a shipped type.
+A definition takes the type away where its text gives the method's name and it is made on one object, or on the class by code that runs after the boot.
+A `define_singleton_method` with a computed name counts for every name.
+It does not count where the booted app shows that its owner is no class whose objects have the method.
+
+**A module mixed in after the boot.**
+A method with `Time.singleton_class.prepend(OddZone)` puts the `zone` of `OddZone` ahead of the library's once it is called, and the text of `OddZone` names no owner that has the method.
+A definition in a module now counts for every object where code that runs after the boot hands that module to `include`, `extend`, `prepend`, or one of their kin, by name or through `send`, and so does a definition in a module that one holds.
+A class body or an initializer that mixes a module in while the app boots is not counted here, since the booted app shows what it did.
+
+**A write on another object.**
+`controller.instance_eval("@_request = nil")` writes the variable in a string, and `HeadsController.define_method(:go) { @_request = nil }` in a block that runs on another object than the class around it.
+A string that parses as Ruby now counts for what its code writes, and a block counts as run on an unknown object unless a core iterator of a literal, such as `[1].each`, takes it.
+
+## What it does not see
+
+A definition by any other call with a computed name still goes unseen, as does a module of a gem that `extend` gives one object, since only the app's own files are read.
+A module that reaches the mixer in a variable goes unseen as well.
+Campfire sends a computed name to an object the text does not name (`relation.public_send(direction, size)`), so counting these would take every one of these types away there.
+The methods that a contract marks `closed: true` do count them.
+An object that YAML or Marshal builds can hold any value in any variable, and no write shows it.
+A writer called by a name that a method object or a list gives, such as `public_send(names.last, request: nil)`, goes unseen too.
+
+## Measured
+
+On Lobsters, Campfire, and Writebook, with types from bodies on, no typed call is lost: 2,630, 726, and 581 of the calls the app writes have a typed receiver before and after.
+Of the seven cases of the first review, the six holes are untyped now, and the control, `Current.request = 7` on a class with a `request=` of its own, keeps its type.
