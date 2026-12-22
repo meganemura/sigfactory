@@ -44,7 +44,7 @@ class CheckTestsTest < Minitest::Test
       assert_equal 0, status, err
       assert_includes File.read(File.join(dir, "tmp/checked/Steepfile")), 'check("test")'
       assert_equal STEEPFILE, File.read(File.join(dir, "Steepfile"))
-      assert Sigfactory::Facts.parse(File.read(File.join(dir, ".sigfactory/facts.json"))).check_tests
+      assert Sigfactory::Facts.load(File.join(dir, ".sigfactory/facts.json")).check_tests
     end
   end
 
@@ -168,7 +168,7 @@ class CheckTestsTest < Minitest::Test
       required.merge!("gem" => "stubbing", "skipped" => nil, "named" => [{ "library" => "stubbing", "namespace" => stubbing, "app_methods" => [] }], "patches" => [patch])
       File.write(facts_path, JSON.generate(facts))
       # An incomplete namespace would make the next check discard the patch.
-      Sigfactory::Facts.parse(File.read(facts_path))
+      Sigfactory::Facts.load(facts_path)
 
       _, out, err = Shop.sigfactory(dir, "check", "--no-baseline")
       assert_equal ["app/models/stubbed.rb:2:"], out.lines.grep(/stubbed/).map { _1[/\A[^:]+:\d+:/] }, [out, err].join("\n")

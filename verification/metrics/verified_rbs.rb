@@ -9,6 +9,20 @@ require_relative "verified_methods"
 require "optparse"
 
 module VerifiedRbs
+  # The CLI uses module calls to split model methods between the class
+  # and _Record. Use the same layout for selection and attribution.
+  def self.base_writer(root)
+    workspace = Sigfactory::Workspace.new(root)
+    facts = workspace.facts or raise "Prepare the application with sigfactory rbs first"
+    project = Sigfactory::Project.open(root)
+    project.reading(facts.libraries&.loaded || [])
+    checked = project.checked_files
+    declarations = Sigfactory::Declarations.read(root, project.libraries(Sigfactory::CLI::SIGNATURE))
+    VerifiedGeneration::Observed.new(facts, declarations, workspace.outlines(facts, checked),
+                                      workspace.contracts, written: workspace.written_variables(checked, facts),
+                                      calls: workspace.module_calls(checked))
+  end
+
   def self.phase(name)
     path = ENV["SIGFACTORY_VERIFICATION_PHASE_FILE"]
     File.write(path, name) if path
@@ -45,14 +59,7 @@ if $PROGRAM_NAME == __FILE__
                fixture: shop ? VerifiedRbs.revision(checkout, "test/fixture/shop") : nil }
   begin
     VerifiedRbs.phase(:workspace)
-    workspace = Sigfactory::Workspace.new(root)
-    facts = workspace.facts or raise "Prepare the application with sigfactory rbs first"
-    project = Sigfactory::Project.open(root)
-    project.reading(facts.libraries&.loaded || [])
-    checked = project.checked_files
-    declarations = Sigfactory::Declarations.read(root, project.libraries(Sigfactory::CLI::SIGNATURE))
-    writer = VerifiedGeneration::Observed.new(facts, declarations, workspace.outlines(facts, checked),
-                                               workspace.contracts, written: workspace.written_variables(checked, facts))
+    writer = VerifiedRbs.base_writer(root)
     VerifiedRbs.phase(:compare)
     report, seen = VerifiedGeneration.compare(writer, detail: true)
     if methods

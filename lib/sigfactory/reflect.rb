@@ -459,7 +459,7 @@ def self.grape_type_inputs = @grape_type_inputs
       object = application_object
       endpoints = endpoints(root)
       facts = {
-        sigfactory: 81,
+        sigfactory: 82,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,

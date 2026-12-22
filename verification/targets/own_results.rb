@@ -511,7 +511,8 @@ module OwnResults
           FileUtils.mv("#{base}/sig", "#{dir}/old")
           FileUtils.mv("#{app}/sig", "#{base}/sig")
           # Frozen checks must see the claims of the regenerated headers.
-          FileUtils.mv("#{app}/.sigfactory/facts.json", "#{base}/.sigfactory/facts.json")
+          FileUtils.rm_rf("#{base}/.sigfactory/facts")
+          %w[facts.json facts].each { FileUtils.mv("#{app}/.sigfactory/#{_1}", "#{base}/.sigfactory/#{_1}") if File.exist?("#{app}/.sigfactory/#{_1}") }
           FileUtils.mv(output, "#{work}/calls-after.json")
           FileUtils.mv(check, "#{work}/check-after.jsonl")
           File.write(report, JSON.pretty_generate(decision))

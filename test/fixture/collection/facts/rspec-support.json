@@ -1,0 +1,13 @@
+{
+ "gem": "rspec-support",
+ "version": "3.13.8",
+ "bodies": [
+  {
+   "path": "lib/rspec/support/with_keywords_when_needed.rb",
+   "key": "RSpec::Support::WithKeywordsWhenNeeded#class_exec@0",
+   "digest": "9afac6c1c2d5b9cf6c7f560d3a4f6596b4a1afb13aeced31f0a5f6439cdddfd6",
+   "state": "unloaded",
+   "detail": "the app cannot load RSpec::Support::WithKeywordsWhenNeeded"
+  }
+ ]
+}
