@@ -1684,12 +1684,15 @@ def self.spec_constants = @spec_constants
         texts = Dir.glob("app/**/*.rb", base: root).sort.to_h { [_1, File.read(File.join(root, _1), encoding: "UTF-8")] }
         views = Dir.glob("app/{views,helpers}/**/*.*", base: root).sort.select { File.file?(File.join(root, _1)) }
           .to_h { [_1, File.read(File.join(root, _1), encoding: "UTF-8").scrub] }
+        views = views.merge(elsewhere(dispatched.keys, root)).to_h { |path, text| compiled(path, text) }
         summary = RouteReach.summary(texts)
         # Code under lib/ may run an action outside the router, or be
         # handed a controller, too.
         libraries = Dir.glob("lib/**/*.rb", base: root).sort.to_h { [_1, File.read(File.join(root, _1), encoding: "UTF-8")] }
         direct = RouteReach.runs_actions?(texts) || RouteReach.runs_actions?(libraries)
-        reads = RouteReach.held(summary, observed, RouteReach.controller_calls(views), direct:,
+        calls = RouteReach.controller_calls(views)
+        calls = calls.merge("writes" => calls.fetch("writes") || [*texts.values, *libraries.values].any? { RouteReach.inline_writes?(_1) })
+        reads = RouteReach.held(summary, observed, calls, direct:,
           handed: RouteReach.changes_handed?(texts) || RouteReach.changes_handed?(libraries))
         reads = reads.transform_values { |list| list.map { (_1.fetch("key") || "").match?(KEY) || _1["reason"] ? _1 : _1.merge("reason" => "the key is no plain name") } }
         parents = owners.to_h { [_1, parent(_1, root)] } #: Hash[String, String?]
@@ -1702,6 +1705,48 @@ def self.spec_constants = @spec_constants
         end
       rescue StandardError, ScriptError
         []
+      end
+
+      # A template whose text RouteReach does not read, as one of Slim, as
+      # the Ruby its handler compiles it to, under its path with `.rb`
+      # added. It runs in a method, so a yield may stand in it. A text with
+      # no handler, or one that its handler refuses, stays as it is.
+      # @rbs path: String
+      # @rbs text: String
+      #: (String, String) -> [String, String]
+      def self.compiled(path, text)
+        extension = File.extname(path)
+        return [path, text] if extension == ".erb" || RouteReach::RUBY_TEMPLATES.include?(extension) || !defined?(ActionView::Template)
+
+        handler = ActionView::Template.registered_template_handler(extension.delete_prefix("."))
+        return [path, text] unless handler
+
+        template = ActionView::Template.new(text.dup, path, handler, locals: [], format: :html, variant: nil, virtual_path: path)
+        ["#{path}.rb", "def template\n#{handler.call(template, text.dup)}\nend"]
+      rescue StandardError, ScriptError
+        [path, text]
+      end
+
+      # The files that the views of the dispatched controllers run besides
+      # those under app/views and app/helpers, by their paths: the app's
+      # modules that `helper` takes from another folder, and the templates
+      # of a view path the app adds.
+      # @rbs names: Array[String]
+      # @rbs root: String
+      #: (Array[String], String) -> Hash[String, String]
+      def self.elsewhere(names, root)
+        classes = names.map { Object.const_get(_1) } #: Array[untyped]
+        modules = classes.flat_map { _1.respond_to?(:_helpers) ? _1._helpers.ancestors : [] }.uniq
+        files = modules.filter_map do |mod|
+          name = Module.instance_method(:name).bind_call(mod) #: String?
+          name && Object.const_source_location(name)&.first
+        rescue NameError
+          nil
+        end
+        folders = classes.flat_map { _1.respond_to?(:view_paths) ? _1.view_paths.map(&:to_s) : [] }.uniq
+        files += folders.flat_map { |folder| Dir.glob("**/*.*", base: folder).map { File.join(folder, _1) } }
+        found = files.map { File.expand_path(_1) }.uniq.select { _1.start_with?(File.join(root, "")) && !_1.include?("/bundle/") && File.file?(_1) }
+        found.sort.to_h { [_1.delete_prefix(File.join(root, "")), File.read(_1, encoding: "UTF-8").scrub] }
       end
 
       # Each route that dispatches to a controller, in this route set and
