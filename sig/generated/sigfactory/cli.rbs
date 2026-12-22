@@ -35,6 +35,11 @@ module Sigfactory
 
     private
 
+    # Says what to write where the config sets a switch by an old name. It
+    # goes to stderr: the old name still works, and the output stays as is.
+    # : () -> void
+    def renamed: () -> void
+
     # : () -> Integer
     def usage: () -> Integer
 

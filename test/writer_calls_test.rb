@@ -16,7 +16,7 @@ class WriterCallsTest < Minitest::Test
       File.write(File.join(root, "lib/sample.rb"), source)
       status, _, err = Shop.sigfactory(root, "init")
       assert_equal 0, status, err
-      File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.types_from_bodies = true\n")
+      File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.infer_types = true\n")
       begin
         env.each { |k, v| ENV[k] = v }
         status, _, err = Shop.sigfactory(root, "rbs")

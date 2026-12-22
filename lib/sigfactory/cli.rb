@@ -76,6 +76,7 @@ module Sigfactory
       paths = parser.parse(args)
       return usage unless paths.empty? || %w[check unchecked assumed stats].include?(command) || (%w[templates checked].include?(command) && paths.size == 1)
 
+      renamed
       case command
       when "init" then init
       when "facts" then facts(json: options.fetch(:json))
@@ -140,6 +141,15 @@ module Sigfactory
 
     private
 
+    # Says what to write where the config sets a switch by an old name. It
+    # goes to stderr: the old name still works, and the output stays as is.
+    #: () -> void
+    def renamed
+      Plain.renamed(text_of(Init::CONFIG) || "").each do |name|
+        @err.puts "sigfactory: #{Init::CONFIG}: #{name} is now #{Plain::RENAMED.fetch(name)}; write Sigfactory.#{Plain::RENAMED.fetch(name)} = true"
+      end
+    end
+
     #: () -> Integer
     def usage
       @err.print USAGE
@@ -197,7 +207,7 @@ module Sigfactory
     # @rbs sources: Array[Outline::Namespace]
     #: (Project, Facts, Declarations, Array[Outline::Namespace]) -> [Array[String], Results::Decisions, Array[String]]
     def write_signatures(project, facts, declared, sources)
-      unless facts.types_from_bodies
+      unless facts.infer_types
         @workspace.forget_decisions
         return [@workspace.write_signatures(facts, declared, sources, written: written(project, facts), calls: @workspace.module_calls(project.checked_files)), Results::NONE, []]
       end
@@ -590,7 +600,7 @@ module Sigfactory
       project, facts, _, unsaved, declared, sources = prepared
       contracts = Signatures.assumed(facts, declared, sources, @workspace.contracts, written: written(project, facts))
       contracts.each { |method, sentence| @out.puts(json ? JSON.generate({ method: method, assumed: sentence }) : "#{method}: #{sentence}") }
-      built_with_new(ruby_texts(project), facts, json:) if facts.types_from_bodies
+      built_with_new(ruby_texts(project), facts, json:) if facts.infer_types
       unless facts.held_constants.empty?
         method = "#{count(facts.held_constants.size, "constant")} written with a literal"
         @out.puts(json ? JSON.generate({ method:, assumed: LiteralConstants::PREMISE }) : "#{method}: #{LiteralConstants::PREMISE}")
@@ -795,7 +805,7 @@ module Sigfactory
 
       sources = outlines(project, facts)
       if frozen
-        decisions = facts.types_from_bodies ? @workspace.decisions(@workspace.results_key(facts, project.checked_files.select { _1.end_with?(".rb") })) : Results::NONE
+        decisions = facts.infer_types ? @workspace.decisions(@workspace.results_key(facts, project.checked_files.select { _1.end_with?(".rb") })) : Results::NONE
         unless decisions
           @err.puts "sigfactory: #{Workspace::RESULTS} does not match the checked code; run sigfactory rbs"
           return nil
@@ -1183,7 +1193,7 @@ module Sigfactory
       sources = @workspace.outlines(facts, project.checked_files, group_reasons: reasons)
       groups = reasons.map { |where, why| [where, Facts::Untyped.new(subject: "spec group", reason: why, fix: nil, library: nil)] } #: Array[[String, Facts::Untyped]]
       decisions = Results::NONE
-      _, decisions, = write_signatures(project, facts, declared, sources) if facts.types_from_bodies
+      _, decisions, = write_signatures(project, facts, declared, sources) if facts.infer_types
       owned = facts.models.flat_map { |model| model.untyped.map { [model.name, _1] } } #: Array[[String, Facts::Untyped]]
       unread = facts.templates.filter_map do |template|
         reason = template.unread or next

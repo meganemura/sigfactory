@@ -93,7 +93,7 @@ class AliasFilesTest < Minitest::Test
     unless File.exist?(File.join(root, "Steepfile"))
       status, _, err = Shop.sigfactory(root, "init")
       assert_equal 0, status, err
-      File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.types_from_bodies = true\n")
+      File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.infer_types = true\n")
     end
     status, _, err = Shop.sigfactory(root, "rbs")
     assert_equal 0, status, err

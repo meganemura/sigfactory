@@ -14,7 +14,7 @@ module CombinedParameters
   def read(root)
     cli = Sigfactory::CLI.new(root:)
     project, facts, _, _, declared, outlines = cli.send(:prepare, frozen: true)
-    raise "need fresh signatures without body inference" unless project && !facts.types_from_bodies
+    raise "need fresh signatures without body inference" unless project && !facts.infer_types
     workspace = cli.instance_variable_get(:@workspace)
     writer = Sigfactory::Signatures::Writer.new(facts, declared, outlines, workspace.contracts,
       written: workspace.written_variables(project.checked_files, facts), calls: workspace.module_calls(project.checked_files))
