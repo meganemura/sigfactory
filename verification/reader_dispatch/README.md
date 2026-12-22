@@ -26,6 +26,18 @@ coverage cost separately. A missing declaration or changed contract shape
 needs inspection. Passing examples cannot establish complete writer
 coverage for arbitrary Ruby.
 
+### Scope after the December 22 decision at 20:21 JST
+
+Library reader contracts assume no replacement through a hidden name.
+Computed names, executed strings and lookups without the constant can
+violate that premise. The replay labels those examples, checks that
+the Ruby mutation really occurred and records the RBS. It does not
+count a retained conditional contract on that path as a failed check.
+A visible replacement still requires withdrawal. This exception never
+covers the application's own classes or constants. These tests observe
+type output only. They do not check that the generator records the
+premise on each affected declaration.
+
 ## A method on one response
 
 Run the same command with `response_pair.rb` in place of `replay.rb`
@@ -80,27 +92,13 @@ this evidence branch.
 SIGFACTORY_CHECKER=scarp bundle exec ruby -Itest /path/to/time_withdrawal.rb
 ```
 
-This tests the December 22 decision to withhold Time.zone and Time.current.
-It requires six untyped returns in the Shop skeleton, including two direct
-app readers and two callers one step further away. A missing declaration
-or a changed overload count requires separate inspection. The test starts
-with body inference on, temporarily clears the default through an indirect
-call, then restores the source. It compares every emitted file after
-restoration and checks runtime zone identity in each process.
-
-On the combined pre-withdrawal tree a847a157, all six slots have types in
-the control. Under the indirect write only Time.zone retains a type, even
-though the zone is nil. The control failure measures the planned policy
-change. The indirect failure demonstrates the incorrect non-null claim.
-This test makes no decision about Rails.application.
-
-Set `TIME_PREPEND=1` to also change singleton lookup before restoring
-the source. Each scenario boots a separate process against the same
-Shop checkout. The prepend lasts until that process exits. On 8031e297
-both mutations produce nil and Time at both depths. The indirect call
-leaves one incorrect claim (Time.zone). Prepend leaves three (Time.zone,
-zone_value and zone_again). The full output tree matches after restore.
-The final withdrawal assertion intentionally fails on this revision.
+The control and restored source should keep six conditional types.
+The visible Time.with call and direct singleton prepend should withdraw
+both library types and their four downstream reads. The indirect case
+illustrates the premise boundary. Each stage boots a separate process
+against the same checkout. The temporary write restores zone identity.
+The prepend lasts until process exit. The final output must match every
+original RBS file. Set TIME_PREPEND=0 to isolate the temporary writes.
 
 ## A module on one response
 
@@ -127,8 +125,8 @@ done
 ```
 
 Set `TIME_BASELINE=1` only to reproduce the pre-withdrawal observations
-on 849bb194. The default expects an untyped return and a remaining
-diagnostic on the independent string typo. The fixture checks diagnostic
+on 849bb194. The default expects an untyped return only during the visible
+prepend and a remaining diagnostic on the independent string typo. The fixture checks diagnostic
 lines in zone_reader.rb only. Keep the four calls on separate lines.
 
 Before and after restoration, name succeeds and to_a raises. After

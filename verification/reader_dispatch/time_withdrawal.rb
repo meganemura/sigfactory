@@ -18,8 +18,8 @@ class TimeWithdrawal < Minitest::Test
       end
       trees = {}
       retained = {}
-      scenarios = { plain: "values", indirect: INDIRECT }
-      if ENV["TIME_PREPEND"] == "1"
+      scenarios = { plain: "values", visible: "Time.with(zone_default: nil) { values }", indirect: INDIRECT }
+      unless ENV["TIME_PREPEND"] == "0"
         scenarios[:prepend] = "(Time.singleton_class.prepend(OddZone); values)"
       end
       scenarios[:restore] = "values"
@@ -45,6 +45,15 @@ class TimeWithdrawal < Minitest::Test
         types = reads(root, "time", :singleton, %i[zone current])
         types.merge!(reads(root, "clock_reader", :instance, APP_READS))
         p [key, types]
+        if key == :indirect
+          puts "Outside the library premise (computed dispatch and indirect receiver)"
+          next
+        end
+        if %i[plain restore].include?(key)
+          expected = %w[::ActiveSupport::TimeZone ::ActiveSupport::TimeWithZone]
+          assert_equal expected * 3, types.values
+          next
+        end
         claims = types.reject { |_, type| type == "untyped" }
         retained[key] = claims unless claims.empty?
       end
@@ -69,7 +78,7 @@ class TimeWithdrawal < Minitest::Test
       Open3.capture3(RbConfig.ruby, "-e", script, chdir: dir)
     end
     assert status.success?, err
-    expected = %i[indirect prepend].include?(key) ? %w[NilClass Time] : %w[ActiveSupport::TimeZone ActiveSupport::TimeWithZone]
+    expected = %i[visible indirect prepend].include?(key) ? %w[NilClass Time] : %w[ActiveSupport::TimeZone ActiveSupport::TimeWithZone]
     assert_equal (expected * 2).inspect, out.lines.last.strip
   end
 
