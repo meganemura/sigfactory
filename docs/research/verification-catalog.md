@@ -6368,3 +6368,30 @@ or concurrent writes and a performed response on the absent branch.
 Changing any of these dependencies requires regeneration. The local
 boot adapter was exploratory. The reusable extractor takes Prism nodes.
 No action, setter or generated signature is certified by this count.
+
+### From callback prefixes to job entry coverage
+
+Of the remaining 64 callback sites, 52 had a syntactic call in an
+earlier statement (possibly conditional), three had other earlier
+statements, eight needed expression descent and one lacked a callback
+summary. Defer expansion until effect evidence is available.
+
+`JobEntry.read` specializes `RestReceiver.jobRead` to a sole positional
+rest argument and a selected implementation. Supply one row per possible
+normalized tag vector per route. Include unknown targets in every affected
+union. Unknown vectors block those targets. Require `ready` before considering
+emission to avoid an empty union. Do not discard the base route when an
+override can call super. The union bounds iteration reads, and does not
+justify narrowing the public override's accepted arguments.
+
+Run `ruby verification/metrics/job_entry_probe.rb` with Active Job installed.
+Of five synthetic entries, four reached the base body. Counting only the
+inline enqueue would miss an inherited immediate call, direct invocation
+and previously serialized payload. A separate override did not reach it.
+The probe's delivery preserves primitive classes. Real delivery requires
+a conservative relation including any bypass, reload and callback effects.
+
+The theorem assumes every actual entry has a represented route and faithful
+tags. It checks neither source inventory nor historical queue contents.
+Invalidate on lookup, producer, payload version, serialization or iteration
+changes. No production RBS connection or measured coverage gain yet.
