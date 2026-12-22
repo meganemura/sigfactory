@@ -174,9 +174,7 @@ module Sigfactory
     # text: Ruby that the check leaves out, templates, and a file of any
     # other name that Ruby would run, since a load takes it all the same. In
     # a folder where tools write, a file counts once one of the texts names
-    # it, and so does a file of another name under vendor/ or public/, which
-    # hold another language's code too. Every reader that asks who else calls
-    # a method reads this one list.
+    # it. Every reader that asks who else calls a method reads this one list.
     # @rbs read: Array[String]
     # : (Array[String]) -> Hash[String, String]
     def other_texts: (Array[String]) -> Hash[String, String]

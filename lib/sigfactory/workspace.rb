@@ -333,19 +333,14 @@ module Sigfactory
     # text: Ruby that the check leaves out, templates, and a file of any
     # other name that Ruby would run, since a load takes it all the same. In
     # a folder where tools write, a file counts once one of the texts names
-    # it, and so does a file of another name under vendor/ or public/, which
-    # hold another language's code too. Every reader that asks who else calls
-    # a method reads this one list.
+    # it. Every reader that asks who else calls a method reads this one list.
     # @rbs read: Array[String]
     #: (Array[String]) -> Hash[String, String]
     def other_texts(read)
       texts = @other_texts ||= begin
         files = Dir.glob("**/*", File::FNM_DOTMATCH, base: @root).sort.reject { %w[.git .sigfactory].include?(_1.split("/").first) || _1.match?(INSTALLED_GEMS) }
         # RBS that names a class alone parses as Ruby.
-        apart, own = files.partition do |path|
-          folder = path.split("/").first
-          %w[node_modules tmp log coverage sig].include?(folder) || path.end_with?(".rbs") || (%w[vendor public].include?(folder) && !code_kind?(path) && !path.end_with?(".yml", ".yaml"))
-        end
+        apart, own = files.partition { %w[node_modules tmp log coverage sig].include?(_1.split("/").first) || _1.end_with?(".rbs") }
         found = own.filter_map { |path| (text = code_of(path)) && [path, text] }.to_h
         added = found #: Hash[String, String]
         until added.empty?
