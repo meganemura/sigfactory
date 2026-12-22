@@ -17,7 +17,7 @@ class FrameWritesTest < Minitest::Test
       "blk.binding.local_variable_set(:x, 1)", "blk.binding", "blk&.binding", "binding", "Kernel.binding", "fill(binding)", "blk.send(:binding)",
       "blk.public_send('binding')", "%i[binding].each { blk.send(_1) }", "frames.map(&:binding)", "alias frame binding", "blk.method(:binding)",
       "{ binding: 1 }.each_key { blk.send(_1) }", "frame.local_variable_set(:x, 1)", "frame.send(:local_variable_set, :x, 1)",
-      "set_trace_func(tracer)", "ObjectSpace.each_object(Binding) { fill(_1) }", "blk.instance_eval('binding')",
+      "set_trace_func(tracer)", "Thread.current.add_trace_func(tracer)", "assert_difference(\"Box.class_eval('x = 1')\") { x }", "ObjectSpace.each_object(Binding) { fill(_1) }", "blk.instance_eval('binding')",
       "run('blk.binding.eval(code)')", "run(\"\#{name}.binding\")", "method(:eval)", "binding.eval(code)"
     ].each { |text| assert_equal "app/models/a.rb:1", anywhere(text), text }
   end
