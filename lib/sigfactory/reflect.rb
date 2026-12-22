@@ -5,6 +5,7 @@ require "json"
 require "ripper"
 require "yaml"
 require_relative "inputs"
+require_relative "schema_file"
 
 # Reads the facts of a booted Rails app: its models, each attribute's Ruby
 # types, its associations, enums, and scopes, the shape of every class and
@@ -361,6 +362,8 @@ def self.spec_constants = @spec_constants
       views = view_roots(root)
       patterns = Inputs::FACTS + roots.map { "#{_1}/**/*.rb" } + views.map { "#{_1}/**/*" } + FactoryAttributes.patterns(root) + Inputs::SIGNATURES
       inputs = Inputs.read(root, patterns + required(root, patterns))
+      # Before any model is asked for its columns.
+      SchemaFile.install
       ActiveRecord::Base.singleton_class.prepend(EnumRecorder)
       ActiveRecord::Base.singleton_class.prepend(ScopeRecorder)
       Module.prepend(MissingRecorder)
@@ -4452,9 +4455,10 @@ def self.spec_constants = @spec_constants
     # @rbs klass: untyped
     #: (untyped) -> Array[[String, String, String]]
     def self.checked_references(klass)
-      keys = klass.connection_pool.with_connection do |connection|
-        connection.foreign_keys(klass.table_name) if connection.supports_foreign_keys?
-      end #: Array[untyped]?
+      keys = SchemaFile.foreign_keys(klass.connection_pool, klass.table_name) ||
+             klass.connection_pool.with_connection do |connection|
+               connection.foreign_keys(klass.table_name) if connection.supports_foreign_keys?
+             end #: Array[untyped]?
       (keys || []).filter_map do |key|
         next unless key.column.is_a?(String) && key.primary_key.is_a?(String)
         next unless key.validated? && !key.deferrable

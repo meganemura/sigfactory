@@ -29,7 +29,7 @@ It also writes a skeleton of every other class and module the app defines—exac
 
 Ruby 3.4 or later, and Steep 2.1. sigfactory is tested with Rails 8.1.4.1 and SQLite.
 
-sigfactory boots the app with `bin/rails runner` to read its models (`init`, `facts`, and `rbs`, and `check` when the facts are out of date), so the database that the development environment names must accept connections. `check --frozen` boots nothing.
+sigfactory boots the app with `bin/rails runner` to read its models (`init`, `facts`, and `rbs`, and `check` when the facts are out of date), and reads the tables from `db/schema.rb`, so with SQLite or PostgreSQL on Rails 8.1 or later the database can stay down. It asks the database only for a table that the file does not settle, such as a view or a column of a type that Active Record does not know. An app that keeps its schema as SQL, uses another adapter, or runs an older Rails needs a database that accepts connections. `check --frozen` boots nothing.
 
 ## Quick start
 
@@ -50,7 +50,7 @@ bundle exec sigfactory init
 
 sigfactory needs no RBS collection: it generates signatures for Rails and other gems from the booted app, exact in shape and `untyped` where it has no type of its own. If your app already has an `rbs_collection.yaml`, sigfactory builds on top of it and writes only what it leaves out.
 
-`init` ends with the files to commit: `Steepfile`, `config/sigfactory.rb`, `.sigfactory/`, and `sig/sigfactory/`. In a large app the last two can take tens of megabytes, most of it `.sigfactory/facts.json`. Commit them so that CI runs `sigfactory check --frozen`, which reads the committed facts and signatures, boots nothing, and needs no database. It exits 2 when they are out of date, so a change that needs new facts fails until someone runs `sigfactory rbs` and commits what it writes. `.sigfactory/cache/` is written again when it is missing, so it can stay out of git. To keep the facts and signatures out of git too, have CI start the database and run `sigfactory rbs` before `sigfactory check`.
+`init` ends with the files to commit: `Steepfile`, `config/sigfactory.rb`, `.sigfactory/`, and `sig/sigfactory/`. In a large app the last two can take tens of megabytes, most of it `.sigfactory/facts.json`. Commit them so that CI runs `sigfactory check --frozen`, which reads the committed facts and signatures, boots nothing, and needs no database. It exits 2 when they are out of date, so a change that needs new facts fails until someone runs `sigfactory rbs` and commits what it writes. `.sigfactory/cache/` is written again when it is missing, so it can stay out of git. To keep the facts and signatures out of git too, have CI run `sigfactory rbs` before `sigfactory check`.
 
 To set up by hand instead, add a `Steepfile` that reads `sig`, then run `sigfactory rbs` and `sigfactory check`:
 

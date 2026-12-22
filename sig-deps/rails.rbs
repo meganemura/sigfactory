@@ -38,9 +38,92 @@ module ActiveRecord
   class ConnectionNotEstablished < StandardError
   end
 
+  class NoDatabaseError < StandardError
+  end
+
+  def self.version: () -> Gem::Version
+
+  # What a schema file calls, and what answers it.
+  class Schema
+    module Definition
+      module ClassMethods
+      end
+    end
+  end
+
+  class Migration
+    class DefaultStrategy
+      def initialize: (untyped migration) -> void
+    end
+  end
+
+  module Tasks
+    module DatabaseTasks
+      def self.schema_dump_path: (untyped db_config, ?untyped format) -> String?
+    end
+  end
+
+  module Type
+    class HashLookupTypeMap
+      def initialize: () -> void
+    end
+  end
+
   module ConnectionAdapters
     class ConnectionHandler
       def connection_pool_list: (?untyped role) -> Array[untyped]
+    end
+
+    class SchemaReflection
+      def initialize: (String? cache_path, ?untyped cache) -> void
+    end
+
+    class SchemaCache
+      @data_sources: Hash[String, bool]
+      @columns: Hash[String, Array[untyped]]
+
+      def initialize: () -> void
+      def init_with: (Hash[String, untyped] coder) -> void
+      def data_source_exists?: (untyped pool, String name) -> bool?
+      def columns: (untyped pool, String table_name) -> Array[untyped]
+    end
+
+    class SqlTypeMetadata
+      def initialize: (**untyped) -> void
+    end
+
+    class ForeignKeyDefinition
+      def initialize: (String from_table, String to_table, Hash[Symbol, untyped] options) -> void
+    end
+
+    module SQLite3
+      class Column
+        def initialize: (*untyped, **untyped) -> void
+      end
+    end
+
+    module PostgreSQL
+      class Column
+        def initialize: (*untyped, **untyped) -> void
+      end
+
+      class TypeMetadata
+        def initialize: (SqlTypeMetadata type_metadata) -> void
+      end
+
+      module OID
+        class Enum
+          def initialize: () -> void
+        end
+
+        class Array
+          def initialize: (untyped subtype, ?String delimiter) -> void
+        end
+
+        class Range
+          def initialize: (untyped subtype, Symbol type) -> void
+        end
+      end
     end
   end
 

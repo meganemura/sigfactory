@@ -40,7 +40,9 @@ Ruby 3.4 以上と Steep 2.1 が必要です。
 Rails 8.1.4.1 と SQLite で動作を確認しています。
 
 sigfactory はモデルを読むために `bin/rails runner` でアプリを起動します（`init`、`facts`、`rbs` と、facts が古いときの `check`）。
-そのため、development 環境のデータベースに接続できる必要があります。
+テーブルは `db/schema.rb` から読むので、Rails 8.1 以上で SQLite か PostgreSQL を使うアプリでは、データベースは止まっていてもかまいません。
+データベースに聞くのは、ビューや Active Record の知らない型のカラムのように、このファイルだけでは決まらないテーブルだけです。
+スキーマを SQL で保存するアプリ、ほかのアダプターを使うアプリ、それより古い Rails のアプリでは、接続できるデータベースが必要です。
 `check --frozen` はアプリを起動しません。
 
 ## クイックスタート
@@ -70,7 +72,7 @@ Rails や他の gem のシグネチャは、起動したアプリから構造を
 `--frozen` はコミットされた facts とシグネチャを読み、アプリを起動しないので、データベースも要りません。
 facts やシグネチャが古いと終了コード 2 で終わるため、新しい facts が要る変更は、誰かが `sigfactory rbs` を実行して書かれたものをコミットするまで CI で失敗します。
 `.sigfactory/cache/` はなければ書き直されるので、git に入れなくてもかまいません。
-facts とシグネチャも git に入れない場合は、CI でデータベースを起動し、`sigfactory check` の前に `sigfactory rbs` を実行します。
+facts とシグネチャも git に入れない場合は、CI で `sigfactory check` の前に `sigfactory rbs` を実行します。
 
 手動でセットアップする場合は、`sig` を読み込む `Steepfile` を用意して `sigfactory rbs` と `sigfactory check` を実行します。
 

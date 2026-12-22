@@ -23,7 +23,7 @@ bundle install
 bundle exec sigfactory init
 ```
 
-**Haru**: You need Ruby 3.4 or later. It starts your app on the way, so your development database must accept connections.
+**Haru**: You need Ruby 3.4 or later. It starts your app on the way. Your database can stay off, as long as your app has a `db/schema.rb` and uses SQLite or PostgreSQL.
 
 **Sora**: It starts my app? I thought this was static analysis, which only reads code.
 
