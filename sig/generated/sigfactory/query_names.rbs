@@ -38,6 +38,8 @@ module Sigfactory
     # : (Array[String], Facts) -> Set[String]
     def self.of: (Array[String], Facts) -> Set[String]
 
+    type scope = Prism::ProgramNode | Prism::DefNode | Prism::BlockNode | Prism::LambdaNode
+
     @constants: Hash[Symbol, Array[Prism::Node]]
 
     @columns: Hash[String, Array[String]]
@@ -54,34 +56,40 @@ module Sigfactory
 
     private
 
+    # @rbs call: Prism::CallNode
+    # @rbs scopes: Array[scope]
+    # : (Prism::CallNode, Array[scope]) -> Array[String]
+    def queried: (Prism::CallNode, Array[scope]) -> Array[String]
+
     # The names that an argument of NAMING may give: what the text shows,
-    # or ANY. list says that a text there is a list of columns, and no SQL. It lists what it can read, so a form it does not know is ANY.
+    # or ANY. list says that a text there is a list of columns, and no SQL.
+    # It lists what it can read, so a form it does not know is ANY.
     # @rbs node: Prism::Node?
-    # @rbs tree: Prism::Node
+    # @rbs scopes: Array[scope]
     # @rbs list: bool
     # @rbs seen: Array[Symbol]
-    # : (Prism::Node?, Prism::Node, bool, Array[Symbol]) -> Array[String]
-    def given: (Prism::Node?, Prism::Node, bool, Array[Symbol]) -> Array[String]
+    # : (Prism::Node?, Array[scope], bool, Array[Symbol]) -> Array[String]
+    def given: (Prism::Node?, Array[scope], bool, Array[Symbol]) -> Array[String]
 
     # @rbs nodes: Array[Prism::Node?]
-    # @rbs tree: Prism::Node
+    # @rbs scopes: Array[scope]
     # @rbs list: bool
     # @rbs seen: Array[Symbol]
-    # : (Array[Prism::Node?], Prism::Node, bool, Array[Symbol]) -> Array[String]
-    def every: (Array[Prism::Node?], Prism::Node, bool, Array[Symbol]) -> Array[String]
+    # : (Array[Prism::Node?], Array[scope], bool, Array[Symbol]) -> Array[String]
+    def every: (Array[Prism::Node?], Array[scope], bool, Array[Symbol]) -> Array[String]
 
     # @rbs node: Prism::CallNode
-    # @rbs tree: Prism::Node
+    # @rbs scopes: Array[scope]
     # @rbs list: bool
     # @rbs seen: Array[Symbol]
-    # : (Prism::CallNode, Prism::Node, bool, Array[Symbol]) -> Array[String]
-    def called: (Prism::CallNode, Prism::Node, bool, Array[Symbol]) -> Array[String]
+    # : (Prism::CallNode, Array[scope], bool, Array[Symbol]) -> Array[String]
+    def called: (Prism::CallNode, Array[scope], bool, Array[Symbol]) -> Array[String]
 
     # Whether a value is a table of Arel, whose `[]` names a column.
     # @rbs node: Prism::Node
-    # @rbs tree: Prism::Node
-    # : (Prism::Node, Prism::Node) -> bool
-    def table?: (Prism::Node, Prism::Node) -> bool
+    # @rbs scopes: Array[scope]
+    # : (Prism::Node, Array[scope]) -> bool
+    def table?: (Prism::Node, Array[scope]) -> bool
 
     # Whether a block may give another value than its last.
     # @rbs block: Prism::BlockNode
@@ -89,18 +97,24 @@ module Sigfactory
     def early?: (Prism::BlockNode) -> bool
 
     # @rbs name: Symbol
-    # @rbs tree: Prism::Node
+    # @rbs scopes: Array[scope]
     # @rbs list: bool
     # @rbs seen: Array[Symbol]
-    # : (Symbol, Prism::Node, bool, Array[Symbol]) -> Array[String]
-    def local: (Symbol, Prism::Node, bool, Array[Symbol]) -> Array[String]
+    # : (Symbol, Array[scope], bool, Array[Symbol]) -> Array[String]
+    def local: (Symbol, Array[scope], bool, Array[Symbol]) -> Array[String]
 
-    # Every value the text gives a local of the name, in any method, or nil
+    # The def, the block, or the text that a local of the name lives in.
+    # @rbs name: Symbol
+    # @rbs scopes: Array[scope]
+    # : (Symbol, Array[scope]) -> scope?
+    def scope: (Symbol, Array[scope]) -> scope?
+
+    # Every value a local of the name is given where it lives, or nil
     # where one comes from elsewhere (a parameter) or a call may change it.
     # @rbs name: Symbol
-    # @rbs tree: Prism::Node
-    # : (Symbol, Prism::Node) -> Array[Prism::Node]?
-    def held: (Symbol, Prism::Node) -> Array[Prism::Node]?
+    # @rbs scopes: Array[scope]
+    # : (Symbol, Array[scope]) -> Array[Prism::Node]?
+    def held: (Symbol, Array[scope]) -> Array[Prism::Node]?
 
     # Every value the texts give a constant of the name, on any owner.
     # @rbs name: Symbol

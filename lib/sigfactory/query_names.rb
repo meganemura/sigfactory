@@ -41,6 +41,9 @@ module Sigfactory
     #: (Array[String], Facts) -> Set[String]
     def self.of(texts, facts) = new(texts, facts).names
 
+    # @rbs!
+    #   type scope = Prism::ProgramNode | Prism::DefNode | Prism::BlockNode | Prism::LambdaNode
+
     # @rbs @texts: Array[String]
     # @rbs @columns: Hash[String, Array[String]]
     # @rbs @constants: Hash[Symbol, Array[Prism::Node]]
@@ -60,18 +63,15 @@ module Sigfactory
       @texts.each do |text|
         next unless text.match?(/select|\bas\b|from|joins|pluck|find_by_sql/i)
 
-        tree = Prism.parse(text).value
-        tree.breadth_first_search do |node|
+        rest = [[Prism.parse(text).value, []]] #: Array[[Prism::Node, Array[scope]]]
+        while (node, scopes = rest.shift)
           case node
-          when Prism::CallNode
-            next false unless QUERIES.include?(node.name) && (arguments = node.arguments)
-
-            arguments.breadth_first_search { |inner| words.merge(literal(inner, list: false)) && false }
-            words.merge(arguments.arguments.flat_map { |argument| given(argument, tree, node.name != :find_by_sql, []) }) if NAMING.include?(node.name)
+          when Prism::ProgramNode, Prism::DefNode, Prism::BlockNode, Prism::LambdaNode then scopes = [node, *scopes]
+          when Prism::CallNode then words.merge(queried(node, scopes))
           when Prism::StringNode, Prism::InterpolatedStringNode
             words.merge(literal(node, list: false)) if marked(node).match?(/\bAS\s|\bSELECT\b.*\bFROM\b/m)
           end
-          false
+          node.compact_child_nodes.each { rest << [_1, scopes] }
         end
       end
       words
@@ -79,63 +79,77 @@ module Sigfactory
 
     private
 
+    # @rbs call: Prism::CallNode
+    # @rbs scopes: Array[scope]
+    #: (Prism::CallNode, Array[scope]) -> Array[String]
+    def queried(call, scopes)
+      arguments = QUERIES.include?(call.name) ? call.arguments : nil
+      return [] unless arguments
+
+      names = [] #: Array[String]
+      arguments.breadth_first_search { |inner| names.concat(literal(inner, list: false)) && false }
+      arguments.arguments.each { names.concat(given(_1, scopes, call.name != :find_by_sql, [])) } if NAMING.include?(call.name)
+      names
+    end
+
     # The names that an argument of NAMING may give: what the text shows,
-    # or ANY. list says that a text there is a list of columns, and no SQL. It lists what it can read, so a form it does not know is ANY.
+    # or ANY. list says that a text there is a list of columns, and no SQL.
+    # It lists what it can read, so a form it does not know is ANY.
     # @rbs node: Prism::Node?
-    # @rbs tree: Prism::Node
+    # @rbs scopes: Array[scope]
     # @rbs list: bool
     # @rbs seen: Array[Symbol]
-    #: (Prism::Node?, Prism::Node, bool, Array[Symbol]) -> Array[String]
-    def given(node, tree, list, seen)
+    #: (Prism::Node?, Array[scope], bool, Array[Symbol]) -> Array[String]
+    def given(node, scopes, list, seen)
       case node
       when nil, Prism::NilNode, Prism::IntegerNode, Prism::TrueNode, Prism::FalseNode then []
       when Prism::StringNode, Prism::SymbolNode, Prism::InterpolatedStringNode, Prism::InterpolatedSymbolNode then literal(node, list: list)
       # In the list find_by_sql takes, what follows the SQL is a value.
-      when Prism::ArrayNode then every(list ? node.elements : node.elements.first(1), tree, list, seen)
-      when Prism::HashNode, Prism::KeywordHashNode then every(node.elements, tree, list, seen)
-      when Prism::AssocNode then every([node.key, node.value], tree, list, seen)
-      when Prism::SplatNode then node.expression ? given(node.expression, tree, list, seen) : [ANY]
-      when Prism::ParenthesesNode then given(node.body, tree, list, seen)
-      when Prism::StatementsNode then given(node.body.last, tree, list, seen)
-      when Prism::ElseNode then given(node.statements, tree, list, seen)
-      when Prism::IfNode then every([node.statements, node.subsequent], tree, list, seen)
-      when Prism::OrNode, Prism::AndNode then every([node.left, node.right], tree, list, seen)
-      when Prism::LocalVariableReadNode then seen.include?(node.name) ? [] : local(node.name, tree, list, [*seen, node.name])
+      when Prism::ArrayNode then every(list ? node.elements : node.elements.first(1), scopes, list, seen)
+      when Prism::HashNode, Prism::KeywordHashNode then every(node.elements, scopes, list, seen)
+      when Prism::AssocNode then every([node.key, node.value], scopes, list, seen)
+      when Prism::SplatNode then node.expression ? given(node.expression, scopes, list, seen) : [ANY]
+      when Prism::ParenthesesNode then given(node.body, scopes, list, seen)
+      when Prism::StatementsNode then given(node.body.last, scopes, list, seen)
+      when Prism::ElseNode then given(node.statements, scopes, list, seen)
+      when Prism::IfNode then every([node.statements, node.subsequent], scopes, list, seen)
+      when Prism::OrNode, Prism::AndNode then every([node.left, node.right], scopes, list, seen)
+      when Prism::LocalVariableReadNode then local(node.name, scopes, list, seen)
       when Prism::ConstantReadNode, Prism::ConstantPathNode
         name = node.name
         return [ANY] if name.nil? || seen.include?(name)
 
         values = constant(name)
-        values.empty? ? [ANY] : values.flat_map { |value| given(value, value, list, [*seen, name]) }
-      when Prism::CallNode then called(node, tree, list, seen)
+        values.empty? ? [ANY] : values.flat_map { |value| given(value, [], list, [*seen, name]) }
+      when Prism::CallNode then called(node, scopes, list, seen)
       else [ANY]
       end
     end
 
     # @rbs nodes: Array[Prism::Node?]
-    # @rbs tree: Prism::Node
+    # @rbs scopes: Array[scope]
     # @rbs list: bool
     # @rbs seen: Array[Symbol]
-    #: (Array[Prism::Node?], Prism::Node, bool, Array[Symbol]) -> Array[String]
-    def every(nodes, tree, list, seen) = nodes.flat_map { given(_1, tree, list, seen) }
+    #: (Array[Prism::Node?], Array[scope], bool, Array[Symbol]) -> Array[String]
+    def every(nodes, scopes, list, seen) = nodes.flat_map { given(_1, scopes, list, seen) }
 
     # @rbs node: Prism::CallNode
-    # @rbs tree: Prism::Node
+    # @rbs scopes: Array[scope]
     # @rbs list: bool
     # @rbs seen: Array[Symbol]
-    #: (Prism::CallNode, Prism::Node, bool, Array[Symbol]) -> Array[String]
-    def called(node, tree, list, seen)
+    #: (Prism::CallNode, Array[scope], bool, Array[Symbol]) -> Array[String]
+    def called(node, scopes, list, seen)
       receiver = node.receiver or return [ANY]
       arguments = node.arguments&.arguments || [] #: Array[Prism::Node]
       block = node.block
       if SAME.include?(node.name) && arguments.empty? && block.nil?
-        given(receiver, tree, list, seen)
+        given(receiver, scopes, list, seen)
       elsif node.name == :sql && receiver.slice.delete_prefix("::") == "Arel"
-        arguments.flat_map { |each| given(each, tree, list, seen) }
-      elsif node.name == :[] && arguments.size == 1 && arguments.first.is_a?(Prism::SymbolNode) && table?(receiver, tree)
-        given(arguments.first, tree, list, seen)
+        arguments.flat_map { |each| given(each, scopes, list, seen) }
+      elsif node.name == :[] && arguments.size == 1 && arguments.first.is_a?(Prism::SymbolNode) && table?(receiver, scopes)
+        given(arguments.first, scopes, list, seen)
       elsif %i[map flat_map].include?(node.name) && block.is_a?(Prism::BlockNode) && !early?(block)
-        given(block.body, tree, list, seen)
+        given(block.body, [block, *scopes], list, seen)
       else
         [ANY]
       end
@@ -143,14 +157,14 @@ module Sigfactory
 
     # Whether a value is a table of Arel, whose `[]` names a column.
     # @rbs node: Prism::Node
-    # @rbs tree: Prism::Node
-    #: (Prism::Node, Prism::Node) -> bool
-    def table?(node, tree)
+    # @rbs scopes: Array[scope]
+    #: (Prism::Node, Array[scope]) -> bool
+    def table?(node, scopes)
       case node
-      when Prism::CallNode then node.name == :arel_table || (node.name == :alias && !!(receiver = node.receiver) && table?(receiver, tree))
+      when Prism::CallNode then node.name == :arel_table || (node.name == :alias && !!(receiver = node.receiver) && table?(receiver, scopes))
       when Prism::LocalVariableReadNode
-        values = held(node.name, tree)
-        !!values&.all? { |value| !value.is_a?(Prism::LocalVariableReadNode) && table?(value, tree) }
+        values = held(node.name, scopes)
+        !!values&.all? { |value| !value.is_a?(Prism::LocalVariableReadNode) && table?(value, scopes) }
       else false
       end
     end
@@ -161,21 +175,33 @@ module Sigfactory
     def early?(block) = !!block.breadth_first_search { _1.is_a?(Prism::NextNode) || _1.is_a?(Prism::BreakNode) }
 
     # @rbs name: Symbol
-    # @rbs tree: Prism::Node
+    # @rbs scopes: Array[scope]
     # @rbs list: bool
     # @rbs seen: Array[Symbol]
-    #: (Symbol, Prism::Node, bool, Array[Symbol]) -> Array[String]
-    def local(name, tree, list, seen) = held(name, tree)&.flat_map { |value| given(value, tree, list, seen) } || [ANY]
+    #: (Symbol, Array[scope], bool, Array[Symbol]) -> Array[String]
+    def local(name, scopes, list, seen)
+      key = :"#{name}@#{scope(name, scopes)&.location&.start_offset}"
+      return [] if seen.include?(key)
 
-    # Every value the text gives a local of the name, in any method, or nil
+      held(name, scopes)&.flat_map { |value| given(value, scopes, list, [*seen, key]) } || [ANY]
+    end
+
+    # The def, the block, or the text that a local of the name lives in.
+    # @rbs name: Symbol
+    # @rbs scopes: Array[scope]
+    #: (Symbol, Array[scope]) -> scope?
+    def scope(name, scopes) = scopes.find { _1.locals.include?(name) }
+
+    # Every value a local of the name is given where it lives, or nil
     # where one comes from elsewhere (a parameter) or a call may change it.
     # @rbs name: Symbol
-    # @rbs tree: Prism::Node
-    #: (Symbol, Prism::Node) -> Array[Prism::Node]?
-    def held(name, tree)
+    # @rbs scopes: Array[scope]
+    #: (Symbol, Array[scope]) -> Array[Prism::Node]?
+    def held(name, scopes)
+      scope = scope(name, scopes) or return
       values = [] #: Array[Prism::Node]
       added = [] #: Array[Prism::Node]
-      other = tree.breadth_first_search do |node|
+      other = scope.breadth_first_search do |node|
         case node
         when Prism::LocalVariableWriteNode, Prism::LocalVariableOrWriteNode, Prism::LocalVariableAndWriteNode
           values << node.value if node.name == name

@@ -98,14 +98,16 @@ class PresentedTest < Minitest::Test
   def test_a_name_of_a_query_that_the_text_does_not_show
     text = "present order, with: Entities::OrderEntity"
     ['Order.select("orders.*, 3 #{name}")', 'Order.select("3 `#{name}`, id")', 'Order.select("#{columns}, id")', 'Order.select(:id, name)', "Order.select(*names)",
-     "def self.with(names) = select(names)", "names = [:id]\nnames << name\nOrder.select(names)", "names = [:id]\nnames += others\nOrder.select(names)", "names = \"3 bonus\"\nnames << \"_count\"\nOrder.select(names)",
+     "def self.with(names) = select(names)", "names = [:id]\nnames << name\nOrder.select(names)", "names = [:id]\nids.each { |id| names = id }\nOrder.select(names)", "ids.each { |names| Order.select(names) }", "names = [:id]\nnames += others\nOrder.select(names)", "names = \"3 bonus\"\nnames << \"_count\"\nOrder.select(names)",
      'Order.select("1 bonus" + suffix)', "Order.select(names.map { |name| next name if name; :id })", 'Order.find_by_sql("SELECT 3 #{name} FROM orders")',
      'Order.from("(SELECT COALESCE(a, 1) #{name} FROM orders) orders")', "Order.find_by_sql(sql)", "Order.select(price.as(name))", "Order.select(COLUMNS)", 'Order.select(:"#{name}")'].each do |query|
       assert_nil said(text, queried: [query]), query
     end
     ['Order.select("orders.id, CASE WHEN a = #{id} THEN 1 ELSE 0 END AS total")', 'Order.select("COALESCE(#{a}, 1) AS total, #{b} AS other, #{table}.id")', "names = [:id]\nOrder.select(*names)", "names = []\nnames << \"1 AS total\"\nOrder.select(*names)",
      'Order.select(*ids.map { |id| "MAX(#{id}) AS total_#{id}" })', "COLUMNS = %i[id total].freeze\nOrder.select(COLUMNS)", 'Order.select(Arel.sql("#{a} AS total"))',
-     'Order.find_by_sql(["SELECT id FROM orders WHERE id = ? AND a = #{a}", id])', "sql = <<~SQL\n  SELECT id FROM orders WHERE id = \#{id}\nSQL\nOrder.find_by_sql(sql)", "table = Order.arel_table\nOrder.select(table[:id])"].each do |query|
+     'Order.find_by_sql(["SELECT id FROM orders WHERE id = ? AND a = #{a}", id])', "sql = <<~SQL\n  SELECT id FROM orders WHERE id = \#{id}\nSQL\nOrder.find_by_sql(sql)", "table = Order.arel_table\nOrder.select(table[:id])",
+     "def a(names) = names\ndef b\n  names = [:id]\n  Order.select(names)\nend",
+     "names = ids.map do |id|\n  row = []\n  row << :id\n  row\nend.flatten\nrow = other\nOrder.select(names)"].each do |query|
       refute_nil said(text, queried: [query]), query
     end
     assert_nil said(text, reads: [read("total_1")], queried: ['Order.select(*ids.map { |id| "MAX(#{id}) AS total_#{id}" })'])

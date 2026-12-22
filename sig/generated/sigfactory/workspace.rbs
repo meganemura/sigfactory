@@ -62,6 +62,8 @@ module Sigfactory
 
     @code_files: [ Hash[String, String], Hash[String, String], Hash[String, String] ]?
 
+    @replaced: String?
+
     @other_texts: Hash[String, String]?
 
     @closed_world_unread: Hash[String, String]?
@@ -190,6 +192,34 @@ module Sigfactory
     # @rbs read: Array[String]
     # : (Array[String]) -> Hash[String, String]
     def other_texts: (Array[String]) -> Hash[String, String]
+
+    # Leaves a folder out of the app's texts, for a command that is about to
+    # delete it and write it again.
+    # @rbs folder: String
+    # : (String) -> void
+    def replacing: (String) -> void
+
+    # The files by which a folder that the templates and checked commands
+    # wrote is known: the list of its texts, and the checker's calls over
+    # them.
+    COMPILED: String
+
+    CALLS: String
+
+    CALLS_HEAD: String
+
+    # The files of a folder that hold nothing the app's own files do not:
+    # the two lists, which are data, and each noted copy that still says what
+    # the app's file says now. Anything else there counts as the app's: a
+    # program may load a file that someone added, or a copy of an older text.
+    # @rbs folder: String
+    # : (String) -> Array[String]
+    def copies: (String) -> Array[String]
+
+    # The digest of the bytes of a file of the app, or nil where it is gone.
+    # @rbs path: String?
+    # : (String?) -> String?
+    def digest_of: (String?) -> String?
 
     # Whether a file holds code by its kind.
     # @rbs path: String
@@ -518,10 +548,34 @@ module Sigfactory
     # @rbs owner: String
     # @rbs chains: Hash[String, Set[String]?]
     # @rbs kinds: Hash[String, String]
+    # @rbs parents: Hash[String, Set[String]] -- the classes that may stand above each owner
     # @rbs boot: bool
     # @rbs ran: bool
-    # : (Redefined::Definition, String, Hash[String, Set[String]?], Hash[String, String], boot: bool, ran: bool) -> bool
-    def replaces?: (Redefined::Definition, String, Hash[String, Set[String]?], Hash[String, String], boot: bool, ran: bool) -> bool
+    # : (Redefined::Definition, String, Hash[String, Set[String]?], Hash[String, String], Hash[String, Set[String]], boot: bool, ran: bool) -> bool
+    def replaces?: (Redefined::Definition, String, Hash[String, Set[String]?], Hash[String, String], Hash[String, Set[String]], boot: bool, ran: bool) -> bool
+
+    # The classes that may stand above a class, but Ruby's own roots: every
+    # class inherits from them, and the library's method stands ahead of
+    # theirs. Unlike ancestors_of, a mixin that the facts do not hold leaves
+    # the superclasses known. Where the facts lack a class on the way, it is
+    # a library's, and each class of a library may stand above it, while a
+    # class of the app does not: a library writes what its class inherits.
+    # @rbs name: String
+    # @rbs named: Hash[String, Facts::Namespace]
+    # @rbs settled: Hash[String, Array[String]]
+    # @rbs libraries: Set[String]
+    # : (String, Hash[String, Facts::Namespace], Hash[String, Array[String]], Set[String]) -> Set[String]
+    def superclasses_of: (String, Hash[String, Facts::Namespace], Hash[String, Array[String]], Set[String]) -> Set[String]
+
+    # The classes and modules that the app's own files make, by name: the
+    # autoloaded ones, and each other one that no gem is known to define and
+    # whose every method a file of the app writes.
+    # @rbs facts: Facts
+    # : (Facts) -> Set[String]
+    def own_classes: (Facts) -> Set[String]
+
+    # What every object inherits from.
+    ROOTS: Set[String]
 
     # The superclasses of the errors Ruby itself defines that a library's
     # errors inherit from. A superclass never changes.

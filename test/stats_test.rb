@@ -178,6 +178,37 @@ class StatsTest < Minitest::Test
     assert_equal "no verification evidence at .sigfactory/verified-methods.json", hash.dig("verified_coverage", "reason")
   end
 
+  # Evidence that cannot be true, or that does not say for sure what it was
+  # measured on, gives no number.
+  def test_verified_coverage_refuses_evidence_it_cannot_place
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "verified-methods.json")
+      right = { app: "shop", app_revision: "abcdef123456", revision: "111122223333", verified: 1, generated: 2 }
+      read = lambda do |head: "abcdef123456", failure: nil, **changes|
+        write_evidence(path, **right, **changes)
+        File.write(path, JSON.generate(JSON.parse(File.read(path)).merge("failure" => failure)))
+        Sigfactory::Stats.verified_coverage(path, app_name: "shop", app_revision: head, sigfactory_revision: "111122223333")
+      end
+      measured = read.call
+      assert_equal 50.0, measured.percentage
+      report = Sigfactory::Stats::Report.new(type_coverage: Sigfactory::Stats.type_coverage({}, []), call_coverage: Sigfactory::Stats.call_coverage([]), verified_coverage: measured, scope: [])
+      assert_includes Sigfactory::Stats.format_text(report), "Verified coverage: 50.00% (1/2 generated methods)\n  measured at app commit abcdef12; edits since then are not in it\n"
+      {
+        "evidence names no app" => { app: nil },
+        "evidence is stale: app_revision a does not match HEAD abcdef12" => { app_revision: "a" },
+        "the app has no git commit to compare the evidence with" => { head: nil },
+        "evidence is stale: sigfactory revision (none) does not match 11112222" => { revision: nil },
+        "verification evidence has impossible totals: 3 verified of 2 generated" => { verified: 3 },
+        "verification evidence has impossible totals: -1 verified of 2 generated" => { verified: -1 },
+        "verification evidence has impossible totals: 1 verified of 0 generated" => { generated: 0 },
+        "verification did not complete: ran out of time" => { failure: "ran out of time" }
+      }.each do |reason, changes|
+        refused = read.call(**changes)
+        assert_equal [nil, nil, nil, reason], [refused.percentage, refused.verified, refused.total, refused.reason]
+      end
+    end
+  end
+
   private
 
   def write_evidence(path, app:, app_revision:, revision:, verified:, generated:)

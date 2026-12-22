@@ -234,6 +234,20 @@ module Sigfactory
     # the skeleton writes with `self.`: the reviewed list keys a def of
     # `class << self` the same way.
     SINGLETON = "::<<self" #: String
+    # The key, among what the app's files write, of a name that code run
+    # after the boot may give another body on a class that Rails fills: the
+    # class, its own object marked as SINGLETON, and the name as a pattern.
+    LATE = "late " #: String
+
+    # @rbs owner: String
+    # @rbs name: String | Regexp
+    #: (String, String | Regexp) -> String
+    def self.late_key(owner, name) = "#{LATE}#{owner}##{name.is_a?(Regexp) ? name.source : "\\A#{Regexp.escape(name)}\\z"}"
+
+    # The classes that Rails fills for a model, as late_key names them.
+    # @rbs model: String
+    #: (String) -> Array[String]
+    def self.made_classes(model) = [model, "#{model}#{SINGLETON}", "#{model}::ActiveRecord_Relation", "#{model}::ActiveRecord_AssociationRelation", "#{model}::ActiveRecord_Associations_CollectionProxy"]
     # The same for a relation and for an association's proxy.
     RELATION_METHODS = "ActiveRecord::Relation::Methods" #: String
     RELATION = "ActiveRecord::Relation" #: String
@@ -1059,6 +1073,7 @@ module Sigfactory
       # @rbs @answered_names: Hash[String, Array[[String, String]]]
       # @rbs @guard_types: Hash[String, String]
       # @rbs @written: Hash[String, String]
+      # @rbs @late: Hash[String, Array[[Regexp, String]]]
       # @rbs @module_calls: Hash[String, Array[String]?]?
       # @rbs @hypotheses: Array[String]
       # @rbs @results: Hash[[String, bool, String], Results::Decision]
@@ -1206,6 +1221,13 @@ module Sigfactory
           end
         end
         @written = written
+        @late = {} #: Hash[String, Array[[Regexp, String]]]
+        written.each do |key, place|
+          next unless key.start_with?(LATE)
+
+          owner, _, pattern = key.delete_prefix(LATE).partition("#")
+          (@late[owner] ||= []) << [Regexp.new(pattern), place]
+        end
         @assumed = []
         @resting = []
         # A template is filled with the values the booted app gave, so a
@@ -2516,6 +2538,14 @@ module Sigfactory
         end
         names.include?([owner, name])
       end
+
+      # Where code that runs after the boot may give the method of a class
+      # that Rails fills another body (Workspace#replaced_readers), or nil.
+      # @rbs owner: String
+      # @rbs singleton: bool
+      # @rbs name: String
+      #: (String, bool, String) -> String?
+      def late(owner, singleton, name) = @late["#{owner}#{SINGLETON if singleton}"]&.find { _1.first.match?(name) }&.last
 
       # The class of the endpoints that run the block or the def which
       # opens at a line of a file, nil where none does.
@@ -4162,6 +4192,14 @@ module Sigfactory
       #: (bool, String) -> bool
       def defines?(singleton, name) = @namespace.defined_methods.any? { _1.singleton == singleton && _1.name == name }
 
+      # Where code that runs after the boot may give a method of a class
+      # that Rails fills another body (Writer#late), or nil.
+      # @rbs owner: String
+      # @rbs singleton: bool
+      # @rbs name: String
+      #: (String, bool, String) -> String?
+      def late(owner, singleton, name) = @writer.late(owner.delete_prefix("::"), singleton, name)
+
       # Whether the model inherits a class method of the name from the app's
       # own code (Writer#inherits_class_method?).
       # @rbs name: String
@@ -5624,6 +5662,10 @@ module Sigfactory
         # source to name it, such as a column, keeps it.
         return nil if @written.include?([owner, singleton, name])
 
+        # Code that runs after the boot may give the name another body. The
+        # arguments stay, so that a misspelled column is still refused.
+        late = @skeleton.late(owner == @grouped ? @relation : owner, singleton, name)
+        overloads = overloads.map { "#{_1[/\A.* -> /m]}untyped" } if late
         head = "def #{"self." if singleton}#{Signatures.method_name(name)}:"
         pad = " " * (head.size - 1)
         line = "#{head} #{overloads.first}#{overloads.drop(1).map { "\n#{pad}| #{_1}" }.join}"
@@ -5632,6 +5674,9 @@ module Sigfactory
           return nil
         end
 
+        if late
+          @skeleton.leave_on(owner, "method #{"self." if singleton}#{name}", "#{late} may give it another body after the boot, so its result stays untyped")
+        end
         @written << [owner, singleton, name]
         line
       end
@@ -5675,6 +5720,8 @@ module Sigfactory
             written = define(format(pattern, attribute.name), [format(type, **types)])
             next written unless written && pattern == READER
 
+            next written if @skeleton.late(@model.name, false, attribute.name)
+
             @unsaved[attribute.name] = Signatures.optional(reads) if held
             Signatures.reads_nil?(attribute) && reads != "untyped" ? Signatures.pure(written) : written
           end
@@ -5691,6 +5738,8 @@ module Sigfactory
 
           ["", "=", "?"].filter_map do |suffix|
             next if @written.include?([@model.name, false, "#{name}#{suffix}"]) || taken?(@model.name, :instance, "#{name}#{suffix}")
+
+            next define("#{name}#{suffix}", ["(*untyped) -> untyped"]) if @skeleton.late(@model.name, false, "#{name}#{suffix}")
 
             @written << [@model.name, false, "#{name}#{suffix}"]
             reads = @unsaved[target]
@@ -5763,6 +5812,8 @@ module Sigfactory
           unsaved = "(#{target} & #{Signatures.unsaved_interface(target.delete_prefix("::"))})"
           written = define(format(pattern, association.name), [format(type, reads: reads, target: target, unsaved: unsaved)])
           next written unless written && pattern == SINGULAR_METHODS.first.first
+
+          next written if @skeleton.late(@model.name, false, association.name)
 
           @unsaved[association.name] = "#{target}?" if association.held
           association.held ? written : Signatures.pure(written)
