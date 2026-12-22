@@ -156,3 +156,19 @@ time to remain in the covered set. A block consisting solely of loading
 the yielded string avoids this particular intervening write, assuming
 standard glob, iteration and load behavior. The experiment does not
 establish those assumptions or exclude changes to files during execution.
+
+## Does an indirect load reach generated declarations?
+
+The indirect loaders in the [conditions study](https://github.com/meganemura/sigfactory/blob/6d99afaa/docs/research/2026-12/22-literal-constants-conditions.md)
+also affect the Shop output on 522b7843. Run the focused fixture with
+`-n '/loader_|glob_direct|scalar/'` and body inference as configured by
+the fixture. The three variants use a bound method, a method passed as
+a block, and an unbound method with bind_call. They all read the same
+.rules file as the direct control. The file selects the constant name
+from a one-element symbol array.
+
+With literal inference enabled, direct load withdraws both declarations.
+All three indirect forms leave Integer on both the constant and its
+reader despite observing 90 then false. The scalar control stays 90.
+The loader target is a literal in these cases. No path mutation is
+needed. The missing evidence here is the edge to the file itself.
