@@ -96,6 +96,16 @@ module Contracts
       ],
       "lib/active_record/scoping/default.rb" => ["ActiveRecord::Scoping::Default::ClassMethods#unscoped: block_given? ? relation.scoping(&block) : relation"],
       "lib/active_record/core.rb" => ["ActiveRecord::Core::ClassMethods#relation: relation = Relation.create(self)"]
+    # Rails 8.2 hands four of them their arguments as one Array, through a
+    # method of the name with an underscore, which no earlier lock has.
+    stands_on "activerecord", {
+      "lib/active_record/relation/query_methods.rb" => [
+        "ActiveRecord::QueryMethods#_annotate!: self.annotate_values |= args",
+        "ActiveRecord::QueryMethods#_having!: self.having_clause += build_having_clause(opts, rest)",
+        "ActiveRecord::QueryMethods#_references!: self.references_values |= table_names unless table_names.empty?",
+        "ActiveRecord::QueryMethods#_unscope!: self.unscope_values |= args"
+      ]
+    }, part: :underscored
     stands_on "activerecord", "lib/active_record/querying.rb" => []
     stands_on "activesupport",
       "lib/active_support/core_ext/module/delegation.rb" => ["def delegate(*methods, to: nil, prefix: nil, allow_nil: nil, private: nil)"],
@@ -120,8 +130,11 @@ module Contracts
              "ActiveRecord::Associations::Association#target_scope", "ActiveRecord::Associations::ThroughAssociation#target_scope"].freeze
     ALL = ["ActiveRecord::Scoping::Named::ClassMethods#all", "ActiveRecord::Scoping::Named::ClassMethods#default_scoped", "ActiveRecord::Core::ClassMethods#relation"].freeze
 
+    # The ones Rails 8.2 hands on through a method with an underscore.
+    UNDERSCORED = %w[annotate having references unscope].freeze
+
     METHODS = {
-      **SPAWNS.to_h { |name, takes| [name, [takes, QUERY, ["#{QUERY}##{name}", "#{QUERY}##{name}!", "#{SPAWN}#spawn"]]] },
+      **SPAWNS.to_h { |name, takes| [name, [takes, QUERY, ["#{QUERY}##{name}", "#{QUERY}##{name}!", *("#{QUERY}#_#{name}!" if UNDERSCORED.include?(name)), "#{SPAWN}#spawn"]]] },
       **VALUES.to_h { |name, takes| [name, [takes, SPAWN, ["#{SPAWN}##{name}", "#{SPAWN}#relation_with", "#{SPAWN}#spawn"]]] }
     }.freeze
 

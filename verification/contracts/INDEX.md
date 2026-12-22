@@ -1060,6 +1060,18 @@ update_all and delete_all on a model's relation and its own object, and update_a
 - Takes for true: a model's relation class, its collection class, and its own object answer update_all and delete_all with Active Record's own defs; the gem withholds the type where the app holds another
 - Lean model: [RowCounts.lean](gems/activerecord/row_counts/RowCounts.lean)
 
+### relation_spawns
+
+limit, offset, distinct, readonly, lock, strict_loading, reverse_order, references, having, unscope, except, only, annotate, excluding, and without give a relation of the receiver's class, and on a collection an association relation; all and unscoped give the model's relation.
+
+- Folder: [gems/activerecord/relation_spawns](gems/activerecord/relation_spawns/)
+- Reads the signatures after: `relation_reads`
+- Stands on activerecord: 40 lines of 11 files
+- Stands on activesupport: 2 lines of 2 files
+- Its part `underscored` stands on activerecord: 4 lines of 1 file
+- Conformance: runs on the gems that the conformances share
+- Lean model: [RelationSpawns.lean](gems/activerecord/relation_spawns/RelationSpawns.lean)
+
 ## After the stage `model_sheets`
 
 ### extended_collections

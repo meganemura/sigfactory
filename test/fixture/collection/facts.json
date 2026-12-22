@@ -11394,6 +11394,42 @@
       "gem": "activerecord",
       "version": "8.1.4.1",
       "path": "lib/active_record/relation/query_methods.rb",
+      "key": "ActiveRecord::QueryMethods#_annotate!@0",
+      "digest": null,
+      "state": "unwritten",
+      "detail": "the file has no such def"
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
+      "path": "lib/active_record/relation/query_methods.rb",
+      "key": "ActiveRecord::QueryMethods#_having!@0",
+      "digest": null,
+      "state": "unwritten",
+      "detail": "the file has no such def"
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
+      "path": "lib/active_record/relation/query_methods.rb",
+      "key": "ActiveRecord::QueryMethods#_references!@0",
+      "digest": null,
+      "state": "unwritten",
+      "detail": "the file has no such def"
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
+      "path": "lib/active_record/relation/query_methods.rb",
+      "key": "ActiveRecord::QueryMethods#_unscope!@0",
+      "digest": null,
+      "state": "unwritten",
+      "detail": "the file has no such def"
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
+      "path": "lib/active_record/relation/query_methods.rb",
       "key": "ActiveRecord::QueryMethods#annotate!@0",
       "digest": "879bd738fbf2eda35738fd75a3cb09ade44f785cf78c99e0cdc01437fd9de7b0",
       "state": "active",

@@ -17359,7 +17359,8 @@
           "path": "lib/active_record/relation/query_methods.rb",
           "key": "ActiveRecord::QueryMethods#annotate@0",
           "bodies": [
-            "5c7370f5f1d87a7811848aed1a00eabc97588dbea6458672d85f4073b71a373b"
+            "5c7370f5f1d87a7811848aed1a00eabc97588dbea6458672d85f4073b71a373b",
+            "852d3700498c03c53d22ca3a909292a14ab0fed34cf4b33942879db56e559fbc"
           ],
           "where_loaded": false,
           "where_written": false
@@ -17369,10 +17370,21 @@
           "path": "lib/active_record/relation/query_methods.rb",
           "key": "ActiveRecord::QueryMethods#annotate!@0",
           "bodies": [
+            "5988eb5a4e2b0f2e7fbf330b958fa31ff24744521eadc3656693457d2a0db34b",
             "879bd738fbf2eda35738fd75a3cb09ade44f785cf78c99e0cdc01437fd9de7b0"
           ],
           "where_loaded": false,
           "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/query_methods.rb",
+          "key": "ActiveRecord::QueryMethods#_annotate!@0",
+          "bodies": [
+            "8b916f0ff71c8ef02ccab37a33482536529efb8303d7a3908985a2cdb5eb0b69"
+          ],
+          "where_loaded": false,
+          "where_written": true
         },
         {
           "gem": "activerecord",
@@ -17409,6 +17421,7 @@
             "ActiveRecord::Core::ClassMethods#relation",
             "ActiveRecord::QueryMethods#annotate",
             "ActiveRecord::QueryMethods#annotate!",
+            "ActiveRecord::QueryMethods#_annotate!",
             "ActiveRecord::SpawnMethods#spawn"
           ],
           "registry": null,
@@ -17621,6 +17634,7 @@
           "path": "lib/active_record/relation/spawn_methods.rb",
           "key": "ActiveRecord::SpawnMethods#except@0",
           "bodies": [
+            "7e65bf1de19cff93c62592f111e1617453983af3997ea8aa5a1a97779d8be0d0",
             "e231b22ca3b664aa7aaa4536166042672b93bfe7d2b9ab1bf2a115dc38121ff6"
           ],
           "where_loaded": false,
@@ -17762,7 +17776,8 @@
           "path": "lib/active_record/relation/query_methods.rb",
           "key": "ActiveRecord::QueryMethods#excluding!@0",
           "bodies": [
-            "44d3013f39f3748b9260b8b1eb990507e9be9727e3323e604b5d4f467ff6a019"
+            "44d3013f39f3748b9260b8b1eb990507e9be9727e3323e604b5d4f467ff6a019",
+            "e3e3c21c0de1d73ee44c07b0e46a8d6ac4a92d1874eb18cbb6c1cc67bc34735d"
           ],
           "where_loaded": false,
           "where_written": false
@@ -17883,7 +17898,8 @@
           "path": "lib/active_record/relation/query_methods.rb",
           "key": "ActiveRecord::QueryMethods#having@0",
           "bodies": [
-            "4057e2fbded29fd800163b52e8747a21400c9a9ccf370a4074e57431f8d62169"
+            "4057e2fbded29fd800163b52e8747a21400c9a9ccf370a4074e57431f8d62169",
+            "96dfcc086b6ca94e89a7da18b05a797a94f326bb7b17d9a8048402d65bb7847a"
           ],
           "where_loaded": false,
           "where_written": false
@@ -17893,10 +17909,21 @@
           "path": "lib/active_record/relation/query_methods.rb",
           "key": "ActiveRecord::QueryMethods#having!@0",
           "bodies": [
+            "270dec063b416b794ee95bd86346daaf347f4748fe1b12d9c6f300e0efe7703d",
             "ac549c921491a6892742e960f9375f85d0a19394ed139a201b3ae2facc02eeca"
           ],
           "where_loaded": false,
           "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/query_methods.rb",
+          "key": "ActiveRecord::QueryMethods#_having!@0",
+          "bodies": [
+            "ddf1d9a357622936b8f3b5e64c13a2f30af18650ebcfd27175502ecd8fffe412"
+          ],
+          "where_loaded": false,
+          "where_written": true
         },
         {
           "gem": "activerecord",
@@ -17933,6 +17960,7 @@
             "ActiveRecord::Core::ClassMethods#relation",
             "ActiveRecord::QueryMethods#having",
             "ActiveRecord::QueryMethods#having!",
+            "ActiveRecord::QueryMethods#_having!",
             "ActiveRecord::SpawnMethods#spawn"
           ],
           "registry": null,
@@ -18286,7 +18314,8 @@
           "path": "lib/active_record/relation/query_methods.rb",
           "key": "ActiveRecord::QueryMethods#offset!@0",
           "bodies": [
-            "bd32ce06b0e4fba719c0f245bbb5c45401102d53472945f8157482a67ffdd868"
+            "bd32ce06b0e4fba719c0f245bbb5c45401102d53472945f8157482a67ffdd868",
+            "d5530c266b769f75ac7eda1b62f2893543bd3a079acd5e3e96d6ac232caed6aa"
           ],
           "where_loaded": false,
           "where_written": false
@@ -18407,7 +18436,8 @@
           "path": "lib/active_record/relation/spawn_methods.rb",
           "key": "ActiveRecord::SpawnMethods#only@0",
           "bodies": [
-            "617dfa9935e05962dd4771021da9a421d9300f4e5069e7d9be47d549532817f2"
+            "617dfa9935e05962dd4771021da9a421d9300f4e5069e7d9be47d549532817f2",
+            "f1fd1ecfde8031629f9f1687e4d348bfe5109fe500c926b3e3f71b5b7fbcdcd9"
           ],
           "where_loaded": false,
           "where_written": false
@@ -18669,6 +18699,7 @@
           "path": "lib/active_record/relation/query_methods.rb",
           "key": "ActiveRecord::QueryMethods#references@0",
           "bodies": [
+            "8eb74919f9dd2f7c367ed2cf8607b4ebe4378fd3ca4378ae0cb2b568afff8ad2",
             "a9241f0b1ea894dce3f9eef82da24d2179e103b87726b1053b445b2acb1c0da8"
           ],
           "where_loaded": false,
@@ -18679,10 +18710,21 @@
           "path": "lib/active_record/relation/query_methods.rb",
           "key": "ActiveRecord::QueryMethods#references!@0",
           "bodies": [
-            "6354490b5fc20f062e46c0d8802c8a9696311c790c6a3a9457096c8fdeed21c5"
+            "6354490b5fc20f062e46c0d8802c8a9696311c790c6a3a9457096c8fdeed21c5",
+            "fc8143a974426b3c22b790f70736228a7e3de582cfb81c2bc2450d7e9585126f"
           ],
           "where_loaded": false,
           "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/query_methods.rb",
+          "key": "ActiveRecord::QueryMethods#_references!@0",
+          "bodies": [
+            "45482a4fcbe184f1219d4ffe2ffa2adb3fa5067aabc19615a0c0bca87045fe12"
+          ],
+          "where_loaded": false,
+          "where_written": true
         },
         {
           "gem": "activerecord",
@@ -18719,6 +18761,7 @@
             "ActiveRecord::Core::ClassMethods#relation",
             "ActiveRecord::QueryMethods#references",
             "ActiveRecord::QueryMethods#references!",
+            "ActiveRecord::QueryMethods#_references!",
             "ActiveRecord::SpawnMethods#spawn"
           ],
           "registry": null,
@@ -18931,7 +18974,8 @@
           "path": "lib/active_record/relation/query_methods.rb",
           "key": "ActiveRecord::QueryMethods#unscope@0",
           "bodies": [
-            "219f09a0ead75e5d069030e7a55d0128c2fce5d417408f07f0bf74fb5d256173"
+            "219f09a0ead75e5d069030e7a55d0128c2fce5d417408f07f0bf74fb5d256173",
+            "939d1fd6c86f89001cd4cb7ac060a26732d43e8b66f3183beed48c943fbec479"
           ],
           "where_loaded": false,
           "where_written": false
@@ -18941,10 +18985,21 @@
           "path": "lib/active_record/relation/query_methods.rb",
           "key": "ActiveRecord::QueryMethods#unscope!@0",
           "bodies": [
-            "14bca467aa400104b4b230e626e1f9203e57714367220a338c3302dba8505277"
+            "14bca467aa400104b4b230e626e1f9203e57714367220a338c3302dba8505277",
+            "ae075a2baecff216d5a1816cb96dea740f9866719b5fda18f9e429a53de32af8"
           ],
           "where_loaded": false,
           "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/query_methods.rb",
+          "key": "ActiveRecord::QueryMethods#_unscope!@0",
+          "bodies": [
+            "bf4903fc26c45abcb84eed05229ade971fa2f3118884a9dd93c05c26329fadaa"
+          ],
+          "where_loaded": false,
+          "where_written": true
         },
         {
           "gem": "activerecord",
@@ -18981,6 +19036,7 @@
             "ActiveRecord::Core::ClassMethods#relation",
             "ActiveRecord::QueryMethods#unscope",
             "ActiveRecord::QueryMethods#unscope!",
+            "ActiveRecord::QueryMethods#_unscope!",
             "ActiveRecord::SpawnMethods#spawn"
           ],
           "registry": null,
@@ -19136,7 +19192,8 @@
           "path": "lib/active_record/relation/query_methods.rb",
           "key": "ActiveRecord::QueryMethods#excluding!@0",
           "bodies": [
-            "44d3013f39f3748b9260b8b1eb990507e9be9727e3323e604b5d4f467ff6a019"
+            "44d3013f39f3748b9260b8b1eb990507e9be9727e3323e604b5d4f467ff6a019",
+            "e3e3c21c0de1d73ee44c07b0e46a8d6ac4a92d1874eb18cbb6c1cc67bc34735d"
           ],
           "where_loaded": false,
           "where_written": false
@@ -19205,7 +19262,8 @@
           "path": "lib/active_record/relation/query_methods.rb",
           "key": "ActiveRecord::QueryMethods#annotate@0",
           "bodies": [
-            "5c7370f5f1d87a7811848aed1a00eabc97588dbea6458672d85f4073b71a373b"
+            "5c7370f5f1d87a7811848aed1a00eabc97588dbea6458672d85f4073b71a373b",
+            "852d3700498c03c53d22ca3a909292a14ab0fed34cf4b33942879db56e559fbc"
           ],
           "where_loaded": false,
           "where_written": false
@@ -19215,10 +19273,21 @@
           "path": "lib/active_record/relation/query_methods.rb",
           "key": "ActiveRecord::QueryMethods#annotate!@0",
           "bodies": [
+            "5988eb5a4e2b0f2e7fbf330b958fa31ff24744521eadc3656693457d2a0db34b",
             "879bd738fbf2eda35738fd75a3cb09ade44f785cf78c99e0cdc01437fd9de7b0"
           ],
           "where_loaded": false,
           "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/query_methods.rb",
+          "key": "ActiveRecord::QueryMethods#_annotate!@0",
+          "bodies": [
+            "8b916f0ff71c8ef02ccab37a33482536529efb8303d7a3908985a2cdb5eb0b69"
+          ],
+          "where_loaded": false,
+          "where_written": true
         },
         {
           "gem": "activerecord",
@@ -19250,6 +19319,7 @@
           "by": [
             "ActiveRecord::QueryMethods#annotate",
             "ActiveRecord::QueryMethods#annotate!",
+            "ActiveRecord::QueryMethods#_annotate!",
             "ActiveRecord::SpawnMethods#spawn"
           ],
           "registry": null,
@@ -19353,6 +19423,7 @@
           "path": "lib/active_record/relation/spawn_methods.rb",
           "key": "ActiveRecord::SpawnMethods#except@0",
           "bodies": [
+            "7e65bf1de19cff93c62592f111e1617453983af3997ea8aa5a1a97779d8be0d0",
             "e231b22ca3b664aa7aaa4536166042672b93bfe7d2b9ab1bf2a115dc38121ff6"
           ],
           "where_loaded": false,
@@ -19437,7 +19508,8 @@
           "path": "lib/active_record/relation/query_methods.rb",
           "key": "ActiveRecord::QueryMethods#excluding!@0",
           "bodies": [
-            "44d3013f39f3748b9260b8b1eb990507e9be9727e3323e604b5d4f467ff6a019"
+            "44d3013f39f3748b9260b8b1eb990507e9be9727e3323e604b5d4f467ff6a019",
+            "e3e3c21c0de1d73ee44c07b0e46a8d6ac4a92d1874eb18cbb6c1cc67bc34735d"
           ],
           "where_loaded": false,
           "where_written": false
@@ -19501,7 +19573,8 @@
           "path": "lib/active_record/relation/query_methods.rb",
           "key": "ActiveRecord::QueryMethods#having@0",
           "bodies": [
-            "4057e2fbded29fd800163b52e8747a21400c9a9ccf370a4074e57431f8d62169"
+            "4057e2fbded29fd800163b52e8747a21400c9a9ccf370a4074e57431f8d62169",
+            "96dfcc086b6ca94e89a7da18b05a797a94f326bb7b17d9a8048402d65bb7847a"
           ],
           "where_loaded": false,
           "where_written": false
@@ -19511,10 +19584,21 @@
           "path": "lib/active_record/relation/query_methods.rb",
           "key": "ActiveRecord::QueryMethods#having!@0",
           "bodies": [
+            "270dec063b416b794ee95bd86346daaf347f4748fe1b12d9c6f300e0efe7703d",
             "ac549c921491a6892742e960f9375f85d0a19394ed139a201b3ae2facc02eeca"
           ],
           "where_loaded": false,
           "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/query_methods.rb",
+          "key": "ActiveRecord::QueryMethods#_having!@0",
+          "bodies": [
+            "ddf1d9a357622936b8f3b5e64c13a2f30af18650ebcfd27175502ecd8fffe412"
+          ],
+          "where_loaded": false,
+          "where_written": true
         },
         {
           "gem": "activerecord",
@@ -19546,6 +19630,7 @@
           "by": [
             "ActiveRecord::QueryMethods#having",
             "ActiveRecord::QueryMethods#having!",
+            "ActiveRecord::QueryMethods#_having!",
             "ActiveRecord::SpawnMethods#spawn"
           ],
           "registry": null,
@@ -19785,7 +19870,8 @@
           "path": "lib/active_record/relation/query_methods.rb",
           "key": "ActiveRecord::QueryMethods#offset!@0",
           "bodies": [
-            "bd32ce06b0e4fba719c0f245bbb5c45401102d53472945f8157482a67ffdd868"
+            "bd32ce06b0e4fba719c0f245bbb5c45401102d53472945f8157482a67ffdd868",
+            "d5530c266b769f75ac7eda1b62f2893543bd3a079acd5e3e96d6ac232caed6aa"
           ],
           "where_loaded": false,
           "where_written": false
@@ -19849,7 +19935,8 @@
           "path": "lib/active_record/relation/spawn_methods.rb",
           "key": "ActiveRecord::SpawnMethods#only@0",
           "bodies": [
-            "617dfa9935e05962dd4771021da9a421d9300f4e5069e7d9be47d549532817f2"
+            "617dfa9935e05962dd4771021da9a421d9300f4e5069e7d9be47d549532817f2",
+            "f1fd1ecfde8031629f9f1687e4d348bfe5109fe500c926b3e3f71b5b7fbcdcd9"
           ],
           "where_loaded": false,
           "where_written": false
@@ -19997,6 +20084,7 @@
           "path": "lib/active_record/relation/query_methods.rb",
           "key": "ActiveRecord::QueryMethods#references@0",
           "bodies": [
+            "8eb74919f9dd2f7c367ed2cf8607b4ebe4378fd3ca4378ae0cb2b568afff8ad2",
             "a9241f0b1ea894dce3f9eef82da24d2179e103b87726b1053b445b2acb1c0da8"
           ],
           "where_loaded": false,
@@ -20007,10 +20095,21 @@
           "path": "lib/active_record/relation/query_methods.rb",
           "key": "ActiveRecord::QueryMethods#references!@0",
           "bodies": [
-            "6354490b5fc20f062e46c0d8802c8a9696311c790c6a3a9457096c8fdeed21c5"
+            "6354490b5fc20f062e46c0d8802c8a9696311c790c6a3a9457096c8fdeed21c5",
+            "fc8143a974426b3c22b790f70736228a7e3de582cfb81c2bc2450d7e9585126f"
           ],
           "where_loaded": false,
           "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/query_methods.rb",
+          "key": "ActiveRecord::QueryMethods#_references!@0",
+          "bodies": [
+            "45482a4fcbe184f1219d4ffe2ffa2adb3fa5067aabc19615a0c0bca87045fe12"
+          ],
+          "where_loaded": false,
+          "where_written": true
         },
         {
           "gem": "activerecord",
@@ -20042,6 +20141,7 @@
           "by": [
             "ActiveRecord::QueryMethods#references",
             "ActiveRecord::QueryMethods#references!",
+            "ActiveRecord::QueryMethods#_references!",
             "ActiveRecord::SpawnMethods#spawn"
           ],
           "registry": null,
@@ -20144,7 +20244,8 @@
           "path": "lib/active_record/relation/query_methods.rb",
           "key": "ActiveRecord::QueryMethods#reverse_order!@0",
           "bodies": [
-            "8feef72f7caa16d47ecf61ac914e7731d3144ab4ddc03d07105e6c0a1fb7669a"
+            "8feef72f7caa16d47ecf61ac914e7731d3144ab4ddc03d07105e6c0a1fb7669a",
+            "e1446aa703ebb65faaacdf6dfeeb831c2ab7362992e55ebd1833923e7df935ac"
           ],
           "where_loaded": false,
           "where_written": false
@@ -20282,7 +20383,8 @@
           "path": "lib/active_record/relation/query_methods.rb",
           "key": "ActiveRecord::QueryMethods#unscope@0",
           "bodies": [
-            "219f09a0ead75e5d069030e7a55d0128c2fce5d417408f07f0bf74fb5d256173"
+            "219f09a0ead75e5d069030e7a55d0128c2fce5d417408f07f0bf74fb5d256173",
+            "939d1fd6c86f89001cd4cb7ac060a26732d43e8b66f3183beed48c943fbec479"
           ],
           "where_loaded": false,
           "where_written": false
@@ -20292,10 +20394,21 @@
           "path": "lib/active_record/relation/query_methods.rb",
           "key": "ActiveRecord::QueryMethods#unscope!@0",
           "bodies": [
-            "14bca467aa400104b4b230e626e1f9203e57714367220a338c3302dba8505277"
+            "14bca467aa400104b4b230e626e1f9203e57714367220a338c3302dba8505277",
+            "ae075a2baecff216d5a1816cb96dea740f9866719b5fda18f9e429a53de32af8"
           ],
           "where_loaded": false,
           "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/query_methods.rb",
+          "key": "ActiveRecord::QueryMethods#_unscope!@0",
+          "bodies": [
+            "bf4903fc26c45abcb84eed05229ade971fa2f3118884a9dd93c05c26329fadaa"
+          ],
+          "where_loaded": false,
+          "where_written": true
         },
         {
           "gem": "activerecord",
@@ -20327,6 +20440,7 @@
           "by": [
             "ActiveRecord::QueryMethods#unscope",
             "ActiveRecord::QueryMethods#unscope!",
+            "ActiveRecord::QueryMethods#_unscope!",
             "ActiveRecord::SpawnMethods#spawn"
           ],
           "registry": null,
@@ -20366,7 +20480,8 @@
           "path": "lib/active_record/relation/query_methods.rb",
           "key": "ActiveRecord::QueryMethods#excluding!@0",
           "bodies": [
-            "44d3013f39f3748b9260b8b1eb990507e9be9727e3323e604b5d4f467ff6a019"
+            "44d3013f39f3748b9260b8b1eb990507e9be9727e3323e604b5d4f467ff6a019",
+            "e3e3c21c0de1d73ee44c07b0e46a8d6ac4a92d1874eb18cbb6c1cc67bc34735d"
           ],
           "where_loaded": false,
           "where_written": false
@@ -20460,6 +20575,7 @@
           "path": "lib/active_record/associations/collection_association.rb",
           "key": "ActiveRecord::Associations::CollectionAssociation#scope@0",
           "bodies": [
+            "6f08f0565bfe05930a0e54e27981ea4eaa4503ed612f9f968610a60877433294",
             "fb9a74e89f1682d9a16f768a5e4ffbc854c481ad5313dd8e51c4ad316919484c"
           ],
           "where_loaded": false,
@@ -20470,7 +20586,8 @@
           "path": "lib/active_record/associations/association.rb",
           "key": "ActiveRecord::Associations::Association#scope@0",
           "bodies": [
-            "ca86b03d7fd23091c03babd159b963b98638a80a824726f3d7f8db45e6cae97e"
+            "ca86b03d7fd23091c03babd159b963b98638a80a824726f3d7f8db45e6cae97e",
+            "cd1934766f9c439ef3fcc824f74d397f25f53fb241c38ed10663d2cae6c169f6"
           ],
           "where_loaded": false,
           "where_written": false
@@ -20490,7 +20607,8 @@
           "path": "lib/active_record/associations/through_association.rb",
           "key": "ActiveRecord::Associations::ThroughAssociation#target_scope@0",
           "bodies": [
-            "ad3b786d04156cecbc493f74b4643be687b3fff833291882fd29d0cb8e915d9a"
+            "ad3b786d04156cecbc493f74b4643be687b3fff833291882fd29d0cb8e915d9a",
+            "e5d1f28498302f71cd5d8a72ad85f613bbeb0d3fea2193cc497554e1288d7681"
           ],
           "where_loaded": false,
           "where_written": false
@@ -20500,7 +20618,8 @@
           "path": "lib/active_record/relation/query_methods.rb",
           "key": "ActiveRecord::QueryMethods#annotate@0",
           "bodies": [
-            "5c7370f5f1d87a7811848aed1a00eabc97588dbea6458672d85f4073b71a373b"
+            "5c7370f5f1d87a7811848aed1a00eabc97588dbea6458672d85f4073b71a373b",
+            "852d3700498c03c53d22ca3a909292a14ab0fed34cf4b33942879db56e559fbc"
           ],
           "where_loaded": false,
           "where_written": false
@@ -20510,10 +20629,21 @@
           "path": "lib/active_record/relation/query_methods.rb",
           "key": "ActiveRecord::QueryMethods#annotate!@0",
           "bodies": [
+            "5988eb5a4e2b0f2e7fbf330b958fa31ff24744521eadc3656693457d2a0db34b",
             "879bd738fbf2eda35738fd75a3cb09ade44f785cf78c99e0cdc01437fd9de7b0"
           ],
           "where_loaded": false,
           "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/query_methods.rb",
+          "key": "ActiveRecord::QueryMethods#_annotate!@0",
+          "bodies": [
+            "8b916f0ff71c8ef02ccab37a33482536529efb8303d7a3908985a2cdb5eb0b69"
+          ],
+          "where_loaded": false,
+          "where_written": true
         },
         {
           "gem": "activerecord",
@@ -20552,6 +20682,7 @@
             "ActiveRecord::Associations::ThroughAssociation#target_scope",
             "ActiveRecord::QueryMethods#annotate",
             "ActiveRecord::QueryMethods#annotate!",
+            "ActiveRecord::QueryMethods#_annotate!",
             "ActiveRecord::SpawnMethods#spawn"
           ],
           "registry": null,
@@ -20611,6 +20742,7 @@
           "path": "lib/active_record/associations/collection_association.rb",
           "key": "ActiveRecord::Associations::CollectionAssociation#scope@0",
           "bodies": [
+            "6f08f0565bfe05930a0e54e27981ea4eaa4503ed612f9f968610a60877433294",
             "fb9a74e89f1682d9a16f768a5e4ffbc854c481ad5313dd8e51c4ad316919484c"
           ],
           "where_loaded": false,
@@ -20621,7 +20753,8 @@
           "path": "lib/active_record/associations/association.rb",
           "key": "ActiveRecord::Associations::Association#scope@0",
           "bodies": [
-            "ca86b03d7fd23091c03babd159b963b98638a80a824726f3d7f8db45e6cae97e"
+            "ca86b03d7fd23091c03babd159b963b98638a80a824726f3d7f8db45e6cae97e",
+            "cd1934766f9c439ef3fcc824f74d397f25f53fb241c38ed10663d2cae6c169f6"
           ],
           "where_loaded": false,
           "where_written": false
@@ -20641,7 +20774,8 @@
           "path": "lib/active_record/associations/through_association.rb",
           "key": "ActiveRecord::Associations::ThroughAssociation#target_scope@0",
           "bodies": [
-            "ad3b786d04156cecbc493f74b4643be687b3fff833291882fd29d0cb8e915d9a"
+            "ad3b786d04156cecbc493f74b4643be687b3fff833291882fd29d0cb8e915d9a",
+            "e5d1f28498302f71cd5d8a72ad85f613bbeb0d3fea2193cc497554e1288d7681"
           ],
           "where_loaded": false,
           "where_written": false
@@ -20762,6 +20896,7 @@
           "path": "lib/active_record/associations/collection_association.rb",
           "key": "ActiveRecord::Associations::CollectionAssociation#scope@0",
           "bodies": [
+            "6f08f0565bfe05930a0e54e27981ea4eaa4503ed612f9f968610a60877433294",
             "fb9a74e89f1682d9a16f768a5e4ffbc854c481ad5313dd8e51c4ad316919484c"
           ],
           "where_loaded": false,
@@ -20772,7 +20907,8 @@
           "path": "lib/active_record/associations/association.rb",
           "key": "ActiveRecord::Associations::Association#scope@0",
           "bodies": [
-            "ca86b03d7fd23091c03babd159b963b98638a80a824726f3d7f8db45e6cae97e"
+            "ca86b03d7fd23091c03babd159b963b98638a80a824726f3d7f8db45e6cae97e",
+            "cd1934766f9c439ef3fcc824f74d397f25f53fb241c38ed10663d2cae6c169f6"
           ],
           "where_loaded": false,
           "where_written": false
@@ -20792,7 +20928,8 @@
           "path": "lib/active_record/associations/through_association.rb",
           "key": "ActiveRecord::Associations::ThroughAssociation#target_scope@0",
           "bodies": [
-            "ad3b786d04156cecbc493f74b4643be687b3fff833291882fd29d0cb8e915d9a"
+            "ad3b786d04156cecbc493f74b4643be687b3fff833291882fd29d0cb8e915d9a",
+            "e5d1f28498302f71cd5d8a72ad85f613bbeb0d3fea2193cc497554e1288d7681"
           ],
           "where_loaded": false,
           "where_written": false
@@ -20802,6 +20939,7 @@
           "path": "lib/active_record/relation/spawn_methods.rb",
           "key": "ActiveRecord::SpawnMethods#except@0",
           "bodies": [
+            "7e65bf1de19cff93c62592f111e1617453983af3997ea8aa5a1a97779d8be0d0",
             "e231b22ca3b664aa7aaa4536166042672b93bfe7d2b9ab1bf2a115dc38121ff6"
           ],
           "where_loaded": false,
@@ -20913,6 +21051,7 @@
           "path": "lib/active_record/associations/collection_association.rb",
           "key": "ActiveRecord::Associations::CollectionAssociation#scope@0",
           "bodies": [
+            "6f08f0565bfe05930a0e54e27981ea4eaa4503ed612f9f968610a60877433294",
             "fb9a74e89f1682d9a16f768a5e4ffbc854c481ad5313dd8e51c4ad316919484c"
           ],
           "where_loaded": false,
@@ -20923,7 +21062,8 @@
           "path": "lib/active_record/associations/association.rb",
           "key": "ActiveRecord::Associations::Association#scope@0",
           "bodies": [
-            "ca86b03d7fd23091c03babd159b963b98638a80a824726f3d7f8db45e6cae97e"
+            "ca86b03d7fd23091c03babd159b963b98638a80a824726f3d7f8db45e6cae97e",
+            "cd1934766f9c439ef3fcc824f74d397f25f53fb241c38ed10663d2cae6c169f6"
           ],
           "where_loaded": false,
           "where_written": false
@@ -20943,7 +21083,8 @@
           "path": "lib/active_record/associations/through_association.rb",
           "key": "ActiveRecord::Associations::ThroughAssociation#target_scope@0",
           "bodies": [
-            "ad3b786d04156cecbc493f74b4643be687b3fff833291882fd29d0cb8e915d9a"
+            "ad3b786d04156cecbc493f74b4643be687b3fff833291882fd29d0cb8e915d9a",
+            "e5d1f28498302f71cd5d8a72ad85f613bbeb0d3fea2193cc497554e1288d7681"
           ],
           "where_loaded": false,
           "where_written": false
@@ -20963,7 +21104,8 @@
           "path": "lib/active_record/relation/query_methods.rb",
           "key": "ActiveRecord::QueryMethods#excluding!@0",
           "bodies": [
-            "44d3013f39f3748b9260b8b1eb990507e9be9727e3323e604b5d4f467ff6a019"
+            "44d3013f39f3748b9260b8b1eb990507e9be9727e3323e604b5d4f467ff6a019",
+            "e3e3c21c0de1d73ee44c07b0e46a8d6ac4a92d1874eb18cbb6c1cc67bc34735d"
           ],
           "where_loaded": false,
           "where_written": false
@@ -21064,6 +21206,7 @@
           "path": "lib/active_record/associations/collection_association.rb",
           "key": "ActiveRecord::Associations::CollectionAssociation#scope@0",
           "bodies": [
+            "6f08f0565bfe05930a0e54e27981ea4eaa4503ed612f9f968610a60877433294",
             "fb9a74e89f1682d9a16f768a5e4ffbc854c481ad5313dd8e51c4ad316919484c"
           ],
           "where_loaded": false,
@@ -21074,7 +21217,8 @@
           "path": "lib/active_record/associations/association.rb",
           "key": "ActiveRecord::Associations::Association#scope@0",
           "bodies": [
-            "ca86b03d7fd23091c03babd159b963b98638a80a824726f3d7f8db45e6cae97e"
+            "ca86b03d7fd23091c03babd159b963b98638a80a824726f3d7f8db45e6cae97e",
+            "cd1934766f9c439ef3fcc824f74d397f25f53fb241c38ed10663d2cae6c169f6"
           ],
           "where_loaded": false,
           "where_written": false
@@ -21094,7 +21238,8 @@
           "path": "lib/active_record/associations/through_association.rb",
           "key": "ActiveRecord::Associations::ThroughAssociation#target_scope@0",
           "bodies": [
-            "ad3b786d04156cecbc493f74b4643be687b3fff833291882fd29d0cb8e915d9a"
+            "ad3b786d04156cecbc493f74b4643be687b3fff833291882fd29d0cb8e915d9a",
+            "e5d1f28498302f71cd5d8a72ad85f613bbeb0d3fea2193cc497554e1288d7681"
           ],
           "where_loaded": false,
           "where_written": false
@@ -21104,7 +21249,8 @@
           "path": "lib/active_record/relation/query_methods.rb",
           "key": "ActiveRecord::QueryMethods#having@0",
           "bodies": [
-            "4057e2fbded29fd800163b52e8747a21400c9a9ccf370a4074e57431f8d62169"
+            "4057e2fbded29fd800163b52e8747a21400c9a9ccf370a4074e57431f8d62169",
+            "96dfcc086b6ca94e89a7da18b05a797a94f326bb7b17d9a8048402d65bb7847a"
           ],
           "where_loaded": false,
           "where_written": false
@@ -21114,10 +21260,21 @@
           "path": "lib/active_record/relation/query_methods.rb",
           "key": "ActiveRecord::QueryMethods#having!@0",
           "bodies": [
+            "270dec063b416b794ee95bd86346daaf347f4748fe1b12d9c6f300e0efe7703d",
             "ac549c921491a6892742e960f9375f85d0a19394ed139a201b3ae2facc02eeca"
           ],
           "where_loaded": false,
           "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/query_methods.rb",
+          "key": "ActiveRecord::QueryMethods#_having!@0",
+          "bodies": [
+            "ddf1d9a357622936b8f3b5e64c13a2f30af18650ebcfd27175502ecd8fffe412"
+          ],
+          "where_loaded": false,
+          "where_written": true
         },
         {
           "gem": "activerecord",
@@ -21156,6 +21313,7 @@
             "ActiveRecord::Associations::ThroughAssociation#target_scope",
             "ActiveRecord::QueryMethods#having",
             "ActiveRecord::QueryMethods#having!",
+            "ActiveRecord::QueryMethods#_having!",
             "ActiveRecord::SpawnMethods#spawn"
           ],
           "registry": null,
@@ -21215,6 +21373,7 @@
           "path": "lib/active_record/associations/collection_association.rb",
           "key": "ActiveRecord::Associations::CollectionAssociation#scope@0",
           "bodies": [
+            "6f08f0565bfe05930a0e54e27981ea4eaa4503ed612f9f968610a60877433294",
             "fb9a74e89f1682d9a16f768a5e4ffbc854c481ad5313dd8e51c4ad316919484c"
           ],
           "where_loaded": false,
@@ -21225,7 +21384,8 @@
           "path": "lib/active_record/associations/association.rb",
           "key": "ActiveRecord::Associations::Association#scope@0",
           "bodies": [
-            "ca86b03d7fd23091c03babd159b963b98638a80a824726f3d7f8db45e6cae97e"
+            "ca86b03d7fd23091c03babd159b963b98638a80a824726f3d7f8db45e6cae97e",
+            "cd1934766f9c439ef3fcc824f74d397f25f53fb241c38ed10663d2cae6c169f6"
           ],
           "where_loaded": false,
           "where_written": false
@@ -21245,7 +21405,8 @@
           "path": "lib/active_record/associations/through_association.rb",
           "key": "ActiveRecord::Associations::ThroughAssociation#target_scope@0",
           "bodies": [
-            "ad3b786d04156cecbc493f74b4643be687b3fff833291882fd29d0cb8e915d9a"
+            "ad3b786d04156cecbc493f74b4643be687b3fff833291882fd29d0cb8e915d9a",
+            "e5d1f28498302f71cd5d8a72ad85f613bbeb0d3fea2193cc497554e1288d7681"
           ],
           "where_loaded": false,
           "where_written": false
@@ -21366,6 +21527,7 @@
           "path": "lib/active_record/associations/collection_association.rb",
           "key": "ActiveRecord::Associations::CollectionAssociation#scope@0",
           "bodies": [
+            "6f08f0565bfe05930a0e54e27981ea4eaa4503ed612f9f968610a60877433294",
             "fb9a74e89f1682d9a16f768a5e4ffbc854c481ad5313dd8e51c4ad316919484c"
           ],
           "where_loaded": false,
@@ -21376,7 +21538,8 @@
           "path": "lib/active_record/associations/association.rb",
           "key": "ActiveRecord::Associations::Association#scope@0",
           "bodies": [
-            "ca86b03d7fd23091c03babd159b963b98638a80a824726f3d7f8db45e6cae97e"
+            "ca86b03d7fd23091c03babd159b963b98638a80a824726f3d7f8db45e6cae97e",
+            "cd1934766f9c439ef3fcc824f74d397f25f53fb241c38ed10663d2cae6c169f6"
           ],
           "where_loaded": false,
           "where_written": false
@@ -21396,7 +21559,8 @@
           "path": "lib/active_record/associations/through_association.rb",
           "key": "ActiveRecord::Associations::ThroughAssociation#target_scope@0",
           "bodies": [
-            "ad3b786d04156cecbc493f74b4643be687b3fff833291882fd29d0cb8e915d9a"
+            "ad3b786d04156cecbc493f74b4643be687b3fff833291882fd29d0cb8e915d9a",
+            "e5d1f28498302f71cd5d8a72ad85f613bbeb0d3fea2193cc497554e1288d7681"
           ],
           "where_loaded": false,
           "where_written": false
@@ -21517,6 +21681,7 @@
           "path": "lib/active_record/associations/collection_association.rb",
           "key": "ActiveRecord::Associations::CollectionAssociation#scope@0",
           "bodies": [
+            "6f08f0565bfe05930a0e54e27981ea4eaa4503ed612f9f968610a60877433294",
             "fb9a74e89f1682d9a16f768a5e4ffbc854c481ad5313dd8e51c4ad316919484c"
           ],
           "where_loaded": false,
@@ -21527,7 +21692,8 @@
           "path": "lib/active_record/associations/association.rb",
           "key": "ActiveRecord::Associations::Association#scope@0",
           "bodies": [
-            "ca86b03d7fd23091c03babd159b963b98638a80a824726f3d7f8db45e6cae97e"
+            "ca86b03d7fd23091c03babd159b963b98638a80a824726f3d7f8db45e6cae97e",
+            "cd1934766f9c439ef3fcc824f74d397f25f53fb241c38ed10663d2cae6c169f6"
           ],
           "where_loaded": false,
           "where_written": false
@@ -21547,7 +21713,8 @@
           "path": "lib/active_record/associations/through_association.rb",
           "key": "ActiveRecord::Associations::ThroughAssociation#target_scope@0",
           "bodies": [
-            "ad3b786d04156cecbc493f74b4643be687b3fff833291882fd29d0cb8e915d9a"
+            "ad3b786d04156cecbc493f74b4643be687b3fff833291882fd29d0cb8e915d9a",
+            "e5d1f28498302f71cd5d8a72ad85f613bbeb0d3fea2193cc497554e1288d7681"
           ],
           "where_loaded": false,
           "where_written": false
@@ -21567,7 +21734,8 @@
           "path": "lib/active_record/relation/query_methods.rb",
           "key": "ActiveRecord::QueryMethods#offset!@0",
           "bodies": [
-            "bd32ce06b0e4fba719c0f245bbb5c45401102d53472945f8157482a67ffdd868"
+            "bd32ce06b0e4fba719c0f245bbb5c45401102d53472945f8157482a67ffdd868",
+            "d5530c266b769f75ac7eda1b62f2893543bd3a079acd5e3e96d6ac232caed6aa"
           ],
           "where_loaded": false,
           "where_written": false
@@ -21668,6 +21836,7 @@
           "path": "lib/active_record/associations/collection_association.rb",
           "key": "ActiveRecord::Associations::CollectionAssociation#scope@0",
           "bodies": [
+            "6f08f0565bfe05930a0e54e27981ea4eaa4503ed612f9f968610a60877433294",
             "fb9a74e89f1682d9a16f768a5e4ffbc854c481ad5313dd8e51c4ad316919484c"
           ],
           "where_loaded": false,
@@ -21678,7 +21847,8 @@
           "path": "lib/active_record/associations/association.rb",
           "key": "ActiveRecord::Associations::Association#scope@0",
           "bodies": [
-            "ca86b03d7fd23091c03babd159b963b98638a80a824726f3d7f8db45e6cae97e"
+            "ca86b03d7fd23091c03babd159b963b98638a80a824726f3d7f8db45e6cae97e",
+            "cd1934766f9c439ef3fcc824f74d397f25f53fb241c38ed10663d2cae6c169f6"
           ],
           "where_loaded": false,
           "where_written": false
@@ -21698,7 +21868,8 @@
           "path": "lib/active_record/associations/through_association.rb",
           "key": "ActiveRecord::Associations::ThroughAssociation#target_scope@0",
           "bodies": [
-            "ad3b786d04156cecbc493f74b4643be687b3fff833291882fd29d0cb8e915d9a"
+            "ad3b786d04156cecbc493f74b4643be687b3fff833291882fd29d0cb8e915d9a",
+            "e5d1f28498302f71cd5d8a72ad85f613bbeb0d3fea2193cc497554e1288d7681"
           ],
           "where_loaded": false,
           "where_written": false
@@ -21708,7 +21879,8 @@
           "path": "lib/active_record/relation/spawn_methods.rb",
           "key": "ActiveRecord::SpawnMethods#only@0",
           "bodies": [
-            "617dfa9935e05962dd4771021da9a421d9300f4e5069e7d9be47d549532817f2"
+            "617dfa9935e05962dd4771021da9a421d9300f4e5069e7d9be47d549532817f2",
+            "f1fd1ecfde8031629f9f1687e4d348bfe5109fe500c926b3e3f71b5b7fbcdcd9"
           ],
           "where_loaded": false,
           "where_written": false
@@ -21819,6 +21991,7 @@
           "path": "lib/active_record/associations/collection_association.rb",
           "key": "ActiveRecord::Associations::CollectionAssociation#scope@0",
           "bodies": [
+            "6f08f0565bfe05930a0e54e27981ea4eaa4503ed612f9f968610a60877433294",
             "fb9a74e89f1682d9a16f768a5e4ffbc854c481ad5313dd8e51c4ad316919484c"
           ],
           "where_loaded": false,
@@ -21829,7 +22002,8 @@
           "path": "lib/active_record/associations/association.rb",
           "key": "ActiveRecord::Associations::Association#scope@0",
           "bodies": [
-            "ca86b03d7fd23091c03babd159b963b98638a80a824726f3d7f8db45e6cae97e"
+            "ca86b03d7fd23091c03babd159b963b98638a80a824726f3d7f8db45e6cae97e",
+            "cd1934766f9c439ef3fcc824f74d397f25f53fb241c38ed10663d2cae6c169f6"
           ],
           "where_loaded": false,
           "where_written": false
@@ -21849,7 +22023,8 @@
           "path": "lib/active_record/associations/through_association.rb",
           "key": "ActiveRecord::Associations::ThroughAssociation#target_scope@0",
           "bodies": [
-            "ad3b786d04156cecbc493f74b4643be687b3fff833291882fd29d0cb8e915d9a"
+            "ad3b786d04156cecbc493f74b4643be687b3fff833291882fd29d0cb8e915d9a",
+            "e5d1f28498302f71cd5d8a72ad85f613bbeb0d3fea2193cc497554e1288d7681"
           ],
           "where_loaded": false,
           "where_written": false
@@ -21970,6 +22145,7 @@
           "path": "lib/active_record/associations/collection_association.rb",
           "key": "ActiveRecord::Associations::CollectionAssociation#scope@0",
           "bodies": [
+            "6f08f0565bfe05930a0e54e27981ea4eaa4503ed612f9f968610a60877433294",
             "fb9a74e89f1682d9a16f768a5e4ffbc854c481ad5313dd8e51c4ad316919484c"
           ],
           "where_loaded": false,
@@ -21980,7 +22156,8 @@
           "path": "lib/active_record/associations/association.rb",
           "key": "ActiveRecord::Associations::Association#scope@0",
           "bodies": [
-            "ca86b03d7fd23091c03babd159b963b98638a80a824726f3d7f8db45e6cae97e"
+            "ca86b03d7fd23091c03babd159b963b98638a80a824726f3d7f8db45e6cae97e",
+            "cd1934766f9c439ef3fcc824f74d397f25f53fb241c38ed10663d2cae6c169f6"
           ],
           "where_loaded": false,
           "where_written": false
@@ -22000,7 +22177,8 @@
           "path": "lib/active_record/associations/through_association.rb",
           "key": "ActiveRecord::Associations::ThroughAssociation#target_scope@0",
           "bodies": [
-            "ad3b786d04156cecbc493f74b4643be687b3fff833291882fd29d0cb8e915d9a"
+            "ad3b786d04156cecbc493f74b4643be687b3fff833291882fd29d0cb8e915d9a",
+            "e5d1f28498302f71cd5d8a72ad85f613bbeb0d3fea2193cc497554e1288d7681"
           ],
           "where_loaded": false,
           "where_written": false
@@ -22010,6 +22188,7 @@
           "path": "lib/active_record/relation/query_methods.rb",
           "key": "ActiveRecord::QueryMethods#references@0",
           "bodies": [
+            "8eb74919f9dd2f7c367ed2cf8607b4ebe4378fd3ca4378ae0cb2b568afff8ad2",
             "a9241f0b1ea894dce3f9eef82da24d2179e103b87726b1053b445b2acb1c0da8"
           ],
           "where_loaded": false,
@@ -22020,10 +22199,21 @@
           "path": "lib/active_record/relation/query_methods.rb",
           "key": "ActiveRecord::QueryMethods#references!@0",
           "bodies": [
-            "6354490b5fc20f062e46c0d8802c8a9696311c790c6a3a9457096c8fdeed21c5"
+            "6354490b5fc20f062e46c0d8802c8a9696311c790c6a3a9457096c8fdeed21c5",
+            "fc8143a974426b3c22b790f70736228a7e3de582cfb81c2bc2450d7e9585126f"
           ],
           "where_loaded": false,
           "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/query_methods.rb",
+          "key": "ActiveRecord::QueryMethods#_references!@0",
+          "bodies": [
+            "45482a4fcbe184f1219d4ffe2ffa2adb3fa5067aabc19615a0c0bca87045fe12"
+          ],
+          "where_loaded": false,
+          "where_written": true
         },
         {
           "gem": "activerecord",
@@ -22062,6 +22252,7 @@
             "ActiveRecord::Associations::ThroughAssociation#target_scope",
             "ActiveRecord::QueryMethods#references",
             "ActiveRecord::QueryMethods#references!",
+            "ActiveRecord::QueryMethods#_references!",
             "ActiveRecord::SpawnMethods#spawn"
           ],
           "registry": null,
@@ -22121,6 +22312,7 @@
           "path": "lib/active_record/associations/collection_association.rb",
           "key": "ActiveRecord::Associations::CollectionAssociation#scope@0",
           "bodies": [
+            "6f08f0565bfe05930a0e54e27981ea4eaa4503ed612f9f968610a60877433294",
             "fb9a74e89f1682d9a16f768a5e4ffbc854c481ad5313dd8e51c4ad316919484c"
           ],
           "where_loaded": false,
@@ -22131,7 +22323,8 @@
           "path": "lib/active_record/associations/association.rb",
           "key": "ActiveRecord::Associations::Association#scope@0",
           "bodies": [
-            "ca86b03d7fd23091c03babd159b963b98638a80a824726f3d7f8db45e6cae97e"
+            "ca86b03d7fd23091c03babd159b963b98638a80a824726f3d7f8db45e6cae97e",
+            "cd1934766f9c439ef3fcc824f74d397f25f53fb241c38ed10663d2cae6c169f6"
           ],
           "where_loaded": false,
           "where_written": false
@@ -22151,7 +22344,8 @@
           "path": "lib/active_record/associations/through_association.rb",
           "key": "ActiveRecord::Associations::ThroughAssociation#target_scope@0",
           "bodies": [
-            "ad3b786d04156cecbc493f74b4643be687b3fff833291882fd29d0cb8e915d9a"
+            "ad3b786d04156cecbc493f74b4643be687b3fff833291882fd29d0cb8e915d9a",
+            "e5d1f28498302f71cd5d8a72ad85f613bbeb0d3fea2193cc497554e1288d7681"
           ],
           "where_loaded": false,
           "where_written": false
@@ -22171,7 +22365,8 @@
           "path": "lib/active_record/relation/query_methods.rb",
           "key": "ActiveRecord::QueryMethods#reverse_order!@0",
           "bodies": [
-            "8feef72f7caa16d47ecf61ac914e7731d3144ab4ddc03d07105e6c0a1fb7669a"
+            "8feef72f7caa16d47ecf61ac914e7731d3144ab4ddc03d07105e6c0a1fb7669a",
+            "e1446aa703ebb65faaacdf6dfeeb831c2ab7362992e55ebd1833923e7df935ac"
           ],
           "where_loaded": false,
           "where_written": false
@@ -22272,6 +22467,7 @@
           "path": "lib/active_record/associations/collection_association.rb",
           "key": "ActiveRecord::Associations::CollectionAssociation#scope@0",
           "bodies": [
+            "6f08f0565bfe05930a0e54e27981ea4eaa4503ed612f9f968610a60877433294",
             "fb9a74e89f1682d9a16f768a5e4ffbc854c481ad5313dd8e51c4ad316919484c"
           ],
           "where_loaded": false,
@@ -22282,7 +22478,8 @@
           "path": "lib/active_record/associations/association.rb",
           "key": "ActiveRecord::Associations::Association#scope@0",
           "bodies": [
-            "ca86b03d7fd23091c03babd159b963b98638a80a824726f3d7f8db45e6cae97e"
+            "ca86b03d7fd23091c03babd159b963b98638a80a824726f3d7f8db45e6cae97e",
+            "cd1934766f9c439ef3fcc824f74d397f25f53fb241c38ed10663d2cae6c169f6"
           ],
           "where_loaded": false,
           "where_written": false
@@ -22302,7 +22499,8 @@
           "path": "lib/active_record/associations/through_association.rb",
           "key": "ActiveRecord::Associations::ThroughAssociation#target_scope@0",
           "bodies": [
-            "ad3b786d04156cecbc493f74b4643be687b3fff833291882fd29d0cb8e915d9a"
+            "ad3b786d04156cecbc493f74b4643be687b3fff833291882fd29d0cb8e915d9a",
+            "e5d1f28498302f71cd5d8a72ad85f613bbeb0d3fea2193cc497554e1288d7681"
           ],
           "where_loaded": false,
           "where_written": false
@@ -22423,6 +22621,7 @@
           "path": "lib/active_record/associations/collection_association.rb",
           "key": "ActiveRecord::Associations::CollectionAssociation#scope@0",
           "bodies": [
+            "6f08f0565bfe05930a0e54e27981ea4eaa4503ed612f9f968610a60877433294",
             "fb9a74e89f1682d9a16f768a5e4ffbc854c481ad5313dd8e51c4ad316919484c"
           ],
           "where_loaded": false,
@@ -22433,7 +22632,8 @@
           "path": "lib/active_record/associations/association.rb",
           "key": "ActiveRecord::Associations::Association#scope@0",
           "bodies": [
-            "ca86b03d7fd23091c03babd159b963b98638a80a824726f3d7f8db45e6cae97e"
+            "ca86b03d7fd23091c03babd159b963b98638a80a824726f3d7f8db45e6cae97e",
+            "cd1934766f9c439ef3fcc824f74d397f25f53fb241c38ed10663d2cae6c169f6"
           ],
           "where_loaded": false,
           "where_written": false
@@ -22453,7 +22653,8 @@
           "path": "lib/active_record/associations/through_association.rb",
           "key": "ActiveRecord::Associations::ThroughAssociation#target_scope@0",
           "bodies": [
-            "ad3b786d04156cecbc493f74b4643be687b3fff833291882fd29d0cb8e915d9a"
+            "ad3b786d04156cecbc493f74b4643be687b3fff833291882fd29d0cb8e915d9a",
+            "e5d1f28498302f71cd5d8a72ad85f613bbeb0d3fea2193cc497554e1288d7681"
           ],
           "where_loaded": false,
           "where_written": false
@@ -22463,7 +22664,8 @@
           "path": "lib/active_record/relation/query_methods.rb",
           "key": "ActiveRecord::QueryMethods#unscope@0",
           "bodies": [
-            "219f09a0ead75e5d069030e7a55d0128c2fce5d417408f07f0bf74fb5d256173"
+            "219f09a0ead75e5d069030e7a55d0128c2fce5d417408f07f0bf74fb5d256173",
+            "939d1fd6c86f89001cd4cb7ac060a26732d43e8b66f3183beed48c943fbec479"
           ],
           "where_loaded": false,
           "where_written": false
@@ -22473,10 +22675,21 @@
           "path": "lib/active_record/relation/query_methods.rb",
           "key": "ActiveRecord::QueryMethods#unscope!@0",
           "bodies": [
-            "14bca467aa400104b4b230e626e1f9203e57714367220a338c3302dba8505277"
+            "14bca467aa400104b4b230e626e1f9203e57714367220a338c3302dba8505277",
+            "ae075a2baecff216d5a1816cb96dea740f9866719b5fda18f9e429a53de32af8"
           ],
           "where_loaded": false,
           "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/query_methods.rb",
+          "key": "ActiveRecord::QueryMethods#_unscope!@0",
+          "bodies": [
+            "bf4903fc26c45abcb84eed05229ade971fa2f3118884a9dd93c05c26329fadaa"
+          ],
+          "where_loaded": false,
+          "where_written": true
         },
         {
           "gem": "activerecord",
@@ -22515,6 +22728,7 @@
             "ActiveRecord::Associations::ThroughAssociation#target_scope",
             "ActiveRecord::QueryMethods#unscope",
             "ActiveRecord::QueryMethods#unscope!",
+            "ActiveRecord::QueryMethods#_unscope!",
             "ActiveRecord::SpawnMethods#spawn"
           ],
           "registry": null,
@@ -22574,6 +22788,7 @@
           "path": "lib/active_record/associations/collection_association.rb",
           "key": "ActiveRecord::Associations::CollectionAssociation#scope@0",
           "bodies": [
+            "6f08f0565bfe05930a0e54e27981ea4eaa4503ed612f9f968610a60877433294",
             "fb9a74e89f1682d9a16f768a5e4ffbc854c481ad5313dd8e51c4ad316919484c"
           ],
           "where_loaded": false,
@@ -22584,7 +22799,8 @@
           "path": "lib/active_record/associations/association.rb",
           "key": "ActiveRecord::Associations::Association#scope@0",
           "bodies": [
-            "ca86b03d7fd23091c03babd159b963b98638a80a824726f3d7f8db45e6cae97e"
+            "ca86b03d7fd23091c03babd159b963b98638a80a824726f3d7f8db45e6cae97e",
+            "cd1934766f9c439ef3fcc824f74d397f25f53fb241c38ed10663d2cae6c169f6"
           ],
           "where_loaded": false,
           "where_written": false
@@ -22604,7 +22820,8 @@
           "path": "lib/active_record/associations/through_association.rb",
           "key": "ActiveRecord::Associations::ThroughAssociation#target_scope@0",
           "bodies": [
-            "ad3b786d04156cecbc493f74b4643be687b3fff833291882fd29d0cb8e915d9a"
+            "ad3b786d04156cecbc493f74b4643be687b3fff833291882fd29d0cb8e915d9a",
+            "e5d1f28498302f71cd5d8a72ad85f613bbeb0d3fea2193cc497554e1288d7681"
           ],
           "where_loaded": false,
           "where_written": false
@@ -22624,7 +22841,8 @@
           "path": "lib/active_record/relation/query_methods.rb",
           "key": "ActiveRecord::QueryMethods#excluding!@0",
           "bodies": [
-            "44d3013f39f3748b9260b8b1eb990507e9be9727e3323e604b5d4f467ff6a019"
+            "44d3013f39f3748b9260b8b1eb990507e9be9727e3323e604b5d4f467ff6a019",
+            "e3e3c21c0de1d73ee44c07b0e46a8d6ac4a92d1874eb18cbb6c1cc67bc34735d"
           ],
           "where_loaded": false,
           "where_written": false
@@ -22695,7 +22913,8 @@
           "path": "lib/active_record/relation/query_methods.rb",
           "key": "ActiveRecord::QueryMethods#annotate@0",
           "bodies": [
-            "5c7370f5f1d87a7811848aed1a00eabc97588dbea6458672d85f4073b71a373b"
+            "5c7370f5f1d87a7811848aed1a00eabc97588dbea6458672d85f4073b71a373b",
+            "852d3700498c03c53d22ca3a909292a14ab0fed34cf4b33942879db56e559fbc"
           ],
           "where_loaded": false,
           "where_written": false
@@ -22705,10 +22924,21 @@
           "path": "lib/active_record/relation/query_methods.rb",
           "key": "ActiveRecord::QueryMethods#annotate!@0",
           "bodies": [
+            "5988eb5a4e2b0f2e7fbf330b958fa31ff24744521eadc3656693457d2a0db34b",
             "879bd738fbf2eda35738fd75a3cb09ade44f785cf78c99e0cdc01437fd9de7b0"
           ],
           "where_loaded": false,
           "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/query_methods.rb",
+          "key": "ActiveRecord::QueryMethods#_annotate!@0",
+          "bodies": [
+            "8b916f0ff71c8ef02ccab37a33482536529efb8303d7a3908985a2cdb5eb0b69"
+          ],
+          "where_loaded": false,
+          "where_written": true
         },
         {
           "gem": "activerecord",
@@ -22740,6 +22970,7 @@
           "by": [
             "ActiveRecord::QueryMethods#annotate",
             "ActiveRecord::QueryMethods#annotate!",
+            "ActiveRecord::QueryMethods#_annotate!",
             "ActiveRecord::SpawnMethods#spawn"
           ],
           "registry": null,
@@ -22843,6 +23074,7 @@
           "path": "lib/active_record/relation/spawn_methods.rb",
           "key": "ActiveRecord::SpawnMethods#except@0",
           "bodies": [
+            "7e65bf1de19cff93c62592f111e1617453983af3997ea8aa5a1a97779d8be0d0",
             "e231b22ca3b664aa7aaa4536166042672b93bfe7d2b9ab1bf2a115dc38121ff6"
           ],
           "where_loaded": false,
@@ -22927,7 +23159,8 @@
           "path": "lib/active_record/relation/query_methods.rb",
           "key": "ActiveRecord::QueryMethods#excluding!@0",
           "bodies": [
-            "44d3013f39f3748b9260b8b1eb990507e9be9727e3323e604b5d4f467ff6a019"
+            "44d3013f39f3748b9260b8b1eb990507e9be9727e3323e604b5d4f467ff6a019",
+            "e3e3c21c0de1d73ee44c07b0e46a8d6ac4a92d1874eb18cbb6c1cc67bc34735d"
           ],
           "where_loaded": false,
           "where_written": false
@@ -22991,7 +23224,8 @@
           "path": "lib/active_record/relation/query_methods.rb",
           "key": "ActiveRecord::QueryMethods#having@0",
           "bodies": [
-            "4057e2fbded29fd800163b52e8747a21400c9a9ccf370a4074e57431f8d62169"
+            "4057e2fbded29fd800163b52e8747a21400c9a9ccf370a4074e57431f8d62169",
+            "96dfcc086b6ca94e89a7da18b05a797a94f326bb7b17d9a8048402d65bb7847a"
           ],
           "where_loaded": false,
           "where_written": false
@@ -23001,10 +23235,21 @@
           "path": "lib/active_record/relation/query_methods.rb",
           "key": "ActiveRecord::QueryMethods#having!@0",
           "bodies": [
+            "270dec063b416b794ee95bd86346daaf347f4748fe1b12d9c6f300e0efe7703d",
             "ac549c921491a6892742e960f9375f85d0a19394ed139a201b3ae2facc02eeca"
           ],
           "where_loaded": false,
           "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/query_methods.rb",
+          "key": "ActiveRecord::QueryMethods#_having!@0",
+          "bodies": [
+            "ddf1d9a357622936b8f3b5e64c13a2f30af18650ebcfd27175502ecd8fffe412"
+          ],
+          "where_loaded": false,
+          "where_written": true
         },
         {
           "gem": "activerecord",
@@ -23036,6 +23281,7 @@
           "by": [
             "ActiveRecord::QueryMethods#having",
             "ActiveRecord::QueryMethods#having!",
+            "ActiveRecord::QueryMethods#_having!",
             "ActiveRecord::SpawnMethods#spawn"
           ],
           "registry": null,
@@ -23275,7 +23521,8 @@
           "path": "lib/active_record/relation/query_methods.rb",
           "key": "ActiveRecord::QueryMethods#offset!@0",
           "bodies": [
-            "bd32ce06b0e4fba719c0f245bbb5c45401102d53472945f8157482a67ffdd868"
+            "bd32ce06b0e4fba719c0f245bbb5c45401102d53472945f8157482a67ffdd868",
+            "d5530c266b769f75ac7eda1b62f2893543bd3a079acd5e3e96d6ac232caed6aa"
           ],
           "where_loaded": false,
           "where_written": false
@@ -23339,7 +23586,8 @@
           "path": "lib/active_record/relation/spawn_methods.rb",
           "key": "ActiveRecord::SpawnMethods#only@0",
           "bodies": [
-            "617dfa9935e05962dd4771021da9a421d9300f4e5069e7d9be47d549532817f2"
+            "617dfa9935e05962dd4771021da9a421d9300f4e5069e7d9be47d549532817f2",
+            "f1fd1ecfde8031629f9f1687e4d348bfe5109fe500c926b3e3f71b5b7fbcdcd9"
           ],
           "where_loaded": false,
           "where_written": false
@@ -23487,6 +23735,7 @@
           "path": "lib/active_record/relation/query_methods.rb",
           "key": "ActiveRecord::QueryMethods#references@0",
           "bodies": [
+            "8eb74919f9dd2f7c367ed2cf8607b4ebe4378fd3ca4378ae0cb2b568afff8ad2",
             "a9241f0b1ea894dce3f9eef82da24d2179e103b87726b1053b445b2acb1c0da8"
           ],
           "where_loaded": false,
@@ -23497,10 +23746,21 @@
           "path": "lib/active_record/relation/query_methods.rb",
           "key": "ActiveRecord::QueryMethods#references!@0",
           "bodies": [
-            "6354490b5fc20f062e46c0d8802c8a9696311c790c6a3a9457096c8fdeed21c5"
+            "6354490b5fc20f062e46c0d8802c8a9696311c790c6a3a9457096c8fdeed21c5",
+            "fc8143a974426b3c22b790f70736228a7e3de582cfb81c2bc2450d7e9585126f"
           ],
           "where_loaded": false,
           "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/query_methods.rb",
+          "key": "ActiveRecord::QueryMethods#_references!@0",
+          "bodies": [
+            "45482a4fcbe184f1219d4ffe2ffa2adb3fa5067aabc19615a0c0bca87045fe12"
+          ],
+          "where_loaded": false,
+          "where_written": true
         },
         {
           "gem": "activerecord",
@@ -23532,6 +23792,7 @@
           "by": [
             "ActiveRecord::QueryMethods#references",
             "ActiveRecord::QueryMethods#references!",
+            "ActiveRecord::QueryMethods#_references!",
             "ActiveRecord::SpawnMethods#spawn"
           ],
           "registry": null,
@@ -23634,7 +23895,8 @@
           "path": "lib/active_record/relation/query_methods.rb",
           "key": "ActiveRecord::QueryMethods#reverse_order!@0",
           "bodies": [
-            "8feef72f7caa16d47ecf61ac914e7731d3144ab4ddc03d07105e6c0a1fb7669a"
+            "8feef72f7caa16d47ecf61ac914e7731d3144ab4ddc03d07105e6c0a1fb7669a",
+            "e1446aa703ebb65faaacdf6dfeeb831c2ab7362992e55ebd1833923e7df935ac"
           ],
           "where_loaded": false,
           "where_written": false
@@ -23772,7 +24034,8 @@
           "path": "lib/active_record/relation/query_methods.rb",
           "key": "ActiveRecord::QueryMethods#unscope@0",
           "bodies": [
-            "219f09a0ead75e5d069030e7a55d0128c2fce5d417408f07f0bf74fb5d256173"
+            "219f09a0ead75e5d069030e7a55d0128c2fce5d417408f07f0bf74fb5d256173",
+            "939d1fd6c86f89001cd4cb7ac060a26732d43e8b66f3183beed48c943fbec479"
           ],
           "where_loaded": false,
           "where_written": false
@@ -23782,10 +24045,21 @@
           "path": "lib/active_record/relation/query_methods.rb",
           "key": "ActiveRecord::QueryMethods#unscope!@0",
           "bodies": [
-            "14bca467aa400104b4b230e626e1f9203e57714367220a338c3302dba8505277"
+            "14bca467aa400104b4b230e626e1f9203e57714367220a338c3302dba8505277",
+            "ae075a2baecff216d5a1816cb96dea740f9866719b5fda18f9e429a53de32af8"
           ],
           "where_loaded": false,
           "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/query_methods.rb",
+          "key": "ActiveRecord::QueryMethods#_unscope!@0",
+          "bodies": [
+            "bf4903fc26c45abcb84eed05229ade971fa2f3118884a9dd93c05c26329fadaa"
+          ],
+          "where_loaded": false,
+          "where_written": true
         },
         {
           "gem": "activerecord",
@@ -23817,6 +24091,7 @@
           "by": [
             "ActiveRecord::QueryMethods#unscope",
             "ActiveRecord::QueryMethods#unscope!",
+            "ActiveRecord::QueryMethods#_unscope!",
             "ActiveRecord::SpawnMethods#spawn"
           ],
           "registry": null,
@@ -23856,7 +24131,8 @@
           "path": "lib/active_record/relation/query_methods.rb",
           "key": "ActiveRecord::QueryMethods#excluding!@0",
           "bodies": [
-            "44d3013f39f3748b9260b8b1eb990507e9be9727e3323e604b5d4f467ff6a019"
+            "44d3013f39f3748b9260b8b1eb990507e9be9727e3323e604b5d4f467ff6a019",
+            "e3e3c21c0de1d73ee44c07b0e46a8d6ac4a92d1874eb18cbb6c1cc67bc34735d"
           ],
           "where_loaded": false,
           "where_written": false
