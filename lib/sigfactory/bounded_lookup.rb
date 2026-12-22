@@ -10,6 +10,7 @@ module Sigfactory
       return rows unless facts.read_from == "app"
 
       accessors = ClosedWorld::SENDS + ClosedWorld::METHOD_OBJECTS + %i[try try! enum_for to_enum to_proc]
+      assigned = Set.new #: Set[Symbol]
       unknown_proc = false
       references = Set.new #: Set[String]
       calls = [] #: Array[Prism::CallNode]
@@ -18,6 +19,8 @@ module Sigfactory
       texts.each do |path, text|
         parsed = Prism.parse(text)
         return rows unless parsed.success?
+
+        assigned.merge(Redefined.assigned_constants([parsed.value]))
 
         # A computed symbol can dispatch the wrapper with the remaining
         # yielded arguments. A named block forwarded unchanged is not
@@ -49,6 +52,10 @@ module Sigfactory
           sites[key] = sites.key?(key) ? nil : [node, method, nested]
         end
       end
+      # A deferred prepend resolves its constant when the hook runs.
+      # A reflective setter can hide the name behind another dispatch.
+      setters = Redefined::CONSTANT_SETTERS
+      rebound = setters.any? { references.include?(_1.to_s) } || calls.any? { setters.include?(_1.name) }
       # @type var bounded: Array[Redefined::Definition]
       bounded = rows.filter_map do |row|
         next row if row.def || row.names || row.owners
@@ -60,8 +67,8 @@ module Sigfactory
           next row unless resolved?(call, method, row.path, rows, calls, paths, observed)
           next
         end
-        if !nested && row.label.start_with?("prepend of ") && call.name == :prepend
-          names = footprint(call, facts, rows)
+        if !nested && !rebound && row.label.start_with?("prepend of ") && call.name == :prepend
+          names = footprint(call, facts, rows, assigned)
           next row.with(names:) if names
         end
         row
@@ -106,12 +113,14 @@ module Sigfactory
       node.compact_child_nodes.each { |child| walk(child, method, nested, &block) }
     end
 
-    #: (Prism::CallNode, Facts, Array[Redefined::Definition]) -> Array[String]?
-    def self.footprint(call, facts, rows)
+    #: (Prism::CallNode, Facts, Array[Redefined::Definition], Set[Symbol]) -> Array[String]?
+    def self.footprint(call, facts, rows, assigned)
       args = call.arguments&.arguments
       return unless args&.one? && !call.block
       constant = args.first
       return unless constant.is_a?(Prism::ConstantReadNode)
+
+      return if assigned.include?(constant.name)
 
       name = constant.name.to_s
       space = facts.namespace(name)

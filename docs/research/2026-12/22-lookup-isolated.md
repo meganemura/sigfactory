@@ -112,3 +112,22 @@ first result cannot establish the next result without evidence that the
 receiver, inputs and dispatch remain stable. Keep both sources nullable.
 There is no false-finding count pending independent classification. The
 default delta remains zero.
+
+## Deferred constant resolution
+
+A hook may run after a constant has been rebound. A synthetic owner initially
+held a module defining hidden. Removing the constant and installing a module
+defining unrelated made the deferred prepend change unrelated from 2 to 3.
+The earlier screen accepted direct assignment, qualified assignment, multiple
+assignment and reflective replacement against the old inventory.
+
+Reuse Redefined.assigned_constants and reject a matching final component.
+Reject reflective constant setters and references to them conservatively
+even if a particular setter could be unrelated. An unrelated ordinary
+assignment remains eligible. External replacement is still an assumption.
+
+The focused suite now has 10 tests and 88 assertions. With 190 source files
+and 5,233 calls converted by ScarpProject.calls_from from the control JSON,
+both screens returned identical definition rows. Redefined.reasons_for
+held 869 keys originally and 8 under either screen. This isolated replay
+does not rerun settlement or establish a new coverage number.

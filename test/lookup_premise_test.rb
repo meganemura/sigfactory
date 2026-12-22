@@ -150,6 +150,25 @@ class LookupPremiseTest < Minitest::Test
     assert reasons(source, facts).key?(["app/box.rb", 8])
   end
 
+  def test_deferred_prepend_cannot_use_a_stale_module_inventory
+    owner = Module.new
+    owner.const_set(:Feature, Module.new { def hidden = 9 })
+    install = ->(target) { target.prepend(owner.const_get(:Feature)) }
+    owner.send(:remove_const, :Feature)
+    owner.const_set(:Feature, Module.new { def unrelated = 3 })
+    target = Class.new { def unrelated = 2 }
+    install.call(target)
+    assert_equal 3, target.new.unrelated
+
+    key = ["app/box.rb", 8]
+    ["Feature = Another", "::Feature = Another", "Feature ||= Another",
+     "Feature, Other = values", "Object.const_set(chosen, Another)",
+     "Object.send(:remove_const, :Feature)", "Object.method(:const_set)"].each do |change|
+      assert reasons(Source + change).key?(key), change
+    end
+    refute reasons(Source + "Other = Another").key?(key)
+  end
+
   def test_missing_or_open_module_evidence_does_not_discharge_the_prepend
     %i[includes prepends generated_methods gem_methods].each do |field|
       facts = evidence

@@ -10,8 +10,8 @@ module Sigfactory
     # : (Prism::Node, Prism::DefNode?, bool) { (Prism::Node, Prism::DefNode?, bool) -> void } -> void
     def self.walk: (Prism::Node, Prism::DefNode?, bool) { (Prism::Node, Prism::DefNode?, bool) -> void } -> void
 
-    # : (Prism::CallNode, Facts, Array[Redefined::Definition]) -> Array[String]?
-    def self.footprint: (Prism::CallNode, Facts, Array[Redefined::Definition]) -> Array[String]?
+    # : (Prism::CallNode, Facts, Array[Redefined::Definition], Set[Symbol]) -> Array[String]?
+    def self.footprint: (Prism::CallNode, Facts, Array[Redefined::Definition], Set[Symbol]) -> Array[String]?
 
     # A same-spelled call on another class cannot witness a wrapper.
     # Require one checker entry per source line, with no extra entries.
