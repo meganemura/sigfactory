@@ -2,7 +2,9 @@
 title: "Try it · Chat 2: Run it on your app"
 ---
 
-Sora adds sigfactory to a Rails app.
+::: summary In this chat
+Sora adds sigfactory to a Rails app, reads the first result, and runs it in CI.
+:::
 
 ## 1. Install
 
@@ -21,7 +23,17 @@ bundle install
 bundle exec sigfactory init
 ```
 
-**Haru**: You need Ruby 3.4 or later. It starts your app once, so your development database must accept connections.
+**Haru**: You need Ruby 3.4 or later. It starts your app on the way, so your development database must accept connections.
+
+**Sora**: It starts my app? I thought this was static analysis, which only reads code.
+
+**Haru**: The check of your code is static. It only reads.
+sigfactory starts the app before that, to prepare.
+
+**Haru**: A Rails model gets methods like `email` from the database table, after the app starts.
+They are not written anywhere in your code.
+
+**Haru**: So sigfactory asks the running app which models and columns it has, and writes the answers to a file. [Chat 4](04-the-running-app.md) says more.
 
 **Sora**: It works! It printed a lot.
 

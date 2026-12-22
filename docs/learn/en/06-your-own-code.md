@@ -2,8 +2,9 @@
 title: "How it works · Chat 6: Types for your own code"
 ---
 
-An app has many classes that you wrote yourself.
-In chat 3, Sora wrote the RBS of one of them by hand. Is there a way without that?
+::: summary In this chat
+In chat 3, Sora wrote the RBS of a class by hand. This time sigfactory finds the types in the code, so nobody has to write them.
+:::
 
 ## 1. Start with what you know
 
