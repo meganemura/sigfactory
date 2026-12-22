@@ -3,6 +3,11 @@
 # Run ruby PATH and bundle exec bin/probe -j 2 PATH. Each script has
 # its own Pic and is executed separately, including untyped cases.
 CASES = {
+  public_proc: '["m","k"].join.to_sym.public_send(:to_proc).call(Pic, :size)',
+  captured_proc: '["m","k"].join.to_sym.method(:to_proc).call.call(Pic, :size)',
+  unbound_proc: 'Symbol.instance_method(:to_proc).bind_call(["m","k"].join.to_sym).call(Pic, :size)',
+  forwarded: 'def forward(obj, name, ...); obj.send(name, ...); end; forward(Pic, ["m","k"].join, :size)',
+  direct_proc: '["m","k"].join.to_sym.to_proc.call(Pic, :size)',
   alias_fold: 'class Rows < Array; alias combine reduce; end; Rows[Pic, :size].combine(["m","k"].join)',
   alias_method: 'class Rows < Array; alias_method :combine, :inject; end; Rows[Pic, :size].combine(["m","k"].join)',
   symbol: ':reduce.to_proc.call([Pic, :size], ["m","k"].join)',
