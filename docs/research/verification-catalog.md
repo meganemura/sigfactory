@@ -6116,3 +6116,28 @@ even a write on an unrelated class to the reviewed definition.
 Covers is an explicit assumption about complete effect extraction, including
 new ancestors and hooks. The test supplies effect summaries by construction.
 No automatic Ruby effect extractor or production coverage gain is claimed.
+
+#### Direct definition overlap for range dependencies
+
+Run `bundle exec ruby verification/metrics/range_screen.rb ROOT...` on
+clean tracked app/lib sources. The probe reuses Redefined.same? for five
+individual queries (Time.at, Time.utc, Range#each, Range#map, Enumerable#map).
+The table counts definition rows, not calls. Direct sites count Prism
+calls spelled define_method or define_singleton_method independently.
+
+| Revision | Files | Definition rows | Direct sites | Overlaps per query |
+| --- | ---: | ---: | ---: | ---: |
+| Lobsters 264d589 | 139 | 846 | 0 | 0 |
+| CodeTriage b1041cb | 70 | 352 | 0 | 0 |
+| Campfire 8a58768 | 190 | 911 | 0 | 3 |
+| Writebook 45422f2 | 117 | 570 | 3 | 0 |
+
+All three dynamic definition rows had string name candidates and unknown
+owners. Campfire's three unrestricted rows overlap every query, so do not
+sum columns across selectors. A zero is only absence of a reported direct
+overlap. Run `bundle exec ruby verification/metrics/range_screen_test.rb`
+for six detected singleton changes including a computed selector and two
+negative controls checked against Ruby Method equality in fresh processes.
+This can reject candidates early. It does not discharge RangeEffects.Covers.
+Hooks, runtime identity, other ancestors, config, external dependencies
+and completeness of extraction still need independent evidence.
