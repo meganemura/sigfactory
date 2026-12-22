@@ -1,7 +1,8 @@
 # frozen_string_literal: true
 
 # Run from a candidate checkout with SIGFACTORY_CHECKER=scarp bundle
-# exec ruby -Itest /path/to/replay.rb. Only the literal path changes.
+# exec ruby -Itest /path/to/replay.rb. Set REPLAY_EDITS=1 to edit and restore the
+# loaded caller without deleting facts between generations.
 require "test_helper"
 require "open3"
 require "rbs"
@@ -32,28 +33,30 @@ class LoadedCallers < Minitest::Test
             def self.fresh = build(Crate, :new)
           end
         SRC
-        Probe.write(root, path, "CRATED = Crating.build(Crate, %w[al locate].join)\n")
         Probe.write(root, "config/initializers/crating.rb", "Rails.application.config.to_prepare { load Rails.root.join(#{path.dump}) }\n")
-        script = <<~SRC
-          require_relative "config/environment"
-          Rails.application.eager_load!
-          p [Crating.fresh.size, CRATED.size]
-        SRC
-        out, err, ok = Bundler.with_unbundled_env { Open3.capture3(RbConfig.ruby, "-e", script, chdir: root) }
-        assert ok.success?, err
-        assert_equal "[1, nil]", out.lines.last.strip
-        code, msg, err = Shop.sigfactory(root, "rbs")
-        assert_equal 0, code, msg + err
-        text = File.read(File.join(root, "sig/sigfactory/crate.rbs"))
-        members = RBS::Parser.parse_signature(text).last.flat_map(&:members)
-        ivars = members.grep(RBS::AST::Members::InstanceVariable).select { _1.name == :@size }
-        readers = members.grep(RBS::AST::Members::MethodDefinition).select { _1.name == :size }
-        types = ivars.map { _1.type.to_s } + readers.flat_map(&:overloads).map { _1.method_type.type.return_type.to_s }
-        p [path, types]
-        assert_equal 1, readers.size
-        assert_equal 1, ivars.size
-        refute_empty readers.first.overloads
-        types.each { |type| assert_includes ["::Integer | nil", "::Integer?", "nil | ::Integer", "untyped"], type }
+        edits = ENV["REPLAY_EDITS"] == "1" ? [false, true, false] : [true]
+        snapshots = edits.map do |changed|
+          call = changed ? "Crating.build(Crate, %w[al locate].join)" : "Crating.fresh"
+          Probe.write(root, path, "CRATED = #{call}\n")
+          script = 'require_relative "config/environment"; Rails.application.eager_load!; p [Crating.fresh.size, CRATED.size]'
+          out, err, ok = Bundler.with_unbundled_env { Open3.capture3(RbConfig.ruby, "-e", script, chdir: root) }
+          assert ok.success?, err
+          assert_equal changed ? "[1, nil]" : "[1, 1]", out.lines.last.strip
+          code, msg, err = Shop.sigfactory(root, "rbs")
+          assert_equal 0, code, msg + err
+          text = File.read(File.join(root, "sig/sigfactory/crate.rbs"))
+          members = RBS::Parser.parse_signature(text).last.flat_map(&:members)
+          ivars = members.grep(RBS::AST::Members::InstanceVariable).select { _1.name == :@size }
+          readers = members.grep(RBS::AST::Members::MethodDefinition).select { _1.name == :size }
+          types = ivars.map { _1.type.to_s } + readers.flat_map(&:overloads).map { _1.method_type.type.return_type.to_s }
+          assert_equal 1, ivars.size
+          assert_equal 1, readers.size
+          assert_equal 1, readers.first.overloads.size
+          p [path, changed, types]
+          [text, types]
+        end
+        assert_equal snapshots.first, snapshots.last if edits.size > 1
+        assert_empty snapshots.fetch(edits.index(true)).last - ["::Integer | nil", "::Integer?", "nil | ::Integer", "untyped"]
       end
     end
   end
