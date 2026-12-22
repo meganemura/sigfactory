@@ -18,6 +18,7 @@ require_relative "project"
 require_relative "line_advice"
 require_relative "scarp_project"
 require_relative "stats"
+require_relative "unpacked"
 require_relative "unsaved"
 
 module Sigfactory
@@ -879,6 +880,7 @@ module Sigfactory
       guarded, = guarded_code(project, facts, declared, sources, unsaved)
       mixed_code(project, facts, declared, sources)
       held_code(project, facts, decisions, unsaved, guarded, declared, sources)
+      unpacked_code(project)
       [project, facts, denied_claims(declared, facts, sources), unsaved, declared, sources, decisions]
     end
 
@@ -902,6 +904,31 @@ module Sigfactory
       notes = Guarded.notes(files, facts.controllers, variables, taken:, seen:, written:, writes:, truths:, others: @workspace.other_texts(files.keys + facts.templates.map(&:path)),
                                                                       replaced: @workspace.replaced_halts(files, facts))
       project.held_at(notes.group_by(&:path).transform_values { |rows| rows.to_h { [_1.line, [_1.name, _1.type]] } })
+    end
+
+    # Hands the project the lengths of the lists that a multiple assignment
+    # takes apart, where the text gives them, with the type the checker gave
+    # the items (Unpacked). It asks the checker only where a text has one.
+    # @rbs project: Project
+    #: (Project) -> void
+    def unpacked_code(project)
+      found = ruby_texts(project).transform_values { Unpacked.scan(_1) }.reject { |_, lists| lists.empty? }
+      return if found.empty?
+
+      files = project.call_files(found.keys).to_h { [_1.fetch("path"), _1["calls"] || []] }
+      project.reread
+      notes = found.to_h do |path, lists|
+        typed = lists.filter_map do |list|
+          calls = files.fetch(path, []).select { [_1.dig("start", "line"), _1.dig("start", "column")] == list.start && _1["method_name"] == list.name }
+          call = calls.fetch(0) if calls.one?
+          next unless call && call["kind"] == "typed" && Unpacked::REACHED.fetch(list.name).include?((call["method_decls"] || []).then { |reached| reached.uniq.one? ? reached.first : nil })
+
+          item = Unpacked.item(call["return_type"].to_s)
+          [list.line, "[#{Array.new(list.count, item).join(", ")}]"] if item
+        end
+        [path, typed.to_h] #: [String, Hash[Integer, String]]
+      end
+      project.unpacked_at(notes)
     end
 
     # What lets a def start guarded beside what the text says: the public

@@ -20,6 +20,7 @@ require_relative "rake_files"
 require_relative "reader_tests"
 require_relative "reassigned"
 require_relative "unchecked"
+require_relative "unpacked"
 
 module Sigfactory
   # Takes the errors Steep logs while it checks a file, while a caller
@@ -84,6 +85,7 @@ module Sigfactory
     # @rbs @unsaved_at: Hash[String, Hash[Integer, String]]
     # @rbs @held_at: Hash[String, Hash[Integer, [String, String]]]
     # @rbs @guarded_at: Hash[String, Hash[Integer, String]]
+    # @rbs @unpacked_at: Hash[String, Hash[Integer, String]]
     # @rbs @told_at: Hash[String, Array[ReaderTests::Place]]
     # @rbs @mixed_at: Hash[String, Hash[Integer, String]]
     # @rbs @raking: bool
@@ -195,6 +197,7 @@ module Sigfactory
       @unsaved_at = {}
       @held_at = {}
       @guarded_at = {}
+      @unpacked_at = {}
       @told_at = {}
       @mixed_at = {}
       @raking = false
@@ -383,6 +386,15 @@ module Sigfactory
       @guarded_at = notes
     end
 
+    # Names the lines where the value of a multiple assignment ends that has
+    # as many items as the text says, by path, each with the type of the
+    # whole list (Unpacked). The checker then gives no target a nil.
+    # @rbs notes: Hash[String, Hash[Integer, String]]
+    #: (Hash[String, Hash[Integer, String]]) -> void
+    def unpacked_at(notes)
+      @unpacked_at = notes
+    end
+
     # Yields while the checker reads each named file with an expression in
     # front of each of its places (ReaderTests), and gives what the block
     # gave. What it said of the files as they are does not stay with Steep,
@@ -463,7 +475,10 @@ module Sigfactory
       text = Implements.noted(text, mixed) if mixed
       held = @held_at[path]
       text = Implements.held(text, held) if held
-      Implements.annotate(text, @known, @self_of, @instance_of, path)
+      text = Implements.annotate(text, @known, @self_of, @instance_of, path)
+      unpacked = @unpacked_at[path]
+      text = Unpacked.noted(text, unpacked) if unpacked
+      text
     end
 
     # The text with test/ and spec/ where check_tests is on, db/ where
@@ -954,6 +969,7 @@ module Sigfactory
       @unsaved_at = other.unsaved_notes
       @held_at = other.held_notes
       @guarded_at = other.guarded_notes
+      @unpacked_at = other.unpacked_notes
       @mixed_at = other.mixed_notes
       @templates = other.templates
       @service = nil
@@ -1015,6 +1031,9 @@ module Sigfactory
 
     #: () -> Hash[String, Hash[Integer, String]]
     def guarded_notes = @guarded_at
+
+    #: () -> Hash[String, Hash[Integer, String]]
+    def unpacked_notes = @unpacked_at
 
     #: () -> Hash[String, Hash[Integer, String]]
     def mixed_notes = @mixed_at

@@ -177,4 +177,36 @@ class CheckTestsTest < Minitest::Test
       assert_equal original, File.read(File.join(dir, "Steepfile"))
     end
   end
+  LISTS = <<~RUBY
+    # frozen_string_literal: true
+
+    require "test_helper"
+
+    class ListsTest < ActiveSupport::TestCase
+      test "lists whose length the text gives" do
+        first, second = 2.times.map { Order.first! }
+        first.staus
+        second.status
+        third, fourth = [1, 2].map do |id|
+          Order.find(id)
+        end
+        [third, fourth.status]
+      end
+
+      test "a list of any length" do
+        first, second = Order.all.map { |order| order }
+        [first, second.status]
+      end
+    end
+  RUBY
+
+  def test_a_list_of_a_length_the_text_gives_has_no_nil_for_its_targets
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      File.write(File.join(dir, "test/models/lists_test.rb"), LISTS)
+      File.write(File.join(dir, "config/sigfactory.rb"), "Sigfactory.check_tests = true\n", mode: "a")
+      _, out, = Shop.sigfactory(dir, "check", "--no-baseline")
+      assert_equal [8, 18], out.lines.grep(%r{\Atest/models/lists}).map { _1[/:(\d+):/, 1].to_i }, out
+    end
+  end
 end

@@ -65,6 +65,8 @@ module Sigfactory
 
     @guarded_at: Hash[String, Hash[Integer, String]]
 
+    @unpacked_at: Hash[String, Hash[Integer, String]]
+
     @told_at: Hash[String, Array[ReaderTests::Place]]
 
     @mixed_at: Hash[String, Hash[Integer, String]]
@@ -255,6 +257,13 @@ module Sigfactory
     # @rbs notes: Hash[String, Hash[Integer, String]]
     # : (Hash[String, Hash[Integer, String]]) -> void
     def guarded_at: (Hash[String, Hash[Integer, String]]) -> void
+
+    # Names the lines where the value of a multiple assignment ends that has
+    # as many items as the text says, by path, each with the type of the
+    # whole list (Unpacked). The checker then gives no target a nil.
+    # @rbs notes: Hash[String, Hash[Integer, String]]
+    # : (Hash[String, Hash[Integer, String]]) -> void
+    def unpacked_at: (Hash[String, Hash[Integer, String]]) -> void
 
     # Yields while the checker reads each named file with an expression in
     # front of each of its places (ReaderTests), and gives what the block
@@ -581,6 +590,9 @@ module Sigfactory
 
     # : () -> Hash[String, Hash[Integer, String]]
     def guarded_notes: () -> Hash[String, Hash[Integer, String]]
+
+    # : () -> Hash[String, Hash[Integer, String]]
+    def unpacked_notes: () -> Hash[String, Hash[Integer, String]]
 
     # : () -> Hash[String, Hash[Integer, String]]
     def mixed_notes: () -> Hash[String, Hash[Integer, String]]

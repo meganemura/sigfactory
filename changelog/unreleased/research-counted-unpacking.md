@@ -1,0 +1,1 @@
+- `sigfactory check` no longer says that a target of a multiple assignment may be nil where the text gives the length of the list, as `first, second = 2.times.map { Order.create! }`, `first, second = [1, 2].map { |id| Order.find(id) }`, and FactoryBot's `first, second = create_list(:order, 2)` do. A misspelled method on a target is still refused.

@@ -316,6 +316,13 @@ module Sigfactory
     # : (Project, Facts, Results::Decisions, Array[Unsaved::Note], Array[Guards::Note], Declarations, Array[Outline::Namespace]) -> void
     def held_code: (Project, Facts, Results::Decisions, Array[Unsaved::Note], Array[Guards::Note], Declarations, Array[Outline::Namespace]) -> void
 
+    # Hands the project the lengths of the lists that a multiple assignment
+    # takes apart, where the text gives them, with the type the checker gave
+    # the items (Unpacked). It asks the checker only where a text has one.
+    # @rbs project: Project
+    # : (Project) -> void
+    def unpacked_code: (Project) -> void
+
     # What lets a def start guarded beside what the text says: the public
     # methods that only calls on self the checker resolved can reach, and
     # the writes of an instance variable whose value the checker typed

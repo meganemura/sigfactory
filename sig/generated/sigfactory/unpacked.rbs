@@ -1,0 +1,83 @@
+# Generated from lib/sigfactory/unpacked.rb with RBS::Inline
+
+module Sigfactory
+  # Pure: a Ruby text in, the multiple assignments whose value is a list of
+  # as many items as the text says, out, as `first, second = 2.times.map {
+  # … }` has two. The checkers type such a list as an Array, and give each
+  # target the item's type or nil, so a call on `second` reads as one on nil.
+  # A note at the end of the value's line says the length:
+  # `#: [::Order, ::Order]`. The item's type is the checker's own, which the
+  # caller reads from the call named here. It knows Prism and nothing of
+  # Steep, files, or Rails.
+  module Unpacked
+    # The value of one assignment: the line where it ends, where its call
+    # starts, the call's name, and how many items it gives.
+    # @rbs line: Integer
+    # @rbs start: [Integer, Integer]
+    # @rbs name: String
+    # @rbs count: Integer
+    class Found < Data
+      attr_reader line(): untyped
+
+      attr_reader start(): untyped
+
+      attr_reader name(): untyped
+
+      attr_reader count(): untyped
+
+      def self.new: (untyped line, untyped start, untyped name, untyped count) -> instance
+                  | (line: untyped, start: untyped, name: untyped, count: untyped) -> instance
+
+      def self.members: () -> [ :line, :start, :name, :count ]
+
+      def members: () -> [ :line, :start, :name, :count ]
+    end
+
+    # The methods a call of each name reaches where it gives one item for
+    # each of its receiver's, or for each it is asked for. Another method of
+    # the name may give any number.
+    MAPS: Hash[String, Array[String]]
+
+    LISTS: Hash[String, Array[String]]
+
+    REACHED: Hash[String, Array[String]]
+
+    # A longer list is no list of targets, and its note no line to read.
+    MOST: Integer
+
+    # What ends a block before its last value, or its call before the last
+    # item.
+    JUMPS: Array[singleton(Prism::Node)]
+
+    # @rbs text: String
+    # : (String) -> Array[Found]
+    def self.scan: (String) -> Array[Found]
+
+    # The type a call gave its items, where its type says that it is an
+    # Array of them and they have one.
+    # @rbs type: String
+    # : (String) -> String?
+    def self.item: (String) -> String?
+
+    # The text with the type of each value after it, by the line where it
+    # ends. A line that has a note of sigfactory's already keeps that one.
+    # @rbs text: String
+    # @rbs notes: Hash[Integer, String]
+    # : (String, Hash[Integer, String]) -> String
+    def self.noted: (String, Hash[Integer, String]) -> String
+
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> Integer?
+    def self.count_of: (Prism::CallNode) -> Integer?
+
+    # How many items the receiver of a map has: `3.times`, or an array
+    # written out.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> Integer?
+    def self.length_of: (Prism::Node?) -> Integer?
+
+    # @rbs block: Prism::BlockNode
+    # : (Prism::BlockNode) -> bool
+    def self.jumps?: (Prism::BlockNode) -> bool
+  end
+end
