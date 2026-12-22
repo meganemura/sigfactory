@@ -33,10 +33,16 @@ module Sigfactory
     # and a scope of the app may not.
     KEEPS = %i[where not rewhere order reorder distinct limit offset group having select reselect readonly lock includes preload references].freeze #: Array[Symbol]
 
-    # A table that SQL joins under its own name, and the SQL that this does
-    # not read.
-    JOIN = /\bJOIN\s+["`]?(\w+)["`]?\s+ON\b/i #: Regexp
-    UNREAD = %r{--|/\*|\#|'|\(} #: Regexp
+    # The one form of SQL that is read: joins one after the other, each of a
+    # table under its own name, on comparisons of columns and numbers. The
+    # whole text has the form, or what looks like a join in it may stand in a
+    # comment, a value, a quoted name, or a query of its own.
+    NAME = /\w+|"\w+"|`\w+`/ #: Regexp
+    TERM = /(?:#{NAME})(?:\.(?:#{NAME})){0,2}/ #: Regexp
+    COMPARED = /#{TERM}\s*(?:=|<>|!=|<=|>=|<|>)\s*#{TERM}/ #: Regexp
+    JOIN = /(?:(?:INNER|(?:LEFT|RIGHT|FULL)(?:\s+OUTER)?)\s+)?JOIN\s+(?:#{NAME})\s+ON\s+#{COMPARED}(?:\s+(?:AND|OR)\s+#{COMPARED})*/i #: Regexp
+    JOINED = /\A\s*#{JOIN}(?:\s+#{JOIN})*\s*\z/i #: Regexp
+    TABLE = /\bJOIN\s+["`]?(\w+)["`]?\s+ON\b/i #: Regexp
 
     # @rbs @facts: Facts
     # @rbs @text: ^(String) -> String?
@@ -167,11 +173,9 @@ module Sigfactory
       when Prism::ArrayNode then node.elements.flat_map { reached(_1, model) }
       when Prism::StringNode
         sql = node.unescaped.scrub
-        # What looks like a join in a comment, a value, or a query of its own
-        # is none, and SQL is not parsed here.
-        return [] if sql.match?(UNREAD)
+        return [] unless sql.match?(JOINED)
 
-        sql.scan(JOIN).flat_map { |table,| @facts.models.select { _1.table == table }.map { [_1.table, _1.with(aliases: {})] } }
+        sql.scan(TABLE).flat_map { |table,| @facts.models.select { _1.table == table }.map { [_1.table, _1.with(aliases: {})] } }
       when Prism::HashNode, Prism::KeywordHashNode
         node.elements.flat_map do |pair|
           next [] unless pair.is_a?(Prism::AssocNode) && (one = associated(model, pair.key))
