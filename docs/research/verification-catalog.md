@@ -6057,3 +6057,22 @@ passed the five-case emission test. The unrelated key retained String and
 the direct write stayed untyped. This is a candidate fix experiment only.
 Recheck namespace and module traversal, real target deltas and runtime
 dispatch before promotion. No change to the gem in this branch.
+
+#### Callback defaults across lookup paths
+
+[CallbackEffects.exact and preserve](../../verification/lean/CallbackEffects.lean)
+decompose the no-write premise of GuardedRoute into the body and all
+omitted arguments' defaults. A supplied argument skips its default. This
+is exact for absence of writes, only sufficient for value preservation.
+A write restoring the same value can still violate the premise. Assume
+normal execution, correct binding flags and complete ordered effects for
+the canonical key including aliases and nested calls. Include effects of
+caller expressions separately. If binding is unknown, check all defaults.
+
+At 042ead99, run `bundle exec ruby -Itest /absolute/path/to/verification/metrics/callback_mixins.rb`.
+Shop RBS and standalone Action Pack callback execution over the same
+sources agreed in six synthetic cases (32 assertions). Both include and
+prepend retained String for unrelated writes and withheld it for positional
+and keyword defaults changing the ID to an array. RouteReach scans the
+whole module statement. This does not resolve the separate class-body gap
+or verify arbitrary lookup, runtime patches or extraction.
