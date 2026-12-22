@@ -50,7 +50,13 @@ class HelperSelfTest < Minitest::Test
       "def show(name = :x) = [self].each(&name)", "def show = [self, 1].inject(name)", "def show = eval(\"price_tag(1)\")", "def show = eval(text)",
       "alias shown price_tag", "alias_method :shown, :price_tag", "def price_tag(cents) = super", "helper_method :price_tag",
       "def self.show = price_tag(1)", "price_tag(1)", "def show = { price_tag: }", "def show = send(:send, name, 1)",
-      "def show = view_context.instance_exec { price_tag(1) }", "def show = try(name, 1)"
+      "def show = view_context.instance_exec { price_tag(1) }", "def show = try(name, 1)",
+      # A string that runs as Ruby may spell a name in parts, with an
+      # escape, or by a call that computes it.
+      "def show(name = \"price\") = eval(\"\#{name}_tag(1)\")", "def show(name) = instance_eval(\"\#{name}(1)\")", "def show = eval(\"price\\x5ftag(1)\")",
+      "def show = instance_eval(\"send(name, 1)\")", "def show = eval(\"[self].each(&name)\")", "def show = eval(\"eval(name)\")", "def show = eval(\"price_tag(\")",
+      "class_eval \"def show = price_tag(1)\"", "def show = binding.eval(\"price_tag(1)\")", "def show = ERB.new(\"<%= price_tag(1) %>\").result(binding)", "def show = ERB.new(text).result(binding)",
+      "alias run send\n  def show = run(name, 1)", "alias_method :run, :send\n  def show = run(name, 1)", "def show = to_enum(name, 1).to_a", "def show = [self].map(&name.to_proc)", "delegate(*NAMES, to: :self)"
     ].each { |line| assert_equal({ "price_tag" => BOTH }, selves(in_controller(line)), line) }
   end
 
@@ -83,6 +89,8 @@ class HelperSelfTest < Minitest::Test
     # A block the def takes, and a lambda, are no names.
     assert_equal({ "price_tag" => VIEW }, selves(in_controller("def show(&block) = [1].each(&block)")))
     assert_equal({ "price_tag" => VIEW }, selves(in_controller("def show\n    twice = ->(x) { x * 2 }\n    [1].map(&twice)\n  end")))
+    # A string that spells its calls reaches what it spells.
+    assert_equal({ "price_tag" => VIEW }, selves(in_controller("def show = eval(\"total_tag(1)\")")))
     assert_equal({ "price_tag" => BOTH }, selves(in_controller("def show(&block)\n    block = :x\n    [1].each(&block)\n  end")))
   end
 
@@ -167,6 +175,10 @@ class HelperSelfTest < Minitest::Test
           def in_neither
             link_too("x")
           end
+
+          def in_a_string(value)
+            content_tag(:b, value)
+          end
         end
       RUBY
       mailer = File.read(File.join(dir, "app/mailers/receipt_mailer.rb"))
@@ -186,6 +198,11 @@ class HelperSelfTest < Minitest::Test
         "app/helpers/money_helper.rb:19:4: [error] Type `#{both}` does not have method `content_tag`",
         "app/helpers/money_helper.rb:23:4: [error] Type `(VIEW)` does not have method `link_too`"
       ], found
+
+      # A string that spells the name in parts may reach the def.
+      write(dir, "app/mailers/spelled_mailer.rb", "class SpelledMailer < ReceiptMailer\n  def spelled(name = \"in_a\") = instance_eval(\"\#{name}_string(1)\")\nend\n")
+      _, out, = Shop.sigfactory(dir, "check", "--no-baseline", "app/helpers/money_helper.rb")
+      assert_includes out, "app/helpers/money_helper.rb:27:4: [error] Type `(::ReceiptMailer | "
     end
   end
 

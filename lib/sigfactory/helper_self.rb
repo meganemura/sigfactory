@@ -4,8 +4,9 @@
 require "prism"
 require "set"
 require_relative "closed_world"
+require_relative "computed_names"
 require_relative "facts"
-require_relative "given_names"
+require_relative "assigned"
 require_relative "implements"
 require_relative "parameters"
 require_relative "route_reach"
@@ -86,7 +87,8 @@ module Sigfactory
     )
 
     # The ways to name a method whose name a computed argument may hold.
-    NAMING = (ClosedWorld::SENDS + ClosedWorld::TRIES + ClosedWorld::METHOD_OBJECTS + %i[alias_method inject reduce to_enum enum_for]).freeze #: Array[Symbol]
+    # ComputedNames knows the others, such as a block value and a fold.
+    NAMING = (ClosedWorld::SENDS + ClosedWorld::TRIES + ClosedWorld::METHOD_OBJECTS + %i[alias_method]).freeze #: Array[Symbol]
 
     # Calls on the module itself that hand out its methods or run code on
     # it, so its name before them says nothing of who runs its defs.
@@ -124,6 +126,7 @@ module Sigfactory
       # @rbs @added: Hash[String, Set[String]]
       # @rbs @defs: Array[[String, String, Prism::DefNode]]
       # @rbs @every: bool
+      # @rbs @names: ComputedNames
 
       # @rbs modules: Array[Mixed]
       # @rbs texts: Texts
@@ -142,6 +145,8 @@ module Sigfactory
         @handed = Set.new
         @added = Hash.new { |all, key| all[key] = Set.new }
         @defs = []
+        named = [*texts.checked.values, *texts.others.values].flat_map { Assigned::Code.defined_names(Prism.parse(_1).value) }.to_set
+        @names = ComputedNames.new(Set.new, named)
         code = (texts.checked.to_a + texts.others.to_a).reject { |path, _| HelperSelf.test?(path) }.to_h
         @every = routes.any? { OPEN_ROUTES.include?(_1.reason) } || RouteReach.runs_actions?(code)
       end
@@ -184,7 +189,12 @@ module Sigfactory
       # @rbs kind: Symbol
       # @rbs checked: bool
       #: (Prism::Node, String, Symbol, ?checked: bool) -> void
-      def start(tree, path, kind, checked: false) = walk(tree, Place.new(path:, kind:, checked:, nesting: [], method: nil, scope: tree, rebound: false))
+      def start(tree, path, kind, checked: false)
+        # A name computed another way than by a send may be any, on any
+        # object. A test calls nothing on a class of the app.
+        @names.places(tree).each { @computed << Computed.new(owner: nil, passes: nil) } unless kind == :test
+        walk(tree, Place.new(path:, kind:, checked:, nesting: [], method: nil, rebound: kind == :run))
+      end
 
       # The defs a call on an object of a holder may reach, by module and
       # name. A def that is reached reaches what it calls with no receiver.
@@ -224,16 +234,14 @@ module Sigfactory
       end
 
       # Where a node stands: its file, whether a request runs that code,
-      # the class or module around it, the def's name, the def or the file
-      # whose locals it reads, and whether a block around it runs on
-      # another self.
+      # the class or module around it, the def's name, and
+      # whether a block around it, or a string, runs on another self.
       Place = Data.define(
         :path, #: String
         :kind, #: Symbol
         :checked, #: bool
         :nesting, #: Array[String]
         :method, #: String?
-        :scope, #: Prism::Node?
         :rebound #: bool
       )
 
@@ -270,7 +278,6 @@ module Sigfactory
           hand(node.slice.delete_prefix("::"))
           walk(node.parent, place) if node.is_a?(Prism::ConstantPathNode) && node.parent && !constant?(node.parent)
           return
-        when Prism::BlockArgumentNode then block(node.expression, place)
         when Prism::CallOrWriteNode, Prism::CallAndWriteNode, Prism::CallOperatorWriteNode
           @outside << node.read_name.to_s << node.write_name.to_s
         when Prism::CallNode then return called(node, place)
@@ -291,7 +298,7 @@ module Sigfactory
           # reach it with super.
           @outside << name
         end
-        place = place.with(method: node.receiver ? "self.#{name}" : name, scope: node, rebound: place.rebound || !place.method.nil?)
+        place = place.with(method: node.receiver ? "self.#{name}" : name, rebound: place.rebound || !place.method.nil?)
         node.compact_child_nodes.each { walk(_1, place) }
       end
 
@@ -338,18 +345,12 @@ module Sigfactory
         return if place.kind == :test
 
         given = node.arguments&.arguments || [] #: Array[Prism::Node]
-        if ClosedWorld::STRING_EVALS.include?(node.name) && !given.empty?
-          first = given.first
-          # The words of a string that runs as Ruby, or any name at all.
-          if first.is_a?(Prism::StringNode) || first.is_a?(Prism::InterpolatedStringNode) then words(first.slice)
-          else @computed << Computed.new(owner: nil, passes: nil)
-          end
-          return
-        end
-        return walk_proc(node, place) if node.name == :to_proc
-        return if !NAMING.include?(node.name) || given.empty? || (%i[inject reduce].include?(node.name) && node.block)
+        return run(given.first, place) if ClosedWorld::STRING_EVALS.include?(node.name) && !given.empty?
+        # A template written in the call calls what its words say.
+        named = given.first
+        return words(named.unescaped) if node.name == :new && named.is_a?(Prism::StringNode) && node.receiver&.slice&.delete_prefix("::") == "ERB"
+        return if !NAMING.include?(node.name) || given.empty?
 
-        named = %i[inject reduce].include?(node.name) ? given.last : given.first
         return if named?(named)
 
         # A view runs its own computed names on itself.
@@ -360,50 +361,25 @@ module Sigfactory
         @computed << Computed.new(owner: own && !place.rebound ? place.owner : nil, passes: plain ? given.size - 1 : nil)
       end
 
+      # A string that runs as Ruby: the code it spells, on a self the text
+      # does not follow. With an interpolation, or where it is no Ruby by
+      # itself, it may call any name.
+      # @rbs node: Prism::Node?
+      # @rbs place: Place
+      #: (Prism::Node?, Place) -> void
+      def run(node, place)
+        code = Prism.parse(node.unescaped) if node.is_a?(Prism::StringNode)
+        return @computed << Computed.new(owner: nil, passes: nil) unless code&.success?
+
+        start(code.value, place.path, :run)
+      end
+
       # Whether the node spells a method's name, and not that of another
       # call by a name, whose own argument may be computed.
       #: (Prism::Node?) -> bool
       def named?(node)
         (node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode)) && !NAMING.include?(node.unescaped.to_sym)
       end
-
-      # A value handed as a block, which a symbol turns into a call of its
-      # name. A block of the def's own, and a method object, whose name
-      # by_name reads, are no names.
-      # @rbs node: Prism::Node?
-      # @rbs place: Place
-      #: (Prism::Node?, Place) -> void
-      def block(node, place)
-        return if place.kind == :test || node.nil? || named?(node) || node.is_a?(Prism::LambdaNode)
-        return if node.is_a?(Prism::LocalVariableReadNode) && callable?(node.name, place.scope)
-        return if node.is_a?(Prism::CallNode) && ((ClosedWorld::METHOD_OBJECTS + %i[proc lambda]).include?(node.name))
-
-        @computed << Computed.new(owner: nil, passes: nil)
-      end
-
-      # Whether a local is bound once and holds a Proc: the block the def
-      # takes, which Ruby made of a symbol before the body runs, or a
-      # lambda the text writes.
-      # @rbs name: Symbol
-      # @rbs scope: Prism::Node?
-      #: (Symbol, Prism::Node?) -> bool
-      def callable?(name, scope)
-        return false unless scope && GivenNames.bindings(scope, name) == 1
-
-        nodes = [scope] #: Array[Prism::Node]
-        nodes.each do |node|
-          return true if node.is_a?(Prism::BlockParameterNode) && node.name == name
-          return node.value.is_a?(Prism::LambdaNode) if node.is_a?(Prism::LocalVariableWriteNode) && node.name == name
-
-          nodes.concat(node.compact_child_nodes)
-        end
-        false
-      end
-
-      # @rbs node: Prism::CallNode
-      # @rbs place: Place
-      #: (Prism::CallNode, Place) -> void
-      def walk_proc(node, place) = block(node.receiver, place)
 
       # Classes a text mixes a module into by name, as a gem's class whose
       # objects then run its defs too.

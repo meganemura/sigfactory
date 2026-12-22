@@ -119,6 +119,7 @@ module Sigfactory
     end
 
     # The ways to name a method whose name a computed argument may hold.
+    # ComputedNames knows the others, such as a block value and a fold.
     NAMING: Array[Symbol]
 
     # Calls on the module itself that hand out its methods or run code on
@@ -142,6 +143,8 @@ module Sigfactory
 
     # The mentions of the texts, and which defs they reach.
     class Reach
+      @names: ComputedNames
+
       @every: bool
 
       @defs: Array[[ String, String, Prism::DefNode ]]
@@ -202,9 +205,8 @@ module Sigfactory
       def words: (String) -> void
 
       # Where a node stands: its file, whether a request runs that code,
-      # the class or module around it, the def's name, the def or the file
-      # whose locals it reads, and whether a block around it runs on
-      # another self.
+      # the class or module around it, the def's name, and
+      # whether a block around it, or a string, runs on another self.
       class Place < Data
         attr_reader path(): String
 
@@ -216,16 +218,14 @@ module Sigfactory
 
         attr_reader method(): String?
 
-        attr_reader scope(): Prism::Node?
-
         attr_reader rebound(): bool
 
-        def self.new: (String path, Symbol kind, bool checked, Array[String] nesting, String? method, Prism::Node? scope, bool rebound) -> instance
-                    | (path: String, kind: Symbol, checked: bool, nesting: Array[String], method: String?, scope: Prism::Node?, rebound: bool) -> instance
+        def self.new: (String path, Symbol kind, bool checked, Array[String] nesting, String? method, bool rebound) -> instance
+                    | (path: String, kind: Symbol, checked: bool, nesting: Array[String], method: String?, rebound: bool) -> instance
 
-        def self.members: () -> [ :path, :kind, :checked, :nesting, :method, :scope, :rebound ]
+        def self.members: () -> [ :path, :kind, :checked, :nesting, :method, :rebound ]
 
-        def members: () -> [ :path, :kind, :checked, :nesting, :method, :scope, :rebound ]
+        def members: () -> [ :path, :kind, :checked, :nesting, :method, :rebound ]
       end
 
       class Place
@@ -262,31 +262,18 @@ module Sigfactory
       # : (Prism::CallNode, bool, Place) -> void
       def by_name: (Prism::CallNode, bool, Place) -> void
 
+      # A string that runs as Ruby: the code it spells, on a self the text
+      # does not follow. With an interpolation, or where it is no Ruby by
+      # itself, it may call any name.
+      # @rbs node: Prism::Node?
+      # @rbs place: Place
+      # : (Prism::Node?, Place) -> void
+      def run: (Prism::Node?, Place) -> void
+
       # Whether the node spells a method's name, and not that of another
       # call by a name, whose own argument may be computed.
       # : (Prism::Node?) -> bool
       def named?: (Prism::Node?) -> bool
-
-      # A value handed as a block, which a symbol turns into a call of its
-      # name. A block of the def's own, and a method object, whose name
-      # by_name reads, are no names.
-      # @rbs node: Prism::Node?
-      # @rbs place: Place
-      # : (Prism::Node?, Place) -> void
-      def block: (Prism::Node?, Place) -> void
-
-      # Whether a local is bound once and holds a Proc: the block the def
-      # takes, which Ruby made of a symbol before the body runs, or a
-      # lambda the text writes.
-      # @rbs name: Symbol
-      # @rbs scope: Prism::Node?
-      # : (Symbol, Prism::Node?) -> bool
-      def callable?: (Symbol, Prism::Node?) -> bool
-
-      # @rbs node: Prism::CallNode
-      # @rbs place: Place
-      # : (Prism::CallNode, Place) -> void
-      def walk_proc: (Prism::CallNode, Place) -> void
 
       # Classes a text mixes a module into by name, as a gem's class whose
       # objects then run its defs too.
