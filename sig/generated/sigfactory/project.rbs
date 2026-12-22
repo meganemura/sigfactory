@@ -94,6 +94,8 @@ module Sigfactory
 
     NO_METHOD: String
 
+    UNRESOLVED: String
+
     SYNTAX: String
 
     # The ids of what sigfactory reports about code Steep did not check.

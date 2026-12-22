@@ -1454,11 +1454,27 @@ module Sigfactory
           next made_by_choice?(file, node.children[0], parents, Set.new.compare_by_identity)
         end
 
+        next true if one["code"] == UNRESOLVED && node && several_values?(file, node)
+
         # A value that does not fit sits in the call that takes it.
         node = parents[node] while node && !%i[send csend].include?(node.type) && ARGUMENT_PARTS.include?(parents[node]&.type)
         node = parents[node] if node && %i[send csend].include?(parents[node]&.type)
         node && node.children.any? { made_by_choice?(file, _1, parents, Set.new.compare_by_identity) }
       end.map { _1.dig("start", "line") }.uniq
+    end
+
+    # The name of a type alias, which starts with a small letter.
+    TYPE_ALIAS = /\A(?:::)?(?:[A-Z]\w*::)*[a-z_]\w*(?:\[|\z)/ #: Regexp
+
+    # Whether an argument of the call may hold a value of more than one type,
+    # as a `String | nil` does: some overload may take each of them. The
+    # document does not say what a type alias stands for.
+    # @rbs file: Hash[String, untyped]
+    # @rbs node: untyped
+    #: (Hash[String, untyped], untyped) -> bool
+    def several_values?(file, node)
+      node = node.children[0] if OtherOverloads::BLOCKS.include?(node.type)
+      %i[send csend].include?(node.type) && (entry_of(file, node)&.[]("arguments") || []).any? { |argument| (type = argument["type"]) && (Results.arms(type).size > 1 || TYPE_ALIAS.match?(type)) }
     end
 
     # @rbs file: Hash[String, untyped]

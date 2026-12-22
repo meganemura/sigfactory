@@ -530,6 +530,17 @@ module Sigfactory
     # : (Hash[String, untyped]) -> Array[Integer]
     def lines_of_choice: (Hash[String, untyped]) -> Array[Integer]
 
+    # The name of a type alias, which starts with a small letter.
+    TYPE_ALIAS: Regexp
+
+    # Whether an argument of the call may hold a value of more than one type,
+    # as a `String | nil` does: some overload may take each of them. The
+    # document does not say what a type alias stands for.
+    # @rbs file: Hash[String, untyped]
+    # @rbs node: untyped
+    # : (Hash[String, untyped], untyped) -> bool
+    def several_values?: (Hash[String, untyped], untyped) -> bool
+
     # @rbs file: Hash[String, untyped]
     # @rbs node: untyped
     # @rbs parents: Hash[untyped, untyped]
