@@ -28,9 +28,27 @@ class OverridesTest < Minitest::Test
 
   def test_a_class_is_loose_where_no_text_settles_its_superclass
     ["class Late < pick\nend", "Parent = Box\nclass Late < Parent\nend", "Late = Class.new(Box)\nclass Late\nend", "Object.const_set(:Parent, Box)\nclass Late < Parent\nend",
-     "Object.const_set(name, Box)\nclass Late < Parent\nend", "class Late < (big ? Box : Object)\nend"].each { assert_equal Set["Late"], overrides(_1).loose, _1 }
-    ["class Late\nend", "class Late < Box\nend", "class Late < Struct.new(:a)\nend", "class Late < Data.define(:a)\nend", "class Late < Gem::Command\nend", "Parent = 1\nclass Late < Struct\nend"].each { assert_empty overrides(_1).loose, _1 }
+     "Object.const_set(name, Box)\nclass Late < Parent\nend", "class Late < (big ? Box : Object)\nend",
+     "class Late < [Box][0]\nend", "class Late < {key: Box}[:key]\nend", "class Late < Crate[1]\nend", "class Late < Struct.new(:a).then { Box }\nend"].each { assert_equal Set["Late"], overrides(_1).loose, _1 }
+    ["class Late\nend", "class Late < Box\nend", "class Late < Struct.new(:a)\nend", "class Late < Data.define(:a)\nend", "class Late < Gem::Command\nend", "class Late < Gem::Migration[8.1]\nend", "Parent = 1\nclass Late < Struct\nend"].each { assert_empty overrides(_1).loose, _1 }
     assert_empty overrides("class Late < pick\nend", settled: Set["Late"]).loose, "the booted app gave the superclass"
+  end
+
+  # A file that the boot does not load, and that no outline holds.
+  def test_an_unread_text_shows_its_classes_and_their_writes
+    late = "class Late < Box\n  include Loud\n  def title = @mine = 1\nend\nBox.class_eval { def go = @any = 1 }\n@top = 1\ntask(:go) { @rake = 1 }\n"
+    texts = { "lib/box.rb" => BASE, "app/loud.rb" => "module Loud\n  include Deep\nend\nmodule Deep\n  def set = @deep = 1\nend\n", "tmp/late.rb" => late }
+    found = Sigfactory::Overrides.new(texts, texts.values.take(2).flat_map { Sigfactory::Outline.of(_1) }, Set.new, unread: texts.slice("tmp/late.rb"))
+    space = found.unread.fetch(0)
+    assert_equal ["Late", ["Box"], ["Loud"], Set[["title", false]]], [space.name, space.parents, space.mixins, space.defined]
+    assert_equal({ ["Late", "@mine"] => "tmp/late.rb:3", ["Late", "@deep"] => "app/loud.rb:5" }, found.written_on)
+    assert_equal({ "@any" => "tmp/late.rb:5" }, found.written_anywhere)
+    assert_equal "Late#title in tmp/late.rb", found.place("title", false, ->(_) { true }, ->(owner) { owner == "Late" })
+    assert_empty found.loose
+    ["class Late < Box\n  include pick\nend", "Alias = Loud\nclass Late < Box\n  include Alias\nend"].each do |code|
+      assert_equal Set["Late"], Sigfactory::Overrides.new(texts.merge("tmp/late.rb" => code), [], Set.new, unread: { "tmp/late.rb" => code }).loose, code
+    end
+    assert_nil found.place("title", true, ->(_) { true }, ->(owner) { owner == "Late" })
   end
 
   # A block may run on any class that its call is given or makes.
