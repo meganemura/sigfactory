@@ -2610,6 +2610,8 @@
   {"path":"::ActionController::Head","nesting":[]},
   {"path":"::ActionController::Instrumentation","nesting":[]},
   {"path":"::ActionController::Metal","nesting":[]},
+  {"path":"::ActionController::MimeResponds","nesting":[]},
+  {"path":"::ActionController::MimeResponds::Collector","nesting":[]},
   {"path":"::ActionController::Parameters","nesting":[]},
   {"path":"::ActionController::Redirecting","nesting":[]},
   {"path":"::ActionController::StrongParameters","nesting":[]},
@@ -2899,6 +2901,18 @@
  },
  "bodies": [],
  "typed_methods": [
+  {
+   "owner": "ActionController::MimeResponds::Collector::<<self",
+   "name": "new",
+   "state": "defined",
+   "gem": null,
+   "path": null,
+   "defined_as": "unread",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": [["rest"]]
+  },
   {"owner":"ActionMailbox::Base","name":"inbound_email","state":"unloaded","gem":null,"path":null,"defined_as":"none","defined_by":null,"reads":null,"ahead":[]},
   {"owner":"ActionMailbox::Base","name":"mail","state":"unloaded","gem":null,"path":null,"defined_as":"none","defined_by":null,"reads":null,"ahead":[]},
   {

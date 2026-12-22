@@ -69,9 +69,11 @@ In a mailer, `message` is `() -> ::Mail::Message` and `mail` is `(?untyped heade
 
 `Rails.application` is `() -> ::Shop::Application`, the app's own subclass of `Rails::Application`, which the booted app names. Railties keeps the instance in `@application`, so the type stays untyped where a file of the app's checked code calls `Rails.application =` or writes `@application` on an object that may be `Rails`. When the object has its own methods, `Rails.application` returns `::Sigfactory::ApplicationObject`. This class exists only in RBS. It inherits from the app's application class and declares the object's methods with the parameters Ruby reports and untyped results. An override replaces the inherited signature. The class and `Rails::Application` get untyped skeletons with the methods the booted app reports. `sigfactory assumed` says that the application installed at boot stays the instance of that class.
 
+In `respond_to do |format|`, `format` is an `ActionController::MimeResponds::Collector`, with a method for each format the booted app registers, so `format.jsno` is refused. Action Controller makes that object with `Collector.new` for each call. `format` stays untyped where a file of the app writes the name `Collector` as a symbol or a string, assigns that constant, or gives the class another `new`, or where code that runs after the boot gives a controller another `respond_to`. The result of `respond_to` stays untyped.
+
 #### The premise on values a library holds
 
-The types above of `Rails.application`, `request`, `response`, `flash`, `session`, and `errors`, those of `Time.zone` and `Time.current`, of a mailer's `message`, and of Devise's `current_user` are types of a value that a library keeps in a variable. Ruby lets any code put another value there. Where the checked code does so in plain sight, the type stays untyped. Code can also hide the name of what it writes:
+The types above of `Rails.application`, `request`, `response`, `flash`, `session`, and `errors`, those of `Time.zone` and `Time.current`, of a mailer's `message`, and of Devise's `current_user` are types of a value that a library keeps in a variable, and the type of `format` rests on the class that a library keeps in the constant `Collector`. Ruby lets any code put another value in either. Where the checked code does so in plain sight, the type stays untyped. Code can also hide the name of what it writes:
 
 ```ruby
 Rails.public_send(writer, other)               # the name of a method comes from a variable

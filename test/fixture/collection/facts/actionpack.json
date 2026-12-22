@@ -89,6 +89,16 @@
    "ahead": [{"name":"ActionDispatch::TestProcess","kind":"module"}]
   },
   {
+   "owner": "ActionController::MimeResponds",
+   "name": "respond_to",
+   "state": "defined",
+   "path": "lib/action_controller/metal/mime_responds.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
    "owner": "ActionController::Parameters",
    "name": "merge",
    "state": "defined",

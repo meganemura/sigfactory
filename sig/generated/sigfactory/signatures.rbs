@@ -1599,6 +1599,13 @@ module Sigfactory
       # : (Contracts::Standing, Contracts::Member, Facts::Method, Facts::TypedMethod?, ?Array[Facts::TypedMethod]?) -> [String, String]?
       def withheld: (Contracts::Standing, Contracts::Member, Facts::Method, Facts::TypedMethod?, ?Array[Facts::TypedMethod]?) -> [ String, String ]?
 
+      # Who may answer `new` on a class in place of Ruby's own, in the
+      # booted app or in the checked code, or nil where nothing does.
+      # @rbs made: String
+      # @rbs answers: Array[Facts::TypedMethod]?
+      # : (String, Array[Facts::TypedMethod]?) -> String?
+      def made_elsewhere: (String, Array[Facts::TypedMethod]?) -> String?
+
       # What may group a relation of the model that the signatures name
       # with no group: a scope, or a call in a checked file, whose receiver
       # the text does not settle.

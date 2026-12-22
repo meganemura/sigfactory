@@ -139,10 +139,18 @@ Railties はそのインスタンスを `@application` に持ちます。
 そのクラスと `Rails::Application` には、起動したアプリが答えるメソッドを持つ `untyped` のスケルトンを書きます。
 `sigfactory assumed` は、起動時に入れたアプリケーションがそのクラスのインスタンスのままであることを前提として出します。
 
+`respond_to do |format|` の `format` は `ActionController::MimeResponds::Collector` です。
+起動したアプリが登録しているフォーマットごとにメソッドがあるので、`format.jsno` はエラーになります。
+このオブジェクトは、Action Controller が呼び出しのたびに `Collector.new` で作ります。
+アプリのファイルが `Collector` という名前をシンボルや文字列で書くとき、この定数に代入するとき、このクラスに別の `new` を与えるときは、`format` は `untyped` のままです。
+起動後に動くコードがコントローラーに別の `respond_to` を与えるときも同じです。
+`respond_to` の戻り値は `untyped` のままです。
+
 #### ライブラリが持つ値についての前提
 
 上に挙げた `Rails.application`、`request`、`response`、`flash`、`session`、`errors` の型と、`Time.zone`、`Time.current`、メーラーの `message`、Devise の `current_user` の型は、ライブラリが変数に持っている値の型です。
-Ruby では、どのコードからもその値を別の値に差し替えられます。
+`format` の型は、ライブラリが定数 `Collector` に持っているクラスに頼っています。
+Ruby では、どのコードからもこうした値を別の値に差し替えられます。
 検査するコードが見える形で差し替えているときは、型は `untyped` のままです。
 ただし、コードは何に書くのかという名前を隠すこともできます。
 
