@@ -89,10 +89,6 @@ module Sigfactory
     # : (untyped) -> Hash[Symbol, untyped]?
     def self.revive: (untyped) -> Hash[Symbol, untyped]?
 
-    # Writes the cache beside a .gitignore that keeps the folder out of the
-    # app's history: the key names files by their place on this machine. A
-    # cache that cannot be written costs the next read its speed only, so a
-    # failure to write it never stops sigfactory.
     # @rbs path: String
     # @rbs key: String
     # @rbs entries: Hash[String, Hash[Symbol, untyped]]

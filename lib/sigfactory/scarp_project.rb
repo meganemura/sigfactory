@@ -10,7 +10,10 @@ require "tempfile"
 require "tmpdir"
 require_relative "project"
 require_relative "format_arms"
+require_relative "kept_refusals"
+require_relative "asked_defs"
 require_relative "assigned"
+require_relative "declarations"
 
 module Sigfactory
   # A project that scarp type checks: a checker that reports what Steep
@@ -30,6 +33,7 @@ module Sigfactory
     # @rbs @with_results: bool
     # @rbs @checked_key: String?
     # @rbs @defined_names: Set[Symbol]?
+    # @rbs @refusals: KeptRefusals
 
     # Tells sigfactory which checker to use whatever is installed: "steep" or
     # "scarp".
@@ -40,6 +44,14 @@ module Sigfactory
 
     # The installed scarp binary does not support a flag sigfactory asked for.
     class Unsupported < StandardError; end
+
+    # @rbs root: String
+    # @rbs refusals: String?
+    #: (String, ?refusals: String?) -> void
+    def initialize(root, refusals: nil)
+      super(root)
+      @refusals = KeptRefusals.new(refusals)
+    end
 
     # Whether scarp can check a project here: its gem is installed with the
     # binary of this platform. The gem is no dependency of sigfactory, because
@@ -306,7 +318,7 @@ module Sigfactory
       # choice (`chosen_by_untyped`), so sigfactory does not report a column
       # mismatch on them.
       files = check(results: self.class.results_supported?)
-      asked = Set.new #: Set[String]
+      asked = {} #: Hash[String, String]
       found = [] #: Array[[Diagnostic, (Call | Read)?]]
       files.keys.sort.each do |path|
         next unless paths.empty? || paths.include?(path)
@@ -315,15 +327,14 @@ module Sigfactory
         if file["kind"] == "signature"
           found.concat(signature_diagnostics(file))
         else
-          asked << path if choice_in_refusals?(file)
+          lines = lines_of_choice(file)
+          asked[path] = AskedDefs.only(source(path), lines) unless lines.empty?
           found.concat(source_diagnostics(file, untyped: untyped))
         end
       end
       unless asked.empty?
-        # Loading Steep takes a second or more, so only a file that may
-        # hold such a refusal is asked about.
-        refused = Project.new(@root).read_as(self).refused_by_choice(asked.to_a)
-        found.reject! { |row, _| refused.include?([row.path, row.line, row.column, row.id]) }
+        refused = refusals_by_choice(asked, files.keys)
+        found.reject! { |row, _| refused[row.path]&.include?([row.line, row.column, row.id]) }
       end
       in_templates(found)
     end
@@ -1356,26 +1367,98 @@ module Sigfactory
       current || node
     end
 
-    # Whether a diagnostic of the file may come only from the overload the
-    # checker took for an untyped argument: a call with an untyped argument
-    # is part of what it refused, or of a value of a local in it. Steep then
-    # says whether it does.
+    # What Steep says of the refusals of each file, by path, from the kept
+    # answers where one was given for the same inputs. Steep reads every
+    # signature again before it says anything, so it is asked only about
+    # the rest, and not at all when there is none.
+    # @rbs texts: Hash[String, String]
+    # @rbs checked: Array[String]
+    #: (Hash[String, String], Array[String]) -> Hash[String, Array[[Integer, Integer, String]]]
+    def refusals_by_choice(texts, checked)
+      ask = ->(left) { Project.new(@root).read_as(self).refused_by_choice(left) } #: ^(Hash[String, String]) -> Hash[String, Array[[Integer, Integer, String]]]
+      return ask.(texts) unless @refusals.on?
+
+      around = around_the_texts
+      keys = texts.to_h { |path, text| [path, Digest::SHA256.hexdigest([around, @steep.target_for_source_path(Pathname(path))&.name, path, text].join("\0"))] }
+      known = keys.filter_map { |path, key| (rows = @refusals.fetch(path, key)) && [path, rows] }.to_h
+      left = texts.except(*known.keys)
+      return known if left.empty?
+
+      given = ask.(left)
+      # Steep read the signatures after the key did. An answer about files
+      # that changed between belongs to no key.
+      @refusals.keep(given.to_h { |path, rows| [path, [keys.fetch(path), rows]] }, checked) if around == around_the_texts
+      known.merge(given)
+    end
+
+    # A digest of everything but its text that decides what Steep says of a
+    # file: Ruby, Steep, and the gems Steep runs on, each by its folder, which
+    # names its version or its commit; sigfactory's own code; the Steepfile as the
+    # project reads it; and for each target what the Steepfile gave it, which
+    # may follow from more than its text, with every signature file it reads,
+    # the app's and the libraries', by path and content. The facts and the
+    # contracts reach Steep only through the signatures sigfactory wrote from
+    # them and the notes in the text.
+    #: () -> String
+    def around_the_texts
+      digest = Digest::SHA256.new
+      digest << RUBY_DESCRIPTION << "\0" << steeps_gems.join("\0") << "\0"
+      own = Dir.glob("**/*.rb", base: __dir__).sort.map { File.join(__dir__ || raise, _1) }
+      own.each { digest << _1 << "\0" << File.binread(_1) << "\0" }
+      digest << steepfile_text << "\0"
+      @steep.targets.each do |target|
+        digest << target.name.to_s << "\0" << target.code_diagnostics_config.inspect << target.implicitly_returns_nil.inspect << "\0"
+        signature_paths.each { digest << _1 << "\0" << File.binread(File.join(@root, _1)) << "\0" if target.possible_signature_file?(Pathname(_1)) }
+        Declarations.library_files([target.new_env_loader]).each { |path, content| digest << path.to_s << "\0" << content << "\0" }
+      end
+      digest.hexdigest
+    end
+
+    # The folders of Steep and of every gem it depends on. The other gems of
+    # the process say nothing to Steep, and which of them are loaded follows
+    # from how the command was started.
+    #: () -> Array[String]
+    def steeps_gems
+      found = {} #: Hash[String, String]
+      queue = ["steep"]
+      while (name = queue.shift)
+        spec = Gem.loaded_specs[name]
+        next if spec.nil? || found.key?(name)
+
+        found[name] = spec.full_gem_path
+        queue.concat(spec.runtime_dependencies.map(&:name))
+      end
+      found.values.sort
+    end
+
+    # The lines of the file's diagnostics that may come only from the
+    # overload the checker took for an untyped argument: a call with an
+    # untyped argument is part of what it refused, or of a value of a local
+    # in it. Steep then says whether they do, and is asked about no other,
+    # so what this leaves out stays reported.
     # @rbs file: Hash[String, untyped]
-    #: (Hash[String, untyped]) -> bool
-    def choice_in_refusals?(file)
-      return false unless file["status"] == "typed"
+    #: (Hash[String, untyped]) -> Array[Integer]
+    def lines_of_choice(file)
+      return [] unless file["status"] == "typed"
 
       reported = file.fetch("diagnostics").select { SEVERITIES.value?(_1["severity"]) && OtherOverloads::IDS.include?(_1["code"]) }
-      return false if reported.empty?
+      return [] if reported.empty?
 
       root, parents = tree(file.fetch("path"))
-      reported.any? do |one|
+      reported.select do |one|
         node = node_of(one, root, parents)
+        # A method the receiver does not answer is refused for the receiver
+        # alone: Steep looks at no argument of the call, and a call on self
+        # has no receiver that a choice could have made.
+        if one["code"] == NO_METHOD && node && %i[send csend].include?(node.type)
+          next made_by_choice?(file, node.children[0], parents, Set.new.compare_by_identity)
+        end
+
         # A value that does not fit sits in the call that takes it.
         node = parents[node] while node && !%i[send csend].include?(node.type) && ARGUMENT_PARTS.include?(parents[node]&.type)
         node = parents[node] if node && %i[send csend].include?(parents[node]&.type)
         node && node.children.any? { made_by_choice?(file, _1, parents, Set.new.compare_by_identity) }
-      end
+      end.map { _1.dig("start", "line") }.uniq
     end
 
     # @rbs file: Hash[String, untyped]
@@ -1388,9 +1471,11 @@ module Sigfactory
       return false if LOCAL_SCOPES.include?(node.type)
 
       if %i[send csend].include?(node.type) && node.children.size > 2
-        entry = entry_of(file, node)
-        types = [*entry&.fetch("arguments", nil)&.map { _1["type"] }, *entry&.fetch("keywords", nil)&.values]
-        return true if types.include?("untyped")
+        entry = entry_of(file, node) or return true
+        types = [*entry["arguments"]&.map { _1["type"] }, *entry["keywords"]&.values]
+        # The document gives an untyped argument no type in some places, and
+        # does not say that a hash in braces holds an untyped value.
+        return true if types.any? { _1.nil? || _1 == "untyped" } || node.children.drop(2).any? { _1.type == :hash }
       end
       return true if node.type == :lvar && OtherOverloads.writes_of(node, parents)&.first&.any? { made_by_choice?(file, _1.children[1], parents, seen) }
 
