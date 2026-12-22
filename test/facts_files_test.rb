@@ -34,6 +34,20 @@ class FactsFilesTest < Minitest::Test
     assert_equal({ "rack" => { "gem" => "rack", "version" => nil, "patches" => [{ "name" => "Rack" }] } }, gems)
   end
 
+  # Without the list, the rows of every gem would be missing in silence.
+  def test_facts_that_name_no_list_of_gems_are_refused
+    [:drop, nil, false].each do |value|
+      in_facts do |_, folder|
+        path = File.join(folder, "facts.json")
+        app = JSON.parse(File.read(path))
+        value == :drop ? app.delete("gems") : app["gems"] = value
+        File.write(path, JSON.generate(app))
+        error = assert_raises(Sigfactory::Facts::Invalid) { Sigfactory::Facts.load(path) }
+        assert_match(/gems/, error.message)
+      end
+    end
+  end
+
   # An update that leaves a method as it was leaves its row as it was.
   def test_the_version_of_a_gem_is_written_once
     body = { "gem" => "rack", "version" => "3.1", "path" => "lib/rack.rb", "key" => "Rack#call@0", "digest" => "d" }

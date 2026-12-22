@@ -873,8 +873,9 @@ end
       app = document(File.read(path, encoding: "UTF-8"), "facts")
       # Another format may lay its files out in another way, and is refused
       # by its number.
-      named = app[FactsFiles::GEMS] if app.is_a?(Hash) && app["sigfactory"] == FORMAT
-      names = Reader.new({ FactsFiles::GEMS => named || [] }, "facts").names(FactsFiles::GEMS)
+      # In this one a file that names no gems is broken, not an app with none.
+      current = app.is_a?(Hash) && app["sigfactory"] == FORMAT
+      names = current ? Reader.new(app, "facts").names(FactsFiles::GEMS) : [] #: Array[String]
       gems = names.map do |name|
         raise Invalid, "facts.gems: #{name.inspect} names no gem" unless name.match?(FactsFiles::NAME)
 
@@ -894,6 +895,11 @@ end
       read(app, gems)
     end
 
+    # The facts as the booted app writes them: one file that holds the rows
+    # of every gem itself and names none.
+    # @rbs path: String
+    #: (String) -> Facts
+    def self.given(path) = read(document(File.read(path, encoding: "UTF-8"), "facts"), [])
     # @rbs text: String
     # @rbs at: String
     #: (String, String) -> untyped

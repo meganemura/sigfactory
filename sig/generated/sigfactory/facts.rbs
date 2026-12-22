@@ -1269,6 +1269,12 @@ module Sigfactory
     # : (String) -> Facts
     def self.load: (String) -> Facts
 
+    # The facts as the booted app writes them: one file that holds the rows
+    # of every gem itself and names none.
+    # @rbs path: String
+    # : (String) -> Facts
+    def self.given: (String) -> Facts
+
     # @rbs text: String
     # @rbs at: String
     # : (String, String) -> untyped

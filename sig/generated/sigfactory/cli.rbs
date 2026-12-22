@@ -119,6 +119,19 @@ module Sigfactory
     # : (Project, Facts) -> Hash[String, String]
     def written: (Project, Facts) -> Hash[String, String]
 
+    # The files that the paths a command was given name, from the root: a
+    # file as it is, and a folder as every file in it that the check reads,
+    # so a folder asks what each of its files would. A path where nothing is
+    # stops the command: no diagnostics there would read as a clean file. A
+    # path that the check does not read stays, as a hook hands over every
+    # file of a commit, and is said on stderr. It keeps the list from
+    # turning empty, which asks for the whole app.
+    # @rbs paths: Array[String]
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # : (Array[String], Project, Facts) -> Array[String]?
+    def scope: (Array[String], Project, Facts) -> Array[String]?
+
     # Type checks the app and prints what the shelf does not hold. With
     # paths, the shelf is judged for those files only: the run cannot know
     # whether an entry of another file still occurs. After the count, it
