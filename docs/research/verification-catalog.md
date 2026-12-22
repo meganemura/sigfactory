@@ -6395,3 +6395,25 @@ The theorem assumes every actual entry has a represented route and faithful
 tags. It checks neither source inventory nor historical queue contents.
 Invalidate on lookup, producer, payload version, serialization or iteration
 changes. No production RBS connection or measured coverage gain yet.
+
+### Missing job entry counterexample
+
+[JobEntryCounterexample.omitted](../../verification/lean/JobEntryCounterexample.lean)
+uses the same supplied rows and identity delivery in two possible runtime
+inventories. The candidate accepts String and passes JobEntry.ready.
+It covers the String-only inventory. Adding one unobserved Integer entry
+breaks soundness without changing the check. This does not contradict
+JobEntry.read, which requires a represented route for the observed entry.
+
+The general theorem unrestricted requires every singleton tag to be
+possible. Only under that premise must a sound argument classifier admit
+every tag. No claim is made that a particular queue accepts arbitrary
+Ruby values. A two-tag witness already rules out a String-only claim.
+
+In an isolated Shop replay on dcb9c7e3, the same app with or without an
+integer payload produced in a separate process generated 592 byte-identical
+RBS files. Active Job delivered the extra tag to the same implementation.
+An inherited immediate invocation had the same effect. This observation
+is experimental. Entry coverage and tag extraction are still external.
+Do not use ready alone to narrow a parameter. Check historical input and
+direct invocation separately or leave the parameter untyped.
