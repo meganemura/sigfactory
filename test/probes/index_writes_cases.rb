@@ -14,6 +14,8 @@ CASES = [
   ["loop target", box.("[1]", "for @xs[0] in [x] do end"), add, "Box#last"],
   ["a hash", box.("{ a: 1 }", "@xs[:a] &&= x", "@xs[:a]"), add, "Box#last"],
   ["a hash's default", box.("{ a: 1 }", "@xs.default ||= x", "@xs[:b]"), add, "Box#last"],
+  ["parentheses around the list", box.("[1]", "(@xs)[0] &&= x"), add, "Box#last"],
+  ["parentheses around the list of a target", box.("[1]", "(@xs)[0], y = x, 1"), add, "Box#last"],
   ["an element", box.("[[1]]", "@xs.first[0] &&= x", "@xs.first.first"), add, "Box#last"],
   ["an element's element", box.("[[[1]]]", "@xs[0][0][0] &&= x", "@xs[0][0][0]"), add, "Box#last"],
   ["through a reader", "class Box\n  attr_reader :xs\n  def initialize; @xs = [1]; end\n  def add(x)\n    xs[0] &&= x\n    nil\n  end\n  def last = @xs.last\nend\n", add, "Box#last"],

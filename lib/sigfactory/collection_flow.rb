@@ -556,11 +556,15 @@ module Sigfactory
             # `xs[5] ||= x` stores as `xs[5] = x` does, and no call says so.
             # The collection may be one that a name further down holds, as
             # in `rows.first[0] ||= x`.
-            part = node.receiver #: Prism::Node?
-            while part
-              ref = reference(fn.name, part)
-              changed << ref if ref
-              part = part.is_a?(Prism::CallNode) ? part.receiver : nil
+            # Parentheses around one value, as in `(rows)[0], x = y`, are
+            # that value.
+            parts = [node.receiver].compact #: Array[Prism::Node]
+            parts.each do |part|
+              (ref = reference(fn.name, part)) && changed << ref
+              case part
+              when Prism::CallNode then part.receiver&.then { parts << _1 }
+              when Prism::ParenthesesNode, Prism::StatementsNode then part.compact_child_nodes.last&.then { parts << _1 }
+              end
             end
           when Prism::CallNode
             formals = params[node.name]
