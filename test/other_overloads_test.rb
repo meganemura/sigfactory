@@ -108,6 +108,58 @@ class OtherOverloadsTest < Minitest::Test
     assert_equal [4, 5, 6, 7, 8], found.map(&:to_i), found.join("\n")
   end
 
+  # `map` of an Array of orders takes a block, and 42 is none. A `&value`
+  # whose proc the types do not show may be wrong too, so it stays refused.
+  def test_a_block_that_another_overload_does_not_take_is_refused
+    found = lines(<<~RUBY, <<~RBS)
+      def calls(ids, name, one, two)
+        wanted = Order.find(ids)
+        wanted.map(&42)
+        wanted.each(&"x")
+        wanted.each_with_index(&true)
+        wanted.map(&:nmae)
+        wanted.each_with_index(&:id)
+        wanted.map(&name)
+        wanted.map(&two)
+        wanted.map(&method(:text_of))
+        wanted.map(&method(:nmae))
+        wanted.first(&one)
+        wanted.map(&42)&.first
+        wanted.fetch("bad") { 3 }
+        wanted.fetch_values("bad") { 3 }
+        wanted.fetch(name) { 3 }
+        wanted.each_slice("bad") { |some| some }
+      end
+    RUBY
+      def calls: (untyped ids, Symbol name, ^(Order) -> String one, ^(Order, Integer) -> String two) -> untyped
+      def text_of: (String) -> String
+    RBS
+    assert_equal [*4..18], found.map(&:to_i).uniq, found.join("\n")
+  end
+
+  def test_a_block_that_another_overload_takes_is_not_refused
+    assert_equal [], lines(<<~RUBY, <<~RBS)
+      def calls(ids, one, any, &block)
+        wanted = Order.find(ids)
+        wanted.map(&:id)
+        wanted.map(&one)
+        wanted.map(&any)
+        wanted.map(&nil)
+        wanted.map(&->(order) { order })
+        wanted.map(&method(:text_of))
+        wanted.each(&block)
+        wanted.each_with_index { |order, index| [order, index] }
+        wanted.fetch(0) { 3 }
+        wanted.fetch_values(0, 1) { 3 }
+        wanted.each_slice(2) { |some| some }
+        wanted.each_with_object([]) { |order, all| all << order }
+      end
+    RUBY
+      def calls: (untyped ids, ^(Order) -> String one, untyped any) { (Order) -> void } -> untyped
+      def text_of: (Order) -> String
+    RBS
+  end
+
   # `pair` takes one Order and an Array of them. No choice makes one value
   # both, however the code hands it on.
   def test_a_value_read_twice_is_one_value
