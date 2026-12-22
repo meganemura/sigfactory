@@ -50,7 +50,7 @@ class CheckScriptsTest < Minitest::Test
       assert_empty on.lines.grep(%r{\A(test|db)/}), "check_scripts reads no tests and no db/"
       assert_empty on.lines.grep(%r{\A(Gemfile|config/sigfactory\.rb|script/notes)}), on
       assert_equal STEEPFILE, File.read(File.join(dir, "Steepfile"))
-      assert Sigfactory::Facts.parse(File.read(File.join(dir, ".sigfactory/facts.json"))).check_scripts
+      assert Sigfactory::Facts.load(File.join(dir, ".sigfactory/facts.json")).check_scripts
     end
   end
 
@@ -121,7 +121,7 @@ class CheckScriptsTest < Minitest::Test
       # A frozen check reads the Rake files the same way.
       _, frozen, = Shop.sigfactory(dir, "check", "--no-baseline", "--frozen")
       assert_equal out.lines.grep(/lib\/tasks/), frozen.lines.grep(/lib\/tasks/), frozen
-      facts = Sigfactory::Facts.parse(File.read(File.join(dir, ".sigfactory/facts.json")))
+      facts = Sigfactory::Facts.load(File.join(dir, ".sigfactory/facts.json"))
       assert_includes facts.rake_files&.extends, "Rake::DSL"
 
       _, untyped, = Shop.sigfactory(dir, "untyped")

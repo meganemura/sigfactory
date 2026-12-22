@@ -44,7 +44,7 @@ class FactsTest < Minitest::Test
     end
   end
 
-  def committed = JSON.parse(File.read(File.join(Shop::DIR, Sigfactory::Workspace::FACTS)))
+  def committed = JSON.parse(Shop.facts.to_json)
 
   def refusal(&change)
     json = committed
@@ -55,7 +55,7 @@ class FactsTest < Minitest::Test
 
   def test_the_committed_facts_round_trip_through_json
     assert_equal Shop.facts, Sigfactory::Facts.parse(Shop.facts.to_json)
-    assert_equal File.read(File.join(Shop::DIR, Sigfactory::Workspace::FACTS)), Shop.facts.to_json
+    assert_equal Shop.facts_files(File.join(Shop::DIR, ".sigfactory")), Shop.facts.files.sort.to_h
   end
 
   # Reflect writes each value of an expansion in the form it checks, and

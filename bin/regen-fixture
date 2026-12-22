@@ -85,11 +85,10 @@ if options[:collection] && installed
 end
 jobs.each(&:join)
 
-facts = Sigfactory::Workspace::FACTS
-FileUtils.cp(File.join(shop, facts), File.join(Shop::DIR, facts))
+Shop::Collection.keep(File.join(shop, ".sigfactory"), File.join(Shop::DIR, ".sigfactory"))
 FileUtils.rm_rf(File.join(Shop::DIR, "sig/sigfactory"))
 FileUtils.cp_r(File.join(shop, "sig/sigfactory"), File.join(Shop::DIR, "sig/sigfactory"))
-FileUtils.cp(File.join(collection, facts), File.join(Shop::Collection::DIR, "facts.json")) if jobs.size > 1
+Shop::Collection.keep(File.join(collection, ".sigfactory"), Shop::Collection::DIR) if jobs.size > 1
 FileUtils.rm_rf(work) unless options[:keep]
 
 puts "", "Read the diff before committing:"

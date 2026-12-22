@@ -3,6 +3,7 @@
 
 require "json"
 require "rbs"
+require_relative "facts_files"
 require_relative "inputs"
 
 module Sigfactory
@@ -870,17 +871,60 @@ end
       end
     end
 
+    # The facts of one text that holds them all, as Reflect writes them and
+    # `sigfactory facts --json` prints them.
     # @rbs text: String
     #: (String) -> Facts
-    def self.parse(text)
-      Reader.new(JSON.parse(text), "facts").facts
-    rescue JSON::ParserError => e
-      raise Invalid, "facts: not JSON (#{e.message.lines.first&.strip})"
-    end
+    def self.parse(text) = read(document(text, "facts"), [])
 
+    # The facts of a file, with those of the gems it lists, which lie in
+    # the folder beside it (FactsFiles).
     # @rbs path: String
     #: (String) -> Facts
-    def self.load(path) = parse(File.read(path, encoding: "UTF-8"))
+    def self.load(path)
+      app = document(File.read(path, encoding: "UTF-8"), "facts")
+      # Another format may lay its files out in another way, and is refused
+      # by its number.
+      named = app[FactsFiles::GEMS] if app.is_a?(Hash) && app["sigfactory"] == FORMAT
+      names = Reader.new({ FactsFiles::GEMS => named || [] }, "facts").names(FactsFiles::GEMS)
+      gems = names.map do |name|
+        raise Invalid, "facts.gems: #{name.inspect} names no gem" unless name.match?(FactsFiles::NAME)
+
+        file = "#{File.basename(FactsFiles.folder(path))}/#{name}.json"
+        text = begin
+          File.read(File.join(File.dirname(path), file), encoding: "UTF-8")
+        rescue Errno::ENOENT
+          raise Invalid, "facts.gems: #{file} is missing"
+        end
+        part = document(text, file)
+        given = Reader.new(part, file).fetch("gem", String)
+        raise Invalid, "#{file}.gem: expected #{name.inspect}, got #{given.inspect}" unless given == name
+
+        FactsFiles::SECTIONS.each_key { |section| Reader.new(part, file).each(section) { _1.as(Hash) } if part.key?(section) }
+        part
+      end
+      read(app, gems)
+    end
+
+    # @rbs text: String
+    # @rbs at: String
+    #: (String, String) -> untyped
+    def self.document(text, at)
+      JSON.parse(text)
+    rescue JSON::ParserError => e
+      raise Invalid, "#{at}: not JSON (#{e.message.lines.first&.strip})"
+    end
+    private_class_method :document
+
+    # @rbs app: untyped
+    # @rbs gems: Array[Hash[String, untyped]]
+    #: (untyped, Array[Hash[String, untyped]]) -> Facts
+    def self.read(app, gems)
+      # A text of another shape is the Reader's to refuse, with the place.
+      joined = app.is_a?(Hash) && app["sigfactory"] == FORMAT ? FactsFiles.join(app, gems) : app
+      Reader.new(joined, "facts").facts
+    end
+    private_class_method :read
 
     # @rbs found: Outside
     #: (Outside) -> Hash[Symbol, untyped]
@@ -962,8 +1006,22 @@ end
       }
     end
 
+    # The whole of the facts as one text.
     #: () -> String
-    def to_json = "#{JSON.pretty_generate(to_h)}\n"
+    def to_json = FactsFiles.text(FactsFiles.join(to_value))
+
+    # The files that hold the facts, each text by its path from the folder
+    # of facts.json. The app's own comes last.
+    #: () -> Hash[String, String]
+    def files
+      app, gems = FactsFiles.split(FactsFiles.join(to_value))
+      texts = gems.to_h { |name, part| ["facts/#{name}.json", FactsFiles.text(part)] }
+      texts.merge("facts.json" => FactsFiles.text(app))
+    end
+
+    # to_h as JSON reads it back, with text for each key.
+    #: () -> Hash[String, untyped]
+    def to_value = JSON.parse(JSON.generate(to_h))
 
     #: (String) -> Model?
     def model(name) = models.find { _1.name == name }

@@ -1,7 +1,8 @@
 # Generated from lib/sigfactory/workspace.rb with RBS::Inline
 
 module Sigfactory
-  # The files sigfactory owns in an app: .sigfactory/facts.json,
+  # The files sigfactory owns in an app: .sigfactory/facts.json with the
+  # files of the gems in .sigfactory/facts/,
   # .sigfactory/baseline.json, the signatures under sig/sigfactory/, and the
   # caches under .sigfactory/cache/: the library signatures, which only
   # Declarations reads and writes, and what Steep said of the refused calls
@@ -10,6 +11,9 @@ module Sigfactory
   # when a file the facts depend on changed.
   class Workspace
     FACTS: String
+
+    # What GitHub folds in a diff.
+    ATTRIBUTES: String
 
     BASELINE: String
 
@@ -79,6 +83,14 @@ module Sigfactory
     # The facts as written, or nil when there are none this sigfactory can read.
     # : () -> Facts?
     def facts: () -> Facts?
+
+    # Writes the files of the facts that changed, and removes the file of
+    # each gem that gives nothing now. facts.json goes first and comes back
+    # last: a run that stops halfway leaves no facts, which the next run
+    # reads again from the app, and never those of two runs.
+    # @rbs facts: Facts
+    # : (Facts) -> void
+    def write_facts: (Facts) -> void
 
     # The shelf as committed, or nil when the app has none. A file this
     # sigfactory cannot read raises Baseline::Invalid.
