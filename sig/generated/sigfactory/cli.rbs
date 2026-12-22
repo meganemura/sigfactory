@@ -123,8 +123,9 @@ module Sigfactory
     # variables of a method a library made for one of the app's values.
     # @rbs project: Project
     # @rbs facts: Facts
-    # : (Project, Facts) -> Hash[String, String]
-    def written: (Project, Facts) -> Hash[String, String]
+    # @rbs declared: Declarations
+    # : (Project, Facts, Declarations) -> Hash[String, String]
+    def written: (Project, Facts, Declarations) -> Hash[String, String]
 
     # The files that the paths a command was given name, from the root: a
     # file as it is, and a folder as every file in it that the check reads,

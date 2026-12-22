@@ -44,25 +44,25 @@ module Sigfactory
     # : (Symbol) -> bool
     def self.rubys?: (Symbol) -> bool
 
-    @calls: Hash[Symbol, Array[Prism::CallNode]]
-
-    @above: Set[String]
-
-    @named: Set[String]
-
-    @apart: Array[[ Set[String], Set[String] ]]
-
-    @spelled: Set[String]
-
-    @handed: Set[String]
-
-    @renamed: Set[String]
-
-    @supers: Set[Symbol]
+    @looked_up: bool
 
     @parents: Hash[String, Array[String?]]
 
-    @looked_up: bool
+    @supers: Set[Symbol]
+
+    @renamed: Set[String]
+
+    @handed: Set[String]
+
+    @spelled: Set[String]
+
+    @apart: Array[[ Set[String], Set[String] ]]
+
+    @named: Set[String]
+
+    @above: Set[String]
+
+    @calls: Hash[Symbol, Array[Prism::CallNode]]
 
     @unread: Array[String]
 
@@ -80,6 +80,64 @@ module Sigfactory
     # body holds the def.
     # : (Prism::DefNode, String, Symbol) -> Array[Symbol]?
     def of: (Prism::DefNode, String, Symbol) -> Array[Symbol]?
+
+    # The names the sends of the texts call by, where a class method reads
+    # them from a parameter that every call of it gives a symbol: by the
+    # path, the text, and in it the names by the offset of the read. The
+    # method runs nothing that could write the parameter by its name.
+    # : (Hash[String, String]) -> Hash[String, [String, Hash[Integer, Array[String]]]]
+    def sent: (Hash[String, String]) -> Hash[String, [ String, Hash[Integer, Array[String]] ]]
+
+    # What the whole app shows to a reader of a part of its texts: the names
+    # its sends call by (sent), and the modules a library holds, which a
+    # text of the app only opens again.
+    class Known < Data
+      attr_reader sent(): Hash[String, [ String, Hash[Integer, Array[String]] ]]
+
+      attr_reader libraries(): Set[String]
+
+      def self.new: (Hash[String, [ String, Hash[Integer, Array[String]] ]] sent, Set[String] libraries) -> instance
+                  | (sent: Hash[String, [ String, Hash[Integer, Array[String]] ]], libraries: Set[String]) -> instance
+
+      def self.members: () -> [ :sent, :libraries ]
+
+      def members: () -> [ :sent, :libraries ]
+    end
+
+    NONE: Known
+
+    # Runs the block with what the whole app shows.
+    # @rbs [T] (Known) { () -> T } -> T
+    def self.knowing: [T] (Known) { () -> T } -> T
+
+    self.@known: Known?
+
+    # : () -> Known
+    def self.known: () -> Known
+
+    # Whether the block of knowing runs. Outside it no one says which
+    # modules a library holds, so a reader takes a name for no more than the
+    # text around it settles.
+    # : () -> bool
+    def self.whole?: () -> bool
+
+    # : (String) -> bool
+    def self.library?: (String) -> bool
+
+    # The names by the offset of each read, for this text at the path.
+    # : (String, String) -> Hash[Integer, Array[String]]
+    def self.names_in: (String, String) -> Hash[Integer, Array[String]]
+
+    # The same by the read's node in the text's tree.
+    # : (String, String, Prism::Node) -> Hash[Prism::Node, Array[String]]
+    def self.reads: (String, String, Prism::Node) -> Hash[Prism::Node, Array[String]]
+
+    # Whether a def may write one of its locals by name: it holds a block,
+    # whose binding reaches them, or asks for its own binding, or runs text.
+    # A default runs before the body and may write any of them.
+    # @rbs method: Prism::DefNode
+    # : (Prism::DefNode) -> bool
+    def self.rebinds?: (Prism::DefNode) -> bool
 
     # How often a tree binds a local of the name: as a parameter, or by any
     # write or target.
