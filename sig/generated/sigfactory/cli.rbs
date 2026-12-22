@@ -8,6 +8,8 @@ module Sigfactory
 
     @unanswered: Hash[String, String]
 
+    @declared: Declarations?
+
     @pure_results: Array[String]?
 
     @guards: Array[Guards::Guard]?
@@ -402,6 +404,14 @@ module Sigfactory
     # @rbs untyped: bool
     # : (Project, Facts, Array[Diagnostic], Array[Unsaved::Note], Array[String], untyped: bool) -> Array[Diagnostic]
     def diagnose: (Project, Facts, Array[Diagnostic], Array[Unsaved::Note], Array[String], untyped: bool) -> Array[Diagnostic]
+
+    # What the checker reported, without the refusals of a def's own block
+    # that rest on the `?` the signatures give every block.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
+    # : (Project, Facts, Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
+    def shown: (Project, Facts, Array[[ Diagnostic, (Call | Read)? ]]) -> Array[[ Diagnostic, (Call | Read)? ]]
 
     # The reads the checker took as not nil after a test of a reader that
     # Signatures marks pure, where a change of the record can come between
