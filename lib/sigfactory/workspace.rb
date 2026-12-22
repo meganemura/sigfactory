@@ -23,6 +23,7 @@ require_relative "outline"
 require_relative "reassigned"
 require_relative "frame_writes"
 require_relative "next_values"
+require_relative "overrides"
 require_relative "parameters"
 require_relative "plain"
 require_relative "plain_shadows"
@@ -386,7 +387,7 @@ module Sigfactory
         until added.empty?
           paths = LoadedFiles.named(apart, added.values)
           listing = true if added.each_value.any? { LoadedFiles.unspelled?(_1) }
-          paths |= listed(apart, found.values) if listing
+          paths |= listed(apart) if listing
           apart -= paths
           added = paths.filter_map { |path| (text = code_of(path)) && [path, text] }.to_h
           found.merge!(added)
@@ -404,19 +405,16 @@ module Sigfactory
     LOCAL_SECRET = "tmp/local_secret.txt" #: String
 
     # The files, of a folder where tools write, that a text may run without
-    # naming them: Ruby's by their kind, and any other in a folder that a text
-    # spells. The packages of a script language and the pages of a coverage
-    # report are too many to read, and a log is too long, so there the kind
-    # decides.
+    # naming them. A listing can reach any folder (`Dir["**/*.rules"]`), so the
+    # folder is not asked. The packages of a script language and the pages of
+    # a coverage report are too many to read, and a log is too long, so there
+    # the kind decides.
     # @rbs paths: Array[String]
-    # @rbs texts: Array[String]
-    #: (Array[String], Array[String]) -> Array[String]
-    def listed(paths, texts)
-      ruby, other = paths.partition { code_kind?(_1) }
-      other.reject! { _1.start_with?("node_modules/", "coverage/") || _1.end_with?(".log", ".rbs") || _1 == LOCAL_SECRET }
-      folders = other.to_h { [_1, File.dirname(_1)] }
-      spelled = LoadedFiles.named(folders.values.uniq, texts).to_set
-      ruby + other.select { spelled.include?(folders.fetch(_1)) }
+    #: (Array[String]) -> Array[String]
+    def listed(paths)
+      paths.select do |path|
+        code_kind?(path) || !(path.start_with?("node_modules/", "coverage/") || path.end_with?(".log", ".rbs") || path == LOCAL_SECRET)
+      end
     end
 
     # Leaves a folder out of the app's texts, for a command that is about to
@@ -528,7 +526,7 @@ module Sigfactory
         read_from: "text", ruby: Inputs::RUBY, rails: "", inputs: Inputs.read(@root, [*Inputs::PLAIN, *Inputs::SIGNATURES]),
         routes: empty, route_extensions: empty, route_helpers: empty, namespaces: empty, models: empty, tableless: empty, unloaded: empty,
         outside: (empty if declared), referenced: referenced, indexed: {}, installations: {}, delegate_links: {}, libraries: libraries, bodies: nil, typed_methods: nil, expansions: nil,
-        patches: empty, views: empty, controllers: empty, templates: empty, config_options: empty, load_hooks: empty, answers: empty,
+        patches: empty, views: empty, controllers: empty, templates: empty, config_options: empty, load_hooks: empty, binding_writer: nil, answers: empty,
         infer_types: switches.fetch("infer_types"), check_templates: switches.fetch("check_templates"), check_tests: switches.fetch("check_tests"), check_db: switches.fetch("check_db"), check_tasks: switches.fetch("check_tasks"), check_scripts: switches.fetch("check_scripts"), check_config: switches.fetch("check_config"), spec_constants: switches.fetch("spec_constants"),
         untyped_constants: empty, constants: empty, held_constants: {}, anonymous_concerns: empty, application_object: nil, endpoints: nil, test_libraries: nil, rake_files: nil, required_constants: {}
       )
@@ -1304,6 +1302,7 @@ module Sigfactory
       mixed |= chains.flat_map { |name, chain| mixed.include?(last.(name)) ? chain.to_a.map(&last) : [] } if mixed
       anywhere = definitions.select do |definition|
         owners = definition.owners or next
+        next if owners == [Redefined::MADE]
         next owners.any? { mixed.include?(last.(_1)) } if mixed
 
         # A def in a block may be one of a module that the block makes.
@@ -1379,6 +1378,7 @@ module Sigfactory
     def replaces?(definition, owner, chains, kinds, parents, boot:, ran:)
       owners = definition.owners
       return true if owners.nil? || owners.include?(Redefined::ANY)
+      return false if owners == [Redefined::MADE]
 
       extended = owner.end_with?("::ClassMethods")
       on_class = extended || owner.end_with?(Signatures::SINGLETON)
@@ -1647,7 +1647,7 @@ module Sigfactory
     #: (Facts, Hash[String, Set[String]], Array[String]) -> Set[String]
     def aside(facts, lines, held)
       held = held.map { _1.delete_prefix("::") }
-      facts.models.to_set { _1.name.delete_prefix("::") }.merge(lines.reject { |_, ancestors| ancestors.intersect?(held) }.keys)
+      Set[Redefined::MADE].merge(facts.models.map { _1.name.delete_prefix("::") }).merge(lines.reject { |_, ancestors| ancestors.intersect?(held) }.keys)
     end
 
     # The ancestors of each class that may be aside from a closed member
@@ -2426,11 +2426,15 @@ module Sigfactory
       # column there gives what the column holds before the save.
       project.unsaved_at(unsaved_notes(checked, facts)) if ENV["SIGFACTORY_UNSAVED_BODIES"] == "1"
       writer = Signatures::Writer.new(facts, declared, outlines, @contracts, written: writes, calls:)
-      methods = writer.own_methods.reject { tag_element?(facts, outlines, _1) }
+      sources = checked.to_h { |path| [path, File.read(File.join(@root, path), encoding: "UTF-8")] }
+      unread = plain? ? {} : Assigned.run(other_texts(sources.keys + facts.templates.map(&:path))).except(*sources.keys, *facts.inputs.files.keys.select { facts.inputs.autoloaded?(_1) && !facts.unloaded.include?(_1) }) #: Hash[String, String]
+      sources = Assigned.run(other_texts(sources.keys + facts.templates.map(&:path))).merge(sources) unless plain?
+      overrides = Overrides.new(sources, outlines, facts.namespaces.to_set(&:name), unread:, hooks: HOOKS)
+      methods = writer.own_methods(overrides).reject { tag_element?(facts, outlines, _1) }
       takers = writer.own_parameters(templates: project.reads_templates?)
       names = checked.flat_map { |path| Parameters.names_in(path, File.read(File.join(@root, path), encoding: "UTF-8")) }
       modules = writer.own_modules
-      related = writer.related_classes
+      related = writer.related_classes(overrides.loose, overrides.unread)
       ancestors = writer.ancestor_classes
       # Research: the readers of the app's CurrentAttributes (CurrentAttributes).
       current = ENV["SIGFACTORY_CURRENT_ATTRIBUTES"] == "1" ? writer.current_attributes : [] #: Array[CurrentAttributes::Attribute]
@@ -2562,10 +2566,12 @@ module Sigfactory
         redefined = static
       end
       sets = Workspace.variable_sets(apart.merge(texts), responders: responders(texts, facts))
+      sets[0].merge!(overrides.written_anywhere) { |_, first, _| first }
+      overrides.written_on.each { |(owner, name), place| sets[2][["::#{owner}", name]] ||= place }
       # A Binding writes a local by its name, from any file (FrameWrites).
       outside = library(facts, texts.keys)
       rendered = facts.templates.filter_map { |template| (source = template.code) && [template.path, source] }.to_h
-      by_name = FrameWrites.anywhere(rendered.merge(apart, texts), outside.unread + (outside.others.keys - apart.keys).reject { _1.start_with?("test/", "spec/") }.map { outside.others.fetch(_1) })
+      by_name = FrameWrites.anywhere(rendered.merge(apart, texts), outside.unread + (outside.others.keys - apart.keys).reject { _1.start_with?("test/", "spec/") }.map { outside.others.fetch(_1) }) || facts.binding_writer
       named = {} #: Hash[[String, Integer], String]
       texts.each do |path, text|
         found = FrameWrites.scan(text, by_name)

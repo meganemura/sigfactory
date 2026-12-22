@@ -85,7 +85,7 @@ module Sigfactory
     # declared is true when a signature the app reads, or one of the app's
     # own files, declares it: that declaration stands, and nothing here
     # writes over it. family holds the other owners of the app's whose
-    # method of the name overrides this one or is overridden by it, and
+    # method of the name may answer on an object that has this one, and
     # library the owner of a method of the name this one overrides that a
     # signature declares, or that sigfactory writes from elsewhere than
     # the method's body. bounds holds, where the caller read the library's
@@ -93,6 +93,8 @@ module Sigfactory
     # the arms of the result of each of its overloads, as Steep prints
     # them; nil where it did not, or where an overload's result names
     # what the arms cannot hold, such as self or a type parameter.
+    # replaced is the place of a body of the name that no namespace lists
+    # and that may answer ahead of this one (Overrides).
     Method = Data.define(
       :owner, #: String
       :name, #: String
@@ -101,7 +103,8 @@ module Sigfactory
       :declared, #: bool
       :family, #: Array[String]
       :library, #: String?
-      :bounds #: Array[Array[String]]?
+      :bounds, #: Array[Array[String]]?
+      :replaced #: String?
     )
 
     class Method
@@ -113,8 +116,9 @@ module Sigfactory
       # @rbs family: Array[String]
       # @rbs library: String?
       # @rbs bounds: Array[Array[String]]?
-      #: (owner: String, name: String, singleton: bool, overloaded: bool, declared: bool, family: Array[String], library: String?, ?bounds: Array[Array[String]]?) -> void
-      def initialize(owner:, name:, singleton:, overloaded:, declared:, family:, library:, bounds: nil) = super
+      # @rbs replaced: String?
+      #: (owner: String, name: String, singleton: bool, overloaded: bool, declared: bool, family: Array[String], library: String?, ?bounds: Array[Array[String]]?, ?replaced: String?) -> void
+      def initialize(owner:, name:, singleton:, overloaded:, declared:, family:, library:, bounds: nil, replaced: nil) = super
     end
 
     # A method that Active Support's delegate makes: on owner, name calls
@@ -450,6 +454,7 @@ module Sigfactory
     #: (Method, Array[Result], Set[String], ?readers: Hash[[String, String], String], ?variables: Hash[[String, String], Variable], ?unfollowed: Set[String], ?loose: Set[String], ?memos: Hash[[String, String], [String, String]], ?mattr_writers: Set[[String, String, bool]]) -> [String?, String?]
     def self.verdict(method, defs, blocks, readers: {}, variables: {}, unfollowed: Set.new, loose: Set.new, memos: {}, mattr_writers: Set.new)
       left = "so sigfactory leaves its result untyped"
+      return [nil, "#{method.replaced} may answer it in a class below, #{left}"] if method.replaced
       if method.library
         overridden = "#{method.library}#{method.singleton ? "." : "#"}#{method.name}"
         bounds = method.bounds

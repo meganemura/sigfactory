@@ -113,7 +113,7 @@ module Sigfactory
     # declared is true when a signature the app reads, or one of the app's
     # own files, declares it: that declaration stands, and nothing here
     # writes over it. family holds the other owners of the app's whose
-    # method of the name overrides this one or is overridden by it, and
+    # method of the name may answer on an object that has this one, and
     # library the owner of a method of the name this one overrides that a
     # signature declares, or that sigfactory writes from elsewhere than
     # the method's body. bounds holds, where the caller read the library's
@@ -121,6 +121,8 @@ module Sigfactory
     # the arms of the result of each of its overloads, as Steep prints
     # them; nil where it did not, or where an overload's result names
     # what the arms cannot hold, such as self or a type parameter.
+    # replaced is the place of a body of the name that no namespace lists
+    # and that may answer ahead of this one (Overrides).
     class Method < Data
       attr_reader owner(): String
 
@@ -138,12 +140,14 @@ module Sigfactory
 
       attr_reader bounds(): Array[Array[String]]?
 
-      def self.new: (String owner, String name, bool singleton, bool overloaded, bool declared, Array[String] family, String? library, Array[Array[String]]? bounds) -> instance
-                  | (owner: String, name: String, singleton: bool, overloaded: bool, declared: bool, family: Array[String], library: String?, bounds: Array[Array[String]]?) -> instance
+      attr_reader replaced(): String?
 
-      def self.members: () -> [ :owner, :name, :singleton, :overloaded, :declared, :family, :library, :bounds ]
+      def self.new: (String owner, String name, bool singleton, bool overloaded, bool declared, Array[String] family, String? library, Array[Array[String]]? bounds, String? replaced) -> instance
+                  | (owner: String, name: String, singleton: bool, overloaded: bool, declared: bool, family: Array[String], library: String?, bounds: Array[Array[String]]?, replaced: String?) -> instance
 
-      def members: () -> [ :owner, :name, :singleton, :overloaded, :declared, :family, :library, :bounds ]
+      def self.members: () -> [ :owner, :name, :singleton, :overloaded, :declared, :family, :library, :bounds, :replaced ]
+
+      def members: () -> [ :owner, :name, :singleton, :overloaded, :declared, :family, :library, :bounds, :replaced ]
     end
 
     class Method
@@ -155,8 +159,9 @@ module Sigfactory
       # @rbs family: Array[String]
       # @rbs library: String?
       # @rbs bounds: Array[Array[String]]?
-      # : (owner: String, name: String, singleton: bool, overloaded: bool, declared: bool, family: Array[String], library: String?, ?bounds: Array[Array[String]]?) -> void
-      def initialize: (owner: String, name: String, singleton: bool, overloaded: bool, declared: bool, family: Array[String], library: String?, ?bounds: Array[Array[String]]?) -> void
+      # @rbs replaced: String?
+      # : (owner: String, name: String, singleton: bool, overloaded: bool, declared: bool, family: Array[String], library: String?, ?bounds: Array[Array[String]]?, ?replaced: String?) -> void
+      def initialize: (owner: String, name: String, singleton: bool, overloaded: bool, declared: bool, family: Array[String], library: String?, ?bounds: Array[Array[String]]?, ?replaced: String?) -> void
     end
 
     # A method that Active Support's delegate makes: on owner, name calls

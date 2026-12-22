@@ -12,6 +12,8 @@ module Sigfactory
 
     @pure_results: Array[String]?
 
+    @queried: Set[String]?
+
     @guards: Array[Guards::Guard]?
 
     @project: Project?
@@ -485,6 +487,13 @@ module Sigfactory
     # @rbs facts: Facts
     # : (Facts) -> [Set[String], Set[String], Hash[String, Set[String]]]
     def readers: (Facts) -> [ Set[String], Set[String], Hash[String, Set[String]] ]
+
+    # The diagnostics without the refusals of Grape's present that say
+    # nothing for sure (Presented).
+    # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
+    # @rbs facts: Facts
+    # : (Array[[Diagnostic, (Call | Read)?]], Facts) -> Array[[Diagnostic, (Call | Read)?]]
+    def presented: (Array[[ Diagnostic, (Call | Read)? ]], Facts) -> Array[[ Diagnostic, (Call | Read)? ]]
 
     # What the project gave for the paths, each diagnostic in the model's
     # words where the facts explain it, with the denied claims among them.
