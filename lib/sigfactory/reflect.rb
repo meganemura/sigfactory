@@ -969,9 +969,10 @@ def self.spec_constants = @spec_constants
         next [] unless defined?(Rails) && defined?(ActiveSupport::Cache::Store)
 
         cache = Object.instance_method(:instance_variable_get).bind_call(Rails, :@cache)
-        next [] unless ActiveSupport::Cache::Store === cache
+        store = Object.const_get("ActiveSupport::Cache::Store") #: untyped
+        next [] unless store === cache
 
-        [{}]
+        [{}] #: Array[Hash[String, String]]
       end,
       # The block runs on the actual receiver. A replacement of either
       # call, even on just the one object, can change that receiver.
