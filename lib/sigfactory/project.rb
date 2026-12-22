@@ -2387,6 +2387,31 @@ module Sigfactory
       nil
     end
 
+    # The symbols and the symbol keys an Array or a Hash literal holds, or a
+    # symbol itself, as arguments with no type: a diagnostic asks only for
+    # their names and places.
+    # @rbs node: untyped
+    #: (untyped) -> Array[Argument]
+    def self.named_in(node)
+      expression = node.location.expression
+      at = [expression.line, expression.column] #: [Integer, Integer]
+      case node.type
+      when :sym
+        [Argument.new(keyword: nil, symbol: node.children[0].to_s, type: "::Symbol", at: at, value_at: at, inside: [])]
+      when :array
+        node.children.flat_map { named_in(_1) }
+      when :hash
+        node.children.filter_map do |pair|
+          next unless pair.type == :pair && pair.children[0].type == :sym
+
+          key = named_in(pair.children[0]).fetch(0)
+          key.with(keyword: key.symbol, symbol: nil, type: "untyped", inside: named_in(pair.children[1]))
+        end
+      else
+        [] #: Array[Argument]
+      end
+    end
+
     # @rbs node: untyped
     # @rbs typing: untyped
     # @rbs parents: Hash[untyped, untyped]
@@ -2394,16 +2419,16 @@ module Sigfactory
     def arguments_of(node, typing, parents)
       case node.type
       when :sym
-        [Argument.new(keyword: nil, symbol: node.children[0].to_s, type: "::Symbol", at: place(node), value_at: place(node))]
+        [Argument.new(keyword: nil, symbol: node.children[0].to_s, type: "::Symbol", at: place(node), value_at: place(node), inside: [])]
       when :kwargs, :hash
         node.children.filter_map do |pair|
           next unless pair.type == :pair && pair.children[0].type == :sym
 
           key, value = pair.children
-          Argument.new(keyword: key.children[0].to_s, symbol: nil, type: argument_type(value, typing, parents), at: place(key), value_at: place(value))
+          Argument.new(keyword: key.children[0].to_s, symbol: nil, type: argument_type(value, typing, parents), at: place(key), value_at: place(value), inside: Project.named_in(value))
         end
       else
-        [Argument.new(keyword: nil, symbol: nil, type: argument_type(node, typing, parents), at: place(node), value_at: place(node))]
+        [Argument.new(keyword: nil, symbol: nil, type: argument_type(node, typing, parents), at: place(node), value_at: place(node), inside: Project.named_in(node))]
       end
     end
 
