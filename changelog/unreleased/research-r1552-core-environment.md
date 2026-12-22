@@ -1,0 +1,1 @@
+- Type Rails.env when it holds the standard environment inquirer and preserve custom predicates used by checked Ruby files.

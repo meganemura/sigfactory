@@ -1178,6 +1178,18 @@ Integer durations: 1.minute to 2.days give a Duration, and ago, since, and from_
 - Takes for true: Float and Integer compare with a value that is no Numeric through that value's coerce, and raise when the comparison gives nil
 - Lean model: [Duration.lean](gems/activesupport/duration/Duration.lean)
 
+### environment_reader
+
+Rails.env returns the environment inquirer, including its dynamic predicates.
+
+- Folder: [gems/railties/environment_reader](gems/railties/environment_reader/)
+- Reads the signatures after: `application_surface`
+- Stands on railties: 2 lines of 1 file
+- Stands on activesupport: 2 lines of 1 file
+- Conformance: runs on gems installed from the locked archives
+- Takes for true: The standard predicate dispatch and environment object remain in place after boot.
+- Lean model: [EnvironmentReader.lean](gems/railties/environment_reader/EnvironmentReader.lean)
+
 ### core_ext
 
 Core extensions of Active Support: blank? and present? give bool, html_safe a SafeBuffer, to_sentence a String, and beginning_of_day, change, pluralize, delegate, and the comparisons of a TimeWithZone keep to their classes, as do its httpdate, strftime, month, day, monday?, between?, the difference of two times, and a Time compared with it; remove, parameterize, starts_with?, ends_with?, megabytes, and compact_blank keep to their classes, and try is untyped.

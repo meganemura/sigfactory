@@ -405,6 +405,7 @@ module Sigfactory
     # @rbs declared: Declarations
     #: (Facts, Array[String], Declarations) -> Facts
     def with_checked(facts, checked, declared)
+      environment = facts.expansions&.fetch("rails_environment", nil)&.any?
       local = SpecConstants.new if facts.check_tests && facts.spec_constants
       names = [] #: Array[String]
       rows = {} #: Hash[String, Array[Hash[String, String]]]
@@ -414,6 +415,17 @@ module Sigfactory
         local&.read(path, text)
         next unless path.end_with?(".rb")
 
+        # A local variable can hold Rails.env, so a predicate need not
+        # spell its receiver as Rails.env. Keep names from calls only.
+        if environment && text.include?("?")
+          queue = [Prism.parse(text).value] #: Array[Prism::Node]
+          while (node = queue.pop)
+            if node.is_a?(Prism::CallNode) && node.name.match?(/\A[a-zA-Z_]\w*\?\z/)
+              (rows["environment_predicates"] ||= []) << { "accessor" => node.name.to_s }
+            end
+            queue.concat(node.compact_child_nodes)
+          end
+        end
         names.concat(Outline.matchers(text))
         Outline.custom_matchers(text).each do |source, name, line|
           entry = name ? { "accessor" => name } : { "place" => "#{path}:#{line}" }

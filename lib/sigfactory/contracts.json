@@ -21591,6 +21591,134 @@
       "routed_tests": []
     },
     {
+      "name": "railties/environment_reader: Rails::<<self#env",
+      "premises": [
+        {
+          "gem": "railties",
+          "path": "lib/rails.rb",
+          "key": "Rails::<<self#env@0",
+          "bodies": [
+            "0e5fb80de06dd86027e593cf29a6364944b46a83824771265b5eb81e1b731e3e"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "railties",
+          "path": "lib/rails.rb",
+          "key": "Rails::<<self#env=@0",
+          "bodies": [
+            "f4fd669875dc610606429c9bc3638c63d6a47494ccf6969895d671a6f34ec5bf"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/string_inquirer.rb",
+          "key": "ActiveSupport::StringInquirer#method_missing@0",
+          "bodies": [
+            "a908854029547a3dcdbbd6d670ccc820707a45c18f5d87181105aab0adc80db3"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "Rails::<<self",
+          "name": "env",
+          "gem": "railties",
+          "path": "lib/rails.rb",
+          "shape": "()",
+          "type": "() -> ::ActiveSupport::EnvironmentInquirer",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": "@_env",
+          "writers": [
+            "env="
+          ],
+          "generator": null,
+          "expands": "rails_environment",
+          "answered_by": null,
+          "by": [
+            "Rails::<<self#env",
+            "Rails::<<self#env=",
+            "ActiveSupport::StringInquirer#method_missing"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": true
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "The stored environment is a standard EnvironmentInquirer. The app does not replace it through unchecked code.",
+        "The standard predicate dispatch and environment object remain in place after boot."
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "railties/environment_reader: answers ActiveSupport::EnvironmentInquirer#%{accessor}",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/string_inquirer.rb",
+          "key": "ActiveSupport::StringInquirer#method_missing@0",
+          "bodies": [
+            "a908854029547a3dcdbbd6d670ccc820707a45c18f5d87181105aab0adc80db3"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [],
+      "guards": [],
+      "answered": [
+        {
+          "owner": "ActiveSupport::EnvironmentInquirer",
+          "name": "%{accessor}",
+          "type": "(*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped",
+          "answered_by": "ActiveSupport::StringInquirer#method_missing",
+          "enabled_by": null,
+          "reads": null,
+          "forwards_to": null,
+          "on_include": null,
+          "required": null,
+          "expands": "environment_predicates",
+          "by": [
+            "ActiveSupport::StringInquirer#method_missing"
+          ],
+          "untyped": null,
+          "overridden_by": []
+        }
+      ],
+      "assumed": [
+        "The stored environment is a standard EnvironmentInquirer. The app does not replace it through unchecked code.",
+        "The standard predicate dispatch and environment object remain in place after boot."
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
       "name": "rspec-core/memoized_helpers: forwards RSpec::Core::MemoizedHelpers::ClassMethods#let",
       "premises": [
         {
