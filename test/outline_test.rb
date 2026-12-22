@@ -865,7 +865,7 @@ end
     end
     assert_equal ["dispatch"], Sigfactory::Outline.calls("class Depot\nalias_method :run, :dispatch\nend", names)
     assert_equal ["set_request!"], Sigfactory::Outline.calls("class Depot\ndef set_request!(value) = super(7)\nend", names)
-    ["def request=(value)\n  log\n  super\nend", "def request=(*)\n  log\n  super\nend", %q(def a = send("req" "uest", 7)), "EVENTS = [:dispatch]", "def a = request", "def dispatch = nil"].each do |body|
+    ["def request=(value)\n  log\n  super\nend", "def request=(*)\n  log\n  super\nend", %q(def a = send("req" "uest", 7)), "EVENTS = [:dispatch]", "def a = request", "def dispatch = nil", %q(def a = send("req\xFF" "uest=\u3042", 7))].each do |body|
       assert_empty Sigfactory::Outline.calls("class Depot\n#{body}\nend", names), body
     end
   end
