@@ -95,7 +95,7 @@ The example app is in `test/fixture/shop`.
 
 ### Choosing what to check
 
-All five switches start off.
+`check_db` starts on in a Rails app whose migrations sigfactory can type, and the other four start off.
 Set one at a time in `config/sigfactory.rb`, for example `Sigfactory.check_templates = true`.
 To get types for more calls in files you already check, start with `infer_types`.
 To find problems in more files, choose the rows for those files.
@@ -111,7 +111,7 @@ To find problems in more files, choose the rows for those files.
 
 We ran `sigfactory check --no-baseline --json` on the example shop with Ruby 4.0 and scarp 0.2.0.
 No real app names or data appear in this comparison.
-The default took 3.15 seconds.
+With all five off, the check took 3.15 seconds.
 We timed the first check on three fresh copies per setting and compared the medians.
 The extra time includes refreshing the saved facts after a configuration change.
 The counts include all diagnostics.
@@ -126,11 +126,12 @@ That is true in the test process only, so sigfactory writes it under `sig/sigfac
 The target that checks `app/` never reads it.
 A Steepfile that `sigfactory init` writes ignores that folder, so a plain `steep check` of `app/` does not read it either.
 
-`Sigfactory.check_db = true` does the same for `db/`, the migrations and the schema files, in the same target.
+sigfactory reads `db/`, the migrations and the schema files, in the same target.
+To leave it out, for example where old migrations call code that is gone, set `Sigfactory.check_db = false`.
+A migration that reads a column a later migration removes is right when it runs, so such a use is not reported.
 A migration calls the schema statements through `method_missing`, which sends them to the connection.
 Where every database configuration names one adapter and the migration strategy is Active Record's own, sigfactory declares the adapter's methods on the migration, types the block of `create_table` and `change_table` with what the adapter makes, and types the self of `ActiveRecord::Schema[8.1].define`, so `t.strng` and `add_colum` are check lines.
-Elsewhere the statements are not declared, and each one is a check line.
-Off by default.
+Elsewhere the statements are not declared, and each one would be a check line, so `check_db` starts off there: in an app with several adapters, in an app whose RBS collection declares `ActiveRecord::Migration`, and in a project with no Rails app.
 
 `Sigfactory.check_tasks = true` adds only `lib/tasks/**/*.rake` to the target that checks the app. It is off by default.
 

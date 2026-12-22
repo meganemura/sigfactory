@@ -122,15 +122,17 @@ end
 def self.check_tests = @check_tests
 
 # @rbs!
-#   self.@check_db: bool
+#   self.@check_db: bool?
 
-@check_db = false
+@check_db = nil
 
 # Whether the checker reads the app's db/ too (its migrations and schema
 # files), in the target of the Steepfile that checks app/, as check_tests
-# does for the tests. config/sigfactory.rb turns it on:
+# does for the tests. Nil, where the app does not say, is on where the
+# booted app settles the statements of a migration and sigfactory declares
+# them (Reflect.migrations_typed?). config/sigfactory.rb turns it off:
 #
-#   Sigfactory.check_db = true
+#   Sigfactory.check_db = false
 #
 # @rbs on: bool
 #: (bool) -> void
@@ -140,7 +142,7 @@ def self.check_db=(on)
   @check_db = on
 end
 
-#: () -> bool
+#: () -> bool?
 def self.check_db = @check_db
 
 # @rbs!
@@ -490,7 +492,7 @@ def self.grape_check_entities = @grape_check_entities
       object = application_object
       endpoints = endpoints(root)
       facts = {
-        sigfactory: 86,
+        sigfactory: 88,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
@@ -528,7 +530,7 @@ def self.grape_check_entities = @grape_check_entities
         infer_types: Sigfactory.infer_types,
         check_templates: Sigfactory.check_templates,
         check_tests: Sigfactory.check_tests,
-        check_db: Sigfactory.check_db,
+        check_db: Sigfactory.check_db.nil? ? migrations_typed?(declared, expansions) : Sigfactory.check_db,
         check_tasks: Sigfactory.check_tasks,
         check_scripts: Sigfactory.check_scripts,
         check_config: Sigfactory.check_config,
@@ -556,6 +558,7 @@ def self.grape_check_entities = @grape_check_entities
       missing = unresolved.reject { reader.resolve(_1.fetch("path"), _1.fetch("nesting")) }
       facts[:test_libraries] = declared && test_libraries(asked["test_libraries"], reader, declared, (_ = facts[:outside]) || [], missing)
       facts[:rake_files] = declared && rake_files(asked["rake_files"], reader, declared, (_ = facts[:outside]) || [], missing)
+      facts[:required_constants] = (_ = required_constants(asked["requires"] || [], reader, declared ? missing : []))
       File.write(path, JSON.generate(facts))
     end
 
@@ -664,6 +667,46 @@ def self.grape_check_entities = @grape_check_entities
       from.close
       Process.wait(pid)
       JSON.parse(text, symbolize_names: true)
+    end
+
+    # The constants each asked file brings, by the name `require` takes: of
+    # the ones the checked code names and the booted app does not answer,
+    # the ones that answer once the file is required, as written. A name
+    # counts only where every place that writes it finds it. A file that is
+    # no lib file of a gem in the app's bundle, one of Rails, and one whose
+    # require raises bring none. Each require runs in a child process of its
+    # own that cannot reach a database, so what one brings is not taken for
+    # another's.
+    # @rbs features: Array[String]
+    # @rbs reader: Namespaces
+    # @rbs missing: Array[Hash[String, untyped]]
+    #: (Array[String], Namespaces, Array[Hash[String, untyped]]) -> Hash[String, Array[String]]
+    def self.required_constants(features, reader, missing)
+      none = [] #: Array[String]
+      features.to_h do |feature|
+        spec = Gem.loaded_specs.each_value.find { |gem| gem.full_require_paths.any? { File.file?(File.join(_1, "#{feature}.rb")) } }
+        next [feature, none] if missing.empty? || spec.nil? || RAILS_GEMS.include?(spec.name) || !Process.respond_to?(:fork)
+
+        from, to = IO.pipe
+        pid = fork do
+          from.close
+          found = begin
+            refuse_databases
+            require feature
+            missing.group_by { _1.fetch("path") }.select { |_, rows| rows.all? { reader.resolve(_1.fetch("path"), _1.fetch("nesting")) } }.keys
+          rescue Exception # rubocop:disable Lint/RescueException
+            none
+          end
+          to.write(JSON.generate(found))
+          to.close
+          exit!(0)
+        end
+        to.close
+        text = from.read
+        from.close
+        Process.wait(pid)
+        [feature, JSON.parse(text)]
+      end
     end
 
     # How the app's Rake files run, as asked: the feature that Rake's
@@ -2560,6 +2603,20 @@ def self.grape_check_entities = @grape_check_entities
         fit = values.select { |value| value.keys.sort == fills && value.all? { |key, text| text.match?(EXPANSION_FORMS.fetch(key)) } }
         [name, fit.uniq.sort_by { _1.values }]
       end
+    end
+
+    # Whether sigfactory declares the statements a migration calls: the app
+    # settles what answers them, and no other signature declares the
+    # migration, as an RBS collection's of Active Record does. Elsewhere
+    # each statement of db/ is a finding that says nothing of the app, so
+    # db/ is read only where the app asks for it.
+    # @rbs declared: Set[String]?
+    # @rbs expansions: Hash[String, Array[Hash[String, String]]]?
+    #: (Set[String]?, Hash[String, Array[Hash[String, String]]]?) -> bool
+    def self.migrations_typed?(declared, expansions)
+      return false if declared.nil? || declared.include?("ActiveRecord::Migration")
+
+      %w[migration_statements migration_tables].all? { expansions&.fetch(_1, nil)&.any? }
     end
 
     # The classes the shipped contracts' types name, but for one that
