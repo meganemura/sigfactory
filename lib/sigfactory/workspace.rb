@@ -17,6 +17,7 @@ require_relative "facts"
 require_relative "false_signatures"
 require_relative "init"
 require_relative "ledger"
+require_relative "loaded_files"
 require_relative "inputs"
 require_relative "outline"
 require_relative "reassigned"
@@ -349,31 +350,64 @@ module Sigfactory
 
     # A file of a bundle installed inside the app, as under vendor/bundle:
     # a library's code, where the rest of vendor/ is the app's to load.
-    INSTALLED_GEMS = %r{(?:\A|/)ruby/\d+\.\d+\.\d+/} #: Regexp
+    INSTALLED_GEMS = %r{(?:\A|/)ruby/\d+\.\d+\.\d+/(?:bin|build_info|bundler|cache|doc|extensions|gems|plugins|specifications)/} #: Regexp
+
+    # The endings of the files that hold the app's code by their kind.
+    CODE_KINDS = %w[.rb .erb .rake .haml .slim .jbuilder .builder .ru .rabl].freeze #: Array[String]
 
     # The app's files with code that the caller does not read, each with its
-    # text: Ruby that the check leaves out, and templates. Every reader that
-    # asks who else calls a method reads this one list.
+    # text: Ruby that the check leaves out, templates, and a file of any
+    # other name that Ruby would run, since a load takes it all the same. In
+    # a folder where tools write, a file counts once one of the texts names
+    # it, and so does a file of another name under vendor/ or public/, which
+    # hold another language's code too. Every reader that asks who else calls
+    # a method reads this one list.
     # @rbs read: Array[String]
     #: (Array[String]) -> Hash[String, String]
     def other_texts(read)
-      texts = @other_texts ||= Dir.glob("**/*", File::FNM_DOTMATCH, base: @root).sort.filter_map do |path|
-        next if %w[.git .sigfactory node_modules tmp log coverage].include?(path.split("/").first) || path.match?(INSTALLED_GEMS)
-
-        full = File.join(@root, path)
-        next unless File.file?(full)
-        next unless %w[.rb .erb .rake .haml .slim .jbuilder .builder .ru .rabl .yml .yaml].include?(File.extname(path)) || File.basename(path) == "Rakefile" ||
-                    (File.extname(path).empty? && %w[bin script exe].include?(path.split("/").first))
-
-        text = File.read(full, encoding: "UTF-8").scrub
-        # Rails runs the ERB of a configuration file, and builds an object for
-        # a tag that names a class; other YAML holds no code.
-        next if path.end_with?(".yml", ".yaml") && !text.include?("<%") && !text.match?(Loaders::TAG)
-
-        [path, text]
-      end.to_h
+      texts = @other_texts ||= begin
+        files = Dir.glob("**/*", File::FNM_DOTMATCH, base: @root).sort.reject { %w[.git .sigfactory].include?(_1.split("/").first) || _1.match?(INSTALLED_GEMS) }
+        # RBS that names a class alone parses as Ruby.
+        apart, own = files.partition do |path|
+          folder = path.split("/").first
+          %w[node_modules tmp log coverage sig].include?(folder) || path.end_with?(".rbs") || (%w[vendor public].include?(folder) && !code_kind?(path) && !path.end_with?(".yml", ".yaml"))
+        end
+        found = own.filter_map { |path| (text = code_of(path)) && [path, text] }.to_h
+        added = found #: Hash[String, String]
+        until added.empty?
+          paths = LoadedFiles.named(apart, added.values)
+          apart -= paths
+          added = paths.filter_map { |path| (text = code_of(path)) && [path, text] }.to_h
+          found.merge!(added)
+        end
+        found
+      end
       taken = read.to_set
       texts.reject { |path, _| taken.include?(path) }
+    end
+
+    # Whether a file holds code by its kind.
+    # @rbs path: String
+    #: (String) -> bool
+    def code_kind?(path)
+      CODE_KINDS.include?(File.extname(path)) || File.basename(path) == "Rakefile" ||
+        (File.extname(path).empty? && %w[bin script exe].include?(path.split("/").first))
+    end
+
+    # The text of a file that holds code, or nil.
+    # @rbs path: String
+    #: (String) -> String?
+    def code_of(path)
+      full = File.join(@root, path)
+      return unless File.file?(full)
+
+      by_kind = code_kind?(path)
+      return if !by_kind && File.binread(full, 200).to_s.include?("\0")
+
+      text = File.read(full, encoding: "UTF-8").scrub
+      # Rails runs the ERB of a configuration file, and builds an object for
+      # a tag that names a class; other YAML holds no code.
+      text if by_kind || (path.end_with?(".yml", ".yaml") && (text.include?("<%") || text.match?(Loaders::TAG))) || LoadedFiles.code?(text)
     end
 
     # The facts of a plain project, from its text alone, written as
@@ -2023,15 +2057,8 @@ module Sigfactory
     # @rbs checked: Array[String]
     #: (Array[String]) -> Set[String]
     def unread_writes(checked)
-      read = checked.to_set
       found = Set.new #: Set[String]
-      Dir.glob("**/*", File::FNM_DOTMATCH, base: @root).sort.each do |path|
-        next if read.include?(path) || %w[.git .sigfactory node_modules tmp log vendor public coverage sig].include?(path.split("/").first)
-
-        full = File.join(@root, path)
-        next unless File.file?(full) && (%w[.rb .erb .rake .haml .slim .jbuilder .builder .ru .rabl].include?(File.extname(path)) || File.basename(path) == "Rakefile")
-
-        text = File.read(full, encoding: "UTF-8").scrub
+      other_texts(checked).each_value do |text|
         text.scan(/\.\s*([a-z_][a-zA-Z0-9_]*)\s*(?:=(?![=~>])|,)/) { found << "#{Regexp.last_match(1)}=" }
         text.scan(/[:"']([a-z_][a-zA-Z0-9_]*)=/) { found << "#{Regexp.last_match(1)}=" }
       end

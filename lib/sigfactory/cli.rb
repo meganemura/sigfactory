@@ -13,6 +13,7 @@ require_relative "init"
 require_relative "literal_constants"
 require_relative "workspace"
 require_relative "project"
+require_relative "line_advice"
 require_relative "scarp_project"
 require_relative "stats"
 require_relative "unsaved"
@@ -28,7 +29,7 @@ module Sigfactory
              sigfactory check [--json | --format json] [--frozen] [--no-baseline] [PATH ...]
              sigfactory baseline
              sigfactory unchecked [--json] [PATH ...]
-             sigfactory untyped [--json] [--all | --roots]
+             sigfactory untyped [--json] [--all | --roots | --lines]
              sigfactory assumed [--json] [PATH ...]
              sigfactory stats [--json] [--frozen] [--evidence PATH] [PATH ...]
              sigfactory templates DIR
@@ -41,6 +42,7 @@ module Sigfactory
     # @rbs @project: Project?
     # @rbs @guards: Array[Guards::Guard]?
     # @rbs @pure_results: Array[String]?
+    # @rbs @decisions: Results::Decisions?
     # @rbs @unanswered: Hash[String, String]
 
     # A signature file sigfactory writes: what reads? and libraries ask about.
@@ -70,6 +72,7 @@ module Sigfactory
       parser.on("--json") { options[:json] = true } if %w[facts check unchecked untyped assumed stats].include?(command)
       parser.on("--all") { options[:all] = true } if command == "untyped"
       parser.on("--roots") { options[:roots] = true } if command == "untyped"
+      parser.on("--lines") { options[:lines] = true } if command == "untyped"
       parser.on("--frozen") { options[:frozen] = true } if %w[check checked stats].include?(command)
       parser.on("--no-baseline") { options[:baseline] = false } if command == "check"
       parser.on("--evidence PATH") { |value| evidence = value } if command == "stats"
@@ -84,7 +87,8 @@ module Sigfactory
       when "baseline" then baseline
       when "unchecked" then unchecked(paths, json: options.fetch(:json))
       when "untyped"
-        return usage if options[:roots] && options[:all]
+        return usage if options.values_at(:roots, :lines, :all).count(true) > 1
+        return lines(json: options.fetch(:json)) if options[:lines]
 
         options[:roots] ? roots(json: options.fetch(:json)) : untyped(json: options.fetch(:json), all: options.fetch(:all))
       when "assumed" then assumed(paths, json: options.fetch(:json))
@@ -809,6 +813,7 @@ module Sigfactory
       end
       # A method the rounds decide pure, such as a delegate to a reader,
       # is written pure, and changes nothing.
+      @decisions = decisions
       @pure_results = decisions.methods.select { _1.pure && _1.type && !_1.singleton }.map { "#{_1.owner}##{_1.name}" }
       known, self_of, instance_of = Signatures.known(facts, declared, sources, @workspace.contracts)
       project.implementing(known, self_of, instance_of)
@@ -886,30 +891,14 @@ module Sigfactory
     # of it.
     HOLLOW = %w[nil untyped top void bot].freeze #: Array[String]
 
-    # The files of the app that may call one of its methods and that the
-    # check does not read: templates, tests, scripts, and tasks. Each name
-    # such a file holds, with the first file that holds it.
-    UNREAD = %w[.rb .erb .rake .haml .slim .jbuilder .builder .ru .rabl].freeze #: Array[String]
-
-    # The folders that hold no code of the app.
-    NOT_CODE = %w[.git .sigfactory node_modules tmp log vendor public coverage sig].freeze #: Array[String]
-
+    # The names in the app's files that may call one of its methods and that
+    # the check does not read: templates, tests, scripts, and tasks. Each
+    # with the first file that holds it.
     # @rbs checked: Set[String]
     #: (Set[String]) -> Hash[String, String]
     def unread_names(checked)
-      root = @workspace.root
       found = {} #: Hash[String, String]
-      Dir.glob("**/*", File::FNM_DOTMATCH, base: root).sort.each do |path|
-        next if checked.include?(path) || NOT_CODE.include?(path.split("/").first)
-
-        full = File.join(root, path)
-        next unless File.file?(full)
-
-        base = File.basename(path)
-        next unless UNREAD.include?(File.extname(path)) || base == "Rakefile" || (File.extname(path).empty? && %w[bin script exe].include?(path.split("/").first))
-
-        File.read(full, encoding: "UTF-8").scrub.scan(/[a-z_][a-zA-Z0-9_]*[?!]?/) { |word| found[word.to_s] ||= path }
-      end
+      @workspace.other_texts(checked.to_a).each { |path, text| text.scan(/[a-z_][a-zA-Z0-9_]*[?!]?/) { |word| found[word.to_s] ||= path } }
       found
     end
 
@@ -1165,6 +1154,40 @@ module Sigfactory
       @err.puts "#{count(ranked.sum(&:count), "call")} by first untyped receiver in the chain"
       0
     end
+
+    # The methods where one line of RBS would settle the most calls, with
+    # the line to start from. The tests count as callers and get no line.
+    # A parameter that has a type is not where a call lost its own.
+    # @rbs json: bool
+    #: (json: bool) -> Integer
+    def lines(json:)
+      prepared = prepare(frozen: false) or return 2
+      project, facts, _, _, declared, sources = prepared
+      texts = ruby_texts(project).reject { |path, _| path.start_with?("test/", "spec/") }
+      methods = {} #: Hash[String, Facts::Method]
+      (facts.namespaces + sources).each do |namespace|
+        namespace.defined_methods.each { |method| methods["#{namespace.name}#{method.singleton ? "." : "#"}#{method.name}"] ||= method }
+      end
+      decided = @decisions || Results::NONE
+      results = {} #: Hash[String, String]
+      decided.methods.each do |row|
+        (type = row.type) && results["#{row.owner.delete_prefix("::")}#{row.singleton ? "." : "#"}#{row.name}"] = type
+      end
+      settled = decided.parameters.select(&:type).to_set { "#{_1.owner.delete_prefix("::")}##{_1.method} #{_1.parameter}" }
+      open, closed = declared.claims.methods.partition { |claim| claim.shapes.any? { _1.text.match?(/\buntyped\b|\(\?\)/) } }
+      written = open.to_set { claimed(_1) }
+      closed.each { |claim| methods[claimed(claim)]&.parameters&.each { settled << "#{claimed(claim)} #{_1.name}" } }
+      advice = LineAdvice.new(texts, calls: project.calls(project.checked_files.select { _1.end_with?(".rb") }), methods:, results:, written:, settled:)
+      rows = advice.rows
+      rows.each { |row| @out.puts(json ? JSON.generate(row.to_h) : row.to_s) }
+      @err.puts "#{count(rows.sum(&:count), "call")} of #{advice.untyped_calls} with an untyped receiver lead back to a parameter; " \
+                "each count is the most a line can settle, since a call may meet the next untyped value behind it"
+      0
+    end
+
+    # @rbs claim: FalseSignatures::Claims::Method
+    #: (FalseSignatures::Claims::Method) -> String
+    def claimed(claim) = "#{claim.owner.delete_prefix("::")}#{claim.singleton ? "." : "#"}#{claim.name}"
 
     # What the facts leave untyped and what the signatures leave out, by
     # the class or module each belongs to. A library's class or module that
