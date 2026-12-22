@@ -29,6 +29,13 @@ module Sigfactory
   # not under a condition, in a block that may not run, after a `return`, or
   # with `if_exists: true`. A removal takes the column away wherever it is.
   #
+  # The database has the column then, and a model may not know it: a model
+  # keeps the columns it read first, and one migration after the other runs in
+  # one process. A query only names the column in its SQL. A reader, a writer,
+  # or an attribute needs the model to know it, so there the refusal goes only
+  # where the column was in the table from its first day to the line, whenever
+  # the model read it, and nothing in the texts hides a column from a model.
+  #
   # It is pure: the app's Ruby texts, the facts, and a diagnostic with its
   # call in. It knows Prism and nothing of Steep or files.
   class PastColumns
@@ -58,6 +65,11 @@ module Sigfactory
     # The methods of a migration that Rails runs.
     RUN = %i[up down change].freeze #: Array[Symbol]
 
+    # The statements that make a table, and the option that lets one make it
+    # again.
+    MAKES = %i[create_table create_join_table].freeze #: Array[Symbol]
+    FORCED = %w[force].freeze #: Array[String]
+
     # The calls whose block runs once, and a block of the way up or down.
     ONCE = %i[reversible up_only say_with_time suppress_messages create_table change_table create_join_table].freeze #: Array[Symbol]
     WAYS = %i[up down].freeze #: Array[Symbol]
@@ -77,6 +89,15 @@ module Sigfactory
     # SQL that can take a column away, or give its name to another.
     SQL_REMOVES = /\b(?:drop|rename|change)\b/i #: Regexp
 
+    # The calls that take a column's name into SQL and ask no model for it.
+    QUERIES = %w[where rewhere not find_by find_by! exists? update_all order reorder pluck pick select reselect group sum minimum maximum average count].freeze #: Array[String]
+
+    # What takes a column of the table away from its model.
+    HIDES = %w[ignored_columns only_columns].freeze #: Array[String]
+
+    # The statements that fail where the column is not there before them.
+    NEEDS = %i[change_column change_column_default change_column_null change_column_comment change change_default change_null].freeze #: Array[Symbol]
+
     # What the checker says of a reader or a writer that is not there.
     REFUSED = /\AType `(.+)` does not have method `(\w+)=?`/ #: Regexp
 
@@ -90,6 +111,9 @@ module Sigfactory
     # not give them: it may be any of them. scope is the line of the def
     # around it, and down whether it runs only when the migration is undone.
     # sure is whether every run of the migration does it, to these names.
+    # from is :table where a statement makes the table, :made for a column in
+    # the block of that statement, :column for a statement that fails where
+    # the column is not there yet, and nil for any other.
     Effect = Data.define(
       :there, #: bool
       :tables, #: Array[String]?
@@ -97,7 +121,8 @@ module Sigfactory
       :line, #: Integer
       :scope, #: Integer
       :down, #: bool
-      :sure #: bool
+      :sure, #: bool
+      :from #: Symbol?
     )
 
     # A migration: its effects in the order of their lines, and its methods
@@ -111,23 +136,31 @@ module Sigfactory
     # What stands around a statement: the def, the way, and what each block
     # parameter holds, a table's own object (:table), a table's name or
     # model (:name), or what a reversible gives its block (:ways). sure is whether every run of the def reaches it, and
-    # leaves where the def's first `return` or its like stands.
+    # leaves where the def's first `return` or its like stands. made is
+    # whether a statement that makes a table is around it.
     Around = Data.define(
       :scope, #: Integer
       :down, #: bool
       :held, #: Hash[Symbol, [Symbol, Array[String]?]]
       :sure, #: bool
-      :leaves #: Integer?
+      :leaves, #: Integer?
+      :made #: bool
     )
 
     # @rbs @facts: Facts
     # @rbs @migrations: Hash[String, Migration]
+    # @rbs @code: ^() -> Hash[String, String]
+    # @rbs @hides: bool?
 
+    # texts are the checked files, and the block gives every text of the app.
     # @rbs texts: Hash[String, String]
     # @rbs facts: Facts
-    #: (Hash[String, String], Facts) -> void
-    def initialize(texts, facts)
+    # @rbs &code: () -> Hash[String, String]
+    #: (Hash[String, String], Facts) { () -> Hash[String, String] } -> void
+    def initialize(texts, facts, &code)
       @facts = facts
+      @code = code
+      @hides = nil
       found = texts.filter_map do |path, text|
         version = File.basename(path)[/\A\d+/] if MIGRATION.match?(text)
         [path, read(version.to_i, text)] if version
@@ -147,12 +180,13 @@ module Sigfactory
 
       if (refused = REFUSED.match(diagnostic.message))
         models = models_of(refused[1].to_s, %i[record])
-        return past?(migration, diagnostic.line, models, refused[2].to_s) ? nil : kept
+        return past?(migration, diagnostic.line, models, refused[2].to_s, known: true) ? nil : kept
       end
       return kept unless call.is_a?(Call) && ARGUMENTS.include?(diagnostic.id)
 
       models = models_of(call.receiver, ROLES)
-      past, rest = call.arguments.partition { |argument| past?(migration, diagnostic.line, models, (argument.keyword || argument.symbol).to_s) }
+      known = !QUERIES.include?(call.method)
+      past, rest = call.arguments.partition { |argument| past?(migration, diagnostic.line, models, (argument.keyword || argument.symbol).to_s, known: known) }
       return kept unless arms(call.receiver).any? { |arm| past.any? { missing?(call.with(receiver: arm), _1) } }
 
       left = call.with(arguments: rest)
@@ -172,15 +206,51 @@ module Sigfactory
     def missing?(call, argument) = Diagnosis.explain(call.with(arguments: [argument]), @facts)&.name == (argument.keyword || argument.symbol)
 
     # Whether each of the models that has the column no more had it where
-    # the line runs, and there is one.
+    # the line runs, and there is one. known is whether the model must know
+    # the column too.
     # @rbs migration: Migration
     # @rbs line: Integer
     # @rbs models: Array[Facts::Model]
     # @rbs name: String
-    #: (Migration, Integer, Array[Facts::Model], String) -> bool
-    def past?(migration, line, models, name)
+    # @rbs known: bool
+    #: (Migration, Integer, Array[Facts::Model], String, known: bool) -> bool
+    def past?(migration, line, models, name, known:)
       gone = models.reject { |model| model.attributes.any? { _1.name == name } }
-      gone.any? && gone.all? { there?(migration, line, _1.table, name) }
+      return false if gone.empty? || (known && hidden?)
+
+      gone.all? { |model| there?(migration, line, model.table, name) && (!known || always?(migration, line, model.table, name)) }
+    end
+
+    # Whether some text names what hides a column from a model. Neither the
+    # class nor the column is read there: a list may be made anywhere.
+    #: () -> bool
+    def hidden?
+      hides = @hides
+      hides = @hides = @code.call.each_value.any? { |text| HIDES.any? { text.include?(_1) } } if hides.nil?
+      hides
+    end
+
+    # Whether the table had the column from its first day to the line, so that
+    # a model that read its columns before the line knows this one: the first
+    # statement on either says so, and none takes the column away. A
+    # table made twice, or renamed, had a first day that a model may remember.
+    # @rbs migration: Migration
+    # @rbs line: Integer
+    # @rbs table: String
+    # @rbs name: String
+    #: (Migration, Integer, String, String) -> bool
+    def always?(migration, line, table, name)
+      own, others = effects_on(migration, table, name).partition { _1.down == migration.scopes.select { |lines,| lines.cover?(line) }.last&.last }
+      earlier = @migrations.values.select { _1.version < migration.version }.sort_by(&:version)
+      before = earlier.flat_map { |one| effects_on(one, table, name).reject(&:down) }
+      before += others.reject(&:down) + own.select { _1.line < line }
+      first, *rest = before
+      # there? has seen that a later statement needs the column.
+      return true if first.nil?
+      return first.from == :column && first.sure && rest.all?(&:there) unless first.from == :table
+
+      made = rest.first
+      !made.nil? && made.from == :made && made.sure && rest.all?(&:there)
     end
 
     # Whether the table had the column where the line of the migration runs.
@@ -260,7 +330,7 @@ module Sigfactory
       migration = Migration.new(version: version, effects: [], scopes: [])
       program = Prism.parse(text).value
       # A statement that the file defines itself does what that def does.
-      visit(program, Around.new(scope: 0, down: false, held: {}, sure: !redefined?(program), leaves: nil), migration)
+      visit(program, Around.new(scope: 0, down: false, held: {}, sure: !redefined?(program), leaves: nil, made: false), migration)
       migration.with(effects: migration.effects.sort_by.with_index { |effect, index| [effect.line, index] })
     end
 
@@ -280,7 +350,7 @@ module Sigfactory
       case node
       when Prism::DefNode
         around = Around.new(scope: node.location.start_line, down: node.name == :down, held: {},
-                            sure: around.sure && around.scope.zero? && RUN.include?(node.name), leaves: leaves_in(node))
+                            sure: around.sure && around.scope.zero? && RUN.include?(node.name), leaves: leaves_in(node), made: false)
         migration.scopes << [node.location.start_line..node.location.end_line, around.scope, around.down]
       when Prism::CallNode
         called(node, around, migration)
@@ -317,7 +387,7 @@ module Sigfactory
         around = around.with(down: true)
         migration.scopes << [block.location.start_line..block.location.end_line, around.scope, true]
       end
-      around = around.with(sure: around.sure && (way || runs?(node)))
+      around = around.with(sure: around.sure && (way || runs?(node)), made: MAKES.include?(node.name))
       # A name of the block's own hides one outside, and a name that the
       # block writes holds no longer what the call gave.
       around = around.with(held: around.held.except(*block.locals))
@@ -392,13 +462,18 @@ module Sigfactory
     # name is not in the text.
     # @rbs node: Prism::CallNode
     #: (Prism::CallNode) -> bool
-    def guarded?(node)
+    def guarded?(node) = option?(node, GUARDED)
+
+    # @rbs node: Prism::CallNode
+    # @rbs names: Array[String]
+    #: (Prism::CallNode, Array[String]) -> bool
+    def option?(node, names)
       options = node.arguments&.arguments&.last
       return false unless options.is_a?(Prism::KeywordHashNode) || options.is_a?(Prism::HashNode)
 
       options.elements.any? do |option|
         key = literal(option.key) if option.is_a?(Prism::AssocNode)
-        key.nil? || GUARDED.include?(key)
+        key.nil? || names.include?(key)
       end
     end
 
@@ -426,8 +501,10 @@ module Sigfactory
         sure &&= node.location.start_offset < around.leaves if around.leaves
         # A statement of another object, such as of another database.
         sure &&= kind == :table || receiver.nil? || receiver.is_a?(Prism::SelfNode)
-        migration.effects << Effect.new(there: there, tables: on, names: names, line: node.location.start_line, scope: around.scope, down: around.down, sure: sure)
+        from = NEEDS.include?(node.name) ? :column : (:made if around.made) #: Symbol?
+        migration.effects << Effect.new(there: there, tables: on, names: names, line: node.location.start_line, scope: around.scope, down: around.down, sure: sure, from: from)
       end #: ^(bool, Array[String]?, Array[String]?) -> void
+
 
       if kind == :table
         return if NO_COLUMNS.include?(node.name)
@@ -439,6 +516,11 @@ module Sigfactory
       on = tables_in(given.first, around)
       return put.(true, on, names_in(node.name, given.drop(1))) if ADDS.include?(node.name)
       return put.(false, on, names_in(node.name, given.drop(1))) if REMOVES.include?(node.name)
+      # What a table of the name had before this one is gone.
+      if MAKES.include?(node.name)
+        migration.effects << Effect.new(there: false, tables: on, names: nil, line: node.location.start_line, scope: around.scope, down: around.down, sure: false,
+                                        from: (:table unless option?(node, FORCED)))
+      end
 
       case node.name
       when :rename_column then renamed(given.drop(1), on, put)

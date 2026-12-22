@@ -24,6 +24,13 @@ module Sigfactory
   # not under a condition, in a block that may not run, after a `return`, or
   # with `if_exists: true`. A removal takes the column away wherever it is.
   #
+  # The database has the column then, and a model may not know it: a model
+  # keeps the columns it read first, and one migration after the other runs in
+  # one process. A query only names the column in its SQL. A reader, a writer,
+  # or an attribute needs the model to know it, so there the refusal goes only
+  # where the column was in the table from its first day to the line, whenever
+  # the model read it, and nothing in the texts hides a column from a model.
+  #
   # It is pure: the app's Ruby texts, the facts, and a diagnostic with its
   # call in. It knows Prism and nothing of Steep or files.
   class PastColumns
@@ -56,6 +63,12 @@ module Sigfactory
     # The methods of a migration that Rails runs.
     RUN: Array[Symbol]
 
+    # The statements that make a table, and the option that lets one make it
+    # again.
+    MAKES: Array[Symbol]
+
+    FORCED: Array[String]
+
     # The calls whose block runs once, and a block of the way up or down.
     ONCE: Array[Symbol]
 
@@ -76,6 +89,15 @@ module Sigfactory
     # SQL that can take a column away, or give its name to another.
     SQL_REMOVES: Regexp
 
+    # The calls that take a column's name into SQL and ask no model for it.
+    QUERIES: Array[String]
+
+    # What takes a column of the table away from its model.
+    HIDES: Array[String]
+
+    # The statements that fail where the column is not there before them.
+    NEEDS: Array[Symbol]
+
     # What the checker says of a reader or a writer that is not there.
     REFUSED: Regexp
 
@@ -89,6 +111,9 @@ module Sigfactory
     # not give them: it may be any of them. scope is the line of the def
     # around it, and down whether it runs only when the migration is undone.
     # sure is whether every run of the migration does it, to these names.
+    # from is :table where a statement makes the table, :made for a column in
+    # the block of that statement, :column for a statement that fails where
+    # the column is not there yet, and nil for any other.
     class Effect < Data
       attr_reader there(): bool
 
@@ -104,12 +129,14 @@ module Sigfactory
 
       attr_reader sure(): bool
 
-      def self.new: (bool there, Array[String]? tables, Array[String]? names, Integer line, Integer scope, bool down, bool sure) -> instance
-                  | (there: bool, tables: Array[String]?, names: Array[String]?, line: Integer, scope: Integer, down: bool, sure: bool) -> instance
+      attr_reader from(): Symbol?
 
-      def self.members: () -> [ :there, :tables, :names, :line, :scope, :down, :sure ]
+      def self.new: (bool there, Array[String]? tables, Array[String]? names, Integer line, Integer scope, bool down, bool sure, Symbol? from) -> instance
+                  | (there: bool, tables: Array[String]?, names: Array[String]?, line: Integer, scope: Integer, down: bool, sure: bool, from: Symbol?) -> instance
 
-      def members: () -> [ :there, :tables, :names, :line, :scope, :down, :sure ]
+      def self.members: () -> [ :there, :tables, :names, :line, :scope, :down, :sure, :from ]
+
+      def members: () -> [ :there, :tables, :names, :line, :scope, :down, :sure, :from ]
     end
 
     # A migration: its effects in the order of their lines, and its methods
@@ -132,7 +159,8 @@ module Sigfactory
     # What stands around a statement: the def, the way, and what each block
     # parameter holds, a table's own object (:table), a table's name or
     # model (:name), or what a reversible gives its block (:ways). sure is whether every run of the def reaches it, and
-    # leaves where the def's first `return` or its like stands.
+    # leaves where the def's first `return` or its like stands. made is
+    # whether a statement that makes a table is around it.
     class Around < Data
       attr_reader scope(): Integer
 
@@ -144,13 +172,19 @@ module Sigfactory
 
       attr_reader leaves(): Integer?
 
-      def self.new: (Integer scope, bool down, Hash[Symbol, [ Symbol, Array[String]? ]] held, bool sure, Integer? leaves) -> instance
-                  | (scope: Integer, down: bool, held: Hash[Symbol, [ Symbol, Array[String]? ]], sure: bool, leaves: Integer?) -> instance
+      attr_reader made(): bool
 
-      def self.members: () -> [ :scope, :down, :held, :sure, :leaves ]
+      def self.new: (Integer scope, bool down, Hash[Symbol, [ Symbol, Array[String]? ]] held, bool sure, Integer? leaves, bool made) -> instance
+                  | (scope: Integer, down: bool, held: Hash[Symbol, [ Symbol, Array[String]? ]], sure: bool, leaves: Integer?, made: bool) -> instance
 
-      def members: () -> [ :scope, :down, :held, :sure, :leaves ]
+      def self.members: () -> [ :scope, :down, :held, :sure, :leaves, :made ]
+
+      def members: () -> [ :scope, :down, :held, :sure, :leaves, :made ]
     end
+
+    @hides: bool?
+
+    @texts: Hash[String, String]
 
     @migrations: Hash[String, Migration]
 
@@ -178,13 +212,31 @@ module Sigfactory
     def missing?: (Call, Argument) -> bool
 
     # Whether each of the models that has the column no more had it where
-    # the line runs, and there is one.
+    # the line runs, and there is one. known is whether the model must know
+    # the column too.
     # @rbs migration: Migration
     # @rbs line: Integer
     # @rbs models: Array[Facts::Model]
     # @rbs name: String
-    # : (Migration, Integer, Array[Facts::Model], String) -> bool
-    def past?: (Migration, Integer, Array[Facts::Model], String) -> bool
+    # @rbs known: bool
+    # : (Migration, Integer, Array[Facts::Model], String, known: bool) -> bool
+    def past?: (Migration, Integer, Array[Facts::Model], String, known: bool) -> bool
+
+    # Whether some text names what hides a column from a model. Neither the
+    # class nor the column is read there: a list may be made anywhere.
+    # : () -> bool
+    def hidden?: () -> bool
+
+    # Whether the table had the column from its first day to the line, so that
+    # a model that read its columns before the line knows this one: the first
+    # statement on either says so, and none takes the column away. A
+    # table made twice, or renamed, had a first day that a model may remember.
+    # @rbs migration: Migration
+    # @rbs line: Integer
+    # @rbs table: String
+    # @rbs name: String
+    # : (Migration, Integer, String, String) -> bool
+    def always?: (Migration, Integer, String, String) -> bool
 
     # Whether the table had the column where the line of the migration runs.
     # On the way up, that is after the migrations before it, and on the way
@@ -278,6 +330,11 @@ module Sigfactory
     # @rbs node: Prism::CallNode
     # : (Prism::CallNode) -> bool
     def guarded?: (Prism::CallNode) -> bool
+
+    # @rbs node: Prism::CallNode
+    # @rbs names: Array[String]
+    # : (Prism::CallNode, Array[String]) -> bool
+    def option?: (Prism::CallNode, Array[String]) -> bool
 
     # Where the first statement that can leave a def early stands.
     # @rbs node: Prism::Node

@@ -19,7 +19,7 @@ class PastColumnsTest < Minitest::Test
   def settle(diagnostic: STEEP, call: where("tracker"), **texts)
     names = { first: "db/migrate/1_a.rb", second: "db/migrate/2_b.rb", third: "db/migrate/3_c.rb", fourth: "db/migrate/4_d.rb" }
     files = { third: migration("use") }.merge(texts).to_h { |key, text| [names.fetch(key), text] }
-    Sigfactory::PastColumns.new(files, Shop.facts).settle(diagnostic, call)
+    Sigfactory::PastColumns.new(files, Shop.facts) { files }.settle(diagnostic, call)
   end
 
   def keyword(name, type = "::String") = Sigfactory::Argument.new(keyword: name, symbol: nil, type: type, at: [3, 10], value_at: [3, 16])
@@ -178,7 +178,7 @@ class PastColumnsTest < Minitest::Test
 
   def test_only_a_file_that_defines_a_migration_has_past_columns
     texts = { "db/migrate/1_a.rb" => migration(ADD), "db/seeds.rb" => "\n\nuse\n", "app/models/order.rb" => "class Order\ndef x\nuse\nend\nend\n" }
-    past = Sigfactory::PastColumns.new(texts, Shop.facts)
+    past = Sigfactory::PastColumns.new(texts, Shop.facts) { texts }
     %w[db/seeds.rb app/models/order.rb].each do |path|
       diagnostic = STEEP.with(path: path)
       assert_equal [diagnostic, where("tracker")], past.settle(diagnostic, where("tracker"))
@@ -198,18 +198,53 @@ class PastColumnsTest < Minitest::Test
 
   def test_a_symbol_names_a_column_as_a_keyword_does
     update = call("update_column", "::Order", symbol("tracker"))
-    assert_nil settle(first: migration(ADD), call: update)
-    refute_nil settle(first: migration(ADD), call: update.with(arguments: [symbol("trackr")]))
+    assert_nil settle(first: migration(MADE), call: update)
+    refute_nil settle(first: migration(MADE), call: update.with(arguments: [symbol("trackr")]))
     both = update.with(receiver: "(::Order | ::Customer)")
-    refute_nil settle(first: migration(ADD), call: both), "a customer never had it"
-    assert_nil settle(first: migration("[Order, Customer].each { |m| add_column m.table_name, :tracker, :string }"), call: both)
+    refute_nil settle(first: migration(MADE), call: both), "a customer never had it"
+    assert_nil settle(first: migration("#{MADE}\n#{MADE.sub("orders", "customers")}"), call: both)
   end
 
+  MADE = "create_table :orders do |t|\nt.string :tracker\nend"
+
   def test_a_reader_and_a_writer_of_a_past_column
-    %w[tracker tracker=].each { |name| assert_nil settle(first: migration(ADD), diagnostic: reader(name), call: nil), name }
-    refute_nil settle(first: migration(ADD), diagnostic: reader("trackr"), call: nil)
-    refute_nil settle(first: migration(ADD), diagnostic: reader("tracker", "(::Order | nil)"), call: nil), "nil has none"
-    refute_nil settle(first: migration(ADD), diagnostic: reader("tracker", "singleton(::Order)"), call: nil), "a class has none"
-    refute_nil settle(first: migration(ADD), diagnostic: reader("recount!"), call: nil), "a method that is gone"
+    %w[tracker tracker=].each { |name| assert_nil settle(first: migration(MADE), diagnostic: reader(name), call: nil), name }
+    refute_nil settle(first: migration(MADE), diagnostic: reader("trackr"), call: nil)
+    refute_nil settle(first: migration(MADE), diagnostic: reader("tracker", "(::Order | nil)"), call: nil), "nil has none"
+    refute_nil settle(first: migration(MADE), diagnostic: reader("tracker", "singleton(::Order)"), call: nil), "a class has none"
+    refute_nil settle(first: migration(MADE), diagnostic: reader("recount!"), call: nil), "a method that is gone"
+  end
+
+  # A model keeps the columns that it read first, so it may not know one that
+  # a statement put into a table that was there: a query of the column works,
+  # and a reader, a writer, or an attribute raises.
+  def test_a_model_may_not_know_a_column_that_came_later
+    read = ->(**texts) { settle(diagnostic: reader("tracker"), call: nil, **texts) }
+    plain = "create_table :orders do |t|\nt.string :token\nend"
+    [{ first: migration(ADD) }, { first: migration("#{plain}\n#{ADD}") }, { first: migration(plain), second: migration(ADD) }, { third: migration("use\n").sub("def up\n", "def up\n#{ADD}\n") },
+     { first: migration("#{ADD} if ready?"), second: migration("change_column :orders, :tracker, :text") },
+     { first: migration("change_table :orders do |t|\nt.string :tracker\nend") }, { first: migration("rename_column :orders, :token, :tracker") },
+     { first: migration(plain), second: migration("drop_table :orders\n#{MADE}") }, { first: migration(plain), second: migration(MADE.sub(" do", ", force: true do")) },
+     { first: migration(MADE.sub(" do", ", force: true do")) }, { first: migration(MADE.sub(" do", ", **options do")) }, { first: migration(plain.sub("orders", "old")), second: migration("rename_table :old, :orders\n#{ADD}") },
+     { first: migration("#{MADE}\n#{REMOVE}"), second: migration(ADD) }, { first: migration(MADE.sub("tracker", "tracker if ready?")), second: migration(ADD) },
+     { first: migration("change_column :orders, :tracker, :text if ready?"), second: migration(ADD) }].each do |texts|
+      below = texts.key?(:third) ? STEEP.with(line: 4) : STEEP
+      line = below.line
+      refute_nil settle(diagnostic: reader("tracker").with(line: line), call: nil, **texts), texts.inspect
+      refute_nil settle(diagnostic: below, call: call("update_column", "::Order", symbol("tracker")), **texts), texts.inspect
+      refute_nil settle(diagnostic: below, call: call("new", "singleton(::Order)", keyword("tracker")), **texts), texts.inspect
+    end
+    assert_nil settle(first: migration("#{plain}\n#{ADD}")), "a query asks the database"
+
+    [{ fourth: migration(REMOVE) }, { first: migration("change_column :orders, :tracker, :text") }, { first: migration(MADE), second: migration("change_column_null :orders, :tracker, true") },
+     { first: migration(plain.sub("orders", "customers")), second: migration(MADE) }].each { |texts| assert_nil read.(**texts), texts.inspect }
+  end
+
+  def test_a_list_that_hides_columns_leaves_every_reader_refused
+    texts = { "db/migrate/1_a.rb" => migration(MADE), "db/migrate/3_c.rb" => migration("use") }
+    settled = ->(text) { Sigfactory::PastColumns.new(texts, Shop.facts) { texts.merge("config/initializers/hide.rb" => text) }.settle(reader("tracker"), nil) }
+    assert_nil settled.("class Order; end")
+    refute_nil settled.("class Order\nself.ignored_columns += OLD\nend")
+    refute_nil settled.("class Order\nself.only_columns = %w[id]\nend")
   end
 end
