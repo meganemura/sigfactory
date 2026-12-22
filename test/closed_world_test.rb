@@ -14,6 +14,16 @@ class ClosedWorldTest < Minitest::Test
     assert_equal({ ["lib/box.rb", 2] => "define_method at lib/box.rb:3 may replace it" }, Sigfactory::ClosedWorld.replaceable_defs(texts))
   end
 
+  def test_the_place_that_may_answer_private_for_ruby_is_named
+    place = ->(text) { Sigfactory::ClosedWorld.directive({ "lib/box.rb" => "class Box\n#{text}\nend\n" }) }
+
+    assert_nil place.("def x = 1\nprivate def y = 2")
+    assert_nil place.("prepend Flags")
+    assert_equal "lib/box.rb:2", place.("def self.private(*) = nil")
+    assert_equal "lib/box.rb:3", place.("class << self\nalias module_function puts\nend")
+    assert_equal "lib/box.rb:2", place.("def self.make(name) = define_method(name) { nil }")
+  end
+
   def test_a_plain_project_asks_it_for_the_calls_a_dynamic_definition_may_shadow
     texts = { "lib/box.rb" => "class Box\n  def x = 1\nend\n" }
     hierarchy = Sigfactory::Receivers.hierarchy(parents: {}, modules: Set.new, mixins: {})

@@ -36,19 +36,56 @@ module Sigfactory
     # The writes that also read the local.
     READ_WRITES = [Prism::LocalVariableOperatorWriteNode, Prism::LocalVariableOrWriteNode, Prism::LocalVariableAndWriteNode].freeze #: Array[singleton(Prism::Node)]
 
+    # A local of the def, or of one block or lambda in it, by the frame that
+    # holds it: the def's is 0, and two blocks may each hold one of a name.
+    Local = Data.define(
+      :name, #: Symbol
+      :frame #: Integer
+    )
+
+    # One frame around a node: again says that the node may run after the
+    # code of the frame that follows it in the text has run, or again.
+    Frame = Data.define(
+      :id, #: Integer
+      :again #: bool
+    )
+
+    # The frames around the body of a def.
+    BODY = [Frame.new(id: 0, again: false)].freeze #: Array[Frame]
+
+    # The nodes through which both checkers were seen to follow a write of a
+    # local. In any other node the write counts as one they do not follow:
+    # Steep reads none in an interpolation, and neither reads one in the
+    # value of a class variable's write or in a `case` with `in`.
+    FOLLOWED = [
+      Prism::StatementsNode, Prism::ParenthesesNode, Prism::ArgumentsNode, Prism::BlockArgumentNode, Prism::CallNode, Prism::ReturnNode,
+      Prism::IfNode, Prism::UnlessNode, Prism::ElseNode, Prism::AndNode, Prism::OrNode, Prism::CaseNode,
+      Prism::ArrayNode, Prism::HashNode, Prism::KeywordHashNode, Prism::AssocNode, Prism::AssocSplatNode, Prism::SplatNode, Prism::RangeNode,
+      Prism::LocalVariableWriteNode, Prism::LocalVariableOrWriteNode, Prism::LocalVariableAndWriteNode, Prism::LocalVariableOperatorWriteNode,
+      Prism::InstanceVariableWriteNode, Prism::InstanceVariableOrWriteNode, Prism::InstanceVariableAndWriteNode, Prism::InstanceVariableOperatorWriteNode,
+      Prism::GlobalVariableWriteNode, Prism::MultiWriteNode, Prism::MultiTargetNode,
+      Prism::IndexOrWriteNode, Prism::IndexAndWriteNode, Prism::IndexOperatorWriteNode, Prism::CallOrWriteNode, Prism::CallAndWriteNode, Prism::CallOperatorWriteNode,
+      Prism::YieldNode, Prism::SuperNode
+    ].freeze #: Array[singleton(Prism::Node)]
+
     # What one def does with its locals: each local's writes, as whether the
     # write runs where the checker does not follow it, and the locals it
     # reads.
     class Locals
       attr_accessor :closure_default #: bool
-      attr_reader :writes #: Hash[Symbol, Array[Write]]
+      attr_reader :writes #: Hash[Local, Array[Write]]
       # Each read, with the first lines of the nodes around it in the def.
-      attr_reader :reads #: Hash[Symbol, Array[Array[Integer]]]
+      attr_reader :reads #: Hash[Local, Array[Array[Integer]]]
+      # The parameters of the def and of its blocks: a caller wrote each
+      # before the first write in the text.
+      attr_reader :parameters #: Set[Local]
+      # How many frames the walk has opened.
+      attr_accessor :frames #: Integer
       # The targets of a multiple assignment whose value is not an array
       # literal: the checker gives the first target the whole value of a
       # type that is no tuple and every other target nil, so
       # `a, b = text.scan(re).first` reads b as nil, and `b.to_i` as 0.
-      attr_reader :spread #: Set[Symbol]
+      attr_reader :spread #: Set[Local]
 
       #: () -> void
       def initialize
@@ -56,15 +93,36 @@ module Sigfactory
         @writes = Hash.new { |hash, key| hash[key] = [] }
         @reads = Hash.new { |hash, key| hash[key] = [] }
         @spread = Set.new
+        @parameters = Set.new
+        @frames = 0
       end
 
       # The locals read that are written more than once, once where the
       # checker does not follow the write, or that a multiple assignment
       # spreads a value over that is no array literal.
-      #: () -> Array[Symbol]
+      #: () -> Array[Local]
       def unfollowed
-        @writes.filter_map do |name, writes|
-          name if ((writes.size > 1 && writes.any?(&:again)) || @spread.include?(name)) && @reads.key?(name)
+        @writes.filter_map do |local, writes|
+          again = (writes.size > 1 || @parameters.include?(local)) && writes.any?(&:again)
+          local if (again || @spread.include?(local)) && @reads.key?(local)
+        end
+      end
+
+      # Notes the names that a parameter list writes in a frame.
+      # @rbs list: Prism::Node?
+      # @rbs frame: Integer
+      #: (Prism::Node?, Integer) -> void
+      def take(list, frame)
+        queue = [list].compact #: Array[Prism::Node]
+        while (node = queue.pop)
+          case node
+          when Prism::RequiredParameterNode, Prism::OptionalParameterNode, Prism::RequiredKeywordParameterNode, Prism::OptionalKeywordParameterNode,
+               Prism::RestParameterNode, Prism::KeywordRestParameterNode, Prism::BlockParameterNode
+            name = node.name
+            @parameters << Local.new(name: name, frame: frame) if name
+          when Prism::ParametersNode, Prism::BlockParametersNode, Prism::MultiTargetNode, Prism::SplatNode
+            queue.concat(node.compact_child_nodes)
+          end
         end
       end
     end
@@ -146,8 +204,8 @@ module Sigfactory
     #: (Prism::Node) -> Array[Symbol]
     def self.unfollowed_in(body)
       locals = Locals.new
-      walk(body, 0, false, false, locals, [])
-      locals.unfollowed
+      walk(body, BODY, false, locals, [])
+      locals.unfollowed.map(&:name).uniq
     end
 
     # @rbs text: String
@@ -175,13 +233,14 @@ module Sigfactory
         conditional = false
         if params && (!params.optionals.empty? || params.keywords.any? { _1.is_a?(Prism::OptionalKeywordParameterNode) })
           bindings = Locals.new
-          walk(params, 0, true, false, bindings, [])
-          conditional = bindings.closure_default || !bindings.writes.empty?
+          walk(params, [Frame.new(id: 0, again: true)], false, bindings, [])
+          conditional = bindings.closure_default || bindings.writes.keys.any? { _1.frame.zero? }
         end
 
         body = node.body
         locals = Locals.new
-        walk(body, 0, false, retried?(node), locals, []) if body && !conditional
+        locals.take(params, 0)
+        walk(body, BODY, retried?(node), locals, []) if body && !conditional
         if conditional || locals.closure_default
           first = node.location.start_line
           last = node.location.end_line
@@ -193,16 +252,16 @@ module Sigfactory
         end
         next unless body
 
-        names = locals.unfollowed
-        next if names.empty?
+        unfollowed = locals.unfollowed
+        next if unfollowed.empty?
 
         defs << node.location.start_line
         tested = tested(body)
-        names.each do |name|
+        unfollowed.each do |local|
           around = Set.new #: Set[Integer]
-          locals.reads.fetch(name).each { around.merge(_1) }
+          locals.reads.fetch(local).each { around.merge(_1) }
           lines.merge(around)
-          checks << check(node, name, locals.writes.fetch(name), around, tested)
+          checks << check(node, local.name, locals.writes.fetch(local), around, tested, given: locals.parameters.include?(local))
         end
       end
       Found.new(defs: defs.sort, lines: lines, checks: checks.sort_by { [_1.line, _1.name] })
@@ -231,13 +290,13 @@ def self.loose(text, places)
     next unless node.is_a?(Prism::DefNode) && node.body
 
     locals = Locals.new
-    walk(node.body, 0, false, retried?(node), locals, [])
-    names = copied(node.body, locals.writes.filter_map { |name, writes| name if writes.any? { places.include?([_1.line, _1.column]) } })
-    names = names.select { locals.reads.key?(_1) }
-    next if names.empty?
+    walk(node.body, BODY, retried?(node), locals, [])
+    names = copied(node.body, locals.writes.filter_map { |local, writes| local.name if writes.any? { places.include?([_1.line, _1.column]) } }.uniq)
+    reads = locals.reads.select { |local, _| names.include?(local.name) }.values.flatten(1)
+    next if reads.empty?
 
     defs << node.location.start_line
-    names.each { |name| locals.reads.fetch(name).each { lines.merge(_1) } }
+    reads.each { lines.merge(_1) }
   end
   Found.new(defs: defs.sort, lines: lines, checks: [])
 end
@@ -298,10 +357,11 @@ end
     # @rbs writes: Array[Write]
     # @rbs lines: Set[Integer]
     # @rbs tested: Set[Symbol]
-    #: (Prism::DefNode, Symbol, Array[Write], Set[Integer], Set[Symbol]) -> Check
-    def self.check(node, name, writes, lines, tested)
+    # @rbs given: bool -- whether it is a parameter, whose first value no write in the def gives
+    #: (Prism::DefNode, Symbol, Array[Write], Set[Integer], Set[Symbol], ?given: bool) -> Check
+    def self.check(node, name, writes, lines, tested, given: false)
       head, *rest = writes
-      first = head if head && !head.again && !head.target && rest.none?(&:target) && !tested.include?(name) && !tested.include?(ANY)
+      first = head if head && !given && !head.again && !head.target && rest.none?(&:target) && !tested.include?(name) && !tested.include?(ANY)
       place = ->(write) { Place.new(line: write.line, column: write.column) } #: ^(Write) -> Place
       Check.new(line: node.location.start_line, last: node.location.end_line, name: name.to_s,
                 first: first && place.(first), again: rest.select(&:again).map(&place), same: rest.reject(&:again).map(&place), lines: lines)
@@ -430,75 +490,104 @@ end
       false
     end
 
-    # Records the def's own locals under node. depth counts the blocks and
-    # lambdas around node inside the def, as Prism counts a local's depth;
-    # again says that node may run after the code that follows it in the
-    # text has run, or again. around holds the first lines of the calls and
-    # the writes of instance variables around node in the def.
+    # Records the locals of the def and of its blocks under node. frames
+    # holds the frames around node, the def's first, as Prism counts a
+    # local's depth from the last. around holds the first lines of the calls
+    # and the writes of instance variables around node in the def.
     # @rbs node: Prism::Node
-    # @rbs depth: Integer
-    # @rbs again: bool
+    # @rbs frames: Array[Frame]
     # @rbs retried: bool
     # @rbs locals: Locals
     # @rbs around: Array[Integer]
-    #: (Prism::Node, Integer, bool, bool, Locals, Array[Integer]) -> void
-    def self.walk(node, depth, again, retried, locals, around)
+    #: (Prism::Node, Array[Frame], bool, Locals, Array[Integer]) -> void
+    def self.walk(node, frames, retried, locals, around)
       return if SCOPES.any? { node.is_a?(_1) }
 
-      # A block or lambda parameter belongs to its own frame. The
-      # depth filter below would miss writes to that frame, yet the
-      # closure result can reach the enclosing method and its callers.
-      if depth.positive? && (node.is_a?(Prism::OptionalParameterNode) || node.is_a?(Prism::OptionalKeywordParameterNode))
+      # A default writes a local where the caller gives no value, and the
+      # checker takes the write as sure.
+      if frames.size > 1 && (node.is_a?(Prism::OptionalParameterNode) || node.is_a?(Prism::OptionalKeywordParameterNode))
         locals.closure_default = true if node.value.breadth_first_search { |part| WRITES.any? { part.is_a?(_1) } }
       end
 
       around = [*around, node.location.start_line] if CARRIERS.any? { node.is_a?(_1) }
-      own = ->(depth_of) { depth_of == depth }
       # A splat in `when` is a form the type checkers do not read, so the
       # writes are matched with `any?` as the carriers are.
       if node.is_a?(Prism::LocalVariableReadNode)
-        locals.reads[node.name] << around if own.(node.depth)
+        frame = holder(frames, node.depth)
+        locals.reads[Local.new(name: node.name, frame: frame.id)] << around if frame
       elsif WRITES.any? { node.is_a?(_1) }
         write = node #: Prism::LocalVariableWriteNode
-        if own.(write.depth)
+        if (frame = holder(frames, write.depth))
           start = write.location
-          locals.writes[write.name] << Write.new(again: again, line: start.start_line, column: start.start_character_column,
-                                                 target: node.is_a?(Prism::LocalVariableTargetNode))
-          locals.reads[write.name] << around if READ_WRITES.any? { node.is_a?(_1) }
+          local = Local.new(name: write.name, frame: frame.id)
+          locals.writes[local] << Write.new(again: frame.again, line: start.start_line, column: start.start_character_column,
+                                            target: node.is_a?(Prism::LocalVariableTargetNode))
+          locals.reads[local] << around if READ_WRITES.any? { node.is_a?(_1) }
         end
       end
-      spread(node, depth, locals) if node.is_a?(Prism::MultiWriteNode)
+      spread(node, frames, locals) if node.is_a?(Prism::MultiWriteNode)
+      inside = ->(part, within) { walk(part, within, retried, locals, around) } #: ^(Prism::Node, Array[Frame]) -> void
       case node
       when Prism::BlockNode, Prism::LambdaNode
-        node.compact_child_nodes.each { walk(_1, depth + 1, true, retried, locals, around) }
+        opened = Frame.new(id: locals.frames += 1, again: false)
+        locals.take(node.parameters, opened.id)
+        node.compact_child_nodes.each { inside.(_1, [*later(frames), opened]) }
       when Prism::WhileNode, Prism::UntilNode, Prism::ForNode, Prism::RescueNode, Prism::EnsureNode
-        node.compact_child_nodes.each { walk(_1, depth, true, retried, locals, around) }
+        node.compact_child_nodes.each { inside.(_1, later(frames)) }
       when Prism::RescueModifierNode
-        walk(node.expression, depth, again, retried, locals, around)
-        walk(node.rescue_expression, depth, true, retried, locals, around)
+        inside.(node.expression, frames)
+        inside.(node.rescue_expression, later(frames))
       when Prism::BeginNode
-        node.compact_child_nodes.each { walk(_1, depth, again || !node.ensure_clause.nil? || (retried && !node.rescue_clause.nil?), retried, locals, around) }
+        within = !node.ensure_clause.nil? || (retried && !node.rescue_clause.nil?) ? later(frames) : frames
+        node.compact_child_nodes.each { inside.(_1, within) }
+      # The checker keeps a local's type past a pattern or a named capture
+      # that writes it.
+      when Prism::MatchRequiredNode, Prism::MatchPredicateNode
+        inside.(node.value, frames)
+        inside.(node.pattern, later(frames))
+      when Prism::MatchWriteNode
+        inside.(node.call, frames)
+        node.targets.each { inside.(_1, later(frames)) }
+      # The checkers read no write in a condition of `when`.
+      when Prism::WhenNode
+        node.conditions.each { inside.(_1, later(frames)) }
+        (body = node.statements) && inside.(body, frames)
       else
-        node.compact_child_nodes.each { walk(_1, depth, again, retried, locals, around) }
+        within = FOLLOWED.any? { node.is_a?(_1) } ? frames : later(frames)
+        node.compact_child_nodes.each { inside.(_1, within) }
       end
     end
 
-    # Records the def's own locals that a multiple assignment writes from
+    # The frame that holds a local of that depth, or nil where it lies
+    # outside what the walk began with.
+    # @rbs frames: Array[Frame]
+    # @rbs depth: Integer
+    #: (Array[Frame], Integer) -> Frame?
+    def self.holder(frames, depth) = depth < frames.size ? frames[-1 - depth] : nil
+
+    # The frames around code that the checker does not follow.
+    # @rbs frames: Array[Frame]
+    #: (Array[Frame]) -> Array[Frame]
+    def self.later(frames) = frames.map { _1.with(again: true) }
+
+    # Records the locals that a multiple assignment writes from
     # a value that is no array literal with no splat (Locals#spread). An
     # array literal, as `a, b = b, a`, is a tuple the checker spreads one
     # element a target.
     # @rbs node: Prism::MultiWriteNode
-    # @rbs depth: Integer
+    # @rbs frames: Array[Frame]
     # @rbs locals: Locals
-    #: (Prism::MultiWriteNode, Integer, Locals) -> void
-    def self.spread(node, depth, locals)
+    #: (Prism::MultiWriteNode, Array[Frame], Locals) -> void
+    def self.spread(node, frames, locals)
       value = node.value
       return if value.is_a?(Prism::ArrayNode) && value.elements.none? { _1.is_a?(Prism::SplatNode) }
 
       targets = [*node.lefts, node.rest, *node.rights].compact #: Array[Prism::Node]
       while (target = targets.pop)
         case target
-        when Prism::LocalVariableTargetNode then locals.spread << target.name if target.depth == depth
+        when Prism::LocalVariableTargetNode
+          frame = holder(frames, target.depth)
+          locals.spread << Local.new(name: target.name, frame: frame.id) if frame
         when Prism::SplatNode then (expression = target.expression) && targets << expression
         when Prism::MultiTargetNode then targets.concat([*target.lefts, target.rest, *target.rights].compact)
         end
