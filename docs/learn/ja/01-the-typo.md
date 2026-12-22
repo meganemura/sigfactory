@@ -52,14 +52,14 @@ Did you mean status?
 
 **ソラ**: カラムのほかには、何がわかるの?
 
-**ハル**: 見本のお店アプリで、わざと間違えてみた。
+**ハル**: 見本のお店アプリで、わざと間違えてみた。どれも `sigfactory check` が見つけてくれる。
 
-| 書いたコード | 言われること |
+| 間違えたコード | 何が間違い? |
 | --- | --- |
-| `Order.includes(:custmer)` | そんな関連はない。`customer` では? |
-| `Order.where(placed_at: 42)` | `placed_at` に数字は渡せない |
-| `Order.where(customer_id: Order.first!.id)` | お客さんの ID の場所に、注文の ID がある |
-| `Customer.first!.email.upcase` | `email` は `nil` かもしれない |
+| `Order.includes(:custmer)` | `custmer` は `o` が抜けている。注文の関連の名前は `customer` |
+| `Order.where(placed_at: 42)` | `placed_at` は日時のカラム。数字の `42` では探せない |
+| `Order.where(customer_id: Order.first!.id)` | お客さんの ID を書く場所に、注文の ID を書いている |
+| `Customer.first!.email.upcase` | `email` が空(`nil`)のお客さんだと、`upcase` でエラーになる |
 
 **ソラ**: 3 つめ、すごいな。どっちもただの数字なのに。
 
