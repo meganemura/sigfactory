@@ -7,6 +7,20 @@ class AnsweredReplay < Minitest::Test
   def test_name_scope
     Dir.mktmpdir do |root|
       Shop.copy(root, database: true)
+      if ENV["TYPED_BOUNDARY"] == "1"
+        # Synthetic signatures isolate whether the filter drops otherwise visible findings.
+        Probe.write(root, "sig/projection_boundary.rbs", <<~RBS)
+          class Order
+            def reload: () -> self
+          end
+          class Order::ActiveRecord_AssociationRelation
+            def reselect: (:id) -> self
+          end
+          class Order::ActiveRecord_Relation
+            def reselect: (:id) -> self
+          end
+        RBS
+      end
       FileUtils.rm_f(File.join(root, ".sigfactory/facts.json"))
       path = "app/models/query_scope.rb"
       Probe.write(root, path, <<~'SRC')
