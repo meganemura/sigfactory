@@ -150,10 +150,13 @@ class ReflectTest < Minitest::Test
   end
 
   def test_an_unknown_type_has_neither_a_declared_nor_a_builtin_mapping
-    model = Struct.new(:attribute_types).new({ "quantity" => CustomType.new })
+    # The model answers what Rails's own does where nothing replaces its read.
+    read = Struct.new(:owner).new(Struct.new(:name).new("ActiveRecord::AttributeMethods::Read"))
+    model = Struct.new(:attribute_types, :attribute_method_patterns, :descendants, :read) { def instance_method(_name) = read }
+                  .new({ "quantity" => CustomType.new }, [], [], read)
     column = Struct.new(:name, :null).new("quantity", false)
     left = []
-    field = Sigfactory::Reflect.attribute(model, column, [], left)
+    field = Sigfactory::Reflect.attribute(model, column, [], left, {})
     assert_nil field[:reads]
     assert_nil field[:writes]
     assert_equal "ReflectTest::CustomType is a type sigfactory does not know", field[:untyped]
