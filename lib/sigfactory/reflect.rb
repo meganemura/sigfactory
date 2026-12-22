@@ -255,6 +255,26 @@ end
 #: () -> bool
 def self.grape_type_inputs = @grape_type_inputs
 
+# @rbs!
+#   self.@grape_check_entities: bool
+
+@grape_check_entities = false
+
+# Whether the check holds each object given to `present` to the names
+# its Grape entity reads from it, and to the types its documentation
+# gives. Off unless config/sigfactory.rb turns it on:
+#   Sigfactory.grape_check_entities = true
+# @rbs on: bool
+#: (bool) -> void
+def self.grape_check_entities=(on)
+  raise ArgumentError, "config/sigfactory.rb: grape_check_entities takes true or false, not #{on.inspect}" unless on == true || on == false
+
+  @grape_check_entities = on
+end
+
+#: () -> bool
+def self.grape_check_entities = @grape_check_entities
+
   module Reflect
     # Each type class Rails ships, by exact class name, to what a read returns
     # and what an assignment or a query condition accepts. A subclass is not
@@ -470,7 +490,7 @@ def self.grape_type_inputs = @grape_type_inputs
       object = application_object
       endpoints = endpoints(root)
       facts = {
-        sigfactory: 83,
+        sigfactory: 84,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
@@ -577,9 +597,10 @@ def self.grape_type_inputs = @grape_type_inputs
     #: (String) -> Hash[Symbol, untyped]?
     def self.endpoints(root)
       require_relative "endpoints"
+      require_relative "entities"
       found = Endpoints.read(root, ->(name, method) { method_fact(name, false, "public", method) })
       none = [] #: Array[Hash[Symbol, untyped]]
-      found&.merge(inputs: Sigfactory.grape_type_inputs ? Endpoints.inputs(root) : none)
+      found&.merge(inputs: Sigfactory.grape_type_inputs ? Endpoints.inputs(root) : none, **(Sigfactory.grape_check_entities ? { entities: Entities.read || none, answering: Entities.answering } : { entities: none, answering: none }))
     end
 
     # The classes and modules that code run on an endpoint names or calls

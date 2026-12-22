@@ -915,7 +915,8 @@ module Sigfactory
     # they answer, each place in the app's files where a block or a def
     # opens that runs on an endpoint, the files that define an API or its
     # helpers, and those of the APIs and helper modules whose `params` is
-    # Grape's own.
+    # Grape's own. answering lists the classes whose objects answer names
+    # in method_missing, where the app asks to check its entities.
     class Endpoints < Data
       attr_reader helpers(): Array[EndpointHelpers]
 
@@ -927,12 +928,55 @@ module Sigfactory
 
       attr_reader inputs(): Array[EndpointInput]
 
-      def self.new: (Array[EndpointHelpers] helpers, Array[EndpointPlace] places, Array[String] files, Array[String] scopes, Array[EndpointInput] inputs) -> instance
-                  | (helpers: Array[EndpointHelpers], places: Array[EndpointPlace], files: Array[String], scopes: Array[String], inputs: Array[EndpointInput]) -> instance
+      attr_reader entities(): Array[Entity]
 
-      def self.members: () -> [ :helpers, :places, :files, :scopes, :inputs ]
+      attr_reader answering(): Array[String]
 
-      def members: () -> [ :helpers, :places, :files, :scopes, :inputs ]
+      def self.new: (Array[EndpointHelpers] helpers, Array[EndpointPlace] places, Array[String] files, Array[String] scopes, Array[EndpointInput] inputs, Array[Entity] entities, Array[String] answering) -> instance
+                  | (helpers: Array[EndpointHelpers], places: Array[EndpointPlace], files: Array[String], scopes: Array[String], inputs: Array[EndpointInput], entities: Array[Entity], answering: Array[String]) -> instance
+
+      def self.members: () -> [ :helpers, :places, :files, :scopes, :inputs, :entities, :answering ]
+
+      def members: () -> [ :helpers, :places, :files, :scopes, :inputs, :entities, :answering ]
+    end
+
+    # A Grape entity, where the app asks to check them (grape_check_entities):
+    # the names it surely sends to its object, or why that is not known.
+    class Entity < Data
+      attr_reader name(): String
+
+      attr_reader superclass(): String?
+
+      attr_reader reason(): String?
+
+      attr_reader reads(): Array[EntityRead]
+
+      def self.new: (String name, String? superclass, String? reason, Array[EntityRead] reads) -> instance
+                  | (name: String, superclass: String?, reason: String?, reads: Array[EntityRead]) -> instance
+
+      def self.members: () -> [ :name, :superclass, :reason, :reads ]
+
+      def members: () -> [ :name, :superclass, :reason, :reads ]
+    end
+
+    # A name an entity sends to its object: the entity its value is
+    # presented with, the type its documentation gives, and whether each
+    # record of Active Record answers it.
+    class EntityRead < Data
+      attr_reader name(): String
+
+      attr_reader using(): String?
+
+      attr_reader type(): String?
+
+      attr_reader record(): bool
+
+      def self.new: (String name, String? using, String? type, bool record) -> instance
+                  | (name: String, using: String?, type: String?, record: bool) -> instance
+
+      def self.members: () -> [ :name, :using, :type, :record ]
+
+      def members: () -> [ :name, :using, :type, :record ]
     end
 
     # The params that the block of a route reads, where the app asks for

@@ -629,8 +629,6 @@ module Sigfactory
     class Writer
       @resting: Array[[ String, Contracts::Contract ]]
 
-      @hypotheses: Array[String]
-
       @module_calls: Hash[String, Array[String]?]?
 
       @written: Hash[String, String]
@@ -662,6 +660,10 @@ module Sigfactory
       @standard: Array[Facts::Outside]
 
       @unextended: bool?
+
+      @own_json: Array[String]?
+
+      @entity_reads: Hash[String, Array[Facts::EntityRead]]?
 
       @endpoint_names: Array[String]?
 
@@ -704,6 +706,8 @@ module Sigfactory
       @variables: Hash[String, Array[Results::Variable]]
 
       @results: Hash[[ String, bool, String ], Results::Decision]
+
+      @hypotheses: Array[String]
 
       attr_reader files: Hash[String, String]
 
@@ -1619,6 +1623,43 @@ module Sigfactory
       # : () -> String?
       def endpoint_classes: () -> String?
 
+      # The entities whose reads the checker holds an object to.
+      # : () -> Hash[String, Array[Facts::EntityRead]]
+      def entity_reads: () -> Hash[String, Array[Facts::EntityRead]]
+
+      # The app's classes that say themselves what they look like in JSON,
+      # so any documented type may be right for one.
+      # : () -> Array[String]
+      def own_json: () -> Array[String]
+
+      # @rbs entity: String
+      # : (String) -> String
+      def entity_interface: (String) -> String
+
+      # What an entity takes: an object that answers its names, a list of
+      # them, a hash, whose keys it reads, or nil. A list may hold lists in
+      # its type alone: Ruby's flat_map flattens the relations a block gives,
+      # and its signature says that it keeps them.
+      # @rbs entity: String
+      # : (String) -> String
+      def entity_takes: (String) -> String
+
+      # @rbs read: Facts::EntityRead
+      # : (Facts::EntityRead) -> String
+      def entity_value: (Facts::EntityRead) -> String
+
+      # An interface for each such entity, and Grape's present with an
+      # overload for each, which the checker follows into lists and nested
+      # entities. A call that names a part of the exposures passes, since
+      # the others stay unread. An entity with no interface has an overload
+      # that takes any object, unless one with an interface inherits from
+      # it: that overload would take the calls of both.
+      # : () -> Array[String]
+      def entity_interfaces: () -> Array[String]
+
+      # : () -> String
+      def present_member: () -> String
+
       # The singleton class of Rails.application, for an object with
       # methods of its own: a subclass of the object's class in RBS alone,
       # with each method of its own untyped, which replaces the class's
@@ -2423,6 +2464,32 @@ module Sigfactory
     # @rbs declaration: String
     # : (String) -> String
     def self.pure: (String) -> String
+
+    # What a documented type of an entity lets the method give: what
+    # looks like that type in JSON. Rails writes a date, a time, and a
+    # BigDecimal as text.
+    JSON_TEXT: Array[String]
+
+    DOCUMENTED: Hash[String, Array[String]]
+
+    # The types a documented one allows, nil for a type the check does not
+    # hold a value to. A document may write the name in lower case.
+    # @rbs type: String
+    # : (String) -> Array[String]?
+    def self.documented: (String) -> Array[String]?
+
+    # The classes and modules of the app's own code. The facts a Writer
+    # works on list those of libraries beside them.
+    # @rbs facts: Facts
+    # : (Facts) -> Array[Facts::Namespace]
+    def self.app_spaces: (Facts) -> Array[Facts::Namespace]
+
+    # What each Grape entity reads from the object it presents, by the
+    # entity's name. A name that a class of the app keeps private is left
+    # out: the entity reads it with send, and an interface would refuse it.
+    # @rbs facts: Facts
+    # : (Facts) -> Hash[String, Array[Facts::EntityRead]]
+    def self.entity_reads: (Facts) -> Hash[String, Array[Facts::EntityRead]]
 
     # The declarations of the readers marked pure, and of the methods
     # Rails generates for a model that change nothing of the record, each

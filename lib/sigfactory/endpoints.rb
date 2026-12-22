@@ -372,7 +372,8 @@ module Sigfactory
       {
         helpers: held(hash, :helpers).grep(Module), blocks: blocks.grep(Proc),
         before: %i[befores before_validations].flat_map { held(hash, _1) }, after: held(hash, :after_validations),
-        builders: held(hash, :build_params_with)
+        builders: held(hash, :build_params_with),
+        formats: held(hash, :format), formatters: held(hash, :formatters)
       }
     end
 

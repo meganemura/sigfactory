@@ -2287,7 +2287,7 @@ module Sigfactory
     # @rbs node: untyped
     #: (untyped) -> bool
     def call?(node)
-      %i[send csend].include?(node.type) && Registry::BY_NAME.key?(node.children[1].to_s)
+      %i[send csend].include?(node.type) && (Registry::BY_NAME.key?(node.children[1].to_s) || node.children[1] == :present)
     end
 
     # @rbs node: untyped

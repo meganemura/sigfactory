@@ -67,7 +67,7 @@ module Sigfactory
 
   class Facts
     # The facts format. A change that an older sigfactory cannot read raises it.
-    FORMAT = 83 #: Integer
+    FORMAT = 84 #: Integer
 
     # A route either names a call at its source line or says why it cannot.
     Route = Data.define(
@@ -634,13 +634,35 @@ end
     # they answer, each place in the app's files where a block or a def
     # opens that runs on an endpoint, the files that define an API or its
     # helpers, and those of the APIs and helper modules whose `params` is
-    # Grape's own.
+    # Grape's own. answering lists the classes whose objects answer names
+    # in method_missing, where the app asks to check its entities.
     Endpoints = Data.define(
       :helpers, #: Array[EndpointHelpers]
       :places, #: Array[EndpointPlace]
       :files, #: Array[String]
       :scopes, #: Array[String]
-      :inputs #: Array[EndpointInput]
+      :inputs, #: Array[EndpointInput]
+      :entities, #: Array[Entity]
+      :answering #: Array[String]
+    )
+
+    # A Grape entity, where the app asks to check them (grape_check_entities):
+    # the names it surely sends to its object, or why that is not known.
+    Entity = Data.define(
+      :name, #: String
+      :superclass, #: String?
+      :reason, #: String?
+      :reads #: Array[EntityRead]
+    )
+
+    # A name an entity sends to its object: the entity its value is
+    # presented with, the type its documentation gives, and whether each
+    # record of Active Record answers it.
+    EntityRead = Data.define(
+      :name, #: String
+      :using, #: String?
+      :type, #: String?
+      :record #: bool
     )
 
     # The params that the block of a route reads, where the app asks for
@@ -1042,7 +1064,7 @@ end
         untyped_constants: untyped_constants,
         anonymous_concerns: anonymous_concerns.map(&:to_h),
         application_object: application_object && { superclass: application_object.superclass, methods: application_object.defined_methods.map(&:to_json_value) },
-        endpoints: endpoints && { helpers: endpoints.helpers.map { { modules: _1.modules, methods: _1.defined_methods.map(&:to_json_value) } }, places: endpoints.places.map(&:to_h), files: endpoints.files, scopes: endpoints.scopes, inputs: endpoints.inputs.map { |input| input.to_h.merge(params: input.params.map(&:to_h)) } },
+        endpoints: endpoints && { helpers: endpoints.helpers.map { { modules: _1.modules, methods: _1.defined_methods.map(&:to_json_value) } }, places: endpoints.places.map(&:to_h), files: endpoints.files, scopes: endpoints.scopes, inputs: endpoints.inputs.map { |input| input.to_h.merge(params: input.params.map(&:to_h)) }, entities: endpoints.entities.map { |entity| entity.to_h.merge(reads: entity.reads.map(&:to_h)) }, answering: endpoints.answering },
         test_libraries: test_libraries&.map { { feature: _1.feature, helper: _1.helper, gem: _1.gem, skipped: _1.skipped, error: _1.error, modules: _1.modules, group_modules: _1.group_modules, group_bodies: _1.group_bodies.map(&:to_h), patch_bodies: _1.patch_bodies.map(&:to_h), patch_methods: _1.patch_methods.map(&:to_json_value), group_dependencies: _1.group_dependencies, outside: _1.outside.map { |found| Facts.outside_value(found) }, named: _1.named.map { |found| Facts.outside_value(found) }, patches: _1.patches.map(&:to_json_value) } },
         rake_files: rake_files && { gem: rake_files.gem, skipped: rake_files.skipped, error: rake_files.error, extends: rake_files.extends, outside: rake_files.outside.map { Facts.outside_value(_1) } }
       }
@@ -1269,7 +1291,13 @@ end
           end
           EndpointInput.new(path: input.fetch("path", String), line: input.fetch("line", Integer), reason: input.optional("reason", String), params: params)
         end
-        Endpoints.new(helpers: helpers, places: places, files: each("files") { _1.as(String) }, scopes: each("scopes") { _1.as(String) }, inputs: inputs)
+        entities = each("entities") do |entity|
+          reads = entity.each("reads") do |read|
+            EntityRead.new(name: read.fetch("name", String), using: read.optional("using", String), type: read.optional("type", String), record: read.boolean("record"))
+          end
+          Entity.new(name: entity.fetch("name", String), superclass: entity.optional("superclass", String), reason: entity.optional("reason", String), reads: reads)
+        end
+        Endpoints.new(helpers: helpers, places: places, files: each("files") { _1.as(String) }, scopes: each("scopes") { _1.as(String) }, inputs: inputs, entities: entities, answering: each("answering") { _1.as(String) })
       end
 
       #: () -> Body

@@ -140,6 +140,10 @@ Off by default.
 A key stays untyped where sigfactory sees that code may write it after Grape's check, and `sigfactory untyped` says why.
 It is off by default.
 
+`Sigfactory.grape_check_entities = true` holds the object in `present order, with: OrderEntity` to the entity: each name the entity exposes must be a method of the object, and a type written in `documentation: { type: Integer }` must agree with what the method gives.
+The check says `OrderEntity` exposes `nmae`, but `Order` has no such method.
+It is off by default.
+
 Set `Sigfactory.check_config = true` to read just the Ruby files under
 `config/` in addition to the usual files. It leaves out `routes.rb` and
 `sigfactory.rb`. With both switches on, the checker reads each file once.

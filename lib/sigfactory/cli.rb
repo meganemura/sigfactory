@@ -12,6 +12,7 @@ require_relative "guards"
 require_relative "init"
 require_relative "literal_constants"
 require_relative "workspace"
+require_relative "presented"
 require_relative "project"
 require_relative "line_advice"
 require_relative "scarp_project"
@@ -41,6 +42,7 @@ module Sigfactory
     # @rbs @workspace: Workspace
     # @rbs @project: Project?
     # @rbs @guards: Array[Guards::Guard]?
+    # @rbs @queried: Set[String]?
     # @rbs @pure_results: Array[String]?
     # @rbs @decisions: Results::Decisions?
     # @rbs @unanswered: Hash[String, String]
@@ -1097,6 +1099,23 @@ module Sigfactory
       ChangedReads.of(files, project.calls(paths), pure, read_only, writes).map(&:diagnostic)
     end
 
+    # The diagnostics without the refusals of Grape's present that say
+    # nothing for sure (Presented).
+    # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
+    # @rbs facts: Facts
+    #: (Array[[Diagnostic, (Call | Read)?]], Facts) -> Array[[Diagnostic, (Call | Read)?]]
+    def presented(checked, facts)
+      entities = Signatures.entity_reads(facts)
+      return checked if entities.empty?
+
+      # No request runs a query of a migration or a test.
+      made = -> { @queried ||= Presented.queried(@workspace.code_files.fetch(0).reject { |path, _| path.start_with?("db/", "test/", "spec/") }.values, facts) } #: ^() -> Set[String]
+      checked.group_by { |diagnostic, _| diagnostic.path }.flat_map do |path, found|
+        file = File.join(@workspace.root, path)
+        Presented.of(found, File.file?(file) ? File.read(file, encoding: "UTF-8") : "", entities, facts, made)
+      end
+    end
+
     # What the project gave for the paths, each diagnostic in the model's
     # words where the facts explain it, with the denied claims among them.
     # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
@@ -1107,7 +1126,7 @@ module Sigfactory
     #: (Array[[Diagnostic, (Call | Read)?]], Facts, Array[Diagnostic], Array[Unsaved::Note], Array[String]) -> Array[Diagnostic]
     def explained(checked, facts, denied, unsaved, paths)
       reached = unsaved.map(&:reached)
-      found = checked.map do |diagnostic, call|
+      found = presented(checked, facts).map do |diagnostic, call|
         call ? Diagnosis.rewrite(diagnostic, call, facts, Unsaved.around(diagnostic.path, diagnostic.line, reached)) : diagnostic
       end
       among(found, denied.select { paths.empty? || paths.include?(_1.path) })
