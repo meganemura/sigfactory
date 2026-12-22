@@ -1544,6 +1544,14 @@ module Sigfactory
       # : (Contracts::Member, Array[Facts::TypedMethod]?, ?Array[Contracts::Premise]) -> String?
       def displaced_call: (Contracts::Member, Array[Facts::TypedMethod]?, ?Array[Contracts::Premise]) -> String?
 
+      # The model whose records a contract's finder may load with some of
+      # their columns only, nil when the member is no such read or its
+      # model has no such scope. The verified count reads this too, so its
+      # model of a refusal cannot fall behind the refusal itself.
+      # @rbs member: Contracts::Member
+      # : (Contracts::Member) -> String?
+      def partial_read_of: (Contracts::Member) -> String?
+
       # Why a finder or a batch method of an association relation or a
       # proxy stays untyped: the association may extend that relation, and
       # the extension may answer the name in place of the def the contract
