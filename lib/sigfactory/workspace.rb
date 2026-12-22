@@ -525,7 +525,7 @@ module Sigfactory
         read_from: "text", ruby: Inputs::RUBY, rails: "", inputs: Inputs.read(@root, [*Inputs::PLAIN, *Inputs::SIGNATURES]),
         routes: empty, route_extensions: empty, route_helpers: empty, namespaces: empty, models: empty, tableless: empty, unloaded: empty,
         outside: (empty if declared), referenced: referenced, indexed: {}, installations: {}, delegate_links: {}, libraries: libraries, bodies: nil, typed_methods: nil, expansions: nil,
-        patches: empty, views: empty, controllers: empty, templates: empty, config_options: empty, load_hooks: empty, answers: empty,
+        patches: empty, views: empty, controllers: empty, templates: empty, config_options: empty, load_hooks: empty, binding_writer: nil, answers: empty,
         infer_types: switches.fetch("infer_types"), check_templates: switches.fetch("check_templates"), check_tests: switches.fetch("check_tests"), check_db: switches.fetch("check_db"), check_tasks: switches.fetch("check_tasks"), check_scripts: switches.fetch("check_scripts"), check_config: switches.fetch("check_config"), spec_constants: switches.fetch("spec_constants"),
         untyped_constants: empty, constants: empty, held_constants: {}, anonymous_concerns: empty, application_object: nil, endpoints: nil, test_libraries: nil, rake_files: nil
       )
@@ -2551,7 +2551,7 @@ module Sigfactory
       # A Binding writes a local by its name, from any file (FrameWrites).
       outside = library(facts, texts.keys)
       rendered = facts.templates.filter_map { |template| (source = template.code) && [template.path, source] }.to_h
-      by_name = FrameWrites.anywhere(rendered.merge(apart, texts), outside.unread + (outside.others.keys - apart.keys).reject { _1.start_with?("test/", "spec/") }.map { outside.others.fetch(_1) })
+      by_name = FrameWrites.anywhere(rendered.merge(apart, texts), outside.unread + (outside.others.keys - apart.keys).reject { _1.start_with?("test/", "spec/") }.map { outside.others.fetch(_1) }) || facts.binding_writer
       named = {} #: Hash[[String, Integer], String]
       texts.each do |path, text|
         found = FrameWrites.scan(text, by_name)

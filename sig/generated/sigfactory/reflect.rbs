@@ -1167,6 +1167,14 @@ module Sigfactory
     # : () -> Array[Hash[Symbol, String]]
     def self.load_hooks: () -> Array[Hash[Symbol, String]]
 
+    # The first place in the library files the app has loaded that takes the
+    # Binding of a caller's block and may write a local of the app's through
+    # it (BindingUses), as "gem path:line", or nil. A file that is loaded
+    # later is not asked, and a compiled one cannot be.
+    # @rbs root: String
+    # : (String) -> String?
+    def self.binding_writer: (String) -> String?
+
     # Each module with no name that extends ActiveSupport::Concern and has
     # an included block in one of the app's files, with the classes that
     # include any module made with that block. Concern runs the block once
