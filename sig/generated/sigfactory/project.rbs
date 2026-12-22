@@ -653,6 +653,18 @@ module Sigfactory
     # : (String, String, bool) -> Array[Array[String]]?
     def declared_bounds: (String, String, bool) -> Array[Array[String]]?
 
+    # For each group of method names, the classes whose objects have all of
+    # them by the signatures the checker reads, the project's own before
+    # those of libraries. A class below another of the list is left out.
+    # @rbs groups: Array[Array[String]]
+    # : (Array[Array[String]]) -> Hash[Array[String], Array[String]]
+    def classes_answering: (Array[Array[String]]) -> Hash[Array[String], Array[String]]
+
+    # The public instance methods a declaration of a class or module names.
+    # @rbs decl: untyped
+    # : (untyped) -> Array[Symbol]
+    def self.instance_names: (untyped) -> Array[Symbol]
+
     private
 
     # The arms of a declared result as Steep prints them, or nil where an

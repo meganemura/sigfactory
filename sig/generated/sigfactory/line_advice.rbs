@@ -7,7 +7,9 @@ module Sigfactory
   # person has to say it, and this says which method to start with.
   # Pure: the texts, the calls the checker found, and the methods in, rows
   # out. It writes no type and takes none for granted. A count is a ceiling:
-  # a call behind the parameter may meet the next untyped value.
+  # a call behind the parameter may meet the next untyped value. A class it
+  # suggests has the methods the code calls on the value. How a value is used
+  # never proves its class, so a suggestion stays out of the line to write.
   class LineAdvice
     # One method to write a line for. count is how many calls with an untyped
     # receiver lead back to its parameters, use how the code calls it, and
@@ -29,12 +31,16 @@ module Sigfactory
 
       attr_reader signature(): String
 
-      def self.new: (Integer count, String method, String path, Integer line, Array[String] parameters, String use, String passes, String signature) -> instance
-                  | (count: Integer, method: String, path: String, line: Integer, parameters: Array[String], use: String, passes: String, signature: String) -> instance
+      attr_reader asks(): Hash[String, Array[String]]
 
-      def self.members: () -> [ :count, :method, :path, :line, :parameters, :use, :passes, :signature ]
+      attr_reader candidates(): Hash[String, Array[String]]
 
-      def members: () -> [ :count, :method, :path, :line, :parameters, :use, :passes, :signature ]
+      def self.new: (Integer count, String method, String path, Integer line, Array[String] parameters, String use, String passes, String signature, Hash[String, Array[String]] asks, Hash[String, Array[String]] candidates) -> instance
+                  | (count: Integer, method: String, path: String, line: Integer, parameters: Array[String], use: String, passes: String, signature: String, asks: Hash[String, Array[String]], candidates: Hash[String, Array[String]]) -> instance
+
+      def self.members: () -> [ :count, :method, :path, :line, :parameters, :use, :passes, :signature, :asks, :candidates ]
+
+      def members: () -> [ :count, :method, :path, :line, :parameters, :use, :passes, :signature, :asks, :candidates ]
     end
 
     class Row
@@ -88,7 +94,8 @@ module Sigfactory
       def members: () -> [ :definition, :name ]
     end
 
-    # Past this many types, a parameter's calls say nothing a line can use.
+    # Past this many types, a parameter's calls say nothing a line can use,
+    # and past this many classes, a suggestion names none.
     MOST_TYPES: Integer
 
     @calls: Array[Parameters::Call]
@@ -121,6 +128,8 @@ module Sigfactory
 
     @found: Hash[Prism::Node, Source?]
 
+    @asks: Hash[[ String, String ], Array[String]]?
+
     # @rbs texts: Hash[String, String]
     # @rbs calls: Array[Parameters::Call]
     # @rbs methods: Hash[String, Facts::Method] -- each method the project defines, as "Cart#add"
@@ -134,15 +143,25 @@ module Sigfactory
     # : () -> Integer
     def untyped_calls: () -> Integer
 
-    # : () -> Array[Row]
-    def rows: () -> Array[Row]
+    # @rbs classes: Hash[Array[String], Array[String]] -- for each group of names in asks, the classes that have them all
+    # : (?Hash[Array[String], Array[String]]) -> Array[Row]
+    def rows: (?Hash[Array[String], Array[String]]) -> Array[Row]
+
+    # The methods the code calls on the value of each parameter, by the
+    # parameter's method and name.
+    # : () -> Hash[[String, String], Array[String]]
+    def asks: () -> Hash[[ String, String ], Array[String]]
 
     private
 
+    # : () -> Hash[[String, String], Array[String]]
+    def asked: () -> Hash[[ String, String ], Array[String]]
+
     # @rbs definition: Def
     # @rbs names: Hash[String, Integer]
-    # : (Def, Hash[String, Integer]) -> Row
-    def row: (Def, Hash[String, Integer]) -> Row
+    # @rbs classes: Hash[Array[String], Array[String]]
+    # : (Def, Hash[String, Integer], Hash[Array[String], Array[String]]) -> Row
+    def row: (Def, Hash[String, Integer], Hash[Array[String], Array[String]]) -> Row
 
     # @rbs definition: Def
     # : (Def) -> Array[Parameters::Call]
@@ -187,6 +206,26 @@ module Sigfactory
     # @rbs source: Source
     # : (Source) -> Source
     def given: (Source) -> Source
+
+    # The parameters whose own value a node is, and not something made from
+    # it: through a local or an instance variable with one write, the
+    # project's own methods with one exit, and the arguments of the calls.
+    # A value that may be one of several things says nothing of any.
+    # @rbs node: Prism::Node
+    # @rbs seen: Set[Prism::Node | Source]
+    # : (Prism::Node, ?Set[Prism::Node | Source]) -> Array[Source]
+    def held_by: (Prism::Node, ?Set[Prism::Node | Source]) -> Array[Source]
+
+    # A call on self, or one that reaches a method of the project.
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> bool
+    def reads_own?: (Prism::CallNode) -> bool
+
+    # A parameter, with each one whose value a call hands to it.
+    # @rbs source: Source
+    # @rbs seen: Set[Prism::Node | Source]
+    # : (Source, Set[Prism::Node | Source]) -> Array[Source]
+    def passed_on: (Source, Set[Prism::Node | Source]) -> Array[Source]
 
     # What a value is made from, one step back.
     # @rbs node: Prism::Node
