@@ -185,13 +185,41 @@ class RouteReachTest < Minitest::Test
   end
 
   def test_a_view_that_changes_params_keeps_every_read_wide
-    ["<% params[:id] = 1 %>", "<% params[:id] ||= 1 %>", "<% controller.params[:id] = 1 %>", "<% params.delete(:id) %>", "<% params.merge!(id: 1) %>"].each do |text|
+    ["<% params[:id] = 1 %>", "<% params[:id] ||= 1 %>", "<% controller.params[:id] = 1 %>", "<% params.delete(:id) %>", "<% params.merge!(id: 1) %>",
+     "<% kept = params; kept[:id] = 1 %>", "<% params.tap { |kept| kept[:id] = 1 } %>", "<% params[[:id][0]] = 1 %>", "<% use(params) %>",
+     "<% request.parameters[:id] = 1 %>"].each do |text|
       views = Contracts::RouteReach.controller_calls({ "app/views/parcels/show.html.erb" => text })
       assert_equal "a view or a helper changes params", reads(views:).fetch("ParcelsController").fetch(%w[show id]), text
     end
-    ["<% if params[:id] == \"1\" %>", "<% params[:id] =~ /a/ %>", "<%= params.merge(id: 1) %>", "<%= link_to params[:id] %>"].each do |text|
+    ["<% if params[:id] == \"1\" %><% end %>", "<% params[:id] =~ /a/ %>", "<%= params.merge(id: 1) %>", "<%= link_to params[:id] %>",
+     "<%= form_with(url: x) do |f| %><%= f.text params[:id] %><% end %>", "<%= yield params[:id] %>", "<%# params[:id] = 1 %>", "<p>request params = 1</p>", "<%% params %>",
+     "<% if request.path == params[:to] -%>a<%- else %>b<% end %>"].each do |text|
       refute Contracts::RouteReach.controller_calls({ "app/views/parcels/show.html.erb" => text }).fetch("writes"), text
     end
+  end
+
+  def test_a_helper_and_a_template_of_another_handler_are_held_to_the_same_reads
+    writes = ->(path, text) { Contracts::RouteReach.view_writes?(path, text) }
+    ["kept = params\n    kept[:id] = 1", "request.parameters[:id] = 1", "controller.params[:id] = 1", "send(:params)"].each do |body|
+      assert writes.("app/helpers/parcels_helper.rb", "module ParcelsHelper\n  def step\n    #{body}\n  end\nend\n"), body
+    end
+    refute writes.("app/helpers/parcels_helper.rb", "module ParcelsHelper\n  def step = params[:step] || request.path\nend\n")
+    assert writes.("app/views/parcels/show.json.jbuilder", "json.id(params.tap { _1[:id] = 1 })")
+    refute writes.("app/views/parcels/show.json.jbuilder", "json.id params[:id]")
+    assert writes.("app/views/parcels/show.html.haml", "%p= params[:id]"), "no reader of this handler"
+    refute writes.("app/views/parcels/show.html.haml", "%p= parcel.id")
+  end
+
+  def test_a_template_in_a_render_counts_as_a_view
+    inline = ->(call) { Contracts::RouteReach.inline_writes?("class ParcelsController\n  def show = #{call}\nend\n") }
+    write = '"<% params[:id] = 1 %>"'
+    ["render(inline: #{write})", "render_to_string(inline: body)", "{ inline: #{write} }", "{ \"inline\" => #{write} }", "render(**options, inline: #{write})",
+     "send(:render, inline: #{write})", "render_to_body(inline: #{write})", "[:inline].each { render(_1 => #{write}) }", 'render(inline: "params[:id] = 1; xml.ok", type: :builder)',
+     'render(inline: "<%= 1 %>", type: kind)', 'render(inline: "<%= 1 %>", **options)', 'render("in\x6cine": body)',
+     'render(inline: "<%= render(inline: params.delete(:id)) %>")'].each { assert inline.(_1), _1 }
+    ['render(inline: "<%= params[:id] %>")', 'render({ inline: "<%= 1 %>", type: :erb, layout: false })', 'send_data(file, disposition: "inline")',
+     "inline(params[:id])"].each { refute inline.(_1), _1 }
+    assert Contracts::RouteReach.view_writes?("app/views/parcels/show.html.erb", "<%= render inline: body %>")
   end
 
   def test_a_send_with_a_name_the_text_does_not_give_keeps_the_reads_wide

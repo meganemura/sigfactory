@@ -486,10 +486,100 @@ module Sigfactory
       false
     end
 
-    # A write of params in the text of a view or a helper, whose params are
-    # the controller's own object: an assignment of a key, in any form, or a
-    # call that changes them. A template is no Ruby text, so this is a pattern.
-    VIEW_WRITE = /\b(?:params|path_parameters)\s*(?:\[[^\]]*\]\s*(?:\|\||&&|[-+*\/])?=(?![=~>])|&?\.\s*(?:#{WRITERS.grep(/\A\w+!?\z/).join("|")})(?![\w?]))/ #: Regexp
+    # The tags of an ERB template, as Erubi reads them, and a word that a
+    # text has to hold to reach the params: a name that `writes_in` knows,
+    # or a backslash, which may spell one.
+    ERB_TAG = /<%(={1,2}|-|\#|%|\|)?(.*?)([-=])?%>/m #: Regexp
+    PARAMS_WORD = /params|parameters|request|\\/ #: Regexp
+    # The handlers whose template is Ruby text as it is.
+    RUBY_TEMPLATES = %w[.rb .ruby .builder .jbuilder].freeze #: Array[String]
+
+    # Whether a view or a helper, whose params are the controller's own
+    # object, uses them in any way but the reads that `writes_in` lists.
+    # A text that is not read as Ruby, as a template of another handler,
+    # may write them wherever it names them.
+    #: (String, String) -> bool
+    def self.view_writes?(path, text)
+      return true if path.end_with?(".erb") && inline_writes?(erb_code(text))
+      return true if path.end_with?(*RUBY_TEMPLATES) && inline_writes?(text)
+      return false unless text.match?(PARAMS_WORD)
+      return ruby_writes?(text) if RUBY_TEMPLATES.include?(File.extname(path))
+      return true unless File.extname(path) == ".erb"
+
+      ruby_writes?(erb_code(text))
+    end
+
+    # The Ruby in the tags of an ERB template, one tag a line, in a method
+    # as Action View runs it, so a yield may stand in it. The text between
+    # them is no Ruby, and neither is a comment or a tag that Erubi writes
+    # out as it is.
+    #: (String) -> String
+    def self.erb_code(text)
+      code = text.scan(ERB_TAG).filter_map { |mark, code, _| code unless %w[# %].include?(mark) }
+      "def template\n#{code.join("\n")}\nend"
+    end
+
+    #: (String) -> bool
+    def self.ruby_writes?(code)
+      return false unless code.match?(PARAMS_WORD)
+
+      result = Prism.parse(code)
+      !result.success? || !writes_in(result.value).empty?
+    end
+
+    # Whether a text may render a template that it gives as a text, which
+    # may write params as any view may. Such a template is named by the
+    # option `inline`, and options travel: through a hash, a splat, a
+    # method, or a key in a variable. So the word as a symbol or a string
+    # counts wherever it stands, but in two places: a render that spells the
+    # template and every other option, and is read here, and the value of
+    # `disposition:`, which names no template.
+    #: (String) -> bool
+    def self.inline_writes?(text)
+      return false unless text.match?(/inline|\\/)
+
+      result = Prism.parse(text)
+      return true unless result.success?
+
+      known = {} #: Hash[Prism::Node, bool]
+      known.compare_by_identity
+      stack = [result.value] #: Array[Prism::Node]
+      while (node = stack.pop)
+        return true if literal(node) == "inline" && !known.key?(node)
+
+        if node.is_a?(Prism::CallNode) && RENDERS.include?(node.name)
+          options = spelled_options(node)
+          inline = options.find { literal(_1.key) == "inline" }
+          if inline
+            return true unless erb?(options) && (written = literal(inline.value)) && !ruby_writes?(erb_code(written))
+
+            known[inline.key] = true
+          end
+        elsif node.is_a?(Prism::AssocNode) && literal(node.key) == "disposition"
+          known[node.value] = true
+        end
+        stack.concat(node.compact_child_nodes)
+      end
+      false
+    end
+    RENDERS = %i[render render_to_string].freeze #: Array[Symbol]
+
+    # The options a call spells as its one argument,
+    # or none where one is a splat or has a key that is no literal.
+    #: (Prism::CallNode) -> Array[Prism::AssocNode]
+    def self.spelled_options(call)
+      arguments = call.arguments&.arguments || []
+      first = arguments.first
+      return [] unless arguments.one? && (first.is_a?(Prism::KeywordHashNode) || first.is_a?(Prism::HashNode))
+
+      pairs = first.elements.filter_map { _1 if _1.is_a?(Prism::AssocNode) } #: Array[Prism::AssocNode]
+      pairs.size == first.elements.size && pairs.all? { literal(_1.key) } ? pairs : []
+    end
+
+    # Whether the options leave a template given as a text to ERB, which
+    # Action View takes where `type` names no other handler.
+    #: (Array[Prism::AssocNode]) -> bool
+    def self.erb?(options) = options.all? { literal(_1.key) != "type" || literal(_1.value) == "erb" }
 
     # The names that a view or a helper calls on its controller, whether one
     # calls one whose name its text does not give, and whether one changes params.
@@ -497,8 +587,8 @@ module Sigfactory
     def self.controller_calls(texts)
       names = [] #: Array[String]
       dynamic = writes = false
-      texts.each_value do |text|
-        writes ||= text.match?(VIEW_WRITE)
+      texts.each do |path, text|
+        writes ||= view_writes?(path, text)
         text.scan(/\bcontroller\s*\.\s*([a-z_]\w*[?!]?)/) { names << Regexp.last_match(1).to_s }
         dynamic ||= text.match?(/\bcontroller\s*\.\s*(?:send|public_send|__send__|method|instance_exec|instance_eval)\b/)
       end

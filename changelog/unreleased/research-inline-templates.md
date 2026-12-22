@@ -1,0 +1,1 @@
+- A controller's `params[:id]` is no longer a `String` where a template given as text may write the params in a way sigfactory cannot read: `inline:` options that a method or a splat gives, or a `type:` other than ERB.

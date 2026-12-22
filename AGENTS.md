@@ -91,7 +91,7 @@ The shape is fixed: Reflect (inside the app) writes `.sigfactory/facts.json`, wi
 
 This repository is intended for public release.
 Write all committed text in English: code, comments, docs, commit messages.
-`README.ja.md` is the one Japanese file. It follows `README.md` in the same commit, in natural Japanese, one sentence per line, with no em dash.
+Japanese is for two places. The chats of `docs/learn/ja/` follow `docs/learn/en/` in the same commit (`docs/learn/README.md`). `README.ja.md` follows `README.md` in the same commit, in natural Japanese, one sentence per line, with no em dash.
 Do not reference private tools, private repositories, or internal working documents in committed content. Fixtures use the invented shop, never a real app's names, code, or schema.
 
 ## Rules
