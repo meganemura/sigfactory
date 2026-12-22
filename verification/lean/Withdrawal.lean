@@ -54,6 +54,36 @@ def keep (g : Graph) (s : Keys) (k : String) : Bool :=
 
 def round (g : Graph) (s : Keys) := s.filter (keep g s)
 
+-- An app with thousands of keys asks for membership once for each key, so
+-- the checks below also have a form that reads a hash set. Each form is
+-- proved equal to its definition, and only the compiled code uses it
+-- (csimp): the theorems speak of the definitions alone.
+abbrev within (s : Keys) : Std.HashSet String := Std.HashSet.ofList s
+
+theorem within_eq (s : Keys) (k : String) : (within s).contains k = decide (k ∈ s) := by
+  simp [Std.HashSet.contains_ofList]
+
+def roundIn (g : Graph) (s : Keys) : Keys :=
+  let known := within g.members
+  let kept := within s
+  s.filter fun k =>
+    ((g.byKey k).all fun d => d == k || !known.contains d || kept.contains d) &&
+      (g.ahead k).all fun
+        | .namedClass k h => !k || h
+        | .namedModule w => kept.contains w && g.signature w == g.signature k
+        | .other => false
+
+@[csimp] theorem round_in : @round = @roundIn := by
+  funext g s
+  simp only [round, roundIn, within_eq]
+  congr 1
+  funext k
+  unfold keep
+  congr 1
+  · congr 1
+    funext d
+    by_cases a : d = k <;> by_cases b : d ∈ g.members <;> by_cases c : d ∈ s <;> simp [a, b, c]
+
 theorem stable (g : Graph) (s : Keys) : round g s = s ↔ Closed g s := by
   simp only [round, List.filter_eq_self, keep, permits_iff, Bool.and_eq_true, List.all_eq_true, decide_eq_true_eq, Closed]
 
@@ -88,6 +118,17 @@ theorem correct (g : Graph) (s : Keys) : Greatest g s (run g s) := by
 
 def accepts (g : Graph) (s out : Keys) : Bool :=
   decide (out ⊆ run g s ∧ run g s ⊆ out)
+
+def acceptsIn (g : Graph) (s out : Keys) : Bool :=
+  let ran := run g s
+  let left := within ran
+  let right := within out
+  (out.all fun k => left.contains k) && ran.all fun k => right.contains k
+
+@[csimp] theorem accepts_in : @accepts = @acceptsIn := by
+  funext g s out
+  rw [Bool.eq_iff_iff]
+  simp [accepts, acceptsIn, List.subset_def]
 
 theorem accepted (g : Graph) (s out : Keys) (h : accepts g s out = true) :
     Greatest g s out := by
