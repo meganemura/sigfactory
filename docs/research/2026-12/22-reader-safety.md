@@ -92,3 +92,20 @@ checked by recursively checking all children in the original parse.
 Rescue, ensure, implicit matches, flip-flops and explicit negation remain
 unresolved. The change moved a Campfire blocker from an and expression
 to a nested call. Neither app gained a wholly accepted source file.
+
+## Runtime controls and feasibility
+
+All eight reconstructed attribute-writer forms changed the actual Rails
+request to 7 in a booted Shop. Six use anonymous controller subclasses.
+The other two install the writer via on_load and to_prepare in an
+initializer outside the checked files. A separate anonymous class shows
+that installing method_added as an attribute reader can cause an arity
+exception after the next method is already installed. Require names
+disjoint from the Class installation surface in the fragment harness.
+Application mode still has no stock-macro certificate.
+
+Even disregarding all class headers and bare attribute macros, the
+app/lib/config inventory has other call nodes in 183/188 Lobsters files,
+94/115 CodeTriage files, 220/230 Campfire files and 139/144 Writebook
+files. This counts syntax, not harmful effects. A header rule on its own
+cannot recover a reader from this application-wide refusal.

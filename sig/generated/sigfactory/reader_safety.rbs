@@ -22,6 +22,11 @@ module Sigfactory
     # : (Hash[String, String], Array[String], Array[String], ?stock_macros: bool) -> String?
     def self.reason: (Hash[String, String], Array[String], Array[String], ?stock_macros: bool) -> String?
 
+    # The fragment relies on stock installation behavior throughout.
+    # Even a disjoint slot must not replace the installation machinery
+    # when the receiving module is itself a singleton class.
+    INSTALLATION: Set[String]
+
     # : (Prism::CallNode, Array[String], Array[String]) -> bool
     def self.inert_attribute?: (Prism::CallNode, Array[String], Array[String]) -> bool
   end

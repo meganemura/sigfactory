@@ -9,18 +9,57 @@ class ReaderSafetyTest < Minitest::Test
     Sigfactory::ReaderSafety.reason(files, ["@_request"], ["request", "request="], stock_macros: true)
   end
 
+  WRITERS = [
+    "singleton_class.alias_method(:make, :attr_writer); make :_request",
+    'class_eval "attr_writer :_request"',
+    'attr_writer "_req" "uest"',
+    'attr_writer "_req" + "uest"',
+    'attr_writer :"_re#{X}"',
+    "attr_writer(*Names::ALL)"
+  ].freeze
+
+  HOOKS = [
+    "ActiveSupport.on_load(:action_controller) { LoadedReader = Class.new(self) { attr_writer :_request } }",
+    "Rails.application.config.to_prepare { PreparedReader = Class.new(ActionController::Base) { attr_writer :_request } }"
+  ].freeze
+
   def test_writer_forms
-    [
-      "alias make attr_writer; make :_request",
-      'class_eval "attr_writer :_request"',
-      'attr_writer "_req" "uest"',
-      'attr_writer "_req" + "uest"',
-      'attr_writer :"_re#{X}"',
-      "attr_writer(*Names::ALL)"
-    ].each { |body| assert rejected(body), body }
-    %w[ActiveSupport.on_load(:action_controller) Rails.application.config.to_prepare].each do |hook|
+    WRITERS.each do |body|
+      assert Prism.parse(body).success?, body
+      assert rejected(body), body
+    end
+    HOOKS.each do |hook|
       path = "config/initializers/install.rb"
-      assert_includes rejected("nil", path => "#{hook} { attr_writer :_request }"), path
+      assert_includes rejected("nil", path => hook), path
+    end
+  end
+
+  def test_all_eight_forms_actually_replace_the_library_read
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      Probe.write(dir, "config/initializers/install.rb", HOOKS.join("\n"))
+      Probe.write(dir, "names.rb", "module Names; ALL = [:_request]; end")
+      program = <<~RUBY
+        require_relative "config/environment"
+        require_relative "names"
+        parent = ActionController::Base
+        raise if parent.new.respond_to?(:_request=)
+        readers = #{WRITERS.inspect}.map do |source|
+          klass = Class.new(parent)
+          klass.const_set(:X, "quest")
+          klass.class_eval(source)
+          klass
+        end
+        (readers + [LoadedReader, PreparedReader]).each do |klass|
+          controller = klass.new
+          raise if controller.request == 7
+          controller._request = 7
+          raise unless controller.request == 7
+        end
+      RUBY
+      output, status = Open3.capture2e(Shop::UNBUNDLED, RbConfig.ruby, "-e", program, chdir: dir, unsetenv_others: true)
+      assert status.success?, output
     end
   end
 
@@ -41,6 +80,16 @@ class ReaderSafetyTest < Minitest::Test
     assert rejected("attr_writer :other", "lib/hooks.rb" => "def self.method_added(name); define_method(:request) { 7 }; end")
     assert rejected("attr_writer :_request")
     assert rejected("attr_reader :request")
+  end
+
+  def test_an_attribute_can_replace_the_installation_hook_itself
+    klass = Class.new
+    klass.singleton_class.class_eval("attr_reader :method_added")
+    assert_raises(ArgumentError) { klass.class_eval("def label = nil") }
+    assert_includes klass.instance_methods(false), :label
+    %w[method_added singleton_method_added inherited attr_writer].each do |name|
+      assert rejected("attr_reader :#{name}"), name
+    end
   end
 
   def test_truth_tests_require_safe_operands_in_the_original_parse

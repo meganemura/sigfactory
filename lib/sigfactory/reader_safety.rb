@@ -2,6 +2,7 @@
 # rbs_inline: enabled
 
 require "prism"
+require "set"
 require_relative "contracts"
 
 module Sigfactory
@@ -97,6 +98,11 @@ module Sigfactory
       nil
     end
 
+    # The fragment relies on stock installation behavior throughout.
+    # Even a disjoint slot must not replace the installation machinery
+    # when the receiving module is itself a singleton class.
+    INSTALLATION = (Class.instance_methods + Class.private_instance_methods).map(&:to_s).to_set.freeze #: Set[String]
+
     #: (Prism::CallNode, Array[String], Array[String]) -> bool
     def self.inert_attribute?(node, slots, methods)
       return false unless node.receiver.nil? && node.block.nil? && %i[attr_reader attr_writer attr_accessor].include?(node.name)
@@ -106,6 +112,8 @@ module Sigfactory
         next false unless arg.is_a?(Prism::SymbolNode) || arg.is_a?(Prism::StringNode)
 
         name = arg.unescaped
+        next false if INSTALLATION.include?(name) || INSTALLATION.include?("#{name}=")
+
         name.match?(/\A[a-zA-Z_]\w*\z/) && !slots.include?("@#{name}") && !methods.include?(name) && !methods.include?("#{name}=")
       end
     end
