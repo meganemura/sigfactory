@@ -54,9 +54,33 @@ class EndpointParamsTest < Minitest::Test
   # A service or a subscriber that holds the endpoint writes the same object.
   def test_writes_on_the_params_of_another_object
     reading = Sigfactory::EndpointParams.new("endpoint.params[:id] = \"5\"\nenv[\"api.endpoint\"].params.each { }\nparams[:own] = 1\nself.params[:own] = 1\nrequest.params[:q]\n")
-    assert_equal({ "id" => 1, "*" => 2 }, reading.writes_on_others)
+    assert_equal({ "id" => 1, "*" => 2 }, reading.writes_on_others(bare: false))
   end
 
+  # A service reaches the endpoint's params with no `x.params` in its text.
+  def test_a_name_handed_to_a_call_may_write_any_key
+    ["delegate :params, to: :@api", "send(:params)[:id] = 1", "method(\"params\").call", "x.instance_variable_get(:@params)", "each(&:params)", "call(*%i[id params])", "NAME = :params"].each do |text|
+      assert_equal({ "*" => 1 }, Sigfactory::EndpointParams.new(text).writes_on_others(bare: false), text)
+    end
+    ["get(\"/\", params: { id: 1 })", "body[:params]", "attr_reader :params", "serialize :params, coder: JSON", "params do\nend"].each do |text|
+      assert_empty Sigfactory::EndpointParams.new(text).writes_on_others(bare: false), text
+    end
+  end
+
+  def test_a_params_with_no_receiver_outside_an_api
+    text = "module Fix\n  def id = params[:id] = 1\n  def read = params[:q]\nend\n"
+    assert_equal({ "id" => 2 }, Sigfactory::EndpointParams.new(text).writes_on_others(bare: true))
+    assert_empty Sigfactory::EndpointParams.new(text).writes_on_others(bare: false)
+    own = "class Search\n  attr_reader :params\n  def id = params[:id] = 1\nend\n"
+    assert_empty Sigfactory::EndpointParams.new(own).writes_on_others(bare: true)
+    evaluated = "api.instance_eval { params[:id] = 1 }\nparams[:q] = 1\n"
+    assert_equal({ "id" => 1 }, Sigfactory::EndpointParams.new(evaluated).writes_on_others(bare: false))
+  end
+
+  # Grape 2 keeps the params in a variable of the endpoint.
+  def test_a_write_through_the_variable
+    assert_equal({ "id" => 2 }, Sigfactory::EndpointParams.new("get do\n  @params[:id] = 1\n  @params[:q]\nend\n").writes(1))
+  end
   def test_only_a_literal_block_of_a_route_is_a_route
     reading = Sigfactory::EndpointParams.new("get do\nend\nbefore do\nend\nget(&proc do\nend)\nother.get do\nend\nget { [1].each { } }\n")
     assert_equal [1, 9], (1..9).select { reading.route?(_1) }

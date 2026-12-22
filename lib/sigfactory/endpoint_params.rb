@@ -38,6 +38,22 @@ module Sigfactory
     # The statements of a Grape API whose block is an endpoint's own.
     ROUTES = %i[get post put patch delete head options route].freeze #: Array[Symbol]
 
+    # The names in a text that lead to the params object when a call is
+    # handed one: `delegate :params`, `send(:params)`, `method("params")`,
+    # and `instance_variable_get(:@params)`.
+    NAMES = %w[params @params].freeze #: Array[String]
+
+    # The calls that take such a name for a key, for the name of a param,
+    # or for a reader or a column of the object's own, and call no method by
+    # it on an endpoint.
+    KEYED = %i[
+      [] []= fetch dig key? has_key? slice except store delete require permit expect requires optional group
+      attr_reader attr_writer attr_accessor serialize attribute store store_accessor validates
+    ].freeze #: Array[Symbol]
+
+    # The calls that run a literal block with another object as self.
+    AS_ANOTHER = %i[instance_eval instance_exec class_eval class_exec module_eval module_exec].freeze #: Array[Symbol]
+
     # The variables Grape::Endpoint and Grape::Request keep params in.
     VARIABLES = %i[@params @request @env].freeze #: Array[Symbol]
 
@@ -62,20 +78,34 @@ module Sigfactory
     def writes(line)
       @writes[line] ||= begin
         opened = opening[line] || []
-        found = opened.map { |node| EndpointParams.found(node) { |receiver| receiver.nil? || receiver.is_a?(Prism::SelfNode) } }
+        found = opened.map { |node| EndpointParams.found(node) { |receiver, _| receiver.nil? || receiver.is_a?(Prism::SelfNode) } }
         found.empty? ? { ANY => line } : found.reduce { |all, keys| all.merge(keys) { |_, one, other| [one, other].min } }
       end
     end
 
     # The keys the text writes on the params of another object, as
     # `endpoint.params[:id] = 1` does: a service, an entity, or a
-    # subscriber that was handed the endpoint or its request.
-    #: () -> Hash[String, Integer]
-    def writes_on_others
-      tree = @text.include?(".params") ? root : nil
+    # subscriber that was handed the endpoint or its request. bare says
+    # whether a `params` with no receiver may be an endpoint's too: in a
+    # service that delegates it or wraps the endpoint, and in a module mixed
+    # into Grape::Endpoint. It is not in a class whose own body defines
+    # params. In a block that instance_eval runs, it always may.
+    # @rbs bare: bool
+    #: (bare: bool) -> Hash[String, Integer]
+    def writes_on_others(bare:)
+      tree = @text.include?("params") ? root : nil
       return {} unless tree
 
-      EndpointParams.found(tree) { |receiver| receiver && !receiver.is_a?(Prism::SelfNode) }
+      all = EndpointParams.nodes(tree)
+      own = all.select { |node| node.is_a?(Prism::ClassNode) && EndpointParams.reader?(node) }.flat_map { EndpointParams.nodes(_1) }.to_set.compare_by_identity
+      evaluated = all.select { |node| node.is_a?(Prism::CallNode) && AS_ANOTHER.include?(node.name) }.flat_map { EndpointParams.nodes(_1) }.to_set.compare_by_identity
+      EndpointParams.found(tree) do |receiver, node|
+        next true if receiver && !receiver.is_a?(Prism::SelfNode)
+        # `params do` declares them.
+        next false if node.is_a?(Prism::CallNode) && node.block
+
+        evaluated.include?(node) || (bare && !own.include?(node))
+      end
     end
 
     # Whether the line opens the literal block of a route, and nothing else:
@@ -86,11 +116,11 @@ module Sigfactory
       routes.include?(line) && opening.fetch(line).one?
     end
 
-    # The writes in a node, of the calls of params whose receiver the block
-    # takes.
+    # The writes in a node, of the reads of params that the block takes,
+    # given the receiver and the read.
     # @rbs node: Prism::Node
-    # @rbs &takes: (Prism::Node?) -> boolish
-    #: (Prism::Node) { (Prism::Node?) -> boolish } -> Hash[String, Integer]
+    # @rbs &takes: (Prism::Node?, Prism::Node) -> boolish
+    #: (Prism::Node) { (Prism::Node?, Prism::Node) -> boolish } -> Hash[String, Integer]
     def self.found(node, &takes)
       keys = {} #: Hash[String, Integer]
       all = nodes(node)
@@ -100,10 +130,11 @@ module Sigfactory
         case parent
         when Prism::InstanceVariableWriteNode, Prism::InstanceVariableOrWriteNode, Prism::InstanceVariableAndWriteNode,
              Prism::InstanceVariableOperatorWriteNode, Prism::InstanceVariableTargetNode
-          keys[ANY] ||= line if VARIABLES.include?(parent.name) && takes.call(nil)
+          keys[ANY] ||= line if VARIABLES.include?(parent.name) && takes.call(nil, parent)
         end
+        keys[ANY] ||= line if names?(parent)
         parent.compact_child_nodes.each do |child|
-          next unless child.is_a?(Prism::CallNode) && params?(child) && takes.call(child.receiver) && read.none? { _1.equal?(parent) }
+          next unless params?(child) && takes.call(child.is_a?(Prism::CallNode) ? child.receiver : nil, child) && read.none? { _1.equal?(parent) }
 
           key = written(parent, child)
           keys[key] ||= line if key
@@ -147,9 +178,41 @@ module Sigfactory
       first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode) ? first.unescaped : ANY
     end
 
-    # @rbs call: Prism::CallNode
-    #: (Prism::CallNode) -> bool
-    def self.params?(call) = call.name == :params && call.arguments.nil?
+    # Whether a node reads the params object: a call of params, or the
+    # variable an endpoint of Grape 2 keeps it in.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> bool
+    def self.params?(node)
+      case node
+      when Prism::CallNode then node.name == :params && node.arguments.nil?
+      when Prism::InstanceVariableReadNode then node.name == :@params
+      else false
+      end
+    end
+
+    # Whether a node hands on the name of the params: as an argument, in a
+    # list, as `&:params`, or as a value.
+    # @rbs parent: Prism::Node
+    #: (Prism::Node) -> bool
+    def self.names?(parent)
+      return false if parent.is_a?(Prism::CallNode) && KEYED.include?(parent.name)
+
+      held = parent.is_a?(Prism::CallNode) ? parent.arguments&.arguments : (parent.compact_child_nodes unless parent.is_a?(Prism::ArgumentsNode))
+      held = [parent.value] if parent.is_a?(Prism::AssocNode)
+      (held || []).any? { |node| (node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode)) && NAMES.include?(node.unescaped) }
+    end
+
+    # Whether the body of the class defines params itself.
+    # @rbs node: Prism::ClassNode
+    #: (Prism::ClassNode) -> bool
+    def self.reader?(node)
+      (node.body&.compact_child_nodes || []).any? do |statement|
+        case statement
+        when Prism::DefNode then statement.name == :params && statement.receiver.nil?
+        when Prism::CallNode then %i[attr_reader attr_accessor].include?(statement.name) && (statement.arguments&.arguments || []).any? { _1.is_a?(Prism::SymbolNode) && _1.unescaped == "params" }
+        end
+      end
+    end
 
     # @rbs node: Prism::Node
     #: (Prism::Node) -> Array[Prism::Node]

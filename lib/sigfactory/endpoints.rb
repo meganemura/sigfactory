@@ -133,7 +133,7 @@ module Sigfactory
       other = validations.find { |validator| ![*QUIET, COERCE, DEFAULT].include?(validator.fetch(:name)) }
       return { reason: "#{other.fetch(:name) || "a validator with no name"} may write any param", params: [] } if other
 
-      after = [endpoint.source, *setting.fetch(:after)].map { code_place(_1) } + helper_places(modules)
+      after = [endpoint.source, *setting.fetch(:after)].map { code_place(_1) } + helper_places(modules) + added_places(endpoint.class)
       written = elsewhere.merge(writes(after))
       # A key that a filter writes before the check is converted with the
       # rest. An object that it keeps can be written after the check too.
@@ -290,8 +290,9 @@ module Sigfactory
     #: (String) -> Hash[String, String]
     def self.writes_elsewhere(root)
       none = {} #: Hash[String, String]
+      apis = ObjectSpace.each_object(Object.const_get("Grape::API").singleton_class).filter_map { |api| MODULE_NAME.bind_call(api) }.filter_map { |name| Object.const_source_location(name)&.first&.delete_prefix("#{root}/") }.to_set
       Dir.glob("{app,lib,config}/**/*.rb", base: root).sort.reduce(none) do |all, path|
-        reading(File.join(root, path)).writes_on_others.transform_values { "#{path}:#{_1}" }.merge(all)
+        reading(File.join(root, path)).writes_on_others(bare: !path.start_with?("app/controllers/") && !apis.include?(path)).transform_values { "#{path}:#{_1}" }.merge(all)
       end
     end
 
@@ -333,6 +334,21 @@ module Sigfactory
         next { name: name, type: nil, nil: true, reason: "endpoints that share the block declare it differently" } if each.include?(nil) || found.map { _1.fetch(:type) }.uniq.size > 1
 
         first.merge(nil: found.any? { _1.fetch(:nil) })
+      end
+    end
+
+    # Where the code of each method is that something other than Grape puts
+    # on every endpoint, by reopening Grape::Endpoint or including a module
+    # in it. A method that Forwardable makes calls the one method its
+    # statement names, and Grape has such methods of its own: the statement
+    # is in the text that writes_elsewhere reads.
+    # @rbs endpoint: untyped
+    #: (untyped) -> Array[[String, Integer]?]
+    def self.added_places(endpoint)
+      known = ["#{File.dirname(Object.const_source_location("Grape::Endpoint")&.first.to_s)}/", *Object.const_source_location("Forwardable")&.first]
+      (endpoint.ancestors - Object.ancestors).flat_map do |mod|
+        (mod.instance_methods(false) + mod.private_instance_methods(false)).map { mod.instance_method(_1) }
+          .select { |method| method.source_location && !method.source_location.fetch(0).start_with?(*known) }.map { code_place(_1) }
       end
     end
 

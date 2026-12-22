@@ -143,6 +143,15 @@ module Sigfactory
     # : (Array[Array[Hash[Symbol, untyped]]]) -> Array[Hash[Symbol, untyped]]
     def self.agreed: (Array[Array[Hash[Symbol, untyped]]]) -> Array[Hash[Symbol, untyped]]
 
+    # Where the code of each method is that something other than Grape puts
+    # on every endpoint, by reopening Grape::Endpoint or including a module
+    # in it. A method that Forwardable makes calls the one method its
+    # statement names, and Grape has such methods of its own: the statement
+    # is in the text that writes_elsewhere reads.
+    # @rbs endpoint: untyped
+    # : (untyped) -> Array[[String, Integer]?]
+    def self.added_places: (untyped) -> Array[[ String, Integer ]?]
+
     # The helper modules of an endpoint, in the order Grape mixes them in,
     # and the filters and rescue blocks that run on it. Grape 4.2 answers
     # helpers and filters that the scope declares after the route too, from

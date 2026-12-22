@@ -31,6 +31,19 @@ module Sigfactory
     # The statements of a Grape API whose block is an endpoint's own.
     ROUTES: Array[Symbol]
 
+    # The names in a text that lead to the params object when a call is
+    # handed one: `delegate :params`, `send(:params)`, `method("params")`,
+    # and `instance_variable_get(:@params)`.
+    NAMES: Array[String]
+
+    # The calls that take such a name for a key, for the name of a param,
+    # or for a reader or a column of the object's own, and call no method by
+    # it on an endpoint.
+    KEYED: Array[Symbol]
+
+    # The calls that run a literal block with another object as self.
+    AS_ANOTHER: Array[Symbol]
+
     # The variables Grape::Endpoint and Grape::Request keep params in.
     VARIABLES: Array[Symbol]
 
@@ -57,9 +70,14 @@ module Sigfactory
 
     # The keys the text writes on the params of another object, as
     # `endpoint.params[:id] = 1` does: a service, an entity, or a
-    # subscriber that was handed the endpoint or its request.
-    # : () -> Hash[String, Integer]
-    def writes_on_others: () -> Hash[String, Integer]
+    # subscriber that was handed the endpoint or its request. bare says
+    # whether a `params` with no receiver may be an endpoint's too: in a
+    # service that delegates it or wraps the endpoint, and in a module mixed
+    # into Grape::Endpoint. It is not in a class whose own body defines
+    # params. In a block that instance_eval runs, it always may.
+    # @rbs bare: bool
+    # : (bare: bool) -> Hash[String, Integer]
+    def writes_on_others: (bare: bool) -> Hash[String, Integer]
 
     # Whether the line opens the literal block of a route, and nothing else:
     # a block handed as `&block` can run on another object too.
@@ -67,12 +85,12 @@ module Sigfactory
     # : (Integer) -> bool
     def route?: (Integer) -> bool
 
-    # The writes in a node, of the calls of params whose receiver the block
-    # takes.
+    # The writes in a node, of the reads of params that the block takes,
+    # given the receiver and the read.
     # @rbs node: Prism::Node
-    # @rbs &takes: (Prism::Node?) -> boolish
-    # : (Prism::Node) { (Prism::Node?) -> boolish } -> Hash[String, Integer]
-    def self.found: (Prism::Node) { (Prism::Node?) -> boolish } -> Hash[String, Integer]
+    # @rbs &takes: (Prism::Node?, Prism::Node) -> boolish
+    # : (Prism::Node) { (Prism::Node?, Prism::Node) -> boolish } -> Hash[String, Integer]
+    def self.found: (Prism::Node) { (Prism::Node?, Prism::Node) -> boolish } -> Hash[String, Integer]
 
     # The key a use of params writes, ANY where it may write any, nil for a
     # read.
@@ -91,9 +109,22 @@ module Sigfactory
     # : (Prism::ArgumentsNode?) -> String
     def self.key: (Prism::ArgumentsNode?) -> String
 
-    # @rbs call: Prism::CallNode
-    # : (Prism::CallNode) -> bool
-    def self.params?: (Prism::CallNode) -> bool
+    # Whether a node reads the params object: a call of params, or the
+    # variable an endpoint of Grape 2 keeps it in.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.params?: (Prism::Node) -> bool
+
+    # Whether a node hands on the name of the params: as an argument, in a
+    # list, as `&:params`, or as a value.
+    # @rbs parent: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.names?: (Prism::Node) -> bool
+
+    # Whether the body of the class defines params itself.
+    # @rbs node: Prism::ClassNode
+    # : (Prism::ClassNode) -> bool
+    def self.reader?: (Prism::ClassNode) -> bool
 
     # @rbs node: Prism::Node
     # : (Prism::Node) -> Array[Prism::Node]
