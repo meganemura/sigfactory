@@ -70,6 +70,35 @@ The cause is the direction of three lists.
 
 Whether a written type is wrong was not run here. The answer feeds `Assigned#sent`, with types from bodies on and outside a plain project.
 
+## The rule that says every call gives a block
+
+`lib/sigfactory/given_blocks.rb` (main 19b3af35) drops the refusal of a def's own block, handed on as `&block`, where every call of the method that the texts show gives a block.
+It is the key side alone: by name, over all the texts, with no question about the receiver.
+A wrong answer takes a true finding away: the method runs with no block, and the call inside raises.
+
+`verification/shown_effects/given_blocks_forms.rb` has 17 texts around `def keep(&block)` that ends in `@mutex.synchronize(&block)`, with one written call that gives a block.
+In 12 the rule drops the refusal and Ruby 3.4.10 runs the method with no block. Read against the conditions of ShownCallers:
+
+| Condition | What the rule asks | What gets past |
+| --- | --- | --- |
+| no computed name can be the method | nothing | `public_send("ke" + "ep")`, `method(name).call`, `each(&name.to_sym)`, `alias_method` of two names put together |
+| the name is handed to no one | no symbol or string is the name exactly | code in a string: `eval("Lock.new.keep")`, `instance_eval("keep()")`, `class_eval("def again = keep")` |
+| every site that runs it gives a block | the call nodes of the name | `lock.keep \|\|= 1`, which reads with no call node, and `super(&nil)` in a subclass's def of the name, where another refusal stays |
+| what a site gives is a block | a block, a symbol, a lambda, or `method`, `proc`, `lambda` with no receiver | a `method` or a `lambda` that the app defines |
+| the def does not write its block | one binding of the name | `binding.local_variable_set(:block, nil)` |
+| no library calls it by itself | a signature names the method | a name a library calls and no signature the app reads declares |
+
+The last row was not asked of the rule, since its answer depends on the signatures an app reads. The Ruby side is sure: Active Job 8.1.4.1 runs a job's `perform` with no block from `perform_later`, and an app with no RBS collection reads no signature of Active Job.
+
+The first three rows are the ones the rule for constants already met, and one answer closes each, with no list of forms:
+
+- a text that computes a name where one is taken (a send, a method object, `&` of a value that is no literal, an alias or a definition by call) withholds, as it does for a writer's name;
+- every string is searched for the name as a word, as the texts Prism cannot read are searched today;
+- every node that can run the name counts: a call, an operator write, an index write, and `super` in a def of the name.
+
+For the fourth row, `method`, `proc`, and `lambda` count only where no text defines a method of that name. For the last, the question is whether a file of a library the app loads calls the name, which the booted app can answer and a signature cannot.
+How many refusals the rule still drops on the four applications after that says what the conditions cost.
+
 ## What the same statement asks of the other premises
 
 Two premises on main were swept from the interpreter's side: what an instance variable of an object holds, and which body answers a name.
@@ -102,6 +131,7 @@ GEM_PATH=GEMS ruby verification/shown_effects/writers.rb
 
 # from a checkout that has the rule, in its bundle
 bundle exec ruby -Ilib PATH/given_names_forms.rb
+bundle exec ruby -Ilib PATH/given_blocks_forms.rb
 WAYS_GEMS=GEMS bundle exec ruby -Ilib PATH/given_names_ways.rb
 ```
 
@@ -109,6 +139,7 @@ WAYS_GEMS=GEMS bundle exec ruby -Ilib PATH/given_names_ways.rb
 
 The statement is the shared premise: a type that stands on "nothing replaces this value" names the object and the key, and says which of the two it closes and by which of the five ways.
 The rule for a parameter's names should not answer on its three lists as they are; the two conditions above replace them, and after that the 14 texts and the 92 rows should read `none`, with the control still `[:first]`.
+The rule for blocks should ask the three questions above before it drops a refusal; after that its 12 texts should read `none`, with the two controls still dropped.
 One answer to "which bodies can have this object" would serve that rule, the candidate for a library module's readers, and the check of who can redefine a method, in place of a list in each.
 
 Next is the instance for instance variables: the object is any object of the class, so the holders are the bodies that can run as one, and the first table of `writers.md` is the list of what its reader must answer.
