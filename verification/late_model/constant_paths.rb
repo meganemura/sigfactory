@@ -34,9 +34,23 @@ rows = mixes.product((0...16).to_a, [false, true]).map do |mix, mask, lexical|
   actual = skeleton.gsub(/^(module|class) (\w+)$/) do |line|
     constants.include?($2) ? "#{line}\n  ReplayParent724 = Class.new" : line
   end
-  space = Module.new
+  wrapper = Module.new
   outer = lexical ? "ReplayParent724 = Class.new\n" : ""
-  space.module_eval(actual + outer + "class Host\n class Child < ReplayParent724; end\nend\n")
+  # Same Host and same ancestor chain. Only the nested spelling places
+  # Scope in the lexical lookup path of the superclass expression.
+  wrapper.module_eval(<<~SRC)
+    module Scope
+      #{actual}
+      #{outer}
+      class Host
+        class Child < ReplayParent724; end
+      end
+    end
+    class Scope::Host
+      class OtherChild < ReplayParent724; end
+    end
+  SRC
+  space = wrapper.const_get(:Scope, false)
   host = space.const_get(:Host, false)
   chain = host.ancestors.take_while { _1 != Object }.map { _1.name.split("::").last }
   parent = host.const_get(:Child, false).superclass
@@ -46,21 +60,36 @@ rows = mixes.product((0...16).to_a, [false, true]).map do |mix, mask, lexical|
   bindings[space.const_get(:ReplayParent724, false)] = "outer" if lexical
   ruby = bindings.fetch(parent)
   raw = slots.find { constants.include?(_1) } || fallback
-  # Only this lexical shape: class Host inside a module, then unqualified
-  # use in the superclass expression. A prepended module can win a method
-  # call and still lose a constant read to the enclosing lexical scopes.
-  predicted = if constants.include?("Host")
-                "Host"
-              elsif lexical
-                "outer"
-              else
-                raw
-              end
-  [mix, mask, lexical, slots == chain, ruby, raw, predicted]
+  # Host's own constant precedes even prepended modules. A lexical
+  # binding in Scope precedes inherited bindings only in the nested form.
+  qualified = bindings.fetch(host.const_get(:OtherChild, false).superclass)
+  # Reusing the original class makes the change observable: Ruby checks
+  # the requested parent even when the class body is empty.
+  reopened = begin
+    wrapper.module_eval("class Scope::Host; class Child < ReplayParent724; end; end")
+    :ok
+  rescue TypeError => e
+    raise unless e.message.include?("superclass mismatch")
+    :mismatch
+  end
+  inherited = slots.find { constants.include?(_1) } || "root"
+  own = "Host" if constants.include?("Host")
+  nested_prediction = own || (lexical ? "outer" : inherited)
+  qualified_prediction = own || inherited
+  {
+    mix: mix, mask: mask, outer: lexical, chain_ok: slots == chain,
+    reopened: reopened, nested: ruby, qualified: qualified, raw: raw,
+    nested_prediction: nested_prediction, qualified_prediction: qualified_prediction
+  }
 end
-rows.group_by { _1[2] }.each do |lexical, group|
-  p lexical: lexical, cases: group.size, raw_misses: group.count { _1[4] != _1[5] },
-    adjusted_misses: group.count { _1[4] != _1[6] }
+rows.group_by { _1[:outer] }.each do |outer, group|
+  p outer: outer, pairs: group.size, raw_nested_misses: group.count { _1[:nested] != _1[:raw] },
+    parent_changes: group.count { _1[:nested] != _1[:qualified] },
+    reopen_errors: group.count { _1[:reopened] == :mismatch }
 end
-bad = rows.reject { _1[3] && _1[4] == _1[6] }
+bad = rows.reject do |row|
+  outcome = row[:nested_prediction] == row[:qualified_prediction] ? :ok : :mismatch
+  row[:reopened] == outcome && row[:chain_ok] && row[:nested] == row[:nested_prediction] &&
+    row[:qualified] == row[:qualified_prediction]
+end
 abort bad.first.inspect unless bad.empty?
