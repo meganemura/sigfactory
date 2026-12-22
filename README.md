@@ -136,6 +136,10 @@ Off by default.
 
 `Sigfactory.check_scripts = true` does the same for the other Ruby files of the app, in the same target.
 
+`Sigfactory.grape_type_inputs = true` types `params[:key]` in the routes of a [Grape](https://github.com/ruby-grape/grape) API from the `params do` block above them: `requires :id, type: Integer` makes `params[:id]` an `Integer`, or nil where a request may leave it blank.
+A key stays untyped where sigfactory sees that code may write it after Grape's check, and `sigfactory untyped` says why.
+It is off by default.
+
 Set `Sigfactory.check_config = true` to read just the Ruby files under
 `config/` in addition to the usual files. It leaves out `routes.rb` and
 `sigfactory.rb`. With both switches on, the checker reads each file once.
