@@ -206,10 +206,40 @@ module Sigfactory
     # : (Prism::Node?) -> bool
     def self.dynamic?: (Prism::Node?) -> bool
 
-    # A write of params in the text of a view or a helper, whose params are
-    # the controller's own object: an assignment of a key, in any form, or a
-    # call that changes them. A template is no Ruby text, so this is a pattern.
-    VIEW_WRITE: Regexp
+    # The tags of an ERB template, as Erubi reads them, and a word that a
+    # text has to hold to reach the params: a name that `writes_in` knows,
+    # or a backslash, which may spell one.
+    ERB_TAG: Regexp
+
+    PARAMS_WORD: Regexp
+
+    # The handlers whose template is Ruby text as it is.
+    RUBY_TEMPLATES: Array[String]
+
+    # Whether a view or a helper, whose params are the controller's own
+    # object, uses them in any way but the reads that `writes_in` lists.
+    # A text that is not read as Ruby, as a template of another handler,
+    # may write them wherever it names them.
+    # : (String, String) -> bool
+    def self.view_writes?: (String, String) -> bool
+
+    # The Ruby in the tags of an ERB template, one tag a line, in a method
+    # as Action View runs it, so a yield may stand in it. The text between
+    # them is no Ruby, and neither is a comment or a tag that Erubi writes
+    # out as it is.
+    # : (String) -> String
+    def self.erb_code: (String) -> String
+
+    # : (String) -> bool
+    def self.ruby_writes?: (String) -> bool
+
+    # Whether a text renders a template that it holds itself, `render
+    # inline: "..."`, which may write params as any view may, or one that
+    # it does not spell.
+    # : (String) -> bool
+    def self.inline_writes?: (String) -> bool
+
+    RENDERS: Array[Symbol]
 
     # The names that a view or a helper calls on its controller, whether one
     # calls one whose name its text does not give, and whether one changes params.

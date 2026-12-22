@@ -709,6 +709,15 @@ module Sigfactory
       # : (String) -> Array[Hash[String, String]]
       def self.read: (String) -> Array[Hash[String, String]]
 
+      # The files that the views of the dispatched controllers run besides
+      # those under app/views and app/helpers, by their paths: the app's
+      # modules that `helper` takes from another folder, and the templates
+      # of a view path the app adds.
+      # @rbs names: Array[String]
+      # @rbs root: String
+      # : (Array[String], String) -> Hash[String, String]
+      def self.elsewhere: (Array[String], String) -> Hash[String, String]
+
       # Each route that dispatches to a controller, in this route set and
       # in the route set of each engine it mounts; whether a route takes
       # its controller or action from the path; and how many run a block,
