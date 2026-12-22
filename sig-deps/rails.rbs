@@ -43,6 +43,12 @@ module ActiveRecord
 
   def self.version: () -> Gem::Version
 
+  module DatabaseConfigurations
+    class HashConfig
+      def initialize: (String env_name, String name, Hash[Symbol, untyped] configuration_hash) -> void
+    end
+  end
+
   # What a schema file calls, and what answers it.
   class Schema
     module Definition

@@ -23,7 +23,7 @@ bundle install
 bundle exec sigfactory init
 ```
 
-**ハル**: Ruby は 3.4 以上。途中でアプリを起動するよ。`db/schema.rb` があって、SQLite か PostgreSQL を使うアプリなら、データベースは止まっていてもいい。
+**ハル**: Ruby は 3.4 以上。途中でアプリを起動するよ。`db/schema.rb` か `db/structure.sql` があって、SQLite か PostgreSQL を使うアプリなら、データベースは止まっていてもいい。
 
 **ソラ**: 起動するの? コードを読むだけの、静的解析だと思ってた。
 

@@ -75,6 +75,17 @@ class SchemaFileTest < Minitest::Test
     end
   end
 
+  # With config.active_record.schema_format = :sql the schema is SQL.
+  def test_a_schema_of_sql_is_read_with_no_database
+    in_shop(database: true) do |dir|
+      script = "require 'sqlite3'; puts SQLite3::Database.new(ARGV[0]).execute(%(SELECT sql || ';' FROM sqlite_master WHERE name NOT LIKE 'sqlite_%'))"
+      File.write(File.join(dir, "db/structure.sql"), bundled(dir, script, File.join(dir, DATABASE)))
+      File.write(File.join(dir, "config/initializers/schema_format.rb"), "ActiveRecord.schema_format = :sql\n")
+      FileUtils.rm([File.join(dir, DATABASE), File.join(dir, "db/schema.rb")])
+      assert_equal Shop.facts.models.map(&:to_h), read(dir).models.map(&:to_h)
+    end
+  end
+
   # An older version of the schema class asks the connection about itself.
   def test_a_file_of_an_older_version_is_read_with_its_defaults
     in_shop do |dir|
@@ -105,10 +116,14 @@ class SchemaFileTest < Minitest::Test
     File.write(path, yield(File.read(path)))
   end
 
-  # Runs a statement in the shop's bundle, which holds sqlite3.
   def sql(dir, statement)
-    script = "require 'sqlite3'; SQLite3::Database.new(ARGV[0]).execute(ARGV[1])"
-    output, status = Open3.capture2e(Shop::UNBUNDLED, RbConfig.ruby, "-rbundler/setup", "-e", script, File.join(dir, DATABASE), statement, chdir: dir, unsetenv_others: true)
+    bundled(dir, "require 'sqlite3'; SQLite3::Database.new(ARGV[0]).execute(ARGV[1])", File.join(dir, DATABASE), statement)
+  end
+
+  # Runs Ruby in the shop's bundle, which holds sqlite3.
+  def bundled(dir, script, *args)
+    output, status = Open3.capture2e(Shop::UNBUNDLED, RbConfig.ruby, "-rbundler/setup", "-e", script, *args, chdir: dir, unsetenv_others: true)
     assert status.success?, output
+    output
   end
 end

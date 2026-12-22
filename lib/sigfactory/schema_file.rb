@@ -1,21 +1,27 @@
 # frozen_string_literal: true
 # rbs_inline: enabled
 
-# What db/schema.rb says of the tables, given to Active Record in place of
-# the database, so sigfactory reads a booted app whose database is down.
+# What db/schema.rb or db/structure.sql says of the tables, given to Active
+# Record in place of the database, so sigfactory reads a booted app whose
+# database is down.
 #
 # Runs inside the app process, after the boot. It runs the schema file with
 # Active Record's own table definitions and with a connection that never
 # connects, and puts the columns in the schema cache each pool already asks
-# before its database. So the type of a column is decided by the adapter of
-# the app, as for a column the database lists, and no table is written.
+# before its database. A schema of SQL is read as text where pg_dump wrote
+# it, and runs on a database in memory where it is SQLite's. So the adapter
+# of the app decides the type of a column, as for a column the database
+# lists, and no table of the app is written.
 #
 # A table is taken from the file only where the file settles every column
 # of it. Any other table is asked of the database, as is a table the file
 # does not name: Rails leaves a view, an ignored table, and a table it
-# cannot write in Ruby out of the file. An app whose schema is SQL, an
-# adapter not listed here, and Rails before 8.1, whose columns do not hold
-# their type, ask the database for every table.
+# cannot write in Ruby out of db/schema.rb. An adapter not listed here, and
+# Rails before 8.1, whose columns do not hold their type, ask the database
+# for every table.
+
+require_relative "structure_sql"
+
 module Sigfactory
   class SchemaFile
     # The adapters whose types can be decided with no connection. A subclass
@@ -85,7 +91,7 @@ module Sigfactory
     #: (untyped) -> SchemaFile?
     def self.read(pool)
       config = pool.db_config
-      return nil unless ADAPTERS.include?(config.adapter_class.name) && config.schema_format == :ruby
+      return nil unless ADAPTERS.include?(config.adapter_class.name) 
 
       given = ActiveRecord::Tasks::DatabaseTasks.schema_dump_path(config) or return nil
       path = File.expand_path(given, Rails.root)
@@ -105,6 +111,7 @@ module Sigfactory
     # @rbs @config: untyped
     # @rbs @adapter: untyped
     # @rbs @enums: Set[String]
+    # @rbs @domains: Hash[String, String]
     # @rbs @absent: Set[String]
     # @rbs @types: untyped
     # @rbs @reached: bool?
@@ -130,11 +137,15 @@ module Sigfactory
       @foreign_keys = {}
       @unsettled = {}
       @enums = Set.new
+      @domains = {}
       @absent = Set.new
       # An adapter that belongs to no pool: it connects when a query needs
       # it to, and none is sent here.
       @adapter = config.new_connection
-      run
+      if config.schema_format == :ruby then run
+      elsif postgresql? then read_structure
+      else load_structure
+      end
     rescue StandardError, ScriptError => e
       give_up("#{e.class}: #{e.message.lines.first.to_s.chomp}")
     end
@@ -272,6 +283,75 @@ module Sigfactory
       end
     end
 
+    #: () -> bool
+    def postgresql? = @adapter.adapter_name == "PostgreSQL"
+
+    # Reads the SQL that pg_dump wrote. Its names are those the default
+    # search path finds, so an app that sets another is not read.
+    #: () -> void
+    def read_structure
+      raise Unsettled, "config/database.yml sets schema_search_path" if @config.configuration_hash[:schema_search_path]
+
+      structure = StructureSql.new(File.read(@path, encoding: "UTF-8"))
+      @enums = structure.enums
+      @domains = structure.domains
+      structure.unsettled.each { |table, reason| leave(table, reason) }
+      structure.tables.each { |name, table| take(name, table, structure) }
+    end
+
+    # @rbs name: String
+    # @rbs table: StructureSql::Table
+    # @rbs structure: StructureSql
+    #: (String, StructureSql::Table, StructureSql) -> void
+    def take(name, table, structure)
+      made = table.columns.find { structure.made.include?(StructureSql.named(_1.type.delete_suffix("[]"))) }
+      return leave(name, "its column #{made.name} has the type #{made.type}, which the file makes") if made
+
+      @columns[name] = table.columns.map { structure_column(_1) }
+      @primary_keys[name] = table.keys.size > 1 ? table.keys : table.keys.first
+      @foreign_keys[name] = table.foreign_keys.map do |key|
+        one = key.columns.one?
+        ActiveRecord::ConnectionAdapters::ForeignKeyDefinition.new(
+          name, key.table, { column: one ? key.columns.first : key.columns, primary_key: one ? key.keys.first : key.keys, validate: key.valid, deferrable: key.deferrable }
+        )
+      end
+    rescue Unsettled => e
+      leave(name, e.message)
+    end
+
+    # A column of pg_dump's, read as the adapter reads what PostgreSQL lists.
+    # @rbs column: StructureSql::Column
+    #: (StructureSql::Column) -> untyped
+    def structure_column(column)
+      # A type of an extension or of the app stands in a schema; one of
+      # PostgreSQL's own does not.
+      sql = column.type.include?(".") ? StructureSql.named(column.type.delete_suffix("[]")) + column.type[/(?:\[\])?\z/].to_s : column.type
+      value = @adapter.send(:extract_value_from_default, column.default)
+      function = column.generated || @adapter.send(:extract_default_function, value, column.default)
+      postgresql_column(column.name, sql, value, column.null, function, serial: function.to_s.start_with?("nextval("), generated: column.generated ? "s" : "",
+                                                                        identity: column.identity || nil, collation: column.collation)
+    end
+
+    # Runs the SQL of a SQLite schema on a database in memory, which the
+    # adapter then lists as it lists a file.
+    #: () -> void
+    def load_structure
+      config = ActiveRecord::DatabaseConfigurations::HashConfig.new(@config.env_name, @config.name, @config.configuration_hash.merge(database: ":memory:")) #: untyped
+      memory = config.new_connection #: untyped
+      # SQLite makes some tables itself, and refuses to make them again: its
+      # own sequence, and the ones behind a full-text index.
+      text = File.read(@path, encoding: "UTF-8").gsub(/^CREATE TABLE sqlite_sequence\(.*\);$/, "").gsub(/^CREATE TABLE (?=['"])/, "CREATE TABLE IF NOT EXISTS ")
+      memory.raw_connection.execute_batch(text)
+      memory.data_sources.each do |table|
+        keys = memory.primary_keys(table)
+        @columns[table] = memory.columns(table)
+        @primary_keys[table] = keys.size > 1 ? keys : keys.first
+        @foreign_keys[table] = memory.foreign_keys(table)
+      end
+    ensure
+      memory&.disconnect!
+    end
+
     # @rbs reason: String
     #: (String) -> void
     def give_up(reason)
@@ -336,27 +416,42 @@ module Sigfactory
       name = definition.name.to_s
       written = options.slice(:limit, :precision, :scale, :array, :enum_type) #: Hash[Symbol, untyped]
       sql = @adapter.type_to_sql(definition.type, **written).to_s
-      postgresql = @adapter.adapter_name == "PostgreSQL"
       # PostgreSQL reads bit as one bit.
-      sql = sql.sub(/\Abit(?=\[|\z)/, "bit(1)") if postgresql
-      type = postgresql ? postgresql_type(name, sql) : @adapter.lookup_cast_type(sql)
-      metadata = ActiveRecord::ConnectionAdapters::SqlTypeMetadata.new(sql_type: sql, type: type.type, limit: type.limit, precision: type.precision, scale: type.scale)
+      sql = sql.sub(/\Abit(?=\[|\z)/, "bit(1)") if postgresql?
+      type = postgresql? ? postgresql_type(name, sql) : @adapter.lookup_cast_type(sql)
+      value = default(type, options[:default])
       function = options[:default].is_a?(Proc) ? options[:default].call.to_s : nil
-      null = options[:null] != false && !(keys.include?(name) && (postgresql || keys.size == 1))
+      null = options[:null] != false && !(keys.include?(name) && (postgresql? || keys.size == 1))
       rest = { collation: options[:collation], comment: options[:comment] } #: Hash[Symbol, untyped]
-      if postgresql
+      if postgresql?
         serial = definition.type.to_s.match?(/\A(?:primary_key|(?:big|small)?serial)\z/)
-        ActiveRecord::ConnectionAdapters::PostgreSQL::Column.new(
-          name, type, default(type, options[:default]), ActiveRecord::ConnectionAdapters::PostgreSQL::TypeMetadata.new(metadata), null,
-          options[:as] || function || (serial ? "nextval('#{table}_#{name}_seq'::regclass)" : nil),
-          serial: serial, generated: options[:as] ? "s" : "", **rest
-        )
+        function ||= "nextval('#{table}_#{name}_seq'::regclass)" if serial
+        postgresql_column(name, sql, value, null, options[:as] || function, serial: serial, generated: options[:as] ? "s" : "", **rest)
       else
         ActiveRecord::ConnectionAdapters::SQLite3::Column.new(
-          name, type, default(type, options[:default]), metadata, null, options[:as] || function,
+          name, type, value, metadata(sql, type), null, options[:as] || function,
           generated_type: options[:as] ? (options[:stored] ? :stored : :virtual) : nil, rowid: definition.type.to_s == "primary_key", **rest
         )
       end
+    end
+
+    # @rbs name: String
+    # @rbs sql: String
+    # @rbs value: String?
+    # @rbs null: bool
+    # @rbs function: String?
+    #: (String, String, String?, bool, String?, **untyped) -> untyped
+    def postgresql_column(name, sql, value, null, function, **rest)
+      type = postgresql_type(name, sql)
+      kind = ActiveRecord::ConnectionAdapters::PostgreSQL::TypeMetadata.new(metadata(sql, type))
+      ActiveRecord::ConnectionAdapters::PostgreSQL::Column.new(name, type, value, kind, null, function, **rest)
+    end
+
+    # @rbs sql: String
+    # @rbs type: untyped
+    #: (String, untyped) -> untyped
+    def metadata(sql, type)
+      ActiveRecord::ConnectionAdapters::SqlTypeMetadata.new(sql_type: sql, type: type.type, limit: type.limit, precision: type.precision, scale: type.scale)
     end
 
     # The default as text, the way a database lists it.
@@ -391,6 +486,11 @@ module Sigfactory
     def named_type(word, sql)
       oid = ActiveRecord::ConnectionAdapters::PostgreSQL::OID
       return oid::Enum.new if @enums.include?(sql)
+
+      if (base = @domains[sql])
+        # A domain reads as the type it stands on, without its modifier.
+        return named_type(base.sub(/\s*\([^)]*\)/, "").downcase, base.sub(/\s*\([^)]*\)/, ""))
+      end
 
       digits = sql[/\((.*)\)/, 1].to_s.split(",").map(&:to_i)
       known = POSTGRESQL.fetch(word, word)

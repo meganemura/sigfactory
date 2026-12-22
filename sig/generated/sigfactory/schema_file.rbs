@@ -1,20 +1,5 @@
 # Generated from lib/sigfactory/schema_file.rb with RBS::Inline
 
-# What db/schema.rb says of the tables, given to Active Record in place of
-# the database, so sigfactory reads a booted app whose database is down.
-#
-# Runs inside the app process, after the boot. It runs the schema file with
-# Active Record's own table definitions and with a connection that never
-# connects, and puts the columns in the schema cache each pool already asks
-# before its database. So the type of a column is decided by the adapter of
-# the app, as for a column the database lists, and no table is written.
-#
-# A table is taken from the file only where the file settles every column
-# of it. Any other table is asked of the database, as is a table the file
-# does not name: Rails leaves a view, an ignored table, and a table it
-# cannot write in Ruby out of the file. An app whose schema is SQL, an
-# adapter not listed here, and Rails before 8.1, whose columns do not hold
-# their type, ask the database for every table.
 module Sigfactory
   class SchemaFile
     # The adapters whose types can be decided with no connection. A subclass
@@ -71,6 +56,8 @@ module Sigfactory
     @types: untyped
 
     @absent: Set[String]
+
+    @domains: Hash[String, String]
 
     @enums: Set[String]
 
@@ -162,6 +149,30 @@ module Sigfactory
     # : () -> void
     def run: () -> void
 
+    # : () -> bool
+    def postgresql?: () -> bool
+
+    # Reads the SQL that pg_dump wrote. Its names are those the default
+    # search path finds, so an app that sets another is not read.
+    # : () -> void
+    def read_structure: () -> void
+
+    # @rbs name: String
+    # @rbs table: StructureSql::Table
+    # @rbs structure: StructureSql
+    # : (String, StructureSql::Table, StructureSql) -> void
+    def take: (String, StructureSql::Table, StructureSql) -> void
+
+    # A column of pg_dump's, read as the adapter reads what PostgreSQL lists.
+    # @rbs column: StructureSql::Column
+    # : (StructureSql::Column) -> untyped
+    def structure_column: (StructureSql::Column) -> untyped
+
+    # Runs the SQL of a SQLite schema on a database in memory, which the
+    # adapter then lists as it lists a file.
+    # : () -> void
+    def load_structure: () -> void
+
     # @rbs reason: String
     # : (String) -> void
     def give_up: (String) -> void
@@ -195,6 +206,19 @@ module Sigfactory
     # @rbs keys: Array[String]
     # : (String, untyped, Array[String]) -> untyped
     def column: (String, untyped, Array[String]) -> untyped
+
+    # @rbs name: String
+    # @rbs sql: String
+    # @rbs value: String?
+    # @rbs null: bool
+    # @rbs function: String?
+    # : (String, String, String?, bool, String?, **untyped) -> untyped
+    def postgresql_column: (String, String, String?, bool, String?, **untyped) -> untyped
+
+    # @rbs sql: String
+    # @rbs type: untyped
+    # : (String, untyped) -> untyped
+    def metadata: (String, untyped) -> untyped
 
     # The default as text, the way a database lists it.
     # @rbs type: untyped

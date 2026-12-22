@@ -40,9 +40,9 @@ Ruby 3.4 以上と Steep 2.1 が必要です。
 Rails 8.1.4.1 と SQLite で動作を確認しています。
 
 sigfactory はモデルを読むために `bin/rails runner` でアプリを起動します（`init`、`facts`、`rbs` と、facts が古いときの `check`）。
-テーブルは `db/schema.rb` から読むので、Rails 8.1 以上で SQLite か PostgreSQL を使うアプリでは、データベースは止まっていてもかまいません。
+テーブルは `db/schema.rb` か `db/structure.sql` から読むので、Rails 8.1 以上で SQLite か PostgreSQL を使うアプリでは、データベースは止まっていてもかまいません。
 データベースに聞くのは、ビューや Active Record の知らない型のカラムのように、このファイルだけでは決まらないテーブルだけです。
-スキーマを SQL で保存するアプリ、ほかのアダプターを使うアプリ、それより古い Rails のアプリでは、接続できるデータベースが必要です。
+ほかのアダプターを使うアプリと、それより古い Rails のアプリでは、接続できるデータベースが必要です。
 `check --frozen` はアプリを起動しません。
 
 ## クイックスタート
