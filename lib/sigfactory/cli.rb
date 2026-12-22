@@ -450,7 +450,7 @@ module Sigfactory
                   "To read them, add this line to the target that checks app/: check #{unread.map(&:inspect).join(", ")}"
       end
       declared, facts = declared_facts(project)
-      @out.puts(facts.to_json == before ? "#{Workspace::FACTS} is up to date" : "wrote #{Workspace::FACTS} (#{count(facts.models.size, "model")})")
+      @out.puts(text_of(Workspace::FACTS) == before ? "#{Workspace::FACTS} is up to date" : "wrote #{Workspace::FACTS} (#{count(facts.models.size, "model")})")
       sources = outlines(project, facts)
       touched, _, said = write_signatures(project, facts, declared, sources)
       said.each { @out.puts _1 }
