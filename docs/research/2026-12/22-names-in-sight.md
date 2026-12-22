@@ -13,8 +13,13 @@ A write or a definition under a name that the text computes counts for a library
 - or by an interpolation whose written part fits it and says more than the `@`: `"@_req#{rest}"`.
 
 A symbol or a string that is the whole name of a variable, `"@_request"`, counts in any file, whoever takes it, but for a read such as `instance_variable_get`.
+Only such a symbol, string, or interpolation spells a name.
+These do not, and the premise covers them: a name in parts joined by `+`, `<<`, or `join`; a `def`, a parameter, or a constant of the name that the text lists, as `instance_methods.each` does; and a name that another file hands on, as `Stub.stub(response, :headers, value)` does where `stub` calls `define_singleton_method(name)`.
+
 A call that is handed a module or a block that the text does not show, such as `prepend(mod)`, is no computed name and counts as before.
 So does a method of a computed name that a writer's may be: `Rails.public_send("#{name}=", other)`.
+
+Some statements in a file that spells the name are not read as definitions of a computed name, before this rule as after it: `instance_eval("def #{name} = 7")`, `singleton_class.attr_reader(name)`, `undef_method(name)`, and a `define_method` in a `Module.new` that is mixed in later.
 
 The rule holds for the four places that ask it for a library's type: `instance_variable_set` and its method objects, a string that is run, a `define_singleton_method` or another definer, and a `send` in a method that may be `extend`.
 The rules on the app's own classes read none of this, since no premise covers them.

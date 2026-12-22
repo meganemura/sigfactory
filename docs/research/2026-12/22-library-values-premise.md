@@ -8,7 +8,7 @@ Taking every type away wherever such a form stands would have cost Lobsters 286 
 
 **Decision.** These types stay, under one premise with a name, `library values`:
 
-> no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code put together at run time, or a class reached without its constant
+> no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant
 
 - It covers a value that a library holds, and nothing of the app's own. A type of the app's own class, constant, or variable still has to show every write.
 - It covers a hidden name alone. A replacement that spells the name and still leaves the type in place is a defect of the check, as before.
