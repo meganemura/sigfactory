@@ -9,6 +9,7 @@ require_relative "assigned"
 require_relative "changed_reads"
 require_relative "guarded"
 require_relative "guards"
+require_relative "helper_self"
 require_relative "init"
 require_relative "literal_constants"
 require_relative "workspace"
@@ -734,11 +735,12 @@ module Sigfactory
         @err.puts "sigfactory: #{dir} holds the app; name a folder of its own"
         return 2
       end
-      if File.exist?(folder) && !(File.directory?(folder) && (Dir.empty?(folder) || File.file?(File.join(folder, COMPILED))))
+      if File.exist?(folder) && !(File.directory?(folder) && (Dir.empty?(folder) || File.file?(File.join(folder, Workspace::COMPILED))))
         @err.puts "sigfactory: #{dir} holds files that are not compiled templates; name an empty folder or one this command wrote"
         return 2
       end
 
+      @workspace.replacing(folder)
       prepared = prepare(frozen:) or return 1
       project, facts, _, _, declared, sources = prepared
       reads = compiled || facts.check_templates ? Templates.read(facts, @workspace.contracts) : [] #: Array[Templates::Read]
@@ -781,8 +783,8 @@ module Sigfactory
       end
       forwards = Signatures::Writer.new(facts, declared, sources, @workspace.contracts).view_forwards
       manifest = { "version" => 1, "templates" => entries, "routes" => route_entries, "unsettled_routes" => unseen, "forwards" => forwards, "noted" => noted_entries }
-      File.write(File.join(folder, COMPILED), "#{JSON.pretty_generate(manifest)}\n")
-      File.write(File.join(folder, "calls.json"), "#{JSON.generate({ "version" => 1, "files" => files })}\n")
+      File.write(File.join(folder, Workspace::COMPILED), "#{JSON.pretty_generate(manifest)}\n")
+      File.write(File.join(folder, Workspace::CALLS), "#{JSON.generate({ "version" => 1, "files" => files })}\n")
       @out.puts "wrote #{reads.size} compiled templates, #{entries.size - reads.size} unread, and #{count(noted.size, "noted file")} to #{dir}"
       0
     end
@@ -805,10 +807,6 @@ module Sigfactory
       noted
 
     end
-
-    # The list of a folder of compiled templates, which marks a folder the
-    # templates command wrote.
-    COMPILED = "templates.json" #: String
 
     # The project, the facts its signatures were written from, and what
     # the app's own signature files claim that the app denies, and the
@@ -865,6 +863,7 @@ module Sigfactory
       project.templating(Templates.read(facts, @workspace.contracts) + Templates.routes(facts)) if facts.check_templates
       unsaved = unsaved_code(project, facts)
       guarded, = guarded_code(project, facts, declared, sources, unsaved)
+      mixed_code(project, facts, declared, sources)
       held_code(project, facts, decisions, unsaved, guarded, declared, sources)
       [project, facts, denied_claims(declared, facts, sources), unsaved, declared, sources]
     end
@@ -967,6 +966,31 @@ module Sigfactory
       notes, refusals = Guards.notes(files, facts.controllers, guards, taken:, reads:, others: @workspace.other_texts(files.keys + facts.templates.map(&:path)))
       project.guarded_at(notes.group_by(&:path).transform_values { |rows| rows.to_h { [_1.line, _1.type] } })
       [notes, refusals]
+    end
+
+    # The defs of a view helper that a class includes too, as a controller
+    # that includes ApplicationHelper. The project gets a note there: self
+    # is the view where only views reach the def, else a union of the view
+    # and those classes.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs declared: Declarations
+    # @rbs sources: Array[Outline::Namespace]
+    #: (Project, Facts, Declarations, Array[Outline::Namespace]) -> Array[HelperSelf::Note]
+    def mixed_code(project, facts, declared, sources)
+      modules, known = Signatures.mixed_helpers(facts, declared, sources, @workspace.contracts)
+      return [] if modules.empty?
+
+      checked = ruby_texts(project)
+      read, unread = facts.templates.partition(&:code)
+      texts = HelperSelf::Texts.new(
+        checked:, others: @workspace.other_texts(checked.keys + facts.templates.map(&:path)),
+        views: read.to_h { [_1.path, _1.code.to_s] }, unread: unread.filter_map { text_of(_1.path) }
+      )
+      views = facts.namespaces.select { _1.kind == "module" && _1.self_type == Signatures::VIEW }.to_set(&:name)
+      notes = HelperSelf.notes(modules, texts, facts.routes, views, known)
+      project.mixed_at(notes.group_by(&:path).transform_values { |rows| rows.to_h { [_1.line, _1.type] } })
+      notes
     end
 
     # The defs and blocks of the checked code that run before a model's row

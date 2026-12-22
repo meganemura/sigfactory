@@ -282,10 +282,6 @@ module Sigfactory
     # : (Project) -> Hash[String, [String, String]]
     def noted_texts: (Project) -> Hash[String, [ String, String ]]
 
-    # The list of a folder of compiled templates, which marks a folder the
-    # templates command wrote.
-    COMPILED: String
-
     # The project, the facts its signatures were written from, and what
     # the app's own signature files claim that the app denies, and the
     # lines of the code that runs before a model's row is written, which
@@ -352,6 +348,17 @@ module Sigfactory
     # @rbs unsaved: Array[Unsaved::Note]
     # : (Project, Facts, Declarations, Array[Outline::Namespace], Array[Unsaved::Note], ?reads: Array[Guards::Refusal]) -> [Array[Guards::Note], Array[Guards::Refusal]]
     def guarded_code: (Project, Facts, Declarations, Array[Outline::Namespace], Array[Unsaved::Note], ?reads: Array[Guards::Refusal]) -> [ Array[Guards::Note], Array[Guards::Refusal] ]
+
+    # The defs of a view helper that a class includes too, as a controller
+    # that includes ApplicationHelper. The project gets a note there: self
+    # is the view where only views reach the def, else a union of the view
+    # and those classes.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs declared: Declarations
+    # @rbs sources: Array[Outline::Namespace]
+    # : (Project, Facts, Declarations, Array[Outline::Namespace]) -> Array[HelperSelf::Note]
+    def mixed_code: (Project, Facts, Declarations, Array[Outline::Namespace]) -> Array[HelperSelf::Note]
 
     # The defs and blocks of the checked code that run before a model's row
     # is written, each where its opening line can take a note. The project

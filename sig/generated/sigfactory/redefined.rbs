@@ -544,11 +544,34 @@ module Sigfactory
     # its name as a word in a string an eval may run, no
     # method object takes a name the text does not give, and no send of a
     # name the text does not give passes a count of arguments the method
-    # takes (Ruby refuses any other count before the body runs). A method
+    # takes (Ruby refuses any other count before the body runs), and Ruby
+    # does not call the name by itself (RubyCalls). A method
     # missing from the table may be reached some other way.
     # @rbs trees: Array[[String, Prism::Node]]
     # : (Array[[String, Prism::Node]]) -> Hash[Symbol, Array[Array[Prism::Node]]]
     def self.macro_calls: (Array[[ String, Prism::Node ]]) -> Hash[Symbol, Array[Array[Prism::Node]]]
+
+    # The method a call comes to and the arguments it gets there, through
+    # each send of a name that the text gives.
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> [Symbol, Array[Prism::Node]]
+    def self.sent: (Prism::CallNode) -> [ Symbol, Array[Prism::Node] ]
+
+    # The counts of arguments that a super in the block of a definer
+    # passes. One with no parentheses raises there.
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> Array[Range[Integer]?]
+    def self.supers: (Prism::CallNode) -> Array[Range[Integer]?]
+
+    # The calls whose block becomes a method.
+    DEFINES: Array[Symbol]
+
+    # The calls of Active Support that send a name they are given.
+    LIBRARY_SENDS: Array[Symbol]
+
+    # The calls that send the name they are given last to a collection's
+    # values, where they are given no block.
+    FOLDS: Array[Symbol]
 
     # Whether a node makes a proc of a name the text does not give, which
     # calls that method on whatever the proc gets (`name.to_proc.call(Box,

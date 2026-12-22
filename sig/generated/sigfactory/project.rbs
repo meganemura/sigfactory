@@ -65,6 +65,8 @@ module Sigfactory
 
     @guarded_at: Hash[String, Hash[Integer, String]]
 
+    @mixed_at: Hash[String, Hash[Integer, String]]
+
     @raking: bool
 
     @templates: Hash[String, Templates::Read]
@@ -249,6 +251,13 @@ module Sigfactory
     # @rbs notes: Hash[String, Hash[Integer, String]]
     # : (Hash[String, Hash[Integer, String]]) -> void
     def guarded_at: (Hash[String, Hash[Integer, String]]) -> void
+
+    # Names the lines of the defs of a view helper that a class includes
+    # too, by path, each with the type of self there: the view alone, or a
+    # union of the view and those classes (HelperSelf).
+    # @rbs notes: Hash[String, Hash[Integer, String]]
+    # : (Hash[String, Hash[Integer, String]]) -> void
+    def mixed_at: (Hash[String, Hash[Integer, String]]) -> void
 
     # Hands the checker the app's templates, each read as a method body of
     # its view at a path of its own (Templates). Until then it reads none.
@@ -559,6 +568,9 @@ module Sigfactory
 
     # : () -> Hash[String, Hash[Integer, String]]
     def guarded_notes: () -> Hash[String, Hash[Integer, String]]
+
+    # : () -> Hash[String, Hash[Integer, String]]
+    def mixed_notes: () -> Hash[String, Hash[Integer, String]]
 
     private
 

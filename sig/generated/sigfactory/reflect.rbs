@@ -161,6 +161,21 @@ module Sigfactory
   # : () -> bool
   def self.spec_constants: () -> bool
 
+  self.@grape_type_inputs: bool
+
+  # Whether `params[:key]` in the block of a Grape endpoint has the type that
+  # the `params do` block declares, where sigfactory sees that no code writes
+  # the key after Grape converted it. config/sigfactory.rb turns it on:
+  #
+  #   Sigfactory.grape_type_inputs = true
+  #
+  # @rbs on: bool
+  # : (bool) -> void
+  def self.grape_type_inputs=: (bool) -> void
+
+  # : () -> bool
+  def self.grape_type_inputs: () -> bool
+
   module Reflect
     # Each type class Rails ships, by exact class name, to what a read returns
     # and what an assignment or a query condition accepts. A subclass is not
@@ -281,6 +296,18 @@ module Sigfactory
     # : (String, String) -> bool
     def self.matcher_receiver?: (String, String) -> bool
 
+    # The endpoints of the Grape APIs the app holds (Endpoints), nil where
+    # it has none.
+    # @rbs root: String
+    # : (String) -> Hash[Symbol, untyped]?
+    def self.endpoints: (String) -> Hash[Symbol, untyped]?
+
+    # The classes and modules that code run on an endpoint names or calls
+    # on: the endpoint, the scope of a params block, and the helpers.
+    # @rbs endpoints: Hash[Symbol, untyped]?
+    # : (Hash[Symbol, untyped]?) -> Array[String]
+    def self.endpoint_classes: (Hash[Symbol, untyped]?) -> Array[String]
+
     # Each file the app's test helpers require by a literal name, as asked:
     # required when it is a lib file of a gem in the app's bundle, never a
     # file of the app and never one of Rails, with the modules asked about
@@ -339,6 +366,14 @@ module Sigfactory
     # @rbs type: String
     # : (untyped, String, String) -> bool
     def self.registered_group?: (untyped, String, String) -> bool
+
+    # The modules RSpec's configuration includes in every group, and in
+    # each group of a type, as `config.include Capybara::DSL, type:
+    # :feature` registers them, by whatever library. An entry with any
+    # other filter, or a module with no name, is left out: which groups it
+    # joins is not read. The table is read as data, so nothing runs.
+    # : () -> Array[[String, String?]]
+    def self.registered_modules: () -> Array[[ String, String? ]]
 
     # Compare literal directory names and choices only. Never run a
     # regular expression from the application.

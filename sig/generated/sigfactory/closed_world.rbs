@@ -194,6 +194,23 @@ module Sigfactory
     # : (Hash[String, String], Set[String], Array[Redefined::Definition]) -> Boot
     def self.boot: (Hash[String, String], Set[String], Array[Redefined::Definition]) -> Boot
 
+    # The statements that run on an object the text settles though the text
+    # does not name its class: each statement of a concern's `included` and
+    # `class_methods` blocks, with the concern's last name and the offset of
+    # the call, since it runs where the concern is mixed in, and each of a
+    # body on Rails.application, with nil. Keyed by the path and the offset,
+    # as a definition is.
+    # @rbs texts: Hash[String, String]
+    # @rbs definitions: Array[Redefined::Definition]
+    # : (Hash[String, String], Array[Redefined::Definition]) -> Hash[[String, Integer], [String, Integer]?]
+    def self.hosted: (Hash[String, String], Array[Redefined::Definition]) -> Hash[[ String, Integer ], [ String, Integer ]?]
+
+    # The last names of what a module gets `included` and `class_methods` from.
+    CONCERNED: Array[String]
+
+    # : (Prism::Node?) -> Array[Prism::Node]
+    def self.statements_of: (Prism::Node?) -> Array[Prism::Node]
+
     # The methods on a constant that end with a Module.new and leave nowhere
     # else, as "Search.[]", by the constant's last name, where nothing else
     # in the texts may answer the name there.
