@@ -72,9 +72,12 @@ FORMS = [
   ["between: rescue into the writer", "def go\n  if note&.upcase\n    self.note = nil if customer_id\n    note.upcase\n  end\nend", "CaseN.create!(customer_id: 1, note: 'a')"]
 ].freeze
 
+require_relative "second_forms"
+CASES = ENV["SECOND"] == "1" ? SECOND_FORMS : FORMS
+
 case ARGV[0]
 when "write"
-  FORMS.each_with_index do |(_, body, _), index|
+  CASES.each_with_index do |(_, body, _), index|
     text = "class CaseN < ApplicationRecord\n  self.table_name = \"orders\"\n  self.inheritance_column = nil\n  belongs_to :coupon, optional: true\n  belongs_to :customer, optional: true\n\n#{body.gsub(/^/, "  ")}\nend\n"
     text = text.sub(/^  class ::Coupon.*?^  end\n/m, "")
     File.write("#{ARGV.fetch(1)}/app/models/case#{index}.rb", text.gsub(/CaseN|(?<=\w)N\b/) { _1 == "CaseN" ? "Case#{index}" : index.to_s })
@@ -85,7 +88,7 @@ when "write"
   end
 when "run"
   Customer.create!(name: "n") if Customer.none?
-  FORMS.each_with_index do |(name, _, build), index|
+  CASES.each_with_index do |(name, _, build), index|
     answer = begin
       record = eval(build.gsub(/CaseN|(?<=\w)N\b/) { _1 == "CaseN" ? "Case#{index}" : index.to_s }) # rubocop:disable Security/Eval
       record.go
@@ -102,7 +105,7 @@ when "report"
   File.readlines(ARGV.fetch(1), chomp: true).each do |line|
     index, name, answer = line.split("\t")
     lines = said.map { |s| (s[index] || []).select { _1[2].match?(/nil|can (?:still )?change|between/) }.map { "#{_1[1]}: #{_1[2]}" } }
-    verdict = answer == "nil" ? (lines.last.empty? ? (lines.first.empty? ? "unseen" : "LOST") : "kept") : (lines.last.empty? ? "gone" : "stays")
+    verdict = answer == "nil" ? (lines.last.empty? ? (lines.first.empty? ? "unseen" : "LOST") : "kept") : (lines.last.empty? ? "gone" : lines.first.empty? ? "NEW" : "stays")
     puts format("%-7s %-3s %-56s %-8s %s", verdict, index, name, answer[0, 60], lines.last.first.to_s[0, 110])
   end
 end
