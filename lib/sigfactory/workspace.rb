@@ -33,6 +33,8 @@ require_relative "redefined"
 require_relative "renamed"
 require_relative "literal_constants"
 require_relative "rake_files"
+require_relative "form_writes"
+require_relative "conversions"
 require_relative "receivers"
 require_relative "replaced"
 require_relative "spec_constants"
@@ -525,7 +527,7 @@ module Sigfactory
         outside: (empty if declared), referenced: referenced, indexed: {}, installations: {}, delegate_links: {}, libraries: libraries, bodies: nil, typed_methods: nil, expansions: nil,
         patches: empty, views: empty, controllers: empty, templates: empty, config_options: empty, load_hooks: empty, binding_writer: nil, answers: empty,
         infer_types: switches.fetch("infer_types"), check_templates: switches.fetch("check_templates"), check_tests: switches.fetch("check_tests"), check_db: switches.fetch("check_db"), check_tasks: switches.fetch("check_tasks"), check_scripts: switches.fetch("check_scripts"), check_config: switches.fetch("check_config"), spec_constants: switches.fetch("spec_constants"),
-        untyped_constants: empty, constants: empty, held_constants: {}, anonymous_concerns: empty, application_object: nil, endpoints: nil, test_libraries: nil, rake_files: nil
+        untyped_constants: empty, constants: empty, held_constants: {}, anonymous_concerns: empty, application_object: nil, endpoints: nil, forms: nil, test_libraries: nil, rake_files: nil
       )
       write_facts(facts)
       facts
@@ -1130,7 +1132,7 @@ module Sigfactory
       counted = typed.any? { _1.answered_by && Signatures::GROUPED_READS.include?(_1.name) }
       writers |= Signatures::GROUPING_CALLS if counted
       closed = typed.select(&:closed)
-      return {} if typed.empty? && readers.empty? && writers.empty?
+      return {} if typed.empty? && readers.empty? && writers.empty? && facts.forms.nil?
 
       others, compiled, uncompiled = other_code(texts.keys, facts)
       every = texts.merge(others, compiled)
@@ -1151,7 +1153,8 @@ module Sigfactory
         instance = !member.owner.include?(Signatures::SINGLETON) && member.calls.none? { _1.include?(Signatures::SINGLETON) }
         answered_ahead(texts, names, aside(facts, lines, held), inventory, late, instance:).each { |name, place| found[name] ||= place }
       end
-      found.merge!(replaced_readers(typed, every, facts)) unless typed.empty?
+      found.merge!(replaced_readers(typed, every, facts)) unless typed.empty? && facts.forms.nil?
+      changed_forms(every, uncompiled, facts).each { |name, place| found[name] ||= place }
       typed.reject { _1.makes.empty? }.each do |member|
         { member.method_name => member.name, **member.makes.to_h { ["#{Contracts.factory(_1)}#new", _1] } }.each do |key, name|
           place = ClosedWorld.spelled(every.merge(uncompiled), name)
@@ -1188,6 +1191,32 @@ module Sigfactory
         Outline.calls(text, on_objects.uniq, bare_outside: bare, classes:).each { found[_1] ||= path }
       end
       uncompiled.each { |path, text| Outline.template_calls(text, writers + readers.keys).each { found[_1] ||= path } }
+      found
+    end
+
+    # The attributes of form classes that code run after the boot may
+    # declare again, or whose set of values it may write (FormWrites), as
+    # Signatures.late_key names a reader that has another body.
+    # @rbs texts: Hash[String, String]
+    # @rbs uncompiled: Hash[String, String]
+    # @rbs facts: Facts
+    #: (Hash[String, String], Hash[String, String], Facts) -> Hash[String, String]
+    def changed_forms(texts, uncompiled, facts)
+      forms = facts.forms or return {}
+      booted = ran(facts)
+      boot = ClosedWorld.boot(texts, facts.load_hooks.to_set(&:name), Redefined.definitions(texts))
+      held = booted_names(facts)
+      mixed = ClosedWorld.mixed_later(texts, ran: booted, held:, boot:)
+      last = ->(name) { name.split("::").last.to_s }
+      family = forms.flat_map { [_1.name, *_1.ancestors, *_1.below] }.to_set(&last)
+      known = FormWrites::Known.new(ran: booted, boot:, mixed:, family:, held:)
+      found = Conversions.strange(texts).transform_keys { |name| "#{Signatures::FORM_READER} #{name}" }
+      changed = FormWrites.of(texts, known)
+      hidden = uncompiled.find { |_, text| FormWrites.names?(text) }&.first
+      changed[nil] ||= hidden if hidden
+      forms.each do |form|
+        changed.each { |name, place| found[Signatures.late_key(form.name, name || //)] ||= place }
+      end
       found
     end
 
@@ -1312,8 +1341,15 @@ module Sigfactory
         owner, _, name = call.partition("#")
         asked << [name, owner, "##{name}"]
       end
+      # A form's reader stands on the bodies of Active Model between it and
+      # the class (Signatures::FORM_READER).
+      standing = @contracts.select { !facts.forms.nil? && _1.forwards.include?(Signatures::FORM_READER) }
+      standing.flat_map(&:premises).map { _1.key.sub(/@\d+\z/, "") }.uniq.each do |body|
+        owner, _, name = body.rpartition("#")
+        asked << [name, owner, Signatures::FORM_READER]
+      end
       libraries = chains.keys.to_set - own_classes(facts)
-      made = facts.models.flat_map { |model| Signatures.made_classes(model.name) }
+      made = facts.models.flat_map { |model| Signatures.made_classes(model.name) } + (facts.forms || []).map(&:name)
       parents = [*made, *asked.map { _1[1] }].map { _1.delete_suffix(Signatures::SINGLETON) }.uniq.to_h { [_1, superclasses_of(_1, named, settled, libraries)] } #: Hash[String, Set[String]]
       asked.group_by(&:first).each do |name, rows|
         giving = any + definitions.select { ClosedWorld.gives?(_1, name) }

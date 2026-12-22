@@ -24,8 +24,22 @@ module Sigfactory
 
     # Each class with a name that declares attributes and has no table, with
     # its attributes; nil where the app has none.
-    # : () -> Array[Hash[Symbol, untyped]]?
-    def self.read: () -> Array[Hash[Symbol, untyped]]?
+    # @rbs root: String
+    # : (String) -> Array[Hash[Symbol, untyped]]?
+    def self.read: (String) -> Array[Hash[Symbol, untyped]]?
+
+    # Why a class or module of a gem may write the values around the cast:
+    # a file that defines its methods names the variable they are in, or
+    # takes a variable by name. The app's own files are read as text by
+    # Workspace, and Active Model's bodies are what the types stand on.
+    # @rbs mod: Module
+    # @rbs root: String
+    # : (Module, String) -> String?
+    def self.writes_the_set: (Module, String) -> String?
+
+    # The folders whose files write the values as the types say.
+    # : () -> Array[String]
+    def self.own_files: () -> Array[String]
 
     # Active Record's classes include the module too, and their columns are
     # the models' facts.
@@ -45,6 +59,14 @@ module Sigfactory
     # @rbs attribute: String
     # : (untyped, String) -> [String?, String?]
     def self.gives: (untyped, String) -> [ String?, String? ]
+
+    # The methods that a generated reader and writer call on self, which a
+    # class or a module of the app can define ahead of Active Model's.
+    BETWEEN: Array[Symbol]
+
+    # @rbs klass: untyped
+    # : (untyped) -> String?
+    def self.methods_between: (untyped) -> String?
 
     # Why the reader may not read its own attribute, nil where it does. The
     # object is allocated and never initialized, so no code of the app

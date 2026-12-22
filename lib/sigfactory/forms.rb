@@ -32,17 +32,47 @@ module Sigfactory
 
     # Each class with a name that declares attributes and has no table, with
     # its attributes; nil where the app has none.
-    #: () -> Array[Hash[Symbol, untyped]]?
-    def self.read
+    # @rbs root: String
+    #: (String) -> Array[Hash[Symbol, untyped]]?
+    def self.read(root)
       return nil unless defined?(::ActiveModel::Attributes)
 
       classes = ObjectSpace.each_object(Class).select { |one| form?(one) } #: Array[untyped]
       return nil if classes.empty?
 
       classes.reject { _1.attribute_names.empty? }.sort_by { name(_1).to_s }.map do |klass|
-        { name: name(klass), attributes: klass.attribute_names.map { |attribute| fact(klass, attribute) } }
+        reached = [klass, *klass.descendants].flat_map(&:ancestors).uniq #: Array[untyped]
+        reason = reached.filter_map { |one| writes_the_set(one, root) }.first
+        attributes = klass.attribute_names.map { |attribute| fact(klass, attribute) }
+        attributes = attributes.map { _1.merge(reads: nil, reason: _1[:reason] || reason) } if reason
+        { name: name(klass), ancestors: klass.ancestors.filter_map { name(_1) }, below: klass.descendants.filter_map { name(_1) }, attributes: attributes }
       end
     end
+
+    # Why a class or module of a gem may write the values around the cast:
+    # a file that defines its methods names the variable they are in, or
+    # takes a variable by name. The app's own files are read as text by
+    # Workspace, and Active Model's bodies are what the types stand on.
+    # @rbs mod: Module
+    # @rbs root: String
+    #: (Module, String) -> String?
+    def self.writes_the_set(mod, root)
+      return nil if Object.ancestors.include?(mod)
+
+      methods = [*mod.instance_methods(false), *mod.private_instance_methods(false)]
+      files = methods.filter_map { mod.instance_method(_1).source_location&.first }.uniq
+      files.each do |file|
+        next if own_files.any? { file.start_with?(_1) } || (file.start_with?("#{root}/") && !file.start_with?("#{root}/vendor/")) || !File.file?(file)
+        next unless File.read(file, encoding: "UTF-8").scrub.match?(/@attributes\b|instance_variable_[gs]et|instance_values/)
+
+        return "#{name(mod) || "a module with no name"}, which a gem defines, may write the values of the attributes"
+      end
+      nil
+    end
+
+    # The folders whose files write the values as the types say.
+    #: () -> Array[String]
+    def self.own_files = %w[activemodel activesupport].filter_map { |gem| Gem.loaded_specs[gem]&.then { "#{_1.full_gem_path}/" } }
 
     # Active Record's classes include the module too, and their columns are
     # the models' facts.
@@ -71,14 +101,14 @@ module Sigfactory
         reads = nil
         reason = "#{name(below) || "a class with no name"} below it reads another value#{": #{why}" if why}"
       end
-      { name: attribute, reads: reads, reason: reads ? nil : reason }
+      { name: attribute, reads: reads, cast: name(klass.type_for_attribute(attribute).class), reason: reads ? nil : reason }
     end
 
     # @rbs klass: untyped
     # @rbs attribute: String
     #: (untyped, String) -> [String?, String?]
     def self.gives(klass, attribute)
-      own = reader(klass, attribute)
+      own = methods_between(klass) || reader(klass, attribute)
       return [nil, own] if own
 
       type = klass.type_for_attribute(attribute)
@@ -91,6 +121,20 @@ module Sigfactory
       # BigDecimal#round gives an Integer for a scale of 0 or below.
       whole = kind == "ActiveModel::Type::Decimal" && type.scale && type.scale <= 0
       [whole ? "::Integer" : READS.fetch(kind), nil]
+    end
+
+    # The methods that a generated reader and writer call on self, which a
+    # class or a module of the app can define ahead of Active Model's.
+    BETWEEN = %i[attribute _write_attribute].freeze #: Array[Symbol]
+
+    # @rbs klass: untyped
+    #: (untyped) -> String?
+    def self.methods_between(klass)
+      BETWEEN.each do |called|
+        owner = klass.instance_method(called).owner
+        return "#{name(owner) || "a module with no name"} defines #{called}, which the reader or the writer calls" unless owner == Object.const_get("ActiveModel::Attributes")
+      end
+      nil
     end
 
     # Why the reader may not read its own attribute, nil where it does. The

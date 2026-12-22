@@ -497,6 +497,15 @@ module Sigfactory
     # : (Hash[String, String], Facts) -> Hash[String, String]
     def variables_written: (Hash[String, String], Facts) -> Hash[String, String]
 
+    # The attributes of form classes that code run after the boot may
+    # declare again, or whose set of values it may write (FormWrites), as
+    # Signatures.late_key names a reader that has another body.
+    # @rbs texts: Hash[String, String]
+    # @rbs uncompiled: Hash[String, String]
+    # @rbs facts: Facts
+    # : (Hash[String, String], Hash[String, String], Facts) -> Hash[String, String]
+    def changed_forms: (Hash[String, String], Hash[String, String], Facts) -> Hash[String, String]
+
     # The app's files that the check leaves out (other_texts): the Ruby
     # ones, the templates whose handler gave the facts their Ruby, as that
     # Ruby, and the other templates as they are.

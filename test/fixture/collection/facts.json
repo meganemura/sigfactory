@@ -1,5 +1,5 @@
 {
- "sigfactory": 86,
+ "sigfactory": 87,
  "read_from": "app",
  "ruby": "4.0",
  "rails": "8.1.4.1",
@@ -6266,6 +6266,7 @@
  "anonymous_concerns": [],
  "application_object": null,
  "endpoints": null,
+ "forms": null,
  "test_libraries": [
   {
    "feature": "rails/test_help",

@@ -275,6 +275,29 @@ end
 #: () -> bool
 def self.grape_check_entities = @grape_check_entities
 
+# @rbs!
+#   self.@active_model_type_attributes: bool
+
+@active_model_type_attributes = false
+
+# Whether the reader of an attribute that a class declares with
+# ActiveModel::Attributes, as a form object does, has the type that the
+# attribute casts to, and its writer the values that the cast reads.
+# config/sigfactory.rb turns it on:
+#
+#   Sigfactory.active_model_type_attributes = true
+#
+# @rbs on: bool
+#: (bool) -> void
+def self.active_model_type_attributes=(on)
+  raise ArgumentError, "config/sigfactory.rb: active_model_type_attributes takes true or false, not #{on.inspect}" unless on == true || on == false
+
+  @active_model_type_attributes = on
+end
+
+#: () -> bool
+def self.active_model_type_attributes = @active_model_type_attributes
+
   module Reflect
     # Each type class Rails ships, by exact class name, to what a read returns
     # and what an assignment or a query condition accepts. A subclass is not
@@ -489,8 +512,9 @@ def self.grape_check_entities = @grape_check_entities
       expansions = expansions(asked["typed_methods"], asked["expansions"])
       object = application_object
       endpoints = endpoints(root)
+      forms = forms(root)
       facts = {
-        sigfactory: 86,
+        sigfactory: 87,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
@@ -508,7 +532,8 @@ def self.grape_check_entities = @grape_check_entities
                                                                     patches.flat_map { [*_1[:includes], *_1[:extends]] } +
                                                                     view_classes.flat_map { _1[:helpers] } + value_classes(read.map(&:last)) +
                                                                     library.map { Namespaces::MODULE_NAME.bind_call(_1) } +
-                                                                    typed + enclosing + expanded_classes(expansions) + named_classes(asked["named_classes"]) + [*object&.fetch(:superclass)] + endpoint_classes(endpoints)),
+                                                                    typed + enclosing + expanded_classes(expansions) + named_classes(asked["named_classes"]) + [*object&.fetch(:superclass)] + endpoint_classes(endpoints) +
+                                                                    value_classes([{ attributes: (forms || []).flat_map { _1.fetch(:attributes) }, virtual_attributes: [] }])),
         referenced: referenced,
         indexed: indexed(reader, referenced || []),
         delegate_links: evidence&.links(models) || {},
@@ -536,7 +561,8 @@ def self.grape_check_entities = @grape_check_entities
         untyped_constants: untyped_constants,
         anonymous_concerns: anonymous_concerns(root, inputs),
         application_object: object,
-        endpoints: endpoints
+        endpoints: endpoints,
+        forms: forms
       }
       # After every other fact is read: asking an owner for a method can
       # load the owner, and the rest describes the app as it was booted.
@@ -590,6 +616,17 @@ def self.grape_check_entities = @grape_check_entities
       matcher.instance_method(name).owner == matcher
     rescue NameError
       false
+    end
+
+    # The classes that declare attributes and have no table (Forms), nil
+    # where the app does not ask for their types or has none.
+    # @rbs root: String
+    #: (String) -> Array[Hash[Symbol, untyped]]?
+    def self.forms(root)
+      return nil unless Sigfactory.active_model_type_attributes
+
+      require_relative "forms"
+      Forms.read(root)
     end
 
     # The endpoints of the Grape APIs the app holds (Endpoints), nil where
