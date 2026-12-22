@@ -526,6 +526,10 @@ class TemplatesTest < Minitest::Test
       _, on, = Shop.sigfactory(dir, "check", "--no-baseline")
       assert_equal ["app/views/receipt_mailer/receipt.html.erb:1:0"], on.lines.grep(%r{\Aapp/views/}).map { _1[/\A[^:]+:\d+:\d+/] }
       assert_includes on, "store_nmae"
+      %w[app/views app/views/receipt_mailer/receipt.html.erb].each do |path|
+        _, scoped, = Shop.sigfactory(dir, "check", "--no-baseline", path)
+        assert_includes scoped, "store_nmae", path
+      end
 
       status, untyped, = Shop.sigfactory(dir, "untyped")
       assert_equal 0, status
