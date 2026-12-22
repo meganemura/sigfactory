@@ -4,6 +4,17 @@ require "minitest/autorun"
 require_relative "declaration_coverage"
 
 class DeclarationCoverageTest < Minitest::Test
+  def test_sources_hold_the_folders_the_app_autoloads_from
+    Dir.mktmpdir do |app|
+      %w[app extras/web spec .sigfactory].each { FileUtils.mkdir_p(File.join(app, _1)) }
+      %w[app/a.rb extras/web/b.rb spec/c.rb].each { File.write(File.join(app, _1), "class A; end") }
+      assert_equal %w[app/a.rb], DeclarationCoverage.sources(app).keys
+      patterns = %w[app/models/**/*.rb extras/**/*.rb spec/**/*.rb]
+      File.write(File.join(app, ".sigfactory/facts.json"), JSON.generate(inputs: { patterns: }))
+      assert_equal %w[app/a.rb extras/web/b.rb], DeclarationCoverage.sources(app).keys
+    end
+  end
+
   def inventory(text)
     DeclarationCoverage.new("app/one.rb" => text)
   end

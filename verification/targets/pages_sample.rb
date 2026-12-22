@@ -53,8 +53,7 @@ module PagesSample
   end
 
   def self.run(app, pin, sha, output)
-    patterns = Sigfactory::Init::CHECKED.map { "#{_1}/**/*.rb" }
-    files = Dir.glob(patterns, base: app).sort.to_h { [_1, File.read(File.join(app, _1))] }
+    files = DeclarationCoverage.sources(app)
     abort "missing sources" if files.empty?
     inventory = DeclarationCoverage.new(files)
     versions = { "ruby" => RUBY_VERSION }

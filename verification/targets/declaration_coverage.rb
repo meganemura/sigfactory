@@ -8,6 +8,17 @@ require_relative "../../lib/sigfactory"
 require "json"
 
 class DeclarationCoverage
+  # The Ruby files that init has the checker read, with their text: app/,
+  # lib/, and the folders the booted app autoloads from beside them. stats
+  # counts over the same files, and a sample that counts over fewer cannot
+  # be compared with it. A folder with no facts has app/ and lib/ alone.
+  def self.sources(root)
+    facts = File.join(root, Sigfactory::Workspace::FACTS)
+    patterns = File.file?(facts) ? JSON.parse(File.read(facts)).dig("inputs", "patterns") : []
+    folders = Sigfactory::Init::CHECKED + Sigfactory::Init.autoloaded(patterns || [])
+    Dir.glob(folders.map { "#{_1}/**/*.rb" }, base: root).uniq.sort.to_h { [_1, File.read(File.join(root, _1))] }
+  end
+
   def initialize(files)
     @methods = Hash.new { |hash, key| hash[key] = Set.new }
     files.each do |path, text|
@@ -137,9 +148,8 @@ end
 if $PROGRAM_NAME == __FILE__
   abort "usage: ruby #{$PROGRAM_NAME} TARGET DEFAULT_SIG FULL_SIG" unless ARGV.size == 3
   root, *folders = ARGV
-  patterns = Sigfactory::Init::CHECKED.map { "#{_1}/**/*.rb" }
-  files = Dir.glob(patterns, base: root).sort.to_h { [_1, File.read(File.join(root, _1))] }
-  abort "no Ruby sources in app/ or lib/" if files.empty?
+  files = DeclarationCoverage.sources(root)
+  abort "no Ruby sources in #{root}" if files.empty?
   inventory = DeclarationCoverage.new(files)
   reports = %w[default full].zip(folders).to_h do |setting, folder|
     signatures = Dir.glob(File.join(folder, "**/*.rbs")).sort.map { File.read(_1) }
