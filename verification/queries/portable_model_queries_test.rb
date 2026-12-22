@@ -4,6 +4,15 @@ require "minitest/autorun"
 require_relative "portable_model_queries"
 
 class PortableModelQueriesTest < Minitest::Test
+  def test_inverse_declaration_needs_the_reciprocal_edge
+    call = Schema.parse("has_many :books, dependent: :destroy, inverse_of: :shelf").first
+    edge = { kind: :has_many, name: "books", target: "Book", line: 1 }
+    assert_nil PortableModelQueries.association_contract(edge, call, [])
+    assert_nil PortableModelQueries.association_contract(edge.merge(inverse: "author"), call, [])
+    exact = PortableModelQueries.association_contract(edge.merge(inverse: "shelf"), call, [])
+    assert_equal "dependent: :destroy, inverse_of: :shelf", exact.fetch(:options)
+  end
+
   def test_uses_supported_columns_and_only_resolved_belongs_to_targets
     model = {
       columns: [{ name: "id", type: "::Integer?" }, { name: "seen_at", kind: :datetime, reason: "unsupported storage" },
