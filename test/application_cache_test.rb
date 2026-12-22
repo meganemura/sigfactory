@@ -24,7 +24,13 @@ class ApplicationCacheTest < Minitest::Test
       untyped = ["  def self.cache: () ?{ (untyped) -> untyped } -> untyped"]
       assert_equal untyped, read.call
       Probe.write(dir, "app/models/cache_write.rb", "# no application writer\n")
-      Probe.write(dir, "config/initializers/replace_cache.rb", "Rails.application.config.after_initialize { Rails.cache = Object.new }\n")
+      Probe.write(dir, "config/initializers/replace_cache.rb", <<~SRC)
+        class CustomCache
+          def self.supports_cache_versioning? = true
+          def read(key) = nil
+        end
+        Rails.cache = CustomCache.new
+      SRC
       status, out, err = Shop.sigfactory(dir, "facts")
       assert_equal 0, status, out + err
       assert_equal untyped, read.call
