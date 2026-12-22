@@ -239,6 +239,9 @@ module Sigfactory
     # class, its own object marked as SINGLETON, and the name as a pattern.
     LATE = "late " #: String
 
+    # The type of a method that such code may give another body.
+    LATE_CALL = "(*untyped) ?{ (*untyped) [self: untyped] -> untyped } -> untyped" #: String
+
     # @rbs owner: String
     # @rbs name: String | Regexp
     #: (String, String | Regexp) -> String
@@ -5584,10 +5587,11 @@ module Sigfactory
         # source to name it, such as a column, keeps it.
         return nil if @written.include?([owner, singleton, name])
 
-        # Code that runs after the boot may give the name another body. The
-        # arguments stay, so that a misspelled column is still refused.
+        # Code that runs after the boot may give the name another body, with
+        # parameters of its own, so a call that Rails's method refuses may be
+        # right.
         late = @skeleton.late(owner == @grouped ? @relation : owner, singleton, name)
-        overloads = overloads.map { "#{_1[/\A.* -> /m]}untyped" } if late
+        overloads = [LATE_CALL] if late
         head = "def #{"self." if singleton}#{Signatures.method_name(name)}:"
         pad = " " * (head.size - 1)
         line = "#{head} #{overloads.first}#{overloads.drop(1).map { "\n#{pad}| #{_1}" }.join}"
@@ -5597,7 +5601,7 @@ module Sigfactory
         end
 
         if late
-          @skeleton.leave_on(owner, "method #{"self." if singleton}#{name}", "#{late} may give it another body after the boot, so its result stays untyped")
+          @skeleton.leave_on(owner, "method #{"self." if singleton}#{name}", "#{late} may give it another body after the boot, so its arguments and result stay untyped")
         end
         @written << [owner, singleton, name]
         line
@@ -5661,7 +5665,7 @@ module Sigfactory
           ["", "=", "?"].filter_map do |suffix|
             next if @written.include?([@model.name, false, "#{name}#{suffix}"]) || taken?(@model.name, :instance, "#{name}#{suffix}")
 
-            next define("#{name}#{suffix}", ["(*untyped) -> untyped"]) if @skeleton.late(@model.name, false, "#{name}#{suffix}")
+            next define("#{name}#{suffix}", [LATE_CALL]) if @skeleton.late(@model.name, false, "#{name}#{suffix}")
 
             @written << [@model.name, false, "#{name}#{suffix}"]
             reads = @unsaved[target]

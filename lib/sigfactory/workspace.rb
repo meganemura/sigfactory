@@ -365,7 +365,7 @@ module Sigfactory
     # text: Ruby that the check leaves out, templates, and a file of any
     # other name that Ruby would run, since a load takes it all the same. In
     # a folder where tools write, a file counts once one of the texts names
-    # it. Every reader that asks who else calls a method reads this one list.
+    # it, or runs a file that it does not name. Every reader that asks who else calls a method reads this one list.
     # @rbs read: Array[String]
     #: (Array[String]) -> Hash[String, String]
     def other_texts(read)
@@ -378,8 +378,11 @@ module Sigfactory
         apart, own = files.partition { %w[node_modules tmp log coverage sig].include?(_1.split("/").first) || _1.end_with?(".rbs") }
         found = own.filter_map { |path| (text = code_of(path)) && [path, text] }.to_h
         added = found #: Hash[String, String]
+        listing = false
         until added.empty?
           paths = LoadedFiles.named(apart, added.values)
+          listing = true if added.each_value.any? { LoadedFiles.unspelled?(_1) }
+          paths |= listed(apart, found.values) if listing
           apart -= paths
           added = paths.filter_map { |path| (text = code_of(path)) && [path, text] }.to_h
           found.merge!(added)
@@ -390,6 +393,26 @@ module Sigfactory
       end
       taken = read.to_set
       texts.reject { |path, _| taken.include?(path) }
+    end
+
+    # The secret that Rails writes for one machine and reads as a string. A
+    # secret of letters alone parses as Ruby.
+    LOCAL_SECRET = "tmp/local_secret.txt" #: String
+
+    # The files, of a folder where tools write, that a text may run without
+    # naming them: Ruby's by their kind, and any other in a folder that a text
+    # spells. The packages of a script language and the pages of a coverage
+    # report are too many to read, and a log is too long, so there the kind
+    # decides.
+    # @rbs paths: Array[String]
+    # @rbs texts: Array[String]
+    #: (Array[String], Array[String]) -> Array[String]
+    def listed(paths, texts)
+      ruby, other = paths.partition { code_kind?(_1) }
+      other.reject! { _1.start_with?("node_modules/", "coverage/") || _1.end_with?(".log", ".rbs") || _1 == LOCAL_SECRET }
+      folders = other.to_h { [_1, File.dirname(_1)] }
+      spelled = LoadedFiles.named(folders.values.uniq, texts).to_set
+      ruby + other.select { spelled.include?(folders.fetch(_1)) }
     end
 
     # Leaves a folder out of the app's texts, for a command that is about to
