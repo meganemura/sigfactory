@@ -1729,7 +1729,7 @@ module Sigfactory
         found.keys.sort.map do |key|
           owner, name = key
           callers = own.select { reach.fetch(_1).include?(owner) }
-          reason = name == "initialize" ? built(owner, callers) : overridden(owner, name, callers)
+          reason = name == "initialize" ? built(owner, callers) : overridden(owner, name, callers) || run_by_ruby(name)
           if reason.nil? && !templates && helpers.include?(owner)
             reason = "a view mixes in #{owner}, and the check does not read the templates that may call it"
           end
@@ -1879,6 +1879,27 @@ module Sigfactory
         return "the initialize of #{below} may reach it through super" if below
 
         nil
+      end
+
+      # The names Ruby's own C code, and that of the libraries it ships, call
+      # on an object they are handed, with arguments or with none. Such a call
+      # ignores that the method is private: `1 + cart` runs a private coerce,
+      # and trap a private call. A hook that Class, Module, or Object defines
+      # is left out, since a method of the name overrides it.
+      RUN_BY_RUBY = %w[to_a to_ary to_c to_f to_h to_hash to_i to_int to_io to_json to_open to_path to_proc to_r to_str to_sym
+                       coerce exception marshal_dump marshal_load _dump _dump_data _load _load_data _alloc init_with encode_with
+                       begin end succ each size call deconstruct deconstruct_keys
+                       read readpartial gets getc write flush sync close fileno].freeze #: Array[String]
+
+      # Why Ruby itself may call the private method, nil when it does not.
+      # An operator counts, as `sort` runs `<=>`; an index and a writer have
+      # no such caller.
+      # @rbs name: String
+      #: (String) -> String?
+      def run_by_ruby(name)
+        return unless RUN_BY_RUBY.include?(name) || (name.match?(/\A\W+\z/) && !name.start_with?("["))
+
+        "Ruby itself may call #{name} on an object it is handed"
       end
 
       # Why a private method's calls cannot decide its parameters because
