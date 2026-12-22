@@ -159,6 +159,10 @@ module Sigfactory
     # : (Facts, Array[String]) -> Assigned::Library
     def library: (Facts, Array[String]) -> Assigned::Library
 
+    # A file of a bundle installed inside the app, as under vendor/bundle:
+    # a library's code, where the rest of vendor/ is the app's to load.
+    INSTALLED_GEMS: Regexp
+
     # The app's files with code that the caller does not read, each with its
     # text: Ruby that the check leaves out, and templates. Every reader that
     # asks who else calls a method reads this one list.
