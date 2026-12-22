@@ -141,6 +141,15 @@ end
     assert_equal [["@x", 1]], Sigfactory::Outline.variable_sets("def go(...) = send(:instance_variable_set, :@x, ...)")
   end
 
+  # A call that keeps a name may send it later.
+  def test_a_name_that_a_call_keeps_can_write_an_unseen_variable
+    ["enum_for(:instance_variable_set, :@x, 1)", "to_enum(:instance_variable_set, :@x, 1)"].each { assert_equal [["@x", 1]], Sigfactory::Outline.variable_sets(_1), _1 }
+    ["later(:instance_variable_set, :@x, 1)", "later(:send, name, :@x, 1)", "enum_for(:send, name, :@x, 1)", "enum_for(name, :@x, 1)"].each do |call|
+      assert_equal [[nil, 1]], Sigfactory::Outline.variable_sets(call).uniq, call
+    end
+    ["enum_for(:each_pair, 1)", "respond_to?(:instance_variable_set)", "label(:send)"].each { assert_empty Sigfactory::Outline.variable_sets(_1), _1 }
+  end
+
   # A block that a literal's own core iterator yields to writes on the
   # caller's self, unless SIGFACTORY_CORE_ITERATOR_BLOCKS=0; any other
   # block may run with another self.
