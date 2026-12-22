@@ -2366,6 +2366,11 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
         digest << File.read(value, mode: "rb") << "\0" if FILE_SWITCHES.include?(name) && File.file?(value)
       end
       digest << JSON.generate(facts.to_h) << "\0"
+      # The contracts of the run, which are data beside the Ruby files: one
+      # that no longer stands takes its type back from every decision that
+      # read it. An app that withdraws one says so in its configuration,
+      # an input of the facts.
+      digest << Contracts.dump(@contracts) << "\0"
       own = Dir.glob("**/*.rb", base: File.dirname(__FILE__)).sort.map { File.join(File.dirname(__FILE__), _1) }
       files = [*Declarations.app_files(@root), Init::STEEPFILE, "rbs_collection.lock.yaml", *checked].uniq
       files.each { |path| digest << path << "\0" << (File.file?(File.join(@root, path)) ? File.read(File.join(@root, path), mode: "rb") : "") << "\0" }
