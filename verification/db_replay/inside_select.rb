@@ -2,7 +2,9 @@
 
 # Run from the target checkout with bundle exec ruby -Itest PATH.
 # This rejects the observed narrow types only. Withdrawal is allowed.
+# Set CHECK_EVIDENCE=1 REV=$(git rev-parse HEAD) to audit the method report.
 require "test_helper"
+require "json"
 require "open3"
 class InsideSelect < Minitest::Test
   def test_receiver
@@ -43,6 +45,33 @@ class InsideSelect < Minitest::Test
       lines = File.readlines(File.join(root, "sig/sigfactory/order.rbs")).grep(/^ +def (self\.)?(inside_|outside_)/)
       puts lines
       assert_equal 4, lines.length
+
+      # Optional separate audit of this fixture's current evidence boundary.
+      # Revisit the expected statuses if new contracts cover these methods.
+      if ENV["CHECK_EVIDENCE"] == "1"
+        file = File.join(root, "verified-methods.json")
+        FileUtils.rm_f(file)
+        _, err, ok = Open3.capture3(RbConfig.ruby, "-Ilib", "verification/metrics/verified_rbs.rb", "--methods", file, root)
+        assert ok.success?, err
+        report = JSON.parse(File.read(file))
+        assert_equal ENV.fetch("REV"), report.fetch("revision")
+        assert_equal true, report.fetch("measured")
+        rows = report.fetch("methods").group_by { _1.fetch("key") }
+        %w[Order#id Order#created_at Order#inside_id Order#inside_time Order#inside_via Order.outside_id Order.count].each do |key|
+          assert_equal 1, rows.fetch(key).size, key
+          row = rows.fetch(key).first
+          puts [key, row.fetch("status"), row.fetch("unmet")].inspect
+          if key == "Order.count"
+            assert_equal "verified", row.fetch("status")
+            refute_nil row.fetch("evidence")
+          else
+            assert_equal "unchecked", row.fetch("status"), key
+            assert_equal ["no_contract"], row.fetch("unmet"), key
+            assert_nil row.fetch("evidence"), key
+          end
+        end
+      end
+
       assert_empty lines.grep(/ -> ::(Order::Id|ActiveSupport::TimeWithZone)$/)
     end
   end
