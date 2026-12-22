@@ -8,8 +8,7 @@ Contracts::Conformance.run("application_routes", on: :archives, dependencies_of:
   check.observing do
     app = Class.new(Rails::Application)
     first = Rails.application.routes
-    other = app.new
-    other.instance_variable_set(:@routes, 7)
+    other = app.create(routes: 7)
     check.saw(stock: ActionDispatch::Routing::RouteSet === first, retained: first.equal?(Rails.application.routes),
               other: other.routes == 7)
   end

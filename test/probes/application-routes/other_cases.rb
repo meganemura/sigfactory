@@ -3,8 +3,7 @@ SHOP = {
     "app/models/route_probe.rb" => <<~RUBY
       class RouteProbe
         def read
-          app = Shop::Application.new
-          app.instance_variable_set(:@routes, 7)
+          app = Shop::Application.create(routes: 7)
           app.routes
         end
       end

@@ -572,8 +572,8 @@ class BootedContractsTest < Minitest::Test
     end
   end
 
-  # Rails.application is the shop's own application class, while no
-  # file of the app replaces it and the object has no methods of its own.
+  # The booted application gets its own subtype for its observed routes.
+  # A replacement invalidates the receiver and any dependent contract.
   def test_the_shipped_contract_types_rails_application
     Shop.require!(self)
     Dir.mktmpdir do |dir|
@@ -586,10 +586,10 @@ class BootedContractsTest < Minitest::Test
       rails = File.join(dir, "sig/sigfactory/rails.rbs")
       assert_equal 0, Shop.sigfactory(dir, "facts").first
       assert_equal 0, Shop.sigfactory(dir, "rbs").first
-      assert_includes File.read(rails), "  def self.application: () -> ::Shop::Application\n"
+      assert_includes File.read(rails), "  def self.application: () -> ::Sigfactory::ApplicationObject\n"
       status, out, = Shop.sigfactory(dir, "check", "--no-baseline", "app/models/app_settings.rb")
       assert_equal 1, status
-      assert_equal ["app/models/app_settings.rb:2:41: [error] Type `::Shop::Application` does not have method `confg`\n"], out.lines.grep(/app_settings/)
+      assert_equal ["app/models/app_settings.rb:2:41: [error] Type `::Sigfactory::ApplicationObject` does not have method `confg`\n"], out.lines.grep(/app_settings/)
       _, out, = Shop.sigfactory(dir, "assumed")
       assert_includes out, "Rails.application: The application installed at boot stays the instance of the class found in the application file."
 
@@ -605,7 +605,7 @@ class BootedContractsTest < Minitest::Test
       assert_equal [1, "sigfactory: config/sigfactory.rb:#{kept.lines.size + 1}: no type sigfactory ships assumes \"the application is kept\"; copy the sentence from sigfactory assumed\n"], [status, err]
       File.write(config, kept)
       assert_equal 0, Shop.sigfactory(dir, "rbs").first
-      assert_includes File.read(rails), "  def self.application: () -> ::Shop::Application\n"
+      assert_includes File.read(rails), "  def self.application: () -> ::Sigfactory::ApplicationObject\n"
 
       Probe.write(dir, "app/models/app_swap.rb", <<~RUBY)
         class AppSwap
@@ -643,6 +643,7 @@ class BootedContractsTest < Minitest::Test
           class ApplicationObject < ::Shop::Application
             def domain: () ?{ (?) -> untyped } -> untyped
             def name: (untyped prefix) ?{ (?) -> untyped } -> untyped
+            def routes: () ?{ (untyped) -> untyped } -> ::ActionDispatch::Routing::RouteSet
           end
         end
       RBS
