@@ -6241,3 +6241,32 @@ Do not strip the entire optional reader overlay on save. Prove presence
 per reader and use site, including effects of callbacks, intervening
 calls, aliases, cache invalidation and connection changes. A conservative
 warning alone establishes neither a reachable failure nor a false finding.
+
+#### Inductive closure of mutually assigned instance variables
+
+[IvarInduction.solution and invariant](../../verification/lean/IvarInduction.lean)
+reuse RecordClosure.least and transfer. Encode each possible tag at a
+receiver region and slot as a distinct atom. Seed every initial possibility,
+including implicit nil. A transfer adds an atom when all its dependencies
+hold. Every concrete transition must either preserve a previously possible
+fact or justify the new fact by a covered rule in the pre-state. This
+includes writes through aliases, modules, callbacks and object mutation.
+A missing writer is not an empty dependency list. Reject incomplete
+coverage or propagate unknown and withhold affected results. Rebuild
+after removing rules. Least means least rule-closed set, which can
+overestimate reachable states when paths are correlated.
+
+[IvarCopy.covers and guarded](../../verification/lean/IvarCopy.lean) apply
+this to two slots with loads, duplication and copying. A saved row can
+produce a fresh duplicate. Unrestricted copying can pass it back. If each
+copy reads a saved row, the first slot stays nil or saved on every trace.
+Evidence for that premise could be a dominating find with no intervening
+invalidations. A successful update alone is insufficient. The second
+slot can still hold fresh records. The model excludes destruction,
+partial rows and custom duplication.
+
+Run `ruby verification/lean/ivar_copy_test.rb`. The 36 one-step results on
+Active Record 8.1.4.1 and SQLite matched Lean. The historical Lobsters
+User RBS distinguishes find from dup via the _Unsaved overlay. No complete
+application write certificate, inference implementation or measured
+production gain follows from this synthetic replay.
