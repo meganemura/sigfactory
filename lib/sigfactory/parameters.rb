@@ -6,6 +6,7 @@ require "set"
 require_relative "assigned"
 require_relative "literal"
 require_relative "closed_world"
+require_relative "elsewhere"
 require_relative "facts"
 require_relative "results"
 require_relative "ruby_calls"
@@ -250,11 +251,12 @@ module Sigfactory
     # @rbs methods: Array[Method]
     # @rbs calls: Array[Call]
     # @rbs names: Array[Name]
+    # @rbs elsewhere: Elsewhere?
     # @rbs unchecked: Hash[String, String]
     # @rbs arity: bool
     # @rbs new_shape: bool
-    #: (Array[Method], Array[Call], Array[Name], ?unchecked: Hash[String, String], ?arity: bool, ?new_shape: bool) -> Array[Decision]
-    def self.decide(methods, calls, names, unchecked: {}, arity: false, new_shape: false)
+    #: (Array[Method], Array[Call], Array[Name], ?elsewhere: Elsewhere?, ?unchecked: Hash[String, String], ?arity: bool, ?new_shape: bool) -> Array[Decision]
+    def self.decide(methods, calls, names, elsewhere: nil, unchecked: {}, arity: false, new_shape: false)
       by_name = calls.group_by(&:name)
       methods.flat_map do |method|
         typed = method.parameters.select { TYPED_KINDS.include?(_1.kind) && _1.name }
@@ -263,7 +265,7 @@ module Sigfactory
         # A reason the checked code gives holds whichever checker read it,
         # so it comes before a file one checker gave no answer for: the
         # same code then gets the same reason from Steep and from scarp.
-        reason = method.open || opening(method, by_name, calls, names, arity:, new_shape:) || unread(method, unchecked)
+        reason = method.open || opening(method, by_name, calls, names, arity:, new_shape:) || outside(method, elsewhere) || unread(method, unchecked)
         if reason
           next typed.map { Decision.new(owner: method.owner, method: method.name, parameter: _1.name.to_s, type: nil, reason: reason) }
         end
@@ -461,6 +463,17 @@ module Sigfactory
 
         found << [method.owner, method.name.to_sym]
       end
+    end
+
+    # Why a file the check does not read may call the method, nil when none
+    # may. A class below hands initialize what its own new takes, and one
+    # above may build it (`self.class.new`, `new` in a class method).
+    # @rbs method: Method
+    # @rbs elsewhere: Elsewhere?
+    #: (Method, Elsewhere?) -> String?
+    def self.outside(method, elsewhere)
+      why = elsewhere&.reason(method.name, method.callers + method.above, built: method.name == "initialize") or return nil
+      "#{why}, so sigfactory leaves its parameters untyped"
     end
 
     # Why a file the checker gave no answer for may call the method, nil

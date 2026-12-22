@@ -1047,6 +1047,16 @@ module Sigfactory
     # : (Array[String]) -> Set[String]
     def unread_writes: (Array[String]) -> Set[String]
 
+    # The app's files with code that the checker does not read: the ones the
+    # check leaves out, and each template, less the ones whose Ruby the
+    # checker is given. A template is given as its Ruby where the facts
+    # hold it, which tells a call from the text of the page.
+    # @rbs project: Project
+    # @rbs checked: Array[String]
+    # @rbs facts: Facts
+    # : (Project, Array[String], Facts) -> Hash[String, String]
+    def unread_code: (Project, Array[String], Facts) -> Hash[String, String]
+
     # Research, for the closed-world rule: each word of the app's files
     # whose calls the rounds do not weigh (templates, and code files the
     # check does not read), with the first path that holds it.
