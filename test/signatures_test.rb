@@ -52,7 +52,8 @@ class SignaturesTest < Minitest::Test
       scopes: ["OrdersApi"],
       inputs: [Sigfactory::Facts::EndpointInput.new(path: "app/api/orders_api.rb", line: 9, reason: nil,
         params: [param.call("id", "::Integer", false), param.call("note", "::String", true), param.call("late", nil, true, "its default is worked out on each request")]),
-        Sigfactory::Facts::EndpointInput.new(path: "app/api/health_api.rb", line: 2, reason: "health_api.rb:3 may write any param", params: [])]
+        Sigfactory::Facts::EndpointInput.new(path: "app/api/health_api.rb", line: 2, reason: "health_api.rb:3 may write any param", params: [])],
+      entities: [], answering: []
     )
     facts = Shop.facts.with(endpoints: endpoints)
     app = Shop.app_signatures.merge("sig/grape.rbs" => <<~RBS)
@@ -101,6 +102,35 @@ class SignaturesTest < Minitest::Test
     left = written_with(app, facts: facts, untyped: true).select { |owner, _| owner.to_s.start_with?("app/api") }.map { |owner, row| "#{owner} #{row.subject}: #{row.reason}" }
     assert_equal ["app/api/orders_api.rb:9 params[:late]: its default is worked out on each request", "app/api/health_api.rb:2 params: health_api.rb:3 may write any param"].sort, left.sort
     assert_nil written_with(Shop.app_signatures, facts: facts)["_endpoints.rbs"], "nothing declares Grape::Endpoint"
+    assert_equal endpoints, Sigfactory::Facts.parse(JSON.generate(facts.to_h)).endpoints if Sigfactory::Facts.respond_to?(:parse)
+  end
+
+  # The object of `present x, with: Entity` is held to what the entity
+  # reads: an interface for each entity, and an overload of present for
+  # each of them. A name that a class of the app keeps private is left out.
+  def test_the_entities_of_a_grape_api
+    read = ->(name, using: nil, type: nil) { Sigfactory::Facts::EntityRead.new(name: name, using: using, type: type, record: false) }
+    entity = ->(name, reads, superclass: "Grape::Entity") { Sigfactory::Facts::Entity.new(name: name, superclass: superclass, reason: nil, reads: reads) }
+    endpoints = Sigfactory::Facts::Endpoints.new(
+      helpers: [Sigfactory::Facts::EndpointHelpers.new(modules: [], defined_methods: [])], places: [Sigfactory::Facts::EndpointPlace.new(path: "app/api/orders_api.rb", line: 3, helpers: 0)],
+      files: ["app/api/orders_api.rb"], scopes: [], inputs: [], answering: [],
+      entities: [entity.call("CustomerEntity", [read.call("email", type: "String")]), entity.call("NoneEntity", []), entity.call("BaseEntity", []),
+        entity.call("OrderEntity", [read.call("customer", using: "CustomerEntity"), read.call("lines", using: "NoneEntity"), read.call("paid", type: "Boolean"), read.call("total", type: "integer")], superclass: "BaseEntity")]
+    )
+    facts = Shop.facts.with(endpoints: endpoints)
+    app = Shop.app_signatures.merge("sig/grape.rbs" => "module Grape\n  class Endpoint\n  end\n  class Entity\n  end\nend\n" + %w[CustomerEntity NoneEntity BaseEntity OrderEntity].map { "class #{_1} < Grape::Entity\nend\n" }.join)
+    text = written_with(app, facts: facts).fetch("_endpoints.rbs")
+    assert_equal <<~RBS, text[/^interface ::Sigfactory::Entities::_OrderEntity.*?^end\n/m].gsub("::Sigfactory::Entities::", "")
+      interface _OrderEntity
+        def customer: () -> (_CustomerEntity | ::Hash[untyped, untyped] | ::OpenStruct | nil | _Many[(_CustomerEntity | ::Hash[untyped, untyped] | ::OpenStruct | nil | _Many[(_CustomerEntity | ::Hash[untyped, untyped] | ::OpenStruct | nil)])])
+        def lines: () -> untyped
+        def paid: () -> (bool | nil)
+        def total: () -> (::Integer | nil)
+      end
+    RBS
+    present = text[/^class ::Grape::Endpoint\n.*?^end\n/m].to_s
+    assert_equal %w[CustomerEntity CustomerEntity OrderEntity OrderEntity NoneEntity], present.scan(/with: singleton\(::(\w+)\)/).flatten, "BaseEntity would take the calls of OrderEntity"
+    RBS::Parser.parse_signature(text)
     assert_equal endpoints, Sigfactory::Facts.parse(JSON.generate(facts.to_h)).endpoints if Sigfactory::Facts.respond_to?(:parse)
   end
 

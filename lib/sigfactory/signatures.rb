@@ -1059,6 +1059,8 @@ module Sigfactory
     class Writer
       # @rbs @relation_names: Array[String]?
       # @rbs @endpoint_names: Array[String]?
+      # @rbs @entity_reads: Hash[String, Array[Facts::EntityRead]]?
+      # @rbs @own_json: Array[String]?
       # @rbs @unextended: bool?
       # @rbs @standard: Array[Facts::Outside]
       # @rbs @outside: Set[String]
@@ -3170,7 +3172,84 @@ module Sigfactory
 
         leave_params
         body += route_classes
+        body += entity_interfaces
         ["module ::Sigfactory\nend\n", any_endpoint, *("module ::Sigfactory::Endpoints\nend\n" if body.any?), *body].join("\n")
+      end
+
+      # The entities whose reads the checker holds an object to.
+      #: () -> Hash[String, Array[Facts::EntityRead]]
+      def entity_reads
+        @entity_reads ||= endpoint_names.empty? ? {} : Signatures.entity_reads(@facts).select { |entity, _| known?(entity) }
+      end
+
+      # The app's classes that say themselves what they look like in JSON,
+      # so any documented type may be right for one.
+      #: () -> Array[String]
+      def own_json
+        @own_json ||= Signatures.app_spaces(@facts).select { |space| space.kind == "class" && known?(space.name) && space.defined_methods.any? { !_1.singleton && %w[as_json to_json to_hash].include?(_1.name) } }.map(&:name)
+      end
+
+      # @rbs entity: String
+      #: (String) -> String
+      def entity_interface(entity) = "::Sigfactory::Entities::_#{entity.gsub("::", "__")}"
+
+      # What an entity takes: an object that answers its names, a list of
+      # them, a hash, whose keys it reads, or nil. A list may hold lists in
+      # its type alone: Ruby's flat_map flattens the relations a block gives,
+      # and its signature says that it keeps them.
+      # @rbs entity: String
+      #: (String) -> String
+      def entity_takes(entity)
+        one = [entity_interface(entity), "::Hash[untyped, untyped]", *("::OpenStruct" if known?("OpenStruct")), "nil"].join(" | ")
+        many = "::Sigfactory::Entities::_Many"
+        "(#{one} | #{many}[(#{one} | #{many}[(#{one})])])"
+      end
+
+      # @rbs read: Facts::EntityRead
+      #: (Facts::EntityRead) -> String
+      def entity_value(read)
+        using = read.using
+        return entity_reads.key?(using) ? entity_takes(using) : "untyped" if using
+        allowed = Signatures.documented(read.type.to_s) or return "untyped"
+        known = allowed.select { _1 == "bool" || (known?(_1) && !%w[true false].include?(_1)) } + own_json
+        "(#{[*known.map { _1 == "bool" ? _1 : "::#{_1}" }, "nil"].join(" | ")})"
+      end
+
+      # An interface for each such entity, and Grape's present with an
+      # overload for each, which the checker follows into lists and nested
+      # entities. A call that names a part of the exposures passes, since
+      # the others stay unread. An entity with no interface has an overload
+      # that takes any object, unless one with an interface inherits from
+      # it: that overload would take the calls of both.
+      #: () -> Array[String]
+      def entity_interfaces
+        return [] if entity_reads.empty?
+
+        interfaces = entity_reads.map do |entity, reads|
+          lines = reads.map { |read| "def #{Signatures.method_name(read.name)}: () -> #{entity_value(read)}" }
+          "interface #{entity_interface(entity)}\n#{Signatures.indent(lines)}\nend\n"
+        end
+        ["module ::Sigfactory::Entities\nend\n\ninterface ::Sigfactory::Entities::_Many[T]\n  def to_ary: () -> ::Array[T]\nend\n", *interfaces, present_member]
+      end
+
+      #: () -> String
+      def present_member
+        entities = @facts.endpoints&.entities || []
+        above = entities.to_h { [_1.name, _1.superclass] }
+        parents = entity_reads.keys.flat_map do |name|
+          chain = [] #: Array[String]
+          chain << name while (name = above[name])
+          chain
+        end
+        free = (above.keys - entity_reads.keys - parents + ["Grape::Presenters::Presenter"]).select { known?(_1) }
+        overloads = ["(*untyped, only: untyped, **untyped)", "(*untyped, except: untyped, **untyped)"]
+        overloads += entity_reads.keys.flat_map do |name|
+          with = "with: singleton(::#{name}), **untyped"
+          ["(#{entity_takes(name)}, #{with})", "(::Symbol, #{entity_takes(name)}, #{with})"]
+        end
+        overloads += free.map { "(*untyped, with: singleton(::#{_1}), **untyped)" }
+        overloads << "(untyped, ?untyped, ?with: nil, **untyped)"
+        "class ::#{ENDPOINT}\n  def present: #{overloads.map { "#{_1} -> untyped" }.join("\n             | ")}\nend\n"
       end
 
       # The singleton class of Rails.application, for an object with
@@ -4938,6 +5017,46 @@ module Sigfactory
     # @rbs declaration: String
     #: (String) -> String
     def self.pure(declaration) = "%a{pure} #{declaration}"
+
+    # What a documented type of an entity lets the method give: what
+    # looks like that type in JSON. Rails writes a date, a time, and a
+    # BigDecimal as text.
+    JSON_TEXT = %w[
+      String Symbol Date Time ActiveSupport::TimeWithZone BigDecimal URI::Generic Pathname IPAddr Range Regexp Rational Complex Exception Module
+    ].freeze #: Array[String]
+    DOCUMENTED = {
+      "Boolean" => %w[bool true false], "Grape::API::Boolean" => %w[bool true false],
+      "Integer" => %w[Integer ActiveSupport::Duration], "Float" => %w[Numeric ActiveSupport::Duration], "BigDecimal" => %w[Numeric String], "Numeric" => %w[Numeric ActiveSupport::Duration],
+      "String" => JSON_TEXT, "Date" => JSON_TEXT, "DateTime" => JSON_TEXT, "Time" => JSON_TEXT
+    }.freeze #: Hash[String, Array[String]]
+
+    # The types a documented one allows, nil for a type the check does not
+    # hold a value to. A document may write the name in lower case.
+    # @rbs type: String
+    #: (String) -> Array[String]?
+    def self.documented(type) = DOCUMENTED[type] || DOCUMENTED[type.capitalize]
+
+    # The classes and modules of the app's own code. The facts a Writer
+    # works on list those of libraries beside them.
+    # @rbs facts: Facts
+    #: (Facts) -> Array[Facts::Namespace]
+    def self.app_spaces(facts)
+      others = (facts.outside || []).to_set { _1.namespace.name }
+      facts.namespaces.reject { others.include?(_1.name) }
+    end
+
+    # What each Grape entity reads from the object it presents, by the
+    # entity's name. A name that a class of the app keeps private is left
+    # out: the entity reads it with send, and an interface would refuse it.
+    # @rbs facts: Facts
+    #: (Facts) -> Hash[String, Array[Facts::EntityRead]]
+    def self.entity_reads(facts)
+      entities = facts.endpoints&.entities || []
+      return {} if entities.empty?
+
+      hidden = app_spaces(facts).flat_map(&:defined_methods).reject { _1.singleton || _1.visibility == "public" }.to_set(&:name)
+      entities.to_h { |entity| [entity.name, entity.reads.reject { hidden.include?(_1.name) || _1.name.include?("`") }] }.reject { |_, reads| reads.empty? }
+    end
 
     # The declarations of the readers marked pure, and of the methods
     # Rails generates for a model that change nothing of the record, each
