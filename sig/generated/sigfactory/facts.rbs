@@ -1031,9 +1031,16 @@ module Sigfactory
       def members: () -> [ :method, :only, :except, :conditional ]
     end
 
+    class ActionCallback
+      # Whether the callback may run for the action.
+      # : (String) -> bool
+      def runs?: (String) -> bool
+    end
+
     # A controller or a mailer that the app defines: the actions Rails
     # runs on it, its before_action callbacks in the order the chain runs
-    # them, where each instance method is written in the app's code, and
+    # them, its around_action callbacks but for a library's own, where each
+    # instance method is written in the app's code, and
     # whether code of its own can run once an action has raised (a
     # rescue_from handler or an around callback). Left out, that is taken
     # to be so, which is what a caller that does not ask can assume.
@@ -1044,26 +1051,29 @@ module Sigfactory
 
       attr_reader callbacks(): Array[ActionCallback]
 
+      attr_reader arounds(): Array[ActionCallback]
+
       attr_reader defined(): Hash[String, Place]
 
       attr_reader after_raise(): bool
 
-      def self.new: (String name, Array[String] actions, Array[ActionCallback] callbacks, Hash[String, Place] defined, bool after_raise) -> instance
-                  | (name: String, actions: Array[String], callbacks: Array[ActionCallback], defined: Hash[String, Place], after_raise: bool) -> instance
+      def self.new: (String name, Array[String] actions, Array[ActionCallback] callbacks, Array[ActionCallback] arounds, Hash[String, Place] defined, bool after_raise) -> instance
+                  | (name: String, actions: Array[String], callbacks: Array[ActionCallback], arounds: Array[ActionCallback], defined: Hash[String, Place], after_raise: bool) -> instance
 
-      def self.members: () -> [ :name, :actions, :callbacks, :defined, :after_raise ]
+      def self.members: () -> [ :name, :actions, :callbacks, :arounds, :defined, :after_raise ]
 
-      def members: () -> [ :name, :actions, :callbacks, :defined, :after_raise ]
+      def members: () -> [ :name, :actions, :callbacks, :arounds, :defined, :after_raise ]
     end
 
     class Controller
       # @rbs name: String
       # @rbs actions: Array[String]
       # @rbs callbacks: Array[ActionCallback]
+      # @rbs arounds: Array[ActionCallback]
       # @rbs defined: Hash[String, Place]
       # @rbs after_raise: bool
-      # : (name: String, actions: Array[String], callbacks: Array[ActionCallback], defined: Hash[String, Place], ?after_raise: bool) -> void
-      def initialize: (name: String, actions: Array[String], callbacks: Array[ActionCallback], defined: Hash[String, Place], ?after_raise: bool) -> void
+      # : (name: String, actions: Array[String], callbacks: Array[ActionCallback], defined: Hash[String, Place], ?arounds: Array[ActionCallback], ?after_raise: bool) -> void
+      def initialize: (name: String, actions: Array[String], callbacks: Array[ActionCallback], defined: Hash[String, Place], ?arounds: Array[ActionCallback], ?after_raise: bool) -> void
     end
 
     # A template of the app, as its handler compiled it in the booted app:
@@ -1348,6 +1358,9 @@ module Sigfactory
 
       # : () -> Controller
       def controller: () -> Controller
+
+      # : () -> ActionCallback
+      def action_callback: () -> ActionCallback
 
       # A template has its Ruby or the reason it has none, never both.
       # : () -> Template
