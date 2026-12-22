@@ -87,7 +87,7 @@ module Dashboard
         <p>Default <code>init</code> on four pinned Rails apps in the test environment, without handwritten RBS or a collection. Each measured row shows the app revision, UTC measurement time and sigfactory commit.</p>
         #{'<p class="bad">Preliminary measurements · review pending</p>' if preliminary}
         #{generation_table(samples, "default")}
-        <p>We count application declarations in <code>app/</code> and <code>lib/</code>. Total combines method returns, parameter positions and instance variables written directly in instance methods. Each cell shows typed / eligible.</p>
+        <p>We count application declarations in every folder <code>init</code> checks: <code>app/</code>, <code>lib/</code> and the other folders the app autoloads. Total combines method returns, parameter positions and instance variables written directly in instance methods. Each cell shows typed / eligible.</p>
         <p><strong>Calls count separately.</strong> Call coverage divides typed calls by all typed, untyped and error calls. A partial check may miss calls. Rails can type a query even when your own method has an unknown return type.</p>
         #{%(<details class="trend"><summary>Runtime and gem versions</summary><p>Single CI runs on Linux. Wall time includes Bundler startup. Peak RSS is the largest resident set reported by GNU time across processes, without adding concurrent workers.</p><ul>#{environment.join}</ul></details>) unless environment.empty?}
         <details class="trend"><summary>Experiment · infer types from method bodies</summary>
