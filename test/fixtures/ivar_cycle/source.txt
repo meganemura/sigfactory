@@ -1,0 +1,12 @@
+module Writer
+  def replace = @left = "s"
+end
+class Box
+  def seed = @left = 1
+  def transfer = @right = @left
+  def copy_back = @left = @right
+  def read = @left
+end
+class Other
+  include [Writer].first
+end
