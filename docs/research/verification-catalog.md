@@ -6288,3 +6288,21 @@ of saved and fresh states. Assignment reports also changed with the supplied
 declarations, so feeding them back as independent seeds would be circular.
 Core needs independent producer facts, all-write coverage and read guards
 before adoption. No new verified methods or classified false findings.
+
+### Per-read presence after a write cycle
+
+`IvarReadGuard.joinSafe` checks every supplied path from unknown entry.
+A successful presence test on the tracked slot or a known nonmissing
+write establishes presence. Preserving steps retain it. Unknown effects
+kill it, including callbacks without a frame condition. A guard followed
+by an unknown effect admits a missing read. `savedRead` additionally uses
+`IvarCopy.guarded` on the same final state to exclude fresh records.
+The extractor must cover every reaching path, preserve receiver identity
+and justify effect summaries and guarded copies. No Ruby CFG proof yet.
+
+In the preceding replay, 111 added diagnostic sites in the plain arm
+explicitly reported a nullable User receiver. As a sensitivity check,
+substituting two nonnullable User declarations removed all 113 extra
+NoMethod sites but added two argument mismatches relative to baseline.
+This substitution contradicts possible entry and query states. Use
+per-read certificates only. No site has been certified by this experiment.
