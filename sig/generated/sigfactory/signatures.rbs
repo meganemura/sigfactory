@@ -208,12 +208,30 @@ module Sigfactory
     # : (String, String) -> String
     def self.changed_key: (String, String) -> String
 
+    # The scopes of the model, the ones an enum makes included.
+    # @rbs model: Facts::Model
+    # : (Facts::Model) -> Array[String]
+    def self.scope_names: (Facts::Model) -> Array[String]
+
+    # The key, among what the app's files write, of a model whose relation
+    # code of the app gives chosen columns where no signature shows it
+    # (ProjectedScopes).
+    PROJECTED: String
+
     # The facts with no type for each such column and association, so that
-    # no query takes or gives one either.
+    # no query takes or gives one either, and with a scope that is not shown
+    # to give whole records for each model that is read with chosen columns.
     # @rbs facts: Facts
     # @rbs written: Hash[String, String]
     # : (Facts, Hash[String, String]) -> Facts
     def self.unsettled: (Facts, Hash[String, String]) -> Facts
+
+    # The models that code of the app may read with chosen columns, each with
+    # the reason. A call that projects a relation in place names no model.
+    # @rbs facts: Facts
+    # @rbs written: Hash[String, String]
+    # : (Facts, Hash[String, String]) -> Hash[String, String]
+    def self.projections: (Facts, Hash[String, String]) -> Hash[String, String]
 
     CHANGES: String
 

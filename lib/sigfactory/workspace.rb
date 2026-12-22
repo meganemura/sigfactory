@@ -1161,6 +1161,8 @@ module Sigfactory
       found = {} #: Hash[String, String]
       grouping = GroupedScopes.found(texts) if counted
       found[GroupedScopes::KEY] = grouping if grouping
+      scopes = facts.models.to_h { [_1.name, Signatures.scope_names(_1)] }
+      ProjectedScopes.found(every.merge(uncompiled_code(uncompiled)), facts.models, scopes).each { |model, path| found[Signatures::PROJECTED + model] = path }
       # Share only the source inventory for this pass. Which definitions
       # can answer still depends on each member's receiver and side.
       late = ClosedWorld.late_mixins(texts).first unless closed.empty?
