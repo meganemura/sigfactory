@@ -33,6 +33,9 @@ class VerifyLocation < Minitest::Test
           config.infer_spec_type_from_file_location!
         end
       SRC
+      if ENV["INACTIVE_OPTIONS"] == "1"
+        File.write(File.join(dir, ".rspec"), "<% if false %>\n--require rails_helper\n<% end %>\n")
+      end
       expected = { enabled: true, inactive: false, override: false }
       expected.each do |name, available|
         path = "spec/features/#{name}_spec.rb"
