@@ -2,7 +2,7 @@
 
 # Run from the checkout under test with SNAPSHOT set to a fresh directory.
 # bundle exec ruby -Itest /path/to/request_alias_replay.rb
-# Five independent Shop boots. Retain all generated signatures for diffing.
+# Seven independent Shop boots. Retain all generated signatures for diffing.
 require "test_helper"
 require "open3"
 class RequestAliasReplay < Minitest::Test
@@ -30,8 +30,13 @@ class RequestAliasReplay < Minitest::Test
       inherited: src.sub("  def read_request", "end\nclass ChildController < StandardController\n  def read_request"),
       direct: src.sub("alias_method :swap, :request=", "").gsub(/swap\(([^)]+)\)/, 'self.request = \\1')
     }
+    # These two inputs have identical Ruby semantics. A raw-text prefilter
+    # must not need a comment to notice the decoded writer name.
+    cases[:escaped] = cases.fetch(:inherited).sub(':request=') { ':"reque\x73t="' }
+    cases[:commented] = "# request\n" + cases.fetch(:escaped)
     results = cases.map do |key, source|
-      klass = key == :inherited ? "ChildController" : "StandardController"
+      split_files = %i[inherited escaped commented].include?(key)
+      klass = split_files ? "ChildController" : "StandardController"
       Dir.mktmpdir do |dir|
         Shop.copy(dir, database: true)
         File.open(File.join(dir, Sigfactory::Init::CONFIG), "a") { |f| f.puts "\nSigfactory.types_from_bodies = true" }
@@ -39,7 +44,7 @@ class RequestAliasReplay < Minitest::Test
         File.write(config, File.read(config).sub('require "rails"', "require \"rails\"\nrequire \"action_controller/railtie\""))
         FileUtils.mkdir_p(File.join(dir,"app/controllers"))
         File.write(File.join(dir,"app/controllers/standard_controller.rb"),source)
-        if key == :inherited
+        if split_files
           parent, child = source.split("class ChildController")
           File.write(File.join(dir,"app/controllers/standard_controller.rb"),parent)
           File.write(File.join(dir,"app/controllers/child_controller.rb"),"class ChildController"+child)
