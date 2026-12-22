@@ -518,6 +518,11 @@ end
      "Box.send(name)", "Box.public_send(name, :x)", "Box.method(name).call", "class Other; def self.go(name) = send(name); end", "class Other; def go(name) = list.each { send(name) }; end",
      "Box.send(:prepend, Mod)", "Box.send(:public_send, :prepend, Mod)", "Box.method(:prepend).call(Mod)", "[Box, Mod].reduce(:prepend)", "[Box, Mod].reduce(&:prepend)",
      "Box.send(:define_method, :initialize) { }", "Box.send(:remove_method, :initialize)", "Class.new(Box) { def initialize = nil }", "Kid = Class.new(Box); class Kid; def initialize = nil; end",
+     "Class.new(Box, &body)", "module M; end; M::Kid = Class.new(Box); class M::Kid; def initialize = nil; end", "Kid ||= Class.new(Box); class Kid; end",
+     "Kid, other = Class.new(Box), 1; class Kid; end", "Object.const_set(:Kid, Class.new(Box)); class Kid; end", "Object.const_set(name, Class.new(Box)); class Kid; end",
+     "kid = Class.new(Box); Kid = kid; class Kid; end", "Kid = Box.dup; class Kid; end", "Kid = Box; class Kid; end",
+     "class Other; def go(name); list = []; def list.each = yield; list.each { send(name) }; end; end",
+     "class Other; def go(name); list = []; class << list; def each = yield; end; list.each { send(name) }; end; end",
      "Class.new(base) { def initialize = nil }", "class Box; def fill(name, key) = send(name, key); end", "class Box; def fill(*all) = send(*all); end", "class Box; def handle(name) = method(name); end",
      'class Box; def fill(key) = send("#{key}variable", :@x); end', "span.public_send(unit).to_s", "class Box; def ago = v; end; span.public_send(unit).ago",
      "Class.new(Box).prepend(Mod)", "class Class; end; Class.new.prepend(Mod)", "class Array; end; class Other; def go(name) = [1].each { send(name) }; end",
@@ -548,6 +553,7 @@ end
      "Box.send(:new)", "Other.send(:prepend, Mod)", "Class.new(Other) { def initialize = nil }", "Class.new(Box) { def w = v }", "Class.new.include(Mod)",
      'class Box; def fill(key, value) = send("#{key}=", value); end', "span.public_send(unit).ago", "class Box; class << self; include Mod; end; end",
      "Module.new { extend Mod }", "after_create { |record| keys.map { |key| record.public_send(key) } }", 'Rails.autoloaders.main.on_load("Other") { it.prepend(Mod) }',
+     "Kid = Class.new(Other); class Kid; end", "Kid = Struct.new(:a); class Kid; end", "Kid = Class.new(Box)", "Kid = [1]; class Lid; end",
      "Other.class_eval { def initialize = nil }", "Other.singleton_class.prepend(Mod)",
      "module M; def helper = 1; end; class Box; include M; end", "class Box; include Comparable; end",
      'url.prepend("https://")', '@url&.prepend("#{scheme}://")',
@@ -566,13 +572,14 @@ end
     src = "class Box; def initialize; @x = 1; end; def v = @x; end"
     library = Sigfactory::Assigned::Library.new(hooks: { "active_record" => "ActiveRecord::Base", "own" => "Box" }, safe_yaml: true, plain: false, unread: ["<%= link_to box.name %>"])
     settled = ->(line, library) { Sigfactory::Assigned.variables({ "box.rb" => src, "use.rb" => line }, [], library:).find { _1.owner == "::Box" }.settled? }
-    ["ActiveSupport.on_load(:active_record) { prepend Mod }", "YAML.load_file(path)", "#{LINK}Link.go(rows, :first, 1); Link.go(rows, 'last', 2)",
+    ["ActiveSupport.on_load(:active_record) { prepend Mod }", "YAML.load_file(path)", "#{LINK}Link.go(rows, :first, 1); Link.go(rows, :last, 2)",
      "class Link; class << self; def w = 1; end; end; #{LINK}Link.go(rows, :first, 1)", "#{LINK}Link.go(rows, :first, 1); Link.go(rows)"].each do |line|
       assert settled.call(line, library), line
       refute settled.call(line, library.with(hooks: {}, safe_yaml: false, plain: true)), line
     end
     ["ActiveSupport.on_load(:own) { prepend Mod }", "ActiveSupport.on_load(:other) { prepend Mod }", "ActiveSupport.on_load(:active_record, yield: true) { prepend Mod }",
      "ActiveSupport.run_load_hooks(:active_record, Box); ActiveSupport.on_load(:active_record) { prepend Mod }",
+     "#{LINK}Link.go(rows, 'first', 1)",
      "YAML.load(text, permitted_classes: [Box])", "#{LINK}Link.go(rows, name, 1)", LINK, "#{LINK}Link.go(rows, :first, 1); Link.go(*all)", "#{LINK}Link.go(Box, :prepend, Mod)",
      "#{LINK}Link.go(rows, :first, 1); hand(Link)", "#{LINK}Link.go(rows, :first, 1); Link.send(:go, *all)", "#{LINK}Link.go(rows, :first, 1); Link.method(:go)",
      "#{LINK}Link.go(rows, :first, 1); hand('Link')", "#{LINK}Link.go(rows, :first, 1); hand(name.constantize)", "#{LINK}Link.go(rows, :first, 1); class Kid < Link; end",

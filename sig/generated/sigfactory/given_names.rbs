@@ -74,6 +74,8 @@ module Sigfactory
     # : (Prism::CallNode, Integer) -> bool
     def short?: (Prism::CallNode, Integer) -> bool
 
+    # Only a symbol stays the name the caller wrote: a string can be changed
+    # in place before the call by a name reads it.
     # : (Prism::CallNode, Integer) -> Symbol?
     def given: (Prism::CallNode, Integer) -> Symbol?
 

@@ -116,13 +116,15 @@ module Sigfactory
       arguments.size <= index && arguments.none? { _1.is_a?(Prism::SplatNode) || _1.is_a?(Prism::ForwardingArgumentsNode) }
     end
 
+    # Only a symbol stays the name the caller wrote: a string can be changed
+    # in place before the call by a name reads it.
     #: (Prism::CallNode, Integer) -> Symbol?
     def given(call, index)
       arguments = (call.arguments&.arguments || []).first(index + 1)
       return nil if arguments.any? { _1.is_a?(Prism::SplatNode) || _1.is_a?(Prism::ForwardingArgumentsNode) }
 
       node = arguments[index]
-      Literal.symbol(node.unescaped) if node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode)
+      Literal.symbol(node.unescaped) if node.is_a?(Prism::SymbolNode)
     end
 
     # Host is the last name of the enclosing class or module. Place says

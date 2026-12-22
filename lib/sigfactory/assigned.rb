@@ -236,6 +236,7 @@ module Sigfactory
       # @rbs @timed: Hash[Prism::Node, Symbol]
       # @rbs @runs_hooks: bool
       # @rbs @changes_array: bool
+      # @rbs @reopened: Set[String]
       # @rbs @mixes: Hash[String, Array[Prism::Node]]
 
       # @rbs files: Hash[String, String]
@@ -269,6 +270,7 @@ module Sigfactory
         @opened = Set.new
         @hooked = Set.new
         @runs_hooks = @changes_array = false
+        @reopened = Set.new
         timed = {} #: Hash[Prism::Node, Symbol]
         @timed = timed.compare_by_identity
         @mixes = {}
@@ -641,9 +643,12 @@ module Sigfactory
           loud(node) if LOUD.include?(Literal.symbol(node.unescaped))
         when Prism::ConstantReadNode, Prism::ConstantPathNode
           loud(node) if LOADERS.include?(node.name.to_s) && !@safe.include?(node)
-        when Prism::ConstantWriteNode
-          # `Kid = Class.new(Box)` is a class the texts may then open by name.
-          subclass(node, node.value) if @classes.keys.any? { _1.split("::").last == node.name.to_s }
+        when Prism::ConstantWriteNode, Prism::ConstantOrWriteNode, Prism::ConstantAndWriteNode, Prism::ConstantOperatorWriteNode
+          assigned(node, node.name.to_s, node.value)
+        when Prism::ConstantPathWriteNode, Prism::ConstantPathOrWriteNode, Prism::ConstantPathAndWriteNode, Prism::ConstantPathOperatorWriteNode
+          assigned(node, node.target.name.to_s, node.value)
+        when Prism::ConstantTargetNode, Prism::ConstantPathTargetNode
+          assigned(node, node.name.to_s, nil)
         when Prism::BlockArgumentNode
           name = Code.literal_name(node.expression)
           loud(node, "a method object of #{name}") if name && CHANGES.include?(name)
@@ -667,7 +672,8 @@ module Sigfactory
         end
         if BY_NAME.include?(node.name) then sent(node, node.name, args, at)
         elsif CHANGES.include?(node.name) then changed(node, node.name, args, at)
-        elsif node.name == :new && node.block.is_a?(Prism::BlockNode) && Code.shapes?(node.block) then subclass(node, node)
+        elsif node.name == :new && (block = node.block) && (block.is_a?(Prism::BlockArgumentNode) || Code.shapes?(block)) then subclass(node, node)
+        elsif node.name == :const_set then assigned(node, Code.literal_name(args.first)&.to_s, args[1])
         elsif %i[inject reduce to_proc].include?(node.name)
           name = Code.literal_name(node.name == :to_proc ? node.receiver : args.last)
           loud(node, "a method object of #{name}") if name && CHANGES.include?(name)
@@ -812,6 +818,26 @@ module Sigfactory
         touch(node, above, NOWHERE, "a class derived from one the text does not name")
       end
 
+      # A constant the texts give a class by hand, and then open with
+      # `class Kid`, holds that class: its initialize may be another class's.
+      # Name is nil where the text does not spell it, and value where it does
+      # not say which value the constant takes.
+      #: (Prism::Node, String?, Prism::Node?) -> void
+      def assigned(node, name, value)
+        return if name ? !@reopened.include?(name) : @reopened.empty?
+
+        case value
+        when Prism::ConstantReadNode, Prism::ConstantPathNode then named(value.slice)
+        when Prism::CallNode
+          return subclass(node, value) if value.name == :new && ruby_class?(value.receiver)
+          return if %w[Struct.new Data.define].include?([value.receiver&.slice&.delete_prefix("::"), value.name].join("."))
+
+          loud(node, "a class opened under a name the text assigns")
+        when Prism::StringNode, Prism::SymbolNode, Prism::IntegerNode, Prism::ArrayNode, Prism::HashNode then return
+        else loud(node, "a class opened under a name the text assigns")
+        end
+      end
+
       # Whether a block of a new class may change how its objects are built.
       #: (Prism::Node) -> bool
       def self.shapes?(node)
@@ -931,12 +957,18 @@ module Sigfactory
       end
 
       # What the whole program says that a block or a send is judged by: a
-      # load hook it runs, a change of Array, and the time names called on
-      # what a send gives.
+      # load hook it runs, a change of Array or of one array, the time names
+      # called on what a send gives, and the classes it opens with no
+      # superclass written, which a constant may have held before.
       #: (Prism::Node) -> void
       def surveyed(node)
         case node
+        when Prism::DefNode, Prism::SingletonClassNode
+          # `def list.each` gives one array an each of its own.
+          on = node.is_a?(Prism::DefNode) ? node.receiver : node.expression
+          @changes_array = true unless on.nil? || on.is_a?(Prism::SelfNode) || on.is_a?(Prism::ConstantReadNode) || on.is_a?(Prism::ConstantPathNode)
         when Prism::ClassNode, Prism::ModuleNode
+          @reopened << node.constant_path.slice.split("::").last.to_s if node.is_a?(Prism::ClassNode) && node.superclass.nil?
           @changes_array = true if %w[Array Enumerable].include?(node.constant_path.slice.split("::").last)
         when Prism::CallNode
           receiver = node.receiver

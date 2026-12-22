@@ -41,5 +41,15 @@ CASES = [
   ["CN25 a module made and named, then mixed in", "#{BOX}Mod = Module.new do\n  def initialize; end\nend\nclass Box\n  prepend Mod\nend\n", "Box.new.x", T],
   ["CN26 a module made, named, and opened", "Mod = Module.new do\n  def self.included(base) = base.prepend(self)\nend\nmodule Mod\n  def initialize; end\nend\n#{BOX}class Box\n  include Mod\nend\n", "Box.new.x", T],
   ["CN27 the singleton class of a class in its own body", "#{BOX}module Alt\n  def new = allocate\nend\nclass Box\n  class << self\n    include Alt\n  end\nend\n", "Box.new.x", T],
+  ["CN29 a new class given its block", link("  def make(&body) = Class.new(Box, &body).new\n"), "Link.new.make { define_method(:initialize) { } }.x", T],
+  ["CN30 a derived class under a path, then opened", "#{BOX}module Lot; end\nLot::Kid = Class.new(Box)\nclass Lot::Kid\n  def initialize; end\nend\n", "Lot::Kid.new.x", T],
+  ["CN31 a derived class set by ||=, then opened", "#{BOX}Kid ||= Class.new(Box)\nclass Kid\n  def initialize; end\nend\n", "Kid.new.x", T],
+  ["CN32 a derived class among several, then opened", "#{BOX}Kid, SIZE = Class.new(Box), 1\nclass Kid\n  def initialize; end\nend\n", "Kid.new.x", T],
+  ["CN33 a derived class by const_set, then opened", "#{BOX}Object.const_set(:Kid, Class.new(Box))\nclass Kid\n  def initialize; end\nend\n", "Kid.new.x", T],
+  ["CN34 a derived class through a local, then opened", "#{BOX}kid = Class.new(Box)\nKid = kid\nclass Kid\n  def initialize; end\nend\n", "Kid.new.x", T],
+  ["CN35 a copy of the class, then opened", "#{BOX}Kid = Box.dup\nclass Kid\n  def initialize; end\nend\n", "Kid.new.x", T],
+  ["CN36 another name of the class, then opened", "#{BOX}Kid = Box\nclass Kid\n  def initialize; end\nend\n", "Kid.new.x", T],
+  ["CN37 an array with an each of its own", "#{BOX}class Link\n  def go(name)\n    list = [Box]\n    def list.each(&block) = first.instance_exec(&block)\n    list.each { return send(name) }\n  end\nend\n",
+   "Link.new.go([\"al\", \"locate\"].join).x", T],
   ["CN28 control: a send by a computed name on self", "#{BOX}class Box\n  def show(name) = send(name)\nend\n", "b = Box.new; b.show(\"x\"); b.x", T]
 ].freeze

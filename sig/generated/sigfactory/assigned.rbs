@@ -252,6 +252,8 @@ module Sigfactory
 
       @changes_array: bool
 
+      @reopened: Set[String]
+
       @mixes: Hash[String, Array[Prism::Node]]
 
       # @rbs files: Hash[String, String]
@@ -526,6 +528,13 @@ module Sigfactory
       # : (Prism::Node, Prism::Node) -> void
       def subclass: (Prism::Node, Prism::Node) -> void
 
+      # A constant the texts give a class by hand, and then open with
+      # `class Kid`, holds that class: its initialize may be another class's.
+      # Name is nil where the text does not spell it, and value where it does
+      # not say which value the constant takes.
+      # : (Prism::Node, String?, Prism::Node?) -> void
+      def assigned: (Prism::Node, String?, Prism::Node?) -> void
+
       # Whether a block of a new class may change how its objects are built.
       # : (Prism::Node) -> bool
       def self.shapes?: (Prism::Node) -> bool
@@ -582,8 +591,9 @@ module Sigfactory
       def self.written_arrays: (Prism::Node, Symbol) -> Integer
 
       # What the whole program says that a block or a send is judged by: a
-      # load hook it runs, a change of Array, and the time names called on
-      # what a send gives.
+      # load hook it runs, a change of Array or of one array, the time names
+      # called on what a send gives, and the classes it opens with no
+      # superclass written, which a constant may have held before.
       # : (Prism::Node) -> void
       def surveyed: (Prism::Node) -> void
 
