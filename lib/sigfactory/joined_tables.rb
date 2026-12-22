@@ -33,6 +33,11 @@ module Sigfactory
     # and a scope of the app may not.
     KEEPS = %i[where not rewhere order reorder distinct limit offset group having select reselect readonly lock includes preload references].freeze #: Array[Symbol]
 
+    # A table that SQL joins under its own name, and the SQL that this does
+    # not read.
+    JOIN = /\bJOIN\s+["`]?(\w+)["`]?\s+ON\b/i #: Regexp
+    UNREAD = %r{--|/\*|\#|'|\(} #: Regexp
+
     # @rbs @facts: Facts
     # @rbs @text: ^(String) -> String?
     # @rbs @programs: Hash[String, Prism::Node]
@@ -91,7 +96,7 @@ module Sigfactory
     #: (Prism::CallNode, Prism::Node, Facts::Model) -> bool
     def argument?(query, node, model)
       case node
-      when Prism::SymbolNode then column?(model.table, node)
+      when Prism::SymbolNode then column?(model, node)
       when Prism::StringNode then true
       when Prism::ArrayNode then node.elements.all? { !_1.is_a?(Prism::ArrayNode) && argument?(query, _1, model) }
       when Prism::HashNode, Prism::KeywordHashNode
@@ -99,9 +104,11 @@ module Sigfactory
           next false unless pair.is_a?(Prism::AssocNode) && (key = pair.key).is_a?(Prism::SymbolNode)
 
           table = key.unescaped.to_s
-          next query.name == :select && column?(model.table, key) && name?(pair.value) if model.table != table && column?(model.table, key)
+          next query.name == :select && name?(pair.value) if model.table != table && column?(model, key)
 
-          (table == model.table || joined(query.receiver, model).include?(table)) && columns?(query, table, pair.value)
+          # Two associations can join one table for two models.
+          held = table == model.table ? [model] : joined(query.receiver, model).filter_map { |name, one| one if name == table }
+          held.any? && held.all? { columns?(query, _1, pair.value) }
         end
       else false
       end
@@ -109,35 +116,37 @@ module Sigfactory
 
     # Whether the value is what the query takes under a table's name.
     # @rbs query: Prism::CallNode
-    # @rbs table: String
+    # @rbs holder: Facts::Model
     # @rbs value: Prism::Node
-    #: (Prism::CallNode, String, Prism::Node) -> bool
-    def columns?(query, table, value)
-      return value.elements.any? && value.elements.all? { column?(table, _1) } if value.is_a?(Prism::ArrayNode)
-      return column?(table, value) unless query.name == :select
+    #: (Prism::CallNode, Facts::Model, Prism::Node) -> bool
+    def columns?(query, holder, value)
+      return value.elements.any? && value.elements.all? { column?(holder, _1) } if value.is_a?(Prism::ArrayNode)
+      return column?(holder, value) unless query.name == :select
 
-      value.is_a?(Prism::HashNode) && value.elements.all? { _1.is_a?(Prism::AssocNode) && column?(table, _1.key) && name?(_1.value) }
+      value.is_a?(Prism::HashNode) && value.elements.all? { _1.is_a?(Prism::AssocNode) && column?(holder, _1.key) && name?(_1.value) }
     end
 
-    # Whether the node names a column of the table.
-    # @rbs table: String
+    # Whether the node names a column of the model, or an alias it has: a
+    # class above or below it on the same table may have others.
+    # @rbs model: Facts::Model
     # @rbs node: Prism::Node
-    #: (String, Prism::Node) -> bool
-    def column?(table, node)
+    #: (Facts::Model, Prism::Node) -> bool
+    def column?(model, node)
       return false unless name?(node)
 
       name = (_ = node).unescaped.to_s
-      @facts.models.any? { |model| model.table == table && Signatures.queried(model).any? { _1.name == name } }
+      Signatures.queried(model).any? { _1.name == name }
     end
 
     # @rbs node: Prism::Node
     #: (Prism::Node) -> bool
     def name?(node) = node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode)
 
-    # The tables that the calls a query is written on join.
+    # The tables that the calls a query is written on join, each with the
+    # model whose columns it gives.
     # @rbs node: Prism::Node?
     # @rbs model: Facts::Model
-    #: (Prism::Node?, Facts::Model) -> Array[String]
+    #: (Prism::Node?, Facts::Model) -> Array[[String, Facts::Model]]
     def joined(node, model)
       return [] unless node.is_a?(Prism::CallNode)
       return (node.arguments&.arguments || []).flat_map { reached(_1, model) } + joined(node.receiver, model) if JOINS.include?(node.name)
@@ -147,20 +156,27 @@ module Sigfactory
 
     # The tables that an argument of a join brings: of an association, of
     # each one in a list, of one and the ones under it, or named after JOIN
-    # in SQL with no name of its own given to it.
+    # in SQL with no name of its own given to it. SQL joins a table and no
+    # model, so of its table only the columns count, and no alias.
     # @rbs node: Prism::Node
     # @rbs model: Facts::Model
-    #: (Prism::Node, Facts::Model) -> Array[String]
+    #: (Prism::Node, Facts::Model) -> Array[[String, Facts::Model]]
     def reached(node, model)
       case node
-      when Prism::SymbolNode then [associated(model, node)&.table].compact
+      when Prism::SymbolNode then [associated(model, node)].compact.map { [_1.table, _1] }
       when Prism::ArrayNode then node.elements.flat_map { reached(_1, model) }
-      when Prism::StringNode then node.unescaped.scrub.scan(/\bJOIN\s+["`]?(\w+)["`]?\s+ON\b/i).flatten.map(&:to_s)
+      when Prism::StringNode
+        sql = node.unescaped.scrub
+        # What looks like a join in a comment, a value, or a query of its own
+        # is none, and SQL is not parsed here.
+        return [] if sql.match?(UNREAD)
+
+        sql.scan(JOIN).flat_map { |table,| @facts.models.select { _1.table == table }.map { [_1.table, _1.with(aliases: {})] } }
       when Prism::HashNode, Prism::KeywordHashNode
         node.elements.flat_map do |pair|
           next [] unless pair.is_a?(Prism::AssocNode) && (one = associated(model, pair.key))
 
-          [one.table, *reached(pair.value, one)]
+          [[one.table, one], *reached(pair.value, one)]
         end
       else []
       end

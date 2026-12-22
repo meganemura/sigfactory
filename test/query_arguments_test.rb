@@ -61,6 +61,8 @@ class QueryArgumentsTest < Minitest::Test
     "Order.joins(:customer).unscope(:joins).pluck(customers: [:email])" => "Cannot find compatible overloading",
     "Order.joins(:customer).pluck(:id, customers: [:email], line_items: :id)" => "Cannot find compatible overloading",
     "Order.order([{ customers: { email: :desc } }]).to_a" => "Cannot pass a value of type",
+    "Order.joins(\"/* JOIN customers ON 1 */\").pluck(customers: [:email])" => "Cannot find compatible overloading",
+    "Order.joins(\"JOIN coupons ON coupons.id = orders.coupon_id -- JOIN customers ON 1\").pluck(customers: [:email])" => "Cannot find compatible overloading",
     "Order.pluck([:totl])" => "Order has no column totl. Did you mean total?",
     "Order.pluck(status: :x)" => "Cannot find compatible overloading",
     "Order.pluck(custmers: [:email])" => "Order has no column custmers.",

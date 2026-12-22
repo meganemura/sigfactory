@@ -27,6 +27,12 @@ module Sigfactory
     # and a scope of the app may not.
     KEEPS: Array[Symbol]
 
+    # A table that SQL joins under its own name, and the SQL that this does
+    # not read.
+    JOIN: Regexp
+
+    UNREAD: Regexp
+
     @programs: Hash[String, Prism::Node]
 
     @text: ^(String) -> String?
@@ -65,34 +71,37 @@ module Sigfactory
 
     # Whether the value is what the query takes under a table's name.
     # @rbs query: Prism::CallNode
-    # @rbs table: String
+    # @rbs holder: Facts::Model
     # @rbs value: Prism::Node
-    # : (Prism::CallNode, String, Prism::Node) -> bool
-    def columns?: (Prism::CallNode, String, Prism::Node) -> bool
+    # : (Prism::CallNode, Facts::Model, Prism::Node) -> bool
+    def columns?: (Prism::CallNode, Facts::Model, Prism::Node) -> bool
 
-    # Whether the node names a column of the table.
-    # @rbs table: String
+    # Whether the node names a column of the model, or an alias it has: a
+    # class above or below it on the same table may have others.
+    # @rbs model: Facts::Model
     # @rbs node: Prism::Node
-    # : (String, Prism::Node) -> bool
-    def column?: (String, Prism::Node) -> bool
+    # : (Facts::Model, Prism::Node) -> bool
+    def column?: (Facts::Model, Prism::Node) -> bool
 
     # @rbs node: Prism::Node
     # : (Prism::Node) -> bool
     def name?: (Prism::Node) -> bool
 
-    # The tables that the calls a query is written on join.
+    # The tables that the calls a query is written on join, each with the
+    # model whose columns it gives.
     # @rbs node: Prism::Node?
     # @rbs model: Facts::Model
-    # : (Prism::Node?, Facts::Model) -> Array[String]
-    def joined: (Prism::Node?, Facts::Model) -> Array[String]
+    # : (Prism::Node?, Facts::Model) -> Array[[String, Facts::Model]]
+    def joined: (Prism::Node?, Facts::Model) -> Array[[ String, Facts::Model ]]
 
     # The tables that an argument of a join brings: of an association, of
     # each one in a list, of one and the ones under it, or named after JOIN
-    # in SQL with no name of its own given to it.
+    # in SQL with no name of its own given to it. SQL joins a table and no
+    # model, so of its table only what each model on it has counts.
     # @rbs node: Prism::Node
     # @rbs model: Facts::Model
-    # : (Prism::Node, Facts::Model) -> Array[String]
-    def reached: (Prism::Node, Facts::Model) -> Array[String]
+    # : (Prism::Node, Facts::Model) -> Array[[String, Facts::Model]]
+    def reached: (Prism::Node, Facts::Model) -> Array[[ String, Facts::Model ]]
 
     # @rbs model: Facts::Model
     # @rbs node: Prism::Node
