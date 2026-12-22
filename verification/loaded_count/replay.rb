@@ -6,6 +6,8 @@ require "json"
 require "open3"
 require "rbs"
 
+# MOVE=1 varies the file set instead of its contents. COLD=1 drops
+# the result cache only. Run with -n /glob/ to isolate glob loading.
 class LoadedCountTest < Minitest::Test
   def types(root, file, names)
     path = File.join(root, "sig/sigfactory", file)
@@ -37,8 +39,18 @@ class LoadedCountTest < Minitest::Test
             end
           end
         SOURCE
-        snapshots = [false, true, false].map do |changed|
-          Probe.write(root, "vendor/crating/late.rules", changed ? 'class GiftCoupon; def self.count = "local"; end' : "# empty")
+        path = File.join(root, "vendor/crating/late.rules")
+        steps = ENV["MOVE"] ? %i[absent added renamed restored removed] : %i[empty added empty]
+        snapshots = steps.map do |step|
+          case step
+          when :empty then Probe.write(root, "vendor/crating/late.rules", "# empty")
+          when :added then Probe.write(root, "vendor/crating/late.rules", 'class GiftCoupon; def self.count = "local"; end')
+          when :renamed then File.rename(path, path + ".bak")
+          when :restored then File.rename(path + ".bak", path)
+          when :removed then File.unlink(path)
+          end
+          changed = %i[added restored].include?(step)
+          FileUtils.rm_f(File.join(root, ".sigfactory/results.json")) if ENV["COLD"]
           script = <<~RUBY
             require "./config/environment"
             Rails.application.eager_load!
@@ -57,9 +69,14 @@ class LoadedCountTest < Minitest::Test
                        types(root, "order.rbs", %i[read_count forward_count other_count])
           [key, signatures]
         end
-        original, edit, restored = snapshots
+        if ENV["MOVE"]
+          assert_equal snapshots[1], snapshots[3]
+          # A backup may conservatively withdraw the contract.
+          assert_includes [snapshots.first.last, snapshots[1].last], snapshots[2].last
+        end
+        original, edit = snapshots
         assert_equal ["::Integer"], original.last.first
-        assert_equal original, restored
+        assert_equal original, snapshots.last
         expected = { key_changed: true, affected: [["untyped"]] * 3, control: original.last.last }
         actual = { key_changed: original.first != edit.first, affected: edit.last.take(3), control: edit.last.last }
         assert_equal expected, actual
