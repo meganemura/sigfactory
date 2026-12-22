@@ -19,6 +19,7 @@ It also writes a skeleton of every other class and module the app defines—exac
 
 ## Documentation
 
+- [Learn sigfactory in chats](https://meganemura.github.io/sigfactory/learn/) — eight short conversations, from the first check to the proofs, for readers new to types and proofs
 - [Commands](docs/commands/README.md) — CLI reference (`init`, `rbs`, `check`, `baseline`, `unchecked`, `untyped`, `stats`, `facts`)
 - [Generated signatures and Rails features](docs/signatures/README.md) — skeletons, Rails features, tests, and block self types
 - [Diagnose calls and fix application RBS](docs/diagnostics/README.md) — rewritten query errors and false signature checks

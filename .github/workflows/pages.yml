@@ -14,6 +14,7 @@ on:
       - "sigfactory.gemspec"
       - "verification/targets/*"
       - "verification/metrics/**"
+      - "docs/learn/**"
       - ".github/workflows/pages.yml"
   workflow_run:
     workflows: [Targets]
@@ -159,6 +160,11 @@ jobs:
           merge-multiple: true
       - name: Build the page
         run: ruby verification/metrics/dashboard.rb "$RUNNER_TEMP/kpi.jsonl" "$RUNNER_TEMP/site" "$RUNNER_TEMP/review.json" "$RUNNER_TEMP/samples" "$RUNNER_TEMP/generation.jsonl"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+      - name: Build the learning pages
+        run: docs/learn/build.sh "$RUNNER_TEMP/site/learn"
       - uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4.0.0
         with:
           path: ${{ runner.temp }}/site

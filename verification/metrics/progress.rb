@@ -79,12 +79,12 @@ module Dashboard
     list = gaps.sort_by { |_, count| -count }.map { |name, count| "<li>#{name} <strong>#{count}</strong></li>" }.join
     <<~HTML
       <header class="intro">
-        <nav><strong><img src="./sigfactory.svg" alt="" width="36" height="36">sigfactory</strong><a href="#generate">Generate</a><a href="#research">Verify</a><a href="#review">Change</a><a href="#roadmap">Roadmap</a><a href="#{REPOSITORY}">GitHub</a></nav>
+        <nav><strong><img src="./sigfactory.svg" alt="" width="36" height="36">sigfactory</strong><a href="#generate">Generate</a><a href="#research">Verify</a><a href="#review">Change</a><a href="#roadmap">Roadmap</a><a href="./learn/">Learn</a><a href="#{REPOSITORY}">GitHub</a></nav>
         <img class="hero-mark" src="./sigfactory.svg" alt="" width="256" height="256">
         <p class="eyebrow">Verified Ruby Development</p>
         <h1>Write Ruby. <span>Get types.</span></h1>
         <p class="mission">Get type checks in your existing Rails app. <br>No handwritten RBS or RBS collection required.</p>
-        <a href="#generate">Install sigfactory ↓</a> &nbsp; <a href="#generation">See real coverage</a>
+        <a href="#generate">Install sigfactory ↓</a> &nbsp; <a href="#generation">See real coverage</a> &nbsp; <a href="./learn/">Learn it in eight short chats</a> (<a href="./learn/ja/" lang="ja" hreflang="ja">日本語</a>)
       </header>
       #{generate(samples, preliminary, history)}
       <section id="research" class="overview">

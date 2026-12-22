@@ -1,6 +1,7 @@
 name: Reporting CI
 
-# Exercise the Ruby commands that turn saved results into reports.
+# Exercise the Ruby commands that turn saved results into reports, and
+# build the learning pages that go on the site with them.
 # No target checkout or write token is needed.
 on:
   push:
@@ -8,6 +9,7 @@ on:
     paths:
       - "verification/targets/**"
       - "verification/metrics/**"
+      - "docs/learn/**"
       - "verification/pipeline/together.rb"
       - ".github/workflows/target*.yml"
       - ".github/workflows/pages.yml"
@@ -16,6 +18,7 @@ on:
     paths:
       - "verification/targets/**"
       - "verification/metrics/**"
+      - "docs/learn/**"
       - "verification/pipeline/together.rb"
       - ".github/workflows/target*.yml"
       - ".github/workflows/pages.yml"
@@ -45,3 +48,7 @@ jobs:
       - run: bundle exec ruby verification/metrics/coverage_history_test.rb
       - run: bundle exec ruby verification/targets/workflow_load_test.rb
       - run: bundle exec ruby verification/targets/gamma_split_test.rb
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+      - run: docs/learn/build.sh "$RUNNER_TEMP/learn"
