@@ -1044,7 +1044,7 @@ module Sigfactory
     # The app's checked Ruby files by path, each with its text.
     # @rbs project: Project
     #: (Project) -> Hash[String, String]
-    def ruby_texts(project) = project.checked_files.select { _1.end_with?(".rb") }.to_h { [_1, text_of(_1) || ""] }
+    def ruby_texts(project) = @workspace.by_own_names(project.checked_files.select { _1.end_with?(".rb") }.to_h { [_1, text_of(_1) || ""] })
 
     # What the project takes of the notes: by path, each line with the type
     # of its model's record when that may not be saved.
