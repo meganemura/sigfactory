@@ -14,6 +14,10 @@ WAYS = {
   "a string changed in a default" => ["name, extra = name.replace('size')", "+'other'"],
   "a literal string changed in a default" => ["name, extra = name.replace('size')", "'other'"],
   "a string changed by a call in a default" => ["name, extra = turn(name)", "'other'"],
+  "another name of binding in a default" => ["name, extra = frame, more = extra.local_variable_set(:name, :size)", ":other"],
+  "a block in a default" => ["name, extra = plain { name = :size }", ":other"],
+  "a call that passes nothing in a default" => ["name, extra: plain", ":other"],
+  "another name of binding that no code reads" => ["name, extra = frame", ":other"],
   "no default used" => ["name, extra = (name = :size)", ":other, nil"],
   "a default of nil" => ["name, extra = nil", ":other"],
   "defaults that are literals" => ["name, extra = 'x', *rest, some: [1, :a], **more", ":other"]
@@ -31,6 +35,12 @@ CASES = BODIES.flat_map do |form, body|
     source = <<~RUBY
       class Pic
         def size = 1
+
+        class << self
+          alias frame binding
+        end
+
+        def self.plain = block_given? ? yield : 1
 
         def self.turn(text) = text.replace("size")
 
