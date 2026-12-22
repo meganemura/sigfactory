@@ -72,3 +72,18 @@ A Shop subclass of Pathname read ABSOLUTE_PATH before assigning 90 to that name.
 [Snapshot.lean](../../../verification/literal_read/Snapshot.lean) considers a single name, arbitrary lookup paths and successful lookups at every prefix. LiteralRead.checkpoints shows that when intervening edits are unrestricted, even a sound judge of two complete stores must reject identical endpoints. A different binding can be installed, read and restored. LiteralRead.prefix_exact characterizes the stronger evidence needed for this model. Every initial binding and every assignment must have the requested tag. Removals are allowed. LiteralRead.suffix_safe gives the forward direction for reads starting at the checkpoint.
 
 For Core rule 6, inventory private bindings by candidate name and cover all later writers including tasks. Check earlier reads separately. Actual reachable paths may allow more precise results. Fallback returns still need readOr_safe. Neither the completeness of Ruby extraction nor the fidelity of tags follows from these theorems. This experiment leaves defaults and verified coverage unchanged.
+
+## Can the inventory omit code reached by load?
+
+On f0f0bbdb with literal constants and body inference enabled, a synthetic Shop task loaded a file after eager loading. That file set VERIFY_LIMIT to false. All four executions read 90 before and false after the task. The expected result under the uniform tag rule is untyped.
+
+| Argument to load | Constant and reader in generated RBS |
+| --- | --- |
+| Direct path to config/limits.rb | untyped |
+| Direct path to config/limits.rules | untyped |
+| Local variable holding the same .rules path | Integer |
+| Direct path to config/limits | Integer |
+
+[Loads.lean](../../../verification/literal_read/Loads.lean) checks an inventory against a graph of possible loads. A known leaf has no successors. An unresolved target or a successor outside the inventory rejects the check. Cycles are allowed. Given covered roots, Loads.inside proves membership for every finitely reachable source. Loads.safe composes this with across_sources for successful reads starting from the empty store, including fallback returns.
+
+The graph must cover all actual loads, including those through aliases and computed paths. Each actual write and fallback must be represented in a reachable report. This is conditional on extraction and the same tag semantics as Evidence.lean. The theorem does not show that the gem recovers such a graph. An implementation can conservatively decline when it cannot place a target in the analyzed inventory.
