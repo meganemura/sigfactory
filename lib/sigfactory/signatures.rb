@@ -1062,6 +1062,7 @@ module Sigfactory
     class Writer
       # @rbs @relation_names: Array[String]?
       # @rbs @endpoint_names: Array[String]?
+      # @rbs @settled_inputs: Array[Facts::EndpointInput]?
       # @rbs @form_break: String?
       # @rbs @form_rules: Array[Contracts::Contract]
       # @rbs @form_attributes: Hash[[String, String], Facts::FormAttribute]?
@@ -3193,7 +3194,22 @@ module Sigfactory
       def endpoint_inputs
         return [] if endpoint_names.empty? || !known?(MAPPING)
 
-        (@facts.endpoints&.inputs || []).select { |input| input.params.any?(&:type) }
+        settled_inputs.select { |input| input.params.any?(&:type) }
+      end
+
+      # What the booted app says of each route's params, less what another
+      # text of the app may write.
+      #: () -> Array[Facts::EndpointInput]
+      def settled_inputs
+        @settled_inputs ||= (@facts.endpoints&.inputs || []).map do |input|
+          any = @written["#{ENDPOINT_PARAMS} *"]
+          next input.with(reason: "#{any} may write any param", params: []) if any && input.reason.nil?
+
+          input.with(params: input.params.map do |param|
+            place = @written["#{ENDPOINT_PARAMS} #{param.name}"]
+            place && param.type ? param.with(type: nil, nil: true, reason: "#{place} writes it") : param
+          end)
+        end
       end
 
       # The class of the endpoint of each such route, with the class its
@@ -3217,7 +3233,7 @@ module Sigfactory
       # Each param with no type, where the app asks for the types.
       #: () -> void
       def leave_params
-        (@facts.endpoints&.inputs || []).each do |input|
+        settled_inputs.each do |input|
           place = "#{input.path}:#{input.line}"
           input.reason ? leave(place, "params", input.reason) : input.params.each { |param| leave(place, "params[:#{param.name}]", param.reason) if param.reason }
         end
@@ -5131,6 +5147,9 @@ module Sigfactory
     # @rbs declaration: String
     #: (String) -> String
     def self.pure(declaration) = "%a{pure} #{declaration}"
+
+    # What Workspace names a write of the params of a Grape route by.
+    ENDPOINT_PARAMS = "Grape::Endpoint#params" #: String
 
     # The conversions that each type class calls on a value it does not
     # know. A Boolean calls none.

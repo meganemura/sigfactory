@@ -657,7 +657,7 @@ module Sigfactory
     # Writes every file and gathers what it leaves untyped, in one pass, so
     # the two never disagree.
     class Writer
-      @module_calls: Hash[String, Array[String]?]?
+      @resting: Array[[ String, Contracts::Contract ]]
 
       @late: Hash[String, Array[[ Regexp, String ]]]
 
@@ -701,11 +701,11 @@ module Sigfactory
 
       @form_break: String?
 
+      @settled_inputs: Array[Facts::EndpointInput]?
+
       @endpoint_names: Array[String]?
 
       @relation_names: Array[String]?
-
-      @resting: Array[[ String, Contracts::Contract ]]
 
       @shipped_contract_names: Set[[ String, String ]]?
 
@@ -752,6 +752,8 @@ module Sigfactory
       @results: Hash[[ String, bool, String ], Results::Decision]
 
       @hypotheses: Array[String]
+
+      @module_calls: Hash[String, Array[String]?]?
 
       attr_reader files: Hash[String, String]
 
@@ -1752,6 +1754,11 @@ module Sigfactory
       # : () -> Array[Facts::EndpointInput]
       def endpoint_inputs: () -> Array[Facts::EndpointInput]
 
+      # What the booted app says of each route's params, less what another
+      # text of the app may write.
+      # : () -> Array[Facts::EndpointInput]
+      def settled_inputs: () -> Array[Facts::EndpointInput]
+
       # The class of the endpoint of each such route, with the class its
       # params returns: Grape's own params, whose [] gives the type of a
       # declared key in either form a read passes it. Only the block of the
@@ -2638,6 +2645,9 @@ module Sigfactory
     # @rbs declaration: String
     # : (String) -> String
     def self.pure: (String) -> String
+
+    # What Workspace names a write of the params of a Grape route by.
+    ENDPOINT_PARAMS: String
 
     # The conversions that each type class calls on a value it does not
     # know. A Boolean calls none.

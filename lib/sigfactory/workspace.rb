@@ -33,6 +33,7 @@ require_relative "redefined"
 require_relative "renamed"
 require_relative "literal_constants"
 require_relative "rake_files"
+require_relative "endpoint_params"
 require_relative "form_writes"
 require_relative "conversions"
 require_relative "receivers"
@@ -1132,7 +1133,7 @@ module Sigfactory
       counted = typed.any? { _1.answered_by && Signatures::GROUPED_READS.include?(_1.name) }
       writers |= Signatures::GROUPING_CALLS if counted
       closed = typed.select(&:closed)
-      return {} if typed.empty? && readers.empty? && writers.empty? && facts.forms.nil?
+      return {} if typed.empty? && readers.empty? && writers.empty? && facts.forms.nil? && (facts.endpoints&.inputs || []).empty?
 
       others, compiled, uncompiled = other_code(texts.keys, facts)
       every = texts.merge(others, compiled)
@@ -1154,6 +1155,7 @@ module Sigfactory
         answered_ahead(texts, names, aside(facts, lines, held), inventory, late, instance:).each { |name, place| found[name] ||= place }
       end
       found.merge!(replaced_readers(typed, every, facts)) unless typed.empty? && facts.forms.nil?
+      changed_params(every, compiled, uncompiled, facts).each { |name, place| found[name] ||= place }
       changed_forms(every, uncompiled, facts).each { |name, place| found[name] ||= place }
       typed.reject { _1.makes.empty? }.each do |member|
         { member.method_name => member.name, **member.makes.to_h { ["#{Contracts.factory(_1)}#new", _1] } }.each do |key, name|
@@ -1191,6 +1193,36 @@ module Sigfactory
         Outline.calls(text, on_objects.uniq, bare_outside: bare, classes:).each { found[_1] ||= path }
       end
       uncompiled.each { |path, text| Outline.template_calls(text, writers + readers.keys).each { found[_1] ||= path } }
+      found
+    end
+
+    # The params of Grape routes that the app's texts may write outside the
+    # code an endpoint runs, each under Signatures::ENDPOINT_PARAMS, with
+    # the first place. Any file of the app counts, wherever it lies: a
+    # service in a folder of its own or a Rake file is handed an endpoint as
+    # one in app/ is. In a controller, a template, and a test, a params with
+    # no receiver is another object's.
+    # @rbs texts: Hash[String, String]
+    # @rbs compiled: Hash[String, String]
+    # @rbs uncompiled: Hash[String, String]
+    # @rbs facts: Facts
+    #: (Hash[String, String], Hash[String, String], Hash[String, String], Facts) -> Hash[String, String]
+    def changed_params(texts, compiled, uncompiled, facts)
+      endpoints = facts.endpoints
+      return {} if endpoints.nil? || endpoints.inputs.empty?
+
+      readings = texts.sort.to_h.transform_values { EndpointParams.new(_1) }
+      defining = readings.each_value.flat_map(&:readers).to_set
+      known = readings.each_value.flat_map(&:modules).to_set
+      readers = ->(name) { defining.include?(name) || !known.include?(name) }
+      found = {} #: Hash[String, String]
+      readings.each do |path, reading|
+        test = path.match?(%r{(?:\A|/)(?:test|spec)/})
+        bare = !test && !compiled.key?(path) && !path.match?(%r{(?:\A|/)app/controllers/}) && !endpoints.files.include?(path)
+        reading.writes_on_others(bare:, test:, readers:).each { |key, line| found["#{Signatures::ENDPOINT_PARAMS} #{key}"] ||= "#{path}:#{line}" }
+      end
+      hidden = uncompiled.find { |_, text| text.match?(/[\w)\]]&?\.params\b/) }&.first
+      found["#{Signatures::ENDPOINT_PARAMS} #{EndpointParams::ANY}"] ||= hidden if hidden
       found
     end
 

@@ -28,14 +28,14 @@ class SignaturesTest < Minitest::Test
   end
 
   # What the signatures would be if the app's own files were these.
-  def written_with(app, outlines: Shop.outlines, collection: false, facts: nil, contracts: [], untyped: false)
+  def written_with(app, outlines: Shop.outlines, collection: false, facts: nil, contracts: [], untyped: false, written: {})
     Dir.mktmpdir do |dir|
       app.each { Probe.write(dir, _1, _2) }
       shop, library = collection ? [Shop::Collection.facts, Shop::Collection.library] : [Shop.facts, Shop.library]
       declared = Sigfactory::Declarations.read(dir, [library])
-      next Sigfactory::Signatures.untyped(facts || shop, declared, outlines, contracts) if untyped
+      next Sigfactory::Signatures.untyped(facts || shop, declared, outlines, contracts, written:) if untyped
 
-      Sigfactory::Signatures.of(facts || shop, declared, outlines, contracts)
+      Sigfactory::Signatures.of(facts || shop, declared, outlines, contracts, written:)
     end
   end
 
@@ -101,6 +101,12 @@ class SignaturesTest < Minitest::Test
     RBS
     left = written_with(app, facts: facts, untyped: true).select { |owner, _| owner.to_s.start_with?("app/api") }.map { |owner, row| "#{owner} #{row.subject}: #{row.reason}" }
     assert_equal ["app/api/orders_api.rb:9 params[:late]: its default is worked out on each request", "app/api/health_api.rb:2 params: health_api.rb:3 may write any param"].sort, left.sort
+    # What another text of the app writes takes the type of its key, or all.
+    late = { "Grape::Endpoint#params id" => "extras/late.rb:2" }
+    assert_includes written_with(app, facts: facts, written: late).fetch("_endpoints.rbs"), "def []: (:note | \"note\") -> ::String?\n"
+    refute_includes written_with(app, facts: facts, written: { "Grape::Endpoint#params *" => "lib/late.rake:2" }).fetch("_endpoints.rbs"), "Params1"
+    reasons = written_with(app, facts: facts, untyped: true, written: late).map { |_, row| "#{row.subject}: #{row.reason}" }
+    assert_includes reasons, "params[:id]: extras/late.rb:2 writes it"
     assert_nil written_with(Shop.app_signatures, facts: facts)["_endpoints.rbs"], "nothing declares Grape::Endpoint"
     assert_equal endpoints, Sigfactory::Facts.parse(JSON.generate(facts.to_h)).endpoints if Sigfactory::Facts.respond_to?(:parse)
   end
