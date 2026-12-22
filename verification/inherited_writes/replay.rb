@@ -102,6 +102,47 @@ class InheritedWritesTest < Minitest::Test
     end
   end
 
+  def test_inherited_count_callers
+    Dir.mktmpdir do |root|
+      Shop.copy(root, database: true)
+      File.open(File.join(root, "config/sigfactory.rb"), "a") { _1.puts "\nSigfactory.types_from_bodies = true" }
+      path = File.join(root, "app/models/order.rb")
+      source = File.read(path).sub("class Order < ApplicationRecord", <<~SOURCE)
+        class Order < ApplicationRecord
+          def self.read_count = GiftCoupon.count
+          def self.forward_count = read_count
+          def self.other_count = Comment.count
+      SOURCE
+      changed = source.sub("class Order < ApplicationRecord", <<~SOURCE)
+        class Order < ApplicationRecord
+          def self.install_override
+            ::Coupon.class_eval do
+              def self.count = "local"
+            end
+          end
+      SOURCE
+      script = <<~RUBY
+        require "./config/environment"
+        Rails.application.eager_load!
+        abort unless [Order.read_count, Order.forward_count, Order.other_count].all? { _1.is_a?(Integer) }
+      RUBY
+      edit = script + <<~RUBY
+        Order.install_override
+        abort unless Order.read_count == "local" && Order.forward_count == "local"
+        abort unless Order.other_count.is_a?(Integer)
+      RUBY
+      observed = [[source, script], [changed, edit], [source, script]].map do |text, runtime|
+        File.write(path, text)
+        generate(root, runtime)
+        returns(root, "order", %i[read_count forward_count other_count], :singleton)
+      end
+      original, changed_types, restored = observed
+      assert_equal [["::Integer"]] * 3, original
+      assert_equal original, restored
+      assert_equal [["untyped"], ["untyped"], ["::Integer"]], changed_types
+    end
+  end
+
   def check_report(root, suffixes)
     path = File.join(root, "verified-methods.json")
     _, errors, status = Open3.capture3(RbConfig.ruby, "-Ilib", "verification/metrics/verified_rbs.rb",
