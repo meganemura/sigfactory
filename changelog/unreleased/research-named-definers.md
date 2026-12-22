@@ -1,0 +1,2 @@
+- With types from bodies on, a method that a call replaces through a send of a literal name (`Box.send(:define_singleton_method, :title)`), `redefine_method`, or a call of Forwardable stays untyped, as with the direct call.
+- A test helper that replaces the methods of one module by the keys its callers write out, and puts them back, no longer keeps the types of every other class away.

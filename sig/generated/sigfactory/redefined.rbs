@@ -48,6 +48,17 @@ module Sigfactory
 
     METHOD_OBJECTS: Array[Symbol]
 
+    # Active Support's forms of a definer of Ruby's, each read as that one.
+    SAME_AS: Hash[Symbol, Symbol]
+
+    # Forwardable's calls, by which arguments name the methods they define:
+    # each after the accessor, the last of two or three, or a hash's keys.
+    # `delegate` is one of them too, where it is given no more than a hash.
+    FORWARDERS: Hash[Symbol, Symbol]
+
+    # Every call the walk reads as one that defines the names it is given.
+    NAMED_DEFINERS: Array[Symbol]
+
     # Whether a name may be one that defines, runs code, or hands on a
     # name: a definer, an eval, a send, or a method object.
     # @rbs name: String | Regexp
@@ -613,9 +624,158 @@ module Sigfactory
     # takes (Ruby refuses any other count before the body runs), and Ruby
     # does not call the name by itself (RubyCalls). A method
     # missing from the table may be reached some other way.
+    # With blocks, a call that passes a block counts as well. settled holds
+    # the reads whose names key_names knows. With homes, a send on self
+    # reaches only the methods that an object of its class may answer.
     # @rbs trees: Array[[String, Prism::Node]]
-    # : (Array[[String, Prism::Node]]) -> Hash[Symbol, Array[Array[Prism::Node]]]
-    def self.macro_calls: (Array[[ String, Prism::Node ]]) -> Hash[Symbol, Array[Array[Prism::Node]]]
+    # @rbs settled: Hash[Prism::Node, Array[String]]
+    # @rbs blocks: bool
+    # @rbs homes: Homes?
+    # : (Array[[String, Prism::Node]], ?settled: Hash[Prism::Node, Array[String]], ?blocks: bool, ?homes: Homes?) -> Hash[Symbol, Array[Array[Prism::Node]]]
+    def self.macro_calls: (Array[[ String, Prism::Node ]], ?settled: Hash[Prism::Node, Array[String]], ?blocks: bool, ?homes: Homes?) -> Hash[Symbol, Array[Array[Prism::Node]]]
+
+    # The class whose object self is, for each method written in the body
+    # of a class and each call on self in one. It answers whether an object
+    # of one class can be one of another, by the superclasses that the
+    # texts write. A class is known by its last name, so two of one name
+    # count as one, and a superclass that no constant names may be any.
+    class Homes
+      @at: Hash[Prism::Node, String]
+
+      @above: Hash[String, Array[String?]]
+
+      @assigned: Set[Symbol]
+
+      # @rbs trees: Array[Prism::Node]
+      # : (Array[Prism::Node]) -> void
+      def initialize: (Array[Prism::Node]) -> void
+
+      # @rbs node: Prism::Node
+      # : (Prism::Node) -> String?
+      def at: (Prism::Node) -> String?
+
+      # Whether no object is of both classes; false for an unknown one.
+      # @rbs one: String?
+      # @rbs other: String?
+      # : (String?, String?) -> bool
+      def apart?: (String?, String?) -> bool
+
+      private
+
+      # The class and each one above it, with nil for one that may be any.
+      # @rbs name: String
+      # : (String) -> Array[String?]
+      def line: (String) -> Array[String?]
+
+      # within is the class whose instance methods the node may define, and
+      # inside says that the node is in one, where self is its object.
+      # @rbs node: Prism::Node
+      # @rbs within: String?
+      # @rbs inside: bool
+      # : (Prism::Node, String?, bool) -> void
+      def place: (Prism::Node, String?, bool) -> void
+
+      # The last name of a superclass, or nil where it may be any.
+      # @rbs node: Prism::Node
+      # : (Prism::Node) -> String?
+      def named: (Prism::Node) -> String?
+    end
+
+    # What the texts settle of names and locals: the reads of key_names,
+    # and whether no text sets a local by its name.
+    class Settled < Data
+      attr_reader reads(): Hash[Prism::Node, Array[String]]
+
+      attr_reader locals(): bool
+
+      def self.new: (Hash[Prism::Node, Array[String]] reads, bool locals) -> instance
+                  | (reads: Hash[Prism::Node, Array[String]], locals: bool) -> instance
+
+      def self.members: () -> [ :reads, :locals ]
+
+      def members: () -> [ :reads, :locals ]
+    end
+
+    # @rbs trees: Array[[String, Prism::Node]]
+    # : (Array[[String, Prism::Node]]) -> Settled
+    def self.settled: (Array[[ String, Prism::Node ]]) -> Settled
+
+    # The values that the writes of a local in a def give it, or nil where
+    # the def does not show each one: a parameter, any write but a plain
+    # one, or a call that reaches locals by name. The second parameter of
+    # the block that goes over a hash made as `keys.to_h { |key, _| [key,
+    # value] }` holds that value.
+    # @rbs definition: Prism::DefNode
+    # @rbs name: Symbol
+    # : (Prism::DefNode, Symbol) -> Array[Prism::Node]?
+    def self.local_values: (Prism::DefNode, Symbol) -> Array[Prism::Node]?
+
+    # The two plain parameters of a block that takes a pair, or none.
+    # @rbs block: Prism::BlockNode
+    # : (Prism::BlockNode) -> Array[Prism::RequiredParameterNode]
+    def self.pair: (Prism::BlockNode) -> Array[Prism::RequiredParameterNode]
+
+    # What the pairs of the hash that a call goes over hold as value, where
+    # the hash is a local of the def, written once from a `to_h` whose block
+    # ends in a pair, and read only to go over it.
+    # @rbs definition: Prism::DefNode
+    # @rbs call: Prism::CallNode
+    # : (Prism::DefNode, Prism::CallNode) -> Prism::Node?
+    def self.pair_value: (Prism::DefNode, Prism::CallNode) -> Prism::Node?
+
+    # What an interpolated name says of itself, as `"#{key}=".to_sym` can
+    # name a writer alone; nil for any name.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> Regexp?
+    def self.shape: (Prism::Node?) -> Regexp?
+
+    # The calls that give a block each pair of a hash and never change it.
+    PAIRS: Array[Symbol]
+
+    # The calls that reach a frame's locals by name.
+    FRAMES: Array[Symbol]
+
+    # The names that a method object's name can hold where it is the key of
+    # a hash that every caller writes out, by the read:
+    #
+    #   def stub(replacements)
+    #     kept = replacements.to_h { |name, _| [name, Files.method(name)] }
+    #
+    # A test that puts another method in place and back is written so, and
+    # a method object of any name would make every call of the texts one
+    # that may define a method. The method takes the hash and only reads
+    # it, no code sets a local by its name, and every call of the method
+    # passes a hash of symbols (macro_calls). That holds from the first
+    # call on: a method object of the names found here is none of a
+    # method that calls this one (each name counts as named there) or
+    # that runs code.
+    # @rbs trees: Array[[String, Prism::Node]]
+    # : (Array[[String, Prism::Node]]) -> Hash[Prism::Node, Array[String]]
+    def self.key_names: (Array[[ String, Prism::Node ]]) -> Hash[Prism::Node, Array[String]]
+
+    # The keys of a hash of symbols, or nil for any other argument.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> Array[String]?
+    def self.symbol_keys: (Prism::Node?) -> Array[String]?
+
+    # The reads in a def that name a method object by a key of a hash the
+    # def is given, each with the def's name and the hash's place among its
+    # parameters.
+    # @rbs definition: Prism::DefNode
+    # : (Prism::DefNode) -> Hash[Prism::Node, [Symbol, Integer]]
+    def self.keys_in: (Prism::DefNode) -> Hash[Prism::Node, [ Symbol, Integer ]]
+
+    # The parameters of the blocks under a node, and the locals they
+    # declare.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Array[Symbol]
+    def self.shadows: (Prism::Node) -> Array[Symbol]
+
+    # The reads of a block's first parameter that name a method object,
+    # where the block takes a pair and writes the key nowhere.
+    # @rbs block: Prism::BlockNode
+    # : (Prism::BlockNode) -> Array[Prism::Node]
+    def self.given_keys: (Prism::BlockNode) -> Array[Prism::Node]
 
     # The method a call comes to and the arguments it gets there, through
     # each send of a name that the text gives.
@@ -796,8 +956,9 @@ module Sigfactory
     # method object, a send, or a to_proc whose name is not a literal
     # other than a runner's.
     # @rbs trees: Array[Prism::Node]
-    # : (Array[Prism::Node]) -> bool
-    def self.runner_objects?: (Array[Prism::Node]) -> bool
+    # @rbs settled: Hash[Prism::Node, Array[String]]
+    # : (Array[Prism::Node], ?Hash[Prism::Node, Array[String]]) -> bool
+    def self.runner_objects?: (Array[Prism::Node], ?Hash[Prism::Node, Array[String]]) -> bool
 
     # The constants some text writes with `=`, `||=`, or as a target, by
     # their last name.
@@ -1008,6 +1169,8 @@ module Sigfactory
 
       @interpolated: Hash[String, Hash[Symbol, Array[String]?]]
 
+      @settled: Settled
+
       @def: Prism::DefNode?
 
       @def_name: String?
@@ -1028,8 +1191,9 @@ module Sigfactory
       # @rbs code: Array[Symbol]
       # @rbs macros: Hash[Symbol, Array[Array[Prism::Node]]]?
       # @rbs interpolated: Hash[String, Hash[Symbol, Array[String]?]]
-      # : (String, Hash[Symbol, Prism::ArrayNode], Array[Definition], Hierarchy, ?Prism::Node?, ?Hash[Symbol | Regexp, Symbol], ?Array[[Array[String | Regexp]?, Array[String | Regexp]? | Symbol, String]], ?Array[[Definition, Array[String]?]], ?Set[Symbol], ?Array[Symbol], ?Hash[Symbol, Array[Array[Prism::Node]]]?, ?Hash[String, Hash[Symbol, Array[String]?]]) -> void
-      def initialize: (String, Hash[Symbol, Prism::ArrayNode], Array[Definition], Hierarchy, ?Prism::Node?, ?Hash[Symbol | Regexp, Symbol], ?Array[[ Array[String | Regexp]?, Array[String | Regexp]? | Symbol, String ]], ?Array[[ Definition, Array[String]? ]], ?Set[Symbol], ?Array[Symbol], ?Hash[Symbol, Array[Array[Prism::Node]]]?, ?Hash[String, Hash[Symbol, Array[String]?]]) -> void
+      # @rbs settled: Settled
+      # : (String, Hash[Symbol, Prism::ArrayNode], Array[Definition], Hierarchy, ?Prism::Node?, ?Hash[Symbol | Regexp, Symbol], ?Array[[Array[String | Regexp]?, Array[String | Regexp]? | Symbol, String]], ?Array[[Definition, Array[String]?]], ?Set[Symbol], ?Array[Symbol], ?Hash[Symbol, Array[Array[Prism::Node]]]?, ?Hash[String, Hash[Symbol, Array[String]?]], ?Settled) -> void
+      def initialize: (String, Hash[Symbol, Prism::ArrayNode], Array[Definition], Hierarchy, ?Prism::Node?, ?Hash[Symbol | Regexp, Symbol], ?Array[[ Array[String | Regexp]?, Array[String | Regexp]? | Symbol, String ]], ?Array[[ Definition, Array[String]? ]], ?Set[Symbol], ?Array[Symbol], ?Hash[Symbol, Array[Array[Prism::Node]]]?, ?Hash[String, Hash[Symbol, Array[String]?]], ?Settled) -> void
 
       # The bodies that `module_function` with no arguments changes the
       # defs of, from the call to the body's end.
@@ -1051,6 +1215,33 @@ module Sigfactory
       # @rbs scope: Scope
       # : (Prism::CallNode, Scope) -> void
       def call: (Prism::CallNode, Scope) -> void
+
+      # The names of the methods that a value given to a definer may hold:
+      # none for a lambda, whose body the walk reads where it stands, nil
+      # for a method object of any name, and PROC for a value the text does
+      # not follow. A local holds what the writes of it in the def give.
+      # @rbs node: Prism::Node?
+      # @rbs scope: Scope
+      # @rbs seen: Array[Symbol]
+      # : (Prism::Node?, Scope, ?Array[Symbol]) -> (Array[String | Regexp] | Symbol)?
+      def callables: (Prism::Node?, Scope, ?Array[Symbol]) -> (Array[String | Regexp] | Symbol)?
+
+      # Whether a call sends a name it is given. `try` with no argument
+      # runs its block.
+      # @rbs name: Symbol
+      # @rbs arguments: Array[Prism::Node]
+      # : (Symbol, Array[Prism::Node]) -> bool
+      def sends?: (Symbol, Array[Prism::Node]) -> bool
+
+      # A call of Forwardable. The same names define on a class's instances
+      # after `extend Forwardable` and on the object itself after `extend
+      # SingleForwardable`, so the definition is on either side.
+      # @rbs node: Prism::CallNode
+      # @rbs scope: Scope
+      # @rbs name: Symbol
+      # @rbs arguments: Array[Prism::Node]
+      # : (Prism::CallNode, Scope, Symbol, Array[Prism::Node]) -> void
+      def forwarder: (Prism::CallNode, Scope, Symbol, Array[Prism::Node]) -> void
 
       # A macro of Active Support or Active Model, on the owner the call's
       # receiver names, with the names its arguments give.
@@ -1105,8 +1296,6 @@ module Sigfactory
       # : (Prism::CallNode, Prism::Node) -> Array[Prism::Node]?
       def expansions: (Prism::CallNode, Prism::Node) -> Array[Prism::Node]?
 
-      # The method a call runs and the arguments it gets: for a send of a
-      # literal name, the named method with the arguments after the name.
       # @rbs node: Prism::CallNode
       # : (Prism::CallNode) -> [Symbol, Array[Prism::Node]]
       def sent: (Prism::CallNode) -> [ Symbol, Array[Prism::Node] ]
@@ -1230,6 +1419,12 @@ module Sigfactory
       # @rbs receiver: Prism::Node?
       # : (Prism::Node?) -> Prism::ArrayNode?
       def table_of: (Prism::Node?) -> Prism::ArrayNode?
+
+      # Whether a value is a literal, or a local whose every write in the
+      # def gives it one.
+      # @rbs node: Prism::Node
+      # : (Prism::Node) -> bool
+      def literal?: (Prism::Node) -> bool
 
       # What the block's parameters can hold, for each element of the
       # table that is a literal or an array of literals. A parameter whose

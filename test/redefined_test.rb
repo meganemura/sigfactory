@@ -690,6 +690,89 @@ class RedefinedTest < Minitest::Test
   # A method object of a computed name may be alias_method's, so every call
   # of the texts may define any method. The calls are no cause to change:
   # the reason names the method objects, and three of them at most.
+  # A test that puts another method in the place of a module's and puts it
+  # back: the names are the keys that every caller writes out.
+  SWAP = <<~'RUBY'
+    class FilesTest < TestCase
+      def test_a = swap(path: 1) { Files.path }
+      def swap(names)
+        kept = names.to_h { |name, _| [name, Files.method(name)] }
+        names.each { |name, value| Files.define_singleton_method(name) { value } }
+        yield
+      ensure
+        kept&.each { |name, method| Files.define_singleton_method(name, method) }
+      end
+    end
+  RUBY
+
+  def test_a_method_put_back_by_the_keys_its_callers_write_changes_that_module_alone
+    box = "class Box; def path = 1; def self.go = Files.path; end\n"
+    refute places(box + SWAP).key?([PATH, 1])
+    assert_nil Sigfactory::Redefined.any_call({ PATH => box + SWAP })
+    # A send on self of a class that is no FilesTest does not reach swap.
+    refute places("#{box}class Show < Base; def go(name, x) = send(name, x); end\n#{SWAP}").key?([PATH, 1])
+    { "a runner as a key" => SWAP.sub("path: 1", "define_method: 1"),
+      "keys no caller writes" => SWAP.sub("path: 1", "**given"),
+      "a second caller" => "#{SWAP}FilesTest.new.swap(given)\n",
+      "the helper's name as a value" => "#{SWAP}FilesTest.new.send(:swap, given)\n",
+      "a key added" => SWAP.sub("kept =", "names[given] = 1\n    kept ="),
+      "the hash handed on" => SWAP.sub("kept =", "fill(names)\n    kept ="),
+      "the key written again" => SWAP.sub("[name, Files", "name = given; [name, Files"),
+      "a local set by its name" => "#{SWAP}at.local_variable_set(:name, given)\n",
+      "a send on self of a class below" => "#{SWAP}class Deep < FilesTest; def go(name, x) = send(name, x); end\n",
+      "a send on self of a class with a computed parent" => "#{SWAP}class Deep < pick(1); def go(name, x) = send(name, x); end\n",
+      "a send on another object" => "#{SWAP}def go(it, name, x) = it.send(name, x)\n",
+      "a send in a block that may change self" => "#{SWAP}class Show < Base; def go(name, x) = on(it) { send(name, x) }; end\n",
+      "another value put back" => SWAP.sub("[name, Files.method(name)]", "[name, Files.method(given)]") }.each do |what, text|
+      refute_equal SWAP, text, what
+      assert places(box + text).key?([PATH, 1]), what
+    end
+  end
+
+  # What a definer is given as the body: a lambda or a named method object
+  # in a local makes no runner's alias.
+  def test_a_local_holds_the_methods_its_writes_give
+    box = "class Box; def x = 1; def self.go = Files.put(:x); end\nObject.instance_method(given)\n"
+    put = ->(body) { "#{box}def swap(flag)\n  #{body}\n  Files.define_singleton_method(:put, held)\nend\n" }
+    settled = ->(body) { Sigfactory::Redefined.definitions({ PATH => put.(body).sub("Object.instance_method(given)", "Object.method(:path).to_proc") }).none? { _1.line == 1 && !_1.def } }
+    assert settled.("held = lambda { 1 }")
+    assert settled.("held = nil; held = Files.method(:put)")
+    assert settled.("other = -> { 1 }; held = other")
+    ["held = Files.method(:define_method)", "other = Files.method(:define_method); held = other",
+     "held = -> { 1 }; held = Files.method(:define_method) if flag"].each { refute settled.(_1), _1 }
+  end
+
+  def test_a_send_of_a_literal_name_is_read_as_the_call
+    [":define_singleton_method, :x", ":redefine_method, :x", ":class_attribute, :x", ":delegate, :x, to: :y", ":alias_attribute, :x, :y"].each do |given|
+      %w[send public_send __send__ try].each do |by|
+        assert places("class Box; def self.x = 1; def x = 1; end\nBox.#{by}(#{given})").any?, "#{by} #{given}"
+      end
+    end
+    %w[Box.redefine_method(:x)\ {\ 1\ } Box.try(name,\ :x) go\ =\ Box.method(:class_attribute)].each do |call|
+      assert places("class Box; def x = 1; end\n#{call}").any?, call
+    end
+    assert_empty places("class Box; def x = 1; end\nBox.try(:y, :x)")
+  end
+
+  def test_forwardable_replaces_the_names_it_is_given
+    box = "class Box; def x = 1; def self.x = 1; end\n"
+    ["def_delegators :@a, :x", "def_delegators :@a, *NAMES", "def_delegators(*GIVEN)", "def_delegator :@a, :x", "def_delegator :@a, :y, :x",
+     "def_instance_delegators :@a, :y, :x", "def_single_delegator :A, :x", "instance_delegate x: :@a", "instance_delegate [:y, :x] => :@a",
+     "instance_delegate given", "delegate x: :@a", "single_delegate(**given)", "send(:def_delegator, :@a, :x)"].each do |call|
+      assert places("#{box}Box.#{call}").key?([PATH, 1]), call
+      assert places("class Box; def x = 1; #{call}; end").key?([PATH, 1]), call
+    end
+    ["def_delegators :x, :y", "def_delegator :@a, :x, :y", "instance_delegate y: :x"].each { assert_empty places("#{box}Box.#{_1}"), _1 }
+  end
+
+  def test_a_string_put_in_front_and_an_object_that_takes_a_module_change_no_class
+    box = "class Box; def x = 1; end\n"
+    assert_empty places("#{box}def go(text)\n  tag = \"<b>\"\n  run\n  text.prepend(tag)\nend")
+    assert_empty places("#{box}Object.new.extend(Helper)")
+    refute_empty places("#{box}def go(text)\n  tag = \"<b>\"\n  tag = pick\n  text.prepend(tag)\nend")
+    refute_empty places("#{box}Other.new.extend(Helper)")
+  end
+
   def test_a_reason_names_what_makes_any_call_a_definer_and_not_the_calls
     box = "class Box\n  def x = 1\nend\nputs 1\nputs 2\n"
     ending = "may give any name to a method that defines methods or runs code"
