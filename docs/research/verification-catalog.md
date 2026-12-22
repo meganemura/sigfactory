@@ -6346,3 +6346,25 @@ This snapshot does not establish callback invocation, the response
 effects of application render/redirect, the behavior of wrappers,
 or preservation through the action prefix. Direct Ruby calls bypassing
 dispatch must be treated separately. No verified method credit.
+
+### Receiver capture after a selected gate
+
+`IvarPrefix.present` composes callback entry with a restricted prefix.
+Assignment RHS, call receivers and branch predicates precede their
+enclosing effects. Literal writes update a named slot with an abstract
+value. The checker rejects writes to the tracked slot. Only the tracked
+projection matters. No statement about the value stored elsewhere follows.
+
+Run `ruby verification/metrics/ivar_prefix_test.rb` for ten examples.
+On the previous 74-site sample, 11 matched the first receiver pattern.
+Four of five sites without later before/around registrations matched.
+Six more had one subsequent before callback whose resolved source
+assigned true to another slot. All ten extracted prefix checks passed
+Lean. One other callback and 63 unsupported prefixes remain open.
+
+These are conditional checks. Trust source locations, extraction,
+ordinary Ruby evaluation, callback selection, no intervening framework
+or concurrent writes and a performed response on the absent branch.
+Changing any of these dependencies requires regeneration. The local
+boot adapter was exploratory. The reusable extractor takes Prism nodes.
+No action, setter or generated signature is certified by this count.
