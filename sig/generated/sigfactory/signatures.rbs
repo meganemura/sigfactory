@@ -635,7 +635,7 @@ module Sigfactory
 
       @registered: Hash[[ String, String ], String]
 
-      @answered: Array[[ String, String ]]
+      @answered: Hash[String, Array[String]]
 
       @contracted: Hash[[ String, String ], String]
 
