@@ -30,18 +30,54 @@ class CheckedSiblingTest < Minitest::Test
           end
         end
       SRC
-      generate(root, <<~SRC)
-        require "./config/environment"
-        Rails.application.eager_load!
-        abort unless GiftCoupon.count.is_a?(Integer)
-        Installer.run
-        abort unless GiftCoupon.count == "local" && Comment.count.is_a?(Integer)
-      SRC
-      observed = returns(root, "gift_coupon", [:count], :singleton)
-      p observed
-      check_report(root) if ENV["REPLAY_LEAN"] == "1"
-      assert_equal [["untyped"]], observed
+      check_installer(root)
     end
+  end
+
+  def test_loaded_old_copy
+    Dir.mktmpdir do |root|
+      Shop.copy(root, database: true)
+      src = File.join(root, "app/models/coupon.rb")
+      original = File.read(src)
+      File.open(src, "a") do |f|
+        f.puts <<~RUBY
+          class Coupon
+            def self.install_old_count
+              ::GiftCoupon.define_singleton_method(:count) { "local" }
+            end
+          end
+        RUBY
+      end
+      code, out, err = Shop.sigfactory(root, "checked", "exports")
+      assert_equal 0, code, out + err
+      File.write(src, original)
+      copied = "noted/app/models/coupon.rb"
+      manifest = JSON.parse(File.read(File.join(root, "exports/templates.json")))
+      assert_includes manifest.fetch("noted").map { _1.fetch("text") }, copied
+      Probe.write(root, "app/models/installer.rb", <<~SRC)
+        class Installer
+          def self.run
+            require_relative "../../exports/#{copied}"
+            Coupon.install_old_count
+          end
+        end
+      SRC
+      check_installer(root)
+    end
+  end
+
+  def check_installer(root)
+    generate(root, <<~SRC)
+      require "./config/environment"
+      Rails.application.eager_load!
+      abort unless GiftCoupon.count.is_a?(Integer)
+      Installer.run
+      abort unless GiftCoupon.count == "local" && Comment.count.is_a?(Integer)
+    SRC
+    observed = returns(root, "gift_coupon", [:count], :singleton)
+    p observed
+    check_report(root) if ENV["REPLAY_LEAN"] == "1"
+    assert_equal [["untyped"]], observed
   end
 
   def check_report(root)
