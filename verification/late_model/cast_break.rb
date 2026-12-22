@@ -34,7 +34,7 @@ class CastBreakTest < Minitest::Test
       assert_equal 0, code, msg + err
       row = File.readlines(File.join(root, "sig/sigfactory/order_form.rbs")).grep(/def quantity:/).fetch(0)
       puts row
-      assert_equal ENV.fetch("BODY", "").start_with?("break") ? '"wrong"' : "1", actual
+      assert_equal ENV.fetch("BODY", 'break "wrong"').start_with?("break") ? '"wrong"' : "1", actual
       assert_includes row, actual == "1" ? "-> ::Integer?" : "-> untyped"
     end
   end
