@@ -297,6 +297,7 @@ module Sigfactory
       # The signatures declare RakeFiles::MAIN only where Reflect saw what
       # Rake extends main with.
       project.raking(!(facts&.rake_files&.extends || []).empty?)
+      project.running(facts&.file_owners || {})
       project.added_libraries != added || tests || db || scripts
     end
 
@@ -307,6 +308,7 @@ module Sigfactory
       facts = @workspace.fresh_facts(declared, libraries: project.missing_collection.nil?, checked: project.checked_files, reading: standard_libraries(project))
       # The second read of declared_facts reads the Rake files' facts.
       project.raking(!(facts.rake_files&.extends || []).empty?)
+      project.running(facts.file_owners)
       @workspace.with_checked(facts, project.checked_files, declared)
     end
 
@@ -1426,6 +1428,10 @@ module Sigfactory
                    [path, Facts::Untyped.new(subject: "Rake file", reason: "#{why}, so the checker reads its top level as Object, not as Rake's main", fix: nil, library: nil)]
                  end
                end #: Array[[String, Facts::Untyped]]
+      unrun = (facts.library_files&.files || []).filter_map { |file| (why = file.reason) && [file.path, why] }.to_h #: Hash[String, String]
+      running = unrun.merge(project.library_files_unwrapped).map do |path, why|
+        [path, Facts::Untyped.new(subject: "top level", reason: "#{why}, so the checker reads it as Object", fix: nil, library: nil)] #: [String, Facts::Untyped]
+      end
       reads = [] #: Array[Guards::Refusal]
       _, refusals = guarded_code(project, facts, declared, sources, [], reads:)
       guarding = refusals.map do |refusal|
@@ -1437,7 +1443,7 @@ module Sigfactory
         owner, _, name = read.callback.partition("#")
         guarding << [owner.delete_prefix("::"), Facts::Untyped.new(subject: "method #{name} (#{read.path}:#{read.line})", reason: read.reason, fix: nil, library: nil)]
       end
-      entries = owned + unread + tests + raking + groups + guarding + unsettled(project, facts) + Signatures.untyped(facts, declared, sources, @workspace.contracts, decisions, written: written(project, facts), calls: @workspace.module_calls(project.checked_files))
+      entries = owned + unread + tests + raking + running + groups + guarding + unsettled(project, facts) + Signatures.untyped(facts, declared, sources, @workspace.contracts, decisions, written: written(project, facts), calls: @workspace.module_calls(project.checked_files))
       sorted = entries.each_with_index.sort_by { |(owner, _), index| [owner, index] }.map(&:first)
       if json
         sorted.each { |owner, entry| @out.puts JSON.generate({ owner: owner, subject: entry.subject, reason: entry.reason, fix: entry.fix, library: entry.library }) }

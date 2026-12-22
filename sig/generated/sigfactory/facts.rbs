@@ -100,12 +100,14 @@ module Sigfactory
 
     attr_reader rake_files(): Facts::RakeFiles?
 
-    def self.new: (String read_from, String ruby, String rails, Inputs inputs, Array[String] route_extensions, Array[String] route_helpers, Array[Facts::Route] routes, Array[Facts::Namespace] namespaces, Array[String] constants, Hash[String, String] held_constants, Array[Facts::Model] models, Array[Facts::Tableless] tableless, Array[String] unloaded, Array[Facts::Outside]? outside, Array[Facts::Reference]? referenced, Hash[String, String] indexed, Hash[String, String] delegate_links, Hash[String, String] installations, Facts::Libraries? libraries, Array[Facts::Body]? bodies, Array[Facts::TypedMethod]? typed_methods, Hash[String, Array[Hash[String, String]]]? expansions, Array[Facts::Patch] patches, Array[Facts::View] views, Array[Facts::Controller] controllers, Array[Facts::Template] templates, Array[String] config_options, Array[Facts::LoadHook] load_hooks, Array[Facts::Answer] answers, bool infer_types, bool check_templates, bool check_tests, bool check_db, bool check_tasks, bool check_scripts, bool check_config, bool spec_constants, Array[String] untyped_constants, Array[Facts::AnonymousConcern] anonymous_concerns, Facts::ApplicationObject? application_object, Facts::Endpoints? endpoints, Array[Facts::TestLibrary]? test_libraries, Facts::RakeFiles? rake_files) -> instance
-                | (read_from: String, ruby: String, rails: String, inputs: Inputs, route_extensions: Array[String], route_helpers: Array[String], routes: Array[Facts::Route], namespaces: Array[Facts::Namespace], constants: Array[String], held_constants: Hash[String, String], models: Array[Facts::Model], tableless: Array[Facts::Tableless], unloaded: Array[String], outside: Array[Facts::Outside]?, referenced: Array[Facts::Reference]?, indexed: Hash[String, String], delegate_links: Hash[String, String], installations: Hash[String, String], libraries: Facts::Libraries?, bodies: Array[Facts::Body]?, typed_methods: Array[Facts::TypedMethod]?, expansions: Hash[String, Array[Hash[String, String]]]?, patches: Array[Facts::Patch], views: Array[Facts::View], controllers: Array[Facts::Controller], templates: Array[Facts::Template], config_options: Array[String], load_hooks: Array[Facts::LoadHook], answers: Array[Facts::Answer], infer_types: bool, check_templates: bool, check_tests: bool, check_db: bool, check_tasks: bool, check_scripts: bool, check_config: bool, spec_constants: bool, untyped_constants: Array[String], anonymous_concerns: Array[Facts::AnonymousConcern], application_object: Facts::ApplicationObject?, endpoints: Facts::Endpoints?, test_libraries: Array[Facts::TestLibrary]?, rake_files: Facts::RakeFiles?) -> instance
+    attr_reader library_files(): Facts::LibraryFiles?
 
-    def self.members: () -> [ :read_from, :ruby, :rails, :inputs, :route_extensions, :route_helpers, :routes, :namespaces, :constants, :held_constants, :models, :tableless, :unloaded, :outside, :referenced, :indexed, :delegate_links, :installations, :libraries, :bodies, :typed_methods, :expansions, :patches, :views, :controllers, :templates, :config_options, :load_hooks, :answers, :infer_types, :check_templates, :check_tests, :check_db, :check_tasks, :check_scripts, :check_config, :spec_constants, :untyped_constants, :anonymous_concerns, :application_object, :endpoints, :test_libraries, :rake_files ]
+    def self.new: (String read_from, String ruby, String rails, Inputs inputs, Array[String] route_extensions, Array[String] route_helpers, Array[Facts::Route] routes, Array[Facts::Namespace] namespaces, Array[String] constants, Hash[String, String] held_constants, Array[Facts::Model] models, Array[Facts::Tableless] tableless, Array[String] unloaded, Array[Facts::Outside]? outside, Array[Facts::Reference]? referenced, Hash[String, String] indexed, Hash[String, String] delegate_links, Hash[String, String] installations, Facts::Libraries? libraries, Array[Facts::Body]? bodies, Array[Facts::TypedMethod]? typed_methods, Hash[String, Array[Hash[String, String]]]? expansions, Array[Facts::Patch] patches, Array[Facts::View] views, Array[Facts::Controller] controllers, Array[Facts::Template] templates, Array[String] config_options, Array[Facts::LoadHook] load_hooks, Array[Facts::Answer] answers, bool infer_types, bool check_templates, bool check_tests, bool check_db, bool check_tasks, bool check_scripts, bool check_config, bool spec_constants, Array[String] untyped_constants, Array[Facts::AnonymousConcern] anonymous_concerns, Facts::ApplicationObject? application_object, Facts::Endpoints? endpoints, Array[Facts::TestLibrary]? test_libraries, Facts::RakeFiles? rake_files, Facts::LibraryFiles? library_files) -> instance
+                | (read_from: String, ruby: String, rails: String, inputs: Inputs, route_extensions: Array[String], route_helpers: Array[String], routes: Array[Facts::Route], namespaces: Array[Facts::Namespace], constants: Array[String], held_constants: Hash[String, String], models: Array[Facts::Model], tableless: Array[Facts::Tableless], unloaded: Array[String], outside: Array[Facts::Outside]?, referenced: Array[Facts::Reference]?, indexed: Hash[String, String], delegate_links: Hash[String, String], installations: Hash[String, String], libraries: Facts::Libraries?, bodies: Array[Facts::Body]?, typed_methods: Array[Facts::TypedMethod]?, expansions: Hash[String, Array[Hash[String, String]]]?, patches: Array[Facts::Patch], views: Array[Facts::View], controllers: Array[Facts::Controller], templates: Array[Facts::Template], config_options: Array[String], load_hooks: Array[Facts::LoadHook], answers: Array[Facts::Answer], infer_types: bool, check_templates: bool, check_tests: bool, check_db: bool, check_tasks: bool, check_scripts: bool, check_config: bool, spec_constants: bool, untyped_constants: Array[String], anonymous_concerns: Array[Facts::AnonymousConcern], application_object: Facts::ApplicationObject?, endpoints: Facts::Endpoints?, test_libraries: Array[Facts::TestLibrary]?, rake_files: Facts::RakeFiles?, library_files: Facts::LibraryFiles?) -> instance
 
-    def members: () -> [ :read_from, :ruby, :rails, :inputs, :route_extensions, :route_helpers, :routes, :namespaces, :constants, :held_constants, :models, :tableless, :unloaded, :outside, :referenced, :indexed, :delegate_links, :installations, :libraries, :bodies, :typed_methods, :expansions, :patches, :views, :controllers, :templates, :config_options, :load_hooks, :answers, :infer_types, :check_templates, :check_tests, :check_db, :check_tasks, :check_scripts, :check_config, :spec_constants, :untyped_constants, :anonymous_concerns, :application_object, :endpoints, :test_libraries, :rake_files ]
+    def self.members: () -> [ :read_from, :ruby, :rails, :inputs, :route_extensions, :route_helpers, :routes, :namespaces, :constants, :held_constants, :models, :tableless, :unloaded, :outside, :referenced, :indexed, :delegate_links, :installations, :libraries, :bodies, :typed_methods, :expansions, :patches, :views, :controllers, :templates, :config_options, :load_hooks, :answers, :infer_types, :check_templates, :check_tests, :check_db, :check_tasks, :check_scripts, :check_config, :spec_constants, :untyped_constants, :anonymous_concerns, :application_object, :endpoints, :test_libraries, :rake_files, :library_files ]
+
+    def members: () -> [ :read_from, :ruby, :rails, :inputs, :route_extensions, :route_helpers, :routes, :namespaces, :constants, :held_constants, :models, :tableless, :unloaded, :outside, :referenced, :indexed, :delegate_links, :installations, :libraries, :bodies, :typed_methods, :expansions, :patches, :views, :controllers, :templates, :config_options, :load_hooks, :answers, :infer_types, :check_templates, :check_tests, :check_db, :check_tasks, :check_scripts, :check_config, :spec_constants, :untyped_constants, :anonymous_concerns, :application_object, :endpoints, :test_libraries, :rake_files, :library_files ]
   end
 
   class Facts
@@ -857,8 +859,47 @@ module Sigfactory
       def members: () -> [ :gem, :skipped, :error, :extends, :outside ]
     end
 
-    # The facts with the outside classes and modules Rake's load gives
-    # among the outside ones, less the ones the boot read already.
+    # A file a library reads as text and runs on an object of its own
+    # (LibraryFiles), with the class of that object, or the reason the
+    # checker reads the file as it is.
+    class LibraryFile < Data
+      attr_reader path(): String
+
+      attr_reader owner(): String?
+
+      attr_reader reason(): String?
+
+      def self.new: (String path, String? owner, String? reason) -> instance
+                  | (path: String, owner: String?, reason: String?) -> instance
+
+      def self.members: () -> [ :path, :owner, :reason ]
+
+      def members: () -> [ :path, :owner, :reason ]
+    end
+
+    # What the libraries said of each such file the checker reads, with the
+    # classes and modules they run on that the boot did not read (outside).
+    class LibraryFiles < Data
+      attr_reader files(): Array[LibraryFile]
+
+      attr_reader outside(): Array[Outside]
+
+      def self.new: (Array[LibraryFile] files, Array[Outside] outside) -> instance
+                  | (files: Array[LibraryFile], outside: Array[Outside]) -> instance
+
+      def self.members: () -> [ :files, :outside ]
+
+      def members: () -> [ :files, :outside ]
+    end
+
+    # The class each such file runs on, by the file's path.
+    # : () -> Hash[String, String]
+    def file_owners: () -> Hash[String, String]
+
+    # The facts with the outside classes and modules that Rake's load and
+    # the libraries that run a file of the app give among the outside ones.
+    # A row of an owner of such a file stands in the place of the boot's own,
+    # since it says which route helpers the class answers too.
     # : () -> Facts
     def raked: () -> Facts
 

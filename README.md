@@ -148,6 +148,10 @@ Only `check_config` tells the checker to use the application as self in
 reviewed method. An initializer keeps the receiver its own code gives it.
 The switch is off by default.
 
+importmap-rails, Puma, and SitemapGenerator run `config/importmap.rb`, `config/puma.rb`, and `config/sitemap.rb` on objects of their own.
+sigfactory asks each library which object that is, without running a line of your file, so `pin`, `threads`, and `add` are calls on it, and a misspelled one is a check line.
+Where the library gives no one class, the checker reads the file's top level as `Object`, and `sigfactory untyped` says why.
+
 A Rake file is read as Rake runs it, on Ruby's main object with Rake's DSL, so `task` and `namespace` are calls on self there.
 These include `config/`, `lib/`, Rake tasks, the `Rakefile`, `config.ru`, and the scripts in `bin/` and `script/` that start with a Ruby shebang.
 This starts off because these files call Rails and Rake through methods that sigfactory does not type yet.
