@@ -95,3 +95,20 @@ All additions are NoMethod diagnostics involving nullable unions. None
 disappeared. Classification needs independent review. The two extra
 variable decisions are optional and the parameter gains are four HTTP
 responses and one string. The experiment remains disabled.
+
+## Final replay and diagnostic attribution
+
+Both 1d98f8fc and 9d943e27 settled in six rounds. Comparing each entire
+generated sig directory with ce1807b1 found no byte differences. Both
+reproduced the syntax column above, including the same diagnostic counts.
+This preserves the measured gain under the stricter evidence requirements.
+It does not establish completeness of the caller set.
+
+I traced the 18 additional receiver diagnostics in the local comparison.
+Fourteen depend on optional results from first, including three reads via
+two controller variables. Empty relations remain possible. Four involve a
+repeated call to a conditional parser with a nil rescue path. Checking its
+first result cannot establish the next result without evidence that the
+receiver, inputs and dispatch remain stable. Keep both sources nullable.
+There is no false-finding count pending independent classification. The
+default delta remains zero.
