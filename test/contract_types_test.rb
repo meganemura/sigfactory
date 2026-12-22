@@ -107,6 +107,9 @@ class ContractTypesTest < Minitest::Test
     assert_equal frame.("the app has not answered for that method"), reasons(facts.with(bodies: []))
     assert_equal frame.("the app has not answered for that method"), reasons(Shop.facts)
     assert_equal ["update sigfactory; until it has checked this actionpack, the method stays untyped"], fixes(facts(body: { digest: "bb" }))
+    # No update of sigfactory brings the type back where another definition
+    # answers in this app.
+    assert_equal ["leave #{OWNER}#controller_path to actionpack, or declare this method in the app's own signature files if you know its type there"], fixes(facts(body: { state: "displaced", detail: "LoudPath is prepended and answers first" }))
   end
 
   # A member whose bodies call a method on self by its name stands on
