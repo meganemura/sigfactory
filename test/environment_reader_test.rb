@@ -41,7 +41,16 @@ class EnvironmentReaderTest < Minitest::Test
           def change = Rails.instance_variable_set(:@_env, 7)
         end
       SRC
-      assert_equal ["  def self.env: () ?{ (untyped) -> untyped } -> untyped"], read.call
+      unknown = ["  def self.env: () ?{ (untyped) -> untyped } -> untyped"]
+      assert_equal unknown, read.call
+      patch = "Rails.env.define_singleton_method(:empty?) { 7 }"
+      Probe.write(dir, "app/models/environment_write.rb", "class EnvironmentWrite\n  def change = #{patch}\nend\n")
+      assert_equal unknown, read.call
+      Probe.write(dir, "app/models/environment_write.rb", "class EnvironmentWrite; end\n")
+      Probe.write(dir, "config/initializers/env_patch.rb", patch)
+      status, out, err = Shop.sigfactory(dir, "facts")
+      assert_equal 0, status, out + err
+      assert_equal unknown, read.call
     end
   end
 end

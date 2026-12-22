@@ -950,6 +950,12 @@ def self.spec_constants = @spec_constants
 
         env = Object.instance_method(:instance_variable_get).bind_call(Rails, :@_env)
         next [] unless Object.instance_method(:instance_of?).bind_call(env, Object.const_get("ActiveSupport::EnvironmentInquirer"))
+        # A singleton implementation can invalidate an inherited String
+        # signature even when method_missing is unchanged.
+        singleton = Object.instance_method(:singleton_class).bind_call(env)
+        next [] unless singleton.ancestors[1] == Object.const_get("ActiveSupport::EnvironmentInquirer")
+        next [] unless singleton.instance_methods(false).empty? && singleton.private_instance_methods(false).empty?
+
         missing = Object.instance_method(:method).bind_call(env, :method_missing)
         next [] unless missing.owner == Object.const_get("ActiveSupport::StringInquirer")
 

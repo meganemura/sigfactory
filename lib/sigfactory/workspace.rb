@@ -787,13 +787,27 @@ module Sigfactory
       late = ClosedWorld.late_mixins(texts).first unless closed.empty?
       inventory = [] #: Array[Redefined::Definition]
       inventory = Redefined.definitions(texts) unless closed.empty? || late
+      hierarchy = receivers(texts.values, facts) unless readers.empty?
       closed.each do |member|
+        # The environment inherits String's RBS. A late singleton method
+        # on an unknown receiver can override any one of those signatures.
+        if member.owner == "Rails::<<self" && member.name == "env"
+          held = %w[ActiveSupport::EnvironmentInquirer ActiveSupport::StringInquirer String Object Kernel BasicObject]
+          inherited = String.instance_methods.map(&:to_s)
+          # The observed object has an exact class. Other classes cannot
+          # occur on this chain, even when they too inherit Object.
+          # Keep modules and unresolved owners in the inventory.
+          unrelated = (hierarchy&.parents&.keys || []).to_set { _1.delete_prefix("::") }
+          shadow = answered_ahead(texts, inherited, unrelated.subtract(held), inventory, late, instance: true)
+          if (place = shadow.values.first)
+            found["#env"] ||= place
+          end
+        end
         names = [member.name, *member.calls.map { _1.split("#", 2).last.to_s }].uniq
         held = [member.owner, *member.calls.map { _1.split("#", 2).first.to_s }].uniq
         instance = !member.owner.include?(Signatures::SINGLETON) && member.calls.none? { _1.include?(Signatures::SINGLETON) }
         answered_ahead(texts, names, aside(facts, texts, held), inventory, late, instance:).each { |name, place| found[name] ||= place }
       end
-      hierarchy = receivers(texts.values, facts) unless readers.empty?
       texts.each do |path, text|
         Outline.writes_on(text, readers.keys, possible: true).each do |name, owner|
           next if found.key?(name)
