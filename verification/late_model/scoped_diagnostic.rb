@@ -9,11 +9,19 @@ class ScopedDiagnostic < Minitest::Test
     Dir.mktmpdir do |root|
       Shop.copy(root, database: true)
       File.open(File.join(root,"config/sigfactory.rb"),"a") { _1.puts "\nSigfactory.infer_types = true" } if ENV["INFER"]
+      # Active Record invokes model methods on a relation under its scope.
+      call = "Order.select(:status).scoping { full }"
+      if ENV["DELEGATED"]
+        File.open(File.join(root, "app/models/order.rb"), "a") do |file|
+          file.puts "\nclass Order\n  def self.read_value = Projection.new.full\nend"
+        end
+        call = "Order.select(:status).read_value"
+      end
       Probe.write(root, "app/models/projection.rb", <<~SRC)
         class Projection
           def full = Order.all.first!.id.value
           def typo = Order.all.first!.id.vaelu
-          def scoped = Order.select(:status).scoping { full }
+          def scoped = #{call}
         end
       SRC
       script = <<~SRC
