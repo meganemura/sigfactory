@@ -1,0 +1,72 @@
+# Generated from lib/sigfactory/overrides.rb with RBS::Inline
+
+module Sigfactory
+  # The methods that a class below may answer with a body no namespace lists:
+  # `Sub.class_eval { def title = 1 }`, `def Sub.title`, a def in the block of
+  # `Class.new(Base)`, a def in a def. A call that the checker reads as
+  # Base#title gets that body on such an object, so Base#title has no result
+  # that holds for every call. Pure: texts and outlines in, the place of the
+  # other body out. It knows Prism and nothing of Steep, Rails, or files; the
+  # caller says which classes stand in one ancestry.
+  #
+  # A method that a namespace lists is not asked about here. The family of a
+  # method (Signatures::Writer#own_methods) compares its body with the others.
+  class Overrides
+    # What a superclass is written as where it makes a new class of its own.
+    MAKES: Regexp
+
+    # The classes and modules of the texts whose ancestry no text settles, by
+    # name: each may stand below any class. In `class Sub < pick`, a call gives
+    # the superclass, and in `Parent = Base` or `Sub = Class.new(Base)` a
+    # constant does that is written with a value.
+    attr_reader loose: Set[String]
+
+    @named: Hash[String, Array[Redefined::Definition]]
+
+    @open: Array[Redefined::Definition]
+
+    # outlines are the namespaces of the texts, and settled the names of those
+    # whose superclass the booted app gave.
+    # @rbs texts: Hash[String, String]
+    # @rbs outlines: Array[Outline::Namespace]
+    # @rbs settled: Set[String]
+    # : (Hash[String, String], Array[Outline::Namespace], Set[String]) -> void
+    def initialize: (Hash[String, String], Array[Outline::Namespace], Set[String]) -> void
+
+    # The place of a definition of the name that may answer ahead of a listed
+    # method, or nil. listed says whether a namespace lists the method of an
+    # owner, and below whether an owner may stand in one ancestry with it.
+    # @rbs name: String
+    # @rbs singleton: bool
+    # @rbs listed: ^(String) -> bool
+    # @rbs below: ^(String) -> bool
+    # : (String, bool, ^(String) -> bool, ^(String) -> bool) -> String?
+    def place: (String, bool, ^(String) -> bool, ^(String) -> bool) -> String?
+
+    private
+
+    # @rbs name: String
+    # : (String) -> String
+    def last: (String) -> String
+
+    # Whether no text settles the superclass of a class. held is what the
+    # texts define where one of them writes a constant that it does not name,
+    # which may then be any that no text defines.
+    # @rbs outline: Outline::Namespace
+    # @rbs written: Set[String]
+    # @rbs held: Set[String]?
+    # : (Outline::Namespace, Set[String], Set[String]?) -> bool
+    def loose?: (Outline::Namespace, Set[String], Set[String]?) -> bool
+
+    # The last names of the constants that a text writes with a value other
+    # than a literal, and whether a text writes one it does not name.
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> [Set[String], bool]
+    def values: (Hash[String, String]) -> [ Set[String], bool ]
+
+    # Whether a value may be a class with a superclass of the project's.
+    # @rbs value: Prism::Node
+    # : (Prism::Node) -> bool
+    def class?: (Prism::Node) -> bool
+  end
+end

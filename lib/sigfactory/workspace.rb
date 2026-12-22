@@ -23,6 +23,7 @@ require_relative "outline"
 require_relative "reassigned"
 require_relative "frame_writes"
 require_relative "next_values"
+require_relative "overrides"
 require_relative "parameters"
 require_relative "plain"
 require_relative "plain_shadows"
@@ -1265,6 +1266,7 @@ module Sigfactory
       mixed |= chains.flat_map { |name, chain| mixed.include?(last.(name)) ? chain.to_a.map(&last) : [] } if mixed
       anywhere = definitions.select do |definition|
         owners = definition.owners or next
+        next if owners == [Redefined::MADE]
         next owners.any? { mixed.include?(last.(_1)) } if mixed
 
         # A def in a block may be one of a module that the block makes.
@@ -1340,6 +1342,7 @@ module Sigfactory
     def replaces?(definition, owner, chains, kinds, parents, boot:, ran:)
       owners = definition.owners
       return true if owners.nil? || owners.include?(Redefined::ANY)
+      return false if owners == [Redefined::MADE]
 
       extended = owner.end_with?("::ClassMethods")
       on_class = extended || owner.end_with?(Signatures::SINGLETON)
@@ -1508,7 +1511,7 @@ module Sigfactory
     #: (Facts, Hash[String, Set[String]], Array[String]) -> Set[String]
     def aside(facts, lines, held)
       held = held.map { _1.delete_prefix("::") }
-      facts.models.to_set { _1.name.delete_prefix("::") }.merge(lines.reject { |_, ancestors| ancestors.intersect?(held) }.keys)
+      Set[Redefined::MADE].merge(facts.models.map { _1.name.delete_prefix("::") }).merge(lines.reject { |_, ancestors| ancestors.intersect?(held) }.keys)
     end
 
     # The ancestors of each class that may be aside from a closed member
@@ -2268,11 +2271,14 @@ module Sigfactory
       # column there gives what the column holds before the save.
       project.unsaved_at(unsaved_notes(checked, facts)) if ENV["SIGFACTORY_UNSAVED_BODIES"] == "1"
       writer = Signatures::Writer.new(facts, declared, outlines, @contracts, written: writes, calls:)
-      methods = writer.own_methods.reject { tag_element?(facts, outlines, _1) }
+      sources = checked.to_h { |path| [path, File.read(File.join(@root, path), encoding: "UTF-8")] }
+      sources = Assigned.run(other_texts(sources.keys + facts.templates.map(&:path))).merge(sources) unless plain?
+      overrides = Overrides.new(sources, outlines, facts.namespaces.to_set(&:name))
+      methods = writer.own_methods(overrides).reject { tag_element?(facts, outlines, _1) }
       takers = writer.own_parameters(templates: project.reads_templates?)
       names = checked.flat_map { |path| Parameters.names_in(path, File.read(File.join(@root, path), encoding: "UTF-8")) }
       modules = writer.own_modules
-      related = writer.related_classes
+      related = writer.related_classes(overrides.loose)
       ancestors = writer.ancestor_classes
       # Research: the readers of the app's CurrentAttributes (CurrentAttributes).
       current = ENV["SIGFACTORY_CURRENT_ATTRIBUTES"] == "1" ? writer.current_attributes : [] #: Array[CurrentAttributes::Attribute]
