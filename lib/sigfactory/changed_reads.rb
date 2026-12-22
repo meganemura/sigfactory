@@ -172,6 +172,13 @@ module Sigfactory
     # that another class of the app defines with the same name counts too,
     # since the receiver can be an object of a subclass.
     class Effects
+      # Literals, which are never nil.
+      PRESENT = [Prism::StringNode, Prism::InterpolatedStringNode, Prism::SymbolNode, Prism::InterpolatedSymbolNode, Prism::IntegerNode, Prism::FloatNode,
+                 Prism::TrueNode, Prism::FalseNode, Prism::ArrayNode, Prism::HashNode, Prism::SelfNode].freeze #: Array[singleton(Prism::Node)]
+
+      # The types that say nothing of nil, beside nil itself.
+      UNSURE = %w[nil untyped top void].freeze #: Array[String]
+
       # Names whose call on self runs code that sigfactory does not read.
       DYNAMIC = %i[send public_send __send__ instance_variable_set instance_eval instance_exec method tap then].to_set.freeze #: Set[Symbol]
 
@@ -316,7 +323,7 @@ module Sigfactory
           end
           # From a new value on, the local holds another object.
           other = local && definition.body&.breadth_first_search { |node| Effects.writes_local?(node, local) }
-          add_written(definition.body, local, path, found, seen, other&.location&.start_offset)
+          add_written(definition.body, local, path, found, seen, idle(definition), other&.location&.start_offset)
         end
       end
 
@@ -325,11 +332,11 @@ module Sigfactory
       # @rbs path: String
       # @rbs found: Set[String]
       # @rbs seen: Set[[Prism::DefNode, Integer?]]
+      # @rbs idle: Set[Prism::Node]
       # @rbs upto: Integer?
-      #: (Prism::Node?, Symbol?, String, Set[String], Set[[Prism::DefNode, Integer?]], ?Integer?) -> void
-      def add_written(node, local, path, found, seen, upto = nil)
-        # A block that is kept may never run.
-        return if node.nil? || node.is_a?(Prism::DefNode) || (upto && node.location.start_offset >= upto) || Code.kept_block(node)
+      #: (Prism::Node?, Symbol?, String, Set[String], Set[[Prism::DefNode, Integer?]], Set[Prism::Node], ?Integer?) -> void
+      def add_written(node, local, path, found, seen, idle, upto = nil)
+        return if node.nil? || node.is_a?(Prism::DefNode) || (upto && node.location.start_offset >= upto) || idle.include?(node)
 
         if (name = ChangedReads.writer(node))
           if self_path(ChangedReads.written_on(node), local) == "" && empties?(node)
@@ -344,7 +351,7 @@ module Sigfactory
           reached = calls.flat_map(&:reached)
           if self_path(node.receiver, local) == ""
             if ASSIGNS.include?(node.name) then emptied(arguments, calls).each { found.merge(written_by("#{_1}=")) }
-            elsif node.attribute_write? then found.merge(written_by(node.name.to_s)) if may_be_nil?(arguments.first) || typed_nil?(calls) { _1.arguments.first&.last }
+            elsif node.attribute_write? then found.merge(written_by(node.name.to_s)) if leaves_nil?(arguments.first, calls) { _1.arguments.first&.last }
             else gather_written(reached, nil, found, seen)
             end
           end
@@ -353,7 +360,7 @@ module Sigfactory
             gather_written(reached, at, found, seen) if same
           end
         end
-        node.compact_child_nodes.each { add_written(_1, local, path, found, seen, upto) }
+        node.compact_child_nodes.each { add_written(_1, local, path, found, seen, idle, upto) }
       end
 
       # Whether the node gives the local a new value.
@@ -374,7 +381,7 @@ module Sigfactory
       #: (Prism::Node) -> bool
       def empties?(node)
         case node
-        when Prism::CallAndWriteNode, Prism::CallOrWriteNode then may_be_nil?(node.value)
+        when Prism::CallAndWriteNode, Prism::CallOrWriteNode then leaves_nil?(node.value, []) { nil }
         else node.is_a?(Prism::CallTargetNode)
         end
       end
@@ -397,20 +404,50 @@ module Sigfactory
         end
       end
 
-      # Whether the checker typed the value the block picks from a call as one
-      # that can be nil, as it types `Coupon.find_by(code:)`. It types what a
-      # call passes even where it knows nothing of the receiver. Several calls
-      # of the name on one line must agree, since the line does not tell them
-      # apart.
+      # Whether a value that a call passes may be nil: its text says so, or
+      # neither the text nor the type that the block picks from the call
+      # says that it is not. The checker types what a call passes even where
+      # it knows nothing of the receiver. Of several calls of the name on one
+      # line, each counts, since the line does not tell them apart.
+      # @rbs node: Prism::Node?
       # @rbs calls: Array[Parameters::Call]
       # @rbs &value: (Parameters::Call) -> String?
-      #: (Array[Parameters::Call]) { (Parameters::Call) -> String? } -> bool
-      def typed_nil?(calls, &value)
-        calls.any? && calls.all? { |call| (type = value.call(call)) && Diagnosis.members(type).include?("nil") }
+      #: (Prism::Node?, Array[Parameters::Call]) { (Parameters::Call) -> String? } -> bool
+      def leaves_nil?(node, calls, &value)
+        return true if may_be_nil?(node)
+        return false if PRESENT.any? { node.is_a?(_1) }
+
+        calls.empty? || calls.any? { |call| (type = value.call(call)).nil? || Diagnosis.members(type).any? { UNSURE.include?(_1) } }
+      end
+
+      # The blocks of a def that are kept in a variable which the def never
+      # reads, so the call of the def does not run them.
+      # @rbs definition: Prism::DefNode
+      #: (Prism::DefNode) -> Set[Prism::Node]
+      def idle(definition)
+        kept = Set.new.compare_by_identity #: Set[Prism::Node]
+        read = Set.new #: Set[Symbol]
+        nodes = [definition.body].compact #: Array[Prism::Node]
+        nodes.each do |node|
+          nodes.concat(node.compact_child_nodes)
+          case node
+          when Prism::LocalVariableReadNode, Prism::InstanceVariableReadNode then read << node.name
+          when Prism::CallNode then return Set.new if %i[binding instance_variable_get].include?(node.name)
+          end
+        end
+        nodes.each do |node|
+          next unless (node.is_a?(Prism::LocalVariableWriteNode) || node.is_a?(Prism::InstanceVariableWriteNode)) && !read.include?(node.name)
+
+          value = node.value
+          made = value.is_a?(Prism::LambdaNode) || (value.is_a?(Prism::CallNode) && value.block.is_a?(Prism::BlockNode) &&
+            (value.receiver.nil? ? %i[lambda proc].include?(value.name) : value.name == :new && value.receiver.slice.delete_prefix("::") == "Proc"))
+          kept << value if made
+        end
+        kept
       end
 
       # The names that the arguments of one of ASSIGNS spell with a value that
-      # can be nil, by its text or by the type the checker gave it.
+      # can be nil (leaves_nil?).
       # @rbs arguments: Array[Prism::Node]
       # @rbs calls: Array[Parameters::Call]
       #: (Array[Prism::Node], Array[Parameters::Call]) -> Array[String]
@@ -422,9 +459,9 @@ module Sigfactory
             next unless pair.is_a?(Prism::AssocNode)
 
             key = pair.key
-            names << key if may_be_nil?(pair.value) || (key.is_a?(Prism::SymbolNode) && typed_nil?(calls) { _1.keywords[key.unescaped.to_s] })
+            names << key if leaves_nil?(pair.value, calls) { _1.keywords[key.unescaped.to_s] if key.is_a?(Prism::SymbolNode) }
           end
-        elsif arguments[1] && (may_be_nil?(arguments[1]) || typed_nil?(calls) { _1.arguments[1]&.last })
+        elsif arguments[1] && leaves_nil?(arguments[1], calls) { _1.arguments[1]&.last }
           names << first
         end
         names.filter_map { |name| name.unescaped if name.is_a?(Prism::SymbolNode) || name.is_a?(Prism::StringNode) }
