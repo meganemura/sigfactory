@@ -1162,6 +1162,8 @@ module Sigfactory
     # no signature the app reads declares is counted by its library, after
     # the rest, unless all asks for each: an app with no RBS collection has
     # hundreds, and they would hide what the app can do something about.
+    # A reason that holds many entries is printed once, at the first, for
+    # the same cause: one line of code can hold every method of a gem.
     # @rbs json: bool
     # @rbs all: bool
     #: (json: bool, ?all: bool) -> Integer
@@ -1220,15 +1222,34 @@ module Sigfactory
       end
 
       counted, listed = all ? [[], sorted] : sorted.partition { |_, entry| entry.library }
+      causes = all ? {} : listed.group_by { |_, entry| [entry.reason, entry.fix] }.select { |_, held| held.size > HELD_SHOWN } #: Hash[[String, String?], Array[[String, Facts::Untyped]]]
+      folded = !causes.empty?
       listed.each do |owner, entry|
-        @out.puts "#{owner} #{entry.subject}: #{entry.reason}"
+        cause = [entry.reason, entry.fix] #: [String, String?]
+        held = causes.fetch(cause, nil)
+        next if held&.empty?
+
+        @out.puts "#{held ? holds(held) : "#{owner} #{entry.subject}"}: #{entry.reason}"
         @out.puts "  fix: #{entry.fix}" if entry.fix
+        causes[cause] = [] if held
       end
+      @err.puts "sigfactory untyped --all lists each of the entries that one reason holds" if folded
       counted.group_by { |_, entry| entry.library.to_s }.sort.each do |library, found|
         @out.puts "#{library}: #{found.size} #{found.size == 1 ? "class or module" : "classes and modules"} that no signature the app reads declares, written untyped as the booted app reports them"
       end
       @out.puts "  sigfactory has no type of its own for them yet; sigfactory untyped --all lists each" unless counted.empty?
       0
+    end
+
+    # How many entries a reason that holds more names.
+    HELD_SHOWN = 3 #: Integer
+
+    # The entries one reason holds, as one subject.
+    # @rbs held: Array[[String, Facts::Untyped]]
+    #: (Array[[String, Facts::Untyped]]) -> String
+    def holds(held)
+      named = held.first(HELD_SHOWN).map { |owner, entry| "#{owner} #{entry.subject}" }
+      "#{named.join(", ")}, and #{held.size - HELD_SHOWN} more (#{held.size} in all)"
     end
   end
 end

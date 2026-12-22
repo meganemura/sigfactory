@@ -136,6 +136,43 @@ class PlainProjectTest < Minitest::Test
     end
   end
 
+  # One line that takes a method object of a computed name holds every
+  # method: untyped prints it once, with how many it holds, and results.json
+  # keeps the same short reason. --all and --json give a row for each.
+  def test_untyped_prints_a_reason_that_holds_many_methods_once
+    Dir.mktmpdir do |dir|
+      root = gem_in(dir)
+      File.write(File.join(root, "lib/basket.rb"), <<~RUBY)
+        class Basket
+          def one = 1.to_s
+          def two = 2.to_s
+          def three = 3.to_s
+          def four = 4.to_s
+          def five = 5.to_s
+          def look(name) = self.class.instance_method(name)
+        end
+      RUBY
+      status, _, err = Shop.sigfactory(root, "init")
+      assert_equal 0, status, err
+      File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.types_from_bodies = true\n")
+      status, _, err = Shop.sigfactory(root, "rbs")
+      assert_equal 0, status, err
+      cause = "lib/basket.rb:7 may give any name to a method that defines methods or runs code"
+      status, out, err = Shop.sigfactory(root, "untyped")
+      assert_equal 0, status, err
+      holding = out.lines(chomp: true).select { _1.include?(cause) }
+      assert_equal 1, holding.size, out
+      assert_match(/\ABasket method \w+, Basket method \w+, Basket method \w+, and \d+ more \(\d+ in all\): /, holding.first)
+      assert_includes err, "sigfactory untyped --all lists each"
+
+      _, out, = Shop.sigfactory(root, "untyped", "--all")
+      each = out.lines.grep(/\ABasket method (one|two|three|four|five): #{Regexp.escape(cause)}/)
+      assert_equal 5, each.size, out
+      _, out, = Shop.sigfactory(root, "untyped", "--json")
+      assert_equal(5, out.lines.map { JSON.parse(_1) }.count { _1["reason"].start_with?(cause) && _1["subject"].match?(/\Amethod (one|two|three|four|five)\z/) })
+    end
+  end
+
   # The project's own signatures are its own: sigfactory writes none of
   # what they declare, and boots nothing to judge them.
   def test_a_plain_gem_cannot_see_all_the_callers_of_a_writer

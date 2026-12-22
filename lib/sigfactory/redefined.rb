@@ -16,7 +16,7 @@ module Sigfactory
   # reads only what the texts write; it knows no load order, so another
   # file's definition always counts.
   module Redefined
-    # @rbs self.@read: [[Integer, String?, String?], [Array[Definition], Hash[Symbol | Regexp, Symbol]]]?
+    # @rbs self.@read: [[Integer, String?, String?], [Array[Definition], Hash[Symbol | Regexp, Symbol], Array[String]]]?
 
     # Calls that define the names their arguments give.
     DEFINERS = %i[define_method attr_reader attr_writer attr_accessor attr alias_method remove_method undef_method].freeze #: Array[Symbol]
@@ -265,32 +265,58 @@ module Sigfactory
     # owners and names it may reach (nil for any).
     # @rbs texts: Hash[String, String]
     #: (Hash[String, String]) -> Array[Definition]
-    def self.definitions(texts) = read(texts).first
+    def self.definitions(texts) = read(texts)[0]
 
     # The names the texts make aliases of a runner, each with the runner it
     # may be (WILD for any), as the walks of Redefined.definitions settled
     # them: PlainShadows reads a call by its name through them.
     # @rbs texts: Hash[String, String]
     #: (Hash[String, String]) -> Hash[Symbol | Regexp, Symbol]
-    def self.runner_aliases(texts) = read(texts).last
+    def self.runner_aliases(texts) = read(texts)[1]
 
-    # The definitions and the runners' aliases of texts, kept for the last
-    # texts read, since Redefined and PlainShadows read the same texts in
-    # one run.
+    # What makes every call of the texts one that may run a runner, as a
+    # clause, or nil where nothing does. A reason names it in place of the
+    # calls, which are all the calls of the texts and nothing to change.
     # @rbs texts: Hash[String, String]
-    #: (Hash[String, String]) -> [Array[Definition], Hash[Symbol | Regexp, Symbol]]
+    #: (Hash[String, String]) -> String?
+    def self.any_call(texts)
+      _, aliases, places = read(texts)
+      return unless aliases.key?(WILD)
+      return "the code makes aliases of aliases further than sigfactory follows them" if places.empty?
+
+      "#{shown(places)} may give any name to a method that defines methods or runs code"
+    end
+
+    # The first places of a list, with the total where it holds more.
+    # @rbs places: Array[String]
+    #: (Array[String]) -> String
+    def self.shown(places)
+      return places.join(", ") if places.size <= SHOWN
+
+      "#{places.first(SHOWN).join(", ")} (the first #{SHOWN} of #{places.size} places)"
+    end
+
+    # How many places a reason names.
+    SHOWN = 3 #: Integer
+
+    # The definitions, the runners' aliases, and the places that make an
+    # alias of any name, of the last texts read, kept since Redefined and
+    # PlainShadows read the same texts in one run.
+    # @rbs texts: Hash[String, String]
+    #: (Hash[String, String]) -> [Array[Definition], Hash[Symbol | Regexp, Symbol], Array[String]]
     def self.read(texts)
       key = [texts.hash, ENV["SIGFACTORY_STRING_MACROS"], ENV["SIGFACTORY_INTERPOLATED_EVAL"]] #: [Integer, String?, String?]
       cached = @read
-      return [cached.last.first.dup, cached.last.last.dup] if cached && cached.first == key
-
-      result = analyze(texts)
-      @read = [key, result]
-      [result.first.dup, result.last.dup]
+      unless cached && cached.first == key
+        cached = [key, analyze(texts)] #: [[Integer, String?, String?], [Array[Definition], Hash[Symbol | Regexp, Symbol], Array[String]]]
+        @read = cached
+      end
+      found, aliases, places = cached.last
+      [found.dup, aliases.dup, places]
     end
 
     # @rbs texts: Hash[String, String]
-    #: (Hash[String, String]) -> [Array[Definition], Hash[Symbol | Regexp, Symbol]]
+    #: (Hash[String, String]) -> [Array[Definition], Hash[Symbol | Regexp, Symbol], Array[String]]
     def self.analyze(texts)
       trees = [] #: Array[[String, Prism::Node]]
       texts.each do |path, text|
@@ -323,14 +349,18 @@ module Sigfactory
       hierarchy = Hierarchy.new(trees.map(&:last))
       prepends = [] #: Array[[Definition, Array[String]?]]
       assigned = assigned_constants(trees.map(&:last))
+      wild = [] #: Array[String]
       walks = 0
       loop do
         walks += 1
         found = runners(trees, templates, aliases:, procs:)
-        pairs = [] #: Array[[Array[String | Regexp]?, Array[String | Regexp]? | Symbol]]
+        pairs = [] #: Array[[Array[String | Regexp]?, Array[String | Regexp]? | Symbol, String]]
         prepends = []
         trees.each { |path, tree| Walk.new(path, tables, found, hierarchy, nil, aliases, pairs, prepends, assigned, code, macros, interpolated).visit(tree, Scope.new(nesting: [], singleton: false, settled: true, bound: {}, instance: false, own: nil, space: "object")) }
         seen = alias_map(pairs, procs, code)
+        # A walk that takes every call for a runner reads no alias, so the
+        # places come from the walk before it.
+        wild |= pairs.select { |new_names, old_names, _| new_names.nil? && !stands(old_names, seen, procs, code).empty? }.map(&:last)
         break if seen == aliases || walks == 5
 
         # Aliases of aliases that four walks did not settle may be any.
@@ -342,7 +372,7 @@ module Sigfactory
         places = found.to_set { [_1.path, _1.offset] }
         found.concat(runners(trees, templates, aliases:, procs:, gem_bin: false).reject { places.include?([_1.path, _1.offset]) })
       end
-      [prepended(found, prepends, hierarchy), aliases]
+      [prepended(found, prepends, hierarchy), aliases, wild]
     end
 
     # The place of each def ("path", line) that another definition may
@@ -363,7 +393,10 @@ module Sigfactory
         other = found.find { |each| !each.equal?(mine) && !(static && open?(each)) && same?(mine, each) && !before?(each, mine) }
         next unless other
 
-        why = other.def ? "a def at #{other.path}:#{other.line} defines it again" : "#{other.label} at #{other.path}:#{other.line} may replace it"
+        why = if other.def then "a def at #{other.path}:#{other.line} defines it again"
+              elsif other.label == ANY_CALL then "#{any_call(texts)}, so any call may replace it or a method it calls"
+              else "#{other.label} at #{other.path}:#{other.line} may replace it"
+              end
         reasons[[mine.path, mine.line]] ||= why
       end
       reasons
@@ -1318,33 +1351,20 @@ module Sigfactory
     # passes, as the walk read them (nil for any). An old name of PROC is
     # a proc or a method object the text does not name, which is a runner
     # only where the texts may make a runner's method object (procs).
-    # @rbs pairs: Array[[Array[String | Regexp]?, Array[String | Regexp]? | Symbol]]
+    # The place of each pair, last, is for a reason.
+    # @rbs pairs: Array[[Array[String | Regexp]?, Array[String | Regexp]? | Symbol, String]]
     # @rbs procs: bool
     # @rbs code: Array[Symbol]
-    #: (Array[[Array[String | Regexp]?, Array[String | Regexp]? | Symbol]], bool, ?Array[Symbol]) -> Hash[Symbol | Regexp, Symbol]
+    #: (Array[[Array[String | Regexp]?, Array[String | Regexp]? | Symbol, String]], bool, ?Array[Symbol]) -> Hash[Symbol | Regexp, Symbol]
     def self.alias_map(pairs, procs, code = [])
-      runners = (RUNNERS + code).map(&:to_s)
       found = {} #: Hash[Symbol | Regexp, Symbol]
       loop do
         size = found.size
-        pairs.each do |new_names, old_names|
-          none = [] #: Array[Symbol]
-          stands = if old_names.is_a?(Array)
-                     old_names.flat_map do |old|
-                       if old.is_a?(Regexp)
-                         runners.any? { old.match?(_1) } || found.keys.any? { !_1.is_a?(Regexp) && old.match?(_1.to_s) } ? [WILD] : none
-                       else
-                         runners.include?(old) ? [Literal.symbol(old)] : [lookup(found, Literal.symbol(old))].compact
-                       end
-                     end.uniq
-                   elsif old_names.nil? || procs
-                     [WILD]
-                   else
-                     none
-                   end
-          next if stands.empty?
+        pairs.each do |new_names, old_names, _|
+          runs = stands(old_names, found, procs, code)
+          next if runs.empty?
 
-          runner = stands.one? ? stands.first : WILD
+          runner = runs.one? ? runs.first : WILD
           keys = new_names.nil? ? [WILD] : new_names.map { _1.is_a?(Regexp) ? _1 : Literal.symbol(_1.to_s) }
           keys.each { |key| found[key] = found.key?(key) && found[key] != runner ? WILD : runner }
         end
@@ -1352,6 +1372,39 @@ module Sigfactory
       end
       found
     end
+
+    # The runners the old names of one pair stand for, by the aliases found
+    # so far; empty where they stand for none.
+    # @rbs old_names: Array[String | Regexp]? | Symbol
+    # @rbs found: Hash[Symbol | Regexp, Symbol]
+    # @rbs procs: bool
+    # @rbs code: Array[Symbol]
+    #: (Array[String | Regexp]? | Symbol, Hash[Symbol | Regexp, Symbol], bool, Array[Symbol]) -> Array[Symbol]
+    def self.stands(old_names, found, procs, code)
+      none = [] #: Array[Symbol]
+      return old_names.nil? || procs ? [WILD] : none unless old_names.is_a?(Array)
+
+      runners = (RUNNERS + code).map(&:to_s)
+      old_names.flat_map do |old|
+        if old.is_a?(Regexp)
+          runners.any? { old.match?(_1) } || found.keys.any? { !_1.is_a?(Regexp) && old.match?(_1.to_s) } ? [WILD] : none
+        else
+          runners.include?(old) ? [Literal.symbol(old)] : [lookup(found, Literal.symbol(old))].compact
+        end
+      end.uniq
+    end
+
+    # Whether the aliases settle the name itself, and not only because any
+    # name may be one.
+    # @rbs aliases: Hash[Symbol | Regexp, Symbol]
+    # @rbs name: Symbol
+    #: (Hash[Symbol | Regexp, Symbol], Symbol) -> bool
+    def self.aliased?(aliases, name)
+      name != WILD && (aliases.key?(name) || aliases.each_key.any? { _1.is_a?(Regexp) && _1.match?(name.to_s) })
+    end
+
+    # The label of a call that may be a runner only because any may.
+    ANY_CALL = "any call" #: String
 
     # What a call of name runs, by the aliases: a runner, WILD, or nil.
     # @rbs aliases: Hash[Symbol | Regexp, Symbol]
@@ -1894,7 +1947,7 @@ end
       # @rbs @guards: Hash[Symbol, Guard]
       # @rbs @module_function: bool
       # @rbs @aliases: Hash[Symbol | Regexp, Symbol]
-      # @rbs @pairs: Array[[Array[String | Regexp]?, Array[String | Regexp]? | Symbol]]
+      # @rbs @pairs: Array[[Array[String | Regexp]?, Array[String | Regexp]? | Symbol, String]]
       # @rbs @call: Prism::CallNode?
       # @rbs @prepends: Array[[Definition, Array[String]?]]
       # @rbs @pathed: Integer
@@ -1917,13 +1970,13 @@ end
       # @rbs hierarchy: Hierarchy
       # @rbs at: Prism::Node?
       # @rbs aliases: Hash[Symbol | Regexp, Symbol]
-      # @rbs pairs: Array[[Array[String | Regexp]?, Array[String | Regexp]? | Symbol]]
+      # @rbs pairs: Array[[Array[String | Regexp]?, Array[String | Regexp]? | Symbol, String]]
       # @rbs prepends: Array[[Definition, Array[String]?]]
       # @rbs assigned: Set[Symbol]
       # @rbs code: Array[Symbol]
       # @rbs macros: Hash[Symbol, Array[Array[Prism::Node]]]?
       # @rbs interpolated: Hash[String, Hash[Symbol, Array[String]?]]
-      #: (String, Hash[Symbol, Prism::ArrayNode], Array[Definition], Hierarchy, ?Prism::Node?, ?Hash[Symbol | Regexp, Symbol], ?Array[[Array[String | Regexp]?, Array[String | Regexp]? | Symbol]], ?Array[[Definition, Array[String]?]], ?Set[Symbol], ?Array[Symbol], ?Hash[Symbol, Array[Array[Prism::Node]]]?, ?Hash[String, Hash[Symbol, Array[String]?]]) -> void
+      #: (String, Hash[Symbol, Prism::ArrayNode], Array[Definition], Hierarchy, ?Prism::Node?, ?Hash[Symbol | Regexp, Symbol], ?Array[[Array[String | Regexp]?, Array[String | Regexp]? | Symbol, String]], ?Array[[Definition, Array[String]?]], ?Set[Symbol], ?Array[Symbol], ?Hash[Symbol, Array[Array[Prism::Node]]]?, ?Hash[String, Hash[Symbol, Array[String]?]]) -> void
       def initialize(path, tables, found, hierarchy, at = nil, aliases = {}, pairs = [], prepends = [], assigned = Set.new, code = [], macros = nil, interpolated = {})
         @code = code
         @macros = macros
@@ -2078,7 +2131,7 @@ end
           end
           return
         when Prism::AliasMethodNode
-          @pairs << [names(node.new_name, scope), names(node.old_name, scope)]
+          @pairs << [names(node.new_name, scope), names(node.old_name, scope), place(node)]
           add(node, scope, Redefined.here(nesting), scope.singleton, names(node.new_name, scope), "alias")
         when Prism::UndefNode
           node.names.each { add(node, scope, Redefined.here(nesting), scope.singleton, names(_1, scope), "undef") }
@@ -2212,7 +2265,7 @@ end
             # An alias of an eval runs a string, which may reopen any class.
             # An alias of one that runs a file or a template may define on any owner.
             owners = (original == Redefined::WILD || Redefined::EVALS.include?(original)) && Redefined.code?(arguments) || @code.include?(original) ? nil : (on_self ? Redefined.here(scope.nesting) : owners_of(receiver, scope))
-            add(node, scope, owners, nil, nil, "#{name}, an alias of a definer")
+            add(node, scope, owners, nil, nil, Redefined.aliased?(@aliases, name) ? "#{name}, an alias of a definer" : Redefined::ANY_CALL)
             return
           end
           name = original
@@ -2262,7 +2315,7 @@ end
             # The name may be an eval, which runs a string on any class.
             owners = defined.nil? && Redefined.code?(arguments.drop(1)) ? nil : owners_of(receiver, scope)
             # The name may be alias_method, which may make a runner of another.
-            @pairs << [names(arguments[1], scope), names(arguments[2], scope)] if arguments.size > 2
+            @pairs << [names(arguments[1], scope), names(arguments[2], scope), place(node)] if arguments.size > 2
             add(node, scope, owners, nil, defined, "#{name} of a computed name")
             return
           end
@@ -2279,7 +2332,7 @@ end
           code = held&.any? { |each| each.is_a?(String) && @code.include?(each.to_sym) }
           if held.nil? || code || held.any? { Redefined.runs?(_1) }
             # A method object of alias_method may make a runner of any name.
-            @pairs << [nil, nil] if held.nil? || held.include?("alias_method")
+            @pairs << [nil, nil, place(node)] if held.nil? || held.include?("alias_method")
             # Any owner: a Method of a definer unbinds to one of Module's
             # instance methods, which binds to any module (`bind_call`).
             add(node, scope, nil, nil, nil, "#{name} of a definer")
@@ -2320,7 +2373,7 @@ end
         end
         # An alias, or a method made from a method object, may make a name
         # that runs a runner.
-        @pairs << [names(arguments[0], scope), names(arguments[1], scope)] if name == :alias_method
+        @pairs << [names(arguments[0], scope), names(arguments[1], scope), place(node)] if name == :alias_method
         if %i[define_method define_singleton_method].include?(name)
           made = arguments[1] || (node.block.is_a?(Prism::BlockArgumentNode) ? node.block.expression : nil)
           # A method object names the method it holds; anything else may
@@ -2331,7 +2384,7 @@ end
                    when Prism::SymbolNode then [made.unescaped]
                    else Redefined::PROC
                    end
-            @pairs << [names(arguments[0], scope), held]
+            @pairs << [names(arguments[0], scope), held, place(node)]
           end
         end
         given = %i[alias_method define_method define_singleton_method].include?(name) ? arguments.first(1) : arguments
@@ -3072,6 +3125,12 @@ end
         @found << Definition.new(path: @path, offset: place.location.start_offset, line: place.location.start_line, owners:, singleton: Redefined.side(owners, singleton),
                                  names:, label:, settled: scope.settled, def: false)
       end
+
+      # Where a reason says the node is: the string's own call for a node
+      # of a string the texts run.
+      # @rbs node: Prism::Node
+      #: (Prism::Node) -> String
+      def place(node) = "#{@path}:#{(@at || node).location.start_line}"
     end
   end
 end
