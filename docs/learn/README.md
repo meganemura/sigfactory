@@ -27,6 +27,7 @@ The file names have no number: `dialogue.json` gives the order, so a new chat in
 - Chat 13 (`the-road.md`) says what comes next as of a date. Read it again when [the goals](../goals.md) change or a step of it is done.
 - Keep a bubble shorter than a phone's screen.
 - Keep a Japanese big slide to one line of at most nine characters, which fits a phone 360 pixels wide, and use no comma in it or in a title.
+- Each speaker sends stickers of their own, so a reader sees who speaks: Sora the ruby, and Haru the foreman (`stickers` in `dialogue.json`). Use one where a person would send it, and at most a few in a chat.
 - Open each chat with a `::: summary` card that says in two or three short sentences what it covers.
 - In a Japanese chat, put the English word after a term of sigfactory's own where the chat first uses it, such as 契約(contract). The reader meets the English word in the commands, the code, and the other docs.
 - In Japanese, call the sample app Shop アプリ, and a model of a Lean proof 模型(model), since モデル is a Rails model there.

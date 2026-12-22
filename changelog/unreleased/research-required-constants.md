@@ -1,0 +1,1 @@
+- `sigfactory check` no longer reports a constant as unknown below a `require`, at the top of the same file, that brings it, as `Faker` in a `db/seeds.rb` that requires a gem the Gemfile keeps out of the boot. The same name in a file that does not require it is still reported.

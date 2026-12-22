@@ -32,7 +32,6 @@ module Kpi
   TESTS_FAILED = "the check with check_tests on failed"
   TESTS_RENAME = "the run did not rename again after the check with check_tests on"
   TESTS_RENAME_FAILED = "the rename after the check with check_tests on failed"
-  NO_DB = "no run turns check_db on yet"
   TEMPLATES = "only the templates mode of a compare run compiles the templates"
   ROUTES = "the checker does not read routes compiled yet"
   NOT_TIMED = "the run does not time sigfactory's own commands yet"
@@ -108,7 +107,8 @@ module Kpi
   # of its own. Its check lines are the app's lines and the tests' lines
   # together, with each count summed only where both sides have it. Its
   # seconds are what the second rename adds to the job.
-  ALL_ON = %w[infer_types check_templates check_tests].freeze
+  # check_db is on by default.
+  ALL_ON = %w[infer_types check_templates check_tests check_db].freeze
   ALL_ON_STEPS = ["job: rename_tests", "job: renamable_tests"].freeze
 
   def self.everything_on(document, checked, tests, ran)
@@ -129,8 +129,6 @@ module Kpi
     steps = Array(document["stages"]).select { ALL_ON_STEPS.include?(_1.first) }
     found["seconds"] = steps.size == ALL_ON_STEPS.size ? steps.sum { _2 }.round(1) : nil
     reasons["seconds"] = "the run did not time the rename after the check with check_tests on" if steps.size != ALL_ON_STEPS.size
-    found["check_db"] = nil
-    reasons["check_db"] = NO_DB
     found.merge("reasons" => reasons)
   end
 

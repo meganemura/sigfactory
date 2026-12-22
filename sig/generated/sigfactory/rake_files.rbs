@@ -40,10 +40,11 @@ module Sigfactory
     def self.file?: (String) -> bool
 
     # The text the checker reads for a Rake file's text, or nil with the
-    # reason it is read as it is.
+    # reason it is read as it is. LibraryFiles names another class.
     # @rbs text: String
-    # : (String) -> [String?, String?]
-    def self.wrap: (String) -> [ String?, String? ]
+    # @rbs main: String
+    # : (String, ?String) -> [String?, String?]
+    def self.wrap: (String, ?String) -> [ String?, String? ]
 
     # The RBS of MAIN, given the modules main is extended with.
     # @rbs extends: Array[String]

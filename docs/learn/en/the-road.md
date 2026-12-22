@@ -189,6 +189,8 @@ It is not at 1.0 yet, so it can be wrong.
 
 **Haru**: Thank you for reading to the end.
 
+**Haru**: :thanks:
+
 **Sora**: :thanks:
 
 ::: note
