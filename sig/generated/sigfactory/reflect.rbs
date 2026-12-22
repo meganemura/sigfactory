@@ -1932,6 +1932,8 @@ module Sigfactory
 
       @root: String
 
+      @read: Hash[String, untyped]
+
       @dirs: Array[String]
 
       @files: Set[String]
@@ -1967,7 +1969,7 @@ module Sigfactory
       PLAIN: Array[Class]
 
       # What the types of a literal stand on: Ruby's own, not a gem's.
-      LITERAL_METHODS: Array[[ Class, Symbol ]]
+      LITERAL_METHODS: Hash[Class, Array[Symbol]]
 
       # The constants the app's files set in the classes and modules read,
       # by path, with the class of the value, where it is one of PLAIN with

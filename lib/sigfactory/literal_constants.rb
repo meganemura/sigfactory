@@ -342,6 +342,16 @@ module Sigfactory
         arguments = node.arguments&.arguments || []
         first = arguments.first
         defines(first, around) if DEFINERS.include?(node.name)
+        last = arguments.last
+        if EVALS.include?(node.name) then evaluate(first, around)
+        elsif SENDS.include?(node.name)
+          # A runner with nothing to run or to set raises.
+          @unknown = true if (arguments.size > 1 || hidden?(arguments)) && (hidden?(arguments.first(1)) || @selectors.runner?(first, around))
+        elsif FOLDS.include?(node.name)
+          @unknown = true if last && node.block.nil? && @selectors.runner?(last, around)
+        elsif ClosedWorld::METHOD_OBJECTS.include?(node.name)
+          @unknown = true if first && @selectors.runner?(first, around)
+        end
         case node.name
         when :const_set then write(literal(first), arguments.size == 2 ? arguments[1] : nil)
         when :stub_const then stub(node, arguments)
@@ -355,15 +365,6 @@ module Sigfactory
               @unknown = true if pair.is_a?(Prism::AssocNode) && literal(pair.key) == "inline" && literal(pair.value)&.match?(UNREAD) != false
             end
           end
-        when *EVALS then evaluate(first, around)
-        when *SENDS
-          # A runner with nothing to run or to set raises.
-          @unknown = true if (arguments.size > 1 || hidden?(arguments)) && (hidden?(arguments.first(1)) || @selectors.runner?(first, around))
-        when *FOLDS
-          last = arguments.last
-          @unknown = true if last && node.block.nil? && @selectors.runner?(last, around)
-        when *ClosedWorld::METHOD_OBJECTS
-          @unknown = true if first && @selectors.runner?(first, around)
         when :alias_method then @unknown = true if arguments.size != 2 || @selectors.runner?(arguments[1], around)
         when :const_get
           # The class of a computed name can turn a string into code.

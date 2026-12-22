@@ -4504,6 +4504,7 @@ def self.spec_constants = @spec_constants
     class Namespaces
       # @rbs @files: Set[String]
       # @rbs @dirs: Array[String]
+      # @rbs @read: Hash[String, untyped]
       # @rbs @root: String
       # @rbs @real: Hash[String, String?]
       # @rbs @classes: Array[untyped]
@@ -4582,7 +4583,7 @@ def self.spec_constants = @spec_constants
       # The classes whose value a literal writes.
       PLAIN = [Integer, Float, String, Symbol, Regexp, Range, Array, Hash, TrueClass, FalseClass].freeze #: Array[Class]
       # What the types of a literal stand on: Ruby's own, not a gem's.
-      LITERAL_METHODS = [[Array, :freeze], [Hash, :freeze], [String, :freeze], [Integer, :+], [Integer, :-], [Integer, :*]].freeze #: Array[[Class, Symbol]]
+      LITERAL_METHODS = { Array => %i[freeze], Hash => %i[freeze], String => %i[freeze], Integer => %i[+ - *] }.freeze #: Hash[Class, Array[Symbol]]
 
       # The constants the app's files set in the classes and modules read,
       # by path, with the class of the value, where it is one of PLAIN with
@@ -4594,7 +4595,7 @@ def self.spec_constants = @spec_constants
       #: () -> Hash[String, String]
       def held_constants
         none = {} #: Hash[String, String]
-        return none unless LITERAL_METHODS.all? { |owner, name| owner.instance_method(name).source_location.nil? }
+        return none unless LITERAL_METHODS.all? { |owner, names| names.all? { owner.instance_method(_1).source_location.nil? } }
 
         around = @read.keys.flat_map { |name| parts = name.split("::"); (1..parts.size).map { parts.take(_1).join("::") } }.uniq.filter_map { lookup(_1) }
         ask = Kernel.instance_method(:method)
