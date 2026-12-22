@@ -54,10 +54,20 @@ The rule was written again on the four questions, with the reader asked through 
 - **A body of Active Model between the reader and the class is another one.** `AttributeSet#fetch_value` and `Attribute#value`, and `deserialize` where the class is dirty tracked, since `changes_applied` reads each value again through it. The condition: every body from the reader to the class is a premise on a reviewed body, as in the shipped contracts.
 - **A conversion that no text spells.** `method_missing`, a computed name in `define_method`, the keys of a JSON text in an `OpenStruct`, the columns of a list in `Struct.new`, and a settings object of Active Support, which answers `to_i` with the value of that key. No list of texts closes this one. A model's column has the same cast, and there the type of its writer carries the question: `coupon_id=` takes `::Integer?`. A form's writer that takes `untyped` gives it to nobody. A writer that takes what answers `to_i` with an `Integer` (`::_ToI` of the core signatures, with `bool` and nil) says it, and then no text about `to_i` or `to_s` has to take a type away.
 
+## The rule as built
+
+The rule is built behind a switch that is off by default, with a sixth condition: where a text of the app plainly gives an object a `to_i`, `to_f`, `to_d`, or `to_s` of another kind, the types whose cast calls it go. On 04c6d857e the 52 classes above give what its page says, and `built_ways.rb` runs 37 more forms and 6 cases on a model in copies of the shop. In the 27 new forms the type stays and the reader gives another class. The 10 forms with ordinary code keep a right type, with no line refused. They have four causes.
+
+- **The sixth condition lists what is strange, so what it does not know passes** (20 forms). `def to_i = code`, a constant, a local, `3 * 1.5`, `rescue "none"`, `"raw".freeze`, `send(:define_method, :to_i)`, the alias of `def_delegator`, and most bodies of `method_missing`. Turned round it closes: a conversion that the app writes, by a def, a member, or a name handed to a call, takes the types away unless every end shows its class. An end shows it as a literal of the class, nil, `super`, `Integer(...)` and the like, a call of the same conversion on another object, a column of that type, or what the checker types so. A `method_missing` of the app's own takes away the types that call a conversion its class does not define. The shop has one such def, `def to_s = value.to_s`, which shows its class. Campfire has none, and no `method_missing`.
+- **A module mixed in later** (4 forms, and 4 cases on a model). `form.extend(Loud)` in a method, where the boot loaded the file of `Loud`. The def is old and the mixing is new, and only the def was asked. A model's column has the same gap on main, with the default settings.
+- **Code from a file** (2 forms). `OrderForm.class_eval(File.read(path))` names the class and hides the code. A text that is run and not shown may change any attribute of the class it names, or of every form where it names none. A model has this gap too, and the same with `Coupon.define_method(name)`.
+- **A scale that is no whole number** (1 form). `scale: 0.5` rounds to an `Integer`. The type is known for nil, false, and an `Integer`.
+
 ```bash
 bin/rails runner verification/attribute_values/conversions.rb   # by its full path
 bin/rails runner verification/attribute_values/date_writes.rb   # in an app on SQLite, by its full path
 BUNDLE_GEMFILE=<an app with Active Model 8.1>/Gemfile bundle exec ruby verification/attribute_values/ways.rb
 BUNDLE_GEMFILE=<the same>/Gemfile bundle exec ruby verification/attribute_values/second_ways.rb
 SHOP_ROOT=$PWD/test/fixture/shop bundle exec bin/probe verification/attribute_values/model_shop_cases.rb
+SIGFACTORY=<a checkout of the rule> ruby verification/attribute_values/built_ways.rb <a copy of the shop with its bundle and database> <an empty folder>
 ```
