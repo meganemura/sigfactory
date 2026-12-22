@@ -83,7 +83,16 @@ Ten apps with ordinary code beside the form kept the type. The code was a type c
 
 A change is held by the attribute's name and not by the class. A test that declares `attribute :count, :string` below one form takes the type of `count` from every form.
 
+## What a second review found
+
+A review then ran 37 forms against the build. The 10 with ordinary code were right, and 27 kept a type that the reader breaks.
+
+- In 20, the app wrote a conversion that C6 did not list as strange: `def to_i = code`, a constant, `3 * 1.5`, most bodies of `method_missing`. C6 now lists what shows the class, and all 20 are untyped.
+- In 2, `OrderForm.class_eval(File.read(path))` hid its code, and in 1 the scale was 0.5. Both are untyped now.
+- In 4, code run after the boot mixes a module in that the boot had loaded: `form.extend(Loud)`. A model's columns have the same hole, and one change to `Workspace#replaced_readers` closes both. **These four are still open.**
+
 ## Open
 
+- `def to_s = name` takes the types of the `:string` attributes away, and it is common code. Where `name` is a column of type string, or the checker types it as a `String`, it shows its class, and C6 does not ask that yet.
 - What `new(quantity: value)` takes stays untyped, so C5 does not check it. `new(quantiti: 1)` raises `UnknownAttributeError`. Both are one rule of their own.
 - How many findings the writers give on real apps, and whether one is wrong, is to be counted before the switch is on for anyone.
