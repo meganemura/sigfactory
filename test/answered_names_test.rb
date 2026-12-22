@@ -117,6 +117,8 @@ class AnsweredNamesTest < Minitest::Test
                "def method_missing(name, *) = raise(NoMethodError, name)", "def method_missing(name, *) = @inner.public_send(name)", "def method_missing(name, *) = refuse(name)",
                "def method_missing(name, *) = self[name]", "def method_missing(name, *) = @data.fetch(name)", "def method_missing(name, *) = @data.fetch(name) { super }",
                "def method_missing(name) = @data[name]", "def method_missing(name, key) = @data[name]", "def method_missing(name, *, key:) = @data[name]",
+               "def method_missing(name, *, limit: nil) = @data[name]", "def method_missing(name, *, limit: nil, **) = @data[name]", "def method_missing(name, *, **nil) = @data[name]",
+               "def method_missing(name, first = refuse, *) = @data[name]",
                "define_method(:method_missing) { |name, *| @data[name] }", "class_eval \"def method_missing(name) = 1\"", "alias method_missing refuse",
                "def method_missing(name, *) = @data[name]\n  def self.method_missing(name, *) = super"]
     refuses.each { |body| refute passes.(body, facts), body }

@@ -176,14 +176,18 @@ module Sigfactory
       node.compact_child_nodes.all? { looks_up?(_1) }
     end
 
-    # Whether the parameters are the name and a rest, `(name, *)`. Without
-    # the rest a call with an argument raises.
+    # Whether the parameters are the name and a rest, `(name, *)`, with or
+    # without `**` and a block. Without the rest a call with an argument
+    # raises, and with a keyword of its own, or `**nil`, one with another
+    # keyword does.
     # @rbs node: Prism::ParametersNode?
     #: (Prism::ParametersNode?) -> bool
     def any_arguments?(node)
       return false unless node
 
-      node.requireds.size == 1 && !node.rest.nil? && node.posts.empty? && node.keywords.none? { _1.is_a?(Prism::RequiredKeywordParameterNode) }
+      name, *more = node.requireds
+      name.is_a?(Prism::RequiredParameterNode) && more.empty? && node.optionals.empty? && node.rest.is_a?(Prism::RestParameterNode) && node.posts.empty? && node.keywords.empty? &&
+        (node.keyword_rest.nil? || node.keyword_rest.is_a?(Prism::KeywordRestParameterNode)) && (node.block.nil? || node.block.is_a?(Prism::BlockParameterNode))
     end
 
     # Whether the only calls in the tree are look-ups, with what they are

@@ -101,8 +101,10 @@ module Sigfactory
     # : (Prism::Node) -> bool
     def looks_up?: (Prism::Node) -> bool
 
-    # Whether the parameters are the name and a rest, `(name, *)`. Without
-    # the rest a call with an argument raises.
+    # Whether the parameters are the name and a rest, `(name, *)`, with or
+    # without `**` and a block. Without the rest a call with an argument
+    # raises, and with a keyword of its own, or `**nil`, one with another
+    # keyword does.
     # @rbs node: Prism::ParametersNode?
     # : (Prism::ParametersNode?) -> bool
     def any_arguments?: (Prism::ParametersNode?) -> bool
