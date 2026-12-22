@@ -4970,14 +4970,14 @@ module Sigfactory
         shared = host ? on_interface(record) : none
         generated = generated_modules(shared)
         sections = [
-          column_aliases,
           [*generated.keys.map { "include #{_1}" }, *class_methods, *@skeleton.mixins, *(host ? ["include #{interface}"] : none)],
           # The copies of the methods of the modules the model includes
           # stand for the modules on the interface alone: on the class, a
           # call reaches the module's own declaration.
           record - shared - copies,
           members,
-          kept
+          kept,
+          column_aliases
         ].reject(&:empty?)
         <<~RBS
           #{@skeleton.header(superclass: superclass)}
