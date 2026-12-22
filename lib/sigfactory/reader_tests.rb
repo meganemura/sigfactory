@@ -1,0 +1,368 @@
+# frozen_string_literal: true
+# rbs_inline: enabled
+
+require "prism"
+require "set"
+require_relative "changed_reads"
+require_relative "diagnosis"
+require_relative "parameters"
+
+module Sigfactory
+  # Finds the tests that speak of a reader without naming it alone: `hat&.worn`
+  # holds only where `hat` is not nil, and so does `rotated?` where its body
+  # is `rotated_at.present?`. The checkers follow neither to a later read of
+  # the reader, and refuse `hat.name` there.
+  #
+  # It decides nothing about the flow. For such a test C it gives an
+  # expression R, `hat` or the body of `rotated?`, that is true wherever C
+  # is, so `R && C` says what C says. The caller has the checker read the
+  # file with R written in front of C, and a refusal of a nil that is gone
+  # there was wrong (`gone`). Every way around the test, an ensure, a loop,
+  # another branch, is then the checker's to follow, as for `hat && ...`
+  # that the app writes itself.
+  #
+  # What the checker does not follow keeps the refusal: a change of the
+  # record between the test and the read, by ChangedReads on the same text,
+  # and a read in a block or a lambda that does not hold the test, which may
+  # run later or on another object.
+  #
+  # It is pure: the app's Ruby texts, the calls the checker found in them,
+  # and the diagnostics in; the places out. It knows Prism, and nothing of
+  # Steep or files.
+  module ReaderTests
+    # An expression to write in front of a test: the line, the column in
+    # characters, the text with its `&&`, the byte offset of the test, the
+    # first one of the code that runs after it, which a modifier writes ahead
+    # of the test, the def it is in, and the innermost block around it, each
+    # by byte offsets.
+    Place = Data.define(
+      :line, #: Integer
+      :column, #: Integer
+      :text, #: String
+      :offset, #: Integer
+      :from, #: Integer
+      :first, #: Integer
+      :last, #: Integer
+      :block #: Range[Integer]?
+    )
+
+    # The nodes whose body runs later or on another object.
+    BLOCKS = [Prism::BlockNode, Prism::LambdaNode].freeze #: Array[singleton(Prism::Node)]
+
+    # The places of each file that has any, only in the defs that hold a
+    # refusal of a nil after the test. changes_nothing says whether a call
+    # of the methods with these names changes nothing the test could speak
+    # of, and body gives the def the checker reached by its name, where no
+    # other def can answer.
+    # @rbs files: Hash[String, String]
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs pure: Set[String]
+    # @rbs found: Array[Diagnostic]
+    # @rbs changes_nothing: ^(Array[String]) -> bool
+    # @rbs body: ^(String) -> Prism::DefNode?
+    #: (Hash[String, String], Array[Parameters::Call], Set[String], Array[Diagnostic], ^(Array[String]) -> bool, ^(String) -> Prism::DefNode?) -> Hash[String, Array[Place]]
+    def self.of(files, calls, pure, found, changes_nothing, body)
+      nils = found.select { nil?(_1) }.group_by(&:path)
+      by_place = ChangedReads.places(calls.select { nils.key?(_1.path) })
+      nils.filter_map do |path, rows|
+        text = files[path] or next
+        places = Code.new(path, text, by_place, pure, rows.map(&:line), changes_nothing, body).places
+        [path, places] unless places.empty?
+      end.to_h
+    end
+
+    # The places in turns, in each of which a def has places in one block
+    # alone, or outside of all. A read in a block that is kept runs later,
+    # so the checker must show it from a test in that block, with no word of
+    # the ones around it, which it would take to hold there too.
+    # @rbs places: Hash[String, Array[Place]]
+    #: (Hash[String, Array[Place]]) -> Array[Hash[String, Array[Place]]]
+    def self.turns(places)
+      turns = [] #: Array[Hash[String, Array[Place]]]
+      places.each do |path, rows|
+        rows.group_by(&:first).each_value do |inside|
+          inside.group_by(&:block).each_value.with_index { |same, index| ((turns[index] ||= {})[path] ||= []).concat(same) }
+        end
+      end
+      turns
+    end
+
+    # The app's instance methods that one def alone gives, by declaration as
+    # the checker names it. A name that two defs of the app have is not
+    # here: the object may be of a class that holds the other.
+    # @rbs texts: Hash[String, String]
+    #: (Hash[String, String]) -> Hash[String, [String, Prism::DefNode]]
+    def self.single_defs(texts)
+      found = {} #: Hash[Symbol, Array[[String, String, Prism::DefNode]]]
+      texts.each { |path, text| gather_defs(Prism.parse(text).value, [], path, found) }
+      found.values.select { _1.size == 1 }.flatten(1).to_h { |owner, path, node| ["::#{owner}##{node.name}", [path, node]] }
+    end
+
+    # @rbs node: Prism::Node
+    # @rbs nesting: Array[String]
+    # @rbs path: String
+    # @rbs found: Hash[Symbol, Array[[String, String, Prism::DefNode]]]
+    #: (Prism::Node, Array[String], String, Hash[Symbol, Array[[String, String, Prism::DefNode]]]) -> void
+    def self.gather_defs(node, nesting, path, found)
+      case node
+      when Prism::ClassNode, Prism::ModuleNode then nesting += [node.constant_path.slice.delete_prefix("::")]
+      when Prism::DefNode then (found[node.name] ||= []) << [nesting.join("::"), path, node] unless node.receiver
+      end
+      node.compact_child_nodes.each { gather_defs(_1, nesting, path, found) }
+    end
+
+    # Whether the checker refused the code for a nil.
+    # @rbs diagnostic: Diagnostic
+    #: (Diagnostic) -> bool
+    def self.nil?(diagnostic) = diagnostic.id.start_with?("Ruby::") && diagnostic.message.match?(/\bnil\b/)
+
+    # The text with each place's expression in front of its test. No line
+    # moves.
+    # @rbs text: String
+    # @rbs places: Array[Place]
+    #: (String, Array[Place]) -> String
+    def self.written(text, places)
+      bytes = text.b
+      places.sort_by { -_1.offset }.each { bytes.insert(_1.offset, _1.text.b) }
+      bytes.force_encoding(text.encoding)
+    end
+
+    # The refusals of a nil that the checker takes back once it reads the
+    # expressions: after holds what it said of the written texts, and
+    # changed the reads whose record can change in between there, both by
+    # path. A def with such a read that the file as it is does not have
+    # keeps all of its refusals.
+    # @rbs text: String
+    # @rbs places: Array[Place]
+    # @rbs before: Array[Diagnostic]
+    # @rbs after: Array[Diagnostic]
+    # @rbs changed: Array[Integer]
+    #: (String, Array[Place], Array[Diagnostic], Array[Diagnostic], Array[Integer]) -> Array[Diagnostic]
+    def self.gone(text, places, before, after, changed)
+      root = Prism.parse(text).value
+      starts = [0] #: Array[Integer]
+      text.each_line { starts << (starts.last || 0) + _1.bytesize }
+      lines = text.lines
+      left = after.to_set { [_1.line, _1.column, _1.id] }
+      before.select do |row|
+        next false unless nil?(row)
+
+        shift = places.select { _1.line == row.line && _1.column <= row.column }.sum { _1.text.length }
+        next false if left.include?([row.line, row.column + shift, row.id])
+
+        at = starts.fetch(row.line - 1, 0) + (lines[row.line - 1] || "")[0, row.column].to_s.bytesize
+        around = places.select { at.between?(_1.first, _1.last) && _1.from <= at }
+        next false if around.empty?
+
+        block = blocks_around(root, at).last
+        next false unless around.any? { _1.block == block }
+
+        around.none? do |place|
+          first = text.byteslice(0, place.first).to_s.count("\n") + 1
+          last = text.byteslice(0, place.last).to_s.count("\n") + 1
+          changed.any? { _1.between?(first, last) }
+        end
+      end
+    end
+
+    # The blocks and lambdas around a byte offset, the outermost first.
+    # @rbs root: Prism::Node
+    # @rbs offset: Integer
+    #: (Prism::Node, Integer) -> Array[Range[Integer]]
+    def self.blocks_around(root, offset)
+      found = [] #: Array[Range[Integer]]
+      queue = [root] #: Array[Prism::Node]
+      while (node = queue.pop)
+        range = node.location.start_offset...node.location.end_offset
+        found << range if BLOCKS.any? { _1 === node }
+        inside = node.compact_child_nodes.find { offset.between?(_1.location.start_offset, _1.location.end_offset - 1) } #: Prism::Node?
+        inside ||= heredoc_around(node, offset)
+        queue << inside if inside
+      end
+      found
+    end
+
+    # A heredoc's text lies outside its node, on the lines after it.
+    # @rbs node: Prism::Node
+    # @rbs offset: Integer
+    #: (Prism::Node, Integer) -> Prism::Node?
+    def self.heredoc_around(node, offset)
+      queue = node.compact_child_nodes
+      while (inner = queue.shift)
+        if inner.is_a?(Prism::InterpolatedStringNode) && (part = inner.parts.find { offset.between?(_1.location.start_offset, _1.location.end_offset - 1) })
+          return part
+        end
+
+        queue.concat(inner.compact_child_nodes)
+      end
+    end
+
+    # One file's tests.
+    class Code
+      # @rbs @path: String
+      # @rbs @root: Prism::Node
+      # @rbs @calls: Hash[[String, Integer, String], Array[Parameters::Call]]
+      # @rbs @pure: Set[String]
+      # @rbs @lines: Array[Integer]
+      # @rbs @changes_nothing: ^(Array[String]) -> bool
+      # @rbs @body: ^(String) -> Prism::DefNode?
+
+      # @rbs path: String
+      # @rbs text: String
+      # @rbs calls: Hash[[String, Integer, String], Array[Parameters::Call]]
+      # @rbs pure: Set[String]
+      # @rbs lines: Array[Integer]
+      # @rbs changes_nothing: ^(Array[String]) -> bool
+      # @rbs body: ^(String) -> Prism::DefNode?
+      #: (String, String, Hash[[String, Integer, String], Array[Parameters::Call]], Set[String], Array[Integer], ^(Array[String]) -> bool, ^(String) -> Prism::DefNode?) -> void
+      def initialize(path, text, calls, pure, lines, changes_nothing, body)
+        @path = path
+        @root = Prism.parse(text).value
+        @calls = calls
+        @pure = pure
+        @lines = lines
+        @changes_nothing = changes_nothing
+        @body = body
+      end
+
+      #: () -> Array[Place]
+      def places
+        found = [] #: Array[Place]
+        each_def(@root) do |definition|
+          location = definition.location
+          next if @lines.none? { _1.between?(location.start_line, location.end_line) }
+
+          locals = locals_in(definition)
+          tests_in(definition.body, nil, nil) do |test, block, from|
+            from ||= test.location
+            next if @lines.none? { _1.between?(from.start_line, location.end_line) }
+
+            expression = reader_of(test, locals) || body_of(test, locals) or next
+            found << Place.new(line: test.location.start_line, column: test.location.start_character_column, text: "#{expression} && ",
+                               offset: test.location.start_offset, from: from.start_offset, first: location.start_offset, last: location.end_offset, block: block)
+          end
+        end
+        found
+      end
+
+      private
+
+      # The outermost defs; a def in a def reads its own self.
+      # @rbs node: Prism::Node
+      # @rbs &block: (Prism::DefNode) -> void
+      #: (Prism::Node) { (Prism::DefNode) -> void } -> void
+      def each_def(node, &block)
+        return yield(node) if node.is_a?(Prism::DefNode)
+
+        node.compact_child_nodes.each { each_def(_1, &block) }
+      end
+
+      # The calls that are the condition of an if, unless, while, or until,
+      # or a side of `&&` in one or on its own, each with the innermost
+      # block around it, and where the test is a modifier's, the location of
+      # the code it guards. There `R && C` can stand for C with no
+      # parentheses, and nothing asks which false value C gave.
+      # @rbs node: Prism::Node?
+      # @rbs block: Range[Integer]?
+      # @rbs from: Prism::Location?
+      # @rbs &found: (Prism::CallNode, Range[Integer]?, Prism::Location?) -> void
+      #: (Prism::Node?, Range[Integer]?, Prism::Location?) { (Prism::CallNode, Range[Integer]?, Prism::Location?) -> void } -> void
+      def tests_in(node, block, from, &found)
+        return if node.nil? || node.is_a?(Prism::DefNode)
+
+        block = node.location.start_offset...node.location.end_offset if BLOCKS.any? { _1 === node }
+        sides =
+          case node
+          when Prism::IfNode, Prism::UnlessNode, Prism::WhileNode, Prism::UntilNode then [node.predicate]
+          when Prism::AndNode then [node.left, node.right]
+          else [] #: Array[Prism::Node]
+          end
+        test = node.predicate if node.is_a?(Prism::IfNode) || node.is_a?(Prism::UnlessNode)
+        guarded = node.statements&.location if node.is_a?(Prism::IfNode) || node.is_a?(Prism::UnlessNode)
+        guarded = nil if guarded && test && guarded.start_offset > test.location.start_offset
+        sides.each { |side| yield(side, block, guarded || (from if node.is_a?(Prism::AndNode))) if side.is_a?(Prism::CallNode) }
+        node.compact_child_nodes.each do |child|
+          # The sides of a modifier's test guard what the modifier does.
+          inner = guarded && child.equal?(test) ? guarded : (from if node.is_a?(Prism::AndNode))
+          tests_in(child, block, inner, &found)
+        end
+      end
+
+      # The reader R of a test `R&.n`, where n changes nothing. A nil R
+      # makes the whole test nil.
+      # @rbs test: Prism::CallNode
+      # @rbs locals: Set[Symbol]
+      #: (Prism::CallNode, Set[Symbol]) -> String?
+      def reader_of(test, locals)
+        reader = test.receiver
+        return unless test.call_operator == "&." && test.arguments.nil? && test.block.nil?
+        return unless reader.is_a?(Prism::CallNode) && bare?(reader) && !locals.include?(reader.name)
+        return unless reached(reader).any? { @pure.include?(_1) }
+
+        names = reached(test)
+        reader.name.to_s if !names.empty? && @changes_nothing.(names)
+      end
+
+      # The body of a test that calls a method of self with no argument,
+      # where that body is one expression on one line that means the same
+      # here: it writes nothing, names no constant, whose value follows from
+      # where the text stands, and calls nothing on self by a name that is a
+      # local here.
+      # @rbs test: Prism::CallNode
+      # @rbs locals: Set[Symbol]
+      #: (Prism::CallNode, Set[Symbol]) -> String?
+      def body_of(test, locals)
+        return unless bare?(test)
+
+        names = reached(test).uniq
+        return unless names.size == 1 && @changes_nothing.(names)
+
+        definition = @body.(names.first.to_s) or return
+        statements = definition.body
+        return unless definition.parameters.nil? && statements.is_a?(Prism::StatementsNode) && statements.body.size == 1
+
+        expression = statements.body.first or return
+        return unless plain?(expression, locals) && !expression.slice.include?("\n")
+
+        "(#{expression.slice})"
+      end
+
+      # A call on self with nothing passed.
+      # @rbs node: Prism::CallNode
+      #: (Prism::CallNode) -> bool
+      def bare?(node) = node.receiver.nil? && node.arguments.nil? && node.block.nil? && node.opening_loc.nil?
+
+      # @rbs node: Prism::Node
+      # @rbs locals: Set[Symbol]
+      #: (Prism::Node, Set[Symbol]) -> bool
+      def plain?(node, locals)
+        case node
+        when Prism::CallNode then return false if node.block || (node.receiver.nil? && locals.include?(node.name))
+        when Prism::AndNode, Prism::OrNode, Prism::ParenthesesNode, Prism::StatementsNode, Prism::ArgumentsNode, Prism::SelfNode,
+             Prism::NilNode, Prism::TrueNode, Prism::FalseNode, Prism::IntegerNode, Prism::SymbolNode
+        else return false
+        end
+        node.compact_child_nodes.all? { plain?(_1, locals) }
+      end
+
+      # The methods the checker reached with a call, none where a call of
+      # the name on the line has no type.
+      # @rbs node: Prism::CallNode
+      #: (Prism::CallNode) -> Array[String]
+      def reached(node)
+        rows = @calls.fetch([@path, node.location.start_line, node.name.to_s], [])
+        rows.any? { _1.reached.empty? } ? [] : rows.flat_map(&:reached)
+      end
+
+      # Every local a def can name, its blocks' among them.
+      # @rbs node: Prism::Node
+      # @rbs found: Set[Symbol]
+      #: (Prism::Node, ?Set[Symbol]) -> Set[Symbol]
+      def locals_in(node, found = Set.new)
+        found.merge(node.locals) if node.is_a?(Prism::DefNode) || node.is_a?(Prism::BlockNode) || node.is_a?(Prism::LambdaNode)
+        node.compact_child_nodes.each { locals_in(_1, found) }
+        found
+      end
+    end
+  end
+end

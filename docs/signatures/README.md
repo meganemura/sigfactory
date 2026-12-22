@@ -90,7 +90,7 @@ No reading of the code finds every such form. Where the text still says enough, 
 This is off by default. One line in `config/sigfactory.rb` turns it on:
 
 ```ruby
-Sigfactory.types_from_bodies = true
+Sigfactory.infer_types = true
 ```
 
 Then `sigfactory rbs` and `sigfactory check` write the skeletons, ask the checker what type it gives the body of each method of the app's own and each value the code writes to an instance variable, write those types, and ask again, until a round changes nothing. A type written this way is one the checker accepted the code at, over the signatures the app reads. sigfactory stops after 12 rounds, keeps the types the last two rounds agree on, and says so in one line.

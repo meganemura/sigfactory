@@ -68,7 +68,7 @@ module PagesSample
     report[:default] = snapshot(app, inventory)
     save(output, report)
 
-    File.open("#{app}/config/sigfactory.rb", "a") { _1.puts "\nSigfactory.types_from_bodies = true" }
+    File.open("#{app}/config/sigfactory.rb", "a") { _1.puts "\nSigfactory.infer_types = true" }
     read(app, "rbs")
     report[:body] = snapshot(app, inventory)
     save(output, report)

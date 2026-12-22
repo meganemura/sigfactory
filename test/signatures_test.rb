@@ -39,6 +39,71 @@ class SignaturesTest < Minitest::Test
     end
   end
 
+  # The endpoints of a Grape API, in RBS alone: a class for each set of
+  # helpers, one that answers every helper for the blocks a note has no
+  # place in, and one for each route whose params have types.
+  def test_the_endpoints_of_a_grape_api
+    method = Sigfactory::Facts::Method.new(name: "shopper", singleton: false, visibility: "public", parameters: [], attribute_writer: false)
+    param = ->(name, type, null, reason = nil) { Sigfactory::Facts::EndpointParam.new(name: name, type: type, nil: null, reason: reason) }
+    endpoints = Sigfactory::Facts::Endpoints.new(
+      helpers: [Sigfactory::Facts::EndpointHelpers.new(modules: [], defined_methods: [method]), Sigfactory::Facts::EndpointHelpers.new(modules: [], defined_methods: [])],
+      places: [["app/api/orders_api.rb", 3, 0], ["app/api/orders_api.rb", 9, 0], ["app/api/health_api.rb", 2, 1]].map { |path, line, set| Sigfactory::Facts::EndpointPlace.new(path: path, line: line, helpers: set) },
+      files: ["app/api/orders_api.rb"],
+      scopes: ["OrdersApi"],
+      inputs: [Sigfactory::Facts::EndpointInput.new(path: "app/api/orders_api.rb", line: 9, reason: nil,
+        params: [param.call("id", "::Integer", false), param.call("note", "::String", true), param.call("late", nil, true, "its default is worked out on each request")]),
+        Sigfactory::Facts::EndpointInput.new(path: "app/api/health_api.rb", line: 2, reason: "health_api.rb:3 may write any param", params: [])]
+    )
+    facts = Shop.facts.with(endpoints: endpoints)
+    app = Shop.app_signatures.merge("sig/grape.rbs" => <<~RBS)
+      module Grape
+        class Endpoint
+          def params: () -> untyped
+        end
+        module Validations
+          class ParamsScope
+          end
+        end
+      end
+      module ActiveSupport
+        class HashWithIndifferentAccess < Hash[untyped, untyped]
+        end
+      end
+    RBS
+    assert_equal <<~RBS, written_with(app, facts: facts).fetch("_endpoints.rbs").lines.drop(1).join
+      module ::Sigfactory
+      end
+
+      class ::Sigfactory::AnyEndpoint < ::Grape::Endpoint
+        def shopper: (*untyped, **untyped) ?{ (?) -> untyped } -> untyped
+      end
+
+      module ::Sigfactory::Endpoints
+      end
+
+      class ::Sigfactory::Endpoints::Helpers1 < ::Grape::Endpoint
+        def self.params: (*untyped, **untyped) ?{ (?) [self: ::Grape::Validations::ParamsScope] -> untyped } -> untyped
+        def shopper: () ?{ (?) -> untyped } -> untyped
+      end
+
+      class ::Sigfactory::Endpoints::Params1 < ::ActiveSupport::HashWithIndifferentAccess
+        %a{pure}
+        def []: (:id | "id") -> ::Integer
+              | (:note | "note") -> ::String?
+              | (untyped key) -> untyped
+      end
+
+      class ::Sigfactory::Endpoints::Route1 < ::Sigfactory::Endpoints::Helpers1
+        %a{pure}
+        def params: () -> ::Sigfactory::Endpoints::Params1
+      end
+    RBS
+    left = written_with(app, facts: facts, untyped: true).select { |owner, _| owner.to_s.start_with?("app/api") }.map { |owner, row| "#{owner} #{row.subject}: #{row.reason}" }
+    assert_equal ["app/api/orders_api.rb:9 params[:late]: its default is worked out on each request", "app/api/health_api.rb:2 params: health_api.rb:3 may write any param"].sort, left.sort
+    assert_nil written_with(Shop.app_signatures, facts: facts)["_endpoints.rbs"], "nothing declares Grape::Endpoint"
+    assert_equal endpoints, Sigfactory::Facts.parse(JSON.generate(facts.to_h)).endpoints if Sigfactory::Facts.respond_to?(:parse)
+  end
+
   # What the signatures would be if the shop's test folder held only these
   # files.
   def written_from(*sources) = Sigfactory::Signatures.of(Shop.facts, Shop.declarations, sources.flat_map { Sigfactory::Outline.of(_1) })
@@ -129,7 +194,7 @@ class SignaturesTest < Minitest::Test
       [path, File.read(File.join(Shop::DIR, "sig/sigfactory", path))]
     end
     # The shop runs the contracts the gem ships, as `sigfactory rbs` does.
-    assert_equal committed, Sigfactory::Signatures.of(Shop.facts, Shop.declarations, Shop.outlines, Sigfactory::Contracts.shipped, calls: Shop.module_calls)
+    assert_equal committed, Sigfactory::Signatures.of(Shop.facts, Shop.declarations, Shop.outlines, Sigfactory::Contracts.shipped, written: Shop.written, calls: Shop.module_calls)
   end
 
   # With no collection, the signatures stand on Ruby's own alone: the core

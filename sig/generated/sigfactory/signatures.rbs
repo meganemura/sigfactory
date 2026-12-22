@@ -162,6 +162,24 @@ module Sigfactory
     # `class << self` the same way.
     SINGLETON: String
 
+    # The key, among what the app's files write, of a name that code run
+    # after the boot may give another body on a class that Rails fills: the
+    # class, its own object marked as SINGLETON, and the name as a pattern.
+    LATE: String
+
+    # The type of a method that such code may give another body.
+    LATE_CALL: String
+
+    # @rbs owner: String
+    # @rbs name: String | Regexp
+    # : (String, String | Regexp) -> String
+    def self.late_key: (String, String | Regexp) -> String
+
+    # The classes that Rails fills for a model, as late_key names them.
+    # @rbs model: String
+    # : (String) -> Array[String]
+    def self.made_classes: (String) -> Array[String]
+
     # The same for a relation and for an association's proxy.
     RELATION_METHODS: String
 
@@ -318,6 +336,8 @@ module Sigfactory
     # application object with methods of its own.
     APPLICATION_OBJECT_PATH: String
 
+    ENDPOINTS_PATH: String
+
     # Where the params of each controller with keys its routes give as
     # text is declared.
     ROUTE_PARAMETERS_PATH: String
@@ -404,6 +424,15 @@ module Sigfactory
     # @rbs written: Hash[String, String]
     # : (Facts, Declarations, Array[Outline::Namespace], Array[Contracts::Contract], ?written: Hash[String, String]) -> Array[Guards::Guard]
     def self.guards: (Facts, Declarations, Array[Outline::Namespace], Array[Contracts::Contract], ?written: Hash[String, String]) -> Array[Guards::Guard]
+
+    # The view helpers of the app that a class includes too, each with who
+    # holds it, for HelperSelf to say what self is in their defs.
+    # @rbs facts: Facts
+    # @rbs declared: Declarations
+    # @rbs outlines: Array[Outline::Namespace]
+    # @rbs contracts: Array[Contracts::Contract]
+    # : (Facts, Declarations, Array[Outline::Namespace], Array[Contracts::Contract]) -> [Array[HelperSelf::Mixed], ^(String) -> bool]
+    def self.mixed_helpers: (Facts, Declarations, Array[Outline::Namespace], Array[Contracts::Contract]) -> [ Array[HelperSelf::Mixed], ^(String) -> bool ]
 
     # The interface a guard's reader is read through after the callback:
     # `authenticate_user!` gives `::Sigfactory::Guards::_AuthenticateUser`.
@@ -631,6 +660,8 @@ module Sigfactory
 
       @module_calls: Hash[String, Array[String]?]?
 
+      @late: Hash[String, Array[[ Regexp, String ]]]
+
       @written: Hash[String, String]
 
       @guard_types: Hash[String, String]
@@ -661,6 +692,8 @@ module Sigfactory
 
       @unextended: bool?
 
+      @endpoint_names: Array[String]?
+
       @relation_names: Array[String]?
 
       @resting: Array[[ String, Contracts::Contract ]]
@@ -686,6 +719,10 @@ module Sigfactory
       @mailer_forwards: bool
 
       @tested: Hash[String, String]
+
+      @mixed_helper_holders: Hash[String, Array[String]]?
+
+      @view_helpers: Hash[Array[String], Set[String]]
 
       @column_tags: Hash[bool, Hash[String, Integer]]
 
@@ -858,6 +895,39 @@ module Sigfactory
       # @rbs name: String
       # : (String) -> Array[Facts::Method]
       def view_methods: (String) -> Array[Facts::Method]
+
+      # The modules that a helper of views and classes includes, itself or
+      # through another, where its signature includes them all. They answer
+      # with their own types there, and an untyped copy in the interface
+      # beside them would hide those types and keep a rename from the def.
+      # Its signature leaves out a module with a self type (Skeleton#mixins),
+      # so the interface then says what each of them answers.
+      # @rbs name: String
+      # : (String) -> Array[String]
+      def answered_helpers: (String) -> Array[String]
+
+      # The helper modules a view mixes in: the ones the facts name, and the
+      # app's modules those include, since the module Rails makes for a
+      # controller's helpers holds the app's own.
+      # @rbs view: Facts::View
+      # : (Facts::View) -> Set[String]
+      def view_helpers: (Facts::View) -> Set[String]
+
+      # Whether views mix the module in and a class of the app includes it
+      # too, so that neither is its self type.
+      # @rbs name: String
+      # : (String) -> bool
+      def mixed_helper?: (String) -> bool
+
+      # The classes of the app that include each helper module of a view,
+      # itself or through another module, by the module. A module that only
+      # views mix in, as the one Rails makes for a controller, holds
+      # nothing.
+      # : () -> Hash[String, Array[String]]
+      def mixed_helper_holders: () -> Hash[String, Array[String]]
+
+      # : () -> Array[HelperSelf::Mixed]
+      def mixed_helpers: () -> Array[HelperSelf::Mixed]
 
       # The tag of each column name across the models (Signatures.column_tags).
       # @rbs each: bool
@@ -1404,6 +1474,36 @@ module Sigfactory
       # : (String, String) -> bool
       def shipped_contract_name?: (String, String) -> bool
 
+      # Where code that runs after the boot may give the method of a class
+      # that Rails fills another body (Workspace#replaced_readers), or nil.
+      # @rbs owner: String
+      # @rbs singleton: bool
+      # @rbs name: String
+      # : (String, bool, String) -> String?
+      def late: (String, bool, String) -> String?
+
+      # The class of the endpoints that run the block or the def which
+      # opens at a line of a file, nil where none does.
+      # @rbs path: String
+      # @rbs line: Integer
+      # : (String, Integer) -> String?
+      def endpoint_at: (String, Integer) -> String?
+
+      # The block of a statement of a Grape API, with the self Grape runs it
+      # on. Implements notes the exact endpoint where the block has a line
+      # to hold the note; a block written on one line has none, and this
+      # answers for it with every helper of the app's endpoints.
+      # @rbs owner: String
+      # @rbs method: Facts::Method
+      # : (String, Facts::Method) -> String?
+      def endpoint_block: (String, Facts::Method) -> String?
+
+      # The self of a params block in the body of an API or a helper module
+      # whose `params` is Grape's own.
+      # @rbs owner: String
+      # : (String) -> String?
+      def params_scope: (String) -> String?
+
       private
 
       # Adds the methods the view class of the name declares for the views
@@ -1544,6 +1644,54 @@ module Sigfactory
       # gives for any other.
       # : () -> String?
       def route_parameter_classes: () -> String?
+
+      ENDPOINT: String
+
+      # An endpoint that answers the helpers of all of the app's, in RBS
+      # alone.
+      ANY_ENDPOINT: String
+
+      # The statements of a Grape API whose block runs on an endpoint.
+      ENDPOINT_MACROS: Array[String]
+
+      PARAMS_SCOPE: String
+
+      # The class of a route's endpoint, before its number.
+      ROUTE: String
+
+      # The class of each set of helpers, by the set's index: a subclass of
+      # Grape::Endpoint in RBS alone, or Grape::Endpoint itself for no
+      # helpers. None where nothing declares Grape::Endpoint.
+      # : () -> Array[String]
+      def endpoint_names: () -> Array[String]
+
+      # The routes whose block reads a param with a type.
+      # : () -> Array[Facts::EndpointInput]
+      def endpoint_inputs: () -> Array[Facts::EndpointInput]
+
+      # The class of the endpoint of each such route, with the class its
+      # params returns: Grape's own params, whose [] gives the type of a
+      # declared key in either form a read passes it. Only the block of the
+      # route runs on it, since a helper may run before the check too. Both
+      # reads are pure, so a test of a param holds for the next read of it:
+      # a key has a type only where no code of the endpoint writes it.
+      # : () -> Array[String]
+      def route_classes: () -> Array[String]
+
+      # Each param with no type, where the app asks for the types.
+      # : () -> void
+      def leave_params: () -> void
+
+      # Each helper is untyped here, since another endpoint may answer the
+      # name with a method of its own.
+      # : () -> String
+      def any_endpoint: () -> String
+
+      # The endpoints with helpers: Ruby looks the helpers up nearest
+      # first, and RBS puts the last include first. A helper that `helpers
+      # do` defines is untyped.
+      # : () -> String?
+      def endpoint_classes: () -> String?
 
       # The singleton class of Rails.application, for an object with
       # methods of its own: a subclass of the object's class in RBS alone,
@@ -1978,6 +2126,14 @@ module Sigfactory
       # : (bool, String) -> bool
       def defines?: (bool, String) -> bool
 
+      # Where code that runs after the boot may give a method of a class
+      # that Rails fills another body (Writer#late), or nil.
+      # @rbs owner: String
+      # @rbs singleton: bool
+      # @rbs name: String
+      # : (String, bool, String) -> String?
+      def late: (String, bool, String) -> String?
+
       # Whether the model inherits a class method of the name from the app's
       # own code (Writer#inherits_class_method?).
       # @rbs name: String
@@ -2008,6 +2164,12 @@ module Sigfactory
       # @rbs name: String
       # : (String, String) -> bool
       def declared_on?: (String, String) -> bool
+
+      # Self in a def of a helper module that runs in a view. Every view
+      # answers the route helpers, which a module that a class includes too
+      # does not include in its signature.
+      # : () -> String
+      def view_type: () -> String
 
       private
 

@@ -62,7 +62,7 @@ class LineAdviceTest < Minitest::Test
     Dir.mktmpdir do |dir|
       FileUtils.mkdir_p([File.join(dir, "lib"), File.join(dir, "sig"), File.join(dir, "config")])
       File.write(File.join(dir, "sample.gemspec"), "Gem::Specification.new { |s| s.name = 'sample' }")
-      File.write(File.join(dir, "config/sigfactory.rb"), "Sigfactory.types_from_bodies = true\n")
+      File.write(File.join(dir, "config/sigfactory.rb"), "Sigfactory.infer_types = true\n")
       File.write(File.join(dir, "Steepfile"), "target :lib do\n  signature \"sig\"\n  check \"lib\"\nend\n")
       File.write(File.join(dir, "lib/sample.rb"), code)
       File.write(File.join(dir, "sig/sample.rbs"), signature) if signature

@@ -121,13 +121,13 @@ Verified coverage: N/A (no verification evidence at .sigfactory/verified-methods
 
 5 つの設定はどれも既定でオフです。
 たとえば `config/sigfactory.rb` に `Sigfactory.check_templates = true` と書いて、1 つずつ試せます。
-今の検査範囲で型の付く呼び出しを増やすには、まず `types_from_bodies` を試します。
+今の検査範囲で型の付く呼び出しを増やすには、まず `infer_types` を試します。
 ほかのファイルも検査するには、そのファイルに対応する設定を選びます。
 
 | 設定 | 変わること | 追加の秒数 | エラー | 警告 |
 | --- | --- | ---: | ---: | ---: |
 | すべてオフ | Steepfile で指定したファイルを検査する | 0 | 1 | 2 |
-| `types_from_bodies` | メソッド本体、代入、呼び出しから戻り値、インスタンス変数、引数の型を推論し、生成する RBS に書く | 8.71 | 1 | 2 |
+| `infer_types` | メソッド本体、代入、呼び出しから戻り値、インスタンス変数、引数の型を推論し、生成する RBS に書く | 8.71 | 1 | 2 |
 | `check_templates` | ビューとルートを Ruby に変換して検査し、元のファイルの行に問題を表示する | 5.31 | 1 | 3 |
 | `check_tests` | テストを実行せずに `test/` と `spec/` の呼び出しを検査する | 4.90 | 1 | 2 |
 | `check_db` | `db/` のマイグレーションとスキーマを読み、カラムを定義する呼び出しも検査する | 10.89 | 1 | 2 |
@@ -167,6 +167,11 @@ sigfactory がまだ型をつけないヘルパーをテストが呼ぶので、
 
 `Sigfactory.check_scripts = true` は、同じターゲットでアプリのほかの Ruby ファイルも読ませます。
 
+`Sigfactory.grape_type_inputs = true` は、[Grape](https://github.com/ruby-grape/grape) の API のルートで読む `params[:key]` に、その上の `params do` ブロックから型をつけます。
+`requires :id, type: Integer` があれば `params[:id]` は `Integer` になり、リクエストが空にできる場合は nil も含みます。
+Grape の検査のあとでコードが書き換えるかもしれないキーは型なしのままで、理由は `sigfactory untyped` が示します。
+既定ではオフです。
+
 `Sigfactory.check_config = true` は、通常の検査に `config/` 以下の Ruby ファイルを加えます。
 `routes.rb` と `sigfactory.rb` は除きます。両方を有効にしても各ファイルを読むのは一度です。
 `check_config` を有効にして、起動したアプリが確認済みのメソッドを継承しているときは、
@@ -179,6 +184,8 @@ Rake ファイルは Rake が動かすとおり、Rake の DSL を持つ Ruby �
 
 ヘルパーが `rspec/rails` を読み込み、確認済みの設定が使われているとき、グループの `type:` に直接書いたシンボルに応じて request、controller、helper、routing、feature のモジュールを取り込みます。
 ヘルパーで `config.infer_spec_type_from_file_location!` を直接呼ぶと、型の指定がないときだけフォルダ名から補います。
+グループが取り込むのは、そのファイル自身が読み込むファイルのモジュールだけです。
+先頭の `require`、`Dir[Rails.root.join("spec/support/**/*.rb")].each { |file| require file }` のようにパターンを直接書いた読み込み、`.rspec` の `--require` をたどります。
 式で指定した型は推測しません。
 モジュールを選べない理由は `sigfactory untyped` で確認できます。
 
@@ -205,7 +212,7 @@ sigfactory 独自の型はまだ付きません。
 | `sigfactory baseline` | 既存の診断と `untyped` 呼び出しを `.sigfactory/baseline.json` に記録する |
 | `sigfactory unchecked [PATH ...]` | レシーバが `untyped` のため検査できないクエリ呼び出しと候補モデルを一覧表示する |
 | `sigfactory untyped` | `untyped` のまま残した箇所、理由、対処方法を一覧表示する。シグネチャのない gem のクラスは gem ごとの数で出し、`--all` で 1 つずつ出す |
-| `sigfactory untyped --roots` | レシーバーの型が最初に分からなくなった原因ごとに呼び出しを一度ずつ数え、多い順に表示します。型を一つ書けば直る件数の予測ではありません。`--json` で 1 行に 1 件を出します。 |
+| `sigfactory untyped --roots` | レシーバーの型が最初に分からなくなった原因ごとに呼び出しを一度ずつ数え、多い順に表示します。コードの 1 行がアプリのインスタンス変数すべての型を止めているときは、その変数への呼び出しをその行に数えます。型を一つ書けば直る件数の予測ではありません。`--json` で 1 行に 1 件を出します。 |
 | `sigfactory untyped --lines` | RBS を 1 行書くと型が決まる呼び出しの多いメソッドを、多い順に表示します。型の分からないレシーバーをたどってそのメソッドの引数に行き着く呼び出しの数、呼び出し側が渡している型を入れた書き始めの 1 行、private にするだけで足りるかどうかを出します。件数は 1 行で決まる上限です。`--json` で 1 行に 1 件を出します。 |
 | `sigfactory assumed [PATH ...]` | `check` が前提を置いて通した箇所（モデルのメソッドは保存済みのレコードで実行される、など）と、出荷する型それぞれの前提を一覧表示する。アプリで成り立たない前提があれば、その文を `config/sigfactory.rb` に `Sigfactory.does_not_hold "..."` と書き写すと、それに立つ型は untyped のままになる |
 | `sigfactory templates DIR` | アプリのテンプレートを、各行をテンプレートの同じ行に置いた Ruby として書き出す。型検査器が注釈をつけて読む Ruby ファイルも書き出し、型検査器が見つけた呼び出しを添える。リネームの道具が読む形（`templates.json`、コンパイルしたファイル、`noted/`、`calls.json`） |

@@ -63,7 +63,7 @@ These counts exclude other failures in `gem.untyped_calls` and do not trace a va
 It also runs `renamable.rb` on a clone with the gem’s signatures, with tydy at the commit the workflow pins, and holds `renamable`: the verdicts of `summary.json` and the refusals by reason.
 A failed run has no counts, only its status and the end of its log.
 Every document also holds `stages`, the seconds of each step of the run in order (`stages.tsv` in the output folder: the preparing in `run.sh`, then each step of `pipeline/run.sh`, a conformance and a certificate each its own step; then each step of the job after run.sh, such as `job: gem_app`, `job: rename`, `job: renamable`, and `job: unresolved`), and `conformances_reused`, how many conformances gave back a kept result in place of running.
-Last, it checks the copy with both `types_from_bodies` and `check_templates` on (`full_check.rb`) and holds `full_check`: its status and its lines and places. The job reads the target's ledger of graded check lines from the targets branch (`ledger/<target>.jsonl`, `ledger.rb`) to give each place its verdict. The key reads the message without the order of a union's members and the numbers of fresh type variables, which the checker can print another way when other code changed; `ledger.rb rekey` keys a ledger again after the key changes.
+Last, it checks the copy with both `infer_types` and `check_templates` on (`full_check.rb`) and holds `full_check`: its status and its lines and places. The job reads the target's ledger of graded check lines from the targets branch (`ledger/<target>.jsonl`, `ledger.rb`) to give each place its verdict. The key reads the message without the order of a union's members and the numbers of fresh type variables, which the checker can print another way when other code changed; `ledger.rb rekey` keys a ledger again after the key changes.
 
 From the results of that check, `slots.rb` writes `own/slots/slots.json` and `slots.tsv`: the type slots of the app (each method's result, parameter, and instance variable), how many are typed, and the untyped ones counted by cause, with how many slots each cause alone keeps untyped. A cause is a rule the reason names, or the library method whose untyped result the slot lost its type to; the links between slots come from the reasons' text, so the counts are an estimate, and the file says so. Run it by hand on any `results.json`:
 
@@ -229,7 +229,7 @@ A run takes about a minute on a target with 800 methods.
 ruby verification/targets/gamma_split.rb <app> /tmp/gamma/codetriage [--measure gem|own] [--each]
 ```
 
-The app is a copy as `own_results.rb` takes it, with `Sigfactory.types_from_bodies = true`.
+The app is a copy as `own_results.rb` takes it, with `Sigfactory.infer_types = true`.
 The script writes `sigfactory rbs` again in two copies: one as the app is, and one whose `config/sigfactory.rb` withdraws every shipped hypothesis with `Sigfactory.does_not_hold`, which is what an app that says none of them holds gets.
 A method typed in both is unconditional; one typed only in the first is conditional.
 `--measure gem` (the default) counts the methods the gem's rounds type; `--measure own` adds what `own_results.rb` types on top in each copy.
@@ -240,7 +240,7 @@ The two copies take about 30 seconds on CodeTriage with `--measure gem`; `--each
 
 ## Hold a plain gem's types from bodies to its hand-written types
 
-`plain_answers.rb` reads what the rounds decided on a gem with no Rails app (its `.sigfactory/results.json`, written with `Sigfactory.types_from_bodies = true`) against the types its authors wrote, which are the answer key:
+`plain_answers.rb` reads what the rounds decided on a gem with no Rails app (its `.sigfactory/results.json`, written with `Sigfactory.infer_types = true`) against the types its authors wrote, which are the answer key:
 
 ```sh
 ruby verification/targets/plain_answers.rb <copy>/.sigfactory/results.json <copy> <checkout>/sig <checkout>/sig-deps

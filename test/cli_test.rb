@@ -81,6 +81,37 @@ class CLITest < Minitest::Test
 
   # What a signature file that does not parse declares cannot be known, so
   # sigfactory writes nothing rather than declare a member twice.
+  # A folder reports what each of its files would, and a path where nothing
+  # is stops the command, so neither reads as a clean file.
+  def test_a_path_names_a_file_a_folder_or_nothing
+    Shop.require!(self)
+    Dir.mktmpdir do |tmp|
+      dir = Shop.copy(tmp, database: true)
+      Probe.write(dir, "app/models/scope_probe.rb", "class ScopeProbe\n  def title = 1.no_such_method\nend\n")
+      Probe.write(dir, "NOTES.md", "Notes.\n")
+      found = "app/models/scope_probe.rb:2"
+      %w[app/models/scope_probe.rb app/models app/models/ ./app/models .].each do |path|
+        status, out, err = Shop.sigfactory(dir, "check", "--no-baseline", path)
+        assert_equal 1, status, err
+        assert_includes out, found, path
+      end
+      status, out, = Shop.sigfactory(dir, "check", "--no-baseline", "app/services")
+      refute_includes out, found, status
+
+      %w[check unchecked assumed stats].each do |command|
+        status, out, err = Shop.sigfactory(dir, command, "app/models/missing.rb")
+        assert_equal [2, ""], [status, out], command
+        assert_includes err, "sigfactory: app/models/missing.rb: no such file or folder\n"
+      end
+
+      # A hook hands over every file of a commit.
+      status, out, err = Shop.sigfactory(dir, "check", "--no-baseline", "NOTES.md")
+      assert_equal 0, status, err
+      refute_includes out, found
+      assert_includes err, "sigfactory: NOTES.md: the check reads no file here\n"
+    end
+  end
+
   def test_rbs_stops_on_an_app_signature_file_that_does_not_parse
     in_copy do |dir|
       File.write(File.join(dir, "sig/order.rbs"), "class Order\n  def summary: () ->\nend\n")
@@ -102,7 +133,7 @@ class CLITest < Minitest::Test
   def test_check_frozen_fails_on_facts_it_cannot_read
     in_copy do |dir|
       File.write(File.join(dir, ".sigfactory/facts.json"), %({"sigfactory": 0}))
-      assert_equal [2, "", "sigfactory: .sigfactory/facts.json cannot be read (facts.sigfactory: format 0, but this sigfactory reads format 81); run sigfactory rbs\n"],
+      assert_equal [2, "", "sigfactory: .sigfactory/facts.json cannot be read (facts.sigfactory: format 0, but this sigfactory reads format 84); run sigfactory rbs\n"],
                    Shop.sigfactory(dir, "check", "--frozen")
     end
   end
@@ -149,7 +180,7 @@ class CLITest < Minitest::Test
     in_copy do |dir|
       status, out, err = Shop.sigfactory(dir, "untyped")
       assert_equal [0, ""], [status, err]
-      assert_equal 73, out.lines.count { !_1.start_with?("  ") }
+      assert_equal 74, out.lines.count { !_1.start_with?("  ") }
       refute_includes out, "ActiveRecord::Base methods:"
       assert_includes out, "Tracking::Carrier methods: the signatures the app reads do not declare Tracking::Carrier, so sigfactory writes its methods untyped, as the booted app reports them\n  fix: declare it in a signature file under sig/\n"
       assert out.end_with?(<<~TEXT), out
@@ -167,7 +198,7 @@ class CLITest < Minitest::Test
 
       status, all, = Shop.sigfactory(dir, "untyped", "--all")
       assert_equal 0, status
-      assert_equal 584, all.lines.count { !_1.start_with?("  ") }
+      assert_equal 585, all.lines.count { !_1.start_with?("  ") }
       assert_includes all, "ActiveRecord::Base methods: the signatures the app reads do not declare ActiveRecord::Base, so sigfactory writes its methods untyped, as the booted app reports them (it comes from activerecord)\n"
       refute_includes all, "sigfactory untyped --all lists each"
       refute_match(/ReceiptMailer what its actions return/, out)
@@ -236,6 +267,7 @@ class CLITest < Minitest::Test
         GiftCoupon::ActiveRecord_AssociationRelation methods delete_all, in_batches, update_all: a shipped contract types them on GiftCoupon::ActiveRecord_Relation, and no contract has read the association relation's answers, which load its records with a def of its own (exec_queries), so they stay untyped
         Kernel added methods: libraries add methods to Ruby's module, and no signature declares 1 of them, so sigfactory writes them untyped, as the booted app reports them
           fix: declare a method in one of the app's signature files to give it a type
+        LineItem method summary: app/services/overrides/error_summary_override.rb:6 may give it another body after the boot, so its arguments and result stay untyped
         LineItem::ActiveRecord_AssociationRelation methods delete_all, in_batches, update_all: a shipped contract types them on LineItem::ActiveRecord_Relation, and no contract has read the association relation's answers, which load its records with a def of its own (exec_queries), so they stay untyped
         OpenSSL::Random added methods: libraries add methods to Ruby's module, and no signature declares 1 of them, so sigfactory writes them untyped, as the booted app reports them
           fix: declare a method in one of the app's signature files to give it a type
@@ -292,7 +324,7 @@ class CLITest < Minitest::Test
       assert_includes entries, { "owner" => "ActiveRecord::Base", "subject" => "methods",
                                  "reason" => "the signatures the app reads do not declare ActiveRecord::Base, so sigfactory writes its methods untyped, as the booted app reports them (it comes from activerecord)",
                                  "fix" => nil, "library" => "activerecord" }
-      assert_equal 584, entries.size
+      assert_equal 585, entries.size
     end
   end
 

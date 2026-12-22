@@ -97,13 +97,13 @@ The example app is in `test/fixture/shop`.
 
 All five switches start off.
 Set one at a time in `config/sigfactory.rb`, for example `Sigfactory.check_templates = true`.
-To get types for more calls in files you already check, start with `types_from_bodies`.
+To get types for more calls in files you already check, start with `infer_types`.
 To find problems in more files, choose the rows for those files.
 
 | Switch | What changes | Extra seconds | Errors | Warnings |
 | --- | --- | ---: | ---: | ---: |
 | All off | Check the files in the Steepfile | 0 | 1 | 2 |
-| `types_from_bodies` | Use method bodies, assignments and calls to infer results, instance variables and parameters in the generated RBS | 8.71 | 1 | 2 |
+| `infer_types` | Use method bodies, assignments and calls to infer results, instance variables and parameters in the generated RBS | 8.71 | 1 | 2 |
 | `check_templates` | Check compiled views and routes and report problems on the original lines | 5.31 | 1 | 3 |
 | `check_tests` | Check calls in `test/` and `spec/` without running the tests | 4.90 | 1 | 2 |
 | `check_db` | Check migrations and schema files in `db/`, including column calls | 10.89 | 1 | 2 |
@@ -137,6 +137,10 @@ Off by default.
 
 `Sigfactory.check_scripts = true` does the same for the other Ruby files of the app, in the same target.
 
+`Sigfactory.grape_type_inputs = true` types `params[:key]` in the routes of a [Grape](https://github.com/ruby-grape/grape) API from the `params do` block above them: `requires :id, type: Integer` makes `params[:id]` an `Integer`, or nil where a request may leave it blank.
+A key stays untyped where sigfactory sees that code may write it after Grape's check, and `sigfactory untyped` says why.
+It is off by default.
+
 Set `Sigfactory.check_config = true` to read just the Ruby files under
 `config/` in addition to the usual files. It leaves out `routes.rb` and
 `sigfactory.rb`. With both switches on, the checker reads each file once.
@@ -151,6 +155,7 @@ This starts off because these files call Rails and Rake through methods that sig
 
 When a helper requires `rspec/rails`, a group with a literal `type:` gets the matching request, controller, helper, routing or feature module where the checked configuration holds.
 A direct call to `config.infer_spec_type_from_file_location!` in the helper lets the folder supply a missing type.
+A group has the modules of the files its own file loads: through a literal `require` at the top, through a literal pattern such as `Dir[Rails.root.join("spec/support/**/*.rb")].each { |file| require file }`, or through `--require` in `.rspec`.
 A computed type stays unknown.
 `sigfactory untyped` explains why a group has no module.
 
@@ -170,7 +175,7 @@ Run each command from the app's root. See [Commands](docs/commands/README.md) fo
 | `sigfactory baseline` | Record existing unrewritten diagnostics and untyped calls in `.sigfactory/baseline.json` |
 | `sigfactory unchecked [PATH ...]` | List query calls sigfactory could not check because the receiver is `untyped`, with candidate models |
 | `sigfactory untyped` | List what sigfactory leaves `untyped`, why, and how to fix it. The classes of gems that no signature declares are counted by gem; `--all` lists each |
-| `sigfactory untyped --roots` | Rank first causes by the number of calls with an untyped receiver. Each call counts once, at the first loss of type in its receiver chain. This does not predict how many calls a signature would fix. Use `--json` for one object per row. |
+| `sigfactory untyped --roots` | Rank first causes by the number of calls with an untyped receiver. Each call counts once, at the first loss of type in its receiver chain. One line of code can hold back every instance variable of an app; the calls on those variables count at that line. This does not predict how many calls a signature would fix. Use `--json` for one object per row. |
 | `sigfactory untyped --lines` | List the methods where one line of RBS would settle the most calls, most first: the calls with an untyped receiver that lead back to the method's parameters, the line to start from with the types its own calls pass, and whether making the method private would do. Each count is the most a line can settle. Use `--json` for one object per row. |
 | `sigfactory assumed [PATH ...]` | List what `check` let pass on something it took for granted, such as that a method of a model runs on a saved record, and what each shipped type takes for granted. Where one of those does not hold in the app, copy its sentence into `config/sigfactory.rb` as `Sigfactory.does_not_hold "..."`, and the types that stand on it stay untyped |
 | `sigfactory templates DIR` | Write the app's templates as Ruby, each line at its template line, and the Ruby files the checker reads with notes, with the calls the checker found in them, for a rename tool to read (`templates.json`, the compiled files, `noted/`, `calls.json`) |

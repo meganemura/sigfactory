@@ -58,9 +58,17 @@ module Sigfactory
 
     @written_variables: [ Facts, Hash[String, String], Hash[String, String] ]?
 
+    @replaced_halts: [ Facts, Hash[String, String], Set[Symbol] ]?
+
+    @all_definitions: [ Hash[String, String], Array[Redefined::Definition] ]?
+
     @linked: bool
 
     @code_files: [ Hash[String, String], Hash[String, String], Hash[String, String] ]?
+
+    @replaced: String?
+
+    @renamed: Renamed?
 
     @other_texts: Hash[String, String]?
 
@@ -186,12 +194,59 @@ module Sigfactory
     # text: Ruby that the check leaves out, templates, and a file of any
     # other name that Ruby would run, since a load takes it all the same. In
     # a folder where tools write, a file counts once one of the texts names
-    # it, and so does a file of another name under vendor/ or public/, which
-    # hold another language's code too. Every reader that asks who else calls
-    # a method reads this one list.
+    # it, or runs a file that it does not name. Every reader that asks who else calls a method reads this one list.
     # @rbs read: Array[String]
     # : (Array[String]) -> Hash[String, String]
     def other_texts: (Array[String]) -> Hash[String, String]
+
+    # The secret that Rails writes for one machine and reads as a string. A
+    # secret of letters alone parses as Ruby.
+    LOCAL_SECRET: String
+
+    # The files, of a folder where tools write, that a text may run without
+    # naming them: Ruby's by their kind, and any other in a folder that a text
+    # spells. The packages of a script language and the pages of a coverage
+    # report are too many to read, and a log is too long, so there the kind
+    # decides.
+    # @rbs paths: Array[String]
+    # @rbs texts: Array[String]
+    # : (Array[String], Array[String]) -> Array[String]
+    def listed: (Array[String], Array[String]) -> Array[String]
+
+    # Leaves a folder out of the app's texts, for a command that is about to
+    # delete it and write it again.
+    # @rbs folder: String
+    # : (String) -> void
+    def replacing: (String) -> void
+
+    # The files by which a folder that the templates and checked commands
+    # wrote is known: the list of its texts, and the checker's calls over
+    # them.
+    COMPILED: String
+
+    CALLS: String
+
+    CALLS_HEAD: String
+
+    # The files of a folder that hold nothing the app's own files do not:
+    # the two lists, which are data, and each noted copy that still says what
+    # the app's file says now. Anything else there counts as the app's: a
+    # program may load a file that someone added, or a copy of an older text.
+    # @rbs folder: String
+    # : (String) -> Array[String]
+    def copies: (String) -> Array[String]
+
+    # The digest of the bytes of a file of the app, or nil where it is gone.
+    # @rbs path: String?
+    # : (String?) -> String?
+    def digest_of: (String?) -> String?
+
+    # The texts as the readers of what the app may replace read them: with
+    # Ruby's own names where the app gives another to one of Ruby's methods
+    # that change a class (Renamed), as other_texts are already.
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> Hash[String, String]
+    def by_own_names: (Hash[String, String]) -> Hash[String, String]
 
     # Whether a file holds code by its kind.
     # @rbs path: String
@@ -366,6 +421,12 @@ module Sigfactory
     # : (Facts, Array[String], ?group_reasons: Hash[String, String]) -> Array[Outline::Namespace]
     def outlines: (Facts, Array[String], ?group_reasons: Hash[String, String]) -> Array[Outline::Namespace]
 
+    RSPEC_OPTIONS: String
+
+    # Which files and libraries the groups of each spec file run with.
+    # : () -> SpecLoads
+    def spec_loads: () -> SpecLoads
+
     # The modules a file mixes in at its top into a class another file
     # defines (Outline.mixed_at_top), added to that class's outline. A
     # class no outline defines is left as the facts hold it: the booted
@@ -382,11 +443,19 @@ module Sigfactory
     # @rbs found: Array[Outline::Namespace]
     # @rbs groups: Hash[String, [String, Specs::Group]]
     # @rbs types: Hash[String, String]
-    # @rbs inference: bool
+    # @rbs inferring: Set[String] -- the files that turn the folder rule on
     # @rbs derived: bool
     # @rbs reasons: Hash[String, String]
-    # : (Facts, Array[Outline::Namespace], Hash[String, [String, Specs::Group]], Hash[String, String], bool, bool, Hash[String, String]) -> Array[Specs::Included]
-    def spec_mixins: (Facts, Array[Outline::Namespace], Hash[String, [ String, Specs::Group ]], Hash[String, String], bool, bool, Hash[String, String]) -> Array[Specs::Included]
+    # @rbs loads: SpecLoads
+    # : (Facts, Array[Outline::Namespace], Hash[String, [String, Specs::Group]], Hash[String, String], Set[String], bool, Hash[String, String], SpecLoads) -> Hash[String, Array[Specs::Included]]
+    def spec_mixins: (Facts, Array[Outline::Namespace], Hash[String, [ String, Specs::Group ]], Hash[String, String], Set[String], bool, Hash[String, String], SpecLoads) -> Hash[String, Array[Specs::Included]]
+
+    # The modules the libraries put into groups, by the type of the group.
+    # @rbs rule: Contracts::Contract
+    # @rbs libraries: Array[Facts::TestLibrary]
+    # @rbs derived: bool
+    # : (Contracts::Contract, Array[Facts::TestLibrary], bool) -> Array[Specs::Included]
+    def registered: (Contracts::Contract, Array[Facts::TestLibrary], bool) -> Array[Specs::Included]
 
     # The outlines with the modules that `config.include` mixes into
     # example groups: a module for every group added to each group that
@@ -395,10 +464,11 @@ module Sigfactory
     # its class). The groups in them inherit them, as their classes are
     # subclasses.
     # @rbs found: Array[Outline::Namespace]
-    # @rbs included: Array[Specs::Included]
+    # @rbs mixins: Hash[String, Array[Specs::Included]] -- by the file of the groups
+    # @rbs homes: Hash[String, String] -- the file of each group
     # @rbs types: Hash[String, String]
-    # : (Array[Outline::Namespace], Array[Specs::Included], Hash[String, String]) -> Array[Outline::Namespace]
-    def in_every_group: (Array[Outline::Namespace], Array[Specs::Included], Hash[String, String]) -> Array[Outline::Namespace]
+    # : (Array[Outline::Namespace], Hash[String, Array[Specs::Included]], Hash[String, String], Hash[String, String]) -> Array[Outline::Namespace]
+    def in_every_group: (Array[Outline::Namespace], Hash[String, Array[Specs::Included]], Hash[String, String], Hash[String, String]) -> Array[Outline::Namespace]
 
     # The instance variables that a contract's reader reads and a checked
     # file writes, and the library's public writers of them that a checked
@@ -495,28 +565,44 @@ module Sigfactory
     # is replaced on that object or a subclass's, and one of instances on an
     # instance or in a class. Where the names a constant may resolve to
     # include classes the facts know, it is one of those. boot says that the
-    # boot ran the definition, so the facts hold it. A class that the facts
-    # do not know is one that a body makes for itself, unless a call
-    # reached it by name.
+    # boot ran the definition, so the facts hold it. One that the boot did
+    # not run and that a module of the booted app gets counts for every
+    # class: the facts do not say which objects hold a module on their own
+    # side. A class or module that the facts do not know counts so too
+    # where the boot ran its file, and is one that a body makes for itself
+    # where it did not, unless a call reached it by name.
     # @rbs definition: Redefined::Definition
     # @rbs owner: String
     # @rbs chains: Hash[String, Set[String]?]
-    # @rbs named: Hash[String, Facts::Namespace]
+    # @rbs kinds: Hash[String, String]
+    # @rbs parents: Hash[String, Set[String]] -- the classes that may stand above each owner
     # @rbs boot: bool
-    # : (Redefined::Definition, String, Hash[String, Set[String]?], Hash[String, Facts::Namespace], boot: bool) -> bool
-    def replaces?: (Redefined::Definition, String, Hash[String, Set[String]?], Hash[String, Facts::Namespace], boot: bool) -> bool
+    # @rbs ran: bool
+    # : (Redefined::Definition, String, Hash[String, Set[String]?], Hash[String, String], Hash[String, Set[String]], boot: bool, ran: bool) -> bool
+    def replaces?: (Redefined::Definition, String, Hash[String, Set[String]?], Hash[String, String], Hash[String, Set[String]], boot: bool, ran: bool) -> bool
 
-    # Whether the booted app shows a class that mixes in a module, or that
-    # its own object extends (extended), and that inherits from another
-    # class, so a method that the module gets later answers ahead of that
-    # class's own there. A class with an ancestor the facts do not know may.
+    # The classes that may stand above a class, but Ruby's own roots: every
+    # class inherits from them, and the library's method stands ahead of
+    # theirs. Unlike ancestors_of, a mixin that the facts do not hold leaves
+    # the superclasses known. Where the facts lack a class on the way, it is
+    # a library's, and each class of a library may stand above it, while a
+    # class of the app does not: a library writes what its class inherits.
     # @rbs name: String
-    # @rbs base: String
-    # @rbs chains: Hash[String, Set[String]?]
     # @rbs named: Hash[String, Facts::Namespace]
-    # @rbs extended: bool
-    # : (String, String, Hash[String, Set[String]?], Hash[String, Facts::Namespace], extended: bool) -> bool
-    def mixed_into?: (String, String, Hash[String, Set[String]?], Hash[String, Facts::Namespace], extended: bool) -> bool
+    # @rbs settled: Hash[String, Array[String]]
+    # @rbs libraries: Set[String]
+    # : (String, Hash[String, Facts::Namespace], Hash[String, Array[String]], Set[String]) -> Set[String]
+    def superclasses_of: (String, Hash[String, Facts::Namespace], Hash[String, Array[String]], Set[String]) -> Set[String]
+
+    # The classes and modules that the app's own files make, by name: the
+    # autoloaded ones, and each other one that no gem is known to define and
+    # whose every method a file of the app writes.
+    # @rbs facts: Facts
+    # : (Facts) -> Set[String]
+    def own_classes: (Facts) -> Set[String]
+
+    # What every object inherits from.
+    ROOTS: Set[String]
 
     # The superclasses of the errors Ruby itself defines that a library's
     # errors inherit from. A superclass never changes.
@@ -573,6 +659,44 @@ module Sigfactory
     # @rbs late: String?
     # : (Hash[String, String], Array[String], Set[String], Array[Redefined::Definition], String?, ?instance: bool) -> Hash[String, String]
     def answered_ahead: (Hash[String, String], Array[String], Set[String], Array[Redefined::Definition], String?, ?instance: bool) -> Hash[String, String]
+
+    # Whether every object of a class that holds the owner answers the
+    # name with the def at the place, a path and a byte offset: no other
+    # definition of the texts gives the name, on any class or object; none
+    # gives a name the text does not spell to one of those classes; and
+    # Rails makes no method of the name on one of them, from a column, an
+    # enum, or another macro, that Ruby would look at first. A string or a
+    # computed name on an owner that its text does not say is asked for the
+    # checked files by the caller (ClosedWorld.replaceable_defs), and for
+    # the others the booted app shows what the classes hold.
+    # @rbs name: String
+    # @rbs place: [String, Integer]
+    # @rbs texts: Hash[String, String]
+    # @rbs facts: Facts
+    # : (String, [String, Integer], Hash[String, String], Facts) -> bool
+    def sole_answer?: (String, [ String, Integer ], Hash[String, String], Facts) -> bool
+
+    # The classes and modules that Ruby asks for a method of a class, as the
+    # facts name them.
+    # @rbs facts: Facts
+    # @rbs name: String
+    # @rbs found: Set[String]
+    # : (Facts, String, ?Set[String]) -> Set[String]
+    def above: (Facts, String, ?Set[String]) -> Set[String]
+
+    # The calls that end a path or a request (Assigned::HALTS) which some
+    # file of the app, checked or left out, may define again for a
+    # controller, so a call of the name may return. A definition on a class
+    # aside from every module of Action Controller answers no controller,
+    # one on a singleton class answers no instance, unless it stands in a
+    # block, which Rails may run on the controller itself, and one that names
+    # no method of its own is read where the methods stand
+    # (Redefined.told_apart?). raise and fail are Kernel's, which any class
+    # may answer ahead, so no class is aside from them.
+    # @rbs texts: Hash[String, String]
+    # @rbs facts: Facts
+    # : (Hash[String, String], Facts) -> Set[Symbol]
+    def replaced_halts: (Hash[String, String], Facts) -> Set[Symbol]
 
     # The classes on which no definition answers a closed member's call
     # ahead of the method it stands on: the models, and each class the facts
@@ -825,6 +949,18 @@ module Sigfactory
     # : (Array[Results::Variable], [Hash[String, String], String?, Hash[[String, String], String]], ?Hash[String, Array[String]]) -> Array[Results::Variable]
     def self.set_writes: (Array[Results::Variable], [ Hash[String, String], String?, Hash[[ String, String ], String] ], ?Hash[String, Array[String]]) -> Array[Results::Variable]
 
+    # What a call does that leaves every variable untyped, as a reason says
+    # it after the place.
+    WRITES_ANY: String
+
+    # The place that holds each variable back which would have a type
+    # without it, by the variable's class and name: one line of code can
+    # hold every variable of an app, and a report that names each variable
+    # as a cause of its own hides that line.
+    # @rbs variables: Array[Results::Variable]
+    # : (Array[Results::Variable]) -> Hash[[String, String], String]
+    def self.held_by: (Array[Results::Variable]) -> Hash[[ String, String ], String]
+
     # The models whose records Active Job gives back as a record of their
     # class: the Global ID locator calls the class's find, so a model with
     # a find of the app's own, on itself or a superclass of the app's, is
@@ -1000,13 +1136,14 @@ module Sigfactory
     # signatures (`%a{hypothesis: H_static}`) and in the kept decisions.
     STATIC_HYPOTHESIS: String
 
-    # For each def whose body ends with `@x ||= value`, by "path:line", the
-    # variable and the type the checker gave the value written there, or
-    # untyped where it reported no such write.
+    # For each def whose body ends with `@x ||= value`, by "path:line" and
+    # its name, the variable and the type the checker gave the value written
+    # there, or untyped where it reported no such write. A write is known by
+    # its line, so every write of the variable on that line counts.
     # @rbs found: Array[[String, MemoEnds::Found]]
     # @rbs assignments: Array[Results::Assignment]
-    # : (Array[[String, MemoEnds::Found]], Array[Results::Assignment]) -> Hash[String, [String, String]]
-    def self.memos: (Array[[ String, MemoEnds::Found ]], Array[Results::Assignment]) -> Hash[String, [ String, String ]]
+    # : (Array[[String, MemoEnds::Found]], Array[Results::Assignment]) -> Hash[[String, String], [String, String]]
+    def self.memos: (Array[[ String, MemoEnds::Found ]], Array[Results::Assignment]) -> Hash[[ String, String ], [ String, String ]]
 
     KEYED_SWITCHES: Array[String]
 

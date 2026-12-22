@@ -174,6 +174,18 @@ def test_a_call_that_can_reach_a_writer_by_another_way_ends_the_guard
   ["1", "method(:peek).call", "Helper.new(1).run"].each { assert noted.(_1), _1 }
 end
 
+  # A callback that redirects stops the request only as the library's
+  # redirect_to does; replaced says which of those names a file may define
+  # again.
+  def test_a_halt_that_the_app_may_define_again_ends_no_path
+    noted = ->(line, replaced) {
+      text = "class Shelf\n  def pack\n    unless @box\n      #{line}\n    end\n    @box.size\n  end\nend\n"
+      Sigfactory::Guarded.notes({ "shop.rb" => text }, [], [["::Shelf", "@box", "::Box | nil"]], replaced:).any?
+    }
+    assert noted.("raise KeyError", Set[:redirect_to])
+    refute noted.("raise KeyError", Set[:raise])
+  end
+
   # An action can also be run by a call on self, which runs no callback
   # before it: by another action, by a subclass through super, by a module's
   # def, by a block of the class body, by a send, or by a file the check

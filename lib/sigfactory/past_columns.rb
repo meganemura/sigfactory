@@ -328,6 +328,8 @@ module Sigfactory
       if TABLES.include?(node.name)
         held = [:table, tables_in(node.arguments&.arguments&.first, around)] #: [Symbol, Array[String]?]
       elsif node.name == :reversible && list.nil?
+        return around if handed?(block, parameter)
+
         held = [:ways, nil] #: [Symbol, Array[String]?]
       elsif node.name == :each && list.is_a?(Prism::ArrayNode)
         tables = list.elements.map { tables_in(_1, around) }
@@ -346,6 +348,21 @@ module Sigfactory
     def way?(node, around)
       receiver = node.receiver
       receiver.is_a?(Prism::LocalVariableReadNode) && WAYS.include?(node.name) && around.held[receiver.name]&.first == :ways
+    end
+
+    # Whether the block does more with what the reversible gave than call
+    # `up` and `down` on it with a block: handed on, or asked for anything
+    # else, it may answer them in another way.
+    # @rbs node: Prism::Node
+    # @rbs name: Symbol
+    #: (Prism::Node, Symbol) -> bool
+    def handed?(node, name)
+      return node.name == name if node.is_a?(Prism::LocalVariableReadNode)
+      # `binding` gives every local to what it is handed to.
+      return true if node.is_a?(Prism::CallNode) && node.name == :binding
+
+      receiver = node.receiver if node.is_a?(Prism::CallNode) && WAYS.include?(node.name) && node.block.is_a?(Prism::BlockNode) && node.arguments.nil?
+      node.compact_child_nodes.any? { |child| !(child.equal?(receiver) && child.is_a?(Prism::LocalVariableReadNode)) && handed?(child, name) }
     end
 
     # Whether something in the block writes the local.

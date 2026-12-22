@@ -51,6 +51,30 @@ Lobsters, Campfire, and Writebook lose no type by this.
 `controller.instance_eval("@_request = nil")` writes the variable in a string, and `HeadsController.define_method(:go) { @_request = nil }` in a block that runs on another object than the class around it.
 A string that parses as Ruby now counts for what its code writes, and a block counts as run on an unknown object unless a core iterator of a literal, such as `[1].each`, takes it.
 
+## What runs only the second time
+
+A file that the boot ran can be loaded again, and then run what it skipped the first time.
+The first rule for this looked at statements: a mixer in a loop, after a `return`, or in a block that may not run.
+A review found more forms, and each one is an answer to the same two questions.
+
+1. *Did the boot run this?* `[(return unless flag), Time.singleton_class.prepend(OddZone)]` leaves in the middle of a list, so every part of an expression that comes after one that may leave counts, not only the next statement.
+   `gate.tap { ... }` runs no block where `gate` has a `tap` of its own. A block counts as run only where Ruby's or Rails' own method runs it for certain: a body of a constant or of self, `Module.new`, or what Rails runs at each boot, and only while no text defines a method of that name.
+2. *Does the mixer get the same module again?* `Pick = flag ? OddZone : Module.new` gives another one the second time. What a mixer gets is one module where it is self, a constant, a module made on the spot or by a method of the app that only makes one (`FullTextSearch[:title]`), or a chain of a library's calls such as `Rails.application.routes.url_helpers`. A constant is one where every text that writes it gives it such a value.
+
+A module of the booted app whose body skips a definition (`define_method(:zone) { 7 } if flag`) counts for every class, because the facts do not say which objects hold a module on their own side.
+
+## A mixer under another name
+
+`alias attach extend` in a class body, and then `GiftCoupon.attach(LocalCount)` in a method, changes `count` as `extend` does, and no text calls `extend`.
+Every reader of what the app may replace looks for Ruby's own names, and there are many of them, so a list of aliases in each would be out of date at once.
+The names are put back in one place instead: before any of them reads the app's texts, a call by a name that the app gives to such a method is written with Ruby's name, on the same line (`Renamed`).
+It follows `alias`, `alias_method`, `define_method` with a method object, `def_delegator`, and `delegate` with a prefix, an alias of an alias, and code in a string, for the mixers, the sends, the definers, and the calls that run a block or a string on a class.
+Where the text does not spell the new name, gives one that means something else already (`alias send extend`), or keeps a mixer as an object (`SWAP = Time.singleton_class.method(:prepend)`), any module may be mixed into anything.
+A literal that hides one of Ruby's names, by an escape (`:"ex\x74end"`) or in parts (`"ex" "tend"`), is written out first, since each reader looks for the word before it parses a text.
+
+A call by such a name counts on every receiver, though only one class may have the name.
+None of the four measured apps and not the fixture gives one of these methods another name, so no type is lost there.
+
 ## What it does not see
 
 A definition by any other call with a computed name still goes unseen, as does a module of a gem that `extend` gives one object, since only the app's own files are read.

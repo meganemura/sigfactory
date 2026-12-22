@@ -258,14 +258,18 @@ module Sigfactory
       # @rbs @values: Hash[String?, Array[Prism::Node?]]
       # @rbs @receives: bool
       # @rbs @foreign: Set[Symbol]
+      # @rbs @replaced: Set[Symbol]?
       # @rbs @mixes: Hash[String, Array[Prism::Node]]
+      # @rbs @published: bool
 
       # @rbs files: Hash[String, String]
       # @rbs templates: Array[Facts::Template]
       # @rbs library: Library
-      #: (Hash[String, String], ?Array[Facts::Template], ?library: Library) -> void
-      def initialize(files, templates = [], library: UNREAD)
+      # @rbs replaced: Set[Symbol]?
+      #: (Hash[String, String], ?Array[Facts::Template], ?library: Library, ?replaced: Set[Symbol]?) -> void
+      def initialize(files, templates = [], library: UNREAD, replaced: nil)
         @library = library
+        @replaced = replaced
         @classes = {}
         @modules = {}
         @module_reads = Set.new
@@ -297,6 +301,7 @@ module Sigfactory
         timed = {} #: Hash[Prism::Node, Symbol]
         @timed = timed.compare_by_identity
         @mixes = {}
+        @published = !ClosedWorld.directive(files.merge(Assigned.run(library.others))).nil?
         trees = [] #: Array[[String, Prism::Node]]
         files.sort.each do |path, text|
           result = Prism.parse(text)
@@ -346,14 +351,21 @@ module Sigfactory
       # fail end it, and render and the redirects end a before_action's,
       # only as the library defines them: a definition of the name anywhere in
       # the app's texts, by any way ClosedWorld reads, may be the one the
-      # call reaches, and it may return.
+      # call reaches, and it may return. A caller that read the files the
+      # check leaves out too says which of the names one may replace
+      # (Workspace#replaced_halts).
       #: (Symbol, bool) -> bool
-      def ends?(name, halts) = (halts ? HALTS : ENDS).include?(name) && !may_define?(name)
+      def ends?(name, halts)
+        return false unless (halts ? HALTS : ENDS).include?(name)
+
+        replaced = @replaced
+        replaced ? !replaced.include?(name) : !may_define?(name)
+      end
 
       # Whether a text of the app defines a method of the name anywhere, or
       # defines one under a name the text does not spell.
       #: (Symbol) -> bool
-      def defines?(name) = @defined.include?(name) || @defined.include?(UNKNOWN)
+      def defines?(name) = @defined.include?(name) || @defined.include?(UNKNOWN) || @replaced&.include?(name) == true
 
       # Whether any definition of the texts, on any owner, by any way
       # ClosedWorld reads (a def, an alias, a definer, a send of one, a
@@ -1538,7 +1550,8 @@ module Sigfactory
         end
       end
 
-      # The statements of a class body: its defs with their visibility,
+      # The statements of a class body: its defs with their visibility
+      # (public where the app may answer the call that says otherwise),
       # the symbols it names, and the reads outside a def, which run with
       # no write before them that the text shows.
       #: (Prism::Node?, Array[String], String, String, Body) -> void
@@ -1553,14 +1566,15 @@ module Sigfactory
           readers(child, owner)
           if child.is_a?(Prism::CallNode) && child.receiver.nil? && %i[private protected public].include?(child.name)
             arguments = child.arguments&.arguments || []
-            visibility = child.name if arguments.empty?
+            made = @published ? :public : child.name #: Symbol
+            visibility = made if arguments.empty?
             arguments.each do |argument|
               case argument
-              when Prism::DefNode then body.defs[argument.name] = Def.new(node: argument, path:, visibility: child.name)
+              when Prism::DefNode then body.defs[argument.name] = Def.new(node: argument, path:, visibility: made)
               when Prism::SymbolNode
                 name = Literal.symbol(argument.unescaped)
                 found = body.defs[name]
-                body.defs[name] = found.with(visibility: child.name) if found
+                body.defs[name] = found.with(visibility: made) if found
               end
             end
             next

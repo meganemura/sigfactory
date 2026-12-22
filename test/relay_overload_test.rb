@@ -57,7 +57,7 @@ class RelayOverloadTest < Minitest::Test
       assert_equal 1, reader.fixed
       Probe.write(root, "lib/reader.rb", source)
       assert_equal 0, Shop.sigfactory(root, "init").first
-      File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.types_from_bodies = true\n")
+      File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.infer_types = true\n")
       status, out, err = Shop.sigfactory(root, "rbs")
       assert_equal 0, status, out + err
       text = File.read(File.join(root, "sig/sigfactory/reader.rbs"))

@@ -791,6 +791,11 @@ module Sigfactory
     FORWARDERS = %w[send public_send __send__ method public_method instance_method public_instance_method singleton_method to_proc
                     instance_eval instance_exec class_eval class_exec module_eval module_exec eval].freeze #: Array[String]
 
+    # The calls whose first argument variable_sets_in reads as the name of a
+    # method or a variable.
+    SELECTED_CALLS = %i[instance_variable_set send public_send __send__ enum_for to_enum method public_method instance_method public_instance_method singleton_method
+                     respond_to? method_defined?].freeze #: Array[Symbol]
+
     # The writes of an instance variable that the checker does not see, or
     # sees on the wrong object, each with the variable's name, or nil when
     # the text does not give it, and its line:
@@ -800,7 +805,9 @@ module Sigfactory
     #   or a splat, as instance_variable_set needs) can be one;
     # - a block of instance_eval, instance_exec, and the class and module
     #   forms runs with another self, which the checker does not follow;
-    # - a string that an eval runs, read as Ruby when it is a literal.
+    # - a string that an eval runs, read as Ruby when it is a literal;
+    # - `rescue => @error` and `for @item in items` write what the checker
+    #   gives no type.
     # iterators names the core iterators, as "Class#name", whose block
     # runs with self as it is (Outline.followed_block?), which the caller
     # found no text gives another body. responders names the classes,
@@ -979,7 +986,7 @@ module Sigfactory
     end
 
     # The calls of instance_variable_set with a literal name on self (or
-    # no receiver) written in an instance method of a class, outside any
+    # no receiver), and the variables a rescue or a for writes, written in an instance method of a class, outside any
     # block, each with the class, the variable, the line, and the call's
     # offset. Such a call writes on an object of the class or a subclass,
     # so it reaches the class's family alone; a block may run with another
@@ -1097,10 +1104,24 @@ module Sigfactory
       found
     end
 
+    # The instance variables that a rescue or a for writes, as
+    # `rescue => @error` and `for @item in items` do.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> Array[Prism::InstanceVariableTargetNode]
+    def self.ivar_targets(node)
+      left = [node.is_a?(Prism::RescueNode) ? node.reference : (node.index if node.is_a?(Prism::ForNode))].compact #: Array[Prism::Node]
+      found = [] #: Array[Prism::InstanceVariableTargetNode]
+      while (target = left.pop)
+        found << target if target.is_a?(Prism::InstanceVariableTargetNode)
+        left.concat(target.compact_child_nodes)
+      end
+      found
+    end
+
     # @rbs definition: Prism::DefNode
-    #: (Prism::DefNode) -> Array[[Prism::CallNode, String]]
+    #: (Prism::DefNode) -> Array[[Prism::Node, String]]
     def self.own_calls(definition)
-      found = [] #: Array[[Prism::CallNode, String]]
+      found = [] #: Array[[Prism::Node, String]]
       nodes = [definition.parameters, definition.body].compact #: Array[Prism::Node]
       nodes.each do |node|
         next if node.is_a?(Prism::BlockNode) || node.is_a?(Prism::LambdaNode) || node.is_a?(Prism::DefNode) || node.is_a?(Prism::ClassNode) ||
@@ -1110,6 +1131,7 @@ module Sigfactory
           first = node.arguments&.arguments&.first
           found << [node, first.unescaped] if first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)
         end
+        ivar_targets(node).each { found << [_1, _1.name.to_s] }
         nodes.concat(node.compact_child_nodes)
       end
       found
@@ -1146,6 +1168,7 @@ module Sigfactory
         # Any block or lambda may run with another self: define_method,
         # instance_exec, or a callee that hands it to either.
         found.concat(ivar_writes(node)) if (node.is_a?(Prism::BlockNode) || node.is_a?(Prism::LambdaNode)) && !followed.include?(node)
+        ivar_targets(node).each { found << [_1.name.to_s, _1.location.start_line] unless own.include?(_1.location.start_offset) }
         next unless node.is_a?(Prism::CallNode)
 
         # A core iterator yields to its block, which writes on this self.
@@ -1159,8 +1182,14 @@ module Sigfactory
         # together, or both arguments after a computed selector.
         splat = args.any? { _1.is_a?(Prism::SplatNode) || _1.is_a?(Prism::ForwardingArgumentsNode) }
         first = args.first
-        named << first if first
         name = literal.(first)
+        # Any other call may keep the name and send it later, as
+        # `enum_for(:instance_variable_set, :@x, 1)` does.
+        if SELECTED_CALLS.include?(node.name)
+          named << first if first
+        elsif name && FORWARDERS.include?(name) && args.size > 1
+          found << [nil, line]
+        end
         case node.name
         when :instance_variable_set
           found << [name, line] unless own.include?(node.location.start_offset)
@@ -1173,7 +1202,7 @@ module Sigfactory
         when :to_proc
           receiver = node.receiver
           found << [nil, line] unless receiver.is_a?(Prism::SymbolNode) && !FORWARDERS.include?(receiver.unescaped)
-        when :send, :public_send, :__send__
+        when :send, :public_send, :__send__, :enum_for, :to_enum
           if name == "instance_variable_set"
             found << [literal.(args[1]), line]
           elsif name && ATTRIBUTE_WRITERS.include?(Literal.symbol(name))
@@ -1898,11 +1927,86 @@ module Sigfactory
           # code (a partial double, a stub, a helper that changes it), may
           # answer the name with another value.
           return "the file calls `#{name}` at line #{at}, which reaches the memoized values" if Outline.reaches_memo?(part)
+          return "the file calls `#{name}` at line #{at}, which gives the example as a value" if name == EXAMPLE_READER
+          return "the file hands the class of the example to `#{name}` at line #{at}" if Outline.hands_class?(part)
           if (part.arguments&.arguments || []).any? { Outline.holds_self?(_1) } || (part.receiver && name != "class" && Outline.holds_self?(part.receiver) && !part.receiver.is_a?(Prism::SelfNode))
             return "the file hands the example to `#{name}` at line #{at}, which may change what it answers"
           end
+        when Prism::SymbolNode, Prism::StringNode
+          return "the file names #{EXAMPLE_READER} at line #{at}, which gives the example as a value" if part.unescaped.include?(EXAMPLE_READER)
         end
         parts.concat(part.compact_child_nodes)
+      end
+      nil
+    end
+
+    # The method, and the variable, where RSpec's Example keeps the object
+    # its block runs on.
+    EXAMPLE_READER = "example_group_instance" #: String
+
+    # Whether a call is given the class of self, as
+    # `allow_any_instance_of(self.class)` is, which may then define any
+    # method of it.
+    # @rbs call: Prism::CallNode
+    #: (Prism::CallNode) -> bool
+    def self.hands_class?(call)
+      parts = (call.arguments&.arguments || []).dup #: Array[Prism::Node]
+      until parts.empty?
+        part = parts.pop || raise
+        return true if part.is_a?(Prism::CallNode) && !part.receiver.nil? && on_self?(part)
+
+        # `self.class.name` reads the class and hands out a name.
+        inner = part.is_a?(Prism::CallNode) ? part.receiver : nil
+        parts.concat(part.compact_child_nodes.reject { _1.equal?(inner) })
+      end
+      false
+    end
+
+    # The blocks that run on something other than an example: a module, a
+    # class, a shared group, a matcher or a factory, or whatever self is
+    # around the call.
+    BODIES = %w[configure included extended prepended class_methods new define refine shared_examples shared_examples_for shared_context].to_set.freeze #: Set[String]
+
+    # What a file holds that changes the example it runs in, outside the
+    # groups it writes: a hook of the configuration, a method of a helper
+    # module, and a shared context run in the examples of other files. A
+    # module extended there, or a method made there, answers ahead of a
+    # let. In a class or module body, and in the blocks of BODIES, self is
+    # no example. A group's own body is dynamic_lets' to read, and changes
+    # the examples of its own file alone.
+    # @rbs tree: Prism::Node
+    #: (Prism::Node) -> [Integer, String]?
+    def self.changes_example(tree)
+      pending = [[tree, false]] #: Array[[Prism::Node, bool]]
+      until pending.empty?
+        node, inside = pending.pop || raise
+        at = node.location.start_line
+        case node
+        when Prism::ClassNode, Prism::ModuleNode then inside = false
+        when Prism::LambdaNode then inside = true
+        when Prism::DefNode
+          return [at, "defines #{node.name} in a block or a def"] if inside
+
+          inside = node.receiver.nil?
+        when Prism::AliasMethodNode, Prism::UndefNode
+          return [at, "changes a method in a block or a def"] if inside
+        when Prism::SymbolNode, Prism::StringNode
+          return [at, "names #{EXAMPLE_READER}"] if node.unescaped.include?(EXAMPLE_READER)
+        when Prism::CallNode
+          next if Specs.group?(node)
+
+          name = node.name.to_s
+          return [at, "calls #{name}"] if name == EXAMPLE_READER || name == "instance_exec" || hands_class?(node)
+          matcher = name == "include"
+          return [at, "calls #{name} on the example"] if inside && OPENERS.include?(name) && on_self?(node.receiver) && !matcher && !sent_plainly?(node)
+
+          if (block = node.block).is_a?(Prism::BlockNode)
+            pending << [block, inside || !BODIES.include?(name)]
+            node.compact_child_nodes.each { pending << [_1, inside] unless _1.equal?(block) }
+            next
+          end
+        end
+        node.compact_child_nodes.each { pending << [_1, inside] }
       end
       nil
     end
@@ -2146,6 +2250,9 @@ module Sigfactory
       # `allow(itself)` do, so the place is not one the checks below see.
       if (line = Outline.example_escapes(result.value))
         return "#{path} holds the example as a value at line #{line}, which any code may then change"
+      end
+      if (change = Outline.changes_example(result.value))
+        return "#{path} #{change.last} at line #{change.first}, which may change what an example answers"
       end
       reader = Reader.new([], path)
       reader.read(result.value)
