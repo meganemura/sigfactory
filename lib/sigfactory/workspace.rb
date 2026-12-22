@@ -1341,7 +1341,9 @@ module Sigfactory
         late.each do |definition|
           next unless anywhere.include?(definition) || replaces?(definition, owner, chains, kinds, parents, boot: false, ran: booted.include?(definition.path))
 
-          (definition.names || [//]).each { |name| found[Signatures.late_key(owner, name)] ||= "#{definition.path}:#{definition.line}" }
+          # Every reader that Rails makes calls _read_attribute.
+          names = ClosedWorld.gives?(definition, "_read_attribute") ? [//] : definition.names || [//]
+          names.each { |name| found[Signatures.late_key(owner, name)] ||= "#{definition.path}:#{definition.line}" }
         end
       end
       found

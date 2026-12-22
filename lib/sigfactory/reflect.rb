@@ -300,6 +300,8 @@ def self.grape_check_entities = @grape_check_entities
       "ActiveRecord::ConnectionAdapters::SQLite3Adapter::SQLite3Integer" => ["::Integer", "::Integer"]
     }.freeze #: Hash[String, [String, String]]
 
+    DECIMAL = "ActiveModel::Type::Decimal" #: String
+
     # A time zone aware attribute wraps the database type and reads in the
     # app's zone. Only these wrapped types are known to read as a time: an
     # adapter's own date type can read as something else, such as infinity.
@@ -3133,6 +3135,8 @@ def self.grape_check_entities = @grape_check_entities
       file, = Object.const_source_location(klass.name)
       raise ArgumentError, "#{klass.name} has no source file" unless file
 
+      named = klass.attribute_names + klass.attribute_aliases.keys
+      made = klass.attribute_method_patterns.flat_map { |pattern| named.map { pattern.method_name(_1).to_s } }.tally
       enums = enums(klass, untyped)
       unshown, shown = unshown_scopes(klass, scopes(klass, enums), root, dirs)
       unshown.each { untyped << { subject: "scope #{_1}", reason: _2, fix: nil } }
@@ -3145,8 +3149,8 @@ def self.grape_check_entities = @grape_check_entities
         table: klass.table_name,
         primary_key: keys.size == 1 ? keys.first : klass.primary_key,
         path: model_path(File.realpath(file), root),
-        attributes: klass.columns.map { attribute(klass, _1, keys, untyped) },
-        virtual_attributes: virtual.map { attribute(klass, _1, keys, untyped) },
+        attributes: klass.columns.map { attribute(klass, _1, keys, untyped, made) },
+        virtual_attributes: virtual.map { attribute(klass, _1, keys, untyped, made) },
         aliases: klass.attribute_aliases.sort.to_h,
         associations: associations(klass, models, untyped),
         enums: enums,
@@ -4537,8 +4541,9 @@ def self.grape_check_entities = @grape_check_entities
     # @rbs column: untyped
     # @rbs keys: Array[String]
     # @rbs untyped: Array[Hash[Symbol, untyped]]
-    #: (untyped, untyped, Array[String], Array[Hash[Symbol, untyped]]) -> Hash[Symbol, untyped]
-    def self.attribute(klass, column, keys, untyped)
+    # @rbs made: Hash[String, Integer]
+    #: (untyped, untyped, Array[String], Array[Hash[Symbol, untyped]], Hash[String, Integer]) -> Hash[Symbol, untyped]
+    def self.attribute(klass, column, keys, untyped, made)
       name = column.name
       type = unwrap(klass.attribute_types.fetch(name))
       type_name = type.class.name.to_s
@@ -4547,7 +4552,10 @@ def self.grape_check_entities = @grape_check_entities
       unless name.match?(KEYWORD)
         untyped << { subject: "keyword #{name}", reason: "RBS cannot spell the name as a keyword, so conditions and assignments leave it out", fix: nil }
       end
-      if type_name == ENUM_TYPE
+      if (reason = displaced_reader(klass, name, made))
+        row[:untyped] = reason
+        untyped << { subject: "attribute #{name}", reason: reason, fix: nil }
+      elsif type_name == ENUM_TYPE
         labels = klass.defined_enums.fetch(name).keys
         row[:reads] = labels.map(&:inspect).join(" | ")
         row[:writes] = (labels.map(&:inspect) + labels.map { _1.to_sym.inspect }).join(" | ")
@@ -4557,6 +4565,10 @@ def self.grape_check_entities = @grape_check_entities
         row[:writes] = spell(spelled.fetch(:writes))
       elsif type_name == TIME_ZONE_CONVERTER && ZONED.include?(type.__getobj__.class.name)
         row[:reads], row[:writes] = IN_ZONE
+      elsif type_name == DECIMAL && !type.scale.nil? && !(type.scale.is_a?(Integer) && type.scale.positive?)
+        # Its cast rounds to the scale, and BigDecimal#round gives an Integer
+        # for a scale of 0 or below.
+        row[:reads], row[:writes] = ["::Integer", BUILT_IN.fetch(DECIMAL).last]
       elsif (built_in = BUILT_IN.fetch(type_name, nil))
         row[:reads], row[:writes] = built_in
       else
@@ -4575,6 +4587,28 @@ def self.grape_check_entities = @grape_check_entities
         untyped << { subject: "attribute #{name}", reason: reason, fix: fix }
       end
       row
+    end
+
+    # Why the methods Rails makes for an attribute give something else than
+    # its value in the attribute's type, nil when they give that. Rails makes
+    # each from a pattern and a name, and another pair may give the same
+    # method: an alias of another attribute with this name, or `total_was` of
+    # the attribute total beside a column total_was, where the order of the
+    # two decides. Each reader calls _read_attribute on self, which the
+    # model, a model below it, or a module of theirs may answer.
+    # @rbs klass: untyped
+    # @rbs name: String
+    # @rbs made: Hash[String, Integer]
+    #: (untyped, String, Hash[String, Integer]) -> String?
+    def self.displaced_reader(klass, name, made)
+      twice = klass.attribute_method_patterns.map { _1.method_name(name).to_s }.find { made.fetch(_1, 0) > 1 }
+      return "Rails makes #{twice} for another attribute or alias too" if twice
+
+      [klass, *klass.descendants].each do |model|
+        owner = model.instance_method(:_read_attribute).owner
+        return "#{owner.name || model.name} answers _read_attribute, which Rails calls to read it" unless owner.name == "ActiveRecord::AttributeMethods::Read"
+      end
+      nil
     end
 
     # @rbs type: untyped
