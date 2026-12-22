@@ -37,9 +37,31 @@ A mixer in a branch counts too, since another process may take it: `Time.singlet
 A class statement in such a file makes a class of its own unless the booted app holds one of that name, and what the body of a new class mixes in is not counted, as in a test class with `include Helpers`.
 Lobsters, Campfire, and Writebook lose no type by this.
 
+**A statement that the boot skipped.**
+An initializer that the boot loaded may still hold code that did not run: `while Thread.current[:odd_zone]` around the `prepend`, or `return unless Thread.current[:odd_zone]` before it.
+The booted app shows no mixin, and `load` runs the file again later, or the next process does, with another answer.
+A list of the nodes that may skip code would need every form of Ruby, so the rule lists the other side: the nodes that always run all they hold, such as a class body, a list, a plain assignment, and the arguments of a call.
+Code in any other node counts as run after the boot, and so does what follows a statement with a `return`, a `next`, a `raise`, or a `throw` in it.
+A block counts as run only where the call always runs it once: `class_eval` and its kin, `tap`, `Module.new`, `to_prepare`, and `ActiveSupport.on_load` of a hook that the booted app says it ran.
+A `def` follows the same rule as a mixin: one that the boot may have skipped, or one in a file that it did not load, may answer ahead of a library's method on a class that inherits the method, or in a module that such a class mixes in.
+A method that a typed one calls by name is asked for in the same way in the files that the check leaves out.
+Lobsters, Campfire, and Writebook lose no type by this.
+
 **A write on another object.**
 `controller.instance_eval("@_request = nil")` writes the variable in a string, and `HeadsController.define_method(:go) { @_request = nil }` in a block that runs on another object than the class around it.
 A string that parses as Ruby now counts for what its code writes, and a block counts as run on an unknown object unless a core iterator of a literal, such as `[1].each`, takes it.
+
+## What runs only the second time
+
+A file that the boot ran can be loaded again, and then run what it skipped the first time.
+The first rule for this looked at statements: a mixer in a loop, after a `return`, or in a block that may not run.
+A review found more forms, and each one is an answer to the same two questions.
+
+1. *Did the boot run this?* `[(return unless flag), Time.singleton_class.prepend(OddZone)]` leaves in the middle of a list, so every part of an expression that comes after one that may leave counts, not only the next statement.
+   `gate.tap { ... }` runs no block where `gate` has a `tap` of its own. A block counts as run only where Ruby's or Rails' own method runs it for certain: a body of a constant or of self, `Module.new`, or what Rails runs at each boot, and only while no text defines a method of that name.
+2. *Does the mixer get the same module again?* `Pick = flag ? OddZone : Module.new` gives another one the second time. What a mixer gets is one module where it is self, a constant, a module made on the spot or by a method of the app that only makes one (`FullTextSearch[:title]`), or a chain of a library's calls such as `Rails.application.routes.url_helpers`. A constant is one where every text that writes it gives it such a value.
+
+A module of the booted app whose body skips a definition (`define_method(:zone) { 7 } if flag`) counts for every class, because the facts do not say which objects hold a module on their own side.
 
 ## What it does not see
 

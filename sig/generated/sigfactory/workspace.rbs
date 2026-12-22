@@ -383,22 +383,24 @@ module Sigfactory
     # another body where the booted app cannot say so, each with the place:
     # on one object (`def response.headers`, `define_singleton_method`,
     # `class << zone`), or on a class by code that runs after the boot. A
-    # definition a class body runs is the boot's to answer, unless it stands
-    # in the method's owner itself, which a file the boot does not load may
-    # reopen. A definition counts where its text gives the name, or where
+    # definition that a class body runs is the boot's to answer where the
+    # boot ran the file and cannot have skipped the statement
+    # (ClosedWorld.skipped), unless it stands in the method's owner itself.
+    # A definition counts where its text gives the name, or where
     # it is a define_singleton_method of a computed one, and where nothing
     # shows that its owner is no class whose objects have the method. One in
     # a module that code run after the boot mixes in (mixed) counts on any
     # object, and so does one in a module which that module holds; a prepend
     # there puts a body ahead of that module's own, whose text is read. mixed
     # is nil where that code may mix in any module: there a definition
-    # counts unless the facts call its owner a class.
+    # counts unless the facts call its owner a class. A method that a typed
+    # one calls by name (Contracts::Member#calls) is asked for the same way,
+    # keyed by "#" and its name, as answered_ahead keys it.
     # @rbs typed: Array[Contracts::Member]
-    # @rbs definitions: Array[Redefined::Definition]
-    # @rbs mixed: Set[String]?
+    # @rbs texts: Hash[String, String]
     # @rbs facts: Facts
-    # : (Array[Contracts::Member], Array[Redefined::Definition], Set[String]?, Facts) -> Hash[String, String]
-    def replaced_readers: (Array[Contracts::Member], Array[Redefined::Definition], Set[String]?, Facts) -> Hash[String, String]
+    # : (Array[Contracts::Member], Hash[String, String], Facts) -> Hash[String, String]
+    def replaced_readers: (Array[Contracts::Member], Hash[String, String], Facts) -> Hash[String, String]
 
     # The classes that a class inherits from and a module does not.
     RUBY_ROOTS: Set[String]
@@ -407,12 +409,21 @@ module Sigfactory
     # one its owner has (replaced_readers). A method of a class's own object
     # is replaced on that object or a subclass's, and one of instances on an
     # instance or in a class. Where the names a constant may resolve to
-    # include classes the facts know, it is one of those.
+    # include classes the facts know, it is one of those. boot says that the
+    # boot ran the definition, so the facts hold it. One that the boot did
+    # not run and that a module of the booted app gets counts for every
+    # class: the facts do not say which objects hold a module on their own
+    # side. A class or module that the facts do not know counts so too
+    # where the boot ran its file, and is one that a body makes for itself
+    # where it did not, unless a call reached it by name.
     # @rbs definition: Redefined::Definition
     # @rbs owner: String
     # @rbs chains: Hash[String, Set[String]?]
-    # : (Redefined::Definition, String, Hash[String, Set[String]?]) -> bool
-    def replaces?: (Redefined::Definition, String, Hash[String, Set[String]?]) -> bool
+    # @rbs kinds: Hash[String, String]
+    # @rbs boot: bool
+    # @rbs ran: bool
+    # : (Redefined::Definition, String, Hash[String, Set[String]?], Hash[String, String], boot: bool, ran: bool) -> bool
+    def replaces?: (Redefined::Definition, String, Hash[String, Set[String]?], Hash[String, String], boot: bool, ran: bool) -> bool
 
     # The superclasses of the errors Ruby itself defines that a library's
     # errors inherit from. A superclass never changes.
