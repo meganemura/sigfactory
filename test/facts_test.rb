@@ -44,7 +44,7 @@ class FactsTest < Minitest::Test
     end
   end
 
-  def committed = JSON.parse(File.read(File.join(Shop::DIR, Sigfactory::Workspace::FACTS)))
+  def committed = JSON.parse(Shop.facts.to_json)
 
   def refusal(&change)
     json = committed
@@ -55,7 +55,7 @@ class FactsTest < Minitest::Test
 
   def test_the_committed_facts_round_trip_through_json
     assert_equal Shop.facts, Sigfactory::Facts.parse(Shop.facts.to_json)
-    assert_equal File.read(File.join(Shop::DIR, Sigfactory::Workspace::FACTS)), Shop.facts.to_json
+    assert_equal Shop.facts_files(File.join(Shop::DIR, ".sigfactory")), Shop.facts.files.sort.to_h
   end
 
   # Reflect writes each value of an expansion in the form it checks, and
@@ -288,7 +288,7 @@ def test_a_model_names_what_runs_before_its_row_is_written
 end
 
   def test_a_fact_sigfactory_cannot_use_is_refused_with_its_place
-    assert_equal "facts.sigfactory: format 1, but this sigfactory reads format 78", refusal { _1["sigfactory"] = 1 }
+    assert_equal "facts.sigfactory: format 1, but this sigfactory reads format 81", refusal { _1["sigfactory"] = 1 }
     assert_equal %(facts.namespaces[42].defined_methods[1].parameters[0][0]: "block!" is not a parameter kind),
                  refusal { _1["namespaces"][42]["defined_methods"][1]["parameters"][0] = ["block!", "x"] }
     assert_equal %(facts.namespaces[0].kind: expected one of class, module, got "struct"),

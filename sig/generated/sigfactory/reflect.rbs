@@ -1545,13 +1545,15 @@ module Sigfactory
     # : (String) -> Hash[String, String]
     def self.owners_by_path: (String) -> Hash[String, String]
 
-    # The before callbacks of the chain Rails runs around an action. Rails
+    # The callbacks of one kind of the chain Rails runs around an action,
+    # those the block holds for where one is given. Rails
     # turns only: and except: into conditions that hold the action names;
     # any other condition, or more than one of either, is told as one the
     # actions alone do not decide.
     # @rbs klass: untyped
-    # : (untyped) -> Array[Hash[Symbol, untyped]]
-    def self.action_callbacks: (untyped) -> Array[Hash[Symbol, untyped]]
+    # @rbs kind: Symbol
+    # : (untyped, Symbol) ?{ (untyped) -> bool } -> Array[Hash[Symbol, untyped]]
+    def self.action_callbacks: (untyped, Symbol) ?{ (untyped) -> bool } -> Array[Hash[Symbol, untyped]]
 
     # Whether code of the app's can run on the controller once an action
     # has raised: a handler rescue_from names, or an around callback of the
@@ -1564,6 +1566,14 @@ module Sigfactory
     # @rbs root: String
     # : (untyped, String) -> bool
     def self.after_raise?: (untyped, String) -> bool
+
+    # Whether a library's code runs as the callback. One whose code cannot
+    # be found is taken to be the app's.
+    # @rbs klass: untyped
+    # @rbs callback: untyped
+    # @rbs root: String
+    # : (untyped, untyped, String) -> bool
+    def self.library_callback?: (untyped, untyped, String) -> bool
 
     # The owners of each method a record's dup runs, by name, in the order
     # super reaches them: Ruby's own dup, which calls initialize_dup on the
@@ -1975,6 +1985,8 @@ module Sigfactory
 
       @root: String
 
+      @read: Hash[String, untyped]
+
       @dirs: Array[String]
 
       @files: Set[String]
@@ -2005,6 +2017,30 @@ module Sigfactory
       # there has none.
       # : () -> Array[String]
       def values: () -> Array[String]
+
+      # The classes whose value a literal writes.
+      PLAIN: Array[Class]
+
+      # What the types of a literal stand on: Ruby's own, not a gem's.
+      LITERAL_METHODS: Hash[Class, Array[Symbol]]
+
+      # The constants the app's files set in the classes and modules read,
+      # by path, with the class of the value, where it is one of PLAIN with
+      # no method of its own. A name that any module holds from outside the
+      # app's files is left out, wherever that module is: a read before the
+      # app's assignment runs, or after a later mixin, could find that one.
+      # So is one that holds a value of another class anywhere, and every
+      # name where a class read, or one around it, answers
+      # const_missing itself.
+      # : () -> Hash[String, String]
+      def held_constants: () -> Hash[String, String]
+
+      # The class of the value the module's own constant holds, "" for one
+      # whose autoload has not run.
+      # @rbs mod: untyped
+      # @rbs name: Symbol
+      # : (untyped, Symbol) -> String
+      def kind_of: (untyped, Symbol) -> String
 
       # The classes and modules outside the app's own code that the read
       # ones mix in, descend from, or take as their self type, and in turn
@@ -2237,6 +2273,12 @@ module Sigfactory
       # @rbs path: String
       # : (untyped, String) -> untyped
       def named: (untyped, String) -> untyped
+
+      # Whether a file of the app wrote the constant the module holds.
+      # @rbs mod: untyped
+      # @rbs name: Symbol
+      # : (untyped, Symbol) -> bool
+      def app_constant?: (untyped, Symbol) -> bool
 
       # @rbs path: String
       # : (String) -> bool

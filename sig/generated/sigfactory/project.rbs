@@ -265,7 +265,7 @@ module Sigfactory
     # : (Array[Templates::Read]) -> void
     def templating: (Array[Templates::Read]) -> void
 
-    # Has the checker read each Rake file as the body of a method of
+    # Has the checker read the top level of each Rake file with self as
     # RakeFiles::MAIN, whose signature includes the modules Rake extends
     # main with, where on is true. Until then it reads them as they are.
     # @rbs on: bool
@@ -1070,6 +1070,14 @@ module Sigfactory
     # @rbs node: untyped
     # : (Pathname, untyped, String, untyped) -> untyped
     def context_at: (Pathname, untyped, String, untyped) -> untyped
+
+    # The body a node is evaluated in: the block, lambda, method, class, or
+    # module around it, nil at the top. The call a block is passed to and a
+    # superclass belong to the body outside.
+    # @rbs node: untyped
+    # @rbs parents: Hash[untyped, untyped]
+    # : (untyped, Hash[untyped, untyped]) -> untyped
+    def body_around: (untyped, Hash[untyped, untyped]) -> untyped
 
     # @rbs node: untyped
     # @rbs typing: untyped

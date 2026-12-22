@@ -8,6 +8,8 @@ module Sigfactory
 
     @unanswered: Hash[String, String]
 
+    @decisions: Results::Decisions?
+
     @pure_results: Array[String]?
 
     @guards: Array[Guards::Guard]?
@@ -312,14 +314,9 @@ module Sigfactory
     # of it.
     HOLLOW: Array[String]
 
-    # The files of the app that may call one of its methods and that the
-    # check does not read: templates, tests, scripts, and tasks. Each name
-    # such a file holds, with the first file that holds it.
-    UNREAD: Array[String]
-
-    # The folders that hold no code of the app.
-    NOT_CODE: Array[String]
-
+    # The names in the app's files that may call one of its methods and that
+    # the check does not read: templates, tests, scripts, and tasks. Each
+    # with the first file that holds it.
     # @rbs checked: Set[String]
     # : (Set[String]) -> Hash[String, String]
     def unread_names: (Set[String]) -> Hash[String, String]
@@ -465,6 +462,17 @@ module Sigfactory
     # @rbs json: bool
     # : (json: bool) -> Integer
     def roots: (json: bool) -> Integer
+
+    # The methods where one line of RBS would settle the most calls, with
+    # the line to start from. The tests count as callers and get no line.
+    # A parameter that has a type is not where a call lost its own.
+    # @rbs json: bool
+    # : (json: bool) -> Integer
+    def lines: (json: bool) -> Integer
+
+    # @rbs claim: FalseSignatures::Claims::Method
+    # : (FalseSignatures::Claims::Method) -> String
+    def claimed: (FalseSignatures::Claims::Method) -> String
 
     # What the facts leave untyped and what the signatures leave out, by
     # the class or module each belongs to. A library's class or module that

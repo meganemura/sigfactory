@@ -30,7 +30,7 @@ class CheckDbTest < Minitest::Test
       assert_includes on, "statsu"
       assert_empty on.lines.grep(%r{\Atest/}), "check_db reads no tests"
       assert_equal STEEPFILE, File.read(File.join(dir, "Steepfile"))
-      assert Sigfactory::Facts.parse(File.read(File.join(dir, ".sigfactory/facts.json"))).check_db
+      assert Sigfactory::Facts.load(File.join(dir, ".sigfactory/facts.json")).check_db
     end
   end
 

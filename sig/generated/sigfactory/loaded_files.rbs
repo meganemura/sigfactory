@@ -1,0 +1,22 @@
+# Generated from lib/sigfactory/loaded_files.rb with RBS::Inline
+
+module Sigfactory
+  module LoadedFiles
+    # A text of these nodes alone runs nothing: JSON and a list of words parse
+    # as Ruby too.
+    VALUES: Array[singleton(Prism::Node)]
+
+    # Whether Ruby would run the text and it does something.
+    # @rbs text: String
+    # : (String) -> bool
+    def self.code?: (String) -> bool
+
+    # The paths whose base name one of the texts spells, or a Ruby file's name
+    # as `require` takes it. It is for a folder where tools write, whose files
+    # are no code of the app until the app names one.
+    # @rbs paths: Array[String]
+    # @rbs texts: Array[String]
+    # : (Array[String], Array[String]) -> Array[String]
+    def self.named: (Array[String], Array[String]) -> Array[String]
+  end
+end

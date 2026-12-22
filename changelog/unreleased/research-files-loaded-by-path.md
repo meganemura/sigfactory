@@ -1,0 +1,1 @@
+- A file that Ruby would run counts whatever its name, such as `lib/factory.rules`, and so does a file under `tmp/`, `log/`, `vendor/`, or `public/` that the app's code names. A `load` runs it all the same, and what it replaces or calls took no type away before.
