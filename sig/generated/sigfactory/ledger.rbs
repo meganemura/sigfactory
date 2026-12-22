@@ -138,6 +138,7 @@ module Sigfactory
     def self.roots: (Array[Row]) -> Array[Root]
 
     # The ledger as LedgerCheck reads it: tab-separated, with a head line.
+    # JSON keeps commas inside a hypothesis distinct from list boundaries.
     # A tab or a line break in a reason would split a row, so they read as
     # spaces.
     # @rbs rows: Array[Row]
