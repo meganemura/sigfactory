@@ -5580,6 +5580,93 @@
       "routed_tests": []
     },
     {
+      "name": "activerecord/invalid_records: ActiveRecord::RecordInvalid#record",
+      "premises": [
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/validations.rb",
+          "key": "ActiveRecord::RecordInvalid#initialize@0",
+          "bodies": [
+            "a92e61b841374aeb98c05ef08ee062913f8b0d2fdf83e54acc3fe0d6c4d64218"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/validations.rb",
+          "key": "ActiveRecord::Validations#raise_validation_error@0",
+          "bodies": [
+            "9812b88275d948e6b1ef8230acf79663462724b052fd1bc4b866eea4912211d3"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/autosave_association.rb",
+          "key": "ActiveRecord::AutosaveAssociation#save_collection_association@0",
+          "bodies": [
+            "db387d9365a396b87bf186f8b98241a6c1cd201300bf344d8e91dc6bd9cf4d56"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/associations/singular_association.rb",
+          "key": "ActiveRecord::Associations::SingularAssociation#_create_record@0",
+          "bodies": [
+            "d9cc2ec766ef09f80e7738f99761b8ef7df64f8204baf8a3c874d077c3b32c67"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActiveRecord::RecordInvalid",
+          "name": "record",
+          "gem": "activerecord",
+          "path": "lib/active_record/validations.rb",
+          "shape": "()",
+          "type": "() -> ::ActiveRecord::Base",
+          "defined_by": null,
+          "statement": null,
+          "reads": "@record",
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": "passed_records",
+          "answered_by": null,
+          "by": [
+            "ActiveRecord::RecordInvalid#initialize",
+            "ActiveRecord::Validations#raise_validation_error",
+            "ActiveRecord::AutosaveAssociation#save_collection_association",
+            "ActiveRecord::Associations::SingularAssociation#_create_record"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "a gem that makes the error hands it an Active Record object, and no code makes one through a name built at run time"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
       "name": "activerecord/migrations: ActiveRecord::Migration::Compatibility::V5_0#create_table",
       "premises": [
         {

@@ -885,7 +885,8 @@ def self.spec_constants = @spec_constants
       "controller_renders" => %w[controller partials templates],
       "attachment_names" => %w[names],
       "connection_adapter" => %w[connection],
-      "default_time_zone" => [] #: Array[String]
+      "default_time_zone" => [], #: Array[String]
+      "passed_records" => [] #: Array[String]
     }.freeze #: Hash[String, Array[String]]
 
     # The keys the first overload of a controller's render takes, as the
@@ -1040,6 +1041,11 @@ def self.spec_constants = @spec_constants
       "connection_adapter" => lambda do
         adapter = Connections.adapter or next []
         [{ "connection" => adapter }]
+      end,
+      # The record of an ActiveRecord::RecordInvalid is nil where the code
+      # that made the error gave none. The value is a gate.
+      "passed_records" => lambda do
+        InvalidRecords.rescued_only? ? [{}] : [] #: Array[Hash[String, String]]
       end,
       # Active Support's railtie gives Time.zone_default the zone of
       # config.time_zone, and Time.zone gives it where a request set none.
@@ -1825,6 +1831,75 @@ def self.spec_constants = @spec_constants
         klass = Object.const_get(name) #: untyped
         superclass = klass.superclass
         superclass && own?(superclass, root) ? superclass.name : nil
+      end
+    end
+
+    # Whether the app's code names ActiveRecord::RecordInvalid only to
+    # rescue it or to ask for it. `raise ActiveRecord::RecordInvalid` makes
+    # an error with no record, and what `new` is given is no type the text
+    # shows, so any other place of the name counts as one that makes it.
+    # Tests make the error too, to stand in for a save that fails.
+    module InvalidRecords
+      # The calls that take the class and make no object of it.
+      ASKS = %i[rescue_from is_a? kind_of? instance_of? === assert_raises assert_raise raise_error raise_exception
+                assert_kind_of assert_instance_of be_a be_an be_kind_of be_an_instance_of discard_on retry_on].freeze #: Array[Symbol]
+
+      #: () -> bool
+      def self.rescued_only?
+        return false unless defined?(Rails.root)
+
+        root = Rails.root.to_s #: String
+        Dir.glob("{app,lib,config,db,test,spec}/**/*.{rb,rake}", base: root).none? { makes?(File.read(File.join(root, _1), encoding: "UTF-8")) }
+      rescue StandardError, ScriptError
+        false
+      end
+
+      #: (String) -> bool
+      def self.makes?(text)
+        return false unless text.match?(/RecordInvalid|\\[xu0-7]/)
+
+        require "prism"
+        stack = [[Prism.parse(text).value, false]] #: Array[[Prism::Node, bool]]
+        while (pair = stack.pop)
+          node, asked = pair
+          return true if !asked && names?(node)
+
+          asking = [] #: Array[Prism::Node?]
+          case node
+          when Prism::RescueNode then asking = node.exceptions
+          when Prism::WhenNode then asking = node.conditions
+          when Prism::CallNode
+            asking = [*node.arguments&.arguments] if ASKS.include?(node.name)
+            asking += [node.receiver] if node.name == :===
+          end
+          node.compact_child_nodes.each do |child|
+            # The arguments of a call are one node, with each of them under it.
+            if child.is_a?(Prism::ArgumentsNode)
+              child.arguments.each { |argument| stack << [argument, asking.include?(argument)] }
+            else
+              stack << [child, asking.include?(child)]
+            end
+          end
+        end
+        false
+      end
+
+      # Whether the node is the class, by a name that may be it: alone, or
+      # under ActiveRecord or a value; or its name as a symbol or a string.
+      #: (Prism::Node) -> bool
+      def self.names?(node)
+        case node
+        when Prism::ConstantReadNode then node.name == :RecordInvalid
+        when Prism::ConstantPathNode
+          return false unless node.name == :RecordInvalid
+
+          case (parent = node.parent)
+          when Prism::ConstantReadNode, Prism::ConstantPathNode then parent.name == :ActiveRecord
+          else true
+          end
+        when Prism::SymbolNode, Prism::StringNode then node.unescaped.match?(/(?:\A|::)RecordInvalid\z/)
+        else false
+        end
       end
     end
 

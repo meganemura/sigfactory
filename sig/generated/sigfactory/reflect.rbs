@@ -746,6 +746,27 @@ module Sigfactory
       def self.parent: (String, String) -> String?
     end
 
+    # Whether the app's code names ActiveRecord::RecordInvalid only to
+    # rescue it or to ask for it. `raise ActiveRecord::RecordInvalid` makes
+    # an error with no record, and what `new` is given is no type the text
+    # shows, so any other place of the name counts as one that makes it.
+    # Tests make the error too, to stand in for a save that fails.
+    module InvalidRecords
+      # The calls that take the class and make no object of it.
+      ASKS: Array[Symbol]
+
+      # : () -> bool
+      def self.rescued_only?: () -> bool
+
+      # : (String) -> bool
+      def self.makes?: (String) -> bool
+
+      # Whether the node is the class, by a name that may be it: alone, or
+      # under ActiveRecord or a value; or its name as a symbol or a string.
+      # : (Prism::Node) -> bool
+      def self.names?: (Prism::Node) -> bool
+    end
+
     # The class of the connection a class of Active Record holds, where the
     # booted app settles it: every database configuration of every
     # environment, and the one of each class that names its own, names one

@@ -95178,6 +95178,10 @@
       "nesting": []
     },
     {
+      "path": "::ActiveRecord::RecordInvalid",
+      "nesting": []
+    },
+    {
       "path": "::ActiveRecord::Schema",
       "nesting": []
     },
@@ -97229,6 +97233,15 @@
       "gem": "activerecord",
       "version": "8.1.4.1",
       "path": "lib/active_record/associations/singular_association.rb",
+      "key": "ActiveRecord::Associations::SingularAssociation#_create_record@0",
+      "digest": "d9cc2ec766ef09f80e7738f99761b8ef7df64f8204baf8a3c874d077c3b32c67",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
+      "path": "lib/active_record/associations/singular_association.rb",
       "key": "ActiveRecord::Associations::SingularAssociation#reader@0",
       "digest": "3f8560a091d1eb38892172c7bafcd4dfd2d9629b4170511115c6e2df4aca0cc1",
       "state": "active",
@@ -97258,6 +97271,15 @@
       "path": "lib/active_record/attribute_methods/write.rb",
       "key": "ActiveRecord::AttributeMethods::Write::ClassMethods#define_method_attribute=@0",
       "digest": "c6622020f43d2c8993306b5cf1e7933b674cefd97f967981ba8454f915704064",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
+      "path": "lib/active_record/autosave_association.rb",
+      "key": "ActiveRecord::AutosaveAssociation#save_collection_association@0",
+      "digest": "db387d9365a396b87bf186f8b98241a6c1cd201300bf344d8e91dc6bd9cf4d56",
       "state": "active",
       "detail": null
     },
@@ -99157,6 +99179,24 @@
       "path": "lib/active_record/transactions.rb",
       "key": "ActiveRecord::Transactions::ClassMethods#transaction@0",
       "digest": "9b0ea500e3ce46e7fabf2c3a35ad0a3b3b900bb6b9ac87fc7d7909646f5913f3",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
+      "path": "lib/active_record/validations.rb",
+      "key": "ActiveRecord::RecordInvalid#initialize@0",
+      "digest": "a92e61b841374aeb98c05ef08ee062913f8b0d2fdf83e54acc3fe0d6c4d64218",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
+      "path": "lib/active_record/validations.rb",
+      "key": "ActiveRecord::Validations#raise_validation_error@0",
+      "digest": "9812b88275d948e6b1ef8230acf79663462724b052fd1bc4b866eea4912211d3",
       "state": "active",
       "detail": null
     },
@@ -128352,6 +128392,7 @@
         "model": "Tracking::Shipment"
       }
     ],
+    "passed_records": [],
     "plain_renders": [
       {}
     ],
