@@ -90,6 +90,27 @@ class DeclarationsTest < Minitest::Test
   # A type alias is a member of the class or module it is written in, so
   # sigfactory names it only where a signature has it. The cache keeps it
   # as it keeps a method. An alias at the top level belongs to none.
+  def test_the_pure_readers_are_the_attributes_and_the_marked_methods
+    text = <<~RBS
+      class Lantern::Post
+        attr_reader wick: String?
+        attr_writer oil: Integer
+        attr_accessor self.lit: bool?
+        %a{pure} def glass: () -> String?
+        def glow: %a{pure} () -> String?
+        def wind: () -> String?
+        alias cord wick
+        alias gust wind
+        interface _Lamp
+          %a{pure} def shade: () -> Integer?
+        end
+      end
+    RBS
+    buffer = RBS::Buffer.new(name: Pathname("a.rbs"), content: text)
+    declared = Sigfactory::Declarations.new.add(Sigfactory::Declarations.parse(buffer).last)
+    assert_equal Set["::Lantern::Post#wick", "::Lantern::Post.lit", "::Lantern::Post#glass", "::Lantern::Post#glow", "::Lantern::Post#cord", "::Lantern::Post::_Lamp#shade"], declared.pure
+  end
+
   def test_a_type_alias_is_a_member_of_where_it_is_written
     Dir.mktmpdir do |dir|
       collection(dir, "1.0")

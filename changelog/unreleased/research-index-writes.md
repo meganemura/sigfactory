@@ -1,0 +1,1 @@
+- With inference on, a store that no call of the text says, such as `@items[0] ||= item`, `@items[0] += 1`, or `@items[0], rest = pair`, takes the element type away as `@items[0] = item` does. The list kept the type it started with, though it may hold another value since.

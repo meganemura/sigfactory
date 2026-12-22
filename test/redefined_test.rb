@@ -699,6 +699,29 @@ class RedefinedTest < Minitest::Test
     end
   end
 
+  def test_a_send_of_a_literal_name_is_read_as_the_call
+    [":define_singleton_method, :x", ":redefine_method, :x", ":class_attribute, :x", ":delegate, :x, to: :y", ":alias_attribute, :x, :y"].each do |given|
+      %w[send public_send __send__ try].each do |by|
+        assert places("class Box; def self.x = 1; def x = 1; end\nBox.#{by}(#{given})").any?, "#{by} #{given}"
+      end
+    end
+    %w[Box.redefine_method(:x)\ {\ 1\ } Box.try(name,\ :x) go\ =\ Box.method(:class_attribute)].each do |call|
+      assert places("class Box; def x = 1; end\n#{call}").any?, call
+    end
+    assert_empty places("class Box; def x = 1; end\nBox.try(:y, :x)")
+  end
+
+  def test_forwardable_replaces_the_names_it_is_given
+    box = "class Box; def x = 1; def self.x = 1; end\n"
+    ["def_delegators :@a, :x", "def_delegators :@a, *NAMES", "def_delegators(*GIVEN)", "def_delegator :@a, :x", "def_delegator :@a, :y, :x",
+     "def_instance_delegators :@a, :y, :x", "def_single_delegator :A, :x", "instance_delegate x: :@a", "instance_delegate [:y, :x] => :@a",
+     "instance_delegate given", "delegate x: :@a", "single_delegate(**given)", "send(:def_delegator, :@a, :x)"].each do |call|
+      assert places("#{box}Box.#{call}").key?([PATH, 1]), call
+      assert places("class Box; def x = 1; #{call}; end").key?([PATH, 1]), call
+    end
+    ["def_delegators :x, :y", "def_delegator :@a, :x, :y", "instance_delegate y: :x"].each { assert_empty places("#{box}Box.#{_1}"), _1 }
+  end
+
   # A method object of a computed name may be alias_method's, so every call
   # of the texts may define any method. The calls are no cause to change:
   # the reason names the method objects, and three of them at most.
