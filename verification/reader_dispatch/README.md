@@ -94,6 +94,14 @@ though the zone is nil. The control failure measures the planned policy
 change. The indirect failure demonstrates the incorrect non-null claim.
 This test makes no decision about Rails.application.
 
+Set `TIME_PREPEND=1` to also change singleton lookup before restoring
+the source. Each scenario boots a separate process against the same
+Shop checkout. The prepend lasts until that process exits. On 8031e297
+both mutations produce nil and Time at both depths. The indirect call
+leaves one incorrect claim (Time.zone). Prepend leaves three (Time.zone,
+zone_value and zone_again). The full output tree matches after restore.
+The final withdrawal assertion intentionally fails on this revision.
+
 ## A module on one response
 
 Run response_pair.rb with RESPONSE_MODULES=1 and -n /single_response/

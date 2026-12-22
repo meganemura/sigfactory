@@ -18,8 +18,14 @@ class TimeWithdrawal < Minitest::Test
       end
       trees = {}
       retained = {}
-      { plain: "values", indirect: INDIRECT, restore: "values" }.each do |key, expression|
+      scenarios = { plain: "values", indirect: INDIRECT }
+      if ENV["TIME_PREPEND"] == "1"
+        scenarios[:prepend] = "(Time.singleton_class.prepend(OddZone); values)"
+      end
+      scenarios[:restore] = "values"
+      scenarios.each do |key, expression|
         Probe.write(dir, "app/models/clock_reader.rb", <<~SRC)
+          #{key == :prepend ? "module OddZone; def zone = nil; end" : ""}
           class ClockReader
             def zone_value = Time.zone
             def now_value = Time.current
@@ -55,14 +61,15 @@ class TimeWithdrawal < Minitest::Test
       require_relative "config/environment"
       Rails.application.eager_load!
       zone = Time.zone
+      raise unless zone.is_a?(ActiveSupport::TimeZone)
       p ClockReader.new.run.map { |v| v.class.name }
-      raise unless Time.zone.equal?(zone)
+      raise unless #{key == :prepend ? "Time.zone.nil?" : "Time.zone.equal?(zone)"}
     RUBY
     out, err, status = Bundler.with_unbundled_env do
       Open3.capture3(RbConfig.ruby, "-e", script, chdir: dir)
     end
     assert status.success?, err
-    expected = key == :indirect ? %w[NilClass Time] : %w[ActiveSupport::TimeZone ActiveSupport::TimeWithZone]
+    expected = %i[indirect prepend].include?(key) ? %w[NilClass Time] : %w[ActiveSupport::TimeZone ActiveSupport::TimeWithZone]
     assert_equal (expected * 2).inspect, out.lines.last.strip
   end
 
