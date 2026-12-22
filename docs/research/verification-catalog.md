@@ -6009,3 +6009,20 @@ RouteReach supply candidate routes and write exclusions. Completeness of
 their reachability, actual dispatch, middleware, controller memoization,
 aliases, model contracts and extraction remain trusted or unresolved.
 Recheck after route, callback, framework or parameter access changes.
+
+#### Auditing route dependencies by removing one required key
+
+In an isolated trusted test application run
+`RAILS_ENV=test bundle exec rails runner /absolute/path/to/verification/metrics/reaching_routes.rb CommentsController find_comment id`.
+The probe copies reflected facts and reruns RouteReach.held without changing
+the router. In the historical Lobsters test snapshot (Ruby 4.0.10, SQLite),
+both reads passed and the controller key was selected. Of 238 distinct
+route facts, 11 independently caused both reads to be refused when the
+required key was removed. The matching actions had 12 main router entries,
+all requiring the key. Identical class/action/required sets collapse across
+verbs. The runner warned about reloading Inputs from byte-identical files.
+
+This tests sensitivity of the current analysis. It does not establish
+runtime reachability, completeness of callback or alias analysis, or
+absence of post-routing cache changes. Main-router counts exclude mounted
+engines. No production coverage credit.
