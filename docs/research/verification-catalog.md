@@ -6219,3 +6219,25 @@ rejected 0/14. This is checker evidence for these signatures only.
 Preserve order through emission. Recheck on checker, projection or
 contract changes. Receiver presence at template reads, actual reader
 contracts and remaining interface members require separate checks.
+
+#### Reading a belongs_to association after save
+
+[PostSaveReader.exact and fresh](../../verification/lean/PostSaveReader.lean)
+separate a positive effective cache hit from a lookup using the live key.
+A cached nil differs from an unloaded association. On the unloaded path
+use a non-null stored key with a referenced row, unchanged live key and
+visibility of that row at the read. The model assumes ordinary synchronous
+reader dispatch and a cache already checked for staleness. It does not
+establish those facts from Rails or model concurrent effects.
+
+Run `ruby verification/metrics/postsave_reader.rb` with Active Record and
+SQLite. Five synthetic saves succeeded under enforced non-null and foreign
+key constraints. A callback clearing the in-memory association produced
+nil while the stored key remained valid. Hiding the target via default
+scope preserved the cached object but returned nil after cache reset.
+The unchanged and visible reset controls returned a parent.
+
+Do not strip the entire optional reader overlay on save. Prove presence
+per reader and use site, including effects of callbacks, intervening
+calls, aliases, cache invalidation and connection changes. A conservative
+warning alone establishes neither a reachable failure nor a false finding.
