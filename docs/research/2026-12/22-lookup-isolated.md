@@ -53,3 +53,23 @@ symbol node in the forwarded position, and make observed calls a required
 input. Missing arguments and non-symbol checker records now keep the hold.
 Focused test lookup_premise_test.rb passes 9 tests and 79 assertions.
 Scarp and Steep accept the changed module.
+
+## Tracing the next dependency
+
+The switch-off control settled in three rounds with 3/946 methods, 30/252
+variables and 12/255 parameters decided. Standalone Scarp saw 5,254 calls
+in 190 Ruby files, 3,247 typed calls and 1,240 typed calls with a reported
+return type containing no untyped. The control had 143 diagnostics before
+classification. These local counts are not Targets KPIs.
+
+Standalone Scarp reports a relation union for two of the five wrapper
+inputs. Replaying CLI read_as, declarations, outlines, implementing with
+Signatures.known, unsaved_code and answering_results.calls against the
+settled signatures gives three. The two class_methods bodies already have
+singleton self annotations inside generation. Do not add a second self rule.
+One scope input loses its type at the unknown-input overload screen. Both
+where and reorder see unknown arguments. A further input starts with an
+unknown receiver. The public singleton wrapper is itself outside ordinary
+parameter inference. A receiver-preserving contract alone cannot resolve
+all three constraints. Keep the overload screen until equivalent results
+across viable declarations and downstream eligibility can be established.
