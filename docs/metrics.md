@@ -219,6 +219,17 @@ the `verified-methods-<target>-<part>` artifact only, since it names methods.
 | `methods[].evidence` | For a verified key: the theorem (`Withdrawal.Candidates.verified_on`, `Withdrawal.RegistryShape.verified` or `Withdrawal.RecordEmission.verified`), the checkers it stands on, the sigfactory revision, the overloads in order, and the contract's assumptions as `<contract>.assumed.<n>` |
 | `totals` | `generated`, `contract`, and `verified`, equal to the two fractions above, and the rows by status |
 
+The assumptions of a row are the ones its contract states. An empty list
+does not mean that nothing is taken on trust: which class answers a call
+in the booted app, the reading of the gem's source into premises, and the
+checker's own rules are inputs of every verified row
+([Verified RBS Generation](verified-rbs-generation.md#current-scope)).
+
+`sigfactory stats --evidence FILE` counts from this report only when it
+names the same app at the same full commit, and the same sigfactory commit
+where sigfactory runs from a checkout, with totals that can be true. The
+commit does not cover edits made since, so the output names the commit.
+
 `--attribute SECONDS` finds the contracts that a definition no typed row
 claims stands on: it writes the signatures without a group of contracts,
 halving the group while the definition goes away or changes, and names
