@@ -237,6 +237,9 @@ module Sigfactory
           fetches(tree)
           allocations(tree, nil)
         end
+        @written = {} #: Hash[String, Set[Symbol]]
+        @defined = files.values.flat_map { Code.defined_names(Prism.parse(_1).value) }.to_set
+        @files = files
         # The modules whose own body defines a hook that runs when they are
         # mixed in, read before any mixin of them is judged.
         trees.each { |_, tree| modules_of(tree, nil) }
@@ -244,9 +247,6 @@ module Sigfactory
           @at = path
           opens(tree, nil, nil)
         end
-        @written = {} #: Hash[String, Set[Symbol]]
-        @defined = files.values.flat_map { Code.defined_names(Prism.parse(_1).value) }.to_set
-        @files = files
       end
 
       # Whether a call of the name with no receiver ends the path. raise and
@@ -605,7 +605,7 @@ module Sigfactory
             end
             loud(node, "a block of code the text does not give") if node.block.nil? && args.empty? && %i[instance_eval class_eval module_eval].include?(node.name)
             touch(node, node.receiver, host, mod, names_builder?(args) ? nil : "a change of a class the text does not name") unless %i[instance_eval instance_exec].include?(node.name) || builds_nothing?(node.name, args)
-          elsif MIXERS.include?(node.name) && !strings?(args)
+          elsif MIXERS.include?(node.name) && !string_prepend?(node, args)
             on_self = node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)
             # A module's own mixins are read when the module is mixed in,
             # and extend changes no instance.
@@ -641,10 +641,22 @@ module Sigfactory
         end
       end
 
-      # Whether the arguments are strings alone. Ruby mixes in a module and
-      # refuses a string, so `url.prepend("https://")` is String's own.
-      #: (Array[Prism::Node]) -> bool
-      def strings?(args) = !args.empty? && args.all? { _1.is_a?(Prism::StringNode) || _1.is_a?(Prism::InterpolatedStringNode) }
+      # Whether a call is String's own prepend, as in
+      # `url.prepend("https://")`: Ruby's prepend of a module refuses a
+      # string. An app can define a prepend that takes a module's name, on
+      # a class or on Module itself, and hand the module on through super,
+      # so this holds only where no text may define one, and never on self
+      # or a constant, which can be a class.
+      #: (Prism::CallNode, Array[Prism::Node]) -> bool
+      def string_prepend?(node, args)
+        return false unless node.name == :prepend && !args.empty?
+        return false unless args.all? { _1.is_a?(Prism::StringNode) || _1.is_a?(Prism::InterpolatedStringNode) }
+
+        case node.receiver
+        when nil, Prism::SelfNode, Prism::ConstantReadNode, Prism::ConstantPathNode then false
+        else !may_define?(:prepend)
+        end
+      end
 
       # Whether a literal argument names a method that decides how an object
       # is built, as in `define_method(:initialize)`.

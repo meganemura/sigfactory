@@ -383,10 +383,14 @@ module Sigfactory
       # : (Prism::Node, Prism::Node?, String?, String?, String?) -> void
       def touch: (Prism::Node, Prism::Node?, String?, String?, String?) -> void
 
-      # Whether the arguments are strings alone. Ruby mixes in a module and
-      # refuses a string, so `url.prepend("https://")` is String's own.
-      # : (Array[Prism::Node]) -> bool
-      def strings?: (Array[Prism::Node]) -> bool
+      # Whether a call is String's own prepend, as in
+      # `url.prepend("https://")`: Ruby's prepend of a module refuses a
+      # string. An app can define a prepend that takes a module's name, on
+      # a class or on Module itself, and hand the module on through super,
+      # so this holds only where no text may define one, and never on self
+      # or a constant, which can be a class.
+      # : (Prism::CallNode, Array[Prism::Node]) -> bool
+      def string_prepend?: (Prism::CallNode, Array[Prism::Node]) -> bool
 
       # Whether a literal argument names a method that decides how an object
       # is built, as in `define_method(:initialize)`.
