@@ -500,7 +500,9 @@ module Sigfactory
         fresh &&= node.expression.is_a?(Prism::SelfNode) if node.is_a?(Prism::SingletonClassNode)
         block = (node.block if node.is_a?(Prism::CallNode) && node.block.is_a?(Prism::BlockNode))
         if block && node.is_a?(Prism::CallNode)
-          made = node.name == :new && %w[Module Class].include?(node.receiver&.slice&.delete_prefix("::"))
+          maker = node.receiver&.slice&.delete_prefix("::") if node.name == :new
+          # A class made from another shares its objects' calls.
+          made = maker == "Module" || (maker == "Class" && node.arguments.nil?)
           made ||= spec && spec_self?(node)
           # A block that runs where it is written with the self around it
           # keeps what self is there.
