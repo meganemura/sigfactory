@@ -16,11 +16,15 @@ class ArgumentRuntime < Minitest::Test
           [id, [id]].each do |ids|
             wanted = Order.find(ids)
             checks = [
+              -> { wanted.each { |one| one.nmae if one.respond_to?(:nmae) } },
+              -> { wanted.each { |one| next unless defined?(one.nmae); one.nmae } },
+              -> { wanted.each { |one| defined?(one.nmae) && one.nmae } },
               -> { wanted.map(&42) },
               -> { wanted.each(&"x") },
               -> { wanted.each_with_index(&true) },
               -> { wanted.fetch("bad") { 3 } },
               -> { wanted.each { |one| defined?(one.nmae) } },
+              -> { wanted.each { |one| one.nmae if defined?(one.nmae) } },
               -> { wanted.each { |one| one.nmae } }
             ]
             outcomes = checks.map do |call|
@@ -33,8 +37,8 @@ class ArgumentRuntime < Minitest::Test
         SRC
       end
       assert status.success?, err
-      assert_equal ["Order, TypeError, TypeError, TypeError, NoMethodError, NoMethodError, NoMethodError",
-                    "Array, TypeError, TypeError, TypeError, TypeError, Array, NoMethodError"], out.lines.last(2).map(&:strip)
+      assert_equal ["Order, NoMethodError, NoMethodError, NoMethodError, TypeError, TypeError, TypeError, NoMethodError, NoMethodError, NoMethodError, NoMethodError",
+                    "Array, Array, Array, Array, TypeError, TypeError, TypeError, TypeError, Array, Array, NoMethodError"], out.lines.last(2).map(&:strip)
     end
   end
 end

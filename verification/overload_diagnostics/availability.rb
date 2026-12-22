@@ -29,4 +29,24 @@ class AvailabilityCheck < Minitest::Test
     assert_equal [many.last], lines & many
     assert_equal [ambiguous.last], lines & ambiguous
   end
+
+  # Independent of overload choice. The array iteration really runs,
+  # but the missing method must not be called on the observed Order.
+  def test_explicit_array_guards
+    src = <<~SRC
+      class Probe
+        def many(wanted)
+          wanted.each { |one| one.nmae if defined?(one.nmae) }
+          wanted.each { |one| one.nmae if one.respond_to?(:nmae) }
+          wanted.each { |one| next unless defined?(one.nmae); one.nmae }
+          wanted.each { |one| defined?(one.nmae) && one.nmae }
+          wanted.each { |one| one.nmae }
+          wanted.each { |one| one.note }
+        end
+      end
+    SRC
+    sig = "class Probe\n  def many: (Array[Order] wanted) -> untyped\nend\n"
+    lines = Probe.check(src, rbs: sig).map(&:line).uniq.sort
+    assert_equal [7], lines
+  end
 end
