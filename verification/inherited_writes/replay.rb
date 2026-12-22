@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 # From a candidate checkout, bundle exec ruby -Itest /path/to/replay.rb
+# Set REPLAY_LEAN=1 to check a fresh verified-methods report too.
+require "json"
 require "test_helper"
 require "open3"
 require "rbs"
@@ -37,6 +39,7 @@ class InheritedWritesTest < Minitest::Test
         abort unless GiftCoupon.new.save! == "local" && GiftCoupon.new.update!({}) == "local"
       RUBY
       generate(root, script)
+      check_report(root, %w[#save! #update!]) if ENV["REPLAY_LEAN"] == "1"
       assert_equal [["true?"], ["true?"]], returns(root, "comment")
       assert_equal [["untyped"], ["untyped"]], returns(root, "coupon")
       assert_equal [["untyped"], ["untyped"]], returns(root, "gift_coupon")
@@ -62,10 +65,36 @@ class InheritedWritesTest < Minitest::Test
         abort unless GiftCoupon.method(:count).owner == Coupon.singleton_class
         abort unless GiftCoupon.count == "local" && Comment.count.is_a?(Integer)
       RUBY
+      check_report(root, [".count"]) if ENV["REPLAY_LEAN"] == "1"
       assert_equal [["::Integer"]], returns(root, "comment", [:count], :singleton)
       assert_equal [["untyped"]], returns(root, "coupon", [:count], :singleton)
       assert_equal [["untyped"]], returns(root, "gift_coupon", [:count], :singleton)
     end
+  end
+
+  def check_report(root, suffixes)
+    path = File.join(root, "verified-methods.json")
+    _, errors, status = Open3.capture3(RbConfig.ruby, "-Ilib", "verification/metrics/verified_rbs.rb",
+                                      "--methods", path, root)
+    assert status.success?, errors
+    report = JSON.parse(File.read(path))
+    assert_equal true, report.fetch("measured")
+    rows = report.fetch("methods").group_by { _1.fetch("key") }
+    expected = {}
+    actual = {}
+    %w[Comment Coupon GiftCoupon].product(suffixes).each do |owner, suffix|
+      key = owner + suffix
+      entries = rows.fetch(key)
+      assert_equal 1, entries.size, key
+      row = entries.first
+      expected[key] = if owner == "Comment"
+                        ["verified", [], true]
+                      else
+                        ["checked", [suffix == "#update!" ? "withdrawn" : "not_eligible"], false]
+                      end
+      actual[key] = [row.fetch("status"), row.fetch("unmet"), !row.fetch("evidence").nil?]
+    end
+    assert_equal expected, actual
   end
 
   def generate(root, script)
