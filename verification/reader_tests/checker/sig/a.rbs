@@ -1,0 +1,14 @@
+class Box
+  def open: () -> Integer
+end
+class Crate
+  %a{pure} def box: () -> Box?
+  def box=: (Box?) -> Box?
+  def later: () { () -> void } -> void
+  def a: () -> void
+  def b: () -> void
+  def c: () -> void
+  def d: () -> void
+  def e: () -> void
+  def f: () -> void
+end

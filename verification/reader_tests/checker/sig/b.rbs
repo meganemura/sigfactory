@@ -1,0 +1,13 @@
+class Pin
+  %a{pure} def box: () -> Box?
+  %a{pure} def boxed?: () -> bool
+  def r1: () -> untyped
+  def r2: () -> untyped
+  def r3: () -> untyped
+  def r4: () -> untyped
+  def r5: () -> untyped
+  def r6: () -> untyped
+  def r7: () -> untyped
+  def r8: () -> untyped
+  def r9: () -> untyped
+end
