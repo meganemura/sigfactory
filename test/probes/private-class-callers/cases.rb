@@ -52,6 +52,9 @@ CASES = [
   row.("QC36 a module a subclass extends", "module Loud\n  def loud(x) = super(5)\nend\n#{CART}class Box < Cart\n  extend Loud\nend\n", "Box.show"),
   row.("QC37 a class made at run time", "#{CART}class Other\n  def self.go = Class.new(Cart) { def self.loud(x) = super(5) }\nend\n", "Other.go.show"),
   row.("QC38 a module it extends calls it", "module Loud\n  def go = loud(5)\n  def loud(x) = x\nend\n#{within.("extend Loud")}", "Cart.go"),
+  row.("QC47 a def in class_eval", other.("k.class_eval { def self.shout = loud(5) }"), "Other.go(Cart); Cart.shout"),
+  row.("QC48 a def in a class made at run time", other.("Class.new(k) { def self.shout = loud(5) }"), "Other.go(Cart).shout"),
+  row.("QC49 the singleton class told by computed names", "#{CART}class Other\n  def self.go(k, a, b) = k.singleton_class.send(a, b)\n  def self.on(k) = k.loud(5)\nend\n", "Other.go(Cart, %w[pub lic].join, %w[lo ud].join); Other.on(Cart)"),
   # Ruby runs a hook itself.
   ["QC39 inherited", "class Cart\n  def self.show = inherited(\"a\")\n  def self.inherited(text)\n#{LOUD}  private_class_method :inherited\nend\n", "Cart.show; Class.new(Cart); $seen", "Cart.inherited"],
   ["QC40 method_added", "class Cart\n  def self.show = method_added(\"a\")\n  def self.method_added(text)\n#{LOUD}  private_class_method :method_added\nend\n", "Cart.show; Cart.define_method(:x) { 1 }; $seen", "Cart.method_added"],
@@ -60,5 +63,7 @@ CASES = [
   ["QC43 const_added", "class Cart\n  def self.show = const_added(\"a\")\n  def self.const_added(text)\n#{LOUD}  private_class_method :const_added\nend\n", "Cart.show; Cart.const_set(:X, 1); $seen", "Cart.const_added"],
   ["QC44 method_undefined", "class Cart\n  def x = 1\n  def self.show = method_undefined(\"a\")\n  def self.method_undefined(text)\n#{LOUD}  private_class_method :method_undefined\nend\n", "Cart.show; Cart.undef_method(:x); $seen", "Cart.method_undefined"],
   row.("QC46 module_function", "module Cart\n  module_function\n\n  def show = loud(\"a\")\n  def go = [5].each { loud(_1) }\n  def loud(text)\n#{LOUD}  private_class_method :loud\nend\n", "Cart.go"),
+  ["QC50 coerce", "class Cart\n  def self.show = coerce(\"a\")\n  def self.coerce(text)\n#{LOUD}  private_class_method :coerce\nend\n", "Cart.show; (1 + Cart rescue 0); $seen", "Cart.coerce"],
+  ["QC51 method_missing", "class Cart\n  def self.show = method_missing(\"a\")\n  def self.method_missing(text)\n#{LOUD}  private_class_method :method_missing\nend\n", "Cart.show; Cart.zzz; $seen", "Cart.method_missing"],
   ["QC45 coerced by Ruby", "class Cart\n  def self.show = to_str(\"a\")\n  def self.to_str(text = 1)\n#{LOUD}  private_class_method :to_str\nend\n", "Cart.show; ('a' + Cart rescue 0); $seen", "Cart.to_str"]
 ].freeze

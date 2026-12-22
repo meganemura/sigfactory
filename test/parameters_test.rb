@@ -171,7 +171,7 @@ class ParametersTest < Minitest::Test
     {
       "HOOK = :pack" => /:pack at lib\/b.rb:2 names it/, "private_class_method(:pack); x(:pack)" => /:pack at lib\/b.rb:2 names it/,
       "public_class_method :pack" => /:pack at lib\/b.rb:2 names it/, "public_class_method(name)" => /may make it public/, "class << self; public :pack; end" => /may make it public/,
-      "def self.run(n) = send(n, 5)" => /names the method it calls at run time/, "def self.pack(x) = super(5)" => /may hand it other values/,
+      "def Crate.pack(x) = x" => /the def at lib\/b.rb:2 may make it public/, "def self.run(n) = send(n, 5)" => /names the method it calls at run time/, "def self.pack(x) = super(5)" => /may hand it other values/,
       "def go = self.class.class_eval { pack(5) }" => /may run on another object/, "def k.go = pack(5)" => /may run on another object/, "class << k; def go = pack(5); end" => /may run on another object/
     }.each { |line, reason| assert_match reason, decide(found, [reached.()], names.(line)).fetch("item"), line }
     assert_equal typed, decide(found, [reached.()], names.("def self.go = pack(5)"))
@@ -180,6 +180,16 @@ class ParametersTest < Minitest::Test
     block = P.names_in(PATH, "class Crate\n  def self.go(k) = k.class_eval { pack(5) }\nend")
     assert_equal({ "item" => "::Integer | ::String" }, decide(found, [reached.(), reached.(2, "::String")], block))
     assert_match(/may run on another object/, decide(found, [reached.(), reached.(2, "::String", target: "::Crate#pack")], block).fetch("item"))
+  end
+
+  # The checker reads no code in a string, so a string that holds the name,
+  # and one the text does not give, may call it.
+  def test_a_string_run_as_code_that_may_name_it_opens_it
+    reason = { "item" => "the string run as code at app/models/crate.rb:1 may call it, so sigfactory leaves its parameters untyped" }
+    ['c.instance_eval("x = pack(5)")', "Crate.class_eval(code)", 'eval("self.#{name}(5)")', "Crate.class_eval <<~CODE\n  def go = pack(5)\nCODE\n"].each do |text|
+      assert_equal reason, decide(method, [call], P.names_in(PATH, text)), text
+    end
+    ['c.instance_eval("unpack(5)")', "c.instance_eval { size }", 'puts("x = pack(5)")'].each { |text| assert_equal({ "item" => "::Integer" }, decide(method, [call], P.names_in(PATH, text)), text) }
   end
 
   # An iterator of the checked code's own may run its block on any object.

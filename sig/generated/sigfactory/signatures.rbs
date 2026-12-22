@@ -1130,16 +1130,9 @@ module Sigfactory
       # : (String, Array[String]) -> String?
       def built: (String, Array[String]) -> String?
 
-      # The names Ruby's own C code, and that of the libraries it ships, call
-      # on an object they are handed, with arguments or with none. Such a call
-      # ignores that the method is private: `1 + cart` runs a private coerce,
-      # and trap a private call. A hook that Class, Module, or Object defines
-      # is left out, since a method of the name overrides it.
-      RUN_BY_RUBY: Array[String]
-
-      # Why Ruby itself may call the private method, nil when it does not.
-      # An operator counts, as `sort` runs `<=>`; an index and a writer have
-      # no such caller.
+      # Why Ruby itself may call the private method, nil when it does not: C
+      # code calls a method by name whether it is private or not. An operator
+      # counts too, as `sort` runs `<=>`.
       # @rbs name: String
       # : (String) -> String?
       def run_by_ruby: (String) -> String?
