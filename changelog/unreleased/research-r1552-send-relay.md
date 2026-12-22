@@ -1,0 +1,1 @@
+- Keep parameter types open when a literal dispatch such as `public_send(:send, name, value)` can forward a computed method name.
