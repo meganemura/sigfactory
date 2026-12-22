@@ -8,6 +8,8 @@ module Sigfactory
 
     @unanswered: Hash[String, String]
 
+    @decisions: Results::Decisions?
+
     @pure_results: Array[String]?
 
     @guards: Array[Guards::Guard]?
@@ -454,6 +456,17 @@ module Sigfactory
     # @rbs json: bool
     # : (json: bool) -> Integer
     def roots: (json: bool) -> Integer
+
+    # The methods where one line of RBS would settle the most calls, with
+    # the line to start from. The tests count as callers and get no line.
+    # A parameter that has a type is not where a call lost its own.
+    # @rbs json: bool
+    # : (json: bool) -> Integer
+    def lines: (json: bool) -> Integer
+
+    # @rbs claim: FalseSignatures::Claims::Method
+    # : (FalseSignatures::Claims::Method) -> String
+    def claimed: (FalseSignatures::Claims::Method) -> String
 
     # What the facts leave untyped and what the signatures leave out, by
     # the class or module each belongs to. A library's class or module that
