@@ -844,7 +844,7 @@ end
   def test_calls_names_each_way_to_reach_a_writer
     names = ["request=", "set_request!", "dispatch"]
     ["def a(pair) = (self.request, @rest = pair)", "def a = self.request ||= 7", "alias_method :swap, :request=",
-     "alias swap request=", "define_method(:swap, instance_method(:request=))", "delegate :request=, to: :other",
+     "alias swap request=", %q(alias_method :swap, :"reque\x73t="), "define_method(:swap, instance_method(:request=))", "delegate :request=, to: :other",
      "def request=(value)\n  super(7)\nend", "def request=(value)\n  value = 7\n  super\nend"].each do |body|
       assert_equal ["request="], Sigfactory::Outline.calls("class Depot\n#{body}\nend", names), body
     end

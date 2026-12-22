@@ -183,13 +183,6 @@ module Sigfactory
     # : (Prism::Node?, Set[String]) -> bool
     def self.on_class?: (Prism::Node?, Set[String]) -> bool
 
-    # The last names of the constants a text gives a value, nil where it
-    # calls const_set, which may give any constant one. `A = Class.new` is
-    # a value here too.
-    # @rbs text: String
-    # : (String) -> Array[String]?
-    def self.constant_writes: (String) -> Array[String]?
-
     # The names a node reaches a method by without calling it by name, as
     # Outline.calls counts them. A name with no = or ! is a common word, so
     # it counts only where an alias or a method object takes it.

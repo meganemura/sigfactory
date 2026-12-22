@@ -263,7 +263,9 @@ module Sigfactory
     # @rbs classes: Set[String]
     #: (String, Array[String], ?bare_outside: bool, ?classes: Set[String]) -> Array[String]
     def self.calls(text, names, bare_outside: true, classes: Set.new)
-      wanted = names.select { text.include?(_1.delete_suffix("=")) }
+      # A name can be written with escapes (:"reque\x73t="), which only the
+      # parser reads.
+      wanted = text.match?(/\\[xu0-7cCM]/) ? names : names.select { text.include?(_1.delete_suffix("=")) }
       return [] if wanted.empty?
 
       result = Prism.parse(text)
