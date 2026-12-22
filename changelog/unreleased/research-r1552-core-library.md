@@ -1,0 +1,1 @@
+- Type Rails.root and Rails.public_path as Pathname in booted Rails applications when the application and path contracts hold.

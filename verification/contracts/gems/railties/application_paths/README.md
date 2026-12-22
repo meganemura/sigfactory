@@ -11,3 +11,9 @@ config=. A replacement application can return an integer from config.root.
 The stock root= writer is a positive control because it normalizes its input.
 The observation model checks three runtime facts and does not prove that
 arbitrary user configurations preserve them.
+
+For root the rails_root expansion additionally checks the bound public
+reader, its Rails owner and source, the absence of a Ruby body and the
+current @root value at boot. A replacement on the configuration instance
+can leave both Rails.application and config intact, so closed: true also
+withholds root on possible later definitions in checked code.

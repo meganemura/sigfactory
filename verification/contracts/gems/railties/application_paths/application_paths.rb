@@ -19,7 +19,7 @@ module Contracts
 
     # The application and config contracts own the application= and config=
     # guards. Depending on those members withdraws the paths with them.
-    gives "Rails::<<self#root", "() -> ::Pathname", expands: "rails_application",
+    gives "Rails::<<self#root", "() -> ::Pathname", expands: "rails_root", closed: true,
       by: ["Rails::<<self#root", "Rails::<<self#application", "Rails::Application#config",
            "Rails::Application::<<self#find_root", "Rails::Engine.find_root_with_flag",
            "Rails::Engine::Configuration#initialize", "Rails::Engine::Configuration#root="]

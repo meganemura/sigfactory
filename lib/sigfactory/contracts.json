@@ -21481,7 +21481,7 @@
           "reaches": null,
           "writers": [],
           "generator": null,
-          "expands": "rails_application",
+          "expands": "rails_root",
           "answered_by": null,
           "by": [
             "Rails::<<self#root",
@@ -21495,7 +21495,7 @@
           "registry": null,
           "partial": false,
           "calls": [],
-          "closed": false
+          "closed": true
         }
       ],
       "guards": [],
