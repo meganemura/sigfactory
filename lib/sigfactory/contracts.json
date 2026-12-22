@@ -21328,6 +21328,73 @@
       "routed_tests": []
     },
     {
+      "name": "railties/application_routes: %{application}#routes",
+      "premises": [
+        {
+          "gem": "railties",
+          "path": "lib/rails.rb",
+          "key": "Rails::<<self#application@0",
+          "bodies": [
+            "f3c9e3b78d9eb3ddce6d3133c8eb79a98edfdbcb54a877659166e2207fa1a9fe"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "railties",
+          "path": "lib/rails/engine.rb",
+          "key": "Rails::Engine#routes@0",
+          "bodies": [
+            "3d96d1aa8579d17eb934743e71c50ffe8f301c2407550755144fd5e012ebe0f7",
+            "a9802c4547fd80cbdad8212197e5c3a0607f59c153ec5bd37195ab6a688372bd"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "%{application}",
+          "name": "routes",
+          "gem": "railties",
+          "path": "lib/rails/engine.rb",
+          "shape": "()",
+          "type": "() ?{ (untyped) -> untyped } -> ::ActionDispatch::Routing::RouteSet",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": "@routes",
+          "writers": [],
+          "generator": null,
+          "expands": "application_routes",
+          "answered_by": "Rails::Engine",
+          "by": [
+            "Rails::<<self#application",
+            "Rails::Engine#routes"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": true
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "The application keeps the booted RouteSet. No unchecked code replaces the reader or its slot.",
+        "The observed application's route set is retained after boot."
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
       "name": "railties/application_surface: Rails::<<self#application",
       "premises": [
         {

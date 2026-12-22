@@ -173,7 +173,17 @@ module Sigfactory
       # a later lookup loads is asked about for each row, and the process's
       # modules are walked once for all rows, not once a row: the walk took
       # most of the time a boot spent here.
-      holders = asked.map { constant(_1.fetch("owner")) }
+      holders = asked.map do |row|
+        owner = row.fetch("owner")
+        # This RBS-only class represents precisely the object whose slot
+        # was inspected. Do not look up an application-defined constant.
+        if owner == "Sigfactory::ApplicationObject" && row["answered_by"] == "Rails::Engine"
+          rails = Object.const_get(:Rails) #: untyped
+          Kernel.instance_method(:singleton_class).bind_call(rails.application)
+        else
+          constant(owner)
+        end
+      end
       ancestors = asked.map { _1["answered_by"]&.then { |answered_by| constant(answered_by) } }
       modules = ObjectSpace.each_object(Module).to_a
       under = {} #: Hash[Module, Array[Module]]

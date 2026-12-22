@@ -1,0 +1,1 @@
+- Type routes on the booted Rails application when its observed route set is preserved.

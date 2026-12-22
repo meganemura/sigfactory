@@ -245,7 +245,7 @@ def gives(method = nil, type = nil, by: nil, defined_by: nil, shape: nil, reads:
         raise ArgumentError, "gives #{method.inspect}: name an instance method as Owner#name, or a method of the object as Owner::<<self#name" unless method.is_a?(String) && method.match?(form)
         if answered_by
           raise ArgumentError, "gives #{method}: answered_by: names the module or class whose def answers, as ActiveRecord::Batches" unless answered_by.is_a?(String) && answered_by.match?(/\A[A-Z]\w*(?:::[A-Z]\w*)*\z/)
-          raise ArgumentError, "gives #{method}: a class made for each value answers with a def of its own module, so answered_by: goes with expands: and without generator:, reads:, and keeps:" if expands.nil? || generator || reads || keeps
+          raise ArgumentError, "gives #{method}: a class made for each value answers with a def of its own module, so answered_by: goes with expands: and without generator: or reads:" if expands.nil? || generator || reads
         end
         raise ArgumentError, "gives #{method}: the type is a String of RBS" unless type.is_a?(String)
         raise ArgumentError, "gives #{method}: registry: names the registry entry that builds the arguments for a class made for each model, so it goes with answered_by:" unless registry.nil? || (registry.is_a?(String) && answered_by)

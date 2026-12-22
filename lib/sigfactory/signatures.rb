@@ -188,6 +188,7 @@ module Sigfactory
     # the values (Reflect::EXPANSIONS).
     UNFILLED = {
       "configured_application" => "the application has no verified configure block receiver here",
+      "application_routes" => "the application does not have a stable booted RouteSet",
       "rails_application" => "sigfactory types it as the app's application class, and here Rails.application is not an instance of a named class, so it stays untyped",
       "migration_tables" => "sigfactory types its block with what the adapter of the app's database makes, and the booted app does not settle one adapter " \
                             "(its database configurations name several, its migration strategy is not Active Record's own, its adapter picks a compatibility behavior of its own, or its adapter makes tables with code sigfactory did not read), " \
@@ -2455,7 +2456,7 @@ module Sigfactory
             singleton = owner != member.owner
             answer = answers&.find { _1.owner == member.owner && _1.name == member.name }
             if member.answered_by
-              next unless model_made?(owner, singleton) || (!singleton && (configured_application?(owner) || route_parameters?(owner) || controller_renders?(owner)))
+              next unless (owner == Facts::APPLICATION_OBJECT && application_object?) || model_made?(owner, singleton) || (!singleton && (configured_application?(owner) || route_parameters?(owner) || controller_renders?(owner)))
 
               # The model's class answers with a def its facts do not list,
               # so the app's answer gives the def's parameters.
@@ -2508,6 +2509,12 @@ module Sigfactory
           break if drop.empty?
 
           drop.each { types.delete(_1) }
+        end
+        # Narrow the receiver only after its routes and application
+        # contracts both survive. Never narrow the application class.
+        app = ["Rails::<<self", "application"] #: [String, String]
+        if types.key?(app) && types.key?([Facts::APPLICATION_OBJECT, "routes"])
+          types[app] = "() -> ::#{Facts::APPLICATION_OBJECT}"
         end
         # Only a type that survived every wrapper relies on its assumptions.
         standing.each do |stood|
@@ -2746,7 +2753,13 @@ module Sigfactory
         methods = object.defined_methods.map do |method|
           "    def #{Signatures.method_name(method.name)}: #{Signatures.parameters(method.parameters)} #{BLOCK} -> untyped"
         end
-        leave(Facts::APPLICATION_OBJECT, "methods", "Rails.application has methods of its own, as `class << Rails.application` gives it, so sigfactory writes them untyped")
+        unless methods.empty?
+          leave(Facts::APPLICATION_OBJECT, "methods", "Rails.application has methods of its own, as `class << Rails.application` gives it, so sigfactory writes them untyped")
+        end
+        if (routes = @contracted[[Facts::APPLICATION_OBJECT, "routes"]])
+          methods << "    def routes: #{routes}"
+        end
+        return nil if methods.empty?
         "module Sigfactory\n  class ApplicationObject < #{instance(object.superclass)}\n#{methods.join("\n")}\n  end\nend\n"
       end
 

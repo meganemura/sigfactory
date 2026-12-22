@@ -431,7 +431,7 @@ def self.spec_constants = @spec_constants
       # Devise's mappings and the like are made when the routes load, so the
       # app holds them by now.
       expansions = expansions(asked["typed_methods"], asked["expansions"])
-      object = application_object
+      object = application_object(force: !!expansions&.fetch("application_routes", nil)&.any?)
       facts = {
         sigfactory: 77,
         read_from: "app",
@@ -867,6 +867,7 @@ def self.spec_constants = @spec_constants
       "sqlite_models" => %w[model],
 
       "configured_application" => %w[application],
+      "application_routes" => %w[application],
       "rails_application" => %w[application],
       "fixture_sets" => %w[accessor model names],
       "unsettled_fixture_sets" => %w[accessor],
@@ -943,6 +944,25 @@ def self.spec_constants = @spec_constants
       "sqlite_models" => lambda do
         none = [] #: Array[Hash[String, String]]
         Counted.sqlite? ? EXPANSIONS.fetch("models").call : none
+      end,
+      # A second instance of this same application class can be built
+      # with arbitrary routes. Only name the actual singleton receiver.
+      "application_routes" => lambda do
+        next [] unless defined?(Rails::Engine) && defined?(ActionDispatch::Routing::RouteSet)
+
+        rails = Object.const_get(:Rails) #: untyped
+        app = rails.application
+        next [] unless app && Module.instance_method(:name).bind_call(app.class)
+
+        reader = Object.instance_method(:public_method).bind_call(app, :routes)
+        next [] unless reader.owner == rails.const_get(:Engine) && reader.original_name == :routes
+
+        set = Object.instance_method(:instance_variable_get).bind_call(app, :@routes)
+        next [] unless Object.const_get("ActionDispatch::Routing::RouteSet") === set
+
+        [{ "application" => APPLICATION_OBJECT }]
+      rescue NameError, TypeError
+        [] #: Array[Hash[String, String]]
       end,
       # Rails.application keeps the one instance of the app's own subclass
       # of Rails::Application, made by the time the app has booted. An
@@ -2234,8 +2254,8 @@ def self.spec_constants = @spec_constants
     # an instance of, and the public methods the object answers ahead of
     # that class, with their parameters. nil for an object with none, or
     # one of a class with no name.
-    #: () -> Hash[Symbol, untyped]?
-    def self.application_object
+    #: (?force: bool) -> Hash[Symbol, untyped]?
+    def self.application_object(force: false)
       return nil unless Object.const_defined?(:Rails)
 
       rails = Object.const_get(:Rails) #: untyped
@@ -2243,7 +2263,7 @@ def self.spec_constants = @spec_constants
       return nil if application.nil?
 
       names = application.singleton_methods.select { application.singleton_class.public_method_defined?(_1) }.sort #: Array[Symbol]
-      return nil if names.empty?
+      return nil if names.empty? && !force
 
       superclass = Module.instance_method(:name).bind_call(application.class) or return nil
       { superclass: superclass, methods: names.map { method_fact(_1, false, "public", application.method(_1)) } }
