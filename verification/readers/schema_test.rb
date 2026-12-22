@@ -44,6 +44,29 @@ class SchemaTest < Minitest::Test
     (row[:columns] + row[:associations]).filter_map { [_1[:name], _1[:type]] if _1[:type] }.to_h
   end
 
+  def inverse_scan(parent, child, reverse: false)
+    files = {
+      "app/models/rack.rb" => "class Rack < ActiveRecord::Base\n  #{parent}\nend",
+      "app/models/book.rb" => "class Book < ActiveRecord::Base\n  #{child}\nend"
+    }
+    Schema.scan(reverse ? files.to_a.reverse.to_h : files, SCHEMA.gsub("shelves", "racks").gsub("shelf_id", "rack_id"))
+  end
+
+  def test_explicit_inverse_requires_the_same_direct_key_in_both_directions
+    parent = "has_many :books, dependent: :destroy, inverse_of: :rack"
+    child = "belongs_to :rack"
+    [false, true].each do |reverse|
+      report = inverse_scan(parent, child, reverse:)
+      assert_equal "::Book::_Rows", typed(report, "Rack")["books"]
+      ["", "#{child}\n#{child}", "#{child}\ndef rack = nil", "belongs_to :rack, foreign_key: :other_id"].each do |body|
+        refute typed(inverse_scan(parent, body, reverse:), "Rack").key?("books"), body
+      end
+      [":other", "false", "name", "nil", ":rack, inverse_of: :rack"].each do |value|
+        refute typed(inverse_scan(parent.sub(":rack", value), child, reverse:), "Rack").key?("books"), value
+      end
+    end
+  end
+
   def test_models_on_active_record_itself_where_the_app_has_no_application_record
     report = Schema.scan({ "app/model.rb" => "class Book < ActiveRecord::Base\nend\n" }, SCHEMA)
     assert_equal ["Book"], report[:models].map { _1[:owner] }

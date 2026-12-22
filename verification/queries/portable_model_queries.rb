@@ -114,7 +114,7 @@ module PortableModelQueries
     return if scope && (!keys || !(keys - fields).empty?)
     return if args.size > 1
     recognized = Schema.association_options(args.first, extension: edge[:extension], class_name: edge[:class_name],
-      polymorphic: edge[:polymorphic], belongs_to: edge[:kind] == :belongs_to) or return
+      polymorphic: edge[:polymorphic], inverse: edge[:inverse], belongs_to: edge[:kind] == :belongs_to) or return
     options = recognized.map { |key, type| "#{key}: #{type}" }.join(", ") unless recognized.empty?
     edge.slice(:kind, :name, :target, :line, :block_extension).merge(order:, options:)
   end
