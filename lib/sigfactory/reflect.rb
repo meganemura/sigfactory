@@ -490,7 +490,7 @@ def self.grape_check_entities = @grape_check_entities
       object = application_object
       endpoints = endpoints(root)
       facts = {
-        sigfactory: 85,
+        sigfactory: 86,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
