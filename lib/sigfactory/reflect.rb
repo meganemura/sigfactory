@@ -433,7 +433,7 @@ def self.spec_constants = @spec_constants
       expansions = expansions(asked["typed_methods"], asked["expansions"])
       object = application_object
       facts = {
-        sigfactory: 77,
+        sigfactory: 78,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
@@ -450,7 +450,7 @@ def self.spec_constants = @spec_constants
                                                                     patches.flat_map { [*_1[:includes], *_1[:extends]] } +
                                                                     view_classes.flat_map { _1[:helpers] } + value_classes(read.map(&:last)) +
                                                                     library.map { Namespaces::MODULE_NAME.bind_call(_1) } +
-                                                                    typed + enclosing + expanded_classes(expansions) + [*object&.fetch(:superclass)]),
+                                                                    typed + enclosing + expanded_classes(expansions) + named_classes(asked["named_classes"]) + [*object&.fetch(:superclass)]),
         referenced: referenced,
         indexed: indexed(reader, referenced || []),
         delegate_links: evidence&.links(models) || {},
@@ -882,7 +882,9 @@ def self.spec_constants = @spec_constants
       "route_parameters" => %w[controller names parameters],
       "plain_renders" => [], #: Array[String]
       "controller_renders" => %w[controller partials templates],
-      "attachment_names" => %w[names]
+      "attachment_names" => %w[names],
+      "default_time_zone" => [], #: Array[String]
+      "whole_responses" => [] #: Array[String]
     }.freeze #: Hash[String, Array[String]]
 
     # The keys the first overload of a controller's render takes, as the
@@ -1031,6 +1033,26 @@ def self.spec_constants = @spec_constants
         (added & RENDER_KEYS).empty? && PlainTemplates.hold? ? [{}] : [] #: Array[Hash[String, String]]
       rescue NameError
         [] #: Array[Hash[String, String]]
+      end,
+      # Active Support's railtie gives Time.zone_default the zone of
+      # config.time_zone, and Time.zone gives it where a request set none.
+      # The value is a gate, as plain_renders is.
+      "default_time_zone" => lambda do
+        next [] unless Object.const_defined?(:ActiveSupport) && Time.respond_to?(:zone_default)
+
+        zone = (_ = Time).zone_default #: untyped
+        next [] unless zone.instance_of?(Object.const_get("ActiveSupport::TimeZone"))
+
+        # A subclass of Time has no zone_default of its own. TZInfo makes
+        # one that it keeps for its own times.
+        Subclasses.none?("Time", but: ["TZInfo::TimeWithOffset"], texts: /IsolatedExecutionState|active_support_execution_state/) ? [{}] : [] #: Array[Hash[String, String]]
+      rescue NameError
+        [] #: Array[Hash[String, String]]
+      end,
+      # A response makes its headers in initialize, which a subclass may
+      # leave out or read before. The value is a gate.
+      "whole_responses" => lambda do
+        Subclasses.none?("ActionDispatch::Response", but: %w[ActionDispatch::TestResponse ActionController::Live::Response ActionController::LiveTestResponse], values: true) ? [{}] : [] #: Array[Hash[String, String]]
       end,
       # Where some template does not end with the buffer, a render still
       # gives the String body in each controller whose renders reach none
@@ -1689,9 +1711,16 @@ def self.spec_constants = @spec_constants
         # Code under lib/ may run an action outside the router, or be
         # handed a controller, too.
         libraries = Dir.glob("lib/**/*.rb", base: root).sort.to_h { [_1, File.read(File.join(root, _1), encoding: "UTF-8")] }
+        # So may code under config/, which also gives every controller and
+        # view methods of its own (`ActiveSupport.on_load(:action_view)`).
+        settings = Dir.glob("config/**/*.rb", base: root).sort.to_h { [_1, File.read(File.join(root, _1), encoding: "UTF-8")] }
+        libraries = libraries.merge(settings)
         direct = RouteReach.runs_actions?(texts) || RouteReach.runs_actions?(libraries)
-        calls = RouteReach.controller_calls(views)
-        calls = calls.merge("writes" => calls.fetch("writes") || [*texts.values, *libraries.values].any? { RouteReach.inline_writes?(_1) })
+        calls = RouteReach.controller_calls(views.merge(settings))
+        code = [*texts.values, *libraries.values]
+        senders = [] #: Array[String]
+        senders = senders(dispatched) if code.none? { RouteReach.redefines_sending?(_1) }
+        calls = calls.merge("writes" => calls.fetch("writes") || !stock_handlers?(root) || code.any? { _1.match?(RouteReach::HANDLER_CHANGE) || RouteReach.inline_writes?(_1, senders:) })
         reads = RouteReach.held(summary, observed, calls, direct:,
           handed: RouteReach.changes_handed?(texts) || RouteReach.changes_handed?(libraries))
         reads = reads.transform_values { |list| list.map { (_1.fetch("key") || "").match?(KEY) || _1["reason"] ? _1 : _1.merge("reason" => "the key is no plain name") } }
@@ -1705,6 +1734,56 @@ def self.spec_constants = @spec_constants
         end
       rescue StandardError, ScriptError
         []
+      end
+
+      # The app's classes and modules in the ancestors of the dispatched
+      # controllers, where send_file and send_data are Rails' own in each.
+      # @rbs dispatched: Hash[String, Hash[String, untyped]]
+      #: (Hash[String, Hash[String, untyped]]) -> Array[String]
+      def self.senders(dispatched)
+        own = %w[ActionController::DataStreaming ActionController::Instrumentation]
+        stock = dispatched.keys.all? do |name|
+          klass = Object.const_get(name) #: untyped
+          RouteReach::SENDERS.all? { |method| own.include?(Module.instance_method(:name).bind_call(klass.instance_method(method).owner)) }
+        rescue NameError
+          false
+        end
+        stock ? dispatched.values.flat_map { _1.fetch("ancestors") + _1.fetch("modules") }.uniq : []
+      end
+
+      # Whether each handler of a template that RouteReach reads by its
+      # text is the one it takes it for: Action View's own for ERB, with
+      # Erubi, and for the others one that no file of the app defines.
+      # @rbs root: String
+      #: (String) -> bool
+      def self.stock_handlers?(root)
+        return true unless defined?(ActionView::Template)
+
+        kind = Object.const_get("ActionView::Template::Handlers::ERB") #: untyped
+        erb = ActionView::Template.registered_template_handler("erb") #: untyped
+        return false unless erb.instance_of?(kind) && erb.singleton_methods.empty? && kind.erb_implementation.equal?(kind.const_get(:Erubi))
+
+        [erb, *RouteReach::RUBY_TEMPLATES.filter_map { ActionView::Template.registered_template_handler(_1.delete_prefix(".")) }].all? do |handler|
+          place = handler.is_a?(Proc) ? handler.source_location : handler.method(:call).source_location
+          place.nil? || !within?(place.first, root)
+        end
+      end
+
+      # Whether a file is the app's own.
+      # @rbs path: String
+      # @rbs root: String
+      #: (String, String) -> bool
+      def self.within?(path, root) = File.expand_path(path).then { _1.start_with?(File.join(root, "")) && !_1.include?("/bundle/") }
+
+      # The files that define a method of one of the classes' ancestors.
+      # A method made from a text names the file in "(eval at FILE:LINE)".
+      # @rbs classes: Array[untyped]
+      #: (Array[untyped]) -> Array[String]
+      def self.method_files(classes)
+        classes.flat_map(&:ancestors).uniq.flat_map do |mod|
+          names = Module.instance_method(:instance_methods).bind_call(mod, false) + Module.instance_method(:private_instance_methods).bind_call(mod, false)
+          names.filter_map { mod.instance_method(_1).source_location&.first }.uniq.map { _1[/\A\(eval at (.+):\d+\)\z/, 1] || _1 }
+        end.uniq
       end
 
       # A template whose text RouteReach does not read, as one of Slim, as
@@ -1729,8 +1808,9 @@ def self.spec_constants = @spec_constants
 
       # The files that the views of the dispatched controllers run besides
       # those under app/views and app/helpers, by their paths: the app's
-      # modules that `helper` takes from another folder, and the templates
-      # of a view path the app adds.
+      # modules that `helper` takes from another folder, the templates of a
+      # view path the app adds, and each file outside app/ that gives a view
+      # or a controller a method, as a block of on_load may.
       # @rbs names: Array[String]
       # @rbs root: String
       #: (Array[String], String) -> Hash[String, String]
@@ -1743,9 +1823,11 @@ def self.spec_constants = @spec_constants
         rescue NameError
           nil
         end
+        controllers = method_files(classes).reject { _1.start_with?(File.join(root, "app", "")) }
+        files += controllers + method_files([Object.const_get("ActionView::Base"), *classes.filter_map { _1.respond_to?(:view_context_class) ? _1.view_context_class : nil }])
         folders = classes.flat_map { _1.respond_to?(:view_paths) ? _1.view_paths.map(&:to_s) : [] }.uniq
         files += folders.flat_map { |folder| Dir.glob("**/*.*", base: folder).map { File.join(folder, _1) } }
-        found = files.map { File.expand_path(_1) }.uniq.select { _1.start_with?(File.join(root, "")) && !_1.include?("/bundle/") && File.file?(_1) }
+        found = files.map { File.expand_path(_1) }.uniq.select { within?(_1, root) && File.file?(_1) }
         found.sort.to_h { [_1.delete_prefix(File.join(root, "")), File.read(_1, encoding: "UTF-8").scrub] }
       end
 
@@ -1850,6 +1932,107 @@ def self.spec_constants = @spec_constants
         klass = Object.const_get(name) #: untyped
         superclass = klass.superclass
         superclass && own?(superclass, root) ? superclass.name : nil
+      end
+    end
+
+    # Whether nothing makes a subclass of a library's class but the library:
+    # the booted app holds none, and no text of the app or its tests may
+    # make one later.
+    module Subclasses
+      # @rbs name: String
+      # @rbs but: Array[String]
+      # @rbs values: bool
+      # @rbs texts: Regexp?
+      # but names the library's own subclasses. values true refuses each
+      # text that hands the class on as a value too, or calls anything but
+      # new and create on it. texts is what no text may hold.
+      #: (String, ?but: Array[String], ?values: bool, ?texts: Regexp?) -> bool
+      def self.none?(name, but: [], values: false, texts: nil)
+        return false unless defined?(Rails.root)
+
+        below = [Object.const_get(name)] #: Array[untyped]
+        while (klass = below.shift)
+          made = klass.subclasses #: Array[untyped]
+          return false unless made.all? { but.include?(Module.instance_method(:name).bind_call(_1)) }
+
+          below.concat(made)
+        end
+        root = Rails.root.to_s #: String
+        Dir.glob("{app,lib,config,db,test,spec}/**/*.{rb,rake}", base: root).none? do |path|
+          text = File.read(File.join(root, path), encoding: "UTF-8")
+          (texts && text.b.match?(texts)) || makes?(text, [name, *but], values:)
+        end
+      rescue StandardError, ScriptError
+        false
+      end
+
+      # Whether a text may make a subclass of one of the classes: one is
+      # named in what a class inherits from or in what Class.new is given,
+      # or Class.new is given what names no constant.
+      # @rbs text: String
+      # @rbs names: Array[String]
+      # @rbs values: bool
+      #: (String, Array[String], ?values: bool) -> bool
+      def self.makes?(text, names, values: false)
+        lasts = names.map { _1.split("::").last.to_s }
+        return false unless text.b.match?(/\\|Class\s*\.\s*new|#{lasts.join("|")}/)
+
+        require "prism"
+        stack = [Prism.parse(text).value] #: Array[Prism::Node]
+        while (node = stack.pop)
+          case node
+          when Prism::ClassNode
+            return true if node.superclass && within(node.superclass).any? { names?(_1, names) }
+            return true if values && names?(node.constant_path, names)
+          when Prism::CallNode
+            if values && node.receiver && names?(node.receiver, names)
+              return true unless %i[new create].include?(node.name)
+
+              stack.concat(node.compact_child_nodes - [node.receiver])
+              next
+            end
+            first = node.arguments&.arguments&.first
+            return true if values && first.is_a?(Prism::StringNode) && node.name == :const_get && lasts.include?(first.unescaped)
+
+            if first && node.name == :new && %w[Class ::Class].include?(node.receiver&.slice)
+              inside = within(first)
+              return true if inside.any? { names?(_1, names) } || inside.none? { _1.is_a?(Prism::ConstantReadNode) || _1.is_a?(Prism::ConstantPathNode) }
+            end
+          when Prism::ConstantReadNode, Prism::ConstantPathNode, Prism::SymbolNode, Prism::StringNode
+            return true if values && names?(node, names)
+          end
+          stack.concat(node.compact_child_nodes)
+        end
+        false
+      end
+
+      # @rbs node: Prism::Node
+      #: (Prism::Node) -> Array[Prism::Node]
+      def self.within(node) = [node, *node.compact_child_nodes.flat_map { within(_1) }]
+
+      # Whether the node is one of the classes by a name that may be it:
+      # its last name alone, or under a module that holds it or a value; or
+      # that name as a symbol, or as a string with the module in it.
+      # @rbs node: Prism::Node
+      # @rbs names: Array[String]
+      #: (Prism::Node, Array[String]) -> bool
+      def self.names?(node, names)
+        split = names.map { _1.split("::") }
+        case node
+        when Prism::ConstantReadNode then split.any? { _1.last == node.name.to_s }
+        when Prism::ConstantPathNode
+          held = split.select { _1.last == node.name.to_s }
+          case (parent = node.parent)
+          when Prism::ConstantReadNode, Prism::ConstantPathNode then held.any? { _1[-2] == parent.name.to_s }
+          else held.any?
+          end
+        when Prism::SymbolNode, Prism::StringNode
+          return false unless node.unescaped.valid_encoding?
+
+          written = node.unescaped.delete_prefix("::").split("::")
+          (written.size > 1 || (written.any? && node.is_a?(Prism::SymbolNode))) && split.any? { |parts| parts.last(written.size) == written }
+        else false
+        end
       end
     end
 
@@ -2240,6 +2423,13 @@ def self.spec_constants = @spec_constants
         [name, fit.uniq.sort_by { _1.values }]
       end
     end
+
+    # The classes the shipped contracts' types name, but for one that
+    # answers any call through method_missing: a skeleton of it would refuse
+    # calls that work, so the type that names it stays unwritten.
+    # @rbs names: Array[String]?
+    #: (Array[String]?) -> Array[String]
+    def self.named_classes(names) = (names || []).reject { answers_any?(_1) }
 
     # The classes an expansion's values name that a filled type returns or
     # yields, as the app's own subclass of Rails::Application or the table

@@ -236,24 +236,29 @@ module Sigfactory
     # Whether a text may render a template that it gives as a text, which
     # may write params as any view may. Such a template is named by the
     # option `inline`, and options travel: through a hash, a splat, a
-    # method, or a key in a variable. So the word as a symbol or a string
-    # counts wherever it stands, but in two places: a render that spells the
-    # template and every other option, and is read here, and the value of
-    # `disposition:`, which names no template.
+    # method, or a key in a variable. The handler that reads the template
+    # can change while the app runs, so no text of one is trusted either.
+    # The word as a symbol or a string counts wherever it stands, but as
+    # `disposition:` of a call of send_file or send_data on self in one of
+    # the classes and modules named `senders`, whose methods of those names
+    # are Rails' own.
+    # : (String, ?senders: Array[String]) -> bool
+    def self.inline_writes?: (String, ?senders: Array[String]) -> bool
+
+    SENDERS: Array[String]
+
+    # The `disposition: :inline` of a call's own keywords.
+    # : (Prism::CallNode) -> Array[Prism::Node]
+    def self.dispositions: (Prism::CallNode) -> Array[Prism::Node]
+
+    # Whether a text may give send_file or send_data another body: it
+    # defines a method of the name, or spells the name.
     # : (String) -> bool
-    def self.inline_writes?: (String) -> bool
+    def self.redefines_sending?: (String) -> bool
 
-    RENDERS: Array[Symbol]
-
-    # The options a call spells as its one argument,
-    # or none where one is a splat or has a key that is no literal.
-    # : (Prism::CallNode) -> Array[Prism::AssocNode]
-    def self.spelled_options: (Prism::CallNode) -> Array[Prism::AssocNode]
-
-    # Whether the options leave a template given as a text to ERB, which
-    # Action View takes where `type` names no other handler.
-    # : (Array[Prism::AssocNode]) -> bool
-    def self.erb?: (Array[Prism::AssocNode]) -> bool
+    # What a text names to change which handler reads a template, or how
+    # the handler of ERB does.
+    HANDLER_CHANGE: Regexp
 
     # The names that a view or a helper calls on its controller, whether one
     # calls one whose name its text does not give, and whether one changes params.

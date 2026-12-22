@@ -24,7 +24,7 @@ module Sigfactory
     # read raises it.
     FORMAT = 20 #: Integer
 
-    FILE = File.expand_path("contracts.json", File.dirname(__FILE__)) #: String
+    DIRECTORY = File.expand_path("contracts", File.dirname(__FILE__)) #: String
 
     # The text is not a list of contracts this sigfactory can read.
     class Invalid < StandardError; end
@@ -395,10 +395,39 @@ end
     # @rbs!
     #   self.@shipped: Array[Contract]?
 
-    # The contracts this sigfactory ships; none until the file is there.
+    #: (?String) -> String
+    def self.source(dir = DIRECTORY)
+      return "#{dir}.json" unless File.directory?(dir)
+      raise Invalid, "both #{dir}/ and #{dir}.json exist; reconcile the contract files" if File.exist?("#{dir}.json")
+
+      dir
+    end
+
+    # Read once. Check duplicate method signatures across the entire set.
     #: () -> Array[Contract]
     def self.shipped
-      @shipped ||= File.file?(FILE) ? read(File.read(FILE, encoding: "UTF-8")) : []
+      @shipped ||= decode(rows(source))
+    end
+
+    # Shard paths do not determine precedence. Preserve the full name order
+    # used by dump, including where one folder name prefixes another.
+    #: (String) -> Array[untyped]
+    def self.rows(path)
+      return parse(File.read(path, encoding: "UTF-8")) if File.file?(path)
+
+      files = Dir.glob("**/*.json", base: path)
+      raise Invalid, "#{path}: no contract files" if files.empty?
+
+      combined = files.flat_map do |file|
+        entries = parse(File.read(File.join(path, file), encoding: "UTF-8"))
+        raise Invalid, "#{file}: empty contract" if entries.empty?
+
+        entries.each do |entry|
+          name = string(hash(entry, file)["name"], file)
+          raise Invalid, "#{file}: misplaced contract #{name}" unless file == "#{name.partition(': ').first}.json"
+        end
+      end
+      combined.sort_by { _1.fetch("name") }
     end
 
     # What the booted app is asked: each method the contracts stand on,
@@ -410,6 +439,17 @@ end
         first = premises.fetch(0)
         Asked.new(gem: first.gem, path: first.path, keys: premises.map(&:key).uniq.sort)
       end
+    end
+
+    # The classes and modules the contracts' types name, each once. The app
+    # describes the ones no signature declares, or the types that name them
+    # would stay untyped. A name an expansion fills is the app's own.
+    # @rbs contracts: Array[Contract]
+    #: (Array[Contract]) -> Array[String]
+    def self.named_classes(contracts)
+      contracts.flat_map(&:typed).flat_map { |member|
+        member.type.gsub(/%\{\w+\}(?:::\w+)*/, "").scan(/(?<![\w}])::([A-Z]\w*(?:::[A-Z]\w*)*)/).flatten
+      }.uniq.sort
     end
 
     # The methods the contracts type, each once, by owner and name, with
@@ -757,6 +797,11 @@ end
     # @rbs text: String
     #: (String) -> Array[Contract]
     def self.read(text)
+      decode(parse(text))
+    end
+
+    #: (String) -> Array[untyped]
+    def self.parse(text)
       value = JSON.parse(text)
       top = hash(value, "contracts")
       format = top["sigfactory_contracts"]
@@ -764,8 +809,15 @@ end
       form = top["digests"]
       raise Invalid, "contracts.digests: #{form.inspect}, but this sigfactory writes #{TreeDigest.form_name}" unless form == TreeDigest.form_name
 
+      list(top["contracts"], "contracts.contracts")
+    rescue JSON::ParserError => e
+      raise Invalid, "contracts: not JSON (#{e.message})"
+    end
+
+    #: (Array[untyped]) -> Array[Contract]
+    def self.decode(rows)
       typed = {} #: Hash[[String, String, bool], String]
-      list(top["contracts"], "contracts.contracts").each_with_index.map do |row, index|
+      rows.each_with_index.map do |row, index|
         at = "contracts.contracts[#{index}]"
         contract = hash(row, at)
         Contract.new(
@@ -845,8 +897,6 @@ end
           withdrawn: nil
         )
       end
-    rescue JSON::ParserError => e
-      raise Invalid, "contracts: not JSON (#{e.message})"
     end
 
     # An answered name as dump writes it.

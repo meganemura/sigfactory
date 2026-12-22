@@ -25,3 +25,15 @@ Options travel: `render` takes `inline:` from a hash that a method gives, from a
 So the word `inline`, as a symbol or a string, now counts as a write wherever it stands.
 Two places are left out: a render that spells the template and all its other options and leaves it to ERB, whose text is read, and the value of `disposition:`.
 None of the four apps has another one.
+
+## The app outside its views
+
+Four more forms went past the check above, and one rule each closes them.
+
+- The word `inline` leaves a hash that spells it as `disposition:`. It is left out now only as `disposition:` of a call of `send_file` or `send_data` on self, in a class or module that the dispatched controllers inherit from or include, where the booted app says that both methods are Rails' own and no text of the app defines or names them.
+- An app can register another handler for ERB, at the boot or in an action, and the text of a template then says nothing. The booted app has to hold Action View's own handler with Erubi, and no text may name what changes it. A template given as a text is no longer read at all, so `render inline:` keeps every key untyped.
+- An initializer gives every view a method through `ActiveSupport.on_load(:action_view)`, with a block or with a module of `lib/`. The files under `config/` are held to the reads that a helper is held to. So is each file outside `app/` that defines a method of a view or of a controller, which the booted app names.
+
+The 78 probe rows, each with Steep or scarp on a booted shop, held 12 wrong types before and hold none after.
+A controller that sends a file inline keeps its keys.
+On Lobsters, Writebook, and Campfire the same keys are typed as before (42, 20, and 0), and so are the same calls.

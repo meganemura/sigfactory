@@ -1,0 +1,1 @@
+{"form":{"name":"tree-1","prism":"1.9.0"},"actionpack lib/action_dispatch/middleware/cookies.rb ActionDispatch::Cookies::CookieJar#[]@0":{"markers":["@cookies[name.to_s]"],"claim":"Reading a cookie returns the value stored under the name as a String, or nil.","reviewed":{"5db579b60ceb3a58c776e9336100a1edd2efc6b4979b70cbaec69a6b201a330b":"actionpack-8.1.4.1"}}}

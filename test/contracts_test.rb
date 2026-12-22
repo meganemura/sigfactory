@@ -275,10 +275,8 @@ class ContractsTest < Minitest::Test
     assert_equal [FOLDS.with(typed: members)], C.read(C.dump([FOLDS.with(typed: members)]))
   end
 
-  # The file is built from the contract folders where sigfactory is built
-  # (verification/contracts/shipped.rb), and this sigfactory reads it.
-  def test_the_committed_file_is_what_is_shipped
-    assert File.file?(C::FILE), "#{C::FILE} is missing"
-    assert_equal C.read(File.read(C::FILE, encoding: "UTF-8")), C.shipped
+  def test_the_committed_contracts_are_shipped
+    assert File.directory?(C::DIRECTORY)
+    assert_equal C.decode(C.rows(C::DIRECTORY)), C.shipped
   end
 end

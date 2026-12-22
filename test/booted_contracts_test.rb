@@ -609,6 +609,15 @@ class BootedContractsTest < Minitest::Test
 
       Probe.write(dir, "app/models/app_swap.rb", <<~RUBY)
         class AppSwap
+          def self.swap = Shop::Application.superclass.module_parent.with(application: 7) { Rails.application }
+        end
+      RUBY
+      assert_equal 0, Shop.sigfactory(dir, "rbs").first
+      assert_match(/^  def self.application: \(\) .*-> untyped$/, File.read(rails))
+      assert_match(/^  def self.configuration: \(\) .*-> untyped$/, File.read(rails))
+
+      Probe.write(dir, "app/models/app_swap.rb", <<~RUBY)
+        class AppSwap
           def self.swap(app) = Rails.application = app
         end
       RUBY
@@ -907,10 +916,10 @@ end
     statements = expansions.fetch("migration_statements").map { _1.fetch("statement") }
     assert_includes statements, "add_column"
     refute_includes statements, "say"
-    assert_equal({ "attachment_names" => [], "configured_application" => [], "controller_renders" => [], "delegated_types" => [], "devise_mappings" => [], "factory_attributes" => [], "factory_called_back" => [], "factory_called_back_traited" => [], "factory_saved" => [], "factory_saved_traited" => [],
+    assert_equal({ "attachment_names" => [], "configured_application" => [], "controller_renders" => [], "default_time_zone" => [{}], "delegated_types" => [], "devise_mappings" => [], "factory_attributes" => [], "factory_called_back" => [], "factory_called_back_traited" => [], "factory_saved" => [], "factory_saved_traited" => [],
                    "factory_unsaved" => [], "factory_unsaved_traited" => [], "fixture_sets" => [], "models" => models, "sqlite_models" => models,
                    "migration_tables" => [{ "definition" => "ActiveRecord::ConnectionAdapters::SQLite3::TableDefinition", "table" => "ActiveRecord::ConnectionAdapters::Table" }],
-                   "plain_renders" => [{}], "rails_application" => [{ "application" => "Shop::Application" }], "route_parameters" => [], "unsettled_fixture_sets" => [] }, expansions.except("migration_statements"))
+                   "plain_renders" => [{}], "rails_application" => [{ "application" => "Shop::Application" }], "route_parameters" => [], "unsettled_fixture_sets" => [], "whole_responses" => [{}] }, expansions.except("migration_statements"))
     assert_equal C.typed(C.expand(C.shipped, Shop.facts.expansions)).map { _1.take(2) }, Shop.facts.typed_methods.map { [_1.owner, _1.name] }.sort
     assert_equal Sigfactory::Facts::FORMAT, JSON.parse(File.read(File.join(Shop::DIR, Sigfactory::Workspace::FACTS))).fetch("sigfactory")
   end
@@ -933,6 +942,24 @@ end
       models, order = counted(dir)
       assert_empty models
       refute_includes order, "def update_all: (untyped) -> ::Integer"
+    end
+  end
+
+  # Time.zone is the default zone where a request set none, so an app that
+  # boots with no default has nil there. A zone's own now is a time in it.
+  def test_an_app_with_no_default_zone_keeps_the_times_untyped
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      application = File.join(dir, "config/application.rb")
+      File.write(application, File.read(application).sub("config.eager_load = false\n") { "#{_1}    config.time_zone = nil\n" })
+      assert_equal 0, Shop.sigfactory(dir, "facts").first
+      assert_equal 0, Shop.sigfactory(dir, "rbs").first
+      time = File.read(File.join(dir, "sig/sigfactory/time.rbs"))
+      %w[zone_default zone current].each { assert_match(/def self\.#{_1}: .* -> untyped$/, time) }
+      assert_includes File.read(File.join(dir, "sig/sigfactory/active_support/time_zone.rbs")), "def now: () -> ::ActiveSupport::TimeWithZone" if File.exist?(File.join(dir, "sig/sigfactory/active_support/time_zone.rbs"))
+      _, out, = Shop.sigfactory(dir, "untyped", "--all")
+      assert_includes out, "Time method self.current: sigfactory types it by the default zone the app boots with, and here Time.zone_default holds no time zone, or a class inherits from Time or a text writes the zone past Time.zone=, so it stays untyped\n"
     end
   end
 
@@ -979,7 +1006,7 @@ end
       assert_equal 0, Shop.sigfactory(dir, "facts").first
       assert_equal 0, Shop.sigfactory(dir, "rbs").first
       metal = File.join(dir, "sig/sigfactory/action_controller/metal.rbs")
-      untyped = File.read(metal)[/^  def headers: (.*) -> untyped$/, 1] or flunk("the skeleton writes no headers")
+      untyped = File.read(metal)[/^  def content_type: (.*) -> untyped$/, 1] or flunk("the skeleton writes no content_type, which the same line delegates")
       shape = untyped.sub(/ \?\{.*\z/, "")
       contracts = [headers(dir, shape)]
 

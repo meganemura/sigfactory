@@ -128,8 +128,8 @@ What the gem and `verification/` stand on, read from the sigfactory commit the r
 
 | Key | Meaning |
 | --- | --- |
-| `shipped_contracts` | The contracts in `lib/sigfactory/contracts.json` |
-| `contracts` | The contract folders `verification/contracts/INDEX.md` lists |
+| `shipped_contracts` | The contracts in `lib/sigfactory/contracts/` |
+| `contracts` | The contract folders discovered by `Contracts.all` |
 | `shipped_contracts_by_gem` | The shipped contracts of each gem, by the gem their name starts with |
 | `lean_models`, `lean_theorems`, `lean_sorry`, `lean_axioms` | As [the daily metrics](../verification/metrics/README.md) count them |
 | `lean_theorems_by_part` | The Lean theorems of each part of `verification/`: `lean` (the rules of the pipeline), `contracts/gems/<gem>`, `contracts/shapes` (the rules on Ruby's own shapes), and `contracts/shared` |

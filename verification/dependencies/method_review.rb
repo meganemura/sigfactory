@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# Keeps metrics/premises.lock.json, the reviewed bodies of the library
+# Keeps metrics/premises.lock/, the reviewed bodies of the library
 # methods that marker premises sit in (see method_digests.rb). An entry
 # holds, for one method:
 #
@@ -77,11 +77,10 @@ module MethodReview
 
   def self.read = MethodDigests.read_list(MethodDigests.lock_path)
 
-  # One method a line, sorted, so two agents adding methods touch two lines.
+  # Keep each reviewed method under its gem.
   def self.write(lock)
-    lines = ["  #{JSON.generate(MethodDigests::FORM)}: #{JSON.generate(MethodDigests.form_entry)}"] +
-            lock.sort.map { |key, entry| "  #{JSON.generate(key)}: #{JSON.generate(entry.slice(*FIELDS))}" }
-    File.write(MethodDigests.lock_path, "{\n#{lines.join(",\n")}\n}\n")
+    doc = lock.transform_values { _1.slice(*FIELDS) }.merge(MethodDigests::FORM => MethodDigests.form_entry)
+    ContractFiles.write(MethodDigests.lock_path, ContractFiles.reviews(doc))
     MethodDigests.reload
   end
 

@@ -1,0 +1,250 @@
+{
+  "sigfactory_contracts": 20,
+  "digests": "tree-1",
+  "contracts": [
+    {
+      "name": "actionpack/controller_results: ActionController::Head#head",
+      "premises": [
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/head.rb",
+          "key": "ActionController::Head#head@0",
+          "bodies": [
+            "f1398fe5dee639af829644f53622a97e3215df3823a0ccc36c2b1e7daa6acaaf"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActionController::Head",
+          "name": "head",
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/head.rb",
+          "shape": "(untyped status, ?untyped options)",
+          "type": "(untyped status, ?untyped options) -> true",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "ActionController::Head#head"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": true
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "no gem mixes a module into a controller after the app booted that defines redirect_to, head, or _extract_redirect_to_status; what the booted app holds ahead, the gem reads, and what the app's own code may mix in or define later, it asks the checked code on each run (closed: true)"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "actionpack/controller_results: ActionController::Instrumentation#redirect_to",
+      "premises": [
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/instrumentation.rb",
+          "key": "ActionController::Instrumentation#redirect_to@0",
+          "bodies": [
+            "4c65aa8c011bb5e7e8361f9b06f27ad2432a86f470a8474e509d9b8c53952ae8"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/flash.rb",
+          "key": "ActionController::Flash#redirect_to@0",
+          "bodies": [
+            "de33c548a18c71c8b4b23a2e80f05d31f22c269d50ac3dfca5c493f2f840a0b5"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/redirecting.rb",
+          "key": "ActionController::Redirecting#redirect_to@0",
+          "bodies": [
+            "3b8a02cdffa11017c2de856c2b20e5f4870247989792ee61e5d5ddd1ec4a11d8"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/redirecting.rb",
+          "key": "ActionController::Redirecting#_extract_redirect_to_status@0",
+          "bodies": [
+            "2187f4e47b315f6552e9bd29287403c30cbab22b94479b96c9922fc05122d461"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActionController::Instrumentation",
+          "name": "redirect_to",
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/instrumentation.rb",
+          "shape": "(*untyped)",
+          "type": "(::String | ::Proc | ::Array[untyped] options, ?status: ::Integer | ::Symbol, ?allow_other_host: untyped, ?notice: untyped, ?alert: untyped, ?flash: untyped) -> ::Integer | (*untyped, **untyped) -> untyped",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "ActionController::Instrumentation#redirect_to",
+            "ActionController::Flash#redirect_to",
+            "ActionController::Redirecting#redirect_to",
+            "ActionController::Redirecting#_extract_redirect_to_status"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [
+            "ActionController::Redirecting#_extract_redirect_to_status"
+          ],
+          "closed": true
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "no gem mixes a module into a controller after the app booted that defines redirect_to, head, or _extract_redirect_to_status; what the booted app holds ahead, the gem reads, and what the app's own code may mix in or define later, it asks the checked code on each run (closed: true)"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "actionpack/controller_results: ActionController::Redirecting#redirect_back_or_to",
+      "premises": [
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/redirecting.rb",
+          "key": "ActionController::Redirecting#redirect_back_or_to@0",
+          "bodies": [
+            "3650724f641a02e867dd39f0b0057df7cb447278614883c1e9b3d6fde915fa66"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/instrumentation.rb",
+          "key": "ActionController::Instrumentation#redirect_to@0",
+          "bodies": [
+            "4c65aa8c011bb5e7e8361f9b06f27ad2432a86f470a8474e509d9b8c53952ae8"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/flash.rb",
+          "key": "ActionController::Flash#redirect_to@0",
+          "bodies": [
+            "de33c548a18c71c8b4b23a2e80f05d31f22c269d50ac3dfca5c493f2f840a0b5"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/redirecting.rb",
+          "key": "ActionController::Redirecting#redirect_to@0",
+          "bodies": [
+            "3b8a02cdffa11017c2de856c2b20e5f4870247989792ee61e5d5ddd1ec4a11d8"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/redirecting.rb",
+          "key": "ActionController::Redirecting#_extract_redirect_to_status@0",
+          "bodies": [
+            "2187f4e47b315f6552e9bd29287403c30cbab22b94479b96c9922fc05122d461"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActionController::Redirecting",
+          "name": "redirect_back_or_to",
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/redirecting.rb",
+          "shape": "(untyped fallback_location, ?allow_other_host: untyped, **untyped options)",
+          "type": "(::String | ::Proc | ::Array[untyped] fallback_location, ?status: ::Integer | ::Symbol, ?allow_other_host: untyped, ?notice: untyped, ?alert: untyped, ?flash: untyped) -> ::Integer | (*untyped, **untyped) -> untyped",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "ActionController::Redirecting#redirect_back_or_to",
+            "ActionController::Instrumentation#redirect_to",
+            "ActionController::Flash#redirect_to",
+            "ActionController::Redirecting#redirect_to",
+            "ActionController::Redirecting#_extract_redirect_to_status"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [
+            "ActionController::Instrumentation#redirect_to",
+            "ActionController::Redirecting#_extract_redirect_to_status"
+          ],
+          "closed": true
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "no gem mixes a module into a controller after the app booted that defines redirect_to, head, or _extract_redirect_to_status; what the booted app holds ahead, the gem reads, and what the app's own code may mix in or define later, it asks the checked code on each run (closed: true)"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    }
+  ]
+}

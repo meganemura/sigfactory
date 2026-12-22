@@ -1,0 +1,60 @@
+{
+  "sigfactory_contracts": 20,
+  "digests": "tree-1",
+  "contracts": [
+    {
+      "name": "activemodel/error_add: ActiveModel::Errors#add",
+      "premises": [
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/errors.rb",
+          "key": "ActiveModel::Errors#add@0",
+          "bodies": [
+            "7ab6d1a3cf8a2f75703750e4c432cc3ac8c6db6e68f84116a1abf0efa70692ed"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActiveModel::Errors",
+          "name": "add",
+          "gem": "activemodel",
+          "path": "lib/active_model/errors.rb",
+          "shape": "(untyped attribute, ?untyped type, **untyped options)",
+          "type": "(untyped attribute, ?untyped type, **untyped options) -> ::ActiveModel::Error",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "ActiveModel::Errors#add"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "no code of the app reopens ActiveModel::Errors to define add; the gem withholds the type where the booted app shows another def"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    }
+  ]
+}

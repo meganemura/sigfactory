@@ -5,7 +5,7 @@
 # 6 of the 184 methods the markers sit in did so), so a marker alone lets an
 # unreviewed body through. Here each marker found inside a def names that
 # def, and the def's body digest must be on the reviewed list in
-# metrics/premises.lock.json. A marker in a class body names no method and
+# metrics/premises.lock/. A marker in a class body names no method and
 # stays a bare marker: it is a fact about the class's shape.
 #
 # The digest is the def's syntax tree read through a frozen form
@@ -29,10 +29,11 @@ require "digest"
 require "json"
 require "prism"
 require_relative "tree_digest"
+require_relative "contract_files"
 require_relative "../../lib/sigfactory/bodies"
 
 module MethodDigests
-  LOCK = File.expand_path("../metrics/premises.lock.json", __dir__)
+  LOCK = File.expand_path("../metrics/premises.lock", __dir__)
   # Set to a file to append each method a lookup reaches instead of
   # stopping; method_review.rb absorbs the file into the lock.
   RECORD = "SIGFACTORY_METHOD_RECORD"
@@ -85,7 +86,7 @@ module MethodDigests
 
   def self.read_list(path)
     return {} unless File.exist?(path)
-    list = JSON.parse(File.read(path))
+    list = ContractFiles.read_reviews(path)
     form = list.delete(FORM)
     return list if list.empty? || form&.fetch("name") == TreeDigest.form_name
     raise WrongForm, "#{path} holds digests in the form #{form ? form.fetch('name') : 'of tokens (no form entry)'}, " \

@@ -1,0 +1,54 @@
+{
+  "sigfactory_contracts": 20,
+  "digests": "tree-1",
+  "contracts": [
+    {
+      "name": "rspec-expectations/predicate_matchers: answers RSpec::Matchers#%{accessor}",
+      "premises": [
+        {
+          "gem": "rspec-expectations",
+          "path": "lib/rspec/matchers.rb",
+          "key": "RSpec::Matchers#method_missing@0",
+          "bodies": [
+            "3846f13cc990f8fe0228d6859a97e0478a8b1e4aaf8ca481e4f1f1bc226ca2a5"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [],
+      "guards": [],
+      "answered": [
+        {
+          "owner": "RSpec::Matchers",
+          "name": "%{accessor}",
+          "type": "(*untyped, **untyped) ?{ (*untyped) -> untyped } -> untyped",
+          "answered_by": "RSpec::Matchers#method_missing",
+          "enabled_by": null,
+          "reads": null,
+          "forwards_to": null,
+          "on_include": null,
+          "required": null,
+          "expands": "predicate_matchers",
+          "by": [
+            "RSpec::Matchers#method_missing"
+          ],
+          "untyped": null,
+          "overridden_by": []
+        }
+      ],
+      "assumed": [
+        "no code of the app defines method_missing on RSpec::Matchers or on a module a group includes; a name is declared only where no class or module the gem reads holds a def of it, and some class or module holds its predicate"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    }
+  ]
+}

@@ -530,56 +530,73 @@ module Sigfactory
     # Whether a text may render a template that it gives as a text, which
     # may write params as any view may. Such a template is named by the
     # option `inline`, and options travel: through a hash, a splat, a
-    # method, or a key in a variable. So the word as a symbol or a string
-    # counts wherever it stands, but in two places: a render that spells the
-    # template and every other option, and is read here, and the value of
-    # `disposition:`, which names no template.
-    #: (String) -> bool
-    def self.inline_writes?(text)
+    # method, or a key in a variable. The handler that reads the template
+    # can change while the app runs, so no text of one is trusted either.
+    # The word as a symbol or a string counts wherever it stands, but as
+    # `disposition:` of a call of send_file or send_data on self in one of
+    # the classes and modules named `senders`, whose methods of those names
+    # are Rails' own.
+    #: (String, ?senders: Array[String]) -> bool
+    def self.inline_writes?(text, senders: [])
       return false unless text.match?(/inline|\\/)
 
       result = Prism.parse(text)
       return true unless result.success?
 
-      known = {} #: Hash[Prism::Node, bool]
-      known.compare_by_identity
-      stack = [result.value] #: Array[Prism::Node]
-      while (node = stack.pop)
-        return true if literal(node) == "inline" && !known.key?(node)
+      stack = [[result.value, nil]] #: Array[[Prism::Node, String?]]
+      while (entry = stack.pop)
+        node, owner = entry
+        return true if literal(node) == "inline"
 
-        if node.is_a?(Prism::CallNode) && RENDERS.include?(node.name)
-          options = spelled_options(node)
-          inline = options.find { literal(_1.key) == "inline" }
-          if inline
-            return true unless erb?(options) && (written = literal(inline.value)) && !ruby_writes?(erb_code(written))
-
-            known[inline.key] = true
-          end
-        elsif node.is_a?(Prism::AssocNode) && literal(node.key) == "disposition"
-          known[node.value] = true
+        inner = owner
+        case node
+        when Prism::ClassNode, Prism::ModuleNode then inner = owner == "" ? "" : [owner, node.constant_path.slice.delete_prefix("::")].compact.join("::")
+        # Another self may run the block of such a call.
+        when Prism::SingletonClassNode then inner = ""
+        when Prism::CallNode
+          inner = "" if node.name.end_with?("_eval", "_exec") || %i[new define].include?(node.name)
         end
+        skipped = node.is_a?(Prism::CallNode) && node.receiver.nil? && SENDERS.include?(node.name.to_s) && senders.include?(owner) ? dispositions(node) : [] #: Array[Prism::Node]
+        node.compact_child_nodes.each do |child|
+          next stack << [child, inner] unless child.is_a?(Prism::ArgumentsNode) && skipped.any?
+
+          child.arguments.each do |argument|
+            parts = argument.is_a?(Prism::KeywordHashNode) ? argument.elements : [argument]
+            parts.each { stack << [_1, inner] unless skipped.include?(_1) }
+          end
+        end
+      end
+      false
+    end
+    SENDERS = %w[send_file send_data].freeze #: Array[String]
+
+    # The `disposition: :inline` of a call's own keywords.
+    #: (Prism::CallNode) -> Array[Prism::Node]
+    def self.dispositions(call)
+      last = call.arguments&.arguments&.last
+      return [] unless last.is_a?(Prism::KeywordHashNode)
+
+      last.elements.select { _1.is_a?(Prism::AssocNode) && literal(_1.key) == "disposition" && literal(_1.value) == "inline" }
+    end
+
+    # Whether a text may give send_file or send_data another body: it
+    # defines a method of the name, or spells the name.
+    #: (String) -> bool
+    def self.redefines_sending?(text)
+      return false unless text.match?(/send_file|send_data|\\/)
+
+      stack = [Prism.parse(text).value] #: Array[Prism::Node]
+      while (node = stack.pop)
+        return true if SENDERS.include?(literal(node)) || (node.is_a?(Prism::DefNode) && SENDERS.include?(node.name.to_s))
+
         stack.concat(node.compact_child_nodes)
       end
       false
     end
-    RENDERS = %i[render render_to_string].freeze #: Array[Symbol]
 
-    # The options a call spells as its one argument,
-    # or none where one is a splat or has a key that is no literal.
-    #: (Prism::CallNode) -> Array[Prism::AssocNode]
-    def self.spelled_options(call)
-      arguments = call.arguments&.arguments || []
-      first = arguments.first
-      return [] unless arguments.one? && (first.is_a?(Prism::KeywordHashNode) || first.is_a?(Prism::HashNode))
-
-      pairs = first.elements.filter_map { _1 if _1.is_a?(Prism::AssocNode) } #: Array[Prism::AssocNode]
-      pairs.size == first.elements.size && pairs.all? { literal(_1.key) } ? pairs : []
-    end
-
-    # Whether the options leave a template given as a text to ERB, which
-    # Action View takes where `type` names no other handler.
-    #: (Array[Prism::AssocNode]) -> bool
-    def self.erb?(options) = options.all? { literal(_1.key) != "type" || literal(_1.value) == "erb" }
+    # What a text names to change which handler reads a template, or how
+    # the handler of ERB does.
+    HANDLER_CHANGE = /template_handler|erb_implementation|Handlers::ERB|erb_trim_mode/ #: Regexp
 
     # The names that a view or a helper calls on its controller, whether one
     # calls one whose name its text does not give, and whether one changes params.
