@@ -49,9 +49,15 @@ class LibraryPremiseReplay < Minitest::Test
         affected = closure(rows)
         assert_equal off ? [] : APP.map { |name| "m:::ClockReader##{name}" }.sort,
                      affected.grep(/\Am:::ClockReader#/).sort
-        out, status = Open3.capture2e("bin/lean-run", "verification/lean/LedgerMain.lean", file, "assumed:#{PREMISE}")
-        assert status.success?, out
-        assert_includes out, "rows\t#{rows.size}\nwithdrawn\t#{affected.size}\ncertified\ttrue"
+        assert_equal affected.size, certified_count(file, rows.size)
+        unless affected.empty?
+          assert_equal affected.size, matching_ids(file, rows, affected)
+          if stage == :plain
+            swapped = affected.to_a
+            swapped[0] = "m:::ClockReader#independent"
+            assert_equal affected.size - 1, matching_ids(file, rows, swapped)
+          end
+        end
         p [stage, rows.size, affected.size, affected.count { |id| typed?(rows.fetch(id)) }]
       end
       assert_equal trees[:plain], trees[:restore]
@@ -65,6 +71,32 @@ class LibraryPremiseReplay < Minitest::Test
   end
 
   private
+
+  def certified_count(file, count)
+    out, status = Open3.capture2e("bin/lean-run", "verification/lean/LedgerMain.lean", file, "assumed:#{PREMISE}")
+    assert status.success?, out
+    match = out.match(/^rows\t#{count}\nwithdrawn\t(\d+)\ncertified\ttrue$/)
+    refute_nil match, out
+    Integer(match[1])
+  end
+
+  # No original row reads these fresh leaves. Each leaf is withdrawn
+  # exactly when its sole dependency is withdrawn. With equal totals,
+  # matching every predicted ID therefore excludes any other ID.
+  def matching_ids(file, rows, ids)
+    assert_equal ids.size, ids.to_a.uniq.size
+    layer = rows.values.map { |row| Integer(row.fetch("layer")) }.max + 1
+    probe = "#{file}.probe"
+    File.open(probe, "w") do |io|
+      io.write(File.read(file))
+      ids.each_with_index do |id, i|
+        assert rows.key?(id)
+        refute_match(/[,\n\t]/, id)
+        io.puts ["probe:#{i}", layer, "[]", id, "method", "", ""].join("\t")
+      end
+    end
+    certified_count(probe, rows.size + ids.size) - ids.size
+  end
 
   def returns(dir, file, kind, names)
     decls = RBS::Parser.parse_signature(File.read(File.join(dir, "#{file}.rbs"))).last

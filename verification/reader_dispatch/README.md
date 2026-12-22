@@ -176,6 +176,11 @@ subset with the IDs that lost a type after regeneration. An already
 untyped row can depend on the premise without losing a type.
 
 Lean checks withdrawal on the supplied graph. The Ruby comparison
-checks extraction on these examples. Equality of counts alone does
-not establish that Lean selected the same IDs. Neither number is a
-count of typed calls or a guarantee about all applications.
+checks extraction on these examples. To check identity, a second run
+appends one fresh leaf per predicted ID with that ID as its only
+dependency. The withdrawal count must increase by the full number of
+leaves. A negative control exchanges
+one predicted ID for the independent integer and must fall one short.
+This is a differential test under the ledger dependency semantics.
+Neither number is a count of typed calls or a guarantee about all
+applications.
