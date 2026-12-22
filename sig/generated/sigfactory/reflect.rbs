@@ -1572,13 +1572,15 @@ module Sigfactory
     # : (String) -> Hash[String, String]
     def self.owners_by_path: (String) -> Hash[String, String]
 
-    # The before callbacks of the chain Rails runs around an action. Rails
+    # The callbacks of one kind of the chain Rails runs around an action,
+    # those the block holds for where one is given. Rails
     # turns only: and except: into conditions that hold the action names;
     # any other condition, or more than one of either, is told as one the
     # actions alone do not decide.
     # @rbs klass: untyped
-    # : (untyped) -> Array[Hash[Symbol, untyped]]
-    def self.action_callbacks: (untyped) -> Array[Hash[Symbol, untyped]]
+    # @rbs kind: Symbol
+    # : (untyped, Symbol) ?{ (untyped) -> bool } -> Array[Hash[Symbol, untyped]]
+    def self.action_callbacks: (untyped, Symbol) ?{ (untyped) -> bool } -> Array[Hash[Symbol, untyped]]
 
     # Whether code of the app's can run on the controller once an action
     # has raised: a handler rescue_from names, or an around callback of the
@@ -1591,6 +1593,14 @@ module Sigfactory
     # @rbs root: String
     # : (untyped, String) -> bool
     def self.after_raise?: (untyped, String) -> bool
+
+    # Whether a library's code runs as the callback. One whose code cannot
+    # be found is taken to be the app's.
+    # @rbs klass: untyped
+    # @rbs callback: untyped
+    # @rbs root: String
+    # : (untyped, untyped, String) -> bool
+    def self.library_callback?: (untyped, untyped, String) -> bool
 
     # The owners of each method a record's dup runs, by name, in the order
     # super reaches them: Ruby's own dup, which calls initialize_dup on the

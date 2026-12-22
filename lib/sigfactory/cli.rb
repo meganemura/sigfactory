@@ -886,30 +886,14 @@ module Sigfactory
     # of it.
     HOLLOW = %w[nil untyped top void bot].freeze #: Array[String]
 
-    # The files of the app that may call one of its methods and that the
-    # check does not read: templates, tests, scripts, and tasks. Each name
-    # such a file holds, with the first file that holds it.
-    UNREAD = %w[.rb .erb .rake .haml .slim .jbuilder .builder .ru .rabl].freeze #: Array[String]
-
-    # The folders that hold no code of the app.
-    NOT_CODE = %w[.git .sigfactory node_modules tmp log vendor public coverage sig].freeze #: Array[String]
-
+    # The names in the app's files that may call one of its methods and that
+    # the check does not read: templates, tests, scripts, and tasks. Each
+    # with the first file that holds it.
     # @rbs checked: Set[String]
     #: (Set[String]) -> Hash[String, String]
     def unread_names(checked)
-      root = @workspace.root
       found = {} #: Hash[String, String]
-      Dir.glob("**/*", File::FNM_DOTMATCH, base: root).sort.each do |path|
-        next if checked.include?(path) || NOT_CODE.include?(path.split("/").first)
-
-        full = File.join(root, path)
-        next unless File.file?(full)
-
-        base = File.basename(path)
-        next unless UNREAD.include?(File.extname(path)) || base == "Rakefile" || (File.extname(path).empty? && %w[bin script exe].include?(path.split("/").first))
-
-        File.read(full, encoding: "UTF-8").scrub.scan(/[a-z_][a-zA-Z0-9_]*[?!]?/) { |word| found[word.to_s] ||= path }
-      end
+      @workspace.other_texts(checked.to_a).each { |path, text| text.scan(/[a-z_][a-zA-Z0-9_]*[?!]?/) { |word| found[word.to_s] ||= path } }
       found
     end
 
@@ -931,7 +915,8 @@ module Sigfactory
       return [[], []] if guards.empty?
 
       taken = unsaved.group_by(&:path).transform_values { |rows| rows.to_set(&:line) } #: Hash[String, Set[Integer]]
-      notes, refusals = Guards.notes(ruby_texts(project), facts.controllers, guards, taken:, reads:)
+      files = ruby_texts(project)
+      notes, refusals = Guards.notes(files, facts.controllers, guards, taken:, reads:, others: @workspace.other_texts(files.keys + facts.templates.map(&:path)))
       project.guarded_at(notes.group_by(&:path).transform_values { |rows| rows.to_h { [_1.line, _1.type] } })
       [notes, refusals]
     end

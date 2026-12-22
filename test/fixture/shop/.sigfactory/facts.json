@@ -1,5 +1,5 @@
 {
-  "sigfactory": 80,
+  "sigfactory": 81,
   "read_from": "app",
   "ruby": "4.0",
   "rails": "8.1.4.1",
@@ -128347,6 +128347,7 @@
         "receipt"
       ],
       "callbacks": [],
+      "arounds": [],
       "defined": {
         "order_mention": {
           "path": "app/mailers/order_mention.rb",

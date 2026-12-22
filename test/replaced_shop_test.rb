@@ -69,6 +69,10 @@ class ReplacedShopTest < Minitest::Test
       rescued = File.read(File.join(dir, "sig/sigfactory/rescued_coupon_mailer.rbs"))
       assert_includes plain, "@coupon: ::Coupon | ::Coupon & ::Coupon::_Unsaved\n"
       assert_includes rescued, "@coupon: ::Coupon | ::Coupon & ::Coupon::_Unsaved | nil\n"
+
+      facts = Sigfactory::Facts.parse(File.read(File.join(dir, Sigfactory::Workspace::FACTS)))
+      arounds = facts.controllers.to_h { [_1.name, _1.arounds.map(&:method)] }
+      assert_equal [[], ["wrap"]], arounds.values_at("::CouponMailer", "::WrappedCouponMailer")
       wrapped = File.read(File.join(dir, "sig/sigfactory/wrapped_coupon_mailer.rbs"))
       assert_includes wrapped, "@coupon: ::Coupon | ::Coupon & ::Coupon::_Unsaved | nil\n"
     end
