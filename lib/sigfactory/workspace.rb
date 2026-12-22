@@ -1964,11 +1964,13 @@ module Sigfactory
     # columns and singular associations, by owner and name, as Signatures
     # writes it: a belongs_to or has_one reads nil unless the database
     # holds the row to its target. A reader that a signature of the app's
-    # declares, or that stays untyped, is left out.
+    # declares, that may have another body (Writer#late), or that stays
+    # untyped, is left out.
     # @rbs facts: Facts
     # @rbs declared: Declarations
-    #: (Facts, Declarations) -> Hash[[String, String], String]
-    def written_readers(facts, declared)
+    # @rbs writer: Signatures::Writer
+    #: (Facts, Declarations, Signatures::Writer) -> Hash[[String, String], String]
+    def written_readers(facts, declared, writer)
       found = {} #: Hash[[String, String], String]
       facts.models.each do |model|
         owner = "::#{model.name}"
@@ -1984,7 +1986,7 @@ module Sigfactory
 
           found[[owner, association.name]] = association.held ? "::#{target}" : "::#{target}?"
         end
-        found.reject! { |(name, method), _| name == owner && declared.answers?(model.name, :instance, method) }
+        found.reject! { |(name, method), _| name == owner && (declared.answers?(model.name, :instance, method) || writer.late(model.name, false, method)) }
       end
       found
     end
@@ -2488,7 +2490,7 @@ module Sigfactory
       delegations.concat(included_delegations(checked, facts, delegations))
       undelegated = delegations.empty? ? nil : Contracts.unforwarded(@contracts, facts.bodies, DELEGATE)
       nil_methods = nil_answers(facts, declared, delegations.map(&:method).uniq)
-      readers_written = written_readers(facts, declared)
+      readers_written = written_readers(facts, declared, writer)
       readers = checked.flat_map { |path| Outline.attribute_readers(File.read(File.join(@root, path), encoding: "UTF-8"), hooks: HOOKS) }
                        .to_h { |owner, name, variable| [[owner, name], variable] } #: Hash[[String, String], String]
       # Off by default until it is measured, with declared overrides

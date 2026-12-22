@@ -56,6 +56,10 @@ module Sigfactory
     # transaction, which gives nil when a callback rolls it back.
     COLLECTION_METHODS: Array[[ String, String ]]
 
+    # The names of the methods Rails makes for each attribute, alias, and
+    # association of a model.
+    MADE_NAMES: Hash[Symbol, Array[String]]
+
     DIRECTION: String
 
     # What a method that takes a column also takes in its place: SQL, or
@@ -654,11 +658,11 @@ module Sigfactory
     # Writes every file and gathers what it leaves untyped, in one pass, so
     # the two never disagree.
     class Writer
-      @resting: Array[[ String, Contracts::Contract ]]
-
       @hypotheses: Array[String]
 
       @module_calls: Hash[String, Array[String]?]?
+
+      @below: Hash[[ String, bool ], Hash[String?, String]]
 
       @late: Hash[String, Array[[ Regexp, String ]]]
 
@@ -699,6 +703,8 @@ module Sigfactory
       @endpoint_names: Array[String]?
 
       @relation_names: Array[String]?
+
+      @resting: Array[[ String, Contracts::Contract ]]
 
       @shipped_contract_names: Set[[ String, String ]]?
 
@@ -1513,8 +1519,10 @@ module Sigfactory
       # : (String, String) -> bool
       def shipped_contract_name?: (String, String) -> bool
 
-      # Where code that runs after the boot may give the method of a class
-      # that Rails fills another body (Workspace#replaced_readers), or nil.
+      # Why the method of a class that Rails fills may have another body, or
+      # nil: code that runs after the boot may give it one
+      # (Workspace#replaced_readers), or a model below has its own
+      # (ModelsBelow).
       # @rbs owner: String
       # @rbs singleton: bool
       # @rbs name: String
@@ -2624,8 +2632,8 @@ module Sigfactory
     # The declarations of the readers marked pure, and of the methods
     # Rails generates for a model that change nothing of the record, each
     # as the checker names what a call reached (`::Story::_Record#domain`).
-    # A method the app's own files define on the model is in neither: what
-    # the app wrote is what runs.
+    # A method the app's own files define on the model, or that a model below
+    # answers another way, is in neither: what the app wrote is what runs.
     # @rbs facts: Facts
     # : (Facts) -> [Set[String], Set[String]]
     def self.reader_declarations: (Facts) -> [ Set[String], Set[String] ]

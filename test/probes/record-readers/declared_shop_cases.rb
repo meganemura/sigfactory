@@ -7,6 +7,9 @@ FORMS = {
   "Scale" => ["attribute :fee, :decimal, scale: 0", "fee", "13"],
   "Tens" => ["attribute :fee, :decimal, scale: -1", "fee", "10"],
   "Cents" => ["attribute :fee, :decimal, scale: 2", "fee", "Instance[%w[BigDecimal Numeric Comparable Object Kernel BasicObject]]"],
+  # No scale, so no rounding; and a scale whose rounding is not known.
+  "Unscaled" => ["attribute :fee, :decimal, scale: false", "fee", "Instance[%w[BigDecimal Numeric Comparable Object Kernel BasicObject]]"],
+  "Floating" => ["attribute :fee, :decimal, scale: 1.0", "fee", "Instance[%w[BigDecimal Numeric Comparable Object Kernel BasicObject]]"],
   # The alias writes its own reader over the column's.
   "Aliased" => ["alias_attribute :note, :customer_id", "note", "7"],
   # The attribute total gives total_was too, and it comes first.

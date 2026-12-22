@@ -4565,7 +4565,10 @@ def self.grape_check_entities = @grape_check_entities
         row[:writes] = spell(spelled.fetch(:writes))
       elsif type_name == TIME_ZONE_CONVERTER && ZONED.include?(type.__getobj__.class.name)
         row[:reads], row[:writes] = IN_ZONE
-      elsif type_name == DECIMAL && !type.scale.nil? && !(type.scale.is_a?(Integer) && type.scale.positive?)
+      elsif type_name == DECIMAL && type.scale && !type.scale.is_a?(Integer)
+        row[:untyped] = "its scale is #{type.scale.inspect}, and only an Integer says what its cast gives"
+        untyped << { subject: "attribute #{name}", reason: row[:untyped], fix: "give attribute :#{name} an Integer as its scale" }
+      elsif type_name == DECIMAL && type.scale && !type.scale.positive?
         # Its cast rounds to the scale, and BigDecimal#round gives an Integer
         # for a scale of 0 or below.
         row[:reads], row[:writes] = ["::Integer", BUILT_IN.fetch(DECIMAL).last]
