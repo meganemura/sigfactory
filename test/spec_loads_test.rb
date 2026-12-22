@@ -28,6 +28,8 @@ class SpecLoadsTest < Minitest::Test
   def test_the_options_of_rspec
     required = ->(text) { Sigfactory::SpecLoads.required(text) }
     assert_equal %w[a b c d], required.call("--require a -r b\n--format doc\n-rc\n--require=d\n")
+    # A tag may leave the lines after it out.
+    assert_equal [], required.call("<% if false %>\n--require rails_helper\n<% end %>\n")
     assert_equal [], required.call("# --require a\n<%= \"--require a\" %>\n")
     assert_equal [], required.call("--require 'a\n")
   end

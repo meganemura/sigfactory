@@ -37,7 +37,8 @@ module Sigfactory
     def initialize: (Array[String], options: String) { (String) -> String } -> void
 
     # The names .rspec has RSpec require before any spec file. RSpec runs
-    # the file as ERB first, so a line with a tag says nothing here.
+    # the file as ERB first, and a tag may drop or repeat the lines after
+    # it, so a file with one says nothing here.
     # @rbs options: String
     # : (String) -> Array[String]
     def self.required: (String) -> Array[String]

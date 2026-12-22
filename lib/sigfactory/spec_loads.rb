@@ -45,11 +45,14 @@ module Sigfactory
     end
 
     # The names .rspec has RSpec require before any spec file. RSpec runs
-    # the file as ERB first, so a line with a tag says nothing here.
+    # the file as ERB first, and a tag may drop or repeat the lines after
+    # it, so a file with one says nothing here.
     # @rbs options: String
     #: (String) -> Array[String]
     def self.required(options)
-      words = options.lines.reject { _1.include?("<%") || _1.lstrip.start_with?("#") }.flat_map { Shellwords.split(_1) }
+      return [] if options.include?("<%")
+
+      words = options.lines.reject { _1.lstrip.start_with?("#") }.flat_map { Shellwords.split(_1) }
       words.each_with_index.filter_map do |word, at|
         case word
         when "--require", "-r" then words[at + 1]
