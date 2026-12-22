@@ -7,6 +7,19 @@ require "open3"
 require "json"
 
 class QueryArgumentsReplay < Minitest::Test
+  def test_sql_identifier
+    calls = {}
+    { %q{JOIN coupons AS "JOIN customers ON" ON 1=1} => true,
+      %q{JOIN customers ON (customers.id = orders.customer_id)} => false,
+      %q{JOIN customers ON customers.id = orders.customer_id /* customer */} => false,
+      %q{JOIN "customers" ON customers.id = orders.customer_id} => false }.each do |join, fails|
+      %w[pluck pick].each do |op|
+        calls["Order.joins(#{join.inspect}).#{op}(customers: [:email])"] = fails
+      end
+    end
+    check_queries(calls)
+  end
+
   def test_sql_join
     calls = {}
     [
