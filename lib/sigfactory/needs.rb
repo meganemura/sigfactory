@@ -1,0 +1,601 @@
+# frozen_string_literal: true
+# rbs_inline: enabled
+
+require "prism"
+require "set"
+
+module Sigfactory
+  # What the body of a method surely asks of each of its parameters. It is
+  # pure: Ruby texts and what each call reaches in, the needs of each
+  # parameter out. It knows Prism and nothing of the checker, files, or
+  # Rails, and it names no class: a need says "a run of this method calls
+  # `sessions` on the value", never "the value is a User".
+  #
+  # A need holds for every run of the body that ends without an exception.
+  # So it is what all the ways out of the body have in common: the normal
+  # end, each `return`, and each `throw`. A way that ends with `raise` asks
+  # for nothing, since no such run ends. A value that has not the methods of
+  # a need therefore raises, or meets an exception first.
+  #
+  # The body is read three times for a parameter: once for a value that is
+  # neither nil nor false, once for nil, once for false. `return unless x`
+  # then leaves the first alone, and nil may pass where the body asks it for
+  # nothing that nil does not answer.
+  class Needs
+    # One parameter's needs. value, null, and falsy hold the methods that a
+    # run calls on it when it is a plain value, nil, or false, each with
+    # whether the call comes before any call that is on something else
+    # ("first"): only then does nothing else end the run ahead of it. uses
+    # names what else the body does with the parameter, for a report.
+    Need = Data.define(
+      :value, #: Hash[String, bool]
+      :null, #: Hash[String, bool]
+      :falsy, #: Hash[String, bool]
+      :uses #: Array[Symbol]
+    )
+
+    # A parameter by its method's key ("::Shop#price", "::Shop.find") and
+    # its place: the index of a positional one, the name of a keyword.
+    # @rbs!
+    #   type place = Integer | String
+    #   type key = [String, place]
+    #   type targets = ^(String path, Prism::CallNode call) -> Array[String]
+
+    # The three values a body is read for.
+    READINGS = %i[value null falsy].freeze #: Array[Symbol]
+
+    NOTHING = {} #: Hash[String, bool]
+
+    # What a way through the body has asked so far. asked is nil on a way
+    # that no run ends on. names holds the locals that hold the parameter.
+    # quiet says that no call but the ones on the parameter ran before.
+    class Way
+      attr_accessor :asked #: Hash[String, bool]?
+      attr_accessor :names #: Set[Symbol]
+      attr_accessor :quiet #: bool
+
+      #: (Hash[String, bool]? asked, Set[Symbol] names, bool quiet) -> void
+      def initialize(asked, names, quiet)
+        @asked = asked
+        @names = names
+        @quiet = quiet
+      end
+
+      #: () -> Way
+      def copy = Way.new(@asked&.dup, @names.dup, @quiet)
+
+      #: () -> bool
+      def ended? = @asked.nil?
+
+      #: () -> void
+      def stop = @asked = nil
+
+      # What two ways that meet both asked.
+      #: (Way other) -> Way
+      def meet(other)
+        names = @names & other.names
+        mine, others = @asked, other.asked
+        return Way.new(others&.dup, names, other.quiet) unless mine
+        return Way.new(mine.dup, names, @quiet) unless others
+
+        Way.new(mine.filter_map { |name, first| [name, first && others.fetch(name)] if others.key?(name) }.to_h, names, @quiet && other.quiet)
+      end
+    end
+
+    # Reads one def's body for one parameter and one of the three values.
+    class Reading
+      # The calls with no receiver that no run ends normally after.
+      RAISES = %i[raise fail exit abort exit!].freeze #: Array[Symbol]
+
+      # @rbs reading: Symbol -- one of READINGS
+      # @rbs passed: ^(Prism::CallNode, ^(Prism::node) -> bool) -> Hash[String, bool]
+      #: (Symbol reading, ^(Prism::CallNode, ^(Prism::node) -> bool) -> Hash[String, bool] passed) -> void
+      def initialize(reading, passed)
+        @reading = reading
+        @passed = passed
+        @ends = [] #: Array[Way]
+      end
+
+      # @rbs definition: Prism::DefNode
+      # @rbs name: Symbol
+      #: (Prism::DefNode definition, Symbol name) -> Hash[String, bool]
+      def of(definition, name)
+        way = Way.new({}, Set[name], true)
+        # A default runs only where no argument came, so it asks nothing for
+        # sure, but it may write the parameter and may end the run.
+        definition.parameters&.optionals&.each { lose(_1.value, way) if _1.is_a?(Prism::OptionalParameterNode) }
+        definition.parameters&.keywords&.each { lose(_1.value, way) if _1.is_a?(Prism::OptionalKeywordParameterNode) }
+        read(definition.body, way)
+        (@ends + [way]).reduce { |one, other| one.meet(other) }.asked || {}
+      end
+
+      private
+
+      #: (Prism::node? node, Way way) -> void
+      def read(node, way)
+        return if node.nil? || way.ended?
+
+        case node
+        when Prism::DefNode, Prism::ClassNode, Prism::ModuleNode, Prism::SingletonClassNode, Prism::DefinedNode then nil
+        when Prism::LambdaNode then lose(node, way)
+        when Prism::IfNode then branch(node.predicate, node.statements, node.subsequent, way)
+        when Prism::UnlessNode then branch(node.predicate, node.else_clause, node.statements, way)
+        when Prism::AndNode then read_either(node, true, way)
+        when Prism::OrNode then read_either(node, false, way)
+        when Prism::WhileNode, Prism::UntilNode then read_loop(node, node.predicate, node.statements, way)
+        when Prism::ForNode then read_loop(node, node.collection, node.statements, way)
+        when Prism::CaseNode then read_case(node, way)
+        when Prism::CaseMatchNode then read_patterns(node, way)
+        when Prism::BeginNode then read_begin(node, way)
+        when Prism::RescueModifierNode then read_rescued(node, way)
+        when Prism::ReturnNode then read_children(node, way); leave(way)
+        when Prism::BreakNode, Prism::NextNode, Prism::RedoNode, Prism::RetryNode then read_children(node, way); way.stop
+        when Prism::LocalVariableWriteNode then read(node.value, way); give(node.name, holds?(node.value, way), way)
+        when Prism::LocalVariableOperatorWriteNode then ask(node.binary_operator, way) if way.names.include?(node.name); read(node.value, way); give(node.name, false, way)
+        when Prism::LocalVariableOrWriteNode then read_kept(node, @reading == :value, way)
+        when Prism::LocalVariableAndWriteNode then read_kept(node, @reading != :value, way)
+        when Prism::MultiWriteNode, Prism::MatchRequiredNode, Prism::MatchPredicateNode, Prism::MatchWriteNode
+          read_children(node, way)
+          way.names -= written(node)
+          way.quiet = false
+        when Prism::CallNode then read_call(node, way)
+        when Prism::CallOperatorWriteNode, Prism::CallOrWriteNode, Prism::CallAndWriteNode
+          read_updated(node, node.read_name, node.write_name, node.safe_navigation?, [], way)
+        when Prism::IndexOperatorWriteNode, Prism::IndexOrWriteNode, Prism::IndexAndWriteNode
+          read_updated(node, :[], :[]=, false, node.arguments&.arguments || [], way)
+        when Prism::YieldNode, Prism::SuperNode, Prism::ForwardingSuperNode, Prism::EmbeddedStatementsNode
+          read_children(node, way)
+          way.quiet = false
+        else read_children(node, way)
+        end
+      end
+
+      #: (Prism::node node, Way way) -> void
+      def read_children(node, way) = node.compact_child_nodes.each { read(_1, way) }
+
+      # The run ends here with no exception.
+      #: (Way way) -> void
+      def leave(way)
+        return if way.ended?
+
+        @ends << way.copy
+        way.stop
+      end
+
+      #: (Way way, Way other) -> void
+      def become(way, other)
+        way.asked = other.asked
+        way.names = other.names
+        way.quiet = other.quiet
+      end
+
+      #: (Prism::node predicate, Prism::node? yes, Prism::node? no, Way way) -> void
+      def branch(predicate, yes, no, way)
+        known = truth(predicate, way)
+        read(predicate, way)
+        return if way.ended?
+        return read(known ? yes : no, way) unless known.nil?
+
+        other = way.copy
+        read(yes, way)
+        read(no, other)
+        become(way, way.meet(other))
+      end
+
+      # @rbs goes_on: bool -- the truth of the left side that reads the right
+      #: (Prism::AndNode | Prism::OrNode node, bool goes_on, Way way) -> void
+      def read_either(node, goes_on, way)
+        known = truth(node.left, way)
+        read(node.left, way)
+        return if way.ended? || known == !goes_on
+        return read(node.right, way) if known == goes_on
+
+        other = way.copy
+        read(node.right, other)
+        become(way, way.meet(other))
+      end
+
+      # `x ||= value` writes only where x holds nothing.
+      #: (Prism::LocalVariableOrWriteNode | Prism::LocalVariableAndWriteNode node, bool kept, Way way) -> void
+      def read_kept(node, kept, way)
+        if way.names.include?(node.name)
+          return if kept
+
+          read(node.value, way)
+          give(node.name, false, way)
+        else
+          other = way.copy
+          read(node.value, other)
+          become(way, way.meet(other))
+          give(node.name, false, way)
+        end
+      end
+
+      # A body that may run no time at all.
+      #: (Prism::node node, Prism::node head, Prism::node? body, Way way) -> void
+      def read_loop(node, head, body, way)
+        way.names -= written(node)
+        read(head, way)
+        read(body, way.copy) unless way.ended?
+        way.quiet = false
+      end
+
+      #: (Prism::CaseNode node, Way way) -> void
+      def read_case(node, way)
+        read(node.predicate, way)
+        ways = node.conditions.filter_map do |condition|
+          next unless condition.is_a?(Prism::WhenNode)
+
+          condition.conditions.each_with_index do |test, index|
+            # Only the first test is sure to run.
+            index.zero? ? read(test, way) : lose(test, way)
+          end
+          way.quiet = false if node.predicate
+          way.copy.tap { read(condition.statements, _1) }
+        end
+        read(node.else_clause, way)
+        become(way, ways.reduce(way) { |one, other| one.meet(other) })
+      end
+
+      #: (Prism::CaseMatchNode node, Way way) -> void
+      def read_patterns(node, way)
+        read(node.predicate, way)
+        way.quiet = false
+        ways = node.conditions.filter_map do |condition|
+          next unless condition.is_a?(Prism::InNode)
+
+          way.names -= written(condition.pattern)
+          way.copy.tap { read(condition.statements, _1) }
+        end
+        # With no else, a value that no pattern takes raises.
+        node.else_clause ? read(node.else_clause, way) : way.stop
+        become(way, ways.reduce(way) { |one, other| one.meet(other) })
+      end
+
+      # A rescue is reached from any place of the body it guards, so what
+      # that body asked counts only on the way that ends it.
+      #: (Prism::BeginNode node, Way way) -> void
+      def read_begin(node, way)
+        before = way.copy
+        before.names -= written(node)
+        before.quiet = false
+        read(node.statements, way)
+        read(node.else_clause, way)
+        clause = node.rescue_clause
+        while clause
+          other = before.copy
+          read_children(clause, other) if clause.exceptions.empty?
+          clause.exceptions.each { read(_1, other) }
+          read(clause.statements, other)
+          become(way, way.meet(other))
+          clause = clause.subsequent
+        end
+        ensured = node.ensure_clause&.statements or return
+        # An ensure that leaves by itself drops the exception.
+        @ends << before.copy if leaves?(ensured)
+        read(ensured, way)
+      end
+
+      #: (Prism::RescueModifierNode node, Way way) -> void
+      def read_rescued(node, way)
+        other = way.copy
+        other.names -= written(node)
+        other.quiet = false
+        read(node.expression, way)
+        read(node.rescue_expression, other)
+        become(way, way.meet(other))
+      end
+
+      #: (Prism::CallNode node, Way way) -> void
+      def read_call(node, way)
+        receiver = node.receiver
+        read(receiver, way)
+        return if way.ended?
+
+        own = !receiver.nil? && holds?(receiver, way)
+        if node.safe_navigation?
+          return if own && @reading == :null
+          return read_unsure(node, way) unless own
+        end
+        block = node.block
+        (node.arguments&.arguments || []).each { read(_1, way) }
+        if block.is_a?(Prism::BlockArgumentNode) && (value = block.expression)
+          read(value, way)
+          ask(:to_proc, way) if holds?(value, way) && @reading != :null
+        end
+        return if way.ended?
+
+        if receiver.nil? && RAISES.include?(node.name)
+          way.quiet = false
+          return way.stop
+        end
+        return leave(way) if receiver.nil? && node.name == :throw
+
+        if own
+          ask(node.name, way)
+        else
+          @passed.call(node, ->(argument) { holds?(argument, way) }).each { |name, first| ask(name.to_sym, way, first:) }
+          way.quiet = false
+        end
+        read_block(block, way) if block.is_a?(Prism::BlockNode)
+      end
+
+      # `other&.m(...)` may not run at all.
+      #: (Prism::CallNode node, Way way) -> void
+      def read_unsure(node, way)
+        other = way.copy
+        read_children(node, other)
+        become(way, way.meet(other))
+        way.quiet = false
+      end
+
+      # A block runs any number of times, at once or later. What it asks is
+      # not sure, but a `return` in it ends the method.
+      #: (Prism::BlockNode node, Way way) -> void
+      def read_block(node, way)
+        way.names -= written(node)
+        way.quiet = false
+        inside = way.copy
+        inside.names -= node.locals
+        read(node.body, inside)
+      end
+
+      # `x.count += 1`, `x[:a] ||= 1`: the reader runs, then maybe the writer.
+      #: (untyped node, Symbol reader, Symbol writer, bool safe, Array[Prism::node] arguments, Way way) -> void
+      def read_updated(node, reader, writer, safe, arguments, way)
+        read(node.receiver, way)
+        return if way.ended?
+
+        own = !node.receiver.nil? && holds?(node.receiver, way)
+        return if safe && own && @reading == :null
+
+        arguments.each { read(_1, way) }
+        ask(reader, way) if own && !(safe && !own)
+        way.quiet = false unless own
+        sure = node.is_a?(Prism::CallOperatorWriteNode) || node.is_a?(Prism::IndexOperatorWriteNode)
+        other = way.copy
+        read(node.value, other)
+        ask(writer, other) if own
+        become(way, sure ? other : way.meet(other))
+        way.quiet = false
+      end
+
+      # A part that may run, or run later: only what it writes counts.
+      #: (Prism::node node, Way way) -> void
+      def lose(node, way)
+        way.names -= written(node)
+        way.quiet = false if calls?(node)
+      end
+
+      #: (Symbol name, Way way, ?first: bool) -> void
+      def ask(name, way, first: true)
+        asked = way.asked or return
+        asked[name.to_s] ||= first && way.quiet
+      end
+
+      #: (Symbol name, bool held, Way way) -> void
+      def give(name, held, way)
+        held ? way.names.add(name) : way.names.delete(name)
+      end
+
+      #: (Prism::node node, Way way) -> bool
+      def holds?(node, way)
+        case node
+        when Prism::LocalVariableReadNode then way.names.include?(node.name)
+        when Prism::ParenthesesNode
+          body = node.body
+          body.is_a?(Prism::StatementsNode) && body.body.size == 1 && holds?(body.body.fetch(0), way)
+        else false
+        end
+      end
+
+      # Whether a test holds for the value the body is read for: nil where
+      # the text does not say.
+      #: (Prism::node? node, Way way) -> bool?
+      def truth(node, way)
+        case node
+        when Prism::TrueNode then true
+        when Prism::FalseNode, Prism::NilNode then false
+        when Prism::LocalVariableReadNode then way.names.include?(node.name) ? @reading == :value : nil
+        when Prism::ParenthesesNode
+          body = node.body
+          body.is_a?(Prism::StatementsNode) && body.body.size == 1 ? truth(body.body.fetch(0), way) : nil
+        when Prism::AndNode, Prism::OrNode
+          return nil if written(node).intersect?(way.names)
+
+          left, right = truth(node.left, way), truth(node.right, way)
+          strong = node.is_a?(Prism::OrNode)
+          return strong if left == strong || right == strong
+
+          left.nil? || right.nil? ? nil : !strong
+        when Prism::CallNode then call_truth(node, way)
+        end
+      end
+
+      #: (Prism::CallNode node, Way way) -> bool?
+      def call_truth(node, way)
+        receiver = node.receiver or return nil
+        if node.name == :! && node.arguments.nil?
+          inner = truth(receiver, way)
+          return inner.nil? ? nil : !inner
+        end
+        return nil unless holds?(receiver, way)
+        return false if node.safe_navigation? && @reading == :null
+
+        case node.name
+        when :nil? then @reading == :null
+        when :present? then @reading == :value ? nil : false
+        when :blank? then @reading == :value ? nil : true
+        when :presence then @reading == :value ? nil : false
+        end
+      end
+
+      #: (Prism::node node) -> Set[Symbol]
+      def written(node) = Needs.written(node)
+
+      #: (Prism::node node) -> bool
+      def calls?(node)
+        return true if node.is_a?(Prism::CallNode) || node.is_a?(Prism::YieldNode)
+
+        node.compact_child_nodes.any? { calls?(_1) }
+      end
+
+      #: (Prism::node node) -> bool
+      def leaves?(node)
+        return true if node.is_a?(Prism::ReturnNode) || node.is_a?(Prism::BreakNode) || node.is_a?(Prism::NextNode)
+        return true if node.is_a?(Prism::CallNode) && node.receiver.nil? && node.name == :throw
+        return false if node.is_a?(Prism::DefNode)
+
+        node.compact_child_nodes.any? { leaves?(_1) }
+      end
+    end
+
+    # The locals that a part of a body writes, in blocks and patterns too.
+    #: (Prism::node node) -> Set[Symbol]
+    def self.written(node)
+      found = Set.new #: Set[Symbol]
+      queue = [node] #: Array[Prism::node]
+      while (current = queue.pop)
+        case current
+        when Prism::LocalVariableWriteNode, Prism::LocalVariableOperatorWriteNode, Prism::LocalVariableOrWriteNode,
+             Prism::LocalVariableAndWriteNode, Prism::LocalVariableTargetNode
+          found << current.name
+        when Prism::DefNode then next
+        end
+        queue.concat(current.compact_child_nodes)
+      end
+      found
+    end
+
+    # A method of the app: its def, its file, and its key.
+    Method = Data.define(
+      :key, #: String
+      :path, #: String
+      :node #: Prism::DefNode
+    )
+
+    attr_reader :methods #: Hash[String, Array[Method]]
+
+    # @rbs texts: Hash[String, String]
+    # @rbs targets: ^(String, Prism::CallNode) -> Array[String]
+    #: (Hash[String, String] texts, ^(String, Prism::CallNode) -> Array[String] targets) -> void
+    def initialize(texts, targets)
+      @targets = targets
+      @methods = {}
+      texts.each do |path, text|
+        result = Prism.parse(text)
+        collect(result.value, path, [], false) if result.success?
+      end
+      @asked = {} #: Hash[[String, place, Symbol], Hash[String, bool]]
+      settle
+    end
+
+    # The needs of one parameter, nil where no def of the method takes it.
+    #: (String key, place place) -> Hash[Symbol, Hash[String, bool]]?
+    def of(key, place)
+      return nil unless @methods.key?(key)
+
+      READINGS.to_h { |reading| [reading, @asked.fetch([key, place, reading], NOTHING)] }
+    end
+
+    # The parameters of a def that hold one argument each, by their place.
+    #: (Prism::DefNode node) -> Hash[place, Symbol]
+    def self.places(node)
+      parameters = node.parameters or return {}
+      found = {} #: Hash[place, Symbol]
+      (parameters.requireds + parameters.optionals).each_with_index do |parameter, index|
+        case parameter
+        when Prism::RequiredParameterNode, Prism::OptionalParameterNode then found[index] = parameter.name
+        end
+      end
+      parameters.keywords.each do |parameter|
+        found[parameter.name.to_s] = parameter.name
+      end
+      found
+    end
+
+    private
+
+    # A callee's needs flow into its callers. Each round starts from needs
+    # that hold and gives needs that hold, so the rounds may stop anywhere.
+    #: () -> void
+    def settle
+      10.times do
+        changed = false
+        @methods.each do |key, defs|
+          places = defs.map { Needs.places(_1.node) }
+          (places.first || {}).each do |place, _|
+            next unless places.all? { _1.key?(place) }
+
+            READINGS.each do |reading|
+              found = defs.zip(places).map do |definition, held|
+                name = held&.fetch(place) or next NOTHING
+                Reading.new(reading, ->(call, holds) { passed(definition.path, call, holds, reading) }).of(definition.node, name)
+              end
+              common = found.reduce { |one, other| one.filter_map { |name, first| [name, first && other.fetch(name)] if other.key?(name) }.to_h }
+              next if common == @asked[[key, place, reading]]
+
+              @asked[[key, place, reading]] = common
+              changed = true
+            end
+          end
+        end
+        break unless changed
+      end
+    end
+
+    # What the methods a call surely reaches ask of the parameter it hands on.
+    #: (String path, Prism::CallNode call, ^(Prism::node) -> bool holds, Symbol reading) -> Hash[String, bool]
+    def passed(path, call, holds, reading)
+      places = Needs.handed(call, holds)
+      return NOTHING if places.empty?
+
+      reached = @targets.call(path, call)
+      return NOTHING if reached.empty?
+
+      reached.map do |key|
+        places.map { |place| @asked.fetch([key, place, reading], NOTHING) }.reduce { |one, other| one.merge(other) { |_, a, b| a || b } } || NOTHING
+      end.reduce { |one, other| one.filter_map { |name, first| [name, first && other.fetch(name)] if other.key?(name) }.to_h } || NOTHING
+    end
+
+    # The places of the arguments that hand the parameter on, up to a splat.
+    #: (Prism::CallNode call, ^(Prism::node) -> bool holds) -> Array[place]
+    def self.handed(call, holds)
+      found = [] #: Array[place]
+      (call.arguments&.arguments || []).each_with_index do |argument, index|
+        case argument
+        when Prism::SplatNode, Prism::ForwardingArgumentsNode then break
+        when Prism::KeywordHashNode
+          argument.elements.each do |element|
+            next unless element.is_a?(Prism::AssocNode) && (name = element.key).is_a?(Prism::SymbolNode)
+
+            value = element.value
+            value = value.value if value.is_a?(Prism::ImplicitNode)
+            found << name.unescaped if holds.call(value)
+          end
+        else found << index if holds.call(argument)
+        end
+      end
+      found
+    end
+
+    #: (Prism::node node, String path, Array[String] nesting, bool singleton) -> void
+    def collect(node, path, nesting, singleton)
+      case node
+      when Prism::ClassNode, Prism::ModuleNode
+        name = node.constant_path.slice
+        inside = name.start_with?("::") ? [name.delete_prefix("::")] : nesting + [name]
+        node.body&.compact_child_nodes&.each { collect(_1, path, inside, false) }
+      when Prism::SingletonClassNode
+        node.body&.compact_child_nodes&.each { collect(_1, path, nesting, true) } if node.expression.is_a?(Prism::SelfNode)
+      when Prism::DefNode
+        own = singleton || node.receiver.is_a?(Prism::SelfNode)
+        return if node.receiver && !node.receiver.is_a?(Prism::SelfNode)
+
+        key = "::#{nesting.join("::")}#{own ? "." : "#"}#{node.name}"
+        (@methods[key] ||= []) << Method.new(key:, path:, node:)
+      else node.compact_child_nodes.each { collect(_1, path, nesting, singleton) }
+      end
+    end
+  end
+end
