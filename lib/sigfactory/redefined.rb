@@ -212,9 +212,43 @@ module Sigfactory
       found
     end
 
+    # Whether the block of a call runs on the class around it, or in a test,
+    # whose class is below no other one.
+    # @rbs call: Prism::CallNode
+    #: (Prism::CallNode) -> bool
+    def self.keeps_self?(call)
+      return true if TESTS.include?(call.name) || Parameters::ITERATORS.include?(call.name.name)
+
+      return true if call.name == :new && %w[Module Class Struct].include?(call.receiver&.slice&.delete_prefix("::"))
+
+      # A macro of the class, as `scope :placed, -> { all } do`, holds no
+      # other class than the one it is called on.
+      (call.receiver.nil? || call.receiver.is_a?(Prism::SelfNode)) && (call.arguments&.arguments || []).all? { spelled?(_1) }
+    end
+
+    # Whether a value is written out and holds no class: a literal, or a
+    # lambda, which runs where it is called.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> bool
+    def self.spelled?(node)
+      case node
+      when Prism::SymbolNode, Prism::StringNode, Prism::IntegerNode, Prism::FloatNode, Prism::TrueNode, Prism::FalseNode, Prism::NilNode, Prism::RegularExpressionNode, Prism::LambdaNode then true
+      when Prism::ArrayNode, Prism::HashNode, Prism::KeywordHashNode, Prism::AssocNode then node.compact_child_nodes.all? { spelled?(_1) }
+      else false
+      end
+    end
+
+    # The calls of a test whose block defines on the test alone.
+    TESTS = (ClosedWorld::SPEC_GROUPS + ClosedWorld::SPEC_EXAMPLES + %i[test setup teardown]).to_set.freeze #: Set[Symbol]
+
     # Marks in a nesting for any owner and for none.
     ANY = "*" #: String
     NONE = "?" #: String
+    # The owner of what a class made from nothing defines, as in
+    # `Point = Struct.new(:x) do`. No module, and below no class of the texts,
+    # so it answers for nothing else. No constant is written so.
+    MADE = "(made)" #: String
+    MARKS = [ANY, NONE, MADE].freeze #: Array[String]
     # Calls that yield each element of a literal table to their block.
     EACH = %i[each each_with_index].freeze #: Array[Symbol]
 
@@ -1998,7 +2032,7 @@ end
       def candidates(written, nesting)
         return [written.delete_prefix("::")] if written.start_with?("::")
 
-        ([""] + nesting.reject { [Redefined::ANY, Redefined::NONE].include?(_1) }).map { _1.empty? ? written : "#{_1}::#{written}" }
+        ([""] + nesting.reject { Redefined::MARKS.include?(_1) }).map { _1.empty? ? written : "#{_1}::#{written}" }
       end
 
       # @rbs node: Prism::Node
@@ -2180,6 +2214,9 @@ end
         case node
         when Prism::ClassNode, Prism::ModuleNode
           name = Outline.written(node.constant_path)
+          # A block changes what a def in it defines on, and leaves the
+          # scope of a class statement as it is written.
+          nesting = nesting.reject { Redefined::MARKS.include?(_1) || _1.include?("|") }
           inner = if name.nil? then nesting + [Redefined::NONE]
                   elsif name.start_with?("::") then [name.delete_prefix("::")]
                   else nesting + [nesting.empty? ? name : "#{nesting.last}::#{name}"]
@@ -2334,6 +2371,17 @@ end
             visit(block, scope.with(nesting: nesting + [entry(owners)], singleton: side, settled: false, instance: false, own: nil, space: "module"))
             return
           end
+          # `Class.new(Box, &body)` gives a class below Box any method.
+          if block.is_a?(Prism::BlockArgumentNode) && node.name == :new && (made = made_from(node, scope)) && made != Redefined::MADE
+            add(node, scope, made == Redefined::ANY ? nil : made.split("|"), false, nil, "a class made with a block it is passed")
+          end
+          # The block of `Class.new(Box)` runs on a class below Box, and one
+          # that makes a class from nothing on no class that a text names.
+          if block.is_a?(Prism::BlockNode) && (made = made_from(node, scope))
+            visit(arguments, scope) if arguments
+            visit(block, scope.with(nesting: nesting + [made], singleton: false, settled: false, instance: false, own: nil, space: "module"))
+            return
+          end
           table = table_of(receiver) if Redefined::EACH.include?(node.name)
           if table && block.is_a?(Prism::BlockNode)
             visit(receiver, scope) if receiver
@@ -2346,6 +2394,14 @@ end
             @guards = guards.merge(bound.keys.to_h { [_1, inner] })
             visit(block, scope.with(settled: false, bound: scope.bound.merge(bound)))
             @guards = guards
+            return
+          end
+          # Any other method may run its block on a class it is given or
+          # makes, as `builder(Box) { def total = 0 }` may.
+          if block.is_a?(Prism::BlockNode) && !Redefined.keeps_self?(node)
+            node.compact_child_nodes.each do |child|
+              visit(child, child.equal?(block) ? scope.with(nesting: nesting + [Redefined::ANY], singleton: false, settled: false, instance: false, own: nil, space: "module") : scope)
+            end
             return
           end
         when Prism::BlockNode, Prism::LambdaNode
@@ -2688,7 +2744,7 @@ end
           end
           written = Outline.written(argument)
           modules = if listed && written
-                      written.start_with?("::") ? [written.delete_prefix("::")] : ([""] + nesting.reject { [Redefined::ANY, Redefined::NONE].include?(_1) || _1.include?("|") }).map { _1.empty? ? written : "#{_1}::#{written}" }
+                      written.start_with?("::") ? [written.delete_prefix("::")] : ([""] + nesting.reject { Redefined::MARKS.include?(_1) || _1.include?("|") }).map { _1.empty? ? written : "#{_1}::#{written}" }
                     end
           definition = Definition.new(path: @path, offset: place.location.start_offset, line: place.location.start_line, owners:,
                                       singleton:, names: nil, label: "prepend of #{written || "a module"}", settled: false, def: false)
@@ -2711,7 +2767,7 @@ end
         owners = given.empty? ? nil : owners_of(given.fetch(0), scope)
         nesting = scope.nesting
         written = receiver.nil? || receiver.is_a?(Prism::SelfNode) ? Redefined.here(nesting)&.first : Outline.written(receiver)
-        modules = written && (written.start_with?("::") ? [written.delete_prefix("::")] : ([""] + nesting.reject { [Redefined::ANY, Redefined::NONE].include?(_1) || _1.include?("|") }).map { _1.empty? ? written : "#{_1}::#{written}" })
+        modules = written && (written.start_with?("::") ? [written.delete_prefix("::")] : ([""] + nesting.reject { Redefined::MARKS.include?(_1) || _1.include?("|") }).map { _1.empty? ? written : "#{_1}::#{written}" })
         place = @at || node
         definition = Definition.new(path: @path, offset: place.location.start_offset, line: place.location.start_line, owners:,
                                     singleton: nil, names: nil, label: "prepend_features of #{written || "a module"}", settled: false, def: false)
@@ -3192,6 +3248,20 @@ end
         end
       end
 
+      # The nesting entry of the class that a call makes with a block, or nil
+      # where it makes none.
+      # @rbs node: Prism::CallNode
+      # @rbs scope: Scope
+      #: (Prism::CallNode, Scope) -> String?
+      def made_from(node, scope)
+        called = "#{node.receiver&.slice&.delete_prefix("::")}.#{node.name}"
+        return Redefined::MADE if %w[Struct.new Data.define].include?(called)
+        return unless called == "Class.new"
+
+        given = node.arguments&.arguments || [] #: Array[Prism::Node]
+        given.empty? ? Redefined::MADE : entry(owners_of(given.first, scope))
+      end
+
       # @rbs receiver: Prism::Node?
       # @rbs scope: Scope
       #: (Prism::Node?, Scope) -> Array[String]?
@@ -3218,7 +3288,7 @@ end
         return nil if @assigned.include?(name.split("::").last.to_s.to_sym)
         return [name.delete_prefix("::")] if name.start_with?("::")
 
-        ([""] + nesting.reject { [Redefined::ANY, Redefined::NONE].include?(_1) || _1.include?("|") }).map { _1.empty? ? name : "#{_1}::#{name}" }
+        ([""] + nesting.reject { Redefined::MARKS.include?(_1) || _1.include?("|") }).map { _1.empty? ? name : "#{_1}::#{name}" }
       end
 
       # The owners and the side a body or a string runs on. instance_eval
