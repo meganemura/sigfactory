@@ -18,6 +18,7 @@ class MixerAliasTest < Minitest::Test
   end
 
   {
+    reduce: [nil, nil],
     extend: [:extend, "alias attach extend"],
     attach: [:attach, "alias attach extend"],
     send: [:send, "alias send extend"],
@@ -27,15 +28,14 @@ class MixerAliasTest < Minitest::Test
     define_method("test_#{name}") do
       Dir.mktmpdir do |root|
         Shop.copy(root, database: true)
+        invocation = call ? "::GiftCoupon.#{call}(LocalCount)" : "[::GiftCoupon, LocalCount].reduce(:extend)"
         Probe.write(root, "app/models/installer.rb", <<~SRC)
           class Installer
             module LocalCount
               def count = "local"
             end
-            class << ::GiftCoupon
-              #{definition}
-            end
-            def self.run = ::GiftCoupon.#{call}(LocalCount)
+            #{"class << ::GiftCoupon; #{definition}\nend" if definition}
+            def self.run = #{invocation}
           end
         SRC
         generate(root, <<~SRC)

@@ -6,6 +6,7 @@ require "open3"
 class LateRecordHost < Minitest::Test
   {
     object: ["Other.new.extend(Order::Printable)"],
+    reduce: ["[Other.new, Order::Printable].reduce(:extend)"],
     model: ["Coupon.send(:include, Order::Printable); Coupon.new"],
     alias_keyword: ["Other.new.attach(Order::Printable)", "alias attach extend"],
     watched: ["Other.new.send(Order::Printable)", "alias send extend"],
