@@ -1021,6 +1021,7 @@ module Sigfactory
       # @rbs @from_body: Hash[[String, bool, String], Facts::Method]?
       # @rbs @from_calls: Hash[[String, String], Facts::Method]?
       # @rbs @parameters: Hash[[String, String], Hash[String, String]]
+      # @rbs @writer_boot: Facts?
       # @rbs @writer_chains: Array[[Array[String], Array[String]]]?
       # @rbs @record_hosts: Set[String]?
       # @rbs @column_tags: Hash[bool, Hash[String, Integer]]
@@ -1069,6 +1070,7 @@ module Sigfactory
       # @rbs files: bool
       # @rbs hypotheses: Array[String]
       def initialize(facts, declared, outlines = [], contracts = [], decisions = Results::NONE, written: {}, calls: nil, files: true, hypotheses: []) #: void
+        @writer_boot = facts if facts.read_from == "app" && ENV["SIGFACTORY_ATTRIBUTE_WRITER"] == "reflected"
         @module_calls = calls
         @hypotheses = hypotheses
         # The modules of the test libraries matter only where a spec group
@@ -2069,6 +2071,19 @@ module Sigfactory
           mixins = (found&.prepends || []) + (found&.includes || []) + (patch&.prepends || []) + (patch&.includes || [])
           [name, *lineage(mixins + [found&.superclass].compact, seen)]
         end
+      end
+
+      # The merged namespace also includes methods seen only in source.
+      # A text declaration cannot attest to the implementation at boot.
+      #: (String, Facts::Method) -> bool
+      def writer_evidence?(owner, method)
+        return true if ENV["SIGFACTORY_ATTRIBUTE_WRITER"] == "1"
+
+        space = @writer_boot&.namespace(owner)
+        return false unless space && space.kind == "class"
+
+        found = space.defined_methods.select { !_1.singleton && _1.name == method.name }
+        found.one? && found.first == method
       end
 
       # A writer's answer describes the body Ruby installed, never another
@@ -3933,7 +3948,7 @@ module Sigfactory
           own = !@writer.outside?(@name) && !@namespace.gem_method?(method)
           # Ruby's own writer returns the very argument, including nil.
           # This says nothing about a subsequent read or other writers.
-          if own && method.attribute_writer && ENV["SIGFACTORY_ATTRIBUTE_WRITER"] == "1" &&
+          if own && method.attribute_writer && @writer.writer_evidence?(@name, method) &&
              !method.singleton && method.name.match?(/\A[a-z_]\w*=\z/) &&
              method.parameters.one? && method.parameters.first.kind == "req" && !method.parameters.first.name &&
              block == BLOCK && @writer.sole_writer?(@name, method.name) &&

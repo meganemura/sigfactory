@@ -610,7 +610,7 @@ module Sigfactory
     # Writes every file and gathers what it leaves untyped, in one pass, so
     # the two never disagree.
     class Writer
-      @shipped_contract_names: Set[[ String, String ]]?
+      @hypotheses: Array[String]
 
       @module_calls: Hash[String, Array[String]?]?
 
@@ -646,6 +646,8 @@ module Sigfactory
 
       @relation_names: Array[String]?
 
+      @shipped_contract_names: Set[[ String, String ]]?
+
       @patches_by_name: Hash[String, Facts::Patch]?
 
       @namespaces_by_name: Hash[String, Facts::Namespace]?
@@ -668,6 +670,8 @@ module Sigfactory
 
       @writer_chains: Array[[ Array[String], Array[String] ]]?
 
+      @writer_boot: Facts?
+
       @parameters: Hash[[ String, String ], Hash[String, String]]
 
       @from_calls: Hash[[ String, String ], Facts::Method]?
@@ -677,8 +681,6 @@ module Sigfactory
       @variables: Hash[String, Array[Results::Variable]]
 
       @results: Hash[[ String, bool, String ], Results::Decision]
-
-      @hypotheses: Array[String]
 
       attr_reader files: Hash[String, String]
 
@@ -1199,6 +1201,11 @@ module Sigfactory
       # @rbs seen: Set[String]
       # : (Array[String], ?Set[String]) -> Array[String]
       def lineage: (Array[String], ?Set[String]) -> Array[String]
+
+      # The merged namespace also includes methods seen only in source.
+      # A text declaration cannot attest to the implementation at boot.
+      # : (String, Facts::Method) -> bool
+      def writer_evidence?: (String, Facts::Method) -> bool
 
       # A writer's answer describes the body Ruby installed, never another
       # implementation that a call on the same nominal type can reach.

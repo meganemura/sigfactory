@@ -61,7 +61,7 @@ class AttributeWriterTest < Minitest::Test
           end
         end
       APP
-      results = [nil, "1", nil].map do |flag|
+      results = [nil, "1", "reflected", nil].map do |flag|
         ENV["SIGFACTORY_ATTRIBUTE_WRITER"] = flag
         status, out, err = Shop.sigfactory(dir, "rbs")
         assert_equal 0, status, [out, err].join
@@ -93,6 +93,19 @@ class AttributeWriterTest < Minitest::Test
       ns.name == "Order" ? ns.with(defined_methods: ns.defined_methods + [method]) : ns
     end)
     Sigfactory::Signatures.of(facts, Shop.declarations, Shop.outlines).fetch("order.rbs")
+  end
+
+  def test_reflected_mode_requires_the_booted_class_writer
+    ENV["SIGFACTORY_ATTRIBUTE_WRITER"] = "reflected"
+    writer = read(rows(Class.new { attr_writer :parcel }).first)
+    assert_includes signature(writer), "def parcel=: [Value]"
+    refute_includes signature(writer.with(attribute_writer: false)), "def parcel=: [Value]"
+    source = Sigfactory::Outline.of("class Order; attr_writer :parcel; end")
+    [Shop.facts, Shop.facts.with(read_from: "text")].each do |facts|
+      text = Sigfactory::Signatures.of(facts, Shop.declarations, source).fetch("order.rbs")
+      assert_includes text, "def parcel=: (untyped)"
+      refute_includes text, "def parcel=: [Value]"
+    end
   end
 
   def test_conflicting_implementations_with_the_same_shape
@@ -210,13 +223,14 @@ class AttributeWriterTest < Minitest::Test
         end
       RUBY
       File.write(File.join(root, "lib/crate_stamps.rb"), "Crate::Bin.prepend(Crate::Stamp)\n")
-      results = [nil, "1"].map do |flag|
+      results = [nil, "reflected", "1"].map do |flag|
         ENV["SIGFACTORY_ATTRIBUTE_WRITER"] = flag
         status, out, err = Shop.sigfactory(root, flag ? "rbs" : "init")
         assert_equal 0, status, [out, err].join
         Dir[File.join(root, "sig/sigfactory/**/*.rbs")].sort.map { File.read(_1) }.join("\n")
       end
       refute_includes results.first, "[Value]"
+      assert_equal results.first, results.fetch(1)
       assert_includes results.last, "def parcel=: [Value] (Value) ?{ (?) -> untyped } -> Value"
       refute_includes results.last, "def note=: [Value]"
       # A module prepended to the class, in its body or in another file,

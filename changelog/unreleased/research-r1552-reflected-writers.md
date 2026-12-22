@@ -1,0 +1,1 @@
+- Add an experimental mode for generic setter signatures backed by instance methods observed on classes at application boot.
