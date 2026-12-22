@@ -1081,6 +1081,29 @@ module Sigfactory
       end
     end
 
+    # The instance methods the app's texts define that a test may answer ahead
+    # of the route helpers, which Rails gives it in method_missing: each that
+    # may have the name of a helper or of method_missing itself, with its
+    # place, keyed as Signatures.ahead_key does. Which test has the owner
+    # above it is the writer's to say. A definition that says neither its
+    # owner nor its name counts for none: that no code hides one is taken
+    # for granted.
+    # @rbs texts: Hash[String, String]
+    # @rbs facts: Facts
+    #: (Hash[String, String], Facts) -> Hash[String, String]
+    def ahead_of_routes(texts, facts)
+      routes = [*facts.route_helpers, *Signatures::POLYMORPHIC_ROUTES, "main_app", Signatures::MISSING]
+      found = {} #: Hash[String, String]
+      Redefined.definitions(texts).each do |definition|
+        owners = definition.owners
+        next if (definition.settled && definition.singleton) || (owners.nil? && definition.names.nil?)
+
+        names = definition.names&.select { |name| routes.any? { name.is_a?(Regexp) ? name.match?(_1) : name == _1 } } || [//]
+        (owners || ["*"]).product(names).each { |owner, name| found[Signatures.ahead_key(owner.delete_prefix("::"), name)] ||= "#{definition.path}:#{definition.line}" }
+      end
+      found
+    end
+
     # The instance variables that a contract's reader reads and a checked
     # file writes, and the library's public writers of them that a checked
     # file calls, or its calls that group a relation, each with the first
@@ -1153,6 +1176,7 @@ module Sigfactory
         answered_ahead(texts, names, aside(facts, lines, held), inventory, late, instance:).each { |name, place| found[name] ||= place }
       end
       found.merge!(replaced_readers(typed, every, facts)) unless typed.empty?
+      found.merge!(ahead_of_routes(every, facts))
       typed.reject { _1.makes.empty? }.each do |member|
         { member.method_name => member.name, **member.makes.to_h { ["#{Contracts.factory(_1)}#new", _1] } }.each do |key, name|
           place = ClosedWorld.spelled(every.merge(uncompiled), name)

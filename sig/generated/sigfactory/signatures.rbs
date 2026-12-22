@@ -175,6 +175,17 @@ module Sigfactory
     # : (String, String | Regexp) -> String
     def self.late_key: (String, String | Regexp) -> String
 
+    # The key, among what the app's files write, of an instance method that
+    # one of them defines and that a test may answer ahead of the route
+    # helpers: its owner, "*" where the text does not say one, and the name
+    # as a pattern.
+    AHEAD: String
+
+    # @rbs owner: String
+    # @rbs name: String | Regexp
+    # : (String, String | Regexp) -> String
+    def self.ahead_key: (String, String | Regexp) -> String
+
     # The classes that Rails fills for a model, as late_key names them.
     # @rbs model: String
     # : (String) -> Array[String]
@@ -300,6 +311,14 @@ module Sigfactory
 
     ROUTE_HELPERS_PATH: String
 
+    # Every route helper untyped, for a test where the app's own
+    # method_missing may answer a name ahead of Rails' (Writer#ahead_of_routes).
+    ROUTE_UNTYPED: String
+
+    UNTYPED_ROUTE: String
+
+    MISSING: String
+
     # The module, declared in RBS alone and with no methods, that the
     # relations of a model nothing extends include, so a merge can take
     # them by name without one file listing every model.
@@ -347,6 +366,8 @@ module Sigfactory
     RAKE_PATH: String
 
     GUARDS: String
+
+    POLYMORPHIC: String
 
     POLYMORPHIC_ROUTES: Array[String]
 
@@ -654,13 +675,15 @@ module Sigfactory
     # Writes every file and gathers what it leaves untyped, in one pass, so
     # the two never disagree.
     class Writer
-      @resting: Array[[ String, Contracts::Contract ]]
-
-      @hypotheses: Array[String]
-
       @module_calls: Hash[String, Array[String]?]?
 
       @late: Hash[String, Array[[ Regexp, String ]]]
+
+      @ahead_answers: Hash[[ Array[String], String ], String?]
+
+      @routed: Set[String]
+
+      @ahead: Hash[String, Array[[ Regexp, String ]]]
 
       @written: Hash[String, String]
 
@@ -699,6 +722,8 @@ module Sigfactory
       @endpoint_names: Array[String]?
 
       @relation_names: Array[String]?
+
+      @resting: Array[[ String, Contracts::Contract ]]
 
       @shipped_contract_names: Set[[ String, String ]]?
 
@@ -743,6 +768,8 @@ module Sigfactory
       @variables: Hash[String, Array[Results::Variable]]
 
       @results: Hash[[ String, bool, String ], Results::Decision]
+
+      @hypotheses: Array[String]
 
       attr_reader files: Hash[String, String]
 
@@ -1462,6 +1489,23 @@ module Sigfactory
       # : (Facts::Namespace) -> bool
       def includes_route_helpers?: (Facts::Namespace) -> bool
 
+      # The route helpers of a test that something else may answer first,
+      # each with who does. Rails gives a test the helpers in method_missing,
+      # so any method that Ruby finds comes first: one of the test, of a
+      # module that it mixes in, or of a class above it. The signature
+      # includes the helpers on the test, ahead of all of them. A
+      # method_missing of the app's, or a method there whose name the text
+      # does not say, may answer any name: then the answer holds every
+      # helper. It is empty for a class that is no such test.
+      # @rbs name: String
+      # : (String) -> Hash[String, String]
+      def ahead_of_routes: (String) -> Hash[String, String]
+
+      # Whether the answer of ahead_of_routes holds every helper.
+      # @rbs ahead: Hash[String, String]
+      # : (Hash[String, String]) -> bool
+      def any_route?: (Hash[String, String]) -> bool
+
       # What the app can do to give the class or module named a signature:
       # name its standard library in the Steepfile when RBS ships one.
       # @rbs name: String
@@ -1999,6 +2043,10 @@ module Sigfactory
       # : () -> String
       def polymorphic_routes: () -> String
 
+      # Every route helper untyped, where a test needs it.
+      # : () -> Array[String]
+      def untyped_routes: () -> Array[String]
+
       # Rails defines main_app on every app's routes. It answers the app's
       # route helpers wherever they are mixed in, even where an engine's
       # routes are the ones in reach.
@@ -2119,6 +2167,13 @@ module Sigfactory
 
       # : () -> Array[String]
       def mixins: () -> Array[String]
+
+      # The lines that take the type of a route helper away from a test where
+      # another method may answer the name first (Writer#ahead_of_routes). A
+      # method that the test's signature writes itself needs none, and
+      # neither does one whose line a class above it has.
+      # : () -> Array[String]
+      def routes_answered_first: () -> Array[String]
 
       # A model whose table does not exist still answers the query methods,
       # and nothing says what its columns are.

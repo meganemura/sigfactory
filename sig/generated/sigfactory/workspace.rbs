@@ -469,6 +469,18 @@ module Sigfactory
     # : (Array[Outline::Namespace], Hash[String, Array[Specs::Included]], Hash[String, String], Hash[String, String]) -> Array[Outline::Namespace]
     def in_every_group: (Array[Outline::Namespace], Hash[String, Array[Specs::Included]], Hash[String, String], Hash[String, String]) -> Array[Outline::Namespace]
 
+    # The instance methods the app's texts define that a test may answer ahead
+    # of the route helpers, which Rails gives it in method_missing: each that
+    # may have the name of a helper or of method_missing itself, with its
+    # place, keyed as Signatures.ahead_key does. Which test has the owner
+    # above it is the writer's to say. A definition that says neither its
+    # owner nor its name counts for none: that no code hides one is taken
+    # for granted.
+    # @rbs texts: Hash[String, String]
+    # @rbs facts: Facts
+    # : (Hash[String, String], Facts) -> Hash[String, String]
+    def ahead_of_routes: (Hash[String, String], Facts) -> Hash[String, String]
+
     # The instance variables that a contract's reader reads and a checked
     # file writes, and the library's public writers of them that a checked
     # file calls, or its calls that group a relation, each with the first
