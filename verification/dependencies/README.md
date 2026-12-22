@@ -434,7 +434,7 @@ The digest of a method is the SHA-256 of the def's syntax tree, read through the
 The list's first entry, `form`, names the form its digests are in, with the Prism version it was written with as a note; a list of another form is refused whole, and so is run evidence of another form.
 A def with syntax the table does not know gets no digest, and a contract that reads it stops with that reason.
 The test of the form lists what the bundle's Prism reads that the table lacks; the answer is a new form, written with `ruby verification/dependencies/tree_digest.rb write` and carried to the list in one commit.
-A contract stops when a marker sits in a method whose digest is not on the reviewed list, `metrics/premises.lock.json`, unless [a conformance stands in place of the reader](#a-conformance-in-place-of-a-reader).
+A contract stops when a marker sits in a method whose digest is not on the reviewed list, `metrics/premises.lock/`, unless [a conformance stands in place of the reader](#a-conformance-in-place-of-a-reader).
 A marker in a class body names no method and stays a bare marker.
 The digest covers the method, not what it calls; the conformances on the app's locked gems are the check for callees.
 

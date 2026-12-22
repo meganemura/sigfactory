@@ -19,7 +19,7 @@
 #
 #   ruby list.rb --index
 #     the page that lists every contract for a reader (index.rb), which
-#     INDEX.md holds.
+#     the local INDEX.md shows.
 
 require_relative "contracts"
 

@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# Builds lib/sigfactory/contracts.json, the contracts the gem ships, from
+# Builds lib/sigfactory/contracts/, the contracts the gem ships, from
 # the `gives` of the contract folders. Each `gives` becomes one shipped
 # contract, so a premise that does not hold in an app withholds the one
 # method it is about and no other.
@@ -8,7 +8,7 @@
 #   ruby verification/contracts/shipped.rb [--check] [--cache DIR]
 #
 # A premise is a method that `by:` names, with the bodies that someone
-# read against its claim (metrics/premises.lock.json). A member is the
+# read against its claim (metrics/premises.lock/). A member is the
 # method that `gives` names, with the shape of its def in the shop's
 # locked source, which `--cache DIR` holds (dependencies/cache_shop.rb
 # fills it). The type is the contract's own text: the pipeline writes and
@@ -22,6 +22,7 @@
 require "json"
 require "rbs"
 require_relative "contracts"
+require_relative "../dependencies/method_digests"
 require_relative "../dependencies/locked_files"
 require_relative "../../lib/sigfactory/bodies"
 require_relative "../dependencies/inventory"
@@ -35,6 +36,7 @@ require_relative "../../lib/sigfactory/receivers"
 module Contracts
   module Shipped
     FILE = Sigfactory::Contracts::FILE
+    DIRECTORY = Sigfactory::Contracts::DIRECTORY
     LOCK = File.expand_path("../../test/fixture/shop/Gemfile.lock", __dir__)
     COMMAND = "ruby verification/contracts/shipped.rb --cache DIR"
     ARCHIVES = "ruby verification/dependencies/reviewed_archives.rb DIR"
@@ -49,7 +51,7 @@ module Contracts
     # rest of the file is still built from the folders and the list.
     # guarded, by contract name, stands in the same way for the contract of
     # a guard, whose lines are read from the archives.
-    def self.text(root: Contracts::ROOT, reviewed: JSON.parse(File.read(MethodDigests::LOCK)), lock: File.read(LOCK), cache: nil, members: nil, guarded: nil)
+    def self.text(root: Contracts::ROOT, reviewed: ContractFiles.read_reviews(MethodDigests::LOCK), lock: File.read(LOCK), cache: nil, members: nil, guarded: nil)
       form = reviewed.dig("form", "name")
       raise Refused, "the reviewed list holds digests of the form #{form.inspect}, and the gem reads #{Sigfactory::TreeDigest.form_name}" unless form == Sigfactory::TreeDigest.form_name
 
@@ -878,6 +880,13 @@ module Contracts
       abort "usage: ruby verification/contracts/shipped.rb [--check] [--cache DIR]" unless argv.empty?
 
       written = text(cache:)
+      if File.directory?(DIRECTORY)
+        files = ContractFiles.contracts(written)
+        return ContractFiles.write(DIRECTORY, files) unless check
+        return if ContractFiles.matches?(DIRECTORY, files)
+
+        abort "#{DIRECTORY} is not what the contract folders give. Run `#{COMMAND}`."
+      end
       current = File.file?(FILE) ? File.read(FILE, encoding: "UTF-8") : nil
       if check
         return if written == current

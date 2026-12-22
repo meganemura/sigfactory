@@ -14,7 +14,7 @@
 #   contract class.
 #
 # A marker can stay while another line of its method changes. So a marker
-# that sits in a def is held to that def's body: premises.lock.json lists
+# that sits in a def is held to that def's body: premises.lock/ lists
 # the bodies that were reviewed (dependencies/method_review.rb keeps it),
 # and such a marker counts as the kind `method`. What is left as `marker`
 # is a line in a class body, or one that no reviewed method holds. It is
@@ -55,7 +55,7 @@ require_relative "../dependencies/method_digests"
 module Premises
   ROOT = File.expand_path("..", __dir__)
   RATCHET = File.join(__dir__, "premises.ratchet.json")
-  LOCK = File.join(__dir__, "premises.lock.json")
+  LOCK = MethodDigests::LOCK
   PATH_KEY = %r{\A(?:lib|app|exe|ext)/[\w./-]+\.rb\z}
   DIGEST = /\A\h{64}\z/
   HOLDER = /(?:MARKERS|SOURCES)\z/

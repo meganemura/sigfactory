@@ -4,6 +4,7 @@
 # A missing marker can hide a changed def from method_review diff, so
 # also look up every reviewed key directly in the locked sources.
 require_relative "rails_archives"
+require_relative "../../lib/sigfactory/contracts"
 require_relative "../dependencies/method_review"
 require_relative "../contracts/contracts"
 
@@ -99,7 +100,7 @@ module RailsReview
       [key, { lines: before && lines(before, found[key].last), files: owners[key] }]
     end.to_h
     digests = found.transform_values(&:first)
-    contracts = JSON.parse(File.read(File.expand_path("../../lib/sigfactory/contracts.json", __dir__))).fetch("contracts")
+    contracts = Sigfactory::Contracts.rows(Sigfactory::Contracts.source)
     { methods: states.values.tally, digests:, changes:, shipped: shipped(contracts, found),
       new_bodies: previous && digests.count { |k, v| previous[k] != v } }
   end
