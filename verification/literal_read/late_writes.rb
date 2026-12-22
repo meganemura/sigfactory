@@ -16,6 +16,8 @@ class LateWrites < Minitest::Test
   SRC
 
   {
+    proc_write: [nil, ":const_set.to_proc.call(RefUse, :VERIFY_LIMIT, false)"],
+    sent: [nil, "RefUse.send(:const_set, :VERIFY_LIMIT, false)"],
     implicit: [nil, "class RefUse\n  def const_set = 42\nend"],
     direct: ["limits.rules", 'load Rails.root.join("config", "limits.rules")'],
     local: ["limits.rules", "file = Rails.root.join('config', 'limits.rules')\nload file"],

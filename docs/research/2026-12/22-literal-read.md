@@ -99,3 +99,5 @@ SIGFACTORY_CHECKER=scarp SIGFACTORY_LITERAL_CONSTANTS=1 LITERAL_MANIFEST_DIR="$o
 ```
 
 On f0f0bbdb the five executions all observed 90 then false. The direct .rules and .rb loads passed. The bare file, local variable and implicit method_added cases failed with Integer for both the constant and its reader. The last case defines an instance method named const_set after boot. Ruby passes that name to the class hook even though the explicit call supplies only const_defined?. The gate requires both declarations to exist and return untyped under this rule. It is an opt-in reproduction of the adoption blockers.
+
+Two additional cases adapt the invocation form from Review's application reader check to the same post-boot write. On f0f0bbdb the flag-off pair passed. With the flag on, send withheld the declarations while :const_set.to_proc.call retained Integer for both. The computed selector reached the writer without changing the load inventory. Recording that a method name may be invoked must also affect the decision to exclude writers.
