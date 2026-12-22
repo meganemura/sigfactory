@@ -444,10 +444,11 @@ module Sigfactory
     # The files that Ruby reads as they are, by their ending and by their name.
     RUBY_KINDS = %w[.rb .rake .ru .gemspec .thor].freeze #: Array[String]
     RUBY_NAMES = %w[Rakefile Gemfile Thorfile Guardfile Capfile Steepfile Vagrantfile .irbrc .pryrc].freeze #: Array[String]
-    # The folders whose files are no code of the app: what tools and the app
-    # itself write, and the gems. A file there that a load names by a path
-    # still counts (LiteralConstants).
-    NOT_CODE = %w[.git .sigfactory node_modules tmp log storage public coverage sig vendor/bundle vendor/cache].freeze #: Array[String]
+    # The folders that hold no code of the app, and those where the app and
+    # its tools write, which count by their Ruby files alone: a script there
+    # may still be required.
+    NOT_CODE = %w[.git .sigfactory node_modules sig vendor/bundle vendor/cache].freeze #: Array[String]
+    WRITTEN = %w[tmp log storage public coverage].freeze #: Array[String]
     TEMPLATES = %w[.erb .haml .slim .jbuilder .builder .rabl .ruby .arb .axlsx .prawn .jb].freeze #: Array[String]
     # The endings of files that no template handler and no Ruby reads.
     ASSETS = %w[.js .mjs .ts .css .scss .sass .map .json .svg .png .jpg .jpeg .gif .webp .ico .woff .woff2 .ttf .md .txt .pdf .zip .mp3 .mp4 .webm .mov .avif .sqlite3 .lock .rbs .coffee .less].freeze #: Array[String]
@@ -480,7 +481,7 @@ module Sigfactory
       each_file(@root) do |path|
         full = File.join(@root, path)
         kind = File.extname(path)
-        next if ASSETS.include?(kind) || File.size(full) > 1_000_000
+        next if ASSETS.include?(kind) || File.size(full) > 1_000_000 || (WRITTEN.include?(path.split("/").first) && !RUBY_KINDS.include?(kind))
 
         head = File.binread(full, 200).to_s
         next if head.include?("\0") || head.match?(%r{\A#!.*/(?:env )?(?:ba|z|da)?sh\b}n)

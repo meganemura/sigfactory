@@ -204,10 +204,12 @@ module Sigfactory
 
     RUBY_NAMES: Array[String]
 
-    # The folders whose files are no code of the app: what tools and the app
-    # itself write, and the gems. A file there that a load names by a path
-    # still counts (LiteralConstants).
+    # The folders that hold no code of the app, and those where the app and
+    # its tools write, which count by their Ruby files alone: a script there
+    # may still be required.
     NOT_CODE: Array[String]
+
+    WRITTEN: Array[String]
 
     TEMPLATES: Array[String]
 
