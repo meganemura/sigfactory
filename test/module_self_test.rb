@@ -227,6 +227,18 @@ class SharedRecordTest < Minitest::Test
     refute_includes Sigfactory::Signatures.of(facts, Shop.declarations, Shop.outlines).fetch("labelled.rbs"), "implemented_by"
   end
 
+  # An object that gets the module after the boot is none of the classes
+  # that the facts show, so no interface of it lists them alone.
+  def test_a_module_mixed_in_later_names_no_implementers
+    files = ->(later) { Sigfactory::Signatures.of(Shop.facts, Shop.declarations, Shop.outlines, written: later ? { Sigfactory::ClosedWorld::MIXED => later } : {}) }
+    shared = "implemented_by: ::Coupon, ::Customer}\ninterface ::Labelled::_Shared"
+    record = "implemented_by: ::Order}\ninterface ::Order::_Record"
+    { nil => [true, true], "Elsewhere" => [true, true], "Labelled" => [false, true], "Elsewhere Printable" => [true, false], "*" => [false, false] }.each do |later, listed|
+      found = files.(later)
+      assert_equal listed, [found.fetch("labelled.rbs").include?(shared), found.fetch("order.rbs").include?(record)], later.inspect
+    end
+  end
+
   # self.class there answers the concern's class methods, and a model's
   # own class still answers what that model alone has.
   def test_the_class_of_a_concern_of_several_models_has_its_class_methods
