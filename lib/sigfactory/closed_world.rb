@@ -182,21 +182,28 @@ module Sigfactory
     end
 
     # The last names of the modules that code run after the boot mixes in
-    # or prepends, on anything: each constant that a def, a lambda, or a
-    # block that may run later hands to a mixer, by its name or through a
-    # send, and the receiver of append_features and its kin. nil where a
-    # mixer there is handed something else, such as a splat or a local, or
-    # a constant that a text writes, as `Other = Odd` and `Odd = Module.new`
-    # do: it may be any module. A send of a name the text does not give is
-    # no mixer in sight, and does not count.
+    # or prepends, on anything: each constant that a def, a lambda, a
+    # branch, or a block that may run later hands to a mixer, by its name or
+    # through a send, and the receiver of append_features and its kin. In a
+    # file that ran does not name, which the boot did not load, all code is
+    # such code. nil where a mixer there is handed something else, such as a
+    # splat or a local, or a constant that a text writes, as `Other = Odd`
+    # and `Odd = Module.new` do: it may be any module. A send of a name the
+    # text does not give is no mixer in sight, and does not count. held
+    # names the classes of the booted app, by their last names: a class
+    # statement of another name, in a file the boot did not load, makes a
+    # class of its own, and what its body mixes in changes no object of the
+    # library's.
     # @rbs texts: Hash[String, String]
-    #: (Hash[String, String]) -> Set[String]?
-    def self.mixed_later(texts)
+    # @rbs ran: Set[String]
+    # @rbs held: Set[String]
+    #: (Hash[String, String], ran: Set[String], held: Set[String]) -> Set[String]?
+    def self.mixed_later(texts, ran:, held:)
       found = Set.new #: Set[String]
       texts.each do |path, text|
         next unless text.match?(/\b(?:#{MIXERS.join("|")})\b/)
 
-        late_calls(path, text).each do |node, own|
+        late_calls(path, text, held: (held unless ran.include?(path)), branches: true).each do |node, own|
           # `include` with no receiver in a spec is RSpec's matcher.
           next if own || (node.receiver.nil? && spec?(path))
 
@@ -236,18 +243,25 @@ module Sigfactory
     # in a block other than BOOT_BLOCKS, which runs when it is called (a
     # block of IMMEDIATE_BLOCKS runs where the code around it does), with
     # whether it is one with no receiver on a module that the block around
-    # it makes, or on an example of RSpec's, which is none.
+    # it makes, or on an example of RSpec's, which is none. With branches, a
+    # call in a branch counts, which another boot may take. Every call
+    # counts where held is given: the boot did not run the file, and a class
+    # statement there of a name that held lacks makes a class.
     # @rbs path: String
     # @rbs text: String
-    #: (String, String) -> Array[[Prism::CallNode, bool]]
-    def self.late_calls(path, text)
+    # @rbs held: Set[String]?
+    # @rbs branches: bool
+    #: (String, String, ?held: Set[String]?, ?branches: bool) -> Array[[Prism::CallNode, bool]]
+    def self.late_calls(path, text, held: nil, branches: false)
       spec = spec?(path)
       late = [] #: Array[[Prism::CallNode, bool]]
-      pending = [[Prism.parse(text).value, false, false]] #: Array[[Prism::Node, bool, bool]]
+      pending = [[Prism.parse(text).value, !held.nil?, false]] #: Array[[Prism::Node, bool, bool]]
       until pending.empty?
         node, deferred, fresh = pending.pop || break
         late << [node, fresh && node.receiver.nil?] if deferred && node.is_a?(Prism::CallNode)
-        inner = deferred || node.is_a?(Prism::DefNode) || node.is_a?(Prism::LambdaNode)
+        inner = deferred || node.is_a?(Prism::DefNode) || node.is_a?(Prism::LambdaNode) || (branches && BRANCHES.any? { node.is_a?(_1) })
+        fresh = !held.include?(node.name.to_s) if held && node.is_a?(Prism::ClassNode)
+        fresh &&= node.expression.is_a?(Prism::SelfNode) if node.is_a?(Prism::SingletonClassNode)
         if node.is_a?(Prism::CallNode) && node.block.is_a?(Prism::BlockNode)
           made = node.name == :new && %w[Module Class].include?(node.receiver&.slice&.delete_prefix("::"))
           made ||= spec && spec_self?(node)
@@ -266,6 +280,9 @@ module Sigfactory
       late
     end
     private_class_method :late_calls
+
+    # What runs or not as the process that boots finds things.
+    BRANCHES = [Prism::IfNode, Prism::UnlessNode, Prism::CaseNode, Prism::CaseMatchNode, Prism::AndNode, Prism::OrNode, Prism::RescueNode, Prism::RescueModifierNode].freeze #: Array[singleton(Prism::Node)]
 
     #: (String) -> bool
     def self.spec?(path) = path.start_with?("spec/") || path.include?("/spec/") || path.end_with?("_spec.rb")
@@ -292,7 +309,7 @@ module Sigfactory
     # Literals that are never a module, so a mixer handed only those raises
     # and mixes in nothing.
     NOT_MODULES = [Prism::StringNode, Prism::InterpolatedStringNode, Prism::SymbolNode, Prism::IntegerNode, Prism::FloatNode,
-                   Prism::ArrayNode, Prism::HashNode, Prism::NilNode, Prism::TrueNode, Prism::FalseNode, Prism::RegularExpressionNode].freeze #: Array[singleton(Prism::Node)]
+                   Prism::ArrayNode, Prism::HashNode, Prism::KeywordHashNode, Prism::NilNode, Prism::TrueNode, Prism::FalseNode, Prism::RegularExpressionNode].freeze #: Array[singleton(Prism::Node)]
 
     #: (Prism::CallNode) -> bool
     def self.late_mixin?(node)

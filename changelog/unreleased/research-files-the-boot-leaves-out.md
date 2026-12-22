@@ -1,0 +1,1 @@
+- A type of a library's method, such as `Time.zone`'s, stays untyped where a file that the boot does not load, or a branch, mixes in a module of the app that defines the method. Such a mixin runs later, and the booted app does not show it.
