@@ -58,6 +58,11 @@ module Sigfactory
                flat_map filter_map select filter reject find detect sort_by group_by to_json dig nil? == != inspect freeze frozen? is_a? hash].to_set.freeze #: Set[Symbol]
     STATE_WRITERS = %i[table_name= ignored_columns= only_columns= attribute_types= columns_hash= attribute_aliases= defined_enums= _default_attributes= _reflections=].to_set.freeze #: Set[Symbol]
 
+    # What gives a model another default scope, which may group its relation
+    # or extend it with a module, and the name such a change is noted by.
+    SCOPE_WRITERS = %i[default_scope default_scopes default_scopes= default_scope_override=].to_set.freeze #: Set[Symbol]
+    DEFAULT_SCOPE = "a default scope" #: String
+
     # Calls that give a constant another value or take it away.
     CONSTANT_CALLS = %i[const_set remove_const].freeze #: Array[Symbol]
     # Calls whose block has rows of a table to name, not a class.
@@ -271,6 +276,7 @@ module Sigfactory
       when Prism::CallNode then return visit_call(node, frame)
       when Prism::CallOperatorWriteNode, Prism::CallOrWriteNode, Prism::CallAndWriteNode
         note(node, reached(node.receiver, frame), @columns) if STATE_WRITERS.include?(node.write_name)
+        note(node, reached(node.receiver, frame), [DEFAULT_SCOPE]) if SCOPE_WRITERS.include?(node.write_name)
       when Prism::ConstantWriteNode, Prism::ConstantOrWriteNode, Prism::ConstantAndWriteNode, Prism::ConstantOperatorWriteNode, Prism::ConstantTargetNode
         replaced(node, [*frame.nesting.last, node.name.to_s].join("::"))
       when Prism::ConstantPathWriteNode, Prism::ConstantPathOrWriteNode, Prism::ConstantPathAndWriteNode, Prism::ConstantPathOperatorWriteNode
@@ -306,6 +312,9 @@ module Sigfactory
               elsif frame.kind == :module || frame.concern then frame.with(on: nil, of: nil)
               else frame.with(on: NO_CLASS, of: frame.on)
               end
+      # Active Record asks a default_scope of the app's own in place of the
+      # scopes it keeps. inner has what self is in the method.
+      note(node, inner.on, [DEFAULT_SCOPE]) if node.name == :default_scope
       visit_all(node, inner.with(kind: :def, given: given(node)))
     end
 
@@ -360,7 +369,7 @@ module Sigfactory
       run(node, arguments.first, frame.with(on: own ? frame.on : on, kind: :class)) if name && ClosedWorld::STRING_EVALS.include?(name)
       node.compact_child_nodes.each do |child|
         # A read of the hash changes nothing in it.
-        if child.equal?(node.receiver) && child.is_a?(Prism::CallNode) && STATE.include?(child.name) && READS.include?(node.name)
+        if child.equal?(node.receiver) && child.is_a?(Prism::CallNode) && (STATE.include?(child.name) || child.name == :default_scopes) && READS.include?(node.name)
           visit_all(child, frame)
         elsif child.equal?(node.block) then visit_block(node, child, on, frame)
         else visit(child, frame)
@@ -397,11 +406,14 @@ module Sigfactory
         other = on.nil? && @own.include?(name) && computed?(arguments)
         note(node, on, handed(arguments, on)) unless other || from_caller?(arguments, frame)
       elsif name && (STATE.include?(name) || STATE_WRITERS.include?(name)) then note(node, on, @columns)
+      elsif name && SCOPE_WRITERS.include?(name) then note(node, on, [DEFAULT_SCOPE])
       elsif name && CONSTANT_CALLS.include?(name) then constant(node, name, arguments)
+      elsif ClosedWorld::METHOD_OBJECTS.include?(node.name) && SCOPE_WRITERS.include?(Redefined.literal_name(arguments.first)) then note(node, on, [DEFAULT_SCOPE])
       elsif ClosedWorld::METHOD_OBJECTS.include?(node.name) && macro?(arguments.first) then note(node, on, on ? @names.to_a : file_names)
       elsif certain && !(name && (HARMLESS.include?(name) || READ_ELSEWHERE.include?(name) || @own.include?(name)))
         # A send of a name that the text does not give may be of a macro.
         note(node, on, name ? spelled(arguments) : handed(arguments, on))
+        note(node, on, [DEFAULT_SCOPE]) if name.nil? && (node.block || !arguments.empty?)
       end
     end
 

@@ -1426,6 +1426,10 @@ module Sigfactory
       methods = Signatures.generated_names(facts.models)
       changes.each do |change|
         place = "#{change.path}:#{change.line}"
+        if change.names == [LateChanges::DEFAULT_SCOPE]
+          (change.owners || facts.models.map(&:name)).each { |model| found[Signatures.changed_key(model, LateChanges::DEFAULT_SCOPE)] ||= place }
+          next
+        end
         names = change.names&.grep(String)
         pattern = names ? /\A(?:#{Regexp.union(names.flat_map { methods.fetch(_1) }).source})\z/ : //
         (change.owners || facts.models.map(&:name)).each do |model|

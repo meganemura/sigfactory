@@ -8,6 +8,7 @@ require_relative "rake_files"
 require_relative "grouped_scopes"
 require_relative "guards"
 require_relative "helper_self"
+require_relative "late_changes"
 require_relative "outline"
 require_relative "parameters"
 require_relative "current_attributes"
@@ -303,11 +304,14 @@ module Sigfactory
         names += model.aliases.filter_map { |name, target| target if names.include?(name) }
         open = ->(attribute) { names.include?(attribute.name) ? attribute.with(reads: nil, writes: nil, untyped: CHANGES) : attribute } #: ^(Facts::Attribute) -> Facts::Attribute
         associations = model.associations.map { |one| names.include?(one.name) ? one.with(model: nil, held: false) : one }
+        model = model.with(untyped: [*model.untyped, LATE_SCOPE]) if names.include?(LateChanges::DEFAULT_SCOPE)
         model.with(attributes: model.attributes.map(&open), virtual_attributes: model.virtual_attributes.map(&open), associations:)
       end)
     end
 
     CHANGES = "code that runs after the boot may give it another type" #: String
+    # What Reflect says of a model whose default scope it cannot read.
+    LATE_SCOPE = Facts::Untyped.new(subject: "grouped relation", reason: "code that runs after the boot may give it another default scope", fix: nil, library: nil) #: Facts::Untyped
 
     # The same for a relation and for an association's proxy.
     RELATION_METHODS = "ActiveRecord::Relation::Methods" #: String

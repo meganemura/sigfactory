@@ -68,7 +68,8 @@ class LateChangesTest < Minitest::Test
   # A name that the text computes may be any, or any of its shape.
   def test_a_name_that_the_text_computes
     ["%i[placed_at].each { |one| Order.enum(one, { a: 0 }) }", "Order.attribute(%w[placed at].join(\"_\"), :integer)", "Order.enum(:\"\#{KEYS.first}\", { a: 0 })", "Order.enum(\"placed\" + name, { a: 0 })",
-     "Order.public_send(any, name, :integer)", "Order.method(:enum).call(name, { a: 0 })"].each { |code| assert_equal [[ORDER, NAMES.to_a]], found(go(code)), code }
+     "Order.method(:enum).call(name, { a: 0 })"].each { |code| assert_equal [[ORDER, NAMES.to_a]], found(go(code)), code }
+    assert_includes found(go("Order.public_send(any, name, :integer)")), [ORDER, NAMES.to_a]
     assert_equal [[ORDER, NAMES.to_a]], found("class Late\n  NAMES = %w[placed_at]\n  def go = Order.enum(*NAMES)\nend")
 
     assert_equal [[ORDER, ["markdown_body"]]], found(go("%i[body placed_at].each { |one| Order.has_one(:\"markdown_\#{one}\") }"))
@@ -111,6 +112,18 @@ class LateChangesTest < Minitest::Test
   end
 
   # The name of the model is then the name of another class.
+  # A default scope may group the relation or extend it with a module.
+  def test_another_default_scope
+    scope = [Sigfactory::LateChanges::DEFAULT_SCOPE]
+    ["Order.default_scope { extending(Local) }", "Order.send(:default_scope) { extending(Local) }", "Order.class_eval { default_scope { group(:id) } }", "Order.default_scopes = []",
+     "Order.default_scopes += [any]", "Order.default_scopes << any", "Order.method(:default_scope).call(any)", "Order.class_eval(\"default_scope { group(:id) }\")"].each { |code| assert_equal [[ORDER, scope]], found(go(code)), code }
+    assert_includes found(go("Order.public_send(name) { group(:id) }")), [ORDER, scope]
+    assert_equal [[ANY, scope]], found(go("any.default_scope { group(:id) }"))
+    assert_equal [[ORDER, scope]], found("class Order\n  def self.default_scope = group(:id)\nend")
+    assert_empty found(go("Order.default_scopes.any?"))
+    assert_empty found("class Late\n  def default_scope = 1\nend")
+  end
+
   def test_another_class_under_the_name_of_a_model
     ["Object.const_set(:Order, any)", "Object.send(:remove_const, :Order)"].each { assert_equal [[ORDER, nil]], found(go(_1)), _1 }
     assert_equal [[["Shop::Cart"], nil]], found(go("Shop.const_set(\"Cart\", any)"))
