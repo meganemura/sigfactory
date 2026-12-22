@@ -709,6 +709,31 @@ module Sigfactory
       # : (String) -> Array[Hash[String, String]]
       def self.read: (String) -> Array[Hash[String, String]]
 
+      # The app's classes and modules in the ancestors of the dispatched
+      # controllers, where send_file and send_data are Rails' own in each.
+      # @rbs dispatched: Hash[String, Hash[String, untyped]]
+      # : (Hash[String, Hash[String, untyped]]) -> Array[String]
+      def self.senders: (Hash[String, Hash[String, untyped]]) -> Array[String]
+
+      # Whether each handler of a template that RouteReach reads by its
+      # text is the one it takes it for: Action View's own for ERB, with
+      # Erubi, and for the others one that no file of the app defines.
+      # @rbs root: String
+      # : (String) -> bool
+      def self.stock_handlers?: (String) -> bool
+
+      # Whether a file is the app's own.
+      # @rbs path: String
+      # @rbs root: String
+      # : (String, String) -> bool
+      def self.within?: (String, String) -> bool
+
+      # The files that define a method of one of the classes' ancestors.
+      # A method made from a text names the file in "(eval at FILE:LINE)".
+      # @rbs classes: Array[untyped]
+      # : (Array[untyped]) -> Array[String]
+      def self.method_files: (Array[untyped]) -> Array[String]
+
       # A template whose text RouteReach does not read, as one of Slim, as
       # the Ruby its handler compiles it to, under its path with `.rb`
       # added. It runs in a method, so a yield may stand in it. A text with
@@ -720,8 +745,9 @@ module Sigfactory
 
       # The files that the views of the dispatched controllers run besides
       # those under app/views and app/helpers, by their paths: the app's
-      # modules that `helper` takes from another folder, and the templates
-      # of a view path the app adds.
+      # modules that `helper` takes from another folder, the templates of a
+      # view path the app adds, and each file outside app/ that gives a view
+      # or a controller a method, as a block of on_load may.
       # @rbs names: Array[String]
       # @rbs root: String
       # : (Array[String], String) -> Hash[String, String]
