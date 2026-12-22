@@ -548,4 +548,46 @@ end
     end
   end
 
+  # SIGFACTORY_COLLECTION_WRITES: a def that changes a collection no longer
+  # holds the variables it writes from values the collection cannot reach.
+  def test_a_write_apart_from_the_collection_keeps_its_type_with_the_switch
+    Dir.mktmpdir do |root|
+      FileUtils.mkdir_p(File.join(root, "lib"))
+      FileUtils.mkdir_p(File.join(root, "sig"))
+      File.write(File.join(root, "sample.gemspec"), "Gem::Specification.new { |s| s.name = 'sample' }")
+      File.write(File.join(root, "sig/cart.rbs"), "class Cart\n  def initialize: (String title, Integer first, Integer pushed) -> void\nend\n")
+      File.write(File.join(root, "lib/sample.rb"), <<~'APP')
+        class Cart
+          def initialize(title, first, pushed)
+            @title = title
+            @open = false
+            @first = first
+            first += 1
+            @pushed = pushed
+            @seen = []
+            @seen << pushed
+          end
+
+          def add(x)
+            @seen << x
+          end
+        end
+      APP
+      status, _, err = Shop.sigfactory(root, "init")
+      assert_equal 0, status, err
+      File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.types_from_bodies = true\n")
+      types = lambda do |switch|
+        ENV["SIGFACTORY_COLLECTION_WRITES"] = switch
+        status, _, err = Shop.sigfactory(root, "rbs")
+        assert_equal 0, status, err
+        variables = JSON.parse(File.read(File.join(root, ".sigfactory/results.json"))).fetch("variables")
+        %w[@title @open @first @pushed @seen].to_h { |name| [name, variables.find { _1["name"] == name }&.fetch("type")] }
+      ensure
+        ENV.delete("SIGFACTORY_COLLECTION_WRITES")
+      end
+      untyped = { "@title" => nil, "@open" => nil, "@first" => nil, "@pushed" => nil, "@seen" => nil }
+      assert_equal untyped, types.(nil), "off by default"
+      assert_equal untyped.merge("@title" => "::String", "@open" => "bool"), types.("1")
+    end
+  end
 end

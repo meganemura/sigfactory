@@ -179,6 +179,26 @@ end
     assert_equal 2, notes(controllers: controllers.(later.with(method: "receipt"))).first.size
   end
 
+  def test_an_around_callback_that_can_sign_out_takes_the_note_away
+    around = Sigfactory::Facts::ActionCallback.new(method: "forget", only: nil, except: [], conditional: true)
+    controllers = ->(callback) { [ORDERS_CONTROLLER.with(arounds: [callback])] }
+
+    assert_equal [[], []], notes(controllers: controllers.(around))
+    assert_equal [[], []], notes(controllers: controllers.(around.with(method: nil)))
+    assert_equal 2, notes(controllers: controllers.(around.with(method: "receipt"))).first.size
+    files = { "application.rb" => APPLICATION, "orders.rb" => ORDERS, "leaving.rb" => "module Leaving\n  def leaving\n    sign_out current_member\n    yield\n  end\nend\n" }
+    assert_equal [[], []], notes(files:, controllers: controllers.(around.with(method: "leaving")))
+  end
+
+  # A call on self runs an action with no callback before it.
+  def test_an_action_a_call_on_self_runs_with_no_member_takes_no_note
+    lines = ->(from, to, others = {}) { notes(files: { "application.rb" => APPLICATION, "orders.rb" => ORDERS.sub(from, to) }, others:).first.map { _1[1] } }
+    assert_includes lines.("", ""), 4
+    ["show", "forget\n    show", "send(:show)", "send(params[:name])"].each { |body| refute_includes lines.("  def index\n    current_member", "  def index\n    #{body}"), 4, body }
+    refute_includes lines.("    forget\n", "    forget\n    show\n"), 4
+    refute_includes lines.("", "", { "config/initializers/a.rb" => "class OrdersController\n  def index = show\nend\n" }), 4
+  end
+
 def test_a_def_that_hands_self_to_other_code_takes_no_note
   logout = "class Logout\n  def initialize(controller) = @controller = controller\n  def run = @controller.sign_out(nil)\nend\n"
   ["Logout.new(self).run", "[self].each { _1.sign_out(current_member) }", "itself.sign_out current_member",

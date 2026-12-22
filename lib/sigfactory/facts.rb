@@ -13,6 +13,11 @@ module Sigfactory
   # read_from says which: "app" for a booted app, "text" for a project
   # whose code sigfactory reads and never runs, where the parts that only a
   # booted Rails app answers are empty.
+  # held_constants are the constants of the app's classes that hold a plain
+  # value, each with the value's class, where no library holds a constant of
+  # the name. The class is no type yet: Workspace#with_checked puts the type
+  # the texts settle in its place for a run (LiteralConstants), and drops
+  # the rest.
   Facts = Data.define(
     :read_from, #: String
     :ruby, #: String
@@ -23,6 +28,7 @@ module Sigfactory
     :routes, #: Array[Facts::Route]
     :namespaces, #: Array[Facts::Namespace]
     :constants, #: Array[String]
+    :held_constants, #: Hash[String, String]
     :models, #: Array[Facts::Model]
     :tableless, #: Array[Facts::Tableless]
     :unloaded, #: Array[String]
@@ -59,7 +65,7 @@ module Sigfactory
 
   class Facts
     # The facts format. A change that an older sigfactory cannot read raises it.
-    FORMAT = 78 #: Integer
+    FORMAT = 80 #: Integer
 
     # A route either names a call at its source line or says why it cannot.
     Route = Data.define(
@@ -693,9 +699,16 @@ end
       :conditional #: bool
     )
 
+    class ActionCallback
+      # Whether the callback may run for the action.
+      #: (String) -> bool
+      def runs?(action) = (only.nil? || only.include?(action)) && !except.include?(action)
+    end
+
     # A controller or a mailer that the app defines: the actions Rails
     # runs on it, its before_action callbacks in the order the chain runs
-    # them, where each instance method is written in the app's code, and
+    # them, its around_action callbacks but for a library's own, where each
+    # instance method is written in the app's code, and
     # whether code of its own can run once an action has raised (a
     # rescue_from handler or an around callback). Left out, that is taken
     # to be so, which is what a caller that does not ask can assume.
@@ -703,6 +716,7 @@ end
       :name, #: String
       :actions, #: Array[String]
       :callbacks, #: Array[ActionCallback]
+      :arounds, #: Array[ActionCallback]
       :defined, #: Hash[String, Place]
       :after_raise #: bool
     )
@@ -711,10 +725,11 @@ end
       # @rbs name: String
       # @rbs actions: Array[String]
       # @rbs callbacks: Array[ActionCallback]
+      # @rbs arounds: Array[ActionCallback]
       # @rbs defined: Hash[String, Place]
       # @rbs after_raise: bool
-      #: (name: String, actions: Array[String], callbacks: Array[ActionCallback], defined: Hash[String, Place], ?after_raise: bool) -> void
-      def initialize(name:, actions:, callbacks:, defined:, after_raise: true) = super
+      #: (name: String, actions: Array[String], callbacks: Array[ActionCallback], defined: Hash[String, Place], ?arounds: Array[ActionCallback], ?after_raise: bool) -> void
+      def initialize(name:, actions:, callbacks:, defined:, arounds: [], after_raise: true) = super
     end
 
     # A template of the app, as its handler compiled it in the booted app:
@@ -885,6 +900,7 @@ end
         routes: routes.map(&:to_h),
         namespaces: namespaces.map { Facts.namespace_value(_1) },
         constants: constants,
+        held_constants: held_constants,
         models: models.map do |model|
           model.to_h.merge(
             attributes: model.attributes.map { _1.to_h.compact.merge(reads: _1.reads, writes: _1.writes) },
@@ -915,7 +931,7 @@ end
         config_options: config_options,
         load_hooks: load_hooks.map(&:to_h),
         views: views.map { { owner: _1.owner, helpers: _1.helpers, helper_methods: _1.helper_methods.map(&:to_json_value) } },
-        controllers: controllers.map { _1.to_h.merge(callbacks: _1.callbacks.map(&:to_h), defined: _1.defined.transform_values(&:to_h)) },
+        controllers: controllers.map { _1.to_h.merge(callbacks: _1.callbacks.map(&:to_h), arounds: _1.arounds.map(&:to_h), defined: _1.defined.transform_values(&:to_h)) },
         templates: templates.map(&:to_h),
         answers: answers.map(&:to_json_value),
         types_from_bodies: types_from_bodies,
@@ -993,6 +1009,7 @@ end
           routes: each("routes") { _1.route },
           namespaces: each("namespaces") { _1.namespace },
           constants: names("constants"),
+          held_constants: fetch("held_constants", Hash).to_h { |path, name| [path, Reader.new(name, "facts.held_constants[#{path.inspect}]").as(String)] },
           models: each("models") { _1.model },
           tableless: each("tableless") { Tableless.new(name: _1.fetch("name", String), table: _1.fetch("table", String)) },
           unloaded: each("unloaded") { _1.as(String) },
@@ -1230,13 +1247,17 @@ end
         Controller.new(
           name: fetch("name", String),
           actions: each("actions") { _1.as(String) },
-          callbacks: each("callbacks") do |found|
-            only = found["only"].value.nil? ? nil : found.each("only") { _1.as(String) }
-            ActionCallback.new(method: found.optional("method", String), only:, except: found.each("except") { _1.as(String) }, conditional: found.boolean("conditional"))
-          end,
+          callbacks: each("callbacks", &:action_callback),
+          arounds: each("arounds", &:action_callback),
           defined: places,
           after_raise: boolean("after_raise")
         )
+      end
+
+      #: () -> ActionCallback
+      def action_callback
+        only = self["only"].value.nil? ? nil : each("only") { _1.as(String) }
+        ActionCallback.new(method: optional("method", String), only:, except: each("except") { _1.as(String) }, conditional: boolean("conditional"))
       end
 
       # A template has its Ruby or the reason it has none, never both.

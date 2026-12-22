@@ -1,5 +1,5 @@
 {
-  "sigfactory": 78,
+  "sigfactory": 80,
   "read_from": "app",
   "ruby": "4.0",
   "rails": "8.1.4.1",
@@ -2194,6 +2194,11 @@
     }
   ],
   "constants": [],
+  "held_constants": {
+    "ReceiptFooter::LINE": "String",
+    "ReceiptStamp::WORD": "String",
+    "ShippingQuote::RATES": "Hash"
+  },
   "models": [
     {
       "name": "Comment",
@@ -129242,6 +129247,7 @@
         "receipt"
       ],
       "callbacks": [],
+      "arounds": [],
       "defined": {
         "order_mention": {
           "path": "app/mailers/order_mention.rb",

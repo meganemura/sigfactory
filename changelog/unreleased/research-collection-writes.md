@@ -1,0 +1,1 @@
+- Research switch `SIGFACTORY_COLLECTION_WRITES=1`: in a method that changes an array or a hash, `@x = value` keeps its type where the value is a literal that holds nothing, or a required parameter that the method names nowhere else. One `@seen << x` in a class kept every instance variable that `initialize` writes untyped. The collection itself stays untyped. Off by default.

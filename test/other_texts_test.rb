@@ -1,0 +1,20 @@
+# frozen_string_literal: true
+
+require "test_helper"
+
+# The files that the check leaves out and that can still run in the app. A
+# rule that asks who else calls a method rests on this list, so what it leaves
+# out is taken to call nothing.
+class OtherTextsTest < Minitest::Test
+  def test_every_file_of_the_app_with_code_is_read_and_no_installed_gem
+    read = %w[config/initializers/box.rb db/seeds.rb vendor/crating/caller.rb vendor/gems/kit/lib/kit.rb public/later.rb lib/tasks/box.rake Rakefile bin/box config/tagged.yml]
+    left = %w[vendor/bundle/ruby/3.4.0/gems/rack-3.2.9/lib/rack.rb node_modules/box/gen.rb tmp/box.rb log/box.rb app/models/box.rb config/plain.yml README.md]
+    Dir.mktmpdir do |root|
+      (read + left).each do |path|
+        FileUtils.mkdir_p(File.dirname(File.join(root, path)))
+        File.write(File.join(root, path), path == "config/tagged.yml" ? "box: !ruby/object:Box {}\n" : "Box.new\n")
+      end
+      assert_equal read.sort, Sigfactory::Workspace.new(root).send(:other_texts, ["app/models/box.rb"]).keys.sort
+    end
+  end
+end
