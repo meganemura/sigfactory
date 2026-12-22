@@ -63,6 +63,13 @@ end
 
 **Sora**: "`@order` is an `Order`." I can read that.
 
+**Sora**: What happens when sigfactory writes the RBS again? Does it overwrite my file?
+
+**Haru**: No. sigfactory writes only inside `sig/sigfactory/`.
+It reads the files in the rest of `sig/`, and never changes them.
+
+**Haru**: So keep your own RBS outside `sig/sigfactory/`. If you put a file there by mistake, sigfactory does not delete it. It stops and asks you to move it.
+
 **Haru**: Now run `check` again.
 
 ```

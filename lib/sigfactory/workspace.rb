@@ -70,6 +70,10 @@ module Sigfactory
       end
     end
 
+    # A file under sig/sigfactory/ that sigfactory did not write, where the
+    # next write would replace or remove it.
+    class NotOurs < StandardError; end
+
     attr_reader :root #: String
 
     # The types of library methods that the app gets where their
@@ -1471,26 +1475,23 @@ module Sigfactory
     end
 
     # Writes the generated signature files that changed, removes ones no
-    # longer wanted, and returns every path touched.
+    # longer wanted, and returns every path touched. It looks at every file
+    # first, so it changes nothing where one of them is a person's.
     # @rbs files: Hash[String, String]
     #: (Hash[String, String]) -> Array[String]
     def write_wanted(files)
       wanted = files.transform_keys { File.join(SIGNATURES, _1) }
-      touched = [] #: Array[String]
-      wanted.each do |path, text|
+      changed = wanted.reject { |path, text| (held = held_text(path)) && ours!(path, held, text) == text }
+      gone = written_signatures - wanted.keys
+      gone.each { |path| ours!(path, held_text(path).to_s) }
+      changed.each do |path, text|
         full = File.join(@root, path)
-        next if File.file?(full) && File.read(full, encoding: "UTF-8") == text
-
         FileUtils.mkdir_p(File.dirname(full))
         File.write(full, text)
-        touched << path
       end
-      (written_signatures - wanted.keys).each do |path|
-        File.delete(File.join(@root, path))
-        touched << path
-      end
+      gone.each { |path| File.delete(File.join(@root, path)) }
       remove_empty_directories
-      touched.sort
+      (changed.keys + gone).sort
     end
 
     # The first signature file that differs from what the facts and the
@@ -2640,6 +2641,29 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
         variables: after.variables.map { held.include?(_1) ? _1 : _1.with(type: nil, reason: reason) },
         parameters: after.parameters.map { taken.include?(_1) ? _1 : _1.with(type: nil, reason: reason) }
       )
+    end
+
+    # @rbs path: String
+    #: (String) -> String?
+    def held_text(path)
+      full = File.join(@root, path)
+      File.read(full, encoding: "UTF-8") if File.file?(full)
+    end
+
+    # The text a file under sig/sigfactory/ holds, once it is clear that
+    # sigfactory wrote it: it is the text wanted there, it starts as every
+    # generated file does, or it is empty, as a write that was cut off
+    # leaves it. Any other file is a person's, who can lose it without a
+    # word, since check writes the signatures too.
+    # @rbs path: String
+    # @rbs held: String
+    # @rbs text: String?
+    #: (String, String, ?String?) -> String
+    def ours!(path, held, text = nil)
+      return held if held == text || held.empty? || held.b.start_with?(Signatures::MARK)
+
+      raise NotOurs, "#{path} was not written by sigfactory, which replaces and removes files in #{SIGNATURES}; " \
+                     "move it to another folder under sig/, where sigfactory only reads it"
     end
 
     #: () -> Array[String]

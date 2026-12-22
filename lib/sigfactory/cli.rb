@@ -101,6 +101,9 @@ module Sigfactory
       @err.puts e.output unless e.output.empty?
       @err.puts "sigfactory: #{e.message}"
       1
+    rescue Workspace::NotOurs => e
+      @err.puts "sigfactory: #{e.message}"
+      2
     rescue Facts::Invalid => e
       @err.puts "sigfactory: the facts the app gave cannot be read: #{e.message}"
       1
