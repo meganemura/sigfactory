@@ -188,6 +188,7 @@ module Sigfactory
     # the values (Reflect::EXPANSIONS).
     UNFILLED = {
       "configured_application" => "the application has no verified configure block receiver here",
+      "rails_environment" => "the booted environment is not a standard environment inquirer",
       "rails_application" => "sigfactory types it as the app's application class, and here Rails.application is not an instance of a named class, so it stays untyped",
       "migration_tables" => "sigfactory types its block with what the adapter of the app's database makes, and the booted app does not settle one adapter " \
                             "(its database configurations name several, its migration strategy is not Active Record's own, its adapter picks a compatibility behavior of its own, or its adapter makes tables with code sigfactory did not read), " \
@@ -2862,6 +2863,12 @@ module Sigfactory
               next
             end
 
+            # StringInquirer handles only names Ruby did not find.
+            # Never shadow an inherited String or Object method.
+            if answer.answered_by == "ActiveSupport::StringInquirer#method_missing"
+              next unless stood.broken.empty?
+              next if lineage([answer.owner, "String", "Object", "Kernel", "BasicObject"]).any? { instance_method?(_1, answer.name) }
+            end
             subject = "method #{answer.name}"
             reason, fix = broken_premise(stood)
             if reason && answer.answered_by.start_with?("RSpec::Matchers::DSL#")

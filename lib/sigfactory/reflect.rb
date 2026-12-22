@@ -867,6 +867,7 @@ def self.spec_constants = @spec_constants
       "sqlite_models" => %w[model],
 
       "configured_application" => %w[application],
+      "rails_environment" => [], #: Array[String]
       "rails_application" => %w[application],
       "fixture_sets" => %w[accessor model names],
       "unsettled_fixture_sets" => %w[accessor],
@@ -943,6 +944,18 @@ def self.spec_constants = @spec_constants
       "sqlite_models" => lambda do
         none = [] #: Array[Hash[String, String]]
         Counted.sqlite? ? EXPANSIONS.fetch("models").call : none
+      end,
+      "rails_environment" => lambda do
+        next [] unless defined?(Rails) && defined?(ActiveSupport::EnvironmentInquirer)
+
+        env = Object.instance_method(:instance_variable_get).bind_call(Rails, :@_env)
+        next [] unless Object.instance_method(:instance_of?).bind_call(env, Object.const_get("ActiveSupport::EnvironmentInquirer"))
+        missing = Object.instance_method(:method).bind_call(env, :method_missing)
+        next [] unless missing.owner == Object.const_get("ActiveSupport::StringInquirer")
+
+        [{}] #: Array[Hash[String, String]]
+      rescue NameError, TypeError
+        [] #: Array[Hash[String, String]]
       end,
       # Rails.application keeps the one instance of the app's own subclass
       # of Rails::Application, made by the time the app has booted. An
