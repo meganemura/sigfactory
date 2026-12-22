@@ -21,6 +21,8 @@ module Sigfactory
 
     RECEIVERS: Array[String?]
 
+    NAMED: Regexp
+
     SCOPES: Array[singleton(Prism::Node)]
 
     @reached: Hash[Integer, Array[String]]
@@ -30,7 +32,8 @@ module Sigfactory
     @text: String
 
     # Whether a text may put another method in place of Ruby's: it defines
-    # one of the name, or spells the name where a call may take it.
+    # one of the name, or holds a string that is the name or is code that
+    # may give it to a method. A sentence with the word in it does not.
     # @rbs text: String
     # : (String) -> bool
     def self.replaced?: (String) -> bool

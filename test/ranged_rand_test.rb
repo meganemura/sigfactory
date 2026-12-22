@@ -62,8 +62,8 @@ class RangedRandTest < Minitest::Test
   end
 
   def test_what_may_replace_the_method
-    ["def rand(range) = nil", "stub(:rand)", "eval(\"def rand = 1\")", "alias rand pick", "alias_method \"rand\", :pick"].each { |text| assert Sigfactory::RangedRand.replaced?(text), text }
-    ["rand(1..6)", "# rand", "order(\"RAND()\")", "Random.rand(3)"].each { |text| refute Sigfactory::RangedRand.replaced?(text), text }
+    ["def rand(range) = nil", "stub(:rand)", "eval(\"def rand = 1\")", "alias rand pick", "alias_method \"rand\", :pick", "class_eval(\"alias_method :rand, :pick\")", "instance_eval(\"def self.rand(*) = nil\")"].each { |text| assert Sigfactory::RangedRand.replaced?(text), text }
+    ["rand(1..6)", "# rand", "order(\"RAND()\")", "Random.rand(3)", "say \"calls rand twice\""].each { |text| refute Sigfactory::RangedRand.replaced?(text), text }
   end
 
   def test_every_line_and_column_stays

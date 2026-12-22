@@ -26,6 +26,8 @@ module Sigfactory
     OWN = %w[::Kernel#rand ::Kernel.rand].freeze #: Array[String]
     RECEIVERS = [nil, "Kernel", "::Kernel"].freeze #: Array[String?]
 
+    NAMED = /\A\s*rand\s*\z|(?:\bdef\b.*|\balias\b.*|[:"'])rand\b/ #: Regexp
+
     SCOPES = [Prism::DefNode, Prism::ClassNode, Prism::ModuleNode, Prism::SingletonClassNode, Prism::ProgramNode].freeze #: Array[singleton(Prism::Node)]
 
     # @rbs @text: String
@@ -33,7 +35,8 @@ module Sigfactory
     # @rbs @reached: Hash[Integer, Array[String]]
 
     # Whether a text may put another method in place of Ruby's: it defines
-    # one of the name, or spells the name where a call may take it.
+    # one of the name, or holds a string that is the name or is code that
+    # may give it to a method. A sentence with the word in it does not.
     # @rbs text: String
     #: (String) -> bool
     def self.replaced?(text)
@@ -43,7 +46,7 @@ module Sigfactory
       while (node = waiting.shift)
         case node
         when Prism::DefNode then return true if node.name == :rand
-        when Prism::SymbolNode, Prism::StringNode then return true if node.unescaped.scrub.match?(/\brand\b/)
+        when Prism::SymbolNode, Prism::StringNode then return true if NAMED.match?(node.unescaped.scrub)
         end
         waiting.concat(node.compact_child_nodes)
       end
