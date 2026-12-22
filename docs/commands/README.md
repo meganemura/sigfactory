@@ -6,7 +6,7 @@ Run each command from the app's root.
 
 ## `sigfactory init`
 
-Takes an app from nothing to its first check. Each step does only what is missing, so a second run writes nothing, and it prints one line for each thing it wrote or found already there. It writes nothing in a directory with no `bin/rails`.
+Takes an app from nothing to its first check. Each step does only what is missing, so a second run writes nothing, and it prints one line for each thing it wrote or found already there. In a folder with no `bin/rails` and exactly one `*.gemspec`, it prepares the gem from its text and boots nothing. In any other folder with no `bin/rails` it writes nothing.
 
 1. **Steepfile.** With no `Steepfile`, it writes one with a single target that reads `sig` and checks whichever of `app` and `lib` the app has. An existing `Steepfile` is never modified: if it reads no signature in `sig/sigfactory`, `init` prints the line to add.
 2. **RBS collection.** It writes no `rbs_collection.yaml` and installs nothing: it never reaches the network. When the app has a collection of its own that is not installed, it prints `bundle exec rbs collection install` and continues.
@@ -115,9 +115,9 @@ test/support/receipt_printer.rb:8:38: where is not checked: order.line_items is 
 
 This is a statement about the models, not an inferred type: the value could be anything else that responds to the same names, and sigfactory writes no signature from it. To have the call checked, declare the type in the app's own signature files, such as `def heading: (Customer customer) -> String` under `sig/`. `--json` outputs these as `calls` and `models`.
 
-## `sigfactory untyped [--json]`
+## `sigfactory untyped [--all] [--json]`
 
-Lists what sigfactory leaves untyped, why, and what the app can do about it, grouped by class or module. `--json` prints one object per entry with `owner`, `subject`, `reason`, and `fix`.
+Lists what sigfactory leaves untyped, why, and what the app can do about it, grouped by class or module. A reason that holds more than three entries is printed once, at the first of them, with three of the entries and how many it holds. `--all` prints each entry on its own line. `--json` prints one object per entry with `owner`, `subject`, `reason`, and `fix`.
 
 ## `sigfactory assumed [--json] [PATH ...]`
 

@@ -85,6 +85,7 @@ module Sigfactory
     # @rbs @closed_world_unread: Hash[String, String]?
     # @rbs @code_files: [Hash[String, String], Hash[String, String], Hash[String, String]]?
     # @rbs @linked: bool
+    # @rbs @written_variables: [Facts, Hash[String, String], Hash[String, String]]?
     # @rbs @foreign: [Hash[String, String], String?]?
 
     # The contracts given, with those that assume a premise the app says
@@ -860,10 +861,27 @@ module Sigfactory
     # contracts holds the library's own writes to the same rule. A method
     # that a library made for a value of the app names its variable with
     # that value, which the facts' expansions give.
+    #
+    # A check asks twice, for the signatures and for the guards, so the last
+    # answer is kept while the contracts, the facts, and the texts are the
+    # same.
     # @rbs checked: Array[String]
     # @rbs facts: Facts
     #: (Array[String], Facts) -> Hash[String, String]
     def written_variables(checked, facts)
+      texts = checked.sort.to_h { [_1, File.read(File.join(@root, _1), encoding: "UTF-8")] }
+      kept = @written_variables
+      return kept[2] if kept && kept[0].equal?(facts) && kept[1] == texts
+
+      found = variables_written(texts, facts)
+      @written_variables = [facts, texts, found]
+      found
+    end
+
+    # @rbs texts: Hash[String, String]
+    # @rbs facts: Facts
+    #: (Hash[String, String], Facts) -> Hash[String, String]
+    def variables_written(texts, facts)
       expanded = Contracts.expand(@contracts, facts.expansions)
       typed = expanded.flat_map(&:typed)
       readers = {} #: Hash[String, Array[String]]
@@ -881,7 +899,6 @@ module Sigfactory
       closed = typed.select(&:closed)
       return {} if readers.empty? && writers.empty? && closed.empty?
 
-      texts = checked.sort.to_h { [_1, File.read(File.join(@root, _1), encoding: "UTF-8")] }
       # Each member's own modules decide which classes are aside from it,
       # so one member's modules take no class away from another's.
       found = {} #: Hash[String, String]
@@ -892,11 +909,12 @@ module Sigfactory
       late = ClosedWorld.late_mixins(texts).first unless closed.empty?
       inventory = [] #: Array[Redefined::Definition]
       inventory = Redefined.definitions(texts) unless closed.empty? || late
+      lines = closed.empty? ? {} : ancestries(facts, texts) #: Hash[String, Set[String]]
       closed.each do |member|
         names = [member.name, *member.calls.map { _1.split("#", 2).last.to_s }].uniq
         held = [member.owner, *member.calls.map { _1.split("#", 2).first.to_s }].uniq
         instance = !member.owner.include?(Signatures::SINGLETON) && member.calls.none? { _1.include?(Signatures::SINGLETON) }
-        answered_ahead(texts, names, aside(facts, texts, held), inventory, late, instance:).each { |name, place| found[name] ||= place }
+        answered_ahead(texts, names, aside(facts, lines, held), inventory, late, instance:).each { |name, place| found[name] ||= place }
       end
       hierarchy = receivers(texts.values, facts) unless readers.empty?
       parents = hierarchy ? library_parents(facts).merge(hierarchy.parents) : {} #: Hash[String, String?]
@@ -1004,27 +1022,30 @@ module Sigfactory
     # where a checked file mixes in a module of Action Controller or
     # Abstract Controller, which may hold one of them, only the models are.
     # @rbs facts: Facts
-    # @rbs texts: Hash[String, String]
+    # @rbs lines: Hash[String, Set[String]]
     # @rbs held: Array[String]
-    #: (Facts, Hash[String, String], Array[String]) -> Set[String]
-    def aside(facts, texts, held)
-      models = facts.models.to_set { _1.name.delete_prefix("::") }
+    #: (Facts, Hash[String, Set[String]], Array[String]) -> Set[String]
+    def aside(facts, lines, held)
+      held = held.map { _1.delete_prefix("::") }
+      facts.models.to_set { _1.name.delete_prefix("::") }.merge(lines.reject { |_, ancestors| ancestors.intersect?(held) }.keys)
+    end
+
+    # The ancestors of each class that may be aside from a closed member
+    # (aside), read once for all of the members: they differ only in the
+    # modules they hold. Empty where a checked file mixes one of those in.
+    # @rbs facts: Facts
+    # @rbs texts: Hash[String, String]
+    #: (Facts, Hash[String, String]) -> Hash[String, Set[String]]
+    def ancestries(facts, texts)
       mixes = /\b(?:include|prepend|extend)\b[^\n]*\b(?:ActionController|AbstractController)::/
-      return models if texts.each_value.any? { mixes.match?(_1) }
+      return {} if texts.each_value.any? { mixes.match?(_1) }
 
       named = {} #: Hash[String, Facts::Namespace]
       [*facts.namespaces, *(facts.outside || []).map(&:namespace)].each { named[_1.name.delete_prefix("::")] = _1 }
       settled = {} #: Hash[String, Array[String]]
       facts.patches.each { settled[_1.name.delete_prefix("::")] = _1.ancestors.map { |name| name.delete_prefix("::") } }
-      held = held.map { _1.delete_prefix("::") }
-      found = models.dup
-      named.each do |name, namespace|
-        next unless namespace.kind == "class"
-
-        ancestors = ancestors_of(name, named, settled, Set.new)
-        found << name if ancestors && !ancestors.intersect?(held)
-      end
-      found
+      named.select { |_, namespace| namespace.kind == "class" }
+           .filter_map { |name, _| (ancestors = ancestors_of(name, named, settled, Set.new)) && [name, ancestors] }.to_h
     end
 
     # Every ancestor of a class or module, from the patches' ancestors where

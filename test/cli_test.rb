@@ -143,12 +143,13 @@ class CLITest < Minitest::Test
 
   # With no collection, no signature declares a class of Rails. The shop's
   # own entries come first, and the classes of each gem are counted after
-  # them, unless --all asks for each.
+  # them, and a reason that holds many entries is printed once, unless
+  # --all asks for each.
   def test_untyped_lists_the_shops_own_entries_and_counts_the_classes_no_signature_declares
     in_copy do |dir|
       status, out, err = Shop.sigfactory(dir, "untyped")
       assert_equal [0, ""], [status, err]
-      assert_equal 130, out.lines.count { !_1.start_with?("  ") }
+      assert_equal 73, out.lines.count { !_1.start_with?("  ") }
       refute_includes out, "ActiveRecord::Base methods:"
       assert_includes out, "Tracking::Carrier methods: the signatures the app reads do not declare Tracking::Carrier, so sigfactory writes its methods untyped, as the booted app reports them\n  fix: declare it in a signature file under sig/\n"
       assert out.end_with?(<<~TEXT), out
@@ -319,6 +320,35 @@ class CLITest < Minitest::Test
     assert_instance_of named, Sigfactory::Project.open(Shop::DIR)
   end
 
+  # rbs 4.3.0 ships signatures of weakref and more, and init writes the
+  # names the rbs of its day ships, once. An app that then takes an older
+  # rbs keeps those lines.
+  def test_a_library_of_ruby_that_this_rbs_does_not_ship_is_left_out_with_a_note
+    names = %w[english fcntl io-nonblock weakref].reject { RBS::EnvironmentLoader.new.has_library?(library: _1, version: nil) }
+    skip "this rbs ships them all" if names.empty?
+    in_copy do |dir|
+      path = File.join(dir, "Steepfile")
+      File.write(path, "#{File.read(path)}\nlibrary #{names.map(&:inspect).join(", ")}, \"json\"\n")
+      written = File.read(path)
+      status, out, err = Shop.sigfactory(dir, "check", "app/models/coupon.rb")
+      assert_equal [0, ""], [status, out], err
+      assert_equal "sigfactory: rbs #{RBS::VERSION} ships no signatures for #{names.map(&:inspect).join(", ")}, which Steepfile names as a library; " \
+                   "sigfactory reads the project without #{names.size == 1 ? "it" : "them"}\n0 diagnostics\n", err
+      assert_equal written, File.read(path)
+    end
+  end
+
+  # A misspelled name is no library of Ruby, so nothing is left out.
+  def test_every_library_no_signatures_are_found_for_is_named_at_once
+    in_copy do |dir|
+      File.write(File.join(dir, "Steepfile"), "\nlibrary \"jsonn\", \"tmpdirr\", \"json\"\n", mode: "a")
+      status, out, err = Shop.sigfactory(dir, "check")
+      assert_equal [2, ""], [status, out]
+      assert_equal "sigfactory: rbs #{RBS::VERSION} finds no signatures for \"jsonn\", \"tmpdirr\", which Steepfile names as a library; " \
+                   "run sigfactory in the app's bundle, or remove only those names from the library line\n", err
+    end
+  end
+
   def test_facts_refresh_when_old_facts_name_a_library_this_rbs_lacks
     # The refresh boots the app. A copy with no database boots to no
     # models, which is the refusal below, not this refresh.
@@ -423,17 +453,16 @@ class CLITest < Minitest::Test
     end
   end
 
-  def test_unknown_library_message_names_rbs_version_and_facts
+  # The Steepfile holds the name, so facts made again would change nothing.
+  def test_an_unknown_library_message_names_the_rbs_version_and_the_steepfile
     in_copy do |dir|
       steepfile = File.join(dir, "Steepfile")
       File.write(steepfile, File.read(steepfile).sub('signature "sig"', "signature \"sig\"\n  library \"not_a_real_stdlib\""))
 
       status, out, err = Shop.sigfactory(dir, "check")
       assert_equal [2, ""], [status, out]
-      assert_includes err, "not_a_real_stdlib"
-      assert_includes err, "(rbs #{RBS::VERSION})"
-      assert_includes err, "sigfactory facts"
-      assert_includes err, Sigfactory::Workspace::FACTS
+      assert_equal "sigfactory: rbs #{RBS::VERSION} finds no signatures for \"not_a_real_stdlib\", which Steepfile names as a library; " \
+                   "run sigfactory in the app's bundle, or remove only that name from the library line\n", err
     end
   end
 end

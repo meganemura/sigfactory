@@ -7,6 +7,7 @@ require "json"
 require "optparse"
 require_relative "assigned"
 require_relative "changed_reads"
+require_relative "given_blocks"
 require_relative "guarded"
 require_relative "guards"
 require_relative "init"
@@ -38,8 +39,10 @@ module Sigfactory
     # @rbs @out: IO
     # @rbs @err: IO
     # @rbs @workspace: Workspace
+    # @rbs @project: Project?
     # @rbs @guards: Array[Guards::Guard]?
     # @rbs @pure_results: Array[String]?
+    # @rbs @declared: Declarations?
     # @rbs @unanswered: Hash[String, String]
 
     # A signature file sigfactory writes: what reads? and libraries ask about.
@@ -55,6 +58,7 @@ module Sigfactory
       @workspace = Workspace.new(root, contracts: contracts)
       # The files a project that answered for another one raised on.
       @unanswered = {}
+      @project = nil
     end
 
     # @rbs argv: Array[String]
@@ -114,7 +118,16 @@ module Sigfactory
       # A gem that ships its own signatures is found through the bundle
       # sigfactory runs in, or a Steepfile or stale facts name a standard
       # library that this rbs version does not ship.
-      @err.puts "sigfactory: #{e.message} (rbs #{RBS::VERSION}); run sigfactory in the app's bundle, or run sigfactory facts (or remove #{Workspace::FACTS}) if the rbs version changed"
+      project = @project
+      unknown = project ? project.unknown_libraries : [] #: Array[String]
+      @err.puts(
+        if unknown.empty?
+          "sigfactory: #{e.message} (rbs #{RBS::VERSION}); run sigfactory in the app's bundle, or run sigfactory facts (or remove #{Workspace::FACTS}) if the rbs version changed"
+        else
+          "sigfactory: rbs #{RBS::VERSION} finds no signatures for #{unknown.map(&:inspect).join(", ")}, which #{Init::STEEPFILE} names as a library; " \
+            "run sigfactory in the app's bundle, or remove only #{unknown.size == 1 ? "that name" : "those names"} from the library line"
+        end
+      )
       2
     rescue Project::LibraryConflict => e
       @err.puts "sigfactory: #{e.message}"
@@ -162,7 +175,7 @@ module Sigfactory
 
     #: () -> Integer
     def rbs
-      project = Project.open(@workspace.root)
+      project = open_project
       declared, facts = declared_facts(project)
       touched, _, said = write_signatures(project, facts, declared, outlines(project, facts))
       touched.each do |path|
@@ -214,10 +227,25 @@ module Sigfactory
     def library_declarations
       return nil unless File.file?(File.join(@workspace.root, Init::STEEPFILE))
 
-      project = Project.open(@workspace.root)
+      project = open_project
       return nil if project.missing_collection
 
       [project, declarations(project)]
+    end
+
+    # The project, with a note of the libraries it leaves out. A command
+    # that opens it again, as init does, says so once.
+    #: () -> Project
+    def open_project
+      before = @project
+      project = Project.open(@workspace.root)
+      @project = project
+      left = project.unshipped_libraries
+      unless left.empty? || left == before&.unshipped_libraries
+        @err.puts "sigfactory: rbs #{RBS::VERSION} ships no signatures for #{left.map(&:inspect).join(", ")}, which #{Init::STEEPFILE} names as a library; " \
+                  "sigfactory reads the project without #{left.size == 1 ? "it" : "them"}"
+      end
+      project
     end
 
     # What the project's signatures declare and the app's facts, each read
@@ -315,7 +343,7 @@ module Sigfactory
         @err.puts "sigfactory: the Steepfile reads no signature in #{Workspace::SIGNATURES}; add signature \"#{Workspace::SIGNATURES}\" to a target"
       end
       wanted = paths.map { @workspace.relative(_1) }
-      checked = project.diagnostics(wanted, untyped: !shelf.nil?)
+      checked = shown(project, facts, project.diagnostics(wanted, untyped: !shelf.nil?))
       reads = NilReads.new(explained(checked, facts, denied + changed_reads(project, facts, wanted), unsaved, wanted))
       found = reads.firsts
       result = shelf&.apply(found, paths: wanted.empty? ? nil : wanted) || Baseline::Result.new(printed: found, hidden: 0, stale: 0)
@@ -404,7 +432,7 @@ module Sigfactory
       # the libraries is one an init wrote and did not finish, as when the
       # app failed to boot: init finishes it. Any other one is the app's.
       unfinished = wrote_steepfile || File.read(File.join(root, Init::STEEPFILE)) == Init.steepfile(checked)
-      project = Project.open(root)
+      project = open_project
       reads = project.reads?(SIGNATURE)
       @out.puts(
         if wrote_steepfile then "wrote #{Init::STEEPFILE}"
@@ -439,7 +467,7 @@ module Sigfactory
         File.write(File.join(root, Init::STEEPFILE), Init.steepfile(checked + autoloaded, libraries))
         @out.puts "added library #{libraries.map(&:inspect).join(", ")} to #{Init::STEEPFILE}" unless libraries.empty?
         @out.puts "added check #{autoloaded.map(&:inspect).join(", ")} to #{Init::STEEPFILE}, since the app autoloads from there" unless autoloaded.empty?
-        project = Project.open(root)
+        project = open_project
       elsif !project.added_libraries.empty?
         @out.puts "#{Init::STEEPFILE} does not name every standard library the app can call; sigfactory reads them all the same. " \
                   "For plain Steep, add this line to a target: library #{project.added_libraries.map(&:inspect).join(", ")}"
@@ -744,7 +772,7 @@ module Sigfactory
     # @rbs frozen: bool
     #: (frozen: bool) -> [Project, Facts, Array[Diagnostic], Array[Unsaved::Note], Declarations, Array[Outline::Namespace]]?
     def prepare(frozen:)
-      project = Project.open(@workspace.root)
+      project = open_project
       # Without the collection no Rails signature loads, and the checker
       # stops on every file without saying why.
       if (missing = project.missing_collection)
@@ -778,6 +806,7 @@ module Sigfactory
       else
         _, decisions, = write_signatures(project, facts, declared, sources)
       end
+      @declared = declared
       # A method the rounds decide pure, such as a delegate to a reader,
       # is written pure, and changes nothing.
       @pure_results = decisions.methods.select { _1.pure && _1.type && !_1.singleton }.map { "#{_1.owner}##{_1.name}" }
@@ -1003,8 +1032,23 @@ module Sigfactory
     # @rbs untyped: bool
     #: (Project, Facts, Array[Diagnostic], Array[Unsaved::Note], Array[String], untyped: bool) -> Array[Diagnostic]
     def diagnose(project, facts, denied, unsaved, paths, untyped:)
-      checked = project.diagnostics(paths, untyped: untyped)
+      checked = shown(project, facts, project.diagnostics(paths, untyped: untyped))
       explained(checked, facts, denied + changed_reads(project, facts, paths), unsaved, paths)
+    end
+
+    # What the checker reported, without the refusals of a def's own block
+    # that rest on the `?` the signatures give every block.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
+    #: (Project, Facts, Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
+    def shown(project, facts, checked)
+      return checked if checked.none? { |diagnostic, _| diagnostic.id == GivenBlocks::ID }
+
+      files = ruby_texts(project)
+      compiled = facts.templates.filter_map { |template| template.code&.then { [template.path, _1] } }.to_h
+      blocks = GivenBlocks.new(files, @workspace.other_texts(files.keys + compiled.keys).merge(compiled), ->(name) { @declared&.method_named?(name) || false })
+      checked.reject { |diagnostic, _| blocks.explains?(diagnostic) }
     end
 
     # The reads the checker took as not nil after a test of a reader that
@@ -1141,11 +1185,13 @@ module Sigfactory
     # no signature the app reads declares is counted by its library, after
     # the rest, unless all asks for each: an app with no RBS collection has
     # hundreds, and they would hide what the app can do something about.
+    # A reason that holds many entries is printed once, at the first, for
+    # the same cause: one line of code can hold every method of a gem.
     # @rbs json: bool
     # @rbs all: bool
     #: (json: bool, ?all: bool) -> Integer
     def untyped(json:, all: false)
-      project = Project.open(@workspace.root)
+      project = open_project
       declared, facts = declared_facts(project)
       reasons = {} #: Hash[String, String]
       sources = @workspace.outlines(facts, project.checked_files, group_reasons: reasons)
@@ -1199,15 +1245,32 @@ module Sigfactory
       end
 
       counted, listed = all ? [[], sorted] : sorted.partition { |_, entry| entry.library }
+      causes = all ? {} : listed.group_by { |_, entry| [entry.reason, entry.fix] }.select { |_, held| held.size > HELD_SHOWN } #: Hash[[String, String?], Array[[String, Facts::Untyped]]]
       listed.each do |owner, entry|
-        @out.puts "#{owner} #{entry.subject}: #{entry.reason}"
+        cause = [entry.reason, entry.fix] #: [String, String?]
+        held = causes.fetch(cause, nil)
+        next if held&.empty?
+
+        @out.puts "#{held ? holds(held) : "#{owner} #{entry.subject}"}: #{entry.reason}"
         @out.puts "  fix: #{entry.fix}" if entry.fix
+        causes[cause] = [] if held
       end
       counted.group_by { |_, entry| entry.library.to_s }.sort.each do |library, found|
         @out.puts "#{library}: #{found.size} #{found.size == 1 ? "class or module" : "classes and modules"} that no signature the app reads declares, written untyped as the booted app reports them"
       end
       @out.puts "  sigfactory has no type of its own for them yet; sigfactory untyped --all lists each" unless counted.empty?
       0
+    end
+
+    # How many entries a reason that holds more names.
+    HELD_SHOWN = 3 #: Integer
+
+    # The entries one reason holds, as one subject.
+    # @rbs held: Array[[String, Facts::Untyped]]
+    #: (Array[[String, Facts::Untyped]]) -> String
+    def holds(held)
+      named = held.first(HELD_SHOWN).map { |owner, entry| "#{owner} #{entry.subject}" }
+      "#{named.join(", ")}, and #{held.size - HELD_SHOWN} more (#{held.size} in all; --all lists each)"
     end
   end
 end

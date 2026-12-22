@@ -227,7 +227,9 @@ end
 両者の結果が異なる場合は Steep が正となります。
 
 `scarp` gem は特定の `rbs` バージョン（現在は 4.2.0）に固定されているため、Gemfile に追加すると `Gemfile.lock` の `rbs` バージョンが変わることがあります。
-`rbs` が変わると、次のコマンド実行時に `.sigfactory/facts.json` が自動で更新されます（手動で更新する場合は `sigfactory facts` を実行し、固定先の `rbs` に含まれない標準ライブラリが `Steepfile` に書かれていればその `library` 行を外してください）。
+`rbs` が変わると、次のコマンド実行時に `.sigfactory/facts.json` が自動で更新されます（手動で更新する場合は `sigfactory facts` を実行してください）。
+固定先の `rbs` に型定義が含まれない標準ライブラリが `Steepfile` に書かれている場合、sigfactory はその名前を読み飛ばし、その旨を表示します。
+Steep を直接実行するとそこで止まるため、直接使う場合は `library` 行からその名前だけを外し、ほかの名前は残してください。
 sigfactory は bundle 内の `require "scarp"` からのみ scarp を探すため、bundle 外にインストールした `scarp` バイナリは使いません。
 別の `rbs` バージョン（4.3.0 など）を維持する必要があるアプリでは、`scarp` gem を入れずに Steep で検査してください。
 
