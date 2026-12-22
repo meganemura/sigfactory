@@ -12,6 +12,30 @@ class WorkspaceSwitchesTest < Minitest::Test
     assert_equal read, Sigfactory::Workspace::KEYED_SWITCHES.sort
   end
 
+  def test_reader_safety_keys_unchecked_initializers_and_switch_order
+    saved = ENV.delete("SIGFACTORY_READER_SAFETY")
+    Dir.mktmpdir do |dir|
+      key = -> { Sigfactory::Workspace.new(dir).send(:results_key, Shop.facts, []) }
+      plain = key.call
+      ENV["SIGFACTORY_READER_SAFETY"] = "1"
+      active = key.call
+      refute_equal plain, active
+      FileUtils.mkdir_p(File.join(dir, "config/initializers"))
+      path = File.join(dir, "config/initializers/a.rb")
+      File.write(path, "attr_writer :other")
+      before = key.call
+      refute_equal active, before
+      File.write(path, "attr_writer :_request")
+      refute_equal before, key.call
+      File.delete(path)
+      assert_equal active, key.call
+      ENV.delete("SIGFACTORY_READER_SAFETY")
+      assert_equal plain, key.call
+    end
+  ensure
+    ENV["SIGFACTORY_READER_SAFETY"] = saved
+  end
+
   def test_each_switch_and_the_file_it_names_change_the_key
     Dir.mktmpdir do |dir|
       key = -> { Sigfactory::Workspace.new(dir).send(:results_key, Shop.facts, []) }

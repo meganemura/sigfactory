@@ -30,6 +30,11 @@ module Sigfactory
     #: (String, Hash[String, String], Array[String], Array[String]) -> String?
     def self.check(root, checked, slots, methods)
       texts = checked.dup
+      inventory(root, texts) || reason(texts, slots, methods) || "unverified application load and hook coverage"
+    end
+
+    #: (String, Hash[String, String]) -> String?
+    def self.inventory(root, texts)
       %w[app lib config].each do |dir|
         start = File.join(root, dir)
         next unless File.exist?(start) || File.symlink?(start)
@@ -44,10 +49,12 @@ module Sigfactory
           end
           next unless path.end_with?(".rb", ".rake", ".ru")
 
+          return "#{relative}: not a regular file" unless File.file?(path)
+
           texts[relative] ||= File.read(path, encoding: "UTF-8")
         end
       end
-      reason(texts, slots, methods) || "unverified application load and hook coverage"
+      nil
     rescue SystemCallError, EncodingError => error
       "unreadable application input (#{error.class})"
     end
