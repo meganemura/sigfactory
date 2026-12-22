@@ -1190,6 +1190,15 @@ module Sigfactory
         nodes = [tree] #: Array[Prism::Node]
         nodes.each do |node|
           nodes.concat(node.compact_child_nodes)
+          if node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode)
+            # The name of a fold or of to_proc as a value: a method object,
+            # an alias, or a send can run it (`names.method(:reduce).call(x)`)
+            # with a name that no call of the text shows.
+            case node.unescaped
+            when "inject", "reduce" then passed << (1..1)
+            when "to_proc" then return {}
+            end
+          end
           case node
           when Prism::DefNode
             defs[node.name] += 1
