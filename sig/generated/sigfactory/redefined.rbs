@@ -545,7 +545,7 @@ module Sigfactory
     # method object takes a name the text does not give, and no send of a
     # name the text does not give passes a count of arguments the method
     # takes (Ruby refuses any other count before the body runs), and Ruby
-    # does not call the name by itself (RUBY_CALLS). A method
+    # does not call the name by itself (RubyCalls). A method
     # missing from the table may be reached some other way.
     # @rbs trees: Array[[String, Prism::Node]]
     # : (Array[[String, Prism::Node]]) -> Hash[Symbol, Array[Array[Prism::Node]]]
@@ -557,14 +557,6 @@ module Sigfactory
     # The calls that send the name they are given last to a collection's
     # values, where they are given no block.
     FOLDS: Array[Symbol]
-
-    # The names Ruby may call by itself, with arguments that no text shows,
-    # such as method_missing, inherited, and coerce: every name that a class
-    # or module of its core holds, private ones too, and the few that it
-    # only looks for. A name with an operator or an = is left out by its
-    # form: `Pic[name] ||= 1`, `case name when Pic`, and `for Pic.made in
-    # names` call one with no call in the tree.
-    RUBY_CALLS: Set[Symbol]
 
     # Whether a node makes a proc of a name the text does not give, which
     # calls that method on whatever the proc gets (`name.to_proc.call(Box,
