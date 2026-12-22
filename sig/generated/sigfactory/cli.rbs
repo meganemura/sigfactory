@@ -12,6 +12,8 @@ module Sigfactory
 
     @guards: Array[Guards::Guard]?
 
+    @project: Project?
+
     @workspace: Workspace
 
     @err: IO
@@ -60,6 +62,11 @@ module Sigfactory
     # installed.
     # : () -> [Project, Declarations]?
     def library_declarations: () -> [ Project, Declarations ]?
+
+    # The project, with a note of the libraries it leaves out. A command
+    # that opens it again, as init does, says so once.
+    # : () -> Project
+    def open_project: () -> Project
 
     # What the project's signatures declare and the app's facts, each read
     # with what the other says of the standard libraries: the facts name

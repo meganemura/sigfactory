@@ -144,6 +144,14 @@ module Sigfactory
     # The libraries the project reads that its Steepfile does not name.
     attr_reader :added_libraries #: Array[String]
 
+    # The libraries of Ruby itself that the Steepfile names and the rbs here
+    # ships no signatures for, which the project leaves out.
+    attr_reader :unshipped_libraries #: Array[String]
+
+    # The other libraries the Steepfile names that no signatures are found
+    # for. No signature loads with one of them.
+    attr_reader :unknown_libraries #: Array[String]
+
     # The files Steep raised an error on when it last checked them, by
     # path, each with what it raised and where. Steep gives the code it
     # raised on, or the whole file, no typing, and says nothing of what
@@ -165,7 +173,8 @@ module Sigfactory
 
       # Steep logs its own reasoning; sigfactory prints diagnostics only.
       Steep.logger.level = ::Logger::FATAL
-      @steepfile = File.read(File.join(@root, "Steepfile"), encoding: "UTF-8")
+      @unshipped_libraries, @unknown_libraries = undeclared_libraries.partition { Project.ruby_ships?(_1) }
+      @steepfile = written_steepfile
       @steep = steep_of(@steepfile)
       @added_libraries = []
       @libraries = []
@@ -201,7 +210,7 @@ module Sigfactory
     #: (Array[String]) -> void
     def reading(libraries)
       @libraries = libraries
-      written = File.read(File.join(@root, "Steepfile"), encoding: "UTF-8")
+      written = written_steepfile
       plain = steep_of(written)
       missing = lambda do |options|
         named = options.libraries.map { _1.split(":").first }
@@ -533,6 +542,14 @@ module Sigfactory
     # @rbs root: String
     #: (String) -> Project
     def self.open(root) = ScarpProject.available? ? ScarpProject.new(root) : new(root)
+
+    # Whether Ruby itself comes with the library: as a default gem, or as a
+    # file of its standard library. A name that is neither may be misspelled.
+    # @rbs library: String
+    #: (String) -> bool
+    def self.ruby_ships?(library)
+      Gem::Specification.default_stubs.any? { _1.name == library } || File.file?(File.join(RbConfig::CONFIG.fetch("rubylibdir"), "#{library}.rb"))
+    end
 
     # Every error and warning of the given files, paths from the root, or of
     # every file the Steepfile names, with the call each argument diagnostic
@@ -940,6 +957,37 @@ module Sigfactory
       project = Steep::Project.new(steepfile_path: Pathname(path))
       Steep::Project::DSL.parse(project, text, filename: path)
       project
+    end
+
+    # The Steepfile of the app, without the libraries of Ruby that this rbs
+    # does not ship. Which ones it ships changes with its version (4.3.0
+    # added weakref), and init writes the Steepfile once, so a bundle that
+    # goes back to an older rbs would stop at a line sigfactory wrote.
+    #: () -> String
+    def written_steepfile
+      Steepfile.without_libraries(File.read(File.join(@root, "Steepfile"), encoding: "UTF-8"), @unshipped_libraries)
+    end
+
+    # The libraries the targets name that neither rbs, a gem of the bundle,
+    # a collection, nor a folder the Steepfile names has signatures for.
+    #: () -> Array[String]
+    def undeclared_libraries
+      targets = steep_of(File.read(File.join(@root, "Steepfile"), encoding: "UTF-8")).targets
+      targets.flat_map { |target| undeclared_in(target.options) }.uniq.sort
+    end
+
+    # @rbs options: untyped
+    #: (untyped) -> Array[String]
+    def undeclared_in(options)
+      paths = options.paths
+      repository = RBS::Repository.new(no_stdlib: paths.customized_stdlib?)
+      [paths.stdlib_root, *paths.repo_paths].compact.each { repository.add(Pathname(@root).join(_1)) }
+      loader = RBS::EnvironmentLoader.new(core_root: nil, repository: repository)
+      locked = options.collection_config_path && options.collection_lock ? options.collection_lock.gems.keys : [] #: Array[String]
+      options.libraries.filter_map do |library|
+        name, version = library.split(":", 2)
+        name unless locked.include?(name) || loader.has_library?(library: name.to_s, version: version)
+      end
     end
 
     # Built on first use: it reads every signature of the Steepfile's

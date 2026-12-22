@@ -129,6 +129,14 @@ module Sigfactory
     # The libraries the project reads that its Steepfile does not name.
     attr_reader added_libraries: Array[String]
 
+    # The libraries of Ruby itself that the Steepfile names and the rbs here
+    # ships no signatures for, which the project leaves out.
+    attr_reader unshipped_libraries: Array[String]
+
+    # The other libraries the Steepfile names that no signatures are found
+    # for. No signature loads with one of them.
+    attr_reader unknown_libraries: Array[String]
+
     # The files Steep raised an error on when it last checked them, by
     # path, each with what it raised and where. Steep gives the code it
     # raised on, or the whole file, no typing, and says nothing of what
@@ -329,6 +337,12 @@ module Sigfactory
     # @rbs root: String
     # : (String) -> Project
     def self.open: (String) -> Project
+
+    # Whether Ruby itself comes with the library: as a default gem, or as a
+    # file of its standard library. A name that is neither may be misspelled.
+    # @rbs library: String
+    # : (String) -> bool
+    def self.ruby_ships?: (String) -> bool
 
     # Every error and warning of the given files, paths from the root, or of
     # every file the Steepfile names, with the call each argument diagnostic
@@ -537,6 +551,22 @@ module Sigfactory
     # @rbs text: String
     # : (String) -> untyped
     def steep_of: (String) -> untyped
+
+    # The Steepfile of the app, without the libraries of Ruby that this rbs
+    # does not ship. Which ones it ships changes with its version (4.3.0
+    # added weakref), and init writes the Steepfile once, so a bundle that
+    # goes back to an older rbs would stop at a line sigfactory wrote.
+    # : () -> String
+    def written_steepfile: () -> String
+
+    # The libraries the targets name that neither rbs, a gem of the bundle,
+    # a collection, nor a folder the Steepfile names has signatures for.
+    # : () -> Array[String]
+    def undeclared_libraries: () -> Array[String]
+
+    # @rbs options: untyped
+    # : (untyped) -> Array[String]
+    def undeclared_in: (untyped) -> Array[String]
 
     # Built on first use: it reads every signature of the Steepfile's
     # libraries, which a project that only answers about the Steepfile, or

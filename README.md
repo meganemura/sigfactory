@@ -190,7 +190,7 @@ end
 
 On any other platform, or without the gem, sigfactory uses Steep. `SIGFACTORY_CHECKER=steep` forces Steep, and `SIGFACTORY_CHECKER=scarp` stops if scarp cannot run. Where the two differ, Steep is authoritative.
 
-The `scarp` gem pins one `rbs` version (4.2.0 today), so adding it to the Gemfile can change the app's `rbs` version in `Gemfile.lock`. When `rbs` changes, the next command refreshes `.sigfactory/facts.json` automatically (or run `sigfactory facts`; if `Steepfile` names a standard library the pinned `rbs` does not ship, remove that `library` line). sigfactory finds scarp only through `require "scarp"` in the bundle, not a `scarp` binary installed outside it, so an app that must stay on another `rbs` version (such as 4.3.0) omits the `scarp` gem and checks with Steep.
+The `scarp` gem pins one `rbs` version (4.2.0 today), so adding it to the Gemfile can change the app's `rbs` version in `Gemfile.lock`. When `rbs` changes, the next command refreshes `.sigfactory/facts.json` automatically (or run `sigfactory facts`). If `Steepfile` names a standard library that the pinned `rbs` ships no signatures for, sigfactory leaves it out and prints a note; plain Steep stops there, so to run it, remove only those names from the `library` line and keep the others. sigfactory finds scarp only through `require "scarp"` in the bundle, not a `scarp` binary installed outside it, so an app that must stay on another `rbs` version (such as 4.3.0) omits the `scarp` gem and checks with Steep.
 
 ## How it works
 

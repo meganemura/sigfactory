@@ -37,6 +37,7 @@ module Sigfactory
     # @rbs @out: IO
     # @rbs @err: IO
     # @rbs @workspace: Workspace
+    # @rbs @project: Project?
     # @rbs @guards: Array[Guards::Guard]?
     # @rbs @pure_results: Array[String]?
     # @rbs @unanswered: Hash[String, String]
@@ -54,6 +55,7 @@ module Sigfactory
       @workspace = Workspace.new(root, contracts: contracts)
       # The files a project that answered for another one raised on.
       @unanswered = {}
+      @project = nil
     end
 
     # @rbs argv: Array[String]
@@ -113,7 +115,16 @@ module Sigfactory
       # A gem that ships its own signatures is found through the bundle
       # sigfactory runs in, or a Steepfile or stale facts name a standard
       # library that this rbs version does not ship.
-      @err.puts "sigfactory: #{e.message} (rbs #{RBS::VERSION}); run sigfactory in the app's bundle, or run sigfactory facts (or remove #{Workspace::FACTS}) if the rbs version changed"
+      project = @project
+      unknown = project ? project.unknown_libraries : [] #: Array[String]
+      @err.puts(
+        if unknown.empty?
+          "sigfactory: #{e.message} (rbs #{RBS::VERSION}); run sigfactory in the app's bundle, or run sigfactory facts (or remove #{Workspace::FACTS}) if the rbs version changed"
+        else
+          "sigfactory: rbs #{RBS::VERSION} finds no signatures for #{unknown.map(&:inspect).join(", ")}, which #{Init::STEEPFILE} names as a library; " \
+            "run sigfactory in the app's bundle, or remove only #{unknown.size == 1 ? "that name" : "those names"} from the library line"
+        end
+      )
       2
     rescue Project::LibraryConflict => e
       @err.puts "sigfactory: #{e.message}"
@@ -161,7 +172,7 @@ module Sigfactory
 
     #: () -> Integer
     def rbs
-      project = Project.open(@workspace.root)
+      project = open_project
       declared, facts = declared_facts(project)
       touched, _, said = write_signatures(project, facts, declared, outlines(project, facts))
       touched.each do |path|
@@ -213,10 +224,25 @@ module Sigfactory
     def library_declarations
       return nil unless File.file?(File.join(@workspace.root, Init::STEEPFILE))
 
-      project = Project.open(@workspace.root)
+      project = open_project
       return nil if project.missing_collection
 
       [project, declarations(project)]
+    end
+
+    # The project, with a note of the libraries it leaves out. A command
+    # that opens it again, as init does, says so once.
+    #: () -> Project
+    def open_project
+      before = @project
+      project = Project.open(@workspace.root)
+      @project = project
+      left = project.unshipped_libraries
+      unless left.empty? || left == before&.unshipped_libraries
+        @err.puts "sigfactory: rbs #{RBS::VERSION} ships no signatures for #{left.map(&:inspect).join(", ")}, which #{Init::STEEPFILE} names as a library; " \
+                  "sigfactory reads the project without #{left.size == 1 ? "it" : "them"}"
+      end
+      project
     end
 
     # What the project's signatures declare and the app's facts, each read
@@ -403,7 +429,7 @@ module Sigfactory
       # the libraries is one an init wrote and did not finish, as when the
       # app failed to boot: init finishes it. Any other one is the app's.
       unfinished = wrote_steepfile || File.read(File.join(root, Init::STEEPFILE)) == Init.steepfile(checked)
-      project = Project.open(root)
+      project = open_project
       reads = project.reads?(SIGNATURE)
       @out.puts(
         if wrote_steepfile then "wrote #{Init::STEEPFILE}"
@@ -438,7 +464,7 @@ module Sigfactory
         File.write(File.join(root, Init::STEEPFILE), Init.steepfile(checked + autoloaded, libraries))
         @out.puts "added library #{libraries.map(&:inspect).join(", ")} to #{Init::STEEPFILE}" unless libraries.empty?
         @out.puts "added check #{autoloaded.map(&:inspect).join(", ")} to #{Init::STEEPFILE}, since the app autoloads from there" unless autoloaded.empty?
-        project = Project.open(root)
+        project = open_project
       elsif !project.added_libraries.empty?
         @out.puts "#{Init::STEEPFILE} does not name every standard library the app can call; sigfactory reads them all the same. " \
                   "For plain Steep, add this line to a target: library #{project.added_libraries.map(&:inspect).join(", ")}"
@@ -739,7 +765,7 @@ module Sigfactory
     # @rbs frozen: bool
     #: (frozen: bool) -> [Project, Facts, Array[Diagnostic], Array[Unsaved::Note], Declarations, Array[Outline::Namespace]]?
     def prepare(frozen:)
-      project = Project.open(@workspace.root)
+      project = open_project
       # Without the collection no Rails signature loads, and the checker
       # stops on every file without saying why.
       if (missing = project.missing_collection)
@@ -1137,7 +1163,7 @@ module Sigfactory
     # @rbs all: bool
     #: (json: bool, ?all: bool) -> Integer
     def untyped(json:, all: false)
-      project = Project.open(@workspace.root)
+      project = open_project
       declared, facts = declared_facts(project)
       reasons = {} #: Hash[String, String]
       sources = @workspace.outlines(facts, project.checked_files, group_reasons: reasons)
