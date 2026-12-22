@@ -2099,7 +2099,8 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       readers.each { |(owner, _), variable| (exposed[code.modules.key?(owner) ? CollectionFlow::ANY_OWNER : owner] ||= Set.new) << variable }
       collections = CollectionFlow.new(code, exposed, related, CollectionFlow.named(texts.values), CollectionFlow.held_hashes(texts.values).last,
                                        result_flow: ENV["SIGFACTORY_RESULT_FLOW"] == "1",
-                                       growing: ENV["SIGFACTORY_GROWING_COLLECTIONS"] == "1")
+                                       growing: ENV["SIGFACTORY_GROWING_COLLECTIONS"] == "1" &&
+                                                !GrowingCollections.own_methods?((texts.values + apart.values).map { Prism.parse(_1).value }))
       filled = collections.filled(code, texts, exposed) if ENV["SIGFACTORY_FILLED_COLLECTIONS"] == "1"
       apart_writes = ENV["SIGFACTORY_COLLECTION_WRITES"] == "1"
       concerns = Assigned.concerns(code, facts.controllers, hierarchy)

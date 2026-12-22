@@ -38,6 +38,11 @@ module Sigfactory
     SCALARS = %i[count size length empty? any? none? all? one? include? member? key? has_key? value? has_value? join
                  index find_index rindex ! nil? == !=].freeze #: Array[Symbol]
 
+    # What a number, a text, or a bool answers with another one. Any other
+    # call on a scalar may make a new list, as `split` and `times` do.
+    PLAIN = %i[+ - * / % < > <= >= <=> +@ -@ to_s to_i to_f to_sym zero? positive? negative? even? odd? abs strip
+               upcase downcase capitalize].freeze #: Array[Symbol]
+
     # The calls whose block is given elements, or an index, and nothing else.
     GIVES = (WALKS + SCALARS + %i[map collect flat_map collect_concat filter_map select filter reject find detect find_all partition
                                   sort_by min_by max_by sum group_by to_h uniq take_while drop_while each_slice each_cons
@@ -54,6 +59,7 @@ module Sigfactory
     # @rbs @changing: Array[Symbol]
     # @rbs @named: Set[String]
     # @rbs @hashes: Set[String]
+    # @rbs @roots: Set[String]
 
     # What a related class has to know: the variables that some write here
     # gives another value than a collection it makes, and as `name()` the
@@ -72,6 +78,7 @@ module Sigfactory
       @nodes = methods.to_h { [_1, below(_1.node)] }
       @open = Set.new
       @hashes = Set.new
+      @roots = Set.new
       @others = Set.new
       settle(foreign)
     end
@@ -88,18 +95,22 @@ module Sigfactory
       nodes = @nodes.fetch(entry)
       return false if literal_handed_on?(entry, nodes)
 
+      # With every store in the def on a collection itself, nothing here
+      # stores in a value it holds, so such a value may be any that no chain
+      # made. A store in an element may land in one the def also has by name.
+      rooted = nodes.all? { |node| (stored = store(node)).nil? || root?(fn, stored.first) }
       nodes.none? do |node|
         case node
         when Prism::CallNode
-          # A store into what a chain made, as `@xs.map { 1 } << "a"`, is one
-          # the type of the chain does not know of.
-          (@changing.include?(node.name) && kind(fn, node.receiver) == :made) || made_within?(fn, node.arguments) ||
-            (node.block.is_a?(Prism::BlockArgumentNode) && made_within?(fn, node.block))
+          # A store is let go only into an open collection or an element of
+          # one. The type of anything else may name what it held before.
+          (@changing.include?(node.name) && !stored_in?(fn, node.receiver)) || !handed?(fn, node.arguments, rooted) ||
+            (node.block.is_a?(Prism::BlockArgumentNode) && !handed?(fn, node.block, rooted))
         when Prism::ArrayNode, Prism::HashNode, Prism::KeywordHashNode, Prism::YieldNode, Prism::SuperNode, Prism::SplatNode
-          node.compact_child_nodes.any? { made_within?(fn, _1) }
+          !handed?(fn, node, rooted)
         when Prism::IndexOrWriteNode, Prism::IndexAndWriteNode, Prism::IndexOperatorWriteNode, Prism::CallOrWriteNode,
              Prism::CallAndWriteNode, Prism::CallOperatorWriteNode
-          kind(fn, node.receiver) == :made
+          !stored_in?(fn, node.receiver)
         else false
         end
       end
@@ -174,8 +185,12 @@ module Sigfactory
 
         nodes.each { closed << "#{fn}:#{_1.name}" if _1.is_a?(Prism::LocalVariableWriteNode) }
       end
+      # A write is known by its line, so of two on one line neither is.
+      writes = @nodes.flat_map { |entry, nodes| nodes.filter_map { |node| ivar_write(entry, node) } } #: Array[[String, Integer, String]]
+      writes.tally.each { |(_, _, name), count| closed << name if count > 1 }
       @nodes.each { |entry, nodes| parameters(entry, nodes, foreign, values, closed) }
       @methods.each { values[_1.node.name.to_s].concat(results(_1)) }
+      @roots = values.reject { |name, _| given.key?(name) }.select { |_, all| all.all? { |_, value| literal(value) } }.keys.to_set
       @open = (values.keys | given.keys | @methods.map { _1.node.name.to_s }).to_set - closed - foreign
       loop do
         size = @hashes.size
@@ -198,6 +213,17 @@ module Sigfactory
           when Prism::SuperNode, Prism::ForwardingSuperNode then @others << "#{entry.node.name}()"
           end
         end
+      end
+    end
+
+    # @rbs entry: Assigned::Def
+    # @rbs node: Prism::Node
+    #: (Assigned::Def, Prism::Node) -> [String, Integer, String]?
+    def ivar_write(entry, node)
+      case node
+      when Prism::InstanceVariableWriteNode, Prism::InstanceVariableOrWriteNode, Prism::InstanceVariableAndWriteNode,
+           Prism::InstanceVariableOperatorWriteNode, Prism::InstanceVariableTargetNode
+        [entry.path, node.location.start_line, node.name.to_s]
       end
     end
 
@@ -374,7 +400,7 @@ module Sigfactory
         from = kind(fn, node.receiver) or return
         return :scalar if SCALARS.include?(node.name)
         return :made if from == :made
-        return from if from == :scalar && !@changing.include?(node.name)
+        return PLAIN.include?(node.name) && !node.block ? :scalar : :made if from == :scalar
         return from if ITSELF.include?(node.name) || (WALKS.include?(node.name) && node.block)
 
         return :made if PAIRS.include?(node.name) && hash_in?(fn, node.receiver)
@@ -403,6 +429,36 @@ module Sigfactory
       end
     end
 
+    # The calls that give one object methods of its own, or run a block or a
+    # string in which a def does.
+    OWN = %i[extend singleton_class define_singleton_method instance_eval instance_exec].freeze #: Array[Symbol]
+
+    # Whether some code gives an object a method of its own, in a way that
+    # may be a collection: `def xs.count`, `class << xs`, `xs.extend(Loud)`.
+    # Such an object answers count with anything, whoever holds it, so with
+    # one of these no collection's own answers are known.
+    # @rbs roots: Array[Prism::Node]
+    #: (Array[Prism::Node]) -> bool
+    def self.own_methods?(roots)
+      nodes = roots.dup
+      nodes.each { nodes.concat(_1.compact_child_nodes) }
+      nodes.any? do |node|
+        case node
+        when Prism::DefNode then object?(node.receiver)
+        when Prism::SingletonClassNode then object?(node.expression)
+        when Prism::CallNode
+          first = node.arguments&.arguments&.first
+          name = CollectionFlow::SENDS.include?(node.name) && first.is_a?(Prism::SymbolNode) ? first.unescaped.to_sym : node.name
+          OWN.include?(name) && object?(node.receiver)
+        else false
+        end
+      end
+    end
+
+    # @rbs node: Prism::Node?
+    #: (Prism::Node?) -> bool
+    def self.object?(node) = ![NilClass, Prism::SelfNode, Prism::ConstantReadNode, Prism::ConstantPathNode].include?(node.class)
+
     # Whether a name CollectionFlow follows is open, a reader that Ruby made
     # for an open variable included.
     # @rbs name: String
@@ -419,6 +475,38 @@ module Sigfactory
       !call.arguments && !call.block && @open.include?("@#{call.name}")
     end
 
+    # What a store changes, in an array of one, or nil for any other node.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> [Prism::Node?]?
+    def store(node)
+      case node
+      when Prism::CallNode then [node.receiver] if @changing.include?(node.name)
+      when Prism::IndexOrWriteNode, Prism::IndexAndWriteNode, Prism::IndexOperatorWriteNode, Prism::CallOrWriteNode,
+           Prism::CallAndWriteNode, Prism::CallOperatorWriteNode then [node.receiver]
+      end
+    end
+
+    # Whether an expression names a collection that a literal of this class
+    # made, and no element of one: every value of the name is a literal.
+    # @rbs fn: Symbol
+    # @rbs node: Prism::Node?
+    #: (Symbol, Prism::Node?) -> bool
+    def root?(fn, node)
+      name = case node
+             when Prism::LocalVariableReadNode then "#{fn}:#{node.name}"
+             when Prism::InstanceVariableReadNode, Prism::InstanceVariableOrWriteNode then node.name.to_s
+             when Prism::ParenthesesNode
+               body = node.body
+               return body.is_a?(Prism::StatementsNode) && body.body.one? && root?(fn, body.body.first)
+             when Prism::CallNode
+               return %i[<< push append].include?(node.name) && root?(fn, node.receiver) if node.receiver
+               return false if @methods.any? { _1.node.name == node.name }
+
+               "@#{node.name}"
+             end
+      name ? @open.include?(name) && @roots.include?(name) : false
+    end
+
     # Whether a part of an argument or an element is a value a chain made:
     # what takes it may store in it by the type the chain gave.
     # @rbs fn: Symbol
@@ -431,6 +519,53 @@ module Sigfactory
       when :made then true
       when nil then node.compact_child_nodes.any? { made_within?(fn, _1) }
       else false
+      end
+    end
+
+    # Whether a store lands in an open collection or in an element of one.
+    # @rbs fn: Symbol
+    # @rbs node: Prism::Node?
+    #: (Symbol, Prism::Node?) -> bool
+    def stored_in?(fn, node) = %i[itself element].include?(kind(fn, node))
+
+    # Whether what takes these values can store in none of them against its
+    # type: each is an open collection, an element, or a plain value.
+    # @rbs fn: Symbol
+    # @rbs node: Prism::Node?
+    # @rbs rooted: bool -- whether the def stores only in collections themselves
+    #: (Symbol, Prism::Node?, bool) -> bool
+    def handed?(fn, node, rooted)
+      return true unless node
+      return node.compact_child_nodes.none? { made_within?(fn, _1) } if rooted
+
+      node.compact_child_nodes.all? { plain?(fn, _1) }
+    end
+
+    # Whether a local is read here and nowhere else in its def: whatever is
+    # stored in its value later, no type of the def speaks of it.
+    # @rbs fn: Symbol
+    # @rbs node: Prism::LocalVariableReadNode
+    #: (Symbol, Prism::LocalVariableReadNode) -> bool
+    def read_once?(fn, node)
+      @nodes.all? do |entry, nodes|
+        entry.node.name != fn || nodes.count { _1.is_a?(Prism::LocalVariableReadNode) && _1.name == node.name } <= 1
+      end
+    end
+
+    # @rbs fn: Symbol
+    # @rbs node: Prism::Node
+    #: (Symbol, Prism::Node) -> bool
+    def plain?(fn, node)
+      case node
+      when Prism::NilNode, Prism::TrueNode, Prism::FalseNode, Prism::IntegerNode, Prism::FloatNode, Prism::SymbolNode, Prism::StringNode,
+           Prism::InterpolatedStringNode, Prism::InterpolatedSymbolNode, Prism::SelfNode, Prism::ConstantReadNode, Prism::ConstantPathNode,
+           Prism::LambdaNode, Prism::RangeNode, Prism::RegularExpressionNode then true
+      when Prism::ArgumentsNode, Prism::KeywordHashNode, Prism::AssocNode, Prism::BlockArgumentNode, Prism::SplatNode, Prism::AssocSplatNode
+        node.compact_child_nodes.all? { plain?(fn, _1) }
+      when Prism::ParenthesesNode, Prism::IfNode, Prism::AndNode, Prism::OrNode
+        outcomes(node).all? { _1.equal?(node) ? false : plain?(fn, _1) }
+      when Prism::LocalVariableReadNode then stored_in?(fn, node) || read_once?(fn, node)
+      else empty?(node) || %i[itself element scalar].include?(kind(fn, node))
       end
     end
 

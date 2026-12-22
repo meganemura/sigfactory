@@ -30,6 +30,10 @@ module Sigfactory
     # chain, since their type reads no element.
     SCALARS: Array[Symbol]
 
+    # What a number, a text, or a bool answers with another one. Any other
+    # call on a scalar may make a new list, as `split` and `times` do.
+    PLAIN: Array[Symbol]
+
     # The calls whose block is given elements, or an index, and nothing else.
     GIVES: Array[Symbol]
 
@@ -37,6 +41,8 @@ module Sigfactory
     ARRAY: String
 
     HASH: String
+
+    @roots: Set[String]
 
     @hashes: Set[String]
 
@@ -86,6 +92,11 @@ module Sigfactory
     # @rbs foreign: Set[String]
     # : (Set[String]) -> void
     def settle: (Set[String]) -> void
+
+    # @rbs entry: Assigned::Def
+    # @rbs node: Prism::Node
+    # : (Assigned::Def, Prism::Node) -> [String, Integer, String]?
+    def ivar_write: (Assigned::Def, Prism::Node) -> [ String, Integer, String ]?
 
     FRAMED: Array[Symbol]
 
@@ -163,6 +174,22 @@ module Sigfactory
     # : (Symbol, Prism::Node?) -> bool
     def hash_in?: (Symbol, Prism::Node?) -> bool
 
+    # The calls that give one object methods of its own, or run a block or a
+    # string in which a def does.
+    OWN: Array[Symbol]
+
+    # Whether some code gives an object a method of its own, in a way that
+    # may be a collection: `def xs.count`, `class << xs`, `xs.extend(Loud)`.
+    # Such an object answers count with anything, whoever holds it, so with
+    # one of these no collection's own answers are known.
+    # @rbs roots: Array[Prism::Node]
+    # : (Array[Prism::Node]) -> bool
+    def self.own_methods?: (Array[Prism::Node]) -> bool
+
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def self.object?: (Prism::Node?) -> bool
+
     # Whether a name CollectionFlow follows is open, a reader that Ruby made
     # for an open variable included.
     # @rbs name: String
@@ -174,12 +201,50 @@ module Sigfactory
     # : (Prism::CallNode) -> bool
     def gives_open?: (Prism::CallNode) -> bool
 
+    # What a store changes, in an array of one, or nil for any other node.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> [Prism::Node?]?
+    def store: (Prism::Node) -> [ Prism::Node? ]?
+
+    # Whether an expression names a collection that a literal of this class
+    # made, and no element of one: every value of the name is a literal.
+    # @rbs fn: Symbol
+    # @rbs node: Prism::Node?
+    # : (Symbol, Prism::Node?) -> bool
+    def root?: (Symbol, Prism::Node?) -> bool
+
     # Whether a part of an argument or an element is a value a chain made:
     # what takes it may store in it by the type the chain gave.
     # @rbs fn: Symbol
     # @rbs node: Prism::Node?
     # : (Symbol, Prism::Node?) -> bool
     def made_within?: (Symbol, Prism::Node?) -> bool
+
+    # Whether a store lands in an open collection or in an element of one.
+    # @rbs fn: Symbol
+    # @rbs node: Prism::Node?
+    # : (Symbol, Prism::Node?) -> bool
+    def stored_in?: (Symbol, Prism::Node?) -> bool
+
+    # Whether what takes these values can store in none of them against its
+    # type: each is an open collection, an element, or a plain value.
+    # @rbs fn: Symbol
+    # @rbs node: Prism::Node?
+    # @rbs rooted: bool -- whether the def stores only in collections themselves
+    # : (Symbol, Prism::Node?, bool) -> bool
+    def handed?: (Symbol, Prism::Node?, bool) -> bool
+
+    # Whether a local is read here and nowhere else in its def: whatever is
+    # stored in its value later, no type of the def speaks of it.
+    # @rbs fn: Symbol
+    # @rbs node: Prism::LocalVariableReadNode
+    # : (Symbol, Prism::LocalVariableReadNode) -> bool
+    def read_once?: (Symbol, Prism::LocalVariableReadNode) -> bool
+
+    # @rbs fn: Symbol
+    # @rbs node: Prism::Node
+    # : (Symbol, Prism::Node) -> bool
+    def plain?: (Symbol, Prism::Node) -> bool
 
     # Whether a literal that holds something is more than written down: its
     # value where it stands has the literal's own type, `(@xs = [1]).first`.
