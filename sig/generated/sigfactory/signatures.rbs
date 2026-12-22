@@ -623,6 +623,8 @@ module Sigfactory
     class Writer
       @shipped_contract_names: Set[[ String, String ]]?
 
+      @hypotheses: Array[String]
+
       @module_calls: Hash[String, Array[String]?]?
 
       @written: Hash[String, String]
@@ -657,6 +659,10 @@ module Sigfactory
 
       @relation_names: Array[String]?
 
+      @indexed_answers: Array[Facts::TypedMethod]?
+
+      @answer_index: Hash[[ String?, String? ], Facts::TypedMethod]?
+
       @patches_by_name: Hash[String, Facts::Patch]?
 
       @namespaces_by_name: Hash[String, Facts::Namespace]?
@@ -688,8 +694,6 @@ module Sigfactory
       @variables: Hash[String, Array[Results::Variable]]
 
       @results: Hash[[ String, bool, String ], Results::Decision]
-
-      @hypotheses: Array[String]
 
       attr_reader files: Hash[String, String]
 
@@ -1450,6 +1454,16 @@ module Sigfactory
       # @rbs member: Contracts::Member
       # : (Contracts::Member) -> String
       def called: (Contracts::Member) -> String
+
+      # The app's answer for the method of the owner, the first where two
+      # say something of it, from an index per list. The shipped contracts
+      # hold a member for each model and association, so a search of the
+      # list for each took most of the time a large app's check needed.
+      # @rbs answers: Array[Facts::TypedMethod]?
+      # @rbs owner: String?
+      # @rbs name: String?
+      # : (Array[Facts::TypedMethod]?, String?, String?) -> Facts::TypedMethod?
+      def answer_to: (Array[Facts::TypedMethod]?, String?, String?) -> Facts::TypedMethod?
 
       # The public method of the name that a contract can type: one the
       # skeleton of a class or module outside the app's code writes, of
