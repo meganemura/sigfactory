@@ -27,13 +27,14 @@ class ReplacedReadersTest < Minitest::Test
   end
 
   # What takes a type away when the file holds the text. A path under app/
-  # is a checked file.
-  def found(text, path: "app/models/late.rb")
+  # is a checked file, and the boot ran the file unless ran is false.
+  def found(text, path: "app/models/late.rb", ran: true, contracts: self.contracts)
     Dir.mktmpdir do |root|
       full = File.join(root, path)
       FileUtils.mkdir_p(File.dirname(full))
       File.write(full, text)
       facts = Shop.facts
+      facts = facts.with(inputs: facts.inputs.with(files: facts.inputs.files.merge(path => ""))) if ran
       facts = facts.with(templates: [template(path, text)]) if path.end_with?(".erb") && !text.include?("uncompiled")
       Sigfactory::Workspace.new(root, contracts:).send(:written_variables, path.start_with?("app/models/") ? [path] : [], facts)
     end
@@ -95,6 +96,71 @@ class ReplacedReadersTest < Minitest::Test
     assert_includes found("def go(coupon) = coupon.extend(Module.new { def code = 7 })").keys, "Coupon#code"
     ["def go(coupon) = coupon.extend(\"Odd\")", "Checkout.extend((Odd))", "def go(coupon) = coupon.extend(Comparable)", "def go(coupon) = coupon.include?(Odd)"].each { |code| assert_empty found(odd + code), code }
     assert_empty found("class Checkout\n  def code = 7\nend\ndef go(coupon, way) = coupon.extend(way)")
+  end
+
+  # In a file that the boot did not load, and in a branch, the mixer at the
+  # top level is one that the facts do not hold.
+  def test_a_mixin_the_boot_did_not_run_takes_the_type_away
+    odd = "module Odd\n  def code = 7\n  def latest = 7\nend\n"
+    ["Report.singleton_class.prepend(Odd)", "class Report\n  class << self\n    prepend Odd\n  end\nend", "class Coupon\n  prepend Odd\nend", "Coupon.class_eval { prepend Odd }",
+     "class << Report\n  prepend Odd\nend", "class Late\n  class << Report\n    prepend Odd\n  end\nend"].each do |text|
+      assert_equal READERS, found(odd + text, ran: false).keys, text
+      # A prepend in the body of the method's own class counts either way.
+      assert_empty found(odd + text), text unless text.start_with?("class Coupon")
+    end
+    assert_equal READERS, found("#{odd}Coupon.prepend(Odd)", path: "lib/tasks/late.rake").keys
+    assert_equal READERS, found("#{odd}Coupon.prepend(Odd)", path: "config/environments/production.rb").keys
+    ["Coupon.prepend(Odd) if ENV[\"LATE\"]", "ENV[\"LATE\"] && Coupon.prepend(Odd)", "case ENV[\"LATE\"]\nwhen \"1\" then Coupon.prepend(Odd)\nend"].each do |text|
+      assert_equal READERS, found(odd + text, path: "config/initializers/late.rb").keys, text
+    end
+    # A class of the file's own is none of the library's, and a hash is no
+    # module.
+    ["class LateTest\n  include Odd\n  [1].each { include Odd }\nend", "class LateTest\n  class << self\n    prepend Odd\n  end\nend", "Coupon.include(type: Odd)"].each { |text| assert_empty found(odd + text, ran: false), text }
+  end
+
+  # The boot may have skipped a statement of a file that it loaded: the facts
+  # hold no trace of it, and the file loaded again runs it.
+  def test_a_statement_the_boot_may_have_skipped_takes_the_type_away
+    odd = "module Odd\n  def code = 7\n  def latest = 7\nend\n"
+    ["while go\n  Coupon.prepend(Odd)\n  break\nend", "Coupon.prepend(Odd) until go", "for x in xs do Coupon.prepend(Odd) end", "return unless go\nCoupon.prepend(Odd)", "go or raise\nCoupon.prepend(Odd)",
+     "LIST.each { Coupon.prepend(Odd) }", "loop do\n  break\n  Coupon.prepend(Odd)\nend", "begin\n  go\n  Coupon.prepend(Odd)\nrescue StandardError\nend", "catch(:x) { go; Coupon.prepend(Odd) }",
+     "go&.prepend(Odd)", "X ||= Coupon.prepend(Odd)", "Coupon.class_eval do\n  next if go\n  prepend Odd\nend", "END { Coupon.prepend(Odd) }", "Other.configure { Coupon.prepend(Odd) }",
+     "ActiveSupport.on_load(:no_such_hook) { Coupon.prepend(Odd) }", "module Base\n  included { prepend Odd }\nend"].each do |text|
+      assert_equal READERS, found(odd + text, path: "config/initializers/late.rb").keys, text
+    end
+    # What runs whenever the file does is in the facts, and only the prepend
+    # on the owner itself counts.
+    ["Coupon.prepend(Odd)", "begin\n  Coupon.prepend(Odd)\nensure\n  go\nend", "def go\n  return 1\nend\nCoupon.prepend(Odd)", "Rails.application.config.to_prepare { Coupon.prepend(Odd) }",
+     "ActiveSupport.on_load(:active_record) { Coupon.prepend(Odd) }", "Rails.application.configure { Coupon.prepend(Odd) }"].each do |text|
+      assert_equal ["Coupon#code"], found(odd + text, path: "config/initializers/late.rb").keys, text
+    end
+  end
+
+  # The app's Coupon inherits from ApplicationRecord and mixes in Labelled,
+  # and its own object extends Labelled::ClassMethods. A method that one of
+  # them gets after the boot answers ahead of the library's there.
+  def test_a_body_that_a_subclass_or_its_module_gets_later_takes_the_type_away
+    records = [C::Contract.new(name: "shop/records", premises: [], typed: [member("ApplicationRecord", "code"), member("ApplicationRecord::<<self", "latest")], guards: [], assumed: [])]
+    on_records = ->(text, **rest) { found(text, contracts: records, **rest).keys }
+    late = { "ApplicationRecord#code" => ["class Coupon\n  def code = 7 if go\nend", "module Labelled\n  return if go\n  def code = 7\nend".sub("return if go", "go or raise"), "module Labelled\n  define_method(:code) { 7 } if go\nend",
+                                          "def late = Labelled.define_method(:code) { 7 }", "Labelled&.define_method(:code) { 7 }"],
+             "ApplicationRecord::<<self#latest" => ["class Coupon\n  def self.latest = 7 if go\nend", "module Labelled\n  module ClassMethods\n    def latest = 7 if go\n  end\nend"] }
+    late.each { |key, texts| texts.each { |text| assert_equal [key], on_records.(text), text } }
+    ["class Coupon\n  def code = 7\nend", "module Labelled\n  def code = 7\nend", "class Coupon\n  def code\n    go\n  rescue StandardError\n    7\n  end\nend"].each do |text|
+      assert_empty on_records.(text), text
+      assert_equal ["ApplicationRecord#code"], on_records.(text, ran: false), text
+    end
+    # Another class, a module of another class, and the other side answer
+    # no call of the library's method.
+    ["class Checkout\n  def code = 7 if go\nend", "module RoundedPrice\n  def code = 7 if go\nend", "class Coupon\n  def self.code = 7 if go\nend", "module Labelled\n  def latest = 7 if go\nend"].each { assert_empty on_records.(_1), _1 }
+  end
+
+  # A type that stands on a method the library calls by name goes with it.
+  def test_a_method_that_the_typed_one_calls_counts
+    calling = [C::Contract.new(name: "shop/calls", premises: [], typed: [member("Report", "total", closed: true, calls: ["Coupon#code"])], guards: [], assumed: [])]
+    text = "module Odd\n  def code = 7\nend\nCoupon.prepend(Odd) if go"
+    assert_equal ["#code"], found(text, path: "config/initializers/late.rb", contracts: calling).keys
+    assert_empty found("class Checkout\n  def code = 7\nend", path: "config/initializers/late.rb", contracts: calling)
   end
 
   def test_a_mixin_of_the_boot_or_of_another_name_leaves_it

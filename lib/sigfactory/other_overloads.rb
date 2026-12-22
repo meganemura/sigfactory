@@ -48,6 +48,19 @@ module Sigfactory
     # The names a block gives its parameters when it writes none.
     IMPLICIT = /\A(?:_[1-9]|it)\z/ #: Regexp
 
+    # Calls that ask what a value is, after which it may answer more.
+    TESTS = %i[is_a? kind_of? instance_of? respond_to? === =~].freeze #: Array[Symbol]
+
+    # Code that writes a name, or branches on what it is.
+    REBINDS = %i[lvasgn match_var case_match match_pattern match_pattern_p].freeze #: Array[Symbol]
+
+    # Where a `defined?` decides what runs.
+    CONDITIONS = %i[if and or].freeze #: Array[Symbol]
+
+    # Code that hands a value to the writers it names, as `a.b, c = 1, 2`
+    # does. The writer's node holds no value.
+    HANDED = %i[mlhs splat for resbody].freeze #: Array[Symbol]
+
     # Code that gives a name its value from elsewhere, with where it holds
     # that value.
     BINDERS = { masgn: 1, op_asgn: 2, or_asgn: 1, and_asgn: 1, for: 1, case_match: 0, match_pattern: 0, match_pattern_p: 0 }.freeze #: Hash[Symbol, Integer]
@@ -542,7 +555,8 @@ module Sigfactory
       method = methods_of(receiver.type, public_only: !(node.children[0].nil? || node.children[0].type == :self))&.[](node.children[1]) or return []
       above = holder || @parents[node]
       arguments = node.children.drop(2)
-      block = (above && BLOCKS.include?(above.type) && above.children[0].equal?(node)) || arguments.any? { _1.type == :block_pass }
+      written = above if above && BLOCKS.include?(above.type) && above.children[0].equal?(node)
+      block = written || arguments.find { _1.type == :block_pass }
       key = call_key(node)
       method.method_types.filter_map do |method_type|
         given = receiver.given
@@ -553,21 +567,21 @@ module Sigfactory
     end
 
     # What each way to pass the arguments takes for granted, on top of what
-    # is given; empty where the overload does not take them.
+    # is given; empty where the overload does not take them. block is the
+    # block the call writes, or the `&value` it passes as one.
     # @rbs method_type: untyped
     # @rbs node: untyped
     # @rbs arguments: Array[untyped]
-    # @rbs block: bool
+    # @rbs block: untyped
     # @rbs given: Hash[[Symbol, String], untyped]
     # @rbs as_typed: bool
     # @rbs refused: [untyped, Reading]?
-    #: (untyped, untyped, Array[untyped], bool, Hash[[Symbol, String], untyped], bool, [untyped, Reading]?) -> Array[Hash[[Symbol, String], untyped]]
+    #: (untyped, untyped, Array[untyped], untyped, Hash[[Symbol, String], untyped], bool, [untyped, Reading]?) -> Array[Hash[[Symbol, String], untyped]]
     def taking(method_type, node, arguments, block, given, as_typed, refused)
-      return [] if block ? method_type.block.nil? : method_type.block && !method_type.block.optional?
-      return [given] unless method_type.type.params
-
       open = instantiated(method_type)
-      givens = [given]
+      givens = passing_block(block, method_type, [given], as_typed)
+      return givens if givens.empty? || open.type.params.nil?
+
       _, errors = ::Steep::TypeInference::SendArgs.new(node: node, arguments: arguments, type: open).each do |argument|
         case argument
         when ::Steep::TypeInference::SendArgs::PositionalArgs::NodeParamPair
@@ -591,6 +605,10 @@ module Sigfactory
       return subtype?(refused.last.type, type) ? givens : [] if refused && refused.first.equal?(node)
       return passing_pairs(node, type, givens, as_typed, refused) if HASHES.include?(node.type)
 
+      literal = literal_of(node)
+      return subtype?(literal, type) || refused ? givens : [] if literal
+      return [] unless reached?(node)
+
       ways = (as_typed ? readings(node).first(1) : readings(node)).select { subtype?(_1.type, type) }.map(&:given)
       asked = {} #: Hash[[Symbol, String], untyped]
       untyped_texts(node).each { |text| asked[[:value, text]] = type if @repeated.include?([:value, text]) }
@@ -599,6 +617,150 @@ module Sigfactory
 
       found = givens.flat_map { |given| ways.filter_map { |way| as_typed ? joined(given, way) : agreed(given, way) } }.uniq
       found.size > MOST_CHOICES ? [] : found
+    end
+
+    # Whether the overload takes the call's block. A `&value` is one only
+    # where its type is a proc the overload takes: what the `to_proc` of
+    # anything else gives, such as that of a Symbol in a local, is not
+    # known, so it does not fit.
+    # @rbs block: untyped
+    # @rbs method_type: untyped
+    # @rbs givens: Array[Hash[[Symbol, String], untyped]]
+    # @rbs as_typed: bool
+    #: (untyped, untyped, Array[Hash[[Symbol, String], untyped]], bool) -> Array[Hash[[Symbol, String], untyped]]
+    def passing_block(block, method_type, givens, as_typed)
+      taken = instantiated(method_type).block
+      return taken.nil? || taken.optional? ? givens : [] unless block
+      return taken && body_stands?(block, instantiated(method_type, bounds: false).block) ? givens : [] unless block.type == :block_pass
+
+      # `&` with no name hands on the block of the def around it, and the
+      # checker types that on the `&` itself.
+      value = block.children[0] || block
+      return type_of(value).is_a?(::Steep::AST::Types::Nil) ? givens : [] unless taken
+      return calls_named?(value.children[0], taken) ? givens : [] if value.type == :sym
+      return calls_method?(value, taken) ? givens : [] if value.type == :send && value.children[1] == :method && type_of(value).to_s == "::Method"
+
+      passing(value, taken.to_proc_type, givens, as_typed, nil)
+    end
+
+    # Whether what the block is given answers each call its body makes on a
+    # parameter, with the arguments of that call. The checker typed the body
+    # with nothing known of the parameters where it refused the call around
+    # it, so it says nothing of `Order.find(ids).each { |one| one.nmae }`.
+    # Only calls on the parameter itself are read, and none where the body
+    # writes the name or asks what it is. A value of several types may have
+    # been told apart in a way not read here, so one that answers is enough.
+    # @rbs block: untyped
+    # @rbs taken: untyped
+    #: (untyped, untyped) -> bool
+    def body_stands?(block, taken)
+      given_to(block, taken).all? do |name, type|
+        nodes = nodes_reading(name, block.children[2])
+        next true if any?(type) || nodes.any? { rebinds?(_1, name) }
+
+        kinds = members(without_nil(type)).map { Reading.new(type: _1, given: {}) }
+        calls = nodes.select { CALLS.include?(_1.type) && names?(_1.children[0], name) && !uncounted?(_1) }
+        calls.all? do |call|
+          handed = call.children[1].end_with?("=") && HANDED.include?(@parents[call]&.type)
+          kinds.any? { |kind| handed ? methods_of(kind.type, public_only: true)&.[](call.children[1]) : fitting(kind, call).any? }
+        end
+      end
+    end
+
+    # The type of each parameter of a written block that takes one value the
+    # overload gives as it is. One that takes a value apart is left out.
+    # @rbs block: untyped
+    # @rbs taken: untyped
+    #: (untyped, untyped) -> Hash[Symbol, untyped]
+    def given_to(block, taken)
+      return {} unless taken.type.params
+
+      types = taken.type.params.flat_unnamed_params.map(&:last)
+      _, parameters, = block.children
+      names = case block.type
+              when :numblock then (1..parameters).map { :"_#{_1}" }
+              when :itblock then [:it]
+              else parameters.children.map { |one| one.children[0] if %i[arg procarg0].include?(one.type) && one.children.size == 1 }
+              end #: Array[untyped]
+      # A block with several parameters, or with `|one,|`, takes one array apart.
+      alone = names.size == 1 && (block.type != :block || parameters.children[0].type == :procarg0)
+      return {} unless alone || types.size > 1
+
+      names.zip(types).select { |name, type| name.is_a?(Symbol) && type }.to_h
+    end
+
+    # The nodes of a body where the name is the block's parameter: a method,
+    # a class, or an inner block that takes the name again is left out, and
+    # so is what `defined?` asks about, which fails nowhere.
+    # @rbs name: Symbol
+    # @rbs body: untyped
+    #: (Symbol, untyped) -> Array[untyped]
+    def nodes_reading(name, body)
+      return [] unless body.is_a?(::Parser::AST::Node) && !SCOPES.include?(body.type)
+
+      return [body] if body.type == :defined?
+
+      inner = body.children
+      inner = inner.take(1) if (body.type == :block && !self.class.named_parameters(body.children[1], name).empty?) || (body.type == :itblock && name == :it)
+      [body, *inner.flat_map { nodes_reading(name, _1) }]
+    end
+
+    # @rbs node: untyped
+    # @rbs name: Symbol
+    #: (untyped, Symbol) -> bool
+    def rebinds?(node, name)
+      return node.children[0] == name || names?(node.children[0], name) if REBINDS.include?(node.type)
+      return names?(node.children[0], name) if node.type == :case
+      return CONDITIONS.include?(@parents[node]&.type) && CALLS.include?(node.children[0].type) && names?(node.children[0].children[0], name) if node.type == :defined?
+
+      CALLS.include?(node.type) && TESTS.include?(node.children[1]) && [node.children[0], *node.children.drop(2)].any? { names?(_1, name) }
+    end
+
+    # @rbs node: untyped
+    # @rbs name: Symbol
+    #: (untyped, Symbol) -> bool
+    def names?(node, name) = node.is_a?(::Parser::AST::Node) && node.type == :lvar && node.children[0] == name
+
+    # Whether `&:name` works as the block: what the block is given first
+    # answers the name, and takes the rest.
+    # @rbs name: Symbol
+    # @rbs taken: untyped
+    #: (Symbol, untyped) -> bool
+    def calls_named?(name, taken)
+      return true unless taken.type.params
+
+      first = taken.type.params.first_param
+      return false if first.nil? || taken.type.params.rest
+      any?(first.type) || answers?(first.type, name, taken, taken.type.with(params: taken.type.params.drop_first), public_only: true)
+    end
+
+    # Whether `&method(:name)` works as the block.
+    # @rbs node: untyped
+    # @rbs taken: untyped
+    #: (untyped, untyped) -> bool
+    def calls_method?(node, taken)
+      receiver, _, name, *others = node.children
+      return false unless name && name.type == :sym && others.empty?
+
+      type = receiver ? type_of(receiver) : ::Steep::AST::Types::Self.instance
+      !any?(type) && answers?(type, name.children[0], taken, taken.type, public_only: false)
+    end
+
+    # Whether an overload of the named method takes and gives what the
+    # function does.
+    # @rbs type: untyped
+    # @rbs name: Symbol
+    # @rbs taken: untyped
+    # @rbs function: untyped
+    # @rbs public_only: bool
+    #: (untyped, Symbol, untyped, untyped, public_only: bool) -> bool
+    def answers?(type, name, taken, function, public_only:)
+      method = methods_of(type, public_only: public_only)&.[](name) or return false
+      asked = ::Steep::AST::Types::Proc.new(type: function, block: nil, self_type: taken.self_type)
+      method.method_types.any? do |method_type|
+        open = instantiated(method_type)
+        subtype?(::Steep::AST::Types::Proc.new(type: open.type, block: open.block, self_type: taken.self_type), asked)
+      end
     end
 
     # A hash with its keys written out, against a record or a Hash.
@@ -640,15 +802,22 @@ module Sigfactory
       end
     end
 
-    # A method type with its own type parameters untyped: what the call
-    # makes of them is not known for an overload the checker did not take.
+    # A method type with its own type parameters untyped, or at their bounds:
+    # what the call makes of them is not known for an overload the checker
+    # did not take, but no more than the bound fits. A bound that names a
+    # parameter has it untyped.
     # @rbs method_type: untyped
-    #: (untyped) -> untyped
-    def instantiated(method_type)
+    # @rbs bounds: bool
+    #: (untyped, ?bounds: bool) -> untyped
+    def instantiated(method_type, bounds: true)
       names = method_type.type_params.map(&:name)
       return method_type if names.empty?
 
-      method_type.instantiate(::Steep::Interface::Substitution.build(names, names.map { ::Steep::AST::Builtin.any_type }))
+      open = ::Steep::Interface::Substitution.build(names, names.map { ::Steep::AST::Builtin.any_type })
+      return method_type.instantiate(open) unless bounds
+
+      types = method_type.type_params.map { |parameter| parameter.upper_bound&.subst(open) || ::Steep::AST::Builtin.any_type }
+      method_type.instantiate(::Steep::Interface::Substitution.build(names, types))
     end
 
     # @rbs method_type: untyped
@@ -719,6 +888,30 @@ module Sigfactory
         ::Steep::Subtyping::Relation.new(sub_type: type, super_type: expected), constraints: ::Steep::Subtyping::Constraints.empty,
         self_type: context&.self_type, instance_type: context&.module_context&.instance_type, class_type: context&.module_context&.module_type
       ).success?
+    end
+
+    # The type a literal has wherever it stands. The checker types one as
+    # what the overload it took asks for, such as Numeric for 2, and gives
+    # none to an argument of a call with a block that it refused.
+    # @rbs node: untyped
+    #: (untyped) -> untyped
+    def literal_of(node)
+      case node.type
+      when :int, :str, :sym then ::Steep::AST::Types::Literal.new(value: node.children[0])
+      when :true, :false then ::Steep::AST::Types::Literal.new(value: node.type == :true)
+      when :nil then ::Steep::AST::Builtin.nil_type
+      end
+    end
+
+    # Whether the checker typed the node. An argument it did not type is not
+    # an untyped one: nothing says what it is.
+    # @rbs node: untyped
+    #: (untyped) -> bool
+    def reached?(node)
+      @typing.type_of(node: node)
+      true
+    rescue ::Steep::Typing::UnknownNodeError
+      false
     end
 
     # A node the checker gave no type is one it did not reach.
