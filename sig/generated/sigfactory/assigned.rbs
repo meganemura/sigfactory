@@ -109,6 +109,13 @@ module Sigfactory
     # : (Facts, String?, Array[String], ?Hash[String, String]) -> Library
     def self.library: (Facts, String?, Array[String], ?Hash[String, String]) -> Library
 
+    # The texts of the files the check leaves out that can run in the app, or
+    # in a task or a script that loads it. A test runs in neither, and a
+    # template with no Ruby read of it is no Ruby text.
+    # @rbs others: Hash[String, String]
+    # : (Hash[String, String]) -> Hash[String, String]
+    def self.run: (Hash[String, String]) -> Hash[String, String]
+
     # Whether YAML.load is a safe load in the app: Psych 4 made it one. Ruby
     # 3.1 and later come with it, and the lock can name an older one. With
     # no lock, nothing says which Psych the app loads.
@@ -424,14 +431,20 @@ module Sigfactory
       # define, remove, or rename a method of it.
       REOPENS: Set[Symbol]
 
-      # The calls that mix a module into their receiver.
-      MIXERS: Set[Symbol]
-
       # Every call that can change how a class builds its objects.
       CHANGES: Set[Symbol]
 
       # Modules of Ruby's own that define no initialize and no hook.
       PLAIN_MIXINS: Set[String]
+
+      # The classes outside the texts whose objects only `new` builds, or a
+      # copy of one that `new` built, which keeps its variables. Ruby's other
+      # classes have calls of their own that build an object of the class
+      # they are called on and never run initialize, such as Time.at, Hash[],
+      # and Date.today, and a library's class may have such a call too. Of
+      # Rails, these are the classes an app inherits from, as read in 8.1: no
+      # line of its gems but one of Action Cable's test case allocates one.
+      PLAIN_BASES: Set[String]
 
       # What self and the locals are where a node stands. A class body gives
       # its class as host; a module body gives the module's last name as mod,
@@ -442,6 +455,7 @@ module Sigfactory
       # the texts, and inst that it is an instance of a class of the texts,
       # as in the body of its instance method, where a send by a name the
       # text does not spell reaches no class method such as allocate.
+      # top says that the node stands at the top of a text, in no body.
       # method is the def around, with the last name of the class whose body
       # holds it. locals has the block parameters whose value a library
       # decides: a class by its name, or nil for an object that is no class.
@@ -454,21 +468,25 @@ module Sigfactory
 
         attr_reader inst(): bool
 
+        attr_reader top(): bool
+
         attr_reader method(): [ Prism::DefNode, String ]?
 
         attr_reader locals(): Hash[Symbol, String?]
 
-        def self.new: (String? host, String? mod, bool meta, bool inst, [ Prism::DefNode, String ]? method, Hash[Symbol, String?] locals) -> instance
-                    | (host: String?, mod: String?, meta: bool, inst: bool, method: [ Prism::DefNode, String ]?, locals: Hash[Symbol, String?]) -> instance
+        def self.new: (String? host, String? mod, bool meta, bool inst, bool top, [ Prism::DefNode, String ]? method, Hash[Symbol, String?] locals) -> instance
+                    | (host: String?, mod: String?, meta: bool, inst: bool, top: bool, method: [ Prism::DefNode, String ]?, locals: Hash[Symbol, String?]) -> instance
 
-        def self.members: () -> [ :host, :mod, :meta, :inst, :method, :locals ]
+        def self.members: () -> [ :host, :mod, :meta, :inst, :top, :method, :locals ]
 
-        def members: () -> [ :host, :mod, :meta, :inst, :method, :locals ]
+        def members: () -> [ :host, :mod, :meta, :inst, :top, :method, :locals ]
       end
 
       NO_LOCALS: Hash[Symbol, String?]
 
       NOWHERE: Around
+
+      TOP: Around
 
       # : (Prism::Node, Around) -> void
       def opens: (Prism::Node, Around) -> void
@@ -496,6 +514,17 @@ module Sigfactory
       # : (Prism::CallNode, Around) -> void
       def called: (Prism::CallNode, Around) -> void
 
+      # Whether the call is a try that runs its block and calls no method by
+      # a name.
+      # : (Symbol, Array[Prism::Node]) -> bool
+      def tries_block?: (Symbol, Array[Prism::Node]) -> bool
+
+      # Whether a bind takes a string, as the address in Puma's
+      # `bind "tcp://0.0.0.0:3000"`. A method bound to a string runs on that
+      # string, and builds nothing.
+      # : (Prism::CallNode, Array[Prism::Node]) -> bool
+      def binds_text?: (Prism::CallNode, Array[Prism::Node]) -> bool
+
       # A call by a name given as an argument. A name the text spells is the
       # call it makes; so is each name a parameter can hold, where every
       # caller spells one. Any other name may be allocate, or a change of a
@@ -522,10 +551,14 @@ module Sigfactory
       # code on it, or make a call by another name.
       FILLS: Array[String]
 
-      # Whether a computed name keeps a text around it that none of those
+      # Those, and the methods of a class that build an object or change how
+      # one is built: every name a call by a computed name is held back for.
+      REACHES: Array[String]
+
+      # Whether a computed name keeps a text around it that none of the names
       # has, as in `send("#{key}=", value)`.
-      # : (Prism::Node?) -> bool
-      def self.affixed?: (Prism::Node?) -> bool
+      # : (Prism::Node?, ?Array[String]) -> bool
+      def self.affixed?: (Prism::Node?, ?Array[String]) -> bool
 
       # Whether what a send with no argument gives can only be a number or a
       # duration: `length.public_send(unit).ago`. allocate would give an
@@ -549,7 +582,8 @@ module Sigfactory
 
       # A module mixed into a class. A module's own mixins are read when the
       # module is mixed in, and extend changes no instance, as a mixin of a
-      # singleton class changes none.
+      # singleton class changes none. `Skip.prepend_features(Box)` changes
+      # its argument.
       # : (Prism::CallNode, Symbol, Array[Prism::Node], Around) -> void
       def mixed: (Prism::CallNode, Symbol, Array[Prism::Node], Around) -> void
 
@@ -645,6 +679,11 @@ module Sigfactory
       # : (Prism::Node) -> void
       def surveyed: (Prism::Node) -> void
 
+      # Whether the body of `class << list` only defines methods, none of them
+      # one that runs a block for each element.
+      # : (Prism::Node?) -> bool
+      def self.leaves_iterators?: (Prism::Node?) -> bool
+
       # : (Prism::Node?) -> bool
       def self.array?: (Prism::Node?) -> bool
 
@@ -693,6 +732,12 @@ module Sigfactory
       # : (Symbol, Array[Prism::Node]) -> bool
       def builds_nothing?: (Symbol, Array[Prism::Node]) -> bool
 
+      # Whether a call gives one object a method of its own that has nothing to
+      # do with how an object is built, as a stub does: the name is a literal,
+      # and the block writes no variable. The object is built by then.
+      # : (Prism::CallNode, Symbol, Array[Prism::Node]) -> bool
+      def answers?: (Prism::CallNode, Symbol, Array[Prism::Node]) -> bool
+
       # Whether a tree names allocate, which the allocations of the texts
       # read only outside strings.
       # : (Prism::Node) -> bool
@@ -712,6 +757,21 @@ module Sigfactory
       # Ruby's own listed above.
       # : (Prism::Node, ?Set[String]) -> bool
       def plain_mixin?: (Prism::Node, ?Set[String]) -> bool
+
+      # Whether the class inherits from one that may build its objects behind
+      # initialize: a class the texts do not define and PLAIN_BASES does not
+      # hold. A class body with no superclass can open one too: a constant
+      # that holds such a class, or a class of Ruby's own.
+      # : (String) -> bool
+      def foreign_base?: (String) -> bool
+
+      # : (String) -> bool
+      def plain_base?: (String) -> bool
+
+      # Whether what a constant is set to is a class made here, from a base
+      # that builds its objects with `new` alone.
+      # : (Prism::Node?) -> bool
+      def made_plain?: (Prism::Node?) -> bool
 
       # A call to allocate can hand an instance to a reader without ever
       # entering initialize. A factory inherited from a superclass can

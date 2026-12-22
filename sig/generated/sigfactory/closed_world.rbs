@@ -24,6 +24,10 @@ module Sigfactory
     # Calls that run their first argument as a method name on the receiver.
     SENDS: Array[Symbol]
 
+    # Active Support's calls that do so where the receiver has the method, or
+    # run their block where they take no argument.
+    TRIES: Array[Symbol]
+
     # Calls that return a callable of the method they name, which may be
     # called or bound anywhere: Module#public_instance_method hands out
     # the same UnboundMethod as instance_method.
@@ -85,6 +89,11 @@ module Sigfactory
     # @rbs texts: Hash[String, String]
     # : (Hash[String, String]) -> Array[String]?
     def self.refined_classes: (Hash[String, String]) -> Array[String]?
+
+    # The calls Ruby's own mixing calls make in turn. Each mixes its receiver
+    # into its argument, where the others mix their arguments into their
+    # receiver.
+    MIXES_INTO: Array[Symbol]
 
     # Calls that put a module's methods ahead of a class's own.
     MIXERS: Array[Symbol]

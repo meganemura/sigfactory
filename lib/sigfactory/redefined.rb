@@ -1597,7 +1597,7 @@ end
     # class whose instances may be modules is told apart.
     class Hierarchy
       # Calls that mix a module into a class or a module.
-      MIXERS = %i[include prepend extend extend_object append_features prepend_features].freeze #: Array[Symbol]
+      MIXERS = ClosedWorld::MIXERS
       # The mixers that change only singleton classes.
       SINGLETON_MIXERS = %i[extend extend_object].freeze #: Array[Symbol]
 
