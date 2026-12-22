@@ -83,6 +83,62 @@ class TestLibrariesTest < Minitest::Test
     assert Sigfactory::Reflect.registered_group?([[Enumerable, { type: :mailbox }]], "Enumerable", "mailbox")
   end
 
+  # What a gem beside rspec-rails gives to spec groups, as Capybara and
+  # Parslet do: a module it registers for a type, a group method, and a
+  # matcher that a file defines which only one spec requires.
+  def test_a_library_gives_spec_groups_the_names_it_registers
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      File.open(File.join(dir, "config/sigfactory.rb"), "a") { _1.puts "\nSigfactory.check_tests = true" }
+      lib = File.join(dir, "gems/parcel_browser/lib")
+      FileUtils.mkdir_p(File.join(lib, "parcel_browser"))
+      File.write(File.join(dir, "gems/parcel_browser/parcel_browser.gemspec"), <<~RUBY)
+        Gem::Specification.new { |s| s.name = "parcel_browser"; s.version = "1.0.0"; s.summary = "x"; s.authors = ["x"]; s.files = []; s.instance_variable_set(:@full_gem_path, __dir__) }
+      RUBY
+      File.write(File.join(lib, "parcel_browser.rb"), "module ParcelBrowser\n  module Desk\n    def desk(name) = name\n  end\nend\n")
+      File.write(File.join(lib, "parcel_browser/rspec.rb"), <<~RUBY)
+        require "rspec/core"
+        require "parcel_browser"
+        module ParcelBrowser::Fast
+          def fast_lane = 1
+        end
+        RSpec.configure do |config|
+          config.include ParcelBrowser::Desk, type: :feature
+          config.include ParcelBrowser::Fast, :fast
+          config.alias_example_group_to :feature, type: :feature
+        end
+      RUBY
+      File.write(File.join(lib, "parcel_browser/matchers.rb"), "require \"rspec/expectations\"\nRSpec::Matchers.define(:weigh) { |grams| match { |parcel| parcel == grams } }\n")
+      File.open(File.join(dir, "config/initializers/parcel_browser.rb"), "w") do |file|
+        file.puts "spec = Gem::Specification.load(Rails.root.join(\"gems/parcel_browser/parcel_browser.gemspec\").to_s)"
+        file.puts "spec.activate unless Gem.loaded_specs.key?(\"parcel_browser\")"
+      end
+      FileUtils.mkdir_p(File.join(dir, "spec"))
+      File.write(File.join(dir, "spec/rails_helper.rb"), "require \"rspec/rails\"\nrequire \"parcel_browser/rspec\"\n")
+      File.write(File.join(dir, "spec/desk_spec.rb"), <<~SPEC)
+        require "rails_helper"
+        require "parcel_browser/matchers"
+        RSpec.feature "a desk", type: :feature do
+          it "opens" do
+            expect(desk("a")).to weigh(3)
+            fast_lane
+            no_such_name
+          end
+        end
+        RSpec.describe "no desk" do
+          it("is refused") { desk("a") }
+        end
+      SPEC
+      _, out, err = Shop.sigfactory(dir, "check", "--no-baseline")
+      facts = JSON.parse(File.read(File.join(dir, Sigfactory::Workspace::FACTS)))["test_libraries"]
+      included = facts.to_h { [_1["feature"], _1["includes"].map { |row| row.values_at("type", "module") }] }
+      assert_equal [["feature", "ParcelBrowser::Desk"]], included.fetch("parcel_browser/rspec"), facts.map { _1.slice("feature", "skipped", "error") }.inspect
+      assert_includes included.fetch("rspec/rails"), [nil, "RSpec::Rails::Matchers"]
+      refused = out.lines.grep(%r{\Aspec/}).map { _1[/\Aspec\/desk_spec.rb:(\d+).*does not have method `([^`]+)`/] && [$1.to_i, $2] }
+      assert_equal [[6, "fast_lane"], [7, "no_such_name"], [11, "desk"]], refused, [out, err].join("\n---\n")
+    end
+  end
+
   def test_a_group_uses_the_helper_rule_only_for_a_missing_type_and_reviewed_bodies
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
@@ -166,10 +222,10 @@ class TestLibrariesTest < Minitest::Test
           JSON.parse(File.read(File.join(dir, Sigfactory::Workspace::FACTS)))
         end
         rails = { "feature" => "rails/test_help", "helper" => "test/test_helper.rb", "gem" => "railties",
-                  "skipped" => "it is a file of a Rails component, whose test parts come from contracts, not from a require", "error" => nil, "modules" => [], "outside" => [], "named" => [], "group_modules" => [], "group_bodies" => [], "group_dependencies" => {}, "patch_methods" => [], "patch_bodies" => [], "patches" => [] }
+                  "skipped" => "it is a file of a Rails component, whose test parts come from contracts, not from a require", "error" => nil, "modules" => [], "outside" => [], "named" => [], "group_modules" => [], "group_bodies" => [], "group_dependencies" => {}, "patch_methods" => [], "patch_bodies" => [], "patches" => [], "includes" => [], "changed" => [] }
         assert_equal [rails], none["test_libraries"]
         rows = found["test_libraries"].map { _1.slice("feature", "helper", "gem", "skipped", "error", "modules") }
-        assert_equal [rails.except("outside", "named", "group_modules", "group_bodies", "group_dependencies", "patch_methods", "patch_bodies", "patches"),
+        assert_equal [rails.slice("feature", "helper", "gem", "skipped", "error", "modules"),
                       { "feature" => "rspec/rails", "helper" => "spec/rails_helper.rb", "gem" => "rspec-rails", "skipped" => nil, "error" => nil, "modules" => ["RSpec::Matchers"] },
                       { "feature" => "rspec/mocks", "helper" => "spec/support/mocks.rb", "gem" => "rspec-mocks", "skipped" => nil, "error" => nil, "modules" => ["RSpec::Mocks::ExampleMethods"] },
                       { "feature" => "no/such/file", "helper" => "spec/support/mocks.rb", "gem" => nil, "skipped" => "it is no lib file of a gem in the app's bundle", "error" => nil, "modules" => [] }], rows
@@ -239,7 +295,7 @@ class TestLibrariesTest < Minitest::Test
           end
         end
         RSpec.describe "mail", type: :mailbox do
-          it "does not have the model assertion adapter" do
+          it "has the assertions that the fixture support of every group brings in" do
             assert true
           end
         end
@@ -294,8 +350,7 @@ class TestLibrariesTest < Minitest::Test
       RBS
       _, out, err = Shop.sigfactory(dir, "check", "--no-baseline")
       names = out.lines.grep(%r{\Aspec/}).map { _1[/does not have method `([^`]+)`/, 1] }
-      assert_equal %w[assert no_such_helper parcel_label], names.sort, [out, err].join("\n---\n")
-      assert_match(%r{^spec/models/parcel_spec.rb:8:.*`assert`}, out)
+      assert_equal %w[no_such_helper parcel_label], names.sort, [out, err].join("\n---\n")
       assert_match(%r{^spec/helpers/parcel_helper_spec.rb:9:.*`parcel_label`}, out)
     end
   end

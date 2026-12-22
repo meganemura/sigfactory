@@ -515,6 +515,17 @@ module Sigfactory
       if helper && mocks.values == [:rspec] && (found.key?("rspec/rails") || found.key?("rspec/core"))
         found["rspec/core/mocking_adapters/rspec"] ||= helper
       end
+      named = Specs::REQUIRES
+      Dir.glob("{spec,test}/**/*.rb", base: @root).sort.each do |path|
+        next if read.include?(path)
+
+        text = File.read(File.join(@root, path), encoding: "UTF-8")
+        next unless text.valid_encoding? && text.scan(named).any? { |feature,| !found.key?(feature.to_s) && !TEST_HELPERS.include?("spec/#{feature}.rb") && !TEST_HELPERS.include?("test/#{feature}.rb") }
+
+        Specs.requires(Prism.parse(text).value).each do |kind, name|
+          found[name] ||= path if kind == :require && %w[spec test].none? { File.file?(File.join(@root, _1, "#{name}.rb")) }
+        end
+      end
       found.to_a
     end
 
@@ -744,7 +755,7 @@ module Sigfactory
                    missing && !bodies.empty? ? "#{missing.method_name} #{missing.here}" : "no helper loaded a checked Rails spec configuration"
                  elsif !type
                    group.infer ? "no literal type or enabled folder rule gives the group a type" : "the group type is not a literal symbol"
-                 elsif !(mod = rule.spec_groups[type]) || !modules.include?(mod)
+                 elsif !((mod = rule.spec_groups[type]) && modules.include?(mod)) && libraries.none? { |library| library.includes.any? { _1.type == type } }
                    "no checked module for the spec type #{type}"
                  end
         reasons["#{path}:#{group.line}"] = reason if reason
@@ -754,17 +765,21 @@ module Sigfactory
       # A derived type can change the conditional modules, but the
       # library includes its matchers even in a group with no type.
       shared = rule.spec_shared.filter_map { |mod| Specs::Included.new(path: mod, type: nil) if modules.include?(mod) }
-      return shared if derived
+      return shared | libraries.flat_map(&:includes).select { _1.type.nil? } if derived
 
       # A group module that is a concern brings the concerns it depends on,
       # which a class includes ahead of it, where the rule's reading of
       # Active Support's include stands with the rest of it.
       dependencies = libraries.map(&:group_dependencies).reduce({}, :merge) #: Hash[String, Array[String]]
-      shared + rule.spec_groups.flat_map do |type, mod|
+      registered = shared + rule.spec_groups.flat_map do |type, mod|
         next [] unless modules.include?(mod)
 
         [*dependencies.fetch(mod, []), mod].map { Specs::Included.new(path: _1, type: type) }
       end
+      joined = libraries.flat_map(&:includes).flat_map do |mixin|
+        [*dependencies.fetch(mixin.path, []), mixin.path].map { Specs::Included.new(path: _1, type: mixin.type) }
+      end
+      registered | joined
     end
 
     # The outlines with the modules that `config.include` mixes into

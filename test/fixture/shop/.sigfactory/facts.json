@@ -1,5 +1,5 @@
 {
-  "sigfactory": 78,
+  "sigfactory": 82,
   "read_from": "app",
   "ruby": "4.0",
   "rails": "8.1.4.1",
@@ -128822,7 +128822,9 @@
       "group_dependencies": {},
       "outside": [],
       "named": [],
-      "patches": []
+      "patches": [],
+      "includes": [],
+      "changed": []
     }
   ],
   "rake_files": null

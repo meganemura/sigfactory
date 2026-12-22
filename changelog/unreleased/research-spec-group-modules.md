@@ -1,0 +1,1 @@
+- Spec groups have the modules that any gem registers in RSpec's configuration, for every group or for a type, such as `Capybara::DSL` in feature specs. A method that a require of the tests adds to a library, such as `RSpec.feature`, and a matcher that a gem's file defines, are declared too, also where only one spec requires the file.
