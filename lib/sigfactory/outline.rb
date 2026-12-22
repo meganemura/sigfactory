@@ -326,7 +326,9 @@ module Sigfactory
       when Prism::SymbolNode, Prism::StringNode then node.unescaped
       when Prism::InterpolatedStringNode, Prism::InterpolatedSymbolNode
         parts = node.parts.map { spelled(_1) }
-        parts.join if parts.none?(&:nil?)
+        # A part in bytes of its own ("\xFF") joins no text in another encoding,
+        # and no name asked for holds one.
+        parts.join if parts.all? { _1&.ascii_only? }
       when Prism::EmbeddedStatementsNode
         body = node.statements&.body || []
         body.one? ? spelled(body.first) : nil
