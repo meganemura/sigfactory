@@ -110,7 +110,7 @@ class TemplatesTest < Minitest::Test
       assert_includes views, "class ::Sigfactory::Views::ReceiptMailer < ::ActionView::Base\n"
       assert_includes views, "class ::Sigfactory::AnyView < ::ActionView::Base\n"
 
-      facts = Sigfactory::Facts.parse(File.read(File.join(dir, ".sigfactory/facts.json")))
+      facts = Sigfactory::Facts.load(File.join(dir, ".sigfactory/facts.json"))
       project = Sigfactory::Project.open(dir)
       project.reading(facts.libraries&.loaded || [])
       project.templating(Sigfactory::Templates.read(facts, [RENDERS]))
@@ -150,7 +150,7 @@ class TemplatesTest < Minitest::Test
       end
       status, _, err = Shop.sigfactory(dir, "rbs")
       assert_equal [0, ""], [status, err]
-      facts = Sigfactory::Facts.parse(File.read(File.join(dir, ".sigfactory/facts.json")))
+      facts = Sigfactory::Facts.load(File.join(dir, ".sigfactory/facts.json"))
       templates = facts.templates.to_h { [_1.path, _1] }
       assert_equal %w[app/views/receipt_mailer/receipt.html.erb], templates.fetch("app/views/receipt_mailer/_total.html.erb").rendered_by
       assert_equal %w[order store_nmae], templates.fetch("app/views/receipt_mailer/_total.html.erb").undeclared_locals
@@ -194,7 +194,7 @@ class TemplatesTest < Minitest::Test
       assert_includes any, "  include ::Sigfactory::RouteUrlHelpers\n"
       refute_includes any, "Sigfactory::RoutePathHelpers"
 
-      facts = Sigfactory::Facts.parse(File.read(File.join(dir, ".sigfactory/facts.json")))
+      facts = Sigfactory::Facts.load(File.join(dir, ".sigfactory/facts.json"))
       project = Sigfactory::Project.open(dir)
       project.reading(facts.libraries&.loaded || [])
       project.templating(Sigfactory::Templates.read(facts, [RENDERS]))
@@ -217,9 +217,11 @@ class TemplatesTest < Minitest::Test
       File.write(File.join(dir, "config/sigfactory.rb"), "Sigfactory.check_templates = true\n", mode: "a")
       _, on, = Shop.sigfactory(dir, "check", "--no-baseline")
       assert_empty on.lines.grep(%r{\Aapp/views/}), on
-      assert_includes File.read(File.join(dir, ".sigfactory/facts.json")), "\"name\": \"Erubi\""
-      refute_includes File.read(File.join(dir, ".sigfactory/facts.json")), "\"name\": \"Builder::XmlMarkup\""
-      assert_equal ["Builder::XmlMarkup"], Sigfactory::Facts.parse(File.read(File.join(dir, ".sigfactory/facts.json"))).untyped_constants
+      facts = Sigfactory::Facts.load(File.join(dir, ".sigfactory/facts.json"))
+      outside = (facts.outside || []).map { _1.namespace.name }
+      assert_includes outside, "Erubi"
+      refute_includes outside, "Builder::XmlMarkup"
+      assert_equal ["Builder::XmlMarkup"], facts.untyped_constants
       assert_includes File.read(File.join(dir, "sig/sigfactory/builder/xml_markup.rbs")), "::Builder::XmlMarkup: untyped\n"
       _, listed, = Shop.sigfactory(dir, "untyped")
       assert_includes listed, "Builder::XmlMarkup answers any call through method_missing", listed
@@ -264,7 +266,7 @@ class TemplatesTest < Minitest::Test
       end
       status, _, err = Shop.sigfactory(dir, "rbs")
       assert_equal [0, ""], [status, err]
-      facts = Sigfactory::Facts.parse(File.read(File.join(dir, ".sigfactory/facts.json")))
+      facts = Sigfactory::Facts.load(File.join(dir, ".sigfactory/facts.json"))
       templates = facts.templates.to_h { [_1.path, _1] }
       order = templates.fetch("app/views/orders/_label.html.erb")
       assert_equal ["::OrdersController"], order.owners
@@ -317,7 +319,7 @@ class TemplatesTest < Minitest::Test
       end
       status, _, err = Shop.sigfactory(dir, "rbs")
       assert_equal [0, ""], [status, err]
-      facts = Sigfactory::Facts.parse(File.read(File.join(dir, ".sigfactory/facts.json")))
+      facts = Sigfactory::Facts.load(File.join(dir, ".sigfactory/facts.json"))
       templates = facts.templates.to_h { [_1.path, _1] }
       assert_equal [%w[::OrdersController], %w[::OrdersController]], templates.fetch("app/views/shared/_badged.html.erb").then { [_1.owners, _1.rendered_by] }
       assert_equal %w[::CartsController], templates.fetch("app/views/carts/_note.html.erb").owners
@@ -353,7 +355,7 @@ class TemplatesTest < Minitest::Test
       end
       status, _, err = Shop.sigfactory(dir, "rbs")
       assert_equal [0, ""], [status, err]
-      facts = Sigfactory::Facts.parse(File.read(File.join(dir, ".sigfactory/facts.json")))
+      facts = Sigfactory::Facts.load(File.join(dir, ".sigfactory/facts.json"))
       templates = facts.templates.to_h { [_1.path, _1] }
       badged = templates.fetch("app/views/shared/_badged.html.erb")
       assert_equal [%w[::CartsController ::OrdersController], %w[app/views/carts/show.html.erb app/views/orders/show.html.erb]],
@@ -385,7 +387,7 @@ class TemplatesTest < Minitest::Test
       end
       status, _, err = Shop.sigfactory(dir, "rbs")
       assert_equal [0, ""], [status, err]
-      facts = Sigfactory::Facts.parse(File.read(File.join(dir, ".sigfactory/facts.json")))
+      facts = Sigfactory::Facts.load(File.join(dir, ".sigfactory/facts.json"))
       templates = facts.templates.to_h { [_1.path, _1] }
       left = templates.fetch("app/views/shared/_left.html.erb")
       assert_equal [nil, "no render sigfactory reads names it and its folder is no controller's or mailer's, so the views it runs in are not known"],
@@ -409,7 +411,7 @@ class TemplatesTest < Minitest::Test
       end
       status, _, err = Shop.sigfactory(dir, "rbs")
       assert_equal [0, ""], [status, err]
-      facts = Sigfactory::Facts.parse(File.read(File.join(dir, ".sigfactory/facts.json")))
+      facts = Sigfactory::Facts.load(File.join(dir, ".sigfactory/facts.json"))
       templates = facts.templates.to_h { [_1.path, _1] }
       links = templates.fetch("app/views/shared/_links.html.erb")
       assert_equal [nil, %w[::CartsController ::OrdersController], %w[app/views/carts/show.html.erb app/views/orders/show.html.erb]],
@@ -473,7 +475,7 @@ class TemplatesTest < Minitest::Test
       File.write(File.join(dir, "config/sigfactory.rb"), "\nSigfactory.check_templates = true\n", mode: "a")
       status, _, err = Shop.sigfactory(dir, "rbs", contracts: [])
       assert_equal [0, ""], [status, err]
-      facts = Sigfactory::Facts.parse(File.read(File.join(dir, ".sigfactory/facts.json")))
+      facts = Sigfactory::Facts.load(File.join(dir, ".sigfactory/facts.json"))
       templates = facts.templates.to_h { [_1.path, _1] }
       links = templates.fetch("app/views/shared/_links.html.erb")
       # The partial yields, as a method's body can, and its local is read

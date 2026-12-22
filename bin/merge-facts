@@ -1,0 +1,110 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Merges two versions of a facts file (.sigfactory/facts.json, facts/<gem>.json)
+# by entry, as git's merge driver. git merges by the place of a line, so two
+# branches that add different methods next to each other conflict although
+# nothing in them disagrees.
+#
+#   bin/merge-facts --install     # tells git of this clone to use it (.gitattributes names the files)
+#   bin/merge-facts BASE OURS THEIRS   # writes the result to OURS, as git asks
+#
+# It merges only what cannot be wrong: keys of an object, and rows of a list
+# that all three versions hold in the order of their names. An order that may
+# mean something, such as a list of ancestors, is taken only from the one side
+# that changed it. Where both sides changed one value, it leaves git's own
+# conflict markers and exits 1. The merged file is still generated: the tests
+# compare it with what the booted app gives.
+
+require_relative "../lib/sigfactory/facts_files"
+
+module MergeFacts
+  class Conflict < StandardError; end
+
+  ABSENT = Object.new.freeze
+
+  # What tells the rows of a list apart, most exact first.
+  IDENTITIES = [
+    ->(row) { row.values_at("gem", "path", "key") },
+    ->(row) { row.values_at("path", "key") },
+    ->(row) { row.values_at("owner", "name") },
+    ->(row) { [row["namespace"].is_a?(Hash) ? row["namespace"]["name"] : nil] },
+    ->(row) { [row["name"]] }
+  ].freeze
+
+  def self.merge(base, ours, theirs)
+    return ours if ours == theirs || theirs == base
+    return theirs if ours == base
+
+    if [ours, theirs].all?(Hash) then merge_objects(base.is_a?(Hash) ? base : {}, ours, theirs)
+    elsif [ours, theirs].all?(Array) then merge_lists(base.is_a?(Array) ? base : [], ours, theirs)
+    else raise Conflict
+    end
+  end
+
+  def self.merge_objects(base, ours, theirs)
+    keys = in_order(base.keys, ours.keys, theirs.keys)
+    keys.each_with_object({}) do |key, merged|
+      value = merge(*[base, ours, theirs].map { _1.fetch(key, ABSENT) })
+      merged[key] = value unless value.equal?(ABSENT)
+    end
+  end
+
+  def self.merge_lists(*lists)
+    identity = if lists.flatten(1).all?(String) then ->(item) { [item] }
+    elsif lists.flatten(1).all?(Hash) then IDENTITIES.find { |candidate| lists.all? { named?(_1, candidate) } }
+    end
+    raise Conflict unless identity && lists.all? { named?(_1, identity) && sorted?(_1.map(&identity)) }
+
+    merged = merge_objects(*lists.map { |list| list.to_h { [identity.call(_1), _1] } })
+    merged.sort_by(&:first).map(&:last)
+  end
+
+  def self.named?(list, identity)
+    names = list.map(&identity)
+    names.all? { |name| name.all?(String) } && names.uniq.size == names.size
+  end
+
+  def self.sorted?(names) = names.each_cons(2).all? { |one, other| (one <=> other) == -1 }
+
+  # Every key once: ours in their order, and each of theirs after the key it
+  # follows there.
+  def self.in_order(_base, ours, theirs)
+    keys = ours.dup
+    theirs.each_with_index do |key, index|
+      next if keys.include?(key)
+
+      before = index.zero? ? -1 : keys.index(theirs[index - 1])
+      keys.insert(before + 1, key)
+    end
+    keys
+  end
+
+  def self.read(path)
+    text = File.read(path, encoding: "UTF-8")
+    text.empty? ? {} : JSON.parse(text)
+  end
+
+  def self.install
+    root = File.expand_path("..", __dir__)
+    { "name" => "merge the facts by entry", "driver" => "ruby bin/merge-facts %O %A %B" }.each do |key, value|
+      system("git", "-C", root, "config", "merge.sigfactory-facts.#{key}", value, exception: true)
+    end
+    puts "bin/merge-facts: git merges the facts by entry in this clone"
+  end
+
+  def self.run(base, ours, theirs)
+    File.write(ours, Sigfactory::FactsFiles.text(merge(*[base, ours, theirs].map { read(_1) })))
+    0
+  rescue Conflict, JSON::ParserError
+    system("git", "merge-file", "-L", "ours", "-L", "base", "-L", "theirs", ours, base, theirs)
+    1
+  end
+end
+
+if $PROGRAM_NAME == __FILE__
+  if ARGV == ["--install"] then MergeFacts.install
+  elsif ARGV.size == 3 then exit MergeFacts.run(*ARGV)
+  else abort "usage: bin/merge-facts --install | BASE OURS THEIRS"
+  end
+end

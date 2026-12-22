@@ -1257,13 +1257,27 @@ module Sigfactory
       def key_attribute: () -> Attribute?
     end
 
+    # The facts of one text that holds them all, as Reflect writes them and
+    # `sigfactory facts --json` prints them.
     # @rbs text: String
     # : (String) -> Facts
     def self.parse: (String) -> Facts
 
+    # The facts of a file, with those of the gems it lists, which lie in
+    # the folder beside it (FactsFiles).
     # @rbs path: String
     # : (String) -> Facts
     def self.load: (String) -> Facts
+
+    # @rbs text: String
+    # @rbs at: String
+    # : (String, String) -> untyped
+    def self.document: (String, String) -> untyped
+
+    # @rbs app: untyped
+    # @rbs gems: Array[Hash[String, untyped]]
+    # : (untyped, Array[Hash[String, untyped]]) -> Facts
+    def self.read: (untyped, Array[Hash[String, untyped]]) -> Facts
 
     # @rbs found: Outside
     # : (Outside) -> Hash[Symbol, untyped]
@@ -1276,8 +1290,18 @@ module Sigfactory
     # : () -> Hash[Symbol, untyped]
     def to_h: () -> Hash[Symbol, untyped]
 
+    # The whole of the facts as one text.
     # : () -> String
     def to_json: () -> String
+
+    # The files that hold the facts, each text by its path from the folder
+    # of facts.json. The app's own comes last.
+    # : () -> Hash[String, String]
+    def files: () -> Hash[String, String]
+
+    # to_h as JSON reads it back, with text for each key.
+    # : () -> Hash[String, untyped]
+    def to_value: () -> Hash[String, untyped]
 
     # : (String) -> Model?
     def model: (String) -> Model?

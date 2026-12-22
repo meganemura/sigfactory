@@ -1,0 +1,27 @@
+{
+ "gem": "globalid",
+ "version": "1.4.0",
+ "bodies": [
+  {
+   "path": "lib/global_id/locator.rb",
+   "key": "GlobalID::Locator::<<self#locate@0",
+   "digest": "75ab72d4a005ff0fe6e57c67d280a1b8d891d7049eb67e61133c3dd63fcc5e83",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/global_id/locator.rb",
+   "key": "GlobalID::Locator::<<self#locator_for@0",
+   "digest": "9bf207400bd9ce1fc0df8da50aec066d59f26d6b9e402b783f5c8e2965b1ca00",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/global_id/locator.rb",
+   "key": "GlobalID::Locator::BaseLocator#locate@0",
+   "digest": "a8df2027c4d01d4345a36647048e678388aba251b0d3130df582644e7a14ca7d",
+   "state": "active",
+   "detail": null
+  }
+ ]
+}

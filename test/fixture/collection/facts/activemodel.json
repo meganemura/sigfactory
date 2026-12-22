@@ -1,0 +1,371 @@
+{
+ "gem": "activemodel",
+ "version": "8.1.4.1",
+ "typed_methods": [
+  {"owner":"ActiveModel::Errors","name":"add","state":"defined","path":"lib/active_model/errors.rb","defined_as":"def","defined_by":null,"reads":null,"ahead":[]},
+  {
+   "owner": "ActiveModel::Validations",
+   "name": "errors",
+   "state": "defined",
+   "path": "lib/active_model/validations.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "Comment",
+   "name": "assign_attributes",
+   "state": "defined",
+   "path": "lib/active_model/attribute_assignment.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": [["req","new_attributes"]]
+  },
+  {
+   "owner": "Coupon",
+   "name": "assign_attributes",
+   "state": "defined",
+   "path": "lib/active_model/attribute_assignment.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": [["req","new_attributes"]]
+  },
+  {
+   "owner": "Customer",
+   "name": "assign_attributes",
+   "state": "defined",
+   "path": "lib/active_model/attribute_assignment.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": [["req","new_attributes"]]
+  },
+  {
+   "owner": "GiftCoupon",
+   "name": "assign_attributes",
+   "state": "defined",
+   "path": "lib/active_model/attribute_assignment.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": [["req","new_attributes"]]
+  },
+  {
+   "owner": "LineItem",
+   "name": "assign_attributes",
+   "state": "defined",
+   "path": "lib/active_model/attribute_assignment.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": [["req","new_attributes"]]
+  },
+  {
+   "owner": "Order",
+   "name": "assign_attributes",
+   "state": "defined",
+   "path": "lib/active_model/attribute_assignment.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": [["req","new_attributes"]]
+  },
+  {
+   "owner": "Tracking::Scan",
+   "name": "assign_attributes",
+   "state": "defined",
+   "path": "lib/active_model/attribute_assignment.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": [["req","new_attributes"]]
+  },
+  {
+   "owner": "Tracking::Shipment",
+   "name": "assign_attributes",
+   "state": "defined",
+   "path": "lib/active_model/attribute_assignment.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": [["req","new_attributes"]]
+  }
+ ],
+ "bodies": [
+  {
+   "path": "lib/active_model/attribute.rb",
+   "key": "ActiveModel::Attribute#_value_for_database@0",
+   "digest": "01ed812fae15234862ca997be7516ee9b1c7d03b2f68df3a21486a85fdb40f14",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/active_model/attribute_assignment.rb",
+   "key": "ActiveModel::AttributeAssignment#assign_attributes@0",
+   "digest": "3fd789b33d66b845419f26df117b78198463dbc3fc80ec9ff713ef16062cd89a",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/active_model/attribute_set.rb",
+   "key": "ActiveModel::AttributeSet#write_from_user@0",
+   "digest": "99a27afe5b67ea8ec6918f8abea8368a3c38dab85e5e731e5aabd7147c7be1cd",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/active_model/errors.rb",
+   "key": "ActiveModel::Errors#add@0",
+   "digest": "7ab6d1a3cf8a2f75703750e4c432cc3ac8c6db6e68f84116a1abf0efa70692ed",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/active_model/type/integer.rb",
+   "key": "ActiveModel::Type::Integer#serialize@0",
+   "digest": "fe8cd3fb89c07f6face485a8602aa38b0f4b0bc878823aa9ebad6bfb7a1d2729",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/active_model/validations.rb",
+   "key": "ActiveModel::Validations#errors@0",
+   "digest": "74df1d8b7295c982589fb6e281a1f6de1d14295d3913e474ca5f1a473baae3f7",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/active_model/validations.rb",
+   "key": "ActiveModel::Validations#init_internals@0",
+   "digest": "7279d689d8cb7f982dc53f403cd507031c0502b939d377cfc4db7650410397e9",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/active_model/validations.rb",
+   "key": "ActiveModel::Validations#initialize_dup@0",
+   "digest": "160edb51ac53be5fddfd9b5b7271710e1fbf6c2ccc9ee12cdb99bb784953c489",
+   "state": "active",
+   "detail": null
+  }
+ ],
+ "patches": [
+  {
+   "name": "ActiveModel::Errors",
+   "kind": "class",
+   "includes": ["Enumerable","ErrorSummary"],
+   "extends": ["BlankErrors"],
+   "prepends": ["DistinctMessages"],
+   "methods": [{"name":"count_text","singleton":false,"visibility":"public","parameters":[]}],
+   "library_methods": [
+    {"name":"[]","singleton":false,"visibility":"public","parameters":[["req","attribute"]]},
+    {"name":"add","singleton":false,"visibility":"public","parameters":[["req","attribute"],["opt","type"],["keyrest","options"]]},
+    {"name":"added?","singleton":false,"visibility":"public","parameters":[["req","attribute"],["opt","type"],["opt","options"]]},
+    {"name":"as_json","singleton":false,"visibility":"public","parameters":[["opt","options"]]},
+    {"name":"attribute_names","singleton":false,"visibility":"public","parameters":[]},
+    {"name":"clear","singleton":false,"visibility":"public","parameters":[["rest","*"],["keyrest","**"],["block","&"]]},
+    {"name":"copy!","singleton":false,"visibility":"public","parameters":[["req","other"]]},
+    {"name":"delete","singleton":false,"visibility":"public","parameters":[["req","attribute"],["opt","type"],["keyrest","options"]]},
+    {"name":"details","singleton":false,"visibility":"public","parameters":[]},
+    {"name":"each","singleton":false,"visibility":"public","parameters":[["rest","*"],["keyrest","**"],["block","&"]]},
+    {"name":"empty?","singleton":false,"visibility":"public","parameters":[["rest","*"],["keyrest","**"],["block","&"]]},
+    {"name":"errors","singleton":false,"visibility":"public","parameters":[]},
+    {"name":"full_message","singleton":false,"visibility":"public","parameters":[["req","attribute"],["req","message"]]},
+    {"name":"full_messages","singleton":false,"visibility":"public","parameters":[]},
+    {"name":"full_messages_for","singleton":false,"visibility":"public","parameters":[["req","attribute"]]},
+    {"name":"generate_message","singleton":false,"visibility":"public","parameters":[["req","attribute"],["opt","type"],["opt","options"]]},
+    {"name":"group_by_attribute","singleton":false,"visibility":"public","parameters":[]},
+    {"name":"has_key?","singleton":false,"visibility":"public","parameters":[["req","attribute"]]},
+    {"name":"import","singleton":false,"visibility":"public","parameters":[["req","error"],["opt","override_options"]]},
+    {"name":"include?","singleton":false,"visibility":"public","parameters":[["req","attribute"]]},
+    {"name":"inspect","singleton":false,"visibility":"public","parameters":[]},
+    {"name":"key?","singleton":false,"visibility":"public","parameters":[["req","attribute"]]},
+    {"name":"merge!","singleton":false,"visibility":"public","parameters":[["req","other"]]},
+    {"name":"messages","singleton":false,"visibility":"public","parameters":[]},
+    {"name":"messages_for","singleton":false,"visibility":"public","parameters":[["req","attribute"]]},
+    {"name":"objects","singleton":false,"visibility":"public","parameters":[]},
+    {"name":"of_kind?","singleton":false,"visibility":"public","parameters":[["req","attribute"],["opt","type"]]},
+    {"name":"size","singleton":false,"visibility":"public","parameters":[["rest","*"],["keyrest","**"],["block","&"]]},
+    {"name":"to_a","singleton":false,"visibility":"public","parameters":[]},
+    {"name":"to_hash","singleton":false,"visibility":"public","parameters":[["opt","full_messages"]]},
+    {"name":"uniq!","singleton":false,"visibility":"public","parameters":[["rest","*"],["keyrest","**"],["block","&"]]},
+    {"name":"where","singleton":false,"visibility":"public","parameters":[["req","attribute"],["opt","type"],["keyrest","options"]]}
+   ],
+   "ruby": false,
+   "ancestors": [
+    "DistinctMessages",
+    "ActiveModel::Errors",
+    "ErrorSummary",
+    "Enumerable",
+    "ActiveSupport::Dependencies::RequireDependency",
+    "Object",
+    "ActiveSupport::ToJsonWithActiveSupportEncoder",
+    "JSON::GeneratorMethods",
+    "ActiveSupport::Tryable",
+    "Kernel",
+    "BasicObject"
+   ],
+   "superclasses": ["ActiveModel::Errors","Object","BasicObject"],
+   "extended": [
+    "BlankErrors",
+    "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
+    "Zeitwerk::ConstAdded",
+    "Module::Concerning",
+    "ActiveSupport::Dependencies::RequireDependency",
+    "ActiveSupport::ToJsonWithActiveSupportEncoder",
+    "JSON::GeneratorMethods",
+    "ActiveSupport::Tryable",
+    "Kernel"
+   ]
+  },
+  {
+   "name": "ActiveModel::Type::ImmutableString",
+   "kind": "class",
+   "includes": ["ActiveModel::Type::Helpers::Immutable"],
+   "extends": [],
+   "prepends": [],
+   "methods": [],
+   "library_methods": [
+    {"name":"serialize","singleton":false,"visibility":"public","parameters":[["req","value"]]},
+    {"name":"serialize_cast_value","singleton":false,"visibility":"public","parameters":[["req","value"]]},
+    {"name":"type","singleton":false,"visibility":"public","parameters":[]}
+   ],
+   "ruby": false,
+   "ancestors": [
+    "ActiveModel::Type::ImmutableString",
+    "ActiveModel::Type::Helpers::Immutable",
+    "ActiveModel::Type::Value",
+    "ActiveModel::Type::SerializeCastValue::DefaultImplementation",
+    "ActiveModel::Type::SerializeCastValue",
+    "ActiveSupport::Dependencies::RequireDependency",
+    "Object",
+    "ActiveSupport::ToJsonWithActiveSupportEncoder",
+    "JSON::GeneratorMethods",
+    "ActiveSupport::Tryable",
+    "Kernel",
+    "BasicObject"
+   ],
+   "superclasses": ["ActiveModel::Type::ImmutableString","ActiveModel::Type::Value","Object","BasicObject"],
+   "extended": [
+    "ActiveModel::Type::SerializeCastValue::ClassMethods",
+    "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
+    "Zeitwerk::ConstAdded",
+    "Module::Concerning",
+    "ActiveSupport::Dependencies::RequireDependency",
+    "ActiveSupport::ToJsonWithActiveSupportEncoder",
+    "JSON::GeneratorMethods",
+    "ActiveSupport::Tryable",
+    "Kernel"
+   ]
+  },
+  {
+   "name": "ActiveModel::Type::String",
+   "kind": "class",
+   "includes": [],
+   "extends": [],
+   "prepends": [],
+   "methods": [],
+   "library_methods": [
+    {"name":"changed_in_place?","singleton":false,"visibility":"public","parameters":[["req","raw_old_value"],["req","new_value"]]},
+    {"name":"mutable?","singleton":false,"visibility":"public","parameters":[]},
+    {"name":"to_immutable_string","singleton":false,"visibility":"public","parameters":[]}
+   ],
+   "ruby": false,
+   "ancestors": [
+    "ActiveModel::Type::String",
+    "ActiveModel::Type::ImmutableString",
+    "ActiveModel::Type::Helpers::Immutable",
+    "ActiveModel::Type::Value",
+    "ActiveModel::Type::SerializeCastValue::DefaultImplementation",
+    "ActiveModel::Type::SerializeCastValue",
+    "ActiveSupport::Dependencies::RequireDependency",
+    "Object",
+    "ActiveSupport::ToJsonWithActiveSupportEncoder",
+    "JSON::GeneratorMethods",
+    "ActiveSupport::Tryable",
+    "Kernel",
+    "BasicObject"
+   ],
+   "superclasses": ["ActiveModel::Type::String","ActiveModel::Type::ImmutableString","ActiveModel::Type::Value","Object","BasicObject"],
+   "extended": [
+    "ActiveModel::Type::SerializeCastValue::ClassMethods",
+    "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
+    "Zeitwerk::ConstAdded",
+    "Module::Concerning",
+    "ActiveSupport::Dependencies::RequireDependency",
+    "ActiveSupport::ToJsonWithActiveSupportEncoder",
+    "JSON::GeneratorMethods",
+    "ActiveSupport::Tryable",
+    "Kernel"
+   ]
+  },
+  {
+   "name": "ActiveModel::Type::Value",
+   "kind": "class",
+   "includes": ["ActiveModel::Type::SerializeCastValue","ActiveModel::Type::SerializeCastValue::DefaultImplementation"],
+   "extends": ["ActiveModel::Type::SerializeCastValue::ClassMethods"],
+   "prepends": [],
+   "methods": [],
+   "library_methods": [
+    {"name":"==","singleton":false,"visibility":"public","parameters":[["req","other"]]},
+    {"name":"as_json","singleton":false,"visibility":"public","parameters":[["rest","*"]]},
+    {"name":"assert_valid_value","singleton":false,"visibility":"public","parameters":[["req","_"]]},
+    {"name":"binary?","singleton":false,"visibility":"public","parameters":[]},
+    {"name":"cast","singleton":false,"visibility":"public","parameters":[["req","value"]]},
+    {"name":"changed?","singleton":false,"visibility":"public","parameters":[["req","old_value"],["req","new_value"],["req","_new_value_before_type_cast"]]},
+    {"name":"changed_in_place?","singleton":false,"visibility":"public","parameters":[["req","raw_old_value"],["req","new_value"]]},
+    {"name":"deserialize","singleton":false,"visibility":"public","parameters":[["req","value"]]},
+    {"name":"eql?","singleton":false,"visibility":"public","parameters":[["req","other"]]},
+    {"name":"force_equality?","singleton":false,"visibility":"public","parameters":[["req","_value"]]},
+    {"name":"hash","singleton":false,"visibility":"public","parameters":[]},
+    {"name":"limit","singleton":false,"visibility":"public","parameters":[]},
+    {"name":"map","singleton":false,"visibility":"public","parameters":[["req","value"],["block","&"]]},
+    {"name":"mutable?","singleton":false,"visibility":"public","parameters":[]},
+    {"name":"precision","singleton":false,"visibility":"public","parameters":[]},
+    {"name":"scale","singleton":false,"visibility":"public","parameters":[]},
+    {"name":"serializable?","singleton":false,"visibility":"public","parameters":[["req","value"],["block","&"]]},
+    {"name":"serialize","singleton":false,"visibility":"public","parameters":[["req","value"]]},
+    {"name":"serialized?","singleton":false,"visibility":"public","parameters":[]},
+    {"name":"type","singleton":false,"visibility":"public","parameters":[]},
+    {"name":"type_cast_for_schema","singleton":false,"visibility":"public","parameters":[["req","value"]]},
+    {"name":"value_constructed_by_mass_assignment?","singleton":false,"visibility":"public","parameters":[["req","_value"]]}
+   ],
+   "ruby": false,
+   "ancestors": [
+    "ActiveModel::Type::Value",
+    "ActiveModel::Type::SerializeCastValue::DefaultImplementation",
+    "ActiveModel::Type::SerializeCastValue",
+    "ActiveSupport::Dependencies::RequireDependency",
+    "Object",
+    "ActiveSupport::ToJsonWithActiveSupportEncoder",
+    "JSON::GeneratorMethods",
+    "ActiveSupport::Tryable",
+    "Kernel",
+    "BasicObject"
+   ],
+   "superclasses": ["ActiveModel::Type::Value","Object","BasicObject"],
+   "extended": [
+    "ActiveModel::Type::SerializeCastValue::ClassMethods",
+    "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
+    "Zeitwerk::ConstAdded",
+    "Module::Concerning",
+    "ActiveSupport::Dependencies::RequireDependency",
+    "ActiveSupport::ToJsonWithActiveSupportEncoder",
+    "JSON::GeneratorMethods",
+    "ActiveSupport::Tryable",
+    "Kernel"
+   ]
+  }
+ ]
+}

@@ -1,0 +1,703 @@
+{
+ "gem": "actionpack",
+ "version": "8.1.4.1",
+ "outside": [
+  {
+   "namespace": {
+    "name": "ActionMailer::Base::HelperMethods",
+    "kind": "module",
+    "superclass": null,
+    "includes": ["ActionMailer::MailHelper","Tracking::LinkHelper"],
+    "extends": [],
+    "self_type": null,
+    "constants": [],
+    "defined_methods": [
+     {"name":"combined_fragment_cache_key","singleton":false,"visibility":"public","parameters":[["rest","*"],["keyrest","**"],["block","&"]]},
+     {"name":"view_cache_dependencies","singleton":false,"visibility":"public","parameters":[["rest","*"],["keyrest","**"],["block","&"]]}
+    ],
+    "record": null,
+    "url_helpers": null,
+    "generated_methods": [],
+    "mailer_actions": [],
+    "mailer_prefixes": [],
+    "prepends": [],
+    "gem_methods": [],
+    "delivered_later": null
+   },
+   "app_methods": []
+  }
+ ],
+ "typed_methods": [
+  {
+   "owner": "ActionController::Base",
+   "name": "flash",
+   "state": "defined",
+   "path": "lib/action_controller/metal/flash.rb",
+   "defined_as": "statement",
+   "defined_by": "dfba09eb101f6dcddab8bca5f983426de2836d27384c802833515055692388ee",
+   "reads": null,
+   "ahead": [{"name":"ActionDispatch::TestProcess","kind":"module"}]
+  },
+  {
+   "owner": "ActionController::Head",
+   "name": "head",
+   "state": "defined",
+   "path": "lib/action_controller/metal/head.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionController::Instrumentation",
+   "name": "redirect_to",
+   "state": "defined",
+   "path": "lib/action_controller/metal/instrumentation.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionController::Instrumentation",
+   "name": "render",
+   "state": "defined",
+   "path": "lib/action_controller/metal/instrumentation.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionController::Metal",
+   "name": "headers",
+   "state": "defined",
+   "path": "lib/action_controller/metal.rb",
+   "defined_as": "statement",
+   "defined_by": "5e1ca6d9196ba6e5b7f49ef656a5c15620a70ef050a487fbb6d1738912549e35",
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionController::Metal",
+   "name": "session",
+   "state": "defined",
+   "path": "lib/action_controller/metal.rb",
+   "defined_as": "statement",
+   "defined_by": "b530511446cb89e71abd88827799a4d70265c139b6b9f97da5ca1505ea417a38",
+   "reads": null,
+   "ahead": [{"name":"ActionDispatch::TestProcess","kind":"module"}]
+  },
+  {
+   "owner": "ActionController::MimeResponds",
+   "name": "respond_to",
+   "state": "defined",
+   "path": "lib/action_controller/metal/mime_responds.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionController::Parameters",
+   "name": "merge",
+   "state": "defined",
+   "path": "lib/action_controller/metal/strong_parameters.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionController::Parameters",
+   "name": "permit",
+   "state": "defined",
+   "path": "lib/action_controller/metal/strong_parameters.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionController::Parameters",
+   "name": "reverse_merge",
+   "state": "defined",
+   "path": "lib/action_controller/metal/strong_parameters.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionController::Redirecting",
+   "name": "_extract_redirect_to_status",
+   "state": "defined",
+   "path": "lib/action_controller/metal/redirecting.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionController::Redirecting",
+   "name": "redirect_back_or_to",
+   "state": "defined",
+   "path": "lib/action_controller/metal/redirecting.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionController::StrongParameters",
+   "name": "params",
+   "state": "defined",
+   "path": "lib/action_controller/metal/strong_parameters.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [{"name":"ActionView::TestCase::TestController","kind":"class"}]
+  },
+  {
+   "owner": "ActionDispatch::Integration::Session",
+   "name": "flash",
+   "state": "defined",
+   "path": "lib/action_dispatch/testing/test_process.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": []
+  },
+  {
+   "owner": "ActionDispatch::Integration::Session",
+   "name": "process",
+   "state": "defined",
+   "path": "lib/action_dispatch/testing/integration.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": [["req","method"],["req","path"],["key","params"],["key","headers"],["key","env"],["key","xhr"],["key","as"]]
+  },
+  {
+   "owner": "ActionDispatch::Integration::Session",
+   "name": "request",
+   "state": "defined",
+   "path": "lib/action_dispatch/testing/integration.rb",
+   "defined_as": "statement",
+   "defined_by": "42605b04ccfac191e113781a42820064748e2f14fc0ae4b2e09d5ae9879b3539",
+   "reads": "@request",
+   "ahead": []
+  },
+  {
+   "owner": "ActionDispatch::Integration::Session",
+   "name": "response",
+   "state": "defined",
+   "path": "lib/action_dispatch/testing/integration.rb",
+   "defined_as": "statement",
+   "defined_by": "5aba11774d8eccea4ddcc2dd781a5c5d62dd4fb7835d3a2324c1c52f40c1ade9",
+   "reads": "@response",
+   "ahead": []
+  },
+  {
+   "owner": "ActionDispatch::Integration::Session",
+   "name": "session",
+   "state": "defined",
+   "path": "lib/action_dispatch/testing/test_process.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": []
+  },
+  {
+   "owner": "ActionDispatch::Response",
+   "name": "headers",
+   "state": "defined",
+   "path": "lib/action_dispatch/http/response.rb",
+   "defined_as": "statement",
+   "defined_by": "a2ea984424e7d170a6ea1ed68ac4d5118ab2dea190eff0f354980f6730b77596",
+   "reads": "@headers",
+   "ahead": []
+  },
+  {
+   "owner": "ActionDispatch::TestProcess",
+   "name": "flash",
+   "state": "defined",
+   "path": "lib/action_dispatch/testing/test_process.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [{"name":"ActionView::Helpers::ControllerHelper","kind":"module"}]
+  },
+  {
+   "owner": "ActionDispatch::TestProcess",
+   "name": "session",
+   "state": "defined",
+   "path": "lib/action_dispatch/testing/test_process.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [{"name":"ActionView::Helpers::ControllerHelper","kind":"module"}]
+  }
+ ],
+ "bodies": [
+  {
+   "path": "lib/abstract_controller/base.rb",
+   "key": "AbstractController::Base#performed?@0",
+   "digest": "b739671784db906709a6c70a8b8ccfcf3bcd618f5183a0d56e7be73ee6301ac7",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/abstract_controller/base.rb",
+   "key": "AbstractController::Base::<<self#action_method_symbols@0",
+   "digest": null,
+   "state": "unwritten",
+   "detail": "the file has no such def"
+  },
+  {
+   "path": "lib/abstract_controller/base.rb",
+   "key": "AbstractController::Base::<<self#action_methods@0",
+   "digest": "a77df36829a0a70336308c9bd1cccafc383c3881defac503261e38a4a67f5cff",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/abstract_controller/callbacks.rb",
+   "key": "ActionController process_action terminator",
+   "digest": "a0e79a86c6acf10a017fbdcc7748005a06bd755f9334572068c9a139c39df79b",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/abstract_controller/collector.rb",
+   "key": "AbstractController::Collector.generate_method_for_mime@0",
+   "digest": "432696c9ed64111c689585a473387bdbee080b8a937e424f533f3b05287a7cd2",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/abstract_controller/helpers.rb",
+   "key": "AbstractController::Helpers::ClassMethods#_helpers_for_modification@0",
+   "digest": "b65b8bebd02f558d23dbe273567990357aec7c423a45a5b16f00f3b34b185cca",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/abstract_controller/helpers.rb",
+   "key": "AbstractController::Helpers::ClassMethods#define_helpers_module@0",
+   "digest": "c1baa478cfb12850ac41386de70d64b11e190d1dc0f506b019bdc5e4a03614ce",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/abstract_controller/helpers.rb",
+   "key": "AbstractController::Helpers::ClassMethods#helper@0",
+   "digest": "07f2bbb674e2344031d7b1e50748db8927e15e464c3294961f59ff26445e13f6",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/abstract_controller/helpers.rb",
+   "key": "AbstractController::Helpers::ClassMethods#helper_method@0",
+   "digest": "4f3a0d849cde78f2d80c7f547eccb2b88e7fe2e456d8928707403c6de28412e8",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/abstract_controller/helpers.rb",
+   "key": "AbstractController::Helpers::Resolution#modules_for_helpers@0",
+   "digest": "e4054c952f594f9dff6c2abe8097c3be41d7c45d7d4a8802b4d46a1a400c0c2e",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/abstract_controller/rendering.rb",
+   "key": "AbstractController::Rendering#render@0",
+   "digest": "0786584f146cc20a0c953e32cc733d0cff39d3c64e41d27c547e66d615c3e3b3",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/abstract_controller/rendering.rb",
+   "key": "AbstractController::Rendering#view_assigns@0",
+   "digest": "549854fdcc55c90a954e82a6a974e541fbbd94713f8ffa02ccdea05873c0687a",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/action_controller/metal.rb",
+   "key": "ActionController::Metal#dispatch@0",
+   "digest": "66ab45cabbc7908d5c0943eb0e66a483dc537d4dbce6739098e54b85ef857dad",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/action_controller/metal.rb",
+   "key": "ActionController::Metal#initialize@0",
+   "digest": "2b8eeb48efbe9eac8de8bf1859899da6db37e289d53485b449ffde8581397fc1",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/action_controller/metal.rb",
+   "key": "ActionController::Metal#performed?@0",
+   "digest": "c10b6c5d66073a18e90304e60e91f0b748b70bd91e78448530a21aa993a32bd6",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/action_controller/metal.rb",
+   "key": "ActionController::Metal#response=@0",
+   "digest": "e29c6c5f7db92f7ba5565d61933de537a5cc687893e0360cc4169cd24eb7d25d",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/action_controller/metal.rb",
+   "key": "ActionController::Metal#response_body=@0",
+   "digest": "55a47a70b25269464702ab1a1ec648bdbf473b636adbdf6f3f4feb9ad41ec777",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/action_controller/metal.rb",
+   "key": "ActionController::Metal#set_request!@0",
+   "digest": "887831fb72ab3a91ab329b64d6a8806cc7113c58ede2de90f6b65eab8b064d3e",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/action_controller/metal.rb",
+   "key": "ActionController::Metal#set_response!@0",
+   "digest": "fb966a0c2f78069ccc3cd85c996f5140ad147663ca5373c085da60a85d9d7b9b",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/action_controller/metal/flash.rb",
+   "key": "ActionController::Flash#redirect_to@0",
+   "digest": "de33c548a18c71c8b4b23a2e80f05d31f22c269d50ac3dfca5c493f2f840a0b5",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/action_controller/metal/head.rb",
+   "key": "ActionController::Head#head@0",
+   "digest": "f1398fe5dee639af829644f53622a97e3215df3823a0ccc36c2b1e7daa6acaaf",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/action_controller/metal/instrumentation.rb",
+   "key": "ActionController::Instrumentation#redirect_to@0",
+   "digest": "4c65aa8c011bb5e7e8361f9b06f27ad2432a86f470a8474e509d9b8c53952ae8",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/action_controller/metal/instrumentation.rb",
+   "key": "ActionController::Instrumentation#render@0",
+   "digest": "00fe0e52530b0a02e57d09e93f226aaea830deddf17e86e4bdd510a0d7611604",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/action_controller/metal/mime_responds.rb",
+   "key": "ActionController::MimeResponds#respond_to@0",
+   "digest": "1612ba28037749c68d75b10f75a67e7daf328b7cde3439a059d3c281241ac5f7",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/action_controller/metal/mime_responds.rb",
+   "key": "ActionController::MimeResponds::Collector#custom@0",
+   "digest": "860818cf300cca7dcc1a014f29a0b070210c988e3d425fe20850c2aa718c9180",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/action_controller/metal/mime_responds.rb",
+   "key": "ActionController::MimeResponds::Collector#response@0",
+   "digest": "07feb55828ff7ef540f5bdbe4e71d1235c0b0add2107f2b9f9f0b9c357390a32",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/action_controller/metal/redirecting.rb",
+   "key": "ActionController::Redirecting#_extract_redirect_to_status@0",
+   "digest": "2187f4e47b315f6552e9bd29287403c30cbab22b94479b96c9922fc05122d461",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/action_controller/metal/redirecting.rb",
+   "key": "ActionController::Redirecting#redirect_back_or_to@0",
+   "digest": "3650724f641a02e867dd39f0b0057df7cb447278614883c1e9b3d6fde915fa66",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/action_controller/metal/redirecting.rb",
+   "key": "ActionController::Redirecting#redirect_to@0",
+   "digest": "3b8a02cdffa11017c2de856c2b20e5f4870247989792ee61e5d5ddd1ec4a11d8",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/action_controller/metal/renderers.rb",
+   "key": "ActionController::Renderers#render_to_body@0",
+   "digest": "57afd7d35985ddd334d98361f3464ca94ab33a460785eab459b55a0480f62826",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/action_controller/metal/rendering.rb",
+   "key": "ActionController::Rendering#render@0",
+   "digest": "667e2ed945e34a9fd46afc528cdc01ee443cb57d67141a921dec52e17e00d1ad",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/action_controller/metal/rendering.rb",
+   "key": "ActionController::Rendering#render_to_body@0",
+   "digest": "bb7d72d4a088c86dd0914f1f0c64c77c84b7b26f59cccd5a25072e7941ac9699",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/action_controller/metal/streaming.rb",
+   "key": "ActionController::Streaming#_render_template@0",
+   "digest": "2fb2a88c86ff47b1b13277335679c57eaf2da048558a9f0f6019bd8eb0a30993",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/action_controller/metal/strong_parameters.rb",
+   "key": "ActionController::Parameters#expect@0",
+   "digest": "2194adafee0a70504c9b60d37fe84f28bc9d8f5a81f4bd448561996d69889c72",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/action_controller/metal/strong_parameters.rb",
+   "key": "ActionController::Parameters#hash_filter@0",
+   "digest": "15ec75cface8f47b2e10546c88900d1fe337d97bc480f3b8f2b055989f0a1631",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/action_controller/metal/strong_parameters.rb",
+   "key": "ActionController::Parameters#merge@0",
+   "digest": "d6cdeba614473a036bb730d96ecb936bc379ed9784055003f7a90046759e4f55",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/action_controller/metal/strong_parameters.rb",
+   "key": "ActionController::Parameters#new_instance_with_inherited_permitted_status@0",
+   "digest": "dc917fc48ceee9c98322f7b388fad866c83a9b4c7a4e89557d60d009b333dfc9",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/action_controller/metal/strong_parameters.rb",
+   "key": "ActionController::Parameters#permit!@0",
+   "digest": "87fa8ff52b8f507259f91369f3e309cac51a3667a7cca4df08977d411086c08b",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/action_controller/metal/strong_parameters.rb",
+   "key": "ActionController::Parameters#permit@0",
+   "digest": "1ef8e78fa1bc2e4cf39fd1147f333c371c0c61f4da9f8cedaf92421ae9c92bc7",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/action_controller/metal/strong_parameters.rb",
+   "key": "ActionController::Parameters#permit_filters@0",
+   "digest": "bfd5a4eaa237fb797fdc1d30ad034b81087fba7fbe8b7b50941d6677eeeba09a",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/action_controller/metal/strong_parameters.rb",
+   "key": "ActionController::Parameters#permit_hash@0",
+   "digest": "7f49992137ad64f15ddc6b8a41fc6e54792e961d55395f56314666514f0db2e8",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/action_controller/metal/strong_parameters.rb",
+   "key": "ActionController::Parameters#permit_value@0",
+   "digest": "c9d22fe7c3d8f6bf61a74ff8777cc622b60711214e4abed5f5e7553bdecdeb35",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/action_controller/metal/strong_parameters.rb",
+   "key": "ActionController::Parameters#require@0",
+   "digest": "f6769d8468f275e6a7f8b6cdc35e7d71afb2c73cd4d603d259fc4d7a3a20caf1",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/action_controller/metal/strong_parameters.rb",
+   "key": "ActionController::Parameters#reverse_merge@0",
+   "digest": "f51b4ca867460576996884c1c6d7a972d7f2064de177781aab9d7106fde97d87",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/action_controller/metal/strong_parameters.rb",
+   "key": "ActionController::StrongParameters#params@0",
+   "digest": "b5b58844ae0b81cdff0d07c6f89a9d666af22c6fa751a24150dbbf9554ded498",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/action_dispatch/http/request.rb",
+   "key": "ActionDispatch::Request#default_session@0",
+   "digest": "8fb31bada2cc291e3b39b3b8f0e32bab7f8de7f3a7e2e278420dcdccb4cee680",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/action_dispatch/http/response.rb",
+   "key": "ActionDispatch::Response#initialize@0",
+   "digest": "3bf039b7ae1f7ec3d16fa8ff4220eda3a6a6bba54ad1f2de1d09988b97576e50",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/action_dispatch/middleware/flash.rb",
+   "key": "ActionDispatch::Flash::RequestMethods#flash@0",
+   "digest": "da7cb9d468a06d662cb7a56ac3e8022d2d782c3ec7cb414270e124dc18c636cf",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/action_dispatch/system_test_case.rb",
+   "key": "ActionDispatch::SystemTestCase#method_missing@0",
+   "digest": "6eb8ff2491e22eab1113c52e81263f60a5dfb1eccafbb2e901f3b3c02d29c27b",
+   "state": "unloaded",
+   "detail": "the app cannot load ActionDispatch::SystemTestCase"
+  },
+  {
+   "path": "lib/action_dispatch/system_test_case.rb",
+   "key": "ActionDispatch::SystemTestCase#url_helpers@0",
+   "digest": "2d42e2d040cfc8df0d53a8d20061bf83b09f24883efdeea5f957b2f9772b71c1",
+   "state": "unloaded",
+   "detail": "the app cannot load ActionDispatch::SystemTestCase"
+  },
+  {
+   "path": "lib/action_dispatch/testing/integration.rb",
+   "key": "ActionDispatch::Integration::Runner#create_session@0",
+   "digest": "4bc6aac6b9e6f74f92b4aa025514053530b7e1573c7ccb53a7e8234f38c4029d",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/action_dispatch/testing/integration.rb",
+   "key": "ActionDispatch::Integration::Runner#integration_session@0",
+   "digest": "dc6fca09b5a9042e3c2456abf2897ae3756eb8366a5970451314fb081f3f3568",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/action_dispatch/testing/integration.rb",
+   "key": "ActionDispatch::Integration::Runner#method_missing@0",
+   "digest": "0d2e7511b88b76732f248026bdcf703814a4d390144153baa9979598d1ee598f",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/action_dispatch/testing/integration.rb",
+   "key": "ActionDispatch::Integration::Runner#respond_to_missing?@0",
+   "digest": "28bb3e171625474d1c8ad6b08aa97ea028475146e1b76b084f8f5dd821377cf6",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/action_dispatch/testing/test_process.rb",
+   "key": "ActionDispatch::TestProcess#flash@0",
+   "digest": "738d3c333892334dadc786b78d03cf22f469c6332fbe414835375a92d01b9869",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/action_dispatch/testing/test_process.rb",
+   "key": "ActionDispatch::TestProcess#session@0",
+   "digest": "0bd17c504a058d640eb4be674b9b96a0ca7ad69dd30c14a9c4f2c66bf0154456",
+   "state": "active",
+   "detail": null
+  }
+ ],
+ "patches": [
+  {
+   "name": "AbstractController::Base",
+   "kind": "class",
+   "includes": [],
+   "extends": ["ActiveSupport::DescendantsTracker"],
+   "prepends": [],
+   "methods": [],
+   "library_methods": [
+    {"name":"action_methods","singleton":false,"visibility":"public","parameters":[]},
+    {"name":"action_name","singleton":false,"visibility":"public","parameters":[]},
+    {"name":"action_name=","singleton":false,"visibility":"public","parameters":[["req"]]},
+    {"name":"available_action?","singleton":false,"visibility":"public","parameters":[["req","action_name"]]},
+    {"name":"config","singleton":false,"visibility":"public","parameters":[]},
+    {"name":"config=","singleton":false,"visibility":"public","parameters":[["req"]]},
+    {"name":"controller_path","singleton":false,"visibility":"public","parameters":[]},
+    {"name":"formats","singleton":false,"visibility":"public","parameters":[]},
+    {"name":"formats=","singleton":false,"visibility":"public","parameters":[["req"]]},
+    {"name":"inspect","singleton":false,"visibility":"public","parameters":[]},
+    {"name":"performed?","singleton":false,"visibility":"public","parameters":[]},
+    {"name":"process","singleton":false,"visibility":"public","parameters":[["req","action"],["rest","*"],["keyrest","**"],["block","&"]]},
+    {"name":"response_body","singleton":false,"visibility":"public","parameters":[]},
+    {"name":"response_body=","singleton":false,"visibility":"public","parameters":[["req"]]},
+    {"name":"send_action","singleton":false,"visibility":"public","parameters":[["rest"]]},
+    {"name":"abstract","singleton":true,"visibility":"public","parameters":[]},
+    {"name":"abstract!","singleton":true,"visibility":"public","parameters":[]},
+    {"name":"abstract?","singleton":true,"visibility":"public","parameters":[]},
+    {"name":"action_methods","singleton":true,"visibility":"public","parameters":[]},
+    {"name":"clear_action_methods!","singleton":true,"visibility":"public","parameters":[]},
+    {"name":"config","singleton":true,"visibility":"public","parameters":[]},
+    {"name":"config=","singleton":true,"visibility":"public","parameters":[["req","value"]]},
+    {"name":"configure","singleton":true,"visibility":"public","parameters":[]},
+    {"name":"controller_path","singleton":true,"visibility":"public","parameters":[]},
+    {"name":"eager_load!","singleton":true,"visibility":"public","parameters":[]},
+    {"name":"inherited","singleton":true,"visibility":"public","parameters":[["req","klass"]]},
+    {"name":"internal_methods","singleton":true,"visibility":"public","parameters":[]},
+    {"name":"method_added","singleton":true,"visibility":"public","parameters":[["req","name"]]},
+    {"name":"supports_path?","singleton":true,"visibility":"public","parameters":[]}
+   ],
+   "ruby": false,
+   "ancestors": [
+    "AbstractController::Base",
+    "ActiveSupport::Dependencies::RequireDependency",
+    "Object",
+    "ActiveSupport::ToJsonWithActiveSupportEncoder",
+    "JSON::GeneratorMethods",
+    "ActiveSupport::Tryable",
+    "Kernel",
+    "BasicObject"
+   ],
+   "superclasses": ["AbstractController::Base","Object","BasicObject"],
+   "extended": [
+    "ActiveSupport::DescendantsTracker",
+    "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
+    "Zeitwerk::ConstAdded",
+    "Module::Concerning",
+    "ActiveSupport::Dependencies::RequireDependency",
+    "ActiveSupport::ToJsonWithActiveSupportEncoder",
+    "JSON::GeneratorMethods",
+    "ActiveSupport::Tryable",
+    "Kernel"
+   ]
+  }
+ ]
+}

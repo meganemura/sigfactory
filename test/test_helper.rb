@@ -27,6 +27,9 @@ module Shop
 
   def self.facts = @facts ||= Sigfactory::Facts.load(File.join(DIR, Sigfactory::Workspace::FACTS))
 
+  # The text of facts.json in the folder and of each gem's file beside it.
+  def self.facts_files(folder) = Dir.glob("{facts.json,facts/*}", base: folder).sort.to_h { [_1, File.read(File.join(folder, _1))] }
+
   # What the shop's own signature files declare, over the core signatures
   # and the standard libraries the booted shop said it can call: what the
   # committed signatures were written around.
@@ -167,9 +170,16 @@ module Shop
     # sigfactory writes there.
     def self.lay(dir)
       name_in(dir)
-      FileUtils.cp(File.join(DIR, "facts.json"), File.join(dir, Sigfactory::Workspace::FACTS))
+      keep(DIR, File.join(dir, ".sigfactory"))
       FileUtils.rm_r(File.join(dir, "sig/sigfactory"))
       FileUtils.cp_r(signatures, File.join(dir, "sig/sigfactory")) unless @writing
+    end
+
+    # Puts the facts of one folder, with the files of the gems, in the
+    # place of those of another.
+    def self.keep(from, to)
+      FileUtils.rm_rf(File.join(to, "facts"))
+      %w[facts.json facts].each { FileUtils.cp_r(File.join(from, _1), File.join(to, _1)) }
     end
 
     # The signatures of the shop with the collection, written once a
