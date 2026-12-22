@@ -6160,3 +6160,25 @@ unbounded names. The remaining 2,674 rows excluded both names under the
 extractor. These counts describe app/lib definitions only. They cannot
 establish absence of hooks on runtime owners. The test assumes trusted
 reflection, baseline identity and a fixed host until the definition event.
+
+#### Reusing a guarded hook across captured variable changes
+
+[HookCaptures.preserve and complete](../../verification/lean/HookCaptures.lean)
+characterize when a guarded write can be skipped for arbitrary bodies.
+For the previous fixture the guard compares the added name with a watched
+selector and the captured mode with a benign marker. Every possible pair
+at evaluation must either miss the selector or have benign mode. Empty
+evidence is refused. Completeness concerns universal safety against any
+body, since a particular executed body might still preserve the target.
+
+Run `ruby verification/lean/hook_captures_test.rb`. On both Ruby 3.4.10
+and 4.0.10, 16 executions matched Lean (two hooks by selector match,
+installation mode and invocation mode). The hook Method stayed equal.
+Using installation mode alone would miss two changes and flag two
+preserved cases. The two benign cases in the earlier fixture can be
+cleared only with evidence about the captured mode when the guard runs.
+
+Assume pure guard comparisons and complete paired contexts. The test
+supplies those contexts. A rebinding, unknown alias effect, changed
+comparison dispatch or untracked callback requires rechecking. No
+automatic extraction or claim of improved application coverage.
