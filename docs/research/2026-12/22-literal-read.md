@@ -109,3 +109,29 @@ The hook and singleton-method examples both expose a missing input to the set of
 [SelectorReplay.lean](../../../verification/literal_read/SelectorReplay.lean) reuses [CallerRoots](../../../verification/lean/CallerRoots.lean) with atoms interpreted as selector identities. For an accepted report, add_calls proves that adding literal inputs and forwarding edges preserves acceptance of the same facts exactly when all new inputs are present and every new edge already propagates every known input to its destination. A cycle carrying only known names need not invalidate the result. The reject theorem rules out reuse if a previously absent name reaches a slot, even by forwarding.
 
 This is a statement about a finite graph with unchanged targets, unknowns and identities. It assumes a conservative inventory of runtime dispatch and faithful argument binding. Unknown callers must appear as unknowns, never as an empty set of edges. Missing edges in the original extraction can make a passing report unsound for Ruby. Edits removing inputs require checking support again. The theorem neither proves the gem extracts this graph nor establishes that a given selector is harmless.
+
+## Does the inventory identify the file Ruby loads?
+
+On Core 89738634, the Shop override glob alone suppresses the scalar
+control. Seven passing negative examples on that fixture therefore leave
+open whether the rule distinguishes a safe read from a late write.
+
+Run the earlier late_writes command with `LITERAL_LOAD_CONTROL=1` to
+remove just that glob in the temporary copy. Use a new manifest directory
+per run. Select `-n '/scalar|skipped|suffix/'` for the focused comparison.
+The scalar check expects Integer on both the constant and its reader with
+the flag enabled. The two other cases load the same config/limits.rb
+from a task after boot. A data section after __END__ puts the file above
+the scanner size limit without changing its Ruby statements.
+
+In the scalar case both observations were 90. Both loads changed 90 to
+false. With the flag on, the skipped file alone led to untyped. Adding
+only a comment in lib/config/limits.rb caused both declarations to become
+Integer. The latter is an intentional failing regression on 89738634.
+The extra file satisfies a suffix test but does not contain the write.
+
+Loads.inside relies on edges for the actual targets. A suffix match alone
+cannot justify an edge to a different parsed file. Resolve against the
+runtime base and require coverage of every possible target, or return
+unknown. These Shop checks exercise extraction and output. They do not
+prove the fidelity of the inventory or change default coverage.

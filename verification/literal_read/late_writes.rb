@@ -15,7 +15,7 @@ class LateWrites < Minitest::Test
     method_added(:const_defined?)
   SRC
 
-  {
+  CASES = {
     proc_write: [nil, ":const_set.to_proc.call(RefUse, :VERIFY_LIMIT, false)"],
     sent: [nil, "RefUse.send(:const_set, :VERIFY_LIMIT, false)"],
     implicit: [nil, "class RefUse\n  def const_set = 42\nend"],
@@ -23,10 +23,27 @@ class LateWrites < Minitest::Test
     local: ["limits.rules", "file = Rails.root.join('config', 'limits.rules')\nload file"],
     bare: ["limits", 'load Rails.root.join("config", "limits")'],
     ruby: ["limits.rb", 'load Rails.root.join("config", "limits.rb")']
-  }.each do |name, (file, action)|
+  }.freeze
+
+  # Isolate load resolution from the unrelated dynamic load in Shop.
+  FOCUSED = ENV["LITERAL_LOAD_CONTROL"] == "1"
+  EXTRA = {
+    scalar: [nil, "nil"],
+    skipped: CASES.fetch(:ruby),
+    suffix: CASES.fetch(:ruby)
+  }.freeze
+
+  (FOCUSED ? CASES.merge(EXTRA) : CASES).each do |name, (file, action)|
     define_method("test_#{name}") do
       Dir.mktmpdir do |root|
         Shop.copy(root, database: true)
+        if FOCUSED
+          config = File.join(root, "config/application.rb")
+          lines = File.readlines(config)
+          kept = lines.reject { |line| line.include?("**/*_override.rb") && line.include?("each { load _1 }") }
+          assert_equal 1, lines.size - kept.size
+          File.write(config, kept.join)
+        end
         File.unlink(File.join(root, Sigfactory::Workspace::FACTS))
         Probe.write(root, "app/models/ref_use.rb", <<~SRC)
           class RefUse
@@ -35,9 +52,14 @@ class LateWrites < Minitest::Test
             #{HOOK if name == :implicit}
           end
         SRC
-        Probe.write(root, "config/#{file}", "RefUse.const_set(:VERIFY_LIMIT, false)\n") if file
+        if file
+          text = +"RefUse.const_set(:VERIFY_LIMIT, false)\n"
+          text << "__END__\n" << "a" * 1_000_000 if %i[skipped suffix].include?(name)
+          Probe.write(root, "config/#{file}", text)
+        end
+        Probe.write(root, "lib/config/limits.rb", "# unrelated\n") if name == :suffix
         Probe.write(root, "lib/tasks/limits.rake", "task :refresh_limits do\n#{action}\nend\n")
-        observe(root)
+        observe(root, name)
         File.open(File.join(root, Sigfactory::Init::CONFIG), "a") do |config|
           config.puts "\nSigfactory.types_from_bodies = true"
         end
@@ -48,7 +70,7 @@ class LateWrites < Minitest::Test
     end
   end
 
-  def observe(root)
+  def observe(root, name)
     script = <<~SRC
       require_relative "config/environment"
       Rails.application.eager_load!
@@ -60,7 +82,7 @@ class LateWrites < Minitest::Test
     SRC
     out, err, ok = Bundler.with_unbundled_env { Open3.capture3(RbConfig.ruby, "-e", script, chdir: root) }
     assert ok.success?, err
-    assert_equal "[90, false]", out.lines.last.strip
+    assert_equal(name == :scalar ? "[90, 90]" : "[90, false]", out.lines.last.strip)
   end
 
   def inspect_output(dir, name)
@@ -77,6 +99,7 @@ class LateWrites < Minitest::Test
     readers = members.grep(RBS::AST::Members::MethodDefinition).select { |m| m.name == :read && m.kind == :singleton }
     assert_equal 1, readers.size
     returns = readers.first.overloads.map { |o| o.method_type.type.return_type.to_s }
-    assert_equal [["untyped"], ["untyped"]], [constants.map { |c| c.type.to_s }, returns], name.to_s
+    expected = name == :scalar && ENV["SIGFACTORY_LITERAL_CONSTANTS"] == "1" ? "::Integer" : "untyped"
+    assert_equal [[expected], [expected]], [constants.map { |c| c.type.to_s }, returns], name.to_s
   end
 end
