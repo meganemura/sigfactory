@@ -392,7 +392,9 @@ module Dashboard
     ["rbs-lean", "https://github.com/meganemura/rbs-lean",
      "A Lean 4 checker for RBS types. It proves when one record type can replace another, and gives a counterexample when it cannot."],
     ["hegel-ruby", "https://github.com/meganemura/hegel-ruby",
-     "Property-based testing for Ruby (the hegeltest gem). sigfactory's property tests use it."]
+     "Property-based testing for Ruby (the hegeltest gem). sigfactory's property tests use it."],
+    ["dialogue", "https://github.com/meganemura/dialogue",
+     "Turns a conversation written in Markdown into chat-style pages. It draws sigfactory's learning pages."]
   ].freeze
 
   def self.related
