@@ -18,5 +18,41 @@ module Sigfactory
     # @rbs texts: Array[String]
     # : (Array[String], Array[String]) -> Array[String]
     def self.named: (Array[String], Array[String]) -> Array[String]
+
+    # The methods of Ruby that run a file, and those that run a string, which
+    # may be a file's. `import` is Rake's.
+    RUNS: Set[Symbol]
+
+    PRIVATE: Set[Symbol]
+
+    RUN_NAMES: Set[String]
+
+    # The methods by which a library takes a folder or a list of files whose
+    # Ruby it runs.
+    TAKES: Set[Symbol]
+
+    # The words without which a text runs no file.
+    WORDS: Regexp
+
+    # What builds a path out of others and keeps the end that is spelled.
+    BUILDS: Set[Symbol]
+
+    # Whether a text may run a file whose name it does not spell, such as each
+    # file of a folder. Where Ruby cannot read the text, as a template, the
+    # word is enough.
+    # @rbs text: String
+    # : (String) -> bool
+    def self.unspelled?: (String) -> bool
+
+    # Whether the receiver of a call is one that Kernel's private methods
+    # answer on.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def self.own?: (Prism::Node?) -> bool
+
+    # Whether an expression ends with a name that the text spells out.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.spelled?: (Prism::Node) -> bool
   end
 end
