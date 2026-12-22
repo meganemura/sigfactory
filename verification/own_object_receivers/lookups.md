@@ -78,11 +78,11 @@ These rows are evidence, not a proof. The count is a lower bound: it says what w
 | 2.13 | `Module.nesting` | code written inside the module | `eval.c:344` | yes | ok |
 | 2.14 | `Refinement#target` (with `Module#refinements`) | a module that refines the class | `eval.c:1419` | no | ok |
 | 2.15 | `ObjectSpace.internal_class_of(obj)` | an instance | `ext/objspace/objspace.c:756` | yes | ok |
-| 2.16 | another constant that holds the same class (`Lib::Alias = ::Time`) | a library's alias constant | `snippets.rb:39` | no | ok |
+| 2.16 | another constant that holds the same class (`Lib::Alias = ::Time`) | a library's alias constant | `lookups.rb:39` | no | ok |
 | 2.17 | `YAML`, which is `Psych` | a standard library's alias constant | `lib/yaml.rb:20` | no | ok |
 | 2.18 | `lib.instance_variable_get(:@held)` | an object that keeps the module in a variable | `object.c:2919` | no | ok |
 | 2.19 | `lib.class_variable_get(:@@held)` | a module that keeps the module in a class variable | `object.c:3008` | no | ok |
-| 2.20 | reading a library's registry (`Lib::TABLE[:time]`) | a container that already holds the module | `snippets.rb:44` | no | ok |
+| 2.20 | reading a library's registry (`Lib::TABLE[:time]`) | a container that already holds the module | `lookups.rb:44` | no | ok |
 | 2.21 | `Model.all.klass`, `relation.model` | a relation | `activerecord-8.1.4.1/lib/active_record/relation.rb:73` | no | ok |
 | 2.22 | `ActiveSupport::XmlMini.backend` returns a module | nothing | `activesupport-8.1.4.1/lib/active_support/xml_mini.rb:102` | no | ok |
 | 2.23 | `reflection.active_record` | an association's reflection | `activerecord-8.1.4.1/lib/active_record/reflection.rb:384` | no | ok |
@@ -221,7 +221,7 @@ No row here is on the rule's list. Rows 6.01 to 6.32, 6.39, and 6.40 are calls t
 1.20: ok
 1.21: ok
 1.22: ok
-DEPRECATION WARNING: Old is deprecated! Use Time instead. (called from block in <main> at snippets.rb:168)
+DEPRECATION WARNING: Old is deprecated! Use Time instead. (called from block in <main> at lookups.rb:168)
 1.23: ok
 1.24: ok
 1.25: ok

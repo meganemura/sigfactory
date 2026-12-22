@@ -60,9 +60,12 @@ A list answers "is this one of the forms I know". The theorem asks the other que
 
 ```sh
 bin/lean-run --check verification/lean/ShownCallers.lean
+ruby verification/lean/shown_callers_test.rb
 ```
+
+The test holds the model to Ruby. It writes 4,060 tables of one to four sites, over two methods and four values, as Ruby classes and runs them: the calls Ruby made are the calls `Runs` gives in every table (10,199 pairs), and where `Closed` holds, every run of an accepted method is one a site shows (2,451 cases, 68 of them with an accepted method that ran and called by its parameter). It also reads the description of `Closed` a second time in Ruby and compares the two readings in 12,180 guards. Its boundary is public calls on self with one required parameter, and an empty `lib`.
 
 ## Decision and next test
 
-Use the four conditions as the specification of any rule that asks callers what a name can be. The next test is a conformance run: small tables of sites, each made into a Ruby program and run, with every run of an accepted method compared with what the theorem allows.
+Use the four conditions as the specification of any rule that asks callers what a name can be. What the conformance test leaves out is the next thing to try on it: several receivers, inheritance, `method_missing`, blocks, and a reader that builds the table from real source.
 The statement for receivers is the next model.
