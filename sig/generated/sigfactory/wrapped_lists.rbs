@@ -10,12 +10,16 @@ module Sigfactory
   # untyped as the value.
   #
   # Only the way from `Array(value)` to the element that the text shows
-  # counts: the calls written on it, or on a local that holds it and has no
-  # other write, to a parameter of a block that nothing writes. Any other
-  # refusal of a `bot` stays.
+  # counts: calls that are known to give the same elements, written on it one
+  # on the other, to a parameter of a block that nothing writes. `fill` and
+  # `map` put other values in, whose types the checker knows no better, so a
+  # call on one of those may be a mistake, and so may one on a local that
+  # holds the list, since code can change the list there. Any other refusal
+  # of a `bot` stays.
   #
-  # It is pure: the diagnostics, the calls the checker found, and the text of
-  # a file in. It knows Prism and nothing of Steep or files.
+  # It is pure: the diagnostics, the calls the checker found, the definitions
+  # of the app's texts, and the text of a file in. It knows Prism and nothing
+  # of Steep or files.
   class WrappedLists
     # What the checker says of a call on an element, and of a block that
     # takes one.
@@ -27,12 +31,29 @@ module Sigfactory
 
     REACHED: String
 
+    # The calls that give the elements they are written on and no other
+    # value, as a list or as an enumerator.
+    KEEPS: Array[Symbol]
+
+    # The calls that hand a block the elements they are written on and no
+    # other value of an unknown type: the second one of `each_with_index` is
+    # an Integer. `inject` is none, since it hands on what the block gave.
+    HANDS: Array[Symbol]
+
+    # The classes and modules where Ruby looks for the methods of a list, of
+    # its enumerator, and for `Array()`.
+    HOMES: Array[String]
+
     # The nodes that open a scope of locals of its own.
     SCOPES: Array[singleton(Prism::Node)]
 
     @programs: Hash[String, Prism::Node]
 
     @text: ^(String) -> String?
+
+    @replaced: Hash[Symbol, bool]
+
+    @definitions: Array[Redefined::Definition]
 
     @untyped: Hash[String, bool]
 
@@ -42,9 +63,10 @@ module Sigfactory
     def self.speaks?: (Diagnostic) -> bool
 
     # @rbs calls: Array[Parameters::Call]
+    # @rbs definitions: Array[Redefined::Definition]
     # @rbs &text: (String) -> String?
-    # : (Array[Parameters::Call]) { (String) -> String? } -> void
-    def initialize: (Array[Parameters::Call]) { (String) -> String? } -> void
+    # : (Array[Parameters::Call], Array[Redefined::Definition]) { (String) -> String? } -> void
+    def initialize: (Array[Parameters::Call], Array[Redefined::Definition]) { (String) -> String? } -> void
 
     # @rbs diagnostic: Diagnostic
     # : (Diagnostic) -> bool
@@ -83,14 +105,27 @@ module Sigfactory
     # : (Prism::Node, Symbol) -> bool
     def takes?: (Prism::Node, Symbol) -> bool
 
-    # Whether the calls written one on the other start at an `Array()` of an
+    # Whether the call hands its block the elements of an `Array()` of an
     # untyped value.
     # @rbs path: String
+    # @rbs call: Prism::CallNode
+    # : (String, Prism::CallNode) -> bool
+    def handed?: (String, Prism::CallNode) -> bool
+
+    # Whether the node is an `Array()` of an untyped value, or calls written
+    # on it that each give its elements.
+    # @rbs path: String
     # @rbs node: Prism::Node?
-    # @rbs around: Array[Prism::Node]
-    # @rbs local: bool
-    # : (String, Prism::Node?, Array[Prism::Node], ?local: bool) -> bool
-    def wrapped?: (String, Prism::Node?, Array[Prism::Node], ?local: bool) -> bool
+    # : (String, Prism::Node?) -> bool
+    def wrapped?: (String, Prism::Node?) -> bool
+
+    # Whether the app may give a list's method another body: a definition of
+    # the name, or one on a list's own class whose name the text does not say.
+    # A name that no text says on an owner that none names either is let be:
+    # Rails apps hold such an eval for the attributes of their models.
+    # @rbs name: Symbol
+    # : (Symbol) -> bool
+    def replaced?: (Symbol) -> bool
 
     # Each node that gives the local a value, also as a parameter.
     # @rbs node: Prism::Node?

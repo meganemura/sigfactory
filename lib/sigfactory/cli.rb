@@ -1123,7 +1123,7 @@ module Sigfactory
     def checked(project, facts, paths, untyped:)
       found = project.diagnostics(paths, untyped: untyped)
       if found.any? { |diagnostic,| WrappedLists.speaks?(diagnostic) }
-        lists = WrappedLists.new(project.calls(paths)) { text_of(_1) }
+        lists = WrappedLists.new(project.calls(paths), Redefined.definitions(@workspace.other_texts([]))) { text_of(_1) }
         found = found.reject { |diagnostic,| lists.element?(diagnostic) }
       end
       rows = found.map(&:first)
