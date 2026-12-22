@@ -901,7 +901,7 @@ end
     # to that adapter's methods, which do not include the migration's own,
     # and the count of rows a statement changed is that adapter's. It
     # draws one route, to a controller it does not have, so no params
-    # holds a key as text.
+    # holds a key as text. Nothing moves its root after the boot.
     models = Shop.facts.models.map { { "model" => _1.name } }.sort_by { _1.fetch("model") }
     expansions = Shop.facts.expansions
     statements = expansions.fetch("migration_statements").map { _1.fetch("statement") }
@@ -910,7 +910,7 @@ end
     assert_equal({ "attachment_names" => [], "configured_application" => [], "controller_renders" => [], "delegated_types" => [], "devise_mappings" => [], "factory_attributes" => [], "factory_called_back" => [], "factory_called_back_traited" => [], "factory_saved" => [], "factory_saved_traited" => [],
                    "factory_unsaved" => [], "factory_unsaved_traited" => [], "fixture_sets" => [], "models" => models, "sqlite_models" => models,
                    "migration_tables" => [{ "definition" => "ActiveRecord::ConnectionAdapters::SQLite3::TableDefinition", "table" => "ActiveRecord::ConnectionAdapters::Table" }],
-                   "plain_renders" => [{}], "rails_application" => [{ "application" => "Shop::Application" }], "route_parameters" => [], "unsettled_fixture_sets" => [] }, expansions.except("migration_statements"))
+                   "plain_renders" => [{}], "rails_application" => [{ "application" => "Shop::Application" }], "rails_root" => [{}], "route_parameters" => [], "unsettled_fixture_sets" => [] }, expansions.except("migration_statements"))
     assert_equal C.typed(C.expand(C.shipped, Shop.facts.expansions)).map { _1.take(2) }, Shop.facts.typed_methods.map { [_1.owner, _1.name] }.sort
     assert_equal Sigfactory::Facts::FORMAT, JSON.parse(File.read(File.join(Shop::DIR, Sigfactory::Workspace::FACTS))).fetch("sigfactory")
   end
