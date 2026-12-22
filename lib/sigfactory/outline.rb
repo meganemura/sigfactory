@@ -246,7 +246,11 @@ module Sigfactory
 
     # Which of the methods named the text calls, on any receiver: by name,
     # or through `send`, `public_send`, `__send__`, or `method` with the
-    # name as a literal. A call with a computed name is not seen. A type of a
+    # name as a literal. A call with a computed name is not seen. An
+    # assignment in any form calls a writer (`self.request, rest = pair`),
+    # and so may whatever takes its name: an alias, or the name of a
+    # writer as a symbol or a string anywhere. A method of the name that
+    # calls super hands the library's own what it likes. A type of a
     # library's reader of a variable holds while only the library's own
     # code calls the public methods that write it, so a call of the app's
     # takes it away.
@@ -255,7 +259,9 @@ module Sigfactory
     # @rbs bare_outside: bool
     #: (String, Array[String], ?bare_outside: bool) -> Array[String]
     def self.calls(text, names, bare_outside: true)
-      wanted = names.select { text.include?(_1.delete_suffix("=")) }
+      # A name can be written with escapes (:"reque\x73t="), which only the
+      # parser reads.
+      wanted = text.match?(/\\[xu0-7cCM]/) ? names : names.select { text.include?(_1.delete_suffix("=")) }
       return [] if wanted.empty?
 
       result = Prism.parse(text)
@@ -275,11 +281,59 @@ module Sigfactory
             found << first.unescaped
           end
         end
+        found.concat(taken_names(node))
         within = inside || node.is_a?(Prism::ClassNode) || node.is_a?(Prism::ModuleNode) || node.is_a?(Prism::SingletonClassNode) ||
                  (node.is_a?(Prism::DefNode) && !blocked) || (node.is_a?(Prism::CallNode) && other_self?(node))
         node.compact_child_nodes.each { queue << [_1, within, blocked || node.is_a?(Prism::BlockNode)] }
       end
       wanted & found
+    end
+
+    # The names a node reaches a method by without calling it by name, as
+    # Outline.calls counts them. A name with no = or ! is a common word, so
+    # it counts only where an alias or a method object takes it.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> Array[String]
+    def self.taken_names(node)
+      case node
+      when Prism::CallTargetNode then [node.name.to_s]
+      when Prism::CallOrWriteNode, Prism::CallAndWriteNode, Prism::CallOperatorWriteNode then [node.write_name.to_s]
+      when Prism::SymbolNode, Prism::StringNode then node.unescaped.end_with?("=", "!") ? [node.unescaped] : []
+      when Prism::AliasMethodNode
+        old = node.old_name
+        old.is_a?(Prism::SymbolNode) ? [old.unescaped] : []
+      when Prism::CallNode
+        return [] unless METHOD_NAMERS.include?(node.name)
+
+        (node.arguments&.arguments || []).filter_map { _1.unescaped if _1.is_a?(Prism::SymbolNode) || _1.is_a?(Prism::StringNode) }
+      when Prism::DefNode then calls_super?(node.body) ? [node.name.to_s] : []
+      else []
+      end
+    end
+
+    # The calls that take a method by its name, besides those that call it.
+    METHOD_NAMERS = %i[alias_method instance_method public_instance_method public_method].freeze #: Array[Symbol]
+
+    # Whether a body calls super with arguments of its own, or gives a local
+    # another value and calls a bare super, which passes on the parameters
+    # as they are then.
+    # @rbs node: Prism::Node?
+    #: (Prism::Node?) -> bool
+    def self.calls_super?(node)
+      queue = [node].compact
+      bare = written = false
+      while (current = queue.pop)
+        return true if current.is_a?(Prism::SuperNode)
+
+        bare ||= current.is_a?(Prism::ForwardingSuperNode)
+        written ||= current.is_a?(Prism::LocalVariableWriteNode) || current.is_a?(Prism::LocalVariableTargetNode) ||
+                    current.is_a?(Prism::LocalVariableOrWriteNode) || current.is_a?(Prism::LocalVariableAndWriteNode) ||
+                    current.is_a?(Prism::LocalVariableOperatorWriteNode)
+        return true if bare && written
+
+        queue.concat(current.compact_child_nodes) unless current.is_a?(Prism::DefNode)
+      end
+      false
     end
 
     # Whether the call runs its block with a self the test does not give,

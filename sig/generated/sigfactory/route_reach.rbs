@@ -129,6 +129,23 @@ module Sigfactory
 
     ENV_CALLS: Array[Symbol]
 
+    # The writers that give a controller other params: its own, its
+    # request's, and the one that gives it another request.
+    REBINDERS: Array[String]
+
+    # The readers that hand out the params a write can then change.
+    HANDLES: Array[String]
+
+    # The calls that reach a method by the name they are given.
+    NAMERS: Array[Symbol]
+
+    # Whether the node gives the controller other params, or gives one of
+    # these methods another name, which the reads here would not know: an
+    # assignment through self in any form, a writer's name as a symbol or a
+    # string, or a reader's name where a call or an alias takes it.
+    # : (Prism::Node) -> bool
+    def self.rebinds?: (Prism::Node) -> bool
+
     # Whether a call that leads to the parameters is used only on the list
     # of `writes_in`: params or the request's parameters as the receiver of
     # a read or of a writer that `writes_in` counts itself, the request as the receiver of any other call, and the
