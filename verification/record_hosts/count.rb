@@ -17,7 +17,13 @@ class MixerAliasTest < Minitest::Test
     end
   end
 
-  %i[extend attach send].each do |name|
+  {
+    extend: [:extend, "alias attach extend"],
+    attach: [:attach, "alias attach extend"],
+    send: [:send, "alias send extend"],
+    escaped: [:attach, 'alias attach :"ex\x74end"'],
+    commented: [:attach, 'alias attach :"ex\x74end" # extend']
+  }.each do |name, (call, definition)|
     define_method("test_#{name}") do
       Dir.mktmpdir do |root|
         Shop.copy(root, database: true)
@@ -27,9 +33,9 @@ class MixerAliasTest < Minitest::Test
               def count = "local"
             end
             class << ::GiftCoupon
-              alias #{name == :send ? :send : :attach} extend
+              #{definition}
             end
-            def self.run = ::GiftCoupon.#{name}(LocalCount)
+            def self.run = ::GiftCoupon.#{call}(LocalCount)
           end
         SRC
         generate(root, <<~SRC)
