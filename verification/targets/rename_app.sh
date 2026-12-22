@@ -26,7 +26,7 @@ if [[ $mode != shipped-off && $mode != tests ]]; then
       printf '\nSigfactory.check_templates = true\n' >> config/sigfactory.rb
     fi
     if [[ $mode == *-on ]]; then
-      printf '\nSigfactory.types_from_bodies = true\n' >> config/sigfactory.rb
+      printf '\nSigfactory.infer_types = true\n' >> config/sigfactory.rb
     fi
     for command in facts rbs; do
       if [[ $mode == bare-* ]]; then

@@ -44,8 +44,8 @@ class RenameAppTest < Minitest::Test
       assert_equal 'check "test", "spec"', File.read("#{dir}/tests/checked/Steepfile").chomp
       assert_empty File.read("#{app}/Steepfile")
 
-      switches = { "shipped-on" => %w[types_from_bodies], "bare-on" => %w[types_from_bodies], "bare-off" => [],
-                   "templates" => %w[check_templates], "templates-on" => %w[check_templates types_from_bodies] }
+      switches = { "shipped-on" => %w[infer_types], "bare-on" => %w[infer_types], "bare-off" => [],
+                   "templates" => %w[check_templates], "templates-on" => %w[check_templates infer_types] }
       switches.each do |mode, on|
         File.write("#{app}/calls", "")
         File.write("#{app}/config/sigfactory.rb", "")

@@ -4,6 +4,7 @@
 require_relative "literal"
 require "prism"
 require_relative "facts"
+require_relative "loaders"
 require_relative "specs"
 require_relative "reassigned"
 
@@ -799,7 +800,9 @@ module Sigfactory
     #   or a splat, as instance_variable_set needs) can be one;
     # - a block of instance_eval, instance_exec, and the class and module
     #   forms runs with another self, which the checker does not follow;
-    # - a string that an eval runs, read as Ruby when it is a literal.
+    # - a string that an eval runs, read as Ruby when it is a literal;
+    # - `rescue => @error` and `for @item in items` write what the checker
+    #   gives no type.
     # iterators names the core iterators, as "Class#name", whose block
     # runs with self as it is (Outline.followed_block?), which the caller
     # found no text gives another body. responders names the classes,
@@ -809,14 +812,17 @@ module Sigfactory
     # @rbs text: String
     # @rbs iterators: Array[String]
     # @rbs responders: Set[String]
+    # owned holds the names of the app's constants (Loaders.owned): a loader
+    # told to build a class of another name builds none of the app's.
     # @rbs formats: Set[String]
-    #: (String, ?iterators: Array[String], ?responders: Set[String], ?formats: Set[String]) -> Array[[String?, Integer]]
-    def self.variable_sets(text, iterators: [], responders: Set.new, formats: Set.new)
+    # @rbs owned: Set[String?]
+    #: (String, ?iterators: Array[String], ?responders: Set[String], ?formats: Set[String], ?owned: Set[String?]) -> Array[[String?, Integer]]
+    def self.variable_sets(text, iterators: [], responders: Set.new, formats: Set.new, owned: Set[nil])
       result = Prism.parse(text)
       return [] unless result.success?
 
       own = own_variable_sets_in(result.value).to_set { _1[3] }
-      variable_sets_in(result.value, own, iterators, responded_blocks(result.value, responders, formats))
+      variable_sets_in(result.value, own, iterators, responded_blocks(result.value, responders, formats), owned)
     end
 
     # The iterators that the class of a literal defines itself and that
@@ -975,7 +981,7 @@ module Sigfactory
     end
 
     # The calls of instance_variable_set with a literal name on self (or
-    # no receiver) written in an instance method of a class, outside any
+    # no receiver), and the variables a rescue or a for writes, written in an instance method of a class, outside any
     # block, each with the class, the variable, the line, and the call's
     # offset. Such a call writes on an object of the class or a subclass,
     # so it reaches the class's family alone; a block may run with another
@@ -1093,10 +1099,24 @@ module Sigfactory
       found
     end
 
+    # The instance variables that a rescue or a for writes, as
+    # `rescue => @error` and `for @item in items` do.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> Array[Prism::InstanceVariableTargetNode]
+    def self.ivar_targets(node)
+      left = [node.is_a?(Prism::RescueNode) ? node.reference : (node.index if node.is_a?(Prism::ForNode))].compact #: Array[Prism::Node]
+      found = [] #: Array[Prism::InstanceVariableTargetNode]
+      while (target = left.pop)
+        found << target if target.is_a?(Prism::InstanceVariableTargetNode)
+        left.concat(target.compact_child_nodes)
+      end
+      found
+    end
+
     # @rbs definition: Prism::DefNode
-    #: (Prism::DefNode) -> Array[[Prism::CallNode, String]]
+    #: (Prism::DefNode) -> Array[[Prism::Node, String]]
     def self.own_calls(definition)
-      found = [] #: Array[[Prism::CallNode, String]]
+      found = [] #: Array[[Prism::Node, String]]
       nodes = [definition.parameters, definition.body].compact #: Array[Prism::Node]
       nodes.each do |node|
         next if node.is_a?(Prism::BlockNode) || node.is_a?(Prism::LambdaNode) || node.is_a?(Prism::DefNode) || node.is_a?(Prism::ClassNode) ||
@@ -1106,6 +1126,7 @@ module Sigfactory
           first = node.arguments&.arguments&.first
           found << [node, first.unescaped] if first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)
         end
+        ivar_targets(node).each { found << [_1, _1.name.to_s] }
         nodes.concat(node.compact_child_nodes)
       end
       found
@@ -1117,21 +1138,21 @@ module Sigfactory
     # @rbs own: Set[Integer]
     # @rbs iterators: Array[String]
     # @rbs responded: Set[Prism::Node]
-    #: (Prism::Node, ?Set[Integer], ?Array[String], ?Set[Prism::Node]) -> Array[[String?, Integer]]
-    def self.variable_sets_in(tree, own = Set.new, iterators = [], responded = Set.new)
+    # @rbs owned: Set[String?]
+    #: (Prism::Node, ?Set[Integer], ?Array[String], ?Set[Prism::Node], ?Set[String?]) -> Array[[String?, Integer]]
+    def self.variable_sets_in(tree, own = Set.new, iterators = [], responded = Set.new, owned = Set[nil])
       followed = responded.dup #: Set[Prism::Node]
       literal = ->(node) { node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode) ? node.unescaped : nil } #: ^(Prism::Node?) -> String?
       found = [] #: Array[[String?, Integer]]
       named = Set.new #: Set[Prism::Node]
-      quiet = Set.new #: Set[Prism::Node]
+      loaders = Loaders.new(owned)
       nodes = [tree] #: Array[Prism::Node]
       nodes.each do |node|
         nodes.concat(node.compact_child_nodes)
         # A loader that revives an object from data sets its variables to
         # whatever the data holds, with no write the checker sees, on any
-        # class it may build. Only the listed calls that build plain data
-        # are quiet; any other reference to a loader may be one.
-        found << [nil, node.location.start_line] if revives?(node, quiet)
+        # class it may build.
+        found << [nil, node.location.start_line] if loaders.builds?(node) || (node.is_a?(Prism::DefNode) && Loaders::HOOKS.include?(node.name))
         # The name as a value reaches the method without a send:
         # `:instance_variable_set.to_proc.call(box, :@x, 1)`, `&:send`.
         value = literal.(node)
@@ -1142,6 +1163,7 @@ module Sigfactory
         # Any block or lambda may run with another self: define_method,
         # instance_exec, or a callee that hands it to either.
         found.concat(ivar_writes(node)) if (node.is_a?(Prism::BlockNode) || node.is_a?(Prism::LambdaNode)) && !followed.include?(node)
+        ivar_targets(node).each { found << [_1.name.to_s, _1.location.start_line] unless own.include?(_1.location.start_offset) }
         next unless node.is_a?(Prism::CallNode)
 
         # A core iterator yields to its block, which writes on this self.
@@ -1195,58 +1217,6 @@ module Sigfactory
         end
       end
       found
-    end
-
-    # The libraries that revive objects from data. Marshal, Oj, and Ox
-    # build any class from their data.
-    REVIVERS = %w[Marshal Oj Ox].to_set.freeze #: Set[String]
-
-    # YAML builds only plain data through these calls, unless a keyword
-    # below names classes to build. JSON revives only a class that defines
-    # json_create, a hook below, so it is not listed.
-    PLAIN_LOADS = {
-      "YAML" => %i[load safe_load load_file safe_load_file dump safe_dump dump_stream parse parse_file],
-      "Psych" => %i[load safe_load load_file safe_load_file dump safe_dump dump_stream parse parse_file]
-    }.freeze #: Hash[String, Array[Symbol]]
-
-    # The keyword that lets YAML build a class of the app.
-    BUILDING = %i[permitted_classes].to_set.freeze #: Set[Symbol]
-
-    # The hooks a loader calls on the object it revives; a class that
-    # defines one is revived somewhere, possibly outside the texts.
-    REVIVE_HOOKS = %i[init_with marshal_load _load revive yaml_initialize json_create].to_set.freeze #: Set[Symbol]
-
-    # Whether the node may revive an object. A call on YAML or Psych
-    # in PLAIN_LOADS with no keyword in BUILDING marks its receiver quiet;
-    # any other reference to them, as `coder: YAML`, may hand them data
-    # that names a class. A name of a loader as a value may reach one by
-    # const_get.
-    # @rbs node: Prism::Node
-    # @rbs quiet: Set[Prism::Node]
-    #: (Prism::Node, Set[Prism::Node]) -> bool
-    def self.revives?(node, quiet)
-      case node
-      when Prism::CallNode
-        receiver = node.receiver
-        if receiver.is_a?(Prism::ConstantReadNode) || receiver.is_a?(Prism::ConstantPathNode)
-          plain = PLAIN_LOADS[receiver.name.to_s]
-          keywords = [] #: Array[Prism::Node]
-          (node.arguments&.arguments || []).each { keywords.concat(_1.elements) if _1.is_a?(Prism::KeywordHashNode) }
-          building = keywords.any? { !_1.is_a?(Prism::AssocNode) || !_1.key.is_a?(Prism::SymbolNode) || BUILDING.include?(Literal.symbol(_1.key.unescaped)) }
-          quiet << receiver if plain&.include?(node.name) && !building
-        end
-        false
-      when Prism::ConstantReadNode, Prism::ConstantPathNode
-        name = node.name.to_s
-        REVIVERS.include?(name) || (PLAIN_LOADS.key?(name) && !quiet.include?(node))
-      when Prism::DefNode
-        REVIVE_HOOKS.include?(node.name)
-      when Prism::SymbolNode, Prism::StringNode
-        text = node.unescaped
-        REVIVERS.include?(text) || PLAIN_LOADS.key?(text) || REVIVE_HOOKS.include?(Literal.symbol(text))
-      else
-        false
-      end
     end
 
     # Each instance variable a tree writes, with its line.

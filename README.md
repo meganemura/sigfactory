@@ -29,7 +29,7 @@ It also writes a skeleton of every other class and module the app defines—exac
 
 Ruby 3.4 or later, and Steep 2.1. sigfactory is tested with Rails 8.1.4.1 and SQLite.
 
-sigfactory boots the app with `bin/rails runner` to read its models (`init`, `facts`, and `rbs`, and `check` when the facts are out of date), so the database that the development environment names must accept connections. `check --frozen` boots nothing.
+sigfactory boots the app with `bin/rails runner` to read its models (`init`, `facts`, and `rbs`, and `check` when the facts are out of date), and reads the tables from `db/schema.rb` or `db/structure.sql`, so with SQLite or PostgreSQL on Rails 8.1 or later the database can stay down. It asks the database only for a table that the file does not settle, such as a view or a column of a type that Active Record does not know. An app that uses another adapter, changes the adapter in a way that may change a column's type, or runs an older Rails needs a database that accepts connections. `check --frozen` boots nothing.
 
 ## Quick start
 
@@ -50,7 +50,7 @@ bundle exec sigfactory init
 
 sigfactory needs no RBS collection: it generates signatures for Rails and other gems from the booted app, exact in shape and `untyped` where it has no type of its own. If your app already has an `rbs_collection.yaml`, sigfactory builds on top of it and writes only what it leaves out.
 
-`init` ends with the files to commit: `Steepfile`, `config/sigfactory.rb`, `.sigfactory/`, and `sig/sigfactory/`. In a large app the last two can take tens of megabytes, most of it `.sigfactory/facts.json`. Commit them so that CI runs `sigfactory check --frozen`, which reads the committed facts and signatures, boots nothing, and needs no database. It exits 2 when they are out of date, so a change that needs new facts fails until someone runs `sigfactory rbs` and commits what it writes. `.sigfactory/cache/` is written again when it is missing, so it can stay out of git. To keep the facts and signatures out of git too, have CI start the database and run `sigfactory rbs` before `sigfactory check`.
+`init` ends with the files to commit: `Steepfile`, `config/sigfactory.rb`, `.sigfactory/`, and `sig/sigfactory/`. In a large app the last two can take tens of megabytes, most of it the facts: `.sigfactory/facts.json` for the app and `.sigfactory/facts/<gem>.json` for each gem. Commit them so that CI runs `sigfactory check --frozen`, which reads the committed facts and signatures, boots nothing, and needs no database. It exits 2 when they are out of date, so a change that needs new facts fails until someone runs `sigfactory rbs` and commits what it writes. `.sigfactory/cache/` is written again when it is missing, so it can stay out of git. To keep the facts and signatures out of git too, have CI run `sigfactory rbs` before `sigfactory check`.
 
 To set up by hand instead, add a `Steepfile` that reads `sig`, then run `sigfactory rbs` and `sigfactory check`:
 
@@ -97,13 +97,13 @@ The example app is in `test/fixture/shop`.
 
 All five switches start off.
 Set one at a time in `config/sigfactory.rb`, for example `Sigfactory.check_templates = true`.
-To get types for more calls in files you already check, start with `types_from_bodies`.
+To get types for more calls in files you already check, start with `infer_types`.
 To find problems in more files, choose the rows for those files.
 
 | Switch | What changes | Extra seconds | Errors | Warnings |
 | --- | --- | ---: | ---: | ---: |
 | All off | Check the files in the Steepfile | 0 | 1 | 2 |
-| `types_from_bodies` | Use method bodies, assignments and calls to infer results, instance variables and parameters in the generated RBS | 8.71 | 1 | 2 |
+| `infer_types` | Use method bodies, assignments and calls to infer results, instance variables and parameters in the generated RBS | 8.71 | 1 | 2 |
 | `check_templates` | Check compiled views and routes and report problems on the original lines | 5.31 | 1 | 3 |
 | `check_tests` | Check calls in `test/` and `spec/` without running the tests | 4.90 | 1 | 2 |
 | `check_db` | Check migrations and schema files in `db/`, including column calls | 10.89 | 1 | 2 |
@@ -170,12 +170,13 @@ Run each command from the app's root. See [Commands](docs/commands/README.md) fo
 | `sigfactory unchecked [PATH ...]` | List query calls sigfactory could not check because the receiver is `untyped`, with candidate models |
 | `sigfactory untyped` | List what sigfactory leaves `untyped`, why, and how to fix it. The classes of gems that no signature declares are counted by gem; `--all` lists each |
 | `sigfactory untyped --roots` | Rank first causes by the number of calls with an untyped receiver. Each call counts once, at the first loss of type in its receiver chain. This does not predict how many calls a signature would fix. Use `--json` for one object per row. |
+| `sigfactory untyped --lines` | List the methods where one line of RBS would settle the most calls, most first: the calls with an untyped receiver that lead back to the method's parameters, the line to start from with the types its own calls pass, and whether making the method private would do. Each count is the most a line can settle. Use `--json` for one object per row. |
 | `sigfactory assumed [PATH ...]` | List what `check` let pass on something it took for granted, such as that a method of a model runs on a saved record, and what each shipped type takes for granted. Where one of those does not hold in the app, copy its sentence into `config/sigfactory.rb` as `Sigfactory.does_not_hold "..."`, and the types that stand on it stay untyped |
 | `sigfactory templates DIR` | Write the app's templates as Ruby, each line at its template line, and the Ruby files the checker reads with notes, with the calls the checker found in them, for a rename tool to read (`templates.json`, the compiled files, `noted/`, `calls.json`) |
 | Router calls in `DIR` | On Rails 8 and later, `routes` in `templates.json` lists the compiled files. Each action call stays on the line where Rails drew its route. `unsettled_routes` lists destinations left out and why. Each view lists its possible actions in `default_render`. Turn on `check_templates` to check the calls too. |
 | `sigfactory checked [--frozen] DIR` | The same texts (with `--frozen`, reuse the facts and signatures as in `check --frozen`), with the templates only where `check_templates` is on: what `check` reads in place of the files. Its Steepfile is the effective one with every Ruby file of the app checked (the tests, `db/`, `config/`, Rake tasks, and scripts), so a rename tool sees every call |
 
-| `sigfactory facts [--json]` | Boot the app, read its models, and write `.sigfactory/facts.json` |
+| `sigfactory facts [--json]` | Boot the app, read its models, and write `.sigfactory/facts.json` and `.sigfactory/facts/` |
 
 ## Checking with scarp
 

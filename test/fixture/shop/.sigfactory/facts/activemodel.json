@@ -1,0 +1,1324 @@
+{
+ "gem": "activemodel",
+ "version": "8.1.4.1",
+ "outside": [
+  {
+   "namespace": {
+    "name": "ActiveModel",
+    "kind": "module",
+    "superclass": null,
+    "includes": [],
+    "extends": ["ActiveSupport::Autoload"],
+    "self_type": null,
+    "constants": [],
+    "defined_methods": [
+     {"name":"deprecator","singleton":true,"visibility":"public","parameters":[]},
+     {"name":"eager_load!","singleton":true,"visibility":"public","parameters":[]},
+     {"name":"gem_version","singleton":true,"visibility":"public","parameters":[]},
+     {"name":"version","singleton":true,"visibility":"public","parameters":[]}
+    ],
+    "record": null,
+    "url_helpers": null,
+    "generated_methods": [],
+    "mailer_actions": [],
+    "mailer_prefixes": [],
+    "prepends": [],
+    "gem_methods": [],
+    "delivered_later": null
+   },
+   "app_methods": []
+  },
+  {
+   "namespace": {
+    "name": "ActiveModel::API",
+    "kind": "module",
+    "superclass": null,
+    "includes": ["ActiveModel::AttributeAssignment"],
+    "extends": ["ActiveSupport::Concern"],
+    "self_type": null,
+    "constants": [],
+    "defined_methods": [
+     {"name":"initialize","singleton":false,"visibility":"private","parameters":[["opt","attributes"]]},
+     {"name":"persisted?","singleton":false,"visibility":"public","parameters":[]}
+    ],
+    "record": null,
+    "url_helpers": null,
+    "generated_methods": [],
+    "mailer_actions": [],
+    "mailer_prefixes": [],
+    "prepends": [],
+    "gem_methods": [],
+    "delivered_later": null
+   },
+   "app_methods": []
+  },
+  {
+   "namespace": {
+    "name": "ActiveModel::Access",
+    "kind": "module",
+    "superclass": null,
+    "includes": [],
+    "extends": [],
+    "self_type": null,
+    "constants": [],
+    "defined_methods": [
+     {"name":"slice","singleton":false,"visibility":"public","parameters":[["rest","methods"]]},
+     {"name":"values_at","singleton":false,"visibility":"public","parameters":[["rest","methods"]]}
+    ],
+    "record": null,
+    "url_helpers": null,
+    "generated_methods": [],
+    "mailer_actions": [],
+    "mailer_prefixes": [],
+    "prepends": [],
+    "gem_methods": [],
+    "delivered_later": null
+   },
+   "app_methods": []
+  },
+  {
+   "namespace": {
+    "name": "ActiveModel::AttributeAssignment",
+    "kind": "module",
+    "superclass": null,
+    "includes": ["ActiveModel::ForbiddenAttributesProtection"],
+    "extends": [],
+    "self_type": null,
+    "constants": [],
+    "defined_methods": [
+     {"name":"_assign_attribute","singleton":false,"visibility":"private","parameters":[["req","k"],["req","v"]]},
+     {"name":"_assign_attributes","singleton":false,"visibility":"private","parameters":[["req","attributes"]]},
+     {"name":"assign_attributes","singleton":false,"visibility":"public","parameters":[["req","new_attributes"]]},
+     {"name":"attribute_writer_missing","singleton":false,"visibility":"public","parameters":[["req","name"],["req","value"]]},
+     {"name":"attributes=","singleton":false,"visibility":"public","parameters":[["req","new_attributes"]]}
+    ],
+    "record": null,
+    "url_helpers": null,
+    "generated_methods": [],
+    "mailer_actions": [],
+    "mailer_prefixes": [],
+    "prepends": [],
+    "gem_methods": [],
+    "delivered_later": null
+   },
+   "app_methods": []
+  },
+  {
+   "namespace": {
+    "name": "ActiveModel::AttributeMethods",
+    "kind": "module",
+    "superclass": null,
+    "includes": [],
+    "extends": ["ActiveSupport::Concern"],
+    "self_type": null,
+    "constants": ["CALL_COMPILABLE_REGEXP","NAME_COMPILABLE_REGEXP"],
+    "defined_methods": [
+     {"name":"_read_attribute","singleton":false,"visibility":"private","parameters":[["req","attr"]]},
+     {"name":"attribute_method?","singleton":false,"visibility":"private","parameters":[["req","attr_name"]]},
+     {"name":"attribute_missing","singleton":false,"visibility":"public","parameters":[["req","match"],["rest","*"],["keyrest","**"],["block","&"]]},
+     {"name":"matched_attribute_method","singleton":false,"visibility":"private","parameters":[["req","method_name"]]},
+     {"name":"method_missing","singleton":false,"visibility":"public","parameters":[["req","method"],["rest","*"],["keyrest","**"],["block","&"]]},
+     {"name":"missing_attribute","singleton":false,"visibility":"private","parameters":[["req","attr_name"],["req","stack"]]},
+     {"name":"respond_to?","singleton":false,"visibility":"public","parameters":[["req","method"],["opt","include_private_methods"]]},
+     {"name":"respond_to_without_attributes?","singleton":false,"visibility":"public","parameters":[["rest"]]}
+    ],
+    "record": null,
+    "url_helpers": null,
+    "generated_methods": [],
+    "mailer_actions": [],
+    "mailer_prefixes": [],
+    "prepends": [],
+    "gem_methods": [],
+    "delivered_later": null
+   },
+   "app_methods": []
+  },
+  {
+   "namespace": {
+    "name": "ActiveModel::AttributeMethods::ClassMethods",
+    "kind": "module",
+    "superclass": null,
+    "includes": [],
+    "extends": [],
+    "self_type": null,
+    "constants": [],
+    "defined_methods": [
+     {"name":"alias_attribute","singleton":false,"visibility":"public","parameters":[["req","new_name"],["req","old_name"]]},
+     {
+      "name": "alias_attribute_method_definition",
+      "singleton": false,
+      "visibility": "public",
+      "parameters": [["req","code_generator"],["req","pattern"],["req","new_name"],["req","old_name"]]
+     },
+     {"name":"aliases_by_attribute_name","singleton":false,"visibility":"public","parameters":[]},
+     {"name":"attribute_alias","singleton":false,"visibility":"public","parameters":[["req","name"]]},
+     {"name":"attribute_alias?","singleton":false,"visibility":"public","parameters":[["req","new_name"]]},
+     {"name":"attribute_method_affix","singleton":false,"visibility":"public","parameters":[["rest","affixes"]]},
+     {"name":"attribute_method_patterns_cache","singleton":false,"visibility":"private","parameters":[]},
+     {"name":"attribute_method_patterns_matching","singleton":false,"visibility":"private","parameters":[["req","method_name"]]},
+     {"name":"attribute_method_prefix","singleton":false,"visibility":"public","parameters":[["rest","prefixes"],["key","parameters"]]},
+     {"name":"attribute_method_suffix","singleton":false,"visibility":"public","parameters":[["rest","suffixes"],["key","parameters"]]},
+     {"name":"build_mangled_name","singleton":false,"visibility":"private","parameters":[["req","name"]]},
+     {"name":"define_attribute_method","singleton":false,"visibility":"public","parameters":[["req","attr_name"],["key","_owner"],["key","as"]]},
+     {
+      "name": "define_attribute_method_pattern",
+      "singleton": false,
+      "visibility": "public",
+      "parameters": [["req","pattern"],["req","attr_name"],["keyreq","owner"],["keyreq","as"],["key","override"]]
+     },
+     {"name":"define_attribute_methods","singleton":false,"visibility":"public","parameters":[["rest","attr_names"]]},
+     {
+      "name": "define_call",
+      "singleton": false,
+      "visibility": "private",
+      "parameters": [
+       ["req","code_generator"],
+       ["req","name"],
+       ["req","target_name"],
+       ["req","mangled_name"],
+       ["req","parameters"],
+       ["req","call_args"],
+       ["keyreq","namespace"],
+       ["keyreq","as"]
+      ]
+     },
+     {
+      "name": "define_proxy_call",
+      "singleton": false,
+      "visibility": "private",
+      "parameters": [["req","code_generator"],["req","name"],["req","proxy_target"],["req","parameters"],["rest","call_args"],["keyreq","namespace"],["key","as"]]
+     },
+     {"name":"eagerly_generate_alias_attribute_methods","singleton":false,"visibility":"public","parameters":[["req","new_name"],["req","old_name"]]},
+     {
+      "name": "generate_alias_attribute_methods",
+      "singleton": false,
+      "visibility": "public",
+      "parameters": [["req","code_generator"],["req","new_name"],["req","old_name"]]
+     },
+     {"name":"generated_attribute_methods","singleton":false,"visibility":"private","parameters":[]},
+     {"name":"inherited","singleton":false,"visibility":"private","parameters":[["req","base"]]},
+     {"name":"instance_method_already_implemented?","singleton":false,"visibility":"private","parameters":[["req","method_name"]]},
+     {"name":"resolve_attribute_name","singleton":false,"visibility":"private","parameters":[["req","name"]]},
+     {"name":"undefine_attribute_methods","singleton":false,"visibility":"public","parameters":[]}
+    ],
+    "record": null,
+    "url_helpers": null,
+    "generated_methods": [],
+    "mailer_actions": [],
+    "mailer_prefixes": [],
+    "prepends": [],
+    "gem_methods": [],
+    "delivered_later": null
+   },
+   "app_methods": []
+  },
+  {
+   "namespace": {
+    "name": "ActiveModel::AttributeRegistration",
+    "kind": "module",
+    "superclass": null,
+    "includes": [],
+    "extends": ["ActiveSupport::Concern"],
+    "self_type": null,
+    "constants": [],
+    "defined_methods": [],
+    "record": null,
+    "url_helpers": null,
+    "generated_methods": [],
+    "mailer_actions": [],
+    "mailer_prefixes": [],
+    "prepends": [],
+    "gem_methods": [],
+    "delivered_later": null
+   },
+   "app_methods": []
+  },
+  {
+   "namespace": {
+    "name": "ActiveModel::AttributeRegistration::ClassMethods",
+    "kind": "module",
+    "superclass": null,
+    "includes": [],
+    "extends": [],
+    "self_type": null,
+    "constants": [],
+    "defined_methods": [
+     {"name":"_default_attributes","singleton":false,"visibility":"public","parameters":[]},
+     {"name":"apply_pending_attribute_modifications","singleton":false,"visibility":"private","parameters":[["req","attribute_set"]]},
+     {"name":"attribute","singleton":false,"visibility":"public","parameters":[["req","name"],["opt","type"],["key","default"],["keyrest","options"]]},
+     {"name":"attribute_types","singleton":false,"visibility":"public","parameters":[]},
+     {"name":"decorate_attributes","singleton":false,"visibility":"public","parameters":[["opt","names"],["block","decorator"]]},
+     {"name":"hook_attribute_type","singleton":false,"visibility":"private","parameters":[["req","attribute"],["req","type"]]},
+     {"name":"pending_attribute_modifications","singleton":false,"visibility":"private","parameters":[]},
+     {"name":"reset_default_attributes","singleton":false,"visibility":"private","parameters":[]},
+     {"name":"reset_default_attributes!","singleton":false,"visibility":"private","parameters":[]},
+     {"name":"resolve_attribute_name","singleton":false,"visibility":"private","parameters":[["req","name"]]},
+     {"name":"resolve_type_name","singleton":false,"visibility":"private","parameters":[["req","name"],["keyrest","options"]]},
+     {"name":"type_for_attribute","singleton":false,"visibility":"public","parameters":[["req","attribute_name"],["block","block"]]}
+    ],
+    "record": null,
+    "url_helpers": null,
+    "generated_methods": [],
+    "mailer_actions": [],
+    "mailer_prefixes": [],
+    "prepends": [],
+    "gem_methods": [],
+    "delivered_later": null
+   },
+   "app_methods": []
+  },
+  {
+   "namespace": {
+    "name": "ActiveModel::Attributes",
+    "kind": "module",
+    "superclass": null,
+    "includes": [],
+    "extends": ["ActiveSupport::Concern","ActiveSupport::Autoload"],
+    "self_type": null,
+    "constants": [],
+    "defined_methods": [
+     {"name":"_write_attribute","singleton":false,"visibility":"private","parameters":[["req","attr_name"],["req","value"]]},
+     {"name":"attribute","singleton":false,"visibility":"private","parameters":[["req","attr_name"]]},
+     {"name":"attribute=","singleton":false,"visibility":"private","parameters":[["req","attr_name"],["req","value"]]},
+     {"name":"attribute_names","singleton":false,"visibility":"public","parameters":[]},
+     {"name":"attributes","singleton":false,"visibility":"public","parameters":[]},
+     {"name":"freeze","singleton":false,"visibility":"public","parameters":[]},
+     {"name":"initialize","singleton":false,"visibility":"private","parameters":[["rest","*"]]},
+     {"name":"initialize_dup","singleton":false,"visibility":"private","parameters":[["req","other"]]}
+    ],
+    "record": null,
+    "url_helpers": null,
+    "generated_methods": [],
+    "mailer_actions": [],
+    "mailer_prefixes": [],
+    "prepends": [],
+    "gem_methods": [],
+    "delivered_later": null
+   },
+   "app_methods": []
+  },
+  {
+   "namespace": {
+    "name": "ActiveModel::Attributes::Normalization",
+    "kind": "module",
+    "superclass": null,
+    "includes": [],
+    "extends": ["ActiveSupport::Concern"],
+    "self_type": null,
+    "constants": [],
+    "defined_methods": [
+     {"name":"normalize_attribute","singleton":false,"visibility":"public","parameters":[["req","name"]]},
+     {"name":"normalize_changed_in_place_attributes","singleton":false,"visibility":"private","parameters":[]},
+     {"name":"normalized_attribute_changed_in_place?","singleton":false,"visibility":"private","parameters":[["req","attribute"]]}
+    ],
+    "record": null,
+    "url_helpers": null,
+    "generated_methods": [],
+    "mailer_actions": [],
+    "mailer_prefixes": [],
+    "prepends": [],
+    "gem_methods": [],
+    "delivered_later": null
+   },
+   "app_methods": []
+  },
+  {
+   "namespace": {
+    "name": "ActiveModel::Attributes::Normalization::ClassMethods",
+    "kind": "module",
+    "superclass": null,
+    "includes": [],
+    "extends": [],
+    "self_type": null,
+    "constants": [],
+    "defined_methods": [
+     {"name":"normalize_value_for","singleton":false,"visibility":"public","parameters":[["req","name"],["req","value"]]},
+     {"name":"normalizes","singleton":false,"visibility":"public","parameters":[["rest","names"],["keyreq","with"],["key","apply_to_nil"]]}
+    ],
+    "record": null,
+    "url_helpers": null,
+    "generated_methods": [],
+    "mailer_actions": [],
+    "mailer_prefixes": [],
+    "prepends": [],
+    "gem_methods": [],
+    "delivered_later": null
+   },
+   "app_methods": []
+  },
+  {
+   "namespace": {
+    "name": "ActiveModel::Callbacks",
+    "kind": "module",
+    "superclass": null,
+    "includes": [],
+    "extends": [],
+    "self_type": null,
+    "constants": [],
+    "defined_methods": [
+     {"name":"_define_after_model_callback","singleton":false,"visibility":"private","parameters":[["req","klass"],["req","callback"]]},
+     {"name":"_define_around_model_callback","singleton":false,"visibility":"private","parameters":[["req","klass"],["req","callback"]]},
+     {"name":"_define_before_model_callback","singleton":false,"visibility":"private","parameters":[["req","klass"],["req","callback"]]},
+     {"name":"define_model_callbacks","singleton":false,"visibility":"public","parameters":[["rest","callbacks"]]},
+     {"name":"extended","singleton":true,"visibility":"public","parameters":[["req","base"]]}
+    ],
+    "record": null,
+    "url_helpers": null,
+    "generated_methods": [],
+    "mailer_actions": [],
+    "mailer_prefixes": [],
+    "prepends": [],
+    "gem_methods": [],
+    "delivered_later": null
+   },
+   "app_methods": []
+  },
+  {
+   "namespace": {
+    "name": "ActiveModel::Conversion",
+    "kind": "module",
+    "superclass": null,
+    "includes": [],
+    "extends": ["ActiveSupport::Concern"],
+    "self_type": null,
+    "constants": [],
+    "defined_methods": [
+     {"name":"to_key","singleton":false,"visibility":"public","parameters":[]},
+     {"name":"to_model","singleton":false,"visibility":"public","parameters":[]},
+     {"name":"to_param","singleton":false,"visibility":"public","parameters":[]},
+     {"name":"to_partial_path","singleton":false,"visibility":"public","parameters":[]}
+    ],
+    "record": null,
+    "url_helpers": null,
+    "generated_methods": [],
+    "mailer_actions": [],
+    "mailer_prefixes": [],
+    "prepends": [],
+    "gem_methods": [],
+    "delivered_later": null
+   },
+   "app_methods": []
+  },
+  {
+   "namespace": {
+    "name": "ActiveModel::Conversion::ClassMethods",
+    "kind": "module",
+    "superclass": null,
+    "includes": [],
+    "extends": [],
+    "self_type": null,
+    "constants": [],
+    "defined_methods": [{"name":"_to_partial_path","singleton":false,"visibility":"public","parameters":[]}],
+    "record": null,
+    "url_helpers": null,
+    "generated_methods": [],
+    "mailer_actions": [],
+    "mailer_prefixes": [],
+    "prepends": [],
+    "gem_methods": [],
+    "delivered_later": null
+   },
+   "app_methods": []
+  },
+  {
+   "namespace": {
+    "name": "ActiveModel::Dirty",
+    "kind": "module",
+    "superclass": null,
+    "includes": [],
+    "extends": ["ActiveSupport::Concern"],
+    "self_type": null,
+    "constants": [],
+    "defined_methods": [
+     {"name":"as_json","singleton":false,"visibility":"public","parameters":[["opt","options"]]},
+     {"name":"attribute_change","singleton":false,"visibility":"private","parameters":[["req","attr_name"]]},
+     {"name":"attribute_changed?","singleton":false,"visibility":"public","parameters":[["req","attr_name"],["keyrest","options"]]},
+     {"name":"attribute_changed_in_place?","singleton":false,"visibility":"public","parameters":[["req","attr_name"]]},
+     {"name":"attribute_previous_change","singleton":false,"visibility":"private","parameters":[["req","attr_name"]]},
+     {"name":"attribute_previously_changed?","singleton":false,"visibility":"public","parameters":[["req","attr_name"],["keyrest","options"]]},
+     {"name":"attribute_previously_was","singleton":false,"visibility":"public","parameters":[["req","attr_name"]]},
+     {"name":"attribute_was","singleton":false,"visibility":"public","parameters":[["req","attr_name"]]},
+     {"name":"attribute_will_change!","singleton":false,"visibility":"private","parameters":[["req","attr_name"]]},
+     {"name":"changed","singleton":false,"visibility":"public","parameters":[]},
+     {"name":"changed?","singleton":false,"visibility":"public","parameters":[]},
+     {"name":"changed_attributes","singleton":false,"visibility":"public","parameters":[]},
+     {"name":"changes","singleton":false,"visibility":"public","parameters":[]},
+     {"name":"changes_applied","singleton":false,"visibility":"public","parameters":[]},
+     {"name":"clear_attribute_change","singleton":false,"visibility":"private","parameters":[["req","attr_name"]]},
+     {"name":"clear_attribute_changes","singleton":false,"visibility":"public","parameters":[["req","attr_names"]]},
+     {"name":"clear_changes_information","singleton":false,"visibility":"public","parameters":[]},
+     {"name":"forget_attribute_assignments","singleton":false,"visibility":"private","parameters":[]},
+     {"name":"init_attributes","singleton":false,"visibility":"public","parameters":[["req","other"]]},
+     {"name":"init_internals","singleton":false,"visibility":"private","parameters":[]},
+     {"name":"initialize_dup","singleton":false,"visibility":"private","parameters":[["req","other"]]},
+     {"name":"mutations_before_last_save","singleton":false,"visibility":"private","parameters":[]},
+     {"name":"mutations_from_database","singleton":false,"visibility":"private","parameters":[]},
+     {"name":"previous_changes","singleton":false,"visibility":"public","parameters":[]},
+     {"name":"restore_attribute!","singleton":false,"visibility":"private","parameters":[["req","attr_name"]]},
+     {"name":"restore_attributes","singleton":false,"visibility":"public","parameters":[["opt","attr_names"]]}
+    ],
+    "record": null,
+    "url_helpers": null,
+    "generated_methods": [],
+    "mailer_actions": [],
+    "mailer_prefixes": [],
+    "prepends": [],
+    "gem_methods": [],
+    "delivered_later": null
+   },
+   "app_methods": []
+  },
+  {
+   "namespace": {
+    "name": "ActiveModel::Error",
+    "kind": "class",
+    "superclass": null,
+    "includes": [],
+    "extends": [],
+    "self_type": null,
+    "constants": ["CALLBACKS_OPTIONS","MESSAGE_OPTIONS"],
+    "defined_methods": [
+     {"name":"==","singleton":false,"visibility":"public","parameters":[["req","other"]]},
+     {"name":"attribute","singleton":false,"visibility":"public","parameters":[]},
+     {"name":"attributes_for_hash","singleton":false,"visibility":"protected","parameters":[]},
+     {"name":"base","singleton":false,"visibility":"public","parameters":[]},
+     {"name":"detail","singleton":false,"visibility":"public","parameters":[]},
+     {"name":"details","singleton":false,"visibility":"public","parameters":[]},
+     {"name":"eql?","singleton":false,"visibility":"public","parameters":[["req","other"]]},
+     {"name":"full_message","singleton":false,"visibility":"public","parameters":[]},
+     {"name":"hash","singleton":false,"visibility":"public","parameters":[]},
+     {"name":"i18n_customize_full_message","singleton":false,"visibility":"public","parameters":[]},
+     {"name":"i18n_customize_full_message=","singleton":false,"visibility":"public","parameters":[["req"]]},
+     {"name":"i18n_customize_full_message?","singleton":false,"visibility":"public","parameters":[]},
+     {"name":"initialize","singleton":false,"visibility":"private","parameters":[["req","base"],["req","attribute"],["opt","type"],["keyrest","options"]]},
+     {"name":"initialize_dup","singleton":false,"visibility":"private","parameters":[["req","other"]]},
+     {"name":"inspect","singleton":false,"visibility":"public","parameters":[]},
+     {"name":"match?","singleton":false,"visibility":"public","parameters":[["req","attribute"],["opt","type"],["keyrest","options"]]},
+     {"name":"message","singleton":false,"visibility":"public","parameters":[]},
+     {"name":"options","singleton":false,"visibility":"public","parameters":[]},
+     {"name":"raw_type","singleton":false,"visibility":"public","parameters":[]},
+     {"name":"strict_match?","singleton":false,"visibility":"public","parameters":[["req","attribute"],["req","type"],["keyrest","options"]]},
+     {"name":"type","singleton":false,"visibility":"public","parameters":[]},
+     {"name":"__class_attr_i18n_customize_full_message","singleton":true,"visibility":"private","parameters":[]},
+     {"name":"__class_attr_i18n_customize_full_message=","singleton":true,"visibility":"private","parameters":[["req","new_value"]]},
+     {"name":"full_message","singleton":true,"visibility":"public","parameters":[["req","attribute"],["req","message"],["req","base"]]},
+     {"name":"generate_message","singleton":true,"visibility":"public","parameters":[["req","attribute"],["req","type"],["req","base"],["req","options"]]},
+     {"name":"i18n_customize_full_message","singleton":true,"visibility":"public","parameters":[]},
+     {"name":"i18n_customize_full_message=","singleton":true,"visibility":"public","parameters":[["req","value"]]},
+     {"name":"i18n_customize_full_message?","singleton":true,"visibility":"public","parameters":[]}
+    ],
+    "record": null,
+    "url_helpers": null,
+    "generated_methods": [],
+    "mailer_actions": [],
+    "mailer_prefixes": [],
+    "prepends": [],
+    "gem_methods": [],
+    "delivered_later": null
+   },
+   "app_methods": []
+  },
+  {
+   "namespace": {
+    "name": "ActiveModel::Errors",
+    "kind": "class",
+    "superclass": null,
+    "includes": ["Enumerable","ErrorSummary"],
+    "extends": ["BlankErrors"],
+    "self_type": null,
+    "constants": ["EMPTY_ARRAY"],
+    "defined_methods": [
+     {"name":"[]","singleton":false,"visibility":"public","parameters":[["req","attribute"]]},
+     {"name":"add","singleton":false,"visibility":"public","parameters":[["req","attribute"],["opt","type"],["keyrest","options"]]},
+     {"name":"added?","singleton":false,"visibility":"public","parameters":[["req","attribute"],["opt","type"],["opt","options"]]},
+     {"name":"as_json","singleton":false,"visibility":"public","parameters":[["opt","options"]]},
+     {"name":"attribute_names","singleton":false,"visibility":"public","parameters":[]},
+     {"name":"clear","singleton":false,"visibility":"public","parameters":[["rest","*"],["keyrest","**"],["block","&"]]},
+     {"name":"copy!","singleton":false,"visibility":"public","parameters":[["req","other"]]},
+     {"name":"count_text","singleton":false,"visibility":"public","parameters":[]},
+     {"name":"delete","singleton":false,"visibility":"public","parameters":[["req","attribute"],["opt","type"],["keyrest","options"]]},
+     {"name":"details","singleton":false,"visibility":"public","parameters":[]},
+     {"name":"each","singleton":false,"visibility":"public","parameters":[["rest","*"],["keyrest","**"],["block","&"]]},
+     {"name":"empty?","singleton":false,"visibility":"public","parameters":[["rest","*"],["keyrest","**"],["block","&"]]},
+     {"name":"errors","singleton":false,"visibility":"public","parameters":[]},
+     {"name":"full_message","singleton":false,"visibility":"public","parameters":[["req","attribute"],["req","message"]]},
+     {"name":"full_messages","singleton":false,"visibility":"public","parameters":[]},
+     {"name":"full_messages_for","singleton":false,"visibility":"public","parameters":[["req","attribute"]]},
+     {"name":"generate_message","singleton":false,"visibility":"public","parameters":[["req","attribute"],["opt","type"],["opt","options"]]},
+     {"name":"group_by_attribute","singleton":false,"visibility":"public","parameters":[]},
+     {"name":"has_key?","singleton":false,"visibility":"public","parameters":[["req","attribute"]]},
+     {"name":"import","singleton":false,"visibility":"public","parameters":[["req","error"],["opt","override_options"]]},
+     {"name":"include?","singleton":false,"visibility":"public","parameters":[["req","attribute"]]},
+     {"name":"initialize","singleton":false,"visibility":"private","parameters":[["req","base"]]},
+     {"name":"initialize_dup","singleton":false,"visibility":"private","parameters":[["req","other"]]},
+     {"name":"inspect","singleton":false,"visibility":"public","parameters":[]},
+     {"name":"key?","singleton":false,"visibility":"public","parameters":[["req","attribute"]]},
+     {"name":"merge!","singleton":false,"visibility":"public","parameters":[["req","other"]]},
+     {"name":"messages","singleton":false,"visibility":"public","parameters":[]},
+     {"name":"messages_for","singleton":false,"visibility":"public","parameters":[["req","attribute"]]},
+     {"name":"normalize_arguments","singleton":false,"visibility":"private","parameters":[["req","attribute"],["req","type"],["keyrest","options"]]},
+     {"name":"objects","singleton":false,"visibility":"public","parameters":[]},
+     {"name":"of_kind?","singleton":false,"visibility":"public","parameters":[["req","attribute"],["opt","type"]]},
+     {"name":"size","singleton":false,"visibility":"public","parameters":[["rest","*"],["keyrest","**"],["block","&"]]},
+     {"name":"to_a","singleton":false,"visibility":"public","parameters":[]},
+     {"name":"to_hash","singleton":false,"visibility":"public","parameters":[["opt","full_messages"]]},
+     {"name":"uniq!","singleton":false,"visibility":"public","parameters":[["rest","*"],["keyrest","**"],["block","&"]]},
+     {"name":"where","singleton":false,"visibility":"public","parameters":[["req","attribute"],["opt","type"],["keyrest","options"]]}
+    ],
+    "record": null,
+    "url_helpers": null,
+    "generated_methods": [],
+    "mailer_actions": [],
+    "mailer_prefixes": [],
+    "prepends": ["DistinctMessages"],
+    "gem_methods": [],
+    "delivered_later": null
+   },
+   "app_methods": [{"name":"count_text","singleton":false,"visibility":"public","parameters":[]}]
+  },
+  {
+   "namespace": {
+    "name": "ActiveModel::ForbiddenAttributesProtection",
+    "kind": "module",
+    "superclass": null,
+    "includes": [],
+    "extends": [],
+    "self_type": null,
+    "constants": [],
+    "defined_methods": [
+     {"name":"sanitize_for_mass_assignment","singleton":false,"visibility":"private","parameters":[["req","attributes"]]},
+     {"name":"sanitize_forbidden_attributes","singleton":false,"visibility":"private","parameters":[["req","attributes"]]}
+    ],
+    "record": null,
+    "url_helpers": null,
+    "generated_methods": [],
+    "mailer_actions": [],
+    "mailer_prefixes": [],
+    "prepends": [],
+    "gem_methods": [],
+    "delivered_later": null
+   },
+   "app_methods": []
+  },
+  {
+   "namespace": {
+    "name": "ActiveModel::Naming",
+    "kind": "module",
+    "superclass": null,
+    "includes": [],
+    "extends": [],
+    "self_type": null,
+    "constants": [],
+    "defined_methods": [
+     {"name":"inherited","singleton":false,"visibility":"private","parameters":[["req","base"]]},
+     {"name":"model_name","singleton":false,"visibility":"public","parameters":[]},
+     {"name":"extended","singleton":true,"visibility":"public","parameters":[["req","base"]]},
+     {"name":"model_name_from_record_or_class","singleton":true,"visibility":"private","parameters":[["req","record_or_class"]]},
+     {"name":"param_key","singleton":true,"visibility":"public","parameters":[["req","record_or_class"]]},
+     {"name":"plural","singleton":true,"visibility":"public","parameters":[["req","record_or_class"]]},
+     {"name":"route_key","singleton":true,"visibility":"public","parameters":[["req","record_or_class"]]},
+     {"name":"singular","singleton":true,"visibility":"public","parameters":[["req","record_or_class"]]},
+     {"name":"singular_route_key","singleton":true,"visibility":"public","parameters":[["req","record_or_class"]]},
+     {"name":"uncountable?","singleton":true,"visibility":"public","parameters":[["req","record_or_class"]]}
+    ],
+    "record": null,
+    "url_helpers": null,
+    "generated_methods": [],
+    "mailer_actions": [],
+    "mailer_prefixes": [],
+    "prepends": [],
+    "gem_methods": [],
+    "delivered_later": null
+   },
+   "app_methods": []
+  },
+  {
+   "namespace": {
+    "name": "ActiveModel::SecurePassword",
+    "kind": "module",
+    "superclass": null,
+    "includes": [],
+    "extends": ["ActiveSupport::Concern"],
+    "self_type": null,
+    "constants": ["DEFAULT_RESET_TOKEN_EXPIRES_IN","MAX_PASSWORD_LENGTH_ALLOWED"],
+    "defined_methods": [{"name":"min_cost","singleton":true,"visibility":"public","parameters":[]},{"name":"min_cost=","singleton":true,"visibility":"public","parameters":[["req"]]}],
+    "record": null,
+    "url_helpers": null,
+    "generated_methods": [],
+    "mailer_actions": [],
+    "mailer_prefixes": [],
+    "prepends": [],
+    "gem_methods": [],
+    "delivered_later": null
+   },
+   "app_methods": []
+  },
+  {
+   "namespace": {
+    "name": "ActiveModel::SecurePassword::ClassMethods",
+    "kind": "module",
+    "superclass": null,
+    "includes": [],
+    "extends": [],
+    "self_type": null,
+    "constants": [],
+    "defined_methods": [{"name":"has_secure_password","singleton":false,"visibility":"public","parameters":[["opt","attribute"],["key","validations"],["key","reset_token"]]}],
+    "record": null,
+    "url_helpers": null,
+    "generated_methods": [],
+    "mailer_actions": [],
+    "mailer_prefixes": [],
+    "prepends": [],
+    "gem_methods": [],
+    "delivered_later": null
+   },
+   "app_methods": []
+  },
+  {
+   "namespace": {
+    "name": "ActiveModel::Serialization",
+    "kind": "module",
+    "superclass": null,
+    "includes": [],
+    "extends": [],
+    "self_type": null,
+    "constants": [],
+    "defined_methods": [
+     {"name":"attribute_names_for_serialization","singleton":false,"visibility":"private","parameters":[]},
+     {"name":"read_attribute_for_serialization","singleton":false,"visibility":"public","parameters":[["req","key"]]},
+     {"name":"serializable_add_includes","singleton":false,"visibility":"private","parameters":[["opt","options"]]},
+     {"name":"serializable_attributes","singleton":false,"visibility":"private","parameters":[["req","attribute_names"]]},
+     {"name":"serializable_hash","singleton":false,"visibility":"public","parameters":[["opt","options"]]}
+    ],
+    "record": null,
+    "url_helpers": null,
+    "generated_methods": [],
+    "mailer_actions": [],
+    "mailer_prefixes": [],
+    "prepends": [],
+    "gem_methods": [],
+    "delivered_later": null
+   },
+   "app_methods": []
+  },
+  {
+   "namespace": {
+    "name": "ActiveModel::Serializers",
+    "kind": "module",
+    "superclass": null,
+    "includes": [],
+    "extends": ["ActiveSupport::Autoload"],
+    "self_type": null,
+    "constants": [],
+    "defined_methods": [],
+    "record": null,
+    "url_helpers": null,
+    "generated_methods": [],
+    "mailer_actions": [],
+    "mailer_prefixes": [],
+    "prepends": [],
+    "gem_methods": [],
+    "delivered_later": null
+   },
+   "app_methods": []
+  },
+  {
+   "namespace": {
+    "name": "ActiveModel::Serializers::JSON",
+    "kind": "module",
+    "superclass": null,
+    "includes": ["ActiveModel::Serialization"],
+    "extends": ["ActiveSupport::Concern"],
+    "self_type": null,
+    "constants": [],
+    "defined_methods": [
+     {"name":"as_json","singleton":false,"visibility":"public","parameters":[["opt","options"]]},
+     {"name":"from_json","singleton":false,"visibility":"public","parameters":[["req","json"],["opt","include_root"]]}
+    ],
+    "record": null,
+    "url_helpers": null,
+    "generated_methods": [],
+    "mailer_actions": [],
+    "mailer_prefixes": [],
+    "prepends": [],
+    "gem_methods": [],
+    "delivered_later": null
+   },
+   "app_methods": []
+  },
+  {
+   "namespace": {
+    "name": "ActiveModel::Translation",
+    "kind": "module",
+    "superclass": null,
+    "includes": ["ActiveModel::Naming"],
+    "extends": [],
+    "self_type": null,
+    "constants": ["MISSING_TRANSLATION"],
+    "defined_methods": [
+     {"name":"human_attribute_name","singleton":false,"visibility":"public","parameters":[["req","attribute"],["opt","options"]]},
+     {"name":"i18n_scope","singleton":false,"visibility":"public","parameters":[]},
+     {"name":"lookup_ancestors","singleton":false,"visibility":"public","parameters":[]},
+     {"name":"raise_on_missing_translations","singleton":true,"visibility":"public","parameters":[]},
+     {"name":"raise_on_missing_translations=","singleton":true,"visibility":"public","parameters":[["req"]]}
+    ],
+    "record": null,
+    "url_helpers": null,
+    "generated_methods": [],
+    "mailer_actions": [],
+    "mailer_prefixes": [],
+    "prepends": [],
+    "gem_methods": [],
+    "delivered_later": null
+   },
+   "app_methods": []
+  },
+  {
+   "namespace": {
+    "name": "ActiveModel::Type",
+    "kind": "module",
+    "superclass": null,
+    "includes": [],
+    "extends": [],
+    "self_type": null,
+    "constants": [],
+    "defined_methods": [
+     {"name":"default_value","singleton":true,"visibility":"public","parameters":[]},
+     {"name":"lookup","singleton":true,"visibility":"public","parameters":[["rest","*"],["keyrest","**"],["block","&"]]},
+     {"name":"register","singleton":true,"visibility":"public","parameters":[["req","type_name"],["opt","klass"],["block","block"]]},
+     {"name":"registry","singleton":true,"visibility":"public","parameters":[]},
+     {"name":"registry=","singleton":true,"visibility":"public","parameters":[["req"]]}
+    ],
+    "record": null,
+    "url_helpers": null,
+    "generated_methods": [],
+    "mailer_actions": [],
+    "mailer_prefixes": [],
+    "prepends": [],
+    "gem_methods": [],
+    "delivered_later": null
+   },
+   "app_methods": []
+  },
+  {
+   "namespace": {
+    "name": "ActiveModel::Type::Helpers",
+    "kind": "module",
+    "superclass": null,
+    "includes": [],
+    "extends": [],
+    "self_type": null,
+    "constants": [],
+    "defined_methods": [],
+    "record": null,
+    "url_helpers": null,
+    "generated_methods": [],
+    "mailer_actions": [],
+    "mailer_prefixes": [],
+    "prepends": [],
+    "gem_methods": [],
+    "delivered_later": null
+   },
+   "app_methods": []
+  },
+  {
+   "namespace": {
+    "name": "ActiveModel::Type::Helpers::Immutable",
+    "kind": "module",
+    "superclass": null,
+    "includes": [],
+    "extends": [],
+    "self_type": null,
+    "constants": [],
+    "defined_methods": [{"name":"mutable?","singleton":false,"visibility":"public","parameters":[]}],
+    "record": null,
+    "url_helpers": null,
+    "generated_methods": [],
+    "mailer_actions": [],
+    "mailer_prefixes": [],
+    "prepends": [],
+    "gem_methods": [],
+    "delivered_later": null
+   },
+   "app_methods": []
+  },
+  {
+   "namespace": {
+    "name": "ActiveModel::Type::ImmutableString",
+    "kind": "class",
+    "superclass": "ActiveModel::Type::Value",
+    "includes": ["ActiveModel::Type::Helpers::Immutable"],
+    "extends": [],
+    "self_type": null,
+    "constants": [],
+    "defined_methods": [
+     {"name":"cast_value","singleton":false,"visibility":"private","parameters":[["req","value"]]},
+     {"name":"initialize","singleton":false,"visibility":"private","parameters":[["keyrest","args"]]},
+     {"name":"serialize","singleton":false,"visibility":"public","parameters":[["req","value"]]},
+     {"name":"serialize_cast_value","singleton":false,"visibility":"public","parameters":[["req","value"]]},
+     {"name":"type","singleton":false,"visibility":"public","parameters":[]}
+    ],
+    "record": null,
+    "url_helpers": null,
+    "generated_methods": [],
+    "mailer_actions": [],
+    "mailer_prefixes": [],
+    "prepends": [],
+    "gem_methods": [],
+    "delivered_later": null
+   },
+   "app_methods": []
+  },
+  {
+   "namespace": {
+    "name": "ActiveModel::Type::SerializeCastValue",
+    "kind": "module",
+    "superclass": null,
+    "includes": [],
+    "extends": ["ActiveSupport::Concern"],
+    "self_type": null,
+    "constants": [],
+    "defined_methods": [
+     {"name":"initialize","singleton":false,"visibility":"private","parameters":[["rest","*"],["keyrest","**"],["block","&"]]},
+     {"name":"itself_if_serialize_cast_value_compatible","singleton":false,"visibility":"public","parameters":[]},
+     {"name":"included","singleton":true,"visibility":"public","parameters":[["req","klass"]]},
+     {"name":"serialize","singleton":true,"visibility":"public","parameters":[["req","type"],["req","value"]]}
+    ],
+    "record": null,
+    "url_helpers": null,
+    "generated_methods": [],
+    "mailer_actions": [],
+    "mailer_prefixes": [],
+    "prepends": [],
+    "gem_methods": [],
+    "delivered_later": null
+   },
+   "app_methods": []
+  },
+  {
+   "namespace": {
+    "name": "ActiveModel::Type::SerializeCastValue::ClassMethods",
+    "kind": "module",
+    "superclass": null,
+    "includes": [],
+    "extends": [],
+    "self_type": null,
+    "constants": [],
+    "defined_methods": [{"name":"serialize_cast_value_compatible?","singleton":false,"visibility":"public","parameters":[]}],
+    "record": null,
+    "url_helpers": null,
+    "generated_methods": [],
+    "mailer_actions": [],
+    "mailer_prefixes": [],
+    "prepends": [],
+    "gem_methods": [],
+    "delivered_later": null
+   },
+   "app_methods": []
+  },
+  {
+   "namespace": {
+    "name": "ActiveModel::Type::SerializeCastValue::DefaultImplementation",
+    "kind": "module",
+    "superclass": null,
+    "includes": [],
+    "extends": [],
+    "self_type": null,
+    "constants": [],
+    "defined_methods": [{"name":"serialize_cast_value","singleton":false,"visibility":"public","parameters":[["req","value"]]}],
+    "record": null,
+    "url_helpers": null,
+    "generated_methods": [],
+    "mailer_actions": [],
+    "mailer_prefixes": [],
+    "prepends": [],
+    "gem_methods": [],
+    "delivered_later": null
+   },
+   "app_methods": []
+  },
+  {
+   "namespace": {
+    "name": "ActiveModel::Type::String",
+    "kind": "class",
+    "superclass": "ActiveModel::Type::ImmutableString",
+    "includes": [],
+    "extends": [],
+    "self_type": null,
+    "constants": [],
+    "defined_methods": [
+     {"name":"cast_value","singleton":false,"visibility":"private","parameters":[["req","value"]]},
+     {"name":"changed_in_place?","singleton":false,"visibility":"public","parameters":[["req","raw_old_value"],["req","new_value"]]},
+     {"name":"mutable?","singleton":false,"visibility":"public","parameters":[]},
+     {"name":"to_immutable_string","singleton":false,"visibility":"public","parameters":[]}
+    ],
+    "record": null,
+    "url_helpers": null,
+    "generated_methods": [],
+    "mailer_actions": [],
+    "mailer_prefixes": [],
+    "prepends": [],
+    "gem_methods": [],
+    "delivered_later": null
+   },
+   "app_methods": []
+  },
+  {
+   "namespace": {
+    "name": "ActiveModel::Type::Value",
+    "kind": "class",
+    "superclass": null,
+    "includes": ["ActiveModel::Type::SerializeCastValue","ActiveModel::Type::SerializeCastValue::DefaultImplementation"],
+    "extends": ["ActiveModel::Type::SerializeCastValue::ClassMethods"],
+    "self_type": null,
+    "constants": [],
+    "defined_methods": [
+     {"name":"==","singleton":false,"visibility":"public","parameters":[["req","other"]]},
+     {"name":"as_json","singleton":false,"visibility":"public","parameters":[["rest","*"]]},
+     {"name":"assert_valid_value","singleton":false,"visibility":"public","parameters":[["req","_"]]},
+     {"name":"binary?","singleton":false,"visibility":"public","parameters":[]},
+     {"name":"cast","singleton":false,"visibility":"public","parameters":[["req","value"]]},
+     {"name":"cast_value","singleton":false,"visibility":"private","parameters":[["req","value"]]},
+     {"name":"changed?","singleton":false,"visibility":"public","parameters":[["req","old_value"],["req","new_value"],["req","_new_value_before_type_cast"]]},
+     {"name":"changed_in_place?","singleton":false,"visibility":"public","parameters":[["req","raw_old_value"],["req","new_value"]]},
+     {"name":"deserialize","singleton":false,"visibility":"public","parameters":[["req","value"]]},
+     {"name":"eql?","singleton":false,"visibility":"public","parameters":[["req","other"]]},
+     {"name":"force_equality?","singleton":false,"visibility":"public","parameters":[["req","_value"]]},
+     {"name":"hash","singleton":false,"visibility":"public","parameters":[]},
+     {"name":"initialize","singleton":false,"visibility":"private","parameters":[["key","precision"],["key","limit"],["key","scale"]]},
+     {"name":"limit","singleton":false,"visibility":"public","parameters":[]},
+     {"name":"map","singleton":false,"visibility":"public","parameters":[["req","value"],["block","&"]]},
+     {"name":"mutable?","singleton":false,"visibility":"public","parameters":[]},
+     {"name":"precision","singleton":false,"visibility":"public","parameters":[]},
+     {"name":"scale","singleton":false,"visibility":"public","parameters":[]},
+     {"name":"serializable?","singleton":false,"visibility":"public","parameters":[["req","value"],["block","&"]]},
+     {"name":"serialize","singleton":false,"visibility":"public","parameters":[["req","value"]]},
+     {"name":"serialized?","singleton":false,"visibility":"public","parameters":[]},
+     {"name":"type","singleton":false,"visibility":"public","parameters":[]},
+     {"name":"type_cast_for_schema","singleton":false,"visibility":"public","parameters":[["req","value"]]},
+     {"name":"value_constructed_by_mass_assignment?","singleton":false,"visibility":"public","parameters":[["req","_value"]]}
+    ],
+    "record": null,
+    "url_helpers": null,
+    "generated_methods": [],
+    "mailer_actions": [],
+    "mailer_prefixes": [],
+    "prepends": [],
+    "gem_methods": [],
+    "delivered_later": null
+   },
+   "app_methods": []
+  },
+  {
+   "namespace": {
+    "name": "ActiveModel::Validations",
+    "kind": "module",
+    "superclass": null,
+    "includes": [],
+    "extends": ["ActiveSupport::Concern"],
+    "self_type": null,
+    "constants": [],
+    "defined_methods": [
+     {"name":"context_for_validation","singleton":false,"visibility":"private","parameters":[]},
+     {"name":"errors","singleton":false,"visibility":"public","parameters":[]},
+     {"name":"freeze","singleton":false,"visibility":"public","parameters":[]},
+     {"name":"init_internals","singleton":false,"visibility":"private","parameters":[]},
+     {"name":"initialize_dup","singleton":false,"visibility":"private","parameters":[["req","other"]]},
+     {"name":"invalid?","singleton":false,"visibility":"public","parameters":[["opt","context"]]},
+     {"name":"raise_validation_error","singleton":false,"visibility":"private","parameters":[]},
+     {"name":"read_attribute_for_validation","singleton":false,"visibility":"public","parameters":[["req","key"]]},
+     {"name":"run_validations!","singleton":false,"visibility":"private","parameters":[]},
+     {"name":"valid?","singleton":false,"visibility":"public","parameters":[["opt","context"]]},
+     {"name":"validate","singleton":false,"visibility":"public","parameters":[["opt","context"]]},
+     {"name":"validate!","singleton":false,"visibility":"public","parameters":[["opt","context"]]},
+     {"name":"validates_with","singleton":false,"visibility":"public","parameters":[["rest","args"],["block","block"]]},
+     {"name":"validation_context","singleton":false,"visibility":"public","parameters":[]},
+     {"name":"validation_context=","singleton":false,"visibility":"private","parameters":[["req","context"]]}
+    ],
+    "record": null,
+    "url_helpers": null,
+    "generated_methods": [],
+    "mailer_actions": [],
+    "mailer_prefixes": [],
+    "prepends": [],
+    "gem_methods": [],
+    "delivered_later": null
+   },
+   "app_methods": []
+  },
+  {
+   "namespace": {
+    "name": "ActiveModel::Validations::Callbacks",
+    "kind": "module",
+    "superclass": null,
+    "includes": [],
+    "extends": ["ActiveSupport::Concern"],
+    "self_type": null,
+    "constants": [],
+    "defined_methods": [{"name":"run_validations!","singleton":false,"visibility":"private","parameters":[]}],
+    "record": null,
+    "url_helpers": null,
+    "generated_methods": [],
+    "mailer_actions": [],
+    "mailer_prefixes": [],
+    "prepends": [],
+    "gem_methods": [],
+    "delivered_later": null
+   },
+   "app_methods": []
+  },
+  {
+   "namespace": {
+    "name": "ActiveModel::Validations::Callbacks::ClassMethods",
+    "kind": "module",
+    "superclass": null,
+    "includes": [],
+    "extends": [],
+    "self_type": null,
+    "constants": [],
+    "defined_methods": [
+     {"name":"after_validation","singleton":false,"visibility":"public","parameters":[["rest","args"],["block","block"]]},
+     {"name":"before_validation","singleton":false,"visibility":"public","parameters":[["rest","args"],["block","block"]]},
+     {"name":"set_options_for_callback","singleton":false,"visibility":"private","parameters":[["req","options"]]}
+    ],
+    "record": null,
+    "url_helpers": null,
+    "generated_methods": [],
+    "mailer_actions": [],
+    "mailer_prefixes": [],
+    "prepends": [],
+    "gem_methods": [],
+    "delivered_later": null
+   },
+   "app_methods": []
+  },
+  {
+   "namespace": {
+    "name": "ActiveModel::Validations::ClassMethods",
+    "kind": "module",
+    "superclass": null,
+    "includes": [],
+    "extends": [],
+    "self_type": null,
+    "constants": ["VALID_OPTIONS_FOR_VALIDATE"],
+    "defined_methods": [
+     {"name":"_parse_validates_options","singleton":false,"visibility":"private","parameters":[["req","options"]]},
+     {"name":"_validates_default_keys","singleton":false,"visibility":"private","parameters":[]},
+     {"name":"attribute_method?","singleton":false,"visibility":"public","parameters":[["req","attribute"]]},
+     {"name":"clear_validators!","singleton":false,"visibility":"public","parameters":[]},
+     {"name":"inherited","singleton":false,"visibility":"public","parameters":[["req","base"]]},
+     {"name":"predicate_for_validation_context","singleton":false,"visibility":"private","parameters":[["req","context"]]},
+     {"name":"validate","singleton":false,"visibility":"public","parameters":[["rest","args"],["block","block"]]},
+     {"name":"validates","singleton":false,"visibility":"public","parameters":[["rest","attributes"]]},
+     {"name":"validates!","singleton":false,"visibility":"public","parameters":[["rest","attributes"]]},
+     {"name":"validates_each","singleton":false,"visibility":"public","parameters":[["rest","attr_names"],["block","block"]]},
+     {"name":"validates_with","singleton":false,"visibility":"public","parameters":[["rest","args"],["block","block"]]},
+     {"name":"validators","singleton":false,"visibility":"public","parameters":[]},
+     {"name":"validators_on","singleton":false,"visibility":"public","parameters":[["rest","attributes"]]}
+    ],
+    "record": null,
+    "url_helpers": null,
+    "generated_methods": [],
+    "mailer_actions": [],
+    "mailer_prefixes": [],
+    "prepends": [],
+    "gem_methods": [],
+    "delivered_later": null
+   },
+   "app_methods": []
+  },
+  {
+   "namespace": {
+    "name": "ActiveModel::Validations::HelperMethods",
+    "kind": "module",
+    "superclass": null,
+    "includes": [],
+    "extends": [],
+    "self_type": null,
+    "constants": [],
+    "defined_methods": [
+     {"name":"_merge_attributes","singleton":false,"visibility":"private","parameters":[["req","attr_names"]]},
+     {"name":"validates_absence_of","singleton":false,"visibility":"public","parameters":[["rest","attr_names"]]},
+     {"name":"validates_acceptance_of","singleton":false,"visibility":"public","parameters":[["rest","attr_names"]]},
+     {"name":"validates_comparison_of","singleton":false,"visibility":"public","parameters":[["rest","attr_names"]]},
+     {"name":"validates_confirmation_of","singleton":false,"visibility":"public","parameters":[["rest","attr_names"]]},
+     {"name":"validates_exclusion_of","singleton":false,"visibility":"public","parameters":[["rest","attr_names"]]},
+     {"name":"validates_format_of","singleton":false,"visibility":"public","parameters":[["rest","attr_names"]]},
+     {"name":"validates_inclusion_of","singleton":false,"visibility":"public","parameters":[["rest","attr_names"]]},
+     {"name":"validates_length_of","singleton":false,"visibility":"public","parameters":[["rest","attr_names"]]},
+     {"name":"validates_numericality_of","singleton":false,"visibility":"public","parameters":[["rest","attr_names"]]},
+     {"name":"validates_presence_of","singleton":false,"visibility":"public","parameters":[["rest","attr_names"]]},
+     {"name":"validates_size_of","singleton":false,"visibility":"public","parameters":[["rest","attr_names"]]}
+    ],
+    "record": null,
+    "url_helpers": null,
+    "generated_methods": [],
+    "mailer_actions": [],
+    "mailer_prefixes": [],
+    "prepends": [],
+    "gem_methods": [],
+    "delivered_later": null
+   },
+   "app_methods": []
+  }
+ ],
+ "typed_methods": [
+  {"owner":"ActiveModel::Errors","name":"add","state":"defined","path":"lib/active_model/errors.rb","defined_as":"def","defined_by":null,"reads":null,"ahead":[]},
+  {
+   "owner": "ActiveModel::Validations",
+   "name": "errors",
+   "state": "defined",
+   "path": "lib/active_model/validations.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "Comment",
+   "name": "assign_attributes",
+   "state": "defined",
+   "path": "lib/active_model/attribute_assignment.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": [["req","new_attributes"]]
+  },
+  {
+   "owner": "Coupon",
+   "name": "assign_attributes",
+   "state": "defined",
+   "path": "lib/active_model/attribute_assignment.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": [["req","new_attributes"]]
+  },
+  {
+   "owner": "Customer",
+   "name": "assign_attributes",
+   "state": "defined",
+   "path": "lib/active_model/attribute_assignment.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": [["req","new_attributes"]]
+  },
+  {
+   "owner": "GiftCoupon",
+   "name": "assign_attributes",
+   "state": "defined",
+   "path": "lib/active_model/attribute_assignment.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": [["req","new_attributes"]]
+  },
+  {
+   "owner": "LineItem",
+   "name": "assign_attributes",
+   "state": "defined",
+   "path": "lib/active_model/attribute_assignment.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": [["req","new_attributes"]]
+  },
+  {
+   "owner": "Order",
+   "name": "assign_attributes",
+   "state": "defined",
+   "path": "lib/active_model/attribute_assignment.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": [["req","new_attributes"]]
+  },
+  {
+   "owner": "Tracking::Scan",
+   "name": "assign_attributes",
+   "state": "defined",
+   "path": "lib/active_model/attribute_assignment.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": [["req","new_attributes"]]
+  },
+  {
+   "owner": "Tracking::Shipment",
+   "name": "assign_attributes",
+   "state": "defined",
+   "path": "lib/active_model/attribute_assignment.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": [["req","new_attributes"]]
+  }
+ ],
+ "bodies": [
+  {
+   "path": "lib/active_model/attribute.rb",
+   "key": "ActiveModel::Attribute#_value_for_database@0",
+   "digest": "01ed812fae15234862ca997be7516ee9b1c7d03b2f68df3a21486a85fdb40f14",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/active_model/attribute_assignment.rb",
+   "key": "ActiveModel::AttributeAssignment#assign_attributes@0",
+   "digest": "3fd789b33d66b845419f26df117b78198463dbc3fc80ec9ff713ef16062cd89a",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/active_model/attribute_set.rb",
+   "key": "ActiveModel::AttributeSet#write_from_user@0",
+   "digest": "99a27afe5b67ea8ec6918f8abea8368a3c38dab85e5e731e5aabd7147c7be1cd",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/active_model/errors.rb",
+   "key": "ActiveModel::Errors#add@0",
+   "digest": "7ab6d1a3cf8a2f75703750e4c432cc3ac8c6db6e68f84116a1abf0efa70692ed",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/active_model/type/integer.rb",
+   "key": "ActiveModel::Type::Integer#serialize@0",
+   "digest": "fe8cd3fb89c07f6face485a8602aa38b0f4b0bc878823aa9ebad6bfb7a1d2729",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/active_model/validations.rb",
+   "key": "ActiveModel::Validations#errors@0",
+   "digest": "74df1d8b7295c982589fb6e281a1f6de1d14295d3913e474ca5f1a473baae3f7",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/active_model/validations.rb",
+   "key": "ActiveModel::Validations#init_internals@0",
+   "digest": "7279d689d8cb7f982dc53f403cd507031c0502b939d377cfc4db7650410397e9",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/active_model/validations.rb",
+   "key": "ActiveModel::Validations#initialize_dup@0",
+   "digest": "160edb51ac53be5fddfd9b5b7271710e1fbf6c2ccc9ee12cdb99bb784953c489",
+   "state": "active",
+   "detail": null
+  }
+ ]
+}

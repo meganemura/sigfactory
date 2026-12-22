@@ -105,7 +105,7 @@ RBS
       Probe.write(dir, "app/models/tally_start.rb", STARTER)
       Probe.write(dir, "app/models/hopper.rb", HOPPER)
       Probe.write(dir, "app/models/fault.rb", FAULT)
-      File.write(File.join(dir, Sigfactory::Init::CONFIG), "\nSigfactory.types_from_bodies = true\n", mode: "a")
+      File.write(File.join(dir, Sigfactory::Init::CONFIG), "\nSigfactory.infer_types = true\n", mode: "a")
 
       status, out, err = Shop.sigfactory(dir, "rbs")
       assert_equal 0, status, err

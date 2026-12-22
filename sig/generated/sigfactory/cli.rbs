@@ -8,6 +8,8 @@ module Sigfactory
 
     @unanswered: Hash[String, String]
 
+    @decisions: Results::Decisions?
+
     @pure_results: Array[String]?
 
     @guards: Array[Guards::Guard]?
@@ -34,6 +36,11 @@ module Sigfactory
     def run: (Array[String]) -> Integer
 
     private
+
+    # Says what to write where the config sets a switch by an old name. It
+    # goes to stderr: the old name still works, and the output stays as is.
+    # : () -> void
+    def renamed: () -> void
 
     # : () -> Integer
     def usage: () -> Integer
@@ -116,6 +123,19 @@ module Sigfactory
     # @rbs facts: Facts
     # : (Project, Facts) -> Hash[String, String]
     def written: (Project, Facts) -> Hash[String, String]
+
+    # The files that the paths a command was given name, from the root: a
+    # file as it is, and a folder as every file in it that the check reads,
+    # so a folder asks what each of its files would. A path where nothing is
+    # stops the command: no diagnostics there would read as a clean file. A
+    # path that the check does not read stays, as a hook hands over every
+    # file of a commit, and is said on stderr. It keeps the list from
+    # turning empty, which asks for the whole app.
+    # @rbs paths: Array[String]
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # : (Array[String], Project, Facts) -> Array[String]?
+    def scope: (Array[String], Project, Facts) -> Array[String]?
 
     # Type checks the app and prints what the shelf does not hold. With
     # paths, the shelf is judged for those files only: the run cannot know
@@ -312,14 +332,9 @@ module Sigfactory
     # of it.
     HOLLOW: Array[String]
 
-    # The files of the app that may call one of its methods and that the
-    # check does not read: templates, tests, scripts, and tasks. Each name
-    # such a file holds, with the first file that holds it.
-    UNREAD: Array[String]
-
-    # The folders that hold no code of the app.
-    NOT_CODE: Array[String]
-
+    # The names in the app's files that may call one of its methods and that
+    # the check does not read: templates, tests, scripts, and tasks. Each
+    # with the first file that holds it.
     # @rbs checked: Set[String]
     # : (Set[String]) -> Hash[String, String]
     def unread_names: (Set[String]) -> Hash[String, String]
@@ -454,6 +469,17 @@ module Sigfactory
     # @rbs json: bool
     # : (json: bool) -> Integer
     def roots: (json: bool) -> Integer
+
+    # The methods where one line of RBS would settle the most calls, with
+    # the line to start from. The tests count as callers and get no line.
+    # A parameter that has a type is not where a call lost its own.
+    # @rbs json: bool
+    # : (json: bool) -> Integer
+    def lines: (json: bool) -> Integer
+
+    # @rbs claim: FalseSignatures::Claims::Method
+    # : (FalseSignatures::Claims::Method) -> String
+    def claimed: (FalseSignatures::Claims::Method) -> String
 
     # What the facts leave untyped and what the signatures leave out, by
     # the class or module each belongs to. A library's class or module that
