@@ -31,10 +31,32 @@ class LookupPremiseTest < Minitest::Test
     end.new("app", space)
   end
 
-  def reasons(source = Source, facts = evidence)
+  def reasons(source = Source, facts = evidence, observed: skeleton)
     texts = { "app/box.rb" => source }
     inventory = Tool.definitions(texts)
-    Tool.reasons_for(Sigfactory::BoundedLookup.narrow(inventory, texts, facts))
+    Tool.reasons_for(Sigfactory::BoundedLookup.narrow(inventory, texts, facts, observed: observed))
+  end
+
+  def skeleton
+    one = Sigfactory::Parameters::Call.new(path: "app/box.rb", line: 13, name: "pick", kind: "typed",
+      receiver: "const", receiver_type: "singleton(::Box)", reached: ["::Box.pick"],
+      arguments: [["send", "untyped"], ["sym", "::Symbol"], ["int", "::Integer"]], keywords: {}, spread: nil)
+    two = one.with(line: 14)
+    [one, two]
+  end
+
+  def test_skeleton_calls_must_reach_the_exact_wrapper
+    one, two = skeleton
+    key = ["app/box.rb", 8]
+    refute reasons(observed: [two, one]).key?(key)
+    [[], [one, two.with(arguments: [])], [one, two.with(arguments: [["send", "untyped"]] * 3)], [one], [one, one], [one, two, two], [one, two.with(kind: "unknown")],
+     [one, two.with(reached: ["::Other.pick"])], [one, two.with(receiver_type: "singleton(::Other)")],
+     [one, two.with(path: "other.rb")], [one, two.with(spread: "splat")],
+     [one, two.with(keywords: { "k" => "Integer" })]].each do |observed|
+      assert reasons(observed: observed).key?(key), observed.inspect
+    end
+    shadow = Source + "class Other; def self.pick(x, k, n) = nil; end"
+    assert reasons(shadow, observed: [one, two]).key?(key)
   end
 
   def test_unrelated_methods_can_be_considered_but_observed_private_names_still_collide

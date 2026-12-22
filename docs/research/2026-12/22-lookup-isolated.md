@@ -1,0 +1,46 @@
+# Bounding replacement effects before body inference
+
+One computed dispatch can suppress unrelated method bodies throughout a
+project. Can we still recover decisions if we require independent evidence
+for each direct call to the forwarding method?
+
+Base 042ead996190ac89c3c22d1e663a320352de5f42. Extract only the replacement
+analysis from the earlier 20ca84fc experiment. Leave constructor, writer,
+contract and joint propagation experiments out. Run the lookup premise only
+on booted applications with body inference and SIGFACTORY_LOOKUP_PREMISE=1.
+Mark the whole run H_lookup if the set of held definitions shrinks. No
+default change or verification credit.
+
+## Evidence and limits
+
+* A singleton wrapper forwards a required positional selector exactly once.
+  Reject writes, captures, reflective access and indirect entry paths caught
+  by the syntax screen. Require literal first or last at all direct calls.
+* In the stricter arm, use calls checked against the initial skeleton before
+  inferring any bodies. Match unique source lines, receiver types and exact
+  singleton declarations. Another class calling its own same-named method
+  cannot supply the missing evidence. Missing calls and ambiguous lines fail
+  closed. This deliberately does not bootstrap evidence from later rounds.
+* For a top-level prepend with a simple module constant, intersect the source
+  inventory with the boot inventory by requiring identical instance method
+  names, including private ones. Keep those names blocked. Reject open
+  ancestors and visible hook overrides. A splatted attribute list remains
+  a replacement candidate even when its boot inventory clears the hook check.
+
+The checker witnesses only direct callers. External clients, hidden callbacks,
+constant rebinding, later module changes, and the effective implementations
+of public_send, first and last remain assumptions. Neither literal selectors
+nor a successful type check prove absence of side effects. Verify would need
+caller completeness and dispatch stability before promotion.
+
+## Local reproduction
+
+Use separate clean copies of Campfire 8a58768a with identical app, lib,
+configuration, Steepfile and saved boot facts (digest prefix f208b8b6).
+Under Scarp with types_from_bodies true, load Facts and use CLI read_as,
+declarations, outlines and write_signatures in order. Compare the switch
+unset or 0 with 1. Then run
+`bundle exec scarp check --format=json --calls --results --jobs=1 --output=check.json`
+in each copy. Count decisions with a type separately for methods, variables
+and parameters. Compare Ruby call rows and diagnostics separately. This
+replay bypasses fresh Rails boot and cannot establish ordinary init coverage.

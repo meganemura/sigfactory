@@ -1732,12 +1732,7 @@ module Sigfactory
       # project, as a gem's derivation reads it. Every type of the run then
       # stands on it, so the signatures and the kept decisions say so.
       @hypotheses = []
-      if inventory
-        require_relative "bounded_lookup"
-        narrowed = Redefined.reasons_for(BoundedLookup.narrow(inventory, texts, facts))
-        @hypotheses = ["H_lookup"] if narrowed.size < redefined.size
-        redefined = narrowed
-      elsif plain? && ENV["SIGFACTORY_STATIC_HYPOTHESIS"] == "1"
+      if plain? && ENV["SIGFACTORY_STATIC_HYPOTHESIS"] == "1"
         static = ClosedWorld.replaceable_defs(texts, static: true)
         @hypotheses = [STATIC_HYPOTHESIS] if static.size < redefined.size
         redefined = static
@@ -1799,6 +1794,12 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
         unfollowed_lines.merge(collections.lines)
         unfollowed_lines.merge(early_lines)
         observed = project.calls(typed)
+        if inventory && rounds.zero?
+          require_relative "bounded_lookup"
+          narrowed = Redefined.reasons_for(BoundedLookup.narrow(inventory, texts, facts, observed: observed))
+          @hypotheses = ["H_lookup"] if narrowed.size < redefined.size
+          redefined = narrowed
+        end
         results = shaped(results, shapes, observed) unless shapes.empty?
         reasons = early.merge(redefined)
         unless lets.empty?

@@ -5,14 +5,15 @@ module Sigfactory
   # Experimental only. H_lookup assumes that the direct callers are
   # exhaustive and the observed module remains unchanged after boot.
   module BoundedLookup
-    #: (Array[Redefined::Definition], Hash[String, String], Facts) -> Array[Redefined::Definition]
-    def self.narrow(rows, texts, facts)
+    #: (Array[Redefined::Definition], Hash[String, String], Facts, observed: Array[Parameters::Call]) -> Array[Redefined::Definition]
+    def self.narrow(rows, texts, facts, observed:)
       return rows unless facts.read_from == "app"
 
       accessors = ClosedWorld::SENDS + ClosedWorld::METHOD_OBJECTS + %i[try try! enum_for to_enum to_proc]
       unknown_proc = false
       references = Set.new #: Set[String]
       calls = [] #: Array[Prism::CallNode]
+      paths = {} #: Hash[Integer, String]
       sites = {} #: Hash[[String, Integer, Symbol], [Prism::CallNode, Prism::DefNode?, bool]?]
       texts.each do |path, text|
         parsed = Prism.parse(text)
@@ -41,6 +42,7 @@ module Sigfactory
           next unless node.is_a?(Prism::CallNode)
 
           calls << node
+          paths[node.object_id] = path
           next unless %i[prepend public_send attr_accessor attr_reader].include?(node.name)
 
           key = [path, node.location.start_offset, node.name] #: [String, Integer, Symbol]
@@ -55,6 +57,7 @@ module Sigfactory
         call, method, nested = site
 
         if !unknown_proc && row.label == "public_send of a computed name" && method && !references.include?(method.name.to_s) && forwarded?(call, method, calls, accessors)
+          next row unless resolved?(call, method, row.path, rows, calls, paths, observed)
           next
         end
         if !nested && row.label.start_with?("prepend of ") && call.name == :prepend
@@ -121,6 +124,35 @@ module Sigfactory
       return unless own.all? { |r| r.def && r.names } && own.flat_map(&:names).sort == names.sort
 
       names
+    end
+
+    # A same-spelled call on another class cannot witness a wrapper.
+    # Require one checker entry per source line, with no extra entries.
+    #: (Prism::CallNode, Prism::DefNode, String, Array[Redefined::Definition], Array[Prism::CallNode], Hash[Integer, String], Array[Parameters::Call]) -> bool
+    def self.resolved?(call, method, path, rows, calls, paths, observed)
+      selector = call.arguments&.arguments&.first
+      return false unless selector.is_a?(Prism::LocalVariableReadNode)
+      params = method.parameters&.requireds or return false
+      index = params.index { _1.is_a?(Prism::RequiredParameterNode) && _1.name == selector.name }
+      return false unless index
+      name = method.name.to_s
+      definitions = rows.select { |r| r.def && r.singleton && r.names&.include?(name) }
+      return false unless definitions.one?
+      definition = definitions.fetch(0)
+      owners = definition.owners
+      return false unless owners && owners.one? && definition.path == path && definition.offset == method.location.start_offset
+
+      owner = "::#{owners.fetch(0)}"
+      expected = calls.select { _1.name == method.name }.map { |c| [paths.fetch(c.object_id), c.location.start_line] }
+      return false unless expected.uniq.size == expected.size
+      actual = observed.select { _1.name == name }
+      return false unless actual.map { |c| [c.path, c.line] }.sort == expected.sort
+
+      actual.all? do |c|
+        c.arguments.size == params.size && c.arguments.fetch(index).first == "sym" &&
+          c.kind == "typed" && c.receiver_type == "singleton(#{owner})" &&
+          c.reached == ["#{owner}.#{name}"] && !c.spread && c.keywords.empty?
+      end
     end
 
     #: (Prism::CallNode, Prism::DefNode?, Array[Prism::CallNode], Array[Symbol]) -> bool
