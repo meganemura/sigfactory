@@ -903,11 +903,13 @@ module Sigfactory
     # columns and singular associations, by owner and name, as Signatures
     # writes it: a belongs_to or has_one reads nil unless the database
     # holds the row to its target. A reader that a signature of the app's
-    # declares, or that stays untyped, is left out.
+    # declares, that may have another body (Writer#late), or that stays
+    # untyped, is left out.
     # @rbs facts: Facts
     # @rbs declared: Declarations
-    # : (Facts, Declarations) -> Hash[[String, String], String]
-    def written_readers: (Facts, Declarations) -> Hash[[ String, String ], String]
+    # @rbs writer: Signatures::Writer
+    # : (Facts, Declarations, Signatures::Writer) -> Hash[[String, String], String]
+    def written_readers: (Facts, Declarations, Signatures::Writer) -> Hash[[ String, String ], String]
 
     # Whether the method is an element method the outlines add to the tag
     # builder (tag_builder), not one a file of the app defines: Rails
