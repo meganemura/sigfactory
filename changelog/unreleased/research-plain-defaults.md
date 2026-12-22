@@ -1,1 +1,0 @@
-- With `Sigfactory.infer_types = true`, a string macro whose default is a call on self that takes nothing, a constant, or an instance variable gives its names again, as in `def has_markdown(name, strict_loading: strict_loading_by_default)`. Such a macro had left every method of the app untyped.

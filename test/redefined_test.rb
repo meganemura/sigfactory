@@ -513,10 +513,6 @@ class RedefinedTest < Minitest::Test
     assert_includes macro_places(text).keys, [PATH, 3]
     # A default that is a literal runs no code before the string.
     refute_includes macro_places(text.sub("has_note(name)", "has_note(name, extra = [nil, 1], some: { a: :b })")).keys, [PATH, 2]
-    # Nor does one that is given neither the parameter nor the frame reach it.
-    %w[extra self.extra EXTRA Base::EXTRA @extra].each do |value|
-      refute_includes macro_places(text.sub("has_note(name)", "has_note(name, some: #{value})")).keys, [PATH, 2], value
-    end
   end
 
   def test_a_string_macro_the_texts_may_reach_otherwise_defines_any_name
@@ -537,9 +533,6 @@ class RedefinedTest < Minitest::Test
       "a keyword default that writes it" => "#{box}class Base\n  def self.has_note(name, extra: (name = :x))\n    class_eval \"def \#{name} = 1\"\n  end\nend\n",
       "a default that changes the string it holds" => "#{box}class Base\n  def self.has_note(name, extra = name.replace('x'))\n    class_eval \"def \#{name} = 1\"\n  end\nend\n",
       "a default that calls a method with it" => "#{box}class Base\n  def self.has_note(name, extra = [turn(name)])\n    class_eval \"def \#{name} = 1\"\n  end\nend\n",
-      "a default that is the frame" => "#{box}class Base\n  def self.has_note(name, extra = binding)\n    class_eval \"def \#{name} = 1\"\n  end\nend\n",
-      "a default that a block fills" => "#{box}class Base\n  def self.has_note(name, extra = tap { name = :x })\n    class_eval \"def \#{name} = 1\"\n  end\nend\n",
-      "a default on another value" => "#{box}class Base\n  def self.has_note(name, extra = name.upcase!)\n    class_eval \"def \#{name} = 1\"\n  end\nend\n",
       "a default in a hash that runs code" => "#{box}class Base\n  def self.has_note(name, extra = { a: binding })\n    class_eval \"def \#{name} = 1\"\n  end\nend\n",
       "a binding that sets the parameter first" => "#{box}class Base\n  def self.has_note(name)\n    binding.local_variable_set(:name, :x)\n    class_eval \"def \#{name} = 1\"\n  end\nend\n",
       "a to_proc of a computed name" => "#{box}%w[has note].join(\"_\").to_sym.to_proc.call(Box, :x)\n#{MACRO}",

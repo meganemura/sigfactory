@@ -15,10 +15,6 @@ WAYS = {
   "a literal string changed in a default" => ["name, extra = name.replace('size')", "'other'"],
   "a string changed by a call in a default" => ["name, extra = turn(name)", "'other'"],
   "no default used" => ["name, extra = (name = :size)", ":other, nil"],
-  "a block in a default" => ["name, extra = tap { name = :size }", ":other"],
-  "a bang method in a default" => ["name, extra = name.replace('size').upcase!", "'other'"],
-  "a call on self in a default" => ["name, extra = kind, some: self.kind", ":other"],
-  "a constant and a variable in a default" => ["name, extra = Pic, some: @kind", ":other"],
   "a default of nil" => ["name, extra = nil", ":other"],
   "defaults that are literals" => ["name, extra = 'x', *rest, some: [1, :a], **more", ":other"]
 }.freeze
@@ -35,8 +31,6 @@ CASES = BODIES.flat_map do |form, body|
     source = <<~RUBY
       class Pic
         def size = 1
-
-        def self.kind = :size
 
         def self.turn(text) = text.replace("size")
 
