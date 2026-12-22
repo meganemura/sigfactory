@@ -54,7 +54,9 @@ module ContractFiles
 
       result[key] = entry
     end
-    result
+    # The old review list visited method keys in lexical order. Digest
+    # filenames deliberately have no bearing on review or report order.
+    { "form" => result.delete("form") }.merge(result.sort.to_h)
   end
 
   def self.matches?(dir, expected)

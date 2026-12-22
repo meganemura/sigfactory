@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require "tmpdir"
 require_relative "../dependencies/contract_files"
 require_relative "../../lib/sigfactory/contracts"
 
@@ -12,11 +13,19 @@ module ContractSplit
     contracts = ContractFiles.contracts(source)
     reviewed = ContractFiles.read_reviews("#{lock}.json")
     reviews = ContractFiles.reviews(reviewed)
-    ContractFiles.write(lib, contracts)
-    ContractFiles.write(lock, reviews)
-    gem = Sigfactory::Contracts
-    raise "contract round trip failed" unless gem.dump(gem.decode(gem.rows(lib))) == source
-    raise "review round trip failed" unless ContractFiles.read_reviews(lock) == reviewed
+    # Validate both sets before either becomes visible to a reader.
+    Dir.mktmpdir("contract-split-", root) do |stage|
+      staged_lib = File.join(stage, "contracts")
+      staged_lock = File.join(stage, "premises.lock")
+      ContractFiles.write(staged_lib, contracts)
+      ContractFiles.write(staged_lock, reviews)
+      gem = Sigfactory::Contracts
+      raise "contract round trip failed" unless gem.dump(gem.decode(gem.rows(staged_lib))) == source
+      raise "review round trip failed" unless ContractFiles.read_reviews(staged_lock) == reviewed
+
+      File.rename(staged_lock, lock)
+      File.rename(staged_lib, lib)
+    end
   end
 end
 

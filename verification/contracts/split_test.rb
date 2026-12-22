@@ -53,7 +53,23 @@ class ContractSplitTest < Minitest::Test
       all = %w[fold ink ink_pad]
       assert_equal C.dump(all.map { contract(_1) }), C.dump(C.decode(C.rows(lib)))
       assert_equal reviews(all), ContractFiles.read_reviews(locks)
+      assert_equal reviews(all).keys, ContractFiles.read_reviews(locks).keys
       assert_equal 3, Dir.glob("#{lib}/paper/*.json").size
+    end
+  end
+
+  def test_invalid_input_does_not_shadow_the_original_files
+    Dir.mktmpdir do |dir|
+      lib = File.join(dir, "lib/sigfactory/contracts")
+      locks = File.join(dir, "verification/metrics/premises.lock")
+      [lib, locks].each { FileUtils.mkdir_p(File.dirname(_1)) }
+      File.write("#{lib}.json", C.dump([contract("fold"), contract("copy", "fold")]))
+      File.write("#{locks}.json", JSON.generate(reviews(["fold"])))
+      assert_raises(C::Invalid) { ContractSplit.run(dir) }
+      refute File.exist?(lib)
+      refute File.exist?(locks)
+      assert File.file?("#{lib}.json")
+      assert File.file?("#{locks}.json")
     end
   end
 
