@@ -7,6 +7,7 @@ require "json"
 require "optparse"
 require_relative "assigned"
 require_relative "changed_reads"
+require_relative "given_blocks"
 require_relative "guarded"
 require_relative "guards"
 require_relative "init"
@@ -39,6 +40,7 @@ module Sigfactory
     # @rbs @workspace: Workspace
     # @rbs @guards: Array[Guards::Guard]?
     # @rbs @pure_results: Array[String]?
+    # @rbs @declared: Declarations?
     # @rbs @unanswered: Hash[String, String]
 
     # A signature file sigfactory writes: what reads? and libraries ask about.
@@ -314,7 +316,7 @@ module Sigfactory
         @err.puts "sigfactory: the Steepfile reads no signature in #{Workspace::SIGNATURES}; add signature \"#{Workspace::SIGNATURES}\" to a target"
       end
       wanted = paths.map { @workspace.relative(_1) }
-      checked = project.diagnostics(wanted, untyped: !shelf.nil?)
+      checked = shown(project, facts, project.diagnostics(wanted, untyped: !shelf.nil?))
       reads = NilReads.new(explained(checked, facts, denied + changed_reads(project, facts, wanted), unsaved, wanted))
       found = reads.firsts
       result = shelf&.apply(found, paths: wanted.empty? ? nil : wanted) || Baseline::Result.new(printed: found, hidden: 0, stale: 0)
@@ -773,6 +775,7 @@ module Sigfactory
       else
         _, decisions, = write_signatures(project, facts, declared, sources)
       end
+      @declared = declared
       # A method the rounds decide pure, such as a delegate to a reader,
       # is written pure, and changes nothing.
       @pure_results = decisions.methods.select { _1.pure && _1.type && !_1.singleton }.map { "#{_1.owner}##{_1.name}" }
@@ -998,8 +1001,23 @@ module Sigfactory
     # @rbs untyped: bool
     #: (Project, Facts, Array[Diagnostic], Array[Unsaved::Note], Array[String], untyped: bool) -> Array[Diagnostic]
     def diagnose(project, facts, denied, unsaved, paths, untyped:)
-      checked = project.diagnostics(paths, untyped: untyped)
+      checked = shown(project, facts, project.diagnostics(paths, untyped: untyped))
       explained(checked, facts, denied + changed_reads(project, facts, paths), unsaved, paths)
+    end
+
+    # What the checker reported, without the refusals of a def's own block
+    # that rest on the `?` the signatures give every block.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
+    #: (Project, Facts, Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
+    def shown(project, facts, checked)
+      return checked if checked.none? { |diagnostic, _| diagnostic.id == GivenBlocks::ID }
+
+      files = ruby_texts(project)
+      compiled = facts.templates.filter_map { |template| template.code&.then { [template.path, _1] } }.to_h
+      blocks = GivenBlocks.new(files, @workspace.other_texts(files.keys + compiled.keys).merge(compiled), ->(name) { @declared&.method_named?(name) || false })
+      checked.reject { |diagnostic, _| blocks.explains?(diagnostic) }
     end
 
     # The reads the checker took as not nil after a test of a reader that
