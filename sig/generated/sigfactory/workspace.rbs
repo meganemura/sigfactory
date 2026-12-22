@@ -137,6 +137,11 @@ module Sigfactory
     # : () -> bool
     def plain?: () -> bool
 
+    # What the booted app says of the libraries that run its code, which
+    # Assigned judges a block and a load of YAML by.
+    # : (Facts) -> Assigned::Library
+    def library: (Facts) -> Assigned::Library
+
     # The facts of a plain project, from its text alone, written as
     # reflect writes a booted app's. Its classes and modules come from the
     # checked files on every run (outlines), so the facts hold none, and
