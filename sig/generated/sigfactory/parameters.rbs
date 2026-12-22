@@ -63,6 +63,14 @@ module Sigfactory
     # another selector through a literal dispatch primitive. Its final
     # visibility, receiver and argument count are not established.
     #
+    # A "published" name is one a `public` or `protected` names, so a call on
+    # any receiver may reach the method it makes callable there, nil where
+    # the text does not give it. A "block" name is one a call with no
+    # receiver, or on self, writes in a block: the checker reads it on the
+    # self of the code around, and instance_eval may run it on another. It
+    # is "iterated" where only calls of ITERATORS take the blocks around it,
+    # and an iterator the checked code defines itself is a "defines" name.
+    #
     # passes is, for a call of the send family, how many positional
     # arguments it hands the method it names, nil when that is not plain
     # (a splat, a keyword, or for any other name).
@@ -173,6 +181,14 @@ module Sigfactory
     # Calls whose symbols name a method only to change how it is called:
     # `private :price` does not call price.
     VISIBILITY: Array[String]
+
+    # The ones among them that open a private method to a receiver.
+    PUBLISHING: Array[String]
+
+    # The methods of Ruby's collections, and of every object, that call
+    # their block on the self it was written with. Active Record and Active
+    # Support answer several of them, and hand the block on as it came.
+    ITERATORS: Array[String]
 
     # The types of a receiver that may be an instance of any class.
     ANY: Array[String]
@@ -342,6 +358,23 @@ module Sigfactory
     # : (Method, Hash[String, Array[Call]], Array[Call], Array[Name], ?any_receiver: bool, ?arity: bool, ?new_shape: bool) -> String?
     def self.opening: (Method, Hash[String, Array[Call]], Array[Call], Array[Name], ?any_receiver: bool, ?arity: bool, ?new_shape: bool) -> String?
 
+    # Why a call on any receiver may reach a private method: some class, a
+    # subclass of the owner for one, makes the name public again. The
+    # receiver of an unresolved call is unknown, so only the name counts.
+    # @rbs method: Method
+    # @rbs names: Array[Name]
+    # : (Method, Array[Name]) -> String?
+    def self.published: (Method, Array[Name]) -> String?
+
+    # Why a call the checker resolved to another method may reach this one:
+    # it has no receiver and sits in a block of a class that is no caller,
+    # and the block may run on an instance of one.
+    # @rbs method: Method
+    # @rbs callers: Set[String]
+    # @rbs names: Array[Name]
+    # : (Method, Set[String], Array[Name]) -> String?
+    def self.in_a_block: (Method, Set[String], Array[Name]) -> String?
+
     # Whether an unresolved call of new is written on a constant whose type
     # the checker still knows as one class that is none of the callers. Such
     # a call builds that class, so it cannot reach a caller's initialize
@@ -422,7 +455,16 @@ module Sigfactory
     # @rbs path: String
     # @rbs found: Array[Name]
     # @rbs quiet: bool
-    # : (Prism::Node, Array[String], String, Array[Name], bool) -> void
-    def self.walk: (Prism::Node, Array[String], String, Array[Name], bool) -> void
+    # @rbs blocked: String?
+    # : (Prism::Node, Array[String], String, Array[Name], bool, String?) -> void
+    def self.walk: (Prism::Node, Array[String], String, Array[Name], bool, String?) -> void
+
+    # The names a `public` or `protected` call with arguments may publish:
+    # each literal, and nil for an argument the text does not settle. A def
+    # and a call around one (`public attr_reader :price`) give the names
+    # they define, which are no private method's.
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> Array[String?]
+    def self.publishes: (Prism::CallNode) -> Array[String?]
   end
 end
