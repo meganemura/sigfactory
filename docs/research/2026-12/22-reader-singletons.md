@@ -69,7 +69,8 @@ A module of the booted app whose body skips a definition (`define_method(:zone) 
 Every reader of what the app may replace looks for Ruby's own names, and there are many of them, so a list of aliases in each would be out of date at once.
 The names are put back in one place instead: before any of them reads the app's texts, a call by a name that the app gives to such a method is written with Ruby's name, on the same line (`Renamed`).
 It follows `alias`, `alias_method`, `define_method` with a method object, `def_delegator`, and `delegate` with a prefix, an alias of an alias, and code in a string, for the mixers, the sends, the definers, and the calls that run a block or a string on a class.
-Where the text does not spell the new name, or keeps a mixer as an object (`SWAP = Time.singleton_class.method(:prepend)`), any module may be mixed into anything.
+Where the text does not spell the new name, gives one that means something else already (`alias send extend`), or keeps a mixer as an object (`SWAP = Time.singleton_class.method(:prepend)`), any module may be mixed into anything.
+A literal that hides one of Ruby's names, by an escape (`:"ex\x74end"`) or in parts (`"ex" "tend"`), is written out first, since each reader looks for the word before it parses a text.
 
 A call by such a name counts on every receiver, though only one class may have the name.
 None of the four measured apps and not the fixture gives one of these methods another name, so no type is lost there.
