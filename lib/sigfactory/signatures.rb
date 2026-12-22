@@ -1082,6 +1082,7 @@ module Sigfactory
       # @rbs @results: Hash[[String, bool, String], Results::Decision]
       # @rbs @variables: Hash[String, Array[Results::Variable]]
       # @rbs @from_body: Hash[[String, bool, String], Facts::Method]?
+      # @rbs @holders: Hash[[String, Symbol], Set[[String, Symbol]]]?
       # @rbs @from_calls: Hash[[String, String], Facts::Method]?
       # @rbs @parameters: Hash[[String, String], Hash[String, String]]
       # @rbs @writer_chains: Array[[Array[String], Array[String]]]?
@@ -2058,21 +2059,30 @@ module Sigfactory
       end
 
       # The methods the skeletons write from their bodies alone, as the
-      # pure step takes them: each with the other such methods it
-      # overrides or that override it, and the first method of the name it
-      # overrides that sigfactory does not write from a body.
-      #: () -> Array[Results::Method]
-      def own_methods
+      # pure step takes them: each with the other such methods that may
+      # answer on an object that has it, the first method of the name it
+      # overrides that sigfactory does not write from a body, and a body of
+      # the name that no namespace lists.
+      # @rbs overrides: Overrides?
+      #: (?Overrides?) -> Array[Results::Method]
+      def own_methods(overrides = nil)
         found = @from_body || {} #: Hash[[String, bool, String], Facts::Method]
+        named = found.keys.group_by { |_, singleton, name| [singleton, name] }
+        # What stands in one ancestry with a loose class is loose too.
+        given = overrides&.loose || Set.new #: Set[String]
+        shared = given.flat_map { |each| %i[instance singleton].flat_map { |side| holders.fetch([each, side], Set.new).to_a } }.to_set
+        loose = found.keys.map(&:first).uniq.select { |each| given.include?(each) || %i[instance singleton].any? { |side| holders.fetch([each, side], Set.new).intersect?(shared) } }.to_set
         found.keys.sort_by { [_1[0], _1[1] ? 1 : 0, _1[2]] }.map do |key|
           owner, singleton, name = key
           kind = singleton ? :singleton : :instance
           above = ancestors_of(owner, singleton)
-          family = found.keys.filter_map do |other, other_singleton, other_name|
-            next unless other_singleton == singleton && other_name == name && other != owner
-
-            other if above.include?([other, kind]) || ancestors_of(other, singleton).include?([owner, kind])
-          end
+          family = named.fetch([singleton, name]).filter_map { |other, _, _| other if other != owner && (loose.include?(other) || loose.include?(owner) || meet?(owner, other, kind)) }
+          listed = ->(other) { found.key?([other, singleton, name]) || answers?(other, kind, name) }
+          below = ->(other) { other != owner && !above.include?([other, kind]) && (loose.include?(other) || meet?(owner, other, kind)) }
+          replaced = overrides&.place(name, singleton, listed, below)
+          # A module that a class extends answers for a class method.
+          extended = named.fetch([false, name], []).find { |other, _, _| (loose.include?(other) || holders.fetch([owner, :singleton], Set.new).intersect?(holders.fetch([other, :instance], Set.new))) } if singleton
+          replaced ||= "#{extended.first}##{name}" if extended
           library, how = above.find { |ancestor, how| !found.key?([ancestor, how == :singleton, name]) && answers?(ancestor, how, name) }
           # Where no signature declares the method this one overrides and no
           # contract types it, only the untyped skeleton sigfactory writes
@@ -2082,8 +2092,35 @@ module Sigfactory
           # which this does not do, so that one stays untyped.
           library = nil if library && how && !@declared.answers?(library, how, name) && !@contracted.key?([how == :singleton ? "#{library}#{SINGLETON}" : library, name])
           Results::Method.new(owner: "::#{owner}", name: name, singleton: singleton, overloaded: false, declared: false,
-                              family: family.sort.map { "::#{_1}" }, library: library, bounds: nil)
+                              family: family.sort.map { "::#{_1}" }, library: library, bounds: nil, replaced: replaced)
         end
+      end
+
+      # The classes and modules, each with its side, whose ancestry holds
+      # another's.
+      #: () -> Hash[[String, Symbol], Set[[String, Symbol]]]
+      def holders
+        @holders ||= begin
+          index = {} #: Hash[[String, Symbol], Set[[String, Symbol]]]
+          @facts.namespaces.each do |space|
+            %i[instance singleton].each do |side|
+              own = [space.name, side] #: [String, Symbol]
+              [own, *ancestors_of(space.name, side == :singleton)].each { (index[_1] ||= Set.new) << own }
+            end
+          end
+          index
+        end
+      end
+
+      # Whether an object of some class or module may answer with a method of
+      # either owner: one stands above the other, or a class has both, as one
+      # that inherits a class and includes a module does.
+      # @rbs owner: String
+      # @rbs other: String
+      # @rbs kind: Symbol
+      #: (String, String, Symbol) -> bool
+      def meet?(owner, other, kind)
+        holders.fetch([owner, kind], Set.new).intersect?(holders.fetch([other, kind], Set.new))
       end
 
       # The modules of the app's own, as the pure step names owners.
@@ -2093,12 +2130,16 @@ module Sigfactory
       # For each class of the app's own, the other classes of the app's
       # that it inherits from or that inherit from it: their instances run
       # each other's methods, and so share their instance variables.
-      #: () -> Hash[String, Array[String]]
-      def related_classes
+      # A loose class is one whose superclass nothing settles, so it may stand
+      # below any other.
+      # @rbs loose: Set[String]
+      #: (?Set[String]) -> Hash[String, Array[String]]
+      def related_classes(loose = Set.new)
         classes = @facts.namespaces.select { _1.kind == "class" && !outside?(_1.name) }.map(&:name)
         above = classes.to_h { [_1, superclasses(_1) & classes] }
         classes.to_h do |name|
           below = classes.select { above.fetch(_1).include?(name) }
+          below |= loose.include?(name) ? classes - [name] : (classes & loose.to_a) - [name]
           ["::#{name}", (above.fetch(name) | below).sort.map { "::#{_1}" }]
         end
       end

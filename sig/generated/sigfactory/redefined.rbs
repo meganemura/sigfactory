@@ -101,10 +101,32 @@ module Sigfactory
     # : (Array[Prism::Node]) -> Hash[String, Hash[Symbol, Array[String]?]]
     def self.interpolated_calls: (Array[Prism::Node]) -> Hash[String, Hash[Symbol, Array[String]?]]
 
+    # Whether the block of a call runs on the class around it, or in a test,
+    # whose class is below no other one.
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> bool
+    def self.keeps_self?: (Prism::CallNode) -> bool
+
+    # Whether a value is written out and holds no class: a literal, or a
+    # lambda, which runs where it is called.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.spelled?: (Prism::Node) -> bool
+
+    # The calls of a test whose block defines on the test alone.
+    TESTS: Set[Symbol]
+
     # Marks in a nesting for any owner and for none.
     ANY: String
 
     NONE: String
+
+    # The owner of what a class made from nothing defines, as in
+    # `Point = Struct.new(:x) do`. No module, and below no class of the texts,
+    # so it answers for nothing else. No constant is written so.
+    MADE: String
+
+    MARKS: Array[String]
 
     # Calls that yield each element of a literal table to their block.
     EACH: Array[Symbol]
@@ -1256,6 +1278,13 @@ module Sigfactory
       # @rbs rewrite: Array[Array[String]]
       # : (String | Regexp, Array[Array[String]]) -> Array[String | Regexp]
       def expand_name: (String | Regexp, Array[Array[String]]) -> Array[String | Regexp]
+
+      # The nesting entry of the class that a call makes with a block, or nil
+      # where it makes none.
+      # @rbs node: Prism::CallNode
+      # @rbs scope: Scope
+      # : (Prism::CallNode, Scope) -> String?
+      def made_from: (Prism::CallNode, Scope) -> String?
 
       # @rbs receiver: Prism::Node?
       # @rbs scope: Scope
