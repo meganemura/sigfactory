@@ -32,6 +32,16 @@ class LoadedFilesTest < Minitest::Test
   end
 
   # The one list of the files that no check reads.
+  # A literal that only ends a name does not say which file runs.
+  def test_a_load_spells_a_file_only_where_the_text_gives_the_whole_name
+    ['require_relative stem + ".rb"', 'load %w[tmp special].join("_")', 'load "#{name}.rb"', 'load parts.join("/")', 'require_relative "tmp/" + stem + ".rb"'].each do |code|
+      assert Sigfactory::LoadedFiles.unspelled?(code), code
+    end
+    ['load "special.rb"', 'load Rails.root.join("special.rb")', 'load Rails.root + "special.rb"', 'load folder + "/special.rb"', 'load File.join(folder, "special.rb")', 'load "#{folder}/special.rb"'].each do |code|
+      refute Sigfactory::LoadedFiles.unspelled?(code), code
+    end
+  end
+
   def test_other_texts_hold_every_file_that_ruby_would_run
     Dir.mktmpdir do |dir|
       late = "Time.singleton_class.prepend(OddZone)\n"

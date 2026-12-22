@@ -654,6 +654,8 @@ module Sigfactory
     # Writes every file and gathers what it leaves untyped, in one pass, so
     # the two never disagree.
     class Writer
+      @resting: Array[[ String, Contracts::Contract ]]
+
       @results: Hash[[ String, bool, String ], Results::Decision]
 
       @hypotheses: Array[String]
@@ -696,8 +698,6 @@ module Sigfactory
 
       @relation_names: Array[String]?
 
-      @resting: Array[[ String, Contracts::Contract ]]
-
       @shipped_contract_names: Set[[ String, String ]]?
 
       @indexed_answers: Array[Facts::TypedMethod]?
@@ -733,6 +733,8 @@ module Sigfactory
       @parameters: Hash[[ String, String ], Hash[String, String]]
 
       @from_calls: Hash[[ String, String ], Facts::Method]?
+
+      @holders: Hash[[ String, Symbol ], Set[[ String, Symbol ]]]?
 
       @from_body: Hash[[ String, bool, String ], Facts::Method]?
 
@@ -1231,11 +1233,27 @@ module Sigfactory
       def from_body: (String, Facts::Method) -> void
 
       # The methods the skeletons write from their bodies alone, as the
-      # pure step takes them: each with the other such methods it
-      # overrides or that override it, and the first method of the name it
-      # overrides that sigfactory does not write from a body.
-      # : () -> Array[Results::Method]
-      def own_methods: () -> Array[Results::Method]
+      # pure step takes them: each with the other such methods that may
+      # answer on an object that has it, the first method of the name it
+      # overrides that sigfactory does not write from a body, and a body of
+      # the name that no namespace lists.
+      # @rbs overrides: Overrides?
+      # : (?Overrides?) -> Array[Results::Method]
+      def own_methods: (?Overrides?) -> Array[Results::Method]
+
+      # The classes and modules, each with its side, whose ancestry holds
+      # another's.
+      # : () -> Hash[[String, Symbol], Set[[String, Symbol]]]
+      def holders: () -> Hash[[ String, Symbol ], Set[[ String, Symbol ]]]
+
+      # Whether an object of some class or module may answer with a method of
+      # either owner: one stands above the other, or a class has both, as one
+      # that inherits a class and includes a module does.
+      # @rbs owner: String
+      # @rbs other: String
+      # @rbs kind: Symbol
+      # : (String, String, Symbol) -> bool
+      def meet?: (String, String, Symbol) -> bool
 
       # The modules of the app's own, as the pure step names owners.
       # : () -> Array[String]
@@ -1244,8 +1262,11 @@ module Sigfactory
       # For each class of the app's own, the other classes of the app's
       # that it inherits from or that inherit from it: their instances run
       # each other's methods, and so share their instance variables.
-      # : () -> Hash[String, Array[String]]
-      def related_classes: () -> Hash[String, Array[String]]
+      # A loose class is one whose superclass nothing settles, so it may stand
+      # below any other.
+      # @rbs loose: Set[String]
+      # : (?Set[String]) -> Hash[String, Array[String]]
+      def related_classes: (?Set[String]) -> Hash[String, Array[String]]
 
       # For each class of the app's own, the classes of the app's it
       # inherits from, nearest first. A variable one of them writes too is
