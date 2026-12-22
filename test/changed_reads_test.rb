@@ -29,7 +29,7 @@ class ChangedReadsTest < Minitest::Test
         reached = { box: ["::Crate::_Record#box"], label: ["::Crate::_Record#label"], "box_id=": ["::Crate#box_id="], "note=": ["::Crate#note="],
                     cache: ["::Crate#cache"], stamp: ["::Crate#stamp"], swap: ["::Crate#swap"], loop_back: ["::Crate#loop_back"], renew: ["::Crate#renew"],
                     empty: ["::Crate#empty"], pass_on: ["::Crate#pass_on"], weigh: ["::Crate#weigh"], renote: ["::Crate#renote"], rebox: ["::Crate#rebox"],
-                    unread: ["::Crate#unread"], tilt: ["::Crate#tilt"], tip: ["::Crate#tip"], keep: ["::Crate#keep"], many: ["::Crate#many"], lid: ["::Crate#lid"],
+                    unread: ["::Crate#unread"], tilt: ["::Crate#tilt"], tip: ["::Crate#tip"], keep: ["::Crate#keep"], many: ["::Crate#many"], lid: ["::Crate#lid"], fill: ["::Crate#fill"], copy: ["::Crate#copy"], spent: ["::Crate#spent"],
                     new: ["::Class#new"] }.fetch(node.name, [])
         narrowed = node.receiver.is_a?(Prism::CallNode) && node.receiver.name == :box
         found << Sigfactory::Parameters::Call.new(
@@ -138,6 +138,18 @@ class ChangedReadsTest < Minitest::Test
 
     def rebox(other) = other.update!("box" => nil)
 
+    def fill(other) = other.box ||= label
+
+    def copy(other)
+      other = other.dup
+      other.box = nil
+    end
+
+    def spent(other)
+      other.box = nil
+      other = label
+    end
+
     def unread(other) = other.scramble
 
     def tilt(other) = other.tip
@@ -195,6 +207,10 @@ class ChangedReadsTest < Minitest::Test
     assert_empty change("return unless crate.box\npass_on(crate, 1)\ncrate.box.open\n")
     assert_equal ["the call rebox on line 25"], change("return unless box\nrebox(self)\nbox.open\n")
     assert_equal ["the call tilt on line 25"], change("return unless box\ntilt(self)\nbox.open\n")
+    # What fills the reader, or writes a copy, leaves it as the test found it.
+    assert_empty change("return unless box\nfill(self)\nbox.open\n")
+    assert_empty change("return unless box\ncopy(self)\nbox.open\n")
+    assert_equal ["the call spent on line 25"], change("return unless box\nspent(self)\nbox.open\n")
     assert_empty change("return unless box\nrenote(self)\nbox.open\n")
   end
 

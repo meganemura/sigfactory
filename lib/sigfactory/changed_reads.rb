@@ -314,7 +314,9 @@ module Sigfactory
 
             local = parameter.name
           end
-          add_written(definition.body, local, path, found, seen)
+          # From a new value on, the local holds another object.
+          other = local && definition.body&.breadth_first_search { |node| Effects.writes_local?(node, local) }
+          add_written(definition.body, local, path, found, seen, other&.location&.start_offset)
         end
       end
 
@@ -323,12 +325,18 @@ module Sigfactory
       # @rbs path: String
       # @rbs found: Set[String]
       # @rbs seen: Set[[Prism::DefNode, Integer?]]
-      #: (Prism::Node?, Symbol?, String, Set[String], Set[[Prism::DefNode, Integer?]]) -> void
-      def add_written(node, local, path, found, seen)
-        return if node.nil? || node.is_a?(Prism::DefNode)
+      # @rbs upto: Integer?
+      #: (Prism::Node?, Symbol?, String, Set[String], Set[[Prism::DefNode, Integer?]], ?Integer?) -> void
+      def add_written(node, local, path, found, seen, upto = nil)
+        return if node.nil? || node.is_a?(Prism::DefNode) || (upto && node.location.start_offset >= upto)
 
         if (name = ChangedReads.writer(node))
-          found.merge(written_by(name)) if self_path(ChangedReads.written_on(node), local) == ""
+          if self_path(ChangedReads.written_on(node), local) == ""
+            # `a ||= b` writes only where the reader is nil already.
+            written = written_by(name)
+            written -= [node.read_name.to_s] if node.is_a?(Prism::CallOrWriteNode)
+            found.merge(written)
+          end
         elsif node.is_a?(Prism::CallNode)
           arguments = node.arguments&.arguments || []
           reached = @calls.fetch([path, node.location.start_line, node.name.to_s], []).flat_map(&:reached)
@@ -343,7 +351,19 @@ module Sigfactory
             gather_written(reached, at, found, seen) if same
           end
         end
-        node.compact_child_nodes.each { add_written(_1, local, path, found, seen) }
+        node.compact_child_nodes.each { add_written(_1, local, path, found, seen, upto) }
+      end
+
+      # Whether the node gives the local a new value.
+      # @rbs node: Prism::Node
+      # @rbs local: Symbol
+      #: (Prism::Node, Symbol) -> bool
+      def self.writes_local?(node, local)
+        case node
+        when Prism::LocalVariableWriteNode, Prism::LocalVariableOperatorWriteNode, Prism::LocalVariableOrWriteNode,
+             Prism::LocalVariableAndWriteNode, Prism::LocalVariableTargetNode then node.name == local
+        else false
+        end
       end
 
       # The names that the arguments of one of ASSIGNS spell.

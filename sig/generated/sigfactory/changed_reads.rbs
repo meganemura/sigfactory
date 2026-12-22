@@ -231,8 +231,15 @@ module Sigfactory
       # @rbs path: String
       # @rbs found: Set[String]
       # @rbs seen: Set[[Prism::DefNode, Integer?]]
-      # : (Prism::Node?, Symbol?, String, Set[String], Set[[Prism::DefNode, Integer?]]) -> void
-      def add_written: (Prism::Node?, Symbol?, String, Set[String], Set[[ Prism::DefNode, Integer? ]]) -> void
+      # @rbs upto: Integer?
+      # : (Prism::Node?, Symbol?, String, Set[String], Set[[Prism::DefNode, Integer?]], ?Integer?) -> void
+      def add_written: (Prism::Node?, Symbol?, String, Set[String], Set[[ Prism::DefNode, Integer? ]], ?Integer?) -> void
+
+      # Whether the node gives the local a new value.
+      # @rbs node: Prism::Node
+      # @rbs local: Symbol
+      # : (Prism::Node, Symbol) -> bool
+      def self.writes_local?: (Prism::Node, Symbol) -> bool
 
       # The names that the arguments of one of ASSIGNS spell.
       # @rbs arguments: Array[Prism::Node]
