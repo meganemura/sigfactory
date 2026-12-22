@@ -106,6 +106,12 @@ jobs:
       - run: bundle exec bin/test --shard=${{ matrix.shard }}/2
       - run: bundle exec ruby verification/contracts/contracts_test.rb
         if: matrix.shard == 0
+      # The types of a Grape endpoint's params and the names of a Grape
+      # entity, held to real requests on the grape of this bundle.
+      - run: bundle exec ruby verification/grape/params_conformance.rb
+        if: matrix.shard == 0
+      - run: bundle exec ruby verification/grape/entities_conformance.rb
+        if: matrix.shard == 0
 
   # What an installed RBS collection changes for the shop. The collection
   # of test/fixture/collection is installed there, the tests lay it over

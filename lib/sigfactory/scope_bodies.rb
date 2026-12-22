@@ -18,30 +18,33 @@ module Sigfactory
   module ScopeBodies
     # The methods of a relation that give a new relation whatever they are
     # given, as Active Record's QueryMethods and SpawnMethods spawn one. A
-    # method that also takes a block gives something else with it, as
-    # select does, so a call with a block is not read. group and regroup
+    # method that also takes a block gives something else with it, so a
+    # call with a block is not read. group and regroup
     # are left out: the signature of the model's relation takes it as one
     # that nothing groups, as its minimum and maximum give one value where
-    # a grouped relation gives a Hash. merge is read apart (merged),
+    # a grouped relation gives a Hash. select and reselect are left out
+    # too: a record they give may lack a column or hold another value under
+    # its name, so its id may be nil. merge is read apart (merged),
     # and extending is left out, since what it is given may replace the
     # relation's methods.
     RELATION = %w[
       all annotate create_with distinct eager_load except excluding from having in_order_of includes joins
       left_joins left_outer_joins limit lock none offset only optimizer_hints or order preload readonly references
-      reorder reverse_order rewhere select strict_loading unscope unscoped where without
+      reorder reverse_order rewhere strict_loading unscope unscoped where without
     ].freeze #: Array[String]
 
     # The query methods left out of RELATION, which a scope of the model
     # cannot be named either.
-    UNREAD = %w[group regroup merge extending].freeze #: Array[String]
+    UNREAD = %w[group regroup select reselect merge extending].freeze #: Array[String]
 
-    # The query methods left out of RELATION that only group. A relation
-    # they give answers every other query method as an ungrouped one does.
-    GROUPING = %w[group regroup].freeze #: Array[String]
+    # The query methods left out of RELATION that only group, or choose the
+    # columns. A relation they give answers every other query method as one
+    # without them does, and holds no module.
+    GROUPING = %w[group regroup select reselect].freeze #: Array[String]
 
     # What Reflect adds to the reason of a scope that is unshown for its
     # grouping alone, which Signatures reads: no module extends the relation.
-    GROUPS_ALONE = "; the scope only groups, and extends the relation with no module" #: String
+    GROUPS_ALONE = "; the scope only groups or selects, and extends the relation with no module" #: String
 
     # The methods of `where` with no argument (its chain) that give a relation.
     CHAIN = %w[not missing associated].freeze #: Array[String]

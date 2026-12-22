@@ -1,0 +1,91 @@
+# Generated from lib/sigfactory/elsewhere.rb with RBS::Inline
+
+module Sigfactory
+  # Which of the app's private methods and initializes a file that the
+  # checker does not read may call: an initializer, a Rake task, a script,
+  # or a template whose Ruby is not known. Such a call hands a parameter a
+  # value that no call the checker answered with shows. It is pure: the
+  # texts of those files in, the reason a method stays open out. It knows
+  # Prism and no checker, no file, and no Rails.
+  #
+  # A text cannot say what a receiver is, so the name alone counts. A text
+  # that calls a private method spells its name, whatever way it takes, and
+  # one that builds an object spells its class. Where a call takes the name
+  # or the class from a value, the text spells neither, and every method
+  # that the call may reach stays open.
+  class Elsewhere
+    # A word that may name a method, a class, or a module.
+    WORD: Regexp
+
+    # The calls that take the name of a method from a value, and the ones
+    # among them that reach a public method alone, as `new` is.
+    PUBLIC: Set[Symbol]
+
+    NAMED: Set[Symbol]
+
+    # Code in a template, and the forms above in a text that Prism does not
+    # parse: a call that takes a name or a string as code, with an argument
+    # that is no literal, and a `new` on what is no constant.
+    TAG: Regexp
+
+    VALUE: Regexp
+
+    SENT: Regexp
+
+    SENT_PUBLIC: Regexp
+
+    BUILT: Regexp
+
+    @builds: String?
+
+    @public_calls: String?
+
+    @private_calls: String?
+
+    @words: Hash[String, String]
+
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> void
+    def initialize: (Hash[String, String]) -> void
+
+    # Why a file the checker does not read may call the method, nil when
+    # none may. built says that the method is an initialize, and names holds
+    # the classes and modules whose objects run it.
+    # @rbs name: String
+    # @rbs names: Array[String]
+    # @rbs built: bool
+    # : (String, Array[String], built: bool) -> String?
+    def reason: (String, Array[String], built: bool) -> String?
+
+    private
+
+    # @rbs path: String
+    # @rbs root: Prism::Node
+    # : (String, Prism::Node) -> void
+    def read: (String, Prism::Node) -> void
+
+    # Whether the call takes the name of a method, or code, from a value
+    # that the text does not spell. A string's own words are among the
+    # words of the text.
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> bool
+    def computed?: (Prism::CallNode) -> bool
+
+    # Whether the node builds an object of a class that the text need not
+    # spell: a new on what is no constant, or `new` handed on as a name.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def builds?: (Prism::Node) -> bool
+
+    # Whether the value is a class that the text spells: a constant, a choice
+    # between constants, or a class made on the spot from constants.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def spelled?: (Prism::Node?) -> bool
+
+    # @rbs path: String
+    # @rbs text: String
+    # : (String, String) -> void
+    def skim: (String, String) -> void
+  end
+end

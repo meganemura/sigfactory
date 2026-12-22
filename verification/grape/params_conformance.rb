@@ -8,7 +8,8 @@
 #
 #   ruby -Ilib verification/grape/params_conformance.rb [GRAPE_VERSION]
 #
-# Grape is no dependency of sigfactory: install the version to check first.
+# CI runs it on the grape of the Gemfile. Another version runs outside the
+# bundle, once it is installed.
 require "logger"
 gem "grape", *ARGV.first(1)
 require "active_support/all"

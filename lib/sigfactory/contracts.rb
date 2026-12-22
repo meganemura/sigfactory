@@ -152,6 +152,12 @@ module Sigfactory
 # checked code may do that, and the premise is checked on every run in
 # place of being assumed.
 #
+# makes names the classes whose `new` gives the value the type names, as
+# respond_to yields what Collector.new gives. An object or a module of the
+# app's may answer `new` in place of Ruby's own, on the class itself, in
+# front of it, or on Class, or the app may put another class under the name.
+# The booted app is asked who answers it, and the app's texts on each run.
+#
 # partial says that type answers only the calls that name one value of
 # its expansion, as FactoryBot's `create(:user)` names one factory. Such
 # members of one method join: Signatures writes their overloads, in the
@@ -177,7 +183,8 @@ Member = Data.define(
   :registry, #: String?
   :partial, #: bool
   :calls, #: Array[String]
-  :closed #: bool
+  :closed, #: bool
+  :makes #: Array[String]
 )
 
 class Member
@@ -200,8 +207,14 @@ class Member
   # @rbs partial: bool
   # @rbs calls: Array[String]
   # @rbs closed: bool
-  #: (owner: String, name: String, gem: String, path: String, shape: String, type: String, defined_by: String?, statement: String?, reads: String?, reaches: String?, writers: Array[String], generator: String?, expands: String?, ?answered_by: String?, ?by: Array[String], ?registry: String?, ?partial: bool, ?calls: Array[String], ?closed: bool) -> void
-  def initialize(owner:, name:, gem:, path:, shape:, type:, defined_by:, statement:, reads:, reaches:, writers:, generator:, expands:, answered_by: nil, by: [], registry: nil, partial: false, calls: [], closed: false) = super
+  # @rbs makes: Array[String]
+  #: (owner: String, name: String, gem: String, path: String, shape: String, type: String, defined_by: String?, statement: String?, reads: String?, reaches: String?, writers: Array[String], generator: String?, expands: String?, ?answered_by: String?, ?by: Array[String], ?registry: String?, ?partial: bool, ?calls: Array[String], ?closed: bool, ?makes: Array[String]) -> void
+  def initialize(owner:, name:, gem:, path:, shape:, type:, defined_by:, statement:, reads:, reaches:, writers:, generator:, expands:, answered_by: nil, by: [], registry: nil, partial: false, calls: [], closed: false, makes: []) = super
+
+  # The member as the shipped file writes it: makes only where it names a
+  # class.
+  #: () -> Hash[Symbol, untyped]
+  def to_row = makes.empty? ? to_h.except(:makes) : to_h
 
   # How a `by:` list names the method.
   #: () -> String
@@ -475,6 +488,7 @@ end
       # override the signatures do not show takes the type away.
       contracts.flat_map(&:typed).each do |member|
         member.calls.each { rows << [_1.partition("#").first, _1.partition("#").last, member.expands] }
+        member.makes.each { rows << [factory(_1), "new", nil] }
       end
       contracts.flat_map(&:guards).each do |guard|
         [guard.callback, guard.reader, guard.test].each { rows << [guard.owner, _1, guard.expands] }
@@ -496,7 +510,12 @@ end
     #: (Array[Contract]) -> Hash[[String, String], String]
     def self.answering(contracts)
       contracts.flat_map(&:typed).filter_map { (ancestor = _1.answered_by) && [[_1.owner, _1.name], ancestor] }.to_h
+               .merge(contracts.flat_map(&:typed).flat_map(&:makes).uniq.to_h { [[factory(_1), "new"], "Class"] })
     end
+
+    # The object of a class, as an owner is written.
+    #: (String) -> String
+    def self.factory(name) = "#{name}::<<self"
 
 
     # Each contract with its template members filled by the app's values:
@@ -796,7 +815,7 @@ end
     #: (Array[Contract]) -> String
     def self.dump(contracts)
       rows = contracts.sort_by(&:name).map do |contract|
-        { name: contract.name, premises: contract.premises.map(&:to_h), typed: contract.typed.map(&:to_h), guards: contract.guards.map(&:to_h),
+        { name: contract.name, premises: contract.premises.map(&:to_h), typed: contract.typed.map(&:to_row), guards: contract.guards.map(&:to_h),
           answered: contract.answered.map(&:to_h), assumed: contract.assumed, string_ids: contract.string_ids, forwards: contract.forwards, renders: contract.renders,
           writes: contract.writes, spec_shared: contract.spec_shared, spec_groups: contract.spec_groups, spec_folders: contract.spec_folders, helper_tests: contract.helper_tests, routed_tests: contract.routed_tests }.merge(contract.keeps_self.empty? ? {} : { keeps_self: contract.keeps_self })
       end
@@ -855,7 +874,8 @@ end
                                by: list(member["by"], "#{typed_at}.by").map { string(_1, "#{typed_at}.by") },
                                registry: optional(member, "registry", typed_at), partial: member.key?("partial") ? boolean(member["partial"], "#{typed_at}.partial") : false,
                                calls: member.key?("calls") ? list(member["calls"], "#{typed_at}.calls").map { string(_1, "#{typed_at}.calls") } : [],
-                               closed: member.key?("closed") ? boolean(member["closed"], "#{typed_at}.closed") : false)
+                               closed: member.key?("closed") ? boolean(member["closed"], "#{typed_at}.closed") : false,
+                               makes: member.key?("makes") ? list(member["makes"], "#{typed_at}.makes").map { string(_1, "#{typed_at}.makes") } : [])
             # A template is filled by the app's values. A member that is no
             # template and names an expansion is gated by it: it stands once
             # where the app holds a value and not where it holds none.

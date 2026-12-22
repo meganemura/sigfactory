@@ -2998,7 +2998,7 @@ module Sigfactory
               answer = answer_to(answers, guard.owner, name)
               member = Contracts::Member.new(owner: guard.owner, name:, gem: guard.gem, path: guard.path, shape:, type: "() -> untyped", defined_by: nil,
                                              statement: nil, reads: nil, reaches: kept, writers: [], generator: guard.generator, expands: nil, answered_by: nil, by: [], registry: nil,
-                                             partial: false, calls: [], closed: false)
+                                             partial: false, calls: [], closed: false, makes: [])
               reason = method ? withheld(stood, member, method, answer)&.first : "#{guard.owner} does not define #{name} in the app"
               [name, [reason, answer]]
             end
@@ -3477,6 +3477,13 @@ module Sigfactory
                     "mix modules in where a class body or a boot block runs, or declare #{member.name} on the app's class in the app's own signature files if you know its type there"]
           end
         end
+        member.makes.each do |made|
+          maker = made_elsewhere(made, answers)
+          next unless maker
+
+          return ["#{member.gem}'s #{member.name} has a type only where Ruby's own new makes #{made}, and #{maker}, so it stays untyped",
+                  "leave the new of #{made} to Ruby, or declare #{member.name} on the app's class in the app's own signature files if you know its type there"]
+        end
         here = held(member, method, answer) || displaced_call(member, answers, stood.contract.premises)
         return refusal(member.name, here) if here
 
@@ -3486,6 +3493,21 @@ module Sigfactory
 
         ["sigfactory has a type for it, and #{@written.fetch(member.method_name)} may give #{member.name} another body or value on one object or while the app runs, so it stays untyped",
          "give that object another name to answer, or declare #{member.name} on #{member.owner} in the app's own signature files if you know its type there"]
+      end
+
+      # Who may answer `new` on a class in place of Ruby's own, in the
+      # booted app or in the checked code, or nil where nothing does.
+      # @rbs made: String
+      # @rbs answers: Array[Facts::TypedMethod]?
+      #: (String, Array[Facts::TypedMethod]?) -> String?
+      def made_elsewhere(made, answers)
+        factory = Contracts.factory(made)
+        answer = answers&.find { _1.owner == factory && _1.name == "new" }
+        return "the booted app does not say that Ruby answers it" unless answer && answer.state == "defined" && answer.gem.nil? && answer.path.nil?
+        return "#{answer.ahead.first&.name || "a module with no name"} answers it first in the booted app" unless answer.ahead.empty?
+
+        place = @written["#{factory}#new"]
+        "#{place} may answer it, or name another #{made.split("::").last}" if place
       end
 
       # What may group a relation of the model that the signatures name

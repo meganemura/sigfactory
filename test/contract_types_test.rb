@@ -281,6 +281,7 @@ class ContractTypesTest < Minitest::Test
       ::ActionController::Metal#request
       ::ActionController::Metal#response
       ::ActionController::Metal#session
+      ::ActionController::MimeResponds#respond_to
       ::ActionDispatch::Response#headers
       ::ActionMailer::Base#headers
       ::ActionMailer::Base#mail

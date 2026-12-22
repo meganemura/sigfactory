@@ -1,0 +1,1 @@
+- `format` in `respond_to do |format|` has a type, `::ActionController::MimeResponds::Collector`, with a method for each format the booted app registers, so `format.jsno` is refused. It stays untyped where a file of the app holds the name `Collector` as a symbol or a string or assigns that constant, gives the class another `new`, or gives `respond_to` another body on an object.

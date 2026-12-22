@@ -1568,6 +1568,11 @@ module Sigfactory
     # : (String, Array[String], Hash[String, untyped]) -> Array[String]
     def self.undeclared_locals: (String, Array[String], Hash[String, untyped]) -> Array[String]
 
+    # Library classes with a method_missing whose calls a signature can
+    # name all the same. A collector of formats has a method for each
+    # registered format, and its method_missing raises for any other name.
+    NAMED_CALLS: Array[String]
+
     # Whether the class or module of the name answers a call it does not
     # define, through a method_missing of its own on either side. A
     # skeleton of it would refuse calls that work, as the tags a Builder
