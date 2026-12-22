@@ -55,10 +55,14 @@ class LiteralConstantsTest < Minitest::Test
     "Object.const_get(:ERB).new(code)", "names.each(&:eval)", "alias put const_set", "class Shop\n  alias_method :put, :const_set\nend", "[Shop, :LIMIT].inject(:const_set)",
     "load path", "load \"/etc/limits.rb\"", "load \"tmp/override\"", "file = Rails.root.join(\"config\", \"limits.rules\")\nload file", "file = \"lib/1.rb\"\nfile << \"x\"\nload file",
     "def run(file) = load(file)", "names.each { load _1 }",
+    "method(:load).call(\"public/limits.rules\")", "%w[config/limits.rules].each(&method(:load))", "Kernel.instance_method(:load).bind_call(self, \"config/limits.rules\")",
+    "method(\"lo\#{\"ad\"}\").call(\"public/limits.rules\")", "alias run load", "loader = Kernel\nloader.load(\"public/limits.rules\")", "Loader = Kernel\nLoader.load(\"public/limits.rules\")",
+    "Object.const_get(\"Kernel\").load(\"public/limits.rules\")", "class Box\n  def load(path) = super\nend\nBox.new.load(\"public/limits.rules\")", "class Box\n  def self.load(path) = super\nend\nBox.load(\"public/limits.rules\")",
+    "[Kernel].each { |k| k.load(\"public/limits.rules\") }", "[Kernel, \"public/limits.rules\"].inject(:load)", "execute :docker, :load, \"image.tar\"", "import \"public/limits.rules\"", "Rake.load_rakefile(\"public/limits.rules\")",
     "def put(name) = Shop.send(name, 1)\nput(:other)", "def make(name) = Shop.class_eval(\"def \#{name} = 1\")\nmake(:other)", "names.each(&name.to_sym)", "names.each(&NAME)",
     "run = name.to_sym\nrows.inject(&run)", "delegate(*names, to: :shop)", "def_delegator :Shop, name, :put", "name.to_sym.to_proc.call(Shop, :LIMIT, 1.0)", "load \"\#{dir}/1.rb\"", "send(:load, \"tmp/override.rb\")", ":const_set.to_proc.call(Shop, :LIMIT, :late)", "run = :const_set\n[Shop, :LIMIT].inject(&run)",
     "Shop.enum_for(:const_set, :LIMIT, :late).size", "def self.const_set(name, value) = super", "def_delegator :Shop, :const_set", "delegate :const_set, to: :Shop", "Shop.define_method(:const_set) { }",
-    "class Shop\n  def self.const_set(name, value) = 1\n  def self.method_added(name) = public_send(name, :LIMIT, :late)\nend", "\"ERB\".constantize.new(code)", "Struct.new(name)",
+    "class Shop\n  def self.const_set(name, value) = 1\n  def self.method_added(name) = public_send(name, :LIMIT, :late)\nend", "\"ERB\".constantize.new(code)", "Struct.new(name)", "Struct.new(*[name, :a])", "k = Struct\nk.new(name, :a)", "build(Struct)",
     "send(:alias_method, :put, :const_set)", "options = { inline: code }\nrender(**options)", "def send(name, *rest) = super", "object_double(path).as_stubbed_const", "stub_const(path, :late)", "concerning(name) { }", "\"const_\#{kind}\".to_sym",
     "class Shop\n  def self.const_missing(name) = :early\nend", "class Module\n  def const_added(name) = super\nend", "class Module\n  define_method(name) { |*| 1 }\nend",
     "class Module\n  define_method(:const_missing) { |_| 1 }\nend", "class Module\n  alias_method :const_missing, :other\nend",
@@ -115,7 +119,7 @@ class LiteralConstantsTest < Minitest::Test
   end
 
   def test_what_writes_no_other_type_keeps_it
-    ["class Late < Shop\n  LIMIT = 3\nend", 'stub_const("Shop::LIMIT", 1)', "Shop.const_set(:OTHER, build)", "Shop.send(:limit)", "Shop.send(name)", "Shop.const_get(name)", "execute :docker, :load, \"image.tar\"", "render inline: true", "CODES = %w[const_get]", "Page.load(where(\"a > ?\"), :last)",
+    ["class Late < Shop\n  LIMIT = 3\nend", 'stub_const("Shop::LIMIT", 1)', "Shop.const_set(:OTHER, build)", "Shop.send(:limit)", "Shop.send(name)", "Shop.const_get(name)", "render inline: true", "CODES = %w[const_get]", "Page.load(where(\"a > ?\"), :last)", "YAML.load(text)", "Point = Struct.new(:x, :y)", "value.is_a?(Struct)", "case value\nwhen Struct then 1\nend", "class Point < Struct.new(:x)\nend", "orders.load.any?", "Order.import(rows)", "import \"\#{__dir__}/0.rb\"", "class Box\n  def self.load(path) = super\nend",
      "names.map(&:to_s)", "values.inject(:+)", "Shop.class_eval(\"def a = 1\")", "Shop.class_eval { attr_reader name }",
      "def each(&block) = names.each(&block)", "DONE = proc { 1 }\nnames.each(&DONE)", "names.each(&method(:puts))", "delegate :name, to: :shop"]
       .each { |text| assert_equal "::Integer", types(HELD, text)["Shop::LIMIT"], text }
@@ -160,8 +164,8 @@ class LiteralConstantsTest < Minitest::Test
 
   def test_a_template_that_may_write_takes_every_type_away
     assert_equal({ "Shop::LIMIT" => "::Integer" }, types(HELD, unread: ["<%= Shop::LIMIT %>"]))
-    ["<% Shop.const_set(name, 1) %>", "<%= shop.send(name, :LIMIT, 1) %>", "<%= Shop.public_send name, :LIMIT, 1 %>", "<%= Shop.method(name).call(:LIMIT, 1) %>", "<%= Shop.send(*args) %>", "<% load \"config/limits.rules\" %>", "- load path", "<%= render(inline: code) %>"].each { assert_empty types(HELD, unread: [_1]), _1 }
-    ["<%= shop.send(:total) %>", "<%= shop.public_send(\"#{name}?\") %>", "<% if request.method == 'GET' %>", "Click to send it.", "<p>load more</p>", "<%= link_to \"load more\", path %>"].each { refute_empty types(HELD, unread: [_1]), _1 }
+    ["<% Shop.const_set(name, 1) %>", "<%= shop.send(name, :LIMIT, 1) %>", "<%= Shop.public_send name, :LIMIT, 1 %>", "<%= Shop.method(name).call(:LIMIT, 1) %>", "<%= Shop.send(*args) %>", "<% load \"config/limits.rules\" %>", "- load path", "<% method(:load).call(\"public/limits.rules\") %>", "<%= render(inline: code) %>"].each { assert_empty types(HELD, unread: [_1]), _1 }
+    ["<%= shop.send(:total) %>", "<%= shop.public_send(\"#{name}?\") %>", "<% if request.method == 'GET' %>", "Click to send it.", "<p>load more</p>", "<%= link_to \"load more\", path %>", "<%= tag.div data: { on: \"turbo:load\" } %>"].each { refute_empty types(HELD, unread: [_1]), _1 }
   end
 
   def test_a_file_no_list_names_counts_by_what_it_assigns

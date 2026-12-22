@@ -42,6 +42,10 @@ module Sigfactory
     # The names that write a constant, run a string, or reach one that does.
     RUNNERS: Array[String]
 
+    # The same, and Ruby's load, for a call that makes a method object of a
+    # name: the text no longer says which file such a load runs.
+    TAKEN: Array[String]
+
     # The methods whose very name, spelled as a string or a symbol or
     # defined again, may write a constant: some call runs it.
     WRITERS: Array[String]
@@ -57,6 +61,9 @@ module Sigfactory
     # The calls that only read a constant by the name they are given, or
     # change nothing of its value.
     READERS: Array[Symbol]
+
+    # The calls that only ask what class a value is of.
+    KINDS: Array[Symbol]
 
     # What stands for the app's root in a path. No file name holds it, so
     # what is put together from another folder never looks like the app's.
@@ -88,7 +95,8 @@ module Sigfactory
     # string of code. Other files use the word for keys of their own.
     INLINE: Regexp
 
-    # A load in a template. Prose uses the word, so no string is asked.
+    # A load in a template, or its name as a symbol. Prose uses the word, so
+    # no string is asked.
     LOAD: Regexp
 
     # The names such a text spells other than to read the constant: in
@@ -156,6 +164,10 @@ module Sigfactory
     # it does not give.
     class Reader
       @program: Prism::Node?
+
+      @elsewhere: bool
+
+      @passing: bool
 
       @unknown: bool
 
@@ -267,12 +279,21 @@ module Sigfactory
       # : (Prism::Node?) -> void
       def reopen: (Prism::Node?) -> void
 
+      # : (Prism::Node?) -> bool
+      def supers?: (Prism::Node?) -> bool
+
       # A class that turns a string into code that runs.
       # : (Prism::ConstantReadNode | Prism::ConstantPathNode) -> bool
       def compiler?: (Prism::ConstantReadNode | Prism::ConstantPathNode) -> bool
 
       # : (Prism::CallNode) -> void
       def call: (Prism::CallNode) -> void
+
+      # Whether a call of load may be Kernel's, which runs a file as Ruby
+      # code and takes its path. YAML.load is not; what a variable or a call
+      # gives may be Kernel itself, or an object whose own load calls super.
+      # : (Prism::CallNode, Array[Prism::Node]) -> bool
+      def kernels?: (Prism::CallNode, Array[Prism::Node]) -> bool
 
       # The names a call makes methods of, each of which runs another.
       # : (Array[Prism::Node]) -> void

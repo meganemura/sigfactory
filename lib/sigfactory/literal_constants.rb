@@ -46,10 +46,13 @@ module Sigfactory
     FOLDS = %i[inject reduce].freeze #: Array[Symbol]
     # The names that write a constant, run a string, or reach one that does.
     RUNNERS = [:const_set, *EVALS, *SENDS, *ClosedWorld::METHOD_OBJECTS].map(&:to_s).freeze #: Array[String]
+    # The same, and Ruby's load, for a call that makes a method object of a
+    # name: the text no longer says which file such a load runs.
+    TAKEN = [*RUNNERS, "load"].freeze #: Array[String]
     # The methods whose very name, spelled as a string or a symbol or
     # defined again, may write a constant: some call runs it.
     WRITERS = %w[const_set eval class_eval module_eval instance_eval stub_const stub_consts as_stubbed_const const_missing const_added
-                 autoload concerning define_method define_singleton_method].freeze #: Array[String]
+                 autoload concerning define_method define_singleton_method load].freeze #: Array[String]
     # The calls that make a method, or an enumerator, that runs another by
     # its name.
     FORWARDERS = %i[delegate def_delegator def_delegators def_instance_delegator def_instance_delegators instance_delegate def_single_delegator
@@ -60,6 +63,8 @@ module Sigfactory
     # The calls that only read a constant by the name they are given, or
     # change nothing of its value.
     READERS = %i[const_get const_defined? const_source_location autoload? private_constant public_constant deprecate_constant remove_const].freeze #: Array[Symbol]
+    # The calls that only ask what class a value is of.
+    KINDS = %i[is_a? kind_of? instance_of? === == !=].freeze #: Array[Symbol]
     # What stands for the app's root in a path. No file name holds it, so
     # what is put together from another folder never looks like the app's.
     ROOT = "\0" #: String
@@ -85,8 +90,9 @@ module Sigfactory
     # A template of its own in a call that may stand in a template or a
     # string of code. Other files use the word for keys of their own.
     INLINE = /\binline:(?!\w)/ #: Regexp
-    # A load in a template. Prose uses the word, so no string is asked.
-    LOAD = /(?:<%|^\s*[-=~])(?:(?!%>).)*?(?<![\w.:@"'-])(?:(?:::)?Kernel\.)?load[\s(]+[\w"':(]/ #: Regexp
+    # A load in a template, or its name as a symbol. Prose uses the word, so
+    # no string is asked.
+    LOAD = /(?:<%|^\s*[-=~])(?:(?!%>).)*?(?:(?<![\w.:@"'-])(?:(?:::)?Kernel\.)?load[\s(]+[\w"':(]|(?<![\w:]):load\b(?!:))/ #: Regexp
     # The names such a text spells other than to read the constant: in
     # quotes, as a symbol, assigned, or opened as a class.
     SPELLED = /(?:["']|::)([[:upper:]]\w*)["']|(?<!:):([[:upper:]]\w*)|#{ASSIGNED}|\b([[:upper:]]\w*)\s*,[^\n=]*=(?![=~>])
@@ -171,6 +177,10 @@ module Sigfactory
       # @rbs @writes: Array[Write]
       # @rbs @reopened: Set[String]
       # @rbs @unknown: bool
+      # Whether some def named load hands what it is given to Kernel's, and
+      # whether a load on another constant names a file that is no text here.
+      # @rbs @passing: bool
+      # @rbs @elsewhere: bool
       # @rbs @program: Prism::Node?
 
       # unplaced are the trees of the texts whose path says nothing here.
@@ -193,6 +203,8 @@ module Sigfactory
         @writes = []
         @reopened = Set.new
         @unknown = false
+        @passing = false
+        @elsewhere = false
         @program = nil
       end
 
@@ -230,7 +242,7 @@ module Sigfactory
       #: () -> Hash[String, String]
       def types
         none = {} #: Hash[String, String]
-        return none if @unknown
+        return none if @unknown || (@passing && @elsewhere)
 
         @writes.group_by(&:name).each_with_object(none) do |(name, writes), found|
           kinds = writes.map { type(_1.value) }.uniq
@@ -265,8 +277,10 @@ module Sigfactory
           reopen(node.expression)
           nesting = nil
         when Prism::BlockNode, Prism::LambdaNode then nesting = nil
+        when Prism::WhenNode then known(node.conditions)
         when Prism::DefNode
           reopen(node.receiver)
+          @passing = true if node.name == :load && supers?(node.body)
           define(node.name.to_s)
           # `__method__` and a hook hand the name on.
           @spelled << node.name.to_s
@@ -282,7 +296,7 @@ module Sigfactory
         when Prism::ConstantPathOrWriteNode, Prism::ConstantPathAndWriteNode, Prism::ConstantPathOperatorWriteNode then write(node.target.name&.to_s)
         when Prism::ConstantPathTargetNode then write(node.name&.to_s)
         when Prism::ConstantReadNode, Prism::ConstantPathNode
-          @unknown = true if compiler?(node)
+          @unknown = true if compiler?(node) || (%i[Kernel Struct].include?(node.name) && !@known.include?(node))
           # ERB::Util only escapes text, and RubyVM::YJIT only sets the compiler.
           return if %w[ERB::Util RubyVM::YJIT].include?(node.slice.delete_prefix("::"))
         when Prism::BlockArgumentNode
@@ -398,6 +412,13 @@ module Sigfactory
         @reopened << node.name.to_s if node.is_a?(Prism::ConstantReadNode) || node.is_a?(Prism::ConstantPathNode)
       end
 
+      #: (Prism::Node?) -> bool
+      def supers?(node)
+        return false if node.nil?
+
+        node.is_a?(Prism::SuperNode) || node.is_a?(Prism::ForwardingSuperNode) || node.compact_child_nodes.any? { supers?(_1) }
+      end
+
       # A class that turns a string into code that runs.
       #: (Prism::ConstantReadNode | Prism::ConstantPathNode) -> bool
       def compiler?(node)
@@ -411,19 +432,26 @@ module Sigfactory
         first = arguments.first
         defines(first) if DEFINERS.include?(node.name)
         known(arguments) if READERS.include?(node.name) || node.receiver&.slice == "ENV"
+        # Kernel and Struct in any other place may be the receiver of a load
+        # or a new later, which then says no name of them.
+        known([node.receiver]) if %w[Kernel ::Kernel Struct ::Struct].include?(node.receiver&.slice)
+        known(arguments) if KINDS.include?(node.name)
         if EVALS.include?(node.name) then evaluate(first)
         elsif SENDS.include?(node.name)
           # A runner with nothing to run or to set raises.
           @unknown = true if (arguments.size > 1 || hidden?(arguments)) && (hidden?(arguments.first(1)) || runner?(first))
-          @unknown = true if arguments.size > 1 && runner?(first, ["load"]) && !loaded?(arguments[1])
+          if runner?(first, ["load"])
+            @unknown = true if arguments.size > 1 && !loaded?(arguments[1])
+            known([first])
+          end
           runs(first)
           refined if literal(first) == "using"
         elsif FOLDS.include?(node.name)
           runner = arguments.last
-          @unknown = true if runner && node.block.nil? && runner?(runner)
+          @unknown = true if runner && node.block.nil? && runner?(runner, TAKEN)
           runs(runner)
         elsif ClosedWorld::METHOD_OBJECTS.include?(node.name)
-          @unknown = true if first && runner?(first)
+          @unknown = true if first && runner?(first, TAKEN)
           runs(first)
           refined if literal(first) == "using"
         end
@@ -444,16 +472,35 @@ module Sigfactory
         when :concerning then @unknown = true unless literal(first)
         when :new
           # `Struct.new("Limit")` writes Struct::Limit.
-          named = first.nil? || literal(first) || first.is_a?(Prism::KeywordHashNode) || first.is_a?(Prism::SplatNode)
+          named = first.nil? || literal(first) || first.is_a?(Prism::KeywordHashNode)
           @unknown = true if %w[Struct ::Struct].include?(node.receiver&.slice) && !named
         when :using then refined if node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)
-        when :load then @unknown = true unless @known.include?(node) || %w[self Kernel ::Kernel].none?(node.receiver&.slice || "self") || loaded?(first)
+        when :load
+          unless @known.include?(node) || loaded?(first)
+            kernels?(node, arguments) ? @unknown = true : @elsewhere = true
+          end
+        when :import, :load_rakefile, :eval_gemfile
+          # Rake and Bundler run the file at the path as Ruby code.
+          @unknown = true unless (node.name == :import && node.receiver) || loaded?(first)
         when :alias_method then @unknown = true if arguments.size != 2 || runner?(arguments[1])
         when :const_get
           # The class of a computed name can turn a string into code.
           name = literal(first)
           @unknown = true if name && name.split("::").any? { _1 == "ERB" || Outline::STRING_RUNNERS.include?(_1) }
         when :[]= then @unknown = true if literal(first) == "inline"
+        end
+      end
+
+      # Whether a call of load may be Kernel's, which runs a file as Ruby
+      # code and takes its path. YAML.load is not; what a variable or a call
+      # gives may be Kernel itself, or an object whose own load calls super.
+      #: (Prism::CallNode, Array[Prism::Node]) -> bool
+      def kernels?(node, arguments)
+        receiver = node.receiver
+        case receiver
+        when nil, Prism::SelfNode then true
+        when Prism::ConstantReadNode, Prism::ConstantPathNode then receiver.name == :Kernel
+        else !arguments.empty?
         end
       end
 
