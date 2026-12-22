@@ -56,9 +56,10 @@ module Sigfactory
     # The nodes through which both checkers were seen to follow a write of a
     # local. In any other node the write counts as one they do not follow:
     # Steep reads none in an interpolation, and neither reads one in the
-    # value of a class variable's write or in a `case` with `in`.
+    # value of a class variable's write or in a `case` with `in`, and Steep
+    # reads none in a block argument.
     FOLLOWED = [
-      Prism::StatementsNode, Prism::ParenthesesNode, Prism::ArgumentsNode, Prism::BlockArgumentNode, Prism::CallNode, Prism::ReturnNode,
+      Prism::StatementsNode, Prism::ParenthesesNode, Prism::ArgumentsNode, Prism::CallNode, Prism::ReturnNode,
       Prism::IfNode, Prism::UnlessNode, Prism::ElseNode, Prism::AndNode, Prism::OrNode, Prism::CaseNode,
       Prism::ArrayNode, Prism::HashNode, Prism::KeywordHashNode, Prism::AssocNode, Prism::AssocSplatNode, Prism::SplatNode, Prism::RangeNode,
       Prism::LocalVariableWriteNode, Prism::LocalVariableOrWriteNode, Prism::LocalVariableAndWriteNode, Prism::LocalVariableOperatorWriteNode,
@@ -501,7 +502,14 @@ end
     # @rbs around: Array[Integer]
     #: (Prism::Node, Array[Frame], bool, Locals, Array[Integer]) -> void
     def self.walk(node, frames, retried, locals, around)
-      return if SCOPES.any? { node.is_a?(_1) }
+      if SCOPES.any? { node.is_a?(_1) }
+        # `def (x = one).name` and `class << (x = one)` run the write in the
+        # def around them, where the checkers read none.
+        written = node.receiver if node.is_a?(Prism::DefNode)
+        written = node.expression if node.is_a?(Prism::SingletonClassNode)
+        walk(written, later(frames), retried, locals, around) if written
+        return
+      end
 
       # A default writes a local where the caller gives no value, and the
       # checker takes the write as sure.
