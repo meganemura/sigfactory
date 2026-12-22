@@ -121,6 +121,14 @@ module Sigfactory
     # : (Hash[String, String]) -> Array[String]
     def self.late_mixins: (Hash[String, String]) -> Array[String]
 
+    # The last names of the modules that code run after the boot mixes in
+    # or prepends, on anything: each constant that a def, a lambda, or a
+    # block that may run later hands to a mixer, by its name or through a
+    # send, and the receiver of append_features and its kin.
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> Set[String]
+    def self.mixed_later: (Hash[String, String]) -> Set[String]
+
     # RSpec's blocks, in a spec file: a group's block is the body of a new
     # example group class, and an example's or a hook's block runs on an
     # example, which is no module, so a mixer with no receiver there is

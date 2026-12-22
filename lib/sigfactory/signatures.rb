@@ -3020,9 +3020,9 @@ module Sigfactory
 
         # What the booted app says comes first, since it is exact. A key with
         # a name before its # is a typed method's own.
-        return unless (place = @written[member.method_name])
+        return unless @written.key?(member.method_name)
 
-        ["sigfactory has a type for it, and #{place} may give #{member.name} another body or value on one object or while the app runs, so it stays untyped",
+        ["sigfactory has a type for it, and #{@written.fetch(member.method_name)} may give #{member.name} another body or value on one object or while the app runs, so it stays untyped",
          "give that object another name to answer, or declare #{member.name} on #{member.owner} in the app's own signature files if you know its type there"]
       end
 

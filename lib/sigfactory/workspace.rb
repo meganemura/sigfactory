@@ -848,7 +848,7 @@ module Sigfactory
         instance = !member.owner.include?(Signatures::SINGLETON) && member.calls.none? { _1.include?(Signatures::SINGLETON) }
         answered_ahead(texts, names, aside(facts, lines, held), inventory, late, instance:).each { |name, place| found[name] ||= place }
       end
-      found.merge!(replaced_readers(typed, Redefined.definitions(every), facts)) unless typed.empty?
+      found.merge!(replaced_readers(typed, Redefined.definitions(every), ClosedWorld.mixed_later(every), facts)) unless typed.empty?
       hierarchy = receivers(every.values, facts) unless readers.empty?
       parents = hierarchy ? library_parents(facts).merge(hierarchy.parents) : {} #: Hash[String, String?]
       # Two classes whose superclasses are all known share no object when
@@ -938,23 +938,29 @@ module Sigfactory
     # in the method's owner itself, which a file the boot does not load may
     # reopen. A definition counts where its text gives the name, or where
     # it is a define_singleton_method of a computed one, and where nothing
-    # shows that its owner is no class whose objects have the method.
+    # shows that its owner is no class whose objects have the method. One in
+    # a module that code run after the boot mixes in (mixed) counts on any
+    # object, and so does one in a module which that module holds; a prepend
+    # there puts a body ahead of that module's own, whose text is read.
     # @rbs typed: Array[Contracts::Member]
     # @rbs definitions: Array[Redefined::Definition]
+    # @rbs mixed: Set[String]
     # @rbs facts: Facts
-    #: (Array[Contracts::Member], Array[Redefined::Definition], Facts) -> Hash[String, String]
-    def replaced_readers(typed, definitions, facts)
+    #: (Array[Contracts::Member], Array[Redefined::Definition], Set[String], Facts) -> Hash[String, String]
+    def replaced_readers(typed, definitions, mixed, facts)
       named, settled = known_classes(facts)
       chains = { "Object" => Set["Object"], "Kernel" => Set["Kernel"], "BasicObject" => Set["BasicObject"] } #: Hash[String, Set[String]?]
       [*named.keys, *settled.keys].each { |name| chains[name] ||= ancestors_of(name, named, settled, Set.new) }
-      any = definitions.select { _1.names.nil? && _1.label.start_with?("define_singleton_method") }
+      mixed |= chains.flat_map { |name, chain| mixed.include?(name.split("::").last.to_s) ? chain.to_a.map { _1.split("::").last.to_s } : [] }
+      anywhere = definitions.select { |definition| definition.owners&.any? { mixed.include?(_1.split("::").last.to_s) } }.to_set.compare_by_identity
+      any = definitions.select { _1.names.nil? && (_1.label.start_with?("define_singleton_method") || (anywhere.include?(_1) && !_1.label.start_with?("prepend"))) }
       found = {} #: Hash[String, String]
       typed.group_by(&:name).each do |name, members|
         giving = any + definitions.select { ClosedWorld.gives?(_1, name) }
         next if giving.empty?
 
         members.each do |member|
-          place = giving.find { replaces?(_1, member.owner, chains) }
+          place = giving.find { anywhere.include?(_1) || replaces?(_1, member.owner, chains) }
           found["#{member.owner}##{name}"] = "#{place.path}:#{place.line}" if place
         end
       end

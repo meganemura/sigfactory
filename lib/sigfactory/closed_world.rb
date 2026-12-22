@@ -197,6 +197,37 @@ module Sigfactory
       end
     end
 
+    # The last names of the modules that code run after the boot mixes in
+    # or prepends, on anything: each constant that a def, a lambda, or a
+    # block that may run later hands to a mixer, by its name or through a
+    # send, and the receiver of append_features and its kin.
+    # @rbs texts: Hash[String, String]
+    #: (Hash[String, String]) -> Set[String]
+    def self.mixed_later(texts)
+      found = Set.new #: Set[String]
+      texts.each_value do |text|
+        next unless text.match?(/\b(?:#{MIXERS.join("|")})\b/)
+
+        pending = [[Prism.parse(text).value, false]] #: Array[[Prism::Node, bool]]
+        until pending.empty?
+          node, deferred = pending.pop || break
+          inner = deferred || node.is_a?(Prism::DefNode) || node.is_a?(Prism::LambdaNode)
+          if node.is_a?(Prism::CallNode)
+            given = node.arguments&.arguments || []
+            first = given.first
+            sent = SENDS.include?(node.name) && (first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)) ? first.unescaped.to_sym : node.name
+            if deferred && MIXERS.include?(sent)
+              handed = %i[append_features prepend_features extend_object].include?(sent) ? [node.receiver] : given
+              handed.each { |each| found << each.slice.split("::").last.to_s if each.is_a?(Prism::ConstantReadNode) || each.is_a?(Prism::ConstantPathNode) }
+            end
+            inner ||= node.block.is_a?(Prism::BlockNode) && !(BOOT_BLOCKS + IMMEDIATE_BLOCKS).include?(node.name)
+          end
+          node.compact_child_nodes.each { pending << [_1, inner] }
+        end
+      end
+      found
+    end
+
     # RSpec's blocks, in a spec file: a group's block is the body of a new
     # example group class, and an example's or a hook's block runs on an
     # example, which is no module, so a mixer with no receiver there is

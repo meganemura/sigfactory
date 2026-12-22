@@ -68,6 +68,19 @@ class ReplacedReadersTest < Minitest::Test
     }.each { |text, keys| assert_equal keys, found(text).keys, text }
   end
 
+  # A module that a method mixes in or prepends answers on the object it is
+  # given to, with what the module itself holds.
+  def test_a_module_mixed_in_after_the_boot_takes_the_type_away
+    [["Coupon#code", "code", "coupon.extend(Odd)"], ["Coupon#code", "code", "coupon.singleton_class.prepend(Odd)"], ["Coupon#code", "code", "Coupon.send(:prepend, Odd)"],
+     ["Coupon#code", "code", "Odd.send(:prepend_features, Coupon)"], ["Coupon#code", "code", "on(coupon) { extend Odd }"],
+     ["Report::<<self#latest", "latest", "Report.singleton_class.prepend(Odd)"], ["Report::<<self#latest", "latest", "Report.singleton_class.include(Odd)"]].each do |key, name, call|
+      assert_includes found("module Odd\n  def #{name} = 7\nend\ndef go(coupon) = #{call}").keys, key, call
+    end
+    assert_includes found("module Odd\n  %w[a b].each { |name| define_method(name.succ) { 7 } }\nend\ndef go(coupon) = coupon.extend(Odd)").keys, "Coupon#code"
+    assert_empty found("module Odd\n  def label = 7\nend\ndef go(coupon) = coupon.extend(Odd)")
+    assert_empty found("module Odd\n  def code = 7\nend\nclass Checkout\n  include Odd\nend")
+  end
+
   def test_a_body_that_no_object_with_the_method_answers_leaves_it
     [
       "class Checkout\n  def self.latest = 7\n  def self.code = 7\n  def code = 7\nend",

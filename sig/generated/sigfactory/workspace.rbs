@@ -365,12 +365,16 @@ module Sigfactory
     # in the method's owner itself, which a file the boot does not load may
     # reopen. A definition counts where its text gives the name, or where
     # it is a define_singleton_method of a computed one, and where nothing
-    # shows that its owner is no class whose objects have the method.
+    # shows that its owner is no class whose objects have the method. One in
+    # a module that code run after the boot mixes in (mixed) counts on any
+    # object, and so does one in a module which that module holds; a prepend
+    # there puts a body ahead of that module's own, whose text is read.
     # @rbs typed: Array[Contracts::Member]
     # @rbs definitions: Array[Redefined::Definition]
+    # @rbs mixed: Set[String]
     # @rbs facts: Facts
-    # : (Array[Contracts::Member], Array[Redefined::Definition], Facts) -> Hash[String, String]
-    def replaced_readers: (Array[Contracts::Member], Array[Redefined::Definition], Facts) -> Hash[String, String]
+    # : (Array[Contracts::Member], Array[Redefined::Definition], Set[String], Facts) -> Hash[String, String]
+    def replaced_readers: (Array[Contracts::Member], Array[Redefined::Definition], Set[String], Facts) -> Hash[String, String]
 
     # Whether a definition of a method's name may answer in place of the
     # one its owner has (replaced_readers). A method of a class's own object
