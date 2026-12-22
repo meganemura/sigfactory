@@ -7,10 +7,11 @@ require "test_helper"
 class AnsweredNamesTest < Minitest::Test
   # Each call of app/models/proxied.rb, with whether it stays refused.
   CALLS = {
-    "Row.new(order).total" => false,
-    "Copy.new(order).total" => false,
-    "Forward.new.total" => false,
+    "Row.new(order).total" => true,
+    "Copy.new(order).total" => true,
+    "Forward.new.total" => true,
     "Miss.new.total" => false,
+    "Miss.new.total(3)" => false,
     "Hidden.new.total" => false,
     "Sub.new.total" => false,
     "Mixed.new.total" => false,
@@ -23,6 +24,8 @@ class AnsweredNamesTest < Minitest::Test
     "Miss.total" => true,
     "Side.new.total" => true,
     "Plain.new.total" => true,
+    "Bag.new.total" => true,
+    "Bag.new.total(3)" => true,
     "Row.nwe(order)" => true,
     "(order.total ? Miss.new : Plain.new).total" => true,
     "Order.first&.extra" => true,
@@ -66,6 +69,10 @@ class AnsweredNamesTest < Minitest::Test
         def self.method_missing(name, *) = name
       end
       class Plain; end
+      class Bag < Miss
+        delegate_missing_to :inner
+        def inner = Order.new
+      end
       class Current < ActiveSupport::CurrentAttributes
         attribute :total
       end
@@ -90,29 +97,31 @@ class AnsweredNamesTest < Minitest::Test
   def answered?(message, texts = {}, facts = Shop.facts, id: "Ruby::NoMethod", at: [1, 0])
     diagnostic = Sigfactory::Diagnostic.new(path: "app/models/order.rb", line: at[0], column: at[1], severity: "error", id: id, message: message,
                                             model: nil, kind: nil, name: nil, suggestion: nil, nil_read: nil)
-    Sigfactory::AnsweredNames.new(-> { facts }, -> { texts }) { |name| name == "upcase" }.answered?(diagnostic)
+    Sigfactory::AnsweredNames.new(-> { facts }, -> { texts }).answered?(diagnostic)
   end
 
-  # What a method_missing does with a name decides which names pass: a
-  # look-up takes any, and any other call may refuse one that nothing has.
-  def test_a_method_missing_that_may_refuse_a_name_passes_known_names_only
+  # What a method_missing does with a name decides: a look-up takes any, and
+  # any other call may refuse one, also one that another class has.
+  def test_a_method_missing_that_may_refuse_a_name_passes_none
     missing = Sigfactory::Facts::Method.new(name: "method_missing", singleton: false, visibility: "public", parameters: [])
     bag = Shop.facts.namespaces.find { _1.kind == "class" }.with(name: "Bag", superclass: nil, includes: [], defined_methods: [missing])
     facts = Shop.facts.with(namespaces: [*Shop.facts.namespaces, bag])
-    passes = lambda do |body, name|
-      answered?("Type `::Bag` does not have method `#{name}`", { "app/models/bag.rb" => "class Bag\n  #{body}\nend" }, facts)
+    passes = lambda do |body, facts|
+      answered?("Type `::Bag` does not have method `total`", { "app/models/bag.rb" => "class Bag\n  #{body}\nend" }, facts)
     end
-    ["def method_missing(name, *) = name", "def method_missing(name, *) = @data[name]", "def method_missing(name, *)\n    @data.fetch(name.to_s)\n  end",
+    ["def method_missing(name, *) = name", "def method_missing(name, *) = @data[name]", "def method_missing(name, *args, **options, &block)\n    @data[name.to_s]\n  end",
      "def method_missing(name, *) = data.dig(\"all\", name.to_sym)", "def method_missing(name, *) = DATA.key?(name) ? DATA[name] : nil"].each do |body|
-      assert passes.(body, "nothing_has_it"), body
+      assert passes.(body, facts), body
     end
-    ["def method_missing(name, *) = @data.key?(name) ? @data[name] : super", "def method_missing(name, *) = super(name)", "def method_missing(name, *) = raise(NoMethodError, name)",
-     "def method_missing(name, *) = @inner.public_send(name)", "def method_missing(name, *) = refuse(name)", "def method_missing(name, *) = self[name]",
-     "def method_missing(name, *) = @data.fetch(name) { super }", "define_method(:method_missing) { |name, *| @data[name] }", "class_eval \"def method_missing(name) = 1\"",
-     "alias method_missing refuse", "def method_missing(name, *) = @data[name]\n  def self.method_missing(name, *) = super"].each do |body|
-      refute passes.(body, "nothing_has_it"), body
-      assert passes.(body, "total"), body
-    end
+    refuses = ["def method_missing(name, *) = @data.key?(name) ? @data[name] : super", "def method_missing(name, *) = name == :allowed ? 1 : super", "def method_missing(name, *) = super(name)",
+               "def method_missing(name, *) = raise(NoMethodError, name)", "def method_missing(name, *) = @inner.public_send(name)", "def method_missing(name, *) = refuse(name)",
+               "def method_missing(name, *) = self[name]", "def method_missing(name, *) = @data.fetch(name)", "def method_missing(name, *) = @data.fetch(name) { super }",
+               "def method_missing(name) = @data[name]", "def method_missing(name, key) = @data[name]", "def method_missing(name, *, key:) = @data[name]",
+               "define_method(:method_missing) { |name, *| @data[name] }", "class_eval \"def method_missing(name) = 1\"", "alias method_missing refuse",
+               "def method_missing(name, *) = @data[name]\n  def self.method_missing(name, *) = super"]
+    refuses.each { |body| refute passes.(body, facts), body }
+    under = Shop.facts.with(namespaces: [*Shop.facts.namespaces, bag.with(superclass: "OpenStruct")])
+    refute passes.(refuses.first, under), "a method_missing of its own stands before the one of OpenStruct"
   end
 
   # A library's method_missing answers a few names and refuses the rest; the
@@ -126,13 +135,11 @@ class AnsweredNamesTest < Minitest::Test
     assert answered?(text, {}, Shop.facts.with(outside: [sheet.with(app_methods: [missing])]))
   end
 
-  # An object that holds another answers what some class has.
-  def test_a_holder_answers_a_name_that_something_has
+  # Which object a delegator holds is not followed, so its refusals stay.
+  def test_a_holder_of_another_object_passes_none
     row = Shop.facts.namespaces.find { _1.kind == "class" }.with(name: "Row", superclass: "SimpleDelegator", includes: [], defined_methods: [])
     facts = Shop.facts.with(namespaces: [*Shop.facts.namespaces, row])
-    %w[total total= customer upcase].each { assert answered?("Type `::Row` does not have method `#{_1}`", {}, facts), _1 }
-    refute answered?("Type `::Row` does not have method `totl`", {}, facts)
-    refute answered?("Type `singleton(::Row)` does not have method `total`", {}, facts)
+    %w[total total= customer upcase totl].each { refute answered?("Type `::Row` does not have method `#{_1}`", {}, facts), _1 }
   end
 
   def test_the_parts_of_a_type

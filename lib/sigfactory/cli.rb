@@ -48,7 +48,6 @@ module Sigfactory
     # @rbs @pure_results: Array[String]?
     # @rbs @decisions: Results::Decisions?
     # @rbs @merged: (^() -> Facts)?
-    # @rbs @declared: Declarations?
     # @rbs @unanswered: Hash[String, String]
 
     # A signature file sigfactory writes: what reads? and libraries ask about.
@@ -872,7 +871,6 @@ module Sigfactory
       # A method the rounds decide pure, such as a delegate to a reader,
       # is written pure, and changes nothing.
       @decisions = decisions
-      @declared = declared
       @merged = -> { Signatures.merge(facts, declared, sources) }
       @pure_results = decisions.methods.select { _1.pure && _1.type && !_1.singleton }.map { "#{_1.owner}##{_1.name}" }
       known, self_of, instance_of = Signatures.known(facts, declared, sources, @workspace.contracts)
@@ -1280,7 +1278,7 @@ module Sigfactory
     #: (Array[[Diagnostic, (Call | Read)?]], Facts, Array[Diagnostic], Array[Unsaved::Note], Array[String]) -> Array[Diagnostic]
     def explained(checked, facts, denied, unsaved, paths)
       reached = unsaved.map(&:reached)
-      answered = AnsweredNames.new(@merged || -> { facts }, -> { @workspace.other_texts([]) }) { @declared&.method_named?(_1) || false }
+      answered = AnsweredNames.new(@merged || -> { facts }, -> { @workspace.other_texts([]) })
       found = presented(checked, facts).reject { |diagnostic,| answered.answered?(diagnostic) }.map do |diagnostic, call|
         call ? Diagnosis.rewrite(diagnostic, call, facts, Unsaved.around(diagnostic.path, diagnostic.line, reached)) : diagnostic
       end
