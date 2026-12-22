@@ -291,6 +291,7 @@ class ContractsTest < Minitest::Test
       actionpack/flash_and_session: ActionController::Metal#session
       actionpack/flash_and_session: ActionView::Helpers::ControllerHelper#flash
       actionpack/flash_and_session: ActionView::Helpers::ControllerHelper#session
+      actionpack/format_collectors: ActionController::MimeResponds#respond_to
       actionpack/request_and_response: ActionController::Metal#headers
       actionpack/request_and_response: ActionController::Metal#request
       actionpack/request_and_response: ActionController::Metal#response

@@ -1823,6 +1823,13 @@ module Sigfactory
       # : (Contracts::Standing, Contracts::Member, Facts::Method, Facts::TypedMethod?, ?Array[Facts::TypedMethod]?) -> [String, String]?
       def withheld: (Contracts::Standing, Contracts::Member, Facts::Method, Facts::TypedMethod?, ?Array[Facts::TypedMethod]?) -> [ String, String ]?
 
+      # Who may answer `new` on a class in place of Ruby's own, in the
+      # booted app or in the checked code, or nil where nothing does.
+      # @rbs made: String
+      # @rbs answers: Array[Facts::TypedMethod]?
+      # : (String, Array[Facts::TypedMethod]?) -> String?
+      def made_elsewhere: (String, Array[Facts::TypedMethod]?) -> String?
+
       # What may group a relation of the model that the signatures name
       # with no group: a scope, or a call in a checked file, whose receiver
       # the text does not settle.
@@ -2524,6 +2531,13 @@ module Sigfactory
     # : (Hash[String, String], String) -> String?
     def self.record: (Hash[String, String], String) -> String?
 
+    # A Hash that names columns or tables: a record of the names given, or
+    # a Hash with String keys, which is not checked. A name a record key
+    # cannot spell is left out, as record leaves it out.
+    # @rbs types: Hash[String, String]
+    # : (Hash[String, String]) -> String
+    def self.fields: (Hash[String, String]) -> String
+
     # The name Rails gives an enum value's methods: the value, with what Ruby
     # cannot call bare made an underscore, between the prefix and the suffix.
     # @rbs enum: Facts::Enum
@@ -2614,6 +2628,11 @@ module Sigfactory
     # : (Facts) -> Hash[String, Array[Facts::EntityRead]]
     def self.entity_reads: (Facts) -> Hash[String, Array[Facts::EntityRead]]
 
+    # A signature file's text without the marks.
+    # @rbs text: String
+    # : (String) -> String
+    def self.unmarked: (String) -> String
+
     # The declarations of the readers marked pure, and of the methods
     # Rails generates for a model that change nothing of the record, each
     # as the checker names what a call reached (`::Story::_Record#domain`).
@@ -2627,6 +2646,12 @@ module Sigfactory
     # shipped contract says changes the column and the belongs_to keyed by
     # it alone (Contracts.unwritten).
     COLUMN_WRITE: String
+
+    # The columns that key a belongs_to of a name in any model, and their
+    # aliases: a writer of the association sets them too.
+    # @rbs facts: Facts
+    # : (Facts) -> Hash[String, Set[String]]
+    def self.association_keys: (Facts) -> Hash[String, Set[String]]
 
     # For each column writer Rails generates for a model, by its
     # declarations as the checker names what a call reached
@@ -2749,29 +2774,43 @@ module Sigfactory
     # declares, or that the app's own files define, is left out: what the
     # app wrote is what runs, and Rails' type for it no longer holds.
     class Model
-      @model: Facts::Model
+      # The type aliases a model's class holds: its columns, and the Hash
+      # each kind of query takes.
+      COLUMNS: String
 
-      @facts: Facts
+      SELECTS: String
 
-      @skeleton: Skeleton
+      READS: String
 
-      @name: String
+      ORDERS: String
 
-      @relation: String
+      # The Hash each query of the registry that takes several columns
+      # takes. pluck and pick, whose results differ by column, take READS.
+      HASHES: Hash[String, String]
 
-      @proxy: String
-
-      @associated: String
-
-      @grouped: String
-
-      @either: String
-
-      @joinless: bool
+      @own_all: bool?
 
       @extended_scope: bool?
 
-      @own_all: bool?
+      @joinless: bool
+
+      @either: String
+
+      @grouped: String
+
+      @associated: String
+
+      @proxy: String
+
+      @relation: String
+
+      @name: String
+
+      @skeleton: Skeleton
+
+      @facts: Facts
+
+      @model: Facts::Model
 
       @key_reads: String
 
@@ -3245,6 +3284,22 @@ module Sigfactory
       # @rbs returns: String
       # : (Registry::Entry, String) -> Array[String]
       def column_overloads: (Registry::Entry, String) -> Array[String]
+
+      # What one argument of a method that takes several columns is: a
+      # column or an expression, a Hash that names columns, or an Array of
+      # these, which Rails flattens. An Array inside another is left out.
+      # An order's Array can also be SQL with the values it binds.
+      # @rbs any: String
+      # @rbs hash: String
+      # : (String, String) -> String
+      def listed: (String, String) -> String
+
+      # The model's columns, and the Hashes its queries take, once by name,
+      # since each receiver answers each of these methods. A query takes
+      # another table's columns under its name too, but only where it joins
+      # that table, which no type says: JoinedTables reads that.
+      # : () -> Array[String]
+      def column_aliases: () -> Array[String]
 
       # What includes, joins, and the others of their kind take: names of
       # associations, a hash from one to what it loads, also between two

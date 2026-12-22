@@ -122,15 +122,17 @@ end
 def self.check_tests = @check_tests
 
 # @rbs!
-#   self.@check_db: bool
+#   self.@check_db: bool?
 
-@check_db = false
+@check_db = nil
 
 # Whether the checker reads the app's db/ too (its migrations and schema
 # files), in the target of the Steepfile that checks app/, as check_tests
-# does for the tests. config/sigfactory.rb turns it on:
+# does for the tests. Nil, where the app does not say, is on where the
+# booted app settles the statements of a migration and sigfactory declares
+# them (Reflect.migrations_typed?). config/sigfactory.rb turns it off:
 #
-#   Sigfactory.check_db = true
+#   Sigfactory.check_db = false
 #
 # @rbs on: bool
 #: (bool) -> void
@@ -140,7 +142,7 @@ def self.check_db=(on)
   @check_db = on
 end
 
-#: () -> bool
+#: () -> bool?
 def self.check_db = @check_db
 
 # @rbs!
@@ -490,7 +492,7 @@ def self.grape_check_entities = @grape_check_entities
       object = application_object
       endpoints = endpoints(root)
       facts = {
-        sigfactory: 86,
+        sigfactory: 89,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
@@ -528,7 +530,7 @@ def self.grape_check_entities = @grape_check_entities
         infer_types: Sigfactory.infer_types,
         check_templates: Sigfactory.check_templates,
         check_tests: Sigfactory.check_tests,
-        check_db: Sigfactory.check_db,
+        check_db: Sigfactory.check_db.nil? ? migrations_typed?(declared, expansions) : Sigfactory.check_db,
         check_tasks: Sigfactory.check_tasks,
         check_scripts: Sigfactory.check_scripts,
         check_config: Sigfactory.check_config,
@@ -556,6 +558,8 @@ def self.grape_check_entities = @grape_check_entities
       missing = unresolved.reject { reader.resolve(_1.fetch("path"), _1.fetch("nesting")) }
       facts[:test_libraries] = declared && test_libraries(asked["test_libraries"], reader, declared, (_ = facts[:outside]) || [], missing)
       facts[:rake_files] = declared && rake_files(asked["rake_files"], reader, declared, (_ = facts[:outside]) || [], missing)
+      facts[:required_constants] = (_ = required_constants(asked["requires"] || [], reader, declared ? missing : []))
+      facts[:library_files] = declared && library_files(asked["library_files"], reader, declared, (_ = facts[:outside]) || [])
       File.write(path, JSON.generate(facts))
     end
 
@@ -666,6 +670,46 @@ def self.grape_check_entities = @grape_check_entities
       JSON.parse(text, symbolize_names: true)
     end
 
+    # The constants each asked file brings, by the name `require` takes: of
+    # the ones the checked code names and the booted app does not answer,
+    # the ones that answer once the file is required, as written. A name
+    # counts only where every place that writes it finds it. A file that is
+    # no lib file of a gem in the app's bundle, one of Rails, and one whose
+    # require raises bring none. Each require runs in a child process of its
+    # own that cannot reach a database, so what one brings is not taken for
+    # another's.
+    # @rbs features: Array[String]
+    # @rbs reader: Namespaces
+    # @rbs missing: Array[Hash[String, untyped]]
+    #: (Array[String], Namespaces, Array[Hash[String, untyped]]) -> Hash[String, Array[String]]
+    def self.required_constants(features, reader, missing)
+      none = [] #: Array[String]
+      features.to_h do |feature|
+        spec = Gem.loaded_specs.each_value.find { |gem| gem.full_require_paths.any? { File.file?(File.join(_1, "#{feature}.rb")) } }
+        next [feature, none] if missing.empty? || spec.nil? || RAILS_GEMS.include?(spec.name) || !Process.respond_to?(:fork)
+
+        from, to = IO.pipe
+        pid = fork do
+          from.close
+          found = begin
+            refuse_databases
+            require feature
+            missing.group_by { _1.fetch("path") }.select { |_, rows| rows.all? { reader.resolve(_1.fetch("path"), _1.fetch("nesting")) } }.keys
+          rescue Exception # rubocop:disable Lint/RescueException
+            none
+          end
+          to.write(JSON.generate(found))
+          to.close
+          exit!(0)
+        end
+        to.close
+        text = from.read
+        from.close
+        Process.wait(pid)
+        [feature, JSON.parse(text)]
+      end
+    end
+
     # How the app's Rake files run, as asked: the feature that Rake's
     # command requires is required, where it is a lib file of a gem in the
     # app's bundle, and the modules Ruby's main object is extended with
@@ -735,6 +779,171 @@ def self.grape_check_entities = @grape_check_entities
       outside = reader.outside([], declared, extends + answered).reject { booted.include?(_1.dig(:namespace, :name)) }
       empty.merge(gem: spec.name, extends: extends, outside: outside)
     end
+
+    # @rbs!
+    #   self.@ran: Array[[String, untyped]]
+
+    @ran = []
+
+    # What a file that a library ran says of itself: the object it ran on.
+    # @rbs object: untyped
+    # @rbs path: String
+    #: (untyped, String) -> void
+    def self.ran(object, path)
+      @ran << [path, object]
+    end
+
+    # Which object each asked file of the app runs on, where a library
+    # reads the file as text (LibraryFiles). The library is asked, not its
+    # source: in a child process that cannot reach a database, each path
+    # holds a file in an empty folder whose one line hands self to ran, and
+    # the library reads the files it would read in the app's folder. So no
+    # line of the app's own files runs here. The classes the files ran on
+    # come back as outside ones, each with the route helpers it answers,
+    # as SitemapGenerator's interpreter includes them.
+    # @rbs asked: Array[String]?
+    # @rbs reader: Namespaces
+    # @rbs declared: Set[String]
+    # @rbs known: Array[Hash[Symbol, untyped]]
+    #: (Array[String]?, Namespaces, Set[String], Array[Hash[Symbol, untyped]]) -> Hash[Symbol, untyped]?
+    def self.library_files(asked, reader, declared, known)
+      return nil if asked.nil? || asked.empty?
+
+      none = [] #: Array[untyped]
+      unread = ->(why) { { files: asked.map { { path: _1, owner: nil, reason: why } }, outside: none } } #: ^(String) -> Hash[Symbol, untyped]
+      return unread.("this Ruby cannot fork a process that keeps the database away") unless Process.respond_to?(:fork)
+
+      from, to = IO.pipe
+      pid = fork do
+        from.close
+        found = begin
+          refuse_databases
+          library_files_run(asked, reader, declared, known)
+        rescue Exception => e # rubocop:disable Lint/RescueException
+          unread.("asking its library raised #{e.class.name}")
+        end
+        to.write(JSON.generate(found))
+        to.close
+        exit!(0)
+      end
+      to.close
+      text = from.read
+      from.close
+      Process.wait(pid)
+      JSON.parse(text, symbolize_names: true)
+    end
+
+    # What the child writes back for library_files.
+    # @rbs asked: Array[String]
+    # @rbs reader: Namespaces
+    # @rbs declared: Set[String]
+    # @rbs known: Array[Hash[Symbol, untyped]]
+    #: (Array[String], Namespaces, Set[String], Array[Hash[Symbol, untyped]]) -> Hash[Symbol, untyped]
+    def self.library_files_run(asked, reader, declared, known)
+      root = File.realpath(Rails.root.to_s)
+      raised = {} #: Hash[String, String]
+      # Here and not at the top of this file: the facts name the standard
+      # libraries the booted app has loaded.
+      require "tmpdir"
+      require "fileutils"
+      Dir.mktmpdir do |dir|
+        dir = File.realpath(dir)
+        asked.each do |path|
+          FileUtils.mkdir_p(File.dirname(File.join(dir, path)))
+          File.write(File.join(dir, path), "::Sigfactory::Reflect.ran(self, #{path.dump})\n")
+        end
+        Dir.chdir(dir) do
+          asked.group_by { _1[%r{\Aconfig/(\w+)}, 1].to_s }.each do |library, paths|
+            FILE_RUNNERS.fetch(library).call(root, dir, paths)
+          rescue ScriptError, StandardError, SystemExit => e
+            paths.each { raised[_1] = "asking its library raised #{e.class.name}" }
+          end
+        end
+      end
+      files = asked.map do |path|
+        owner, reason = file_owner(@ran.filter_map { |ran, object| object if ran == path }) #: [String?, String?]
+        { path: path, owner: owner, reason: owner ? nil : raised[path] || reason }
+      end
+      owners = files.filter_map { _1[:owner] }.uniq
+      booted = known.to_set { _1.dig(:namespace, :name) }
+      outside = reader.outside([], declared, owners).filter_map do |row|
+        name = row.dig(:namespace, :name)
+        if owners.include?(name) then row.merge(namespace: row[:namespace].merge(url_helpers: reader.url_helpers_in(name)))
+        elsif !booted.include?(name) then row
+        end
+      end
+      { files: files, outside: outside }
+    end
+
+    # The class of the objects a file ran on, or nil with why there is not
+    # one that says all of them. An object with methods or modules of its
+    # own answers what no class does.
+    # @rbs objects: Array[untyped]
+    #: (Array[untyped]) -> [String?, String?]
+    def self.file_owner(objects)
+      return [nil, "no library of the app reads it"] if objects.empty?
+
+      names = objects.map do |object|
+        klass = Kernel.instance_method(:class).bind_call(object)
+        own = Kernel.instance_method(:singleton_class).bind_call(object)
+        methods = own.instance_methods(false) + own.private_instance_methods(false)
+        return [nil, "it runs on an object with methods of its own"] unless methods.empty? && own.ancestors - klass.ancestors == [own]
+
+        Module.instance_method(:name).bind_call(klass)
+      end.uniq
+      return [nil, "it runs on objects of several classes"] unless names.one?
+
+      names.first ? [names.first, nil] : [nil, "it runs on an object of a class with no name"]
+    end
+
+    # Whether the app's bundle holds the file of a feature.
+    # @rbs feature: String
+    #: (String) -> bool
+    def self.bundled?(feature)
+      Gem.loaded_specs.each_value.any? { |gem| gem.full_require_paths.any? { File.file?(File.join(_1, "#{feature}.rb")) } }
+    end
+
+    # How each library is asked to read the files of its name under
+    # config/, given the app's root, the folder that stands for it, which
+    # is the current one, and the paths of the files there.
+    FILE_RUNNERS = {
+      # importmap-rails draws the paths of its configuration on the app's
+      # own map. Only a path the app's boot drew counts.
+      "importmap" => lambda do |root, dir, paths|
+        application = Rails.application
+        next unless application.respond_to?(:importmap) && application.config.respond_to?(:importmap)
+
+        drawn = application.config.importmap.paths.map { File.expand_path(_1.to_s, root) }
+        drawn = drawn.map { File.exist?(_1) ? File.realpath(_1) : _1 }
+        paths.each { |path| application.importmap.draw(File.join(dir, path)) if drawn.include?(File.realpath(File.join(root, path))) }
+      end,
+      # Puma reads config/puma/<environment>.rb, or config/puma.rb where
+      # there is none, so it is asked once for each environment that has a
+      # file and once for one that has none.
+      "puma" => lambda do |_root, _dir, paths|
+        next unless bundled?("puma/configuration")
+
+        require "puma"
+        require "puma/configuration"
+        names = paths.filter_map { _1[%r{\Aconfig/puma/(.+)\.rb\z}, 1] }
+        none = "none"
+        none += "_" while names.include?(none)
+        [*names, none].each { Object.const_get("Puma::Configuration").new({ environment: _1 }).load }
+      end,
+      # SitemapGenerator's Rake tasks run config/sitemap.rb of the app's
+      # root, as SitemapGenerator.app gives it.
+      "sitemap" => lambda do |root, dir, _paths|
+        next unless bundled?("sitemap_generator")
+
+        require "sitemap_generator"
+        generator = Object.const_get("SitemapGenerator")
+        application = generator.app
+        next unless File.realpath(application.root.to_s) == root
+
+        application.define_singleton_method(:root) { Pathname.new(dir) }
+        generator.const_get(:Interpreter).run
+      end
+    }.freeze #: Hash[String, ^(String, String, Array[String]) -> void]
 
     # A library can define a module without enabling its feature. Read
     # the filters as data so no example group or application hook runs.
@@ -2562,12 +2771,26 @@ def self.grape_check_entities = @grape_check_entities
       end
     end
 
+    # Whether sigfactory declares the statements a migration calls: the app
+    # settles what answers them, and no other signature declares the
+    # migration, as an RBS collection's of Active Record does. Elsewhere
+    # each statement of db/ is a finding that says nothing of the app, so
+    # db/ is read only where the app asks for it.
+    # @rbs declared: Set[String]?
+    # @rbs expansions: Hash[String, Array[Hash[String, String]]]?
+    #: (Set[String]?, Hash[String, Array[Hash[String, String]]]?) -> bool
+    def self.migrations_typed?(declared, expansions)
+      return false if declared.nil? || declared.include?("ActiveRecord::Migration")
+
+      %w[migration_statements migration_tables].all? { expansions&.fetch(_1, nil)&.any? }
+    end
+
     # The classes the shipped contracts' types name, but for one that
     # answers any call through method_missing: a skeleton of it would refuse
     # calls that work, so the type that names it stays unwritten.
     # @rbs names: Array[String]?
     #: (Array[String]?) -> Array[String]
-    def self.named_classes(names) = (names || []).reject { answers_any?(_1) }
+    def self.named_classes(names) = (names || []).reject { !NAMED_CALLS.include?(_1) && answers_any?(_1) }
 
     # The classes an expansion's values name that a filled type returns or
     # yields, as the app's own subclass of Rails::Application or the table
@@ -3789,6 +4012,11 @@ def self.grape_check_entities = @grape_check_entities
       bare_names(template_tree(code)).uniq.reject { |name| views.all? { _1.method_defined?(name) || _1.private_method_defined?(name) } }.sort
     end
 
+    # Library classes with a method_missing whose calls a signature can
+    # name all the same. A collector of formats has a method for each
+    # registered format, and its method_missing raises for any other name.
+    NAMED_CALLS = %w[ActionController::MimeResponds::Collector].freeze #: Array[String]
+
     # Whether the class or module of the name answers a call it does not
     # define, through a method_missing of its own on either side. A
     # skeleton of it would refuse calls that work, as the tags a Builder
@@ -4311,7 +4539,7 @@ def self.grape_check_entities = @grape_check_entities
       entries = [] #: Array[Hash[Symbol, untyped]]
       default = default_scope_reason(klass, root, shown, texts)
       alone = default && default_scope_reason(klass, root, shown, texts, grouping: true).nil?
-      entries << { subject: "grouped relation", reason: "its default scope is not shown to give a relation that nothing groups (#{default}), so it may be grouped, and minimum, maximum, count, and size on the model, its relation, and its associations stay untyped#{ScopeBodies::GROUPS_ALONE if alone}", fix: nil } if default
+      entries << { subject: "grouped relation", reason: "its default scope is not shown to give a relation of whole records that nothing groups (#{default}), so it may be grouped or select columns, and minimum, maximum, count, and size on the model, its relation, and its associations stay untyped#{ScopeBodies::GROUPS_ALONE if alone}", fix: nil } if default
       extending = false
       found = models.flat_map do |model|
         model.reflect_on_all_associations.filter_map do |reflection|
@@ -4319,10 +4547,10 @@ def self.grape_check_entities = @grape_check_entities
 
           reason = association_scope_reason(reflection, klass, root, shown, texts)
           extending ||= !reason.nil? && !association_scope_reason(reflection, klass, root, shown, texts, grouping: true).nil?
-          reason && "the scope of #{model.name}##{reflection.name} is not shown to give a relation that nothing groups (#{reason})"
+          reason && "the scope of #{model.name}##{reflection.name} is not shown to give a relation of whole records that nothing groups (#{reason})"
         end
       end
-      entries << { subject: "grouped proxy", reason: "#{found.first}, so an association of the model may be grouped, and minimum, maximum, count, and size on it stay untyped#{ScopeBodies::GROUPS_ALONE unless extending}", fix: nil } if found.any?
+      entries << { subject: "grouped proxy", reason: "#{found.first}, so an association of the model may be grouped or select columns, and minimum, maximum, count, and size on it stay untyped#{ScopeBodies::GROUPS_ALONE unless extending}", fix: nil } if found.any?
       entries
     end
 
@@ -4939,6 +5167,14 @@ def self.grape_check_entities = @grape_check_entities
 
         value = Module.instance_method(:const_get).bind_call(mod, name, false)
         Kernel.instance_method(:class).bind_call(value).name.to_s
+      end
+
+      # Which of the app's route helpers a class or module includes.
+      # @rbs name: String
+      #: (String) -> String?
+      def url_helpers_in(name)
+        mod = lookup(name) or return
+        @url_helpers.find { |_, helpers| mod.include?(helpers) }&.first
       end
 
       # The classes and modules outside the app's own code that the read

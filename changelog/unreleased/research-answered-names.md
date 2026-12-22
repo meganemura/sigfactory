@@ -1,1 +1,1 @@
-- `sigfactory check` no longer says "does not have method" of an object that answers any name: an `OpenStruct`, or an object of a class of the app whose `method_missing` only looks the name up, as `@data[name]` does. `OpenStruct.new(id: 1)` is no longer refused for its keywords.
+- `sigfactory check` no longer refuses the keywords of `OpenStruct.new(id: 1)`. Where the signatures of another library name the class and do not say what `new` takes, the checker read it as one that takes nothing.

@@ -513,6 +513,8 @@ class RedefinedTest < Minitest::Test
     assert_includes macro_places(text).keys, [PATH, 3]
     # A default that is a literal runs no code before the string.
     refute_includes macro_places(text.sub("has_note(name)", "has_note(name, extra = [nil, 1], some: { a: :b })")).keys, [PATH, 2]
+    # A call that passes nothing reaches neither the name nor the frame.
+    refute_includes macro_places(text.sub("has_note(name)", "has_note(name, extra = LIMIT, some: some_by_default)")).keys, [PATH, 2]
   end
 
   def test_a_string_macro_the_texts_may_reach_otherwise_defines_any_name
@@ -534,6 +536,9 @@ class RedefinedTest < Minitest::Test
       "a default that changes the string it holds" => "#{box}class Base\n  def self.has_note(name, extra = name.replace('x'))\n    class_eval \"def \#{name} = 1\"\n  end\nend\n",
       "a default that calls a method with it" => "#{box}class Base\n  def self.has_note(name, extra = [turn(name)])\n    class_eval \"def \#{name} = 1\"\n  end\nend\n",
       "a default in a hash that runs code" => "#{box}class Base\n  def self.has_note(name, extra = { a: binding })\n    class_eval \"def \#{name} = 1\"\n  end\nend\n",
+      "a default that writes through the one before it" => "#{box}class Base\n  def self.has_note(name, extra = frame, more = extra.local_variable_set(:name, :x))\n    class_eval \"def \#{name} = 1\"\n  end\nend\n",
+      "a default that hands a block" => "#{box}class Base\n  def self.has_note(name, extra = some { name = :x })\n    class_eval \"def \#{name} = 1\"\n  end\nend\n",
+      "a default that runs code before a constant path" => "#{box}class Base\n  def self.has_note(name, extra = (turn(name); Object)::String)\n    class_eval \"def \#{name} = 1\"\n  end\nend\n",
       "a binding that sets the parameter first" => "#{box}class Base\n  def self.has_note(name)\n    binding.local_variable_set(:name, :x)\n    class_eval \"def \#{name} = 1\"\n  end\nend\n",
       "a to_proc of a computed name" => "#{box}%w[has note].join(\"_\").to_sym.to_proc.call(Box, :x)\n#{MACRO}",
       "a block argument of a computed name" => "#{box}def run(name) = [Box].each(&name)\n#{MACRO}",
@@ -692,6 +697,29 @@ class RedefinedTest < Minitest::Test
       found = places(text)
       assert_equal [["lib/box.rb", 2], ["lib/box.rb", 12], ["lib/box.rb", 13]], found.keys.sort
     end
+  end
+
+  def test_a_send_of_a_literal_name_is_read_as_the_call
+    [":define_singleton_method, :x", ":redefine_method, :x", ":class_attribute, :x", ":delegate, :x, to: :y", ":alias_attribute, :x, :y"].each do |given|
+      %w[send public_send __send__ try].each do |by|
+        assert places("class Box; def self.x = 1; def x = 1; end\nBox.#{by}(#{given})").any?, "#{by} #{given}"
+      end
+    end
+    %w[Box.redefine_method(:x)\ {\ 1\ } Box.try(name,\ :x) go\ =\ Box.method(:class_attribute)].each do |call|
+      assert places("class Box; def x = 1; end\n#{call}").any?, call
+    end
+    assert_empty places("class Box; def x = 1; end\nBox.try(:y, :x)")
+  end
+
+  def test_forwardable_replaces_the_names_it_is_given
+    box = "class Box; def x = 1; def self.x = 1; end\n"
+    ["def_delegators :@a, :x", "def_delegators :@a, *NAMES", "def_delegators(*GIVEN)", "def_delegator :@a, :x", "def_delegator :@a, :y, :x",
+     "def_instance_delegators :@a, :y, :x", "def_single_delegator :A, :x", "instance_delegate x: :@a", "instance_delegate [:y, :x] => :@a",
+     "instance_delegate given", "delegate x: :@a", "single_delegate(**given)", "send(:def_delegator, :@a, :x)"].each do |call|
+      assert places("#{box}Box.#{call}").key?([PATH, 1]), call
+      assert places("class Box; def x = 1; #{call}; end").key?([PATH, 1]), call
+    end
+    ["def_delegators :x, :y", "def_delegator :@a, :x, :y", "instance_delegate y: :x"].each { assert_empty places("#{box}Box.#{_1}"), _1 }
   end
 
   # A method object of a computed name may be alias_method's, so every call

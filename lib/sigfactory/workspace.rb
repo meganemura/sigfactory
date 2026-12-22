@@ -23,6 +23,7 @@ require_relative "outline"
 require_relative "reassigned"
 require_relative "frame_writes"
 require_relative "next_values"
+require_relative "repeated_reads"
 require_relative "overrides"
 require_relative "parameters"
 require_relative "plain"
@@ -32,7 +33,9 @@ require_relative "closed_world"
 require_relative "redefined"
 require_relative "renamed"
 require_relative "literal_constants"
+require_relative "library_files"
 require_relative "rake_files"
+require_relative "required_constants"
 require_relative "receivers"
 require_relative "replaced"
 require_relative "spec_constants"
@@ -243,8 +246,10 @@ module Sigfactory
     # rake says whether the checked files hold a Rake file, so Reflect
     # reads how Rake runs one.
     # @rbs rake: bool
-    #: (FalseSignatures::Claims, ?Array[String]?, ?Array[Facts::Reference]?, ?Array[String], ?checked: Array[String], ?helpers: Array[[String, String]], ?rake: bool) -> Facts
-    def reflect(claims, declared = nil, referenced = nil, read = [], checked: [], helpers: test_requires, rake: checked.any? { RakeFiles.file?(_1) })
+    # requires lists each file a checked file requires at its top.
+    # @rbs requires: Array[String]
+    #: (FalseSignatures::Claims, ?Array[String]?, ?Array[Facts::Reference]?, ?Array[String], ?checked: Array[String], ?helpers: Array[[String, String]], ?rake: bool, ?requires: Array[String]) -> Facts
+    def reflect(claims, declared = nil, referenced = nil, read = [], checked: [], helpers: test_requires, rake: checked.any? { RakeFiles.file?(_1) }, requires: own_requires(checked))
       reason = unbootable
       raise BootFailed.new(reason, "") if reason
       return read_text(declared, referenced, read, checked) if plain?
@@ -282,7 +287,9 @@ module Sigfactory
                                             expansions: (expanded unless expanded.empty?),
                                             test_libraries: ({ patches: patches, requires: helpers.map { |feature, helper| { feature: feature, helper: helper } }, modules: Specs::FRAMEWORKS.keys,
                                                                matcher_bodies: Contracts.asked(matchers).map(&:to_h), groups: groups.flat_map { _1.spec_groups.to_a }.to_h, shared: groups.flat_map(&:spec_shared), delegates: delegates, folders: groups.flat_map { _1.spec_folders.to_a }.to_h, group_bodies: Contracts.asked(groups + group_rules + lets).map(&:to_h) } if declared),
-                                            rake_files: ({ feature: RakeFiles::FEATURE } if declared && rake) }),
+                                            requires: requires,
+                                            rake_files: ({ feature: RakeFiles::FEATURE } if declared && rake),
+                                            library_files: (LibraryFiles.among(checked) if declared) }),
                    encoding: "UTF-8")
         output, status = unbundled { Open3.capture2e(RbConfig.ruby, rails, "runner", RUNNER, scratch, request, chdir: @root) }
         unless status.success? && File.file?(scratch)
@@ -525,7 +532,7 @@ module Sigfactory
         outside: (empty if declared), referenced: referenced, indexed: {}, installations: {}, delegate_links: {}, libraries: libraries, bodies: nil, typed_methods: nil, expansions: nil,
         patches: empty, views: empty, controllers: empty, templates: empty, config_options: empty, load_hooks: empty, binding_writer: nil, answers: empty,
         infer_types: switches.fetch("infer_types"), check_templates: switches.fetch("check_templates"), check_tests: switches.fetch("check_tests"), check_db: switches.fetch("check_db"), check_tasks: switches.fetch("check_tasks"), check_scripts: switches.fetch("check_scripts"), check_config: switches.fetch("check_config"), spec_constants: switches.fetch("spec_constants"),
-        untyped_constants: empty, constants: empty, held_constants: {}, anonymous_concerns: empty, application_object: nil, endpoints: nil, test_libraries: nil, rake_files: nil
+        untyped_constants: empty, constants: empty, held_constants: {}, anonymous_concerns: empty, application_object: nil, endpoints: nil, test_libraries: nil, rake_files: nil, required_constants: {}, library_files: nil
       )
       write_facts(facts)
       facts
@@ -582,12 +589,17 @@ module Sigfactory
       # And whether a checked file is a Rake file, which no input names either.
       rake = libraries && checked.any? { RakeFiles.file?(_1) }
       unraked = current && current.rake_files.nil? == rake
-      return reflect(claims, names, referenced, reading, helpers: helpers, rake: rake) if current.nil? || other_ruby?(current) || (libraries && current.outside.nil?) || unasked || unread || unrequired || unraked || claims.unanswered(current.answers) || Contracts.unanswered?(@contracts, current.bodies, current.typed_methods, current.expansions)
+      # And the requires of the checked files, which are not all inputs.
+      requires = own_requires(checked)
+      unbrought = libraries && current && !(requires - current.required_constants.keys).empty?
+      # And of each file a library runs, which object it runs on.
+      unrun = libraries && LibraryFiles.among(checked) != (current&.library_files&.files || []).map(&:path)
+      return reflect(claims, names, referenced, reading, checked: checked, helpers: helpers, rake: rake, requires: requires) if current.nil? || unbrought || other_ruby?(current) || (libraries && current.outside.nil?) || unasked || unread || unrequired || unraked || unrun || claims.unanswered(current.answers) || Contracts.unanswered?(@contracts, current.bodies, current.typed_methods, current.expansions)
 
       inputs = current.inputs.reread(@root)
       changes = inputs.changes_since(current.inputs)
       return current if changes.empty?
-      return reflect(claims, names, referenced, reading, helpers: helpers, rake: rake) unless changes.all? { Inputs.signature_only?(_1) }
+      return reflect(claims, names, referenced, reading, checked: checked, helpers: helpers, rake: rake, requires: requires) unless changes.all? { Inputs.signature_only?(_1) }
 
       refreshed = current.with(inputs: inputs, answers: claims.kept(current.answers))
       write_facts(refreshed)
@@ -712,6 +724,14 @@ module Sigfactory
         elsif File.file?(full) then yield path, Pathname(File.realpath(full)).relative_path_from(root).to_s
         end
       end
+    end
+
+    # The files the checked Ruby files require at their top, by the name
+    # `require` takes.
+    # @rbs checked: Array[String]
+    #: (Array[String]) -> Array[String]
+    def own_requires(checked)
+      checked.select { _1.end_with?(".rb") }.flat_map { RequiredConstants.requires(File.read(File.join(@root, _1), encoding: "UTF-8")).keys }.uniq.sort
     end
 
     # The test helpers that load the libraries of the tests, from the root.
@@ -1152,6 +1172,12 @@ module Sigfactory
         answered_ahead(texts, names, aside(facts, lines, held), inventory, late, instance:).each { |name, place| found[name] ||= place }
       end
       found.merge!(replaced_readers(typed, every, facts)) unless typed.empty?
+      typed.reject { _1.makes.empty? }.each do |member|
+        { member.method_name => member.name, **member.makes.to_h { ["#{Contracts.factory(_1)}#new", _1] } }.each do |key, name|
+          place = ClosedWorld.spelled(every.merge(uncompiled), name)
+          found[key] ||= place if place
+        end
+      end
       hierarchy = receivers(every.values, facts) unless readers.empty?
       parents = hierarchy ? library_parents(facts).merge(hierarchy.parents) : {} #: Hash[String, String?]
       # Two classes whose superclasses are all known share no object when
@@ -1263,9 +1289,11 @@ module Sigfactory
     # object, and so does one in a module which that module holds; a prepend
     # there puts a body ahead of that module's own, whose text is read. mixed
     # is nil where that code may mix in any module: there a definition
-    # counts unless the facts call its owner a class. A method that a typed
-    # one calls by name (Contracts::Member#calls) is asked for the same way,
-    # keyed by "#" and its name, as answered_ahead keys it.
+    # counts unless the facts call its owner a class. The new that makes a
+    # member's value (makes) is such a method too, which Ruby's Class
+    # answers. A method that a typed one calls by name
+    # (Contracts::Member#calls) is asked for the same way, keyed by "#" and
+    # its name, as answered_ahead keys it.
     # @rbs typed: Array[Contracts::Member]
     # @rbs texts: Hash[String, String]
     # @rbs facts: Facts
@@ -1299,7 +1327,7 @@ module Sigfactory
       end.to_set.compare_by_identity
       any = definitions.select { _1.names.nil? && (_1.label.start_with?("define_singleton_method") || (anywhere.include?(_1) && !_1.label.start_with?("prepend"))) }
       found = {} #: Hash[String, String]
-      asked = typed.map { [_1.name, _1.owner, _1.method_name] } #: Array[[String, String, String]]
+      asked = typed.map { [_1.name, _1.owner, _1.method_name] } + typed.flat_map(&:makes).uniq.map { ["new", Contracts.factory(_1), "#{Contracts.factory(_1)}#new"] } #: Array[[String, String, String]]
       typed.flat_map(&:calls).uniq.each do |call|
         owner, _, name = call.partition("#")
         asked << [name, owner, "##{name}"]
@@ -1312,7 +1340,7 @@ module Sigfactory
         next if giving.empty?
 
         rows.each do |_, owner, key|
-          place = giving.find { anywhere.include?(_1) || replaces?(_1, owner, chains, kinds, parents, boot: at_boot.(_1), ran: booted.include?(_1.path)) }
+          place = giving.find { anywhere.include?(_1) || replaces?(_1, owner, chains, kinds, parents, boot: at_boot.(_1), ran: booted.include?(_1.path)) || (name == "new" && makes?(_1, owner, chains)) }
           found[key] ||= "#{place.path}:#{place.line}" if place
         end
       end
@@ -1338,6 +1366,21 @@ module Sigfactory
       end
       found
     end
+
+    # Whether a definition of `new` may answer in place of Ruby's own on a
+    # class: one on a class it inherits from, or one of what Class holds.
+    # @rbs definition: Redefined::Definition
+    # @rbs owner: String
+    # @rbs chains: Hash[String, Set[String]?]
+    #: (Redefined::Definition, String, Hash[String, Set[String]?]) -> bool
+    def makes?(definition, owner, chains)
+      owners = (definition.owners || []).map { _1.delete_prefix("::") }
+      chain = chains[owner.delete_suffix(Signatures::SINGLETON)]
+      owners.intersect?(FACTORIES) || (definition.singleton != false && (chain.nil? || chain.intersect?(owners)))
+    end
+
+    # Where a class finds its methods: the ancestors of Class.
+    FACTORIES = %w[Class Module Object Kernel BasicObject].freeze #: Array[String]
 
     # The classes that a class inherits from and a module does not.
     RUBY_ROOTS = Set["Object", "BasicObject"].freeze #: Set[String]
@@ -2362,6 +2405,20 @@ module Sigfactory
       found
     end
 
+    # The app's files with code that the checker does not read: the ones the
+    # check leaves out, and each template, less the ones whose Ruby the
+    # checker is given. A template is given as its Ruby where the facts
+    # hold it, which tells a call from the text of the page.
+    # @rbs project: Project
+    # @rbs checked: Array[String]
+    # @rbs facts: Facts
+    #: (Project, Array[String], Facts) -> Hash[String, String]
+    def unread_code(project, checked, facts)
+      ruby = facts.templates.filter_map { |template| (code = template.code) && [template.path, code] }.to_h
+      others = other_texts(checked + ruby.keys)
+      project.reads_templates? ? others : others.merge(ruby)
+    end
+
     # Research, for the closed-world rule: each word of the app's files
     # whose calls the rounds do not weigh (templates, and code files the
     # check does not read), with the first path that holds it.
@@ -2418,6 +2475,7 @@ module Sigfactory
       overrides = Overrides.new(sources, outlines, facts.namespaces.to_set(&:name), unread:, hooks: HOOKS)
       methods = writer.own_methods(overrides).reject { tag_element?(facts, outlines, _1) }
       takers = writer.own_parameters(templates: project.reads_templates?)
+      unread_calls = Elsewhere.new(unread_code(project, checked, facts)) unless plain?
       names = checked.flat_map { |path| Parameters.names_in(path, File.read(File.join(@root, path), encoding: "UTF-8")) }
       modules = writer.own_modules
       related = writer.related_classes(overrides.loose, overrides.unread)
@@ -2589,10 +2647,13 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       shapes = call_shapes(texts, facts)
       replaced = Replaced.writes(code, facts.controllers)
       lets = memoized(texts, facts).map { |path, owner, name, line, refused| [path, owner, name, line, refused || named[[path, line]]] } #: Array[[String, String, String, Integer, String?]]
+      # The readers whose value the checker takes to stand (RepeatedReads).
+      pure = declared.pure | RepeatedReads::KNOWN
+      repeated = RepeatedReads::Rounds.new
       decisions = Results::NONE
       # What the last round saw, which the ledger reads its deps from.
       seen = nil #: [Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment]]?
-      touched = [] #: Array[String]
+      before = written_signatures.to_h { [_1, held_text(_1)] } #: Hash[String, String?]
       rounds = 0
       core_hypotheses = {} #: Hash[String, Array[String]]
       bounded = false
@@ -2602,10 +2663,11 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       template_stores = [] #: Array[Results::Assignment]
       typed = checked - project.without_nil(checked)
       loop do
-        files = rounds.zero? ? writer.files : writer.files_for(decisions, hypotheses: @hypotheses)
-        changed = write_wanted(files)
-        touched |= changed
-        project.reread_signatures(changed)
+        # A pure reader keeps what a test of it said past a change that the
+        # checker does not follow, and no result may stand on that: in the
+        # rounds a column that can be nil can be nil at each read.
+        files = (rounds.zero? ? writer.files : writer.files_for(decisions, hypotheses: @hypotheses)).transform_values { Signatures.unmarked(_1) }
+        project.reread_signatures(write_wanted(files))
         literal_exits = Set.new #: Set[String]
         results = project.is_a?(ScarpProject) ? project.results(typed, literal_exits: literal_exits) : project.results(typed)
         # The same switch: an override of a method a signature declares
@@ -2617,6 +2679,8 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
           methods = methods.map { |method| (library = method.library) ? method.with(bounds: project.declared_bounds(library, method.name, method.singleton)) : method }
         end
         observed = project.calls(typed)
+        repeats = repeated.add(RepeatedReads.of(texts, observed, pure))
+        repeat_lines = repeats.flat_map { |(path, _), found| found.lines.map { [path, _1] } }.to_set #: Set[[String, Integer]]
         # Which names hold a collection is the checker's to say, and each
         # round may type more of them.
         assigned = project.assignments(typed)
@@ -2633,11 +2697,12 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
         # The holds of every rule but the collections': a write that stands
         # apart from its def's collections still answers to them
         # (SIGFACTORY_COLLECTION_WRITES=1).
-        other_lines = unfollowed_lines | early_lines
+        other_lines = unfollowed_lines | early_lines | repeat_lines
         unfollowed_lines.merge(collections.lines)
         unfollowed_lines.merge(early_lines)
+        unfollowed_lines.merge(repeat_lines)
         results = shaped(results, shapes, observed) unless shapes.empty?
-        reasons = named.merge(early, redefined)
+        reasons = named.merge(repeats.transform_values(&:why), early, redefined)
         unless lets.empty?
           rows, refused = let_results(project, lets)
           results += rows
@@ -2731,7 +2796,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
                                    mattr_writers: ENV["SIGFACTORY_MATTR_WRITER"] == "1" ? MattrWriters.decide(texts) : Set.new) +
                    CurrentAttributes.decide(current, reached, names, unchecked, read_only: hash_reads),
           variables: variables,
-          parameters: Parameters.decide(takers, reached, private_names, unchecked: unchecked, arity: ENV["SIGFACTORY_SEND_ARITY"] == "1",
+          parameters: Parameters.decide(takers, reached, private_names, elsewhere: unread_calls, unchecked: unchecked, arity: ENV["SIGFACTORY_SEND_ARITY"] == "1",
                                                                      new_shape: strict_construction || ENV["SIGFACTORY_NEW_SHAPE"] == "1") +
                       (@closed_world ? Parameters.decide_public(writer.own_publics, reached, names, closed_world_unread(checked).merge(unchecked)) : []) +
                       (mailer_parameters ? Parameters.carried(Parameters.decide_public(mailer_actions, reached, names, closed_world_unread(checked).merge(unchecked)), found_records) : [])
@@ -2778,12 +2843,15 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
           # The types that still moved are not ones the checker accepted
           # the code at, so only the ones two rounds agree on stand.
           decisions = unsettled(decisions, found)
-          touched |= write_wanted(writer.files_for(decisions, hypotheses: @hypotheses))
           bounded = true
           break
         end
         decisions = found
       end
+      marked = write_wanted(writer.files_for(decisions, hypotheses: @hypotheses))
+      project.reread_signatures(marked) unless marked.empty?
+      # The rounds write files that the end writes back.
+      touched = (before.keys | written_signatures).reject { before[_1] == held_text(_1) }
       write_decisions(key, decisions)
       write_ledger(decisions, seen, texts, readers, delegations, aliases, writer.hypotheses, core_hypotheses) if seen && ENV["SIGFACTORY_LEDGER"] == "1"
       Settled.new(decisions: decisions, rounds: rounds, touched: touched.sort, bounded: bounded)

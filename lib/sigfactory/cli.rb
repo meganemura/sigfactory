@@ -5,18 +5,21 @@ require "digest"
 require "fileutils"
 require "json"
 require "optparse"
-require_relative "answered_names"
 require_relative "assigned"
 require_relative "changed_reads"
 require_relative "guarded"
 require_relative "guards"
 require_relative "helper_self"
 require_relative "init"
+require_relative "joined_tables"
 require_relative "literal_constants"
 require_relative "workspace"
 require_relative "presented"
 require_relative "project"
 require_relative "line_advice"
+require_relative "open_structs"
+require_relative "past_columns"
+require_relative "required_constants"
 require_relative "scarp_project"
 require_relative "stats"
 require_relative "unsaved"
@@ -47,7 +50,6 @@ module Sigfactory
     # @rbs @queried: Set[String]?
     # @rbs @pure_results: Array[String]?
     # @rbs @decisions: Results::Decisions?
-    # @rbs @merged: (^() -> Facts)?
     # @rbs @unanswered: Hash[String, String]
 
     # A signature file sigfactory writes: what reads? and libraries ask about.
@@ -301,6 +303,7 @@ module Sigfactory
       # The signatures declare RakeFiles::MAIN only where Reflect saw what
       # Rake extends main with.
       project.raking(!(facts&.rake_files&.extends || []).empty?)
+      project.running(facts&.file_owners || {})
       project.added_libraries != added || tests || db || scripts
     end
 
@@ -311,6 +314,7 @@ module Sigfactory
       facts = @workspace.fresh_facts(declared, libraries: project.missing_collection.nil?, checked: project.checked_files, reading: standard_libraries(project))
       # The second read of declared_facts reads the Rake files' facts.
       project.raking(!(facts.rake_files&.extends || []).empty?)
+      project.running(facts.file_owners)
       @workspace.with_checked(facts, project.checked_files, declared)
     end
 
@@ -395,7 +399,7 @@ module Sigfactory
       end
       wanted = scope(paths, project, facts) or return 2
       checked = checked(project, facts, wanted, untyped: !shelf.nil?)
-      reads = NilReads.new(explained(checked, facts, denied + changed_reads(project, facts, wanted), unsaved, wanted))
+      reads = NilReads.new(explained(checked, facts, denied + changed_reads(project, facts, wanted), unsaved, wanted, PastColumns.new(ruby_texts(project), facts) { @workspace.other_texts([]) }))
       found = reads.firsts
       result = shelf&.apply(found, paths: wanted.empty? ? nil : wanted) || Baseline::Result.new(printed: found, hidden: 0, stale: 0)
       report(result, json: json, shelf: !shelf.nil?, reads: reads)
@@ -871,7 +875,6 @@ module Sigfactory
       # A method the rounds decide pure, such as a delegate to a reader,
       # is written pure, and changes nothing.
       @decisions = decisions
-      @merged = -> { Signatures.merge(facts, declared, sources) }
       @pure_results = decisions.methods.select { _1.pure && _1.type && !_1.singleton }.map { "#{_1.owner}##{_1.name}" }
       known, self_of, instance_of = Signatures.known(facts, declared, sources, @workspace.contracts)
       project.implementing(known, self_of, instance_of)
@@ -1109,7 +1112,7 @@ module Sigfactory
     #: (Project, Facts, Array[Diagnostic], Array[Unsaved::Note], Array[String], untyped: bool) -> Array[Diagnostic]
     def diagnose(project, facts, denied, unsaved, paths, untyped:)
       checked = checked(project, facts, paths, untyped: untyped)
-      explained(checked, facts, denied + changed_reads(project, facts, paths), unsaved, paths)
+      explained(checked, facts, denied + changed_reads(project, facts, paths), unsaved, paths, PastColumns.new(ruby_texts(project), facts) { @workspace.other_texts([]) })
     end
 
     # What the checker says of the files, without the refusals of a nil that
@@ -1129,7 +1132,8 @@ module Sigfactory
       files = ruby_texts(project)
       pure, read_only, writes = readers(facts)
       calls = calls_named(project, facts, paths)
-      effects = ChangedReads.effects(files, calls, pure, read_only, writes)
+      keys = Signatures.association_keys(facts)
+      effects = ChangedReads.effects(files, calls, pure, read_only, writes, keys)
       columns = facts.models.to_h { |model| ["::#{model.name}", model.attributes.to_set(&:name)] }
       # A change of a column of its own row leaves the reader that gave the
       # record as it was.
@@ -1140,13 +1144,13 @@ module Sigfactory
       places = ReaderTests.of(files, calls, pure, rows, changes_nothing, single_defs(files, facts))
       return found if places.empty?
 
-      before = ChangedReads.of(files, calls, pure, read_only, writes).map { [_1.path, _1.line, _1.owner, _1.name] }
+      before = ChangedReads.of(files, calls, pure, read_only, writes, keys:).map { [_1.path, _1.line, _1.owner, _1.name] }
       gone = ReaderTests.turns(places).flat_map do |turn|
         told = files.to_h { |path, text| [path, turn.key?(path) ? ReaderTests.written(text, turn.fetch(path)) : text] }
         changed = [] #: Array[ChangedReads::Read]
         after = project.telling(turn) do
           again = project.diagnostics(turn.keys).map(&:first)
-          changed = ChangedReads.of(told, calls_named(project, facts, turn.keys), pure, read_only, writes, guessed: true)
+          changed = ChangedReads.of(told, calls_named(project, facts, turn.keys), pure, read_only, writes, keys:, guessed: true)
           # A file the checker fails on has no refusal left, and shows none gone.
           turn = turn.except(*project.failed.keys)
           again
@@ -1193,7 +1197,7 @@ module Sigfactory
       files = ruby_texts(project)
       files = files.slice(*paths) unless paths.empty?
       pure, read_only, writes = readers(facts)
-      ChangedReads.of(files, calls_named(project, facts, paths), pure, read_only, writes).map(&:diagnostic)
+      ChangedReads.of(files, calls_named(project, facts, paths), pure, read_only, writes, keys: Signatures.association_keys(facts)).map(&:diagnostic)
     end
 
     # The checker's calls, where a method of a model's record that a file of
@@ -1268,18 +1272,26 @@ module Sigfactory
     end
 
     # What the project gave for the paths, each diagnostic in the model's
-    # words where the facts explain it, with the denied claims among them. A
-    # refusal of a name that the object answers is left out.
+    # words where the facts explain it, with the denied claims among them.
+    # A migration's refusal that stands on past columns alone is left out,
+    # and so is a constant that the file's own require brings, and a keyword
+    # that OpenStruct takes.
     # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
     # @rbs facts: Facts
     # @rbs denied: Array[Diagnostic]
     # @rbs unsaved: Array[Unsaved::Note]
     # @rbs paths: Array[String]
-    #: (Array[[Diagnostic, (Call | Read)?]], Facts, Array[Diagnostic], Array[Unsaved::Note], Array[String]) -> Array[Diagnostic]
-    def explained(checked, facts, denied, unsaved, paths)
+    # @rbs past: PastColumns
+    #: (Array[[Diagnostic, (Call | Read)?]], Facts, Array[Diagnostic], Array[Unsaved::Note], Array[String], PastColumns) -> Array[Diagnostic]
+    def explained(checked, facts, denied, unsaved, paths, past)
       reached = unsaved.map(&:reached)
-      answered = AnsweredNames.new(@merged || -> { facts }, -> { @workspace.other_texts([]) })
-      found = presented(checked, facts).reject { |diagnostic,| answered.answered?(diagnostic) }.map do |diagnostic, call|
+      required = RequiredConstants.new(facts, -> { @workspace.other_texts([]) }) { text_of(_1) }
+      joined = JoinedTables.new(facts) { text_of(_1) }
+      structs = OpenStructs.new(-> { @workspace.other_texts([]) }) { text_of(_1) }
+      kept = presented(checked, facts)
+             .reject { |diagnostic, call| required.brought?(diagnostic) || joined.taken?(diagnostic, call) || structs.taken?(diagnostic) }
+             .filter_map { |diagnostic, call| past.settle(diagnostic, call) }
+      found = kept.map do |diagnostic, call|
         call ? Diagnosis.rewrite(diagnostic, call, facts, Unsaved.around(diagnostic.path, diagnostic.line, reached)) : diagnostic
       end
       among(found, denied.select { paths.empty? || paths.include?(_1.path) })
@@ -1450,6 +1462,10 @@ module Sigfactory
                    [path, Facts::Untyped.new(subject: "Rake file", reason: "#{why}, so the checker reads its top level as Object, not as Rake's main", fix: nil, library: nil)]
                  end
                end #: Array[[String, Facts::Untyped]]
+      unrun = (facts.library_files&.files || []).filter_map { |file| (why = file.reason) && [file.path, why] }.to_h #: Hash[String, String]
+      running = unrun.merge(project.library_files_unwrapped).map do |path, why|
+        [path, Facts::Untyped.new(subject: "top level", reason: "#{why}, so the checker reads it as Object", fix: nil, library: nil)] #: [String, Facts::Untyped]
+      end
       reads = [] #: Array[Guards::Refusal]
       _, refusals = guarded_code(project, facts, declared, sources, [], reads:)
       guarding = refusals.map do |refusal|
@@ -1461,7 +1477,7 @@ module Sigfactory
         owner, _, name = read.callback.partition("#")
         guarding << [owner.delete_prefix("::"), Facts::Untyped.new(subject: "method #{name} (#{read.path}:#{read.line})", reason: read.reason, fix: nil, library: nil)]
       end
-      entries = owned + unread + tests + raking + groups + guarding + unsettled(project, facts) + Signatures.untyped(facts, declared, sources, @workspace.contracts, decisions, written: written(project, facts), calls: @workspace.module_calls(project.checked_files))
+      entries = owned + unread + tests + raking + running + groups + guarding + unsettled(project, facts) + Signatures.untyped(facts, declared, sources, @workspace.contracts, decisions, written: written(project, facts), calls: @workspace.module_calls(project.checked_files))
       sorted = entries.each_with_index.sort_by { |(owner, _), index| [owner, index] }.map(&:first)
       if json
         sorted.each { |owner, entry| @out.puts JSON.generate({ owner: owner, subject: entry.subject, reason: entry.reason, fix: entry.fix, library: entry.library }) }

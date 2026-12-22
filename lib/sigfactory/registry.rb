@@ -109,7 +109,9 @@ module Sigfactory
       entry("rewhere", :conditions, :relation),
       entry("find_by", :conditions, :record_or_nil, also: [SQL]),
       entry("find_by!", :conditions, :record, also: [SQL]),
-      entry("exists?", :conditions, :bool, also: ["() -> bool", "(%{key} | ::Array[untyped] | false conditions) -> bool"]),
+      # exists? answers false to a condition that is nil, as to false, so the
+      # key of a record that may not be saved is one it takes.
+      entry("exists?", :conditions, :bool, also: ["() -> bool", "(%{key} | ::Array[untyped] | false | nil conditions) -> bool"]),
       entry("destroy_by", :conditions, :untyped, also: [SQL, "(::Hash[::String, untyped] conditions) -> %{returns}"]),
       entry("delete_by", :conditions, :untyped, also: [SQL, "(::Hash[::String, untyped] conditions) -> %{returns}"]),
       # find_or_create_by gives what create gives where no row matches.
@@ -160,7 +162,11 @@ module Sigfactory
       # Columns are literal symbols of the column names.
       entry("order", :columns, :relation, many: true, directions: true),
       entry("reorder", :columns, :relation, many: true, directions: true),
-      entry("select", :columns, :relation, many: true, also: ["() { (%{model}) -> boolish } -> ::Array[%{model}]"], common: true),
+      # A record of a select holds the columns it names and no others: its
+      # id is nil without the key, a column's status_was is a bare Object,
+      # and SQL may put any value under a column's name. The type of the
+      # relation says whole records, so what select gives is not known.
+      entry("select", :columns, :untyped, many: true, also: ["() { (%{model}) -> boolish } -> ::Array[%{model}]"], common: true),
       entry("group", :columns, :untyped, many: true, common: true),
       entry("pluck", :columns, :each_read, many: true),
       entry("pick", :columns, :one_read, many: true),

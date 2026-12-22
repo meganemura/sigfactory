@@ -2998,7 +2998,7 @@ module Sigfactory
               answer = answer_to(answers, guard.owner, name)
               member = Contracts::Member.new(owner: guard.owner, name:, gem: guard.gem, path: guard.path, shape:, type: "() -> untyped", defined_by: nil,
                                              statement: nil, reads: nil, reaches: kept, writers: [], generator: guard.generator, expands: nil, answered_by: nil, by: [], registry: nil,
-                                             partial: false, calls: [], closed: false)
+                                             partial: false, calls: [], closed: false, makes: [])
               reason = method ? withheld(stood, member, method, answer)&.first : "#{guard.owner} does not define #{name} in the app"
               [name, [reason, answer]]
             end
@@ -3319,8 +3319,14 @@ module Sigfactory
         end
 
         gem = broken.premise.gem
-        ["sigfactory types it only while #{broken.method_name} of #{gem} is the method it checked, and here #{broken.here}, so it stays untyped",
-         "update sigfactory; until it has checked this #{gem}, the method stays untyped"]
+        # Another definition answers in this app, so no update of sigfactory
+        # brings the type back.
+        fix = if broken.state == "displaced"
+                "leave #{broken.method_name} to #{gem}, or declare this method in the app's own signature files if you know its type there"
+              else
+                "update sigfactory; until it has checked this #{gem}, the method stays untyped"
+              end
+        ["sigfactory types it only while #{broken.method_name} of #{gem} is the method it checked, and here #{broken.here}, so it stays untyped", fix]
       end
 
       # The names a library answers in method_missing on a class sigfactory
@@ -3471,6 +3477,13 @@ module Sigfactory
                     "mix modules in where a class body or a boot block runs, or declare #{member.name} on the app's class in the app's own signature files if you know its type there"]
           end
         end
+        member.makes.each do |made|
+          maker = made_elsewhere(made, answers)
+          next unless maker
+
+          return ["#{member.gem}'s #{member.name} has a type only where Ruby's own new makes #{made}, and #{maker}, so it stays untyped",
+                  "leave the new of #{made} to Ruby, or declare #{member.name} on the app's class in the app's own signature files if you know its type there"]
+        end
         here = held(member, method, answer) || displaced_call(member, answers, stood.contract.premises)
         return refusal(member.name, here) if here
 
@@ -3480,6 +3493,21 @@ module Sigfactory
 
         ["sigfactory has a type for it, and #{@written.fetch(member.method_name)} may give #{member.name} another body or value on one object or while the app runs, so it stays untyped",
          "give that object another name to answer, or declare #{member.name} on #{member.owner} in the app's own signature files if you know its type there"]
+      end
+
+      # Who may answer `new` on a class in place of Ruby's own, in the
+      # booted app or in the checked code, or nil where nothing does.
+      # @rbs made: String
+      # @rbs answers: Array[Facts::TypedMethod]?
+      #: (String, Array[Facts::TypedMethod]?) -> String?
+      def made_elsewhere(made, answers)
+        factory = Contracts.factory(made)
+        answer = answers&.find { _1.owner == factory && _1.name == "new" }
+        return "the booted app does not say that Ruby answers it" unless answer && answer.state == "defined" && answer.gem.nil? && answer.path.nil?
+        return "#{answer.ahead.first&.name || "a module with no name"} answers it first in the booted app" unless answer.ahead.empty?
+
+        place = @written["#{factory}#new"]
+        "#{place} may answer it, or name another #{made.split("::").last}" if place
       end
 
       # What may group a relation of the model that the signatures name
@@ -4903,6 +4931,16 @@ module Sigfactory
       "({ #{fields.join(", ")} } #{name})" unless fields.empty?
     end
 
+    # A Hash that names columns or tables: a record of the names given, or
+    # a Hash with String keys, which is not checked. A name a record key
+    # cannot spell is left out, as record leaves it out.
+    # @rbs types: Hash[String, String]
+    #: (Hash[String, String]) -> String
+    def self.fields(types)
+      fields = types.filter_map { |key, type| "?#{key}: #{type}" if key.match?(RECORD_KEY) }
+      fields.empty? ? "::Hash[::String, untyped]" : "{ #{fields.join(", ")} } | ::Hash[::String, untyped]"
+    end
+
     # The name Rails gives an enum value's methods: the value, with what Ruby
     # cannot call bare made an underscore, between the prefix and the suffix.
     # @rbs enum: Facts::Enum
@@ -5058,6 +5096,11 @@ module Sigfactory
       entities.to_h { |entity| [entity.name, entity.reads.reject { hidden.include?(_1.name) || _1.name.include?("`") }] }.reject { |_, reads| reads.empty? }
     end
 
+    # A signature file's text without the marks.
+    # @rbs text: String
+    #: (String) -> String
+    def self.unmarked(text) = text.gsub(/%a\{pure\}\s+/, "")
+
     # The declarations of the readers marked pure, and of the methods
     # Rails generates for a model that change nothing of the record, each
     # as the checker names what a call reached (`::Story::_Record#domain`).
@@ -5094,6 +5137,21 @@ module Sigfactory
     # shipped contract says changes the column and the belongs_to keyed by
     # it alone (Contracts.unwritten).
     COLUMN_WRITE = "ActiveRecord::AttributeMethods::Write#_write_attribute" #: String
+
+    # The columns that key a belongs_to of a name in any model, and their
+    # aliases: a writer of the association sets them too.
+    # @rbs facts: Facts
+    #: (Facts) -> Hash[String, Set[String]]
+    def self.association_keys(facts)
+      keys = {} #: Hash[String, Set[String]]
+      facts.models.each do |model|
+        model.associations.select { _1.macro == "belongs_to" }.each do |association|
+          columns = [*association.foreign_key, "#{association.name}_type"]
+          (keys[association.name] ||= Set.new).merge(columns + model.aliases.select { |_, column| columns.include?(column) }.keys)
+        end
+      end
+      keys
+    end
 
     # For each column writer Rails generates for a model, by its
     # declarations as the checker names what a call reached
@@ -5302,6 +5360,16 @@ module Sigfactory
     # declares, or that the app's own files define, is left out: what the
     # app wrote is what runs, and Rails' type for it no longer holds.
     class Model
+      # The type aliases a model's class holds: its columns, and the Hash
+      # each kind of query takes.
+      COLUMNS = "sigfactory_columns" #: String
+      SELECTS = "sigfactory_selects" #: String
+      READS = "sigfactory_reads" #: String
+      ORDERS = "sigfactory_orders" #: String
+      # The Hash each query of the registry that takes several columns
+      # takes. pluck and pick, whose results differ by column, take READS.
+      HASHES = { "select" => SELECTS, "group" => READS, "order" => ORDERS, "reorder" => ORDERS }.freeze #: Hash[String, String]
+
       # @rbs @model: Facts::Model
       # @rbs @facts: Facts
       # @rbs @skeleton: Skeleton
@@ -5438,7 +5506,8 @@ module Sigfactory
           # call reaches the module's own declaration.
           record - shared - copies,
           members,
-          kept
+          kept,
+          column_aliases
         ].reject(&:empty?)
         <<~RBS
           #{@skeleton.header(superclass: superclass)}
@@ -6625,15 +6694,50 @@ module Sigfactory
           end
           if entry.many
             many = each ? "::Array[::Array[untyped]]" : "::Array[untyped]?"
-            typed + ["#{other}(#{any}, #{any}, *(#{any})) -> #{many}", "#{other}(#{expression} column) -> #{each ? "::Array[untyped]" : "untyped"}"]
+            # An Array or a Hash can name one column or several, and Rails
+            # gives a value alone for the one.
+            loose = each ? "::Array[untyped]" : "untyped"
+            typed + ["#{other}(#{any}, #{any}, *(#{any})) -> #{many}", "#{other}(#{expression} column) -> #{loose}", "#{other}(*(#{listed(any, READS)})) -> #{loose}"]
           else
             typed + ["#{other}(#{expression} column) -> untyped"]
           end
         else
           directions = entry.directions ? self.directions : {} #: Hash[String, String]
           directions = Signatures.keywords(directions).then { _1.empty? ? "" : ", #{_1}" }
-          entry.many ? ["(*(#{any})#{directions}) -> #{returns}"] : ["(#{any} column) -> #{returns}"]
+          many = entry.many ? listed(any, HASHES.fetch(entry.name)) : any
+          entry.many ? ["(*(#{many})#{directions}) -> #{returns}"] : ["(#{any} column) -> #{returns}"]
         end
+      end
+
+      # What one argument of a method that takes several columns is: a
+      # column or an expression, a Hash that names columns, or an Array of
+      # these, which Rails flattens. An Array inside another is left out.
+      # An order's Array can also be SQL with the values it binds.
+      # @rbs any: String
+      # @rbs hash: String
+      #: (String, String) -> String
+      def listed(any, hash)
+        any = "#{any} | #{@name}::#{hash}"
+        "#{any} | ::Array[#{any}#{" | ::Numeric | ::Array[::Numeric | ::String]" if hash == ORDERS}]"
+      end
+
+      # The model's columns, and the Hashes its queries take, once by name,
+      # since each receiver answers each of these methods. A query takes
+      # another table's columns under its name too, but only where it joins
+      # that table, which no type says: JoinedTables reads that.
+      #: () -> Array[String]
+      def column_aliases
+        name = "::Symbol | ::String"
+        own = columns.empty? ? "::String" : "#{COLUMNS} | ::String"
+        # select gives a column another name, and takes the table's own
+        # columns with or without one.
+        selects = Signatures.queried(@model).to_h { [_1.name, name] }
+        selects[@model.table] = [selects[@model.table], "::Array[#{own}] | ::Hash[#{own}, #{name}]"].compact.join(" | ")
+        # pluck, pick, and group take the columns of the table.
+        reads = { @model.table => "#{own} | ::Array[#{own}]" }
+        orders = directions.slice(*Signatures.queried(@model).map(&:name), @model.table)
+        hashes = { SELECTS => selects, READS => reads, ORDERS => orders }.map { |hash, fields| "type #{hash} = #{Signatures.fields(fields)}" }
+        columns.empty? ? hashes : ["type #{COLUMNS} = #{columns}", *hashes]
       end
 
       # What includes, joins, and the others of their kind take: names of

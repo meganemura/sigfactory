@@ -87,20 +87,22 @@ module Sigfactory
   # : () -> bool
   def self.check_tests: () -> bool
 
-  self.@check_db: bool
+  self.@check_db: bool?
 
   # Whether the checker reads the app's db/ too (its migrations and schema
   # files), in the target of the Steepfile that checks app/, as check_tests
-  # does for the tests. config/sigfactory.rb turns it on:
+  # does for the tests. Nil, where the app does not say, is on where the
+  # booted app settles the statements of a migration and sigfactory declares
+  # them (Reflect.migrations_typed?). config/sigfactory.rb turns it off:
   #
-  #   Sigfactory.check_db = true
+  #   Sigfactory.check_db = false
   #
   # @rbs on: bool
   # : (bool) -> void
   def self.check_db=: (bool) -> void
 
-  # : () -> bool
-  def self.check_db: () -> bool
+  # : () -> bool?
+  def self.check_db: () -> bool?
 
   self.@check_tasks: bool
 
@@ -344,6 +346,20 @@ module Sigfactory
     # : (Hash[String, untyped]?, Namespaces, Set[String], Array[Hash[Symbol, untyped]], ?Array[Hash[String, untyped]]) -> Array[Hash[Symbol, untyped]]
     def self.test_libraries: (Hash[String, untyped]?, Namespaces, Set[String], Array[Hash[Symbol, untyped]], ?Array[Hash[String, untyped]]) -> Array[Hash[Symbol, untyped]]
 
+    # The constants each asked file brings, by the name `require` takes: of
+    # the ones the checked code names and the booted app does not answer,
+    # the ones that answer once the file is required, as written. A name
+    # counts only where every place that writes it finds it. A file that is
+    # no lib file of a gem in the app's bundle, one of Rails, and one whose
+    # require raises bring none. Each require runs in a child process of its
+    # own that cannot reach a database, so what one brings is not taken for
+    # another's.
+    # @rbs features: Array[String]
+    # @rbs reader: Namespaces
+    # @rbs missing: Array[Hash[String, untyped]]
+    # : (Array[String], Namespaces, Array[Hash[String, untyped]]) -> Hash[String, Array[String]]
+    def self.required_constants: (Array[String], Namespaces, Array[Hash[String, untyped]]) -> Hash[String, Array[String]]
+
     # How the app's Rake files run, as asked: the feature that Rake's
     # command requires is required, where it is a lib file of a gem in the
     # app's bundle, and the modules Ruby's main object is extended with
@@ -371,6 +387,54 @@ module Sigfactory
     # @rbs empty: Hash[Symbol, untyped]
     # : (String, Namespaces, Set[String], Array[Hash[Symbol, untyped]], Array[Hash[String, untyped]], Hash[Symbol, untyped]) -> Hash[Symbol, untyped]
     def self.rake_load: (String, Namespaces, Set[String], Array[Hash[Symbol, untyped]], Array[Hash[String, untyped]], Hash[Symbol, untyped]) -> Hash[Symbol, untyped]
+
+    self.@ran: Array[[ String, untyped ]]
+
+    # What a file that a library ran says of itself: the object it ran on.
+    # @rbs object: untyped
+    # @rbs path: String
+    # : (untyped, String) -> void
+    def self.ran: (untyped, String) -> void
+
+    # Which object each asked file of the app runs on, where a library
+    # reads the file as text (LibraryFiles). The library is asked, not its
+    # source: in a child process that cannot reach a database, each path
+    # holds a file in an empty folder whose one line hands self to ran, and
+    # the library reads the files it would read in the app's folder. So no
+    # line of the app's own files runs here. The classes the files ran on
+    # come back as outside ones, each with the route helpers it answers,
+    # as SitemapGenerator's interpreter includes them.
+    # @rbs asked: Array[String]?
+    # @rbs reader: Namespaces
+    # @rbs declared: Set[String]
+    # @rbs known: Array[Hash[Symbol, untyped]]
+    # : (Array[String]?, Namespaces, Set[String], Array[Hash[Symbol, untyped]]) -> Hash[Symbol, untyped]?
+    def self.library_files: (Array[String]?, Namespaces, Set[String], Array[Hash[Symbol, untyped]]) -> Hash[Symbol, untyped]?
+
+    # What the child writes back for library_files.
+    # @rbs asked: Array[String]
+    # @rbs reader: Namespaces
+    # @rbs declared: Set[String]
+    # @rbs known: Array[Hash[Symbol, untyped]]
+    # : (Array[String], Namespaces, Set[String], Array[Hash[Symbol, untyped]]) -> Hash[Symbol, untyped]
+    def self.library_files_run: (Array[String], Namespaces, Set[String], Array[Hash[Symbol, untyped]]) -> Hash[Symbol, untyped]
+
+    # The class of the objects a file ran on, or nil with why there is not
+    # one that says all of them. An object with methods or modules of its
+    # own answers what no class does.
+    # @rbs objects: Array[untyped]
+    # : (Array[untyped]) -> [String?, String?]
+    def self.file_owner: (Array[untyped]) -> [ String?, String? ]
+
+    # Whether the app's bundle holds the file of a feature.
+    # @rbs feature: String
+    # : (String) -> bool
+    def self.bundled?: (String) -> bool
+
+    # How each library is asked to read the files of its name under
+    # config/, given the app's root, the folder that stands for it, which
+    # is the current one, and the paths of the files there.
+    FILE_RUNNERS: Hash[String, ^(String, String, Array[String]) -> void]
 
     # A library can define a module without enabling its feature. Read
     # the filters as data so no example group or application hook runs.
@@ -1097,6 +1161,16 @@ module Sigfactory
     # : (Array[Hash[String, untyped]]?, ?Array[String]?) -> Hash[String, Array[Hash[String, String]]]?
     def self.expansions: (Array[Hash[String, untyped]]?, ?Array[String]?) -> Hash[String, Array[Hash[String, String]]]?
 
+    # Whether sigfactory declares the statements a migration calls: the app
+    # settles what answers them, and no other signature declares the
+    # migration, as an RBS collection's of Active Record does. Elsewhere
+    # each statement of db/ is a finding that says nothing of the app, so
+    # db/ is read only where the app asks for it.
+    # @rbs declared: Set[String]?
+    # @rbs expansions: Hash[String, Array[Hash[String, String]]]?
+    # : (Set[String]?, Hash[String, Array[Hash[String, String]]]?) -> bool
+    def self.migrations_typed?: (Set[String]?, Hash[String, Array[Hash[String, String]]]?) -> bool
+
     # The classes the shipped contracts' types name, but for one that
     # answers any call through method_missing: a skeleton of it would refuse
     # calls that work, so the type that names it stays unwritten.
@@ -1567,6 +1641,11 @@ module Sigfactory
     # @rbs contexts: Hash[String, untyped]
     # : (String, Array[String], Hash[String, untyped]) -> Array[String]
     def self.undeclared_locals: (String, Array[String], Hash[String, untyped]) -> Array[String]
+
+    # Library classes with a method_missing whose calls a signature can
+    # name all the same. A collector of formats has a method for each
+    # registered format, and its method_missing raises for any other name.
+    NAMED_CALLS: Array[String]
 
     # Whether the class or module of the name answers a call it does not
     # define, through a method_missing of its own on either side. A
@@ -2106,6 +2185,11 @@ module Sigfactory
       # @rbs name: Symbol
       # : (untyped, Symbol) -> String
       def kind_of: (untyped, Symbol) -> String
+
+      # Which of the app's route helpers a class or module includes.
+      # @rbs name: String
+      # : (String) -> String?
+      def url_helpers_in: (String) -> String?
 
       # The classes and modules outside the app's own code that the read
       # ones mix in, descend from, or take as their self type, and in turn

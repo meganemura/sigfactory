@@ -138,7 +138,6 @@ class KpiTest < Minitest::Test
       assert_nil on["check_false"]
       assert_equal Kpi::NO_LEDGER, on["reasons"]["check_false"], "a verdict with no ledger on either side stays null"
       assert_equal 60.8, on["seconds"]
-      assert_equal Kpi::NO_DB, on["reasons"]["check_db"]
 
       document["renamable_tests"] = { "status" => 2 }
       on = Kpi.of(document, renamable: nil, target_dir: "#{dir}/parcels", trust: TRUST, full_check: [], full_check_tests: [], ledger: nil)["everything_on"]

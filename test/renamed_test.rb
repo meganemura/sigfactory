@@ -98,4 +98,54 @@ class RenamedTest < Minitest::Test
       assert_same files, Sigfactory::Renamed.new(files).plain(files), text
     end
   end
+
+  def test_a_mixers_name_handed_to_a_call_that_runs_it_opens_the_text
+    [
+      "[Coupon, Loud].reduce(:extend)\n",
+      "[Loud].inject(Coupon, :extend)\n",
+      "[Coupon, Loud].inject(\"extend\")\n",
+      "[Coupon, Loud].send(:reduce, :extend)\n",
+      "[Coupon, Loud].public_send(\"inject\", \"prepend\")\n",
+      "[Coupon, Loud].reduce(&:extend)\n",
+      "[Coupon].each_with_object(Loud, &:extend)\n",
+      "{ Coupon => Loud }.each_pair(&:include)\n",
+      "[Coupon, \"include Loud\"].reduce(:class_eval)\n",
+      "Coupon.try(:extend, Loud)\n",
+      "Coupon.try \"extend\", Loud\n",
+      "Coupon.send(:send, :extend, Loud)\n",
+      "mix(:extend, Coupon, Loud)\n",
+      "def mix(how) = [Coupon, Loud].reduce(how)\n",
+      "[Coupon, Loud].reduce(\"ext\#{rest}\")\n",
+      "how = :extend\n[Coupon, Loud].reduce(&how)\n",
+      "def mix(how) = [Coupon].each_with_object(Loud, &how)\n",
+      "[Coupon, Loud].method(:reduce).call(name)\n",
+      "Enumerable.instance_method(\"inject\").bind_call([Coupon, Loud], name)\n",
+      "alias fold reduce\n",
+      "Array.alias_method(:fold, :reduce)\n",
+      "how = :reduce\n[Coupon, Loud].public_send(how, name)\n",
+      "name.to_sym.method(:to_proc).call.call(Coupon, Loud)\n",
+      "name.to_sym.public_send(:to_proc).call(Coupon, Loud)\n"
+    ].each { |text| assert_equal ["#{OPEN}#{text}"], plain(text), text }
+  end
+
+  def test_a_name_in_parts_counts_as_well
+    assert_equal ["#{OPEN}[Coupon, Loud].reduce(:extend)\n"], plain("[Coupon, Loud].reduce(:\"ext\\x65nd\")\n")
+  end
+
+  def test_a_fold_or_a_name_that_mixes_nothing_leaves_the_text_as_it_is
+    [
+      "[1, 2].reduce(:+)\n",
+      "[1, 2].inject(0, \"+\")\n",
+      "[1, 2].reduce(0) { |sum, each| sum + each }\n",
+      "def fold(&block) = [1, 2].reduce(0, &block)\n",
+      "[1, 2].reduce(&method(:add))\n",
+      "names.include?(:extend) && name == :prepend\n",
+      "order.as_json(include: :lines)\n",
+      "Coupon.extend(Loud)\n",
+      "Coupon.send(:extend, Loud)\n",
+      "[1, 2].send(:reduce, :+)\n",
+      "name.to_sym.to_proc.call(Coupon)\n",
+      "%w[a b].map(&:upcase)\n"
+    ].each { |text| assert_equal [text], plain(text), text }
+  end
 end

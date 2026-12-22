@@ -1,5 +1,5 @@
 {
- "sigfactory": 86,
+ "sigfactory": 89,
  "read_from": "app",
  "ruby": "4.0",
  "rails": "8.1.4.1",
@@ -2758,6 +2758,18 @@
  },
  "bodies": [],
  "typed_methods": [
+  {
+   "owner": "ActionController::MimeResponds::Collector::<<self",
+   "name": "new",
+   "state": "defined",
+   "gem": null,
+   "path": null,
+   "defined_as": "unread",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": [["rest"]]
+  },
   {"owner":"ActionMailbox::Base","name":"inbound_email","state":"unloaded","gem":null,"path":null,"defined_as":"none","defined_by":null,"reads":null,"ahead":[]},
   {"owner":"ActionMailbox::Base","name":"mail","state":"unloaded","gem":null,"path":null,"defined_as":"none","defined_by":null,"reads":null,"ahead":[]},
   {
@@ -6274,7 +6286,9 @@
    "changed": []
   }
  ],
+ "required_constants": {"rails/test_help":[],"test_helper":[]},
  "rake_files": null,
+ "library_files": null,
  "gems": [
   "actioncable",
   "actionmailbox",
