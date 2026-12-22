@@ -3,5 +3,5 @@ class ::ActiveRecord::RecordInvalid < ::ActiveRecord::ActiveRecordError
   include ::SupportNote
 
   def initialize: (?untyped record) ?{ (untyped) -> untyped } -> void
-  def record: () -> ::ActiveRecord::Base
+  def record: () ?{ (untyped) -> untyped } -> untyped
 end

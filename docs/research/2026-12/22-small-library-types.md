@@ -1,6 +1,6 @@
 # Types of small library methods
 
-Application code calls the same few library methods again and again: `response.headers`, `flash.now`, `Time.current`, `Time.zone`, a class's `arel_table` and `connection`, a relation's `arel`, and the `record` of a failed `save!`.
+Application code calls the same few library methods again and again: `response.headers`, `Time.current`, `Time.zone`, a class's `arel_table` and `connection`, and a relation's `arel`.
 Their results were untyped, and so was each call on them.
 Each has a type now, with `sigfactory rbs` as it is, where the booted app and its code show that it holds.
 
@@ -9,22 +9,25 @@ Each has a type now, with `sigfactory rbs` as it is, where the booted app and it
 | Method | Type | Untyped where |
 | --- | --- | --- |
 | `Response#headers`, a controller's `headers` | the class that Action Dispatch makes | the code writes the response's `@headers` or calls its writer |
-| `flash.now` | `ActionDispatch::Flash::FlashNow` | the code writes its variable |
 | `Time.zone`, `Time.current` | `ActiveSupport::TimeZone`, `ActiveSupport::TimeWithZone` | the app boots with no default zone, or the code calls `zone_default=` |
 | `now` and `at` of a zone, and `Time.current` through `now` | `ActiveSupport::TimeWithZone` | the code may give a zone a `now` of its own |
 | `arel_table`, `arel` | `Arel::Table`, `Arel::SelectManager` | the code writes the variable |
 | `connection` of a class | the adapter class | the configurations name more than one adapter, or the code connects to a database that the text does not name |
-| `RecordInvalid#record` | `ActiveRecord::Base` | the code makes this error itself, or hands the class on |
-
-`RecordInvalid.new` takes no record, so the record is nil in an error that the app makes that way.
-The type is given only where each use of the class in the app's code is one that makes no error: `rescue`, `===`, `include`, and an assertion.
 
 ## Counterexamples that changed the rules
 
 - A controller's `headers` reads the variable of the response. A write of the response's `@headers` took the type from `response.headers` and left it on `headers`. The second now falls with the first.
 - `Time.use_zone` sets any object that is a `TimeZone`. A subclass that defines `now`, or a zone with a singleton `now`, gives any value, and `Time.current` passes it on. The gate read only the default zone. The types of a zone's readers now also ask the checked code for a definition of `now` and of what it calls.
-- A name in a text that is not UTF-8 stopped the check of `RecordInvalid`, so no app got the type. The check now compares the whole name.
-- A write of `@record` in a controller took the type from the error, since the superclasses of a library's class were unknown to the rule. Two classes share no object when all their superclasses are known and neither inherits from the other, and the booted app names those of a library's class.
+- A write of a controller's own variable could take a type from a library's class that has one of the same name, since the superclasses of a library's class were unknown to the rule. Two classes share no object when all their superclasses are known and neither inherits from the other, and the booted app names those of a library's class.
+
+## Left out
+
+Two more readers had a type in an earlier form of this change, and a counterexample took each away.
+
+- `flash.now` gives what `FlashNow.new` gives, once for a flash. The gate read the writers of the variable and not the `new` of the class, which an app can define again.
+- The `record` of an `ActiveRecord::RecordInvalid` is nil where the code makes the error with no record. The gate let the class stand as the argument of a call that makes no error, such as `retry_on`, and knew the call by its name alone. A method of the app with that name can raise the class.
+
+Each can come back when its rule asks who answers the call, and not how it is spelled.
 
 ## Measured
 

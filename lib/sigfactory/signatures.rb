@@ -208,8 +208,6 @@ module Sigfactory
                                 "(its database configurations name several, its migration strategy is not Active Record's own, or its adapter picks a compatibility behavior of its own), so sigfactory declares none of them",
       "connection_adapter" => "sigfactory types it as the adapter of the app's database, and the booted app does not settle one adapter " \
                               "(its database configurations name several or none, or its code connects to a database that is no configuration by its name), so it stays untyped",
-      "passed_records" => "sigfactory types it where the code only rescues ActiveRecord::RecordInvalid, and here a file of the app or its tests may make one, " \
-                          "whose record is nil unless the code gives it one, so it stays untyped",
       "default_time_zone" => "sigfactory types it by the default zone the app boots with, and here Time.zone_default holds no time zone, so it stays untyped",
       "plain_renders" => "sigfactory types a render that passes only template options and Strings, and here a renderer was added under one of those keys " \
                          "(ActionController.add_renderer), or a template under a controller's view paths may end with another value than its buffer " \

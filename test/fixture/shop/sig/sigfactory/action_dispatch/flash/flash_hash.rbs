@@ -19,7 +19,7 @@ class ::ActionDispatch::Flash::FlashHash
   def merge!: (untyped h) ?{ (untyped) -> untyped } -> untyped
   def notice: () ?{ (untyped) -> untyped } -> untyped
   def notice=: (untyped message) ?{ (untyped) -> untyped } -> untyped
-  def now: () -> ::ActionDispatch::Flash::FlashNow
+  def now: () ?{ (untyped) -> untyped } -> untyped
   def now_is_loaded?: () ?{ (untyped) -> untyped } -> untyped
   def replace: (untyped h) ?{ (untyped) -> untyped } -> untyped
   private def stringify_array: (untyped array) ?{ (untyped) -> untyped } -> untyped

@@ -1454,16 +1454,6 @@ The helper a test of Action View tests: a direct subclass of ActionView::TestCas
 - Takes for true: no file of the application defines the methods below again
 - Lean model: [HelperTests.lean](gems/actionview/helper_tests/HelperTests.lean)
 
-### invalid_records
-
-The record of an ActiveRecord::RecordInvalid is an Active Record object, where the app's code never makes the error itself.
-
-- Folder: [gems/activerecord/invalid_records](gems/activerecord/invalid_records/)
-- Reads the signatures after: `with_application`
-- Stands on activerecord: 5 lines of 3 files
-- Conformance: runs on the gems that the conformances share
-- Lean model: [InvalidRecords.lean](gems/activerecord/invalid_records/InvalidRecords.lean)
-
 ### memoized_helpers
 
 RSpec's memoized helpers: let, let!, subject, and subject! define a method of the example group that stores what the block written with the call gives on the method's first call in an example, and returns it then and after.

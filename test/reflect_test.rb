@@ -37,21 +37,6 @@ class ReflectTest < Minitest::Test
     end
   end
 
-  # The error an app makes with no record holds nil. What new is given is
-  # no type the text shows.
-  def test_a_text_that_may_make_a_record_invalid
-    ["raise ActiveRecord::RecordInvalid", "raise ActiveRecord::RecordInvalid, story", "raise ::ActiveRecord::RecordInvalid.new(self)", "class Odd < ActiveRecord::RecordInvalid; end",
-     "ERRORS = [ActiveRecord::RecordInvalid]", "module ActiveRecord; RecordInvalid.new; end", "ActiveRecord.const_get(:RecordInvalid).new", "\"ActiveRecord::RecordInvalid\".constantize",
-     "expect(save).to receive(:run).and_raise(ActiveRecord::RecordInvalid)", %q(ActiveRecord.const_get("Record\x49nvalid"))].each do |text|
-      assert Sigfactory::Reflect::InvalidRecords.makes?(text), text
-    end
-    ["begin; save!; rescue ActiveRecord::RecordInvalid => error; error.record; end", "begin; save!; rescue Odd, ActiveRecord::RecordInvalid; end",
-     "rescue_from ActiveRecord::RecordInvalid, with: :invalid", "rescue_from \"ActiveRecord::RecordInvalid\" do; end", "error.is_a?(ActiveRecord::RecordInvalid)",
-     "case error when ActiveRecord::RecordInvalid then 1 end", "assert_raises(ActiveRecord::RecordInvalid) { save! }", "raise Money::RecordInvalid", "ActiveRecord::RecordInvalid.include Note", %q(data.start_with?("\xFF") rescue ActiveRecord::Base), "# raise ActiveRecord::RecordInvalid"].each do |text|
-      refute Sigfactory::Reflect::InvalidRecords.makes?(text), text
-    end
-  end
-
   def test_answers_treats_a_basic_object_constant_as_missing
     asked = { "instance" => [], "singleton" => [], "constants" => [], "ancestors" => false }
     answers = Sigfactory::Reflect::Answers.new({ "ReflectTest::SENTINEL" => asked, "ReflectTest::SENTINEL::Nested" => asked }).read
