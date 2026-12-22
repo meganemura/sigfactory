@@ -154,10 +154,19 @@ class InheritedWritesTest < Minitest::Test
         abort unless Order.read_count == "local" && Order.forward_count == "local"
         abort unless Order.other_count.is_a?(Integer)
       RUBY
+      reports = []
       observed = [[source, script], [changed, edit], [source, script]].map do |text, runtime|
         File.write(path, text)
         generate(root, runtime)
+        # Lean checks the underlying contract, not inference in the callers.
+        if ENV["REPLAY_LEAN"] == "1"
+          reports << check_report(root, [".count"], overridden: text == changed)
+        end
         returns(root, "order", %i[read_count forward_count other_count], :singleton)
+      end
+      unless reports.empty?
+        assert_equal reports.first, reports.last
+        assert_equal reports.first.fetch("Comment.count"), reports[1].fetch("Comment.count")
       end
       original, changed_types, restored = observed
       assert_equal [["::Integer"]] * 3, original
@@ -166,8 +175,9 @@ class InheritedWritesTest < Minitest::Test
     end
   end
 
-  def check_report(root, suffixes)
+  def check_report(root, suffixes, overridden: true)
     path = File.join(root, "verified-methods.json")
+    FileUtils.rm_f(path)
     _, errors, status = Open3.capture3(RbConfig.ruby, "-Ilib", "verification/metrics/verified_rbs.rb",
                                       "--methods", path, root)
     assert status.success?, errors
@@ -181,7 +191,7 @@ class InheritedWritesTest < Minitest::Test
       entries = rows.fetch(key)
       assert_equal 1, entries.size, key
       row = entries.first
-      expected[key] = if owner == "Comment"
+      expected[key] = if !overridden || owner == "Comment"
                         ["verified", [], true]
                       else
                         ["checked", [suffix == "#update!" ? "withdrawn" : "not_eligible"], false]
@@ -189,6 +199,7 @@ class InheritedWritesTest < Minitest::Test
       actual[key] = [row.fetch("status"), row.fetch("unmet"), !row.fetch("evidence").nil?]
     end
     assert_equal expected, actual
+    rows.slice(*expected.keys)
   end
 
   def generate(root, script)
