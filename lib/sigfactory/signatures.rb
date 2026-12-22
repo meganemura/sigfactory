@@ -2157,6 +2157,7 @@ module Sigfactory
         # What stands in one ancestry with a loose class is loose too.
         given = overrides&.loose || Set.new #: Set[String]
         shared = given.flat_map { |each| %i[instance singleton].flat_map { |side| holders.fetch([each, side], Set.new).to_a } }.to_set
+        modules = @facts.namespaces.select { _1.kind == "module" }.to_set(&:name)
         loose = found.keys.map(&:first).uniq.select { |each| given.include?(each) || %i[instance singleton].any? { |side| holders.fetch([each, side], Set.new).intersect?(shared) } }.to_set | given
         found.keys.sort_by { [_1[0], _1[1] ? 1 : 0, _1[2]] }.map do |key|
           owner, singleton, name = key
@@ -2178,7 +2179,8 @@ module Sigfactory
           # which this does not do, so that one stays untyped.
           library = nil if library && how && !@declared.answers?(library, how, name) && !@contracted.key?([how == :singleton ? "#{library}#{SINGLETON}" : library, name])
           Results::Method.new(owner: "::#{owner}", name: name, singleton: singleton, overloaded: false, declared: false,
-                              family: family.sort.map { "::#{_1}" }, library: library, bounds: nil, replaced: replaced)
+                              family: family.sort.map { "::#{_1}" }, library: library, bounds: nil, replaced: replaced,
+                              taken: (overrides&.taken(name) if !singleton && modules.include?(owner)))
         end
       end
 

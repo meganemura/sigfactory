@@ -104,7 +104,10 @@ module Sigfactory
       :family, #: Array[String]
       :library, #: String?
       :bounds, #: Array[Array[String]]?
-      :replaced #: String?
+      :replaced, #: String?
+      # Where a text takes the method as an object, which it can then run on
+      # an object without the module.
+      :taken #: String?
     )
 
     class Method
@@ -117,8 +120,9 @@ module Sigfactory
       # @rbs library: String?
       # @rbs bounds: Array[Array[String]]?
       # @rbs replaced: String?
-      #: (owner: String, name: String, singleton: bool, overloaded: bool, declared: bool, family: Array[String], library: String?, ?bounds: Array[Array[String]]?, ?replaced: String?) -> void
-      def initialize(owner:, name:, singleton:, overloaded:, declared:, family:, library:, bounds: nil, replaced: nil) = super
+      # @rbs taken: String?
+      #: (owner: String, name: String, singleton: bool, overloaded: bool, declared: bool, family: Array[String], library: String?, ?bounds: Array[Array[String]]?, ?replaced: String?, ?taken: String?) -> void
+      def initialize(owner:, name:, singleton:, overloaded:, declared:, family:, library:, bounds: nil, replaced: nil, taken: nil) = super
     end
 
     # A method that Active Support's delegate makes: on owner, name calls
@@ -455,6 +459,7 @@ module Sigfactory
     def self.verdict(method, defs, blocks, readers: {}, variables: {}, unfollowed: Set.new, loose: Set.new, memos: {}, mattr_writers: Set.new)
       left = "so sigfactory leaves its result untyped"
       return [nil, "#{method.replaced} may answer it in a class below, #{left}"] if method.replaced
+      return [nil, "#{method.taken} takes it as an object and may run it on an object without the module, #{left}"] if method.taken
       if method.library
         overridden = "#{method.library}#{method.singleton ? "." : "#"}#{method.name}"
         bounds = method.bounds
