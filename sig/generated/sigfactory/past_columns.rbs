@@ -184,16 +184,18 @@ module Sigfactory
 
     @hides: bool?
 
-    @texts: Hash[String, String]
+    @code: ^() -> Hash[String, String]
 
     @migrations: Hash[String, Migration]
 
     @facts: Facts
 
+    # texts are the checked files, and the block gives every text of the app.
     # @rbs texts: Hash[String, String]
     # @rbs facts: Facts
-    # : (Hash[String, String], Facts) -> void
-    def initialize: (Hash[String, String], Facts) -> void
+    # @rbs &code: () -> Hash[String, String]
+    # : (Hash[String, String], Facts) { () -> Hash[String, String] } -> void
+    def initialize: (Hash[String, String], Facts) { () -> Hash[String, String] } -> void
 
     # The diagnostic with the call that Diagnosis reads, the call without the
     # arguments that name a past column where another argument is wrong too,

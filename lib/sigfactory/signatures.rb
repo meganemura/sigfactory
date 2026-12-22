@@ -1059,6 +1059,8 @@ module Sigfactory
     class Writer
       # @rbs @relation_names: Array[String]?
       # @rbs @endpoint_names: Array[String]?
+      # @rbs @entity_reads: Hash[String, Array[Facts::EntityRead]]?
+      # @rbs @own_json: Array[String]?
       # @rbs @unextended: bool?
       # @rbs @standard: Array[Facts::Outside]
       # @rbs @outside: Set[String]
@@ -1080,6 +1082,7 @@ module Sigfactory
       # @rbs @results: Hash[[String, bool, String], Results::Decision]
       # @rbs @variables: Hash[String, Array[Results::Variable]]
       # @rbs @from_body: Hash[[String, bool, String], Facts::Method]?
+      # @rbs @holders: Hash[[String, Symbol], Set[[String, Symbol]]]?
       # @rbs @from_calls: Hash[[String, String], Facts::Method]?
       # @rbs @parameters: Hash[[String, String], Hash[String, String]]
       # @rbs @writer_chains: Array[[Array[String], Array[String]]]?
@@ -2056,21 +2059,31 @@ module Sigfactory
       end
 
       # The methods the skeletons write from their bodies alone, as the
-      # pure step takes them: each with the other such methods it
-      # overrides or that override it, and the first method of the name it
-      # overrides that sigfactory does not write from a body.
-      #: () -> Array[Results::Method]
-      def own_methods
+      # pure step takes them: each with the other such methods that may
+      # answer on an object that has it, the first method of the name it
+      # overrides that sigfactory does not write from a body, and a body of
+      # the name that no namespace lists.
+      # @rbs overrides: Overrides?
+      #: (?Overrides?) -> Array[Results::Method]
+      def own_methods(overrides = nil)
         found = @from_body || {} #: Hash[[String, bool, String], Facts::Method]
+        named = found.keys.group_by { |_, singleton, name| [singleton, name] }
+        add_holders(overrides.unread) if overrides
+        # What stands in one ancestry with a loose class is loose too.
+        given = overrides&.loose || Set.new #: Set[String]
+        shared = given.flat_map { |each| %i[instance singleton].flat_map { |side| holders.fetch([each, side], Set.new).to_a } }.to_set
+        loose = found.keys.map(&:first).uniq.select { |each| given.include?(each) || %i[instance singleton].any? { |side| holders.fetch([each, side], Set.new).intersect?(shared) } }.to_set | given
         found.keys.sort_by { [_1[0], _1[1] ? 1 : 0, _1[2]] }.map do |key|
           owner, singleton, name = key
           kind = singleton ? :singleton : :instance
           above = ancestors_of(owner, singleton)
-          family = found.keys.filter_map do |other, other_singleton, other_name|
-            next unless other_singleton == singleton && other_name == name && other != owner
-
-            other if above.include?([other, kind]) || ancestors_of(other, singleton).include?([owner, kind])
-          end
+          family = named.fetch([singleton, name]).filter_map { |other, _, _| other if other != owner && (loose.include?(other) || loose.include?(owner) || meet?(owner, other, kind)) }
+          listed = ->(other) { found.key?([other, singleton, name]) || answers?(other, kind, name) }
+          below = ->(other) { !above.include?([other, kind]) && (loose.include?(other) || meet?(owner, other, kind)) }
+          replaced = overrides&.place(name, singleton, listed, below)
+          # A module that a class extends answers for a class method.
+          extended = named.fetch([false, name], []).find { |other, _, _| (loose.include?(other) || holders.fetch([owner, :singleton], Set.new).intersect?(holders.fetch([other, :instance], Set.new))) } if singleton
+          replaced ||= "#{extended.first}##{name}" if extended
           library, how = above.find { |ancestor, how| !found.key?([ancestor, how == :singleton, name]) && answers?(ancestor, how, name) }
           # Where no signature declares the method this one overrides and no
           # contract types it, only the untyped skeleton sigfactory writes
@@ -2080,8 +2093,66 @@ module Sigfactory
           # which this does not do, so that one stays untyped.
           library = nil if library && how && !@declared.answers?(library, how, name) && !@contracted.key?([how == :singleton ? "#{library}#{SINGLETON}" : library, name])
           Results::Method.new(owner: "::#{owner}", name: name, singleton: singleton, overloaded: false, declared: false,
-                              family: family.sort.map { "::#{_1}" }, library: library, bounds: nil)
+                              family: family.sort.map { "::#{_1}" }, library: library, bounds: nil, replaced: replaced)
         end
+      end
+
+      # The classes and modules, each with its side, whose ancestry holds
+      # another's.
+      #: () -> Hash[[String, Symbol], Set[[String, Symbol]]]
+      def holders
+        @holders ||= begin
+          index = {} #: Hash[[String, Symbol], Set[[String, Symbol]]]
+          @facts.namespaces.each do |space|
+            %i[instance singleton].each do |side|
+              own = [space.name, side] #: [String, Symbol]
+              [own, *ancestors_of(space.name, side == :singleton)].each { (index[_1] ||= Set.new) << own }
+            end
+          end
+          index
+        end
+      end
+
+      # Counts the classes and modules of the unread texts among the holders.
+      # A superclass or a mixin is matched by the last part of its name, and a
+      # mixin counts on both sides, as an include or an extend may be meant:
+      # more holders only take types away.
+      # @rbs unread: Array[Overrides::Space]
+      #: (Array[Overrides::Space]) -> void
+      def add_holders(unread)
+        spaces = unread.group_by { last_name(_1.name) }
+        listed = @facts.namespaces.map(&:name).group_by { last_name(_1) }
+        unread.each do |space|
+          # What stands above the class, and what it mixes in.
+          same = unread.select { _1.name == space.name }
+          chain = same.flat_map(&:parents).uniq
+          chain.each { |name| chain.concat((spaces[name] || []).flat_map(&:parents).uniq - chain) }
+          mixed = [*same, *chain.flat_map { spaces[_1] || [] }].flat_map(&:mixins).uniq
+          mixed.each { |name| mixed.concat((spaces[name] || []).flat_map(&:mixins).uniq - mixed) }
+
+          %i[instance singleton].each do |side|
+            above = [space.name, *chain.flat_map { (spaces[_1] || []).map(&:name) + (listed[_1] || []) }].uniq.flat_map { [[_1, side], *ancestors_of(_1, side == :singleton)] } #: Array[[String, Symbol]]
+            modules = mixed.flat_map { (spaces[_1] || []).map(&:name) + (listed[_1] || []) }.uniq
+            modules.concat(modules.map { "#{_1}::ClassMethods" }) if side == :singleton
+            above.concat(modules.flat_map { [[_1, :instance], *ancestors_of(_1, false)] })
+            above.uniq.each { |held| (holders[held] ||= Set.new) << [space.name, side] }
+          end
+        end
+      end
+
+      # @rbs name: String
+      #: (String) -> String
+      def last_name(name) = name.split("::").last.to_s
+
+      # Whether an object of some class or module may answer with a method of
+      # either owner: one stands above the other, or a class has both, as one
+      # that inherits a class and includes a module does.
+      # @rbs owner: String
+      # @rbs other: String
+      # @rbs kind: Symbol
+      #: (String, String, Symbol) -> bool
+      def meet?(owner, other, kind)
+        holders.fetch([owner, kind], Set.new).intersect?(holders.fetch([other, kind], Set.new))
       end
 
       # The modules of the app's own, as the pure step names owners.
@@ -2091,12 +2162,20 @@ module Sigfactory
       # For each class of the app's own, the other classes of the app's
       # that it inherits from or that inherit from it: their instances run
       # each other's methods, and so share their instance variables.
-      #: () -> Hash[String, Array[String]]
-      def related_classes
+      # A loose class is one whose superclass nothing settles, so it may stand
+      # below any other. A class of the unread texts counts where own_methods
+      # placed it below one of the app's (add_holders).
+      # @rbs loose: Set[String]
+      # @rbs unread: Array[Overrides::Space]
+      #: (?Set[String], ?Array[Overrides::Space]) -> Hash[String, Array[String]]
+      def related_classes(loose = Set.new, unread = [])
         classes = @facts.namespaces.select { _1.kind == "class" && !outside?(_1.name) }.map(&:name)
         above = classes.to_h { [_1, superclasses(_1) & classes] }
         classes.to_h do |name|
           below = classes.select { above.fetch(_1).include?(name) }
+          below |= loose.include?(name) ? classes - [name] : (classes & loose.to_a) - [name]
+          late = unread.map(&:name).uniq
+          below |= loose.include?(name) ? late : late.select { |each| loose.include?(each) || %i[instance singleton].any? { |side| holders.fetch([name, side], Set.new).include?([each, side]) } }
           ["::#{name}", (above.fetch(name) | below).sort.map { "::#{_1}" }]
         end
       end
@@ -3093,7 +3172,84 @@ module Sigfactory
 
         leave_params
         body += route_classes
+        body += entity_interfaces
         ["module ::Sigfactory\nend\n", any_endpoint, *("module ::Sigfactory::Endpoints\nend\n" if body.any?), *body].join("\n")
+      end
+
+      # The entities whose reads the checker holds an object to.
+      #: () -> Hash[String, Array[Facts::EntityRead]]
+      def entity_reads
+        @entity_reads ||= endpoint_names.empty? ? {} : Signatures.entity_reads(@facts).select { |entity, _| known?(entity) }
+      end
+
+      # The app's classes that say themselves what they look like in JSON,
+      # so any documented type may be right for one.
+      #: () -> Array[String]
+      def own_json
+        @own_json ||= Signatures.app_spaces(@facts).select { |space| space.kind == "class" && known?(space.name) && space.defined_methods.any? { !_1.singleton && %w[as_json to_json to_hash].include?(_1.name) } }.map(&:name)
+      end
+
+      # @rbs entity: String
+      #: (String) -> String
+      def entity_interface(entity) = "::Sigfactory::Entities::_#{entity.gsub("::", "__")}"
+
+      # What an entity takes: an object that answers its names, a list of
+      # them, a hash, whose keys it reads, or nil. A list may hold lists in
+      # its type alone: Ruby's flat_map flattens the relations a block gives,
+      # and its signature says that it keeps them.
+      # @rbs entity: String
+      #: (String) -> String
+      def entity_takes(entity)
+        one = [entity_interface(entity), "::Hash[untyped, untyped]", *("::OpenStruct" if known?("OpenStruct")), "nil"].join(" | ")
+        many = "::Sigfactory::Entities::_Many"
+        "(#{one} | #{many}[(#{one} | #{many}[(#{one})])])"
+      end
+
+      # @rbs read: Facts::EntityRead
+      #: (Facts::EntityRead) -> String
+      def entity_value(read)
+        using = read.using
+        return entity_reads.key?(using) ? entity_takes(using) : "untyped" if using
+        allowed = Signatures.documented(read.type.to_s) or return "untyped"
+        known = allowed.select { _1 == "bool" || (known?(_1) && !%w[true false].include?(_1)) } + own_json
+        "(#{[*known.map { _1 == "bool" ? _1 : "::#{_1}" }, "nil"].join(" | ")})"
+      end
+
+      # An interface for each such entity, and Grape's present with an
+      # overload for each, which the checker follows into lists and nested
+      # entities. A call that names a part of the exposures passes, since
+      # the others stay unread. An entity with no interface has an overload
+      # that takes any object, unless one with an interface inherits from
+      # it: that overload would take the calls of both.
+      #: () -> Array[String]
+      def entity_interfaces
+        return [] if entity_reads.empty?
+
+        interfaces = entity_reads.map do |entity, reads|
+          lines = reads.map { |read| "def #{Signatures.method_name(read.name)}: () -> #{entity_value(read)}" }
+          "interface #{entity_interface(entity)}\n#{Signatures.indent(lines)}\nend\n"
+        end
+        ["module ::Sigfactory::Entities\nend\n\ninterface ::Sigfactory::Entities::_Many[T]\n  def to_ary: () -> ::Array[T]\nend\n", *interfaces, present_member]
+      end
+
+      #: () -> String
+      def present_member
+        entities = @facts.endpoints&.entities || []
+        above = entities.to_h { [_1.name, _1.superclass] }
+        parents = entity_reads.keys.flat_map do |name|
+          chain = [] #: Array[String]
+          chain << name while (name = above[name])
+          chain
+        end
+        free = (above.keys - entity_reads.keys - parents + ["Grape::Presenters::Presenter"]).select { known?(_1) }
+        overloads = ["(*untyped, only: untyped, **untyped)", "(*untyped, except: untyped, **untyped)"]
+        overloads += entity_reads.keys.flat_map do |name|
+          with = "with: singleton(::#{name}), **untyped"
+          ["(#{entity_takes(name)}, #{with})", "(::Symbol, #{entity_takes(name)}, #{with})"]
+        end
+        overloads += free.map { "(*untyped, with: singleton(::#{_1}), **untyped)" }
+        overloads << "(untyped, ?untyped, ?with: nil, **untyped)"
+        "class ::#{ENDPOINT}\n  def present: #{overloads.map { "#{_1} -> untyped" }.join("\n             | ")}\nend\n"
       end
 
       # The singleton class of Rails.application, for an object with
@@ -4861,6 +5017,46 @@ module Sigfactory
     # @rbs declaration: String
     #: (String) -> String
     def self.pure(declaration) = "%a{pure} #{declaration}"
+
+    # What a documented type of an entity lets the method give: what
+    # looks like that type in JSON. Rails writes a date, a time, and a
+    # BigDecimal as text.
+    JSON_TEXT = %w[
+      String Symbol Date Time ActiveSupport::TimeWithZone BigDecimal URI::Generic Pathname IPAddr Range Regexp Rational Complex Exception Module
+    ].freeze #: Array[String]
+    DOCUMENTED = {
+      "Boolean" => %w[bool true false], "Grape::API::Boolean" => %w[bool true false],
+      "Integer" => %w[Integer ActiveSupport::Duration], "Float" => %w[Numeric ActiveSupport::Duration], "BigDecimal" => %w[Numeric String], "Numeric" => %w[Numeric ActiveSupport::Duration],
+      "String" => JSON_TEXT, "Date" => JSON_TEXT, "DateTime" => JSON_TEXT, "Time" => JSON_TEXT
+    }.freeze #: Hash[String, Array[String]]
+
+    # The types a documented one allows, nil for a type the check does not
+    # hold a value to. A document may write the name in lower case.
+    # @rbs type: String
+    #: (String) -> Array[String]?
+    def self.documented(type) = DOCUMENTED[type] || DOCUMENTED[type.capitalize]
+
+    # The classes and modules of the app's own code. The facts a Writer
+    # works on list those of libraries beside them.
+    # @rbs facts: Facts
+    #: (Facts) -> Array[Facts::Namespace]
+    def self.app_spaces(facts)
+      others = (facts.outside || []).to_set { _1.namespace.name }
+      facts.namespaces.reject { others.include?(_1.name) }
+    end
+
+    # What each Grape entity reads from the object it presents, by the
+    # entity's name. A name that a class of the app keeps private is left
+    # out: the entity reads it with send, and an interface would refuse it.
+    # @rbs facts: Facts
+    #: (Facts) -> Hash[String, Array[Facts::EntityRead]]
+    def self.entity_reads(facts)
+      entities = facts.endpoints&.entities || []
+      return {} if entities.empty?
+
+      hidden = app_spaces(facts).flat_map(&:defined_methods).reject { _1.singleton || _1.visibility == "public" }.to_set(&:name)
+      entities.to_h { |entity| [entity.name, entity.reads.reject { hidden.include?(_1.name) || _1.name.include?("`") }] }.reject { |_, reads| reads.empty? }
+    end
 
     # The declarations of the readers marked pure, and of the methods
     # Rails generates for a model that change nothing of the record, each

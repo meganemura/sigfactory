@@ -204,14 +204,13 @@ module Sigfactory
     LOCAL_SECRET: String
 
     # The files, of a folder where tools write, that a text may run without
-    # naming them: Ruby's by their kind, and any other in a folder that a text
-    # spells. The packages of a script language and the pages of a coverage
-    # report are too many to read, and a log is too long, so there the kind
-    # decides.
+    # naming them. A listing can reach any folder (`Dir["**/*.rules"]`), so the
+    # folder is not asked. The packages of a script language and the pages of
+    # a coverage report are too many to read, and a log is too long, so there
+    # the kind decides.
     # @rbs paths: Array[String]
-    # @rbs texts: Array[String]
-    # : (Array[String], Array[String]) -> Array[String]
-    def listed: (Array[String], Array[String]) -> Array[String]
+    # : (Array[String]) -> Array[String]
+    def listed: (Array[String]) -> Array[String]
 
     # Leaves a folder out of the app's texts, for a command that is about to
     # delete it and write it again.

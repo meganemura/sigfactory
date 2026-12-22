@@ -1,5 +1,5 @@
 {
- "sigfactory": 84,
+ "sigfactory": 86,
  "read_from": "app",
  "ruby": "4.0",
  "rails": "8.1.4.1",
@@ -6030,6 +6030,7 @@
   {"name":"before_configuration","base":"Shop::Application"},
   {"name":"i18n","base":"Object"}
  ],
+ "binding_writer": null,
  "views": [
   {
    "owner": "::ReceiptMailer",
