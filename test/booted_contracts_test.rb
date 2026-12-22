@@ -907,7 +907,7 @@ end
     statements = expansions.fetch("migration_statements").map { _1.fetch("statement") }
     assert_includes statements, "add_column"
     refute_includes statements, "say"
-    assert_equal({ "attachment_names" => [], "configured_application" => [], "controller_renders" => [], "delegated_types" => [], "devise_mappings" => [], "factory_attributes" => [], "factory_called_back" => [], "factory_called_back_traited" => [], "factory_saved" => [], "factory_saved_traited" => [],
+    assert_equal({ "attachment_names" => [], "configured_application" => [], "connection_adapter" => [{ "connection" => "ActiveRecord::ConnectionAdapters::SQLite3Adapter" }], "controller_renders" => [], "default_time_zone" => [{}], "delegated_types" => [], "devise_mappings" => [], "factory_attributes" => [], "factory_called_back" => [], "factory_called_back_traited" => [], "factory_saved" => [], "factory_saved_traited" => [],
                    "factory_unsaved" => [], "factory_unsaved_traited" => [], "fixture_sets" => [], "models" => models, "sqlite_models" => models,
                    "migration_tables" => [{ "definition" => "ActiveRecord::ConnectionAdapters::SQLite3::TableDefinition", "table" => "ActiveRecord::ConnectionAdapters::Table" }],
                    "plain_renders" => [{}], "rails_application" => [{ "application" => "Shop::Application" }], "route_parameters" => [], "unsettled_fixture_sets" => [] }, expansions.except("migration_statements"))
@@ -933,6 +933,25 @@ end
       models, order = counted(dir)
       assert_empty models
       refute_includes order, "def update_all: (untyped) -> ::Integer"
+      # A class's connection is then of either adapter.
+      assert_match(/def connection: .* -> untyped$/, File.read(File.join(dir, "sig/sigfactory/active_record/connection_handling.rbs")))
+    end
+  end
+
+  # Time.zone is the default zone where a request set none, so an app that
+  # boots with no default has nil there. A zone's own now is a time in it.
+  def test_an_app_with_no_default_zone_keeps_the_times_untyped
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      Probe.write(dir, "config/environments/test.rb", "Rails.application.configure { config.time_zone = nil }\n")
+      assert_equal 0, Shop.sigfactory(dir, "facts").first
+      assert_equal 0, Shop.sigfactory(dir, "rbs").first
+      time = File.read(File.join(dir, "sig/sigfactory/time.rbs"))
+      %w[zone_default zone current].each { assert_match(/def self\.#{_1}: .* -> untyped$/, time) }
+      assert_includes File.read(File.join(dir, "sig/sigfactory/active_support/time_zone.rbs")), "def now: () -> ::ActiveSupport::TimeWithZone" if File.exist?(File.join(dir, "sig/sigfactory/active_support/time_zone.rbs"))
+      _, out, = Shop.sigfactory(dir, "untyped")
+      assert_includes out, "Time.current"
     end
   end
 

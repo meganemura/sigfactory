@@ -12,14 +12,14 @@ module ::ActiveRecord::ConnectionHandling
   def connected_to_all_shards: (?role: untyped, ?prevent_writes: untyped) ?{ (untyped) -> untyped } -> untyped
   def connected_to_many: (*untyped classes, role: untyped, ?shard: untyped, ?prevent_writes: untyped) ?{ (untyped) -> untyped } -> untyped
   def connecting_to: (?role: untyped, ?shard: untyped, ?prevent_writes: untyped) ?{ (untyped) -> untyped } -> untyped
-  def connection: () ?{ (untyped) -> untyped } -> untyped
+  def connection: () -> ::ActiveRecord::ConnectionAdapters::SQLite3Adapter
   def connection_db_config: () ?{ (untyped) -> untyped } -> untyped
   def connection_pool: () ?{ (untyped) -> untyped } -> untyped
   def connection_specification_name: () ?{ (untyped) -> untyped } -> untyped
   def connection_specification_name=: (untyped) ?{ (untyped) -> untyped } -> untyped
   def connects_to: (?database: untyped, ?shards: untyped) ?{ (untyped) -> untyped } -> untyped
   def establish_connection: (?untyped config_or_env) ?{ (untyped) -> untyped } -> untyped
-  def lease_connection: () ?{ (untyped) -> untyped } -> untyped
+  def lease_connection: () -> ::ActiveRecord::ConnectionAdapters::SQLite3Adapter
   def primary_class?: () ?{ (untyped) -> untyped } -> untyped
   def prohibit_shard_swapping: (?untyped enabled) ?{ (untyped) -> untyped } -> untyped
   def release_connection: () ?{ (untyped) -> untyped } -> untyped

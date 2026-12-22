@@ -746,6 +746,31 @@ module Sigfactory
       def self.parent: (String, String) -> String?
     end
 
+    # The class of the connection a class of Active Record holds, where the
+    # booted app settles it: every database configuration of every
+    # environment, and the one of each class that names its own, names one
+    # adapter class, and its `new` is Ruby's own. The configurations are
+    # read as the app gives them; none is connected to. The app's code may
+    # connect a class to another database once it runs, so a connection
+    # that it opens to anything but a configuration by its name settles
+    # none.
+    module Connections
+      # : () -> String?
+      def self.adapter: () -> String?
+
+      # Whether a text opens a connection to what is no configuration by
+      # its name: `establish_connection(ENV["LEGACY_URL"])`, one with a
+      # hash of its own, or `connects_to` with a value that is no symbol.
+      # The name of either as a symbol or a string may be such a call too.
+      # : (String) -> bool
+      def self.opens_another?: (String) -> bool
+
+      # Whether the value names configurations and nothing else: a symbol,
+      # or a hash whose values are.
+      # : (Prism::Node) -> bool
+      def self.names_only?: (Prism::Node) -> bool
+    end
+
     # Whether the count of rows that update_all and delete_all give is
     # SQLite3's adapter's own. A model may run on any database
     # configuration of any environment (connected_to), and on the one its

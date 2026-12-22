@@ -24,7 +24,7 @@ module Contracts
         "def self.from_session_value(value) # :nodoc:", "when FlashHash # Rails 3.1, 3.2", "new(flashes, flashes.keys)",
         "ActionDispatch::Flash::FlashNow#[]=: k = k.to_s", "ActionDispatch::Flash::FlashNow#[]: @flash[k.to_s]",
         "ActionDispatch::Flash::FlashHash#[]=: @flashes[k] = v", "ActionDispatch::Flash::FlashHash#[]: @flashes[k.to_s]",
-        "@flashes.keys", "@flashes.key? name.to_s", "@flashes.delete key", "@flashes.empty?", "@now ||= FlashNow.new(self)",
+        "@flashes.keys", "@flashes.key? name.to_s", "@flashes.delete key", "@flashes.empty?", "ActionDispatch::Flash::FlashHash#now: @now ||= FlashNow.new(self)",
         "ActionDispatch::Flash::FlashHash#keep: k ? self[k] : self", "ActionDispatch::Flash::FlashHash#discard: k ? self[k] : self"
       ],
       "lib/action_dispatch/http/request.rb" => ["ActionDispatch::Request#default_session: Session.disabled(self)"],
@@ -100,6 +100,9 @@ module Contracts
     gives "ActionDispatch::TestProcess#flash", FLASH_TYPE, by: ["ActionDispatch::TestProcess#flash", "ActionDispatch::Flash::RequestMethods#flash"]
     gives "ActionDispatch::TestProcess#session", SESSION_TYPE,
       by: ["ActionDispatch::TestProcess#session", "Rack::Request::Helpers#session", "ActionDispatch::Request#default_session"]
+    # The flash of this request alone, made once for a flash.
+    gives "ActionDispatch::Flash::FlashHash#now", "() -> ::ActionDispatch::Flash::FlashNow", by: ["ActionDispatch::Flash::FlashHash#now"],
+      keeps: "@now"
 
     # The methods both session classes answer, each with a key converted
     # with to_s. keys gives Strings: a load stringifies the stored hash and

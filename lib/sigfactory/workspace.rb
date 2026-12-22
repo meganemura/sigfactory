@@ -814,17 +814,15 @@ module Sigfactory
 
     # The last names of the constants that hold a class or a module of the
     # app wherever the checked code writes them: a name that some text also
-    # gives a value is left out, and a computed const_set may give any
-    # name one.
+    # gives a value is left out. A constant named at run time is not seen,
+    # as no name built at run time is where a writer is called.
     # @rbs texts: Array[String]
     # @rbs facts: Facts
     #: (Array[String], Facts) -> Set[String]
     def class_constants(texts, facts)
-      written = texts.flat_map { Outline.constant_writes(_1) }.to_set
-      return Set.new if written.include?(nil)
-
+      written = texts.flat_map { Outline.constant_writes(_1) }.compact
       last = ->(name) { name.split("::").last.to_s }
-      facts.namespaces.to_set { last.(_1.name) } - facts.constants.to_set { last.(_1.to_s) } - written.to_set(&:to_s)
+      facts.namespaces.to_set { last.(_1.name) } - facts.constants.to_set { last.(_1.to_s) } - written
     end
 
     # For each name a closed member stands on (Contracts::Member#closed)

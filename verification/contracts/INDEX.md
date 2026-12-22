@@ -524,6 +524,7 @@ The request and the response of a controller inside a request: env is the Rack e
 - Folder: [gems/actionpack/request_and_response](gems/actionpack/request_and_response/)
 - Reads the signatures after: `flash_and_session`
 - Stands on actionpack: 13 lines of 4 files
+- Stands on activesupport: 2 lines of 2 files
 - Stands on rack: 8 lines of 2 files
 - Conformance: runs on the gems that the conformances share
 - Takes for true: standard Rails request dispatch: the controller runs inside a request
@@ -1381,6 +1382,16 @@ A class with the mocking methods returns the same instance proxy on each success
 - Takes for true: the library still builds its own instance proxy and no other gem overwrites the variable
 - Lean model: [AnyInstance.lean](gems/mocha/any_instance/AnyInstance.lean)
 
+### arel_builders
+
+A class's arel_table is an Arel::Table and a relation's arel an Arel::SelectManager.
+
+- Folder: [gems/activerecord/arel_builders](gems/activerecord/arel_builders/)
+- Reads the signatures after: `with_application`
+- Stands on activerecord: 7 lines of 4 files
+- Conformance: runs on the gems that the conformances share
+- Lean model: [ArelBuilders.lean](gems/activerecord/arel_builders/ArelBuilders.lean)
+
 ### attachment_names
 
 The keys of attachment_reflections on an Active Record class or record: the name of an attachment some class of the booted app declares, as a String.
@@ -1468,6 +1479,16 @@ A migration and a schema file: the names a migration answers through its connect
 - Conformance: runs on the gems that the conformances share
 - Takes for true: no code of the app defines method_missing, execute_operation, compatible_table_definition, create_table, or change_table on a migration ahead of Active Record's, nor method_missing on its compatibility behavior, and no code of the app replaces the adapter's create_table_definition or update_table_definition
 - Lean model: [Migrations.lean](gems/activerecord/migrations/Migrations.lean)
+
+### model_connections
+
+The connection and the lease_connection of an Active Record class are an object of the adapter class of the app's database, where every database configuration names one adapter.
+
+- Folder: [gems/activerecord/model_connections](gems/activerecord/model_connections/)
+- Reads the signatures after: `with_application`
+- Stands on activerecord: 19 lines of 5 files
+- Conformance: runs on the gems that the conformances share
+- Lean model: [ModelConnections.lean](gems/activerecord/model_connections/ModelConnections.lean)
 
 ### partial_renders
 
@@ -1600,3 +1621,13 @@ The validate, validation, save, create, and update callbacks before the write, a
 - Takes for true: A call on self reaches the method that the booted copy says the model defines: code that sends a computed name, or a method that a module adds after the boot, is not followed
 - Takes for true: A callback whose filter is another object, such as a validator, runs its own code with the record as an argument; the walk does not follow it
 - Lean model: [UnsavedCallbacks.lean](gems/activerecord/unsaved_callbacks/UnsavedCallbacks.lean)
+
+### zone_times
+
+Time.zone gives an ActiveSupport::TimeZone and Time.current an ActiveSupport::TimeWithZone, where the app boots with a default time zone, as do now and at of a time zone.
+
+- Folder: [gems/activesupport/zone_times](gems/activesupport/zone_times/)
+- Reads the signatures after: `with_application`
+- Stands on activesupport: 13 lines of 4 files
+- Conformance: runs on the gems that the conformances share
+- Lean model: [ZoneTimes.lean](gems/activesupport/zone_times/ZoneTimes.lean)

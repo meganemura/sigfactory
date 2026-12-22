@@ -1,0 +1,30 @@
+# Zone times
+
+The time in the app's zone: `Time.zone`, `Time.current`, `Time.zone.now`, and `Time.zone.at(seconds)`.
+
+## What the gem ships
+
+- `Time.zone_default` and `Time.zone` give an `ActiveSupport::TimeZone`.
+- `Time.current` gives an `ActiveSupport::TimeWithZone`, as `now` and `at` of a zone do.
+
+## Where it stays untyped
+
+`Time.zone`, `Time.zone_default`, and `Time.current` read a setting, so they keep the skeleton's type where:
+
+- the booted app has no default zone (`config.time_zone = nil`), since `Time.zone` is then nil and `Time.current` a plain `Time`,
+- the app's code calls `Time.zone_default=`.
+
+`Time.zone = nil` takes no type away: `Time.zone` gives the default again.
+
+## What it stands on
+
+- The marker lines of `stands_on` in the locked Active Support.
+- `zone_times_conformance.rb` sets the zone each way `Time.zone=` takes one, reads each method, and puts back what it found.
+
+## What Lean proves
+
+`ZoneTimes.lean` models the zone kept for a thread and the default.
+
+- `zone_is_a_zone`: with a zone for the default, `Time.zone` is a zone after any writes.
+- `current_is_in_a_zone`: `Time.current` then takes the branch that asks a zone for its time.
+- `agrees_sound`: the checker that `certify` asks about holds each zone the conformance read to the model.

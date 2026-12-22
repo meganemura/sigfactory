@@ -655,6 +655,20 @@ class OutlineTest < Minitest::Test
   end
 
   # An alias copies what Ruby finds first, a prepended module included.
+  # An attribute writer writes the variable with no text that names it.
+  def test_attribute_writers_write_the_variable_they_name
+    writes = ->(line) { Sigfactory::Outline.writes_on("class Desk\n  #{line}\nend\n", %w[@_seal]) }
+    ["attr_writer :_seal", "attr_accessor \"_seal\"", "attr_internal_writer :seal", "attr_accessor(*%i[_ink _seal])",
+     "NAMES = %i[_seal].freeze\n  attr_writer(*NAMES)", "%i[_seal].each { attr_writer _1 }", "send(:attr_writer, :_seal)",
+     "attr_writer :\"_sea\\l\""].each do |line|
+      assert_equal [["@_seal", "Desk"]], writes.(line), line
+    end
+    assert_equal [["@_seal", nil]], Sigfactory::Outline.writes_on("Desk.attr_writer :_seal\n", %w[@_seal])
+    assert_equal [["@_seal", nil]], writes.("def a = public_send(:instance_variable_set, :@_seal, 7)")
+    assert_empty writes.("def a = instance_variable_get(:@_seal)")
+    ["attr_reader :_seal", "attr_writer :seal", "attr_internal_reader :seal", "def _seal = 1"].each { |line| assert_empty writes.(line), line }
+  end
+
   def test_prepended_names_the_classes_a_module_may_be_prepended_to
     text = <<~RUBY
       class Own
@@ -845,12 +859,13 @@ end
     names = ["request=", "set_request!", "dispatch"]
     ["def a(pair) = (self.request, @rest = pair)", "def a = self.request ||= 7", "alias_method :swap, :request=",
      "alias swap request=", %q(alias_method :swap, :"reque\x73t="), "define_method(:swap, instance_method(:request=))", "delegate :request=, to: :other",
-     "def request=(value)\n  super(7)\nend", "def request=(value)\n  value = 7\n  super\nend"].each do |body|
+     "def request=(value)\n  super(7)\nend", "def request=(value)\n  value = 7\n  super\nend", "def request=(*v)\n  v[0] = 7\n  super\nend",
+     %q(def a = send("req" "uest=", 7)), %q(def a = send("req#{"uest="}", 7))].each do |body|
       assert_equal ["request="], Sigfactory::Outline.calls("class Depot\n#{body}\nend", names), body
     end
     assert_equal ["dispatch"], Sigfactory::Outline.calls("class Depot\nalias_method :run, :dispatch\nend", names)
     assert_equal ["set_request!"], Sigfactory::Outline.calls("class Depot\ndef set_request!(value) = super(7)\nend", names)
-    ["def request=(value)\n  log\n  super\nend", "EVENTS = [:dispatch]", "def a = request", "def dispatch = nil"].each do |body|
+    ["def request=(value)\n  log\n  super\nend", "def request=(*)\n  log\n  super\nend", %q(def a = send("req" "uest", 7)), "EVENTS = [:dispatch]", "def a = request", "def dispatch = nil"].each do |body|
       assert_empty Sigfactory::Outline.calls("class Depot\n#{body}\nend", names), body
     end
   end

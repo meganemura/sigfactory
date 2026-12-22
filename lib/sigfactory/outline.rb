@@ -263,9 +263,9 @@ module Sigfactory
     # @rbs classes: Set[String]
     #: (String, Array[String], ?bare_outside: bool, ?classes: Set[String]) -> Array[String]
     def self.calls(text, names, bare_outside: true, classes: Set.new)
-      # A name can be written with escapes (:"reque\x73t="), which only the
-      # parser reads.
-      wanted = text.match?(/\\[xu0-7cCM]/) ? names : names.select { text.include?(_1.delete_suffix("=")) }
+      # A name can be written with escapes (:"reque\x73t=") or in parts
+      # ("req" "uest="), which only the parser reads.
+      wanted = text.include?("\\") || text.match?(SPLIT_LITERAL) ? names : names.select { text.include?(_1.delete_suffix("=")) }
       return [] if wanted.empty?
 
       result = Prism.parse(text)
@@ -281,8 +281,8 @@ module Sigfactory
           # object of a library's class where a test runs it.
           found << node.name.to_s if (bare_outside || inside || node.receiver) && !on_class?(node.receiver, classes)
           first = node.arguments&.arguments&.first
-          if %i[send public_send __send__ method].include?(node.name) && (first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode))
-            found << first.unescaped
+          if %i[send public_send __send__ method].include?(node.name) && (name = spelled(first))
+            found << name
           end
         end
         found.concat(taken_names(node))
@@ -313,16 +313,38 @@ module Sigfactory
       case node
       when Prism::CallTargetNode then [node.name.to_s]
       when Prism::CallOrWriteNode, Prism::CallAndWriteNode, Prism::CallOperatorWriteNode then [node.write_name.to_s]
-      when Prism::SymbolNode, Prism::StringNode then node.unescaped.end_with?("=", "!") ? [node.unescaped] : []
+      when Prism::SymbolNode, Prism::StringNode, Prism::InterpolatedStringNode, Prism::InterpolatedSymbolNode
+        name = spelled(node)
+        name&.end_with?("=", "!") ? [name] : []
       when Prism::AliasMethodNode
         old = node.old_name
         old.is_a?(Prism::SymbolNode) ? [old.unescaped] : []
       when Prism::CallNode
         return [] unless METHOD_NAMERS.include?(node.name)
 
-        (node.arguments&.arguments || []).filter_map { _1.unescaped if _1.is_a?(Prism::SymbolNode) || _1.is_a?(Prism::StringNode) }
-      when Prism::DefNode then calls_super?(node.body) ? [node.name.to_s] : []
+        (node.arguments&.arguments || []).filter_map { spelled(_1) }
+      when Prism::DefNode then calls_super?(node.body, node.parameters) ? [node.name.to_s] : []
       else []
+      end
+    end
+
+    # Two string literals side by side, or a literal in an interpolation,
+    # which give one name in parts.
+    SPLIT_LITERAL = /\w["'][ \t]*["']\w|#\{\s*["':]/ #: Regexp
+
+    # The text of a symbol or a string that its literal parts give whole, or
+    # nil: `"req" "uest="` and `"req#{"uest="}"` give one name.
+    # @rbs node: Prism::Node?
+    #: (Prism::Node?) -> String?
+    def self.spelled(node)
+      case node
+      when Prism::SymbolNode, Prism::StringNode then node.unescaped
+      when Prism::InterpolatedStringNode, Prism::InterpolatedSymbolNode
+        parts = node.parts.map { spelled(_1) }
+        parts.join if parts.none?(&:nil?)
+      when Prism::EmbeddedStatementsNode
+        body = node.statements&.body || []
+        body.one? ? spelled(body.first) : nil
       end
     end
 
@@ -331,10 +353,13 @@ module Sigfactory
 
     # Whether a body calls super with arguments of its own, or gives a local
     # another value and calls a bare super, which passes on the parameters
-    # as they are then.
+    # as they are then. The array or the hash that gathers the arguments is
+    # read again too, so a body that names it may have changed what is in it.
     # @rbs node: Prism::Node?
-    #: (Prism::Node?) -> bool
-    def self.calls_super?(node)
+    # @rbs parameters: Prism::ParametersNode?
+    #: (Prism::Node?, ?Prism::ParametersNode?) -> bool
+    def self.calls_super?(node, parameters = nil)
+      gathered = [parameters&.rest, parameters&.keyword_rest].filter_map { _1.name if _1.is_a?(Prism::RestParameterNode) || _1.is_a?(Prism::KeywordRestParameterNode) }
       queue = [node].compact
       bare = written = false
       while (current = queue.pop)
@@ -343,7 +368,8 @@ module Sigfactory
         bare ||= current.is_a?(Prism::ForwardingSuperNode)
         written ||= current.is_a?(Prism::LocalVariableWriteNode) || current.is_a?(Prism::LocalVariableTargetNode) ||
                     current.is_a?(Prism::LocalVariableOrWriteNode) || current.is_a?(Prism::LocalVariableAndWriteNode) ||
-                    current.is_a?(Prism::LocalVariableOperatorWriteNode)
+                    current.is_a?(Prism::LocalVariableOperatorWriteNode) ||
+                    (current.is_a?(Prism::LocalVariableReadNode) && gathered.include?(current.name))
         return true if bare && written
 
         queue.concat(current.compact_child_nodes) unless current.is_a?(Prism::DefNode)
@@ -460,7 +486,10 @@ module Sigfactory
     # @rbs names: Array[String]
     #: (String, Array[String]) -> Array[[String, String?]]
     def self.writes_on(text, names)
-      wanted = names.select { text.include?(_1) }
+      # An attribute writer names the variable with no @, attr_internal
+      # with no @_, and a name written with escapes only the parser reads.
+      internal = text.include?("attr_internal")
+      wanted = text.include?("\\") ? names : names.select { text.include?(_1.delete_prefix("@")) || (internal && text.include?(_1.delete_prefix("@_"))) }
       return [] if wanted.empty?
 
       result = Prism.parse(text)
@@ -482,12 +511,62 @@ module Sigfactory
           if node.name == :instance_variable_set && (first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)) && wanted.include?(first.unescaped)
             found << [first.unescaped, node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode) ? owner : nil]
           end
+          # A send of the name, or a method object's call, on any object.
+          found.concat((literals(node.arguments&.arguments || []) & wanted).map { [_1, nil] }) unless IVAR_READS.include?(node.name.to_s)
+          (attribute_writes(node, result.value) & wanted).each do |name|
+            found << [name, node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode) ? owner : nil]
+          end
         end
         inner, inner_nesting = within(node, owner, around)
         node.compact_child_nodes.each do |child|
           nesting[child] = inner_nesting
           queue << [child, inner]
         end
+      end
+      found
+    end
+
+    # The calls that make a writer of an instance variable, whose name they
+    # take with no @. The writer runs on any object of the class, so its
+    # write counts though no text names the variable.
+    WRITER_MACROS = %w[attr_writer attr_accessor attr attr_internal attr_internal_writer attr_internal_accessor].freeze #: Array[String]
+
+    # The calls that take a variable's name and leave it as it is, and
+    # instance_variable_set, whose object writes_on reads.
+    IVAR_READS = %w[instance_variable_get instance_variable_defined? instance_variable_set].freeze #: Array[String]
+
+    # The variables that a call makes a writer of, by one of
+    # WRITER_MACROS or by its name in a send. Where an argument is no
+    # literal, as in `attr_writer(*NAMES)`, it may be any name the text
+    # holds as a symbol or a string.
+    # @rbs node: Prism::CallNode
+    # @rbs root: Prism::Node
+    #: (Prism::CallNode, Prism::Node) -> Array[String]
+    def self.attribute_writes(node, root)
+      given = node.arguments&.arguments || []
+      called = node.name.to_s
+      first = given.first
+      if FORWARDERS.include?(called) && (first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode))
+        called = first.unescaped
+        given = given.drop(1)
+        given = [root] if given.empty?
+      end
+      return [] unless WRITER_MACROS.include?(called)
+
+      given = [root] unless given.all? { _1.is_a?(Prism::SymbolNode) || _1.is_a?(Prism::StringNode) }
+      mark = called.start_with?("attr_internal") ? "@_" : "@"
+      literals(given).map { "#{mark}#{_1}" }
+    end
+
+    # The symbols and strings written under the nodes.
+    # @rbs nodes: Array[Prism::Node]
+    #: (Array[Prism::Node]) -> Array[String]
+    def self.literals(nodes)
+      queue = nodes.dup
+      found = [] #: Array[String]
+      while (node = queue.pop)
+        found << node.unescaped if node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode)
+        queue.concat(node.compact_child_nodes)
       end
       found
     end

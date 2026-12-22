@@ -16,7 +16,7 @@ module ::ActiveRecord::QueryMethods
   def annotate!: (*untyped args) ?{ (untyped) -> untyped } -> untyped
   def annotate_values: () ?{ (untyped) -> untyped } -> untyped
   def annotate_values=: (untyped value) ?{ (untyped) -> untyped } -> untyped
-  def arel: (?untyped aliases) ?{ (untyped) -> untyped } -> untyped
+  def arel: (?untyped) -> ::Arel::SelectManager
   private def arel_column: (untyped field) ?{ (untyped) -> untyped } -> untyped
   private def arel_column_aliases_from_hash: (untyped fields) ?{ (untyped) -> untyped } -> untyped
   private def arel_column_with_table: (untyped table_name, untyped column_name) ?{ (untyped) -> untyped } -> untyped

@@ -1684,6 +1684,65 @@
       "routed_tests": []
     },
     {
+      "name": "actionpack/flash_and_session: ActionDispatch::Flash::FlashHash#now",
+      "premises": [
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/middleware/flash.rb",
+          "key": "ActionDispatch::Flash::FlashHash#now@0",
+          "bodies": [
+            "a11b8208da4a092540197a51188547dcfa67a66d5d4cd205babb2993000b0ba6"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActionDispatch::Flash::FlashHash",
+          "name": "now",
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/middleware/flash.rb",
+          "shape": "()",
+          "type": "() -> ::ActionDispatch::Flash::FlashNow",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": "@now",
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "ActionDispatch::Flash::FlashHash#now"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "the controller runs inside a request that dispatch set, so flash and session reach a request; in a class body, in initialize, or on a controller made with new they raise",
+        "the session is an ActionDispatch::Request::Session, which a session store or the disabled default gives, or the ActionController::TestSession of a controller test, which is a Rack::Session::Abstract::SessionHash",
+        "a test that includes ActionDispatch::TestProcess holds the request it drives in @request, an ActionDispatch::Request, as ActionController::TestCase and ActionView::TestCase set it",
+        "a view or a helper that reads flash or session renders for an Action Controller controller, whose flash and session they are",
+        "standard Rails request dispatch: the controller runs inside a request",
+        "no middleware or application code replaces the session object with one of another class"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
       "name": "actionpack/flash_and_session: ActionDispatch::TestProcess#flash",
       "premises": [
         {
@@ -2481,6 +2540,90 @@
       "routed_tests": []
     },
     {
+      "name": "actionpack/request_and_response: ActionController::Metal#headers",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/module/delegation.rb",
+          "key": "Module#delegate@0",
+          "bodies": [
+            "8320c6f6a6f35145c42162f18e00cb81e3ec026d7497167cbdbff0b1d8007c91"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/delegation.rb",
+          "key": "ActiveSupport::Delegation::<<self#generate@0",
+          "bodies": [
+            "dd6b26c4bfb37217c95e29600b91d009625bf6cceb46faf4a37dd9d4515ffb31"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/http/response.rb",
+          "key": "ActionDispatch::Response#initialize@0",
+          "bodies": [
+            "1e3491cfc28298c5aef5a806944178a99bfd456c83c0fd43c0e85ad49e8187c1",
+            "3bf039b7ae1f7ec3d16fa8ff4220eda3a6a6bba54ad1f2de1d09988b97576e50"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActionController::Metal",
+          "name": "headers",
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal.rb",
+          "shape": "(*untyped, **untyped)",
+          "type": "() -> ::Rack::Headers",
+          "defined_by": "5e1ca6d9196ba6e5b7f49ef656a5c15620a70ef050a487fbb6d1738912549e35",
+          "statement": "delegate :headers, to: \"@_response\"",
+          "reads": null,
+          "reaches": "@_response",
+          "writers": [
+            "dispatch",
+            "response=",
+            "set_response!"
+          ],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "Module#delegate",
+            "ActiveSupport::Delegation::<<self#generate",
+            "ActionDispatch::Response#initialize",
+            "ActionDispatch::Response#headers"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "the controller runs inside a request that dispatch set, so request and response are there; in a class body, in initialize, or on a controller made with new they are nil; and the app never calls set_request!, request=, set_response!, response=, or dispatch through a name built at run time, which sigfactory cannot see",
+        "standard Rails request dispatch: the controller runs inside a request",
+        "the response's headers are Rack's Headers, as on Rack 3"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
       "name": "actionpack/request_and_response: ActionController::Metal#request",
       "premises": [
         {
@@ -2631,6 +2774,63 @@
             "ActionController::Metal#set_response!",
             "ActionController::Metal#response=",
             "ActionController::Metal#dispatch"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "the controller runs inside a request that dispatch set, so request and response are there; in a class body, in initialize, or on a controller made with new they are nil; and the app never calls set_request!, request=, set_response!, response=, or dispatch through a name built at run time, which sigfactory cannot see",
+        "standard Rails request dispatch: the controller runs inside a request",
+        "the response's headers are Rack's Headers, as on Rack 3"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "actionpack/request_and_response: ActionDispatch::Response#headers",
+      "premises": [
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/http/response.rb",
+          "key": "ActionDispatch::Response#initialize@0",
+          "bodies": [
+            "1e3491cfc28298c5aef5a806944178a99bfd456c83c0fd43c0e85ad49e8187c1",
+            "3bf039b7ae1f7ec3d16fa8ff4220eda3a6a6bba54ad1f2de1d09988b97576e50"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActionDispatch::Response",
+          "name": "headers",
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/http/response.rb",
+          "shape": "()",
+          "type": "() -> ::Rack::Headers",
+          "defined_by": null,
+          "statement": null,
+          "reads": "@headers",
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "ActionDispatch::Response#initialize"
           ],
           "registry": null,
           "partial": false,
@@ -4437,6 +4637,173 @@
       "answered": [],
       "assumed": [
         "the standard constructors of the store builder and field"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activerecord/arel_builders: ActiveRecord::Core::ClassMethods#arel_table",
+      "premises": [
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/core.rb",
+          "key": "ActiveRecord::Core::ClassMethods#arel_table@0",
+          "bodies": [
+            "0a431f18e0dd7e8bbb2c4262c2e12ccdf7f52d19c86b9359c6ec5b44b8f84f55",
+            "8897f7d3c25719387736704a293a6ca4049748a2fc5557bc14671fda2ce10e6e"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/core.rb",
+          "key": "ActiveRecord::Core::ClassMethods#inherited@0",
+          "bodies": [
+            "4da3772599b715ce35dd6b33ad884db7f244ae0d2b91112f88258240b844b5de",
+            "7eeb3e4393f16b4f42a4c671b0e981b6d73444e205635b470f642800e9befb36"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/model_schema.rb",
+          "key": "ActiveRecord::ModelSchema::ClassMethods#table_name=@0",
+          "bodies": [
+            "293995d52ee35d35e0a3215e26c8fa640513c1851d5b057eb638488f54aed56a",
+            "a88403e4e92c335a4ad47de1fb8c5b376f87df69ec3e72580891e0b88c5ca5bb"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/model_schema.rb",
+          "key": "ActiveRecord::ModelSchema::ClassMethods#reload_schema_from_cache@0",
+          "bodies": [
+            "260a7082137c8d15b522a28b94c25279c08c0a270185e17eb90d082d801f42dd",
+            "50ce6fa6217107c3207dfdfe5025481606ac21852c36c614fd5afe40eb9cc90f"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActiveRecord::Core::ClassMethods",
+          "name": "arel_table",
+          "gem": "activerecord",
+          "path": "lib/active_record/core.rb",
+          "shape": "()",
+          "type": "() -> ::Arel::Table",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": "@arel_table",
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "ActiveRecord::Core::ClassMethods#arel_table",
+            "ActiveRecord::Core::ClassMethods#inherited",
+            "ActiveRecord::ModelSchema::ClassMethods#table_name=",
+            "ActiveRecord::ModelSchema::ClassMethods#reload_schema_from_cache"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "nothing writes @arel_table of a class or @arel of a relation through a name built at run time"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activerecord/arel_builders: ActiveRecord::QueryMethods#arel",
+      "premises": [
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/query_methods.rb",
+          "key": "ActiveRecord::QueryMethods#arel@0",
+          "bodies": [
+            "3438a30f05c36e25fa234b937ae791efdfde97c2f5fae2450285a9dfcf5f9a2c"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/query_methods.rb",
+          "key": "ActiveRecord::QueryMethods#build_arel@0",
+          "bodies": [
+            "de7b432ec3023ef5ff53a3d7f2a609a93dff296ceeab60a3797cb7f4ee5b59ed"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "key": "ActiveRecord::Relation#reset@0",
+          "bodies": [
+            "7ea7691dd141c7b825aea83d91ed53830d2529c90199b386589a1bc658d2c6eb"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActiveRecord::QueryMethods",
+          "name": "arel",
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/query_methods.rb",
+          "shape": "(?untyped aliases)",
+          "type": "(?untyped) -> ::Arel::SelectManager",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": "@arel",
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "ActiveRecord::QueryMethods#arel",
+            "ActiveRecord::QueryMethods#build_arel",
+            "ActiveRecord::Relation#reset"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "nothing writes @arel_table of a class or @arel of a relation through a name built at run time"
       ],
       "string_ids": false,
       "forwards": [],
@@ -7146,6 +7513,398 @@
       "assumed": [
         "it is the connection of the database being migrated, or a CommandRecorder over it while a change is reverted, whose change_table yields what the connection makes and whose other statements record the block without calling it",
         "no code of the app defines method_missing, execute_operation, compatible_table_definition, create_table, or change_table on a migration ahead of Active Record's, nor method_missing on its compatibility behavior, and no code of the app replaces the adapter's create_table_definition or update_table_definition"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activerecord/model_connections: ActiveRecord::ConnectionHandling#connection",
+      "premises": [
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/connection_handling.rb",
+          "key": "ActiveRecord::ConnectionHandling#connection@0",
+          "bodies": [
+            "33c680c712ecd65097db0fb49f5a2954f17e713be42e21d40ec97acc7285bb6d"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/connection_handling.rb",
+          "key": "ActiveRecord::ConnectionHandling#connection_pool@0",
+          "bodies": [
+            "3cf9bdf38388c220595657721e40a65b21d3aa6381f5d0915a4464859f7057fd"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/connection_adapters/abstract/connection_handler.rb",
+          "key": "ActiveRecord::ConnectionAdapters::ConnectionHandler#retrieve_connection_pool@0",
+          "bodies": [
+            "e39cca0a5b78d4df9d9d5d99426b3cdd9c6a0a7c0e804dfa23e249be198b4a1f"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/connection_adapters/abstract/connection_pool.rb",
+          "key": "ActiveRecord::ConnectionAdapters::ConnectionPool#lease_connection@0",
+          "bodies": [
+            "5cda6674ded17eae6a78425307a82d2ced99a180f592d9730adb9e0c93c49059",
+            "a87001902f9855d4f762ed4dc8885fd758fafb1a91fb64b07b1ee4183efded89"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/connection_adapters/abstract/connection_pool.rb",
+          "key": "ActiveRecord::ConnectionAdapters::ConnectionPool#checkout@0",
+          "bodies": [
+            "006270fa8f055fd041add1cb9ac6713644b9312beb133f08b75f3a15cb0dd808",
+            "96a7198a5cc23f9381a7660ee3507adfc9ee3c94866bc993012b350770189754"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/connection_adapters/abstract/query_cache.rb",
+          "key": "ActiveRecord::ConnectionAdapters::QueryCache::ConnectionPoolConfiguration#checkout_and_verify@0",
+          "bodies": [
+            "8d1345199312c1eb84238909d95717091deac16655f2c9d635a26e41239718e7"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/connection_adapters/abstract/connection_pool.rb",
+          "key": "ActiveRecord::ConnectionAdapters::ConnectionPool#acquire_connection@0",
+          "bodies": [
+            "0f647c24a9fa8ccdc0216ed79159774593fc3b6b98bc85c664a831675d6bb0d2",
+            "6694f3e99e62f56e21b6d4c7dccdc65a12b9556d14349ccb9534f80e28cc0b4e"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/connection_adapters/abstract/connection_pool.rb",
+          "key": "ActiveRecord::ConnectionAdapters::ConnectionPool#checkout_new_connection@0",
+          "bodies": [
+            "84c52df4c1feb9b30aa5d00142465c7d2d5289e632a15af89850e3dfbd75ecad"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/connection_adapters/abstract/connection_pool.rb",
+          "key": "ActiveRecord::ConnectionAdapters::ConnectionPool#new_connection@0",
+          "bodies": [
+            "5968a753393e7c4a8eac632be1823bd0f12e6c499a943a44cdd2bdbd88ed1770"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/database_configurations/database_config.rb",
+          "key": "ActiveRecord::DatabaseConfigurations::DatabaseConfig#new_connection@0",
+          "bodies": [
+            "f6cf27bf7a289996b9a32c16c3b2187f697f44bc120d6ca5f62a1d81cd6593c4"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/database_configurations/database_config.rb",
+          "key": "ActiveRecord::DatabaseConfigurations::DatabaseConfig#adapter_class@0",
+          "bodies": [
+            "893db3d17f88bfb835672a19045cbb4914d5c4675c7a81338cbeb9c11b578a3d"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/connection_adapters/abstract/connection_pool.rb",
+          "key": "ActiveRecord::ConnectionAdapters::ConnectionPool#permanent_lease?@0",
+          "bodies": [
+            "5db6d7478ff20cb0a600186d045fcb59c3f23889e9a41c41ffc3a20f03d2fbc0"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/connection_adapters/abstract/connection_pool.rb",
+          "key": "ActiveRecord::ConnectionAdapters::ConnectionPool#active_connection?@0",
+          "bodies": [
+            "772bf968a15739c95c6aa1559860a6fe1b1ab6e72c8f512cecdee0c7feeecbf1"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/connection_adapters/abstract/connection_pool.rb",
+          "key": "ActiveRecord::ConnectionAdapters::ConnectionPool#with_connection@0",
+          "bodies": [
+            "16294bf9b231314850e0c6e82b4c8f24466157733cda4481614942f54762514c",
+            "6884e9bed4f0327f628f133f406d66f6275cfd8469f0682cd8b6393681656930"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/connection_adapters/abstract/connection_pool.rb",
+          "key": "ActiveRecord::ConnectionAdapters::ConnectionPool::Lease#release@0",
+          "bodies": [
+            "0df44a7168a4beb8a2cab08e48b9636b226c10c74755cb6f2100db48d536c746"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/connection_adapters/abstract/connection_pool.rb",
+          "key": "ActiveRecord::ConnectionAdapters::ConnectionPool::Lease#clear@0",
+          "bodies": [
+            "99ec4c883de82b6d2995f1fc40df57487d6f88909392a1908a7c78e21edfbe1e"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActiveRecord::ConnectionHandling",
+          "name": "connection",
+          "gem": "activerecord",
+          "path": "lib/active_record/connection_handling.rb",
+          "shape": "()",
+          "type": "() -> ::%{connection}",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": "connection_adapter",
+          "answered_by": null,
+          "by": [
+            "ActiveRecord::ConnectionHandling#connection",
+            "ActiveRecord::ConnectionHandling#connection_pool",
+            "ActiveRecord::ConnectionAdapters::ConnectionHandler#retrieve_connection_pool",
+            "ActiveRecord::ConnectionAdapters::ConnectionPool#lease_connection",
+            "ActiveRecord::ConnectionAdapters::ConnectionPool#checkout",
+            "ActiveRecord::ConnectionAdapters::QueryCache::ConnectionPoolConfiguration#checkout_and_verify",
+            "ActiveRecord::ConnectionAdapters::ConnectionPool#acquire_connection",
+            "ActiveRecord::ConnectionAdapters::ConnectionPool#checkout_new_connection",
+            "ActiveRecord::ConnectionAdapters::ConnectionPool#new_connection",
+            "ActiveRecord::DatabaseConfigurations::DatabaseConfig#new_connection",
+            "ActiveRecord::DatabaseConfigurations::DatabaseConfig#adapter_class",
+            "ActiveRecord::ConnectionAdapters::ConnectionPool#permanent_lease?",
+            "ActiveRecord::ConnectionAdapters::ConnectionPool#active_connection?",
+            "ActiveRecord::ConnectionAdapters::ConnectionPool#with_connection",
+            "ActiveRecord::ConnectionAdapters::ConnectionPool::Lease#release",
+            "ActiveRecord::ConnectionAdapters::ConnectionPool::Lease#clear"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "no code releases a connection inside a nested with_connection that prevents a permanent checkout and then asks for the connection in the same block, where it is nil",
+        "no gem connects a class to a database with another adapter than the app's configurations name, and no code changes the configurations"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activerecord/model_connections: ActiveRecord::ConnectionHandling#lease_connection",
+      "premises": [
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/connection_handling.rb",
+          "key": "ActiveRecord::ConnectionHandling#lease_connection@0",
+          "bodies": [
+            "f599242330b48f4c319e848702bcbb0c2062c2a0a48234fb4e4dc3e7bc773fb6"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/connection_handling.rb",
+          "key": "ActiveRecord::ConnectionHandling#connection_pool@0",
+          "bodies": [
+            "3cf9bdf38388c220595657721e40a65b21d3aa6381f5d0915a4464859f7057fd"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/connection_adapters/abstract/connection_handler.rb",
+          "key": "ActiveRecord::ConnectionAdapters::ConnectionHandler#retrieve_connection_pool@0",
+          "bodies": [
+            "e39cca0a5b78d4df9d9d5d99426b3cdd9c6a0a7c0e804dfa23e249be198b4a1f"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/connection_adapters/abstract/connection_pool.rb",
+          "key": "ActiveRecord::ConnectionAdapters::ConnectionPool#lease_connection@0",
+          "bodies": [
+            "5cda6674ded17eae6a78425307a82d2ced99a180f592d9730adb9e0c93c49059",
+            "a87001902f9855d4f762ed4dc8885fd758fafb1a91fb64b07b1ee4183efded89"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/connection_adapters/abstract/connection_pool.rb",
+          "key": "ActiveRecord::ConnectionAdapters::ConnectionPool#checkout@0",
+          "bodies": [
+            "006270fa8f055fd041add1cb9ac6713644b9312beb133f08b75f3a15cb0dd808",
+            "96a7198a5cc23f9381a7660ee3507adfc9ee3c94866bc993012b350770189754"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/connection_adapters/abstract/query_cache.rb",
+          "key": "ActiveRecord::ConnectionAdapters::QueryCache::ConnectionPoolConfiguration#checkout_and_verify@0",
+          "bodies": [
+            "8d1345199312c1eb84238909d95717091deac16655f2c9d635a26e41239718e7"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/connection_adapters/abstract/connection_pool.rb",
+          "key": "ActiveRecord::ConnectionAdapters::ConnectionPool#acquire_connection@0",
+          "bodies": [
+            "0f647c24a9fa8ccdc0216ed79159774593fc3b6b98bc85c664a831675d6bb0d2",
+            "6694f3e99e62f56e21b6d4c7dccdc65a12b9556d14349ccb9534f80e28cc0b4e"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/connection_adapters/abstract/connection_pool.rb",
+          "key": "ActiveRecord::ConnectionAdapters::ConnectionPool#checkout_new_connection@0",
+          "bodies": [
+            "84c52df4c1feb9b30aa5d00142465c7d2d5289e632a15af89850e3dfbd75ecad"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/connection_adapters/abstract/connection_pool.rb",
+          "key": "ActiveRecord::ConnectionAdapters::ConnectionPool#new_connection@0",
+          "bodies": [
+            "5968a753393e7c4a8eac632be1823bd0f12e6c499a943a44cdd2bdbd88ed1770"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/database_configurations/database_config.rb",
+          "key": "ActiveRecord::DatabaseConfigurations::DatabaseConfig#new_connection@0",
+          "bodies": [
+            "f6cf27bf7a289996b9a32c16c3b2187f697f44bc120d6ca5f62a1d81cd6593c4"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/database_configurations/database_config.rb",
+          "key": "ActiveRecord::DatabaseConfigurations::DatabaseConfig#adapter_class@0",
+          "bodies": [
+            "893db3d17f88bfb835672a19045cbb4914d5c4675c7a81338cbeb9c11b578a3d"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActiveRecord::ConnectionHandling",
+          "name": "lease_connection",
+          "gem": "activerecord",
+          "path": "lib/active_record/connection_handling.rb",
+          "shape": "()",
+          "type": "() -> ::%{connection}",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": "connection_adapter",
+          "answered_by": null,
+          "by": [
+            "ActiveRecord::ConnectionHandling#lease_connection",
+            "ActiveRecord::ConnectionHandling#connection_pool",
+            "ActiveRecord::ConnectionAdapters::ConnectionHandler#retrieve_connection_pool",
+            "ActiveRecord::ConnectionAdapters::ConnectionPool#lease_connection",
+            "ActiveRecord::ConnectionAdapters::ConnectionPool#checkout",
+            "ActiveRecord::ConnectionAdapters::QueryCache::ConnectionPoolConfiguration#checkout_and_verify",
+            "ActiveRecord::ConnectionAdapters::ConnectionPool#acquire_connection",
+            "ActiveRecord::ConnectionAdapters::ConnectionPool#checkout_new_connection",
+            "ActiveRecord::ConnectionAdapters::ConnectionPool#new_connection",
+            "ActiveRecord::DatabaseConfigurations::DatabaseConfig#new_connection",
+            "ActiveRecord::DatabaseConfigurations::DatabaseConfig#adapter_class"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "no code releases a connection inside a nested with_connection that prevents a permanent checkout and then asks for the connection in the same block, where it is nil",
+        "no gem connects a class to a database with another adapter than the app's configurations name, and no code changes the configurations"
       ],
       "string_ids": false,
       "forwards": [],
@@ -26614,6 +27373,513 @@
       "answered": [],
       "assumed": [
         "no file of the application defines blank? or present? again on Numeric, Time, Date, DateTime, or ActiveSupport::TimeWithZone, or on a subclass of one"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activesupport/zone_times: ActiveSupport::TimeZone#at",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/values/time_zone.rb",
+          "key": "ActiveSupport::TimeZone#at@0",
+          "bodies": [
+            "50faca23b57d3b37d784346cb5b59d9474a4fc551ac73a18f61a2adabf2248bd"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#in_time_zone@0",
+          "bodies": [
+            "eb976fd558f03ddeb5fd6e9cd3b247af56faad0e479a8ff47e888ca5bac00cf9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#time_with_zone@0",
+          "bodies": [
+            "0d52bd29032c524cde39a7f5510d5746b3f2d552b7eac15f89b2550787c2914f"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/time/zones.rb",
+          "key": "Time::<<self#find_zone!@0",
+          "bodies": [
+            "ca2b7e00695775aa5288ed3d2936a9917268124c1dc18528b9d1dd8ca653e588"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/values/time_zone.rb",
+          "key": "ActiveSupport::TimeZone::<<self#[]@0",
+          "bodies": [
+            "51289e12d2fc2b5e5b9869aa10363bb1483fc6bbd0dbf2abd91ce9b74322f669"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActiveSupport::TimeZone",
+          "name": "at",
+          "gem": "activesupport",
+          "path": "lib/active_support/values/time_zone.rb",
+          "shape": "(*untyped args)",
+          "type": "(*untyped) -> ::ActiveSupport::TimeWithZone",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "ActiveSupport::TimeZone#at",
+            "DateAndTime::Zones#in_time_zone",
+            "DateAndTime::Zones#time_with_zone",
+            "Time::<<self#find_zone!",
+            "ActiveSupport::TimeZone::<<self#[]"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "nothing writes ActiveSupport::IsolatedExecutionState[:time_zone] but Time.zone=, and nothing calls Time.zone_default= after the boot through a name built at run time"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activesupport/zone_times: ActiveSupport::TimeZone#now",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/values/time_zone.rb",
+          "key": "ActiveSupport::TimeZone#now@0",
+          "bodies": [
+            "146ab4c2ef18666e3a916c44c938f47452db902cae6586c085e63abcdde7f788"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/values/time_zone.rb",
+          "key": "ActiveSupport::TimeZone#time_now@0",
+          "bodies": [
+            "495b7a08306aa792114609f4e76305bb3aca154aa5a6c4129de7884b6f5a5e45"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#in_time_zone@0",
+          "bodies": [
+            "eb976fd558f03ddeb5fd6e9cd3b247af56faad0e479a8ff47e888ca5bac00cf9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#time_with_zone@0",
+          "bodies": [
+            "0d52bd29032c524cde39a7f5510d5746b3f2d552b7eac15f89b2550787c2914f"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/time/zones.rb",
+          "key": "Time::<<self#find_zone!@0",
+          "bodies": [
+            "ca2b7e00695775aa5288ed3d2936a9917268124c1dc18528b9d1dd8ca653e588"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/values/time_zone.rb",
+          "key": "ActiveSupport::TimeZone::<<self#[]@0",
+          "bodies": [
+            "51289e12d2fc2b5e5b9869aa10363bb1483fc6bbd0dbf2abd91ce9b74322f669"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActiveSupport::TimeZone",
+          "name": "now",
+          "gem": "activesupport",
+          "path": "lib/active_support/values/time_zone.rb",
+          "shape": "()",
+          "type": "() -> ::ActiveSupport::TimeWithZone",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "ActiveSupport::TimeZone#now",
+            "ActiveSupport::TimeZone#time_now",
+            "DateAndTime::Zones#in_time_zone",
+            "DateAndTime::Zones#time_with_zone",
+            "Time::<<self#find_zone!",
+            "ActiveSupport::TimeZone::<<self#[]"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "nothing writes ActiveSupport::IsolatedExecutionState[:time_zone] but Time.zone=, and nothing calls Time.zone_default= after the boot through a name built at run time"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activesupport/zone_times: Time::<<self#current",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/time/calculations.rb",
+          "key": "Time::<<self#current@0",
+          "bodies": [
+            "c18dc28745e4a6e2876c2ee6d1ee93d3faa3a6293bf5b5068248138fa2f8deab"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/time/zones.rb",
+          "key": "Time::<<self#zone@0",
+          "bodies": [
+            "85a3b2964ea32fd0bf6e7916fb3fec9d3aca08a4f6d85c954906c11fdc19776a"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/time/zones.rb",
+          "key": "Time::<<self#zone=@0",
+          "bodies": [
+            "0b252df6a16e2cf5129a524ed66ac6c3d969f2142c396698b0e992840ded9d5c"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/values/time_zone.rb",
+          "key": "ActiveSupport::TimeZone#now@0",
+          "bodies": [
+            "146ab4c2ef18666e3a916c44c938f47452db902cae6586c085e63abcdde7f788"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/values/time_zone.rb",
+          "key": "ActiveSupport::TimeZone#time_now@0",
+          "bodies": [
+            "495b7a08306aa792114609f4e76305bb3aca154aa5a6c4129de7884b6f5a5e45"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#in_time_zone@0",
+          "bodies": [
+            "eb976fd558f03ddeb5fd6e9cd3b247af56faad0e479a8ff47e888ca5bac00cf9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#time_with_zone@0",
+          "bodies": [
+            "0d52bd29032c524cde39a7f5510d5746b3f2d552b7eac15f89b2550787c2914f"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/time/zones.rb",
+          "key": "Time::<<self#find_zone!@0",
+          "bodies": [
+            "ca2b7e00695775aa5288ed3d2936a9917268124c1dc18528b9d1dd8ca653e588"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/values/time_zone.rb",
+          "key": "ActiveSupport::TimeZone::<<self#[]@0",
+          "bodies": [
+            "51289e12d2fc2b5e5b9869aa10363bb1483fc6bbd0dbf2abd91ce9b74322f669"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "Time::<<self",
+          "name": "current",
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/time/calculations.rb",
+          "shape": "()",
+          "type": "() -> ::ActiveSupport::TimeWithZone",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": "@zone_default",
+          "writers": [
+            "zone_default="
+          ],
+          "generator": null,
+          "expands": "default_time_zone",
+          "answered_by": null,
+          "by": [
+            "Time::<<self#current",
+            "Time::<<self#zone",
+            "Time::<<self#zone=",
+            "ActiveSupport::TimeZone#now",
+            "ActiveSupport::TimeZone#time_now",
+            "DateAndTime::Zones#in_time_zone",
+            "DateAndTime::Zones#time_with_zone",
+            "Time::<<self#find_zone!",
+            "ActiveSupport::TimeZone::<<self#[]"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "nothing writes ActiveSupport::IsolatedExecutionState[:time_zone] but Time.zone=, and nothing calls Time.zone_default= after the boot through a name built at run time"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activesupport/zone_times: Time::<<self#zone",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/time/zones.rb",
+          "key": "Time::<<self#zone@0",
+          "bodies": [
+            "85a3b2964ea32fd0bf6e7916fb3fec9d3aca08a4f6d85c954906c11fdc19776a"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/time/zones.rb",
+          "key": "Time::<<self#zone=@0",
+          "bodies": [
+            "0b252df6a16e2cf5129a524ed66ac6c3d969f2142c396698b0e992840ded9d5c"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/time/zones.rb",
+          "key": "Time::<<self#find_zone!@0",
+          "bodies": [
+            "ca2b7e00695775aa5288ed3d2936a9917268124c1dc18528b9d1dd8ca653e588"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/values/time_zone.rb",
+          "key": "ActiveSupport::TimeZone::<<self#[]@0",
+          "bodies": [
+            "51289e12d2fc2b5e5b9869aa10363bb1483fc6bbd0dbf2abd91ce9b74322f669"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "Time::<<self",
+          "name": "zone",
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/time/zones.rb",
+          "shape": "()",
+          "type": "() -> ::ActiveSupport::TimeZone",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": "@zone_default",
+          "writers": [
+            "zone_default="
+          ],
+          "generator": null,
+          "expands": "default_time_zone",
+          "answered_by": null,
+          "by": [
+            "Time::<<self#zone",
+            "Time::<<self#zone=",
+            "Time::<<self#find_zone!",
+            "ActiveSupport::TimeZone::<<self#[]"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "nothing writes ActiveSupport::IsolatedExecutionState[:time_zone] but Time.zone=, and nothing calls Time.zone_default= after the boot through a name built at run time"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activesupport/zone_times: Time::<<self#zone_default",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/time/zones.rb",
+          "key": "Time::<<self#find_zone!@0",
+          "bodies": [
+            "ca2b7e00695775aa5288ed3d2936a9917268124c1dc18528b9d1dd8ca653e588"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/values/time_zone.rb",
+          "key": "ActiveSupport::TimeZone::<<self#[]@0",
+          "bodies": [
+            "51289e12d2fc2b5e5b9869aa10363bb1483fc6bbd0dbf2abd91ce9b74322f669"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "Time::<<self",
+          "name": "zone_default",
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/time/zones.rb",
+          "shape": "()",
+          "type": "() -> ::ActiveSupport::TimeZone",
+          "defined_by": null,
+          "statement": null,
+          "reads": "@zone_default",
+          "reaches": null,
+          "writers": [
+            "zone_default="
+          ],
+          "generator": null,
+          "expands": "default_time_zone",
+          "answered_by": null,
+          "by": [
+            "Time::<<self#find_zone!",
+            "ActiveSupport::TimeZone::<<self#[]"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "nothing writes ActiveSupport::IsolatedExecutionState[:time_zone] but Time.zone=, and nothing calls Time.zone_default= after the boot through a name built at run time"
       ],
       "string_ids": false,
       "forwards": [],

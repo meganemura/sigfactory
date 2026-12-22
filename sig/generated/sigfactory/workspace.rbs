@@ -303,8 +303,8 @@ module Sigfactory
 
     # The last names of the constants that hold a class or a module of the
     # app wherever the checked code writes them: a name that some text also
-    # gives a value is left out, and a computed const_set may give any
-    # name one.
+    # gives a value is left out. A constant named at run time is not seen,
+    # as no name built at run time is where a writer is called.
     # @rbs texts: Array[String]
     # @rbs facts: Facts
     # : (Array[String], Facts) -> Set[String]

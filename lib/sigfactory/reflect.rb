@@ -433,7 +433,7 @@ def self.spec_constants = @spec_constants
       expansions = expansions(asked["typed_methods"], asked["expansions"])
       object = application_object
       facts = {
-        sigfactory: 77,
+        sigfactory: 78,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
@@ -855,7 +855,8 @@ def self.spec_constants = @spec_constants
       "names" => /\A(?::[a-z_]\w*|"[a-z_]\w*")(?: \| (?::[a-z_]\w*|"[a-z_]\w*"))*\z/,
       "templates" => /\A(?:bot|(?::[a-z_]\w*|"[a-z_]\w*")(?: \| (?::[a-z_]\w*|"[a-z_]\w*"))*)\z/,
       "partials" => /\A(?:bot|(?::[a-z_]\w*|"[a-z_]\w*")(?: \| (?::[a-z_]\w*|"[a-z_]\w*"))*)\z/,
-      "statement" => /\A[a-z_]\w*[?!]?\z/, "controller" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "parameters" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "strategy" => /\A[a-z_]\w*\z/, "definition" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "table" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/
+      "statement" => /\A[a-z_]\w*[?!]?\z/, "controller" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "parameters" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "strategy" => /\A[a-z_]\w*\z/, "definition" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "table" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/,
+      "connection" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/
     }.freeze #: Hash[String, Regexp]
 
     # The keys each value of an expansion fills, which a template of it
@@ -882,7 +883,9 @@ def self.spec_constants = @spec_constants
       "route_parameters" => %w[controller names parameters],
       "plain_renders" => [], #: Array[String]
       "controller_renders" => %w[controller partials templates],
-      "attachment_names" => %w[names]
+      "attachment_names" => %w[names],
+      "connection_adapter" => %w[connection],
+      "default_time_zone" => [] #: Array[String]
     }.freeze #: Hash[String, Array[String]]
 
     # The keys the first overload of a controller's render takes, as the
@@ -1029,6 +1032,23 @@ def self.spec_constants = @spec_constants
         %i[Base API].each { controller.const_get(_1) if controller.const_defined?(_1) }
         added = controller.const_get(:Renderers).const_get(:RENDERERS).map(&:to_s) #: Array[String]
         (added & RENDER_KEYS).empty? && PlainTemplates.hold? ? [{}] : [] #: Array[Hash[String, String]]
+      rescue NameError
+        [] #: Array[Hash[String, String]]
+      end,
+      # Active Record hands a class the connection of its own database, an
+      # object of the adapter class its configuration names.
+      "connection_adapter" => lambda do
+        adapter = Connections.adapter or next []
+        [{ "connection" => adapter }]
+      end,
+      # Active Support's railtie gives Time.zone_default the zone of
+      # config.time_zone, and Time.zone gives it where a request set none.
+      # The value is a gate, as plain_renders is.
+      "default_time_zone" => lambda do
+        next [] unless Object.const_defined?(:ActiveSupport) && Time.respond_to?(:zone_default)
+
+        zone = (_ = Time).zone_default #: untyped
+        zone.instance_of?(Object.const_get("ActiveSupport::TimeZone")) ? [{}] : [] #: Array[Hash[String, String]]
       rescue NameError
         [] #: Array[Hash[String, String]]
       end,
@@ -1685,10 +1705,12 @@ def self.spec_constants = @spec_constants
         views = Dir.glob("app/{views,helpers}/**/*.*", base: root).sort.select { File.file?(File.join(root, _1)) }
           .to_h { [_1, File.read(File.join(root, _1), encoding: "UTF-8").scrub] }
         summary = RouteReach.summary(texts)
-        # Code under lib/ may run an action outside the router too.
+        # Code under lib/ may run an action outside the router, or be
+        # handed a controller, too.
         libraries = Dir.glob("lib/**/*.rb", base: root).sort.to_h { [_1, File.read(File.join(root, _1), encoding: "UTF-8")] }
         direct = RouteReach.runs_actions?(texts) || RouteReach.runs_actions?(libraries)
-        reads = RouteReach.held(summary, observed, RouteReach.controller_calls(views), direct:)
+        reads = RouteReach.held(summary, observed, RouteReach.controller_calls(views), direct:,
+          handed: RouteReach.changes_handed?(texts) || RouteReach.changes_handed?(libraries))
         reads = reads.transform_values { |list| list.map { (_1.fetch("key") || "").match?(KEY) || _1["reason"] ? _1 : _1.merge("reason" => "the key is no plain name") } }
         parents = owners.to_h { [_1, parent(_1, root)] } #: Hash[String, String?]
         classes = summary.fetch("classes")
@@ -1803,6 +1825,71 @@ def self.spec_constants = @spec_constants
         klass = Object.const_get(name) #: untyped
         superclass = klass.superclass
         superclass && own?(superclass, root) ? superclass.name : nil
+      end
+    end
+
+    # The class of the connection a class of Active Record holds, where the
+    # booted app settles it: every database configuration of every
+    # environment, and the one of each class that names its own, names one
+    # adapter class, and its `new` is Ruby's own. The configurations are
+    # read as the app gives them; none is connected to. The app's code may
+    # connect a class to another database once it runs, so a connection
+    # that it opens to anything but a configuration by its name settles
+    # none.
+    module Connections
+      #: () -> String?
+      def self.adapter
+        return nil unless defined?(ActiveRecord::Base) && defined?(Rails.root)
+
+        root = Rails.root.to_s #: String
+        texts = Dir.glob("{app,lib,config,db}/**/*.{rb,rake}", base: root).map { File.read(File.join(root, _1), encoding: "UTF-8") }
+        return nil if texts.any? { opens_another?(_1) }
+
+        base = Object.const_get("ActiveRecord::Base") #: untyped
+        configured = base.configurations.configurations.map(&:adapter_class)
+        pooled = base.connection_handler.connection_pool_list(:all).map { _1.db_config.adapter_class }
+        adapters = (configured + pooled).uniq
+        adapter = adapters.first #: untyped
+        return nil unless adapters.one? && adapter.is_a?(Class) && adapter.method(:new).owner == Class
+
+        Module.instance_method(:name).bind_call(adapter)
+      rescue StandardError, ScriptError
+        nil
+      end
+
+      # Whether a text opens a connection to what is no configuration by
+      # its name: `establish_connection(ENV["LEGACY_URL"])`, one with a
+      # hash of its own, or `connects_to` with a value that is no symbol.
+      # The name of either as a symbol or a string may be such a call too.
+      #: (String) -> bool
+      def self.opens_another?(text)
+        return false unless text.match?(/establish_connection|connects_to|\\/)
+
+        require "prism"
+        stack = [Prism.parse(text).value] #: Array[Prism::Node]
+        while (node = stack.pop)
+          case node
+          when Prism::CallNode
+            given = node.arguments&.arguments || []
+            return true if node.name == :establish_connection && !given.all?(Prism::SymbolNode)
+            return true if node.name == :connects_to && !given.all? { names_only?(_1) }
+          when Prism::SymbolNode, Prism::StringNode
+            return true if %w[establish_connection connects_to].include?(node.unescaped)
+          end
+          stack.concat(node.compact_child_nodes)
+        end
+        false
+      end
+
+      # Whether the value names configurations and nothing else: a symbol,
+      # or a hash whose values are.
+      #: (Prism::Node) -> bool
+      def self.names_only?(node)
+        case node
+        when Prism::SymbolNode then true
+        when Prism::HashNode, Prism::KeywordHashNode then node.elements.all? { _1.is_a?(Prism::AssocNode) && names_only?(_1.value) }
+        else false
+        end
       end
     end
 
@@ -2209,7 +2296,7 @@ def self.spec_constants = @spec_constants
     # @rbs expansions: Hash[String, Array[Hash[String, String]]]?
     #: (Hash[String, Array[Hash[String, String]]]?) -> Array[String]
     def self.expanded_classes(expansions)
-      (expansions || {}).values.flatten.flat_map { _1.values_at("application", "definition", "table").compact }.uniq - [APPLICATION_OBJECT]
+      (expansions || {}).values.flatten.flat_map { _1.values_at("application", "definition", "table", "connection").compact }.uniq - [APPLICATION_OBJECT]
     end
 
     # The class each `Path[number]` the checked code writes gives, as an

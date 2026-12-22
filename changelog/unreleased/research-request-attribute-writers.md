@@ -1,0 +1,1 @@
+- The type of a library reader, such as a controller's `request`, is left out where the code makes a writer of its variable with `attr_writer`, `attr_accessor`, or `attr_internal_writer`, or writes the writer's name with an escape.

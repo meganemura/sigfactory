@@ -74,8 +74,9 @@ module Contracts
       code = page.files.select { |path, _| path.start_with?("app/") }
       summary = RouteReach.summary(code)
       # Code that runs an action outside the router may give it any path parameters.
-      direct = RouteReach.runs_actions?(page.files.select { |path, _| path.start_with?("app/", "lib/") && path.end_with?(".rb") })
-      reads = RouteReach.held(summary, observed, views, direct:)
+      # Code that is handed a controller may change its parameters from any file.
+      texts = page.files.select { |path, _| path.start_with?("app/", "lib/") && path.end_with?(".rb") }
+      reads = RouteReach.held(summary, observed, views, direct: RouteReach.runs_actions?(texts), handed: RouteReach.changes_handed?(texts))
       parents = rows.to_h { [_1[:owner], _1[:parent]] }
       # A class that defines params itself keeps its own; a key that is no
       # plain name has no symbol literal to write.
