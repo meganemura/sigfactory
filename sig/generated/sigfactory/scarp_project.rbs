@@ -14,6 +14,8 @@ module Sigfactory
 
     self.@with_fixes_supported: bool
 
+    @refusals: KeptRefusals
+
     @defined_names: Set[Symbol]?
 
     @checked_key: String?
@@ -35,6 +37,11 @@ module Sigfactory
     # The installed scarp binary does not support a flag sigfactory asked for.
     class Unsupported < StandardError
     end
+
+    # @rbs root: String
+    # @rbs refusals: String?
+    # : (String, ?refusals: String?) -> void
+    def initialize: (String, ?refusals: String?) -> void
 
     # Whether scarp can check a project here: its gem is installed with the
     # binary of this platform. The gem is no dependency of sigfactory, because
@@ -488,13 +495,34 @@ module Sigfactory
     # : (untyped, Hash[untyped, untyped]) -> untyped
     def enclosing_scope: (untyped, Hash[untyped, untyped]) -> untyped
 
-    # Whether a diagnostic of the file may come only from the overload the
-    # checker took for an untyped argument: a call with an untyped argument
-    # is part of what it refused, or of a value of a local in it. Steep then
-    # says whether it does.
+    # What Steep says of the refusals of each file, by path, from the kept
+    # answers where one was given for the same inputs. Steep reads every
+    # signature again before it says anything, so it is asked only about
+    # the rest, and not at all when there is none.
+    # @rbs texts: Hash[String, String]
+    # @rbs checked: Array[String]
+    # : (Hash[String, String], Array[String]) -> Hash[String, Array[[Integer, Integer, String]]]
+    def refusals_by_choice: (Hash[String, String], Array[String]) -> Hash[String, Array[[ Integer, Integer, String ]]]
+
+    # A digest of everything but its text that decides what Steep says of a
+    # file: Ruby and the place of each gem of the process, which names its
+    # version or its commit; sigfactory's own code; the Steepfile as the
+    # project reads it; and for each target what the Steepfile gave it, which
+    # may follow from more than its text, with every signature file it reads,
+    # the app's and the libraries', by path and content. The facts and the
+    # contracts reach Steep only through the signatures sigfactory wrote from
+    # them and the notes in the text.
+    # : () -> String
+    def around_the_texts: () -> String
+
+    # The lines of the file's diagnostics that may come only from the
+    # overload the checker took for an untyped argument: a call with an
+    # untyped argument is part of what it refused, or of a value of a local
+    # in it. Steep then says whether they do, and is asked about no other,
+    # so what this leaves out stays reported.
     # @rbs file: Hash[String, untyped]
-    # : (Hash[String, untyped]) -> bool
-    def choice_in_refusals?: (Hash[String, untyped]) -> bool
+    # : (Hash[String, untyped]) -> Array[Integer]
+    def lines_of_choice: (Hash[String, untyped]) -> Array[Integer]
 
     # @rbs file: Hash[String, untyped]
     # @rbs node: untyped

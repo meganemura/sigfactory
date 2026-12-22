@@ -42,8 +42,9 @@ require_relative "memo_ends"
 module Sigfactory
   # The files sigfactory owns in an app: .sigfactory/facts.json,
   # .sigfactory/baseline.json, the signatures under sig/sigfactory/, and the
-  # cache of the library signatures under .sigfactory/cache/, which only
-  # Declarations reads and writes. It knows when each is stale and how to
+  # caches under .sigfactory/cache/: the library signatures, which only
+  # Declarations reads and writes, and what Steep said of the refused calls
+  # (KeptRefusals). It knows when each is stale and how to
   # bring it up to date; it boots the app only in a child process, and only
   # when a file the facts depend on changed.
   class Workspace
@@ -55,6 +56,7 @@ module Sigfactory
     LEDGER = ".sigfactory/ledger.tsv" #: String
     LEDGER_ROOTS = ".sigfactory/ledger_roots.tsv" #: String
     CACHE = ".sigfactory/cache/declarations.json" #: String
+    REFUSALS = ".sigfactory/cache/refusals.json" #: String
     SIGNATURES = "sig/sigfactory" #: String
     RUNNER = File.expand_path("runner.rb", File.dirname(__FILE__)) #: String
 
