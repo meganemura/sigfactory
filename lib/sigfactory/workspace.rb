@@ -800,6 +800,9 @@ module Sigfactory
         # test file, a call with no receiver outside every class body runs on
         # the test, so it does not reach a library writer of a record.
         bare = !(ENV["SIGFACTORY_TEST_SELF"] == "1" && %w[spec test].include?(path.split("/").first))
+        if writers.include?("application=") && Outline.with_application?(text)
+          found["with(application:)"] ||= path
+        end
         Outline.calls(text, writers, bare_outside: bare).each { found[_1] ||= path }
       end
       found

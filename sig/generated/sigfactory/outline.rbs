@@ -157,6 +157,12 @@ module Sigfactory
     # : (String) -> Array[String]
     def self.matchers: (String) -> Array[String]
 
+    # Object#with invokes setters for the duration of its block. A constant
+    # or a call can alias Rails, so do not exclude a receiver by spelling.
+    # A captured method may receive its keywords in a different file.
+    # : (String) -> bool
+    def self.with_application?: (String) -> bool
+
     # Which of the methods named the text calls, on any receiver: by name,
     # or through `send`, `public_send`, `__send__`, or `method` with the
     # name as a literal. A call with a computed name is not seen. An

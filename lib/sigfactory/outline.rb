@@ -244,6 +244,42 @@ module Sigfactory
       found.uniq.sort
     end
 
+    # Object#with invokes setters for the duration of its block. A constant
+    # or a call can alias Rails, so do not exclude a receiver by spelling.
+    # A captured method may receive its keywords in a different file.
+    #: (String) -> bool
+    def self.with_application?(text)
+      return false unless text.include?("with") || text.include?("\\") || text.match?(SPLIT_LITERAL)
+
+      result = Prism.parse(text)
+      return true unless result.success?
+
+      !!result.value.breadth_first_search do |node|
+        case node
+        when Prism::CallNode
+          args = node.arguments&.arguments || []
+          if node.name == :with
+            args.any? do |arg|
+              next true unless arg.is_a?(Prism::KeywordHashNode)
+
+              arg.elements.any? do |pair|
+                next true unless pair.is_a?(Prism::AssocNode)
+
+                key = spelled(pair.key)
+                key.nil? || key == "application"
+              end
+            end
+          else
+            %i[send public_send __send__ method public_method instance_method public_instance_method alias_method].include?(node.name) &&
+              args.any? { spelled(_1) == "with" }
+          end
+        when Prism::AliasMethodNode, Prism::DefNode
+          taken_names(node).include?("with")
+        else false
+        end
+      end
+    end
+
     # Which of the methods named the text calls, on any receiver: by name,
     # or through `send`, `public_send`, `__send__`, or `method` with the
     # name as a literal. A call with a computed name is not seen. An
