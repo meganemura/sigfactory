@@ -669,6 +669,29 @@ class OutlineTest < Minitest::Test
     ["attr_reader :_seal", "attr_writer :seal", "attr_internal_reader :seal", "def _seal = 1"].each { |line| assert_empty writes.(line), line }
   end
 
+  def test_escaped_reflective_writer_can_take_the_name_from_another_file
+    slots = %w[@_request @cache @routes]
+    possible = ->(text) { Sigfactory::Outline.writes_on(text, slots, possible: true) }
+    [
+      "obj.method(:instance_variable_set).call(slot, 7)",
+      'obj.method("instance_variable_set").call(slot, 7)',
+      "Kernel.instance_method(:instance_variable_set).bind_call(obj, slot, 7)",
+      "obj.singleton_class.alias_method(:write_slot, :instance_variable_set)",
+      "alias write_slot instance_variable_set",
+      'obj.method("instance_variable_\\x73et")',
+      "obj.instance_variable_set(slot, 7)",
+      "obj.public_send(:instance_variable_set, slot, 7)",
+      "obj.send(:instance_variable_set, *args)"
+    ].each do |source|
+      assert_equal slots.map { [_1, nil] }, possible.call(source), source
+    end
+    assert_equal [["@cache", nil]], possible.call("obj.public_send(:instance_variable_set, :@cache, 7)")
+    assert_empty possible.call("obj.instance_variable_set(:@other, 7)")
+    assert_empty possible.call("obj.instance_variable_get(slot)")
+    assert_empty possible.call("# instance_variable_set")
+    assert_empty Sigfactory::Outline.writes_on("obj.instance_variable_set(slot, 7)", slots)
+  end
+
   def test_prepended_names_the_classes_a_module_may_be_prepended_to
     text = <<~RUBY
       class Own

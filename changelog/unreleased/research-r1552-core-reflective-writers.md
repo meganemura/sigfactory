@@ -1,0 +1,1 @@
+- Withdraw library reader types when an indirect instance_variable_set can replace a guarded slot.
