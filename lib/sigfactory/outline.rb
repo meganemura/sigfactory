@@ -402,7 +402,7 @@ module Sigfactory
     # interpolated one spells.
     #: (Prism::Node) -> Regexp
     def self.named_like(node)
-      parts = node.is_a?(Prism::InterpolatedStringNode) || node.is_a?(Prism::InterpolatedSymbolNode) ? node.parts.map { spelled(_1)&.then { |text| Regexp.escape(text) } || ".*" } : [".*"]
+      parts = node.is_a?(Prism::InterpolatedStringNode) || node.is_a?(Prism::InterpolatedSymbolNode) ? node.parts.map { spelled(_1)&.then { |text| Literal.pattern(text) } || ".*" } : [".*"]
       /\A#{parts.join}\z/m
     end
 
