@@ -806,9 +806,6 @@ module Sigfactory
 
     end
 
-    # The list of a folder of compiled templates, which marks a folder the
-    # templates command wrote.
-
     # The project, the facts its signatures were written from, and what
     # the app's own signature files claim that the app denies, and the
     # lines of the code that runs before a model's row is written, which
