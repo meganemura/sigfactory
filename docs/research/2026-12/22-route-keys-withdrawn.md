@@ -19,8 +19,8 @@ The rule asked whether each file is harmless, so it was right only if it found e
 
 ## What it costs
 
-With types from bodies, 21 calls lose their typed receiver over Campfire, Writebook, Lobsters, and CodeTriage together, and 13 without them.
-Seven types of the apps' own code become untyped.
+With types from bodies on, 24 calls of Lobsters lose their typed receiver (2,631 to 2,607 of 5,535), one of Writebook (582 to 581 of 1,480), and none of Campfire, which had no such key.
+Six of the 24 are calls on the words of a split text, and eight are calls on the record that a finder gives for the key.
 
 The seven cases stay in `test/probes/route-parameters`, beside the earlier ones, so a later rule meets all of them.
 It can come back when it reads who writes the request, and not which files look harmless.
