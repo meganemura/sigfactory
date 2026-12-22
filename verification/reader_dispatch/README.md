@@ -25,3 +25,16 @@ An untyped result is a withdrawal, including in the control. Review its
 coverage cost separately. A missing declaration or changed contract shape
 needs inspection. Passing examples cannot establish complete writer
 coverage for arbitrary Ruby.
+
+## A method on one response
+
+Run the same command with `response_pair.rb` in place of `replay.rb`
+and a new output directory. The test uses one workspace across four
+generations, booting a fresh process for each observation. It compares
+two instances of ActionDispatch::Response. Only one receives the
+singleton method. A class declaration must account for both instances.
+
+The two overrides should withdraw the return type. Removing them should
+restore the control type and all original RBS hashes. Loss of the
+control type is reported as a coverage regression. On d582857e both
+overrides retained Rack::Headers for a receiver returning Integer.
