@@ -45,6 +45,8 @@ class LoadEditTest < Minitest::Test
         out, err, ok = Bundler.with_unbundled_env { Open3.capture3(RbConfig.ruby, "-e", script, chdir: root) }
         assert ok.success?, err
         assert_equal(active ? "String" : "Integer", out.lines.last.strip)
+        # A previous JSON report can parse as Ruby and supply a folder name.
+        FileUtils.rm_f(File.join(root, "verified-methods.json"))
         code, msg, err = Shop.sigfactory(root, "rbs")
         assert_equal 0, code, msg + err
         state = snapshot(root)
