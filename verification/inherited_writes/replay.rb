@@ -47,8 +47,20 @@ class InheritedWritesTest < Minitest::Test
   end
 
   def test_late_parent_singleton_definition
+    check_parent_count
+  end
+
+  def test_late_parent_with_incomplete_mixin_facts
+    check_parent_count do |root|
+      path = File.join(root, "app/models/gift_coupon.rb")
+      File.write(path, File.read(path).sub("class GiftCoupon < Coupon", "class GiftCoupon < Coupon\n  include Comparable"))
+    end
+  end
+
+  def check_parent_count
     Dir.mktmpdir do |root|
       Shop.copy(root, database: true)
+      yield root if block_given?
       path = File.join(root, "app/models/order.rb")
       original = File.read(path)
       File.write(path, original.sub("class Order < ApplicationRecord", <<~SOURCE))
