@@ -113,13 +113,15 @@ def self.check_tests = @check_tests
 # @rbs!
 #   self.@check_db: bool
 
-@check_db = false
+@check_db = true
 
 # Whether the checker reads the app's db/ too (its migrations and schema
 # files), in the target of the Steepfile that checks app/, as check_tests
-# does for the tests. config/sigfactory.rb turns it on:
+# does for the tests. On by default, since a booted app says which class
+# and which connection a migration runs on. config/sigfactory.rb turns it
+# off:
 #
-#   Sigfactory.check_db = true
+#   Sigfactory.check_db = false
 #
 # @rbs on: bool
 #: (bool) -> void

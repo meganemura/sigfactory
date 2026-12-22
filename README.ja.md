@@ -119,7 +119,7 @@ Verified coverage: N/A (no verification evidence at .sigfactory/verified-methods
 
 ### 検査する範囲を選ぶ
 
-5 つの設定はどれも既定でオフです。
+Rails アプリでは `check_db` が既定でオンで、ほかの 4 つの設定は既定でオフです。
 たとえば `config/sigfactory.rb` に `Sigfactory.check_templates = true` と書いて、1 つずつ試せます。
 今の検査範囲で型の付く呼び出しを増やすには、まず `types_from_bodies` を試します。
 ほかのファイルも検査するには、そのファイルに対応する設定を選びます。
@@ -135,7 +135,7 @@ Verified coverage: N/A (no verification evidence at .sigfactory/verified-methods
 
 例の shop で Ruby 4.0 と scarp 0.2.0 を使い、`sigfactory check --no-baseline --json` を実行しました。
 この比較には実際のアプリ名もデータも載せていません。
-既定の検査には 3.15 秒かかりました。
+5 つともオフの検査には 3.15 秒かかりました。
 各設定だけをオンにし、毎回新しい shop のコピーで最初の検査を 3 回測った中央値を使いました。
 追加の時間には設定変更後に保存済みの facts を更新する時間も含みます。
 件数は表示されたエラーと警告の総数です。
@@ -154,7 +154,9 @@ sigfactory がまだ型をつけないヘルパーをテストが呼ぶので、
 `app/` を検査するターゲットは、そのフォルダを読みません。
 `sigfactory init` が書く Steepfile はそのフォルダを除くので、ふつうに `steep check` で `app/` を検査するときも読みません。
 
-`Sigfactory.check_db = true` は、同じターゲットで `db/` のマイグレーションとスキーマのファイルも読ませます。
+sigfactory は、同じターゲットで `db/` のマイグレーションとスキーマのファイルも読みます。
+古いマイグレーションがもうないコードを呼んでいる場合など、検査から外すには `Sigfactory.check_db = false` と書きます。
+Rails アプリでないプロジェクトでは、マイグレーションがどのクラスと接続で動くかを決めるものがないので、既定でオフです。
 マイグレーションはスキーマの命令を `method_missing` 経由で呼び、それは接続に送られます。
 どのデータベース設定も 1 つのアダプターを指し、マイグレーションの実行戦略が Active Record のものなら、sigfactory はアダプターのメソッドをマイグレーションに宣言します。
 さらに `create_table` と `change_table` のブロックにアダプターが作るものの型を付け、`ActiveRecord::Schema[8.1].define` のブロックの self にも型を付けます。

@@ -62,7 +62,6 @@ So this group adds no pass of its own.
 | `switches` | The switches that were on |
 | `check_lines`, `check_places`, `check_real`, `check_false`, `check_unsure`, `check_asks`, `check_ungraded` | `check` and `check_tests` together. A count is the sum where both sides have it, and `null` otherwise |
 | `seconds` | What the second rename adds to the job (the `rename_tests` and `renamable_tests` steps) |
-| `check_db` | `null`: no run turns `check_db` on yet |
 
 `share_of_free` here and in `rename` do not ask about the same names: once the templates are read, a name that a template holds is no longer fixed from outside.
 

@@ -10,7 +10,8 @@ module Sigfactory
   # knows Prism and nothing of Steep, files, or Rails.
   module Plain
     # The switches config/sigfactory.rb can set for such a project, each
-    # off by default as Reflect holds it.
+    # off by default. Reflect turns check_db on for a booted app, which says
+    # what a migration stands on; a text alone does not say it.
     SWITCHES = %w[types_from_bodies check_templates check_tests check_db check_tasks check_scripts check_config spec_constants].freeze #: Array[String]
 
     # The config's text cannot be read without running it.

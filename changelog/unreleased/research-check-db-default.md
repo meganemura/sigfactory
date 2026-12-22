@@ -1,0 +1,1 @@
+- In a Rails app, `sigfactory check` reads the migrations and schema files of `db/` by default. `Sigfactory.check_db = false` in `config/sigfactory.rb` leaves them out. A project with no Rails app still starts with it off.
