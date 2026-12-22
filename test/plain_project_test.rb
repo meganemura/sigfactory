@@ -154,7 +154,7 @@ class PlainProjectTest < Minitest::Test
       RUBY
       status, _, err = Shop.sigfactory(root, "init")
       assert_equal 0, status, err
-      File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.types_from_bodies = true\n")
+      File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.infer_types = true\n")
       status, _, err = Shop.sigfactory(root, "rbs")
       assert_equal 0, status, err
       cause = "lib/basket.rb:7 may give any name to a method that defines methods or runs code"
@@ -191,7 +191,7 @@ class PlainProjectTest < Minitest::Test
       RUBY
       status, _, err = Shop.sigfactory(root, "init")
       assert_equal 0, status, err
-      File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.types_from_bodies = true\n")
+      File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.infer_types = true\n")
       status, _, err = Shop.sigfactory(root, "rbs")
       assert_equal 0, status, err
       variables = JSON.parse(File.read(File.join(root, ".sigfactory/results.json"))).fetch("variables")
@@ -235,7 +235,7 @@ def test_literals_of_invalid_bytes_name_nothing
     RUBY
     status, _, err = Shop.sigfactory(root, "init")
     assert_equal 0, status, err
-    File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.types_from_bodies = true\n")
+    File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.infer_types = true\n")
     status, _, err = Shop.sigfactory(root, "rbs")
     assert_equal 0, status, err
   end
@@ -273,11 +273,14 @@ end
   # The switches are read as they are written; anything else would take a
   # run of the file.
   def test_the_config_switches_are_read_not_run
-    assert_equal({ "types_from_bodies" => false, "check_templates" => false, "check_tests" => false, "check_db" => false, "check_tasks" => false, "check_scripts" => false, "check_config" => false, "spec_constants" => false }, Sigfactory::Plain.switches(nil))
-    assert_equal({ "types_from_bodies" => true, "check_templates" => false, "check_tests" => false, "check_db" => false, "check_tasks" => false, "check_scripts" => false, "check_config" => false, "spec_constants" => false },
-                 Sigfactory::Plain.switches("Sigfactory.types_from_bodies = true\nSigfactory.attribute_type \"X\", reads: X, writes: [X]\n"))
-    error = assert_raises(Sigfactory::Plain::Unreadable) { Sigfactory::Plain.switches("on = true\nSigfactory.types_from_bodies = on\n") }
-    assert_equal "config/sigfactory.rb:2: types_from_bodies takes true or false as written, because sigfactory does not run a project's code", error.message
+    assert_equal({ "infer_types" => false, "check_templates" => false, "check_tests" => false, "check_db" => false, "check_tasks" => false, "check_scripts" => false, "check_config" => false, "spec_constants" => false }, Sigfactory::Plain.switches(nil))
+    assert_equal({ "infer_types" => true, "check_templates" => false, "check_tests" => false, "check_db" => false, "check_tasks" => false, "check_scripts" => false, "check_config" => false, "spec_constants" => false },
+                 Sigfactory::Plain.switches("Sigfactory.infer_types = true\nSigfactory.attribute_type \"X\", reads: X, writes: [X]\n"))
+    old = "Sigfactory.types_from_bodies = true\n"
+    assert Sigfactory::Plain.switches(old).fetch("infer_types"), "the old name still works"
+    assert_equal [["types_from_bodies"], []], [old, "# #{old}Sigfactory.infer_types = true\n"].map { Sigfactory::Plain.renamed(_1) }
+    error = assert_raises(Sigfactory::Plain::Unreadable) { Sigfactory::Plain.switches("on = true\nSigfactory.infer_types = on\n") }
+    assert_equal "config/sigfactory.rb:2: infer_types takes true or false as written, because sigfactory does not run a project's code", error.message
   end
 
   # The premises the app says do not hold are read as written too, in a
@@ -285,7 +288,7 @@ end
   # sigfactory assumed is the one compared.
   def test_the_premises_that_do_not_hold_are_read_not_run
     assert_equal [], Sigfactory::Plain.withdrawn(nil)
-    text = "Sigfactory.types_from_bodies = true\nSigfactory.does_not_hold \"a\", \"b\"\nSigfactory.does_not_hold \"c\"\n"
+    text = "Sigfactory.infer_types = true\nSigfactory.does_not_hold \"a\", \"b\"\nSigfactory.does_not_hold \"c\"\n"
     assert_equal [[2, "a"], [2, "b"], [3, "c"]], Sigfactory::Plain.withdrawn(text)
     error = assert_raises(Sigfactory::Plain::Unreadable) { Sigfactory::Plain.withdrawn("said = \"a\"\nSigfactory.does_not_hold said\n") }
     assert_equal "config/sigfactory.rb:2: does_not_hold takes the sentences of sigfactory assumed as written, because sigfactory does not run the config to read them", error.message
@@ -325,7 +328,7 @@ end
       status, _out, err = Shop.sigfactory(root, "init")
       assert_equal 0, status, err
       steepfile = File.read(File.join(root, "Steepfile"))
-      File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.types_from_bodies = true\n")
+      File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.infer_types = true\n")
       status, _out, err = Shop.sigfactory(root, "rbs")
       assert_equal 0, status, err
 
@@ -364,7 +367,7 @@ end
       RUBY
       status, _, err = Shop.sigfactory(root, "init")
       assert_equal 0, status, err
-      File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.types_from_bodies = true\n")
+      File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.infer_types = true\n")
       status, _, err = Shop.sigfactory(root, "rbs")
       assert_equal 0, status, err
       sig = File.read(File.join(root, "sig/sigfactory/hidden.rbs"))

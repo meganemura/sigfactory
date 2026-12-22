@@ -26,7 +26,7 @@ class LedgerTest < Minitest::Test
     Probe.write(root, "lib/box.rb", SOURCE)
     status, _, err = Shop.sigfactory(root, "init")
     assert_equal 0, status, err
-    File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.types_from_bodies = true\n")
+    File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.infer_types = true\n")
     saved = ENV.fetch("SIGFACTORY_LEDGER", nil)
     ledger ? ENV["SIGFACTORY_LEDGER"] = "1" : ENV.delete("SIGFACTORY_LEDGER")
     status, _, err = Shop.sigfactory(root, "rbs")

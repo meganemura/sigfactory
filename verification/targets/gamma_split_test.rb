@@ -11,9 +11,9 @@ class GammaSplitTest < Minitest::Test
   def test_every_shipped_hypothesis_reads_back_from_the_config
     sentences = GammaSplit.hypotheses
     refute_empty sentences
-    text = GammaSplit.withdraw("Sigfactory.types_from_bodies = true", sentences)
+    text = GammaSplit.withdraw("Sigfactory.infer_types = true", sentences)
     assert_equal sentences, Sigfactory::Plain.withdrawn(text).map(&:last)
-    assert text.start_with?("Sigfactory.types_from_bodies = true\n"), "what the config said stays"
+    assert text.start_with?("Sigfactory.infer_types = true\n"), "what the config said stays"
   end
 
   def test_a_sentence_with_quotes_and_interpolation_reads_back_as_written

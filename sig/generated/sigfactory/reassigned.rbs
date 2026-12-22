@@ -30,22 +30,68 @@ module Sigfactory
     # The writes that also read the local.
     READ_WRITES: Array[singleton(Prism::Node)]
 
+    # A local of the def, or of one block or lambda in it, by the frame that
+    # holds it: the def's is 0, and two blocks may each hold one of a name.
+    class Local < Data
+      attr_reader name(): Symbol
+
+      attr_reader frame(): Integer
+
+      def self.new: (Symbol name, Integer frame) -> instance
+                  | (name: Symbol, frame: Integer) -> instance
+
+      def self.members: () -> [ :name, :frame ]
+
+      def members: () -> [ :name, :frame ]
+    end
+
+    # One frame around a node: again says that the node may run after the
+    # code of the frame that follows it in the text has run, or again.
+    class Frame < Data
+      attr_reader id(): Integer
+
+      attr_reader again(): bool
+
+      def self.new: (Integer id, bool again) -> instance
+                  | (id: Integer, again: bool) -> instance
+
+      def self.members: () -> [ :id, :again ]
+
+      def members: () -> [ :id, :again ]
+    end
+
+    # The frames around the body of a def.
+    BODY: Array[Frame]
+
+    # The nodes through which both checkers were seen to follow a write of a
+    # local. In any other node the write counts as one they do not follow:
+    # Steep reads none in an interpolation, and neither reads one in the
+    # value of a class variable's write or in a `case` with `in`.
+    FOLLOWED: Array[singleton(Prism::Node)]
+
     # What one def does with its locals: each local's writes, as whether the
     # write runs where the checker does not follow it, and the locals it
     # reads.
     class Locals
       attr_accessor closure_default: bool
 
-      attr_reader writes: Hash[Symbol, Array[Write]]
+      attr_reader writes: Hash[Local, Array[Write]]
 
       # Each read, with the first lines of the nodes around it in the def.
-      attr_reader reads: Hash[Symbol, Array[Array[Integer]]]
+      attr_reader reads: Hash[Local, Array[Array[Integer]]]
+
+      # The parameters of the def and of its blocks: a caller wrote each
+      # before the first write in the text.
+      attr_reader parameters: Set[Local]
+
+      # How many frames the walk has opened.
+      attr_accessor frames: Integer
 
       # The targets of a multiple assignment whose value is not an array
       # literal: the checker gives the first target the whole value of a
       # type that is no tuple and every other target nil, so
       # `a, b = text.scan(re).first` reads b as nil, and `b.to_i` as 0.
-      attr_reader spread: Set[Symbol]
+      attr_reader spread: Set[Local]
 
       # : () -> void
       def initialize: () -> void
@@ -53,8 +99,14 @@ module Sigfactory
       # The locals read that are written more than once, once where the
       # checker does not follow the write, or that a multiple assignment
       # spreads a value over that is no array literal.
-      # : () -> Array[Symbol]
-      def unfollowed: () -> Array[Symbol]
+      # : () -> Array[Local]
+      def unfollowed: () -> Array[Local]
+
+      # Notes the names that a parameter list writes in a frame.
+      # @rbs list: Prism::Node?
+      # @rbs frame: Integer
+      # : (Prism::Node?, Integer) -> void
+      def take: (Prism::Node?, Integer) -> void
     end
 
     # One write of a local: whether it may run after the code that follows
@@ -223,8 +275,9 @@ module Sigfactory
     # @rbs writes: Array[Write]
     # @rbs lines: Set[Integer]
     # @rbs tested: Set[Symbol]
-    # : (Prism::DefNode, Symbol, Array[Write], Set[Integer], Set[Symbol]) -> Check
-    def self.check: (Prism::DefNode, Symbol, Array[Write], Set[Integer], Set[Symbol]) -> Check
+    # @rbs given: bool -- whether it is a parameter, whose first value no write in the def gives
+    # : (Prism::DefNode, Symbol, Array[Write], Set[Integer], Set[Symbol], ?given: bool) -> Check
+    def self.check: (Prism::DefNode, Symbol, Array[Write], Set[Integer], Set[Symbol], ?given: bool) -> Check
 
     # A call that can write any local of the def where the walk sees no
     # write, as `binding.local_variable_set(:x, 1)` or `eval("x = 1")` does.
@@ -276,29 +329,39 @@ module Sigfactory
     # : (Prism::DefNode) -> bool
     def self.retried?: (Prism::DefNode) -> bool
 
-    # Records the def's own locals under node. depth counts the blocks and
-    # lambdas around node inside the def, as Prism counts a local's depth;
-    # again says that node may run after the code that follows it in the
-    # text has run, or again. around holds the first lines of the calls and
-    # the writes of instance variables around node in the def.
+    # Records the locals of the def and of its blocks under node. frames
+    # holds the frames around node, the def's first, as Prism counts a
+    # local's depth from the last. around holds the first lines of the calls
+    # and the writes of instance variables around node in the def.
     # @rbs node: Prism::Node
-    # @rbs depth: Integer
-    # @rbs again: bool
+    # @rbs frames: Array[Frame]
     # @rbs retried: bool
     # @rbs locals: Locals
     # @rbs around: Array[Integer]
-    # : (Prism::Node, Integer, bool, bool, Locals, Array[Integer]) -> void
-    def self.walk: (Prism::Node, Integer, bool, bool, Locals, Array[Integer]) -> void
+    # : (Prism::Node, Array[Frame], bool, Locals, Array[Integer]) -> void
+    def self.walk: (Prism::Node, Array[Frame], bool, Locals, Array[Integer]) -> void
 
-    # Records the def's own locals that a multiple assignment writes from
+    # The frame that holds a local of that depth, or nil where it lies
+    # outside what the walk began with.
+    # @rbs frames: Array[Frame]
+    # @rbs depth: Integer
+    # : (Array[Frame], Integer) -> Frame?
+    def self.holder: (Array[Frame], Integer) -> Frame?
+
+    # The frames around code that the checker does not follow.
+    # @rbs frames: Array[Frame]
+    # : (Array[Frame]) -> Array[Frame]
+    def self.later: (Array[Frame]) -> Array[Frame]
+
+    # Records the locals that a multiple assignment writes from
     # a value that is no array literal with no splat (Locals#spread). An
     # array literal, as `a, b = b, a`, is a tuple the checker spreads one
     # element a target.
     # @rbs node: Prism::MultiWriteNode
-    # @rbs depth: Integer
+    # @rbs frames: Array[Frame]
     # @rbs locals: Locals
-    # : (Prism::MultiWriteNode, Integer, Locals) -> void
-    def self.spread: (Prism::MultiWriteNode, Integer, Locals) -> void
+    # : (Prism::MultiWriteNode, Array[Frame], Locals) -> void
+    def self.spread: (Prism::MultiWriteNode, Array[Frame], Locals) -> void
 
     # Research (SIGFACTORY_CLEAR_EXITS=1): the checker may keep an unsettled
     # local at the wrong type. An exit that does not read that local, or a

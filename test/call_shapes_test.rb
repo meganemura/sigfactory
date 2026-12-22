@@ -36,6 +36,12 @@ class CallShapesTest < Minitest::Test
     assert_equal({ 2 => "require", 3 => "require", 4 => "expect", 17 => "require", 22 => "require" }, found)
   end
 
+  def test_a_line_that_starts_two_defs_names_neither
+    shape = "def draft = params.require(:order).permit(:note)"
+    assert_equal [1], Sigfactory::CallShapes.scan(shape).map(&:line)
+    assert_empty Sigfactory::CallShapes.scan("def raw(value) = value; #{shape}")
+  end
+
   def test_only_a_single_unconditional_binding_reaches_the_bare_exit
     seed = <<~'RUBY'
       def draft
@@ -89,7 +95,7 @@ class CallShapesTest < Minitest::Test
     old = ENV["SIGFACTORY_CALL_SHAPES"]
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
-      File.write(File.join(dir, Sigfactory::Init::CONFIG), "\nSigfactory.types_from_bodies = true\n", mode: "a")
+      File.write(File.join(dir, Sigfactory::Init::CONFIG), "\nSigfactory.infer_types = true\n", mode: "a")
       config = File.join(dir, "config/application.rb")
       File.write(config, File.read(config).sub('require "rails"', "require \"rails\"\nrequire \"action_controller/railtie\""))
       FileUtils.mkdir_p(File.join(dir, "app/controllers"))

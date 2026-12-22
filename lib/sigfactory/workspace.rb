@@ -281,7 +281,7 @@ module Sigfactory
           raise BootFailed.new("bin/rails runner failed while sigfactory read the app's models (exit #{status.exitstatus})", output)
         end
 
-        facts = Facts.load(scratch)
+        facts = Facts.given(scratch)
         # A missing SQLite file is created empty, and the boot still
         # succeeds. Every model then fails table_exists?, so the facts
         # hold no models. Writing that boot over facts that already held
@@ -359,19 +359,14 @@ module Sigfactory
     # text: Ruby that the check leaves out, templates, and a file of any
     # other name that Ruby would run, since a load takes it all the same. In
     # a folder where tools write, a file counts once one of the texts names
-    # it, and so does a file of another name under vendor/ or public/, which
-    # hold another language's code too. Every reader that asks who else calls
-    # a method reads this one list.
+    # it. Every reader that asks who else calls a method reads this one list.
     # @rbs read: Array[String]
     #: (Array[String]) -> Hash[String, String]
     def other_texts(read)
       texts = @other_texts ||= begin
         files = Dir.glob("**/*", File::FNM_DOTMATCH, base: @root).sort.reject { %w[.git .sigfactory].include?(_1.split("/").first) || _1.match?(INSTALLED_GEMS) }
         # RBS that names a class alone parses as Ruby.
-        apart, own = files.partition do |path|
-          folder = path.split("/").first
-          %w[node_modules tmp log coverage sig].include?(folder) || path.end_with?(".rbs") || (%w[vendor public].include?(folder) && !code_kind?(path) && !path.end_with?(".yml", ".yaml"))
-        end
+        apart, own = files.partition { %w[node_modules tmp log coverage sig].include?(_1.split("/").first) || _1.end_with?(".rbs") }
         found = own.filter_map { |path| (text = code_of(path)) && [path, text] }.to_h
         added = found #: Hash[String, String]
         until added.empty?
@@ -442,7 +437,7 @@ module Sigfactory
         routes: empty, route_extensions: empty, route_helpers: empty, namespaces: empty, models: empty, tableless: empty, unloaded: empty,
         outside: (empty if declared), referenced: referenced, indexed: {}, installations: {}, delegate_links: {}, libraries: libraries, bodies: nil, typed_methods: nil, expansions: nil,
         patches: empty, views: empty, controllers: empty, templates: empty, config_options: empty, load_hooks: empty, answers: empty,
-        types_from_bodies: switches.fetch("types_from_bodies"), check_templates: switches.fetch("check_templates"), check_tests: switches.fetch("check_tests"), check_db: switches.fetch("check_db"), check_tasks: switches.fetch("check_tasks"), check_scripts: switches.fetch("check_scripts"), check_config: switches.fetch("check_config"), spec_constants: switches.fetch("spec_constants"),
+        infer_types: switches.fetch("infer_types"), check_templates: switches.fetch("check_templates"), check_tests: switches.fetch("check_tests"), check_db: switches.fetch("check_db"), check_tasks: switches.fetch("check_tasks"), check_scripts: switches.fetch("check_scripts"), check_config: switches.fetch("check_config"), spec_constants: switches.fetch("spec_constants"),
         untyped_constants: empty, constants: empty, held_constants: {}, anonymous_concerns: empty, application_object: nil, test_libraries: nil, rake_files: nil
       )
       write_facts(facts)
@@ -1135,16 +1130,17 @@ module Sigfactory
     def replaced_readers(typed, texts, facts)
       definitions = Redefined.definitions(texts)
       booted = ran(facts)
-      hooks = facts.load_hooks.to_set(&:name)
-      mixed = ClosedWorld.mixed_later(texts, ran: booted, held: booted_names(facts), hooks:)
+      boot = ClosedWorld.boot(texts, facts.load_hooks.to_set(&:name), definitions)
+      mixed = ClosedWorld.mixed_later(texts, ran: booted, held: booted_names(facts), boot:)
       skipped = {} #: Hash[String, Array[Range[Integer]]]
       at_boot = lambda do |definition|
         path = definition.path
-        definition.settled && booted.include?(path) && (skipped[path] ||= ClosedWorld.skipped(texts.fetch(path), hooks)).none? { _1.cover?(definition.offset) }
+        definition.settled && booted.include?(path) && (skipped[path] ||= ClosedWorld.skipped(texts.fetch(path), boot)).none? { _1.cover?(definition.offset) }
       end
       named, settled = known_classes(facts)
       chains = { "Object" => Set["Object"], "Kernel" => Set["Kernel"], "BasicObject" => Set["BasicObject"] } #: Hash[String, Set[String]?]
       [*named.keys, *settled.keys].each { |name| chains[name] ||= ancestors_of(name, named, settled, Set.new) }
+      kinds = facts.patches.to_h { [_1.name.delete_prefix("::"), _1.kind] }.merge(named.transform_values(&:kind)) #: Hash[String, String]
       last = ->(name) { name.split("::").last.to_s }
       mixed |= chains.flat_map { |name, chain| mixed.include?(last.(name)) ? chain.to_a.map(&last) : [] } if mixed
       anywhere = definitions.select do |definition|
@@ -1169,7 +1165,7 @@ module Sigfactory
         next if giving.empty?
 
         rows.each do |_, owner, key|
-          place = giving.find { anywhere.include?(_1) || replaces?(_1, owner, chains, named, boot: at_boot.(_1)) }
+          place = giving.find { anywhere.include?(_1) || replaces?(_1, owner, chains, kinds, boot: at_boot.(_1), ran: booted.include?(_1.path)) }
           found[key] ||= "#{place.path}:#{place.line}" if place
         end
       end
@@ -1184,16 +1180,20 @@ module Sigfactory
     # is replaced on that object or a subclass's, and one of instances on an
     # instance or in a class. Where the names a constant may resolve to
     # include classes the facts know, it is one of those. boot says that the
-    # boot ran the definition, so the facts hold it. A class that the facts
-    # do not know is one that a body makes for itself, unless a call
-    # reached it by name.
+    # boot ran the definition, so the facts hold it. One that the boot did
+    # not run and that a module of the booted app gets counts for every
+    # class: the facts do not say which objects hold a module on their own
+    # side. A class or module that the facts do not know counts so too
+    # where the boot ran its file, and is one that a body makes for itself
+    # where it did not, unless a call reached it by name.
     # @rbs definition: Redefined::Definition
     # @rbs owner: String
     # @rbs chains: Hash[String, Set[String]?]
-    # @rbs named: Hash[String, Facts::Namespace]
+    # @rbs kinds: Hash[String, String]
     # @rbs boot: bool
-    #: (Redefined::Definition, String, Hash[String, Set[String]?], Hash[String, Facts::Namespace], boot: bool) -> bool
-    def replaces?(definition, owner, chains, named, boot:)
+    # @rbs ran: bool
+    #: (Redefined::Definition, String, Hash[String, Set[String]?], Hash[String, String], boot: bool, ran: bool) -> bool
+    def replaces?(definition, owner, chains, kinds, boot:, ran:)
       owners = definition.owners
       return true if owners.nil? || owners.include?(Redefined::ANY)
 
@@ -1206,31 +1206,10 @@ module Sigfactory
       return false if boot
 
       known = names.select { chains.key?(_1) }
-      return on_class && known.any? { mixed_into?(_1, base, chains, named, extended: true) } if other_side
-      return !definition.settled if known.empty?
+      return ran || !definition.settled if known.empty?
+      return true if definition.singleton != true && known.any? { kinds[_1] == "module" }
 
-      extended || known.any? { |name| chains.fetch(name)&.include?(base) != false || mixed_into?(name, base, chains, named, extended: false) }
-    end
-
-    # Whether the booted app shows a class that mixes in a module, or that
-    # its own object extends (extended), and that inherits from another
-    # class, so a method that the module gets later answers ahead of that
-    # class's own there. A class with an ancestor the facts do not know may.
-    # @rbs name: String
-    # @rbs base: String
-    # @rbs chains: Hash[String, Set[String]?]
-    # @rbs named: Hash[String, Facts::Namespace]
-    # @rbs extended: bool
-    #: (String, String, Hash[String, Set[String]?], Hash[String, Facts::Namespace], extended: bool) -> bool
-    def mixed_into?(name, base, chains, named, extended:)
-      return false unless named[name]&.kind == "module"
-
-      holds = ->(each) { each == name || (chains[each] || [each, *named[each]&.includes, *named[each]&.prepends].to_set { |above| above.delete_prefix("::") }).include?(name) }
-      named.any? do |other, namespace|
-        next false unless chains[other].nil? || chains.fetch(other)&.include?(base)
-
-        extended ? namespace.extends.any? { holds.(_1.delete_prefix("::")) } : other != name && holds.(other)
-      end
+      !other_side && (extended || known.any? { chains.fetch(_1)&.include?(base) != false })
     end
 
     # The superclasses of the errors Ruby itself defines that a library's
@@ -2190,6 +2169,18 @@ module Sigfactory
           sent ? sent.map { name.with(name: _1, how: "symbol", passes: nil) } : [name]
         end
       end
+      # An initializer or a Rake task can set a variable by name too. The
+      # callers of a gem outside its own text are not shown at all.
+      apart = plain? ? {} : Assigned.run(other_texts(texts.keys + facts.templates.map(&:path))) #: Hash[String, String]
+      # A `private` that the app answers itself leaves its methods public. The
+      # booted app says of each method it holds what the call made of it.
+      if (directive = ClosedWorld.directive(texts.merge(apart)))
+        held = facts.namespaces.flat_map { |space| space.defined_methods.filter_map { |method| ["::#{space.name.delete_prefix("::")}", method.name] if !method.singleton && method.visibility == "private" } }.to_set
+        takers = takers.map do |method|
+          sure = method.open || method.name == "initialize" || method.name.start_with?("self.") || held.include?([method.owner, method.name])
+          sure ? method : method.with(open: "the definition at #{directive} may answer the call that makes it private")
+        end
+      end
       private_names = ENV["SIGFACTORY_CALLBACK_SYMBOLS"] == "1" ? Parameters.without_action_lists(texts, facts.controllers, names) : names
       # Research: the defs whose body ends with `@x ||= value` (MemoEnds),
       # which Results types from the variable's decision.
@@ -2218,9 +2209,6 @@ module Sigfactory
         @hypotheses = [STATIC_HYPOTHESIS] if static.size < redefined.size
         redefined = static
       end
-      # An initializer or a Rake task can set a variable by name too. The
-      # callers of a gem outside its own text are not shown at all.
-      apart = plain? ? {} : Assigned.run(other_texts(texts.keys + facts.templates.map(&:path))) #: Hash[String, String]
       sets = Workspace.variable_sets(apart.merge(texts), responders: responders(texts, facts))
       # A Binding writes a local by its name, from any file (FrameWrites).
       outside = library(facts, texts.keys)
@@ -2247,7 +2235,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       # reflection, may hold a collection that code outside changes.
       exposed = { CollectionFlow::ANY_OWNER => CollectionFlow.reflected(texts.values) } #: Hash[String, Set[String]]
       readers.each { |(owner, _), variable| (exposed[code.modules.key?(owner) ? CollectionFlow::ANY_OWNER : owner] ||= Set.new) << variable }
-      collections = CollectionFlow.new(code, exposed, related, CollectionFlow.named(texts.values), CollectionFlow.held_hashes(texts.values).last,
+      collections = CollectionFlow.new(code, exposed, related, CollectionFlow.named(texts.values) | (directive ? [CollectionFlow::ANY_NAME] : []), CollectionFlow.held_hashes(texts.values).last,
                                        result_flow: ENV["SIGFACTORY_RESULT_FLOW"] == "1")
       filled = collections.filled(code, texts, exposed) if ENV["SIGFACTORY_FILLED_COLLECTIONS"] == "1"
       apart_writes = ENV["SIGFACTORY_COLLECTION_WRITES"] == "1"

@@ -105,7 +105,7 @@ class InitTest < Minitest::Test
       FileUtils.mkdir_p(File.join(dir, "extras"))
       File.write(File.join(dir, "extras/parcel_label.rb"), "class ParcelLabel\n  def title = \"parcel\"\nend\n")
       File.write(File.join(dir, "config/initializers/extras.rb"), "Rails.autoloaders.main.push_dir(Rails.root.join(\"extras\"))\n")
-      File.write(File.join(dir, "config/sigfactory.rb"), "Sigfactory.types_from_bodies = true\n")
+      File.write(File.join(dir, "config/sigfactory.rb"), "Sigfactory.infer_types = true\n")
       status, out, = Shop.sigfactory(dir, "init")
       assert_equal 0, status
       libraries = Sigfactory::Facts.load(File.join(dir, Sigfactory::Workspace::FACTS)).libraries or flunk

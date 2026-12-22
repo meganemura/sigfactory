@@ -101,6 +101,9 @@ module ProbeTool
   # roles run.
   VERDICTS = Digest::SHA256.file(__FILE__).hexdigest
   CACHE = ENV["SIGFACTORY_PROBE_CACHE"] || File.join(Dir.home, ".cache/sigfactory/probe")
+  # The switches the run takes from the environment change its rows as those
+  # of --env do. The tool's own settings and the paths of a run do not.
+  SWITCHES = ENV.select { |name, _| name.start_with?("SIGFACTORY_") && !name.start_with?("SIGFACTORY_PROBE", "SIGFACTORY_TEST") }.sort
 
   # What a cached row stands on: the trees of the code that writes the
   # types and the lock that pins the checkers, so main moving by a test or
@@ -132,7 +135,7 @@ module ProbeTool
     shop = shop?(kase) ? shop_inputs : ""
     return run(kase, checker, sigfactory: sigfactory, config: config, env: env) unless commit && shop
 
-    key = Digest::SHA256.hexdigest(JSON.generate([VERDICTS, commit, shop, kase.source, kase.expression, kase.target, checker, config, env.sort]))
+    key = Digest::SHA256.hexdigest(JSON.generate([VERDICTS, commit, shop, kase.source, kase.expression, kase.target, checker, config, env.sort, SWITCHES]))
     path = File.join(CACHE, "#{key}.json")
     KEYS_LOCK.synchronize { KEYS[key] }.synchronize do
       if File.exist?(path)
@@ -141,7 +144,8 @@ module ProbeTool
         return row
       end
       row = run(kase, checker, sigfactory: sigfactory, config: config, env: env)
-      return row if shop?(kase) && row.verdict == "error"
+      # An error may be the machine's, as when the run was cut off.
+      return row if row.verdict == "error"
 
       FileUtils.mkdir_p(CACHE)
       written = "#{path}.#{Process.pid}.#{Thread.current.object_id}"
@@ -184,7 +188,8 @@ module ProbeTool
       command_env = env.merge("SIGFACTORY_CHECKER" => checker)
       out, status = sigfactory_run(root, sigfactory, command_env, "init")
       return Row.new(name: kase.name, checker: checker, verdict: "error", detail: out.lines.last.to_s.strip) unless status.success?
-
+      # A base from before infer_types knows the switch by this name only,
+      # and every later one still takes it.
       File.write(File.join(root, "config/sigfactory.rb"), (["Sigfactory.types_from_bodies = true"] + config).join("\n") + "\n")
       out, status = sigfactory_run(root, sigfactory, command_env, "rbs")
       return Row.new(name: kase.name, checker: checker, verdict: "error", detail: out.lines.last.to_s.strip) unless status.success?
