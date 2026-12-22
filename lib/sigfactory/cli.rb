@@ -337,6 +337,37 @@ module Sigfactory
     #: (Project, Facts) -> Hash[String, String]
     def written(project, facts) = @workspace.written_variables(project.checked_files, facts)
 
+    # The files that the paths a command was given name, from the root: a
+    # file as it is, and a folder as every file in it that the check reads,
+    # so a folder asks what each of its files would. A path where nothing is
+    # stops the command: no diagnostics there would read as a clean file. A
+    # path that the check does not read stays, as a hook hands over every
+    # file of a commit, and is said on stderr. It keeps the list from
+    # turning empty, which asks for the whole app.
+    # @rbs paths: Array[String]
+    # @rbs project: Project
+    # @rbs facts: Facts
+    #: (Array[String], Project, Facts) -> Array[String]?
+    def scope(paths, project, facts)
+      return [] if paths.empty?
+
+      missing = paths.reject { File.exist?(File.expand_path(_1)) }
+      missing.each { @err.puts "sigfactory: #{_1}: no such file or folder" }
+      return unless missing.empty?
+
+      read = project.checked_files
+      # The checker reads a template at its path with .rb added, and reports
+      # it at its own.
+      read |= facts.templates.flat_map { [_1.path, "#{_1.path}.rb"] } if project.reads_templates?
+      read |= Dir.glob("**/*.rbs", base: @workspace.root).select { project.reads?(_1) }
+      paths.flat_map do |path|
+        named = File.expand_path(path) == File.expand_path(@workspace.root) ? "" : @workspace.relative(path).delete_suffix("/")
+        found = named.empty? ? read : read.select { _1 == named || _1.delete_suffix(".rb") == named || _1.start_with?("#{named}/") }
+        @err.puts "sigfactory: #{path}: the check reads no file here" if found.empty?
+        found.empty? ? [named] : found
+      end.uniq
+    end
+
     # Type checks the app and prints what the shelf does not hold. With
     # paths, the shelf is judged for those files only: the run cannot know
     # whether an entry of another file still occurs. After the count, it
@@ -357,7 +388,7 @@ module Sigfactory
       unless project.reads?(SIGNATURE)
         @err.puts "sigfactory: the Steepfile reads no signature in #{Workspace::SIGNATURES}; add signature \"#{Workspace::SIGNATURES}\" to a target"
       end
-      wanted = paths.map { @workspace.relative(_1) }
+      wanted = scope(paths, project, facts) or return 2
       checked = project.diagnostics(wanted, untyped: !shelf.nil?)
       reads = NilReads.new(explained(checked, facts, denied + changed_reads(project, facts, wanted), unsaved, wanted))
       found = reads.firsts
@@ -582,7 +613,8 @@ module Sigfactory
     def unchecked(paths, json:)
       prepared = prepare(frozen: false) or return 2
       project, facts, = prepared
-      report = Unchecked.of(project.queries(paths.map { @workspace.relative(_1) }), facts)
+      wanted = scope(paths, project, facts) or return 2
+      report = Unchecked.of(project.queries(wanted), facts)
       report.entries.each { @out.puts(json ? JSON.generate(_1.to_h) : _1.to_s) }
       @err.puts report.summary
       0
@@ -602,6 +634,7 @@ module Sigfactory
     def assumed(paths, json:)
       prepared = prepare(frozen: false) or return 2
       project, facts, _, unsaved, declared, sources = prepared
+      wanted = scope(paths, project, facts) or return 2
       contracts = Signatures.assumed(facts, declared, sources, @workspace.contracts, written: written(project, facts))
       contracts.each { |method, sentence| @out.puts(json ? JSON.generate({ method: method, assumed: sentence }) : "#{method}: #{sentence}") }
       built_with_new(ruby_texts(project), facts, json:) if facts.infer_types
@@ -609,7 +642,6 @@ module Sigfactory
         method = "#{count(facts.held_constants.size, "constant")} written with a literal"
         @out.puts(json ? JSON.generate({ method:, assumed: LiteralConstants::PREMISE }) : "#{method}: #{LiteralConstants::PREMISE}")
       end
-      wanted = paths.map { @workspace.relative(_1) }
       taken = taken_as_saved(project, facts, unsaved, wanted, project.diagnostics(wanted).map(&:first))
       taken.each { @out.puts(json ? JSON.generate(_1.to_h) : "#{_1.path}:#{_1.line}:#{_1.column}: #{_1.message}") }
       @err.puts "#{count(contracts.size, "assumption")} of the types sigfactory ships" unless contracts.empty?
@@ -636,10 +668,11 @@ module Sigfactory
     #: (Array[String], json: bool, frozen: bool, evidence: String?) -> Integer
     def stats(paths, json:, frozen:, evidence:)
       prepared = prepare(frozen: frozen) or return 2
-      project = prepared.first
+      project, facts, = prepared
+      files = scope(paths, project, facts) or return 2
       wanted = paths.map { @workspace.relative(_1) }
       checked = project.checked_files.select { _1.end_with?(".rb") }
-      checked = checked.select { |path| wanted.any? { path == _1 || path.start_with?("#{_1.delete_suffix("/")}/") } } unless wanted.empty?
+      checked &= files unless files.empty?
       ruby_files = checked.to_h { [_1, text_of(_1) || ""] }
       rbs_texts = Dir.glob("sig/**/*.rbs", base: @workspace.root).sort.filter_map { text_of(_1) }
       type_cov = Stats.type_coverage(ruby_files, rbs_texts, hooks: Workspace::HOOKS)

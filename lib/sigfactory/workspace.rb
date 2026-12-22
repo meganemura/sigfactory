@@ -281,7 +281,7 @@ module Sigfactory
           raise BootFailed.new("bin/rails runner failed while sigfactory read the app's models (exit #{status.exitstatus})", output)
         end
 
-        facts = Facts.load(scratch)
+        facts = Facts.given(scratch)
         # A missing SQLite file is created empty, and the boot still
         # succeeds. Every model then fails table_exists?, so the facts
         # hold no models. Writing that boot over facts that already held
@@ -2169,6 +2169,18 @@ module Sigfactory
           sent ? sent.map { name.with(name: _1, how: "symbol", passes: nil) } : [name]
         end
       end
+      # An initializer or a Rake task can set a variable by name too. The
+      # callers of a gem outside its own text are not shown at all.
+      apart = plain? ? {} : Assigned.run(other_texts(texts.keys + facts.templates.map(&:path))) #: Hash[String, String]
+      # A `private` that the app answers itself leaves its methods public. The
+      # booted app says of each method it holds what the call made of it.
+      if (directive = ClosedWorld.directive(texts.merge(apart)))
+        held = facts.namespaces.flat_map { |space| space.defined_methods.filter_map { |method| ["::#{space.name.delete_prefix("::")}", method.name] if !method.singleton && method.visibility == "private" } }.to_set
+        takers = takers.map do |method|
+          sure = method.open || method.name == "initialize" || method.name.start_with?("self.") || held.include?([method.owner, method.name])
+          sure ? method : method.with(open: "the definition at #{directive} may answer the call that makes it private")
+        end
+      end
       private_names = ENV["SIGFACTORY_CALLBACK_SYMBOLS"] == "1" ? Parameters.without_action_lists(texts, facts.controllers, names) : names
       # Research: the defs whose body ends with `@x ||= value` (MemoEnds),
       # which Results types from the variable's decision.
@@ -2197,9 +2209,6 @@ module Sigfactory
         @hypotheses = [STATIC_HYPOTHESIS] if static.size < redefined.size
         redefined = static
       end
-      # An initializer or a Rake task can set a variable by name too. The
-      # callers of a gem outside its own text are not shown at all.
-      apart = plain? ? {} : Assigned.run(other_texts(texts.keys + facts.templates.map(&:path))) #: Hash[String, String]
       sets = Workspace.variable_sets(apart.merge(texts), responders: responders(texts, facts))
       # A Binding writes a local by its name, from any file (FrameWrites).
       outside = library(facts, texts.keys)
@@ -2226,7 +2235,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       # reflection, may hold a collection that code outside changes.
       exposed = { CollectionFlow::ANY_OWNER => CollectionFlow.reflected(texts.values) } #: Hash[String, Set[String]]
       readers.each { |(owner, _), variable| (exposed[code.modules.key?(owner) ? CollectionFlow::ANY_OWNER : owner] ||= Set.new) << variable }
-      collections = CollectionFlow.new(code, exposed, related, CollectionFlow.named(texts.values), CollectionFlow.held_hashes(texts.values).last,
+      collections = CollectionFlow.new(code, exposed, related, CollectionFlow.named(texts.values) | (directive ? [CollectionFlow::ANY_NAME] : []), CollectionFlow.held_hashes(texts.values).last,
                                        result_flow: ENV["SIGFACTORY_RESULT_FLOW"] == "1")
       filled = collections.filled(code, texts, exposed) if ENV["SIGFACTORY_FILLED_COLLECTIONS"] == "1"
       apart_writes = ENV["SIGFACTORY_COLLECTION_WRITES"] == "1"

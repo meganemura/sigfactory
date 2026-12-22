@@ -44,11 +44,8 @@ module Sigfactory
         found << Found.new(line: node.location.start_line, call: start.location.start_line, name: start.name.to_s)
       end
       # A result identifies its def by line. Two defs there could share a proof.
-      if bare
-        lines = nodes.grep(Prism::DefNode).map { _1.location.start_line }.tally
-        found.reject! { lines[_1.line] != 1 }
-      end
-      found
+      lines = nodes.grep(Prism::DefNode).map { _1.location.start_line }.tally
+      found.reject { lines[_1.line] != 1 }
     end
 
     # Only the first statement binds the local. A field edit may change

@@ -28,6 +28,38 @@ class ReassignedTest < Minitest::Test
     assert_empty defs("def pack(x:, y: x.to_s) = x")
   end
 
+  def test_a_parameter_was_written_before_the_def_ran
+    assert_equal [1], defs("def add(price, items) = (items.each { price = _1 }; price)")
+    assert_equal [1], defs("def add(price: 1) = (begin; ring; rescue => price; end; price)")
+    assert_equal [1], defs("def add((price, _)) = (while price; keep(price); price = 'x'; end)")
+    assert_empty defs("def add(price) = (price = 2; price)")
+    # No type of a write says what a caller gave.
+    scan = Sigfactory::Reassigned.scan("def add(price, items) = (items.each { price = 1 }; price)")
+    assert_equal [nil], scan.checks.map(&:first)
+  end
+
+  def test_a_pattern_and_a_named_capture_write_past_the_checker
+    assert_equal [1], defs("def get(cart) = (item = 1; cart => {item:}; item)")
+    assert_equal [1], defs("def get(cart) = (item = 1; cart in [item]; item)")
+    assert_equal [1], defs("def get(cart) = (item = 1; case cart; in {item:} then nil; end; item)")
+    assert_equal [1], defs("def get(cart) = (item = 1; /(?<item>x)/ =~ cart; item)")
+    assert_empty defs("def get(cart) = (cart => {item:}; item)")
+    assert_empty defs("def get(cart) = (/(?<item>x)/ =~ cart; item)")
+    assert_equal [1], defs("def get(cart) = (item = 1; case cart; in Cart then item = 2; end; item)")
+    assert_equal [1], defs('def get(cart) = (item = 1; "#{item = cart}"; item)')
+    assert_equal [1], defs("def get(cart) = (item = 1; case 1; when (item = cart) then 2; end; item)")
+    assert_empty defs("def get(cart) = (item = 1; case cart; when 1 then item = 2; end; item)")
+  end
+
+  def test_a_blocks_own_local_is_held_as_the_defs
+    assert_equal [1], defs("def get(items) = items.each { |item| 2.times { item = 'x' }; keep(item) }")
+    assert_equal [1], defs("def get(items) = items.each { |i| item = 1; 2.times { item = 'x' }; keep(item) }")
+    assert_empty defs("def get(items) = items.each { |i| item = 1; item = 'x'; keep(item) }")
+    # Two blocks may each hold a local of one name.
+    assert_empty defs("def get(items) = (items.each { |i| item = i; keep(item) }; items.each { |i| item = 1; keep(item) })")
+    assert_empty defs("def get(items) = items.each { |i| while i; item = 1; end; keep(item) }")
+  end
+
   def test_conditional_writes_in_closure_parameters_hold_the_enclosing_def
     text = <<~RUBY
       def get
