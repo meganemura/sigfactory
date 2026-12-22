@@ -99,7 +99,7 @@ module Dashboard
     end
     <<~HTML
       <h3 id="coverage">Over time, with inference off and on</h3>
-      <p>Each app at every measured commit of sigfactory, with <code>Sigfactory.types_from_bodies</code> set to <code>false</code> and to <code>true</code>. The colored line has inference on, and the plain one has it off. A gap is a commit where the app was not measured.</p>
+      <p>Each app at every measured commit of sigfactory, with <code>Sigfactory.infer_types</code> set to <code>false</code> and to <code>true</code>. The colored line has inference on, and the plain one has it off. A gap is a commit where the app was not measured.</p>
       #{groups.join}
     HTML
   end

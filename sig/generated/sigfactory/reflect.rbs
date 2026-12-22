@@ -21,15 +21,24 @@ module Sigfactory
   # : (String, ?reads: untyped, ?writes: untyped) ?{ (untyped) -> Hash[Symbol, untyped] } -> void
   def self.attribute_type: (String, ?reads: untyped, ?writes: untyped) ?{ (untyped) -> Hash[Symbol, untyped] } -> void
 
-  self.@types_from_bodies: bool
+  self.@infer_types: bool
 
   # Whether sigfactory writes the result type of each method of the app's
   # own, and the type of each instance variable, from the types the
   # checker gives their bodies and the values written to them.
   # config/sigfactory.rb turns it on:
   #
-  #   Sigfactory.types_from_bodies = true
+  #   Sigfactory.infer_types = true
   #
+  # @rbs on: bool
+  # : (bool) -> void
+  def self.infer_types=: (bool) -> void
+
+  # : () -> bool
+  def self.infer_types: () -> bool
+
+  # The name of the switch before any release had it. An app that sets it keeps its
+  # types, and the command says what to write (CLI#renamed).
   # @rbs on: bool
   # : (bool) -> void
   def self.types_from_bodies=: (bool) -> void

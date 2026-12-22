@@ -98,6 +98,27 @@ module Sigfactory
     # The labels of the definitions that hand on a module or a block.
     UNSEEN_BODY = /\A(?:prepend|extend)|of a block it is passed\z/ #: Regexp
 
+    # The calls of a class body that make a method private: calls of the
+    # class like any other, which a method of the app may answer in place of
+    # Ruby's own and leave the method public.
+    DIRECTIVES = %w[private private_class_method protected module_function].freeze #: Array[String]
+
+    # The place that may give one of DIRECTIVES a body of the app's own, as
+    # "path:line", or nil where every private method of the texts is private.
+    # A prepend is no such place: a module brings a name only where a text
+    # defines the name in it, which is a definition of its own here. No class
+    # is told apart, since a module or a superclass brings the name as well.
+    # @rbs texts: Hash[String, String]
+    #: (Hash[String, String]) -> String?
+    def self.directive(texts)
+      place = Redefined.definitions(texts).find do |definition|
+        next !definition.label.start_with?("prepend") if definition.names.nil?
+
+        DIRECTIVES.any? { gives?(definition, _1) }
+      end
+      place && "#{place.path}:#{place.line}"
+    end
+
     # The iterators, as "Class#name", that the class answers with Ruby's
     # own method: no definition of the texts may give the name a body on
     # the class, where one whose owner the texts do not settle may, and a

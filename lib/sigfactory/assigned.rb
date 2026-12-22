@@ -259,6 +259,7 @@ module Sigfactory
       # @rbs @receives: bool
       # @rbs @foreign: Set[Symbol]
       # @rbs @mixes: Hash[String, Array[Prism::Node]]
+      # @rbs @published: bool
 
       # @rbs files: Hash[String, String]
       # @rbs templates: Array[Facts::Template]
@@ -297,6 +298,7 @@ module Sigfactory
         timed = {} #: Hash[Prism::Node, Symbol]
         @timed = timed.compare_by_identity
         @mixes = {}
+        @published = !ClosedWorld.directive(files.merge(Assigned.run(library.others))).nil?
         trees = [] #: Array[[String, Prism::Node]]
         files.sort.each do |path, text|
           result = Prism.parse(text)
@@ -1538,7 +1540,8 @@ module Sigfactory
         end
       end
 
-      # The statements of a class body: its defs with their visibility,
+      # The statements of a class body: its defs with their visibility
+      # (public where the app may answer the call that says otherwise),
       # the symbols it names, and the reads outside a def, which run with
       # no write before them that the text shows.
       #: (Prism::Node?, Array[String], String, String, Body) -> void
@@ -1553,14 +1556,15 @@ module Sigfactory
           readers(child, owner)
           if child.is_a?(Prism::CallNode) && child.receiver.nil? && %i[private protected public].include?(child.name)
             arguments = child.arguments&.arguments || []
-            visibility = child.name if arguments.empty?
+            made = @published ? :public : child.name #: Symbol
+            visibility = made if arguments.empty?
             arguments.each do |argument|
               case argument
-              when Prism::DefNode then body.defs[argument.name] = Def.new(node: argument, path:, visibility: child.name)
+              when Prism::DefNode then body.defs[argument.name] = Def.new(node: argument, path:, visibility: made)
               when Prism::SymbolNode
                 name = Literal.symbol(argument.unescaped)
                 found = body.defs[name]
-                body.defs[name] = found.with(visibility: child.name) if found
+                body.defs[name] = found.with(visibility: made) if found
               end
             end
             next

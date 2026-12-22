@@ -824,7 +824,9 @@ module Sigfactory
     #   or a splat, as instance_variable_set needs) can be one;
     # - a block of instance_eval, instance_exec, and the class and module
     #   forms runs with another self, which the checker does not follow;
-    # - a string that an eval runs, read as Ruby when it is a literal.
+    # - a string that an eval runs, read as Ruby when it is a literal;
+    # - `rescue => @error` and `for @item in items` write what the checker
+    #   gives no type.
     # iterators names the core iterators, as "Class#name", whose block
     # runs with self as it is (Outline.followed_block?), which the caller
     # found no text gives another body. responders names the classes,
@@ -1003,7 +1005,7 @@ module Sigfactory
     end
 
     # The calls of instance_variable_set with a literal name on self (or
-    # no receiver) written in an instance method of a class, outside any
+    # no receiver), and the variables a rescue or a for writes, written in an instance method of a class, outside any
     # block, each with the class, the variable, the line, and the call's
     # offset. Such a call writes on an object of the class or a subclass,
     # so it reaches the class's family alone; a block may run with another
@@ -1121,10 +1123,24 @@ module Sigfactory
       found
     end
 
+    # The instance variables that a rescue or a for writes, as
+    # `rescue => @error` and `for @item in items` do.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> Array[Prism::InstanceVariableTargetNode]
+    def self.ivar_targets(node)
+      left = [node.is_a?(Prism::RescueNode) ? node.reference : (node.index if node.is_a?(Prism::ForNode))].compact #: Array[Prism::Node]
+      found = [] #: Array[Prism::InstanceVariableTargetNode]
+      while (target = left.pop)
+        found << target if target.is_a?(Prism::InstanceVariableTargetNode)
+        left.concat(target.compact_child_nodes)
+      end
+      found
+    end
+
     # @rbs definition: Prism::DefNode
-    #: (Prism::DefNode) -> Array[[Prism::CallNode, String]]
+    #: (Prism::DefNode) -> Array[[Prism::Node, String]]
     def self.own_calls(definition)
-      found = [] #: Array[[Prism::CallNode, String]]
+      found = [] #: Array[[Prism::Node, String]]
       nodes = [definition.parameters, definition.body].compact #: Array[Prism::Node]
       nodes.each do |node|
         next if node.is_a?(Prism::BlockNode) || node.is_a?(Prism::LambdaNode) || node.is_a?(Prism::DefNode) || node.is_a?(Prism::ClassNode) ||
@@ -1134,6 +1150,7 @@ module Sigfactory
           first = node.arguments&.arguments&.first
           found << [node, first.unescaped] if first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)
         end
+        ivar_targets(node).each { found << [_1, _1.name.to_s] }
         nodes.concat(node.compact_child_nodes)
       end
       found
@@ -1170,6 +1187,7 @@ module Sigfactory
         # Any block or lambda may run with another self: define_method,
         # instance_exec, or a callee that hands it to either.
         found.concat(ivar_writes(node)) if (node.is_a?(Prism::BlockNode) || node.is_a?(Prism::LambdaNode)) && !followed.include?(node)
+        ivar_targets(node).each { found << [_1.name.to_s, _1.location.start_line] unless own.include?(_1.location.start_offset) }
         next unless node.is_a?(Prism::CallNode)
 
         # A core iterator yields to its block, which writes on this self.

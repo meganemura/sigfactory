@@ -62,7 +62,7 @@ module Sigfactory
 
       # sigfactory reads the switches in this file as they are written, and
       # runs none of it: each takes true or false.
-      # Sigfactory.types_from_bodies = true
+      # Sigfactory.infer_types = true
     RUBY
 
     # A line, commented out, for each attribute type sigfactory does not

@@ -16,7 +16,7 @@
 # it. The script works in copies under the output folder and never
 # changes the app. --measure gem (the default) counts the methods the
 # gem's own rounds type (`.sigfactory/results.json`, which needs
-# `Sigfactory.types_from_bodies = true`); --measure own adds what
+# `Sigfactory.infer_types = true`); --measure own adds what
 # own_results.rb types on top, and needs what it needs (scarp on PATH).
 # --each also withdraws each hypothesis the app lists in `sigfactory
 # assumed` alone, which says, for each conditional method, the

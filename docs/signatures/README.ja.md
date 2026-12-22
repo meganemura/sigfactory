@@ -179,7 +179,7 @@ modules.first.define_method(reader) { other }  # 定数を書かずにクラス�
 `config/sigfactory.rb` に 1 行書くとオンになります。
 
 ```ruby
-Sigfactory.types_from_bodies = true
+Sigfactory.infer_types = true
 ```
 
 オンにすると、`sigfactory rbs` と `sigfactory check` はスケルトンを書いたあと、アプリ自身のメソッドの本体と、インスタンス変数に書く値に型検査器がどの型をつけたかを聞きます。
