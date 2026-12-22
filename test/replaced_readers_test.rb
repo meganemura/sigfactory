@@ -257,6 +257,24 @@ class ReplacedReadersTest < Minitest::Test
     assert_equal plain.grep(/def note=/), lines.grep(/def note=/), "the writer is another method"
   end
 
+  # What a file beside the checked ones defines after the boot counts for
+  # a def, and what the boot ran there is in the facts.
+  def test_a_file_beside_the_checked_ones_defines_after_the_boot
+    checked = { "app/models/order.rb" => "class Order\n  def code = 1\nend\n" }
+    later = lambda do |text, ran|
+      facts = Shop.facts
+      facts = facts.with(inputs: facts.inputs.with(files: facts.inputs.files.merge("lib/late.rb" => ""))) if ran
+      Sigfactory::Workspace.new("/nowhere").send(:later_definitions, checked, { "lib/late.rb" => text }, facts).reject { checked.key?(_1.path) }.map(&:label)
+    end
+    assert_equal ["def"], later.("class Order\n  def code = 2\nend", false)
+    assert_empty later.("class Order\n  def code = 2\nend", true)
+    [true, false].each do |ran|
+      assert_equal ["define_method"], later.("def go = Order.define_method(:code) { 2 }", ran) - ["def"]
+      # Each file of the app is read, and ReplacedCalls reads the module.
+      assert_equal (ran ? [] : ["def"]), later.("def go(path, box)\n  load(path)\n  box.extend(Loud)\nend", ran)
+    end
+  end
+
   # A macro that the boot ran is in the facts. One in a method, in a file
   # that the boot left out, or in a template changes the column later.
   def test_a_column_that_later_code_changes_counts

@@ -51,11 +51,13 @@ module Sigfactory
     # The defs of the texts that another definition may replace, by path and
     # line, each with the reason. A def not listed is closed under
     # METHOD_PREMISE.
-    # With static, under the static hypothesis (Redefined.places).
+    # With static, under the static hypothesis (Redefined.places). among has
+    # the definitions that count, where other files hold some too.
     # @rbs texts: Hash[String, String]
     # @rbs static: bool
-    #: (Hash[String, String], ?static: bool) -> Hash[[String, Integer], String]
-    def self.replaceable_defs(texts, static: false) = Redefined.places(texts, static:)
+    # @rbs among: Array[Redefined::Definition]?
+    #: (Hash[String, String], ?static: bool, ?among: Array[Redefined::Definition]?) -> Hash[[String, Integer], String]
+    def self.replaceable_defs(texts, static: false, among: nil) = Redefined.places(texts, static:, among:)
 
     # Whether a definition of the texts, by a def or another way, on any
     # owner and either side, may give the name a body of the texts own,
