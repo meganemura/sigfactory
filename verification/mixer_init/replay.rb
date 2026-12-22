@@ -3,6 +3,7 @@
 # Run from the candidate checkout with its own Shop fixture.
 # SIGFACTORY_CHECKER=scarp bundle exec ruby -Itest /absolute/path/to/replay.rb
 # Set MIXER_DEFAULT=1 to leave types_from_bodies at its default.
+# Set MIXER_READER=1 to check the public attr_reader as well as its ivar.
 require "test_helper"
 require "open3"
 
@@ -23,7 +24,7 @@ class MixerInitReplay < Minitest::Test
             def initialize
               @size = 1
             end
-            def size = @size
+            #{ENV["MIXER_READER"] == "1" ? "attr_reader :size" : "def size = @size"}
           end
           module SkipInit
             def initialize
@@ -63,7 +64,7 @@ class MixerInitReplay < Minitest::Test
     [:via, :direct].each do |key|
       observations.fetch(key).first.each do |line|
         type = line.split(/: | -> /).last
-        assert_includes ["untyped", "nil", "::Integer | nil", "nil | ::Integer", "::Integer?"], type, key.to_s
+        assert_includes ["untyped", "nil", "::Integer | nil", "nil | ::Integer", "::Integer?", "(::Integer | nil)"], type, key.to_s
       end
     end
   end
