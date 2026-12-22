@@ -1,0 +1,13 @@
+diff --git a/lib/sigfactory/reflect.rb b/lib/sigfactory/reflect.rb
+index 341ee737..7fb4d67a 100644
+--- a/lib/sigfactory/reflect.rb
++++ b/lib/sigfactory/reflect.rb
+@@ -1575,6 +1575,8 @@ def self.spec_constants = @spec_constants
+         views = Dir.glob("app/{views,helpers}/**/*.*", base: root).sort.select { File.file?(File.join(root, _1)) }
+           .to_h { [_1, File.read(File.join(root, _1), encoding: "UTF-8").scrub] }
+         summary = RouteReach.summary(texts)
++        # Local upper bound only. Never publish.
++        summary.fetch("modules").fetch(ENV.fetch("CENSUS_MODULE"))["writes"] = [] if ENV["CENSUS_MODULE"]
+         # Code under lib/ may run an action outside the router too.
+         libraries = Dir.glob("lib/**/*.rb", base: root).sort.to_h { [_1, File.read(File.join(root, _1), encoding: "UTF-8")] }
+         direct = RouteReach.runs_actions?(texts) || RouteReach.runs_actions?(libraries)

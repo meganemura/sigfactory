@@ -1,0 +1,21 @@
+require 'digest'
+abort 'expected two generated RBS roots' unless ARGV.size == 2
+a,b = ARGV.map { |root| File.realpath(root) }
+abort 'same tree' if File.identical?(a,b)
+paths = [a,b].map do |root|
+  files = Dir.glob('**/*.rbs',File::FNM_DOTMATCH,base:root).sort
+  abort "empty output #{root}" if files.empty?
+  files
+end
+left,right = paths
+abort "missing #{left-right}, added #{right-left}" unless left == right
+digest = Digest::SHA256.new
+bytes = 0
+changed = left.reject do |file|
+  raw = File.binread(File.join(a,file))
+  bytes += raw.bytesize
+  digest << file << "\0" << [raw.bytesize].pack("Q>") << raw
+  raw == File.binread(File.join(b,file))
+end
+abort "changed #{changed}" unless changed.empty?
+puts "#{left.size} files #{bytes} bytes #{digest.hexdigest}"

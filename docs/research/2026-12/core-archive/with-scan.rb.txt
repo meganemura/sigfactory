@@ -1,0 +1,5 @@
+require "sigfactory/outline"
+ARGV.each do |dir|
+fs=Dir.glob("{app,config,lib,spec,test,db}/**/*.rb",base:dir)
+p [File.basename(dir),fs.size,fs.select{|f|Sigfactory::Outline.with_application?(File.read(File.join(dir,f)))}.map{|s|s.split("/").first}.tally]
+end

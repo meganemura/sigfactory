@@ -1,0 +1,14 @@
+require "sigfactory/contracts"
+c=Sigfactory::Contracts
+orig=File.binread(c::FILE)
+abort unless c.dump(c.shipped).b==orig
+tasks=[-> {c.read(File.read(c::FILE))}, -> {c.decode(c.rows(c::DIRECTORY))}]
+times=[[],[]]
+35.times do |i|
+ [i%2,1-i%2].each do |j|
+ t=Process.clock_gettime(:CLOCK_MONOTONIC)
+ tasks[j].call
+ times[j] << (Process.clock_gettime(:CLOCK_MONOTONIC)-t)*1000 if i>=4
+ end
+end
+p [c.shipped.size,times.map{|a|a.sort[15]}]
