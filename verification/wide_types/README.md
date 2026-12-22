@@ -11,7 +11,7 @@ The paper takes the wide answer where the reason for `untyped` is the order of a
 | `@note` in the views of notes | `NotesController#index` renders before it writes it | `BoardsController` renders `notes/show` with a `Customer`, where the notes have a `Coupon` |
 | `@heading` in the layout | a controller can render the layout before a callback writes it | `PagesController`, with no class in common below Rails' own, writes a `Customer` where the others write a `Coupon` |
 
-With `Coupon | nil` as the wide answer, a rename of `Customer#code` edits the method and leaves the template, and the page raises.
+With `Coupon | nil` as the wide answer, a rename of `Customer#code` would edit the method and leave the template, and the page would raise. No code gives that answer yet, so this was read and not run.
 
 The condition: do not start from the reason. Collect the writers first, without asking for the order: every controller in whose view a template of the group can run, layouts included, each template that writes the variable, and each helper that does. Where that set is not known, both answers are `untyped`. Where it is known, the wide answer is the union of all of them with nil. The order then decides the narrow answer alone. A value that rests on a wide type is wide itself, a partial's local among them.
 
