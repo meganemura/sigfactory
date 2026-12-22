@@ -5989,3 +5989,23 @@ with String caused rejection. This text comparison after parsing checks
 local declarations only. Runtime lookup, argument coverage, applicability
 of find_by, model identity, guard effects and unchanged final binding
 remain obligations. No end-to-end certificate or production uplift.
+
+#### Path segments through the fallback read
+
+[GuardedRoute.fromRoute](../../verification/lean/GuardedRoute.lean) composes
+one canonical parameter key with GuardedFinder. A present String segment
+wins over body and query on a fresh merge. The modeled path setter clears
+the request cache. A later cache must agree on String shape and no tracked
+write may touch the key through the second read. A missing cached key is
+distinct from absent cache. An injected array cache or a later string-key
+assignment can defeat a symbol-key read.
+
+Run `ruby verification/metrics/guarded_route.rb`. Action Pack 8.1.4.1
+(matches the historical Lobsters lock) passed 18 synthetic TestRequest
+cases covering stale cache reset, body/query conflicts, post-setter cache
+replacement and controller parameter writes. Cache injection is a negative
+control. No claim of reachability in an application. RouteSegments and
+RouteReach supply candidate routes and write exclusions. Completeness of
+their reachability, actual dispatch, middleware, controller memoization,
+aliases, model contracts and extraction remain trusted or unresolved.
+Recheck after route, callback, framework or parameter access changes.
