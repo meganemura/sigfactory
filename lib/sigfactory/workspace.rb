@@ -314,6 +314,10 @@ module Sigfactory
       Assigned.library(facts, File.file?(lock) ? File.read(lock, encoding: "UTF-8") : nil, unread.map { File.read(_1, encoding: "UTF-8").scrub }, plain? ? {} : other_texts(read + facts.templates.map(&:path)))
     end
 
+    # A file of a bundle installed inside the app, as under vendor/bundle:
+    # a library's code, where the rest of vendor/ is the app's to load.
+    INSTALLED_GEMS = %r{(?:\A|/)ruby/\d+\.\d+\.\d+/} #: Regexp
+
     # The app's files with code that the caller does not read, each with its
     # text: Ruby that the check leaves out, and templates. Every reader that
     # asks who else calls a method reads this one list.
@@ -321,7 +325,7 @@ module Sigfactory
     #: (Array[String]) -> Hash[String, String]
     def other_texts(read)
       texts = @other_texts ||= Dir.glob("**/*", File::FNM_DOTMATCH, base: @root).sort.filter_map do |path|
-        next if %w[.git .sigfactory node_modules tmp log vendor public coverage sig].include?(path.split("/").first)
+        next if %w[.git .sigfactory node_modules tmp log coverage].include?(path.split("/").first) || path.match?(INSTALLED_GEMS)
 
         full = File.join(@root, path)
         next unless File.file?(full)
@@ -859,7 +863,7 @@ module Sigfactory
         instance = !member.owner.include?(Signatures::SINGLETON) && member.calls.none? { _1.include?(Signatures::SINGLETON) }
         answered_ahead(texts, names, aside(facts, lines, held), inventory, late, instance:).each { |name, place| found[name] ||= place }
       end
-      found.merge!(replaced_readers(typed, Redefined.definitions(every), ClosedWorld.mixed_later(every), facts)) unless typed.empty?
+      found.merge!(replaced_readers(typed, Redefined.definitions(every), ClosedWorld.mixed_later(every, ran: ran(facts), held: booted_names(facts)), facts)) unless typed.empty?
       hierarchy = receivers(every.values, facts) unless readers.empty?
       parents = hierarchy ? library_parents(facts).merge(hierarchy.parents) : {} #: Hash[String, String?]
       # Two classes whose superclasses are all known share no object when
@@ -940,6 +944,22 @@ module Sigfactory
       end
       found
     end
+
+    # The Ruby files whose top level the boot ran, so what the facts say of a
+    # class holds what they mix in: the ones it loaded, as the facts' inputs
+    # name them. A template runs when it is rendered, a file of
+    # config/environments in its own environment alone, and what defines
+    # test data when a test asks.
+    # @rbs facts: Facts
+    #: (Facts) -> Set[String]
+    def ran(facts)
+      facts.inputs.files.keys.select { |path| path.end_with?(".rb") && !path.start_with?("config/environments/", "test/", "spec/") }.to_set - facts.unloaded
+    end
+
+    # The last names of the classes and modules the booted app holds.
+    # @rbs facts: Facts
+    #: (Facts) -> Set[String]
+    def booted_names(facts) = known_classes(facts).flat_map(&:keys).to_set { _1.split("::").last.to_s }
 
     # The typed methods of a library, as "Owner#name", that a text gives
     # another body where the booted app cannot say so, each with the place:
@@ -2209,7 +2229,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
         decisions = found
       end
       write_decisions(key, decisions)
-      write_ledger(decisions, seen, texts, readers, delegations, aliases, core_hypotheses) if seen && ENV["SIGFACTORY_LEDGER"] == "1"
+      write_ledger(decisions, seen, texts, readers, delegations, aliases, writer.hypotheses, core_hypotheses) if seen && ENV["SIGFACTORY_LEDGER"] == "1"
       Settled.new(decisions: decisions, rounds: rounds, touched: touched.sort, bounded: bounded)
     ensure
       project.returning_nil(false)
@@ -2638,16 +2658,11 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
     # @rbs readers: Hash[[String, String], String]
     # @rbs delegations: Array[Results::Delegation]
     # @rbs aliases: Hash[[String, String, bool], String]
+    # @rbs shipped: Hash[String, Array[String]]
     # @rbs core_hypotheses: Hash[String, Array[String]]
-    #: (Results::Decisions, [Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment]], Hash[String, String], Hash[[String, String], String], Array[Results::Delegation], Hash[[String, String, bool], String], ?Hash[String, Array[String]]) -> void
-    def write_ledger(decisions, seen, texts, readers, delegations, aliases, core_hypotheses = {})
-      hypotheses = Hash.new { |hash, key| hash[key] = [] } #: Hash[String, Array[String]]
-      @contracts.each do |contract|
-        contract.typed.each do |member|
-          hypotheses["::#{member.owner.delete_prefix("::")}##{member.name}"] |= ["contract:#{contract.name}", *contract.assumed.map { "assumed:#{_1}" }]
-        end
-      end
-      core_hypotheses.each { |key, hyps| hypotheses[key] |= hyps }
+    #: (Results::Decisions, [Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment]], Hash[String, String], Hash[[String, String], String], Array[Results::Delegation], Hash[[String, String, bool], String], Hash[String, Array[String]], Hash[String, Array[String]]) -> void
+    def write_ledger(decisions, seen, texts, readers, delegations, aliases, shipped, core_hypotheses)
+      hypotheses = shipped.merge(core_hypotheses) { |_, ours, theirs| ours | theirs }
       results, calls, assignments = seen
       rows = Ledger.rows(decisions:, results:, calls:, assignments:, texts:, readers:, delegations:, aliases:, hypotheses:)
       File.write(File.join(@root, LEDGER), Ledger.tsv(rows))

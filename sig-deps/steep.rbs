@@ -149,6 +149,14 @@ module Steep
         def required_keys: () -> Set[untyped]
       end
 
+      class Literal
+        def initialize: (value: untyped) -> void
+      end
+
+      class Proc
+        def initialize: (type: untyped, block: untyped, self_type: untyped) -> void
+      end
+
       class Nil
       end
 

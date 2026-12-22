@@ -30,6 +30,13 @@ There every definition of the method's name counts, unless the app shows that it
 A string is no module, and `include` with no receiver in a spec is RSpec's matcher, so neither counts.
 A class body or an initializer that mixes a module in while the app boots is not counted here, since the booted app shows what it did.
 
+**A mixer that the boot did not run.**
+`lib/odd_change.rb` with `Time.singleton_class.prepend(OddZone)` at its top level runs when a method requires the file, and the booted app shows nothing of it.
+So every mixer counts in a file that the facts' inputs do not name as loaded: a Rake task, a file of `lib/` outside the autoloaded directories, a template, and a file of `config/environments`, of which a boot loads one.
+A mixer in a branch counts too, since another process may take it: `Time.singleton_class.prepend(OddZone) if ENV["ODD"]` in an initializer.
+A class statement in such a file makes a class of its own unless the booted app holds one of that name, and what the body of a new class mixes in is not counted, as in a test class with `include Helpers`.
+Lobsters, Campfire, and Writebook lose no type by this.
+
 **A write on another object.**
 `controller.instance_eval("@_request = nil")` writes the variable in a string, and `HeadsController.define_method(:go) { @_request = nil }` in a block that runs on another object than the class around it.
 A string that parses as Ruby now counts for what its code writes, and a block counts as run on an unknown object unless a core iterator of a literal, such as `[1].each`, takes it.
