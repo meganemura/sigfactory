@@ -248,8 +248,10 @@ module Sigfactory
 
     # Every file of the app that can hold code, each with its text: the Ruby
     # ones, the templates, and the rest. The rest counts too: a file no list
-    # names, such as `config/limits.rules`, may be loaded all the same. The
-    # path is the file's own, not that of a link to it, as `__dir__` gives it.
+    # names, such as `config/limits.rules`, may be loaded all the same, so a
+    # file of any kind that Ruby would run is in it. The path is the file's
+    # own, not that of a link to it, as `__dir__` gives it. The text keeps
+    # bytes that are no UTF-8, as they may say that it is read wrong.
     # : () -> [Hash[String, String], Hash[String, String], Hash[String, String]]
     def code_files: () -> [ Hash[String, String], Hash[String, String], Hash[String, String] ]
 

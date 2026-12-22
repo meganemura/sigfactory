@@ -36,12 +36,21 @@ The rule now looks for the names themselves, wherever they stand.
 - The constant's name as a string or a symbol, or before an assignment inside a string, takes the type of that name away. A call that only reads, as `const_get` does, is left out.
 - A method that writes a constant or runs a string (`const_set`, `class_eval`, and the like), spelled as a string or a symbol or defined again, takes every type away. The literal form `send(:const_set, :NAME, value)` counts as the write it is.
 - A computed name takes every type away wherever a call takes the name of a method, and so does an eval of code that is no literal. Nobody asks which values the name can have.
-- A template, or a file of any other kind that no parser here reads, is searched for the same by its text. A `load` in a template takes every type away, whatever its path.
+- A string is searched for the same as code, wherever it stands, since a library may run it. `delegate :a, to: "Shop.const_set(:LIMIT, 1)"` does, and so do `trap` and `def_delegator`.
+- A template, or a file that Ruby refuses, is searched by its text too. A `load` in a template takes every type away, whatever its path.
+
+The list of the calls that run a string was refused for the same reason as the list of the calls that take a name. Seven such calls were found in one review, and the eighth spelled neither the constant nor a writer. A search of the string finds the computed call in it.
 
 ## Which files count
 
 Every Ruby file of the app is read, checked or not: tests, Rake tasks, scripts with no ending, and files in folders that a link leads to.
-Files of other kinds count too, since `load` runs a file of any name.
+Files of other kinds count too, since `load` runs a file of any name, and so do a method object of `load`, `import` in a Rakefile, and `eval_gemfile`.
+So the content decides, and not the name: a file that Prism takes without an error is read as Ruby, a `.txt` file too.
+That costs no constant on the four apps, and 0.2 to 1 second for the reading of all files.
+
+A text that is not read exactly takes every type away.
+Those are a text with bytes that are no UTF-8 outside a comment, and one whose first lines name another encoding.
+In Shift_JIS a character may end in the byte of a backslash, and a reader of UTF-8 then takes the code after it for the inside of a string.
 
 A `load` takes every type away unless its path is settled and is one of the texts read.
 A path is settled when it starts at `Rails.root`, `__dir__`, or `__FILE__` and the rest is written out, in a local too.
@@ -54,7 +63,7 @@ That holds for a folder of the app that contains no skipped folder (`node_module
 ## What is taken for granted
 
 - No library holds, writes, or removes the name at another time than the booted app showed. The facts are one look at the app after the boot.
-- The app hands no library a name it put together in place of spelling it, as `%w[const set].join("_")` does.
+- The app hands no library a value that its Ruby texts and templates do not spell and that the library then uses as the name of a constant, as the name of a method, or as code. Such a value is put together (`%w[const set].join("_")`), read from the program (`Shop.constants.first`), or read from outside (a request, a file, the environment).
 - A computed `require` loads one of the app's texts or a library's file.
 
 `sigfactory assumed` prints this.

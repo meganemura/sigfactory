@@ -74,6 +74,46 @@ class LiteralConstantsTest < Minitest::Test
     HIDDEN.each { |text| assert_empty types(HELD, text), text }
   end
 
+  # A string of code that a library runs, by whatever method takes it.
+  STRINGS = [
+    'def_delegator "Shop.const_set(:LIMIT, :late)", :to_s, :boom', 'def_single_delegator "Shop.const_set(:LIMIT, :late)", :to_s, :boom', 'delegate :to_s, to: "Shop.const_set(:LIMIT, :late)"',
+    'delegate_missing_to "Shop.const_set(:LIMIT, :late)"', 'trap("USR1", "Shop.const_set(:LIMIT, :late)")', 'trace_var(:$x, "Shop.const_set(:LIMIT, :late)")',
+    'system("bin/rails", "runner", "Shop.const_set(:LIMIT, :late)")', 'delegate :a, to: "Shop.constants.each { |c| Shop.public_send(Shop.public_methods.grep(/onst_s/).first, c, :late) }"',
+    "delegate :a, to: \"\#{owner}.const_set(:LIMIT, :late)\"", "delegate :a, to: \"Shop.send(name, \#{given})\"", 'delegate :a, to: "eval(code)"', 'KEPT = "Shop.method(name).call(:A, 1)"'
+  ].freeze
+  # The parts of a string that name the constant and nothing that writes one.
+  NAMING = ['delegate :a, to: "Shop::LIMIT = :late"', 'delegate :a, to: "class Shop::LIMIT; end"', "delegate :a, to: \"\#{owner}::LIMIT = :late\"", 'delegate :a, to: "Shop.put(:LIMIT, 1)"'].freeze
+
+  def test_a_string_counts_as_the_code_it_may_be
+    STRINGS.each { |text| assert_empty types(HELD, text), text }
+    NAMING.each { |text| assert_equal %w[Other::A], types(HELD, "class Other\n  A = 1\nend", text).keys, text }
+    ['delegate :a, to: "self.class"', 'delegate :a, to: "@user.profile"', 'delegate :a, to: "Rails.application.config"', 'puts "Send it (or not) to #{name}"', 'raise "LIMIT is #{Shop::LIMIT}"']
+      .each { |text| refute_empty types(HELD, text), text }
+  end
+
+  # A name that a call runs, handed to a method that defines or forwards.
+  def test_a_forwarder_or_a_definer_of_a_computed_name_counts
+    ["def_single_delegator :Shop, name, :put", "def_single_delegators :Shop, *names", "single_delegate names => :Shop, name => :Shop\nsingle_delegate(name)", "watched.add_observer(Shop, name)"].each { |text| assert_empty types(HELD, text), text }
+    assert_equal %w[Shop::LIMIT], types(HELD, "watched.add_observer(self)\nwatched.add_observer(Shop, :update)").keys
+    held = "class Shop\n  LIST = [1].freeze\n  SUM = 1 + 1\n  ONE = 1\nend"
+    ["send(:using, Money::Exact)", "method(:using).call(Money::Exact)"].each { |text| assert_equal %w[Shop::ONE], types(held, text).keys, text }
+    ["class Array\n  attr_accessor :freeze\nend", "class Array\n  delegate :freeze, to: :first\nend", "class Array\n  delegate \"freeze\", to: :first\nend"].each { |text| assert_equal %w[Shop::ONE Shop::SUM], types(held, text).keys.sort, text }
+    ["class Integer\n  class_attribute :+\nend", "Integer.attr_accessor(\"+\")", "class Integer\n  delegate \"+\", to: :a\nend"].each { |text| assert_equal %w[Shop::LIST Shop::ONE], types(held, text).keys.sort, text }
+    ["[1, 2].inject(:+)", "list.map(&:freeze)", "a.send(:+, 1)", "title.split(\"-\")", "view.link_to(\"+\", path)"].each { |text| assert_equal %w[Shop::LIST Shop::ONE Shop::SUM], types(held, text).keys.sort, text }
+  end
+
+  # Ruby reads a text in the encoding it names, and refuses bytes that are
+  # none of it. The byte 0x5C ends a character of Shift_JIS.
+  def test_a_text_that_is_not_read_exactly_takes_every_type
+    hidden = "# encoding: Shift_JIS\nA = \"\x95\\\"; Shop::LIMIT = 'x'; C = \".size # \"\n"
+    assert_empty types(HELD, hidden)
+    assert_empty types(HELD, "A = \"\xFF\"\n")
+    assert_empty types(HELD, others: [hidden])
+    assert_empty types(HELD, unread: ["<%# coding: Shift_JIS %>\n<%= a %>"])
+    ["# encoding: utf-8\nA = 1", "# encoding: us-ascii\nA = 1", "# encoding: ascii-8bit\nA = 1", "# \xFF\nA = 1"].each { |text| assert_equal %w[Shop::LIMIT], types(HELD, text).keys, text }
+    assert_equal %w[Shop::LIMIT], types(HELD, unread: ["<%# coding: UTF-8 %>\n<%= a %>", "<p>\xFF</p>"]).keys
+  end
+
   def test_what_writes_no_other_type_keeps_it
     ["class Late < Shop\n  LIMIT = 3\nend", 'stub_const("Shop::LIMIT", 1)', "Shop.const_set(:OTHER, build)", "Shop.send(:limit)", "Shop.send(name)", "Shop.const_get(name)", "execute :docker, :load, \"image.tar\"", "render inline: true", "CODES = %w[const_get]", "Page.load(where(\"a > ?\"), :last)",
      "names.map(&:to_s)", "values.inject(:+)", "Shop.class_eval(\"def a = 1\")", "Shop.class_eval { attr_reader name }",
@@ -120,13 +160,20 @@ class LiteralConstantsTest < Minitest::Test
 
   def test_a_template_that_may_write_takes_every_type_away
     assert_equal({ "Shop::LIMIT" => "::Integer" }, types(HELD, unread: ["<%= Shop::LIMIT %>"]))
-    ["<% Shop.const_set(name, 1) %>", "<%= shop.send(name, :LIMIT, 1) %>", "<%= Shop.public_send name, :LIMIT, 1 %>", "<%= Shop.method(name).call(:LIMIT, 1) %>", "<%= Shop.send(*args) %>", "<% load \"config/limits.rules\" %>", "- load path"].each { assert_empty types(HELD, unread: [_1]), _1 }
+    ["<% Shop.const_set(name, 1) %>", "<%= shop.send(name, :LIMIT, 1) %>", "<%= Shop.public_send name, :LIMIT, 1 %>", "<%= Shop.method(name).call(:LIMIT, 1) %>", "<%= Shop.send(*args) %>", "<% load \"config/limits.rules\" %>", "- load path", "<%= render(inline: code) %>"].each { assert_empty types(HELD, unread: [_1]), _1 }
     ["<%= shop.send(:total) %>", "<%= shop.public_send(\"#{name}?\") %>", "<% if request.method == 'GET' %>", "Click to send it.", "<p>load more</p>", "<%= link_to \"load more\", path %>"].each { refute_empty types(HELD, unread: [_1]), _1 }
   end
 
   def test_a_file_no_list_names_counts_by_what_it_assigns
-    refute_empty types(HELD, others: ["limit = Shop::LIMIT", "OTHER = 1", "LIMIT == 1"])
-    ["LIMIT = 1", "Shop::LIMIT ||= 1", "- LIMIT", "name: \"LIMIT\""].each { |text| assert_equal text == "- LIMIT", types(HELD, others: [text]).any?, text }
+    refute_empty types(HELD, others: ["limit = Shop::LIMIT", "OTHER = 1", "LIMIT == 1", "LIMIT = 1", "- LIMIT", "a: LIMIT\nb: 1", "{ \"limit\": 1 }", "%PDF-1.4 \xFF\n1 0 obj"])
+    ["LIMIT = 'x'", "Shop::LIMIT ||= 1", "LIMIT = x y z:\n- 1", "name: \"LIMIT\"", "{ \"name\": \"LIMIT\" }", "[\"Shop::LIMIT\"]", "class LIMIT < :\n"].each { |text| assert_empty types(HELD, others: [text]), text }
+  end
+
+  # A file of any name runs as Ruby where a load, or a library that reads
+  # its own kind of file, names it. The rest may hold code of an engine.
+  def test_a_file_of_any_name_counts_as_the_code_it_may_be
+    ["Shop.constants.each { |c| Shop.const_set(c, :late) }", "Shop.public_send(name, :A, 1)", "load path", "- a:\n- Shop.const_set(c, :late)", "{ \"run\": \"Shop.const_set(c, 1)\" }"].each { |text| assert_empty types(HELD, others: [text]), text }
+    ["- a:\n- Shop.send(:limit)", "inline: {\n", "{ \"load\": \"a b\", \"inline\": true }"].each { |text| refute_empty types(HELD, others: [text]), text }
   end
 
   def test_a_string_that_is_no_text_stops_nothing

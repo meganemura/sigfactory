@@ -322,7 +322,7 @@ module Sigfactory
     def other_texts(read)
       ruby, templates = code_files
       taken = read.to_set
-      ruby.merge(templates).reject { |path, _| taken.include?(path) || path.start_with?("vendor/") || WRITTEN.include?(path.split("/").first) }
+      ruby.merge(templates).reject { |path, _| taken.include?(path) || path.start_with?("vendor/") || WRITTEN.include?(path.split("/").first) }.transform_values(&:scrub)
     end
 
     # The facts of a plain project, from its text alone, written as
@@ -496,8 +496,10 @@ module Sigfactory
 
     # Every file of the app that can hold code, each with its text: the Ruby
     # ones, the templates, and the rest. The rest counts too: a file no list
-    # names, such as `config/limits.rules`, may be loaded all the same. The
-    # path is the file's own, not that of a link to it, as `__dir__` gives it.
+    # names, such as `config/limits.rules`, may be loaded all the same, so a
+    # file of any kind that Ruby would run is in it. The path is the file's
+    # own, not that of a link to it, as `__dir__` gives it. The text keeps
+    # bytes that are no UTF-8, as they may say that it is read wrong.
     #: () -> [Hash[String, String], Hash[String, String], Hash[String, String]]
     def code_files
       @code_files ||= begin
@@ -508,11 +510,15 @@ module Sigfactory
           kind = File.extname(path)
           head = File.binread(full, 200).to_s
           if RUBY_KINDS.include?(kind) || RUBY_NAMES.include?(File.basename(path)) || head.match?(/\A#!.*(?:ruby|rails)/n)
-            ruby[real] = File.read(full, encoding: "UTF-8").scrub
-          elsif !ASSETS.include?(kind) && !WRITTEN.include?(path.split("/").first) && !head.include?("\0") && !head.match?(SHELL)
-            text = File.read(full, encoding: "UTF-8").scrub
-            # Rails runs a config file as an ERB template too.
-            (TEMPLATES.include?(kind) || path.include?("views/") || text.include?("<%") ? templates : rest)[real] = text
+            ruby[real] = File.read(full, encoding: "UTF-8")
+          elsif !WRITTEN.include?(path.split("/").first)
+            text = File.read(full, encoding: "UTF-8")
+            if ASSETS.include?(kind) || head.include?("\0") || head.match?(SHELL)
+              rest[real] = text if LiteralConstants.ruby?(text)
+            else
+              # Rails runs a config file as an ERB template too.
+              (TEMPLATES.include?(kind) || path.include?("views/") || text.include?("<%") ? templates : rest)[real] = text
+            end
           end
         end
         found

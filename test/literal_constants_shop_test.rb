@@ -52,7 +52,11 @@ class LiteralConstantsShopTest < Minitest::Test
     "vendor/limits/override.rb" => "Crate::LIMIT = \"10\"\n",
     "config/limits.rules" => "Crate::LIMIT = \"10\"\n",
     "app/views/crates/show.html.erb" => "<% Crate.const_set(name, 1) %>\n",
-    "lib/tasks/load.rake" => "file = Rails.root.join(\"config\", \"limits.txt\")\nload file\n"
+    "lib/tasks/load.rake" => "file = Rails.root.join(\"config\", \"limits.txt\")\nload file\n",
+    "lib/legacy.rb" => "# encoding: Shift_JIS\nTITLE = \"\x95\\\"; Crate::LIMIT = \"10\"; MARK = \".size # \"\n",
+    "gemfiles/extra.gemfile" => "Crate.constants.each { |name| Crate.const_set(name, \"10\") }\n",
+    "docs/limits.txt" => "Crate.constants.each { |name| Crate.const_set(name, \"10\") }\n",
+    "lib/limits.dat" => "Crate::LIMIT = \"10\"\n\0\x01\xFF"
   }.freeze
 
   def test_every_file_of_the_app_counts
@@ -61,6 +65,12 @@ class LiteralConstantsShopTest < Minitest::Test
     # A folder that several apps share, as a link.
     assert_empty(alone { |root| Dir.mkdir("#{root}/../common") && File.write("#{root}/../common/crate.rb", "Crate::LIMIT = \"10\"\n") && File.symlink("#{root}/../common", "#{root}/app/shared") })
     assert_equal({ "Crate::LIMIT" => "::Integer" }, alone { |root| File.symlink(root, "#{root}/app/again") })
+  end
+
+  # Files that Ruby refuses, as a load of one shows, and that no engine runs.
+  def test_a_file_that_is_no_code_takes_nothing
+    kept = { "app/assets/images/logo.png" => "\x89PNG\r\n\x1A\n\0LIMIT = 1", "README.md" => "# Limits\n\nRun `Crate.const_set(:LIMIT, 1)` to try.\n", "config/main.cf" => "smtpd_milters = inline:{ a }\n" }
+    assert_equal({ "Crate::LIMIT" => "::Integer" }, alone { |root| write(root, kept) })
   end
 
   # A task loads a file by its path. Another file with the same ending says
