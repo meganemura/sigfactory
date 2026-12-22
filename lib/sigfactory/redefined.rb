@@ -357,7 +357,11 @@ module Sigfactory
     # @rbs static: bool
     #: (Hash[String, String], ?static: bool) -> Hash[[String, Integer], String]
     def self.places(texts, static: false)
-      found = definitions(texts)
+      reasons_for(definitions(texts), static:)
+    end
+
+    #: (Array[Definition], ?static: bool) -> Hash[[String, Integer], String]
+    def self.reasons_for(found, static: false)
       reasons = {} #: Hash[[String, Integer], String]
       found.select(&:def).each do |mine|
         other = found.find { |each| !each.equal?(mine) && !(static && open?(each)) && same?(mine, each) && !before?(each, mine) }
