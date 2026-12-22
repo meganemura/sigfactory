@@ -1,0 +1,17 @@
+{
+  "title": "会話でわかる sigfactory",
+  "lang": "ja",
+  "theme": "green",
+  "episodes": [
+    "01-the-typo.md",
+    "02-the-running-app.md",
+    "03-rails-methods.md",
+    "04-your-own-code.md",
+    "05-lean.md",
+    "06-how-far.md"
+  ],
+  "cast": {
+    "ソラ": { "side": "right" },
+    "ハル": { "side": "left", "color": "#5856d6" }
+  }
+}
