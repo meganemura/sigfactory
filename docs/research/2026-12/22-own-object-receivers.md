@@ -81,3 +81,21 @@ The types should not stand on the sentence as worded. Add the condition on `self
 After that the twelve forms should read `none`, and the count of calls that keep a type on the four applications says what the condition costs.
 
 The same shape came up for constants written with a literal ([the entry on its conditions](22-literal-constants-conditions.md)): an effect that needs a name or a receiver happens only where a text shows it, unless a string runs as code, a name is not spelled, or a library acts on its own. One statement of that, proved once over a trace of a run, would serve both rules and the premise that every type from a def body already takes.
+
+## Under the premise on a library's values
+
+The project has since taken one premise for the values a library holds: no code replaces such a value under a hidden name, which is a name the code computes, a string that is run, or a lookup that does not write the constant.
+Every form of this entry computes the writer's name, so each is outside the premise and is no longer a counterexample. G2 and G3 are that premise, and G1 stays a condition that a rule shows or states.
+
+`verification/lean/LibraryValues.lean` states the premise once as a hypothesis, `NoHiddenReplacement`. It holds a proof that the object is a library's, so no statement about a class or a constant of the app can assume it.
+Two theorems say what a rule still has to show:
+
+- `unreached`: the object closed and quiet over the bodies as they stand in plain sight, without their lookups and without the names they compute.
+- `unreached_by_name`: or the key alone. Where no text gives the writer's name in plain sight, on the value or in any send, nothing replaces the value, and the rule asks nothing of who has the object.
+
+The second needs no list of the calls that hand a module on, and it leans on the premise less: a writer's name spelled after a lookup, as in `Time.now.class.zone_default = nil`, is hidden by the letter of the premise and still takes the type away.
+The file also holds a program where the premise is false, so it is an assumption to record with each type that rests on it, never a result.
+
+```sh
+bin/lean-run --check verification/lean/LibraryValues.lean
+```
