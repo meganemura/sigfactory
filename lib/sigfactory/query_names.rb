@@ -32,9 +32,16 @@ module Sigfactory
     # What adds names to a list.
     ADDS = %i[<< push append].freeze #: Array[Symbol]
 
-    # An expression that ends an item of a select list, where it may be a
-    # name with no AS before it or the whole of some columns.
-    ENDS_ITEM = /(?<![\w*])\*+["'`]?\s*(?:,|\z)/ #: Regexp
+    # An item of a select list that gives its column a name beside an
+    # expression: `#{sum} AS total`, `#{table}.id`.
+    NAMED = /\bas\s+\0?\w[\w\0]*\s*\z|\A\s*[\w\0]+\.\w+\s*\z/i #: Regexp
+
+    # What may hide where an item of SQL ends: a comment, an escape, and
+    # PostgreSQL's quotes of dollars.
+    HIDES = %r{--|/\*|[#\\$]} #: Regexp
+
+    # A quoted value, a comma or a parenthesis in it included, and a quoted name.
+    QUOTED = /'[^'\0]*'|"[^"\0]*"|`[^`\0]*`/ #: Regexp
 
     # @rbs texts: Array[String]
     # @rbs facts: Facts
@@ -259,25 +266,54 @@ module Sigfactory
         table = @columns.keys.find { text.match?(/\b#{Regexp.escape(_1)}["`]?\s+(?:as\s+)?["`]?#{table}\b/i) }.to_s unless @columns.key?(table)
         names.concat(@columns.fetch(table, [ANY]))
       end
-      marked.include?("\0") ? names + made_up(marked.delete(ANY).tr("\0", ANY), list) : names
+      marked.include?("\0") ? names + made_up(marked, list) : names
     end
 
     # The names that a text makes with an expression: the words that one is a
-    # part of, and any name where it stands alone after AS or at the end of
-    # an item. What is in parentheses is a value of the item, but for a
-    # query in them, which has a list of its own.
+    # part of, and any name where it may stand for a whole one.
     # @rbs text: String
     # @rbs list: bool
     #: (String, bool) -> Array[String]
     def made_up(text, list)
-      lists = text.scan(/\bselect\b(.*?)(?:\bfrom\b|\z)/im).map { Array(_1).first.to_s }
-      lists << text if list
-      open = lists.any? do |items|
-        nil while items.gsub!(/\([^()]*\)/, " ")
-        items.match?(ENDS_ITEM)
-      end
-      text.scan(/[\w*]*\*[\w*]*/).map(&:to_s).select { _1.match?(/\w/) } + (open || text.match?(/\bas\s+["'`]?\*(?!\w)/i) ? [ANY] : [])
+      text.scan(/[\w\0]*\0[\w\0]*/).map(&:to_s).select { _1.match?(/\w/) }.map { _1.tr("\0", ANY) } + (open?(text, list) || text.match?(/\bas\s+["'`]?\0(?!\w)/i) ? [ANY] : [])
     end
+
+    # Whether an expression may name a column in a list of the text. It
+    # counts for a value only where its item gives a name of its own. The
+    # places where a name can stand are not listed, since SQL takes a name
+    # with no AS, before a comment, and in quotes.
+    # @rbs text: String
+    # @rbs list: bool
+    #: (String, bool) -> bool
+    def open?(text, list)
+      return false unless list || text.match?(/\bselect\b/i)
+      return true if text.match?(HIDES)
+
+      rest = text.gsub(QUOTED) { |quoted| quoted.start_with?("'") ? "0" : "quoted" }.gsub(/(["'`])([\w\0]+)\1/) { Regexp.last_match(2).to_s }
+      return true if rest.match?(/["'`]/)
+      # A star gives whatever the query under it gives.
+      return true if rest.include?("*") && rest.match?(/\b(?:from|join)[\s(]+\0/i)
+
+      # What is in parentheses is a value, but a query there has a list too.
+      while (inner = rest[/\([^()]*\)/])
+        return true if listed(inner.delete("()")).any? { unnamed?(_1) }
+
+        rest = rest.sub(inner, " 0 ")
+      end
+      return true if rest.match?(/[()]/)
+
+      listed(rest).push(*(rest if list)).any? { unnamed?(_1) }
+    end
+
+    # The select lists of a text with no parentheses.
+    # @rbs text: String
+    #: (String) -> Array[String]
+    def listed(text) = text.scan(/\bselect\b(.*?)(?:\bfrom\b|\z)/im).map { Array(_1).first.to_s }
+
+    # Whether an item of a select list holds an expression and no name of its own.
+    # @rbs list: String
+    #: (String) -> bool
+    def unnamed?(list) = list.split(",").any? { _1.include?("\0") && !_1.match?(NAMED) }
 
     # The text a literal holds, with a null character for each expression in
     # it. The slice of a heredoc is only its opening.

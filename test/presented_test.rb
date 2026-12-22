@@ -99,11 +99,15 @@ class PresentedTest < Minitest::Test
     text = "present order, with: Entities::OrderEntity"
     ['Order.select("orders.*, 3 #{name}")', 'Order.select("3 `#{name}`, id")', 'Order.select("#{columns}, id")', 'Order.select(:id, name)', "Order.select(*names)",
      "def self.with(names) = select(names)", "names = [:id]\nnames << name\nOrder.select(names)", "names = [:id]\nids.each { |id| names = id }\nOrder.select(names)", "ids.each { |names| Order.select(names) }", "names = [:id]\nnames += others\nOrder.select(names)", "names = \"3 bonus\"\nnames << \"_count\"\nOrder.select(names)",
+     'Order.select("orders.*, 3 #{name} /* count */")', 'Order.select("3 #{name} -- AS total")', "Order.select(\"3 '\#{name}'\")", 'Order.select("3 #{name} \n")', 'Order.select("(3) #{name}")',
+     %q{Order.select("'(' AS a, 3 #{name}, ')' AS b")}, 'Order.find_by_sql("SELECT EXTRACT(YEAR FROM at) AS y, 3 #{name} FROM orders")', %q{Order.find_by_sql('SELECT 1 AS "from", 3 ' "#{name} FROM orders")},
+     'Order.find_by_sql("SELECT * FROM (#{sql}) orders")',
      'Order.select("1 bonus" + suffix)', "Order.select(names.map { |name| next name if name; :id })", 'Order.find_by_sql("SELECT 3 #{name} FROM orders")',
      'Order.from("(SELECT COALESCE(a, 1) #{name} FROM orders) orders")', "Order.find_by_sql(sql)", "Order.select(price.as(name))", "Order.select(COLUMNS)", 'Order.select(:"#{name}")'].each do |query|
       assert_nil said(text, queried: [query]), query
     end
     ['Order.select("orders.id, CASE WHEN a = #{id} THEN 1 ELSE 0 END AS total")', 'Order.select("COALESCE(#{a}, 1) AS total, #{b} AS other, #{table}.id")', "names = [:id]\nOrder.select(*names)", "names = []\nnames << \"1 AS total\"\nOrder.select(*names)",
+     %q{Order.select("CONCAT('(', #{a}, ',') AS total, (SELECT id FROM orders WHERE id IN (#{ids})) AS other")}, 'Order.find_by_sql("SELECT * FROM orders WHERE id = #{id}")',
      'Order.select(*ids.map { |id| "MAX(#{id}) AS total_#{id}" })', "COLUMNS = %i[id total].freeze\nOrder.select(COLUMNS)", 'Order.select(Arel.sql("#{a} AS total"))',
      'Order.find_by_sql(["SELECT id FROM orders WHERE id = ? AND a = #{a}", id])', "sql = <<~SQL\n  SELECT id FROM orders WHERE id = \#{id}\nSQL\nOrder.find_by_sql(sql)", "table = Order.arel_table\nOrder.select(table[:id])",
      "def a(names) = names\ndef b\n  names = [:id]\n  Order.select(names)\nend",
