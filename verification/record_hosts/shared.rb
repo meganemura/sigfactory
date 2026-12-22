@@ -4,7 +4,7 @@ require "test_helper"
 require "open3"
 
 class SharedRecordHost < Minitest::Test
-  %i[control extend include].each do |mode|
+  %i[control extend include attach].each do |mode|
     define_method("test_#{mode}") do
       Dir.mktmpdir do |root|
         Shop.copy(root, database: true)
@@ -19,9 +19,11 @@ class SharedRecordHost < Minitest::Test
         body = case mode
                when :control then "Coupon.new"
                when :include then "Order.send(:include, Labelled); Order.new"
+               when :attach then "Order.attach(Labelled); Order.new"
                when :extend then "Badge"
                end
         Probe.write(root, "app/models/badge.rb", <<~SRC)
+          #{"class << Order; alias attach include; end" if mode == :attach}
           class Badge
             #{"extend Labelled" if mode == :extend}
             def self.token_name = "Badge"
@@ -31,7 +33,7 @@ class SharedRecordHost < Minitest::Test
         script = 'require_relative "config/environment"; Rails.application.eager_load!; puts Badge.run'
         out, err, ok = Bundler.with_unbundled_env { Open3.capture3(RbConfig.ruby, "-e", script, chdir: root) }
         assert ok.success?, err
-        expected = { control: "Coupon", include: "Order", extend: "Badge" }.fetch(mode)
+        expected = { control: "Coupon", include: "Order", attach: "Order", extend: "Badge" }.fetch(mode)
         assert_equal expected, out.lines.last.strip
         code, msg, err = Shop.sigfactory(root, "rbs")
         assert_equal 0, code, msg + err
