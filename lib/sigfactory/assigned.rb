@@ -7,6 +7,7 @@ require "set"
 require_relative "facts"
 require_relative "receivers"
 require_relative "closed_world"
+require_relative "computed_names"
 require_relative "given_names"
 require_relative "outline"
 
@@ -327,8 +328,11 @@ module Sigfactory
           surveyed(tree)
           allocations(tree, nil)
         end
+        named = @defined + @foreign
+        computed = ComputedNames.new(ComputedNames.callables(@values, named), named)
         (trees + apart).each do |path, tree|
           @at = path
+          computed.places(tree).each { |node, what| loud(node, what) }
           opens(tree, TOP)
         end
       end
@@ -449,7 +453,7 @@ module Sigfactory
           when Prism::CallNode
             @action_calls << node.name
             args = node.arguments&.arguments || []
-            if (ACTION_SENDS.include?(node.name) && !tries_block?(node.name, args)) || (ClosedWorld::METHOD_OBJECTS.include?(node.name) && ClosedWorld.method_object?(args))
+            if (ACTION_SENDS.include?(node.name) && !args.empty?) || (ClosedWorld::METHOD_OBJECTS.include?(node.name) && ClosedWorld.method_object?(args))
               indirect_action(args.first)
             elsif node.name == :alias_method
               indirect_action(args[1])
@@ -612,7 +616,7 @@ module Sigfactory
       LOADERS = %w[Marshal YAML Psych Oj Ox].to_set.freeze #: Set[String]
 
       # The calls that reach a method by a name given as an argument.
-      BY_NAME = (ClosedWorld::SENDS + ClosedWorld::TRIES + ClosedWorld::METHOD_OBJECTS).to_set.freeze #: Set[Symbol]
+      BY_NAME = ComputedNames::BY_NAME #: Set[Symbol]
 
       # The calls that run a block or a string with a class as self, or
       # define, remove, or rename a method of it.
@@ -754,8 +758,7 @@ module Sigfactory
         elsif LOUD.include?(node.name) && !binds_text?(node, args)
           loud(node, COMPUTED.include?(node.name) ? "a call of #{node.name}" : nil)
         end
-        if tries_block?(node.name, args) then return
-        elsif BY_NAME.include?(node.name) then sent(node, node.name, args, at)
+        if BY_NAME.include?(node.name) then sent(node, node.name, args, at)
         elsif CHANGES.include?(node.name) then changed(node, node.name, args, at)
         elsif node.name == :new && (block = node.block) && (block.is_a?(Prism::BlockArgumentNode) || Code.shapes?(block)) then derived(node, block)
         elsif node.name == :const_set then assigned(node, Code.literal_name(args.first)&.to_s, args[1])
@@ -764,11 +767,6 @@ module Sigfactory
           loud(node, "a method object of #{name}") if name && CHANGES.include?(name)
         end
       end
-
-      # Whether the call is a try that runs its block and calls no method by
-      # a name.
-      #: (Symbol, Array[Prism::Node]) -> bool
-      def tries_block?(name, args) = ClosedWorld::TRIES.include?(name) && args.empty?
 
       # Whether a bind takes a string, as the address in Puma's
       # `bind "tcp://0.0.0.0:3000"`. A method bound to a string runs on that
@@ -781,9 +779,13 @@ module Sigfactory
       # A call by a name given as an argument. A name the text spells is the
       # call it makes; so is each name a parameter can hold, where every
       # caller spells one. Any other name may be allocate, or a change of a
-      # class, unless the receiver is an object that is no class.
+      # class, unless the receiver is an object that is no class. With no
+      # argument there is no name: `try { }` runs its block, `request.method`
+      # is another method, and Ruby raises on the rest.
       #: (Prism::CallNode, Symbol, Array[Prism::Node], Around) -> void
       def sent(node, through, args, at)
+        return if args.empty?
+
         first, *rest = args
         names = (name = Code.literal_name(first)) ? [name] : given(first, at)
         if names

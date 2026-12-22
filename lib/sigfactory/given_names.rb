@@ -63,6 +63,7 @@ module Sigfactory
     # @rbs @parents: Hash[String, Array[String?]]
     # @rbs @looked_up: bool
     # @rbs @unread: Array[String]
+    # @rbs @partly: Array[Regexp]
 
     # Unread are sources that hold Ruby no one parsed, such as a template
     # with no handler sigfactory reads. Others are the trees of files the
@@ -80,6 +81,7 @@ module Sigfactory
       @supers = Set.new
       @parents = {}
       @looked_up = false
+      @partly = []
       trees.each { read(_1, nil, nil, :instance) }
       whole = @spelled
       @apart = others.map do |tree|
@@ -98,6 +100,7 @@ module Sigfactory
     def of(method, owner, name)
       return nil unless method.receiver.is_a?(Prism::SelfNode) && closed?(owner)
       return nil if GivenNames.rubys?(method.name) || spelled?(owner, method.name.to_s) || @supers.include?(method.name)
+      return nil if @partly.any? { method.name.match?(_1) }
       return nil unless GivenNames.bindings(method, name) == 1
       return nil if @unread.any? { _1.match?(/\b(?:#{owner}|#{Regexp.escape(method.name.to_s)}|constantize|safe_constantize|const_get)\b|\.class\b/) }
 
@@ -207,6 +210,7 @@ module Sigfactory
         @renamed << node.name.to_s
       when Prism::CallNode
         (@calls[node.name] ||= []) << node
+        partly(node)
         @named << "class" if node.name == :class
         # `self.class` is the class itself, and a module's class methods can
         # hand on the class that takes them. A keeper with no receiver is called
@@ -218,6 +222,20 @@ module Sigfactory
         end
       end
       node.compact_child_nodes.each { read(_1, node, host, place) }
+    end
+
+    # Keeps the names that a call by a partly computed name, such as
+    # `send("#{key}_at", value)`, can have. Assigned lets such a call pass
+    # where none of the names that build an object fits, and the method this
+    # reader answers for is not one it knows.
+    #: (Prism::CallNode) -> void
+    def partly(node)
+      first = node.arguments&.arguments&.first
+      return unless first.is_a?(Prism::InterpolatedStringNode) || first.is_a?(Prism::InterpolatedSymbolNode)
+      return unless [ClosedWorld::SENDS, ClosedWorld::TRIES, ClosedWorld::METHOD_OBJECTS].any? { _1.include?(node.name) }
+
+      head, tail = [first.parts.first, first.parts.last].map { _1.is_a?(Prism::StringNode) ? Regexp.escape(_1.unescaped) : "" }
+      @partly << /\A#{head}.*#{tail}\z/m
     end
 
     # Whether a lookup names its constant with a literal, which `spelled`
