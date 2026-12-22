@@ -282,7 +282,7 @@ module Sigfactory
     #: (Definition, Set[String], Prism::Node, ?ahead: Hash[String, Array[String]]) -> bool
     def self.told_apart?(definition, modules, tree, ahead: {})
       return false unless definition.names.nil?
-      return true if definition.label == "load of a computed path"
+      return true if definition.label == COMPUTED_LOAD
 
       written = definition.label[/\Aprepend of ((?:::)?[A-Z][\w:]*)\z/, 1] or return false
       return modules.include?(written.delete_prefix("::")) if written.start_with?("::")
@@ -515,12 +515,15 @@ module Sigfactory
     # source finds are the ones that answer at run time. The caller records
     # it beside every type it gives under it.
     # @rbs texts: Hash[String, String]
+    # among has the definitions that count, where files beside the texts may
+    # hold some too.
     # @rbs static: bool
-    #: (Hash[String, String], ?static: bool) -> Hash[[String, Integer], String]
-    def self.places(texts, static: false)
-      found = definitions(texts)
+    # @rbs among: Array[Definition]?
+    #: (Hash[String, String], ?static: bool, ?among: Array[Definition]?) -> Hash[[String, Integer], String]
+    def self.places(texts, static: false, among: nil)
+      found = among || definitions(texts)
       reasons = {} #: Hash[[String, Integer], String]
-      found.select(&:def).each do |mine|
+      found.select { _1.def && texts.key?(_1.path) }.each do |mine|
         other = found.find { |each| !each.equal?(mine) && !(static && open?(each)) && same?(mine, each) && !before?(each, mine) }
         next unless other
 
@@ -714,7 +717,7 @@ module Sigfactory
                   when :load
                     if kernel?(node.receiver) && computed?(arguments.first) && !(gem_bin && gem_bin?(arguments.first)) &&
                        !(aliases && !procs && script_load?(arguments.first, tree, path, paths, aliases))
-                      "load of a computed path"
+                      COMPUTED_LOAD
                     end
                   end
           next unless label
@@ -1638,6 +1641,16 @@ module Sigfactory
 
     # The label of a call that may be a runner only because any may.
     ANY_CALL = "any call" #: String
+
+    # The label of a load of a path that the text does not give.
+    COMPUTED_LOAD = "load of a computed path" #: String
+
+    # The label of an extend of an object that the text does not name.
+    EXTENDED = "extend on an object" #: String
+
+    # The definitions of any name that a caller which holds every text of
+    # the app reads in another way.
+    READ_APART = [COMPUTED_LOAD, EXTENDED].freeze #: Array[String]
 
     # What a call of name runs, by the aliases: a runner, WILD, or nil.
     # @rbs aliases: Hash[Symbol | Regexp, Symbol]
@@ -2618,7 +2631,7 @@ end
         # ahead of the instance methods of the object's class, any name.
 
         if name == :extend && !on_self && owners_of(receiver, scope).nil?
-          add(node, scope, nil, false, nil, "extend on an object")
+          add(node, scope, nil, false, nil, Redefined::EXTENDED)
           return
         end
         if name == :define_singleton_method

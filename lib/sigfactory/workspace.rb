@@ -1295,11 +1295,7 @@ module Sigfactory
       booted = ran(facts)
       boot = ClosedWorld.boot(texts, facts.load_hooks.to_set(&:name), definitions)
       mixed = ClosedWorld.mixed_later(texts, ran: booted, held: booted_names(facts), boot:)
-      skipped = {} #: Hash[String, Array[Range[Integer]]]
-      at_boot = lambda do |definition, files = booted|
-        path = definition.path
-        definition.settled && files.include?(path) && (skipped[path] ||= ClosedWorld.skipped(texts.fetch(path), boot)).none? { _1.cover?(definition.offset) }
-      end
+      at_boot = at_boot(texts, boot, booted)
       named, settled = known_classes(facts)
       chains = { "Object" => Set["Object"], "Kernel" => Set["Kernel"], "BasicObject" => Set["BasicObject"] } #: Hash[String, Set[String]?]
       [*named.keys, *settled.keys].each { |name| chains[name] ||= ancestors_of(name, named, settled, Set.new) }
@@ -1359,6 +1355,38 @@ module Sigfactory
       # loaded it.
       files = booted | facts.models.map(&:path)
       found.merge!(changed_models(late_changes(texts, facts, chains).reject { held.(_1, files) }, facts)) { |_, place, _| place }
+    end
+
+    # Whether the boot ran a definition of the texts for sure, asked of the
+    # files that it ran unless the call names others.
+    # @rbs texts: Hash[String, String]
+    # @rbs boot: ClosedWorld::Boot
+    # @rbs ran: Set[String]
+    #: (Hash[String, String], ClosedWorld::Boot, Set[String]) -> ^(Redefined::Definition, ?Set[String]) -> bool
+    def at_boot(texts, boot, ran)
+      skipped = {} #: Hash[String, Array[Range[Integer]]]
+      lambda do |definition, files = ran|
+        path = definition.path
+        definition.settled && files.include?(path) && (skipped[path] ||= ClosedWorld.skipped(texts.fetch(path), boot)).none? { _1.cover?(definition.offset) }
+      end
+    end
+
+    # The definitions that may take the place of a def of the checked files:
+    # each one there, and each one of the other files that the boot did not
+    # run. What the boot ran is in the facts, which the family of a method
+    # compares its body with. A load of a computed path there may run any
+    # file of the app, and each of those is among the texts. An extend of an
+    # object there, as `config.extend(Macros)` of a spec's helper, gives any
+    # name here, while ReplacedCalls reads the names that the module has.
+    # @rbs checked: Hash[String, String]
+    # @rbs others: Hash[String, String]
+    # @rbs facts: Facts
+    #: (Hash[String, String], Hash[String, String], Facts) -> Array[Redefined::Definition]
+    def later_definitions(checked, others, facts)
+      every = others.merge(checked)
+      definitions = Redefined.definitions(every)
+      ran = at_boot(every, ClosedWorld.boot(every, facts.load_hooks.to_set(&:name), definitions), ran(facts))
+      definitions.reject { !checked.key?(_1.path) && (Redefined::READ_APART.include?(_1.label) || ran.(_1)) }
     end
 
     # What the changes take away of each model: the methods that Rails makes
@@ -2639,8 +2667,9 @@ module Sigfactory
       elsewhere = ReplacedCalls.new(apart.merge(texts), texts, hierarchy, ->(name) { declared.library?(name) },
                                     booted: ({ ran: ran(facts), held: booted_names(facts), hooks: facts.load_hooks.to_set(&:name) } unless plain?))
       # A def whose name the texts define again on its owner is not
-      # evidence of what a call returns: Ruby keeps the last definition.
-      redefined = ClosedWorld.replaceable_defs(texts)
+      # evidence of what a call returns: Ruby keeps the last definition. A
+      # file that the check leaves out may define it again after the boot.
+      redefined = ClosedWorld.replaceable_defs(texts, among: plain? ? nil : later_definitions(texts, apart, facts))
       # Research: the static hypothesis (Redefined.places), for a plain
       # project, as a gem's derivation reads it. Every type of the run then
       # stands on it, so the signatures and the kept decisions say so.
