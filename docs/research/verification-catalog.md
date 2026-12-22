@@ -6076,3 +6076,22 @@ prepend retained String for unrelated writes and withheld it for positional
 and keyword defaults changing the ID to an array. RouteReach scans the
 whole module statement. This does not resolve the separate class-body gap
 or verify arbitrary lookup, runtime patches or extraction.
+
+#### Dispatch stability inside range mapping
+
+[RangeLookup.exact and mapped](../../verification/lean/RangeLookup.lean)
+check the effective definition version before each inner invocation and
+compose with RangeOverloads.mapped. Each step includes effects since the
+previous lookup, including effects of that invocation. Unknown versions
+fail until a trusted update establishes the reviewed definition again.
+An empty trace gives no evidence about dispatch. The trace, version
+identity, complete effects, integer inputs, reviewed implementation
+contract and standard outer iteration remain assumptions. This theorem
+does not establish a static extractor or certify the gem implementation.
+
+Run `ruby verification/metrics/range_lookup.rb`. Ruby 3.4.10 and 4.0.10
+both observed equal Method objects before and after the map while the
+second call returned String between two Time values. The synthetic class
+illustrates why endpoint comparison alone fails. It is not a claim that
+the inference engine accepts this class. Require a no-change argument
+covering every call, or invalidate on unresolved dynamic definitions.
