@@ -5,10 +5,11 @@ require "nokogiri"
 
 # Call after test boot with a trusted time attribute and formatter.
 module OptionCast
-  def self.observe(model, attribute, options, helper)
+  def self.observe(model, attribute, options, helper, forms: nil)
     raise unless model.type_for_attribute(attribute.to_s).type == :time
     render = lambda do |pairs, selection|
       html = helper.options_for_select(pairs, selection)
+      forms&.write(%(<form><select name="chosen">#{html}</select></form>))
       Nokogiri::HTML.fragment(html).css("option[selected]").map { |o| o["value"] }
     end
     cast = lambda do |value|

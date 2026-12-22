@@ -5875,3 +5875,23 @@ on that client behavior. The experiment does not submit a form, persist a
 record, or prove Rails conversion generally. Run ruby
 verification/metrics/option_cast_test.rb for one positive and three negative
 controls. No inference change is required for this counterfactual.
+
+### Does a browser actually choose the first option?
+
+Pass a writable forms stream to OptionCast.observe, then run
+[option_browser.py](../../verification/metrics/option_browser.py) with the
+JSON observations and paired HTML fragments. Use trusted local fixtures.
+Chromium 156.0.8078.79 with Playwright offline reproduced 24 initial
+selections on the original side and selected index zero in all 24 shifted
+forms. FormData matched the original and shifted values at every manually
+restored index. Joining the untouched selections to the typed SQL observations
+gave 23 different normalized values. The Lean comparison accepted the same
+rows. The browser observation is external to the proof. This uses isolated
+single-select forms without page scripts, network submission or persistence.
+
+Separately, the 522cd780 range iteration guard retained the single CodeTriage
+Array[Time] refinement in the fresh boot pair. Facts differed only in the
+order of one test library's patches. Both runs took five rounds, with
+1,388 typed calls, 89 identical diagnostics and Scarp exit 1. The bound
+observation matched the previous record. An independent check of the
+specific application does not establish general dispatch completeness.
