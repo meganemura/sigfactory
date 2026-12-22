@@ -445,8 +445,8 @@ module Sigfactory
       missing = project.missing_collection
       @err.puts "sigfactory: #{missing}; run bundle exec rbs collection install, then sigfactory baseline" if missing
 
-      before = text_of(Workspace::FACTS)
-      read_as(project, @workspace.facts)
+      before = @workspace.facts
+      read_as(project, before)
       declared = declarations(project)
       facts = fresh_facts(project, declared)
       # The config is an input of the facts, and so are the standard
@@ -479,7 +479,7 @@ module Sigfactory
                   "To read them, add this line to the target that checks app/: check #{unread.map(&:inspect).join(", ")}"
       end
       declared, facts = declared_facts(project)
-      @out.puts(text_of(Workspace::FACTS) == before ? "#{Workspace::FACTS} is up to date" : "wrote #{Workspace::FACTS} (#{count(facts.models.size, "model")})")
+      @out.puts(@workspace.facts == before ? "#{Workspace::FACTS} is up to date" : "wrote #{Workspace::FACTS} (#{count(facts.models.size, "model")})")
       sources = outlines(project, facts)
       touched, _, said = write_signatures(project, facts, declared, sources)
       said.each { @out.puts _1 }

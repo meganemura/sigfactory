@@ -67,7 +67,8 @@ Rails や他の gem のシグネチャは、起動したアプリから構造を
 アプリに `rbs_collection.yaml` がある場合はそのまま活用し、コレクションに含まれない部分だけを sigfactory が補います。
 
 `init` は最後に、コミットするファイルを示します（`Steepfile`、`config/sigfactory.rb`、`.sigfactory/`、`sig/sigfactory/`）。
-大きなアプリでは後ろの 2 つが数十 MB になり、その大半は `.sigfactory/facts.json` です。
+大きなアプリでは後ろの 2 つが数十 MB になり、その大半は facts です。
+アプリの分は `.sigfactory/facts.json` に、gem の分は `.sigfactory/facts/<gem 名>.json` に分かれています。
 これらをコミットすると、CI で `sigfactory check --frozen` を実行できます。
 `--frozen` はコミットされた facts とシグネチャを読み、アプリを起動しないので、データベースも要りません。
 facts やシグネチャが古いと終了コード 2 で終わるため、新しい facts が要る変更は、誰かが `sigfactory rbs` を実行して書かれたものをコミットするまで CI で失敗します。
@@ -209,7 +210,7 @@ sigfactory 独自の型はまだ付きません。
 | `DIR` 内のルート | Rails 8 以降では `templates.json` の `routes` に変換先を記録し、ルートの定義行にアクションの呼び出しを置きます。`unsettled_routes` に変換できない宛先と理由を、各ビューの `default_render` に既定で表示するアクションを記録します。`check_templates` でルートも検査します。 |
 | `sigfactory checked [--frozen] DIR` | 同じものを書く。`--frozen` なら `check --frozen` と同じく記録済みの facts と署名を使う。ただしテンプレートは `check_templates` が on のときだけ。`check` がファイルの代わりに読むもの。Steepfile は検査に使うものに、アプリのすべての Ruby ファイル（テスト、`db/`、`config/`、Rake タスク、スクリプト）の検査を足したもので、リネームの道具がすべての呼び出しを見られる |
 
-| `sigfactory facts [--json]` | アプリを起動してモデル情報を読み取り、`.sigfactory/facts.json` に書き出す |
+| `sigfactory facts [--json]` | アプリを起動してモデル情報を読み取り、`.sigfactory/facts.json` と `.sigfactory/facts/` に書き出す |
 
 ## scarp による型検査
 
