@@ -4,18 +4,24 @@ require "test_helper"
 require "open3"
 
 class LateRecordHost < Minitest::Test
-  { object: "Other.new.extend(Order::Printable)", model: "Coupon.send(:include, Order::Printable); Coupon.new" }.each do |mode, make|
+  {
+    object: ["Other.new.extend(Order::Printable)"],
+    model: ["Coupon.send(:include, Order::Printable); Coupon.new"],
+    alias_keyword: ["Other.new.attach(Order::Printable)", "alias attach extend"],
+    alias_method: ["Other.new.attach(Order::Printable)", "alias_method :attach, :extend"]
+  }.each do |mode, (make, setup)|
     define_method("test_#{mode}") do
       Dir.mktmpdir do |root|
         Shop.copy(root, database: true)
         File.unlink(File.join(root, Sigfactory::Workspace::FACTS))
-        dest = mode == :object ? "Other" : "Coupon"
+        dest = mode == :model ? "Coupon" : "Other"
         Probe.write(root, "app/models/other.rb", <<~SRC)
           class #{dest}#{" < ApplicationRecord" if mode == :model}
             def note = "foreign"
             def status = "paid"
           end
           class Other
+            #{setup}
             def self.run
               row = (#{make})
               [row.note, row.heading, row.method(:note).owner.name]
