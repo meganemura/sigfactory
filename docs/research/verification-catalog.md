@@ -6182,3 +6182,20 @@ Assume pure guard comparisons and complete paired contexts. The test
 supplies those contexts. A rebinding, unknown alias effect, changed
 comparison dispatch or untracked callback requires rechecking. No
 automatic extraction or claim of improved application coverage.
+
+#### Eligibility when the writer refuses a partial read
+
+[RefusedCandidates.neutral](../../verification/lean/RefusedCandidates.lean)
+proves that inserting a row whose observed shape is absent at any position
+leaves Candidates.checks unchanged for a fixed context, graph and initial
+key list. The intermediate refused lemma preserves the selected ordinary
+row and the entire ordered list of held partials, including repeated keys.
+A partial record read and a partial overload are separate concepts.
+
+PR #559 (5fb4b701) shares the partial record refusal predicate between the
+writer and evidence bridge. A grouped scope can project incomplete records.
+The bridge clears the observed shape for a refused read. The theorem
+explains that encoding. It does not establish that Ruby extracted all
+scope facts or that every cleared shape was correctly refused. In
+particular, changing an eligible row to a refused row can change output.
+Recheck the bridge whenever writer eligibility changes.
