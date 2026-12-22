@@ -42,3 +42,19 @@ A HOLE on an early candidate read is the expected falsifier. The files named sco
 ## Results on 63456ae6
 
 Ruby 3.4.10 and Lean 4.36.0. Two Shop runtime checks passed eight assertions. Steep and Scarp each produced the same result on each pair. Across both engines, the baselines had two correct scalar observations and ten untyped observations. The hypothetical declarations had eight matches and four mismatches, one per engine and early read. These are witness comparisons, not distinct methods or coverage gains.
+
+## First implementation check
+
+Export the independent test once. Run it with each checkout's own test helper. Keep the same pair and inspect all generated file changes. Enable the candidate's own switch if required. LITERAL_MODE only changes the assertion.
+
+```sh
+run=$(mktemp -d)
+git show origin/research/verify-literal-read:verification/literal_read/adoption.rb > "$run/adoption.rb"
+# From the baseline checkout
+LITERAL_MODE=baseline LITERAL_MANIFEST="$run/base.json" bundle exec ruby -Itest "$run/adoption.rb"
+# From the candidate checkout
+LITERAL_MODE=candidate LITERAL_MANIFEST="$run/head.json" bundle exec ruby -Itest "$run/adoption.rb"
+diff -u "$run/base.json" "$run/head.json"
+```
+
+The Shop fixture starts without copied facts. It observes 90 and 7 after eager loading. The control is a direct integer literal. The second expression calls Array#freeze under a lexical refinement, so even an array with unknown elements would be wrong. Require an explicit untyped declaration for the unsupported call. On 2d35ce96 both declarations are untyped. Baseline mode passes nine assertions. Candidate mode on that same tree fails only the expected Integer assertion and the manifests agree. This protects against a false pass from rejecting everything.
