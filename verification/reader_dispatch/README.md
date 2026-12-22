@@ -70,3 +70,26 @@ comparison use `-n /single_response_override/`.
 On cfae9505 the splat case withdraws both types. In the positional
 case the caller is untyped but Metal#request still claims Request.
 An untyped caller can mask an incorrect library declaration.
+
+## Time withdrawal across callers
+
+Run the following from the candidate checkout with the replay file from
+this evidence branch.
+
+```sh
+SIGFACTORY_CHECKER=scarp bundle exec ruby -Itest /path/to/time_withdrawal.rb
+```
+
+This tests the December 22 decision to withhold Time.zone and Time.current.
+It requires six untyped returns in the Shop skeleton, including two direct
+app readers and two callers one step further away. A missing declaration
+or a changed overload count requires separate inspection. The test starts
+with body inference on, temporarily clears the default through an indirect
+call, then restores the source. It compares every emitted file after
+restoration and checks runtime zone identity in each process.
+
+On the combined pre-withdrawal tree a847a157, all six slots have types in
+the control. Under the indirect write only Time.zone retains a type, even
+though the zone is nil. The control failure measures the planned policy
+change. The indirect failure demonstrates the incorrect non-null claim.
+This test makes no decision about Rails.application.
