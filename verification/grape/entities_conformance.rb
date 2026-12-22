@@ -7,6 +7,9 @@
 #
 #   ruby -Ilib verification/grape/entities_conformance.rb [GRAPE_VERSION [GRAPE_ENTITY_VERSION]]
 #
+# CI runs it on the versions of the Gemfile. Others run outside the bundle,
+# once they are installed.
+#
 # A name that fails and that Entities leaves out is a miss, which is
 # allowed, and counted. A name that works and that Entities gives is wrong.
 require "logger"

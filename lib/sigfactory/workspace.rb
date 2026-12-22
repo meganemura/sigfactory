@@ -2390,6 +2390,20 @@ module Sigfactory
       found
     end
 
+    # The app's files with code that the checker does not read: the ones the
+    # check leaves out, and each template, less the ones whose Ruby the
+    # checker is given. A template is given as its Ruby where the facts
+    # hold it, which tells a call from the text of the page.
+    # @rbs project: Project
+    # @rbs checked: Array[String]
+    # @rbs facts: Facts
+    #: (Project, Array[String], Facts) -> Hash[String, String]
+    def unread_code(project, checked, facts)
+      ruby = facts.templates.filter_map { |template| (code = template.code) && [template.path, code] }.to_h
+      others = other_texts(checked + ruby.keys)
+      project.reads_templates? ? others : others.merge(ruby)
+    end
+
     # Research, for the closed-world rule: each word of the app's files
     # whose calls the rounds do not weigh (templates, and code files the
     # check does not read), with the first path that holds it.
@@ -2446,6 +2460,7 @@ module Sigfactory
       overrides = Overrides.new(sources, outlines, facts.namespaces.to_set(&:name), unread:, hooks: HOOKS)
       methods = writer.own_methods(overrides).reject { tag_element?(facts, outlines, _1) }
       takers = writer.own_parameters(templates: project.reads_templates?)
+      unread_calls = Elsewhere.new(unread_code(project, checked, facts)) unless plain?
       names = checked.flat_map { |path| Parameters.names_in(path, File.read(File.join(@root, path), encoding: "UTF-8")) }
       modules = writer.own_modules
       related = writer.related_classes(overrides.loose, overrides.unread)
@@ -2759,7 +2774,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
                                    mattr_writers: ENV["SIGFACTORY_MATTR_WRITER"] == "1" ? MattrWriters.decide(texts) : Set.new) +
                    CurrentAttributes.decide(current, reached, names, unchecked, read_only: hash_reads),
           variables: variables,
-          parameters: Parameters.decide(takers, reached, private_names, unchecked: unchecked, arity: ENV["SIGFACTORY_SEND_ARITY"] == "1",
+          parameters: Parameters.decide(takers, reached, private_names, elsewhere: unread_calls, unchecked: unchecked, arity: ENV["SIGFACTORY_SEND_ARITY"] == "1",
                                                                      new_shape: strict_construction || ENV["SIGFACTORY_NEW_SHAPE"] == "1") +
                       (@closed_world ? Parameters.decide_public(writer.own_publics, reached, names, closed_world_unread(checked).merge(unchecked)) : []) +
                       (mailer_parameters ? Parameters.carried(Parameters.decide_public(mailer_actions, reached, names, closed_world_unread(checked).merge(unchecked)), found_records) : [])

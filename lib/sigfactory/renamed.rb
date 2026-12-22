@@ -55,11 +55,16 @@ module Sigfactory
     # name of a mixer in its place mixes one into the other.
     PAIRED = [*ComputedNames::FOLDS, :each_with_object].freeze #: Array[Symbol]
 
+    # The calls above and Symbol#to_proc, which run a method on values they
+    # hold. A text that spells the name of one apart from a call of it, as
+    # `method(:reduce)` does, may run it anywhere with any name.
+    RUNS = [*PAIRED, :to_proc].freeze #: Array[Symbol]
+
     # The calls that ask about a name and run nothing by it.
     ASKS = %i[== != === eql? equal? include? member? key? has_key? respond_to? method_defined? instance_methods].freeze #: Array[Symbol]
 
     # Any text that may hand a name to a call that runs it.
-    HANDS = /:["']?(?:#{WATCHED.join("|")})\b|\b(?:#{PAIRED.join("|")})\b|\btry!?[\s(]+["']/ #: Regexp
+    HANDS = /:["']?(?:#{WATCHED.join("|")})\b|\b(?:#{RUNS.join("|")})\b|\btry!?[\s(]+["']/ #: Regexp
 
     ANY_MIXIN = "def __mixes_in(to, mod) = to.prepend(mod); " #: String
 
@@ -300,11 +305,18 @@ module Sigfactory
     #: (String, Prism::Node) -> void
     def handed(path, tree)
       callables = ComputedNames.new(Set.new, Set.new)
+      read = Set.new.compare_by_identity #: Set[Prism::Node]
       nodes = [[tree, tree]] #: Array[[Prism::Node, Prism::Node]]
       nodes.each do |node, within|
         within = node if node.is_a?(Prism::DefNode)
         return @open << path if node.is_a?(Prism::CallNode) && hands?(node, within, callables)
+        return @open << path if (node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode)) && !read.include?(node) && RUNS.include?(literal(node))
 
+        # hands? reads a send of one of these names by its arguments.
+        if node.is_a?(Prism::CallNode) && (ClosedWorld::SENDS + ClosedWorld::TRIES).include?(original(node.name) || node.name)
+          first = node.arguments&.arguments&.first
+          read << first if first && literal(first) != :to_proc
+        end
         node.compact_child_nodes.each { nodes << [_1, within] }
       end
     end
