@@ -117,7 +117,14 @@ class RenamedTest < Minitest::Test
       "def mix(how) = [Coupon, Loud].reduce(how)\n",
       "[Coupon, Loud].reduce(\"ext\#{rest}\")\n",
       "how = :extend\n[Coupon, Loud].reduce(&how)\n",
-      "def mix(how) = [Coupon].each_with_object(Loud, &how)\n"
+      "def mix(how) = [Coupon].each_with_object(Loud, &how)\n",
+      "[Coupon, Loud].method(:reduce).call(name)\n",
+      "Enumerable.instance_method(\"inject\").bind_call([Coupon, Loud], name)\n",
+      "alias fold reduce\n",
+      "Array.alias_method(:fold, :reduce)\n",
+      "how = :reduce\n[Coupon, Loud].public_send(how, name)\n",
+      "name.to_sym.method(:to_proc).call.call(Coupon, Loud)\n",
+      "name.to_sym.public_send(:to_proc).call(Coupon, Loud)\n"
     ].each { |text| assert_equal ["#{OPEN}#{text}"], plain(text), text }
   end
 
@@ -136,6 +143,8 @@ class RenamedTest < Minitest::Test
       "order.as_json(include: :lines)\n",
       "Coupon.extend(Loud)\n",
       "Coupon.send(:extend, Loud)\n",
+      "[1, 2].send(:reduce, :+)\n",
+      "name.to_sym.to_proc.call(Coupon)\n",
       "%w[a b].map(&:upcase)\n"
     ].each { |text| assert_equal [text], plain(text), text }
   end

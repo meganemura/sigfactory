@@ -1190,6 +1190,15 @@ module Sigfactory
         nodes = [tree] #: Array[Prism::Node]
         nodes.each do |node|
           nodes.concat(node.compact_child_nodes)
+          if node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode)
+            # The name of a fold or of to_proc as a value: a method object,
+            # an alias, or a send can run it (`names.method(:reduce).call(x)`)
+            # with a name that no call of the text shows.
+            case node.unescaped
+            when "inject", "reduce" then passed << (1..1)
+            when "to_proc" then return {}
+            end
+          end
           case node
           when Prism::DefNode
             defs[node.name] += 1
@@ -1355,13 +1364,29 @@ module Sigfactory
     # Whether a def may run code before its first statement: the default of
     # a parameter that is no literal. Such code can write another parameter
     # (`name, extra = (name = :size)`), set it by its name through a
-    # binding, or change the string it holds.
+    # binding, or change the string it holds. With apart, a default that
+    # reaches nothing of the def (apart?) does not count: the caller knows
+    # that no code reads its value before the parameter is read.
     # @rbs definition: Prism::DefNode
-    #: (Prism::DefNode) -> bool
-    def self.runs_first?(definition)
+    # @rbs apart: bool
+    #: (Prism::DefNode, ?apart: bool) -> bool
+    def self.runs_first?(definition, apart: false)
       parameters = definition.parameters or return false
       [*parameters.optionals, *parameters.keywords].any? do |parameter|
-        (parameter.is_a?(Prism::OptionalParameterNode) || parameter.is_a?(Prism::OptionalKeywordParameterNode)) && !literal?(parameter.value)
+        (parameter.is_a?(Prism::OptionalParameterNode) || parameter.is_a?(Prism::OptionalKeywordParameterNode)) && !literal?(parameter.value) && !(apart && apart?(parameter.value))
+      end
+    end
+
+    # Whether a default is a call on self that passes nothing, or a constant.
+    # The method it runs gets no value of the def. One that gives the def's
+    # own binding, as another name of `binding` does, writes nothing alone.
+    # @rbs value: Prism::Node
+    #: (Prism::Node) -> bool
+    def self.apart?(value)
+      case value
+      when Prism::ConstantReadNode then true
+      when Prism::CallNode then value.receiver.nil? && value.arguments.nil? && value.block.nil?
+      else false
       end
     end
 
@@ -2820,7 +2845,10 @@ end
         # The first statement, and no default that runs code (runs_first?
         # below), so none runs before it that may give the parameter another
         # value (`binding.local_variable_set`) or change the string it holds
-        # in place.
+        # in place. A default that calls a method of self with nothing, as
+        # `strict_loading: strict_loading_by_default` does, hands it neither
+        # the parameter nor this frame, and no code reads what it gives
+        # before the string runs.
         return unless statements.is_a?(Prism::StatementsNode) && statements.body.first.equal?(node)
 
         requireds = definition.parameters&.requireds || []
@@ -2836,7 +2864,7 @@ end
 
           read = one.name
         end
-        return if read.nil? || Redefined.writes?(definition, read) || Redefined.runs_first?(definition)
+        return if read.nil? || Redefined.writes?(definition, read) || Redefined.runs_first?(definition, apart: true)
 
         index = names.index(read)
         calls = macros[definition.name]
