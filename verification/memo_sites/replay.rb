@@ -17,17 +17,29 @@ class MemoSites < Minitest::Test
   end
 
   def test_memo_sites
+    compare({ get: "s", other: 1 }, :str) do |separator|
+      %(class MemoBox\n  def get; @x ||= "s"; end;#{separator}  def other; @y ||= 1; end\nend\n)
+    end
+  end
+
+  def test_write_sites
+    compare({ get: nil }, :null) do |separator|
+      %(class MemoBox\n  def get\n    @x ||= nil; end;#{separator}  def reset; @x = 1; end\nend\n)
+    end
+  end
+
+  def compare(expected, rhs)
     before = ENV["SIGFACTORY_IVAR_MEMO"]
     ENV["SIGFACTORY_IVAR_MEMO"] = "1"
     rows = []
     failures = []
     ["\n", " "].each do |separator|
-      source = %(class MemoBox\n  def get; @x ||= "s"; end;#{separator}  def other; @y ||= 1; end\nend\n)
+      source = yield separator
       box = Module.new.module_eval(source + "MemoBox.new")
-      assert_equal ["s", 1], [box.get, box.other]
+      assert_equal expected.values, expected.keys.map { box.public_send(_1) }
       rbs = generate(source)
-      p [separator, rbs.lines.grep(/def (get|other):/)]
-      %i[get other].each do |name|
+      p [separator, rbs.lines.grep(/def (get|other|reset):/)]
+      expected.each_key do |name|
         result = RBS::Parser.parse_signature(rbs).last.first.members.grep(RBS::AST::Members::MethodDefinition)
         type = result.find { _1.name == name }.overloads.first.method_type.type.return_type
         next if type.to_s == "untyped" && separator == " "
@@ -40,8 +52,8 @@ class MemoSites < Minitest::Test
       end
     end
     MemoResult.verify(rows)
-    # Even if the old slot is absent, a String RHS rules out Integer alone.
-    error = assert_raises(RuntimeError) { MemoResult.verify([[[:null], [:str], [:int]]]) }
+    # Even if the old slot is absent, the fixture RHS rules out Integer alone.
+    error = assert_raises(RuntimeError) { MemoResult.verify([[[:null], [rhs], [:int]]]) }
     assert_match(/Lean rejected/, error.message)
     assert_empty failures
   ensure
