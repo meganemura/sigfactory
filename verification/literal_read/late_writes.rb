@@ -27,7 +27,12 @@ class LateWrites < Minitest::Test
 
   # Isolate load resolution from the unrelated dynamic load in Shop.
   FOCUSED = ENV["LITERAL_LOAD_CONTROL"] == "1"
+  STABLE = %i[scalar glob_unchanged].freeze
+  GLOB = 'Dir.glob("#{Rails.root}/config/limits*.rb")'
   EXTRA = {
+    glob_unchanged: [nil, GLOB + '.each { |path| load path }'],
+    glob_direct: [nil, 'load Rails.root.join("config", "limits.rules")'],
+    glob_mutated: [nil, GLOB + '.each { |path| path.sub!("config/limits.rb", "config/limits.rules"); load path }'],
     scalar: [nil, "nil"],
     skipped: CASES.fetch(:ruby),
     suffix: CASES.fetch(:ruby)
@@ -52,6 +57,10 @@ class LateWrites < Minitest::Test
             #{HOOK if name == :implicit}
           end
         SRC
+        if name.to_s.start_with?("glob_")
+          Probe.write(root, "config/limits.rb", "puts :loaded_original_path\n")
+          Probe.write(root, "config/limits.rules", "RefUse.const_set(%i[VERIFY_LIMIT].first, false)\n")
+        end
         if file
           text = +"RefUse.const_set(:VERIFY_LIMIT, false)\n"
           text << "__END__\n" << "a" * 1_000_000 if %i[skipped suffix].include?(name)
@@ -82,7 +91,8 @@ class LateWrites < Minitest::Test
     SRC
     out, err, ok = Bundler.with_unbundled_env { Open3.capture3(RbConfig.ruby, "-e", script, chdir: root) }
     assert ok.success?, err
-    assert_equal(name == :scalar ? "[90, 90]" : "[90, false]", out.lines.last.strip)
+    assert_includes out.lines.map(&:strip), "loaded_original_path" if name == :glob_unchanged
+    assert_equal(STABLE.include?(name) ? "[90, 90]" : "[90, false]", out.lines.last.strip)
   end
 
   def inspect_output(dir, name)
@@ -99,7 +109,7 @@ class LateWrites < Minitest::Test
     readers = members.grep(RBS::AST::Members::MethodDefinition).select { |m| m.name == :read && m.kind == :singleton }
     assert_equal 1, readers.size
     returns = readers.first.overloads.map { |o| o.method_type.type.return_type.to_s }
-    expected = name == :scalar && ENV["SIGFACTORY_LITERAL_CONSTANTS"] == "1" ? "::Integer" : "untyped"
+    expected = STABLE.include?(name) && ENV["SIGFACTORY_LITERAL_CONSTANTS"] == "1" ? "::Integer" : "untyped"
     assert_equal [[expected], [expected]], [constants.map { |c| c.type.to_s }, returns], name.to_s
   end
 end

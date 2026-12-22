@@ -135,3 +135,24 @@ cannot justify an edge to a different parsed file. Resolve against the
 runtime base and require coverage of every possible target, or return
 unknown. These Shop checks exercise extraction and output. They do not
 prove the fidelity of the inventory or change default coverage.
+
+## Can a glob prove which file is loaded?
+
+Core 522b7843 fixed the skipped-file suffix example. It also recovered
+the scalar control in stock Shop. To isolate the glob rule, keep
+`LITERAL_LOAD_CONTROL=1` and select `-n /glob_/` in the same command.
+
+All three tasks have the same pair of files. The original .rb prints
+a marker so an empty glob cannot pass the positive control. The .rules
+file changes VERIFY_LIMIT to false. On 522b7843 the unmodified path
+keeps Integer and the direct .rules load withdraws both types. Mutating
+the yielded string with sub! before load reaches the same .rules file
+but retains Integer for both declarations. This is the expected failing
+case with inference enabled.
+
+A block parameter can retain its identity and still name a different
+file. A sufficient check for this step requires the path value at load
+time to remain in the covered set. A block consisting solely of loading
+the yielded string avoids this particular intervening write, assuming
+standard glob, iteration and load behavior. The experiment does not
+establish those assumptions or exclude changes to files during execution.
