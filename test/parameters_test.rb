@@ -302,6 +302,24 @@ end
 
   def public_decide(method, calls, names = [], unread = {}) = P.decide_public([method], calls, names, unread).to_h { [_1.parameter, _1.type || _1.reason] }
 
+  def test_a_leading_expansion_can_supply_both_selectors
+    ["public_send(*xs)", "public_send(...)", "self&.public_send(*)",
+     "other.__send__(*xs)", "send(*xs)", "try(*xs)", "try!(...)"].each do |expr|
+      params = expr.include?("...") ? "..." : (expr.end_with?("(*)") ? "*" : "*xs")
+      text = "class Other; def go(#{params}) = #{expr}; end"
+      assert Prism.parse(text).success?, expr
+      names = P.names_in(PATH, text)
+      [false, true].each do |arity|
+        decision = P.decide([method], [call], names, arity: arity).first
+        assert_nil decision.type, expr
+        assert_match(/forward another method name/, decision.reason, expr)
+      end
+      assert_match(/forward another method name/, public_decide(method, [call], names).fetch("item"), expr)
+    end
+    names = P.names_in(PATH, "class Other; def go(*xs) = public_send(:size, *xs); end")
+    assert_equal({ "item" => "::Integer" }, decide(method, [call], names))
+  end
+
   def test_a_literal_dispatch_can_pass_another_selector
     ['public_send(:send, n, 1)', 'other.send("__send__", n, 1)', 'try(:method, n).call(1)',
      'public_send(:public_send, :send, n, 1)'].each do |expr|
@@ -370,6 +388,8 @@ end
     ["send(*xs)", "send(...)", "send(**xs)", "public_send(*xs)", "method(n).call(1)",
      "public_method(n).call(1)", "instance_method(n)", "alias_method(n, m)"].each do |expr|
       names = P.names_in(PATH, "class Crate; def go(n, ...); #{expr}; end; end")
+      # Check the underlying arity evidence separately from the stronger relay veto.
+      names = names.reject { _1.how == "relay" }
       assert_nil names.fetch(0).passes, expr
       assert_match(/names the method/, public_decide(method, [call], names).fetch("item"), expr)
     end

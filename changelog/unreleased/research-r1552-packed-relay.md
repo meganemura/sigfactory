@@ -1,0 +1,1 @@
+- Leave parameters untyped when a leading splat or `...` can pass both a dispatcher and a private method name through `public_send`.
