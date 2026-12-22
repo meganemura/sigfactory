@@ -267,7 +267,7 @@ class CLITest < Minitest::Test
         GiftCoupon::ActiveRecord_AssociationRelation methods delete_all, in_batches, update_all: a shipped contract types them on GiftCoupon::ActiveRecord_Relation, and no contract has read the association relation's answers, which load its records with a def of its own (exec_queries), so they stay untyped
         Kernel added methods: libraries add methods to Ruby's module, and no signature declares 1 of them, so sigfactory writes them untyped, as the booted app reports them
           fix: declare a method in one of the app's signature files to give it a type
-        LineItem method summary: app/services/overrides/error_summary_override.rb:6 may give it another body after the boot, so its result stays untyped
+        LineItem method summary: app/services/overrides/error_summary_override.rb:6 may give it another body after the boot, so its arguments and result stay untyped
         LineItem::ActiveRecord_AssociationRelation methods delete_all, in_batches, update_all: a shipped contract types them on LineItem::ActiveRecord_Relation, and no contract has read the association relation's answers, which load its records with a def of its own (exec_queries), so they stay untyped
         OpenSSL::Random added methods: libraries add methods to Ruby's module, and no signature declares 1 of them, so sigfactory writes them untyped, as the booted app reports them
           fix: declare a method in one of the app's signature files to give it a type

@@ -53,22 +53,42 @@ module Sigfactory
       metadata method method_added method_defined? method_missing method_removed method_undefined methods mgf1_hash microsecond
       millisecond min mkdir mon mon_initialize month move mtime name namespace nano_den nano_num nanosecond need_gvl new next
       nil nil? no_warning_require nokey nonblock= noreason normalize normalized? not npn_protocols npn_protocols_encoded
-      npn_select_cb nsec numerator numeric object_id of offset oid= ole_types on_ on_cme_invalidate on_constant_ic_update
-      on_constant_state_changed on_mixed_keys_hash on_tracing_invalidate_all on_update_references oneshot_lines open
-      open_timeout opt optname or owned? p pack partial_script path performance period_for_utc pipe? plain pool pos pos=
-      prepare_message prepend_features prepended print print_command prism private private? private_call? proc process_wait
-      ptrdiff_t public putc puts quo r rand rationalize rb_control_frame_t rb_iseq_t read readable? readable_real?
-      readagain_bytes readline readlines readlink readpartial real? realdirpath realpath receive receiver redo remainder
-      remote_address remove_const remove_method rename renegotiation_cb req require rescue reset resolv_timeout resolving
-      respond_to? respond_to_missing? rest result retry return reverse_each rewind rgengc_allow_full_mark rmdir round
-      ruby2_keywords salt salt_length scalar scheduler_close scopes sec seek send serial_number session_get_cb
-      session_id_context session_new_cb session_remove_cb set set_backtrace set_encoding setgid? setuid? short signm signo
-      singleton_method_added singleton_method_removed singleton_method_undefined singletonclass size size? size_t sleep
-      sliceafter_enum sliceafter_pat sliceafter_pred slicebefore_enumerable slicebefore_sep_pat slicebefore_sep_pred
-      slicewhen_enum slicewhen_inverted slicewhen_pred socket? sort_by source_encoding source_encoding_name split ssize_t
-      start_document start_mapping start_sequence start_stream stat status stderr step sticky? storage strategy strftime
-      strict_unused_block sub sub! subject_certificate subject_request submicro subsec succ symbolize_names symlink symlink?
-      sync_close sysopen tag tag_class tagging tcp_fast_fallback test_mode_settings
+      npn_select_cb nsec numerator numeric object_id of offset oid= ole_types on_ on_BEGIN on_CHAR on_END on___end__ on_alias
+      on_alias_error on_aref on_aref_field on_arg_ambiguous on_arg_paren on_args_add on_args_add_block on_args_add_star
+      on_args_forward on_args_new on_array on_aryptn on_assign on_assign_error on_assoc_new on_assoc_splat
+      on_assoclist_from_args on_backref on_backtick on_bare_assoc_hash on_begin on_binary on_block_var on_blockarg on_bodystmt
+      on_brace_block on_break on_call on_case on_class on_class_name_error on_cme_invalidate on_comma on_command
+      on_command_call on_comment on_const on_const_path_field on_const_path_ref on_const_ref on_constant_ic_update
+      on_constant_state_changed on_cvar on_def on_defined on_defs on_do_block on_dot2 on_dot3 on_dyna_symbol on_else on_elsif
+      on_embdoc on_embdoc_beg on_embdoc_end on_embexpr_beg on_embexpr_end on_embvar on_ensure on_excessed_comma on_fcall
+      on_field on_float on_fndptn on_for on_gvar on_hash on_heredoc_beg on_heredoc_dedent on_heredoc_end on_hshptn on_ident
+      on_if on_if_mod on_ifop on_ignored_nl on_imaginary on_in on_int on_ivar on_kw on_kwrest_param on_label on_label_end
+      on_lambda on_lbrace on_lbracket on_lparen on_magic_comment on_massign on_method_add_arg on_method_add_block
+      on_mixed_keys_hash on_mlhs_add on_mlhs_add_post on_mlhs_add_star on_mlhs_new on_mlhs_paren on_module on_mrhs_add
+      on_mrhs_add_star on_mrhs_new on_mrhs_new_from_args on_next on_nl on_nokw_param on_op on_opassign on_operator_ambiguous
+      on_param_error on_params on_paren on_parse_error on_period on_program on_qsymbols_add on_qsymbols_beg on_qsymbols_new
+      on_qwords_add on_qwords_beg on_qwords_new on_rational on_rbrace on_rbracket on_redo on_regexp_add on_regexp_beg
+      on_regexp_end on_regexp_literal on_regexp_new on_rescue on_rescue_mod on_rest_param on_retry on_return on_return0
+      on_rparen on_sclass on_semicolon on_sp on_stmts_add on_stmts_new on_string_add on_string_concat on_string_content
+      on_string_dvar on_string_embexpr on_string_literal on_super on_symbeg on_symbol on_symbol_literal on_symbols_add
+      on_symbols_beg on_symbols_new on_tlambda on_tlambeg on_top_const_field on_top_const_ref on_tracing_invalidate_all
+      on_tstring_beg on_tstring_content on_tstring_end on_unary on_undef on_unless on_unless_mod on_until on_until_mod
+      on_update_references on_var_alias on_var_field on_var_ref on_vcall on_void_stmt on_when on_while on_while_mod on_word_add
+      on_word_new on_words_add on_words_beg on_words_new on_words_sep on_xstring_add on_xstring_literal on_xstring_new on_yield
+      on_yield0 on_zsuper oneshot_lines open open_timeout opt optname or owned? p pack partial_script path performance
+      period_for_utc pipe? plain pool pos pos= prepare_message prepend_features prepended print print_command prism private
+      private? private_call? proc process_wait ptrdiff_t public putc puts quo r rand rationalize rb_control_frame_t rb_iseq_t
+      read readable? readable_real? readagain_bytes readline readlines readlink readpartial real? realdirpath realpath receive
+      receiver redo remainder remote_address remove_const remove_method rename renegotiation_cb req require rescue reset
+      resolv_timeout resolving respond_to? respond_to_missing? rest result retry return reverse_each rewind
+      rgengc_allow_full_mark rmdir round ruby2_keywords salt salt_length scalar scheduler_close scopes sec seek send
+      serial_number session_get_cb session_id_context session_new_cb session_remove_cb set set_backtrace set_encoding setgid?
+      setuid? short signm signo singleton_method_added singleton_method_removed singleton_method_undefined singletonclass size
+      size? size_t sleep sliceafter_enum sliceafter_pat sliceafter_pred slicebefore_enumerable slicebefore_sep_pat
+      slicebefore_sep_pred slicewhen_enum slicewhen_inverted slicewhen_pred socket? sort_by source_encoding
+      source_encoding_name split ssize_t start_document start_mapping start_sequence start_stream stat status stderr step
+      sticky? storage strategy strftime strict_unused_block sub sub! subject_certificate subject_request submicro subsec succ
+      symbolize_names symlink symlink? sync_close sysopen tag tag_class tagging tcp_fast_fallback test_mode_settings
       the_answer_to_life_the_universe_and_everything timeout timeout_after tmp_dh_callback to to_a to_ary to_c to_der to_enum
       to_f to_hash to_i to_int to_io to_json to_open to_path to_proc to_ptr to_r to_regexp to_s to_str to_strio to_sym to_time
       top toward translate true_cause truncate try_convert type uintptr_t unblock uncompressed undef_method uniq unlink unpack

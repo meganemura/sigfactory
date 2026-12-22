@@ -242,10 +242,19 @@ module Sigfactory
     # : (Array[String], json: bool, frozen: bool, evidence: String?) -> Integer
     def stats: (Array[String], json: bool, frozen: bool, evidence: String?) -> Integer
 
-    # The git HEAD commit SHA of a directory, or nil when not a git checkout.
+    # The commit of a sigfactory checkout, or nil for an installed gem. One
+    # that sits inside another repository, as in an app's vendor/, would give
+    # that repository's commit, which says nothing of the gem.
     # @rbs dir: String
     # : (String) -> String?
-    def git_head: (String) -> String?
+    def own_revision: (String) -> String?
+
+    # What a git command prints in a directory, or nil when it fails, as it
+    # does outside a git checkout.
+    # @rbs dir: String
+    # @rbs *command: String
+    # : (String, *String) -> String?
+    def git: (String, *String) -> String?
 
     # Writes the texts the checker reads in place of the app's files into
     # the folder, as a rename tool reads them: templates.json lists each
@@ -285,13 +294,13 @@ module Sigfactory
     # The project, the facts its signatures were written from, and what
     # the app's own signature files claim that the app denies, and the
     # lines of the code that runs before a model's row is written, which
-    # the project then reads as such. The facts are the committed ones when frozen,
+    # the project then reads as such, with what the rounds decided. The facts are the committed ones when frozen,
     # which must match what they were written from, and otherwise the
     # app's, with the signatures brought up to date. nil when frozen and
     # the committed files are stale.
     # @rbs frozen: bool
-    # : (frozen: bool) -> [Project, Facts, Array[Diagnostic], Array[Unsaved::Note], Declarations, Array[Outline::Namespace]]?
-    def prepare: (frozen: bool) -> [ Project, Facts, Array[Diagnostic], Array[Unsaved::Note], Declarations, Array[Outline::Namespace] ]?
+    # : (frozen: bool) -> [Project, Facts, Array[Diagnostic], Array[Unsaved::Note], Declarations, Array[Outline::Namespace], Results::Decisions]?
+    def prepare: (frozen: bool) -> [ Project, Facts, Array[Diagnostic], Array[Unsaved::Note], Declarations, Array[Outline::Namespace], Results::Decisions ]?
 
     # Give the checker a narrower type only where it holds for every
     # read in the def. Other annotations keep their lines.
@@ -425,6 +434,24 @@ module Sigfactory
     # : (Project, Facts, Array[Diagnostic], Array[Unsaved::Note], Array[String], untyped: bool) -> Array[Diagnostic]
     def diagnose: (Project, Facts, Array[Diagnostic], Array[Unsaved::Note], Array[String], untyped: bool) -> Array[Diagnostic]
 
+    # What the checker says of the files, without the refusals of a nil that
+    # a test of the app rules out where the checker does not follow the
+    # test: it reads the files again with what the test says of the reader
+    # written out in front of it (ReaderTests).
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs paths: Array[String]
+    # @rbs untyped: bool
+    # : (Project, Facts, Array[String], untyped: bool) -> Array[[Diagnostic, (Call | Read)?]]
+    def checked: (Project, Facts, Array[String], untyped: bool) -> Array[[ Diagnostic, (Call | Read)? ]]
+
+    # The def of a method that no other def of the app, and nothing that
+    # runs, may stand in for, by its declaration.
+    # @rbs files: Hash[String, String]
+    # @rbs facts: Facts
+    # : (Hash[String, String], Facts) -> ^(String) -> Prism::DefNode?
+    def single_defs: (Hash[String, String], Facts) -> ^(String) -> Prism::DefNode?
+
     # The reads the checker took as not nil after a test of a reader that
     # Signatures marks pure, where a change of the record can come between
     # the test and the read, as diagnostics the shelf can hold. It reuses
@@ -434,6 +461,30 @@ module Sigfactory
     # @rbs paths: Array[String]
     # : (Project, Facts, Array[String]) -> Array[Diagnostic]
     def changed_reads: (Project, Facts, Array[String]) -> Array[Diagnostic]
+
+    # The checker's calls, where a method of a model's record that a file of
+    # the app defines goes by the class or module that defines it. The
+    # checker names the record's interface, which says nothing of whose
+    # body runs.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs paths: Array[String]
+    # : (Project, Facts, Array[String]) -> Array[Parameters::Call]
+    def calls_named: (Project, Facts, Array[String]) -> Array[Parameters::Call]
+
+    # The app's classes and modules that Ruby asks for a method of the
+    # class, in its order.
+    # @rbs facts: Facts
+    # @rbs name: String
+    # : (Facts, String) -> Array[Facts::Namespace]
+    def lines_of: (Facts, String) -> Array[Facts::Namespace]
+
+    # The declarations of the pure readers, of the methods that change
+    # nothing, and for each writer that changes some readers alone the names
+    # of those (ChangedReads).
+    # @rbs facts: Facts
+    # : (Facts) -> [Set[String], Set[String], Hash[String, Set[String]]]
+    def readers: (Facts) -> [ Set[String], Set[String], Hash[String, Set[String]] ]
 
     # What the project gave for the paths, each diagnostic in the model's
     # words where the facts explain it, with the denied claims among them.

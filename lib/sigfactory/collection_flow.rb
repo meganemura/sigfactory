@@ -14,6 +14,7 @@ module Sigfactory
     # @rbs @keys: Set[[String, Integer, String, String]]
     # @rbs @hashes: Set[[String, Integer, String, Integer]]
     # @rbs @named: Set[String]
+    # @rbs @typed: Typed
     # @rbs @result_flow: bool
     # @rbs @apart: Hash[[String, Integer, String], Prism::Node]
     # @rbs @held: Set[[String, Integer, String]]
@@ -41,6 +42,49 @@ module Sigfactory
     # A send by a literal name is the call it names; one by any other name
     # may be any mutator, so it changes its receiver too.
     SENDS = ClosedWorld::SENDS #: Array[Symbol]
+
+    # The mutators that store what they are given, and nothing a block or
+    # the elements make.
+    STORES = %i[<< push append prepend unshift insert concat replace []= store merge! update fill add add?].freeze #: Array[Symbol]
+
+    # What the checker says of the collections the texts make with a call:
+    # locals has the place of each write of a local whose value it typed as
+    # one, and variables that of each such write of an instance variable.
+    # stores has the calls by line whose every store it accepted, and
+    # refused the other stores in what it typed as a collection.
+    Typed = Data.define(
+      :locals, #: Set[[String, Integer, Integer]]
+      :variables, #: Set[[String, Integer, String]]
+      :stores, #: Set[[String, Integer, String]]
+      :refused #: Set[[String, Integer, String]]
+    )
+    UNTYPED = Typed.new(locals: Set.new, variables: Set.new, stores: Set.new, refused: Set.new) #: Typed
+
+    # The type of a collection whose elements the checker knows.
+    COLLECTION = /::(?:Array|Hash|Set)\[(?!untyped(?:, untyped)?\])/ #: Regexp
+
+    # A store of an untyped value may store anything, and one in a union
+    # says nothing of the one collection that it reaches.
+    # @rbs writes: Array[Reassigned::LocalWrite]
+    # @rbs assignments: Array[Results::Assignment]
+    # @rbs calls: Array[Parameters::Call]
+    #: (Array[Reassigned::LocalWrite], Array[Results::Assignment], Array[Parameters::Call]) -> Typed
+    def self.typed(writes, assignments, calls)
+      stored = calls.select { STORES.include?(_1.name.to_sym) }.group_by { [_1.path, _1.line, _1.name] }
+      accepted = Set.new #: Set[[String, Integer, String]]
+      refused = Set.new #: Set[[String, Integer, String]]
+      stored.each_value do |rows|
+        sure = rows.all? do |row|
+          given = [row.receiver_type.to_s, *row.arguments.map(&:last), *row.keywords.values]
+          row.kind == "typed" && row.spread.nil? && row.receiver_type.to_s.match?(/\A::(?:Array|Hash|Set)\[/) && given.none? { _1.include?("untyped") }
+        end
+        if sure then accepted.merge(rows.map { [_1.path, _1.line, _1.name] })
+        elsif rows.any? { _1.receiver_type.to_s.match?(COLLECTION) } then refused.merge(rows.map { [_1.path, _1.line, _1.name] })
+        end
+      end
+      Typed.new(locals: writes.select { _1.type.match?(COLLECTION) }.to_set { [_1.path, _1.line, _1.column] },
+                variables: assignments.select { _1.type.to_s.match?(COLLECTION) }.to_set { [_1.path, _1.line, _1.name] }, stores: accepted, refused:)
+    end
 
     attr_reader :defs #: Set[[String, Integer]]
     attr_reader :lines #: Set[[String, Integer]]
@@ -428,8 +472,10 @@ module Sigfactory
     # @rbs named: Set[String]
     # @rbs unheld: Set[String]
     # @rbs result_flow: bool
-    #: (Assigned::Code, ?Hash[String, Set[String]], ?Hash[String, Array[String]], ?Set[String], ?Set[String], ?result_flow: bool) -> void
-    def initialize(code, exposed = {}, related = {}, named = Set.new, unheld = Set.new, result_flow: false)
+    # @rbs typed: Typed
+    #: (Assigned::Code, ?Hash[String, Set[String]], ?Hash[String, Array[String]], ?Set[String], ?Set[String], ?result_flow: bool, ?typed: Typed) -> void
+    def initialize(code, exposed = {}, related = {}, named = Set.new, unheld = Set.new, result_flow: false, typed: UNTYPED)
+      @typed = typed
       @named = named
       @result_flow = result_flow
       @defs = Set.new
@@ -460,6 +506,8 @@ module Sigfactory
       edges = [] #: Array[[String, String]]
       arrays = Set.new #: Set[String]
       changed = Set.new #: Set[String]
+      literal = Set.new #: Set[String]
+      stored = [] #: Array[String]
       uses = {} #: Hash[Assigned::Def, Set[String]]
       params = methods.to_h { [_1.node.name, _1.node.parameters] }
       exposing = Set.new #: Set[String]
@@ -480,9 +528,19 @@ module Sigfactory
             to = node.is_a?(Prism::LocalVariableWriteNode) ? "#{fn.name}:#{node.name}" : node.name.to_s
             reads << to
             edges << [to, to.delete_prefix("@")] if to.start_with?("@")
-            arrays << to if container?(node.value)
-            from = reference(fn.name, node.value)
-            edges << [to, from] if from
+            made = if node.is_a?(Prism::LocalVariableWriteNode) then @typed.locals.include?([entry.path, node.location.start_line, node.location.start_column])
+                   else @typed.variables.include?([entry.path, node.location.start_line, node.name.to_s])
+                   end
+            literal << to if container?(node.value)
+            arrays << to if made || container?(node.value)
+            references(fn.name, node.value).each { edges << [to, _1] }
+          when Prism::MatchRequiredNode, Prism::MatchPredicateNode, Prism::CaseMatchNode
+            # A name in a pattern is another name of the value, or of a part.
+            value = node.is_a?(Prism::CaseMatchNode) ? node.predicate : node.value
+            matched = node.is_a?(Prism::CaseMatchNode) ? node.conditions.grep(Prism::InNode).map(&:pattern) : [node.pattern] #: Array[Prism::Node]
+            matched.each { matched.concat(_1.compact_child_nodes) }
+            from = references(fn.name, value)
+            matched.each { |part| from.each { edges << ["#{fn.name}:#{part.name}", _1] } if part.is_a?(Prism::LocalVariableTargetNode) }
           when Prism::ArrayNode, Prism::HashNode, Prism::KeywordHashNode, Prism::YieldNode, Prism::SuperNode, Prism::SplatNode
             # A collection held in another collection, or handed to a block
             # or a super method, changes where the checker does not follow it.
@@ -533,7 +591,23 @@ module Sigfactory
                 changed << receiver
               end
             end
-            changed << receiver if receiver && (MUTATORS.include?(node.name) || REFLECTS.include?(node.name) || mutating_send?(node))
+            # A list that no write names, such as the one `tap` hands to its
+            # block or an element of another, is changed under each name that
+            # the store reaches it by.
+            if @typed.refused.include?([entry.path, node.location.start_line, node.name.to_s])
+              named = [node.receiver].compact #: Array[Prism::Node]
+              named.each { |part| named.concat(part.compact_child_nodes) }
+              held = named.filter_map { |part| reference(fn.name, part) }
+              held = [fn.name.to_s] if held.empty?
+              [arrays, changed, reads].each { _1.merge(held) }
+            end
+            next unless receiver
+
+            if @typed.stores.include?([entry.path, node.location.start_line, node.name.to_s]) && !node.block
+              stored << receiver
+            elsif MUTATORS.include?(node.name) || STORES.include?(node.name) || REFLECTS.include?(node.name) || mutating_send?(node)
+              changed << receiver
+            end
           end
         end
         # A binding or a string run in the frame reaches every local of the
@@ -564,6 +638,10 @@ module Sigfactory
           edges << [fn.name.to_s, result] if result
         end
       end
+      # The checker takes a literal's type from its elements alone, so no
+      # store in one is accepted.
+      grow(literal, edges)
+      changed.merge(stored.select { literal.include?(_1) || _1.start_with?("@") })
       # A local the method made itself is a new collection on each call,
       # so only the instance variables it may be count.
       loop do
@@ -605,6 +683,34 @@ module Sigfactory
         @defs << [entry.path, loc.start_line]
       end
       variables
+    end
+
+    # @rbs names: Set[String]
+    # @rbs edges: Array[[String, String]]
+    #: (Set[String], Array[[String, String]]) -> void
+    def grow(names, edges)
+      loop do
+        size = names.size
+        edges.each { |a, b| names << a << b if names.include?(a) || names.include?(b) }
+        break if names.size == size
+      end
+    end
+
+    # The names whose collection a value may be: the branches of a
+    # condition, the sides of an `||`, and the value of a write.
+    # @rbs method: Symbol
+    # @rbs node: Prism::Node?
+    #: (Symbol, Prism::Node?) -> Array[String]
+    def references(method, node)
+      case node
+      when nil then []
+      when Prism::ParenthesesNode, Prism::StatementsNode, Prism::BeginNode, Prism::IfNode, Prism::UnlessNode, Prism::ElseNode, Prism::CaseNode, Prism::CaseMatchNode,
+           Prism::WhenNode, Prism::InNode, Prism::OrNode, Prism::AndNode, Prism::RescueNode, Prism::RescueModifierNode, Prism::EnsureNode
+        node.compact_child_nodes.flat_map { references(method, _1) }
+      when Prism::LocalVariableWriteNode, Prism::LocalVariableOrWriteNode, Prism::LocalVariableAndWriteNode
+        ["#{method}:#{node.name}", *references(method, node.value)]
+      else [reference(method, node)].compact
+      end
     end
 
     # Sorts the instance variable writes of a held def into the ones that
