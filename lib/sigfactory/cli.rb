@@ -17,13 +17,14 @@ require_relative "workspace"
 require_relative "presented"
 require_relative "project"
 require_relative "line_advice"
-require_relative "ranged_rand"
 require_relative "open_structs"
 require_relative "past_columns"
+require_relative "ranged_rand"
 require_relative "required_constants"
 require_relative "scarp_project"
 require_relative "stats"
 require_relative "unsaved"
+require_relative "wrapped_lists"
 
 module Sigfactory
   # The sigfactory command, run from the app root. It prints to the given IOs
@@ -1116,9 +1117,10 @@ module Sigfactory
       explained(checked, facts, denied + changed_reads(project, facts, paths), unsaved, paths, PastColumns.new(ruby_texts(project), facts) { @workspace.other_texts([]) })
     end
 
-    # What the checker says of the files, without the refusals of a nil that
-    # a test of the app rules out where the checker does not follow the
-    # test: it reads the files again with what the test says of the reader
+    # What the checker says of the files, without the refusals of a call on an
+    # element of `Array(value)` with an untyped value (WrappedLists), and of a
+    # nil that a test of the app rules out where the checker does not follow
+    # the test: it reads the files again with what the test says of the reader
     # written out in front of it (ReaderTests).
     # @rbs project: Project
     # @rbs facts: Facts
@@ -1127,6 +1129,12 @@ module Sigfactory
     #: (Project, Facts, Array[String], untyped: bool) -> Array[[Diagnostic, (Call | Read)?]]
     def checked(project, facts, paths, untyped:)
       found = without_ranged_rand(project, project.diagnostics(paths, untyped: untyped), paths)
+      if found.any? { |diagnostic,| WrappedLists.speaks?(diagnostic) }
+        # Tests that the check leaves out run in no process of the app.
+        files = ruby_texts(project)
+        lists = WrappedLists.new(project.calls(paths), Assigned.run(@workspace.other_texts(files.keys)).merge(files)) { text_of(_1) }
+        found = found.reject { |diagnostic,| lists.element?(diagnostic) }
+      end
       rows = found.map(&:first)
       return found if rows.none? { ReaderTests.nil?(_1) }
 
