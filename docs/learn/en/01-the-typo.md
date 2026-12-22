@@ -2,7 +2,9 @@
 title: "Try it · Chat 1: A typo that nobody notices"
 ---
 
-Sora is writing code that finds orders.
+::: summary In this chat
+A typo in `where` fails late. Sora writes code that finds orders, and learns how to find the typo before the code runs.
+:::
 
 ## 1. No error
 

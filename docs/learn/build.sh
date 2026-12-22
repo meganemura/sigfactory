@@ -7,7 +7,7 @@
 # usage: docs/learn/build.sh FOLDER
 set -euo pipefail
 
-PIN=a01f4f4ba1229fb50fb2b9e3c70ac34addaa3855
+PIN=cae85dbfea5ff2d1fbe727d996f93179d0542fb3
 here=$(cd "$(dirname "$0")" && pwd)
 out=${1:?usage: docs/learn/build.sh FOLDER}
 

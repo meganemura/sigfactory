@@ -2,7 +2,9 @@
 title: "Try it · Chat 2: Run it on your app"
 ---
 
-Sora adds sigfactory to a Rails app.
+::: summary In this chat
+Sora adds sigfactory to a Rails app, reads the first result, and runs it in CI.
+:::
 
 ## 1. Install
 

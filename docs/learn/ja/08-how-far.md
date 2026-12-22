@@ -2,8 +2,10 @@
 title: "しくみ 第8話: 今どこまで来た?"
 ---
 
-最後は数字の話です。
-この話の数字は、2026 年 12 月 22 日の計測、sigfactory のコミット [0c638d2](https://github.com/meganemura/sigfactory/commit/0c638d21ec9bd10a189e4fe64581546a0313b18a) のものです。
+::: summary この話の内容
+sigfactory が今どこまでできるかを、数字で見る。
+この話の数字は、2026 年 12 月 22 日の計測、sigfactory のコミット [0c638d2](https://github.com/meganemura/sigfactory/commit/0c638d21ec9bd10a189e4fe64581546a0313b18a) のもの。
+:::
 
 ## 1. 目標
 
