@@ -212,7 +212,19 @@ sigfactory が `untyped` のまま残した箇所、その理由、アプリ側�
 `check` が前提を置いて通した箇所を一覧表示します。
 確かめられないまま通したものの一覧で、エラーではありません。
 
-いま対象になる前提は 1 つです。
+最初に、sigfactory が同梱し、アプリが受け取るライブラリのメソッドの型について、型が置いている前提を 1 行に 1 つずつ表示します（[確かめた型を持つライブラリのメソッド](../signatures/README.ja.md#確かめた型を持つライブラリのメソッド) を参照）。
+
+```
+Rails.application: The application installed at boot stays the instance of the class found in the application file.
+Rails.application: library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code put together at run time, or a class reached without its constant
+```
+
+アプリで成り立たない文があれば、`config/sigfactory.rb` に `Sigfactory.does_not_hold "..."` と書き写してください。
+その文に頼る型は `untyped` のままになります。
+`library values` で始まる文は、多くの型が共有する [ライブラリが持つ値についての前提](../signatures/README.ja.md#ライブラリが持つ値についての前提) です。
+`grep` でまとめて探せます。
+
+次に、レコードの読み取りを表示します。
 行が書き込まれる前に Rails が実行しないモデルのメソッドは、保存済みのレコードのコードとして検査するため、その中では `NOT NULL` カラムを `nil` にならないものとして読みます（[保存済みレコードの前提](../rules/README.ja.md#保存済みレコードの前提) を参照）。
 しかし、どのメソッドも `new` したレコードで呼ぶことができます。
 `assumed` は、そのときに `nil` になる読み取りを 1 件ずつ表示します。
@@ -231,9 +243,10 @@ app/models/story.rb:88:11: Story#score can be nil if gone? runs before the recor
   concern や親クラスのコードと、`def name = ...` の形の定義は一覧に入りません。
 - `PATH` を指定すると、そのファイルの分だけを表示します。
 
-標準エラー出力に件数（例: `36 reads taken as reads of a saved record`）を表示し、終了コード 0 で終了します。
+標準エラー出力に件数（例: `54 assumptions of the types sigfactory ships` と `36 reads taken as reads of a saved record`）を表示し、終了コード 0 で終了します。
 `--json` を付けると 1 件につき 1 オブジェクトを出力します。
-フィールドは `check` の診断と同じで、モデルの言葉で表示するものの kind は `unsaved_read` です。
+型の前提のオブジェクトは `method` と `assumed` を持ちます。
+読み取りのフィールドは `check` の診断と同じで、モデルの言葉で表示するものの kind は `unsaved_read` です。
 
 モデルのメソッドを保存前のレコードで呼ぶコードを書く前や、検査がこの前提にどれだけ頼っているかを知りたいときに確認してください。
 安全にするには、その箇所で `nil` かどうかを確かめます。

@@ -26,8 +26,7 @@ module Contracts
     stands_on "mail", "lib/mail/mail.rb" => ["Mail.new: Message.new(args, &block)"]
     at_run_time "the mailer's message", assumed: "the app reads mail and message of a mailer inside its action, while process runs it: " \
       "process writes an ActionMailer::Base::NullMail to @_message after an action that never called mail, and a mailer made with new " \
-      "and never processed holds the message it made; and the app never calls process or message= through a name built at run time, " \
-      "which sigfactory cannot see"
+      "and never processed holds the message it made"
     at_run_time "the headers and the templates", free: "mail takes any headers and renders any templates, and the type says only " \
       "that it gives the mailer's Mail::Message, not what the message holds"
     # It makes a mailer in the booted application and runs its actions.

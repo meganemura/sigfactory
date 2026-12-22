@@ -1054,6 +1054,7 @@ module Sigfactory
       # @rbs @answer_index: Hash[[String?, String?], Facts::TypedMethod]?
       # @rbs @indexed_answers: Array[Facts::TypedMethod]?
       # @rbs @shipped_contract_names: Set[[String, String]]?
+      # @rbs @resting: Array[[String, Contracts::Contract]]
 
       attr_reader :files #: Hash[String, String]
       attr_reader :untyped #: Array[[String, Facts::Untyped]]
@@ -1177,6 +1178,7 @@ module Sigfactory
         end
         @written = written
         @assumed = []
+        @resting = []
         # A template is filled with the values the booted app gave, so a
         # method a library made for each of them is one member of its own.
         expansions = checked_expansions(merged.expansions, outlines)
@@ -1223,6 +1225,17 @@ module Sigfactory
           leave(variable.owner.delete_prefix("::"), "instance variable #{variable.name}", reason)
         end
         @files = files ? write : {}
+      end
+
+      # What a call of each method that a contract types here stands on, by
+      # the name the checker gives the method it reached: the contract, and
+      # each sentence it takes for granted, as `sigfactory assumed` prints
+      # it. A guard's reader is reached through the guard's interface.
+      #: () -> Hash[String, Array[String]]
+      def hypotheses
+        @resting.group_by(&:first).transform_values do |rested|
+          rested.flat_map { |_, contract| ["contract:#{contract.name}", *contract.assumed.map { "assumed:#{_1}" }] }.uniq
+        end
       end
 
       # Rewrites the signature files for new body and parameter decisions,
@@ -2570,6 +2583,7 @@ module Sigfactory
           stood.contract.typed.each do |member|
             next unless types.key?([member.owner, member.name])
 
+            @resting << ["::#{called(member)}", stood.contract]
             stood.contract.assumed.each { @assumed << [called(member), _1] }
             if types.fetch([member.owner, member.name]).include?("::#{Facts::APPLICATION_OBJECT}")
               @assumed << [called(member), "#{Facts::APPLICATION_OBJECT} stands for the singleton class of Rails.application, which no Ruby code can name."]
@@ -2773,6 +2787,7 @@ module Sigfactory
             end
             @guards << Guards::Guard.new(callback: guard.callback, reader: guard.reader, test: guard.test, type: interface, clears: guard.clears,
                                          kept: guard.kept, library:, owner: guard.owner)
+            @resting << ["#{interface}##{guard.reader}", stood.contract]
             stood.contract.assumed.each { @assumed << ["#{guard.owner}##{guard.callback}", _1] }
           end
         end

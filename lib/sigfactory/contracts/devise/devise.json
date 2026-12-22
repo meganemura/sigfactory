@@ -132,7 +132,8 @@
         "The test proxy applies the queued login or logout to the next request.",
         "devise_for is a literal symbol at the top of the draw block",
         "current_<scope> returns the mapping class or nil",
-        "a test helper include is written in the class body"
+        "a test helper include is written in the class body",
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code put together at run time, or a class reached without its constant"
       ],
       "string_ids": false,
       "forwards": [],
@@ -335,7 +336,8 @@
         "The test proxy applies the queued login or logout to the next request.",
         "devise_for is a literal symbol at the top of the draw block",
         "current_<scope> returns the mapping class or nil",
-        "a test helper include is written in the class body"
+        "a test helper include is written in the class body",
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code put together at run time, or a class reached without its constant"
       ],
       "string_ids": false,
       "forwards": [],
