@@ -365,6 +365,8 @@ module Sigfactory
     def other_texts(read)
       texts = @other_texts ||= begin
         files = Dir.glob("**/*", File::FNM_DOTMATCH, base: @root).sort.reject { %w[.git .sigfactory].include?(_1.split("/").first) || _1.match?(INSTALLED_GEMS) }
+        copies = files.select { File.basename(_1) == CALLS }.map { File.dirname(_1) }.select { copied?(_1) }
+        files = files.reject { |path| copies.any? { path.start_with?("#{_1}/") } }
         # RBS that names a class alone parses as Ruby.
         apart, own = files.partition { %w[node_modules tmp log coverage sig].include?(_1.split("/").first) || _1.end_with?(".rbs") }
         found = own.filter_map { |path| (text = code_of(path)) && [path, text] }.to_h
@@ -379,6 +381,21 @@ module Sigfactory
       end
       taken = read.to_set
       texts.reject { |path, _| taken.include?(path) }
+    end
+
+    # The files by which a folder that the templates and checked commands
+    # wrote is known: the list of its texts, and the checker's calls over
+    # them.
+    COMPILED = "templates.json" #: String
+    CALLS = "calls.json" #: String
+    CALLS_HEAD = '{"version":1,"files":[' #: String
+
+    # Whether a folder holds the texts that sigfactory wrote for another
+    # tool: copies of the app's own files, which run nowhere.
+    # @rbs folder: String
+    #: (String) -> bool
+    def copied?(folder)
+      File.file?(File.join(@root, folder, COMPILED)) && File.binread(File.join(@root, folder, CALLS), CALLS_HEAD.size) == CALLS_HEAD
     end
 
     # Whether a file holds code by its kind.
@@ -1161,7 +1178,8 @@ module Sigfactory
         asked << [name, owner, "##{name}"]
       end
       libraries = chains.keys.to_set - own_classes(facts)
-      parents = asked.map { _1[1].delete_suffix(Signatures::SINGLETON) }.uniq.to_h { [_1, superclasses_of(_1, named, settled, libraries)] } #: Hash[String, Set[String]]
+      made = facts.models.flat_map { |model| Signatures.made_classes(model.name) }
+      parents = [*made, *asked.map { _1[1] }].map { _1.delete_suffix(Signatures::SINGLETON) }.uniq.to_h { [_1, superclasses_of(_1, named, settled, libraries)] } #: Hash[String, Set[String]]
       asked.group_by(&:first).each do |name, rows|
         giving = any + definitions.select { ClosedWorld.gives?(_1, name) }
         next if giving.empty?
@@ -1169,6 +1187,26 @@ module Sigfactory
         rows.each do |_, owner, key|
           place = giving.find { anywhere.include?(_1) || replaces?(_1, owner, chains, kinds, parents, boot: at_boot.(_1), ran: booted.include?(_1.path)) }
           found[key] ||= "#{place.path}:#{place.line}" if place
+        end
+      end
+      # What Rails gives a model and its relations is replaced the same way.
+      # What the boot ran is in the facts, and so is what it ran where it
+      # mixed a concern in. No model is the application.
+      hosted = ClosedWorld.hosted(texts, definitions)
+      late = definitions.reject do |definition|
+        next !any.include?(definition) if definition.names.nil?
+
+        place = [definition.path, definition.offset] #: [String, Integer]
+        next at_boot.(definition) unless hosted.key?(place)
+
+        concern, offset = hosted[place]
+        concern.nil? || offset.nil? || (mixed && !mixed.include?(concern) && at_boot.(definition.with(settled: true, offset:)))
+      end
+      made.each do |owner|
+        late.each do |definition|
+          next unless anywhere.include?(definition) || replaces?(definition, owner, chains, kinds, parents, boot: false, ran: booted.include?(definition.path))
+
+          (definition.names || [//]).each { |name| found[Signatures.late_key(owner, name)] ||= "#{definition.path}:#{definition.line}" }
         end
       end
       found

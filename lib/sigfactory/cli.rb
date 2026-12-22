@@ -734,7 +734,7 @@ module Sigfactory
         @err.puts "sigfactory: #{dir} holds the app; name a folder of its own"
         return 2
       end
-      if File.exist?(folder) && !(File.directory?(folder) && (Dir.empty?(folder) || File.file?(File.join(folder, COMPILED))))
+      if File.exist?(folder) && !(File.directory?(folder) && (Dir.empty?(folder) || File.file?(File.join(folder, Workspace::COMPILED))))
         @err.puts "sigfactory: #{dir} holds files that are not compiled templates; name an empty folder or one this command wrote"
         return 2
       end
@@ -781,8 +781,8 @@ module Sigfactory
       end
       forwards = Signatures::Writer.new(facts, declared, sources, @workspace.contracts).view_forwards
       manifest = { "version" => 1, "templates" => entries, "routes" => route_entries, "unsettled_routes" => unseen, "forwards" => forwards, "noted" => noted_entries }
-      File.write(File.join(folder, COMPILED), "#{JSON.pretty_generate(manifest)}\n")
-      File.write(File.join(folder, "calls.json"), "#{JSON.generate({ "version" => 1, "files" => files })}\n")
+      File.write(File.join(folder, Workspace::COMPILED), "#{JSON.pretty_generate(manifest)}\n")
+      File.write(File.join(folder, Workspace::CALLS), "#{JSON.generate({ "version" => 1, "files" => files })}\n")
       @out.puts "wrote #{reads.size} compiled templates, #{entries.size - reads.size} unread, and #{count(noted.size, "noted file")} to #{dir}"
       0
     end
@@ -808,7 +808,6 @@ module Sigfactory
 
     # The list of a folder of compiled templates, which marks a folder the
     # templates command wrote.
-    COMPILED = "templates.json" #: String
 
     # The project, the facts its signatures were written from, and what
     # the app's own signature files claim that the app denies, and the

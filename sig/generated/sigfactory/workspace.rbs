@@ -191,6 +191,21 @@ module Sigfactory
     # : (Array[String]) -> Hash[String, String]
     def other_texts: (Array[String]) -> Hash[String, String]
 
+    # The files by which a folder that the templates and checked commands
+    # wrote is known: the list of its texts, and the checker's calls over
+    # them.
+    COMPILED: String
+
+    CALLS: String
+
+    CALLS_HEAD: String
+
+    # Whether a folder holds the texts that sigfactory wrote for another
+    # tool: copies of the app's own files, which run nowhere.
+    # @rbs folder: String
+    # : (String) -> bool
+    def copied?: (String) -> bool
+
     # Whether a file holds code by its kind.
     # @rbs path: String
     # : (String) -> bool

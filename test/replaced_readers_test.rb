@@ -28,7 +28,15 @@ class ReplacedReadersTest < Minitest::Test
 
   # What takes a type away when the file holds the text. A path under app/
   # is a checked file, and the boot ran the file unless ran is false.
-  def found(text, path: "app/models/late.rb", ran: true, contracts: self.contracts, facts: Shop.facts)
+  def found(text, **rest) = written(text, **rest).reject { |key, _| key.start_with?(Sigfactory::Signatures::LATE) }
+
+  # The names of a class that Rails fills, as patterns, by the class.
+  def late(text, **rest)
+    rows = written(text, **rest).keys.select { _1.start_with?(Sigfactory::Signatures::LATE) }
+    rows.map { _1.delete_prefix(Sigfactory::Signatures::LATE).split("#", 2) }.group_by(&:first).transform_values { |row| row.map(&:last) }
+  end
+
+  def written(text, path: "app/models/late.rb", ran: true, contracts: self.contracts, facts: Shop.facts)
     Dir.mktmpdir do |root|
       full = File.join(root, path)
       FileUtils.mkdir_p(File.dirname(full))
@@ -208,6 +216,31 @@ class ReplacedReadersTest < Minitest::Test
       assert_equal keys, found("def go = CouponList.class_eval { def size = 7 }", contracts:, facts: facts.with(outside: [one])).keys
     end
     assert_empty found("def go = Order.class_eval { def size = 7 }", contracts:).keys
+  end
+
+  # What Rails gives a model and its relations has no contract: a column, an
+  # enum's question, a query method.
+  def test_a_method_that_rails_gives_a_model_counts
+    made = ["ActiveRecord_Relation", "ActiveRecord_AssociationRelation", "ActiveRecord_Associations_CollectionProxy"]
+    assert_equal({ "Order" => ["\\Apaid\\?\\z"] }, late("def go = Order.class_eval { def paid? = 7 }"))
+    assert_equal({ "Order::<<self" => ["\\Awhere\\z"] }, late("def go = Order.define_singleton_method(:where) { 7 }"))
+    assert_equal ["Coupon", "GiftCoupon"], late("def go = Coupon.class_eval { def percent = 7 }").keys
+    # An object of any class.
+    assert_empty made.map { "Order::#{_1}" } + ["Order", "Order::<<self"] - late("def go(one) = one.define_singleton_method(:pluck) { 7 }").keys
+    assert_equal({ "Order" => ["\\Apaid\\?\\z"] }, late("class Order\n  def paid? = 7 if go\nend"))
+    # What the boot ran is in the facts, and the application is no model.
+    ["class Order\n  def paid? = 7\nend", "class << Rails.application\n  def name = 7\nend", "def Rails.application.name = 7",
+     "module Labelled\n  extend ActiveSupport::Concern\n  included do\n    delegate :title, to: :leaf\n  end\n  class_methods do\n    def where = 7\n  end\nend"].each { assert_empty late(_1), _1 }
+  end
+
+  # A concern's block runs again where code mixes the concern in later, and
+  # does not run where the app gives `included` a body of its own.
+  def test_a_concern_mixed_in_later_counts
+    concern = "module Labelled\n  extend ActiveSupport::Concern\n  included do\n    delegate :title, to: :leaf\n  end\nend\n"
+    ["def go(model) = model.include(Labelled)", "class Module\n  def included(*) = yield\nend"].each do |more|
+      assert_includes late(concern + more).fetch("Order"), "\\Atitle\\z", more
+    end
+    assert_includes late(concern, ran: false).fetch("Order"), "\\Atitle\\z"
   end
 
   def test_a_method_that_the_typed_one_calls_counts

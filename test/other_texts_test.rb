@@ -19,4 +19,17 @@ class OtherTextsTest < Minitest::Test
       assert_equal read.sort, Sigfactory::Workspace.new(root).send(:other_texts, ["app/models/box.rb"]).keys.sort
     end
   end
+
+  # The templates and checked commands write copies of the app's files into a
+  # folder. A copy runs nowhere, whatever the app names it.
+  def test_a_folder_that_sigfactory_wrote_for_another_tool_is_left_out
+    Dir.mktmpdir do |root|
+      { "lib/box.rb" => "require 'lid'\n", "tmp/lid.rb" => "Lid.new\n", "tmp/out/noted/lid.rb" => "Lid.new\n", "tmp/out/templates.json" => "{}\n",
+        "tmp/out/calls.json" => %({"version":1,"files":[]}\n), "docs/api/lid.rb" => "Lid.new\n", "docs/api/calls.json" => "{}\n" }.each do |path, text|
+        FileUtils.mkdir_p(File.dirname(File.join(root, path)))
+        File.write(File.join(root, path), text)
+      end
+      assert_equal %w[docs/api/lid.rb lib/box.rb tmp/lid.rb], Sigfactory::Workspace.new(root).send(:other_texts, []).keys.sort
+    end
+  end
 end
