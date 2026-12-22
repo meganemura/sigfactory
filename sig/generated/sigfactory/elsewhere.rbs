@@ -66,8 +66,9 @@ module Sigfactory
     # @rbs name: String
     # @rbs names: Array[String]
     # @rbs built: bool
-    # : (String, Array[String], built: bool) -> String?
-    def reason: (String, Array[String], built: bool) -> String?
+    # @rbs spelled: bool -- whether a call by a computed name is taken not to reach it
+    # : (String, Array[String], built: bool, ?spelled: bool) -> String?
+    def reason: (String, Array[String], built: bool, ?spelled: bool) -> String?
 
     private
 

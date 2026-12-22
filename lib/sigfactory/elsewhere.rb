@@ -85,16 +85,19 @@ module Sigfactory
     # @rbs name: String
     # @rbs names: Array[String]
     # @rbs built: bool
-    #: (String, Array[String], built: bool) -> String?
-    def reason(name, names, built:)
+    # @rbs spelled: bool -- whether a call by a computed name is taken not to reach it
+    #: (String, Array[String], built: bool, ?spelled: bool) -> String?
+    def reason(name, names, built:, spelled: false)
       if built
-        spelled = names.filter_map { |type| type.split("::").last }.find { @words.key?(_1) }
-        return "#{@words.fetch(spelled)} names #{spelled}, and the check does not read that file" if spelled
+        named = names.filter_map { |type| type.split("::").last }.find { @words.key?(_1) }
+        return "#{@words.fetch(named)} names #{named}, and the check does not read that file" if named
 
         place = @builds || @public_calls || @private_calls
         return place && "#{place} may build any class, and the check does not read that file"
       end
       return "#{@words.fetch(name)} names it, and the check does not read that file" if @words.key?(name)
+
+      return nil if spelled
 
       @private_calls && "#{@private_calls} takes the name of what it calls from a value, and the check does not read that file"
     end
