@@ -90,13 +90,14 @@ module Sigfactory
       truths = library_only(truths, files, others)
       modules = module_defs(files)
       unwalked = unwalked(files, others)
+      steady = steady(files, others, written)
       used = taken.transform_values(&:dup)
       groups = writes.group_by { [_1.owner.to_s, _1.name] }
       variables.sort.flat_map do |owner, name, type|
         held = held(type)
         next [] unless code.classes.key?(owner)
 
-        walk = Walk.new(code, modules, controllers, owner, name.to_sym, seen:, written:, truths:, unwalked:)
+        walk = Walk.new(code, modules, controllers, owner, name.to_sym, seen:, written:, truths:, unwalked:, steady: steady.include?(name.to_sym))
         choices = walk.narrower(type, groups.fetch([owner, name], [])).to_h
         walk.guarded.each { |found| choices[found] ||= held } if held
         choices.filter_map do |found, chosen|
@@ -129,6 +130,79 @@ module Sigfactory
         end
       end
       found
+    end
+
+    # The variables that nothing in the app gives nil once they hold a value,
+    # on an object of any class: each write of the name, in any class, module,
+    # or block, is a plain `@x = value` whose value the checker typed without
+    # nil. Code that a yield runs can then replace a value only with another
+    # that is no nil. A writer that attr_writer makes, a write or a removal by
+    # name, and a string run as code write what these texts do not show.
+    # @rbs files: Hash[String, String]
+    # @rbs others: Hash[String, String]
+    # @rbs written: Set[[String, Integer, String]]
+    #: (Hash[String, String], Hash[String, String], Set[[String, Integer, String]]) -> Set[Symbol]
+    def self.steady(files, others, written)
+      return Set.new if written.empty?
+
+      held = Set.new #: Set[Symbol]
+      loose = Set.new #: Set[Symbol]
+      Assigned.run(others).merge(files).each do |path, text|
+        parsed = Prism.parse(text)
+        # A shell script or a data file outside the check is no Ruby.
+        next unless files.key?(path) || parsed.success?
+
+        pending = [parsed.value] #: Array[Prism::Node]
+        while (node = pending.pop)
+          case node
+          when Prism::InstanceVariableWriteNode
+            (written.include?([path, node.location.start_line, node.name.to_s]) ? held : loose) << node.name
+          when Prism::InstanceVariableOrWriteNode, Prism::InstanceVariableAndWriteNode, Prism::InstanceVariableOperatorWriteNode, Prism::InstanceVariableTargetNode
+            loose << node.name
+          when Prism::CallNode
+            names = filled(node) or return Set.new
+            loose.merge(names)
+          end
+          pending.concat(node.compact_child_nodes)
+        end
+      end
+      held - loose
+    end
+
+    # The calls that set or remove an instance variable by its name, or make
+    # a method that does.
+    FILLERS = %i[instance_variable_set remove_instance_variable attr_writer attr_accessor].to_set.freeze #: Set[Symbol]
+
+    # The variables the call writes by a name it is given, itself or through
+    # a send or a method object, nil where the text does not spell them or a
+    # string is run as code.
+    # @rbs node: Prism::CallNode
+    #: (Prism::CallNode) -> Array[Symbol]?
+    def self.filled(node)
+      name = node.name
+      args = node.arguments&.arguments || []
+      return filled_by(name, args) unless BY_NAME.include?(name)
+
+      # A method object takes its arguments later.
+      later = ClosedWorld::METHOD_OBJECTS.include?(name)
+      literal = Assigned::Code.literal_name(args.first)
+      return later && FILLERS.include?(literal) ? nil : filled_by(literal, args.drop(1)) if literal
+
+      # Each of these calls takes an argument, which a send of a name alone
+      # does not pass.
+      args.size <= 1 && !later && !args.first.is_a?(Prism::SplatNode) ? [] : nil
+    end
+
+    # @rbs name: Symbol
+    # @rbs args: Array[Prism::Node]
+    #: (Symbol, Array[Prism::Node]) -> Array[Symbol]?
+    def self.filled_by(name, args)
+      return nil if name == :binding || (EVALS.include?(name) && !args.empty?)
+      return [] unless FILLERS.include?(name)
+
+      given = name.start_with?("attr") ? args : args.take(1)
+      names = given.map { Assigned::Code.literal_name(_1) }
+      names.include?(nil) ? nil : names.compact.map { :"@#{_1.to_s.delete_prefix("@")}" }
     end
 
     # The calls that can run a def on self with a state no walk of a class's
@@ -409,11 +483,13 @@ module Sigfactory
       # @rbs @written: Set[[String, Integer, String]]
       # @rbs @truths: Set[[String, Integer, Integer, String]]
       # @rbs @unwalked: Set[Symbol?]
+      # @rbs @steady: bool
       # @rbs @sent: Set[Symbol?]
 
-      #: (Assigned::Code, Hash[Symbol, Array[Prism::DefNode]], Array[Facts::Controller], String, Symbol, ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?truths: Set[[String, Integer, Integer, String]], ?unwalked: Set[Symbol?]) -> void
-      def initialize(code, modules, controllers, owner, name, seen: Set.new, written: Set.new, truths: Set.new, unwalked: Set.new)
+      #: (Assigned::Code, Hash[Symbol, Array[Prism::DefNode]], Array[Facts::Controller], String, Symbol, ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?truths: Set[[String, Integer, Integer, String]], ?unwalked: Set[Symbol?], ?steady: bool) -> void
+      def initialize(code, modules, controllers, owner, name, seen: Set.new, written: Set.new, truths: Set.new, unwalked: Set.new, steady: false)
         @unwalked = unwalked
+        @steady = steady
         @truths = truths
         @code = code
         @modules = modules
@@ -564,9 +640,10 @@ module Sigfactory
       # value: it writes it, yields or calls a block (which may write it
       # through self), calls super, or makes a call on self that can.
       # An around callback's own yield runs the action, which yields leaves
-      # out.
+      # out. Nothing clears a steady variable.
       #: (String, Prism::Node, ?yields: bool) -> bool
       def clears?(klass, node, yields: true)
+        return false if @steady
         return true if Assigned::Code.writes(node).include?(@name)
 
         pending = [node] #: Array[Prism::Node]
@@ -591,6 +668,8 @@ module Sigfactory
       # receiver that is not handed self cannot.
       #: (String, Prism::CallNode) -> bool
       def clearing?(klass, node)
+        return false if @steady
+
         receiver = node.receiver
         return true if node.name == :call && receiver.is_a?(Prism::LocalVariableReadNode)
         return true if node.arguments&.arguments&.any?(Prism::SelfNode)
@@ -616,6 +695,10 @@ module Sigfactory
         found = @code.find(klass, name) or return nil
         [found.first, name]
       end
+
+      # Whether nothing gives the variable nil once it holds a value.
+      #: () -> bool
+      def steady? = @steady
 
       # Whether the write at the line of the file gives the variable a
       # value the checker typed without nil.
@@ -937,7 +1020,7 @@ module Sigfactory
           within = @within unless node.is_a?(Prism::YieldNode)
           above = @walk.above(@klass, within) if within
           @walk.called(above, after == true) if above
-          false
+          @walk.steady? && after
         when Prism::CallNode then call(node, state)
         else node.compact_child_nodes.inject(state) { |at, child| step(child, at) }
         end

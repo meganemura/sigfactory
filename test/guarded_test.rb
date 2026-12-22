@@ -203,6 +203,25 @@ end
     assert noted.("@parcel = nil\n    yield", skipped)
   end
 
+  # What a yield runs can write the variable, but where every write in the
+  # app gives it a value typed without nil, it still holds one after.
+  def test_a_yield_keeps_the_guard_of_a_variable_nothing_gives_nil
+    text = "class Reads\n  def track\n    @mark = Mark.new\n    yield\n    @mark.bump\n  end\nend\n"
+    written = Set[["reads.rb", 3, "@mark"]]
+    noted = ->(more = "", others: {}, also: []) {
+      !Sigfactory::Guarded.notes({ "reads.rb" => text, "more.rb" => more }, [], [["::Reads", "@mark", "::Mark | nil"]], written: written | also, others:).empty?
+    }
+    assert noted.()
+    ["class Reads\n  def drop = @mark = nil\nend\n", "module Drop\n  def drop = @mark = nil\nend\n", "class Reads\n  def swap = (@mark, @last = @last, @mark)\nend\n",
+     "class Reads\n  def fill = @mark ||= find\nend\n", "class Reads\n  attr_accessor :mark\nend\n", "class Reads\n  attr_writer(*NAMES)\nend\n",
+     "reads.remove_instance_variable(:@mark)\n", "reads.instance_variable_set(\"@\#{name}\", nil)\n", "reads.send(:instance_variable_set, :@mark, nil)\n",
+     "reads.send(name, :@mark)\n", "reads.send(*args)\n", "reads.method(:remove_instance_variable)\n", "reads.method(name)\n", "Reads.class_eval(code)\n", "ERB.new(text).result(binding)\n"].each { refute noted.(_1), _1 }
+    ["class Reads\n  attr_accessor :last\nend\n", "reads.instance_variable_set(:@last, nil)\n", "reads.send(name)\n", "reads.send(:drop, 1)\n", "Reads.class_eval { @last = nil }\n"].each { assert noted.(_1), _1 }
+    assert noted.("class Reads\n  def drop = @mark = Mark.new\nend\n", also: [["more.rb", 2, "@mark"]])
+    refute noted.(others: { "config/initializers/a.rb" => "class Reads\n  def drop = @mark = nil\nend\n" })
+    assert noted.(others: { "bin/dev" => "if [ -z \"$x\" ]; then\nfi\n", "test/a_test.rb" => "@mark = nil\n" })
+  end
+
   def test_a_taken_line_moves_the_note_to_a_statement_of_the_body
     assert_includes notes(taken: { "parcels.rb" => Set[4] }), ["parcels.rb", 5, "@parcel", "::Parcel"]
   end
