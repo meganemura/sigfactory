@@ -207,7 +207,7 @@ module Sigfactory
       # of a holder.
       #: (Mixed, String) -> bool
       def computed?(mixed, name)
-        method = Parameters::Method.new(owner: mixed.name, name:, parameters: mixed.methods.fetch(name), callers: [mixed.name], open: nil, forwarders: [mixed.name])
+        method = Parameters::Method.new(owner: mixed.name, name:, parameters: mixed.methods.fetch(name), callers: [mixed.name], open: nil, forwarders: [mixed.name], above: [])
         @computed.any? do |call|
           owner = call.owner
           next false if owner && @known.(owner) && !mixed.selves.include?(owner)

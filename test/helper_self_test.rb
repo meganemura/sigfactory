@@ -141,8 +141,11 @@ class HelperSelfTest < Minitest::Test
     Shop.require!(self)
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
+      write(dir, "app/helpers/cents_helper.rb", "module CentsHelper\n  def in_cents(euros) = (euros * 100).to_s\nend\n")
       write(dir, "app/helpers/money_helper.rb", <<~RUBY)
         module MoneyHelper
+          include CentsHelper
+
           def amount(cents) = format("%d cents", cents)
 
           def only_in_views(order)
@@ -170,14 +173,18 @@ class HelperSelfTest < Minitest::Test
       write(dir, "app/mailers/receipt_mailer.rb", mailer.sub("  include OrderMention\n", "  include OrderMention\n  include MoneyHelper\n").sub("  private\n", "  def note(order)\n    headers[\"X-Note\"] = in_both(order) + through_both\n  end\n\n  private\n"))
       write(dir, "app/views/receipt_mailer/receipt.html.erb", "<%= only_in_views(1) %><%= in_both(1) %>\n")
       assert_equal [0, ""], Shop.sigfactory(dir, "rbs").values_at(0, 2)
+      # The interface repeats no method of a module the helper includes.
+      written = File.read(File.join(dir, "sig/sigfactory/money_helper.rbs"))
+      assert_includes written, "interface ::MoneyHelper::_View\n"
+      refute_includes written, "in_cents"
       _, out, err = Shop.sigfactory(dir, "check", "--no-baseline", "app/helpers/money_helper.rb")
       assert_equal "3 diagnostics\n", err
       both = "(::ReceiptMailer | (VIEW))"
       found = out.lines.grep(/money_helper/).map { _1.chomp.gsub("::ActionView::Base & ::Sigfactory::RoutePathHelpers & ::Sigfactory::RouteUrlHelpers & ::Sigfactory::RoutePolymorphicHelpers & ::Sigfactory::RouteMountedHelpers & ::MoneyHelper & ::MoneyHelper::_View", "VIEW") }
       assert_equal [
-        "app/helpers/money_helper.rb:13:4: [error] Type `#{both}` does not have method `link_to`",
-        "app/helpers/money_helper.rb:17:4: [error] Type `#{both}` does not have method `content_tag`",
-        "app/helpers/money_helper.rb:21:4: [error] Type `(VIEW)` does not have method `link_too`"
+        "app/helpers/money_helper.rb:15:4: [error] Type `#{both}` does not have method `link_to`",
+        "app/helpers/money_helper.rb:19:4: [error] Type `#{both}` does not have method `content_tag`",
+        "app/helpers/money_helper.rb:23:4: [error] Type `(VIEW)` does not have method `link_too`"
       ], found
     end
   end

@@ -1411,11 +1411,26 @@ module Sigfactory
         views = @facts.views.select { view_helpers(_1).include?(name) }
         return [] if views.empty?
 
-        fellows = views.map { view_helpers(_1) }.reduce(:&).to_a.sort - [name]
+        fellows = views.map { view_helpers(_1) }.reduce(:&).to_a.sort - [name, *answered_helpers(name)]
         shared = views.map { |view| view.helper_methods.map(&:name).to_set }.reduce(:&)
         helpers = fellows.flat_map { |fellow| namespace_named(fellow)&.defined_methods || [] }
         given = views.first&.helper_methods || []
         [*helpers, *given.select { shared.include?(_1.name) }].select { !_1.singleton && _1.visibility == "public" }.uniq(&:name)
+      end
+
+      # The modules that a helper of views and classes includes, itself or
+      # through another, where its signature includes them all. They answer
+      # with their own types there, and an untyped copy in the interface
+      # beside them would hide those types and keep a rename from the def.
+      # Its signature leaves out a module with a self type (Skeleton#mixins),
+      # so the interface then says what each of them answers.
+      # @rbs name: String
+      #: (String) -> Array[String]
+      def answered_helpers(name)
+        return [] unless mixed_helper?(name)
+
+        above = lineage([name]) - [name]
+        above.all? { known?(_1) && !self_typed?(_1) && !@declared.self_type?(_1) } ? above : []
       end
 
       # The helper modules a view mixes in: the ones the facts name, and the

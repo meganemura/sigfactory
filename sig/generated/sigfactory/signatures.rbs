@@ -864,6 +864,16 @@ module Sigfactory
       # : (String) -> Array[Facts::Method]
       def view_methods: (String) -> Array[Facts::Method]
 
+      # The modules that a helper of views and classes includes, itself or
+      # through another, where its signature includes them all. They answer
+      # with their own types there, and an untyped copy in the interface
+      # beside them would hide those types and keep a rename from the def.
+      # Its signature leaves out a module with a self type (Skeleton#mixins),
+      # so the interface then says what each of them answers.
+      # @rbs name: String
+      # : (String) -> Array[String]
+      def answered_helpers: (String) -> Array[String]
+
       # The helper modules a view mixes in: the ones the facts name, and the
       # app's modules those include, since the module Rails makes for a
       # controller's helpers holds the app's own.
