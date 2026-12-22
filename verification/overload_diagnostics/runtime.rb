@@ -19,7 +19,9 @@ class ArgumentRuntime < Minitest::Test
               -> { wanted.map(&42) },
               -> { wanted.each(&"x") },
               -> { wanted.each_with_index(&true) },
-              -> { wanted.fetch("bad") { 3 } }
+              -> { wanted.fetch("bad") { 3 } },
+              -> { wanted.each { |one| defined?(one.nmae) } },
+              -> { wanted.each { |one| one.nmae } }
             ]
             outcomes = checks.map do |call|
               call.call.class
@@ -31,8 +33,8 @@ class ArgumentRuntime < Minitest::Test
         SRC
       end
       assert status.success?, err
-      assert_equal ["Order, TypeError, TypeError, TypeError, NoMethodError",
-                    "Array, TypeError, TypeError, TypeError, TypeError"], out.lines.last(2).map(&:strip)
+      assert_equal ["Order, TypeError, TypeError, TypeError, NoMethodError, NoMethodError, NoMethodError",
+                    "Array, TypeError, TypeError, TypeError, TypeError, Array, NoMethodError"], out.lines.last(2).map(&:strip)
     end
   end
 end
