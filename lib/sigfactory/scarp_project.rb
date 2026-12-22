@@ -29,6 +29,7 @@ module Sigfactory
     # @rbs @files: Hash[String, Hash[String, untyped]]?
     # @rbs @with_results: bool
     # @rbs @checked_key: String?
+    # @rbs @range_answers: Array[String]?
     # @rbs @defined_names: Set[Symbol]?
 
     # Tells sigfactory which checker to use whatever is installed: "steep" or
@@ -515,12 +516,25 @@ module Sigfactory
       after_start && before_end
     end
 
+    # Enumerable#map delegates yielding to each. A replacement on Range
+    # invalidates the integer input even when map still resolves correctly.
+    #: () -> bool
+    def standard_range_iteration?
+      answers = @range_answers ||= begin
+        paths = files_with_results.select { |_, file| file["kind"] == "ruby" }.keys
+        texts = paths.to_h do |path|
+          [path, @templates[path]&.text || File.read(File.join(@root, path), encoding: "UTF-8")]
+        end
+        ClosedWorld.core_answers(texts, { "Range" => %w[each map], "Enumerable" => ["map"] })
+      end
+      answers.size == 3 && !defined_names.include?(:map)
+    end
+
     # Research only. Recover the element from an independent call in
     # the original block, without inserting a local into its frame.
     #: (Hash[String, untyped], Array[Results::Result], untyped, Hash[untyped, untyped]) -> Array[Results::Result]
     def with_range_results(file, rows, root, parents)
       return rows unless rows.any? { _1.body == "::Array[untyped]" }
-      return rows if defined_names.include?(:map)
 
       definitions = [root, *parents.keys].select { _1.type == :def }.group_by { [_1.location.line, _1.children.first.to_s] }
       calls = file.fetch("calls", []).group_by do |entry|
@@ -553,6 +567,8 @@ module Sigfactory
       constant, name, *args = value.children
       return unless constant&.type == :const && !constant.children.first && !defined_names.include?(name)
       return unless args.all? { |arg| arg.type == :int || (arg.type == :lvar && arg.children == params.children.first.children) }
+
+      return unless standard_range_iteration?
 
       outer = calls[range_of(send)]
       inner = calls[range_of(value)]
@@ -1023,6 +1039,8 @@ module Sigfactory
 
         JSON.parse(File.read(output.path, encoding: "UTF-8"))
       end
+      @range_answers = nil
+      @defined_names = nil if ENV["SIGFACTORY_GENERIC_TAIL"] == "range_result"
       @with_results = results
       @checked_key = key
       @files = document.fetch("files").to_h { [_1.fetch("path"), _1] } #: Hash[String, Hash[String, untyped]]

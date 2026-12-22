@@ -16,6 +16,8 @@ module Sigfactory
 
     @defined_names: Set[Symbol]?
 
+    @range_answers: Array[String]?
+
     @checked_key: String?
 
     @with_results: bool
@@ -186,6 +188,11 @@ module Sigfactory
     # @rbs column: Integer
     # : (untyped, Integer, Integer) -> bool
     def holds_place?: (untyped, Integer, Integer) -> bool
+
+    # Enumerable#map delegates yielding to each. A replacement on Range
+    # invalidates the integer input even when map still resolves correctly.
+    # : () -> bool
+    def standard_range_iteration?: () -> bool
 
     # Research only. Recover the element from an independent call in
     # the original block, without inserting a local into its frame.

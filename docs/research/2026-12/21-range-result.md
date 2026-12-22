@@ -41,3 +41,25 @@ method, 103 variable and 76 parameter decisions match the earlier
 map_transaction run. The 608 diagnostics match off byte for byte.
 Focused Scarp hint and Steep passed. This is one retained refinement,
 not an additional slot or an independent Rails boot measurement.
+
+## Effective iteration
+
+Reopening Range with `def each = yield("s")` makes
+`(1..5).map { |i| i }` return ["s"] on Ruby. The declaration of
+Enumerable#map alone cannot certify the input of a block. Consult
+ClosedWorld.core_answers for Range#each, Range#map and Enumerable#map
+on the checked texts and discard that evidence when the checker runs
+again. A project-wide ban on any definition named each would also
+reject CodeTriage's unrelated iterator. All three answers survive on
+its application texts. This guard only excludes visible replacements.
+It does not certify overload selection or runtime lookup.
+
+The independent boot comparison e1265398 on the preceding dbd3318a
+reported the same 1,388 typed calls and 89 diagnostics in both modes.
+Only the helper's element changed. That comparison predates this guard.
+
+With the guard the focused test passed 12 assertions, including a
+reread after an unrelated iterator and then a Range replacement.
+Focused Steep and Scarp hint checks passed. Fresh text-only generation
+retained Array[Time] in three rounds and the 608 diagnostic lines
+matched the off run byte for byte.

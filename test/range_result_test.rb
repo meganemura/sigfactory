@@ -53,6 +53,15 @@ class RangeResultTest < Minitest::Test
       arg["type"] = previous
       file.fetch("calls") << original
       assert_equal base, read.call
+
+      path = File.join(root, "probe.rb")
+      source = File.read(path)
+      %w[Other Range].each do |owner|
+        File.write(path, source + "class #{owner}\n  def each = yield('s')\nend\n")
+        project.reread
+        expected = owner == "Range" ? base.fetch("known") : "::Array[::Time]"
+        assert_equal expected, read.call.fetch("known"), owner
+      end
     end
   ensure
     ENV[key] = old
