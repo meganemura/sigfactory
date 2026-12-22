@@ -331,10 +331,14 @@ module Sigfactory
 
         full = File.join(@root, path)
         next unless File.file?(full)
-        next unless %w[.rb .erb .rake .haml .slim .jbuilder .builder .ru .rabl].include?(File.extname(path)) || File.basename(path) == "Rakefile" ||
+        next unless %w[.rb .erb .rake .haml .slim .jbuilder .builder .ru .rabl .yml .yaml].include?(File.extname(path)) || File.basename(path) == "Rakefile" ||
                     (File.extname(path).empty? && %w[bin script exe].include?(path.split("/").first))
 
-        [path, File.read(full, encoding: "UTF-8").scrub]
+        text = File.read(full, encoding: "UTF-8").scrub
+        # Rails runs the ERB of a configuration file; other YAML holds no code.
+        next if path.end_with?(".yml", ".yaml") && !text.include?("<%")
+
+        [path, text]
       end.to_h
       taken = read.to_set
       texts.reject { |path, _| taken.include?(path) }
@@ -2096,7 +2100,10 @@ module Sigfactory
         @hypotheses = [STATIC_HYPOTHESIS] if static.size < redefined.size
         redefined = static
       end
-      sets = Workspace.variable_sets(texts, responders: responders(texts, facts))
+      # An initializer or a Rake task can set a variable by name too. The
+      # callers of a gem outside its own text are not shown at all.
+      apart = plain? ? {} : Assigned.run(other_texts(texts.keys + facts.templates.map(&:path))) #: Hash[String, String]
+      sets = Workspace.variable_sets(apart.merge(texts), responders: responders(texts, facts))
       mixins = texts.sort.flat_map { |path, text| Outline.dynamic_mixins(text).map { |name, line| [name, "#{path}:#{line}"] } } #: Array[[String?, String]]
       code = Assigned::Code.new(texts, facts.templates, library: library(facts, texts.keys))
 # Research: the parameters of a mailer's actions from the class calls
