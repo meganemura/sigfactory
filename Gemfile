@@ -21,3 +21,13 @@ end
 group :scarp do
   gem "scarp", "0.3.3", require: false
 end
+
+# CI holds what sigfactory reads of Grape APIs to real requests
+# (verification/grape/), and the shop has no API of its own to do it with.
+group :grape do
+  # Grape needs it, and the collection of test/fixture/collection locks this
+  # version: with another, rbs warns on every load.
+  gem "bigdecimal", "4.1.3", require: false
+  gem "grape", "4.1.0", require: false
+  gem "grape-entity", "1.1.0", require: false
+end
