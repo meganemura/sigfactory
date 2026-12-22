@@ -90,9 +90,7 @@
       ],
       "guards": [],
       "answered": [],
-      "assumed": [
-        "nothing writes ActiveSupport::IsolatedExecutionState[:time_zone] but Time.zone=, and nothing calls Time.zone_default= after the boot through a name built at run time"
-      ],
+      "assumed": [],
       "string_ids": false,
       "forwards": [],
       "renders": [],
@@ -203,9 +201,7 @@
       ],
       "guards": [],
       "answered": [],
-      "assumed": [
-        "nothing writes ActiveSupport::IsolatedExecutionState[:time_zone] but Time.zone=, and nothing calls Time.zone_default= after the boot through a name built at run time"
-      ],
+      "assumed": [],
       "string_ids": false,
       "forwards": [],
       "renders": [],
@@ -348,7 +344,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "nothing writes ActiveSupport::IsolatedExecutionState[:time_zone] but Time.zone=, and nothing calls Time.zone_default= after the boot through a name built at run time"
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code put together at run time, or a class reached without its constant"
       ],
       "string_ids": false,
       "forwards": [],
@@ -437,7 +433,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "nothing writes ActiveSupport::IsolatedExecutionState[:time_zone] but Time.zone=, and nothing calls Time.zone_default= after the boot through a name built at run time"
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code put together at run time, or a class reached without its constant"
       ],
       "string_ids": false,
       "forwards": [],
@@ -504,7 +500,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "nothing writes ActiveSupport::IsolatedExecutionState[:time_zone] but Time.zone=, and nothing calls Time.zone_default= after the boot through a name built at run time"
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code put together at run time, or a class reached without its constant"
       ],
       "string_ids": false,
       "forwards": [],

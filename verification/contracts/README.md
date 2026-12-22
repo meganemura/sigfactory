@@ -183,6 +183,10 @@ A member that holds no `%{...}` and names an expansion is gated by it: the boote
 
 Each `at_run_time ..., assumed:` sentence ships with the contract, and `sigfactory assumed` prints it for an application where a member of the contract is written.
 
+One sentence no contract writes: that no code replaces a value a library holds in a way that hides the name of what it writes (`Sigfactory::Contracts::LIBRARY_VALUES`).
+The builder adds it to each contract that rests on it, so the types can be listed and withdrawn as one (`docs/research/2026-12/22-library-values-premise.md` says what it covers and what it would take to need it less).
+A form that spells the name is not covered by it, so a contract names such a form in a sentence of its own or the check reads it.
+
 A guard is a before callback of a library that stops the request unless a reader holds a value, as Devise's `authenticate_user!` does for `current_user`:
 
 ```ruby

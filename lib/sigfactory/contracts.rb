@@ -26,6 +26,17 @@ module Sigfactory
 
     DIRECTORY = File.expand_path("contracts", File.dirname(__FILE__)) #: String
 
+    # The premise that every type of a value a library holds shares, as
+    # Rails.application and a controller's request. A write that the checked
+    # code spells takes the type away (Member#reads, #reaches, #writers).
+    # The ways to hide one have no end, so this names what stays unread. It
+    # covers no class, constant, or variable of the app's own. The builder
+    # of the shipped files puts the sentence on each contract that rests on
+    # it, so one search lists them all and withdrawing the one sentence
+    # shows what they are worth.
+    LIBRARY_VALUES = "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, " \
+      "such as a method name, a variable name, or a string of code put together at run time, or a class reached without its constant" #: String
+
     # The text is not a list of contracts this sigfactory can read.
     class Invalid < StandardError; end
 

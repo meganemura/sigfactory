@@ -204,7 +204,7 @@ module Contracts
           Sigfactory::Contracts::Contract.new(name: "#{folder.gem}/#{folder.name}: answers #{method}", premises:, typed: [], guards: [], assumed: assumed(folder), answered: [answered])
         end
       end
-      Sigfactory::Contracts.dump(through(contracts, throughs))
+      Sigfactory::Contracts.dump(resting(through(contracts, throughs)))
     end
 
     # A member that reads its variable through a reader gets the reader's
@@ -228,6 +228,20 @@ module Contracts
           member.with(reaches: reader.reads, writers: kept)
         end
         contract.with(typed:)
+      end
+    end
+
+    # The contracts, each that rests on a value a library holds with the
+    # premise such types share. One rests on it where it reads the variable,
+    # where its guard keeps the value in one, and where its type or its guard
+    # reads through a method that does, however far.
+    def self.resting(contracts)
+      members = contracts.flat_map(&:typed)
+      held = members.select { _1.reads || _1.reaches }.to_set(&:method_name)
+      nil while members.any? { |member| member.by.any? { held.include?(_1) } && held.add?(member.method_name) }
+      contracts.map do |contract|
+        rests = contract.typed.any? { held.include?(_1.method_name) } || contract.guards.any? { _1.kept || held.include?("#{_1.owner}##{_1.reader}") }
+        rests ? contract.with(assumed: contract.assumed | [Sigfactory::Contracts::LIBRARY_VALUES]) : contract
       end
     end
 
