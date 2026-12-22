@@ -2442,7 +2442,7 @@ def self.spec_constants = @spec_constants
     # calls that work, so the type that names it stays unwritten.
     # @rbs names: Array[String]?
     #: (Array[String]?) -> Array[String]
-    def self.named_classes(names) = (names || []).reject { answers_any?(_1) }
+    def self.named_classes(names) = (names || []).reject { !NAMED_CALLS.include?(_1) && answers_any?(_1) }
 
     # The classes an expansion's values name that a filled type returns or
     # yields, as the app's own subclass of Rails::Application or the table
@@ -3633,6 +3633,11 @@ def self.spec_constants = @spec_constants
 
       bare_names(template_tree(code)).uniq.reject { |name| views.all? { _1.method_defined?(name) || _1.private_method_defined?(name) } }.sort
     end
+
+    # Library classes with a method_missing whose calls a signature can
+    # name all the same. A collector of formats has a method for each
+    # registered format, and its method_missing raises for any other name.
+    NAMED_CALLS = %w[ActionController::MimeResponds::Collector].freeze #: Array[String]
 
     # Whether the class or module of the name answers a call it does not
     # define, through a method_missing of its own on either side. A

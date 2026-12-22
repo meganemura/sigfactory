@@ -24,6 +24,7 @@ require_relative "parameters"
 require_relative "plain"
 require_relative "plain_shadows"
 require_relative "closed_world"
+require_relative "late_names"
 require_relative "redefined"
 require_relative "rake_files"
 require_relative "receivers"
@@ -842,17 +843,33 @@ module Sigfactory
       found[GroupedScopes::KEY] = grouping if grouping
       # Share only the source inventory for this pass. Which definitions
       # can answer still depends on each member's receiver and side.
-      late = ClosedWorld.late_mixins(texts).first unless closed.empty?
+      # A name that a test computes, or a command such as bin/rubocop, is
+      # not held against a closed member; one that it writes is
+      # (replaced_readers).
+      served = every.reject { |path, _| path.match?(LateNames::APART) }
+      late = ClosedWorld.late_mixins(served).first unless closed.empty?
       inventory = [] #: Array[Redefined::Definition]
-      inventory = Redefined.definitions(texts) unless closed.empty? || late
-      lines = closed.empty? ? {} : ancestries(facts, texts) #: Hash[String, Set[String]]
+      inventory = after_boot(Redefined.definitions(served), served) unless closed.empty? || late
+      lines = closed.empty? ? {} : ancestries(facts, served) #: Hash[String, Set[String]]
       closed.each do |member|
         names = [member.name, *member.calls.map { _1.split("#", 2).last.to_s }].uniq
         held = [member.owner, *member.calls.map { _1.split("#", 2).first.to_s }].uniq
         instance = !member.owner.include?(Signatures::SINGLETON) && member.calls.none? { _1.include?(Signatures::SINGLETON) }
-        answered_ahead(texts, names, aside(facts, lines, held), inventory, late, instance:).each { |name, place| found[name] ||= place }
+        answered_ahead(served, names, aside(facts, lines, held), inventory, late, instance:).each { |name, place| found[name] ||= place }
       end
-      found.merge!(replaced_readers(typed, Redefined.definitions(every), ClosedWorld.mixed_later(every), facts)) unless typed.empty?
+      defined = typed.empty? ? [] : Redefined.definitions(every) #: Array[Redefined::Definition]
+      found.merge!(replaced_readers(typed, defined, ClosedWorld.mixed_later(every), facts)) unless typed.empty?
+      closed.each do |member|
+        next if member.makes.empty?
+
+        unread = uncompiled.find { |_, text| LateNames.named?(text, [member.name, *member.makes]) }&.first
+        named = unread || LateNames.method(every, member.name)
+        found["##{member.name}"] ||= named if named
+        member.makes.each do |made|
+          place = late || another_new(inventory + defined.select { _1.names }, made, facts) || LateNames.constant(every, made)
+          found["##{made}.new"] ||= place if place
+        end
+      end
       hierarchy = receivers(every.values, facts) unless readers.empty?
       parents = hierarchy ? library_parents(facts).merge(hierarchy.parents) : {} #: Hash[String, String?]
       # Two classes whose superclasses are all known share no object when
@@ -970,6 +987,43 @@ module Sigfactory
       end
       found
     end
+
+    # The definitions without those that a file of config/ makes while the
+    # app boots, as an initializer's prepend at its top does: the booted app
+    # says who answers after them.
+    # @rbs definitions: Array[Redefined::Definition]
+    # @rbs texts: Hash[String, String]
+    #: (Array[Redefined::Definition], Hash[String, String]) -> Array[Redefined::Definition]
+    def after_boot(definitions, texts)
+      later = Hash.new { |known, path| known[path] = ClosedWorld.deferred(texts.fetch(path)) } #: Hash[String, Array[Range[Integer]]]
+      definitions.select { |definition| !definition.path.start_with?("config/") || later[definition.path].any? { _1.cover?(definition.offset) } }
+    end
+
+    # The place ("path:line") of a definition that may answer `new` on a
+    # class in place of Ruby's own: one on the class's own object or on
+    # that of a class it inherits from, one of instances of Class or of a
+    # module that Class holds, or one whose owner the text does not give.
+    # @rbs definitions: Array[Redefined::Definition]
+    # @rbs made: String
+    # @rbs facts: Facts
+    #: (Array[Redefined::Definition], String, Facts) -> String?
+    def another_new(definitions, made, facts)
+      named, settled = known_classes(facts)
+      chain = ancestors_of(made, named, settled, Set.new)
+      factories = RUBY_FACTORIES + (settled["Class"] || [])
+      place = definitions.find do |definition|
+        next unless definition.names.nil? || ClosedWorld.gives?(definition, "new")
+
+        owners = definition.owners&.map { _1.delete_prefix("::") }
+        next true if owners.nil? || owners.include?(Redefined::ANY) || owners.intersect?(factories)
+
+        definition.singleton != false && (chain.nil? || owners.include?(made) || chain.intersect?(owners))
+      end
+      place && "#{place.path}:#{place.line}"
+    end
+
+    # Where a class finds its methods: the ancestors of Class.
+    RUBY_FACTORIES = %w[Class Module Object Kernel BasicObject].freeze #: Array[String]
 
     # Whether a definition of a method's name may answer in place of the
     # one its owner has (replaced_readers). A method of a class's own object

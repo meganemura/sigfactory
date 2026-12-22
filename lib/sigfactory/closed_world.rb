@@ -197,6 +197,26 @@ module Sigfactory
       end
     end
 
+    # The parts of a text that run when something calls them, as offsets: the
+    # inside of a def, a lambda, and a block that neither the boot nor the
+    # call it is given to runs at once.
+    # @rbs text: String
+    #: (String) -> Array[Range[Integer]]
+    def self.deferred(text)
+      found = [] #: Array[Range[Integer]]
+      pending = [Prism.parse(text).value] #: Array[Prism::Node]
+      until pending.empty?
+        node = pending.pop || break
+        inner = case node
+                when Prism::DefNode, Prism::LambdaNode then node
+                when Prism::CallNode then node.block if node.block.is_a?(Prism::BlockNode) && !(BOOT_BLOCKS + IMMEDIATE_BLOCKS).include?(node.name)
+                end
+        found << ((inner.location.start_offset + 1)..inner.location.end_offset) if inner
+        pending.concat(node.compact_child_nodes)
+      end
+      found
+    end
+
     # The last names of the modules that code run after the boot mixes in
     # or prepends, on anything: each constant that a def, a lambda, or a
     # block that may run later hands to a mixer, by its name or through a

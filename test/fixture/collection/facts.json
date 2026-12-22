@@ -39001,6 +39001,33 @@
       ]
     },
     {
+      "owner": "ActionController::MimeResponds",
+      "name": "respond_to",
+      "state": "defined",
+      "gem": "actionpack",
+      "path": "lib/action_controller/metal/mime_responds.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": []
+    },
+    {
+      "owner": "ActionController::MimeResponds::Collector::<<self",
+      "name": "new",
+      "state": "defined",
+      "gem": null,
+      "path": null,
+      "defined_as": "unread",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "rest"
+        ]
+      ]
+    },
+    {
       "owner": "ActionController::Parameters",
       "name": "merge",
       "state": "defined",

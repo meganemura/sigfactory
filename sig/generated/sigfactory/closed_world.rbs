@@ -121,6 +121,13 @@ module Sigfactory
     # : (Hash[String, String]) -> Array[String]
     def self.late_mixins: (Hash[String, String]) -> Array[String]
 
+    # The parts of a text that run when something calls them, as offsets: the
+    # inside of a def, a lambda, and a block that neither the boot nor the
+    # call it is given to runs at once.
+    # @rbs text: String
+    # : (String) -> Array[Range[Integer]]
+    def self.deferred: (String) -> Array[Range[Integer]]
+
     # The last names of the modules that code run after the boot mixes in
     # or prepends, on anything: each constant that a def, a lambda, or a
     # block that may run later hands to a mixer, by its name or through a

@@ -381,6 +381,27 @@ module Sigfactory
     # : (Array[Contracts::Member], Array[Redefined::Definition], Set[String], Facts) -> Hash[String, String]
     def replaced_readers: (Array[Contracts::Member], Array[Redefined::Definition], Set[String], Facts) -> Hash[String, String]
 
+    # The definitions without those that a file of config/ makes while the
+    # app boots, as an initializer's prepend at its top does: the booted app
+    # says who answers after them.
+    # @rbs definitions: Array[Redefined::Definition]
+    # @rbs texts: Hash[String, String]
+    # : (Array[Redefined::Definition], Hash[String, String]) -> Array[Redefined::Definition]
+    def after_boot: (Array[Redefined::Definition], Hash[String, String]) -> Array[Redefined::Definition]
+
+    # The place ("path:line") of a definition that may answer `new` on a
+    # class in place of Ruby's own: one on the class's own object or on
+    # that of a class it inherits from, one of instances of Class or of a
+    # module that Class holds, or one whose owner the text does not give.
+    # @rbs definitions: Array[Redefined::Definition]
+    # @rbs made: String
+    # @rbs facts: Facts
+    # : (Array[Redefined::Definition], String, Facts) -> String?
+    def another_new: (Array[Redefined::Definition], String, Facts) -> String?
+
+    # Where a class finds its methods: the ancestors of Class.
+    RUBY_FACTORIES: Array[String]
+
     # Whether a definition of a method's name may answer in place of the
     # one its owner has (replaced_readers). A method of a class's own object
     # is replaced on that object or a subclass's, and one of instances on an
