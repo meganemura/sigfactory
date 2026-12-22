@@ -37,7 +37,11 @@ class ContractSplitTest < Minitest::Test
       File.write("#{lib}.json", C.dump([contract("fold")]))
       File.write("#{locks}.json", JSON.generate(reviews(["fold"])))
       ContractSplit.run(dir)
+      assert_raises(C::Invalid) { C.source(lib) }
+      assert_raises(ArgumentError) { ContractFiles.read_reviews(locks) }
+      assert_raises(ArgumentError) { ContractFiles.read_reviews("#{locks}.json") }
       File.unlink("#{lib}.json", "#{locks}.json")
+      assert_equal lib, C.source(lib)
       git("init", "-b", "base")
       git("add", ".")
       git("commit", "-m", "base")

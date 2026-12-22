@@ -396,7 +396,12 @@ end
     #   self.@shipped: Array[Contract]?
 
     #: (?String) -> String
-    def self.source(dir = DIRECTORY) = File.directory?(dir) ? dir : "#{dir}.json"
+    def self.source(dir = DIRECTORY)
+      return "#{dir}.json" unless File.directory?(dir)
+      raise Invalid, "both #{dir}/ and #{dir}.json exist; reconcile the contract files" if File.exist?("#{dir}.json")
+
+      dir
+    end
 
     # Read once. Check duplicate method signatures across the entire set.
     #: () -> Array[Contract]

@@ -27,11 +27,11 @@ This is a microbenchmark. The runtime memoizes the result.
 The 1.7 ms difference does not justify a second release format. Retain
 the ordinary gem build and test that the gemspec ships nested JSON files.
 Recheck with real data after migration and report a difference above
-roughly 10 ms to Integrate before considering a release workflow change.
+roughly 10 ms before changing the release workflow.
 
 ## Migration on 6a8d4c67
 
-Integrate moved the split ahead of #593. The 292 rows in 52 contract
+The split precedes a change that adds contracts. The 292 rows in 52 contract
 files round-tripped to exactly the original bytes. All 850 review entries
 and their digest metadata survived reassembly. With the same alternating
 protocol, median uncached load was 49.5 ms from one file and 47.3 ms from

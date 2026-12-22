@@ -878,6 +878,7 @@ module Contracts
       cache = at && argv.slice!(at, 2).last
       abort "usage: ruby verification/contracts/shipped.rb [--check] [--cache DIR]" unless argv.empty?
 
+      Sigfactory::Contracts.source(DIRECTORY) # Refuse a leftover single file alongside the directory.
       written = text(cache:)
       files = ContractFiles.contracts(written)
       return ContractFiles.write(DIRECTORY, files) unless check

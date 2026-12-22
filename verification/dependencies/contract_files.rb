@@ -36,6 +36,10 @@ module ContractFiles
   end
 
   def self.read_reviews(path)
+    dir = path.delete_suffix(".json")
+    if File.directory?(dir) && File.exist?("#{dir}.json")
+      raise ArgumentError, "both #{dir}/ and #{dir}.json exist; reconcile the review files"
+    end
     return JSON.parse(File.read(path)) if File.file?(path)
 
     files = Dir.glob("**/*.json", base: path)
