@@ -184,7 +184,10 @@ module Sigfactory
     #: (Prism::Node) -> bool
     def self.unnamed?(node)
       case node
-      when Prism::SymbolNode, Prism::StringNode then EVALS.include?(node.unescaped.to_sym) || DEFINER.match?(node.unescaped)
+      when Prism::SymbolNode, Prism::StringNode
+        # A string can hold bytes that are no text, such as a file's header.
+        name = Literal.symbol(node.unescaped)
+        EVALS.include?(name) || DEFINER.match?(name)
       when Prism::AliasMethodNode then !node.new_name.is_a?(Prism::SymbolNode)
       when Prism::CallNode
         args = node.arguments&.arguments || []

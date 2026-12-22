@@ -78,8 +78,9 @@ module Sigfactory
     # What the booted app says of the libraries that run its code: the class
     # each load hook ran its blocks on, whether its Psych loads YAML with no
     # class but its own plain ones, whether code outside the texts may call
-    # them, as it may a plain project's, and the source of each template that
-    # sigfactory reads no Ruby of.
+    # them, as it may a plain project's, the source of each template that
+    # sigfactory reads no Ruby of, and the app's files with code that the
+    # texts leave out, by path, whose calls are callers like the texts' own.
     class Library < Data
       attr_reader hooks(): Hash[String, String]
 
@@ -89,12 +90,14 @@ module Sigfactory
 
       attr_reader unread(): Array[String]
 
-      def self.new: (Hash[String, String] hooks, bool safe_yaml, bool plain, Array[String] unread) -> instance
-                  | (hooks: Hash[String, String], safe_yaml: bool, plain: bool, unread: Array[String]) -> instance
+      attr_reader others(): Hash[String, String]
 
-      def self.members: () -> [ :hooks, :safe_yaml, :plain, :unread ]
+      def self.new: (Hash[String, String] hooks, bool safe_yaml, bool plain, Array[String] unread, Hash[String, String] others) -> instance
+                  | (hooks: Hash[String, String], safe_yaml: bool, plain: bool, unread: Array[String], others: Hash[String, String]) -> instance
 
-      def members: () -> [ :hooks, :safe_yaml, :plain, :unread ]
+      def self.members: () -> [ :hooks, :safe_yaml, :plain, :unread, :others ]
+
+      def members: () -> [ :hooks, :safe_yaml, :plain, :unread, :others ]
     end
 
     UNREAD: Library
@@ -102,8 +105,9 @@ module Sigfactory
     # @rbs facts: Facts
     # @rbs lock: String?
     # @rbs unread: Array[String]
-    # : (Facts, String?, Array[String]) -> Library
-    def self.library: (Facts, String?, Array[String]) -> Library
+    # @rbs others: Hash[String, String]
+    # : (Facts, String?, Array[String], ?Hash[String, String]) -> Library
+    def self.library: (Facts, String?, Array[String], ?Hash[String, String]) -> Library
 
     # Whether YAML.load is a safe load in the app: Psych 4 made it one. Ruby
     # 3.1 and later come with it, and the lock can name an older one. With
@@ -208,35 +212,35 @@ module Sigfactory
 
       attr_reader module_reads: Set[Symbol]
 
-      @written: Hash[String, Set[Symbol]]
-
-      @defined: Set[Symbol]
-
-      @allocations: Set[String?]
-
-      @readers: Hash[String?, Set[Symbol]]
-
-      @fetched: Set[Symbol]
-
-      @fetches_any: bool
-
-      @files: Hash[String, String]
-
-      @definitions: Array[Redefined::Definition]?
-
-      @action_calls: Set[Symbol]
-
-      @any_action: bool
-
-      @loud: bool
-
-      @builds: bool
-
-      @taken: Array[Taken]
+      @safe: Set[Prism::Node]
 
       @at: String
 
-      @safe: Set[Prism::Node]
+      @taken: Array[Taken]
+
+      @builds: bool
+
+      @loud: bool
+
+      @any_action: bool
+
+      @action_calls: Set[Symbol]
+
+      @definitions: Array[Redefined::Definition]?
+
+      @files: Hash[String, String]
+
+      @fetches_any: bool
+
+      @fetched: Set[Symbol]
+
+      @readers: Hash[String?, Set[Symbol]]
+
+      @allocations: Set[String?]
+
+      @defined: Set[Symbol]
+
+      @written: Hash[String, Set[Symbol]]
 
       @asked: Set[Prism::Node]
 
@@ -255,6 +259,14 @@ module Sigfactory
       @changes_array: bool
 
       @reopened: Set[String]
+
+      @followed: Set[String]
+
+      @values: Hash[String?, Array[Prism::Node?]]
+
+      @receives: bool
+
+      @foreign: Set[Symbol]
 
       @mixes: Hash[String, Array[Prism::Node]]
 
@@ -519,9 +531,16 @@ module Sigfactory
       # duration: `length.public_send(unit).ago`. allocate would give an
       # object with no `ago`, and Ruby would raise before anything reads it.
       # Active Support defines the four names on nothing else, and no text
-      # may define one, or answer it through method_missing.
+      # may define one, or answer it through method_missing. The error holds
+      # the object, so no text may ask an error, or anything, for a receiver.
       # : (Prism::CallNode) -> bool
       def duration?: (Prism::CallNode) -> bool
+
+      # Whether a text calls or names `receiver`, or walks every object: the
+      # two ways to reach an object that only an error holds.
+      # @rbs node: Prism::Node
+      # : (Prism::Node) -> bool
+      def self.receives?: (Prism::Node) -> bool
 
       # A call that runs a block or a string with a class as self, defines,
       # removes, or renames a method of it, or mixes a module into it.
@@ -548,12 +567,21 @@ module Sigfactory
       # : (Prism::Node, Prism::Node) -> void
       def subclass: (Prism::Node, Prism::Node) -> void
 
+      # A new with a block that may give a class an initialize. Class is also
+      # what `Box.class` gives, and a value the text does not name may be it.
+      # : (Prism::CallNode, Prism::Node) -> void
+      def derived: (Prism::CallNode, Prism::Node) -> void
+
       # A constant the texts give a class by hand, and then open with
       # `class Kid`, holds that class: its initialize may be another class's.
       # Name is nil where the text does not spell it, and value where it does
       # not say which value the constant takes.
       # : (Prism::Node, String?, Prism::Node?) -> void
       def assigned: (Prism::Node, String?, Prism::Node?) -> void
+
+      # Opens the class that a value a constant takes may be.
+      # : (Prism::Node, Prism::Node?) -> void
+      def held: (Prism::Node, Prism::Node?) -> void
 
       # Whether a block of a new class may change how its objects are built.
       # : (Prism::Node) -> bool
@@ -627,6 +655,11 @@ module Sigfactory
       # what is loud's, for that last case.
       # : (Prism::Node, Prism::Node?, Around, String?) -> void
       def touch: (Prism::Node, Prism::Node?, Around, String?) -> void
+
+      # The values the texts give a constant of the name, and each one they
+      # give a constant whose name they do not spell.
+      # : (String) -> Array[Prism::Node?]
+      def held_by: (String) -> Array[Prism::Node?]
 
       # Opens the classes of the texts that a written name may be.
       # : (String) -> void

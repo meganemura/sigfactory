@@ -190,7 +190,7 @@ module Sigfactory
       known, self_of, instance_of = Signatures.known(facts, declared, sources, @workspace.contracts)
       project.implementing(known, self_of, instance_of)
       unsaved_code(project, facts)
-      settled = Assigned.variables(ruby_texts(project), facts.controllers, templates: facts.templates, plain: facts.read_from == "text", models: facts.models.map(&:name), library: @workspace.library(facts)).select(&:settled?).map { [_1.owner, _1.name] } #: Array[[String, String]]
+      settled = Assigned.variables(ruby_texts(project), facts.controllers, templates: facts.templates, plain: facts.read_from == "text", models: facts.models.map(&:name), library: @workspace.library(facts, ruby_texts(project).keys)).select(&:settled?).map { [_1.owner, _1.name] } #: Array[[String, String]]
       answering = project.answering_results
       done = @workspace.settle(answering, facts, declared, sources, settled: settled)
       said = [] #: Array[String]
@@ -574,7 +574,7 @@ module Sigfactory
     # @rbs json: bool
     #: (Hash[String, String], Facts, json: bool) -> void
     def built_with_new(texts, facts, json:)
-      Assigned::Code.new(texts, facts.templates, library: @workspace.library(facts)).assumptions.each do |place|
+      Assigned::Code.new(texts, facts.templates, library: @workspace.library(facts, texts.keys)).assumptions.each do |place|
         sentence = "#{place.what}, taken never to build an object of the app without initialize"
         @out.puts(json ? JSON.generate({ path: place.path, line: place.line, assumed: sentence }) : "#{place.path}:#{place.line}: #{sentence}")
       end
