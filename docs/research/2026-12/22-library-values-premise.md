@@ -32,7 +32,8 @@ Calls whose result has a type, with the premise and without it, on the same code
 | CodeTriage | 1,320 to 1,282 (38) | 1,403 to 1,365 (38) |
 | Writebook | 2,251 to 2,251 (0) | 2,322 to 2,322 (0) |
 
-Writebook gets none of these types today: one `instance_variable_set` with a name from a variable already takes them away there.
+Writebook got none of these types then: one `instance_variable_set` with a name from a variable took them away there.
+[Which computed names take a library's type away](22-names-in-sight.md) gave them back.
 
 Of the types taken from method bodies, 35 of 384 method results of Lobsters go without the premise, and 5 of 92 and 2 of 41 instance variables of CodeTriage. Campfire loses none.
 

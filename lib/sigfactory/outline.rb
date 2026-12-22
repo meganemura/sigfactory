@@ -632,9 +632,13 @@ module Sigfactory
     # library.
     # @rbs text: String
     # @rbs names: Array[String]
-    # At an application boundary an escaped writer can reach any slot,
-    # even when another file supplies its name. A library source audit
-    # still needs positive evidence that a particular slot is written.
+    # possible asks for an app's text what may write a library's variable,
+    # so a symbol or a string of the variable's name counts wherever it
+    # stands, but for a read, and a write under a name that the text
+    # computes counts for the variables that the text spells
+    # (spelled_names). A write that shows no name of the library's is
+    # what its types take for granted that no code does. A library source
+    # audit still needs positive evidence that a slot is written.
     # @rbs possible: bool
     # A template runs on an object of its view class, which view names, so
     # a write on self there is on that object, whatever its name.
@@ -644,16 +648,16 @@ module Sigfactory
       # An attribute writer names the variable with no @, attr_internal
       # with no @_, and a name written with escapes only the parser reads.
       internal = text.include?("attr_internal")
-      # Adjacent literals can split the selector at any byte.
-      indirect = possible && (text.include?("instance_variable_set") || text.match?(/['"%]/))
-      wanted = indirect || text.include?("\\") ? names : names.select { text.include?(_1.delete_prefix("@")) || (internal && text.include?(_1.delete_prefix("@_"))) }
+      computed = text.include?("\\") || (possible && (text.include?("\#{") || text.match?(SPLIT_LITERAL)))
+      wanted = computed ? names : names.select { text.include?(_1.delete_prefix("@")) || text.include?(_1.delete_prefix("@_")) && (possible || internal) }
       return [] if wanted.empty?
 
       result = Prism.parse(text)
       return [] unless result.success?
 
       found = [] #: Array[[String, String?]]
-      selectors = Set.new #: Set[Prism::Node]
+      here = nil #: Array[String]?
+      taken = Set.new.compare_by_identity #: Set[Prism::Node]
       core = CORE_ITERATORS.flat_map { |owner, iterators| iterators.map { "#{owner}##{_1}" } }
       queue = [[result.value, view]] #: Array[[Prism::Node, String?]]
       nesting = {} #: Hash[Prism::Node, Array[String]]
@@ -662,40 +666,23 @@ module Sigfactory
         node, owner = pair
         around = nesting.fetch(node)
         case node
-        when Prism::InterpolatedStringNode
-          if possible
-            parts = node.parts.filter_map { _1.unescaped if _1.is_a?(Prism::StringNode) }
-            return names.map { [_1, nil] } if parts.length == node.parts.length && parts.join == "instance_variable_set"
-          end
-        when Prism::SymbolNode, Prism::StringNode
-          # Bound/unbound methods, alias_method, alias and symbol procs.
-          # Do not infer which arguments reach an escaped method.
-          if possible && node.unescaped == "instance_variable_set" && !selectors.include?(node)
-            return names.map { [_1, nil] }
-          end
+        when Prism::SymbolNode, Prism::StringNode, Prism::InterpolatedStringNode, Prism::InterpolatedSymbolNode
+          name = possible ? spelled(node) : nil
+          # A method object, an alias, or a send of the writer: which
+          # arguments reach it is not asked.
+          found.concat((here ||= spelled_names(result.value, wanted)).map { [_1, nil] }) if name == "instance_variable_set"
+          found << [name, nil] if name && wanted.include?(name) && !taken.include?(node)
         when Prism::InstanceVariableWriteNode, Prism::InstanceVariableOrWriteNode, Prism::InstanceVariableAndWriteNode,
              Prism::InstanceVariableOperatorWriteNode, Prism::InstanceVariableTargetNode
           found << [node.name.to_s, owner] if wanted.include?(node.name.to_s)
         when Prism::CallNode
           first = node.arguments&.arguments&.first
-          if possible
-            on_view = view && owner == view && (node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode))
-            if node.name == :instance_variable_set
-              unless first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)
-                return names.map { [_1, nil] } unless on_view
-
-                found.concat(names.map { [_1, view] })
-              end
-            elsif %i[send public_send __send__].include?(node.name) &&
-                  (first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)) && first.unescaped == "instance_variable_set"
-              slot = node.arguments&.arguments&.at(1)
-              return names.map { [_1, nil] } unless slot.is_a?(Prism::SymbolNode) || slot.is_a?(Prism::StringNode)
-
-              selectors << first
-            end
-          end
-          if node.name == :instance_variable_set && (first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)) && wanted.include?(first.unescaped)
-            found << [first.unescaped, node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode) ? owner : nil]
+          taken << first if first && IVAR_READS.include?(node.name.to_s)
+          if node.name == :instance_variable_set
+            name = spelled(first)
+            slots = wanted & [name.to_s]
+            slots = here ||= spelled_names(result.value, wanted) if name.nil? && possible
+            found.concat(slots.map { [_1, node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode) ? owner : nil] })
           end
           # A send of the name, or a method object's call, on any object.
           found.concat((literals(node.arguments&.arguments || []) & wanted).map { [_1, nil] }) unless IVAR_READS.include?(node.name.to_s)
@@ -703,7 +690,7 @@ module Sigfactory
             found << [name, node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode) ? owner : nil]
           end
         end
-        found.concat(coded_writes(node, names).map { [_1, nil] }) if possible && (node.is_a?(Prism::StringNode) || node.is_a?(Prism::InterpolatedStringNode))
+        found.concat(coded_writes(node, names, result.value).map { [_1, nil] }) if possible && (node.is_a?(Prism::StringNode) || node.is_a?(Prism::InterpolatedStringNode))
         inner, inner_nesting = within(node, owner, around)
         # The method that takes a block may run it on another object, as
         # define_method does.
@@ -716,21 +703,58 @@ module Sigfactory
       found
     end
 
+    # Which names of a library's variables or methods a text spells, for a
+    # write or a definition there under a name that it computes: by a symbol
+    # or a string of the name, with its @ or without
+    # (`%i[request].each { set("@#{_1}") }`), or by an interpolation whose
+    # written part says more than the @ and fits (`"@_req#{rest}"`).
+    # @rbs root: Prism::Node
+    # @rbs names: Array[String]
+    #: (Prism::Node, Array[String]) -> Array[String]
+    def self.spelled_names(root, names)
+      written = literals([root]).to_set
+      patterns = [] #: Array[Regexp]
+      nodes = [root] #: Array[Prism::Node]
+      nodes.each do |node|
+        nodes.concat(node.compact_child_nodes)
+        next unless node.is_a?(Prism::InterpolatedStringNode) || node.is_a?(Prism::InterpolatedSymbolNode)
+
+        patterns.concat(fitting(node.parts.map { spelled(_1) || GIVEN }.join))
+      end
+      names.select do |name|
+        [name, name.delete_prefix("@"), name.delete_prefix("@_")].any? { written.include?(_1) } || patterns.any? { name.match?(_1) }
+      end
+    end
+
+    # What a name must match to be one that holds a given value (GIVEN), or
+    # nothing where no more than the @ is written.
+    # @rbs name: String
+    #: (String) -> Array[Regexp]
+    def self.fitting(name)
+      return [] unless name.include?(GIVEN) && name.gsub(GIVEN, "").match?(/\w/)
+
+      [/\A#{Regexp.escape(name).gsub(GIVEN, ".*")}\z/m]
+    end
+
     # The variables a string writes where it is run as Ruby, as
     # `instance_eval("@request = nil")` does. A value it interpolates reads
-    # as a name, so a variable named with one may be any that fits.
+    # as a name, so a variable named with one may be any that fits, or any
+    # that the text around the string spells.
     # @rbs node: Prism::StringNode | Prism::InterpolatedStringNode
     # @rbs names: Array[String]
-    #: (Prism::StringNode | Prism::InterpolatedStringNode, Array[String]) -> Array[String]
-    def self.coded_writes(node, names)
+    # @rbs root: Prism::Node
+    #: (Prism::StringNode | Prism::InterpolatedStringNode, Array[String], Prism::Node) -> Array[String]
+    def self.coded_writes(node, names, root)
       code = node.is_a?(Prism::StringNode) ? node.unescaped : node.parts.map { spelled(_1) || GIVEN }.join
       return [] unless code.valid_encoding? && code.match?(CODED_WRITE)
 
       result = Prism.parse(code)
       return [] unless result.success?
 
-      fits = ivar_writes(result.value).filter_map(&:first).select { _1.include?(GIVEN) }.map { /\A#{Regexp.escape(_1).gsub(GIVEN, ".*")}\z/ }
-      (writes_on(code, names, possible: true).map(&:first) + names.select { |name| fits.any? { name.match?(_1) } }).uniq
+      given = ivar_writes(result.value).filter_map(&:first).select { _1.include?(GIVEN) }
+      fits = given.flat_map { fitting(_1) }
+      any = spelled_names(root, names) unless given.empty?
+      (writes_on(code, names, possible: true).map(&:first) + (any || []) + names.select { |name| fits.any? { name.match?(_1) } }).uniq
     end
 
     # What stands for a value that a string of code interpolates.

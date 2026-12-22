@@ -848,7 +848,7 @@ module Sigfactory
       found[GroupedScopes::KEY] = grouping if grouping
       # Share only the source inventory for this pass. Which definitions
       # can answer still depends on each member's receiver and side.
-      late = ClosedWorld.late_mixins(texts).first unless closed.empty?
+      late = ClosedWorld.late_mixins(texts, in_sight: true).first unless closed.empty?
       inventory = [] #: Array[Redefined::Definition]
       inventory = Redefined.definitions(texts) unless closed.empty? || late
       lines = closed.empty? ? {} : ancestries(facts, texts) #: Hash[String, Set[String]]
@@ -970,7 +970,8 @@ module Sigfactory
     # boot ran the file and cannot have skipped the statement
     # (ClosedWorld.skipped), unless it stands in the method's owner itself.
     # A definition counts where its text gives the name, or where
-    # it is a define_singleton_method of a computed one, and where nothing
+    # it is a define_singleton_method of a computed one that the text spells
+    # (ClosedWorld.gives_in_sight?), and where nothing
     # shows that its owner is no class whose objects have the method. One in
     # a module that code run after the boot mixes in (mixed) counts on any
     # object, and so does one in a module which that module holds; a prepend
@@ -1018,7 +1019,7 @@ module Sigfactory
         asked << [name, owner, "##{name}"]
       end
       asked.group_by(&:first).each do |name, rows|
-        giving = any + definitions.select { ClosedWorld.gives?(_1, name) }
+        giving = (any | definitions.select { ClosedWorld.gives?(_1, name) }).select { ClosedWorld.gives_in_sight?(_1, name, texts.fetch(_1.path)) }
         next if giving.empty?
 
         rows.each do |_, owner, key|
@@ -1185,7 +1186,7 @@ module Sigfactory
       end
       found = {} #: Hash[String, String]
       names.each do |name|
-        place = late || definitions.find { ClosedWorld.may_define?(texts, name, definitions: [_1]) }&.then { "#{_1.path}:#{_1.line}" }
+        place = late || definitions.find { ClosedWorld.gives_in_sight?(_1, name, texts.fetch(_1.path)) }&.then { "#{_1.path}:#{_1.line}" }
         found["##{name}"] = place if place
       end
       found

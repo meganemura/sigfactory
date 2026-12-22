@@ -74,6 +74,19 @@ module Sigfactory
     # : (Redefined::Definition, String) -> bool
     def self.gives?: (Redefined::Definition, String) -> bool
 
+    # Whether a definition may give the name in sight, for a library's type.
+    # One whose name or code the text computes counts where its text spells
+    # the name; one that mixes in a module, or runs a block, that the text
+    # does not show may hold any.
+    # @rbs definition: Redefined::Definition
+    # @rbs name: String
+    # @rbs text: String
+    # : (Redefined::Definition, String, String) -> bool
+    def self.gives_in_sight?: (Redefined::Definition, String, String) -> bool
+
+    # The labels of the definitions that hand on a module or a block.
+    UNSEEN_BODY: Regexp
+
     # The iterators, as "Class#name", that the class answers with Ruby's
     # own method: no definition of the texts may give the name a body on
     # the class, where one whose owner the texts do not settle may, and a
@@ -125,10 +138,19 @@ module Sigfactory
     # name, which may be a mixer. A class body runs at boot, so what it
     # mixes in, by any argument, is in what Reflect reads. A mixin on self
     # in the block of Module.new or Class.new changes only the module it
-    # makes, which reaches a class only by a mixin of its own.
+    # makes, which reaches a class only by a mixin of its own. in_sight
+    # asks for a library's type, which takes it for granted that no code
+    # hides what it replaces: a computed name is a mixer's only where its
+    # text spells one.
     # @rbs texts: Hash[String, String]
-    # : (Hash[String, String]) -> Array[String]
-    def self.late_mixins: (Hash[String, String]) -> Array[String]
+    # @rbs in_sight: bool
+    # : (Hash[String, String], ?in_sight: bool) -> Array[String]
+    def self.late_mixins: (Hash[String, String], ?in_sight: bool) -> Array[String]
+
+    # Whether the call takes the name of the method it runs, and no literal
+    # gives it.
+    # : (Prism::CallNode) -> bool
+    def self.computed_name?: (Prism::CallNode) -> bool
 
     # The last names of the modules that code run after the boot mixes in or
     # prepends, on anything: each constant that a def, a lambda, a block

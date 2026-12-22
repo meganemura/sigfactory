@@ -1,0 +1,36 @@
+# Which computed names take a library's type away
+
+One line of Writebook, `instance_variable_set "@#{instance_name}", @leaf.leafable` in a controller concern, counted as a write of nine variables that library readers give: a controller's `@_request` and `@_response`, a response's `@headers`, a record's `@errors`, a mailer's `@_message`, `@application` and `@config` of Railties, and two more. `request`, `response`, `flash`, `session`, `errors`, and `Rails.application` had no type in the whole app.
+The name comes from the controller's class, so it is `@page` or `@section`, and no reading of the text shows that in general.
+The types rest on [the premise on values a library holds](22-library-values-premise.md): no code replaces one in a way that hides the name of what it writes.
+So such a line can count for the names it shows, and for no other.
+
+## The rule
+
+A write or a definition under a name that the text computes counts for a library's variable or method where the same text spells that name:
+
+- as a symbol or a string, with the `@` or without: `%i[request].each { |name| set("@#{name}") }`,
+- or by an interpolation whose written part fits it and says more than the `@`: `"@_req#{rest}"`.
+
+A symbol or a string that is the whole name of a variable, `"@_request"`, counts in any file, whoever takes it, but for a read such as `instance_variable_get`.
+A call that is handed a module or a block that the text does not show, such as `prepend(mod)`, is no computed name and counts as before.
+So does a method of a computed name that a writer's may be: `Rails.public_send("#{name}=", other)`.
+
+The rule holds for the four places that ask it for a library's type: `instance_variable_set` and its method objects, a string that is run, a `define_singleton_method` or another definer, and a `send` in a method that may be `extend`.
+The rules on the app's own classes read none of this, since no premise covers them.
+
+## Measured
+
+Calls whose receiver has a type, with types from bodies on:
+
+| App | Before | After | Gained | Lost |
+| --- | --- | --- | --- | --- |
+| Writebook | 581 of 1,480 | 631 | 50 | 0 |
+| Lobsters | 2,630 of 5,535 | 2,630 | 0 | 0 |
+| Campfire | 726 of 2,526 | 726 | 0 | 0 |
+
+The calls gained in Writebook are on a request (16), the app's `Rails.application` (9) and its configuration (5), a response (8) and its headers (8), a record's errors (3), and the flash (1).
+Two method results gained a type, and the checker reports nothing new.
+
+In Campfire, `relation.public_send(direction, size)` no longer counts as a call of `extend`.
+The types of `redirect_to`, `head`, and `deliver_now` still go there, for `it.prepend RoomStreamsAreAuthorized` in a block, whose receiver the text does not name.

@@ -64,8 +64,31 @@ class ReplacedReadersTest < Minitest::Test
       "def go = Report.instance_eval { def latest = 7 }" => ["Report::<<self#latest"],
       "def go\n  class << Report\n    def latest = 7\n  end\nend" => ["Report::<<self#latest"],
       "def go(model) = model.define_singleton_method(:latest) { 7 }" => ["Report::<<self#latest"],
-      # A name the text does not give may be any.
-      "def go(model, name) = model.define_singleton_method(name) { 7 }" => READERS
+      # A computed name may be one that its text spells.
+      "def go(model, tag) = model.define_singleton_method(\"co\#{tag}\") { 7 }" => ["Coupon#code"],
+      "NAMES = %i[latest].freeze\ndef go(model) = model.define_singleton_method(NAMES.first) { 7 }" => ["Report::<<self#latest"]
+    }.each { |text, keys| assert_equal keys, found(text).keys, text }
+  end
+
+  # A library's type takes it for granted that no code hides what it
+  # replaces (Contracts::LIBRARY_VALUES): a name that the text computes and
+  # spells nowhere takes no type away.
+  def test_a_name_that_the_text_hides_leaves_it
+    [
+      "def go(model, name) = model.define_singleton_method(name) { 7 }",
+      "def go(model, name) = model.define_singleton_method(\"\#{name}\") { 7 }",
+      "module Odd\n  %w[a b].each { |name| define_method(name.succ) { 7 } }\nend\ndef go(coupon) = coupon.extend(Odd)",
+      "def go(coupon, name) = coupon.instance_variable_set(\"@\#{name}\", 7)",
+      "def go(coupon, name) = coupon.instance_variable_set(name, 7)"
+    ].each { assert_empty found(_1), _1 }
+  end
+
+  # The same calls where a literal of the text gives the name.
+  def test_a_computed_name_that_the_text_spells_takes_the_type_away
+    {
+      "def go(coupon) = %i[held].each { |name| coupon.instance_variable_set(\"@\#{name}\", 7) }" => ["@held"],
+      "def go(coupon)\n  name = \"@held\"\n  coupon.instance_variable_set(name, 7)\nend" => ["@held"],
+      "def go(coupon, name) = coupon.instance_variable_set(\"@he\#{name}\", 7)" => ["@held"]
     }.each { |text, keys| assert_equal keys, found(text).keys, text }
   end
 
@@ -77,7 +100,6 @@ class ReplacedReadersTest < Minitest::Test
      ["Report::<<self#latest", "latest", "Report.singleton_class.prepend(Odd)"], ["Report::<<self#latest", "latest", "Report.singleton_class.include(Odd)"]].each do |key, name, call|
       assert_includes found("module Odd\n  def #{name} = 7\nend\ndef go(coupon) = #{call}").keys, key, call
     end
-    assert_includes found("module Odd\n  %w[a b].each { |name| define_method(name.succ) { 7 } }\nend\ndef go(coupon) = coupon.extend(Odd)").keys, "Coupon#code"
     assert_empty found("module Odd\n  def label = 7\nend\ndef go(coupon) = coupon.extend(Odd)")
     assert_empty found("module Odd\n  def code = 7\nend\nclass Checkout\n  include Odd\nend")
   end
@@ -193,8 +215,8 @@ class ReplacedReadersTest < Minitest::Test
     assert_equal ["@held"], found("Coupon.first.instance_variable_set(:@held, 7)", path: "Rakefile").keys
     assert_equal ["customer="], found("<p><% coupon.customer = 7 %></p>", path: "app/views/late.html.erb").keys
     # A write on self there is on the view, which is no coupon.
-    assert_empty found("<% instance_variable_set(\"@\#{name}\", 7); @held = 7 %>", path: "app/views/late.html.erb")
-    assert_equal ["@held"], found("<% coupon.instance_variable_set(\"@\#{name}\", 7) %>", path: "app/views/late.html.erb").keys
+    assert_empty found("<% instance_variable_set(:@held, 7); @held = 7 %>", path: "app/views/late.html.erb")
+    assert_equal ["@held"], found("<% coupon.instance_variable_set(:@held, 7) %>", path: "app/views/late.html.erb").keys
     assert_equal ["customer="], found("<p><% uncompiled.customer = 7 %></p>", path: "app/views/late.html.erb").keys
     assert_empty found("<p><%= uncompiled.customer == 7 %> customer=</p>", path: "app/views/late.html.erb")
   end
