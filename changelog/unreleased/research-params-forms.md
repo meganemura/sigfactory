@@ -1,0 +1,1 @@
+- A controller's `params[:id]` is no longer a `String` where the app gives a view or a controller a method outside `app/` that may write the params, where it changes the handler of ERB, or where it renders a template given as text (`render inline:`).

@@ -211,14 +211,21 @@ class RouteReachTest < Minitest::Test
   end
 
   def test_a_template_in_a_render_counts_as_a_view
-    inline = ->(call) { Contracts::RouteReach.inline_writes?("class ParcelsController\n  def show = #{call}\nend\n") }
+    inline = ->(call) { Contracts::RouteReach.inline_writes?("class ParcelsController\n  def show = #{call}\nend\n", senders: ["ParcelsController"]) }
     write = '"<% params[:id] = 1 %>"'
     ["render(inline: #{write})", "render_to_string(inline: body)", "{ inline: #{write} }", "{ \"inline\" => #{write} }", "render(**options, inline: #{write})",
      "send(:render, inline: #{write})", "render_to_body(inline: #{write})", "[:inline].each { render(_1 => #{write}) }", 'render(inline: "params[:id] = 1; xml.ok", type: :builder)',
      'render(inline: "<%= 1 %>", type: kind)', 'render(inline: "<%= 1 %>", **options)', 'render("in\x6cine": body)',
      'render(inline: "<%= render(inline: params.delete(:id)) %>")'].each { assert inline.(_1), _1 }
-    ['render(inline: "<%= params[:id] %>")', 'render({ inline: "<%= 1 %>", type: :erb, layout: false })', 'send_data(file, disposition: "inline")',
-     "inline(params[:id])"].each { refute inline.(_1), _1 }
+    # The handler that reads the text can change, so no text is trusted. A
+    # key may leave a hash that spells it beside `disposition`.
+    ['render(inline: "<%= params[:id] %>")', "render_to_string({ disposition: :inline }.fetch(:disposition) => body)", 'other.send_data(file, disposition: "inline")',
+     'send_data(file, { disposition: "inline" })', 'store(file, disposition: "inline")', 'other.instance_eval { send_data(file, disposition: "inline") }',
+     'send_file(render(inline: body), disposition: "inline")'].each { assert inline.(_1), _1 }
+    ['send_data(file, disposition: "inline")', "send_file path, type: \"image/png\", disposition: :inline", "inline(params[:id])"].each { refute inline.(_1), _1 }
+    assert Contracts::RouteReach.inline_writes?("class Store\n  def show = send_file(path, disposition: :inline)\nend\n", senders: ["ParcelsController"])
+    ["def send_file(path, **options) = render(options)", "define_method(:send_data) { }", 'alias_method "send_file", :keep'].each { assert Contracts::RouteReach.redefines_sending?(_1), _1 }
+    refute Contracts::RouteReach.redefines_sending?("send_file(path, disposition: :inline)")
     assert Contracts::RouteReach.view_writes?("app/views/parcels/show.html.erb", "<%= render inline: body %>")
   end
 

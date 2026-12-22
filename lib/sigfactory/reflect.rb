@@ -1689,9 +1689,16 @@ def self.spec_constants = @spec_constants
         # Code under lib/ may run an action outside the router, or be
         # handed a controller, too.
         libraries = Dir.glob("lib/**/*.rb", base: root).sort.to_h { [_1, File.read(File.join(root, _1), encoding: "UTF-8")] }
+        # So may code under config/, which also gives every controller and
+        # view methods of its own (`ActiveSupport.on_load(:action_view)`).
+        settings = Dir.glob("config/**/*.rb", base: root).sort.to_h { [_1, File.read(File.join(root, _1), encoding: "UTF-8")] }
+        libraries = libraries.merge(settings)
         direct = RouteReach.runs_actions?(texts) || RouteReach.runs_actions?(libraries)
-        calls = RouteReach.controller_calls(views)
-        calls = calls.merge("writes" => calls.fetch("writes") || [*texts.values, *libraries.values].any? { RouteReach.inline_writes?(_1) })
+        calls = RouteReach.controller_calls(views.merge(settings))
+        code = [*texts.values, *libraries.values]
+        senders = [] #: Array[String]
+        senders = senders(dispatched) if code.none? { RouteReach.redefines_sending?(_1) }
+        calls = calls.merge("writes" => calls.fetch("writes") || !stock_handlers?(root) || code.any? { _1.match?(RouteReach::HANDLER_CHANGE) || RouteReach.inline_writes?(_1, senders:) })
         reads = RouteReach.held(summary, observed, calls, direct:,
           handed: RouteReach.changes_handed?(texts) || RouteReach.changes_handed?(libraries))
         reads = reads.transform_values { |list| list.map { (_1.fetch("key") || "").match?(KEY) || _1["reason"] ? _1 : _1.merge("reason" => "the key is no plain name") } }
@@ -1705,6 +1712,56 @@ def self.spec_constants = @spec_constants
         end
       rescue StandardError, ScriptError
         []
+      end
+
+      # The app's classes and modules in the ancestors of the dispatched
+      # controllers, where send_file and send_data are Rails' own in each.
+      # @rbs dispatched: Hash[String, Hash[String, untyped]]
+      #: (Hash[String, Hash[String, untyped]]) -> Array[String]
+      def self.senders(dispatched)
+        own = %w[ActionController::DataStreaming ActionController::Instrumentation]
+        stock = dispatched.keys.all? do |name|
+          klass = Object.const_get(name) #: untyped
+          RouteReach::SENDERS.all? { |method| own.include?(Module.instance_method(:name).bind_call(klass.instance_method(method).owner)) }
+        rescue NameError
+          false
+        end
+        stock ? dispatched.values.flat_map { _1.fetch("ancestors") + _1.fetch("modules") }.uniq : []
+      end
+
+      # Whether each handler of a template that RouteReach reads by its
+      # text is the one it takes it for: Action View's own for ERB, with
+      # Erubi, and for the others one that no file of the app defines.
+      # @rbs root: String
+      #: (String) -> bool
+      def self.stock_handlers?(root)
+        return true unless defined?(ActionView::Template)
+
+        kind = Object.const_get("ActionView::Template::Handlers::ERB") #: untyped
+        erb = ActionView::Template.registered_template_handler("erb") #: untyped
+        return false unless erb.instance_of?(kind) && erb.singleton_methods.empty? && kind.erb_implementation.equal?(kind.const_get(:Erubi))
+
+        [erb, *RouteReach::RUBY_TEMPLATES.filter_map { ActionView::Template.registered_template_handler(_1.delete_prefix(".")) }].all? do |handler|
+          place = handler.is_a?(Proc) ? handler.source_location : handler.method(:call).source_location
+          place.nil? || !within?(place.first, root)
+        end
+      end
+
+      # Whether a file is the app's own.
+      # @rbs path: String
+      # @rbs root: String
+      #: (String, String) -> bool
+      def self.within?(path, root) = File.expand_path(path).then { _1.start_with?(File.join(root, "")) && !_1.include?("/bundle/") }
+
+      # The files that define a method of one of the classes' ancestors.
+      # A method made from a text names the file in "(eval at FILE:LINE)".
+      # @rbs classes: Array[untyped]
+      #: (Array[untyped]) -> Array[String]
+      def self.method_files(classes)
+        classes.flat_map(&:ancestors).uniq.flat_map do |mod|
+          names = Module.instance_method(:instance_methods).bind_call(mod, false) + Module.instance_method(:private_instance_methods).bind_call(mod, false)
+          names.filter_map { mod.instance_method(_1).source_location&.first }.uniq.map { _1[/\A\(eval at (.+):\d+\)\z/, 1] || _1 }
+        end.uniq
       end
 
       # A template whose text RouteReach does not read, as one of Slim, as
@@ -1729,8 +1786,9 @@ def self.spec_constants = @spec_constants
 
       # The files that the views of the dispatched controllers run besides
       # those under app/views and app/helpers, by their paths: the app's
-      # modules that `helper` takes from another folder, and the templates
-      # of a view path the app adds.
+      # modules that `helper` takes from another folder, the templates of a
+      # view path the app adds, and each file outside app/ that gives a view
+      # or a controller a method, as a block of on_load may.
       # @rbs names: Array[String]
       # @rbs root: String
       #: (Array[String], String) -> Hash[String, String]
@@ -1743,9 +1801,11 @@ def self.spec_constants = @spec_constants
         rescue NameError
           nil
         end
+        controllers = method_files(classes).reject { _1.start_with?(File.join(root, "app", "")) }
+        files += controllers + method_files([Object.const_get("ActionView::Base"), *classes.filter_map { _1.respond_to?(:view_context_class) ? _1.view_context_class : nil }])
         folders = classes.flat_map { _1.respond_to?(:view_paths) ? _1.view_paths.map(&:to_s) : [] }.uniq
         files += folders.flat_map { |folder| Dir.glob("**/*.*", base: folder).map { File.join(folder, _1) } }
-        found = files.map { File.expand_path(_1) }.uniq.select { _1.start_with?(File.join(root, "")) && !_1.include?("/bundle/") && File.file?(_1) }
+        found = files.map { File.expand_path(_1) }.uniq.select { within?(_1, root) && File.file?(_1) }
         found.sort.to_h { [_1.delete_prefix(File.join(root, "")), File.read(_1, encoding: "UTF-8").scrub] }
       end
 
