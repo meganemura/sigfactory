@@ -207,14 +207,14 @@ class ::Tracking::Shipment < ::Tracking::Record
               | [T] (?T initial_value) { (::Tracking::Shipment) -> T } -> T
   def self.average: (:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
   def self.calculate: (::Symbol | ::String operation, :id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute | nil column) -> untyped
-  def self.includes: (*(:scans), **untyped nested) -> (::Tracking::Shipment::ActiveRecord_Relation | ::Tracking::Shipment::ActiveRecord_AssociationRelation)
-  def self.preload: (*(:scans), **untyped nested) -> (::Tracking::Shipment::ActiveRecord_Relation | ::Tracking::Shipment::ActiveRecord_AssociationRelation)
-  def self.eager_load: (*(:scans), **untyped nested) -> (::Tracking::Shipment::ActiveRecord_Relation | ::Tracking::Shipment::ActiveRecord_AssociationRelation)
-  def self.joins: (*(:scans), **untyped nested) -> (::Tracking::Shipment::ActiveRecord_Relation | ::Tracking::Shipment::ActiveRecord_AssociationRelation)
+  def self.includes: (*(:scans | ::Hash[::Symbol | ::String, untyped] | ::Array[untyped]), **untyped nested) -> (::Tracking::Shipment::ActiveRecord_Relation | ::Tracking::Shipment::ActiveRecord_AssociationRelation)
+  def self.preload: (*(:scans | ::Hash[::Symbol | ::String, untyped] | ::Array[untyped]), **untyped nested) -> (::Tracking::Shipment::ActiveRecord_Relation | ::Tracking::Shipment::ActiveRecord_AssociationRelation)
+  def self.eager_load: (*(:scans | ::Hash[::Symbol | ::String, untyped] | ::Array[untyped]), **untyped nested) -> (::Tracking::Shipment::ActiveRecord_Relation | ::Tracking::Shipment::ActiveRecord_AssociationRelation)
+  def self.joins: (*(:scans | ::Hash[::Symbol | ::String, untyped] | ::Array[untyped]), **untyped nested) -> (::Tracking::Shipment::ActiveRecord_Relation | ::Tracking::Shipment::ActiveRecord_AssociationRelation)
                 | (::String sql) -> (::Tracking::Shipment::ActiveRecord_Relation | ::Tracking::Shipment::ActiveRecord_AssociationRelation)
-  def self.left_joins: (*(:scans), **untyped nested) -> (::Tracking::Shipment::ActiveRecord_Relation | ::Tracking::Shipment::ActiveRecord_AssociationRelation)
+  def self.left_joins: (*(:scans | ::Hash[::Symbol | ::String, untyped] | ::Array[untyped]), **untyped nested) -> (::Tracking::Shipment::ActiveRecord_Relation | ::Tracking::Shipment::ActiveRecord_AssociationRelation)
                      | (::String sql) -> (::Tracking::Shipment::ActiveRecord_Relation | ::Tracking::Shipment::ActiveRecord_AssociationRelation)
-  def self.left_outer_joins: (*(:scans), **untyped nested) -> (::Tracking::Shipment::ActiveRecord_Relation | ::Tracking::Shipment::ActiveRecord_AssociationRelation)
+  def self.left_outer_joins: (*(:scans | ::Hash[::Symbol | ::String, untyped] | ::Array[untyped]), **untyped nested) -> (::Tracking::Shipment::ActiveRecord_Relation | ::Tracking::Shipment::ActiveRecord_AssociationRelation)
                            | (::String sql) -> (::Tracking::Shipment::ActiveRecord_Relation | ::Tracking::Shipment::ActiveRecord_AssociationRelation)
   def self.find: ((::Integer | ::String) id) -> ::Tracking::Shipment
                | (::Array[::Integer] ids) -> ::Array[::Tracking::Shipment]
@@ -356,14 +356,14 @@ class ::Tracking::Shipment::ActiveRecord_Relation < ::ActiveRecord::Relation
          | [T] (?T initial_value) { (::Tracking::Shipment) -> T } -> T
   def average: (:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
   def calculate: (::Symbol | ::String operation, :id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute | nil column) -> untyped
-  def includes: (*(:scans), **untyped nested) -> ::Tracking::Shipment::ActiveRecord_Relation
-  def preload: (*(:scans), **untyped nested) -> ::Tracking::Shipment::ActiveRecord_Relation
-  def eager_load: (*(:scans), **untyped nested) -> ::Tracking::Shipment::ActiveRecord_Relation
-  def joins: (*(:scans), **untyped nested) -> ::Tracking::Shipment::ActiveRecord_Relation
+  def includes: (*(:scans | ::Hash[::Symbol | ::String, untyped] | ::Array[untyped]), **untyped nested) -> ::Tracking::Shipment::ActiveRecord_Relation
+  def preload: (*(:scans | ::Hash[::Symbol | ::String, untyped] | ::Array[untyped]), **untyped nested) -> ::Tracking::Shipment::ActiveRecord_Relation
+  def eager_load: (*(:scans | ::Hash[::Symbol | ::String, untyped] | ::Array[untyped]), **untyped nested) -> ::Tracking::Shipment::ActiveRecord_Relation
+  def joins: (*(:scans | ::Hash[::Symbol | ::String, untyped] | ::Array[untyped]), **untyped nested) -> ::Tracking::Shipment::ActiveRecord_Relation
            | (::String sql) -> ::Tracking::Shipment::ActiveRecord_Relation
-  def left_joins: (*(:scans), **untyped nested) -> ::Tracking::Shipment::ActiveRecord_Relation
+  def left_joins: (*(:scans | ::Hash[::Symbol | ::String, untyped] | ::Array[untyped]), **untyped nested) -> ::Tracking::Shipment::ActiveRecord_Relation
                 | (::String sql) -> ::Tracking::Shipment::ActiveRecord_Relation
-  def left_outer_joins: (*(:scans), **untyped nested) -> ::Tracking::Shipment::ActiveRecord_Relation
+  def left_outer_joins: (*(:scans | ::Hash[::Symbol | ::String, untyped] | ::Array[untyped]), **untyped nested) -> ::Tracking::Shipment::ActiveRecord_Relation
                       | (::String sql) -> ::Tracking::Shipment::ActiveRecord_Relation
   def find: ((::Integer | ::String) id) -> ::Tracking::Shipment
           | (::Array[::Integer] ids) -> ::Array[::Tracking::Shipment]
@@ -492,14 +492,14 @@ class ::Tracking::Shipment::ActiveRecord_AssociationRelation < ::ActiveRecord::A
          | [T] (?T initial_value) { (::Tracking::Shipment) -> T } -> T
   def average: (:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
   def calculate: (::Symbol | ::String operation, :id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute | nil column) -> untyped
-  def includes: (*(:scans), **untyped nested) -> ::Tracking::Shipment::ActiveRecord_AssociationRelation
-  def preload: (*(:scans), **untyped nested) -> ::Tracking::Shipment::ActiveRecord_AssociationRelation
-  def eager_load: (*(:scans), **untyped nested) -> ::Tracking::Shipment::ActiveRecord_AssociationRelation
-  def joins: (*(:scans), **untyped nested) -> ::Tracking::Shipment::ActiveRecord_AssociationRelation
+  def includes: (*(:scans | ::Hash[::Symbol | ::String, untyped] | ::Array[untyped]), **untyped nested) -> ::Tracking::Shipment::ActiveRecord_AssociationRelation
+  def preload: (*(:scans | ::Hash[::Symbol | ::String, untyped] | ::Array[untyped]), **untyped nested) -> ::Tracking::Shipment::ActiveRecord_AssociationRelation
+  def eager_load: (*(:scans | ::Hash[::Symbol | ::String, untyped] | ::Array[untyped]), **untyped nested) -> ::Tracking::Shipment::ActiveRecord_AssociationRelation
+  def joins: (*(:scans | ::Hash[::Symbol | ::String, untyped] | ::Array[untyped]), **untyped nested) -> ::Tracking::Shipment::ActiveRecord_AssociationRelation
            | (::String sql) -> ::Tracking::Shipment::ActiveRecord_AssociationRelation
-  def left_joins: (*(:scans), **untyped nested) -> ::Tracking::Shipment::ActiveRecord_AssociationRelation
+  def left_joins: (*(:scans | ::Hash[::Symbol | ::String, untyped] | ::Array[untyped]), **untyped nested) -> ::Tracking::Shipment::ActiveRecord_AssociationRelation
                 | (::String sql) -> ::Tracking::Shipment::ActiveRecord_AssociationRelation
-  def left_outer_joins: (*(:scans), **untyped nested) -> ::Tracking::Shipment::ActiveRecord_AssociationRelation
+  def left_outer_joins: (*(:scans | ::Hash[::Symbol | ::String, untyped] | ::Array[untyped]), **untyped nested) -> ::Tracking::Shipment::ActiveRecord_AssociationRelation
                       | (::String sql) -> ::Tracking::Shipment::ActiveRecord_AssociationRelation
   def find: ((::Integer | ::String) id) -> ::Tracking::Shipment
           | (::Array[::Integer] ids) -> ::Array[::Tracking::Shipment]
@@ -627,14 +627,14 @@ class ::Tracking::Shipment::ActiveRecord_Associations_CollectionProxy < ::Active
          | [T] (?T initial_value) { (::Tracking::Shipment) -> T } -> T
   def average: (:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
   def calculate: (::Symbol | ::String operation, :id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute | nil column) -> untyped
-  def includes: (*(:scans), **untyped nested) -> ::Tracking::Shipment::ActiveRecord_AssociationRelation
-  def preload: (*(:scans), **untyped nested) -> ::Tracking::Shipment::ActiveRecord_AssociationRelation
-  def eager_load: (*(:scans), **untyped nested) -> ::Tracking::Shipment::ActiveRecord_AssociationRelation
-  def joins: (*(:scans), **untyped nested) -> ::Tracking::Shipment::ActiveRecord_AssociationRelation
+  def includes: (*(:scans | ::Hash[::Symbol | ::String, untyped] | ::Array[untyped]), **untyped nested) -> ::Tracking::Shipment::ActiveRecord_AssociationRelation
+  def preload: (*(:scans | ::Hash[::Symbol | ::String, untyped] | ::Array[untyped]), **untyped nested) -> ::Tracking::Shipment::ActiveRecord_AssociationRelation
+  def eager_load: (*(:scans | ::Hash[::Symbol | ::String, untyped] | ::Array[untyped]), **untyped nested) -> ::Tracking::Shipment::ActiveRecord_AssociationRelation
+  def joins: (*(:scans | ::Hash[::Symbol | ::String, untyped] | ::Array[untyped]), **untyped nested) -> ::Tracking::Shipment::ActiveRecord_AssociationRelation
            | (::String sql) -> ::Tracking::Shipment::ActiveRecord_AssociationRelation
-  def left_joins: (*(:scans), **untyped nested) -> ::Tracking::Shipment::ActiveRecord_AssociationRelation
+  def left_joins: (*(:scans | ::Hash[::Symbol | ::String, untyped] | ::Array[untyped]), **untyped nested) -> ::Tracking::Shipment::ActiveRecord_AssociationRelation
                 | (::String sql) -> ::Tracking::Shipment::ActiveRecord_AssociationRelation
-  def left_outer_joins: (*(:scans), **untyped nested) -> ::Tracking::Shipment::ActiveRecord_AssociationRelation
+  def left_outer_joins: (*(:scans | ::Hash[::Symbol | ::String, untyped] | ::Array[untyped]), **untyped nested) -> ::Tracking::Shipment::ActiveRecord_AssociationRelation
                       | (::String sql) -> ::Tracking::Shipment::ActiveRecord_AssociationRelation
   def find: (::Integer id) -> ::Tracking::Shipment
           | (::Array[::Integer] ids) -> ::Array[::Tracking::Shipment]

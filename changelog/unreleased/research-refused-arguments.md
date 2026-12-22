@@ -1,0 +1,2 @@
+- `includes`, `preload`, `eager_load`, and `joins` take a hash between two names, and an Array, as Rails does: `eager_load(:user, { comment: :story }, :tag)`.
+- A method that Active Record defines for a name that is no attribute, such as `email_mentions?` of a key of a typed store, is no longer refused.

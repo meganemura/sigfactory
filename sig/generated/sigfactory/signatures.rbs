@@ -2863,6 +2863,10 @@ module Sigfactory
       # : (Registry::Entry, String) -> Array[String]
       def column_overloads: (Registry::Entry, String) -> Array[String]
 
+      # What includes, joins, and the others of their kind take: names of
+      # associations, a hash from one to what it loads, also between two
+      # names (`eager_load(:user, { comment: :story }, :tag)`), and an
+      # Array of these, which Rails flattens.
       # @rbs returns: String
       # : (String) -> Array[String]
       def association_overloads: (String) -> Array[String]
