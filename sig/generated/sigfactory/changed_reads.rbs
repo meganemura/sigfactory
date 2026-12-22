@@ -241,10 +241,22 @@ module Sigfactory
       # : (Prism::Node, Symbol) -> bool
       def self.writes_local?: (Prism::Node, Symbol) -> bool
 
-      # The names that the arguments of one of ASSIGNS spell.
+      # Whether such a write may leave nil. What a multiple assignment and a
+      # for loop give is not followed.
+      # @rbs node: Prism::Node
+      # : (Prism::Node) -> bool
+      def empties?: (Prism::Node) -> bool
+
+      # Whether the text of a value shows that it can be nil.
+      # @rbs node: Prism::Node?
+      # : (Prism::Node?) -> bool
+      def may_be_nil?: (Prism::Node?) -> bool
+
+      # The names that the arguments of one of ASSIGNS spell with a value that
+      # can be nil.
       # @rbs arguments: Array[Prism::Node]
       # : (Array[Prism::Node]) -> Array[String]
-      def keys: (Array[Prism::Node]) -> Array[String]
+      def emptied: (Array[Prism::Node]) -> Array[String]
 
       # Adds what the node and the nodes in it change of the object in the
       # local to found; false when they can change anything of it.
@@ -478,7 +490,7 @@ module Sigfactory
 
       # @rbs value: Prism::Node
       # : (Prism::Node) -> Prism::Node?
-      def kept_block: (Prism::Node) -> Prism::Node?
+      def self.kept_block: (Prism::Node) -> Prism::Node?
 
       # The outermost loop or block around the read that does not hold the
       # test.

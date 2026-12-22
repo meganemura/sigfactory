@@ -328,10 +328,11 @@ module Sigfactory
       # @rbs upto: Integer?
       #: (Prism::Node?, Symbol?, String, Set[String], Set[[Prism::DefNode, Integer?]], ?Integer?) -> void
       def add_written(node, local, path, found, seen, upto = nil)
-        return if node.nil? || node.is_a?(Prism::DefNode) || (upto && node.location.start_offset >= upto)
+        # A block that is kept may never run.
+        return if node.nil? || node.is_a?(Prism::DefNode) || (upto && node.location.start_offset >= upto) || Code.kept_block(node)
 
         if (name = ChangedReads.writer(node))
-          if self_path(ChangedReads.written_on(node), local) == ""
+          if self_path(ChangedReads.written_on(node), local) == "" && empties?(node)
             # `a ||= b` writes only where the reader is nil already.
             written = written_by(name)
             written -= [node.read_name.to_s] if node.is_a?(Prism::CallOrWriteNode)
@@ -341,8 +342,8 @@ module Sigfactory
           arguments = node.arguments&.arguments || []
           reached = @calls.fetch([path, node.location.start_line, node.name.to_s], []).flat_map(&:reached)
           if self_path(node.receiver, local) == ""
-            if ASSIGNS.include?(node.name) then keys(arguments).each { found.merge(written_by("#{_1}=")) }
-            elsif node.attribute_write? then found.merge(written_by(node.name.to_s))
+            if ASSIGNS.include?(node.name) then emptied(arguments).each { found.merge(written_by("#{_1}=")) }
+            elsif node.attribute_write? then found.merge(written_by(node.name.to_s)) if may_be_nil?(arguments.first)
             else gather_written(reached, nil, found, seen)
             end
           end
@@ -366,12 +367,47 @@ module Sigfactory
         end
       end
 
-      # The names that the arguments of one of ASSIGNS spell.
+      # Whether such a write may leave nil. What a multiple assignment and a
+      # for loop give is not followed.
+      # @rbs node: Prism::Node
+      #: (Prism::Node) -> bool
+      def empties?(node)
+        case node
+        when Prism::CallAndWriteNode, Prism::CallOrWriteNode then may_be_nil?(node.value)
+        else node.is_a?(Prism::CallTargetNode)
+        end
+      end
+
+      # Whether the text of a value shows that it can be nil.
+      # @rbs node: Prism::Node?
+      #: (Prism::Node?) -> bool
+      def may_be_nil?(node)
+        case node
+        when nil, Prism::NilNode then true
+        when Prism::ParenthesesNode then may_be_nil?(node.body)
+        when Prism::StatementsNode then may_be_nil?(node.body.last)
+        when Prism::ElseNode then may_be_nil?(node.statements)
+        when Prism::IfNode then may_be_nil?(node.statements) || may_be_nil?(node.subsequent)
+        when Prism::UnlessNode then may_be_nil?(node.statements) || may_be_nil?(node.else_clause)
+        when Prism::OrNode then may_be_nil?(node.right)
+        when Prism::AndNode then may_be_nil?(node.left) || may_be_nil?(node.right)
+        when Prism::CallNode then node.safe_navigation?
+        else false
+        end
+      end
+
+      # The names that the arguments of one of ASSIGNS spell with a value that
+      # can be nil.
       # @rbs arguments: Array[Prism::Node]
       #: (Array[Prism::Node]) -> Array[String]
-      def keys(arguments)
+      def emptied(arguments)
         first = arguments.first
-        names = first.is_a?(Prism::KeywordHashNode) || first.is_a?(Prism::HashNode) ? first.elements.filter_map { _1.key if _1.is_a?(Prism::AssocNode) } : [first]
+        names = [] #: Array[Prism::Node?]
+        if first.is_a?(Prism::KeywordHashNode) || first.is_a?(Prism::HashNode)
+          first.elements.each { names << _1.key if _1.is_a?(Prism::AssocNode) && may_be_nil?(_1.value) }
+        elsif arguments[1] && may_be_nil?(arguments[1])
+          names << first
+        end
         names.filter_map { |name| name.unescaped if name.is_a?(Prism::SymbolNode) || name.is_a?(Prism::StringNode) }
       end
 
@@ -849,7 +885,7 @@ module Sigfactory
         return false unless node.is_a?(Prism::LocalVariableReadNode)
 
         nodes.any? do |write|
-          next false unless write.is_a?(Prism::LocalVariableWriteNode) && write.name == node.name && (block = kept_block(write.value))
+          next false unless write.is_a?(Prism::LocalVariableWriteNode) && write.name == node.name && (block = Code.kept_block(write.value))
 
           !inside?(read, block) && body_nodes(block).any? { changes?(_1, key, read) }
         end
@@ -868,7 +904,7 @@ module Sigfactory
           return false unless node.name == :call && node.receiver
 
           on = node.receiver
-          !(on.is_a?(Prism::LocalVariableReadNode) && nodes.any? { |write| write.is_a?(Prism::LocalVariableWriteNode) && write.name == on.name && kept_block(write.value) })
+          !(on.is_a?(Prism::LocalVariableReadNode) && nodes.any? { |write| write.is_a?(Prism::LocalVariableWriteNode) && write.name == on.name && Code.kept_block(write.value) })
         when Prism::SelfNode, Prism::LocalVariableReadNode, Prism::InstanceVariableReadNode
           parent = @parents[node]
           return false if parent.nil? || parent.is_a?(Prism::CallNode) || parent.is_a?(Prism::ArgumentsNode) || parent.is_a?(Prism::IfNode) || parent.is_a?(Prism::UnlessNode)
@@ -881,7 +917,7 @@ module Sigfactory
 
       # @rbs value: Prism::Node
       #: (Prism::Node) -> Prism::Node?
-      def kept_block(value)
+      def self.kept_block(value)
         return value if value.is_a?(Prism::LambdaNode)
 
         value.block if value.is_a?(Prism::CallNode) && value.block.is_a?(Prism::BlockNode) && %i[lambda proc new].include?(value.name)
