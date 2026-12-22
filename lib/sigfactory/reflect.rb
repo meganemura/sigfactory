@@ -470,7 +470,7 @@ def self.grape_type_inputs = @grape_type_inputs
       object = application_object
       endpoints = endpoints(root)
       facts = {
-        sigfactory: 84,
+        sigfactory: 87,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
@@ -535,6 +535,7 @@ def self.grape_type_inputs = @grape_type_inputs
       missing = unresolved.reject { reader.resolve(_1.fetch("path"), _1.fetch("nesting")) }
       facts[:test_libraries] = declared && test_libraries(asked["test_libraries"], reader, declared, (_ = facts[:outside]) || [], missing)
       facts[:rake_files] = declared && rake_files(asked["rake_files"], reader, declared, (_ = facts[:outside]) || [], missing)
+      facts[:required_constants] = (_ = required_constants(asked["requires"] || [], reader, declared ? missing : []))
       File.write(path, JSON.generate(facts))
     end
 
@@ -642,6 +643,46 @@ def self.grape_type_inputs = @grape_type_inputs
       from.close
       Process.wait(pid)
       JSON.parse(text, symbolize_names: true)
+    end
+
+    # The constants each asked file brings, by the name `require` takes: of
+    # the ones the checked code names and the booted app does not answer,
+    # the ones that answer once the file is required, as written. A name
+    # counts only where every place that writes it finds it. A file that is
+    # no lib file of a gem in the app's bundle, one of Rails, and one whose
+    # require raises bring none. Each require runs in a child process of its
+    # own that cannot reach a database, so what one brings is not taken for
+    # another's.
+    # @rbs features: Array[String]
+    # @rbs reader: Namespaces
+    # @rbs missing: Array[Hash[String, untyped]]
+    #: (Array[String], Namespaces, Array[Hash[String, untyped]]) -> Hash[String, Array[String]]
+    def self.required_constants(features, reader, missing)
+      none = [] #: Array[String]
+      features.to_h do |feature|
+        spec = Gem.loaded_specs.each_value.find { |gem| gem.full_require_paths.any? { File.file?(File.join(_1, "#{feature}.rb")) } }
+        next [feature, none] if missing.empty? || spec.nil? || RAILS_GEMS.include?(spec.name) || !Process.respond_to?(:fork)
+
+        from, to = IO.pipe
+        pid = fork do
+          from.close
+          found = begin
+            refuse_databases
+            require feature
+            missing.group_by { _1.fetch("path") }.select { |_, rows| rows.all? { reader.resolve(_1.fetch("path"), _1.fetch("nesting")) } }.keys
+          rescue Exception # rubocop:disable Lint/RescueException
+            none
+          end
+          to.write(JSON.generate(found))
+          to.close
+          exit!(0)
+        end
+        to.close
+        text = from.read
+        from.close
+        Process.wait(pid)
+        [feature, JSON.parse(text)]
+      end
     end
 
     # How the app's Rake files run, as asked: the feature that Rake's

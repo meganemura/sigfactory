@@ -15,6 +15,7 @@ require_relative "literal_constants"
 require_relative "workspace"
 require_relative "project"
 require_relative "line_advice"
+require_relative "required_constants"
 require_relative "scarp_project"
 require_relative "stats"
 require_relative "unsaved"
@@ -1247,6 +1248,7 @@ module Sigfactory
 
     # What the project gave for the paths, each diagnostic in the model's
     # words where the facts explain it, with the denied claims among them.
+    # A constant that the file's own require brings is left out.
     # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
     # @rbs facts: Facts
     # @rbs denied: Array[Diagnostic]
@@ -1255,7 +1257,8 @@ module Sigfactory
     #: (Array[[Diagnostic, (Call | Read)?]], Facts, Array[Diagnostic], Array[Unsaved::Note], Array[String]) -> Array[Diagnostic]
     def explained(checked, facts, denied, unsaved, paths)
       reached = unsaved.map(&:reached)
-      found = checked.map do |diagnostic, call|
+      required = RequiredConstants.new(facts, -> { @workspace.other_texts([]) }) { text_of(_1) }
+      found = checked.reject { |diagnostic,| required.brought?(diagnostic) }.map do |diagnostic, call|
         call ? Diagnosis.rewrite(diagnostic, call, facts, Unsaved.around(diagnostic.path, diagnostic.line, reached)) : diagnostic
       end
       among(found, denied.select { paths.empty? || paths.include?(_1.path) })
