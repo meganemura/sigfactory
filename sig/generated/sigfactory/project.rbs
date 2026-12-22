@@ -1067,6 +1067,13 @@ module Sigfactory
     # : (untyped, Hash[untyped, untyped]) -> untyped
     def body_around: (untyped, Hash[untyped, untyped]) -> untyped
 
+    # The symbols and the symbol keys an Array or a Hash literal holds, or a
+    # symbol itself, as arguments with no type: a diagnostic asks only for
+    # their names and places.
+    # @rbs node: untyped
+    # : (untyped) -> Array[Argument]
+    def self.named_in: (untyped) -> Array[Argument]
+
     # @rbs node: untyped
     # @rbs typing: untyped
     # @rbs parents: Hash[untyped, untyped]

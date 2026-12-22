@@ -4461,6 +4461,16 @@ module Sigfactory
       "({ #{fields.join(", ")} } #{name})" unless fields.empty?
     end
 
+    # A Hash that names columns or tables: a record of the names given, or
+    # a Hash with String keys, which is not checked. A name a record key
+    # cannot spell is left out, as record leaves it out.
+    # @rbs types: Hash[String, String]
+    #: (Hash[String, String]) -> String
+    def self.fields(types)
+      fields = types.filter_map { |key, type| "?#{key}: #{type}" if key.match?(RECORD_KEY) }
+      fields.empty? ? "::Hash[::String, untyped]" : "{ #{fields.join(", ")} } | ::Hash[::String, untyped]"
+    end
+
     # The name Rails gives an enum value's methods: the value, with what Ruby
     # cannot call bare made an underscore, between the prefix and the suffix.
     # @rbs enum: Facts::Enum
@@ -4820,6 +4830,16 @@ module Sigfactory
     # declares, or that the app's own files define, is left out: what the
     # app wrote is what runs, and Rails' type for it no longer holds.
     class Model
+      # The type aliases a model's class holds: its columns, and the Hash
+      # each kind of query takes.
+      COLUMNS = "sigfactory_columns" #: String
+      SELECTS = "sigfactory_selects" #: String
+      READS = "sigfactory_reads" #: String
+      ORDERS = "sigfactory_orders" #: String
+      # The Hash each query of the registry that takes several columns
+      # takes. pluck and pick, whose results differ by column, take READS.
+      HASHES = { "select" => SELECTS, "group" => READS, "order" => ORDERS, "reorder" => ORDERS }.freeze #: Hash[String, String]
+
       # @rbs @model: Facts::Model
       # @rbs @facts: Facts
       # @rbs @skeleton: Skeleton
@@ -4950,6 +4970,7 @@ module Sigfactory
         shared = host ? on_interface(record) : none
         generated = generated_modules(shared)
         sections = [
+          column_aliases,
           [*generated.keys.map { "include #{_1}" }, *class_methods, *@skeleton.mixins, *(host ? ["include #{interface}"] : none)],
           # The copies of the methods of the modules the model includes
           # stand for the modules on the interface alone: on the class, a
@@ -6129,15 +6150,52 @@ module Sigfactory
           end
           if entry.many
             many = each ? "::Array[::Array[untyped]]" : "::Array[untyped]?"
-            typed + ["#{other}(#{any}, #{any}, *(#{any})) -> #{many}", "#{other}(#{expression} column) -> #{each ? "::Array[untyped]" : "untyped"}"]
+            # An Array or a Hash can name one column or several, and Rails
+            # gives a value alone for the one.
+            loose = each ? "::Array[untyped]" : "untyped"
+            typed + ["#{other}(#{any}, #{any}, *(#{any})) -> #{many}", "#{other}(#{expression} column) -> #{loose}", "#{other}(*(#{listed(any, READS)})) -> #{loose}"]
           else
             typed + ["#{other}(#{expression} column) -> untyped"]
           end
         else
           directions = entry.directions ? self.directions : {} #: Hash[String, String]
           directions = Signatures.keywords(directions).then { _1.empty? ? "" : ", #{_1}" }
-          entry.many ? ["(*(#{any})#{directions}) -> #{returns}"] : ["(#{any} column) -> #{returns}"]
+          many = entry.many ? listed(any, HASHES.fetch(entry.name)) : any
+          entry.many ? ["(*(#{many})#{directions}) -> #{returns}"] : ["(#{any} column) -> #{returns}"]
         end
+      end
+
+      # What one argument of a method that takes several columns is: a
+      # column or an expression, a Hash that names columns, or an Array of
+      # these, which Rails flattens. An Array inside another is left out.
+      # An order's Array can also be SQL with the values it binds.
+      # @rbs any: String
+      # @rbs hash: String
+      #: (String, String) -> String
+      def listed(any, hash)
+        any = "#{any} | #{@name}::#{hash}"
+        "#{any} | ::Array[#{any}#{" | ::Numeric | ::Array[::Numeric | ::String]" if hash == ORDERS}]"
+      end
+
+      # The model's columns, and the Hashes its queries take, once by name:
+      # each receiver answers each of these methods, and a Hash names the
+      # columns of every table the model reaches, so written out in place
+      # they would multiply the size of the signatures.
+      #: () -> Array[String]
+      def column_aliases
+        name = "::Symbol | ::String"
+        tables = Signatures.tables(@model, @facts).to_h do |table|
+          holders = @facts.models.select { _1.table == table && !Signatures.queried(_1).empty? }
+          [table, [*holders.map { "::#{_1.name}::#{COLUMNS}" }, "::String"].join(" | ")]
+        end
+        # select gives a column of its own table another name, and takes
+        # another table's columns with or without one.
+        selects = Signatures.queried(@model).to_h { [_1.name, name] }
+        tables.each { |table, names| selects[table] = [selects[table], "::Array[#{names}] | ::Hash[#{names}, #{name}]"].compact.join(" | ") }
+        # pluck, pick, and group take the columns of a table.
+        reads = tables.transform_values { "#{_1} | ::Array[#{_1}]" }
+        hashes = { SELECTS => selects, READS => reads, ORDERS => directions }.map { |hash, fields| "type #{hash} = #{Signatures.fields(fields)}" }
+        columns.empty? ? hashes : ["type #{COLUMNS} = #{columns}", *hashes]
       end
 
       # What includes, joins, and the others of their kind take: names of
