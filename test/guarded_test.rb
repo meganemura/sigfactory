@@ -183,6 +183,11 @@ end
     ["  def undo = show\n", "  def show\n    @parcel = nil\n    super\n  end\n"].each { |body| refute noted.(PARCELS, {}, { "undo.rb" => "module Undo\n#{body}end\n" }), body }
     refute noted.(PARCELS, { "config/initializers/undo.rb" => "class ParcelsController\n  def undo = show\nend\n" })
     assert noted.(PARCELS, { "test/undo_test.rb" => "def undo = show\n" })
+    # A class method calls on its class, but a block in it may run on any object.
+    ["class Undo\n  def self.go = show\nend\n", "Undo = Data.define(:a) do\n  def self.go = show(1)\nend\n"].each { assert noted.(PARCELS, { "script/undo" => _1, "script/undo.rb" => _1 }), _1 }
+    ["class Undo\n  def self.go(on) = on.instance_exec { show }\nend\n", "class Undo\n  def self.go(on) = on.send(:show)\nend\n", "on.instance_exec do\n  def self.go = show\nend\n"].each do |text|
+      refute noted.(PARCELS, { "script/undo.rb" => text }), text
+    end
   end
 
   # The facts give the app's around callbacks apart from the before ones. One

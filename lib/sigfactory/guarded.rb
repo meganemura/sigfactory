@@ -240,23 +240,38 @@ module Sigfactory
 
     # Adds the names of the methods the node calls on self: by name, through
     # super in the def of the name within, and through a send or a method
-    # object.
+    # object. A class method runs with its class as self, which is no
+    # controller's object: `new` in `def self.parse` is not the action. A
+    # block in it may run on any object.
     # @rbs node: Prism::Node
     # @rbs within: Symbol?
     # @rbs found: Set[Symbol?]
     #: (Prism::Node, Symbol?, Set[Symbol?]) -> void
     def self.called_on_self(node, within, found)
-      pending = [node]
-      while (child = pending.pop)
+      pending = [[node, :object]] #: Array[[Prism::Node, Symbol]]
+      while (pair = pending.pop)
+        child, place = pair
         case child
+        when Prism::ClassNode, Prism::ModuleNode then place = :body
+        when Prism::DefNode then place = place == :body && child.receiver.is_a?(Prism::SelfNode) ? :class : :object
         when Prism::SuperNode, Prism::ForwardingSuperNode then found << within if within
         when Prism::CallNode
-          found << child.name if child.receiver.nil? || child.receiver.is_a?(Prism::SelfNode)
+          found << child.name if place != :class && (child.receiver.nil? || child.receiver.is_a?(Prism::SelfNode))
           found.merge(sent_name(child))
         end
-        pending.concat(child.compact_child_nodes)
+        made = child.is_a?(Prism::CallNode) && class_made?(child) ? child.block : nil
+        child.compact_child_nodes.each do |inner|
+          around = place
+          around = inner.equal?(made) ? :body : :object if inner.is_a?(Prism::BlockNode) || inner.is_a?(Prism::LambdaNode)
+          pending << [inner, around]
+        end
       end
     end
+
+    # Whether a call makes a class and runs its block as the class's body.
+    # @rbs node: Prism::CallNode
+    #: (Prism::CallNode) -> bool
+    def self.class_made?(node) = %w[Class.new Module.new Struct.new Data.define].include?("#{node.receiver&.slice&.delete_prefix("::")}.#{node.name}")
 
     # Adds the names a def may call through a send or a method object, as
     # unwalked does: no walk of the def sees those calls.

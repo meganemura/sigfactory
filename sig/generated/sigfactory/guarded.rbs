@@ -137,12 +137,19 @@ module Sigfactory
 
     # Adds the names of the methods the node calls on self: by name, through
     # super in the def of the name within, and through a send or a method
-    # object.
+    # object. A class method runs with its class as self, which is no
+    # controller's object: `new` in `def self.parse` is not the action. A
+    # block in it may run on any object.
     # @rbs node: Prism::Node
     # @rbs within: Symbol?
     # @rbs found: Set[Symbol?]
     # : (Prism::Node, Symbol?, Set[Symbol?]) -> void
     def self.called_on_self: (Prism::Node, Symbol?, Set[Symbol?]) -> void
+
+    # Whether a call makes a class and runs its block as the class's body.
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> bool
+    def self.class_made?: (Prism::CallNode) -> bool
 
     # Adds the names a def may call through a send or a method object, as
     # unwalked does: no walk of the def sees those calls.
