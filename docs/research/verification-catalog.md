@@ -5970,3 +5970,22 @@ its own site. An array ID selects a collection result, even for one ID.
 Reject unknown parameter shapes, changed dispatch, additional local writes
 or escaping bindings. Scarp's argument type does not prove runtime route
 constraints. No gem change or method certificate here.
+
+#### Guarded finder fallback
+
+[GuardedFinder](../../verification/lean/GuardedFinder.lean) composes with
+GuardedLocal.nullable. For a normal one-argument, block-free lookup with
+the modeled overloads, criterion excludes exactly array keys from a
+supplied set of Integer, String and integer-array shapes. guarded needs
+that set to cover the second read only when the guard holds and the old
+value is nil. A singleton array still yields rows. An empty set requires
+proof that no normal fallback occurs. Unknown shapes must stay unresolved.
+
+Run `ruby verification/metrics/guarded_finder.rb sig/sigfactory/comment.rbs ::Comment`
+with RBS 4.2.0. Both historical Lobsters relation declarations matched
+the four find signatures and optional find_by returns. Changing either
+scalar result to an array, dropping the array overload or overlapping it
+with String caused rejection. This text comparison after parsing checks
+local declarations only. Runtime lookup, argument coverage, applicability
+of find_by, model identity, guard effects and unchanged final binding
+remain obligations. No end-to-end certificate or production uplift.
