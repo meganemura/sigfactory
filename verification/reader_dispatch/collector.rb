@@ -1,12 +1,15 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require_relative "boot_gate"
 require "open3"
 require "rbs"
 
 class CollectorDispatch < Minitest::Test
   def test_replay
     modes = ENV["READER_FILES"] == "1" ? %w[rb rules] : %w[plain prepend direct reload]
+    gate = ENV["READER_GATE"]
+    modes = %w[reload] if gate
     modes.each do |mode|
       Dir.mktmpdir do |root|
         Shop.copy(root, database: true)
@@ -21,7 +24,8 @@ class CollectorDispatch < Minitest::Test
           Probe.write(root, path, replace)
           replace = "load Rails.root.join(#{path.dump})"
         elsif mode == "reload"
-          Probe.write(root, "config/initializers/late_factory.rb", "return unless Thread.current[:late_factory]; #{replace}")
+          body = gate ? BootGate.source(gate, :late_factory, replace) : "return unless Thread.current[:late_factory]; #{replace}"
+          Probe.write(root, "config/initializers/late_factory.rb", body)
           replace = "Thread.current[:late_factory] = true; load Rails.root.join('config/initializers/late_factory.rb')"
         end
         Probe.write(root, "app/controllers/check_formats_controller.rb", <<~SRC)

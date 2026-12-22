@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require_relative "boot_gate"
 require "open3"
 require "rbs"
 require "digest"
@@ -22,6 +23,7 @@ class LateLoad < Minitest::Test
                when "0" then mixer
                when "1" then "while Thread.current[:odd_zone]; #{mixer}; break; end"
                when "return" then "return unless Thread.current[:odd_zone]; #{mixer}"
+               when "array", "tap" then BootGate.source(mode, :odd_zone, mixer)
                else raise ArgumentError, mode
                end
         Probe.write(root, path, stage == :loaded ? body : "nil")
