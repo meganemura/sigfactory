@@ -43,7 +43,7 @@ A name is in the interface when all of these hold, read from grape-entity 1.0.4:
 - **C8.** A record passes for a name that a query of the app may give it. `select("orders.*, 3 AS extra")` makes `extra`, which no table has. The names are the words of each string and symbol handed to `select`, `from`, `joins`, `pluck`, `find_by_sql`, and the like, and of each string that holds `AS` or `SELECT`. `customers.*` stands for the columns of that table, and in `"3 AS #{s}_count"` every name with that ending counts. An alias that is only an expression stands for any name, so one such query leaves every record in the app unchecked. Files under `db/`, `test/`, and `spec/` do not count, since no request runs them.
 - **C9.** Where the entity presents a name with another entity (`using:`) and the object is no record, or a method of the record gives the value, the refusal is dropped, since nothing here knows what that method gives.
 
-These forms work and are still refused, all rare: a method defined on the one object, by `extend` or `def object.name`; `body` or `return_no_content` after `present`; an object that `respond_to?` narrowed; and an object of a child class or of one class of a union, where a plain call of the name would be refused too.
+These forms work and are still refused, all rare: a method defined on the one object, by `extend` or `def object.name`; `body` or `return_no_content` after `present`; an object that `respond_to?` narrowed; a list built inside the argument from an empty `[]`, as in `each_with_object([])`; and an object of a child class or of one class of a union, where a plain call of the name would be refused too.
 
 ## Documented types
 
@@ -69,7 +69,7 @@ A nil always passes, since the documentation has no word for it. An object of a 
 - A proc as the key, and a format that never reads the entity, were missing.
 - The list for a documented `String` was too short.
 
-The code was then attacked with 153 calls in a booted Rails app, and then with 53 more. C7 to C9, the call on `self`, and the nearest constant came from that. Each finding on a `present` that works is now one of the rare forms above or a documented type that is wrong.
+The code was then attacked with 153 calls in a booted Rails app, then with 53 more, and then with 94 in the forms people usually write, where the empty list was the one wrong finding left. C7 to C9, the call on `self`, and the nearest constant came from that. Each finding on a `present` that works is now one of the rare forms above or a documented type that is wrong.
 
 ## How it was checked
 
