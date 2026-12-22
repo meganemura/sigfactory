@@ -7,6 +7,10 @@ class CheckedSiblingTest
     split('require_relative "../../tmp/generated/" + %w[special count].join("_") + ".rb"')
   end
 
+  def test_split_interpolated
+    split('require_relative "../../tmp/generated/#{%w[special count].join("_")}.rb"')
+  end
+
   def test_split_control
     split('require_relative "../../tmp/generated/special_count.rb"')
   end
