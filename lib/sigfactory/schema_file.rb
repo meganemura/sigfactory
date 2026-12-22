@@ -39,7 +39,7 @@ module Sigfactory
       remove_foreign_key].to_set.freeze #: Set[Symbol]
 
     # What the versions of a schema file ask the connection about itself.
-    QUESTIONS = %i[adapter_name compatibility_behavior_for index_name].to_set.freeze #: Set[Symbol]
+    QUESTIONS = %i[adapter_name compatibility_behavior_for].to_set.freeze #: Set[Symbol]
 
     # PostgreSQL's own name of each type that a definition spells another
     # way. Active Record looks a type up by PostgreSQL's name.
@@ -69,8 +69,10 @@ module Sigfactory
 
       handler = ActiveRecord::Base.connection_handler #: untyped
       handler.connection_pool_list(:all).each { give(_1) }
-      handler.define_singleton_method(:establish_connection) do |*args, **options, &block|
-        super(*args, **options, &block).tap { SchemaFile.give(_1) }
+      establish = handler.method(:establish_connection)
+      handler.define_singleton_method(:establish_connection) do |config, **options|
+        # @type var options: Hash[Symbol, untyped]
+        establish.call(config, **options).tap { SchemaFile.give(_1) }
       end
     end
 
@@ -179,8 +181,10 @@ module Sigfactory
       file = self
       cache = ActiveRecord::ConnectionAdapters::SchemaCache.new #: untyped
       cache.init_with("columns" => @columns.dup, "primary_keys" => @primary_keys.dup, "data_sources" => @columns.transform_values { true })
-      cache.define_singleton_method(:data_source_exists?) { |pool, name| file.exists?(name) { super(pool, name) } }
-      cache.define_singleton_method(:columns) { |pool, name| file.asking(name) { super(pool, name) } }
+      exists = cache.method(:data_source_exists?)
+      columns = cache.method(:columns)
+      cache.define_singleton_method(:data_source_exists?) { |pool, name| file.exists?(name) { exists.call(pool, name) } }
+      cache.define_singleton_method(:columns) { |pool, name| file.asking(name) { columns.call(pool, name) } }
       cache
     end
 
@@ -209,7 +213,7 @@ module Sigfactory
       reach_database
       yield
     rescue ActiveRecord::ConnectionNotEstablished, ActiveRecord::NoDatabaseError => e
-      reason = @unread || @unsettled[name]
+      reason = @unread || @unsettled.fetch(name, nil)
       raise unless reason
 
       raise e.class, "#{File.basename(@path)} does not settle the table #{name} (#{reason}), and the database does not answer: #{e.message}"
@@ -219,18 +223,24 @@ module Sigfactory
     # @rbs name: Symbol
     #: (Symbol, *untyped, **untyped) ?{ (untyped) -> void } -> untyped
     def statement(name, *args, **options, &block)
-      return @adapter.public_send(name, *args, **options) if QUESTIONS.include?(name)
+      return question(name, args) if QUESTIONS.include?(name)
 
       table = args.first.to_s
+      return if SILENT.include?(name)
+      return leave(table, "#{name} changes it") if NAMED.include?(name)
+
       case name
       when :create_table then create_table(table, options, &block)
       when :add_foreign_key then add_foreign_key(table, args.fetch(1), options)
       when :create_enum then @enums << table
-      when *SILENT then nil
-      when *NAMED then leave(table, "#{name} changes it")
       else raise Unsettled, "it calls #{name}"
       end
     end
+
+    # @rbs name: Symbol
+    # @rbs args: Array[untyped]
+    #: (Symbol, Array[untyped]) -> untyped
+    def question(name, args) = args.empty? ? @adapter.public_send(name) : @adapter.public_send(name, args.first)
 
     # @rbs name: Symbol
     #: (Symbol) -> bool
@@ -239,6 +249,8 @@ module Sigfactory
     # What Schema.define asks for a connection while the file runs: every
     # statement goes to the file's reader.
     class Statements < BasicObject
+      # @rbs @file: SchemaFile
+
       # @rbs file: SchemaFile
       #: (SchemaFile) -> void
       def initialize(file)
@@ -338,18 +350,20 @@ module Sigfactory
     def load_structure
       config = ActiveRecord::DatabaseConfigurations::HashConfig.new(@config.env_name, @config.name, @config.configuration_hash.merge(database: ":memory:")) #: untyped
       memory = config.new_connection #: untyped
-      # SQLite makes some tables itself, and refuses to make them again: its
-      # own sequence, and the ones behind a full-text index.
-      text = File.read(@path, encoding: "UTF-8").gsub(/^CREATE TABLE sqlite_sequence\(.*\);$/, "").gsub(/^CREATE TABLE (?=['"])/, "CREATE TABLE IF NOT EXISTS ")
-      memory.raw_connection.execute_batch(text)
-      memory.data_sources.each do |table|
-        keys = memory.primary_keys(table)
-        @columns[table] = memory.columns(table)
-        @primary_keys[table] = keys.size > 1 ? keys : keys.first
-        @foreign_keys[table] = memory.foreign_keys(table)
+      begin
+        # SQLite makes some tables itself, and refuses to make them again: its
+        # own sequence, and the ones behind a full-text index.
+        text = File.read(@path, encoding: "UTF-8").gsub(/^CREATE TABLE sqlite_sequence\(.*\);$/, "").gsub(/^CREATE TABLE (?=['"])/, "CREATE TABLE IF NOT EXISTS ")
+        memory.raw_connection.execute_batch(text)
+        memory.data_sources.each do |table|
+          keys = memory.primary_keys(table)
+          @columns[table] = memory.columns(table)
+          @primary_keys[table] = keys.size > 1 ? keys : keys.first
+          @foreign_keys[table] = memory.foreign_keys(table)
+        end
+      ensure
+        memory.disconnect!
       end
-    ensure
-      memory&.disconnect!
     end
 
     # @rbs reason: String

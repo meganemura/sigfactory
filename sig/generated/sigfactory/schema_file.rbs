@@ -119,12 +119,19 @@ module Sigfactory
     def statement: (Symbol, *untyped, **untyped) ?{ (untyped) -> void } -> untyped
 
     # @rbs name: Symbol
+    # @rbs args: Array[untyped]
+    # : (Symbol, Array[untyped]) -> untyped
+    def question: (Symbol, Array[untyped]) -> untyped
+
+    # @rbs name: Symbol
     # : (Symbol) -> bool
     def answers?: (Symbol) -> bool
 
     # What Schema.define asks for a connection while the file runs: every
     # statement goes to the file's reader.
     class Statements < BasicObject
+      @file: SchemaFile
+
       # @rbs file: SchemaFile
       # : (SchemaFile) -> void
       def initialize: (SchemaFile) -> void

@@ -65,14 +65,16 @@ module Sigfactory
     class Unknown < StandardError
     end
 
+    # A name, quoted or not.
+    NAME: Regexp
+
     # The statements that change no column of a table.
     SILENT: Regexp
 
     # What an ALTER TABLE does that changes no column.
     SILENT_ALTER: Regexp
 
-    NAME: Regexp
-
+    # A name that may give its schema too.
     PATH: Regexp
 
     # What ends the type of a column.

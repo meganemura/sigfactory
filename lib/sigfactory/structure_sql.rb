@@ -41,6 +41,9 @@ module Sigfactory
 
     class Unknown < StandardError; end
 
+    # A name, quoted or not.
+    NAME = /(?:"(?:[^"]|"")+"|\w+)/ #: Regexp
+
     # The statements that change no column of a table.
     SILENT = /\A(?:
       SET\s|SELECT\s+pg_catalog\.|COMMENT\s+ON\s|INSERT\s+INTO\s+(?:"?\w+"?\.)?"?schema_migrations"?\s|
@@ -53,13 +56,13 @@ module Sigfactory
 
     # What an ALTER TABLE does that changes no column.
     SILENT_ALTER = /\A(?:
-      ADD\s+CONSTRAINT\s+#{name = '(?:"(?:[^"]|"")+"|\w+)'}\s+(?:UNIQUE|CHECK|EXCLUDE)\b|
+      ADD\s+CONSTRAINT\s+#{NAME}\s+(?:UNIQUE|CHECK|EXCLUDE)\b|
       ATTACH\s+PARTITION|CLUSTER\s|ENABLE\s|DISABLE\s|FORCE\s|NO\s+FORCE\s|OWNER\s|REPLICA\s|VALIDATE\s|
-      ALTER\s+COLUMN\s+#{name}\s+SET\s+(?:STATISTICS|STORAGE|COMPRESSION)\b
+      ALTER\s+COLUMN\s+#{NAME}\s+SET\s+(?:STATISTICS|STORAGE|COMPRESSION)\b
     )/xi #: Regexp
 
-    NAME = /#{name}/ #: Regexp
-    PATH = /#{name}(?:\.#{name})?/ #: Regexp
+    # A name that may give its schema too.
+    PATH = /#{NAME}(?:\.#{NAME})?/ #: Regexp
     # What ends the type of a column.
     CLAUSE = /(?:COLLATE|CONSTRAINT|DEFAULT|NOT|NULL|GENERATED|STORAGE|COMPRESSION|CHECK|PRIMARY|REFERENCES|UNIQUE)\b/ #: Regexp
 
@@ -247,7 +250,7 @@ module Sigfactory
     #: (String, String) -> void
     def alter(table, text)
       held = @tables[table]
-      return if held.nil? && @unsettled.key?(table)
+      return if @unsettled.key?(table)
 
       case text
       when SILENT_ALTER then nil
