@@ -233,6 +233,15 @@ class ReplacedReadersTest < Minitest::Test
      "module Labelled\n  extend ActiveSupport::Concern\n  included do\n    delegate :title, to: :leaf\n  end\n  class_methods do\n    def where = 7\n  end\nend"].each { assert_empty late(_1), _1 }
   end
 
+  # The macros of a model end with "...", an overload with no arrow, and a
+  # signature that does not parse stops the check of the whole app.
+  def test_the_macros_of_a_model_that_late_code_may_replace_parse
+    written = { Sigfactory::Signatures.late_key("Customer::<<self", /\Ahas_/) => "app/models/late.rb:1" }
+    text = Sigfactory::Signatures.of(Shop.facts, Shop.declarations, written:).fetch("customer.rbs")
+    RBS::Parser.parse_signature(text)
+    assert_includes text, "def self.has_many: #{Sigfactory::Signatures::LATE_CALL}\n"
+  end
+
   # The other body has parameters of its own, so no call of the name can be
   # refused: not by a column, not by a count, not for its block.
   def test_a_method_that_later_code_replaces_takes_any_call

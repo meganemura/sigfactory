@@ -40,7 +40,8 @@ module Sigfactory
     NAME = /\w+|"\w+"|`\w+`/ #: Regexp
     TERM = /(?:#{NAME})(?:\.(?:#{NAME})){0,2}/ #: Regexp
     COMPARED = /#{TERM}\s*(?:=|<>|!=|<=|>=|<|>)\s*#{TERM}/ #: Regexp
-    JOIN = /(?:(?:INNER|(?:LEFT|RIGHT|FULL)(?:\s+OUTER)?)\s+)?JOIN\s+(?:#{NAME})\s+ON\s+#{COMPARED}(?:\s+(?:AND|OR)\s+#{COMPARED})*/i #: Regexp
+    CONDITION = /#{COMPARED}(?:\s+(?:AND|OR)\s+#{COMPARED})*/i #: Regexp
+    JOIN = /(?:(?:INNER|(?:LEFT|RIGHT|FULL)(?:\s+OUTER)?)\s+)?JOIN\s+(?:#{NAME})\s+ON(?:\s+#{CONDITION}|\s*\(\s*#{CONDITION}\s*\))/i #: Regexp
     JOINED = /\A\s*#{JOIN}(?:\s+#{JOIN})*\s*\z/i #: Regexp
     TABLE = /\bJOIN\s+["`]?(\w+)["`]?\s+ON\b/i #: Regexp
 

@@ -27,11 +27,23 @@ module Sigfactory
     # and a scope of the app may not.
     KEEPS: Array[Symbol]
 
-    # A table that SQL joins under its own name, and the SQL that this does
-    # not read.
+    # The one form of SQL that is read: joins one after the other, each of a
+    # table under its own name, on comparisons of columns and numbers. The
+    # whole text has the form, or what looks like a join in it may stand in a
+    # comment, a value, a quoted name, or a query of its own.
+    NAME: Regexp
+
+    TERM: Regexp
+
+    COMPARED: Regexp
+
+    CONDITION: Regexp
+
     JOIN: Regexp
 
-    UNREAD: Regexp
+    JOINED: Regexp
+
+    TABLE: Regexp
 
     @programs: Hash[String, Prism::Node]
 
@@ -97,7 +109,7 @@ module Sigfactory
     # The tables that an argument of a join brings: of an association, of
     # each one in a list, of one and the ones under it, or named after JOIN
     # in SQL with no name of its own given to it. SQL joins a table and no
-    # model, so of its table only what each model on it has counts.
+    # model, so of its table only the columns count, and no alias.
     # @rbs node: Prism::Node
     # @rbs model: Facts::Model
     # : (Prism::Node, Facts::Model) -> Array[[String, Facts::Model]]

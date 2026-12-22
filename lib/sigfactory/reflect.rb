@@ -255,6 +255,26 @@ end
 #: () -> bool
 def self.grape_type_inputs = @grape_type_inputs
 
+# @rbs!
+#   self.@grape_check_entities: bool
+
+@grape_check_entities = false
+
+# Whether the check holds each object given to `present` to the names
+# its Grape entity reads from it, and to the types its documentation
+# gives. Off unless config/sigfactory.rb turns it on:
+#   Sigfactory.grape_check_entities = true
+# @rbs on: bool
+#: (bool) -> void
+def self.grape_check_entities=(on)
+  raise ArgumentError, "config/sigfactory.rb: grape_check_entities takes true or false, not #{on.inspect}" unless on == true || on == false
+
+  @grape_check_entities = on
+end
+
+#: () -> bool
+def self.grape_check_entities = @grape_check_entities
+
   module Reflect
     # Each type class Rails ships, by exact class name, to what a read returns
     # and what an assignment or a query condition accepts. A subclass is not
@@ -470,7 +490,7 @@ def self.grape_type_inputs = @grape_type_inputs
       object = application_object
       endpoints = endpoints(root)
       facts = {
-        sigfactory: 84,
+        sigfactory: 86,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
@@ -500,6 +520,7 @@ def self.grape_type_inputs = @grape_type_inputs
         patches: patches,
         config_options: config_options,
         load_hooks: load_hooks,
+        binding_writer: binding_writer(root),
         views: view_classes,
         controllers: controllers(root),
         templates: compiled,
@@ -577,9 +598,10 @@ def self.grape_type_inputs = @grape_type_inputs
     #: (String) -> Hash[Symbol, untyped]?
     def self.endpoints(root)
       require_relative "endpoints"
+      require_relative "entities"
       found = Endpoints.read(root, ->(name, method) { method_fact(name, false, "public", method) })
       none = [] #: Array[Hash[Symbol, untyped]]
-      found&.merge(inputs: Sigfactory.grape_type_inputs ? Endpoints.inputs(root) : none)
+      found&.merge(inputs: Sigfactory.grape_type_inputs ? Endpoints.inputs(root) : none, **(Sigfactory.grape_check_entities ? { entities: Entities.read || none, answering: Entities.answering } : { entities: none, answering: none }))
     end
 
     # The classes and modules that code run on an endpoint names or calls
@@ -2658,6 +2680,36 @@ def self.grape_type_inputs = @grape_type_inputs
         named = bases.uniq.select { Module === _1 }.map { Namespaces::MODULE_NAME.bind_call(_1) }
         { name: name.to_s, base: named.first } if bases.uniq.size == 1 && named.first
       end.sort_by { _1[:name] }
+    end
+
+    # The first place in the library files the app has loaded that takes the
+    # Binding of a caller's block and may write a local of the app's through
+    # it (BindingUses), as "gem path:line", or nil. A file that is loaded
+    # later is not asked, and a compiled one cannot be.
+    # @rbs root: String
+    #: (String) -> String?
+    def self.binding_writer(root)
+      require_relative "binding_uses"
+      gems = Gem.loaded_specs.values.filter_map { |spec| (dir = real(spec.full_gem_path)) && ["#{dir}/", spec.name] }
+      ruby = RbConfig::CONFIG.values_at("rubylibdir", "rubyarchdir").compact.filter_map { real(_1) }.map { "#{_1}/" }
+      own = "#{File.realpath(__dir__ || ".")}/"
+      $LOADED_FEATURES.sort.each do |feature|
+        next unless feature.end_with?(".rb") && (file = real(feature)) && !file.start_with?(own)
+
+        dir, name = gems.select { file.start_with?(_1.first) }.max_by { _1.first.size }
+        unless dir
+          next if file.start_with?("#{root}/")
+
+          dir = ruby.find { file.start_with?(_1) } || "#{File.dirname(file)}/"
+          name = file.delete_prefix(dir).split("/").first.to_s.delete_suffix(".rb")
+        end
+        next if BindingUses::PROMPTS.include?(name)
+
+        at = "#{name} #{file.delete_prefix(dir)}"
+        line = BindingUses.writer(File.read(file, encoding: "UTF-8"), asserts: at == BindingUses::ASSERTIONS_FILE) or next
+        return "#{at}:#{line}"
+      end
+      nil
     end
 
     # Each module with no name that extends ActiveSupport::Concern and has

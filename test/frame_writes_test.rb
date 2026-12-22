@@ -36,6 +36,14 @@ class FrameWritesTest < Minitest::Test
     assert_equal "app/models/a.rb:1", anywhere("frame = binding; frame.local_variable_get(:x)")
   end
 
+  # Active Support runs the string in the frame of the assertion's block.
+  def test_a_string_handed_to_an_assertion_counts_where_it_may_write
+    assert_equal "app/models/a.rb:1", anywhere("assert_difference('x = Box.count') { x }")
+    assert_equal "app/models/a.rb:1", anywhere("assert_changes(code) { x }")
+    assert_equal "app/models/a.rb:1", anywhere("assert_difference(['Box.count', 'x += 1']) { x }")
+    ["assert_difference('Box.count', 1) { x }", "assert_no_changes(-> { x }) { x }", "assert_difference({ 'Box.count' => 1 }) { x }"].each { |text| assert_nil anywhere(text), text }
+  end
+
   def test_two_names_the_text_does_not_spell_can_give_a_binding_and_write_through_it
     assert_nil anywhere("blk.public_send(name)")
     assert_nil anywhere("frame.public_send(name, :x, 1)")
