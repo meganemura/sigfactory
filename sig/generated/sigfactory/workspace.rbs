@@ -503,10 +503,34 @@ module Sigfactory
     # @rbs owner: String
     # @rbs chains: Hash[String, Set[String]?]
     # @rbs kinds: Hash[String, String]
+    # @rbs parents: Hash[String, Set[String]] -- the classes that may stand above each owner
     # @rbs boot: bool
     # @rbs ran: bool
-    # : (Redefined::Definition, String, Hash[String, Set[String]?], Hash[String, String], boot: bool, ran: bool) -> bool
-    def replaces?: (Redefined::Definition, String, Hash[String, Set[String]?], Hash[String, String], boot: bool, ran: bool) -> bool
+    # : (Redefined::Definition, String, Hash[String, Set[String]?], Hash[String, String], Hash[String, Set[String]], boot: bool, ran: bool) -> bool
+    def replaces?: (Redefined::Definition, String, Hash[String, Set[String]?], Hash[String, String], Hash[String, Set[String]], boot: bool, ran: bool) -> bool
+
+    # The classes that may stand above a class, but Ruby's own roots: every
+    # class inherits from them, and the library's method stands ahead of
+    # theirs. Unlike ancestors_of, a mixin that the facts do not hold leaves
+    # the superclasses known. Where the facts lack a class on the way, it is
+    # a library's, and each class of a library may stand above it, while a
+    # class of the app does not: a library writes what its class inherits.
+    # @rbs name: String
+    # @rbs named: Hash[String, Facts::Namespace]
+    # @rbs settled: Hash[String, Array[String]]
+    # @rbs libraries: Set[String]
+    # : (String, Hash[String, Facts::Namespace], Hash[String, Array[String]], Set[String]) -> Set[String]
+    def superclasses_of: (String, Hash[String, Facts::Namespace], Hash[String, Array[String]], Set[String]) -> Set[String]
+
+    # The classes and modules that the app's own files make, by name: the
+    # autoloaded ones, and each other one that no gem is known to define and
+    # whose every method a file of the app writes.
+    # @rbs facts: Facts
+    # : (Facts) -> Set[String]
+    def own_classes: (Facts) -> Set[String]
+
+    # What every object inherits from.
+    ROOTS: Set[String]
 
     # The superclasses of the errors Ruby itself defines that a library's
     # errors inherit from. A superclass never changes.

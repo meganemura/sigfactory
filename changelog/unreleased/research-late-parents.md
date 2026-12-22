@@ -1,0 +1,1 @@
+- A type of a library's method stays untyped on a class of the app where a class above it, such as the parent model, may get a method of the same name after the boot.

@@ -1160,12 +1160,14 @@ module Sigfactory
         owner, _, name = call.partition("#")
         asked << [name, owner, "##{name}"]
       end
+      libraries = chains.keys.to_set - own_classes(facts)
+      parents = asked.map { _1[1].delete_suffix(Signatures::SINGLETON) }.uniq.to_h { [_1, superclasses_of(_1, named, settled, libraries)] } #: Hash[String, Set[String]]
       asked.group_by(&:first).each do |name, rows|
         giving = any + definitions.select { ClosedWorld.gives?(_1, name) }
         next if giving.empty?
 
         rows.each do |_, owner, key|
-          place = giving.find { anywhere.include?(_1) || replaces?(_1, owner, chains, kinds, boot: at_boot.(_1), ran: booted.include?(_1.path)) }
+          place = giving.find { anywhere.include?(_1) || replaces?(_1, owner, chains, kinds, parents, boot: at_boot.(_1), ran: booted.include?(_1.path)) }
           found[key] ||= "#{place.path}:#{place.line}" if place
         end
       end
@@ -1190,10 +1192,11 @@ module Sigfactory
     # @rbs owner: String
     # @rbs chains: Hash[String, Set[String]?]
     # @rbs kinds: Hash[String, String]
+    # @rbs parents: Hash[String, Set[String]] -- the classes that may stand above each owner
     # @rbs boot: bool
     # @rbs ran: bool
-    #: (Redefined::Definition, String, Hash[String, Set[String]?], Hash[String, String], boot: bool, ran: bool) -> bool
-    def replaces?(definition, owner, chains, kinds, boot:, ran:)
+    #: (Redefined::Definition, String, Hash[String, Set[String]?], Hash[String, String], Hash[String, Set[String]], boot: bool, ran: bool) -> bool
+    def replaces?(definition, owner, chains, kinds, parents, boot:, ran:)
       owners = definition.owners
       return true if owners.nil? || owners.include?(Redefined::ANY)
 
@@ -1209,8 +1212,52 @@ module Sigfactory
       return ran || !definition.settled if known.empty?
       return true if definition.singleton != true && known.any? { kinds[_1] == "module" }
 
-      !other_side && (extended || known.any? { chains.fetch(_1)&.include?(base) != false })
+      return false if other_side
+
+      # A contract's owner may be a class of the app, which has the method
+      # from its superclass: a method that a class between them gets later
+      # answers in place of the library's.
+      extended || known.any? { chains.fetch(_1)&.include?(base) != false || parents.fetch(base).include?(_1) }
     end
+
+    # The classes that may stand above a class, but Ruby's own roots: every
+    # class inherits from them, and the library's method stands ahead of
+    # theirs. Unlike ancestors_of, a mixin that the facts do not hold leaves
+    # the superclasses known. Where the facts lack a class on the way, it is
+    # a library's, and each class of a library may stand above it, while a
+    # class of the app does not: a library writes what its class inherits.
+    # @rbs name: String
+    # @rbs named: Hash[String, Facts::Namespace]
+    # @rbs settled: Hash[String, Array[String]]
+    # @rbs libraries: Set[String]
+    #: (String, Hash[String, Facts::Namespace], Hash[String, Array[String]], Set[String]) -> Set[String]
+    def superclasses_of(name, named, settled, libraries)
+      found = Set.new #: Set[String]
+      until ROOTS.include?(name)
+        more = settled[name]&.to_set || (libraries unless named.key?(name))
+        return (found | more) - ROOTS if more
+
+        namespace = named.fetch(name)
+        break if namespace.kind == "module"
+
+        name = namespace.superclass&.delete_prefix("::") || "Object"
+        break unless found.add?(name)
+      end
+      found - ROOTS
+    end
+
+    # The classes and modules that the app's own files make, by name: the
+    # autoloaded ones, and each other one that no gem is known to define and
+    # whose every method a file of the app writes.
+    # @rbs facts: Facts
+    #: (Facts) -> Set[String]
+    def own_classes(facts)
+      loaded = (facts.outside || []).select { |one| one.library.nil? && one.app_methods.any? && one.app_methods.size == one.namespace.defined_methods.size }
+      [*facts.namespaces, *loaded.map(&:namespace)].to_set { _1.name.delete_prefix("::") }
+    end
+
+    # What every object inherits from.
+    ROOTS = Set["Object", "Kernel", "BasicObject"].freeze #: Set[String]
 
     # The superclasses of the errors Ruby itself defines that a library's
     # errors inherit from. A superclass never changes.

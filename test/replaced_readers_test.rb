@@ -28,12 +28,11 @@ class ReplacedReadersTest < Minitest::Test
 
   # What takes a type away when the file holds the text. A path under app/
   # is a checked file, and the boot ran the file unless ran is false.
-  def found(text, path: "app/models/late.rb", ran: true, contracts: self.contracts)
+  def found(text, path: "app/models/late.rb", ran: true, contracts: self.contracts, facts: Shop.facts)
     Dir.mktmpdir do |root|
       full = File.join(root, path)
       FileUtils.mkdir_p(File.dirname(full))
       File.write(full, text)
-      facts = Shop.facts
       facts = facts.with(inputs: facts.inputs.with(files: facts.inputs.files.merge(path => ""))) if ran
       facts = facts.with(templates: [template(path, text)]) if path.end_with?(".erb") && !text.include?("uncompiled")
       Sigfactory::Workspace.new(root, contracts:).send(:written_variables, path.start_with?("app/models/") ? [path] : [], facts)
@@ -179,6 +178,38 @@ class ReplacedReadersTest < Minitest::Test
   end
 
   # A type that stands on a method the library calls by name goes with it.
+  # A contract's owner can be a class of the app that has the method from a
+  # library, so a class above it can get one of its own later. A superclass
+  # is known whether or not the facts hold each mixin of the owner.
+  def test_a_body_that_a_superclass_gets_later_takes_the_type_away
+    typed = [member("GiftCoupon", "code"), member("GiftCoupon::<<self", "latest"), member("Comment", "code"), member("Comment::<<self", "latest")]
+    contracts = [C::Contract.new(name: "shop/readers", premises: [], typed:, guards: [], assumed: [])]
+    keys = ->(text, facts = Shop.facts) { found(text, contracts:, facts:).keys }
+    unknown = Shop.facts.then { |facts| facts.with(namespaces: facts.namespaces.map { _1.name == "GiftCoupon" ? _1.with(includes: ["Nowhere"]) : _1 }) }
+    [Shop.facts, unknown].each do |facts|
+      assert_equal ["GiftCoupon#code"], keys.("def go = Coupon.class_eval { def code = 7 }", facts)
+      assert_equal ["GiftCoupon::<<self#latest"], keys.("def go = Coupon.define_singleton_method(:latest) { 7 }", facts)
+      assert_equal ["GiftCoupon#code", "Comment#code"], keys.("def go = ApplicationRecord.class_eval { def code = 7 }", facts)
+      assert_empty keys.("def go = Order.class_eval { def code = 7 }", facts)
+      assert_empty keys.("def go = Object.class_eval { def code = 7 }", facts)
+    end
+  end
+
+  # The facts hold no superclass of a class that a library makes for each
+  # model: a class of a library may stand above it, and one of the app does
+  # not, whether the app autoloads the class or requires its file.
+  def test_a_class_that_the_facts_lack_inherits_from_no_class_of_the_app
+    contracts = [C::Contract.new(name: "shop/readers", premises: [], typed: [member("Coupon::ActiveRecord_Relation", "size")], guards: [], assumed: [])]
+    facts = Shop.facts
+    lists = facts.outside.find { _1.namespace.name == "ActionController::Parameters" }
+    size = Sigfactory::Facts::Method.new(name: "size", singleton: false, visibility: "public", parameters: [])
+    list = lists.with(library: nil, namespace: lists.namespace.with(name: "CouponList", superclass: nil, includes: ["Enumerable"], defined_methods: [size]), app_methods: [size])
+    { list => [], list.with(library: "shop") => ["Coupon::ActiveRecord_Relation#size"], list.with(app_methods: []) => ["Coupon::ActiveRecord_Relation#size"] }.each do |one, keys|
+      assert_equal keys, found("def go = CouponList.class_eval { def size = 7 }", contracts:, facts: facts.with(outside: [one])).keys
+    end
+    assert_empty found("def go = Order.class_eval { def size = 7 }", contracts:).keys
+  end
+
   def test_a_method_that_the_typed_one_calls_counts
     calling = [C::Contract.new(name: "shop/calls", premises: [], typed: [member("Report", "total", closed: true, calls: ["Coupon#code"])], guards: [], assumed: [])]
     text = "module Odd\n  def code = 7\nend\nCoupon.prepend(Odd) if go"
