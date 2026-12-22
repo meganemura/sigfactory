@@ -58,11 +58,17 @@ module Sigfactory
 
     @written_variables: [ Facts, Hash[String, String], Hash[String, String] ]?
 
+    @replaced_halts: [ Facts, Hash[String, String], Set[Symbol] ]?
+
+    @all_definitions: [ Hash[String, String], Array[Redefined::Definition] ]?
+
     @linked: bool
 
     @code_files: [ Hash[String, String], Hash[String, String], Hash[String, String] ]?
 
     @replaced: String?
+
+    @renamed: Renamed?
 
     @other_texts: Hash[String, String]?
 
@@ -188,10 +194,24 @@ module Sigfactory
     # text: Ruby that the check leaves out, templates, and a file of any
     # other name that Ruby would run, since a load takes it all the same. In
     # a folder where tools write, a file counts once one of the texts names
-    # it. Every reader that asks who else calls a method reads this one list.
+    # it, or runs a file that it does not name. Every reader that asks who else calls a method reads this one list.
     # @rbs read: Array[String]
     # : (Array[String]) -> Hash[String, String]
     def other_texts: (Array[String]) -> Hash[String, String]
+
+    # The secret that Rails writes for one machine and reads as a string. A
+    # secret of letters alone parses as Ruby.
+    LOCAL_SECRET: String
+
+    # The files, of a folder where tools write, that a text may run without
+    # naming them: Ruby's by their kind, and any other in a folder that a text
+    # spells. The packages of a script language and the pages of a coverage
+    # report are too many to read, and a log is too long, so there the kind
+    # decides.
+    # @rbs paths: Array[String]
+    # @rbs texts: Array[String]
+    # : (Array[String], Array[String]) -> Array[String]
+    def listed: (Array[String], Array[String]) -> Array[String]
 
     # Leaves a folder out of the app's texts, for a command that is about to
     # delete it and write it again.
@@ -220,6 +240,13 @@ module Sigfactory
     # @rbs path: String?
     # : (String?) -> String?
     def digest_of: (String?) -> String?
+
+    # The texts as the readers of what the app may replace read them: with
+    # Ruby's own names where the app gives another to one of Ruby's methods
+    # that change a class (Renamed), as other_texts are already.
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> Hash[String, String]
+    def by_own_names: (Hash[String, String]) -> Hash[String, String]
 
     # Whether a file holds code by its kind.
     # @rbs path: String
@@ -633,6 +660,44 @@ module Sigfactory
     # : (Hash[String, String], Array[String], Set[String], Array[Redefined::Definition], String?, ?instance: bool) -> Hash[String, String]
     def answered_ahead: (Hash[String, String], Array[String], Set[String], Array[Redefined::Definition], String?, ?instance: bool) -> Hash[String, String]
 
+    # Whether every object of a class that holds the owner answers the
+    # name with the def at the place, a path and a byte offset: no other
+    # definition of the texts gives the name, on any class or object; none
+    # gives a name the text does not spell to one of those classes; and
+    # Rails makes no method of the name on one of them, from a column, an
+    # enum, or another macro, that Ruby would look at first. A string or a
+    # computed name on an owner that its text does not say is asked for the
+    # checked files by the caller (ClosedWorld.replaceable_defs), and for
+    # the others the booted app shows what the classes hold.
+    # @rbs name: String
+    # @rbs place: [String, Integer]
+    # @rbs texts: Hash[String, String]
+    # @rbs facts: Facts
+    # : (String, [String, Integer], Hash[String, String], Facts) -> bool
+    def sole_answer?: (String, [ String, Integer ], Hash[String, String], Facts) -> bool
+
+    # The classes and modules that Ruby asks for a method of a class, as the
+    # facts name them.
+    # @rbs facts: Facts
+    # @rbs name: String
+    # @rbs found: Set[String]
+    # : (Facts, String, ?Set[String]) -> Set[String]
+    def above: (Facts, String, ?Set[String]) -> Set[String]
+
+    # The calls that end a path or a request (Assigned::HALTS) which some
+    # file of the app, checked or left out, may define again for a
+    # controller, so a call of the name may return. A definition on a class
+    # aside from every module of Action Controller answers no controller,
+    # one on a singleton class answers no instance, unless it stands in a
+    # block, which Rails may run on the controller itself, and one that names
+    # no method of its own is read where the methods stand
+    # (Redefined.told_apart?). raise and fail are Kernel's, which any class
+    # may answer ahead, so no class is aside from them.
+    # @rbs texts: Hash[String, String]
+    # @rbs facts: Facts
+    # : (Hash[String, String], Facts) -> Set[Symbol]
+    def replaced_halts: (Hash[String, String], Facts) -> Set[Symbol]
+
     # The classes on which no definition answers a closed member's call
     # ahead of the method it stands on: the models, and each class the facts
     # name whose ancestors, as the facts give them in full, hold none of the
@@ -884,6 +949,18 @@ module Sigfactory
     # : (Array[Results::Variable], [Hash[String, String], String?, Hash[[String, String], String]], ?Hash[String, Array[String]]) -> Array[Results::Variable]
     def self.set_writes: (Array[Results::Variable], [ Hash[String, String], String?, Hash[[ String, String ], String] ], ?Hash[String, Array[String]]) -> Array[Results::Variable]
 
+    # What a call does that leaves every variable untyped, as a reason says
+    # it after the place.
+    WRITES_ANY: String
+
+    # The place that holds each variable back which would have a type
+    # without it, by the variable's class and name: one line of code can
+    # hold every variable of an app, and a report that names each variable
+    # as a cause of its own hides that line.
+    # @rbs variables: Array[Results::Variable]
+    # : (Array[Results::Variable]) -> Hash[[String, String], String]
+    def self.held_by: (Array[Results::Variable]) -> Hash[[ String, String ], String]
+
     # The models whose records Active Job gives back as a record of their
     # class: the Global ID locator calls the class's find, so a model with
     # a find of the app's own, on itself or a superclass of the app's, is
@@ -1059,13 +1136,14 @@ module Sigfactory
     # signatures (`%a{hypothesis: H_static}`) and in the kept decisions.
     STATIC_HYPOTHESIS: String
 
-    # For each def whose body ends with `@x ||= value`, by "path:line", the
-    # variable and the type the checker gave the value written there, or
-    # untyped where it reported no such write.
+    # For each def whose body ends with `@x ||= value`, by "path:line" and
+    # its name, the variable and the type the checker gave the value written
+    # there, or untyped where it reported no such write. A write is known by
+    # its line, so every write of the variable on that line counts.
     # @rbs found: Array[[String, MemoEnds::Found]]
     # @rbs assignments: Array[Results::Assignment]
-    # : (Array[[String, MemoEnds::Found]], Array[Results::Assignment]) -> Hash[String, [String, String]]
-    def self.memos: (Array[[ String, MemoEnds::Found ]], Array[Results::Assignment]) -> Hash[String, [ String, String ]]
+    # : (Array[[String, MemoEnds::Found]], Array[Results::Assignment]) -> Hash[[String, String], [String, String]]
+    def self.memos: (Array[[ String, MemoEnds::Found ]], Array[Results::Assignment]) -> Hash[[ String, String ], [ String, String ]]
 
     KEYED_SWITCHES: Array[String]
 

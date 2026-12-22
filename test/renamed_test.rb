@@ -1,0 +1,101 @@
+# frozen_string_literal: true
+
+require "test_helper"
+
+# Ruby's own names put back where the app gives another.
+class RenamedTest < Minitest::Test
+  OPEN = Sigfactory::Renamed::ANY_MIXIN
+
+  def plain(*texts)
+    files = texts.each_with_index.to_h { |text, at| ["#{at}.rb", text] }
+    Sigfactory::Renamed.new(files).plain(files).values
+  end
+
+  def test_a_call_by_another_name_reads_as_the_method_it_calls
+    call = "def go = Coupon.attach(Loud)\n"
+    {
+      "class Coupon\n  class << self\n    alias attach extend\n  end\nend\n" => "extend",
+      "Coupon.singleton_class.alias_method(:attach, :prepend)\n" => "prepend",
+      "Module.send(:alias_method, \"attach\", \"include\")\n" => "include",
+      "class Module\n  alias mixin include\n  alias attach mixin\nend\n" => "include",
+      "class Module\n  define_method(:attach, instance_method(:prepend))\nend\n" => "prepend",
+      "class Coupon\n  extend Forwardable\n  def_delegator :self, :extend, :attach\nend\n" => "extend",
+      "Coupon.class_eval \"alias attach extend\"\n" => "extend",
+      "class Object\n  alias attach public_send\nend\n" => "public_send"
+    }.each { |given, name| assert_equal call.sub("attach", name), plain(given, call).last, given }
+  end
+
+  def test_the_name_is_put_back_in_a_send_and_in_a_method_object
+    given = "class Module\n  alias attach extend\nend\n"
+    assert_equal "# é\nCoupon.send(:extend, Loud); extend\n", plain(given, "# é\nCoupon.send(:attach, Loud); attach\n").last
+    assert_equal "#{OPEN}Coupon.method(:extend).call(Loud)\n", plain(given, "Coupon.method(\"attach\").call(Loud)\n").last
+  end
+
+  def test_two_other_names_in_one_call_are_both_put_back
+    given = "class Object\n  alias attach extend\n  alias relay send\nend\n"
+    {
+      "Coupon.relay(:attach, Loud)\n" => "Coupon.send(:extend, Loud)\n",
+      "Coupon.relay(:extend, Loud)\n" => "Coupon.send(:extend, Loud)\n",
+      "Coupon.send(:relay, 'attach', Loud)\n" => "Coupon.send(:send, :extend, Loud)\n",
+      "Coupon.relay(NAME, Loud)\n" => "Coupon.send(NAME, Loud)\n"
+    }.each { |call, read| assert_equal read, plain(given, call).last, call }
+  end
+
+  # A name outside a call that is put back may reach any call.
+  def test_a_name_the_calls_do_not_show_mixes_in_any_module
+    given = "class Object\n  alias attach extend\n  alias relay send\nend\n"
+    ["HOW = :attach\n", "%w[attach].each { Coupon.send(_1, Loud) }\n", "[Loud].each(&:attach)\n", "Coupon.then { _1.method(:relay) }\n",
+     "[Coupon, Loud].inject(:attach)\n", "eval(\"Coupon.attach(Loud)\")\n", "Coupon.go(attach: Loud)\n"].each do |call|
+      assert_operator plain(given, call).last, :start_with?, OPEN, call
+    end
+  end
+
+  # A name in parts or by an escape is written out, so that a reader that
+  # looks for the word finds it, and each line stays where it was.
+  def test_a_name_that_a_literal_hides_is_written_out
+    call = "Coupon.attach(Loud)\n"
+    ['alias attach :"ex\x74end"', 'alias_method :attach, "ex" "tend"', 'alias_method :attach, "ex#{"tend"}"', 'alias_method(:"at\x74ach", :extend)'].each do |given|
+      assert_equal "Coupon.extend(Loud)\n", plain("class Module\n  #{given}\nend\n", call).last, given
+    end
+    assert_equal "Coupon.send(:extend, Loud) # é\n", plain("Coupon.send(:\"ex\\x74end\", Loud) # é\n").last
+    assert_equal "Coupon.send((:extend\n), Loud)\n", plain("Coupon.send(\"ex\" \\\n  \"tend\", Loud)\n").last
+    assert_equal "Coupon.send(:extend, Loud)\n", plain("class Module\n  alias attach extend\nend\n", "Coupon.send(:\"at\\x74ach\", Loud)\n").last
+  end
+
+  def test_a_prefix_of_delegate_is_a_name
+    assert_equal "shelf.extend(Loud)\n", plain("delegate :extend, to: :klass, prefix: true\n", "shelf.klass_extend(Loud)\n").last
+    assert_equal "shelf.extend(Loud)\n", plain("delegate :extend, to: :klass, prefix: :its\n", "shelf.its_extend(Loud)\n").last
+  end
+
+  # What the text does not spell may be any name, and a mixer kept as an
+  # object may be called anywhere: any module may then be mixed in.
+  def test_a_name_the_text_does_not_give_mixes_in_any_module
+    [
+      "class Module\n  %i[extend include].each { |name| alias_method \"my_\#{name}\", name }\nend\n",
+      "class Module\n  alias_method NAME, :extend\nend\n",
+      "class Module\n  alias << include\nend\n",
+      "class Module\n  alias attach include\n  alias attach prepend\nend\n",
+      "class Module\n  alias send extend\nend\n",
+      "class Module\n  alias_method :define_method, :include\nend\n",
+      "HOW = Coupon.method(:extend)\n",
+      "HOW = :extend.to_proc\n",
+      "delegate :extend, to: :klass, prefix: PREFIX\n",
+      "Coupon.class_eval \"alias \#{name} extend\"\n"
+    ].each { |text| assert_equal ["#{OPEN}#{text}"], plain(text), text }
+    assert_equal 1, OPEN.lines.size
+  end
+
+  def test_what_gives_no_other_name_changes_nothing
+    [
+      "class Coupon\n  alias total count\n  alias_method :sum, :total\n  extend Loud\nend\n",
+      "class Coupon\n  %w[total sum].each { |name| alias_method \"\#{name}_was\", name }\n  def as_json(*) = super(include: :lines)\nend\n",
+      "class Coupon\n  define_method(:attach) { |on| on }\n  delegate :extend, to: :klass\n  respond_to?(:extend)\nend\n",
+      "class Module\n  alias_method :attach, :class_eval\n  alias relay attach\nend\n",
+      "class Module\n  alias_method :extend, :extend\n  def note = \"a\\nb\"\nend\n",
+      "alias attach\n"
+    ].each do |text|
+      files = { "a.rb" => text, "b.rb" => "Coupon.sum(1)\nCoupon.attach(Loud)\n" }
+      assert_same files, Sigfactory::Renamed.new(files).plain(files), text
+    end
+  end
+end

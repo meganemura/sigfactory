@@ -258,15 +258,18 @@ module Sigfactory
       # @rbs @values: Hash[String?, Array[Prism::Node?]]
       # @rbs @receives: bool
       # @rbs @foreign: Set[Symbol]
+      # @rbs @replaced: Set[Symbol]?
       # @rbs @mixes: Hash[String, Array[Prism::Node]]
       # @rbs @published: bool
 
       # @rbs files: Hash[String, String]
       # @rbs templates: Array[Facts::Template]
       # @rbs library: Library
-      #: (Hash[String, String], ?Array[Facts::Template], ?library: Library) -> void
-      def initialize(files, templates = [], library: UNREAD)
+      # @rbs replaced: Set[Symbol]?
+      #: (Hash[String, String], ?Array[Facts::Template], ?library: Library, ?replaced: Set[Symbol]?) -> void
+      def initialize(files, templates = [], library: UNREAD, replaced: nil)
         @library = library
+        @replaced = replaced
         @classes = {}
         @modules = {}
         @module_reads = Set.new
@@ -348,14 +351,21 @@ module Sigfactory
       # fail end it, and render and the redirects end a before_action's,
       # only as the library defines them: a definition of the name anywhere in
       # the app's texts, by any way ClosedWorld reads, may be the one the
-      # call reaches, and it may return.
+      # call reaches, and it may return. A caller that read the files the
+      # check leaves out too says which of the names one may replace
+      # (Workspace#replaced_halts).
       #: (Symbol, bool) -> bool
-      def ends?(name, halts) = (halts ? HALTS : ENDS).include?(name) && !may_define?(name)
+      def ends?(name, halts)
+        return false unless (halts ? HALTS : ENDS).include?(name)
+
+        replaced = @replaced
+        replaced ? !replaced.include?(name) : !may_define?(name)
+      end
 
       # Whether a text of the app defines a method of the name anywhere, or
       # defines one under a name the text does not spell.
       #: (Symbol) -> bool
-      def defines?(name) = @defined.include?(name) || @defined.include?(UNKNOWN)
+      def defines?(name) = @defined.include?(name) || @defined.include?(UNKNOWN) || @replaced&.include?(name) == true
 
       # Whether any definition of the texts, on any owner, by any way
       # ClosedWorld reads (a def, an alias, a definer, a send of one, a
