@@ -206,6 +206,10 @@ module Sigfactory
                             "so it stays untyped",
       "migration_statements" => "it sends each name it does not define to the connection of the database being migrated, and the booted app does not settle one adapter " \
                                 "(its database configurations name several, its migration strategy is not Active Record's own, or its adapter picks a compatibility behavior of its own), so sigfactory declares none of them",
+      "default_time_zone" => "sigfactory types it by the default zone the app boots with, and here Time.zone_default holds no time zone, " \
+                             "or a class inherits from Time or a text writes the zone past Time.zone=, so it stays untyped",
+      "whole_responses" => "sigfactory types it where the library alone makes a response, and here a class of the app or its tests may inherit from ActionDispatch::Response, " \
+                           "or a text hands that class on, so it stays untyped",
       "plain_renders" => "sigfactory types a render that passes only template options and Strings, and here a renderer was added under one of those keys " \
                          "(ActionController.add_renderer), or a template under a controller's view paths may end with another value than its buffer " \
                          "(a handler other than Action View's ERB, Builder, and Raw, a `return`, or a write of the buffer), " \
@@ -2620,7 +2624,7 @@ module Sigfactory
 
           owner = member.owner.delete_suffix(SINGLETON)
           singleton = owner != member.owner
-          next unless outside?(owner) && namespace_of(owner).defined_methods.any? { _1.singleton == singleton && _1.name == member.name }
+          next unless contracted_method(member.owner, member.name)
 
           leave(owner, "method #{"self." if singleton}#{member.name}", UNFILLED.fetch(source, "sigfactory types it with a class the booted app names, and the app named none, so it stays untyped"),
                 "declare #{member.name} on #{owner} in the app's own signature files if you know its type there")
@@ -2972,10 +2976,6 @@ module Sigfactory
         if variable && (path = @written[variable])
           return ["sigfactory has a type for it #{as}, and a file of the app writes #{variable} (#{path}), so it stays untyped",
                   "leave #{variable} to #{member.gem}, or declare #{member.name} on the app's class in the app's own signature files if you know its type there"]
-        end
-        if member.writers.include?("application=") && (place = @written["with(application:)"])
-          return ["a call to with may replace Rails.application inside its block (#{place}), so it stays untyped",
-                  "leave application to Rails or declare its type in the app's own signature files if known"]
         end
         # A variable name starts with @, so a writer's name never meets one.
         if (writer = member.writers.find { @written.key?(_1) })

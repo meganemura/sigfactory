@@ -778,9 +778,9 @@ end
       "def pass(...) = target.with(...)",
       "Object.instance_method(:with).bind_call(target, application: 7) {}",
       "target.public_send(:with, **opts) {}"
-    ].each { |text| assert Sigfactory::Outline.with_application?(text), text }
+    ].each { |text| assert Sigfactory::Outline.calls(text, %w[application=]).any?, text }
     ["mock.with(value)", "target.with(locale: :en) {}", "target.without(application: 7)", "Rails.application"].each do |text|
-      refute Sigfactory::Outline.with_application?(text), text
+      refute Sigfactory::Outline.calls(text, %w[application=]).any?, text
     end
   end
 
@@ -893,6 +893,21 @@ end
   def test_a_class_notes_the_literal_statements_it_runs_and_the_requires_of_its_file
     text = "require \"rails/test_help\"\n\nclass Stamp\n  fixtures :all\n  fixtures name\n  helper(:a, \"b\", 1) { nil }\n  self.fixture_paths = [\"x\"]\n  setup :prepare\nend\n"
     assert_equal ["fixtures :all", "require \"rails/test_help\"", "setup :prepare"], outline(text).fetch("Stamp").ran.sort
+  end
+
+  # Active Support's Object#with calls the writer of each keyword.
+  def test_calls_reads_the_writers_that_with_runs
+    names = ["zone_default=", "zone=", "dispatch"]
+    ["Time.with(zone_default: nil) { read }", "Time.with \"zone_default\": nil do read end", "Time.send(:with, zone_default: nil) { read }", "Time&.with(other: 1, zone_default: nil) { read }"].each do |body|
+      assert_equal ["zone_default="], Sigfactory::Outline.calls("def a\n#{body}\nend", names), body
+    end
+    ["Time.with(**given) { read }", "Time.with(*given) { read }", "Time.with *given do read end", "Time.with(name => nil) { read }", "def b(...) = Time.with(...)", "Time.public_send(\"with\", **given) { read }",
+     "Time.method(:with).call(**given) { read }", "alias_method :put, :with", "alias put with"].each do |body|
+      assert_equal %w[zone_default= zone=], Sigfactory::Outline.calls("class Clock\n#{body}\nend", names), body
+    end
+    ["expects(:open).with { |*args, **| args }", "receive(:a).with(1, name: 2)", "rescue_from Odd, with: :odd", "render(\"with\")"].each do |body|
+      assert_empty Sigfactory::Outline.calls("class Clock\n#{body}\nend", names), body
+    end
   end
 
   # A writer is reached without a call of its name too: by an assignment

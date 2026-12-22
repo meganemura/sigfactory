@@ -1,5 +1,5 @@
 {
-  "sigfactory": 77,
+  "sigfactory": 78,
   "read_from": "app",
   "ruby": "4.0",
   "rails": "8.1.4.1",
@@ -9350,6 +9350,15 @@
     {
       "gem": "actionpack",
       "version": "8.1.4.1",
+      "path": "lib/action_dispatch/http/response.rb",
+      "key": "ActionDispatch::Response#initialize@0",
+      "digest": "3bf039b7ae1f7ec3d16fa8ff4220eda3a6a6bba54ad1f2de1d09988b97576e50",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "actionpack",
+      "version": "8.1.4.1",
       "path": "lib/action_dispatch/middleware/flash.rb",
       "key": "ActionDispatch::Flash::RequestMethods#flash@0",
       "digest": "da7cb9d468a06d662cb7a56ac3e8022d2d782c3ec7cb414270e124dc18c636cf",
@@ -11951,6 +11960,24 @@
     {
       "gem": "activesupport",
       "version": "8.1.4.1",
+      "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+      "key": "DateAndTime::Zones#in_time_zone@0",
+      "digest": "eb976fd558f03ddeb5fd6e9cd3b247af56faad0e479a8ff47e888ca5bac00cf9",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activesupport",
+      "version": "8.1.4.1",
+      "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+      "key": "DateAndTime::Zones#time_with_zone@0",
+      "digest": "0d52bd29032c524cde39a7f5510d5746b3f2d552b7eac15f89b2550787c2914f",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activesupport",
+      "version": "8.1.4.1",
       "path": "lib/active_support/core_ext/date_time/blank.rb",
       "key": "DateTime#blank?@0",
       "digest": "fe1d4c4e9a81f51124d0c76e011d50374f142a4d9370f82eda0d13f371495548",
@@ -12077,6 +12104,42 @@
     {
       "gem": "activesupport",
       "version": "8.1.4.1",
+      "path": "lib/active_support/core_ext/time/calculations.rb",
+      "key": "Time::<<self#current@0",
+      "digest": "c18dc28745e4a6e2876c2ee6d1ee93d3faa3a6293bf5b5068248138fa2f8deab",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activesupport",
+      "version": "8.1.4.1",
+      "path": "lib/active_support/core_ext/time/zones.rb",
+      "key": "Time::<<self#find_zone!@0",
+      "digest": "ca2b7e00695775aa5288ed3d2936a9917268124c1dc18528b9d1dd8ca653e588",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activesupport",
+      "version": "8.1.4.1",
+      "path": "lib/active_support/core_ext/time/zones.rb",
+      "key": "Time::<<self#zone=@0",
+      "digest": "0b252df6a16e2cf5129a524ed66ac6c3d969f2142c396698b0e992840ded9d5c",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activesupport",
+      "version": "8.1.4.1",
+      "path": "lib/active_support/core_ext/time/zones.rb",
+      "key": "Time::<<self#zone@0",
+      "digest": "85a3b2964ea32fd0bf6e7916fb3fec9d3aca08a4f6d85c954906c11fdc19776a",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activesupport",
+      "version": "8.1.4.1",
       "path": "lib/active_support/current_attributes.rb",
       "key": "ActiveSupport::CurrentAttributes::<<self#instance@0",
       "digest": "a272e0d6dc7316ca9ed32c4e38f537e0580d7124060eb1769066e2d693e08d6d",
@@ -12161,6 +12224,42 @@
       "path": "lib/active_support/time_with_zone.rb",
       "key": "ActiveSupport::TimeWithZone#present?@0",
       "digest": "999e3916df8648182ed569984d844df72461404c9d8b18ad0f47ef46e74888e5",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activesupport",
+      "version": "8.1.4.1",
+      "path": "lib/active_support/values/time_zone.rb",
+      "key": "ActiveSupport::TimeZone#at@0",
+      "digest": "50faca23b57d3b37d784346cb5b59d9474a4fc551ac73a18f61a2adabf2248bd",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activesupport",
+      "version": "8.1.4.1",
+      "path": "lib/active_support/values/time_zone.rb",
+      "key": "ActiveSupport::TimeZone#now@0",
+      "digest": "146ab4c2ef18666e3a916c44c938f47452db902cae6586c085e63abcdde7f788",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activesupport",
+      "version": "8.1.4.1",
+      "path": "lib/active_support/values/time_zone.rb",
+      "key": "ActiveSupport::TimeZone#time_now@0",
+      "digest": "495b7a08306aa792114609f4e76305bb3aca154aa5a6c4129de7884b6f5a5e45",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activesupport",
+      "version": "8.1.4.1",
+      "path": "lib/active_support/values/time_zone.rb",
+      "key": "ActiveSupport::TimeZone::<<self#[]@0",
+      "digest": "51289e12d2fc2b5e5b9869aa10363bb1483fc6bbd0dbf2abd91ce9b74322f669",
       "state": "active",
       "detail": null
     },
@@ -38817,6 +38916,17 @@
     },
     {
       "owner": "ActionController::Metal",
+      "name": "headers",
+      "state": "defined",
+      "gem": "actionpack",
+      "path": "lib/action_controller/metal.rb",
+      "defined_as": "statement",
+      "defined_by": "5e1ca6d9196ba6e5b7f49ef656a5c15620a70ef050a487fbb6d1738912549e35",
+      "reads": null,
+      "ahead": []
+    },
+    {
+      "owner": "ActionController::Metal",
       "name": "request",
       "state": "defined",
       "gem": "activesupport",
@@ -39020,6 +39130,17 @@
       "reads": null,
       "ahead": [],
       "parameters": []
+    },
+    {
+      "owner": "ActionDispatch::Response",
+      "name": "headers",
+      "state": "defined",
+      "gem": "actionpack",
+      "path": "lib/action_dispatch/http/response.rb",
+      "defined_as": "statement",
+      "defined_by": "a2ea984424e7d170a6ea1ed68ac4d5118ab2dea190eff0f354980f6730b77596",
+      "reads": "@headers",
+      "ahead": []
     },
     {
       "owner": "ActionDispatch::TestProcess",
@@ -39482,6 +39603,39 @@
       "ahead": []
     },
     {
+      "owner": "ActiveSupport::TimeZone",
+      "name": "at",
+      "state": "defined",
+      "gem": "activesupport",
+      "path": "lib/active_support/values/time_zone.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": []
+    },
+    {
+      "owner": "ActiveSupport::TimeZone",
+      "name": "now",
+      "state": "defined",
+      "gem": "activesupport",
+      "path": "lib/active_support/values/time_zone.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": []
+    },
+    {
+      "owner": "ActiveSupport::TimeZone",
+      "name": "time_now",
+      "state": "defined",
+      "gem": "activesupport",
+      "path": "lib/active_support/values/time_zone.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": []
+    },
+    {
       "owner": "Date",
       "name": "blank?",
       "state": "defined",
@@ -39512,6 +39666,28 @@
           "kind": "class"
         }
       ]
+    },
+    {
+      "owner": "DateAndTime::Zones",
+      "name": "in_time_zone",
+      "state": "defined",
+      "gem": "activesupport",
+      "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": []
+    },
+    {
+      "owner": "DateAndTime::Zones",
+      "name": "time_with_zone",
+      "state": "defined",
+      "gem": "activesupport",
+      "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": []
     },
     {
       "owner": "DateTime",
@@ -39800,6 +39976,39 @@
       "ahead": []
     },
     {
+      "owner": "Time::<<self",
+      "name": "current",
+      "state": "defined",
+      "gem": "activesupport",
+      "path": "lib/active_support/core_ext/time/calculations.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": []
+    },
+    {
+      "owner": "Time::<<self",
+      "name": "zone",
+      "state": "defined",
+      "gem": "activesupport",
+      "path": "lib/active_support/core_ext/time/zones.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": []
+    },
+    {
+      "owner": "Time::<<self",
+      "name": "zone_default",
+      "state": "defined",
+      "gem": "activesupport",
+      "path": "lib/active_support/core_ext/time/zones.rb",
+      "defined_as": "statement",
+      "defined_by": "e8774edf0c1262e0cfab275ff58317d6b10f7dd059906f81ae2e49f6dbd3f8d2",
+      "reads": "@zone_default",
+      "ahead": []
+    },
+    {
       "owner": "TrueClass",
       "name": "blank?",
       "state": "defined",
@@ -39826,6 +40035,9 @@
     "attachment_names": [],
     "configured_application": [],
     "controller_renders": [],
+    "default_time_zone": [
+      {}
+    ],
     "delegated_types": [],
     "devise_mappings": [],
     "factory_attributes": [],
@@ -40822,7 +41034,10 @@
         "model": "Tracking::Shipment"
       }
     ],
-    "unsettled_fixture_sets": []
+    "unsettled_fixture_sets": [],
+    "whole_responses": [
+      {}
+    ]
   },
   "patches": [
     {
@@ -56047,6 +56262,10 @@
     {
       "name": "action_dispatch_request",
       "base": "ActionDispatch::Request"
+    },
+    {
+      "name": "action_dispatch_response",
+      "base": "ActionDispatch::Response"
     },
     {
       "name": "action_mailer",
