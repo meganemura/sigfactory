@@ -16,7 +16,7 @@ trigger this rule. Literal method capture can separate the receiver from
 the call, so it triggers withdrawal too. Unrelated receivers can lose
 precision. Computed dispatch and unchecked code remain assumptions.
 
-Verify replayed the first revision on Shop (six cases, 37 assertions,
+A replay of the first revision on Shop passed (six cases, 37 assertions,
 four failures to zero). A separate local scan of Ruby files under app,
 lib, config, db, test and spec found the following counts of files that
 trigger this check before and after excluding plain positional arguments.
