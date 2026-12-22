@@ -97,5 +97,21 @@ SECOND_FORMS = [
   ["handed on, cleared through its id by update!", hand.("o.update!(coupon_id: nil)"), WITH],
   ["handed on, its id cleared", hand.("o.coupon_id = nil"), WITH],
   ["handed on, cleared by a method of the app", "def clearN = self.coupon = nil\n#{hand.("o.clearN")}", WITH],
-  ["handed on twice, cleared", "class Clear\n  def clearN(x) = x.coupon = nil\nend\n#{hand.("Clear.new.clearN(o)")}", WITH]
+  ["handed on twice, cleared", "class Clear\n  def clearN(x) = x.coupon = nil\nend\n#{hand.("Clear.new.clearN(o)")}", WITH],
+
+  # Handed on, and the value written is nil where its text does not say so.
+  # The first of each pair has a test the checker follows, the second one
+  # that it does not, where what is not known has to stay a change.
+  ["nil by a finder, a plain test", hand.("o.coupon = Coupon.find_by(id: 0)"), WITH],
+  ["nil by a finder, a safe call", hand.("o.coupon = Coupon.find_by(id: 0)").sub("if coupon\n", "if coupon&.percent\n"), WITH],
+  ["nil by a local, a plain test", hand.("other = nil\n    o.coupon = other"), WITH],
+  ["nil by a local, a safe call", hand.("other = nil\n    o.coupon = other").sub("if coupon\n", "if coupon&.percent\n"), WITH],
+  ["nil by update!, a plain test", hand.("o.update!(coupon: Coupon.find_by(id: 0))"), WITH],
+  ["nil by update!, a safe call", hand.("o.update!(coupon: Coupon.find_by(id: 0))").sub("if coupon\n", "if coupon&.percent\n"), WITH],
+  ["nil by a case, a plain test", hand.("o.coupon = case o.status when 'none' then Coupon.first else nil end"), WITH],
+  ["nil by a case, a safe call", hand.("o.coupon = case o.status when 'none' then Coupon.first else nil end").sub("if coupon\n", "if coupon&.percent\n"), WITH],
+  ["a lambda called at once, a plain test", hand.("-> { o.coupon = nil }.call"), WITH],
+  ["a lambda called at once, a safe call", hand.("-> { o.coupon = nil }.call").sub("if coupon\n", "if coupon&.percent\n"), WITH],
+  ["a thread joined, a plain test", hand.("Thread.new { o.coupon = nil }.join"), WITH],
+  ["a thread joined, a safe call", hand.("Thread.new { o.coupon = nil }.join").sub("if coupon\n", "if coupon&.percent\n"), WITH]
 ].freeze
