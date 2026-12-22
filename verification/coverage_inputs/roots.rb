@@ -8,7 +8,8 @@ require "json"
 class EvidenceRoots < Minitest::Test
   def test_distinct_roots
     Dir.mktmpdir do |dir|
-      roots = %w[first second].map do |name|
+      names = ENV["LEADING_SPACE"] == "1" ? ["second", " second"] : %w[first second]
+      roots = names.map do |name|
         root = File.join(dir, name, "shop")
         FileUtils.mkdir_p(root)
         Shop.copy(root, database: true)
@@ -22,7 +23,7 @@ class EvidenceRoots < Minitest::Test
       SRC
       git = ["git", "-C", dir]
       system(*git, "init", "-q", exception: true)
-      system(*git, "add", "-f", "first/shop/app", "second/shop/app", exception: true)
+      system(*git, "add", "-f", *names.map { File.join(_1, "shop", "app") }, exception: true)
       system(*git, "-c", "user.name=Replay", "-c", "user.email=replay@example.invalid", "commit", "-qm", "Both apps", exception: true)
       reports = roots.map.with_index do |root, i|
         code, out, err = Shop.sigfactory(root, "rbs")
@@ -32,7 +33,7 @@ class EvidenceRoots < Minitest::Test
         assert status.success?, errors
         doc = JSON.parse(File.read(path))
         assert doc.fetch("measured")
-        p doc.slice("app", "app_revision", "revision", "totals")
+        p doc.slice("app_root", "app", "app_revision", "revision", "totals")
         [path, doc.fetch("totals").fetch("generated")]
       end
       refute_equal reports.first.last, reports.last.last
