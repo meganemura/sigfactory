@@ -780,8 +780,8 @@ module Sigfactory
         rescue SystemCallError, EncodingError => error
           return writers.to_h { [_1, error.class.to_s] }.merge(ReaderSafety::KEY => error.class.to_s)
         end
-        names = typed.map(&:name) + writers + expanded.flat_map(&:guards).map(&:reader)
-        refusal = ReaderSafety.check(@root, inputs, readers.keys, names)
+        protected_names = typed.map(&:name) + writers + expanded.flat_map(&:guards).map(&:reader)
+        refusal = ReaderSafety.check(@root, inputs, readers.keys, protected_names)
         return writers.to_h { [_1, refusal] }.merge(ReaderSafety::KEY => refusal) if refusal
       end
 

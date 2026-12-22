@@ -1,0 +1,19 @@
+# Generated from lib/sigfactory/reader_safety.rb with RBS::Inline
+
+module Sigfactory
+  # Research gate. A successful fragment check is necessary, not evidence
+  # that the application loaded only those fragments.
+  module ReaderSafety
+    KEY: String
+
+    # : (String, Hash[String, String], Array[String], Array[String]) -> String?
+    def self.check: (String, Hash[String, String], Array[String], Array[String]) -> String?
+
+    # Only the fragment harness supplies a stock Module and inert hooks.
+    # : (Hash[String, String], Array[String], Array[String], ?stock_macros: bool) -> String?
+    def self.reason: (Hash[String, String], Array[String], Array[String], ?stock_macros: bool) -> String?
+
+    # : (Prism::CallNode, Array[String], Array[String]) -> bool
+    def self.inert_attribute?: (Prism::CallNode, Array[String], Array[String]) -> bool
+  end
+end

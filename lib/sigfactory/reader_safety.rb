@@ -2,7 +2,6 @@
 # rbs_inline: enabled
 
 require "prism"
-require "find"
 
 module Sigfactory
   # Research gate. A successful fragment check is necessary, not evidence
@@ -17,10 +16,14 @@ module Sigfactory
         start = File.join(root, dir)
         next unless File.exist?(start) || File.symlink?(start)
 
-        Find.find(start, ignore_error: false) do |path|
+        pending = [start]
+        while (path = pending.pop)
           relative = path.delete_prefix("#{root}/")
           return "#{relative}: unresolved link" if File.symlink?(path)
-          next if File.directory?(path)
+          if File.directory?(path)
+            pending.concat(Dir.children(path).sort.reverse.map { File.join(path, _1) })
+            next
+          end
           next unless path.end_with?(".rb", ".rake", ".ru")
 
           texts[relative] ||= File.read(path, encoding: "UTF-8")
