@@ -11,7 +11,7 @@ class OrderForm
 end
 ```
 
-`OrderForm.new(quantity: "3").quantity` is `3`. sigfactory writes the reader today, so a misspelled one is refused, but its result is `untyped`. This page is the rule on paper. No code follows it yet.
+`OrderForm.new(quantity: "3").quantity` is `3`. sigfactory writes the reader today, so a misspelled one is refused, but its result is `untyped`. This page is the rule, and what came of building it: `Sigfactory.active_model_type_attributes = true` turns it on, and it is off by default.
 
 ## The claim
 
@@ -43,7 +43,7 @@ The second asked the reader itself what it reads, and looked for names in the ap
 An attribute has a type where all of these hold, for its class and for each class below it that the booted app holds.
 
 - **C1. The reader reads its own attribute.** Its owner is a module that `generated_attribute_methods` gives, and its body is in a file of Active Model, so asking runs no code of the app. An object of the class, allocated and never initialized, gets a stand-in for `attribute` that returns a token. The reader must ask it once, for its own name, and return that token.
-- **C2. Every body from the reader to the class is a reviewed one.** These are `attribute`, `initialize`, `_write_attribute`, and `_default_attributes`; `AttributeSet#fetch_value`, `#write_from_user`, and `#deep_dup`; `Attribute#value`, `#type_cast`, and what makes one; and `cast`, `cast_value`, `serialize`, and `deserialize` of the type. Each is a premise with its digest, as in a shipped contract, and the booted app says that nothing answers ahead of it. The type object is of exactly a listed class, with no singleton method.
+- **C2. Every body from the reader to the class is a reviewed one.** These are `attribute`, `initialize`, `_write_attribute`, and `_default_attributes`; `AttributeSet#fetch_value`, `#write_from_user`, and `#deep_dup`; `Attribute#value`, `#type_cast`, and what makes one; and `cast`, `cast_value`, `serialize`, and `deserialize` of the type. They are the premises of the shipped contract [form_attributes](../../../verification/contracts/gems/activemodel/form_attributes/), each with its digest, and the booted app says that nothing answers ahead of one. Code that may replace one after the boot takes the types away too. The type object is of exactly a listed class, with no singleton method.
 - **C3. Nothing changes the reader or the type after the boot.**
   - This is the question that `Workspace#replaced_readers` asks for a model's columns, so a form class joins its owners. It reads sent names, code in a text, modules mixed in later, and class bodies that the boot did not run.
   - What changes a reader is every class method of Active Model's modules that writes one or its type: `attribute`, `alias_attribute`, `define_attribute_method` and its plural, `attribute_method_prefix`, `_suffix`, and `_affix`, `undefine_attribute_methods`, `decorate_attributes`, and `normalizes`. A test holds this list to the class methods of the installed Active Model, so a new one fails it.
@@ -58,7 +58,28 @@ An attribute has a type where all of these hold, for its class and for each clas
 | `:string`, `:immutable_string` | `::_ToS` | every object has one |
 | `:boolean` | `untyped` | every value gives true, false, or nil |
 
-What C5 leaves is a premise with a name: an untyped value that reaches a writer, or `new`, converts as Ruby's own classes do. A model's columns stand on the same one today without saying so.
+- **C6. No conversion in plain sight is strange.** A cast calls `to_i`, `to_f`, `to_d`, or `to_s` on a value it does not know, and keeps the answer. So the types that call one go where a text of the app plainly gives an object another kind of answer: a `Struct` or a `Data` with a member of that name, an `OpenStruct` with that key, an `attr_reader`, a `define_method` or an alias of it, or a def whose last value or `return` is a literal of another class. `map(&:to_i)`, `send(:to_i)`, and `def to_s = name` take nothing away. A `delegate` is as good as the conversion it reaches, which is read where it is written.
+
+What C5 and C6 leave is a premise with a name: whatever reaches `new`, `assign_attributes`, `attributes=`, or a writer converts as Ruby's own classes do. Its `to_i` gives an `Integer`, its `to_f` a `Float`, its `to_d` a `BigDecimal`, and its `to_s` a `String`. The keys of `new` and `assign_attributes` are untyped, so a value whose type the checker does know passes there too. `sigfactory assumed` prints the sentence for each attribute that has a type. A model's columns stand on the same one today without saying so, and that is one question for both.
+
+By default sigfactory takes one premise today, that no code replaces a library's value under a hidden name. This one follows the same line: what the text shows takes the type away, and only what it hides rests on the premise. It stands behind the switch, and turning the switch on by default is a decision of the owner's.
+
+## What the build gave
+
+Each of the 52 classes became the files of a booted app of its own, and sigfactory wrote its signatures.
+
+| Result | Classes |
+|---|---:|
+| The attribute is untyped, with the place that takes the type away | 36 |
+| The attribute has its type, and every value holds it | 6 |
+| The type stays, and the check refuses the call that writes the value | 6 |
+| The type stays on the premise | 4 |
+
+The last four write an object whose `to_i` gives another class, and no text says so in a form that C6 reads: a `delegate`, an `OpenStruct` of a JSON text, and two whose methods have computed names. The checker sees an untyped value, or a `to_i` with no type.
+
+Ten apps with ordinary code beside the form kept the type. The code was a type class of the app's own, a controller with its own `@attributes`, a class method that declares an attribute, and a method with an argument called `attribute`, among others.
+
+A change is held by the attribute's name and not by the class. A test that declares `attribute :count, :string` below one form takes the type of `count` from every form.
 
 ## Open
 
