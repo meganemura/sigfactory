@@ -41,13 +41,14 @@ class MixerAliasTest < Minitest::Test
           abort unless GiftCoupon.count == "local" && Comment.count.is_a?(Integer)
         SRC
         p [name, returns(root, "gift_coupon", [:count], :singleton)]
-        check_report(root, [".count"]) if ENV["REPLAY_LEAN"]
-        assert_equal [["untyped"]], returns(root, "gift_coupon", [:count], :singleton)
+        observed = returns(root, "gift_coupon", [:count], :singleton)
+        check_report(root) if ENV["REPLAY_LEAN"] == "1"
+        assert_equal [["untyped"]], observed
       end
     end
   end
 
-  def check_report(root, suffixes)
+  def check_report(root)
     path = File.join(root, "verified-methods.json")
     FileUtils.rm_f(path)
     _, errors, status = Open3.capture3(RbConfig.ruby, "-Ilib", "verification/metrics/verified_rbs.rb",
@@ -56,22 +57,16 @@ class MixerAliasTest < Minitest::Test
     report = JSON.parse(File.read(path))
     assert_equal true, report.fetch("measured")
     rows = report.fetch("methods").group_by { _1.fetch("key") }
-    expected = {}
-    actual = {}
-    %w[Comment GiftCoupon].product(suffixes).each do |owner, suffix|
-      key = owner + suffix
+    status_of = lambda do |key|
       entries = rows.fetch(key)
       assert_equal 1, entries.size, key
       row = entries.first
-      expected[key] = if owner == "Comment"
-                        ["verified", [], true]
-                      else
-                        ["checked", ["not_eligible"], false]
-                      end
-      actual[key] = [row.fetch("status"), row.fetch("unmet"), !row.fetch("evidence").nil?]
+      [row.fetch("status"), row.fetch("unmet"), !row.fetch("evidence").nil?]
     end
-    assert_equal expected, actual
-    rows.slice(*expected.keys)
+    assert_equal ["checked", ["not_eligible"], false], status_of.call("GiftCoupon.count"),
+                 "Safety: the replaced method must lose evidence"
+    assert_equal ["verified", [], true], status_of.call("Comment.count"),
+                 "Precision: the unrelated receiver lost evidence"
   end
 
   def generate(root, script)
