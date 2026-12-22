@@ -57,7 +57,9 @@ module VerifiedGeneration
     def observed_facts = @inputs.first
     def observed_namespace(owner) = namespace_of(owner)
 
-    def model_for(owner) = @inputs.first.model(owner)
+    # Use the column and association inputs after late changes, before
+    # registry overloads are assembled. Keep @inputs raw for fresh replays.
+    def model_for(owner) = @facts.model(owner)
 
     def made_for_model?(owner, singleton) = model_made?(owner, singleton)
 

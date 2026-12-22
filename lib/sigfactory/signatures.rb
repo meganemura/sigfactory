@@ -251,6 +251,64 @@ module Sigfactory
     # @rbs model: String
     #: (String) -> Array[String]
     def self.made_classes(model) = [model, "#{model}#{SINGLETON}", "#{model}::ActiveRecord_Relation", "#{model}::ActiveRecord_AssociationRelation", "#{model}::ActiveRecord_Associations_CollectionProxy"]
+
+    # The names of the methods that Rails makes for each column, alias,
+    # association, and scope of the models, by its name.
+    # @rbs models: Array[Facts::Model]
+    #: (Array[Facts::Model]) -> Hash[String, Array[String]]
+    def self.generated_names(models)
+      made = Hash.new { |all, name| all[name] = Set.new } #: Hash[String, Set[String]]
+      models.each do |model|
+        attribute_names(model).each { |name| made[name].merge(ATTRIBUTE_METHODS.map { |pattern, _| format(pattern, name) }) }
+        model.scopes.each { made[_1] << _1 }
+        model.associations.each do |association|
+          name = association.name
+          made[name].merge([*singular_table(association), *COLLECTION_METHODS].map { |pattern, _| format(pattern, name) })
+          (ids = association.ids) && made[name].merge([ids, "#{ids}="])
+        end
+      end
+      made.transform_values(&:to_a)
+    end
+
+    # The columns of the models, under each name they have.
+    # @rbs models: Array[Facts::Model]
+    #: (Array[Facts::Model]) -> Array[String]
+    def self.column_names(models) = models.flat_map { attribute_names(_1) }.uniq
+
+    # @rbs model: Facts::Model
+    #: (Facts::Model) -> Array[String]
+    def self.attribute_names(model) = (model.attributes + model.virtual_attributes).map(&:name) + model.aliases.keys
+    private_class_method :attribute_names
+
+    # The key, among what the app's files write, of a column or an
+    # association that code run after the boot may give another type.
+    CHANGED = "changed " #: String
+
+    # @rbs model: String
+    # @rbs name: String
+    #: (String, String) -> String
+    def self.changed_key(model, name) = "#{CHANGED}#{model}##{name}"
+
+    # The facts with no type for each such column and association, so that
+    # no query takes or gives one either.
+    # @rbs facts: Facts
+    # @rbs written: Hash[String, String]
+    #: (Facts, Hash[String, String]) -> Facts
+    def self.unsettled(facts, written)
+      changed = written.keys.filter_map { _1.delete_prefix(CHANGED).split("#", 2) if _1.start_with?(CHANGED) }.group_by(&:first).transform_values { |rows| rows.to_set(&:last) }
+      return facts if changed.empty?
+
+      facts.with(models: facts.models.map do |model|
+        names = changed[model.name] or next model
+        names += model.aliases.filter_map { |name, target| target if names.include?(name) }
+        open = ->(attribute) { names.include?(attribute.name) ? attribute.with(reads: nil, writes: nil, untyped: CHANGES) : attribute } #: ^(Facts::Attribute) -> Facts::Attribute
+        associations = model.associations.map { |one| names.include?(one.name) ? one.with(model: nil, held: false) : one }
+        model.with(attributes: model.attributes.map(&open), virtual_attributes: model.virtual_attributes.map(&open), associations:)
+      end)
+    end
+
+    CHANGES = "code that runs after the boot may give it another type" #: String
+
     # The same for a relation and for an association's proxy.
     RELATION_METHODS = "ActiveRecord::Relation::Methods" #: String
     RELATION = "ActiveRecord::Relation" #: String
@@ -1138,6 +1196,7 @@ module Sigfactory
       # @rbs files: bool
       # @rbs hypotheses: Array[String]
       def initialize(facts, declared, outlines = [], contracts = [], decisions = Results::NONE, written: {}, calls: nil, files: true, hypotheses: []) #: void
+        facts = Signatures.unsettled(facts, written)
         @module_calls = calls
         @hypotheses = hypotheses
         # The modules of the test libraries matter only where a spec group

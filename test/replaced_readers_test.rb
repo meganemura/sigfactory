@@ -28,7 +28,7 @@ class ReplacedReadersTest < Minitest::Test
 
   # What takes a type away when the file holds the text. A path under app/
   # is a checked file, and the boot ran the file unless ran is false.
-  def found(text, **rest) = written(text, **rest).reject { |key, _| key.start_with?(Sigfactory::Signatures::LATE) }
+  def found(text, **rest) = written(text, **rest).reject { |key, _| key.start_with?(Sigfactory::Signatures::LATE, Sigfactory::Signatures::CHANGED) }
 
   # The names of a class that Rails fills, as patterns, by the class.
   def late(text, **rest)
@@ -255,6 +255,22 @@ class ReplacedReadersTest < Minitest::Test
     plain = orders.({})
     assert_empty plain.grep(/#{Regexp.escape(any)}/)
     assert_equal plain.grep(/def note=/), lines.grep(/def note=/), "the writer is another method"
+  end
+
+  # A macro that the boot ran is in the facts. One in a method, in a file
+  # that the boot left out, or in a template changes the column later.
+  def test_a_column_that_later_code_changes_counts
+    key = Sigfactory::Signatures::CHANGED
+    changed = ->(text, **rest) { written(text, **rest).keys.filter_map { _1.delete_prefix(key) if _1.start_with?(key) } }
+    order = "class Order\n  enum :placed_at, { a: 0 }\nend"
+    assert_equal ["Order#placed_at"], changed.("def go = Order.enum(:placed_at, { a: 0 })")
+    assert_equal ["Order#placed_at"], changed.(order, ran: false)
+    ["", "uncompiled "].each { |text| assert_equal ["Order#placed_at"], changed.("#{text}<% Order.enum(:placed_at, { a: 0 }) %>", path: "app/views/orders/_late.html.erb"), text }
+    assert_equal ["Coupon#percent", "GiftCoupon#percent"], changed.("def go = GiftCoupon.enum(:percent, { a: 0 })").sort
+    assert_includes late("def go = Order.enum(:placed_at, { a: 0 })").keys, "Order"
+    [order, "class Order\n  validate { next if go }\n  enum :placed_at, { a: 0 }\nend"].each { assert_empty changed.(_1), _1 }
+    # The boot ran the file that the facts name for a model, whoever loaded it.
+    assert_empty changed.("module Tracking\n  class Shipment < Record\n    self.table_name = \"tracking_shipments\"\n  end\nend", path: "vendor/tracking/records.rb", ran: false)
   end
 
   # A concern's block runs again where code mixes the concern in later, and
