@@ -295,6 +295,7 @@ module Sigfactory
         elsif ClosedWorld::METHOD_OBJECTS.include?(node.name)
           @unknown = true if first && runner?(first)
         end
+        globbed(node)
         case node.name
         when *FORWARDERS then @unknown = true if arguments.any? { !literal(_1) && !_1.is_a?(Prism::KeywordHashNode) && !_1.is_a?(Prism::ConstantReadNode) && !_1.is_a?(Prism::ConstantPathNode) }
         when :to_proc then @unknown = true if named_block?(node.receiver)
@@ -316,7 +317,7 @@ module Sigfactory
           # A refinement of a library may hold another freeze or +, and no
           # method of the class then shows it.
           [*FREEZE, *ARITHMETIC].each { define(_1) } if node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)
-        when :load then @unknown = true unless %w[self Kernel ::Kernel].none?(node.receiver&.slice || "self") || loaded?(first)
+        when :load then @unknown = true unless @known.include?(node) || %w[self Kernel ::Kernel].none?(node.receiver&.slice || "self") || loaded?(first)
         when :alias_method then @unknown = true if arguments.size != 2 || runner?(arguments[1])
         when :const_get
           # The class of a computed name can turn a string into code.
@@ -360,6 +361,38 @@ module Sigfactory
         end
         path = strings.sort_by { _1.location.start_offset }.map(&:unescaped).join("/").squeeze("/").sub(%r{\A(?:\.{0,2}/)*}, "")
         !path.empty? && @files.any? { _1 == path || _1.end_with?("/#{path}") }
+      end
+
+      # The loads of a block that runs over the Ruby files of a folder, as in
+      # the Rails guide's `Dir.glob("#{overrides}/**/*_override.rb").each { load _1 }`.
+      # Each Ruby file of the app is one of the texts, wherever it is.
+      #: (Prism::CallNode) -> void
+      def globbed(node)
+        block = node.block
+        return unless node.name == :each && block.is_a?(Prism::BlockNode)
+
+        list = node.receiver
+        list = list.receiver while list.is_a?(Prism::CallNode) && %i[sort to_a uniq].include?(list.name) && list.arguments.nil? && list.block.nil?
+        return unless list.is_a?(Prism::CallNode) && %w[Dir ::Dir].include?(list.receiver&.slice) && %i[glob []].include?(list.name)
+
+        patterns = list.arguments&.arguments || []
+        return unless patterns.size == 1 && patterns.all? { |pattern| (pattern.is_a?(Prism::InterpolatedStringNode) ? literal(pattern.parts.last) : literal(pattern)).to_s.end_with?(".rb") }
+
+        nodes = [block.body].compact #: Array[Prism::Node]
+        nodes.each { nodes.concat(_1.compact_child_nodes) }
+        parameters = block.parameters
+        requireds = parameters.is_a?(Prism::BlockParametersNode) ? parameters.parameters&.requireds || [] : [] #: Array[Prism::Node]
+        only = requireds.first
+        name = only.is_a?(Prism::RequiredParameterNode) ? only.name : :_1
+        return if nodes.any? { _1.is_a?(Prism::LocalVariableWriteNode) || _1.is_a?(Prism::BlockNode) }
+
+        nodes.each do |call|
+          next unless call.is_a?(Prism::CallNode) && call.name == :load
+
+          given = call.arguments&.arguments || []
+          path = given.first
+          known([call]) if given.size == 1 && (path.is_a?(Prism::ItLocalVariableReadNode) || (path.is_a?(Prism::LocalVariableReadNode) && path.name == name))
+        end
       end
 
       # The values that the text gives a local of the name, in any def, nil

@@ -203,6 +203,12 @@ module Sigfactory
       # : (Prism::Node?) -> bool
       def loaded?: (Prism::Node?) -> bool
 
+      # The loads of a block that runs over the Ruby files of a folder, as in
+      # the Rails guide's `Dir.glob("#{overrides}/**/*_override.rb").each { load _1 }`.
+      # Each Ruby file of the app is one of the texts, wherever it is.
+      # : (Prism::CallNode) -> void
+      def globbed: (Prism::CallNode) -> void
+
       # The values that the text gives a local of the name, in any def, nil
       # where one is not shown: a parameter, a target of several, or a
       # string that a call may change.

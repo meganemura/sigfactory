@@ -29,13 +29,47 @@ class LiteralConstantsShopTest < Minitest::Test
       FILES.each { |path, text| Probe.write(root, path, text) }
       assert_equal({ "SHELF_DAYS" => "untyped", "SHELF_KIND" => "untyped", "SHELF_NAMES" => "untyped", "SHELF_ROOM" => "untyped", "VERSION" => "untyped" }, constants(root))
       ENV["SIGFACTORY_LITERAL_CONSTANTS"] = "1"
-      assert_equal({ "SHELF_DAYS" => "::Integer", "SHELF_KIND" => "untyped", "SHELF_NAMES" => "::Array[::String]", "SHELF_ROOM" => "untyped", "VERSION" => "untyped" }, constants(root))
+      assert_equal({ "SHELF_DAYS" => "::Integer", "SHELF_KIND" => "untyped", "SHELF_NAMES" => "::Array[untyped]", "SHELF_ROOM" => "untyped", "VERSION" => "untyped" }, constants(root))
       _, out, = Shop.sigfactory(root, "assumed")
       assert_includes out, "written with a literal: #{Sigfactory::LiteralConstants::PREMISE}"
       Probe.write(root, "lib/tasks/crate.rake", "Crate.const_set(:SHELF_DAYS, :late)\n")
       assert_equal "untyped", constants(root)["SHELF_DAYS"]
       Probe.write(root, "lib/tasks/crate.rake", "Crate.const_set(name, :late)\n")
       assert_equal ["untyped"], constants(root).values.uniq
+    end
+  ensure
+    ENV.delete("SIGFACTORY_LITERAL_CONSTANTS")
+  end
+
+  # Files that may write the name, each alone beside one class. None is in a
+  # folder that Rails loads.
+  WRITES = {
+    "bin/backfill" => "#!/usr/bin/env rails runner\nCrate::LIMIT = ENV.fetch(\"LIMIT\", \"10\")\n",
+    "scripts/backfill" => "Crate::LIMIT = ENV.fetch(\"LIMIT\", \"10\")\n",
+    "Thorfile" => "Crate::LIMIT = \"10\"\n",
+    "config/limits.yml" => "<% Crate::LIMIT = \"10\" %>\nshared:\n  a: 1\n",
+    "tmp/override.rb" => "Crate::LIMIT = \"10\"\n",
+    "vendor/limits/override.rb" => "Crate::LIMIT = \"10\"\n",
+    "config/limits.rules" => "Crate::LIMIT = \"10\"\n",
+    "app/views/crates/show.html.erb" => "<% Crate.const_set(name, 1) %>\n",
+    "lib/tasks/load.rake" => "file = Rails.root.join(\"config\", \"limits.txt\")\nload file\n"
+  }.freeze
+
+  def test_every_file_of_the_app_counts
+    assert_equal({ "Crate::LIMIT" => "::Integer" }, alone)
+    WRITES.each { |path, text| assert_empty alone { |root| Probe.write(root, path, text) }, path }
+    # A folder that several apps share, as a link.
+    assert_empty(alone { |root| Dir.mkdir("#{root}/../common") && File.write("#{root}/../common/crate.rb", "Crate::LIMIT = \"10\"\n") && File.symlink("#{root}/../common", "#{root}/app/shared") })
+    assert_equal({ "Crate::LIMIT" => "::Integer" }, alone { |root| File.symlink(root, "#{root}/app/again") })
+  end
+
+  def alone
+    ENV["SIGFACTORY_LITERAL_CONSTANTS"] = "1"
+    Dir.mktmpdir do |dir|
+      root = File.join(dir, "app0")
+      Probe.write(root, "app/models/crate.rb", "class Crate\n  LIMIT = 90\nend\n")
+      yield root if block_given?
+      Sigfactory::Workspace.new(root).send(:literal_constants, { "Crate::LIMIT" => "Integer" })
     end
   ensure
     ENV.delete("SIGFACTORY_LITERAL_CONSTANTS")

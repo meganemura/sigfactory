@@ -54,7 +54,7 @@ class LiteralConstantsTest < Minitest::Test
     "Shop.instance_method(name)", "eval(code)", "Shop.class_eval(code)", 'Shop.class_eval("#{name} = 1")', "ERB.new(code).result", "RubyVM::InstructionSequence.compile(code)",
     "Object.const_get(:ERB).new(code)", "names.each(&:eval)", "alias put const_set", "class Shop\n  alias_method :put, :const_set\nend", "[Shop, :LIMIT].inject(:const_set)",
     "load path", "load \"/etc/limits.rb\"", "load \"tmp/override\"", "file = Rails.root.join(\"config\", \"limits.rules\")\nload file", "file = \"lib/1.rb\"\nfile << \"x\"\nload file",
-    "def run(file) = load(file)", 
+    "def run(file) = load(file)", "Dir.glob(\"lib/*\").each { load _1 }", "Dir.glob(\"lib/*.rb\").each { |path| load other }", "Dir.glob(\"lib/*.rb\").each { |path| path = other\nload path }", "Dir.glob(\"lib/*.{rb,txt}\").each { load _1 }", "names.each { load _1 }", 
     "def put(name) = Shop.send(name, 1)\nput(:other)", "def make(name) = Shop.class_eval(\"def \#{name} = 1\")\nmake(:other)", "names.each(&name.to_sym)", "names.each(&NAME)",
     "run = name.to_sym\nrows.inject(&run)", "delegate(*names, to: :shop)", "def_delegator :Shop, name, :put", "name.to_sym.to_proc.call(Shop, :LIMIT, 1.0)", "load \"\#{dir}/1.rb\"", "send(:load, \"tmp/override.rb\")", ":const_set.to_proc.call(Shop, :LIMIT, :late)", "run = :const_set\n[Shop, :LIMIT].inject(&run)",
     "Shop.enum_for(:const_set, :LIMIT, :late).size", "def self.const_set(name, value) = super", "def_delegator :Shop, :const_set", "delegate :const_set, to: :Shop", "Shop.define_method(:const_set) { }",
@@ -75,7 +75,7 @@ class LiteralConstantsTest < Minitest::Test
   end
 
   def test_what_writes_no_other_type_keeps_it
-    ["class Late < Shop\n  LIMIT = 3\nend", 'stub_const("Shop::LIMIT", 1)', "Shop.const_set(:OTHER, build)", "Shop.send(:limit)", "Shop.send(name)", "Shop.const_get(name)", "load \"lib/1.rb\"", "load File.expand_path(\"../lib/1.rb\", __dir__)", "load Rails.root.join(\"lib\", \"1.rb\")", "file = Rails.root.join(\"lib\", \"1.rb\")\nload file", "load Gem.bin_path(\"rake\", \"rake\")", "execute :docker, :load, \"image.tar\"", "render inline: true", "CODES = %w[const_get]", "Page.load(where(\"a > ?\"), :last)",
+    ["class Late < Shop\n  LIMIT = 3\nend", 'stub_const("Shop::LIMIT", 1)', "Shop.const_set(:OTHER, build)", "Shop.send(:limit)", "Shop.send(name)", "Shop.const_get(name)", "load \"lib/1.rb\"", "load File.expand_path(\"../lib/1.rb\", __dir__)", "load Rails.root.join(\"lib\", \"1.rb\")", "file = Rails.root.join(\"lib\", \"1.rb\")\nload file", "Dir.glob(\"\#{overrides}/**/*_override.rb\").sort.each { load _1 }", "Dir[\"lib/*.rb\"].each { |path| load path }", "Dir.glob(\"lib/*.rb\").each { load it }", "load Gem.bin_path(\"rake\", \"rake\")", "execute :docker, :load, \"image.tar\"", "render inline: true", "CODES = %w[const_get]", "Page.load(where(\"a > ?\"), :last)",
      "names.map(&:to_s)", "values.inject(:+)", "Shop.class_eval(\"def a = 1\")", "Shop.class_eval { attr_reader name }",
      "def each(&block) = names.each(&block)", "DONE = proc { 1 }\nnames.each(&DONE)", "names.each(&method(:puts))", "delegate :name, to: :shop"]
       .each { |text| assert_equal "::Integer", types(HELD, text)["Shop::LIMIT"], text }
