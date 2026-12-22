@@ -54,6 +54,7 @@ module Sigfactory
     # @rbs @texts: Array[String]
     # @rbs @columns: Hash[String, Array[String]]
     # @rbs @constants: Hash[Symbol, Array[Prism::Node]]
+    # @rbs @pieces: Set[Prism::Node]
 
     # @rbs texts: Array[String]
     # @rbs facts: Facts
@@ -62,6 +63,9 @@ module Sigfactory
       @texts = texts
       @columns = facts.models.group_by(&:table).transform_values { |models| models.flat_map(&:attributes).map(&:name).uniq }
       @constants = {}
+      # A text over several lines (`"a" \` and `"b"`) is one node of several,
+      # and a piece alone would end in the middle of an item.
+      @pieces = Set.new.compare_by_identity
     end
 
     #: () -> Set[String]
@@ -76,6 +80,7 @@ module Sigfactory
           when Prism::ProgramNode, Prism::DefNode, Prism::BlockNode, Prism::LambdaNode then scopes = [node, *scopes]
           when Prism::CallNode then words.merge(queried(node, scopes))
           when Prism::StringNode, Prism::InterpolatedStringNode
+            @pieces.merge(node.parts) if node.is_a?(Prism::InterpolatedStringNode)
             words.merge(literal(node, list: false)) if marked(node).match?(/\bAS\s|\bSELECT\b.*\bFROM\b/m)
           end
           node.compact_child_nodes.each { rest << [_1, scopes] }
@@ -253,6 +258,9 @@ module Sigfactory
     # @rbs list: bool
     #: (Prism::Node, list: bool) -> Array[String]
     def literal(node, list:)
+      return [] if @pieces.include?(node)
+
+      @pieces.merge(node.parts) if node.is_a?(Prism::InterpolatedStringNode)
       marked = marked(node)
       return [] if marked.empty?
 

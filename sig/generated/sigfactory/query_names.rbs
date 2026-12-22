@@ -47,6 +47,8 @@ module Sigfactory
 
     type scope = Prism::ProgramNode | Prism::DefNode | Prism::BlockNode | Prism::LambdaNode
 
+    @pieces: Set[Prism::Node]
+
     @constants: Hash[Symbol, Array[Prism::Node]]
 
     @columns: Hash[String, Array[String]]

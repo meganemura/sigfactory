@@ -107,6 +107,7 @@ class PresentedTest < Minitest::Test
       assert_nil said(text, queried: [query]), query
     end
     ['Order.select("orders.id, CASE WHEN a = #{id} THEN 1 ELSE 0 END AS total")', 'Order.select("COALESCE(#{a}, 1) AS total, #{b} AS other, #{table}.id")', "names = [:id]\nOrder.select(*names)", "names = []\nnames << \"1 AS total\"\nOrder.select(*names)",
+     "Order.where(\"a = 1 OR EXISTS (SELECT 1 FROM orders o WHERE \#{one} \" \\\n  \"AND b = 2)\")", "Order.select(\"(a + \#{one} \" \\\n  \"+ 1) AS total\")",
      %q{Order.select("CONCAT('(', #{a}, ',') AS total, (SELECT id FROM orders WHERE id IN (#{ids})) AS other")}, 'Order.find_by_sql("SELECT * FROM orders WHERE id = #{id}")',
      'Order.select(*ids.map { |id| "MAX(#{id}) AS total_#{id}" })', "COLUMNS = %i[id total].freeze\nOrder.select(COLUMNS)", 'Order.select(Arel.sql("#{a} AS total"))',
      'Order.find_by_sql(["SELECT id FROM orders WHERE id = ? AND a = #{a}", id])', "sql = <<~SQL\n  SELECT id FROM orders WHERE id = \#{id}\nSQL\nOrder.find_by_sql(sql)", "table = Order.arel_table\nOrder.select(table[:id])",
