@@ -1927,22 +1927,24 @@ module Sigfactory
           # code (a partial double, a stub, a helper that changes it), may
           # answer the name with another value.
           return "the file calls `#{name}` at line #{at}, which reaches the memoized values" if Outline.reaches_memo?(part)
-          return "the file calls `#{name}` at line #{at}, which gives the example as a value" if name == EXAMPLE_READER
+          return "the file calls `#{name}` at line #{at}, which gives the example or its class as a value" if name.match?(EXAMPLE_READER)
           return "the file hands the class of the example to `#{name}` at line #{at}" if Outline.hands_class?(part)
           if (part.arguments&.arguments || []).any? { Outline.holds_self?(_1) } || (part.receiver && name != "class" && Outline.holds_self?(part.receiver) && !part.receiver.is_a?(Prism::SelfNode))
             return "the file hands the example to `#{name}` at line #{at}, which may change what it answers"
           end
         when Prism::SymbolNode, Prism::StringNode
-          return "the file names #{EXAMPLE_READER} at line #{at}, which gives the example as a value" if part.unescaped.include?(EXAMPLE_READER)
+          reader = part.unescaped.b[EXAMPLE_READER]
+          return "the file names #{reader} at line #{at}, which gives the example or its class as a value" if reader
         end
         parts.concat(part.compact_child_nodes)
       end
       nil
     end
 
-    # The method, and the variable, where RSpec's Example keeps the object
-    # its block runs on.
-    EXAMPLE_READER = "example_group_instance" #: String
+    # The methods, and the variables, where RSpec's Example keeps the object
+    # its block runs on (`example_group_instance`) and the class of it
+    # (`example_group`), and where its World keeps every such class.
+    EXAMPLE_READER = /\w*example_group\w*/ #: Regexp
 
     # Whether a call is given the class of self, as
     # `allow_any_instance_of(self.class)` is, which may then define any
@@ -1991,12 +1993,13 @@ module Sigfactory
         when Prism::AliasMethodNode, Prism::UndefNode
           return [at, "changes a method in a block or a def"] if inside
         when Prism::SymbolNode, Prism::StringNode
-          return [at, "names #{EXAMPLE_READER}"] if node.unescaped.include?(EXAMPLE_READER)
+          reader = node.unescaped.b[EXAMPLE_READER]
+          return [at, "names #{reader}"] if reader
         when Prism::CallNode
           next if Specs.group?(node)
 
           name = node.name.to_s
-          return [at, "calls #{name}"] if name == EXAMPLE_READER || name == "instance_exec" || hands_class?(node)
+          return [at, "calls #{name}"] if name.match?(EXAMPLE_READER) || name == "instance_exec" || hands_class?(node)
           matcher = name == "include"
           return [at, "calls #{name} on the example"] if inside && OPENERS.include?(name) && on_self?(node.receiver) && !matcher && !sent_plainly?(node)
 
