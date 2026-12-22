@@ -369,7 +369,8 @@ module Sigfactory
           [*FREEZE, *ARITHMETIC].each { define(_1) } if node.receiver.nil?
         when :load
           # A text of another kind is Ruby that none of the texts here holds.
-          strings = [first].compact #: Array[Prism::Node]
+          loads = node.receiver.nil? || %w[self Kernel ::Kernel].include?(node.receiver&.slice)
+          strings = (loads ? [first].compact : []) #: Array[Prism::Node]
           strings.each { strings.concat(_1.compact_child_nodes) }
           last = strings.grep(Prism::StringNode).max_by { _1.location.start_offset } #: Prism::StringNode?
           @unknown = true if last && !RUBY_FILES.include?(File.extname(last.unescaped))

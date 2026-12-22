@@ -55,7 +55,7 @@ class LiteralConstantsTest < Minitest::Test
     "Object.const_get(:ERB).new(code)", "names.each(&:eval)", "alias put const_set", "class Shop\n  alias_method :put, :const_set\nend", "[Shop, :LIMIT].inject(:const_set)",
     "class Shop\n  def self.const_missing(name) = :early\nend", "class Module\n  def const_added(name) = super\nend", "class Module\n  define_method(name) { |*| 1 }\nend",
     "class Module\n  define_method(:const_missing) { |_| 1 }\nend", "class Module\n  alias_method :const_missing, :other\nend",
-    "render(inline: code)", "load File.join(root, \"limits.conf\")", "class ??? broken",
+    "render(inline: code)", "load File.join(root, \"limits.conf\")", "Kernel.load(\"limits.conf\")", "class ??? broken",
     "def put(name) = Shop.send(name, :LIMIT, :late)\nput(:const_set)", "def put(name) = Shop.send(name, :LIMIT, :late)\nput(:other)\nput(given)",
     "def put(name) = Shop.send(name, :LIMIT, :late)\nput(:other)\nsend(:put, :const_set)", "def put(name) = Shop.send(name, :LIMIT, :late)\nput(\"other\".replace(\"const_set\"))",
     "def put(name)\n  name.replace(\"const_set\")\n  Shop.send(name, :LIMIT, :late)\nend\nput(\"other\")"
@@ -68,7 +68,7 @@ class LiteralConstantsTest < Minitest::Test
   end
 
   def test_what_writes_no_other_type_keeps_it
-    ["class Late < Shop\n  LIMIT = 3\nend", 'stub_const("Shop::LIMIT", 1)', "Shop.const_set(:OTHER, build)", "Shop.send(:limit)", "Shop.send(name)", "Shop.const_get(name)", "load \"lib/other.rb\"", "load path",
+    ["class Late < Shop\n  LIMIT = 3\nend", 'stub_const("Shop::LIMIT", 1)', "Shop.const_set(:OTHER, build)", "Shop.send(:limit)", "Shop.send(name)", "Shop.const_get(name)", "load \"lib/other.rb\"", "load path", "Page.load(where(\"a > ?\"), :last)",
      "names.map(&:to_s)", "values.inject(:+)", "def put(name) = Shop.send(name, 1)\nput(:other)", "Shop.class_eval(\"def a = 1\")", "Shop.class_eval { attr_reader name }",
      "def make(name) = Shop.class_eval(\"def \#{name} = 1\")\nmake(:other)"]
       .each { |text| assert_equal "::Integer", types(HELD, text)["Shop::LIMIT"], text }
