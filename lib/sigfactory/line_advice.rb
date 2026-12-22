@@ -40,7 +40,7 @@ module Sigfactory
         when "written" then "its line in sig/ leaves them untyped: narrow it"
         when "private" then "it is private, and its calls do not settle its types: #{write}"
         when "constructor" then "it takes what the callers of new give: #{write}"
-        when "unused" then "no checked code calls it, so it is probably public API: #{write}"
+        when "unused" then "no call the checker could resolve reaches it, so it is probably public API or called by a framework: #{write}"
         when "self"
           if passes == "typed" then "only its own class calls it, with these types: make it private, or #{write}"
           else "only its own class calls it: #{write}; private alone gives no type, as the calls pass untyped values"
