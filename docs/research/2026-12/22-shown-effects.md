@@ -77,7 +77,7 @@ It is the key side alone: by name, over all the texts, with no question about th
 A wrong answer takes a true finding away: the method runs with no block, and the call inside raises.
 
 `verification/shown_effects/given_blocks_forms.rb` has 17 texts around `def keep(&block)` that ends in `@mutex.synchronize(&block)`, with one written call that gives a block.
-In 12 the rule drops the refusal and Ruby 3.4.10 runs the method with no block. Read against the conditions of ShownCallers:
+In 12 the rule drops the refusal and Ruby 3.4.10 runs the method with no block. Three of the forms were known counterexamples before (a `public_send` of a name put together, an app's own `method`, an operator write); the other nine are new here. Read against the conditions of ShownCallers:
 
 | Condition | What the rule asks | What gets past |
 | --- | --- | --- |
@@ -88,7 +88,7 @@ In 12 the rule drops the refusal and Ruby 3.4.10 runs the method with no block. 
 | the def does not write its block | one binding of the name | `binding.local_variable_set(:block, nil)` |
 | no library calls it by itself | a signature names the method | a name a library calls and no signature the app reads declares |
 
-The last row was not asked of the rule, since its answer depends on the signatures an app reads. The Ruby side is sure: Active Job 8.1.4.1 runs a job's `perform` with no block from `perform_later`, and an app with no RBS collection reads no signature of Active Job.
+The last row was not asked of the rule, since its answer depends on the signatures an app reads. The Ruby side is sure: Active Job 8.1.4.1 runs a job's `perform` with no block from `perform_later`, the gem ships no signature file, and the signatures that come with rbs 4.2.0 declare no `perform`. Whether the rule then drops the refusal in a booted app with no RBS collection was not run.
 
 The first three rows are the ones the rule for constants already met, and one answer closes each, with no list of forms:
 
