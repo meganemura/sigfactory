@@ -384,7 +384,7 @@ module Sigfactory
         until added.empty?
           paths = LoadedFiles.named(apart, added.values)
           listing = true if added.each_value.any? { LoadedFiles.unspelled?(_1) }
-          paths |= listed(apart, found.values) if listing
+          paths |= listed(apart) if listing
           apart -= paths
           added = paths.filter_map { |path| (text = code_of(path)) && [path, text] }.to_h
           found.merge!(added)
@@ -402,19 +402,16 @@ module Sigfactory
     LOCAL_SECRET = "tmp/local_secret.txt" #: String
 
     # The files, of a folder where tools write, that a text may run without
-    # naming them: Ruby's by their kind, and any other in a folder that a text
-    # spells. The packages of a script language and the pages of a coverage
-    # report are too many to read, and a log is too long, so there the kind
-    # decides.
+    # naming them. A listing can reach any folder (`Dir["**/*.rules"]`), so the
+    # folder is not asked. The packages of a script language and the pages of
+    # a coverage report are too many to read, and a log is too long, so there
+    # the kind decides.
     # @rbs paths: Array[String]
-    # @rbs texts: Array[String]
-    #: (Array[String], Array[String]) -> Array[String]
-    def listed(paths, texts)
-      ruby, other = paths.partition { code_kind?(_1) }
-      other.reject! { _1.start_with?("node_modules/", "coverage/") || _1.end_with?(".log", ".rbs") || _1 == LOCAL_SECRET }
-      folders = other.to_h { [_1, File.dirname(_1)] }
-      spelled = LoadedFiles.named(folders.values.uniq, texts).to_set
-      ruby + other.select { spelled.include?(folders.fetch(_1)) }
+    #: (Array[String]) -> Array[String]
+    def listed(paths)
+      paths.select do |path|
+        code_kind?(path) || !(path.start_with?("node_modules/", "coverage/") || path.end_with?(".log", ".rbs") || path == LOCAL_SECRET)
+      end
     end
 
     # Leaves a folder out of the app's texts, for a command that is about to
