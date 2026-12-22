@@ -1118,6 +1118,13 @@ module Sigfactory
       # : (String, Array[String]) -> String?
       def built: (String, Array[String]) -> String?
 
+      # Why Ruby itself may call the private method, nil when it does not: C
+      # code calls a method by name whether it is private or not. An operator
+      # counts too, as `sort` runs `<=>`.
+      # @rbs name: String
+      # : (String) -> String?
+      def run_by_ruby: (String) -> String?
+
       # Why a private method's calls cannot decide its parameters because
       # another method of the name stands above or below it, nil when none
       # does: an override shares its callers.
