@@ -148,6 +148,8 @@ module VerifiedGeneration
       # way a displaced lookup is: the observed shape is missing, and Lean
       # then treats the row as ineligible.
       shape = nil if extended_relation_member(member)
+      # So is the refusal of a read that may load partial records.
+      shape = nil if partial_read_of(member)
       if member.closed
         names = [member.name, *member.calls.map { _1.split("#", 2).last }]
         shape = nil if names.any? { @written.key?("##{_1}") }

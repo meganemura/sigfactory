@@ -2904,12 +2904,9 @@ module Sigfactory
 
         # Keep contract evidence consistent with the registry even when
         # the association scope is active on the model's own class.
-        if member.answered_by && PARTIAL_READS.include?(member.name)
-          target = member.owner.delete_suffix(SINGLETON).sub(/::ActiveRecord_(?:AssociationRelation|Associations_CollectionProxy|Relation)\z/, "")
-          if Signatures.partial_records?(@facts.model_line(target))
-            return ["a scope may group and project partial records, so this read cannot assume a complete #{target}",
-                    "check which columns the active scope selects"]
-          end
+        if (target = partial_read_of(member))
+          return ["a scope may group and project partial records, so this read cannot assume a complete #{target}",
+                  "check which columns the active scope selects"]
         end
 
         # The association relation and the proxy write this name untyped
@@ -2975,6 +2972,19 @@ module Sigfactory
           return "#{ahead.name || "a #{ahead.kind} with no name"} answers #{name} ahead of #{owner}, which it calls on self"
         end
         nil
+      end
+
+      # The model whose records a contract's finder may load with some of
+      # their columns only, nil when the member is no such read or its
+      # model has no such scope. The verified count reads this too, so its
+      # model of a refusal cannot fall behind the refusal itself.
+      # @rbs member: Contracts::Member
+      #: (Contracts::Member) -> String?
+      def partial_read_of(member)
+        return nil unless member.answered_by && PARTIAL_READS.include?(member.name)
+
+        target = member.owner.delete_suffix(SINGLETON).sub(/::ActiveRecord_(?:AssociationRelation|Associations_CollectionProxy|Relation)\z/, "")
+        target if Signatures.partial_records?(@facts.model_line(target))
       end
 
       # Why a finder or a batch method of an association relation or a
