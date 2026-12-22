@@ -64,6 +64,13 @@ module Sigfactory
     # Code that writes a name, or branches on what it is.
     REBINDS: Array[Symbol]
 
+    # Where a `defined?` decides what runs.
+    CONDITIONS: Array[Symbol]
+
+    # Code that hands a value to the writers it names, as `a.b, c = 1, 2`
+    # does. The writer's node holds no value.
+    HANDED: Array[Symbol]
+
     # Code that gives a name its value from elsewhere, with where it holds
     # that value.
     BINDERS: Hash[Symbol, Integer]
@@ -364,7 +371,8 @@ module Sigfactory
     def given_to: (untyped, untyped) -> Hash[Symbol, untyped]
 
     # The nodes of a body where the name is the block's parameter: a method,
-    # a class, or an inner block that takes the name again is left out.
+    # a class, or an inner block that takes the name again is left out, and
+    # so is what `defined?` asks about, which fails nowhere.
     # @rbs name: Symbol
     # @rbs body: untyped
     # : (Symbol, untyped) -> Array[untyped]

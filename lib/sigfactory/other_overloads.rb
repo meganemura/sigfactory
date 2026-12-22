@@ -54,6 +54,13 @@ module Sigfactory
     # Code that writes a name, or branches on what it is.
     REBINDS = %i[lvasgn match_var case_match match_pattern match_pattern_p].freeze #: Array[Symbol]
 
+    # Where a `defined?` decides what runs.
+    CONDITIONS = %i[if and or].freeze #: Array[Symbol]
+
+    # Code that hands a value to the writers it names, as `a.b, c = 1, 2`
+    # does. The writer's node holds no value.
+    HANDED = %i[mlhs splat for resbody].freeze #: Array[Symbol]
+
     # Code that gives a name its value from elsewhere, with where it holds
     # that value.
     BINDERS = { masgn: 1, op_asgn: 2, or_asgn: 1, and_asgn: 1, for: 1, case_match: 0, match_pattern: 0, match_pattern_p: 0 }.freeze #: Hash[Symbol, Integer]
@@ -653,7 +660,10 @@ module Sigfactory
 
         kinds = members(without_nil(type)).map { Reading.new(type: _1, given: {}) }
         calls = nodes.select { CALLS.include?(_1.type) && names?(_1.children[0], name) && !uncounted?(_1) }
-        calls.all? { |call| kinds.any? { |kind| fitting(kind, call).any? } }
+        calls.all? do |call|
+          handed = call.children[1].end_with?("=") && HANDED.include?(@parents[call]&.type)
+          kinds.any? { |kind| handed ? methods_of(kind.type, public_only: true)&.[](call.children[1]) : fitting(kind, call).any? }
+        end
       end
     end
 
@@ -680,12 +690,15 @@ module Sigfactory
     end
 
     # The nodes of a body where the name is the block's parameter: a method,
-    # a class, or an inner block that takes the name again is left out.
+    # a class, or an inner block that takes the name again is left out, and
+    # so is what `defined?` asks about, which fails nowhere.
     # @rbs name: Symbol
     # @rbs body: untyped
     #: (Symbol, untyped) -> Array[untyped]
     def nodes_reading(name, body)
       return [] unless body.is_a?(::Parser::AST::Node) && !SCOPES.include?(body.type)
+
+      return [body] if body.type == :defined?
 
       inner = body.children
       inner = inner.take(1) if (body.type == :block && !self.class.named_parameters(body.children[1], name).empty?) || (body.type == :itblock && name == :it)
@@ -698,6 +711,7 @@ module Sigfactory
     def rebinds?(node, name)
       return node.children[0] == name || names?(node.children[0], name) if REBINDS.include?(node.type)
       return names?(node.children[0], name) if node.type == :case
+      return CONDITIONS.include?(@parents[node]&.type) && CALLS.include?(node.children[0].type) && names?(node.children[0].children[0], name) if node.type == :defined?
 
       CALLS.include?(node.type) && TESTS.include?(node.children[1]) && [node.children[0], *node.children.drop(2)].any? { names?(_1, name) }
     end

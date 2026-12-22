@@ -231,6 +231,8 @@ class OtherOverloadsTest < Minitest::Test
         wanted.each_with_index { |one, index| [one.id, index.nmae] }
         wanted.each { |one| 3.times { one.nmae } }
         wanted.each { |one| one.tap { |same| same.nmae } }
+        wanted.each { |one| [defined?(one.nmae), one.nmae] }
+        wanted.each { |one| one.nmae, other = 1, 2 }
         wanted.each { |one| one.update(1, 2, 3) }
         wanted.each do |one|
           one.note
@@ -240,7 +242,7 @@ class OtherOverloadsTest < Minitest::Test
     RUBY
       def calls: (untyped ids) -> untyped
     RBS
-    assert_equal [*4..12], found.map(&:to_i).uniq, found.join("\n")
+    assert_equal [*4..14], found.map(&:to_i).uniq, found.join("\n")
   end
 
   # What the types do not settle keeps no refusal: the name is another
@@ -256,6 +258,12 @@ class OtherOverloadsTest < Minitest::Test
         wanted.each { |one| one.note = text }
         wanted.each { |one| one = one.note; one.upcase }
         wanted.each { |one| one.nmae if one.respond_to?(:nmae) }
+        wanted.each { |one| defined?(one.nmae) }
+        wanted.each { |one| defined?(one.nmae.other(one.nmae)) }
+        wanted.each { |one| one.nmae if defined?(one.nmae) }
+        wanted.each { |one| one.note, other = text, 2 }
+        wanted.each { |one| one.note, *one.customer = text, 2 }
+        wanted.each { |one| one.note ||= text }
         wanted.each { |one| ["a"].each { |one| one.upcase } }
         wanted.each_slice(2) { |one, two| [one.note, two.note] }
         wanted.each_with_index { |one, index| one.note if index + 1 > 2 }
