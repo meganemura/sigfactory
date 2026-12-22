@@ -953,7 +953,15 @@ def self.spec_constants = @spec_constants
         # A singleton implementation can invalidate an inherited String
         # signature even when method_missing is unchanged.
         singleton = Object.instance_method(:singleton_class).bind_call(env)
-        next [] unless singleton.ancestors[1] == Object.const_get("ActiveSupport::EnvironmentInquirer")
+        # An anonymous or rebound mixin may answer ahead of String
+        # without its implementation appearing in the generated RBS.
+        chain = Module.instance_method(:ancestors).bind_call(singleton)
+        next [] unless chain.first(4) == [singleton, Object.const_get("ActiveSupport::EnvironmentInquirer"),
+                                         Object.const_get("ActiveSupport::StringInquirer"), String]
+        next [] unless chain.drop(1).all? do |ancestor|
+          name = Module.instance_method(:name).bind_call(ancestor)
+          name && Object.const_defined?(name, false) && Object.const_get(name, false).equal?(ancestor)
+        end
         next [] unless singleton.instance_methods(false).empty? && singleton.private_instance_methods(false).empty?
 
         missing = Object.instance_method(:method).bind_call(env, :method_missing)
