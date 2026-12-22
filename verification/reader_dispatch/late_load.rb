@@ -7,7 +7,8 @@ require "digest"
 
 class LateLoad < Minitest::Test
   def test_late_mixer
-    replay = ENV["READER_RELOAD"] == "1"
+    mode = ENV.fetch("READER_RELOAD", "0")
+    replay = mode != "0"
     path = replay ? "config/initializers/odd_change.rb" : "lib/odd_change.rb"
     Dir.mktmpdir do |root|
       Shop.copy(root, database: true)
@@ -16,7 +17,12 @@ class LateLoad < Minitest::Test
       observations = {}
       %i[plain direct loaded restore].each do |stage|
         mixer = "Time.singleton_class.prepend(OddZone)"
-        body = replay ? "while Thread.current[:odd_zone]; #{mixer}; break; end" : mixer
+        body = case mode
+               when "0" then mixer
+               when "1" then "while Thread.current[:odd_zone]; #{mixer}; break; end"
+               when "return" then "return unless Thread.current[:odd_zone]; #{mixer}"
+               else raise ArgumentError, mode
+               end
         Probe.write(root, path, stage == :loaded ? body : "nil")
         call = stage == :direct ? mixer : "load Rails.root.join('#{path}')"
         Probe.write(root, "app/models/temporary_read.rb", <<~SRC)

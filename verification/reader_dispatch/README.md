@@ -165,6 +165,10 @@ The first execution skips the loop. The method reloads the same file
 after a thread-local flag changes, so the loop runs once. The file
 was loaded at boot, but its full effects were not observed then.
 
+With `READER_RELOAD=return` the initializer exits before the mixer on
+the first load. The mixer has no conditional ancestor in the syntax
+tree. Checking only the enclosing branches misses this control flow.
+
 ## Refuting the library values premise
 
 Run from a checkout with the library premise and JSON ledger changes.
