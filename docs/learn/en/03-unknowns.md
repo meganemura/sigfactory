@@ -2,7 +2,9 @@
 title: "Try it · Chat 3: Fewer unknowns"
 ---
 
-Sora is writing a new class.
+::: summary In this chat
+sigfactory cannot check the new class that Sora wrote. Sora writes RBS in one place, and then it can.
+:::
 
 ## 1. It cannot check this?
 

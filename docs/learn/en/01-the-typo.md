@@ -2,7 +2,9 @@
 title: "Try it · Chat 1: A typo that nobody notices"
 ---
 
-Sora is writing code that finds orders.
+::: summary In this chat
+A typo in `where` fails late. Sora writes code that finds orders, and learns how to find the typo before the code runs.
+:::
 
 ## 1. No error
 
@@ -53,14 +55,14 @@ Did you mean status?
 
 **Sora**: What else can it find?
 
-**Haru**: I made some mistakes on purpose in a sample shop app.
+**Haru**: I made some mistakes on purpose in a sample shop app. `sigfactory check` finds every one.
 
-| The code | What you learn |
+| The wrong code | What is wrong |
 | --- | --- |
-| `Order.includes(:custmer)` | No such association. Did you mean `customer`? |
-| `Order.where(placed_at: 42)` | `placed_at` does not take a number |
-| `Order.where(customer_id: Order.first!.id)` | An order's id is in the place of a customer's id |
-| `Customer.first!.email.upcase` | `email` can be `nil` |
+| `Order.includes(:custmer)` | `custmer` has no `o`. The association of an order is named `customer` |
+| `Order.where(placed_at: 42)` | `placed_at` is a date and time, and `42` is a number |
+| `Order.where(customer_id: Order.first!.id)` | It needs a customer's id, but this is an order's id |
+| `Customer.first!.email.upcase` | A customer may have no `email` (`nil`), and then `upcase` fails |
 
 **Sora**: The third one is great. Both ids are only numbers!
 
