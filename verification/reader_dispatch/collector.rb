@@ -10,6 +10,7 @@ class CollectorDispatch < Minitest::Test
     modes = ENV["READER_FILES"] == "1" ? %w[rb rules] : %w[plain prepend direct reload]
     modes = %w[glob] if ENV["READER_FILES"] == "glob"
     modes = %w[attach] if ENV["READER_FILES"] == "attach"
+    modes = %w[send] if ENV["READER_FILES"] == "send"
     gate = ENV["READER_GATE"]
     modes = %w[reload] if gate
     modes.each do |mode|
@@ -20,7 +21,7 @@ class CollectorDispatch < Minitest::Test
                   when "plain" then "nil"
                   when "direct", "rb", "rules", "glob" then "ActionController::MimeResponds::Collector.define_singleton_method(:new) { |*| 7 }"
                   when "prepend", "reload" then "ActionController::MimeResponds::Collector.singleton_class.prepend(OddFactory)"
-                  when "attach" then "ActionController::MimeResponds::Collector.singleton_class.attach(OddFactory)"
+                  when "attach", "send" then "ActionController::MimeResponds::Collector.singleton_class.#{mode}(OddFactory)"
                   end
         if mode == "glob"
           Probe.write(root, "vendor/crating/factory.rules", replace)
@@ -35,8 +36,8 @@ class CollectorDispatch < Minitest::Test
           replace = "Thread.current[:late_factory] = true; load Rails.root.join('config/initializers/late_factory.rb')"
         end
         Probe.write(root, "app/controllers/check_formats_controller.rb", <<~SRC)
-          #{"module OddFactory; def new(*) = 7; end" if %w[prepend reload attach].include?(mode)}
-          #{"class << ActionController::MimeResponds::Collector.singleton_class; alias attach prepend; end" if mode == "attach"}
+          #{"module OddFactory; def new(*) = 7; end" if %w[prepend reload attach send].include?(mode)}
+          #{"class << ActionController::MimeResponds::Collector.singleton_class; alias #{mode} prepend; end" if %w[attach send].include?(mode)}
           class CheckFormatsController < ActionController::Base
             def observe
               #{replace}
