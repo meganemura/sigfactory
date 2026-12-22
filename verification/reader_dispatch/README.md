@@ -159,3 +159,23 @@ or at the top level of a Ruby file loaded by that method. The file
 path is literal relative to Rails.root. The control and restoration
 also load the file, with no mutation. Each stage observes Time.zone
 after eager loading and again after the call, then reads generated RBS.
+
+## Refuting the library values premise
+
+Run from a checkout with the library premise and JSON ledger changes.
+
+```sh
+SIGFACTORY_CHECKER=scarp SIGFACTORY_LEDGER=1 bundle exec ruby -Itest /path/to/premise.rb
+```
+
+This Shop replay changes the configuration only. It checks the two
+library returns, four dependent application returns and an independent
+integer in the generated RBS. It computes the affected row IDs from
+the ledger, checks the count against Lean, then compares the typed
+subset with the IDs that lost a type after regeneration. An already
+untyped row can depend on the premise without losing a type.
+
+Lean checks withdrawal on the supplied graph. The Ruby comparison
+checks extraction on these examples. Equality of counts alone does
+not establish that Lean selected the same IDs. Neither number is a
+count of typed calls or a guarantee about all applications.
