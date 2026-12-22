@@ -90,6 +90,7 @@ class RenamedTest < Minitest::Test
       "class Coupon\n  alias total count\n  alias_method :sum, :total\n  extend Loud\nend\n",
       "class Coupon\n  %w[total sum].each { |name| alias_method \"\#{name}_was\", name }\n  def as_json(*) = super(include: :lines)\nend\n",
       "class Coupon\n  define_method(:attach) { |on| on }\n  delegate :extend, to: :klass\n  respond_to?(:extend)\nend\n",
+      "class Module\n  alias_method :attach, :class_eval\n  alias relay attach\nend\n",
       "class Module\n  alias_method :extend, :extend\n  def note = \"a\\nb\"\nend\n",
       "alias attach\n"
     ].each do |text|
