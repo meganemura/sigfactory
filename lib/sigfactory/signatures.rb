@@ -2107,6 +2107,29 @@ module Sigfactory
         (namespace_named(owner)&.defined_methods || []).any? { _1.singleton && _1.name == name } || @declared.member?(owner, :singleton, name)
       end
 
+      # Whether the class inherits a class method of the name from the app's
+      # own code: a def on a class above it, or one of a module that it or a
+      # class above it extends. Ruby finds that one ahead of what Rails
+      # gives every model, and RBS does too where the class has no line.
+      # @rbs owner: String
+      # @rbs name: String
+      #: (String, String) -> bool
+      def inherits_class_method?(owner, name)
+        above = superclasses(owner)
+        extended = [owner, *above].flat_map { lineage(namespace_named(_1)&.extends || []) }
+        above.any? { defines_itself?(_1, name, singleton: true) } || extended.any? { defines_itself?(_1, name, singleton: false) }
+      end
+
+      # Whether the app's own code defines the method on the class or module
+      # named itself.
+      # @rbs owner: String
+      # @rbs name: String
+      # @rbs singleton: bool
+      #: (String, String, singleton: bool) -> bool
+      def defines_itself?(owner, name, singleton:)
+        !outside?(owner) && (namespace_named(owner)&.defined_methods || []).any? { _1.singleton == singleton && _1.name == name }
+      end
+
       # Whether the module named is one outside the app's code that no
       # signature declares, and the booted app reports the method on it.
       # @rbs owner: String
@@ -2763,8 +2786,11 @@ module Sigfactory
           next if name && ahead.kind == "class" && (!known?(name) || instance_method?(name, answer.name))
           # A singleton is named by its object. Its own def hides the method
           # in RBS where a signature declares the object's own method, and
-          # where none declares the object, no checked call reaches it.
-          next if name && ahead.kind == "singleton" && (!known?(name) || own_singleton_method?(name, answer.name))
+          # where none declares the object, no checked call reaches it. That
+          # is so below the class the contract types: a def on the class
+          # itself or above it answers the very call the type is written for.
+          next if name && ahead.kind == "singleton" && !answers_class?(name, answer.owner) &&
+                  (!known?(name) || own_singleton_method?(name, answer.name))
 
           who = ahead.kind == "singleton" && name ? "the singleton of #{name}" : name
           reason = "#{who || "a #{ahead.kind} with no name"} answers the name ahead of #{answer.owner}"
@@ -2773,6 +2799,18 @@ module Sigfactory
           return "#{reason} with another type" unless wrapper == type
         end
         nil
+      end
+
+      # Whether the class named is the one whose own object the owner is, or
+      # a superclass of it.
+      # @rbs name: String
+      # @rbs owner: String
+      #: (String, String) -> bool
+      def answers_class?(name, owner)
+        return false unless owner.end_with?(SINGLETON)
+
+        holder = owner.delete_suffix(SINGLETON)
+        name == holder || superclasses(holder).include?(name)
       end
 
       # Why a contract's type stays untyped where a premise of it does not
@@ -3704,6 +3742,12 @@ module Sigfactory
       # @rbs name: String
       #: (bool, String) -> bool
       def defines?(singleton, name) = @namespace.defined_methods.any? { _1.singleton == singleton && _1.name == name }
+
+      # Whether the model inherits a class method of the name from the app's
+      # own code (Writer#inherits_class_method?).
+      # @rbs name: String
+      #: (String) -> bool
+      def inherits_class_method?(name) = @writer.inherits_class_method?(@name, name)
 
       # @rbs name: String
       #: (String) -> Array[[String, String]]
@@ -5121,7 +5165,9 @@ module Sigfactory
       #: (String, Symbol, String) -> bool
       def taken?(owner, kind, name)
         return true if @skeleton.declares?(owner, kind, name)
-        return false unless owner == @model.name && @skeleton.defines?(kind == :singleton, name)
+        return false unless owner == @model.name
+        return true if kind == :singleton && @skeleton.inherits_class_method?(name)
+        return false unless @skeleton.defines?(kind == :singleton, name)
 
         # A model of a library that no signature declares has the methods
         # the library's own files define on it, not the app's.

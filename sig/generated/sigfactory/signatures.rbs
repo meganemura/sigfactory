@@ -1222,6 +1222,23 @@ module Sigfactory
       # : (String, String) -> bool
       def own_singleton_method?: (String, String) -> bool
 
+      # Whether the class inherits a class method of the name from the app's
+      # own code: a def on a class above it, or one of a module that it or a
+      # class above it extends. Ruby finds that one ahead of what Rails
+      # gives every model, and RBS does too where the class has no line.
+      # @rbs owner: String
+      # @rbs name: String
+      # : (String, String) -> bool
+      def inherits_class_method?: (String, String) -> bool
+
+      # Whether the app's own code defines the method on the class or module
+      # named itself.
+      # @rbs owner: String
+      # @rbs name: String
+      # @rbs singleton: bool
+      # : (String, String, singleton: bool) -> bool
+      def defines_itself?: (String, String, singleton: bool) -> bool
+
       # Whether the module named is one outside the app's code that no
       # signature declares, and the booted app reports the method on it.
       # @rbs owner: String
@@ -1497,6 +1514,13 @@ module Sigfactory
       # @rbs types: Hash[[String, String], String]
       # : (Facts::TypedMethod, String, Hash[[String, String], String]) -> String?
       def obstruction: (Facts::TypedMethod, String, Hash[[ String, String ], String]) -> String?
+
+      # Whether the class named is the one whose own object the owner is, or
+      # a superclass of it.
+      # @rbs name: String
+      # @rbs owner: String
+      # : (String, String) -> bool
+      def answers_class?: (String, String) -> bool
 
       # Why a contract's type stays untyped where a premise of it does not
       # hold in the app, with the fix; nil where every premise holds.
@@ -1897,6 +1921,12 @@ module Sigfactory
       # @rbs name: String
       # : (bool, String) -> bool
       def defines?: (bool, String) -> bool
+
+      # Whether the model inherits a class method of the name from the app's
+      # own code (Writer#inherits_class_method?).
+      # @rbs name: String
+      # : (String) -> bool
+      def inherits_class_method?: (String) -> bool
 
       # @rbs name: String
       # : (String) -> Array[[String, String]]
