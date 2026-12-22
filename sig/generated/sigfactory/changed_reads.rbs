@@ -252,11 +252,22 @@ module Sigfactory
       # : (Prism::Node?) -> bool
       def may_be_nil?: (Prism::Node?) -> bool
 
+      # Whether the checker typed the value the block picks from a call as one
+      # that can be nil, as it types `Coupon.find_by(code:)`. It types what a
+      # call passes even where it knows nothing of the receiver. Several calls
+      # of the name on one line must agree, since the line does not tell them
+      # apart.
+      # @rbs calls: Array[Parameters::Call]
+      # @rbs &value: (Parameters::Call) -> String?
+      # : (Array[Parameters::Call]) { (Parameters::Call) -> String? } -> bool
+      def typed_nil?: (Array[Parameters::Call]) { (Parameters::Call) -> String? } -> bool
+
       # The names that the arguments of one of ASSIGNS spell with a value that
-      # can be nil.
+      # can be nil, by its text or by the type the checker gave it.
       # @rbs arguments: Array[Prism::Node]
-      # : (Array[Prism::Node]) -> Array[String]
-      def emptied: (Array[Prism::Node]) -> Array[String]
+      # @rbs calls: Array[Parameters::Call]
+      # : (Array[Prism::Node], Array[Parameters::Call]) -> Array[String]
+      def emptied: (Array[Prism::Node], Array[Parameters::Call]) -> Array[String]
 
       # Adds what the node and the nodes in it change of the object in the
       # local to found; false when they can change anything of it.

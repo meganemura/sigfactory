@@ -340,10 +340,11 @@ module Sigfactory
           end
         elsif node.is_a?(Prism::CallNode)
           arguments = node.arguments&.arguments || []
-          reached = @calls.fetch([path, node.location.start_line, node.name.to_s], []).flat_map(&:reached)
+          calls = @calls.fetch([path, node.location.start_line, node.name.to_s], [])
+          reached = calls.flat_map(&:reached)
           if self_path(node.receiver, local) == ""
-            if ASSIGNS.include?(node.name) then emptied(arguments).each { found.merge(written_by("#{_1}=")) }
-            elsif node.attribute_write? then found.merge(written_by(node.name.to_s)) if may_be_nil?(arguments.first)
+            if ASSIGNS.include?(node.name) then emptied(arguments, calls).each { found.merge(written_by("#{_1}=")) }
+            elsif node.attribute_write? then found.merge(written_by(node.name.to_s)) if may_be_nil?(arguments.first) || typed_nil?(calls) { _1.arguments.first&.last }
             else gather_written(reached, nil, found, seen)
             end
           end
@@ -396,16 +397,34 @@ module Sigfactory
         end
       end
 
+      # Whether the checker typed the value the block picks from a call as one
+      # that can be nil, as it types `Coupon.find_by(code:)`. It types what a
+      # call passes even where it knows nothing of the receiver. Several calls
+      # of the name on one line must agree, since the line does not tell them
+      # apart.
+      # @rbs calls: Array[Parameters::Call]
+      # @rbs &value: (Parameters::Call) -> String?
+      #: (Array[Parameters::Call]) { (Parameters::Call) -> String? } -> bool
+      def typed_nil?(calls, &value)
+        calls.any? && calls.all? { |call| (type = value.call(call)) && Diagnosis.members(type).include?("nil") }
+      end
+
       # The names that the arguments of one of ASSIGNS spell with a value that
-      # can be nil.
+      # can be nil, by its text or by the type the checker gave it.
       # @rbs arguments: Array[Prism::Node]
-      #: (Array[Prism::Node]) -> Array[String]
-      def emptied(arguments)
+      # @rbs calls: Array[Parameters::Call]
+      #: (Array[Prism::Node], Array[Parameters::Call]) -> Array[String]
+      def emptied(arguments, calls)
         first = arguments.first
         names = [] #: Array[Prism::Node?]
         if first.is_a?(Prism::KeywordHashNode) || first.is_a?(Prism::HashNode)
-          first.elements.each { names << _1.key if _1.is_a?(Prism::AssocNode) && may_be_nil?(_1.value) }
-        elsif arguments[1] && may_be_nil?(arguments[1])
+          first.elements.each do |pair|
+            next unless pair.is_a?(Prism::AssocNode)
+
+            key = pair.key
+            names << key if may_be_nil?(pair.value) || (key.is_a?(Prism::SymbolNode) && typed_nil?(calls) { _1.keywords[key.unescaped.to_s] })
+          end
+        elsif arguments[1] && (may_be_nil?(arguments[1]) || typed_nil?(calls) { _1.arguments[1]&.last })
           names << first
         end
         names.filter_map { |name| name.unescaped if name.is_a?(Prism::SymbolNode) || name.is_a?(Prism::StringNode) }

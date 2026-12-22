@@ -30,18 +30,25 @@ class ChangedReadsTest < Minitest::Test
                     cache: ["::Crate#cache"], stamp: ["::Crate#stamp"], swap: ["::Crate#swap"], loop_back: ["::Crate#loop_back"], renew: ["::Crate#renew"],
                     empty: ["::Crate#empty"], pass_on: ["::Crate#pass_on"], weigh: ["::Crate#weigh"], renote: ["::Crate#renote"], rebox: ["::Crate#rebox"],
                     unread: ["::Crate#unread"], tilt: ["::Crate#tilt"], tip: ["::Crate#tip"], keep: ["::Crate#keep"], many: ["::Crate#many"], lid: ["::Crate#lid"], fill: ["::Crate#fill"], copy: ["::Crate#copy"], switch: ["::Crate#switch"],
-                    later: ["::Crate#later"], maybe: ["::Crate#maybe"], spent: ["::Crate#spent"],
+                    later: ["::Crate#later"], maybe: ["::Crate#maybe"], seek: ["::Crate#seek"], seek_all: ["::Crate#seek_all"], seek_one: ["::Crate#seek_one"], spent: ["::Crate#spent"],
                     new: ["::Class#new"] }.fetch(node.name, [])
         narrowed = node.receiver.is_a?(Prism::CallNode) && node.receiver.name == :box
         found << Sigfactory::Parameters::Call.new(
           path: PATH, line: node.location.start_line, name: node.name.to_s, kind: "typed", receiver: nil,
-          receiver_type: narrowed ? "::Box" : nil, reached: reached, arguments: [], keywords: {}, spread: nil
+          receiver_type: narrowed ? "::Box" : nil, reached: reached, **passed(node), spread: nil
         )
       end
       node.compact_child_nodes.each { walk.(_1) }
     end
     walk.(Prism.parse(text).value)
     found
+  end
+
+  # What the checker says of the arguments: find gives a box or nil.
+  def passed(node)
+    type = ->(value) { value.is_a?(Prism::CallNode) && value.name == :find ? "(::Box | nil)" : "::Box" }
+    pairs, values = (node.arguments&.arguments || []).partition { _1.is_a?(Prism::KeywordHashNode) }
+    { arguments: values.map { ["send", type.(_1)] }, keywords: pairs.flat_map(&:elements).grep(Prism::AssocNode).to_h { [_1.key.slice.delete_suffix(":"), type.(_1.value)] } }
   end
 
   def reads(body)
@@ -147,6 +154,12 @@ class ChangedReadsTest < Minitest::Test
 
     def maybe(other) = other.box = (label if note)
 
+    def seek(other) = other.box = Box.find
+
+    def seek_all(other) = other.update!(box: Box.find)
+
+    def seek_one(other) = other.update_attribute(:box, Box.find)
+
     def copy(other)
       other = other.dup
       other.box = nil
@@ -220,6 +233,8 @@ class ChangedReadsTest < Minitest::Test
     assert_empty change("return unless box\nswitch(self)\nbox.open\n")
     assert_empty change("return unless box\nlater(self)\nbox.open\n")
     assert_equal ["the call maybe on line 25"], change("return unless box\nmaybe(self)\nbox.open\n")
+    # The text shows no nil here, and the type of the value does.
+    %w[seek seek_all seek_one].each { |name| assert_equal ["the call #{name} on line 25"], change("return unless box\n#{name}(self)\nbox.open\n") }
     assert_equal ["the call spent on line 25"], change("return unless box\nspent(self)\nbox.open\n")
     assert_empty change("return unless box\nrenote(self)\nbox.open\n")
   end
