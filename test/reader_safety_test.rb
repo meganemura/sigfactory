@@ -40,6 +40,14 @@ class ReaderSafetyTest < Minitest::Test
     assert rejected("x = 1; @_request = x")
   end
 
+  def test_stock_macro_must_preserve_dispatch_dependencies
+    contracts = Sigfactory::Contracts.shipped
+    names = Sigfactory::ReaderSafety.protected_names(contracts.flat_map(&:typed), contracts.flat_map(&:guards), [])
+    %w[processed_mailer deliver _prefixes warden].each do |name|
+      assert Sigfactory::ReaderSafety.reason({ "lib/a.rb" => "attr_reader :#{name}" }, [], names, stock_macros: true), name
+    end
+  end
+
   def test_unchecked_config
     Dir.mktmpdir do |root|
       FileUtils.mkdir_p(File.join(root, "config/initializers"))

@@ -772,23 +772,23 @@ module Sigfactory
       closed = typed.select(&:closed)
       return {} if readers.empty? && writers.empty? && closed.empty?
 
-      # Research only. Do not use an incomplete source manifest as
-      # evidence of safety. A missing file invalidates all protected reads.
-      if ENV["SIGFACTORY_READER_SAFETY"] == "1"
-        begin
-          inputs = checked.sort.to_h { [_1, File.read(File.join(@root, _1), encoding: "UTF-8")] }
-        rescue SystemCallError, EncodingError => error
-          return writers.to_h { [_1, error.class.to_s] }.merge(ReaderSafety::KEY => error.class.to_s)
-        end
-        protected_names = typed.map(&:name) + writers + expanded.flat_map(&:guards).map(&:reader)
-        refusal = ReaderSafety.check(@root, inputs, readers.keys, protected_names)
-        return writers.to_h { [_1, refusal] }.merge(ReaderSafety::KEY => refusal) if refusal
-      end
+      begin
+        texts = checked.sort.to_h { [_1, File.read(File.join(@root, _1), encoding: "UTF-8")] }
+      rescue SystemCallError, EncodingError => error
+        raise unless ENV["SIGFACTORY_READER_SAFETY"] == "1"
 
-      texts = checked.sort.to_h { [_1, File.read(File.join(@root, _1), encoding: "UTF-8")] }
+        return { ReaderSafety::KEY => error.class.to_s, GroupedScopes::KEY => error.class.to_s }
+      end
       # Each member's own modules decide which classes are aside from it,
       # so one member's modules take no class away from another's.
       found = {} #: Hash[String, String]
+      # A missing reader proof is not evidence of a grouping call.
+      # Preserve the independent checks even when the reader is withheld.
+      if ENV["SIGFACTORY_READER_SAFETY"] == "1"
+        protected_names = ReaderSafety.protected_names(typed, expanded.flat_map(&:guards), writers)
+        refusal = ReaderSafety.check(@root, texts, readers.keys, protected_names)
+        found[ReaderSafety::KEY] = refusal if refusal
+      end
       grouping = GroupedScopes.found(texts) if counted
       found[GroupedScopes::KEY] = grouping if grouping
       # Share only the source inventory for this pass. Which definitions

@@ -2,12 +2,30 @@
 # rbs_inline: enabled
 
 require "prism"
+require_relative "contracts"
 
 module Sigfactory
   # Research gate. A successful fragment check is necessary, not evidence
   # that the application loaded only those fragments.
   module ReaderSafety
     KEY = "<reader safety>" #: String
+
+    # Union over every expanded contract, including dependencies of
+    # other members, so a forwarded call cannot escape by changing owner.
+    # This is a lower bound on protected names, never a completeness proof.
+    #: (Array[Contracts::Member], Array[Contracts::Guard], Array[String]) -> Array[String]
+    def self.protected_names(members, guards, writers)
+      names = writers.dup
+      members.each do |member|
+        names << member.name
+        names.concat(member.calls).concat(member.by)
+      end
+      guards.each do |guard|
+        names.push(guard.reader, guard.test, guard.callback)
+        names.concat(guard.calls).concat(guard.clears)
+      end
+      names.map { _1.split("#", 2).last.to_s }.uniq
+    end
 
     #: (String, Hash[String, String], Array[String], Array[String]) -> String?
     def self.check(root, checked, slots, methods)

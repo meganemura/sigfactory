@@ -2929,6 +2929,10 @@ module Sigfactory
               reason = "its type names #{unknown}, which no signature the app reads declares, so it stays untyped"
               fix = "declare #{unknown} in the app's own signature files"
             end
+            if reason.nil? && !answer.overridden_by.empty? && (why = @written[ReaderSafety::KEY])
+              reason = "reader effects are unresolved (#{why})"
+              fix = "check the application sources and reader dependencies"
+            end
             if reason.nil? && (call = answer.overridden_by.find { @written.key?(_1) })
               reason = "#{answer.answered_by} answers it as the library sets it up, and a file of the app calls #{call} (#{@written.fetch(call)}), which can change that, so it stays untyped"
               fix = "declare #{answer.name} on #{answer.owner} in the app's own signature files if you know its type there"
