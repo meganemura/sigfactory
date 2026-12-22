@@ -6270,3 +6270,21 @@ Active Record 8.1.4.1 and SQLite matched Lean. The historical Lobsters
 User RBS distinguishes find from dup via the _Unsaved overlay. No complete
 application write certificate, inference implementation or measured
 production gain follows from this synthetic replay.
+
+### Ivar closure replay at the checker boundary
+
+Run `ruby verification/metrics/ivar_replay.rb PATH` on a disposable-compatible
+Lobsters tree with generated signatures and Scarp on PATH. The script copies
+inputs before editing. At app 264d589 and generator 042ead99 (response blocks
+off), Prism and Scarp agreed on five direct writes across three selected files.
+Three nullable declaration experiments (plain, second slot with the unsaved
+intersection, both with that intersection) each moved 137 of 9,892 app/lib
+call sites from missing or untyped receiver to a reported type, losing none.
+Raw diagnostics rose from 223 to 337 (+113 NoMethod, +1 ArgumentTypeMismatch).
+These counts measure receiver visibility and raw checker output only.
+
+An intersection adds requirements. It cannot be assumed to represent a union
+of saved and fresh states. Assignment reports also changed with the supplied
+declarations, so feeding them back as independent seeds would be circular.
+Core needs independent producer facts, all-write coverage and read guards
+before adoption. No new verified methods or classified false findings.
