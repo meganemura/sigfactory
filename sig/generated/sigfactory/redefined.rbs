@@ -551,6 +551,21 @@ module Sigfactory
     # : (Array[[String, Prism::Node]]) -> Hash[Symbol, Array[Array[Prism::Node]]]
     def self.macro_calls: (Array[[ String, Prism::Node ]]) -> Hash[Symbol, Array[Array[Prism::Node]]]
 
+    # The method a call comes to and the arguments it gets there, through
+    # each send of a name that the text gives.
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> [Symbol, Array[Prism::Node]]
+    def self.sent: (Prism::CallNode) -> [ Symbol, Array[Prism::Node] ]
+
+    # The counts of arguments that a super in the block of a definer
+    # passes. One with no parentheses raises there.
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> Array[Range[Integer]?]
+    def self.supers: (Prism::CallNode) -> Array[Range[Integer]?]
+
+    # The calls whose block becomes a method.
+    DEFINES: Array[Symbol]
+
     # The calls of Active Support that send a name they are given.
     LIBRARY_SENDS: Array[Symbol]
 

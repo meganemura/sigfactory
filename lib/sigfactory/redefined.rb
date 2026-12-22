@@ -1089,17 +1089,20 @@ module Sigfactory
             node.unescaped.scrub.scan(/[A-Za-z_]\w*[?!=]?/).each { named << _1 if _1.is_a?(String) }
           when Prism::CallNode
             arguments = node.arguments&.arguments || []
-            first = arguments.first
+            called, given = sent(node)
+            first = given.first
             computed = !(first.nil? || first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode))
             # A method object of a name the text does not give may be
             # called with anything.
-            return {} if computed && ClosedWorld::METHOD_OBJECTS.include?(node.name)
+            return {} if computed && ClosedWorld::METHOD_OBJECTS.include?(called)
             # An alias of such a name is another way to call it.
-            return {} if node.name == :alias_method && arguments.size == 2 && Outline.spelled(arguments.fetch(1)).nil?
+            return {} if called == :alias_method && given.size == 2 && Outline.spelled(given.fetch(1)).nil?
 
-            passed << counts(arguments.drop(1), node.block) if computed && (ClosedWorld::SENDS + LIBRARY_SENDS).include?(node.name)
+            passed << counts(given.drop(1), node.block) if computed && (ClosedWorld::SENDS + LIBRARY_SENDS).include?(called)
             # [Pic, :x].inject(name) calls the method on Pic with :x.
-            passed << (1..1) if FOLDS.include?(node.name) && node.block.nil? && (last = arguments.last) && Outline.spelled(last).nil?
+            passed << (1..1) if FOLDS.include?(called) && node.block.nil? && (last = given.last) && Outline.spelled(last).nil?
+            # A super in a method of such a name comes to the method above.
+            passed.concat(supers(node)) if computed && DEFINES.include?(called)
             plain = node.block.nil? && arguments.none? { _1.is_a?(Prism::SplatNode) || _1.is_a?(Prism::KeywordHashNode) && _1.elements.any? { |each| each.is_a?(Prism::AssocSplatNode) } }
             plain ? (calls[node.name] ||= []) << arguments : open << node.name
           end
@@ -1117,6 +1120,39 @@ module Sigfactory
       end.to_h
     end
 
+    # The method a call comes to and the arguments it gets there, through
+    # each send of a name that the text gives.
+    # @rbs node: Prism::CallNode
+    #: (Prism::CallNode) -> [Symbol, Array[Prism::Node]]
+    def self.sent(node)
+      name = node.name
+      arguments = node.arguments&.arguments || []
+      while ClosedWorld::SENDS.include?(name)
+        first = arguments.first
+        break unless first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)
+
+        name = Literal.symbol(first.unescaped)
+        arguments = arguments.drop(1)
+      end
+      [name, arguments]
+    end
+
+    # The counts of arguments that a super in the block of a definer
+    # passes. One with no parentheses raises there.
+    # @rbs node: Prism::CallNode
+    #: (Prism::CallNode) -> Array[Range[Integer]?]
+    def self.supers(node)
+      found = [] #: Array[Range[Integer]?]
+      nodes = [node.block].compact #: Array[Prism::Node]
+      nodes.each do |each|
+        nodes.concat(each.compact_child_nodes)
+        found << counts(each.arguments&.arguments || [], each.block) if each.is_a?(Prism::SuperNode)
+      end
+      found
+    end
+
+    # The calls whose block becomes a method.
+    DEFINES = %i[define_method define_singleton_method].freeze #: Array[Symbol]
     # The calls of Active Support that send a name they are given.
     LIBRARY_SENDS = %i[try try!].freeze #: Array[Symbol]
     # The calls that send the name they are given last to a collection's
