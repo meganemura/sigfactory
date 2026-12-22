@@ -10,7 +10,8 @@ class ApplicationCacheTest < Minitest::Test
       path = File.join(dir, "sig/sigfactory/rails.rbs")
       probe = "app/models/cache_probe.rb"
       Probe.write(dir, probe, "class CacheProbe\n  def cached = Rails.cache.read('key')\nend\n")
-      assert_equal 0, Shop.sigfactory(dir, "facts").first
+      status, out, err = Shop.sigfactory(dir, "facts")
+      assert_equal 0, status, out + err
       read = lambda do
         status, out, err = Shop.sigfactory(dir, "rbs")
         assert_equal 0, status, out + err
@@ -24,7 +25,8 @@ class ApplicationCacheTest < Minitest::Test
       assert_equal untyped, read.call
       Probe.write(dir, "app/models/cache_write.rb", "# no application writer\n")
       Probe.write(dir, "config/initializers/replace_cache.rb", "Rails.cache = Object.new\n")
-      assert_equal 0, Shop.sigfactory(dir, "facts").first
+      status, out, err = Shop.sigfactory(dir, "facts")
+      assert_equal 0, status, out + err
       assert_equal untyped, read.call
     end
   end

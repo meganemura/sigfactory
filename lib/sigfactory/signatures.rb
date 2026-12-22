@@ -196,6 +196,7 @@ module Sigfactory
     # the values (Reflect::EXPANSIONS).
     UNFILLED = {
       "configured_application" => "the application has no verified configure block receiver here",
+      "rails_cache" => "Rails.cache did not hold an ActiveSupport::Cache::Store at boot, so it stays untyped",
       "rails_application" => "sigfactory types it as the app's application class, and here Rails.application is not an instance of a named class, so it stays untyped",
       "migration_tables" => "sigfactory types its block with what the adapter of the app's database makes, and the booted app does not settle one adapter " \
                             "(its database configurations name several, its migration strategy is not Active Record's own, its adapter picks a compatibility behavior of its own, or its adapter makes tables with code sigfactory did not read), " \

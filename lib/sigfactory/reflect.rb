@@ -867,7 +867,7 @@ def self.spec_constants = @spec_constants
       "sqlite_models" => %w[model],
 
       "configured_application" => %w[application],
-      "rails_cache" => %w[store],
+      "rails_cache" => [], #: Array[String]
       "rails_application" => %w[application],
       "fixture_sets" => %w[accessor model names],
       "unsettled_fixture_sets" => %w[accessor],
@@ -971,7 +971,7 @@ def self.spec_constants = @spec_constants
         cache = Object.instance_method(:instance_variable_get).bind_call(Rails, :@cache)
         next [] unless ActiveSupport::Cache::Store === cache
 
-        [{ "store" => "ActiveSupport::Cache::Store" }]
+        [{}]
       end,
       # The block runs on the actual receiver. A replacement of either
       # call, even on just the one object, can change that receiver.
