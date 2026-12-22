@@ -6,6 +6,7 @@ def probe(depth, reverse, cycle)
   tail = case cycle
          when :seeded then "n > 0 ? (x.title; pass0(x, n-1)) : x.title"
          when :base_only then "n > 0 ? pass0(x, n-1) : x.title"
+         when :bypass then "n == 1 ? :ok : (n > 0 ? pass0(x, n-1) : x.title)"
          when :free then "n > 0 ? pass0(x, n-1) : :ok"
          else "x.title"
          end
@@ -19,8 +20,11 @@ def probe(depth, reverse, cycle)
   visits = 0
   counted.define_singleton_method(:title) { visits += 1; :ok }
   raise unless instance.pass0(counted, 2) == :ok
-  expected = {straight: 1, seeded: 3, base_only: 1, free: 0}.fetch(cycle)
+  expected = {straight: 1, seeded: 3, base_only: 1, bypass: 0, free: 0}.fetch(cycle)
   raise unless visits == expected
+  if cycle == :bypass
+    raise unless instance.pass0(counted, 0) == :ok && visits == 1
+  end
   observed = begin
     raise unless instance.pass0(7, 2) == :ok
     false
@@ -34,7 +38,7 @@ def probe(depth, reverse, cycle)
   raise if !observed && found.positive?
   found
 end
-[:straight, :seeded, :base_only, :free].each do |cycle|
+[:straight, :seeded, :base_only, :bypass, :free].each do |cycle|
   [1,9,10,11,20].each do |depth|
     results = [false,true].map { |reverse| probe(depth, reverse, cycle) }
     p [cycle, depth+1, results]

@@ -1,0 +1,29 @@
+# When a recursive call requires an interface member
+
+Can a caller require a send that only occurs at the base case? For a
+single argument and a single member, remove the paths that already sent
+it. A remaining normal exit disproves necessity in the graph. On a finite
+graph, start at all such exits and mark their predecessors until stable.
+Outside the marked set, every finite normal path includes the send.
+
+[RecursiveNeeds.lean](RecursiveNeeds.lean) proves this characterization
+for the abstract edge relation via `certificate`. Its forward edges must
+carry the same value. Every dynamically reachable target and every
+possible normal exit, including a rescued exception or escaping block,
+must be covered. Treat unknown transitions as possible skips. A graph
+with no normal exits passes vacuously. Require separate reachability
+evidence before presenting such a result as useful coverage.
+
+[needs_depth.rb](needs_depth.rb) compares definition orders with exact
+targets. On b2db9b55, for 2, 10, 11, 12 and 21 methods, the implementation
+infers no title requirement in either base_only or bypass. With counter 2
+the first reads title once and the second returns without it. With
+counter 0 the second reads title too. The first has an abstract certificate
+at any depth. The second admits a skipping path. Seeding every cycle with
+a requirement without checking exits would be unsound.
+
+Run `lean ../late_model/RecursiveNeeds.lean` from verification/lean and
+`bundle exec ruby -Ilib PATH/needs_depth.rb` in the Needs checkout.
+Ruby observations are examples. Neither graph extraction, Ruby dispatch,
+nor generated RBS is certified here. The result concerns sends on normal
+paths and does not imply that a missing member is the first error.
