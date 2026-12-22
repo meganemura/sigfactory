@@ -23,6 +23,10 @@ module Sigfactory
 
     MODULE_NAME = Module.instance_method(:name) #: UnboundMethod
 
+    # @rbs!
+    #   self.@readings: Hash[String, EndpointParams]
+    #   self.@known: Hash[untyped, untyped]
+
     # What the endpoints of the app are, or nil where it has none. A place
     # is a line of a file, by its path from the root, where a block or a def
     # opens that runs on an endpoint; one that runs on several has the
@@ -113,7 +117,9 @@ module Sigfactory
         (found[place] ||= []) << input(endpoint, elsewhere)
       end
       found.sort_by(&:first).map do |(path, line), each|
-        reason = reading(File.join(root, path)).route?(line) ? each.filter_map { _1[:reason] }.first : "its block is not written at the route"
+        reasons = each.filter_map { _1[:reason] } #: Array[String?]
+        reasons = ["its block is not written at the route"] unless reading(File.join(root, path)).route?(line)
+        reason = reasons.first
         { path: path, line: line, reason: reason, params: reason ? [] : agreed(each.map { _1.fetch(:params) }) }
       end
     end
@@ -345,10 +351,10 @@ module Sigfactory
     # @rbs endpoint: untyped
     #: (untyped) -> Array[[String, Integer]?]
     def self.added_places(endpoint)
-      known = ["#{File.dirname(Object.const_source_location("Grape::Endpoint")&.first.to_s)}/", *Object.const_source_location("Forwardable")&.first]
+      known = ["#{File.dirname(Object.const_source_location("Grape::Endpoint")&.first.to_s)}/", Object.const_source_location("Forwardable")&.first || "forwardable.rb"]
       (endpoint.ancestors - Object.ancestors).flat_map do |mod|
         (mod.instance_methods(false) + mod.private_instance_methods(false)).map { mod.instance_method(_1) }
-          .select { |method| method.source_location && !method.source_location.fetch(0).start_with?(*known) }.map { code_place(_1) }
+          .select { |method| method.source_location && known.none? { |place| method.source_location.fetch(0).start_with?(place) } }.map { code_place(_1) }
       end
     end
 

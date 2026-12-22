@@ -222,26 +222,26 @@ end
 def self.spec_constants = @spec_constants
 
 # @rbs!
-#   self.@grape_params: bool
+#   self.@grape_type_inputs: bool
 
-@grape_params = false
+@grape_type_inputs = false
 
 # Whether `params[:key]` in the block of a Grape endpoint has the type that
 # the `params do` block declares, where sigfactory sees that no code writes
 # the key after Grape converted it. config/sigfactory.rb turns it on:
 #
-#   Sigfactory.grape_params = true
+#   Sigfactory.grape_type_inputs = true
 #
 # @rbs on: bool
 #: (bool) -> void
-def self.grape_params=(on)
-  raise ArgumentError, "config/sigfactory.rb: grape_params takes true or false, not #{on.inspect}" unless on == true || on == false
+def self.grape_type_inputs=(on)
+  raise ArgumentError, "config/sigfactory.rb: grape_type_inputs takes true or false, not #{on.inspect}" unless on == true || on == false
 
-  @grape_params = on
+  @grape_type_inputs = on
 end
 
 #: () -> bool
-def self.grape_params = @grape_params
+def self.grape_type_inputs = @grape_type_inputs
 
   module Reflect
     # Each type class Rails ships, by exact class name, to what a read returns
@@ -564,7 +564,7 @@ def self.grape_params = @grape_params
       require_relative "endpoints"
       found = Endpoints.read(root, ->(name, method) { method_fact(name, false, "public", method) })
       none = [] #: Array[Hash[Symbol, untyped]]
-      found&.merge(inputs: Sigfactory.grape_params ? Endpoints.inputs(root) : none)
+      found&.merge(inputs: Sigfactory.grape_type_inputs ? Endpoints.inputs(root) : none)
     end
 
     # The classes and modules that code run on an endpoint names or calls

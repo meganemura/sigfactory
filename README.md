@@ -136,7 +136,7 @@ Off by default.
 
 `Sigfactory.check_scripts = true` does the same for the other Ruby files of the app, in the same target.
 
-`Sigfactory.grape_params = true` types `params[:key]` in the routes of a [Grape](https://github.com/ruby-grape/grape) API from the `params do` block above them: `requires :id, type: Integer` makes `params[:id]` an `Integer`, or nil where a request may leave it blank.
+`Sigfactory.grape_type_inputs = true` types `params[:key]` in the routes of a [Grape](https://github.com/ruby-grape/grape) API from the `params do` block above them: `requires :id, type: Integer` makes `params[:id]` an `Integer`, or nil where a request may leave it blank.
 A key stays untyped where sigfactory sees that code may write it after Grape's check, and `sigfactory untyped` says why.
 It is off by default.
 

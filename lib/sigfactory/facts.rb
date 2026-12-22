@@ -635,7 +635,7 @@ end
     )
 
     # The params that the block of a route reads, where the app asks for
-    # their types (grape_params): the line the block opens on, why none of
+    # their types (grape_type_inputs): the line the block opens on, why none of
     # them has a type, where that is so, and each by name.
     EndpointInput = Data.define(
       :path, #: String

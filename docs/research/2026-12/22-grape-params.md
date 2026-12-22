@@ -20,7 +20,7 @@ Grape differs in one point: it converts and checks the value itself, after the `
 What was written earlier is converted too, or the request ends with an error.
 So only the code that runs between that check and the read can make the type untrue, and that code is short.
 
-The page was first the rule on paper. An attack on it found three misses, and the section [What the attack changed](#what-the-attack-changed) says what became of them. The rule below is the one the code follows, behind `Sigfactory.grape_params = true`.
+The page was first the rule on paper. An attack on it found three misses, and the section [What the attack changed](#what-the-attack-changed) says what became of them. The rule below is the one the code follows, behind `Sigfactory.grape_type_inputs = true`.
 
 ## What the conversion gives
 
@@ -100,7 +100,7 @@ A second attack ran on the code and found seven forms that kept the type of a wr
 
 [doubtfire-api](https://github.com/doubtfire-lms/doubtfire-api) is a public Rails app with 385 Grape routes, on Grape 2.3. One run each, with scarp, types from bodies off:
 
-| | before | endpoints known | with `grape_params` |
+| | before | endpoints known | with `grape_type_inputs` |
 |---|---|---|---|
 | findings under `app/api` at the default level | 3,765 | 248 | 274 |
 | typed calls, whole app | 19,868 of 39,880 | 23,158 | 24,104 |

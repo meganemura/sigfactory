@@ -1026,6 +1026,7 @@ module Sigfactory
     # the two never disagree.
     class Writer
       # @rbs @relation_names: Array[String]?
+      # @rbs @endpoint_names: Array[String]?
       # @rbs @unextended: bool?
       # @rbs @standard: Array[Facts::Outside]
       # @rbs @outside: Set[String]

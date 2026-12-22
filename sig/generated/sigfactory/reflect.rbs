@@ -152,20 +152,20 @@ module Sigfactory
   # : () -> bool
   def self.spec_constants: () -> bool
 
-  self.@grape_params: bool
+  self.@grape_type_inputs: bool
 
   # Whether `params[:key]` in the block of a Grape endpoint has the type that
   # the `params do` block declares, where sigfactory sees that no code writes
   # the key after Grape converted it. config/sigfactory.rb turns it on:
   #
-  #   Sigfactory.grape_params = true
+  #   Sigfactory.grape_type_inputs = true
   #
   # @rbs on: bool
   # : (bool) -> void
-  def self.grape_params=: (bool) -> void
+  def self.grape_type_inputs=: (bool) -> void
 
   # : () -> bool
-  def self.grape_params: () -> bool
+  def self.grape_type_inputs: () -> bool
 
   module Reflect
     # Each type class Rails ships, by exact class name, to what a read returns

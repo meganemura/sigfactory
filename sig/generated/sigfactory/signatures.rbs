@@ -627,7 +627,7 @@ module Sigfactory
     # Writes every file and gathers what it leaves untyped, in one pass, so
     # the two never disagree.
     class Writer
-      @results: Hash[[ String, bool, String ], Results::Decision]
+      @resting: Array[[ String, Contracts::Contract ]]
 
       @hypotheses: Array[String]
 
@@ -663,9 +663,9 @@ module Sigfactory
 
       @unextended: bool?
 
-      @relation_names: Array[String]?
+      @endpoint_names: Array[String]?
 
-      @resting: Array[[ String, Contracts::Contract ]]
+      @relation_names: Array[String]?
 
       @shipped_contract_names: Set[[ String, String ]]?
 
@@ -702,6 +702,8 @@ module Sigfactory
       @from_body: Hash[[ String, bool, String ], Facts::Method]?
 
       @variables: Hash[String, Array[Results::Variable]]
+
+      @results: Hash[[ String, bool, String ], Results::Decision]
 
       attr_reader files: Hash[String, String]
 
