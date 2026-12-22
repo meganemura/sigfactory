@@ -126,4 +126,6 @@ If you want to decide whether to use it, read [chat 12](how-far.md) and [chat 13
 
 **Sora**: First I want to know what RBS is.
 
+**Haru**: :nod:
+
 **Haru**: Then let's start with the word "type" in [the next chat](what-is-a-type.md).
