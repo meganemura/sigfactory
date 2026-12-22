@@ -2028,7 +2028,8 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       exposed = { CollectionFlow::ANY_OWNER => CollectionFlow.reflected(texts.values) } #: Hash[String, Set[String]]
       readers.each { |(owner, _), variable| (exposed[code.modules.key?(owner) ? CollectionFlow::ANY_OWNER : owner] ||= Set.new) << variable }
       collections = CollectionFlow.new(code, exposed, related, CollectionFlow.named(texts.values), CollectionFlow.held_hashes(texts.values).last,
-                                       result_flow: ENV["SIGFACTORY_RESULT_FLOW"] == "1")
+                                       result_flow: ENV["SIGFACTORY_RESULT_FLOW"] == "1",
+                                       growing: ENV["SIGFACTORY_GROWING_COLLECTIONS"] == "1")
       filled = collections.filled(code, texts, exposed) if ENV["SIGFACTORY_FILLED_COLLECTIONS"] == "1"
       apart_writes = ENV["SIGFACTORY_COLLECTION_WRITES"] == "1"
       concerns = Assigned.concerns(code, facts.controllers, hierarchy)
@@ -2091,6 +2092,10 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
         assignments = Replaced.applied(project.assignments(typed), replaced).map do |write|
           place = [write.path, write.line] #: [String, Integer]
           keeps_type = apart_writes && !other_lines.include?(place) && collections.apart?(write.path, write.line, write.name)
+          # An array stays an array whatever is stored in it later.
+          grown = collections.grown(write.path, write.line, write.name) unless other_lines.include?(place)
+          next write.with(type: grown, input: nil) if grown
+
           unfollowed_lines.include?(place) && !keeps_type ? write.with(type: "untyped") : write
         end
         if filled
@@ -2410,7 +2415,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       SIGFACTORY_PERMITTED_PARAMS SIGFACTORY_RELATION_READS SIGFACTORY_RENDER_CALLERS SIGFACTORY_RESPOND_TO SIGFACTORY_RESPONSE_BLOCKS SIGFACTORY_RESULT_FLOW SIGFACTORY_SEND_ARITY SIGFACTORY_STATIC_HYPOTHESIS SIGFACTORY_STRING_MACROS SIGFACTORY_SUPER_RESULT SIGFACTORY_TEST_SELF SIGFACTORY_WRITER_CALLS
       SIGFACTORY_SHARED_VIEW_VARIABLES SIGFACTORY_CALLBACK_SYMBOLS SIGFACTORY_ACCESSOR_CALLERS SIGFACTORY_HELPER_VIEW_WRITES SIGFACTORY_TEMPLATE_WRITES
       SIGFACTORY_BUILT_WITH_NEW SIGFACTORY_UNSAVED_BODIES SIGFACTORY_UNSAVED_TO_PARAM SIGFACTORY_WRITER_READS SIGFACTORY_ATTACHMENT_SENDS SIGFACTORY_GROUPED_RELATIONS
-      SIGFACTORY_COLLECTION_WRITES
+      SIGFACTORY_COLLECTION_WRITES SIGFACTORY_GROWING_COLLECTIONS
     ].freeze #: Array[String]
 
     # The switches whose value names a file the rounds read.

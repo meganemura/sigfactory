@@ -1,0 +1,209 @@
+# Generated from lib/sigfactory/growing_collections.rb with RBS::Inline
+
+module Sigfactory
+  # Which variables of a class hold an array or a hash that the class made
+  # itself, whatever is stored in it later, and which methods the checker may
+  # read with such a variable as `::Array[untyped]` or `::Hash[untyped,
+  # untyped]`. A store changes what a collection holds and never its class,
+  # so its count is an Integer and its elements are untyped.
+  # Pure: the defs of one class in, names and defs out. CollectionFlow says
+  # which collections change; this file only gives back the methods whose
+  # every use of one is on the lists below, so a use that no list names
+  # keeps the hold.
+  class GrowingCollections
+    # The calls on such a collection that give back the collection itself.
+    ITSELF: Array[Symbol]
+
+    # Those that give it back where they take a block, and an enumerator
+    # where they take none.
+    WALKS: Array[Symbol]
+
+    # The calls that give an element, or a new collection of elements, so
+    # untyped or a collection of untyped.
+    ELEMENTS: Array[Symbol]
+
+    # Those of the above that give a hash's pairs, which RBS types as two
+    # elements and no more, so a store into one makes its type wrong.
+    PAIRS: Array[Symbol]
+
+    # The calls that give a value nothing can be stored in. They end every
+    # chain, since their type reads no element.
+    SCALARS: Array[Symbol]
+
+    # The calls whose block is given elements, or an index, and nothing else.
+    GIVES: Array[Symbol]
+
+    # The two types a collection keeps, by the literal it starts as.
+    ARRAY: String
+
+    HASH: String
+
+    @hashes: Set[String]
+
+    @named: Set[String]
+
+    @changing: Array[Symbol]
+
+    @nodes: Hash[Assigned::Def, Array[Prism::Node]]
+
+    @open: Set[String]
+
+    @methods: Array[Assigned::Def]
+
+    # What a related class has to know: the variables that some write here
+    # gives another value than a collection it makes, and as `name()` the
+    # methods called on self, whose parameters this class fills too.
+    attr_reader others: Set[String]
+
+    # @rbs methods: Array[Assigned::Def]
+    # @rbs foreign: Set[String] -- variables a related class or a module writes otherwise
+    # @rbs changing: Array[Symbol] -- the calls that may change their receiver or hand it out
+    # @rbs named: Set[String] -- the methods some text names as a value, which anyone may call
+    # : (Array[Assigned::Def], changing: Array[Symbol], named: Set[String], ?foreign: Set[String]) -> void
+    def initialize: (Array[Assigned::Def], changing: Array[Symbol], named: Set[String], ?foreign: Set[String]) -> void
+
+    # Whether every use the def makes of the changed collections is one the
+    # lists name, so the types the checker gives it hold after any store.
+    # @rbs entry: Assigned::Def
+    # @rbs unsafe: Set[String] -- the names of changed collections the def uses
+    # : (Assigned::Def, Set[String]) -> bool
+    def reads_only?: (Assigned::Def, Set[String]) -> bool
+
+    # The type of each write that gives an open instance variable a
+    # collection, by the write's place. A line that writes one variable an
+    # array and a hash settles neither.
+    # : () -> Hash[[String, Integer, String], String?]
+    def writes: () -> Hash[[ String, Integer, String ], String?]
+
+    private
+
+    # : (Prism::Node) -> Array[Prism::Node]
+    def below: (Prism::Node) -> Array[Prism::Node]
+
+    # A name is open when every value it may take is a collection the class
+    # makes, an element of one, or another open name. Taken as open first and
+    # dropped until nothing changes, so two names that write each other stand.
+    # @rbs foreign: Set[String]
+    # : (Set[String]) -> void
+    def settle: (Set[String]) -> void
+
+    FRAMED: Array[Symbol]
+
+    # Whether only calls the class itself writes on self give a parameter
+    # its value: a required one of a private method that no text names.
+    # @rbs entry: Assigned::Def
+    # @rbs param: Prism::Node
+    # @rbs foreign: Set[String]
+    # : (Assigned::Def, Prism::Node, Set[String]) -> bool
+    def filled_here?: (Assigned::Def, Prism::Node, Set[String]) -> bool
+
+    # The values the class's own calls give the parameters above. A call
+    # whose arguments do not line up with them closes them all.
+    # @rbs entry: Assigned::Def
+    # @rbs nodes: Array[Prism::Node]
+    # @rbs foreign: Set[String]
+    # @rbs values: Hash[String, Array[[Symbol, Prism::Node?]]]
+    # @rbs closed: Set[String]
+    # : (Assigned::Def, Array[Prism::Node], Set[String], Hash[String, Array[[Symbol, Prism::Node?]]], Set[String]) -> void
+    def parameters: (Assigned::Def, Array[Prism::Node], Set[String], Hash[String, Array[[ Symbol, Prism::Node? ]]], Set[String]) -> void
+
+    # What a def ends with, and what each return gives.
+    # @rbs entry: Assigned::Def
+    # : (Assigned::Def) -> Array[[Symbol, Prism::Node?]]
+    def results: (Assigned::Def) -> Array[[ Symbol, Prism::Node? ]]
+
+    # The values an expression may give, through its branches. One that gives
+    # nil or a scalar holds nothing, so it is left out.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> Array[Prism::Node]
+    def outcomes: (Prism::Node?) -> Array[Prism::Node]
+
+    # Whether a parameter is one that a block's call gives, and not one of a
+    # def, a lambda, or a parameter with a default.
+    # @rbs calls: Hash[Prism::Node?, Prism::CallNode]
+    # @rbs nodes: Array[Prism::Node]
+    # @rbs param: Prism::Node
+    # : (Hash[Prism::Node?, Prism::CallNode], Array[Prism::Node], Prism::Node) -> bool
+    def plain_block: (Hash[Prism::Node?, Prism::CallNode], Array[Prism::Node], Prism::Node) -> bool
+
+    # @rbs name: String
+    # @rbs fn: Symbol
+    # @rbs value: Prism::Node
+    # : (String, Symbol, Prism::Node) -> bool
+    def value?: (String, Symbol, Prism::Node) -> bool
+
+    # Whether the block of a call is given only elements of an open name.
+    # @rbs fn: Symbol
+    # @rbs call: Prism::CallNode
+    # : (Symbol, Prism::CallNode) -> bool
+    def gives?: (Symbol, Prism::CallNode) -> bool
+
+    # Whether the block of a call on a hash takes each pair apart, as
+    # `|key, value|` does. A block with one name holds the pair itself.
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> bool
+    def splits_pairs?: (Prism::CallNode) -> bool
+
+    # `each_with_object([])`, whose object is untyped inside as the literal is.
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> bool
+    def collects?: (Prism::CallNode) -> bool
+
+    # What a chain of calls that starts at an open name gives: the collection
+    # itself, an element or a collection of elements, a scalar, or a value the
+    # chain made, whose type may say what it holds. nil starts elsewhere.
+    # @rbs fn: Symbol
+    # @rbs node: Prism::Node?
+    # : (Symbol, Prism::Node?) -> Symbol?
+    def kind: (Symbol, Prism::Node?) -> Symbol?
+
+    # Whether an expression names a hash literal, or a name that may hold one.
+    # @rbs fn: Symbol
+    # @rbs node: Prism::Node?
+    # : (Symbol, Prism::Node?) -> bool
+    def hash_in?: (Symbol, Prism::Node?) -> bool
+
+    # Whether a name CollectionFlow follows is open, a reader that Ruby made
+    # for an open variable included.
+    # @rbs name: String
+    # : (String) -> bool
+    def open?: (String) -> bool
+
+    # Whether a call on self gives an open collection back.
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> bool
+    def gives_open?: (Prism::CallNode) -> bool
+
+    # Whether a part of an argument or an element is a value a chain made:
+    # what takes it may store in it by the type the chain gave.
+    # @rbs fn: Symbol
+    # @rbs node: Prism::Node?
+    # : (Symbol, Prism::Node?) -> bool
+    def made_within?: (Symbol, Prism::Node?) -> bool
+
+    # Whether a literal that holds something is more than written down: its
+    # value where it stands has the literal's own type, `(@xs = [1]).first`.
+    # initialize gives its last value to nobody.
+    # @rbs entry: Assigned::Def
+    # @rbs nodes: Array[Prism::Node]
+    # : (Assigned::Def, Array[Prism::Node]) -> bool
+    def literal_handed_on?: (Assigned::Def, Array[Prism::Node]) -> bool
+
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> String?
+    def literal: (Prism::Node?) -> String?
+
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def empty?: (Prism::Node?) -> bool
+
+    # @rbs block: Prism::BlockNode
+    # : (Prism::BlockNode) -> Array[Symbol]
+    def block_names: (Prism::BlockNode) -> Array[Symbol]
+
+    # The plain names of a block's parameters, those of `(k, v)` included.
+    # @rbs params: Prism::Node?
+    # : (Prism::Node?) -> Array[Prism::RequiredParameterNode]
+    def names_in: (Prism::Node?) -> Array[Prism::RequiredParameterNode]
+  end
+end

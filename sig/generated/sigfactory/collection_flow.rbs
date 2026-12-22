@@ -16,6 +16,8 @@ module Sigfactory
 
     @keys: Set[[ String, Integer, String, String ]]
 
+    @grown: Hash[[ String, Integer, String ], String?]
+
     @literal: Set[Prism::Node]
 
     MUTATORS: Array[Symbol]
@@ -147,13 +149,30 @@ module Sigfactory
     # @rbs named: Set[String]
     # @rbs unheld: Set[String]
     # @rbs result_flow: bool
-    # : (Assigned::Code, ?Hash[String, Set[String]], ?Hash[String, Array[String]], ?Set[String], ?Set[String], ?result_flow: bool) -> void
-    def initialize: (Assigned::Code, ?Hash[String, Set[String]], ?Hash[String, Array[String]], ?Set[String], ?Set[String], ?result_flow: bool) -> void
+    # @rbs growing: bool
+    # : (Assigned::Code, ?Hash[String, Set[String]], ?Hash[String, Array[String]], ?Set[String], ?Set[String], ?result_flow: bool, ?growing: bool) -> void
+    def initialize: (Assigned::Code, ?Hash[String, Set[String]], ?Hash[String, Array[String]], ?Set[String], ?Set[String], ?result_flow: bool, ?growing: bool) -> void
+
+    # The type of a write that gives a variable a collection whose class no
+    # later store changes (SIGFACTORY_GROWING_COLLECTIONS=1).
+    # @rbs path: String
+    # @rbs line: Integer
+    # @rbs name: String
+    # : (String, Integer, String) -> String?
+    def grown: (String, Integer, String) -> String?
+
+    # The open variables of each class. One that a related class or a module
+    # writes another value holds that value there too.
+    # @rbs code: Assigned::Code
+    # @rbs related: Hash[String, Array[String]]
+    # : (Assigned::Code, Hash[String, Array[String]]) -> Hash[String, GrowingCollections]
+    def growing_in: (Assigned::Code, Hash[String, Array[String]]) -> Hash[String, GrowingCollections]
 
     # @rbs methods: Array[Assigned::Def]
     # @rbs exposed: Set[String]
-    # : (Array[Assigned::Def], ?Set[String]) -> Set[String]
-    def scan: (Array[Assigned::Def], ?Set[String]) -> Set[String]
+    # @rbs growing: GrowingCollections?
+    # : (Array[Assigned::Def], ?Set[String], ?GrowingCollections?) -> Set[String]
+    def scan: (Array[Assigned::Def], ?Set[String], ?GrowingCollections?) -> Set[String]
 
     # Sorts the instance variable writes of a held def into the ones that
     # stand apart from its collections and the ones that keep the hold.

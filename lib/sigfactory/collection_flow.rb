@@ -3,6 +3,7 @@
 
 require "prism"
 require_relative "closed_world"
+require_relative "growing_collections"
 require_relative "results"
 require "set"
 
@@ -11,6 +12,7 @@ module Sigfactory
   # after mutation. Keep aliases of local and memoized literals together.
   class CollectionFlow
     # @rbs @literal: Set[Prism::Node]
+    # @rbs @grown: Hash[[String, Integer, String], String?]
     # @rbs @keys: Set[[String, Integer, String, String]]
     # @rbs @hashes: Set[[String, Integer, String, Integer]]
     # @rbs @named: Set[String]
@@ -428,14 +430,16 @@ module Sigfactory
     # @rbs named: Set[String]
     # @rbs unheld: Set[String]
     # @rbs result_flow: bool
-    #: (Assigned::Code, ?Hash[String, Set[String]], ?Hash[String, Array[String]], ?Set[String], ?Set[String], ?result_flow: bool) -> void
-    def initialize(code, exposed = {}, related = {}, named = Set.new, unheld = Set.new, result_flow: false)
+    # @rbs growing: bool
+    #: (Assigned::Code, ?Hash[String, Set[String]], ?Hash[String, Array[String]], ?Set[String], ?Set[String], ?result_flow: bool, ?growing: bool) -> void
+    def initialize(code, exposed = {}, related = {}, named = Set.new, unheld = Set.new, result_flow: false, growing: false)
       @named = named
       @result_flow = result_flow
       @defs = Set.new
       @lines = Set.new
       @apart = {} #: Hash[[String, Integer, String], Prism::Node]
       @held = Set.new #: Set[[String, Integer, String]]
+      @grown = {} #: Hash[[String, Integer, String], String?]
       @literal = Set.new #: Set[Prism::Node]
       @keys = Set.new #: Set[[String, Integer, String, String]]
       @hashes = Set.new #: Set[[String, Integer, String, Integer]]
@@ -444,19 +448,46 @@ module Sigfactory
       # or hands out is changed in the class too: a first scan finds them,
       # and a second takes them in.
       everywhere = exposed.fetch(ANY_OWNER, Set.new) | unheld
+      grown = growing ? growing_in(code, related) : {} #: Hash[String, GrowingCollections]
       own = code.classes.to_h { |name, body| [name, exposed.fetch(name, Set.new)] }
-      first = code.classes.to_h { |name, body| [name, scan(body.defs.values, own.fetch(name) | everywhere)] }
+      first = code.classes.to_h { |name, body| [name, scan(body.defs.values, own.fetch(name) | everywhere, grown[name])] }
       mixed = code.modules.each_value.map { scan(_1.defs.values, everywhere) }.reduce(Set.new, :|) #: Set[String]
       code.classes.each do |name, body|
         family = related.fetch(name, []).flat_map { first.fetch(_1, Set.new).to_a + own.fetch(_1, Set.new).to_a }
-        scan(body.defs.values, own.fetch(name) | everywhere | mixed | family.to_set)
+        scan(body.defs.values, own.fetch(name) | everywhere | mixed | family.to_set, grown[name])
+      end
+    end
+
+    # The type of a write that gives a variable a collection whose class no
+    # later store changes (SIGFACTORY_GROWING_COLLECTIONS=1).
+    # @rbs path: String
+    # @rbs line: Integer
+    # @rbs name: String
+    #: (String, Integer, String) -> String?
+    def grown(path, line, name) = @grown[[path, line, name]]
+
+    # The open variables of each class. One that a related class or a module
+    # writes another value holds that value there too.
+    # @rbs code: Assigned::Code
+    # @rbs related: Hash[String, Array[String]]
+    #: (Assigned::Code, Hash[String, Array[String]]) -> Hash[String, GrowingCollections]
+    def growing_in(code, related)
+      changing = MUTATORS + REFLECTS + SENDS #: Array[Symbol]
+      others = code.classes.transform_values { GrowingCollections.new(_1.defs.values, changing: changing, named: @named).others }
+      mixed = code.modules.each_value.map { GrowingCollections.new(_1.defs.values, changing: changing, named: @named).others }.reduce(Set.new, :|) #: Set[String]
+      code.classes.to_h do |name, body|
+        foreign = related.fetch(name, []).map { others.fetch(_1, Set.new) }.reduce(mixed, :|)
+        grown = GrowingCollections.new(body.defs.values, changing: changing, named: @named, foreign: foreign)
+        @grown.merge!(grown.writes)
+        [name, grown]
       end
     end
 
     # @rbs methods: Array[Assigned::Def]
     # @rbs exposed: Set[String]
-    #: (Array[Assigned::Def], ?Set[String]) -> Set[String]
-    def scan(methods, exposed = Set.new)
+    # @rbs growing: GrowingCollections?
+    #: (Array[Assigned::Def], ?Set[String], ?GrowingCollections?) -> Set[String]
+    def scan(methods, exposed = Set.new, growing = nil)
       edges = [] #: Array[[String, String]]
       arrays = Set.new #: Set[String]
       changed = Set.new #: Set[String]
@@ -588,6 +619,7 @@ module Sigfactory
       unsafe = arrays & changed
       uses.each do |entry, reads|
         next if reads.disjoint?(unsafe)
+        next if growing&.reads_only?(entry, reads & unsafe)
 
         loc = entry.node.location
         body = entry.node.body

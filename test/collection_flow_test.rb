@@ -548,6 +548,64 @@ end
     end
   end
 
+  # SIGFACTORY_GROWING_COLLECTIONS: a store changes what a collection holds,
+  # never its class, so the count is typed and the elements are not.
+  def test_a_growing_collection_keeps_its_class_with_the_switch
+    Dir.mktmpdir do |root|
+      FileUtils.mkdir_p(File.join(root, "lib"))
+      File.write(File.join(root, "sample.gemspec"), "Gem::Specification.new { |s| s.name = 'sample' }")
+      File.write(File.join(root, "lib/sample.rb"), <<~'APP')
+        class Cart
+          def initialize
+            @items = []
+            @prices = [1]
+            @names = {}
+          end
+
+          def add(item)
+            @prices << item
+            @names[item] = item
+            @items << item
+          end
+
+          def items = @items
+          def first = @prices.first
+          def count = @prices.count
+          def empty = @items.empty?
+          def labels = @prices.map { |price| "#{price} yen" }.join(", ")
+          def stored = @prices.map { 1 }.unshift("a").first
+          def listed
+            found = []
+            collect(found)
+            found.size
+          end
+
+          private def collect(found)
+            found << @prices.first
+          end
+        end
+      APP
+      status, _, err = Shop.sigfactory(root, "init")
+      assert_equal 0, status, err
+      File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.types_from_bodies = true\n")
+      types = lambda do |switch|
+        ENV["SIGFACTORY_GROWING_COLLECTIONS"] = switch
+        status, _, err = Shop.sigfactory(root, "rbs")
+        assert_equal 0, status, err
+        results = JSON.parse(File.read(File.join(root, ".sigfactory/results.json")))
+        results.fetch("methods").to_h { [_1["name"], _1["type"]] }.slice("add", "items", "first", "count", "empty", "labels", "stored", "listed")
+               .merge(results.fetch("variables").to_h { [_1["name"], _1["type"]] })
+      ensure
+        ENV.delete("SIGFACTORY_GROWING_COLLECTIONS")
+      end
+      assert_equal [nil], types.(nil).except("@names").values.uniq, "off by default"
+      on = types.("1")
+      assert_equal({ "@items" => "::Array[untyped]", "@prices" => "::Array[untyped]" }, on.slice("@items", "@prices"))
+      assert_equal({ "add" => "::Array[untyped]", "items" => "::Array[untyped]", "first" => nil, "count" => "::Integer", "empty" => "bool",
+                     "labels" => "::String", "stored" => nil, "listed" => "::Integer" }, on.except("@items", "@prices", "@names"))
+    end
+  end
+
   # SIGFACTORY_COLLECTION_WRITES: a def that changes a collection no longer
   # holds the variables it writes from values the collection cannot reach.
   def test_a_write_apart_from_the_collection_keeps_its_type_with_the_switch
