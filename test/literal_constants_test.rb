@@ -44,7 +44,7 @@ class LiteralConstantsTest < Minitest::Test
     "class Late < Shop\n  LIMIT = :late\nend", "LIMIT = :top", "Shop::LIMIT = :late", "class Shop\n  LIMIT ||= build\nend", "class Shop\n  LIMIT, B = :a, 1\nend",
     "Shop.const_set(:LIMIT, :late)", 'Shop.const_set("LIMIT", build)', "Shop.send(:const_set, :LIMIT, :late)", 'stub_const("Shop::LIMIT", :late)',
     "stub_const(Shop, :LIMIT, :late)", "Shop.stub_const(:LIMIT, :late) { }", "class Shop\n  autoload :LIMIT, \"x\"\nend",
-    "Shop.autoload(:LIMIT, \"x\")", "class LIMIT\nend", "module Other\n  class LIMIT\n  end\nend",
+    "Shop.autoload(:LIMIT, \"x\")", "class LIMIT\nend", "Struct.new(\"LIMIT\")", "S = Struct\nS.new(\"LIMIT\", :a)", "module Other\n  class LIMIT\n  end\nend",
     "Shop.class_eval(\"LIMIT = :late\")", "Shop.class_eval { const_set(:LIMIT, :late) }", "def Shop.write = const_set(:LIMIT, build)"
   ].freeze
 
@@ -55,7 +55,7 @@ class LiteralConstantsTest < Minitest::Test
     "Object.const_get(:ERB).new(code)", "names.each(&:eval)", "alias put const_set", "class Shop\n  alias_method :put, :const_set\nend", "[Shop, :LIMIT].inject(:const_set)",
     "class Shop\n  def self.const_missing(name) = :early\nend", "class Module\n  def const_added(name) = super\nend", "class Module\n  define_method(name) { |*| 1 }\nend",
     "class Module\n  define_method(:const_missing) { |_| 1 }\nend", "class Module\n  alias_method :const_missing, :other\nend",
-    "render(inline: code)", "class ??? broken",
+    "render(inline: code)", "load File.join(root, \"limits.conf\")", "class ??? broken",
     "def put(name) = Shop.send(name, :LIMIT, :late)\nput(:const_set)", "def put(name) = Shop.send(name, :LIMIT, :late)\nput(:other)\nput(given)",
     "def put(name) = Shop.send(name, :LIMIT, :late)\nput(:other)\nsend(:put, :const_set)", "def put(name) = Shop.send(name, :LIMIT, :late)\nput(\"other\".replace(\"const_set\"))",
     "def put(name)\n  name.replace(\"const_set\")\n  Shop.send(name, :LIMIT, :late)\nend\nput(\"other\")"
@@ -68,7 +68,7 @@ class LiteralConstantsTest < Minitest::Test
   end
 
   def test_what_writes_no_other_type_keeps_it
-    ["class Late < Shop\n  LIMIT = 3\nend", 'stub_const("Shop::LIMIT", 1)', "Shop.const_set(:OTHER, build)", "Shop.send(:limit)", "Shop.send(name)", "Shop.const_get(name)",
+    ["class Late < Shop\n  LIMIT = 3\nend", 'stub_const("Shop::LIMIT", 1)', "Shop.const_set(:OTHER, build)", "Shop.send(:limit)", "Shop.send(name)", "Shop.const_get(name)", "load \"lib/other.rb\"", "load path",
      "names.map(&:to_s)", "values.inject(:+)", "def put(name) = Shop.send(name, 1)\nput(:other)", "Shop.class_eval(\"def a = 1\")", "Shop.class_eval { attr_reader name }",
      "def make(name) = Shop.class_eval(\"def \#{name} = 1\")\nmake(:other)"]
       .each { |text| assert_equal "::Integer", types(HELD, text)["Shop::LIMIT"], text }
@@ -76,7 +76,8 @@ class LiteralConstantsTest < Minitest::Test
 
   def test_a_template_that_may_write_takes_every_type_away
     assert_equal({ "Shop::LIMIT" => "::Integer" }, types(HELD, unread: ["<%= Shop::LIMIT %>"]))
-    assert_empty types(HELD, unread: ["<% Shop.const_set(name, 1) %>"])
+    ["<% Shop.const_set(name, 1) %>", "<%= shop.send(name, :LIMIT, 1) %>", "<%= Shop.public_send name, :LIMIT, 1 %>", "<%= Shop.method(name).call(:LIMIT, 1) %>", "<%= Shop.send(*args) %>"].each { assert_empty types(HELD, unread: [_1]), _1 }
+    ["<%= shop.send(:total) %>", "<%= shop.public_send(\"#{name}?\") %>", "<% if request.method == 'GET' %>", "Click to send it."].each { refute_empty types(HELD, unread: [_1]), _1 }
   end
 
   def test_a_method_of_the_value_takes_the_type_away
@@ -90,6 +91,7 @@ class LiteralConstantsTest < Minitest::Test
     assert_equal %w[Shop::LIST Shop::ONE Shop::SUM], types(held).keys.sort
     ["module Own\n  refine(Array) { def freeze = 7 }\nend", "class Array\n  alias_method :freeze, :first\nend"].each { |text| assert_equal %w[Shop::ONE Shop::SUM], types(held, text).keys.sort, text }
     assert_equal %w[Shop::LIST Shop::ONE], types(held, "class Money\n  def +(other) = other\nend").keys.sort
+    assert_equal %w[Shop::ONE], types(held, "using Money::Exact").keys
   end
 
   # Programs built from statements that write, remove, and read constants of

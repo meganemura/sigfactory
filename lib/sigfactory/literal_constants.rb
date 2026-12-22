@@ -46,8 +46,12 @@ module Sigfactory
     HOOKS = %w[const_missing const_added].freeze #: Array[String]
     # The calls that define a method by the name in their first argument.
     DEFINERS = %i[define_method define_singleton_method alias_method].freeze #: Array[Symbol]
-    # What a template or another text no parser here reads may hold.
-    UNREAD = /\b(?:const_set|const_missing|stub_const|eval|class_eval|module_eval|instance_eval|InstructionSequence)\b/ #: Regexp
+    # What a template or another text no parser here reads may hold: a name
+    # that writes a constant or runs a string, or a call by a computed name
+    # with something to hand it.
+    UNREAD = /\b(?:const_set|const_missing|stub_const|eval|class_eval|module_eval|instance_eval|InstructionSequence)\b|\.\s*(?:__send__|public_send|send)\b(?!\s*\(?\s*:\w|\s*\([^,()*&]*\))|\.\s*(?:public_|instance_)?method\s*\((?!\s*:\w)/ #: Regexp
+    # The files that hold Ruby whose text is read here.
+    RUBY_FILES = ["", ".rb", ".rake", ".ru"].freeze #: Array[String]
 
     # One write of a constant. path is its full name where the text settles
     # it: a statement of a class or module body, nested by plain names.
@@ -342,20 +346,33 @@ module Sigfactory
         arguments = node.arguments&.arguments || []
         first = arguments.first
         defines(first, around) if DEFINERS.include?(node.name)
-        last = arguments.last
         if EVALS.include?(node.name) then evaluate(first, around)
         elsif SENDS.include?(node.name)
           # A runner with nothing to run or to set raises.
           @unknown = true if (arguments.size > 1 || hidden?(arguments)) && (hidden?(arguments.first(1)) || @selectors.runner?(first, around))
         elsif FOLDS.include?(node.name)
-          @unknown = true if last && node.block.nil? && @selectors.runner?(last, around)
+          runner = arguments.last
+          @unknown = true if runner && node.block.nil? && @selectors.runner?(runner, around)
         elsif ClosedWorld::METHOD_OBJECTS.include?(node.name)
           @unknown = true if first && @selectors.runner?(first, around)
         end
+        # `Struct.new("Limit")` writes Struct::Limit, whatever name Struct goes by.
+        named = node.name == :new && first.is_a?(Prism::StringNode) ? first.unescaped : nil
+        write(named) if named&.match?(/\A[[:upper:]]\w*\z/)
         case node.name
         when :const_set then write(literal(first), arguments.size == 2 ? arguments[1] : nil)
         when :stub_const then stub(node, arguments)
         when :autoload then write(literal(node.receiver.nil? || arguments.size == 2 ? first : nil))
+        when :using
+          # A refinement of a library may hold another freeze or +, and no
+          # method of the class then shows it.
+          [*FREEZE, *ARITHMETIC].each { define(_1) } if node.receiver.nil?
+        when :load
+          # A text of another kind is Ruby that none of the texts here holds.
+          strings = [first].compact #: Array[Prism::Node]
+          strings.each { strings.concat(_1.compact_child_nodes) }
+          last = strings.grep(Prism::StringNode).max_by { _1.location.start_offset } #: Prism::StringNode?
+          @unknown = true if last && !RUBY_FILES.include?(File.extname(last.unescaped))
         when :render
           arguments.each do |argument|
             next unless argument.is_a?(Prism::KeywordHashNode)

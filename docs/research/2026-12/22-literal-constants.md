@@ -17,10 +17,11 @@ Three things can still answer, and each takes types away:
 
 - A library that holds the name. Reflect asks every module of the booted process, private constants and autoloads that have not run included. On four apps this costs 19 of 191 names.
 - A class that answers `const_missing` itself.
-- Code that writes a constant it does not name: a computed `const_set` or send, an eval of a string, a template that may do so. A computed name counts as settled only where every caller of the method around it spells the name.
+- Code that writes a constant it does not name: a computed `const_set` or send with something to hand on, an eval of a string, a template that may do so, a `load` of a file that is not Ruby by its name. A computed name counts as settled only where every caller of the method around it spells the name.
 
 A list or a hash holds the types of its elements only where `freeze` is called on the literal itself.
 Another `freeze`, `+`, `-`, or `*` in the app's texts, on any class or in a refinement, takes the types that stand on it away.
+So does a `using`, since a refinement of a library does not show on the class.
 
 ## What is taken for granted
 

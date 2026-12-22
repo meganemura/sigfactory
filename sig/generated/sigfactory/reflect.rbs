@@ -1976,12 +1976,19 @@ module Sigfactory
       # no method of its own. A name that any module holds from outside the
       # app's files is left out, wherever that module is: a read before the
       # app's assignment runs, or after a later mixin, could find that one.
-      # So is every name where a class read, or one around it, answers
+      # So is one that holds a value of another class anywhere, and every
+      # name where a class read, or one around it, answers
       # const_missing itself.
       # : () -> Hash[String, String]
       def held_constants: () -> Hash[String, String]
 
-      # The classes and modules outside the app's own code that the read
+      # The class of the value the module's own constant holds, "" for one
+      # whose autoload has not run.
+      # @rbs mod: untyped
+      # @rbs name: Symbol
+      # : (untyped, Symbol) -> String
+      def kind_of: (untyped, Symbol) -> String
+
       # ones mix in, descend from, or take as their self type, and in turn
       # theirs and the ones that hold them, leaving out what declared
       # names. Each comes with the library that defines it.

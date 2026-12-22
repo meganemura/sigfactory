@@ -4590,7 +4590,8 @@ def self.spec_constants = @spec_constants
       # no method of its own. A name that any module holds from outside the
       # app's files is left out, wherever that module is: a read before the
       # app's assignment runs, or after a later mixin, could find that one.
-      # So is every name where a class read, or one around it, answers
+      # So is one that holds a value of another class anywhere, and every
+      # name where a class read, or one around it, answers
       # const_missing itself.
       #: () -> Hash[String, String]
       def held_constants
@@ -4610,16 +4611,31 @@ def self.spec_constants = @spec_constants
             found["#{path}::#{name}"] = [name, kind.name.to_s] if app_constant?(mod, name)
           end
         end
-        names = found.values.map(&:first).uniq
+        kinds = found.values.group_by(&:first).transform_values { |all| all.map(&:last).uniq }
         defined = Module.instance_method(:const_defined?)
         elsewhere = Set.new #: Set[Symbol]
         ObjectSpace.each_object(Module) do |mod|
-          names.each { |name| elsewhere << name if defined.bind_call(mod, name, false) && !app_constant?(mod, name) }
+          kinds.each_key do |name|
+            next if elsewhere.include?(name) || !defined.bind_call(mod, name, false)
+
+            elsewhere << name unless app_constant?(mod, name) && kinds[name] == [kind_of(mod, name)]
+          end
         end
         found.reject { |_, (name, _)| elsewhere.include?(name) }.transform_values(&:last).sort.to_h
       end
 
-      # The classes and modules outside the app's own code that the read
+      # The class of the value the module's own constant holds, "" for one
+      # whose autoload has not run.
+      # @rbs mod: untyped
+      # @rbs name: Symbol
+      #: (untyped, Symbol) -> String
+      def kind_of(mod, name)
+        return "" if Module.instance_method(:autoload?).bind_call(mod, name, false)
+
+        value = Module.instance_method(:const_get).bind_call(mod, name, false)
+        Kernel.instance_method(:class).bind_call(value).name.to_s
+      end
+
       # ones mix in, descend from, or take as their self type, and in turn
       # theirs and the ones that hold them, leaving out what declared
       # names. Each comes with the library that defines it.

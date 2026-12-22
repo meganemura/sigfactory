@@ -441,7 +441,10 @@ module Sigfactory
       facts.with(expansions: (facts.expansions || {}).merge(rows.transform_values(&:uniq)))
     end
 
-    # The type of each constant the booted app holds that the app's texts
+    # The endings of templates, and of the files beside them that hold no Ruby.
+    TEMPLATES = %w[.erb .haml .slim .jbuilder .builder .rabl .ruby .arb .axlsx .prawn .jb].freeze #: Array[String]
+    ASSETS = %w[.js .mjs .ts .css .scss .sass .map .json .svg .png .jpg .jpeg .gif .webp .ico .woff .woff2 .ttf .md .txt].freeze #: Array[String]
+
     # settle (LiteralConstants), where the class of the value agrees. Every
     # Ruby file of the app is read, checked or not, since each may write the
     # constant, as a test that stubs it does. Off by default
@@ -466,8 +469,12 @@ module Sigfactory
         script = kind.empty? && %w[bin script exe].include?(path.split("/").first) && File.read(full, 100).to_s.b.match?(/\A#!.*ruby/n)
         if %w[.rb .rake .ru .gemspec].include?(kind) || %w[Rakefile Gemfile].include?(File.basename(path)) || script
           texts[path] = File.read(full, encoding: "UTF-8")
-        elsif %w[.erb .haml .slim .jbuilder .builder .rabl].include?(kind)
+        elsif TEMPLATES.include?(kind) || (path.include?("views/") && !ASSETS.include?(kind))
           unread << File.read(full, encoding: "UTF-8").scrub
+        elsif %w[.yml .yaml].include?(kind)
+          # Rails runs a config file as an ERB template.
+          text = File.read(full, encoding: "UTF-8").scrub
+          unread << text if text.include?("<%")
         end
       end
       types = LiteralConstants.types(texts, unread)

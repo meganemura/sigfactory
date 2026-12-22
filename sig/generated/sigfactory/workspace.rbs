@@ -199,7 +199,11 @@ module Sigfactory
     # : (Facts, Array[String], Declarations) -> Facts
     def with_checked: (Facts, Array[String], Declarations) -> Facts
 
-    # The type of each constant the booted app holds that the app's texts
+    # The endings of templates, and of the files beside them that hold no Ruby.
+    TEMPLATES: Array[String]
+
+    ASSETS: Array[String]
+
     # settle (LiteralConstants), where the class of the value agrees. Every
     # Ruby file of the app is read, checked or not, since each may write the
     # constant, as a test that stubs it does. Off by default

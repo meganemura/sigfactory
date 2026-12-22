@@ -46,8 +46,13 @@ module Sigfactory
     # The calls that define a method by the name in their first argument.
     DEFINERS: Array[Symbol]
 
-    # What a template or another text no parser here reads may hold.
+    # What a template or another text no parser here reads may hold: a name
+    # that writes a constant or runs a string, or a call by a computed name
+    # with something to hand it.
     UNREAD: Regexp
+
+    # The files that hold Ruby whose text is read here.
+    RUBY_FILES: Array[String]
 
     # One write of a constant. path is its full name where the text settles
     # it: a statement of a class or module body, nested by plain names.
