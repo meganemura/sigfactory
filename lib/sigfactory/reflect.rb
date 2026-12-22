@@ -1476,10 +1476,10 @@ def self.spec_constants = @spec_constants
 
         pairs = case first.first
                 when :bare_assoc_hash then first[1]
-                when :hash then first[1] ? first[1][1] : [] #: Array[untyped]
+                when :hash then first.dig(1, 1)
                 else return true
                 end
-        !pairs.all? { |pair| pair.first == :assoc_new && (pair[1].first == :@label || literal?(pair[1])) }
+        !(pairs || []).all? { |pair| pair.first == :assoc_new && (pair[1].first == :@label || literal?(pair[1])) }
       end
 
       # Whether the head of a call with parentheses names one of SENDS.
