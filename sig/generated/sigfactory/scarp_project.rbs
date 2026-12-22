@@ -141,9 +141,10 @@ module Sigfactory
 
     # The document of the files as they are is kept for the next question.
     # @rbs places: Hash[String, Array[ReaderTests::Place]]
+    # @rbs in_place: Hash[String, String]
     # @rbs &block: () -> Array[Diagnostic]
-    # : (Hash[String, Array[ReaderTests::Place]]) { () -> Array[Diagnostic] } -> Array[Diagnostic]
-    def telling: (Hash[String, Array[ReaderTests::Place]]) { () -> Array[Diagnostic] } -> Array[Diagnostic]
+    # : (Hash[String, Array[ReaderTests::Place]], ?in_place: Hash[String, String]) { () -> Array[Diagnostic] } -> Array[Diagnostic]
+    def telling: (Hash[String, Array[ReaderTests::Place]], ?in_place: Hash[String, String]) { () -> Array[Diagnostic] } -> Array[Diagnostic]
 
     # @rbs paths: Array[String]
     # @rbs roots: bool

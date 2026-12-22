@@ -1150,13 +1150,18 @@ module Sigfactory
       counted = typed.any? { _1.answered_by && Signatures::GROUPED_READS.include?(_1.name) }
       writers |= Signatures::GROUPING_CALLS if counted
       closed = typed.select(&:closed)
-      return {} if typed.empty? && readers.empty? && writers.empty?
+      return {} if typed.empty? && readers.empty? && writers.empty? && facts.models.empty?
 
       others, compiled, uncompiled = other_code(texts.keys, facts)
       every = texts.merge(others, compiled)
+      definitions = Redefined.definitions(every)
+      boot = ClosedWorld.boot(every, facts.load_hooks.to_set(&:name), definitions)
+      mixed = ClosedWorld.mixed_later(every, ran: ran(facts), held: booted_names(facts), boot:)
       # Each member's own modules decide which classes are aside from it,
       # so one member's modules take no class away from another's.
       found = {} #: Hash[String, String]
+      later = mixed ? mixed.to_a.sort.join(" ") : ClosedWorld::ANY_MODULE
+      found[ClosedWorld::MIXED] = later unless later.empty?
       grouping = GroupedScopes.found(texts) if counted
       found[GroupedScopes::KEY] = grouping if grouping
       # Share only the source inventory for this pass. Which definitions
@@ -1171,7 +1176,7 @@ module Sigfactory
         instance = !member.owner.include?(Signatures::SINGLETON) && member.calls.none? { _1.include?(Signatures::SINGLETON) }
         answered_ahead(texts, names, aside(facts, lines, held), inventory, late, instance:).each { |name, place| found[name] ||= place }
       end
-      found.merge!(replaced_readers(typed, every, facts)) unless typed.empty?
+      found.merge!(replaced_readers(typed, every, facts, definitions, boot, mixed)) unless typed.empty?
       typed.reject { _1.makes.empty? }.each do |member|
         { member.method_name => member.name, **member.makes.to_h { ["#{Contracts.factory(_1)}#new", _1] } }.each do |key, name|
           place = ClosedWorld.spelled(every.merge(uncompiled), name)
@@ -1297,12 +1302,12 @@ module Sigfactory
     # @rbs typed: Array[Contracts::Member]
     # @rbs texts: Hash[String, String]
     # @rbs facts: Facts
-    #: (Array[Contracts::Member], Hash[String, String], Facts) -> Hash[String, String]
-    def replaced_readers(typed, texts, facts)
-      definitions = Redefined.definitions(texts)
+    # @rbs definitions: Array[Redefined::Definition]
+    # @rbs boot: ClosedWorld::Boot
+    # @rbs mixed: Set[String]?
+    #: (Array[Contracts::Member], Hash[String, String], Facts, Array[Redefined::Definition], ClosedWorld::Boot, Set[String]?) -> Hash[String, String]
+    def replaced_readers(typed, texts, facts, definitions, boot, mixed)
       booted = ran(facts)
-      boot = ClosedWorld.boot(texts, facts.load_hooks.to_set(&:name), definitions)
-      mixed = ClosedWorld.mixed_later(texts, ran: booted, held: booted_names(facts), boot:)
       skipped = {} #: Hash[String, Array[Range[Integer]]]
       at_boot = lambda do |definition|
         path = definition.path

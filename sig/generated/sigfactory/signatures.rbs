@@ -884,6 +884,23 @@ module Sigfactory
       # : (String) -> bool
       def record_host?: (String) -> bool
 
+      # The model alone, as the classes whose objects can stand behind its
+      # record interface, where nothing but the model mixes in a module that
+      # takes the interface as its self type. Nil where another object may
+      # hold one (elsewhere?).
+      # @rbs model: String
+      # : (String) -> Array[String]?
+      def record_implementers: (String) -> Array[String]?
+
+      # Whether another object than one of the classes that include the
+      # modules named may hold one of them: an object of a library class that
+      # the app patches, a class whose own object extends it, or one that
+      # code run after the boot gives it (ClosedWorld.mixed_later). A rename
+      # that follows the classes named alone would miss its methods.
+      # @rbs modules: Array[String]
+      # : (Array[String]) -> bool
+      def elsewhere?: (Array[String]) -> bool
+
       # The names that the modules taking the model's record interface as
       # their self type can call on it, as their texts spell them, or nil
       # when one of those texts was not read or may call any name. Only
@@ -1403,8 +1420,7 @@ module Sigfactory
 
       # The models a module that several models alone include runs on: the
       # ones the booted app answers include or prepend it. Nil when another
-      # object can: one of a library class the app mixes it into, which the
-      # facts do not list.
+      # object can (elsewhere?).
       # @rbs name: String
       # : (String) -> Array[String]?
       def shared_implementers: (String) -> Array[String]?
@@ -2039,6 +2055,10 @@ module Sigfactory
       # its self type (Writer#record_host?).
       # : () -> bool
       def record_host?: () -> bool
+
+      # (Writer#record_implementers)
+      # : () -> Array[String]?
+      def record_implementers: () -> Array[String]?
 
       # (Writer#shipped_contract_name?)
       # @rbs owner: String

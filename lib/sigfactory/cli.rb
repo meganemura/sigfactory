@@ -17,6 +17,7 @@ require_relative "workspace"
 require_relative "presented"
 require_relative "project"
 require_relative "line_advice"
+require_relative "ranged_rand"
 require_relative "past_columns"
 require_relative "required_constants"
 require_relative "scarp_project"
@@ -1124,7 +1125,7 @@ module Sigfactory
     # @rbs untyped: bool
     #: (Project, Facts, Array[String], untyped: bool) -> Array[[Diagnostic, (Call | Read)?]]
     def checked(project, facts, paths, untyped:)
-      found = project.diagnostics(paths, untyped: untyped)
+      found = without_ranged_rand(project, project.diagnostics(paths, untyped: untyped), paths)
       rows = found.map(&:first)
       return found if rows.none? { ReaderTests.nil?(_1) }
 
@@ -1160,6 +1161,36 @@ module Sigfactory
         end
       end.to_set
       found.reject { |row, _| gone.include?(row) }
+    end
+
+    # The diagnostics without the refusals of a nil that `rand` of a range
+    # written with two numbers cannot give (RangedRand). The checker reads the
+    # files that may hold one again, with a number in place of each range.
+    # @rbs project: Project
+    # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
+    # @rbs paths: Array[String]
+    #: (Project, Array[[Diagnostic, (Call | Read)?]], Array[String]) -> Array[[Diagnostic, (Call | Read)?]]
+    def without_ranged_rand(project, checked, paths)
+      refused = checked.map(&:first).select { RangedRand.may?(_1) }.group_by(&:path)
+      files = ruby_texts(project).slice(*refused.keys).select { |_, text| text.match?(/\brand\b/) }
+      return checked if files.empty?
+
+      code = @workspace.other_texts([])
+      return checked if code.each_value.any? { RangedRand.replaced?(_1) } || ClosedWorld.may_replace?(code, "rand")
+
+      calls = project.calls(paths).group_by(&:path)
+      drawn = files.to_h { |path, text| [path, RangedRand.new(text, calls.fetch(path, []))] }
+      texts = drawn.filter_map { |path, one| (text = one.written) && [path, text] }.to_h
+      return checked if texts.empty?
+
+      after = project.telling({}, in_place: texts) do
+        again = project.diagnostics(texts.keys).map(&:first)
+        # A file the checker fails on has no refusal left, and shows none gone.
+        texts = texts.except(*project.failed.keys)
+        again
+      end
+      gone = texts.keys.flat_map { |path| drawn.fetch(path).gone(checked.map(&:first).select { _1.path == path }, after.select { _1.path == path }) }.to_set
+      checked.reject { |row, _| gone.include?(row) }
     end
 
     # The def of a method that no other def of the app, and nothing that

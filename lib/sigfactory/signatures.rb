@@ -1431,6 +1431,32 @@ module Sigfactory
         hosts.include?(model)
       end
 
+      # The model alone, as the classes whose objects can stand behind its
+      # record interface, where nothing but the model mixes in a module that
+      # takes the interface as its self type. Nil where another object may
+      # hold one (elsewhere?).
+      # @rbs model: String
+      #: (String) -> Array[String]?
+      def record_implementers(model)
+        hosts = @facts.namespaces.filter_map { _1.name if _1.kind == "module" && sole_model(_1.name) == model }
+        ["::#{model}"] unless elsewhere?(hosts)
+      end
+
+      # Whether another object than one of the classes that include the
+      # modules named may hold one of them: an object of a library class that
+      # the app patches, a class whose own object extends it, or one that
+      # code run after the boot gives it (ClosedWorld.mixed_later). A rename
+      # that follows the classes named alone would miss its methods.
+      # @rbs modules: Array[String]
+      #: (Array[String]) -> bool
+      def elsewhere?(modules)
+        return true if @facts.patches.any? { (_1.includes + _1.prepends + _1.extends).intersect?(modules) }
+        return true if @facts.namespaces.any? { _1.extends.intersect?(modules) }
+
+        later = @written.fetch(ClosedWorld::MIXED, "").split
+        later.include?(ClosedWorld::ANY_MODULE) || modules.any? { later.include?(_1.split("::").last.to_s) }
+      end
+
       # The names that the modules taking the model's record interface as
       # their self type can call on it, as their texts spell them, or nil
       # when one of those texts was not read or may call any name. Only
@@ -2415,13 +2441,12 @@ module Sigfactory
 
       # The models a module that several models alone include runs on: the
       # ones the booted app answers include or prepend it. Nil when another
-      # object can: one of a library class the app mixes it into, which the
-      # facts do not list.
+      # object can (elsewhere?).
       # @rbs name: String
       #: (String) -> Array[String]?
       def shared_implementers(name)
         return nil if shared_of(name).nil?
-        return nil if @facts.patches.any? { _1.includes.include?(name) || _1.prepends.include?(name) }
+        return nil if elsewhere?([name])
 
         @facts.namespaces.select { _1.mixes_in?(name) }.map { "::#{_1.name}" }.sort
       end
@@ -4068,6 +4093,10 @@ module Sigfactory
       #: () -> bool
       def record_host? = @writer.record_host?(@name)
 
+      # (Writer#record_implementers)
+      #: () -> Array[String]?
+      def record_implementers = @writer.record_implementers(@name)
+
       # (Writer#shipped_contract_name?)
       # @rbs owner: String
       # @rbs name: String
@@ -5514,7 +5543,7 @@ module Sigfactory
           #{sections.map { indent(_1) }.join("\n\n")}
           end
 
-          #{generated.map { |mod, lines| "module #{mod}\n#{indent(lines)}\nend\n\n" }.join}#{"interface #{interface}\n#{indent(shared)}\nend\n\n" if host}#{Signatures.implemented_by(["::#{@model.name}"])}interface #{Signatures.unsaved_interface(@model.name)}
+          #{generated.map { |mod, lines| "module #{mod}\n#{indent(lines)}\nend\n\n" }.join}#{"#{Signatures.implemented_by(@skeleton.record_implementers)}interface #{interface}\n#{indent(shared)}\nend\n\n" if host}#{Signatures.implemented_by(["::#{@model.name}"])}interface #{Signatures.unsaved_interface(@model.name)}
           #{indent(unsaved)}
           end
 

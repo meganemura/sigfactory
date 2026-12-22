@@ -5,6 +5,7 @@ require "prism"
 require "set"
 require_relative "closed_world"
 require_relative "computed_names"
+require_relative "folds"
 require_relative "literal"
 
 module Sigfactory
@@ -31,7 +32,7 @@ module Sigfactory
 
     # The calls above, and the ones that run a string as code. One of them
     # handed on as a name takes its own name from the arguments after it.
-    HANDED = (NAMED + ClosedWorld::STRING_EVALS + ComputedNames::FOLDS + [:to_proc]).freeze #: Set[Symbol]
+    HANDED = (NAMED + ClosedWorld::STRING_EVALS + Folds::NAMES + [:to_proc]).freeze #: Set[Symbol]
 
     # Code in a template, and the forms above in a text that Prism does not
     # parse: a call that takes a name or a string as code, with an argument
@@ -40,7 +41,7 @@ module Sigfactory
     TAG = /<%(.*?)%>/m #: Regexp
     ALONE = /(?=\s*(?:[,)\]};\n]|\z|(?:do|if|unless|and|or)\b))/ #: Regexp
     VALUE = /(?![\w:=?!])(?>\s*\(?\s*)(?!\)|\z|\{|do\b|(?::[a-z_]\w*[?!]?|"[\w?!]*"|'[\w?!]*')#{ALONE})/ #: Regexp
-    SENT = /(?<![\w:"'-])(?:#{Regexp.union([*(HANDED - ComputedNames::FOLDS - [:to_proc])].map(&:to_s).sort_by { -_1.size })})#{VALUE}|(?<![\w:]):["']?(?:#{Regexp.union((HANDED - %i[method]).map(&:to_s).sort_by { -_1.size })})(?![\w?!:])|\(\s*["':]+(?:method|#{Regexp.union((HANDED - %i[method]).map(&:to_s))})\b/ #: Regexp
+    SENT = /(?<![\w:"'-])(?:#{Regexp.union([*(HANDED - Folds::NAMES - [:to_proc])].map(&:to_s).sort_by { -_1.size })})#{VALUE}|(?<![\w:]):["']?(?:#{Regexp.union((HANDED - %i[method]).map(&:to_s).sort_by { -_1.size })})(?![\w?!:])|\(\s*["':]+(?:method|#{Regexp.union((HANDED - %i[method]).map(&:to_s))})\b/ #: Regexp
     BUILT = /(?:[)\]}?!]|(?<![\w:])[a-z_@$][\w@]*)\s*(?:&?\.|::)\s*new\b|&\s*:new\b|\(\s*:new\b/ #: Regexp
 
     # @rbs @words: Hash[String, String]
@@ -151,11 +152,11 @@ module Sigfactory
         # The object runs the call it names wherever it goes, and the block
         # of a symbol runs the method of any name.
         return :private if ClosedWorld::METHOD_OBJECTS.include?(name) || sent == :to_proc
-        return reach(sent, rest) unless ComputedNames::FOLDS.include?(sent)
+        return reach(sent, rest) unless Folds::NAMES.include?(sent)
 
         return rest.all? { spelt(_1) } ? nil : :private
       end
-      return nil if ComputedNames::FOLDS.include?(name) || name == :to_proc
+      return nil if Folds::NAMES.include?(name) || name == :to_proc
       return :private if !PUBLIC.include?(name) || ClosedWorld::METHOD_OBJECTS.include?(name) || first.is_a?(Prism::SplatNode)
 
       # The name may be `send`, which then takes its own from the next one.
