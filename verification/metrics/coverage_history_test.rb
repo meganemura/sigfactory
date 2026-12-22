@@ -1,0 +1,118 @@
+# frozen_string_literal: true
+
+# The kept samples and the charts drawn from them, from invented counts.
+require "minitest/autorun"
+require "tmpdir"
+require_relative "dashboard"
+require_relative "keep_samples"
+
+class CoverageHistoryTest < Minitest::Test
+  PIN = "e" * 40
+
+  def counts(typed, total) = KeepSamples::COUNTS.to_h { [_1, { "typed" => typed, "total" => total, "percentage" => 1.0 }] }.merge("partial" => false)
+
+  def sample(sha, at, off: 1, on: 5, total: 10, files: 3, pin: PIN)
+    { "at" => at, "sha" => sha * 40, "pin" => pin, "files" => files, "versions" => {},
+      "default" => counts(off, total) }.merge(on ? { "body" => counts(on, total) } : {})
+  end
+
+  def keep(folder, samples)
+    Dir.mktmpdir do |dir|
+      samples.each { |app, sample| File.write(File.join(dir, "#{app}.json"), JSON.generate(sample)) }
+      KeepSamples.keep(folder, dir)
+    end
+  end
+
+  # Each build's samples kept in turn, as the workflow does.
+  def history(*builds)
+    Dir.mktmpdir do |folder|
+      builds.each { keep(folder, _1) }
+      File.read(File.join(folder, KeepSamples::HISTORY))
+    end
+  end
+
+  def figure(page, id) = page[/<figure id="#{id}">.*?<\/figure>/m]
+
+  def three
+    history({ "lobsters" => sample("a", "2026-12-20T01:00:00Z"), "writebook" => sample("a", "2026-12-20T01:01:00Z") },
+            { "lobsters" => sample("b", "2026-12-21T01:00:00Z", on: 6), "writebook" => sample("b", "2026-12-21T01:01:00Z") },
+            { "lobsters" => sample("c", "2026-12-22T01:00:00Z", on: 7), "writebook" => sample("c", "2026-12-22T01:01:00Z") })
+  end
+
+  def test_a_sample_is_kept_with_both_settings_and_a_rerun_takes_its_place
+    text = history({ "lobsters" => sample("a", "2026-12-20T01:00:00Z") }, { "lobsters" => sample("a", "2026-12-20T03:00:00Z", on: 6) })
+    rows = text.lines.map { JSON.parse(_1) }
+
+    assert_equal 1, rows.size
+    assert_equal({ "typed" => 1, "total" => 10 }, rows[0].dig("off", "total"))
+    assert_equal({ "typed" => 6, "total" => 10 }, rows[0].dig("on", "total"))
+    refute_includes text, "default"
+  end
+
+  def test_a_failed_second_half_and_a_missing_app_are_never_zero
+    rows = history({ "lobsters" => sample("a", "2026-12-20T01:00:00Z", on: nil) }).lines.map { JSON.parse(_1) }
+
+    assert_equal ["lobsters"], rows.map { _1["target"] }
+    refute rows[0].key?("on")
+  end
+
+  def test_a_sample_that_is_not_counts_is_refused
+    bad = sample("a", "2026-12-20T01:00:00Z").merge("sha" => "<b>")
+
+    assert_raises(ArgumentError) { history({ "lobsters" => bad }) }
+  end
+
+  def test_each_app_has_a_line_for_each_setting
+    found = figure(Dashboard.page([], history: Dashboard.coverage_runs(three)), "coverage-slots-lobsters")
+
+    assert_equal 2, found.scan(/<polyline/).size
+    assert_includes found, "Inference on: 70% (7 of 10)"
+    assert_includes found, "Inference off: 10% (1 of 10)"
+    refute_includes found, "recount"
+    assert_includes found, %(class="line s2"), "inference on keeps the app's color"
+    assert_includes found, %(class="line s0")
+  end
+
+  def test_a_commit_where_the_app_was_not_measured_is_a_gap
+    text = history(*%w[a b c d e].each_with_index.map do |sha, index|
+      at = "2026-12-2#{index}T01:00:00Z"
+      { "writebook" => sample(sha, at) }.merge(sha == "c" ? {} : { "lobsters" => sample(sha, at) })
+    end)
+    page = Dashboard.page([], history: Dashboard.coverage_runs(text))
+
+    assert_equal 4, figure(page, "coverage-slots-lobsters").scan(/<polyline/).size, "each setting's line is in two parts"
+    assert_equal 2, figure(page, "coverage-slots-writebook").scan(/<polyline/).size
+    assert_includes figure(page, "coverage-slots-lobsters"), "Inference on: not measured"
+  end
+
+  def test_a_value_older_than_the_last_commit_says_its_time
+    text = three + history({ "writebook" => sample("d", "2026-12-23T01:00:00Z") })
+    found = figure(Dashboard.page([], history: Dashboard.coverage_runs(text)), "coverage-slots-lobsters")
+
+    assert_includes found, %(70% <span class="dim">(12-22 01:00 UTC)</span>)
+    refute_includes found, "not measured</td>"
+  end
+
+  def test_a_change_of_the_files_counted_is_marked
+    text = history({ "lobsters" => sample("a", "2026-12-20T01:00:00Z") }, { "lobsters" => sample("b", "2026-12-21T01:00:00Z", total: 20, files: 4) })
+    found = figure(Dashboard.page([], history: Dashboard.coverage_runs(text)), "coverage-slots-lobsters")
+
+    assert_equal 1, found.scan('class="recount"').size
+    assert_includes found, "From 12-21 01:00 UTC, at the vertical line, the count covers 4 files of the app, and 3 before."
+  end
+
+  def test_a_commit_awaiting_review_is_preliminary
+    pending = [{ "merge_commit_sha" => "m", "merged_at" => "2026-12-21T12:00:00Z" }]
+    Dir.mktmpdir do |dir|
+      Dashboard.build("", dir, coverage: three, pending:, ancestor: ->(*) {})
+      found = figure(File.read("#{dir}/index.html"), "coverage-slots-lobsters")
+
+      assert_includes found, %(>60%<span class="early-value">preliminary 70% (1 awaiting review)</span>)
+      assert_includes found, %(class="line early s2")
+    end
+  end
+
+  def test_no_kept_sample_draws_no_chart
+    refute_includes Dashboard.page([]), "Over time, with inference"
+  end
+end

@@ -1,0 +1,1 @@
+- With `Sigfactory.types_from_bodies = true`, `sigfactory rbs` and a `sigfactory check` after an edit are faster in an app whose helpers call `render` with their own arguments. sigfactory parsed every file and template again for each instance variable of each page. On Lobsters, `sigfactory rbs` went from 252 to 59 seconds. The signatures are the same.

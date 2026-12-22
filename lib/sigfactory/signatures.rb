@@ -4675,6 +4675,7 @@ module Sigfactory
       # @rbs @grouped: String
       # @rbs @either: String
       # @rbs @joinless: bool
+      # @rbs @extended_scope: bool?
       # @rbs @key_reads: String
       # @rbs @string_id: bool
       # @rbs @scanned: bool
@@ -4710,6 +4711,7 @@ module Sigfactory
         # does the same inside that collection's scoping. Neither is a
         # class the signatures name, so those results stay untyped.
         @joinless = facts.models.any? { |each| each.associations.any? { _1.collection && _1.disable_joins && _1.model == model.name } } #: bool
+        @extended_scope = nil
         @either = @joinless ? "untyped" : "(#{@relation} | #{@associated})"
         key = model.key_attribute
         # The database casts an id used in a lookup. An assignment and
@@ -5582,9 +5584,18 @@ module Sigfactory
       # relation (the reason Reflect gives for a grouped relation), or an all
       # that the app defines on the model, on one of its app superclasses, or
       # in a module the model extends, since a class's query method calls all
-      # first.
+      # first. It reads the facts alone, and every receiver of the model
+      # asks, so it is decided once for a model.
       #: () -> bool
       def extended_scope?
+        decided = @extended_scope
+        return decided unless decided.nil?
+
+        @extended_scope = read_extended_scope?
+      end
+
+      #: () -> bool
+      def read_extended_scope?
         return true if grouped?(:relation)
 
         # The model and its superclasses the facts hold, nearest first; each

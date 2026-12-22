@@ -3,6 +3,8 @@
 # The dashboard of the KPIs that docs/metrics.md defines: kpi.jsonl from
 # the targets branch in, one static page and the README's badges out.
 #   ruby verification/metrics/dashboard.rb <kpi.jsonl> <folder>
+# The pages workflow also names the open reviews, the samples of its own
+# build, and generation.jsonl, the samples of the builds before.
 # It reads nothing else and runs nothing, so the page is the same for the
 # same file. The page draws a few charts that say what sigfactory gives an
 # app, one line per target, each with the last value a run gave and its
@@ -19,6 +21,7 @@ require "fileutils"
 module Dashboard
   REPOSITORY = "https://github.com/meganemura/sigfactory"
   require_relative "progress"
+  require_relative "coverage_history"
   PROGRESS_STYLE = File.read(File.join(__dir__, "progress.css"))
   # The roadmap is prose the owner edits, kept as HTML beside the docs, so
   # one page shows where the project is going and what it measures now.
@@ -318,16 +321,17 @@ module Dashboard
 
   def self.awaiting(run) = "#{run.pending} merged #{run.pending == 1 ? 'change' : 'changes'} awaiting review"
 
-  def self.build(text, folder, samples: {}, pending: nil, ancestor: method(:git_ancestor))
+  def self.build(text, folder, samples: {}, coverage: "", pending: nil, ancestor: method(:git_ancestor))
     runs = runs(text)
-    runs = standing(runs, pending, ancestor:) if pending
+    history = coverage_runs(coverage)
+    runs, history = [runs, history].map { standing(_1, pending, ancestor:) } if pending
     FileUtils.mkdir_p(folder)
     FileUtils.cp(File.expand_path("../../docs/sigfactory.svg", __dir__), folder)
-    File.write(File.join(folder, "index.html"), page(runs, samples:, preliminary: !Array(pending).empty?))
+    File.write(File.join(folder, "index.html"), page(runs, samples:, history:, preliminary: !Array(pending).empty?))
     badges(runs).each { |name, badge| File.write(File.join(folder, name), "#{JSON.generate(badge)}\n") }
   end
 
-  def self.page(runs, samples: {}, preliminary: false)
+  def self.page(runs, samples: {}, history: [], preliminary: false)
     targets = targets(runs)
     last = runs.last
     body = if last.nil?
@@ -348,7 +352,7 @@ module Dashboard
       </head>
       <body>
       <main class="viz-root">
-      #{progress(runs, targets, samples:, preliminary:)}
+      #{progress(runs, targets, samples:, history:, preliminary:)}
       #{ROADMAP}
       <h2 id="kpis">Detailed KPIs</h2>
       <p class="note">sigfactory writes RBS for a Rails app from the booted app. These charts show how much of each target app it types, whether its check tells the truth, and what the types stand on. The numbers come from the scheduled runs of the Targets workflow on main, as <a href="#{REPOSITORY}/blob/main/docs/metrics.md">docs/metrics.md</a> defines them. A missing number shows its reason. It is never shown as 0.</p>
@@ -443,7 +447,7 @@ module Dashboard
     "<ul class=\"legend\">#{items.join}</ul>"
   end
 
-  def self.slot(targets, target) = target == "sigfactory" ? 0 : targets.index(target) + 1
+  def self.slot(targets, target) = ["sigfactory", OFF].include?(target) ? 0 : targets.index(target) + 1
 
   def self.swatch(targets, target) = "<span class=\"swatch s#{slot(targets, target)}\"></span>"
 
@@ -472,7 +476,9 @@ module Dashboard
   TOP = 12
   BOTTOM = 28
 
-  def self.svg(runs, targets, chart, lines)
+  # marks are runs that get a vertical line, where the counts before and
+  # after do not compare.
+  def self.svg(runs, targets, chart, lines, marks: [])
     values = lines.values.flatten.filter_map(&:value)
     return "<p class=\"empty\">#{h(reason_of(lines) || 'No value yet.')}</p>" if values.empty?
 
@@ -496,6 +502,7 @@ module Dashboard
       parts << "<line class=\"goal\" x1=\"#{LEFT}\" x2=\"#{WIDTH - RIGHT}\" y1=\"#{gy}\" y2=\"#{gy}\"/>"
       parts << "<text class=\"axis\" x=\"#{WIDTH - RIGHT}\" y=\"#{(gy + (gy < TOP + 14 ? 14 : -5)).round(1)}\" text-anchor=\"end\">#{h(label)} #{h(say(goal, chart.format))}</text>"
     end
+    marks.each { |run| parts << "<line class=\"recount\" x1=\"#{x.(run.at).round(1)}\" x2=\"#{x.(run.at).round(1)}\" y1=\"#{TOP}\" y2=\"#{HEIGHT - BOTTOM}\"/>" }
     parts.concat(hover(drawn, lines, chart, x))
     lines.each do |target, points|
       klass = "s#{slot(targets, target)}"
@@ -503,11 +510,16 @@ module Dashboard
       # breaks it.
       points.reject { _1.failed || !_1.run.official? }.chunk_while { |a, b| !a.value.nil? && !b.value.nil? }.each do |run|
         shown = run.reject { _1.value.nil? }
+        # A value with a gap on both sides has no line, so it gets a dot.
+        if shown.size == 1 && points.any? { _1.value.nil? && !_1.failed }
+          parts << "<circle class=\"dot #{klass}\" cx=\"#{x.(shown.first.run.at).round(1)}\" cy=\"#{y.(shown.first.value).round(1)}\" r=\"3\"/>"
+        end
         next if shown.size < 2
 
         path = shown.map { "#{x.(_1.run.at).round(1)},#{y.(_1.value).round(1)}" }.join(" ")
         base = HEIGHT - BOTTOM
-        parts << %(<polygon class="#{klass}" fill="currentColor" opacity=".07" points="#{x.(shown.first.run.at).round(1)},#{base} #{path} #{x.(shown.last.run.at).round(1)},#{base}"/>)
+        # Two fills on each other would hide which line each belongs to.
+        parts << %(<polygon class="#{klass}" fill="currentColor" opacity=".07" points="#{x.(shown.first.run.at).round(1)},#{base} #{path} #{x.(shown.last.run.at).round(1)},#{base}"/>) unless target == OFF
         parts << "<polyline class=\"line #{klass}\" points=\"#{path}\"/>"
       end
       point = current(points)
@@ -853,6 +865,7 @@ module Dashboard
     svg { display: block; width: 100%; height: auto; margin-top: 6px; }
     .grid { stroke: var(--grid); stroke-width: 1; }
     .day { stroke: var(--grid); stroke-width: 1; stroke-dasharray: 2 3; }
+    .recount { stroke: var(--text-secondary); stroke-width: 1; }
     .goal { stroke: var(--text-secondary); stroke-width: 1.5; stroke-dasharray: 6 4; }
     .axis { font-size: 14px; fill: var(--text-secondary); }
     .line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
@@ -937,8 +950,8 @@ module Dashboard
 end
 
 if $PROGRAM_NAME == __FILE__
-  history, folder, reviews, directory = ARGV
-  abort "usage: dashboard.rb <kpi.jsonl> <folder> [<bin/review-pending --json --all>]" unless history && folder
+  history, folder, reviews, directory, coverage = ARGV
+  abort "usage: dashboard.rb <kpi.jsonl> <folder> [<bin/review-pending --json --all> [<samples> [<generation.jsonl>]]]" unless history && folder
   # The pages workflow always names the list, and a list it names but
   # cannot read stops the build, so no run awaiting review shows as
   # official. Run by hand without it, every run is official.
@@ -952,5 +965,6 @@ if $PROGRAM_NAME == __FILE__
       samples[app] = JSON.parse(File.read(file)) if File.file?(file)
     end
   end
-  Dashboard.build(File.read(history, encoding: "UTF-8"), folder, pending:, samples:)
+  coverage = coverage && File.file?(coverage) ? File.read(coverage) : ""
+  Dashboard.build(File.read(history, encoding: "UTF-8"), folder, pending:, samples:, coverage:)
 end

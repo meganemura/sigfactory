@@ -2411,6 +2411,8 @@ module Sigfactory
 
       @joinless: bool
 
+      @extended_scope: bool?
+
       @key_reads: String
 
       @string_id: bool
@@ -2707,9 +2709,13 @@ module Sigfactory
       # relation (the reason Reflect gives for a grouped relation), or an all
       # that the app defines on the model, on one of its app superclasses, or
       # in a module the model extends, since a class's query method calls all
-      # first.
+      # first. It reads the facts alone, and every receiver of the model
+      # asks, so it is decided once for a model.
       # : () -> bool
       def extended_scope?: () -> bool
+
+      # : () -> bool
+      def read_extended_scope?: () -> bool
 
       # The modules named and each module they include or prepend, as far
       # as the facts hold them: Ruby looks for a method of an extended
