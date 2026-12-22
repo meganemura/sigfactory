@@ -95,6 +95,10 @@ module Sigfactory
       :infer #: bool
     )
 
+    # A line that may require a file by a literal name, with the name: most
+    # specs require only their helper, so most need no parse.
+    REQUIRES = /^\s*require[ (]\s*["']([^"'#]+)["']/ #: Regexp
+
     # A module that `config.include` mixes into example groups: into every
     # group when type is nil, else into each group whose metadata has that
     # type.
