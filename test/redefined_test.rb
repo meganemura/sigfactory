@@ -27,6 +27,10 @@ class RedefinedTest < Minitest::Test
 
   def places(text) = Sigfactory::Redefined.places({ PATH => text })
 
+  # Where the texts are the whole app and the booted app says which modules
+  # a library holds.
+  def whole(&) = Sigfactory::GivenNames.knowing(Sigfactory::GivenNames::Known.new(sent: {}, libraries: Set.new), &)
+
   def test_an_argument_pack_can_supply_both_an_eval_selector_and_its_body
     ["def self.run(*xs) = public_send(*xs)", "def self.run(...) = public_send(...)",
      "def run(*) = __send__(*)", "def run(*xs) = other.send(*xs)"].each do |dispatch|
@@ -135,7 +139,24 @@ class RedefinedTest < Minitest::Test
   # Each case leaves the def at line 2 to a later definition Ruby keeps.
   REPLACED = {
     "prepend named in a list" => "class Box\n  def x = 1\nend\n%i[prepend].each { Box.send(_1, M) }\n",
-    "prepend on a receiver the text does not name" => "class Box\n  def x = 1\nend\nmodule M\n  define_method(:y) { 2 }\nend\npick.prepend(M)\n",
+    "prepend on a receiver the text does not name" => "class Box\n  def x = 1\nend\nmodule M\n  define_method(:x) { 2 }\nend\npick.prepend(M)\n",
+    "prepend on such a receiver of a module with a macro" => "class Box\n  def x = 1\nend\nmodule M\n  gives :x\nend\npick.prepend(M)\n",
+    "prepend on such a receiver of a module that hands itself on" => "class Box\n  def x = 1\nend\nmodule M\n  Kit.install(self)\nend\npick.prepend(M)\n",
+    "prepend on such a receiver of a module a library's hook reaches" => "class Box\n  def x = 1\nend\nmodule M\n  extend Kit\nend\npick.prepend(M)\n",
+    "prepend on such a receiver where another module goes into any" => "class Box\n  def x = 1\nend\nmodule M\nend\nmodule N\n  define_method(:x) { 2 }\nend\npick.prepend(M)\nother.include(N)\n",
+    "prepend on such a receiver where a library's module goes into any" => "class Box\n  def x = 1\nend\nmodule M\nend\npick.prepend(M)\nother.include(Kit)\n",
+    "prepend on such a receiver where a value goes into any" => "class Box\n  def x = 1\nend\nmodule M\nend\npick.prepend(M)\nother.include(kit)\n",
+    "prepend on such a receiver beside another value" => "class Box\n  def x = 1\nend\nmodule M\nend\npick.prepend(M, kit)\n",
+    "prepend on such a receiver in a module with a module of the name" => "class Box\n  def x = 1\nend\nmodule M\nend\nmodule Out\n  kind.prepend(M)\nend\n",
+    "prepend on such a receiver in a singleton class" => "class Box\n  def x = 1\nend\nmodule M\nend\nclass << Out\n  kind.prepend(M)\nend\n",
+    "prepend on such a receiver in a string" => "class Box\n  def x = 1\nend\nmodule M\nend\npick.class_eval(\"prepend M\")\n",
+    "prepend on such a receiver of a constant set by a call" => "class Box\n  def x = 1\nend\nmodule M\nend\nObject.const_set(:M, Kit)\npick.prepend(M)\n",
+    "prepend on such a receiver of a constant a call may set" => "class Box\n  def x = 1\nend\nmodule M\nend\nObject.const_set(name, Kit)\npick.prepend(M)\n",
+    "prepend on such a receiver of a constant removed by a send" => "class Box\n  def x = 1\nend\nmodule M\nend\nObject.send(:remove_const, :M)\npick.prepend(M)\n",
+    "prepend on such a receiver where Module answers prepend" => "class Box\n  def x = 1\nend\nmodule M\nend\nclass Module\n  define_method(:prepend) { |other| super(Kit) }\nend\npick.prepend(M)\n",
+    "prepend on such a receiver of a module that answers prepend" => "class Box\n  def x = 1\nend\nmodule M\n  define_method(:prepend) { |other| super(Kit) }\nend\npick.prepend(M)\nCrate.prepend(M)\n",
+    "prepend of a module that a superclass may hold too" => "class Box < Base\n  def x = 1\n  prepend M\nend\nclass Base\n  module M\n    define_method(:x) { 2 }\n  end\nend\nmodule M\nend\n",
+    "prepend on the constant of a module with a macro" => "class Box\n  def x = 1\nend\nmodule M\n  gives :x\nend\nBox.prepend(M)\n",
     "prepend through an alias" => "class Box\n  def x = 1\nend\nclass Module\n  alias pp prepend\nend\nBox.pp(M)\n",
     "prepend through alias_method" => "class Box\n  def x = 1\nend\nclass Module\n  alias_method :pp, :prepend\nend\nBox.pp(M)\n",
     "prepend_features on the module" => "class Box\n  def x = 1\nend\nmodule M\n  def x = 2\nend\nM.prepend_features(Box)\n",
@@ -199,12 +220,17 @@ class RedefinedTest < Minitest::Test
   def test_each_later_definition_of_the_name_withdraws_the_def
     REPLACED.each do |label, text|
       assert_equal [[PATH, 2]], places(text).keys, label
+      assert_equal [[PATH, 2]], whole { places(text) }.keys, label
     end
   end
 
   # The same macros leave other names, the other side, and defs after
   # them alone.
   KEPT = {
+    "prepend on a receiver the text does not name" => "class Box\n  def x = 1\nend\nmodule M\n  define_method(:y) { 2 }\nend\npick.prepend(M)\n",
+    "prepend on self in the block of a hook" => "class Box\n  def x = 1\nend\nmodule M\n  private\n    define_method(:y) { 2 }\nend\non_load(:box) { prepend M }\n",
+    "prepend of a concern in the block of a hook" => "class Box\n  def x = 1\nend\nmodule M\n  extend ActiveSupport::Concern\n  included { before_action :y }\n  define_method(:y) { 2 }\nend\non_load(:box) { |kind| kind.prepend ::M }\n",
+    "include in a new class" => "class Box\n  def x = 1\nend\nmodule M\n  define_method(:y) { 2 }\nend\npick.prepend(M)\nClass.new.include(Kit).new\n",
     "prepend of a module without the name" => "class Box\n  def x = 1\n  prepend M\nend\nmodule M\n  def y = 2\nend\n",
     "extend on a self the text does not settle" => "class Box\n  def x = 1\n  prepend M\nend\nmodule M\n  def y = 2\nend\nhook { extend Other }\n",
     "prepend in a class body in a block" => "hook do\n  class Box\n    def x = 1\n    prepend M\n  end\nend\nmodule M\n  def y = 2\nend\n",
@@ -462,8 +488,17 @@ class RedefinedTest < Minitest::Test
 
   def test_another_name_or_owner_keeps_the_def
     KEPT.each do |label, text|
-      assert_empty places(text), label
+      assert_empty whole { places(text) }, label
     end
+  end
+
+  # A gem's module that the text opens again has names the text does not
+  # show, and no booted app says which modules those are.
+  def test_a_prepend_on_an_unknown_receiver_puts_any_name_ahead_outside_an_app
+    ["prepend on a receiver the text does not name", "prepend on self in the block of a hook", "prepend of a concern in the block of a hook"].each do |label|
+      assert_equal [[PATH, 2]], places(KEPT.fetch(label)).keys, label
+    end
+    assert_empty places(KEPT.fetch("prepend of a module without the name"))
   end
 
   # A module made from plain defs in a local puts only their names ahead,

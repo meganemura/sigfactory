@@ -404,8 +404,8 @@ module Sigfactory
     # and mixes in nothing.
     NOT_MODULES: Array[singleton(Prism::Node)]
 
-    # : (Prism::CallNode) -> bool
-    def self.late_mixin?: (Prism::CallNode) -> bool
+    # : (Prism::CallNode, Hash[Integer, Array[String]]) -> bool
+    def self.late_mixin?: (Prism::CallNode, Hash[Integer, Array[String]]) -> bool
 
     # For a plain project, whose skeleton comes from the texts alone, the
     # calls whose method a dynamic definition between the receiver and the

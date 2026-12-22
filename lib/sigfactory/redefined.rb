@@ -365,6 +365,10 @@ module Sigfactory
     # @rbs def: bool
     Definition = Data.define(:path, :offset, :line, :owners, :singleton, :names, :label, :settled, :def)
 
+    # What ends the label of a prepend that names its module but not what
+    # it is put ahead of.
+    TO_ANY = " to any class" #: String
+
     # Where a node sits: the namespaces around it, innermost last, the
     # side, whether it runs as the text loads, and the strings a block
     # parameter can hold where a literal table settles them. instance says
@@ -437,7 +441,7 @@ module Sigfactory
     # @rbs texts: Hash[String, String]
     #: (Hash[String, String]) -> [Array[Definition], Hash[Symbol | Regexp, Symbol], Array[String]]
     def self.read(texts)
-      key = [texts.hash, ENV["SIGFACTORY_STRING_MACROS"], ENV["SIGFACTORY_INTERPOLATED_EVAL"]] #: [Integer, String?, String?]
+      key = [[texts, GivenNames.known, GivenNames.whole?].hash, ENV["SIGFACTORY_STRING_MACROS"], ENV["SIGFACTORY_INTERPOLATED_EVAL"]] #: [Integer, String?, String?]
       cached = @read
       unless cached && cached.first == key
         cached = [key, analyze(texts)] #: [[Integer, String?, String?], [Array[Definition], Hash[Symbol | Regexp, Symbol], Array[String]]]
@@ -473,12 +477,14 @@ module Sigfactory
                      else
                        {}
                      end #: Hash[String, Hash[Symbol, Array[String]?]]
+      handed = {} #: Hash[Prism::Node, Array[String]]
+      trees.each { |path, tree| handed.merge!(GivenNames.reads(path, texts.fetch(path), tree)) }
       # A walk reads the aliases of runners the walk before it found, until
       # a walk finds no new one.
       aliases = {} #: Hash[Symbol | Regexp, Symbol]
       procs = runner_objects?(trees.map(&:last))
       found = [] #: Array[Definition]
-      hierarchy = Hierarchy.new(trees.map(&:last))
+      hierarchy = Hierarchy.new(trees.map(&:last), handed)
       prepends = [] #: Array[[Definition, Array[String]?]]
       assigned = assigned_constants(trees.map(&:last))
       wild = [] #: Array[String]
@@ -488,7 +494,7 @@ module Sigfactory
         found = runners(trees, templates, aliases:, procs:)
         pairs = [] #: Array[[Array[String | Regexp]?, Array[String | Regexp]? | Symbol, String]]
         prepends = []
-        trees.each { |path, tree| Walk.new(path, tables, found, hierarchy, nil, aliases, pairs, prepends, assigned, code, macros, interpolated).visit(tree, Scope.new(nesting: [], singleton: false, settled: true, bound: {}, instance: false, own: nil, space: "object")) }
+        trees.each { |path, tree| Walk.new(path, tables, found, hierarchy, nil, aliases, pairs, prepends, assigned, code, macros, interpolated, handed).visit(tree, Scope.new(nesting: [], singleton: false, settled: true, bound: {}, instance: false, own: nil, space: "object")) }
         seen = alias_map(pairs, procs, code)
         # A walk that takes every call for a runner reads no alias, so the
         # places come from the walk before it.
@@ -549,8 +555,13 @@ module Sigfactory
     # @rbs static: bool
     #: (Array[Definition], Array[[Definition, Array[String]?]], Hierarchy, ?static: bool) -> Array[Definition]
     def self.prepended(found, prepends, hierarchy, static: false)
+      # A mixer of the app's own on a module may put any module in.
+      mixers = ClosedWorld::MIXERS.map(&:to_s)
+      replaced = !static && found.any? do |each|
+        each.names&.any? { |name| name.is_a?(Regexp) ? mixers.any? { name.match?(_1) } : mixers.include?(name) } && (each.owners.nil? || each.owners.any? { hierarchy.module_like?(_1) })
+      end
       named = prepends.to_h do |definition, modules|
-        own = modules && hierarchy.own_modules(modules, static:)
+        own = modules && !replaced ? hierarchy.own_modules(modules, static:) : nil
         held = own && found.select { |each| each.singleton != true && each.owners&.any? { own.include?(_1) } }
         # With static, a definition whose names are open defines nothing.
         held = held.reject { !_1.def && _1.names.nil? } if held && static
@@ -1845,6 +1856,9 @@ end
       # The mixers that change only singleton classes.
       SINGLETON_MIXERS = %i[extend extend_object].freeze #: Array[Symbol]
 
+      # The calls that put the modules they are given into their receiver.
+      MIXES = %i[include prepend].freeze #: Array[Symbol]
+
       # @rbs @below: Hash[String, Array[String]]
       # @rbs @modules: Set[String]
       # @rbs @missing: Set[String]
@@ -1858,11 +1872,19 @@ end
       # @rbs @mixed_into: Hash[String, Array[Array[String]]]
       # @rbs @unknown_into: Set[String]
       # @rbs @mixing_any: bool
+      # @rbs @busy: Set[String]
+      # @rbs @assigned_any: bool
+      # The modules a text mixes into a receiver it does not name.
+      # @rbs @strays: Array[Array[String]]
+      # @rbs @handed: Hash[Prism::Node, Array[String]]
       # @rbs @assigned: Set[String]
 
       # @rbs trees: Array[Prism::Node]
-      #: (Array[Prism::Node]) -> void
-      def initialize(trees)
+      # @rbs handed: Hash[Prism::Node, Array[String]]
+      #: (Array[Prism::Node], ?Hash[Prism::Node, Array[String]]) -> void
+      def initialize(trees, handed = {})
+        @handed = handed
+        @strays = []
         @below = {}
         supers = {} #: Hash[String, Array[String]]
         answering = Set.new #: Set[String]
@@ -1875,11 +1897,13 @@ end
         @depth = 0
         @singleton = 0
         @pending = []
+        @busy = Set.new
         defined = Set.new #: Set[String]
         trees.each { read(_1, [], supers, answering, mixing) }
         trees.each { defined_modules(_1, [], defined) }
         @defined = defined
         @assigned = Set.new
+        @assigned_any = false
         nodes = trees.dup
         nodes.each do |node|
           nodes.concat(node.compact_child_nodes)
@@ -1890,6 +1914,13 @@ end
             (name = node.target.name) && @assigned << name.to_s
           when Prism::ConstantPathTargetNode
             (name = node.name) && @assigned << name.to_s
+          when Prism::CallNode
+            by_call = [node, *(node.arguments&.arguments || [])]
+            by_call.shift if Redefined::SENDS.include?(node.name)
+            setter, name = by_call.first(2)
+            next unless %w[const_set remove_const].include?(setter.is_a?(Prism::CallNode) ? setter.name.to_s : (Redefined.literal_name(setter) if setter).to_s)
+
+            (written = name && Redefined.literal_name(name)) ? @assigned << written.to_s : @assigned_any = true
           end
         end
         @pending.each { |name, targets, modules| targets.each { (@mixed_into[_1] ||= []) << modules } unless name == :extend }
@@ -1955,14 +1986,15 @@ end
       def own_modules(names, static: false)
         return nil if @mixing_any && !static
 
-        reached = names.select { @defined.include?(_1) }
+        reached = named(names)
         return nil if reached.empty?
 
+        strays = static ? nil : @strays
         reached.each do |name|
-          return nil if @unknown_into.include?(name) && !static
+          return nil if (@unknown_into.include?(name) || @busy.include?(name) || GivenNames.library?(name)) && !static
 
-          (@mixed_into[name] || []).each do |modules|
-            found = modules.select { @defined.include?(_1) }
+          ((@mixed_into[name] || []) + (strays || [])).each do |modules|
+            found = named(modules)
             return nil if found.empty?
 
             found.each { reached << _1 unless reached.include?(_1) }
@@ -1971,11 +2003,34 @@ end
         reached
       end
 
-      # Whether some text writes a constant of the last name with `=`, so
-      # the name may hold any class or module.
+      # The modules of the texts that a constant may be, given the names it
+      # may have from where it is written. In a class it may be one that a
+      # superclass holds, so each module of the last name counts.
+      # @rbs names: Array[String]
+      #: (Array[String]) -> Array[String]
+      def named(names)
+        found = names.select { @defined.include?(_1) }
+        return found if names.size < 2
+
+        last = names.first.to_s.split("::").last
+        found | @defined.select { _1.split("::").last == last }
+      end
+
+      # Whether some text writes a constant of the last name with `=`, or
+      # sets or removes it by a call, so the name may hold any class or
+      # module.
       # @rbs name: String
       #: (String) -> bool
-      def assigned?(name) = @assigned.include?(name)
+      def assigned?(name) = @assigned_any || @assigned.include?(name)
+
+      # Whether a method of the owner may answer on a module: Ruby's own
+      # classes above Module, one below it, or a module mixed in anywhere.
+      # @rbs owner: String
+      #: (String) -> bool
+      def module_like?(owner)
+        name = owner.delete_prefix("::")
+        name == Redefined::ANY || %w[Object Kernel BasicObject].include?(name) || @modules.include?(name) || @defined.include?(name)
+      end
 
       # Whether an instance of one of the owners may answer a missing name.
       # @rbs owners: Array[String]?
@@ -2016,12 +2071,13 @@ end
         arguments = node.arguments&.arguments || []
         if Redefined::SENDS.include?(name) || Redefined::METHOD_OBJECTS.include?(name)
           first = arguments.first
-          literal = first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode) ? Literal.symbol(first.unescaped) : nil
-          if literal
+          sent = first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode) ? [first.unescaped] : (@handed[first] if first)
+          if sent
+            literals = sent.map { Literal.symbol(_1) }
             # extend reaches only singleton classes, never the instance
             # methods a prepend puts ahead.
-            @lent = true if MIXERS.include?(literal)
-            @mixing_any = true if MIXERS.include?(literal) && !SINGLETON_MIXERS.include?(literal)
+            @lent = true if literals.any? { MIXERS.include?(_1) }
+            @mixing_any = true if literals.any? { MIXERS.include?(_1) && !SINGLETON_MIXERS.include?(_1) }
           elsif !arguments.drop(1).all? { |each| Walk::LITERALS.any? { each.is_a?(_1) } }
             # A computed name may be extend, given a module it passes.
             @lent = @mixing_any = true
@@ -2042,10 +2098,15 @@ end
           # `Box.singleton_class.prepend(M)` mixes into a singleton class,
           # which no module of the texts is.
           singleton_of = receiver.is_a?(Prism::CallNode) && receiver.name == :singleton_class && receiver.receiver && Outline.written(receiver.receiver)
-          if singleton_of
+          # A class, as `Class.new` makes one, goes into nothing.
+          made = receiver.is_a?(Prism::CallNode) && receiver.name == :new && receiver.receiver && Outline.written(receiver.receiver)&.delete_prefix("::") == "Class"
+          if singleton_of || made
             nil
           elsif SINGLETON_MIXERS.include?(name)
             nil
+          elsif !written && MIXES.include?(name) && GivenNames.whole? && !arguments.empty? && arguments.all? { (each = Outline.written(_1)) && (nesting.empty? || each.start_with?("::")) }
+            # The receiver may be any module, but what it gains is named.
+            arguments.each { @strays << candidates(Outline.written(_1).to_s, nesting) }
           elsif !written
             @mixing_any = true
           elsif %i[append_features prepend_features].include?(name)
@@ -2084,6 +2145,42 @@ end
         end
       end
 
+      # The calls of a module's body that give it no method the walk does not
+      # read.
+      SETTLED = [*NAMED_DEFINERS, *HOOKS, *ClosedWorld::DIRECTIVES.map(&:to_sym), *ClosedWorld::MIXERS, :public, :private_constant, :public_constant, :public_class_method,
+                 :autoload, :require, :require_relative, :require_dependency, :freeze, :raise, :lambda, :proc].to_set.freeze #: Set[Symbol]
+
+      # The library's modules whose extend gives the extended module nothing
+      # but the calls named above.
+      EXTENDERS = %w[ActiveSupport::Concern Forwardable].freeze #: Array[String]
+
+      # Whether the body of a module may give it methods the walk does not
+      # read: it calls a macro on itself that is not one of SETTLED, hands
+      # itself to a call, or extends itself with a library's module, whose
+      # hook runs.
+      # @rbs body: Prism::Node?
+      #: (Prism::Node?) -> bool
+      def self.busy?(body)
+        pending = [body].compact #: Array[Prism::Node]
+        while (node = pending.pop)
+          case node
+          when Prism::DefNode, Prism::ClassNode, Prism::ModuleNode then next
+          when Prism::CallNode
+            arguments = node.arguments&.arguments || []
+            return true if arguments.any?(Prism::SelfNode) && !%i[extend extend_object].include?(node.name)
+
+            if node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)
+              return true unless SETTLED.include?(node.name)
+              return true if node.name == :extend && !arguments.all? { _1.is_a?(Prism::SelfNode) || EXTENDERS.include?(Outline.written(_1).to_s.delete_prefix("::")) }
+              # A hook's block runs on the class that takes the module.
+              next if HOOKS.include?(node.name)
+            end
+          end
+          pending.concat(node.compact_child_nodes)
+        end
+        false
+      end
+
       # The modules the texts define, by full name.
       # @rbs node: Prism::Node
       # @rbs nesting: Array[String]
@@ -2095,7 +2192,10 @@ end
           full = if name.start_with?("::") then name.delete_prefix("::")
                  else nesting.empty? ? name : "#{nesting.last}::#{name}"
                  end
-          found << full if node.is_a?(Prism::ModuleNode)
+          if node.is_a?(Prism::ModuleNode)
+            found << full
+            @busy << full if Hierarchy.busy?(node.body)
+          end
           node.compact_child_nodes.each { defined_modules(_1, nesting + [full], found) }
           return
         end
@@ -2195,6 +2295,7 @@ end
       # @rbs @call: Prism::CallNode?
       # @rbs @prepends: Array[[Definition, Array[String]?]]
       # @rbs @pathed: Integer
+      # @rbs @scopes: Integer
       # @rbs @body: bool
       # @rbs @keys: Set[Integer]
       # @rbs @assigned: Set[Symbol]
@@ -2202,6 +2303,7 @@ end
       # @rbs @code: Array[Symbol]
       # @rbs @macros: Hash[Symbol, Array[Array[Prism::Node]]]?
       # @rbs @interpolated: Hash[String, Hash[Symbol, Array[String]?]]
+      # @rbs @handed: Hash[Prism::Node, Array[String]]
 
       # @rbs @def: Prism::DefNode?
       # @rbs @def_name: String?
@@ -2221,9 +2323,11 @@ end
       # @rbs code: Array[Symbol]
       # @rbs macros: Hash[Symbol, Array[Array[Prism::Node]]]?
       # @rbs interpolated: Hash[String, Hash[Symbol, Array[String]?]]
+      # @rbs handed: Hash[Prism::Node, Array[String]]
 
-      #: (String, Hash[Symbol, Prism::ArrayNode], Array[Definition], Hierarchy, ?Prism::Node?, ?Hash[Symbol | Regexp, Symbol], ?Array[[Array[String | Regexp]?, Array[String | Regexp]? | Symbol, String]], ?Array[[Definition, Array[String]?]], ?Set[Symbol], ?Array[Symbol], ?Hash[Symbol, Array[Array[Prism::Node]]]?, ?Hash[String, Hash[Symbol, Array[String]?]]) -> void
-      def initialize(path, tables, found, hierarchy, at = nil, aliases = {}, pairs = [], prepends = [], assigned = Set.new, code = [], macros = nil, interpolated = {})
+      #: (String, Hash[Symbol, Prism::ArrayNode], Array[Definition], Hierarchy, ?Prism::Node?, ?Hash[Symbol | Regexp, Symbol], ?Array[[Array[String | Regexp]?, Array[String | Regexp]? | Symbol, String]], ?Array[[Definition, Array[String]?]], ?Set[Symbol], ?Array[Symbol], ?Hash[Symbol, Array[Array[Prism::Node]]]?, ?Hash[String, Hash[Symbol, Array[String]?]], ?Hash[Prism::Node, Array[String]]) -> void
+      def initialize(path, tables, found, hierarchy, at = nil, aliases = {}, pairs = [], prepends = [], assigned = Set.new, code = [], macros = nil, interpolated = {}, handed = {})
+        @handed = handed
         @code = code
 
         @macros = macros
@@ -2232,6 +2336,7 @@ end
         @assigned = assigned
         @prepends = prepends
         @pathed = 0
+        @scopes = 0
         # Whether self is the class or module whose body is innermost, as
         # in a body inside a block, which still opens that class.
         @body = false
@@ -2313,15 +2418,18 @@ end
           path = node.constant_path
           pathed = path.is_a?(Prism::ConstantPathNode) && (path.parent.nil? || !nesting.empty?)
           @pathed += 1 if pathed
+          @scopes += 1
           body = @body
           @body = true
           node.compact_child_nodes.each { visit(_1, scope.with(nesting: inner, singleton: false, instance: false, own: nil, space:)) }
           @body = body
           @pathed -= 1 if pathed
+          @scopes -= 1
           return
         when Prism::SingletonClassNode
           body = node.body
           owners = owners_of(node.expression, scope)
+          @scopes += 1
           if node.expression.is_a?(Prism::SelfNode)
             # In an instance method self is the object, whose singleton
             # class answers ahead of its class's instance methods.
@@ -2333,6 +2441,7 @@ end
             visit(body, scope.with(nesting: nesting + [entry(owners)], singleton: Redefined.side(owners, true), settled: false, instance: false, own: nil, space: "module"))
             @body = in_body
           end
+          @scopes -= 1
           return
         when Prism::DefNode
           receiver = node.receiver
@@ -2781,6 +2890,7 @@ end
         case node
         when Prism::SymbolNode, Prism::StringNode then [node.unescaped]
         when Prism::LocalVariableReadNode
+          return @handed[node] if @handed.key?(node)
 
           held = scope.bound[node.name]
           guard = @guards[node.name]
@@ -2827,8 +2937,9 @@ end
         # A constant some text assigns may hold another class or module, a
         # path through Object names the constant under another name, and a
         # header written as a path hides the lexical scopes.
+        hidden = ->(each) { each.match?(/\A(::)?Object::/) || @hierarchy.assigned?(each.split("::").last.to_s) }
         named = [receiver && Outline.written(receiver), *given.map { Outline.written(_1) }, *nesting].compact
-        if named.any? { |each| each.match?(/\A(::)?Object::/) || @hierarchy.assigned?(each.split("::").last.to_s) }
+        if named.any?(&hidden)
           on_self = on_constant = false
         end
         # Under a header written as a path, self is still the class the
@@ -2842,7 +2953,6 @@ end
                     elsif on_self then scope.singleton
                     elsif on_constant then false
                     end
-        listed = (on_self || on_constant) && !singleton_class
         # A literal is no module, and String#prepend takes one: Module#prepend
         # refuses it.
         passed = !given.empty?
@@ -2858,11 +2968,19 @@ end
             next
           end
           written = Outline.written(argument)
-          modules = if listed && written
+          open = false
+          modules = if written.nil? || singleton_class then nil
+                    elsif on_self || on_constant
                       written.start_with?("::") ? [written.delete_prefix("::")] : ([""] + nesting.reject { Redefined::MARKS.include?(_1) || _1.include?("|") }).map { _1.empty? ? written : "#{_1}::#{written}" }
+                    elsif GivenNames.whole? && !hidden.(written) && ((@scopes.zero? && @at.nil?) || written.start_with?("::"))
+                      # Outside every class and module, a constant is
+                      # Object's own, so the text names the module whatever
+                      # the receiver is.
+                      open = true
+                      [written.delete_prefix("::")]
                     end
           definition = Definition.new(path: @path, offset: place.location.start_offset, line: place.location.start_line, owners:,
-                                      singleton:, names: nil, label: "prepend of #{written || "a module"}", settled: false, def: false)
+                                      singleton:, names: nil, label: "prepend of #{written || "a module"}#{TO_ANY if open}", settled: false, def: false)
           @found << definition
           @prepends << [definition, modules]
         end

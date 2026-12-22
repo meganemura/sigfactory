@@ -52,6 +52,7 @@ module Sigfactory
     #: (Symbol) -> bool
     def self.rubys?(name) = RUBYS.include?(name) || name.match?(/\A(?:to_|respond_to)|_missing\??\z|\W\z/)
 
+
     # @rbs @calls: Hash[Symbol, Array[Prism::CallNode]]
     # @rbs @above: Set[String]
     # @rbs @named: Set[String]
@@ -113,6 +114,111 @@ module Sigfactory
 
       names = calls.map { |call| given(call, index) }
       names.include?(nil) ? nil : names.compact.uniq
+    end
+
+    # The names the sends of the texts call by, where a class method reads
+    # them from a parameter that every call of it gives a symbol: by the
+    # path, the text, and in it the names by the offset of the read. The
+    # method runs nothing that could write the parameter by its name.
+    #: (Hash[String, String]) -> Hash[String, [String, Hash[Integer, Array[String]]]]
+    def sent(texts)
+      found = {} #: Hash[String, [String, Hash[Integer, Array[String]]]]
+      texts.each do |path, text|
+        next unless text.match?(/\bdef self\./) && text.match?(/\b(?:#{ClosedWorld::SENDS.join("|")})\b/)
+
+        pending = [[Prism.parse(text).value, "", nil]] #: Array[[Prism::Node, String, Prism::DefNode?]]
+        while (entry = pending.pop)
+          node, owner, method = entry
+          case node
+          when Prism::ClassNode, Prism::ModuleNode then owner = node.name.to_s
+          when Prism::SingletonClassNode then owner = ""
+          when Prism::DefNode then method = node
+          when Prism::CallNode
+            read = node.arguments&.arguments&.first
+            if method && !owner.empty? && ClosedWorld::SENDS.include?(node.name) && read.is_a?(Prism::LocalVariableReadNode) && !GivenNames.rebinds?(method) && (names = of(method, owner, read.name))
+              (found[path] ||= [text, {}])[1][read.location.start_offset] = names.map(&:to_s)
+            end
+          end
+          node.compact_child_nodes.each { pending << [_1, owner, method] }
+        end
+      end
+      found
+    end
+
+    # What the whole app shows to a reader of a part of its texts: the names
+    # its sends call by (sent), and the modules a library holds, which a
+    # text of the app only opens again.
+    Known = Data.define(
+      :sent, #: Hash[String, [String, Hash[Integer, Array[String]]]]
+      :libraries #: Set[String]
+    )
+
+    NONE = Known.new(sent: Hash.new.freeze, libraries: Set.new.freeze) #: Known
+
+    # Runs the block with what the whole app shows.
+    # @rbs [T] (Known) { () -> T } -> T
+    def self.knowing(known)
+      before = @known
+      begin
+        @known = known
+        yield
+      ensure
+        @known = before
+      end
+    end
+
+    # @rbs self.@known: Known?
+
+    #: () -> Known
+    def self.known = @known || NONE
+
+    # Whether the block of knowing runs. Outside it no one says which
+    # modules a library holds, so a reader takes a name for no more than the
+    # text around it settles.
+    #: () -> bool
+    def self.whole? = !@known.nil?
+
+    #: (String) -> bool
+    def self.library?(name) = known.libraries.include?(name.delete_prefix("::"))
+
+    # The names by the offset of each read, for this text at the path.
+    #: (String, String) -> Hash[Integer, Array[String]]
+    def self.names_in(path, text)
+      kept = known.sent[path]
+      kept && kept[0] == text ? kept[1] : {}
+    end
+
+    # The same by the read's node in the text's tree.
+    #: (String, String, Prism::Node) -> Hash[Prism::Node, Array[String]]
+    def self.reads(path, text, tree)
+      names = names_in(path, text)
+      return {} if names.empty?
+
+      found = {} #: Hash[Prism::Node, Array[String]]
+      pending = [tree] #: Array[Prism::Node]
+      while (node = pending.pop)
+        found[node] = names.fetch(node.location.start_offset) if node.is_a?(Prism::LocalVariableReadNode) && names.key?(node.location.start_offset)
+        pending.concat(node.compact_child_nodes)
+      end
+      found
+    end
+
+    # Whether a def may write one of its locals by name: it holds a block,
+    # whose binding reaches them, or asks for its own binding, or runs text.
+    # @rbs method: Prism::DefNode
+    #: (Prism::DefNode) -> bool
+    def self.rebinds?(method)
+      pending = [method.body].compact #: Array[Prism::Node]
+      while (node = pending.pop)
+        case node
+        when Prism::BlockNode, Prism::LambdaNode, Prism::DefNode then return true
+        when Prism::CallNode
+          return true if node.name == :binding || ClosedWorld::STRING_EVALS.include?(node.name) || ClosedWorld::METHOD_OBJECTS.include?(node.name)
+          return true if ClosedWorld::SENDS.include?(node.name) && !(node.arguments&.arguments&.first.is_a?(Prism::LocalVariableReadNode) && node.receiver && !node.receiver.is_a?(Prism::SelfNode))
+        end
+        pending.concat(node.compact_child_nodes)
+      end
+      false
     end
 
     # How often a tree binds a local of the name: as a parameter, or by any
