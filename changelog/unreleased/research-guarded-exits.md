@@ -1,0 +1,1 @@
+- With `Sigfactory.infer_types = true`, a method that ends with `email&.gsub("@", "-")` on a value whose type has no nil is untyped, and no longer `String?`: `sigfactory check` refused its value for a nil that never comes. `sigfactory untyped` lists it with the line.

@@ -1,0 +1,45 @@
+# Generated from lib/sigfactory/spare_guards.rb with RBS::Inline
+
+module Sigfactory
+  # Pure: a Ruby text in, the defs whose one exit is a call with `&.`, out,
+  # as `def renamed = email&.gsub("@", "-")`. The checkers add nil to the
+  # value of such a call whatever its receiver is. Where the receiver's type
+  # has no nil, the code guards against a nil that the types say never comes,
+  # and `String | nil` is wider than the one or the other: where the types are
+  # right it is String, and a call that hands it on is refused for a nil that
+  # it never gets. So the def's result stays untyped there. The nil is not
+  # taken off instead, since the author may know of one that the types miss,
+  # such as an unsaved record's. It knows Prism and nothing of Steep or files.
+  module SpareGuards
+    # @rbs line: Integer -- the line of the def
+    # @rbs call: Integer -- the line where the call starts
+    # @rbs name: String -- the name of the method it calls
+    class Found < Data
+      attr_reader line(): untyped
+
+      attr_reader call(): untyped
+
+      attr_reader name(): untyped
+
+      def self.new: (untyped line, untyped call, untyped name) -> instance
+                  | (line: untyped, call: untyped, name: untyped) -> instance
+
+      def self.members: () -> [ :line, :call, :name ]
+
+      def members: () -> [ :line, :call, :name ]
+    end
+
+    # The classes and modules that nil is an object of, too.
+    ABOVE_NIL: Array[String]
+
+    # @rbs text: String
+    # : (String) -> Array[Found]
+    def self.scan: (String) -> Array[Found]
+
+    # Whether a value of the type, as the checker had it before the guard, is
+    # an object of a class, which nil is not.
+    # @rbs type: String?
+    # : (String?) -> bool
+    def self.never_nil?: (String?) -> bool
+  end
+end

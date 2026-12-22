@@ -303,7 +303,8 @@ module Sigfactory
           path: path, line: entry.dig("start", "line"), name: entry.fetch("method_name"), kind: kind,
           receiver: receiver && receiver["node"], receiver_type: receiver && entry["receiver_type"],
           reached: kind == "typed" ? (entry["method_decls"] || []).uniq.sort : [],
-          arguments: arguments, keywords: (entry["keywords"] || {}).transform_values { _1 || "untyped" }, spread: spread
+          arguments: arguments, keywords: (entry["keywords"] || {}).transform_values { _1 || "untyped" }, spread: spread,
+          guarded: (receiver["type"] if receiver && entry["node"] == "csend")
         )
       end
     end

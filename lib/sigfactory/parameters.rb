@@ -31,7 +31,8 @@ module Sigfactory
     # it, else "untyped" (its receiver is untyped), "no_method", "error",
     # or "unknown". receiver is the node of the receiver as the parser
     # names it ("self", "lvar", "const"), nil for a call with none, and
-    # receiver_type the type the checker gave it. reached holds the methods
+    # receiver_type the type the checker gave it, and guarded the type it had
+    # before the guard of a call with `&.`, nil for another. reached holds the methods
     # a typed call reached ("::Shop#price", "::Shop.new"). Each argument
     # is its node and the type the checker gave it; keywords hold the
     # `name: value` pairs by name. spread names what keeps the arguments
@@ -47,8 +48,25 @@ module Sigfactory
       :reached, #: Array[String]
       :arguments, #: Array[[String, String]]
       :keywords, #: Hash[String, String]
-      :spread #: String?
+      :spread, #: String?
+      :guarded #: String?
     )
+
+    class Call
+      # @rbs path: String
+      # @rbs line: Integer
+      # @rbs name: String
+      # @rbs kind: String
+      # @rbs receiver: String?
+      # @rbs receiver_type: String?
+      # @rbs reached: Array[String]
+      # @rbs arguments: Array[[String, String]]
+      # @rbs keywords: Hash[String, String]
+      # @rbs spread: String?
+      # @rbs guarded: String?
+      #: (path: String, line: Integer, name: String, kind: String, receiver: String?, receiver_type: String?, reached: Array[String], arguments: Array[[String, String]], keywords: Hash[String, String], spread: String?, ?guarded: String?) -> void
+      def initialize(path:, line:, name:, kind:, receiver:, receiver_type:, reached:, arguments:, keywords:, spread:, guarded: nil) = super
+    end
 
     # A name found in the text of the checked code: a symbol or a string
     # that something may call by name ("symbol", "string"), or a call of

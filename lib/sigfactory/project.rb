@@ -1900,7 +1900,8 @@ module Sigfactory
       Parameters::Call.new(
         path: path, line: node.location.line, name: node.children[1].to_s, kind: kind,
         receiver: receiver&.type&.to_s, receiver_type: receiver && call.respond_to?(:receiver_type) ? call.receiver_type.to_s : nil,
-        reached: reached, arguments: arguments, keywords: keywords, spread: spread
+        reached: reached, arguments: arguments, keywords: keywords, spread: spread,
+        guarded: (type_of(receiver, typing) if receiver && node.type == :csend)
       )
     end
 

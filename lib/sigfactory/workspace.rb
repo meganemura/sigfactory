@@ -35,6 +35,7 @@ require_relative "literal_constants"
 require_relative "rake_files"
 require_relative "receivers"
 require_relative "replaced"
+require_relative "spare_guards"
 require_relative "spec_constants"
 require_relative "spec_loads"
 require_relative "core_ivar"
@@ -2625,6 +2626,8 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       apart_writes = ENV["SIGFACTORY_COLLECTION_WRITES"] == "1"
       concerns = Assigned.concerns(code, facts.controllers, hierarchy)
       shapes = call_shapes(texts, facts)
+      guards = {} #: Hash[[String, Integer, String], Integer]
+      texts.each { |path, text| SpareGuards.scan(text).each { guards[[path, _1.call, _1.name]] = _1.line } if path.end_with?(".rb") }
       replaced = Replaced.writes(code, facts.controllers)
       lets = memoized(texts, facts).map { |path, owner, name, line, refused| [path, owner, name, line, refused || named[[path, line]]] } #: Array[[String, String, String, Integer, String?]]
       decisions = Results::NONE
@@ -2676,6 +2679,12 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
         unfollowed_lines.merge(early_lines)
         results = shaped(results, shapes, observed) unless shapes.empty?
         reasons = named.merge(early, redefined)
+        observed.each do |call|
+          line = guards.fetch([call.path, call.line, call.name], nil) or next
+          next unless SpareGuards.never_nil?(call.guarded)
+
+          reasons[[call.path, line]] ||= "it ends with `&.#{call.name}` (line #{call.line}) on a value of the type #{call.guarded}, which is never nil, so sigfactory leaves its result untyped"
+        end
         unless lets.empty?
           rows, refused = let_results(project, lets)
           results += rows
