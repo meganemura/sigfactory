@@ -1646,8 +1646,9 @@ module Sigfactory
     # @rbs name: String
     # @rbs kind: Symbol
     # @rbs texts: Hash[String, String?]
-    # : ([String, Integer], String, Symbol, Hash[String, String?]) -> ScopeBodies::Reading
-    def self.read_body: ([ String, Integer ], String, Symbol, Hash[String, String?]) -> ScopeBodies::Reading
+    # @rbs grouping: bool
+    # : ([String, Integer], String, Symbol, Hash[String, String?], ?grouping: bool) -> ScopeBodies::Reading
+    def self.read_body: ([ String, Integer ], String, Symbol, Hash[String, String?], ?grouping: bool) -> ScopeBodies::Reading
 
     # The reads of a relation or a proxy of the model that may be grouped.
     # A grouped relation answers minimum, maximum, count, and size with a
@@ -1687,8 +1688,9 @@ module Sigfactory
     # @rbs root: String
     # @rbs shown: Set[String]
     # @rbs texts: Hash[String, String?]
-    # : (untyped, String, Set[String], Hash[String, String?]) -> String?
-    def self.default_scope_reason: (untyped, String, Set[String], Hash[String, String?]) -> String?
+    # @rbs grouping: bool
+    # : (untyped, String, Set[String], Hash[String, String?], ?grouping: bool) -> String?
+    def self.default_scope_reason: (untyped, String, Set[String], Hash[String, String?], ?grouping: bool) -> String?
 
     # Why the scopes an association runs on its records are not shown to
     # give an ungrouped relation, nil when they are or when it has none.
@@ -1700,8 +1702,9 @@ module Sigfactory
     # @rbs root: String
     # @rbs shown: Set[String]
     # @rbs texts: Hash[String, String?]
-    # : (untyped, untyped, String, Set[String], Hash[String, String?]) -> String?
-    def self.association_scope_reason: (untyped, untyped, String, Set[String], Hash[String, String?]) -> String?
+    # @rbs grouping: bool
+    # : (untyped, untyped, String, Set[String], Hash[String, String?], ?grouping: bool) -> String?
+    def self.association_scope_reason: (untyped, untyped, String, Set[String], Hash[String, String?], ?grouping: bool) -> String?
 
     # The block the app wrote for an association's scope. Active Record
     # wraps a block that takes no argument in one of its own, which runs

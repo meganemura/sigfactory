@@ -31,6 +31,15 @@ class ScopeBodiesTest < Minitest::Test
     end
   end
 
+  # Read with grouping, a body that only groups is shown to give a
+  # relation. One that extends it, or that nothing shows, is still refused.
+  def test_a_body_that_only_groups_is_told_from_one_that_may_extend
+    grouped = ->(body) { Sigfactory::ScopeBodies.read("class Item\n  scope :x, #{body}\nend\n", 2, "x", grouping: true).reason }
+    ["-> { group(:state) }", '-> { group(:tag_id).select("count(*) as times, tag_id").order(times: :desc) }', "-> { where(a: 1).regroup(:b) }"].each { |body| assert_nil grouped.call(body), body }
+    ["-> { group(:state).extending(Shadow) }", "-> { extending(Shadow).group(:state) }", "-> { group(:state) { 1 } }", "-> { build }.call", "-> { group(:a).tap { 1 } }"].each { |body| refute_nil grouped.call(body), body }
+    refute_nil reading("-> { group(:state) }").reason
+  end
+
   # `where` with no argument gives a WhereChain, and a splat of an empty
   # array or a keyword splat of an empty hash passes none, so `where` gives
   # the relation only where an argument is written out.
@@ -167,6 +176,9 @@ class ScopeBodiesTest < Minitest::Test
       order = File.read(File.join(dir, "sig/sigfactory/order.rbs"))
       assert_equal 2, order.scan(untyped).size
       assert_includes order, "def self.minimum: [T1, T2] (:id column) -> ::Order::Id?"
+      # A group extends the relation with nothing, so its queries stay typed.
+      assert_match(/^  def self\.rewhere: .* -> \(::Order::ActiveRecord_Relation \| ::Order::ActiveRecord_AssociationRelation\)$/, order)
+      assert_match(/^  def self\.rewhere: .* -> \(::Coupon::ActiveRecord_Relation \| ::Coupon::ActiveRecord_AssociationRelation\)$/, coupon)
 
       status, out, err = Shop.sigfactory(dir, "untyped")
       assert_equal 0, status, err
