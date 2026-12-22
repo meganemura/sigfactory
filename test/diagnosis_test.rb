@@ -163,10 +163,10 @@ class DiagnosisTest < Minitest::Test
     end
   RBS
 
+  # Every line the check prints: the checker's own words must not come in
+  # the place of the sentence that is not written.
   def test_value_chosen_by_untyped_reports_no_column_mismatch
     lines = Probe.check(CHOSEN_BY_UNTYPED, rbs: CHOSEN_BY_UNTYPED_RBS).map(&:to_s)
-    assert_equal [
-      "app/probe.rb:9:37: [error] LineItem.quantity takes Integer, not BigDecimal."
-    ], lines.select { _1.include?("LineItem.quantity takes") }
+    assert_equal ["app/probe.rb:9:37: [error] LineItem.quantity takes Integer, not BigDecimal."], lines
   end
 end

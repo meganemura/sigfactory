@@ -1490,7 +1490,7 @@ end
       unchecked = [batch_contract(dir, shapes:, defined_by: object.defined_by, bodies: ["0" * 64])]
       assert_equal 0, Shop.sigfactory(dir, "rbs", contracts: unchecked).first
       refute_includes File.read(File.join(dir, "sig/sigfactory/order.rbs")), "{ (::Order) -> void } -> nil"
-      _, out, = Shop.sigfactory(dir, "untyped", contracts: unchecked)
+      _, out, = Shop.sigfactory(dir, "untyped", "--all", contracts: unchecked)
       assert_match(/method find_each: sigfactory types it only while ActiveRecord::Batches#find_each of activerecord is the method it checked/, out)
     end
   end

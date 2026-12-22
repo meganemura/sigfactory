@@ -44,6 +44,8 @@ module Sigfactory
 
     @foreign: [ Hash[String, String], String? ]?
 
+    @written_variables: [ Facts, Hash[String, String], Hash[String, String] ]?
+
     @other_texts: Hash[String, String]?
 
     @closed_world_unread: Hash[String, String]?
@@ -315,10 +317,19 @@ module Sigfactory
     # contracts holds the library's own writes to the same rule. A method
     # that a library made for a value of the app names its variable with
     # that value, which the facts' expansions give.
+    #
+    # A check asks twice, for the signatures and for the guards, so the last
+    # answer is kept while the contracts, the facts, and the texts are the
+    # same.
     # @rbs checked: Array[String]
     # @rbs facts: Facts
     # : (Array[String], Facts) -> Hash[String, String]
     def written_variables: (Array[String], Facts) -> Hash[String, String]
+
+    # @rbs texts: Hash[String, String]
+    # @rbs facts: Facts
+    # : (Hash[String, String], Facts) -> Hash[String, String]
+    def variables_written: (Hash[String, String], Facts) -> Hash[String, String]
 
     # The superclasses of the errors Ruby itself defines that a library's
     # errors inherit from. A superclass never changes.
@@ -376,10 +387,18 @@ module Sigfactory
     # where a checked file mixes in a module of Action Controller or
     # Abstract Controller, which may hold one of them, only the models are.
     # @rbs facts: Facts
-    # @rbs texts: Hash[String, String]
+    # @rbs lines: Hash[String, Set[String]]
     # @rbs held: Array[String]
-    # : (Facts, Hash[String, String], Array[String]) -> Set[String]
-    def aside: (Facts, Hash[String, String], Array[String]) -> Set[String]
+    # : (Facts, Hash[String, Set[String]], Array[String]) -> Set[String]
+    def aside: (Facts, Hash[String, Set[String]], Array[String]) -> Set[String]
+
+    # The ancestors of each class that may be aside from a closed member
+    # (aside), read once for all of the members: they differ only in the
+    # modules they hold. Empty where a checked file mixes one of those in.
+    # @rbs facts: Facts
+    # @rbs texts: Hash[String, String]
+    # : (Facts, Hash[String, String]) -> Hash[String, Set[String]]
+    def ancestries: (Facts, Hash[String, String]) -> Hash[String, Set[String]]
 
     # Every ancestor of a class or module, from the patches' ancestors where
     # Ruby's own listed them, else from the facts' superclass and mixins of

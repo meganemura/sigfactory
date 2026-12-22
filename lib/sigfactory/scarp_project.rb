@@ -306,12 +306,26 @@ module Sigfactory
       # choice (`chosen_by_untyped`), so sigfactory does not report a column
       # mismatch on them.
       files = check(results: self.class.results_supported?)
-      files.keys.sort.flat_map do |path|
-        next [] unless paths.empty? || paths.include?(path)
+      asked = Set.new #: Set[String]
+      found = [] #: Array[[Diagnostic, (Call | Read)?]]
+      files.keys.sort.each do |path|
+        next unless paths.empty? || paths.include?(path)
 
         file = files.fetch(path)
-        file["kind"] == "signature" ? signature_diagnostics(file) : source_diagnostics(file, untyped: untyped)
-      end.then { in_templates(_1) }
+        if file["kind"] == "signature"
+          found.concat(signature_diagnostics(file))
+        else
+          asked << path if choice_in_refusals?(file)
+          found.concat(source_diagnostics(file, untyped: untyped))
+        end
+      end
+      unless asked.empty?
+        # Loading Steep takes a second or more, so only a file that may
+        # hold such a refusal is asked about.
+        refused = Project.new(@root).read_as(self).refused_by_choice(asked.to_a)
+        found.reject! { |row, _| refused.include?([row.path, row.line, row.column, row.id]) }
+      end
+      in_templates(found)
     end
 
     # @rbs paths: Array[String]
@@ -1322,7 +1336,7 @@ module Sigfactory
         return false if marked.empty?
 
         name = value.children[0]
-        local_assignments_in(enclosing_scope(value, parents), name).any? do |write|
+        OtherOverloads.writes_in(enclosing_scope(value, parents), name).any? do |write|
           marked.include?([write.location.line, write.location.column, name.to_s])
         end
       when :ivar
@@ -1342,21 +1356,45 @@ module Sigfactory
       current || node
     end
 
-    # @rbs scope: untyped
-    # @rbs name: Symbol
-    #: (untyped, Symbol) -> Array[untyped]
-    def local_assignments_in(scope, name)
-      found = [] #: Array[untyped]
-      stack = [scope] #: Array[untyped]
-      while (node = stack.pop)
-        next unless node.is_a?(::Parser::AST::Node)
+    # Whether a diagnostic of the file may come only from the overload the
+    # checker took for an untyped argument: a call with an untyped argument
+    # is part of what it refused, or of a value of a local in it. Steep then
+    # says whether it does.
+    # @rbs file: Hash[String, untyped]
+    #: (Hash[String, untyped]) -> bool
+    def choice_in_refusals?(file)
+      return false unless file["status"] == "typed"
 
-        found << node if node.type == :lvasgn && node.children[0] == name
-        next if !node.equal?(scope) && LOCAL_SCOPES.include?(node.type)
+      reported = file.fetch("diagnostics").select { SEVERITIES.value?(_1["severity"]) && OtherOverloads::IDS.include?(_1["code"]) }
+      return false if reported.empty?
 
-        stack.concat(node.children)
+      root, parents = tree(file.fetch("path"))
+      reported.any? do |one|
+        node = node_of(one, root, parents)
+        # A value that does not fit sits in the call that takes it.
+        node = parents[node] while node && !%i[send csend].include?(node.type) && ARGUMENT_PARTS.include?(parents[node]&.type)
+        node = parents[node] if node && %i[send csend].include?(parents[node]&.type)
+        node && node.children.any? { made_by_choice?(file, _1, parents, Set.new.compare_by_identity) }
       end
-      found
+    end
+
+    # @rbs file: Hash[String, untyped]
+    # @rbs node: untyped
+    # @rbs parents: Hash[untyped, untyped]
+    # @rbs seen: Set[untyped]
+    #: (Hash[String, untyped], untyped, Hash[untyped, untyped], Set[untyped]) -> bool
+    def made_by_choice?(file, node, parents, seen)
+      return false unless node.is_a?(::Parser::AST::Node) && seen.add?(node)
+      return false if LOCAL_SCOPES.include?(node.type)
+
+      if %i[send csend].include?(node.type) && node.children.size > 2
+        entry = entry_of(file, node)
+        types = [*entry&.fetch("arguments", nil)&.map { _1["type"] }, *entry&.fetch("keywords", nil)&.values]
+        return true if types.include?("untyped")
+      end
+      return true if node.type == :lvar && OtherOverloads.writes_of(node, parents)&.first&.any? { made_by_choice?(file, _1.children[1], parents, seen) }
+
+      node.children.any? { made_by_choice?(file, _1, parents, seen) }
     end
 
     # @rbs file: Hash[String, untyped]
