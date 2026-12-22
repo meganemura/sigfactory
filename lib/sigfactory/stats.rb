@@ -3,6 +3,7 @@
 
 require "json"
 require "rbs"
+require_relative "interface_only"
 require_relative "outline"
 
 module Sigfactory
@@ -55,16 +56,6 @@ module Sigfactory
 
     TYPE_NOTE = "methods with a non-untyped return type count as typed; untyped skeletons and signatures with an untyped return type stay untyped" #: String
 
-    # The interfaces that say which methods a body asks of a parameter are
-    # named so. Such a type gives no class, and what a call on it returns is
-    # untyped, so nothing it types is counted together with a class.
-    NEEDS = /(?<![A-Za-z0-9_])_Needs(?:_\w+)?(?![A-Za-z0-9])/ #: Regexp
-
-    # Whether a type, as text, holds such an interface.
-    # @rbs type: String?
-    #: (String?) -> bool
-    def self.interface?(type) = type.to_s.match?(NEEDS)
-
     # Computes type coverage over the checked Ruby files and loaded RBS texts.
     # Reuses the methods_typed / methods definition from docs/metrics.md:
     # distinct methods defined in checked files, counted as typed when their
@@ -104,7 +95,7 @@ module Sigfactory
 
         (file["calls"] || []).each do |entry|
           case entry["kind"]
-          when "typed" then interface?(entry["receiver_type"]) ? interface += 1 : typed += 1
+          when "typed" then InterfaceOnly.in?(entry["receiver_type"]) ? interface += 1 : typed += 1
           when "untyped" then untyped += 1
           else error += 1
           end
@@ -347,23 +338,26 @@ module Sigfactory
     # @rbs declarations: Array[untyped]
     # @rbs nesting: Array[String]
     # @rbs typed: Set[String]
-    #: (Array[untyped], Array[String], Set[String]) -> void
-    def self.collect_typed(declarations, nesting, typed)
+    # @rbs asked: Set[String]
+    #: (Array[untyped], Array[String], Set[String], ?Set[String]) -> void
+    def self.collect_typed(declarations, nesting, typed, asked = Set.new)
       declarations.each do |decl|
         case decl
         when RBS::AST::Declarations::Class, RBS::AST::Declarations::Module
           name = decl.name.to_s.delete_prefix("::")
           full = decl.name.absolute? || nesting.empty? ? name : "#{nesting.join("::")}::#{name}"
-          collect_typed(decl.members, full.split("::"), typed)
+          collect_typed(decl.members, full.split("::"), typed, asked)
         when RBS::AST::Members::MethodDefinition
           returned = decl.overloads.map { _1.method_type.type.return_type } #: Array[untyped]
-          next unless returned.any? { !_1.is_a?(RBS::Types::Bases::Any) && !interface?(_1.to_s) }
-
+          given = returned.reject { _1.is_a?(RBS::Types::Bases::Any) }
           owner = nesting.join("::")
-          next if owner.empty?
+          next if given.empty? || owner.empty?
 
-          typed << "#{owner}##{decl.name}" if decl.instance?
-          typed << "#{owner}.#{decl.name}" if decl.singleton?
+          # A result with no class behind it is kept apart (InterfaceOnly).
+          found = given.all? { InterfaceOnly.in?(_1.to_s) } ? asked : typed
+
+          found << "#{owner}##{decl.name}" if decl.instance?
+          found << "#{owner}.#{decl.name}" if decl.singleton?
         end
       end
     end

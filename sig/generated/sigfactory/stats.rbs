@@ -103,16 +103,6 @@ module Sigfactory
 
     TYPE_NOTE: String
 
-    # The interfaces that say which methods a body asks of a parameter are
-    # named so. Such a type gives no class, and what a call on it returns is
-    # untyped, so nothing it types is counted together with a class.
-    NEEDS: Regexp
-
-    # Whether a type, as text, holds such an interface.
-    # @rbs type: String?
-    # : (String?) -> bool
-    def self.interface?: (String?) -> bool
-
     # Computes type coverage over the checked Ruby files and loaded RBS texts.
     # Reuses the methods_typed / methods definition from docs/metrics.md:
     # distinct methods defined in checked files, counted as typed when their
@@ -193,7 +183,8 @@ module Sigfactory
     # @rbs declarations: Array[untyped]
     # @rbs nesting: Array[String]
     # @rbs typed: Set[String]
-    # : (Array[untyped], Array[String], Set[String]) -> void
-    def self.collect_typed: (Array[untyped], Array[String], Set[String]) -> void
+    # @rbs asked: Set[String]
+    # : (Array[untyped], Array[String], Set[String], ?Set[String]) -> void
+    def self.collect_typed: (Array[untyped], Array[String], Set[String], ?Set[String]) -> void
   end
 end

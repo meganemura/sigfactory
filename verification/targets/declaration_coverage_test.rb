@@ -2,6 +2,7 @@
 
 require "minitest/autorun"
 require_relative "declaration_coverage"
+require_relative "slots"
 
 class DeclarationCoverageTest < Minitest::Test
   def test_sources_hold_the_folders_the_app_autoloads_from
@@ -67,6 +68,25 @@ class DeclarationCoverageTest < Minitest::Test
     assert_equal [1, 2, 3], report[:parameters].values_at(:typed, :interface, :total)
     assert_equal [1, 1, 2], report[:ivars].values_at(:typed, :interface, :total)
     assert_equal [2, 3, 6], report[:total].values_at(:typed, :interface, :total)
+  end
+
+  # Slots reads the same slots from the rows of results.json.
+  def test_the_signatures_and_the_rows_count_the_same
+    data = inventory("class Item\n  def read(x) = @x = x\nend\n")
+    { "String" => [3, 0], "untyped" => [0, 0], "_Needs_title" => [0, 3], "Item::_Needs_title?" => [0, 3], ":_Needs_title" => [3, 0],
+      "\"_Needs_title\"" => [3, 0], "{ _Needs_title: String }" => [3, 0], "_NeedsReview" => [3, 0] }.each do |type, expected|
+      row = { "owner" => "::Item", "type" => type }
+      slots = Slots.slots("methods" => [row.merge("name" => "read")], "parameters" => [row.merge("method" => "read", "parameter" => "x")], "variables" => [row.merge("name" => "@x")])
+      total = data.measure(["class Item\n  @x: #{type}\n  def read: (#{type}) -> #{type}\nend\n"]).fetch(:total)
+
+      assert_equal expected, [slots.count(&:typed), slots.count(&:interface)], type
+      assert_equal expected, total.values_at(:typed, :interface), type
+    end
+  end
+
+  def test_a_result_with_one_class_among_its_overloads_counts_once
+    report = inventory("class A; def f(x) = x; end").measure(["class A\n  def f: (untyped) -> _Needs_label | (untyped) -> ::Integer\nend\n"])
+    assert_equal [1, 0, 1], report[:results].values_at(:typed, :interface, :total)
   end
 
   def test_binding_shapes_and_overloads

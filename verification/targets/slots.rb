@@ -37,7 +37,7 @@
 # --signatures (the app's sig/sigfactory), each such writer that
 # results.json does not hold counts as a typed result.
 require "json"
-require_relative "../../lib/sigfactory/stats"
+require_relative "../../lib/sigfactory/interface_only"
 require "fileutils"
 require "optparse"
 require "set"
@@ -110,7 +110,7 @@ module Slots
   # names the interface beside its reason, since the rounds decide no type
   # there, or has it as its type. Such a slot stays among the untyped ones
   # with its cause, and is counted apart from the typed ones.
-  def self.interface?(row) = !row["interface"].nil? || Sigfactory::Stats.interface?(row["type"])
+  def self.interface?(row) = !row["interface"].nil? || Sigfactory::InterfaceOnly.in?(row["type"])
 
   WRITER = /\A\s*(?:%a\{[^}]*\}\s*)*def ([a-z_]\w*=): \[Value\] \(Value\) (?:\?\{[^}]*\}\s*)?-> Value\s*\z/
   OWNER = /\A\s*(?:class|module) (::[\w:]+)/

@@ -50,9 +50,10 @@ class DeclarationCoverage
     methods = Hash.new { |hash, key| hash[key] = [] }
     variables = {}
     returns = Set.new
+    needing = Set.new
     signatures.each do |text|
       _, _, declarations = RBS::Parser.parse_signature(text)
-      Sigfactory::Stats.collect_typed(declarations, [], returns)
+      Sigfactory::Stats.collect_typed(declarations, [], returns, needing)
       collect(declarations, "", methods, variables)
     end
 
@@ -68,19 +69,20 @@ class DeclarationCoverage
       next unless mappings.all? { |mapping| mapping.keys.to_set == slots }
 
       given = slots.map { |slot| mappings.map { |mapping| mapping.fetch(slot) } }.select { |types| types.all? { concrete?(_1) } }
-      asked = given.count { |types| types.any? { Sigfactory::Stats.interface?(_1.to_s) } }
+      asked = given.count { |types| types.any? { Sigfactory::InterfaceOnly.in?(_1.to_s) } }
       needed += asked
       typed += given.size - asked
     end
     results = (@methods.keys.to_set & returns).size
+    answered = (@methods.keys.to_set & (needing - returns)).size
     held = variables.slice(*@variables).values
-    kept = held.count { Sigfactory::Stats.interface?(_1.to_s) }
+    kept = held.count { Sigfactory::InterfaceOnly.in?(_1.to_s) }
     ivars = held.size - kept
     {
-      results: ratio(results, @methods.size),
+      results: ratio(results, @methods.size, answered),
       parameters: ratio(typed, parameters, needed),
       ivars: ratio(ivars, @variables.size, kept),
-      total: ratio(results + typed + ivars, @methods.size + parameters + @variables.size, needed + kept)
+      total: ratio(results + typed + ivars, @methods.size + parameters + @variables.size, answered + needed + kept)
     }
   rescue RBS::ParsingError => e
     unavailable("invalid generated RBS: #{e.message.lines.first.strip}")
