@@ -4,6 +4,7 @@
 require "prism"
 require_relative "closed_world"
 require_relative "literal"
+require_relative "outline"
 
 module Sigfactory
   # The app's other names for the methods of Ruby that change a class or
@@ -19,6 +20,10 @@ module Sigfactory
   # receiver of a call. Where a text gives one that it does not spell, or
   # keeps a mixer as an object that may be called anywhere, a method that
   # mixes any module into anything stands at the head of that text.
+  #
+  # One of Ruby's names that a literal gives in parts or by an escape, as
+  # `:"ex\x74end"` does, is written out first, since each reader looks for
+  # the word before it parses a text.
   class Renamed
     # The methods of Ruby that the readers look for by name.
     WATCHED = (ClosedWorld::MIXERS + ClosedWorld::SENDS + ClosedWorld::BODIES + ClosedWorld::STRING_EVALS +
@@ -32,16 +37,23 @@ module Sigfactory
     HINT = /\balias|\bdef_\w*delegator|\bdelegate|\bdefine_\w*method|\bmethod\b|_method\b|\bto_proc\b/ #: Regexp
     WORDS = /\b(?:#{WATCHED.join("|")})\b/ #: Regexp
 
+    # A literal that may give a name that the text does not show: an escape,
+    # or a name in parts.
+    HIDDEN = /\\|#{Outline::SPLIT_LITERAL}/ #: Regexp
+
     ANY_MIXIN = "def __mixes_in(to, mod) = to.prepend(mod); " #: String
 
     # @rbs @names: Hash[Symbol, Symbol]
     # @rbs @open: Set[String]
+    # @rbs @shown: Hash[String, String]
 
     # @rbs texts: Hash[String, String]
     #: (Hash[String, String]) -> void
     def initialize(texts)
       @names = {}
       @open = Set.new
+      @shown = {}
+      texts = shown(texts)
       trees = texts.filter_map { |path, text| [path, Prism.parse(text).value] if text.valid_encoding? && text.match?(HINT) && text.match?(WORDS) } #: Array[[String, Prism::Node]]
       trees.each { |path, tree| read(path, tree) }
       # A name may be given to a name of the app's own.
@@ -49,16 +61,17 @@ module Sigfactory
       until size == @names.size
         size = @names.size
         texts.each do |path, text|
-          read(path, Prism.parse(text).value) if @names.any? && text.valid_encoding? && text.match?(HINT) && @names.each_key.any? { text.include?(_1.name) }
+          read(path, Prism.parse(text).value) if text.match?(HINT) && gives?(text)
         end
       end
     end
 
     # The texts with Ruby's names in place of the app's. The same object
-    # where the app gives none.
+    # where the app gives none and hides none.
     # @rbs texts: Hash[String, String]
     #: (Hash[String, String]) -> Hash[String, String]
     def plain(texts)
+      texts = shown(texts)
       return texts if @names.empty? && @open.empty?
 
       texts.to_h { |path, text| [path, plain_text(path, text)] }
@@ -66,11 +79,56 @@ module Sigfactory
 
     private
 
+    # The texts with each of Ruby's names written out.
+    # @rbs texts: Hash[String, String]
+    #: (Hash[String, String]) -> Hash[String, String]
+    def shown(texts)
+      changed = texts.filter_map do |path, text|
+        next unless text.valid_encoding? && text.match?(HIDDEN)
+
+        out = @shown[text] ||= written_out(text)
+        [path, out] unless out == text
+      end
+      changed.empty? ? texts : texts.merge(changed.to_h)
+    end
+
+    # The lines stay where they were: a literal over several lines keeps
+    # its line ends after the name, in parentheses.
+    # @rbs text: String
+    #: (String) -> String
+    def written_out(text)
+      edits = [] #: Array[[Prism::Location, String]]
+      nodes = [Prism.parse(text).value] #: Array[Prism::Node]
+      nodes.each do |node|
+        name = literal(node)
+        unless name && WATCHED.include?(name)
+          nodes.concat(node.compact_child_nodes)
+          next
+        end
+        next if node.slice.include?(name.name)
+
+        at = node.location
+        ends = "\n" * (at.end_line - at.start_line)
+        edits << [at, ends.empty? ? ":#{name}" : "(:#{name}#{ends})"]
+      end
+      edits.empty? ? text : edited(text, edits)
+    end
+
+    # @rbs text: String
+    # @rbs edits: Array[[Prism::Location, String]]
+    #: (String, Array[[Prism::Location, String]]) -> String
+    def edited(text, edits)
+      # The offsets are bytes.
+      bytes = text.b
+      edits.sort_by { -_1.first.start_offset }.each { |at, name| bytes[at.start_offset...at.end_offset] = name.b }
+      bytes.force_encoding(text.encoding)
+    end
+
     # @rbs path: String
     # @rbs text: String
     #: (String, String) -> String
     def plain_text(path, text)
-      if text.valid_encoding? && @names.each_key.any? { text.include?(_1.name) }
+      if gives?(text)
         edits = [] #: Array[[Prism::Location, String]]
         nodes = [Prism.parse(text).value] #: Array[Prism::Node]
         nodes.each do |node|
@@ -83,13 +141,15 @@ module Sigfactory
             edits << [first.location, ":#{name}"]
           end
         end
-        # The offsets are bytes.
-        bytes = text.b
-        edits.sort_by { -_1.first.start_offset }.each { |at, name| bytes[at.start_offset...at.end_offset] = name.b }
-        text = bytes.force_encoding(text.encoding)
+        text = edited(text, edits)
       end
       @open.include?(path) ? "#{ANY_MIXIN}#{text}" : text
     end
+
+    # Whether a text may call by one of the app's names.
+    # @rbs text: String
+    #: (String) -> bool
+    def gives?(text) = text.valid_encoding? && (@names.each_key.any? { text.include?(_1.name) } || (@names.any? && text.match?(HIDDEN)))
 
     # @rbs path: String
     # @rbs tree: Prism::Node
@@ -193,11 +253,12 @@ module Sigfactory
     #: (String, Symbol?, Array[Symbol?]) -> void
     def give(path, new, olds)
       old = olds.compact.filter_map { original(_1) }.first or return
-      # A copy that keeps the name, or a name that is no word, such as `<<`,
-      # cannot be put back in a call.
-      return if new && WATCHED.include?(new)
+      # A copy that keeps the name says nothing new. A name that is no word,
+      # such as `<<`, cannot be put back in a call, and one that has a
+      # meaning already, as `send` in `alias send extend`, may mean either.
+      return if new == old
 
-      if new.nil? || !new.match?(/\A[A-Za-z_]\w*[?!]?\z/) || @names.fetch(new, old) != old then @open << path
+      if new.nil? || WATCHED.include?(new) || !new.match?(/\A[A-Za-z_]\w*[?!]?\z/) || @names.fetch(new, old) != old then @open << path
       else @names[new] = old
       end
     end
@@ -245,7 +306,8 @@ module Sigfactory
     # @rbs node: Prism::Node
     #: (Prism::Node) -> Symbol?
     def literal(node)
-      Literal.symbol(node.unescaped) if node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode)
+      text = Outline.spelled(node)
+      Literal.symbol(text) if text
     end
   end
 end

@@ -14,6 +14,10 @@ module Sigfactory
   # receiver of a call. Where a text gives one that it does not spell, or
   # keeps a mixer as an object that may be called anywhere, a method that
   # mixes any module into anything stands at the head of that text.
+  #
+  # One of Ruby's names that a literal gives in parts or by an escape, as
+  # `:"ex\x74end"` does, is written out first, since each reader looks for
+  # the word before it parses a text.
   class Renamed
     # The methods of Ruby that the readers look for by name.
     WATCHED: Set[Symbol]
@@ -27,7 +31,13 @@ module Sigfactory
 
     WORDS: Regexp
 
+    # A literal that may give a name that the text does not show: an escape,
+    # or a name in parts.
+    HIDDEN: Regexp
+
     ANY_MIXIN: String
+
+    @shown: Hash[String, String]
 
     @open: Set[String]
 
@@ -38,17 +48,38 @@ module Sigfactory
     def initialize: (Hash[String, String]) -> void
 
     # The texts with Ruby's names in place of the app's. The same object
-    # where the app gives none.
+    # where the app gives none and hides none.
     # @rbs texts: Hash[String, String]
     # : (Hash[String, String]) -> Hash[String, String]
     def plain: (Hash[String, String]) -> Hash[String, String]
 
     private
 
+    # The texts with each of Ruby's names written out.
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> Hash[String, String]
+    def shown: (Hash[String, String]) -> Hash[String, String]
+
+    # The lines stay where they were: a literal over several lines keeps
+    # its line ends after the name, in parentheses.
+    # @rbs text: String
+    # : (String) -> String
+    def written_out: (String) -> String
+
+    # @rbs text: String
+    # @rbs edits: Array[[Prism::Location, String]]
+    # : (String, Array[[Prism::Location, String]]) -> String
+    def edited: (String, Array[[ Prism::Location, String ]]) -> String
+
     # @rbs path: String
     # @rbs text: String
     # : (String, String) -> String
     def plain_text: (String, String) -> String
+
+    # Whether a text may call by one of the app's names.
+    # @rbs text: String
+    # : (String) -> bool
+    def gives?: (String) -> bool
 
     # @rbs path: String
     # @rbs tree: Prism::Node
