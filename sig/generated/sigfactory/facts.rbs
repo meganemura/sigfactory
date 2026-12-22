@@ -772,6 +772,12 @@ module Sigfactory
     # include puts them in, the nearest last (group_dependencies).
     # The patch bodies and method answers are from the child, after all
     # the helper requires. They cannot replace a method the app boot saw.
+    # includes is what the require registered in RSpec's configuration:
+    # the modules every spec group includes, and the ones each group of a
+    # type does, whatever library registers them. changed holds the
+    # classes and modules of libraries that a later require gave other
+    # methods or mixins, as they stand once the last one has run; they are
+    # with the last library.
     class TestLibrary < Data
       attr_reader feature(): String
 
@@ -801,12 +807,16 @@ module Sigfactory
 
       attr_reader patches(): Array[Patch]
 
-      def self.new: (String feature, String helper, String? gem, String? skipped, String? error, Array[String] modules, Array[String] group_modules, Array[Body] group_bodies, Array[Body] patch_bodies, Array[TypedMethod] patch_methods, Hash[String, Array[String]] group_dependencies, Array[Outside] outside, Array[Outside] named, Array[Patch] patches) -> instance
-                  | (feature: String, helper: String, gem: String?, skipped: String?, error: String?, modules: Array[String], group_modules: Array[String], group_bodies: Array[Body], patch_bodies: Array[Body], patch_methods: Array[TypedMethod], group_dependencies: Hash[String, Array[String]], outside: Array[Outside], named: Array[Outside], patches: Array[Patch]) -> instance
+      attr_reader includes(): Array[Specs::Included]
 
-      def self.members: () -> [ :feature, :helper, :gem, :skipped, :error, :modules, :group_modules, :group_bodies, :patch_bodies, :patch_methods, :group_dependencies, :outside, :named, :patches ]
+      attr_reader changed(): Array[Outside]
 
-      def members: () -> [ :feature, :helper, :gem, :skipped, :error, :modules, :group_modules, :group_bodies, :patch_bodies, :patch_methods, :group_dependencies, :outside, :named, :patches ]
+      def self.new: (String feature, String helper, String? gem, String? skipped, String? error, Array[String] modules, Array[String] group_modules, Array[Body] group_bodies, Array[Body] patch_bodies, Array[TypedMethod] patch_methods, Hash[String, Array[String]] group_dependencies, Array[Outside] outside, Array[Outside] named, Array[Patch] patches, Array[Specs::Included] includes, Array[Outside] changed) -> instance
+                  | (feature: String, helper: String, gem: String?, skipped: String?, error: String?, modules: Array[String], group_modules: Array[String], group_bodies: Array[Body], patch_bodies: Array[Body], patch_methods: Array[TypedMethod], group_dependencies: Hash[String, Array[String]], outside: Array[Outside], named: Array[Outside], patches: Array[Patch], includes: Array[Specs::Included], changed: Array[Outside]) -> instance
+
+      def self.members: () -> [ :feature, :helper, :gem, :skipped, :error, :modules, :group_modules, :group_bodies, :patch_bodies, :patch_methods, :group_dependencies, :outside, :named, :patches, :includes, :changed ]
+
+      def members: () -> [ :feature, :helper, :gem, :skipped, :error, :modules, :group_modules, :group_bodies, :patch_bodies, :patch_methods, :group_dependencies, :outside, :named, :patches, :includes, :changed ]
     end
 
     # The facts with the outside classes and modules of the test libraries
