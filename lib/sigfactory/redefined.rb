@@ -1098,7 +1098,7 @@ module Sigfactory
             # An alias of such a name is another way to call it.
             return {} if called == :alias_method && given.size == 2 && Outline.spelled(given.fetch(1)).nil?
 
-            passed << counts(given.drop(1), node.block) if computed && (ClosedWorld::SENDS + LIBRARY_SENDS).include?(called)
+            passed << (first.is_a?(Prism::SplatNode) ? nil : counts(given.drop(1), node.block)) if computed && (ClosedWorld::SENDS + LIBRARY_SENDS).include?(called)
             # [Pic, :x].inject(name) calls the method on Pic with :x.
             passed << (1..1) if FOLDS.include?(called) && node.block.nil? && (last = given.last) && Outline.spelled(last).nil?
             # A super in a method of such a name comes to the method above.
