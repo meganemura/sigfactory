@@ -86,6 +86,7 @@ module Sigfactory
     # @rbs @held_at: Hash[String, Hash[Integer, [String, String]]]
     # @rbs @guarded_at: Hash[String, Hash[Integer, String]]
     # @rbs @told_at: Hash[String, Array[ReaderTests::Place]]
+    # @rbs @in_place: Hash[String, String]
     # @rbs @mixed_at: Hash[String, Hash[Integer, String]]
     # @rbs @raking: bool
     # @rbs @file_owners: Hash[String, String]
@@ -198,6 +199,7 @@ module Sigfactory
       @held_at = {}
       @guarded_at = {}
       @told_at = {}
+      @in_place = {}
       @mixed_at = {}
       @raking = false
       @file_owners = {}
@@ -387,18 +389,21 @@ module Sigfactory
     end
 
     # Yields while the checker reads each named file with an expression in
-    # front of each of its places (ReaderTests), and gives what the block
-    # gave. What it said of the files as they are does not stay with Steep,
+    # front of each of its places (ReaderTests), or a text in place of its
+    # own (RangedRand), and gives what the block gave. What it said of the files as they are does not stay with Steep,
     # which reads them again when it is asked next.
     # @rbs places: Hash[String, Array[ReaderTests::Place]]
+    # @rbs in_place: Hash[String, String]
     # @rbs &block: () -> Array[Diagnostic]
-    #: (Hash[String, Array[ReaderTests::Place]]) { () -> Array[Diagnostic] } -> Array[Diagnostic]
-    def telling(places, &block)
+    #: (Hash[String, Array[ReaderTests::Place]], ?in_place: Hash[String, String]) { () -> Array[Diagnostic] } -> Array[Diagnostic]
+    def telling(places, in_place: {}, &block)
       @told_at = places
+      @in_place = in_place
       reread
       yield
     ensure
       @told_at = {}
+      @in_place = {}
       reread
     end
 
@@ -472,6 +477,7 @@ module Sigfactory
       return RakeFiles.wrap(text).first || text if @raking && RakeFiles.file?(path)
       return text unless path.end_with?(".rb")
 
+      text = @in_place.fetch(path, text)
       told = @told_at[path]
       text = ReaderTests.written(text, told) if told
       # sigfactory's own notes go in after, so they stay.
