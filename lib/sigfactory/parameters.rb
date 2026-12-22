@@ -63,6 +63,11 @@ module Sigfactory
     # self of the code around, and instance_eval may run it on another. It
     # is "iterated" where only calls of ITERATORS take the blocks around it,
     # and an iterator the checked code defines itself is a "defines" name.
+    # A "super" name is the method a super hands its arguments up from, where
+    # the classes do not say what stands above it (Frame), nil where the text
+    # does not give the name. A "loose" name is a computed send in a block,
+    # whose self may be any object. A "run" name is a word of a string that
+    # is run as code, nil where the text does not give the string.
     #
     # passes is, for a call of the send family, how many positional
     # arguments it hands the method it names, nil when that is not plain
@@ -90,14 +95,16 @@ module Sigfactory
     # forwarders are the declarations whose bodies pass their arguments on
     # to it unchanged, as a relation or a collection proxy of a model
     # passes a call of the model class method name to that method, so a
-    # call that reaches one of them reaches the method too.
+    # call that reaches one of them reaches the method too. above holds the
+    # superclasses and modules the callers' instances also run code of.
     Method = Data.define(
       :owner, #: String
       :name, #: String
       :parameters, #: Array[Facts::Parameter]
       :callers, #: Array[String]
       :open, #: String?
-      :forwarders #: Array[String]
+      :forwarders, #: Array[String]
+      :above #: Array[String]
     )
 
     class Method
@@ -107,9 +114,20 @@ module Sigfactory
       # @rbs callers: Array[String]
       # @rbs open: String?
       # @rbs forwarders: Array[String]
-      #: (owner: String, name: String, parameters: Array[Facts::Parameter], callers: Array[String], open: String?, ?forwarders: Array[String]) -> void
-      def initialize(owner:, name:, parameters:, callers:, open:, forwarders: []) = super
+      # @rbs above: Array[String]
+      #: (owner: String, name: String, parameters: Array[Facts::Parameter], callers: Array[String], open: String?, ?forwarders: Array[String], ?above: Array[String]) -> void
+      def initialize(owner:, name:, parameters:, callers:, open:, forwarders: [], above: []) = super
     end
+
+    # Where a node is written: the kind of the body around it, and the def
+    # it is in. In a "class" body with a plain superclass, a def overrides
+    # only what the classes say. A "module" may be prepended anywhere, and a
+    # "loose" body (a block, a singleton) belongs to an object or a class
+    # that the text does not name.
+    Frame = Data.define(
+      :kind, #: String
+      :name #: String?
+    )
 
     # What was decided for one parameter: its type, or nil with the reason.
     Decision = Data.define(
@@ -151,6 +169,13 @@ module Sigfactory
                    find detect find_index index rindex any? all? none? one? count sum inject reduce min_by max_by minmax_by sort sort_by
                    sort_by! uniq zip to_h to_set transform_values transform_values! transform_keys delete_if keep_if take_while
                    drop_while chunk_while slice_when times upto downto step loop tap then fetch].freeze #: Array[String]
+
+    # The classes whose methods every object runs, and the top of a file,
+    # where a def is a method of Object.
+    EVERYONE = ["", "::Object", "::Kernel", "::BasicObject"].freeze #: Array[String]
+
+    # The calls whose block becomes the body of a method.
+    BODIES = %i[define_method define_singleton_method].freeze #: Array[Symbol]
 
     # The types of a receiver that may be an instance of any class.
     ANY = %w[untyped top ::Object ::BasicObject ::Kernel].freeze #: Array[String]
@@ -506,14 +531,19 @@ module Sigfactory
         return "#{spelled} at #{named.path}:#{named.line} names it, and something may call it by that name, #{left}"
       end
 
-      reason = published(method, names) || in_a_block(method, callers, names)
+      reason = published(method, names) || in_a_block(method, callers, names) || through_super(method, names) || in_a_string(method, names)
       return "#{reason}, #{left}" if reason
 
       # Research (SIGFACTORY_SEND_ARITY): a send by a computed name that
       # passes a plain count of arguments reaches only a method that accepts
       # that many, as public_opening reads it; any other raises before its
       # body runs, so it passes the parameters nothing.
-      dynamic = names.find { (_1.how == "dynamic" || (any_receiver && _1.how == "public")) && callers.include?(_1.owner.to_s) && (!arity || accepts?(method, _1.passes)) }
+      selves = callers | method.above | EVERYONE
+      dynamic = names.find do |name|
+        next false unless name.how == "loose" || ((name.how == "dynamic" || (any_receiver && name.how == "public")) && selves.include?(name.owner.to_s))
+
+        !arity || accepts?(method, name.passes)
+      end
       return "a call at #{dynamic.path}:#{dynamic.line} names the method it calls at run time, #{left}" if dynamic
 
       sent = calls.find { by_name_on_any?(_1, callers) && (any_receiver || !PUBLIC_BY_NAME.include?(_1.name)) && (!arity || accepts?(method, passed(_1))) }
@@ -575,6 +605,27 @@ module Sigfactory
       kinds = names.any? { _1.how == "defines" } ? %w[block iterated] : %w[block]
       name = names.find { kinds.include?(_1.how) && _1.name == bare && !callers.include?(_1.owner.to_s) } or return
       "the block around the call of #{bare} at #{name.path}:#{name.line} may run on another object"
+    end
+
+    # Why a super may hand the method arguments no call of it shows: a def
+    # of the name in a prepended module, a class made at run time, or a
+    # singleton stands in front of it. What the classes' own defs do is
+    # read from the hierarchy, before the calls.
+    # @rbs method: Method
+    # @rbs names: Array[Name]
+    #: (Method, Array[Name]) -> String?
+    def self.through_super(method, names)
+      name = names.find { _1.how == "super" && (_1.name.nil? || _1.name == method.name) } or return
+      "the super at #{name.path}:#{name.line} may hand it other values"
+    end
+
+    # Why code in a string may call the method: the checker reads no string.
+    # @rbs method: Method
+    # @rbs names: Array[Name]
+    #: (Method, Array[Name]) -> String?
+    def self.in_a_string(method, names)
+      name = names.find { _1.how == "run" && (_1.name.nil? || _1.name == called_as(method)) } or return
+      "the string run as code at #{name.path}:#{name.line} may call it"
     end
 
     # Whether an unresolved call of new is written on a constant whose type
@@ -805,7 +856,7 @@ module Sigfactory
     #: (String, String) -> Array[Name]
     def self.names_in(path, text)
       found = [] #: Array[Name]
-      walk(Prism.parse(text).value, [], path, found, false, nil)
+      walk(Prism.parse(text).value, [], path, found, false, nil, Frame.new(kind: "loose", name: nil))
       found
     end
 
@@ -836,18 +887,25 @@ module Sigfactory
     # @rbs found: Array[Name]
     # @rbs quiet: bool
     # @rbs blocked: String?
-    #: (Prism::Node, Array[String], String, Array[Name], bool, String?) -> void
-    def self.walk(node, nesting, path, found, quiet, blocked)
+    # @rbs frame: Frame
+    #: (Prism::Node, Array[String], String, Array[Name], bool, String?, Frame) -> void
+    def self.walk(node, nesting, path, found, quiet, blocked, frame)
       owner = nesting.empty? ? nil : "::#{nesting.join("::")}"
       case node
       when Prism::ClassNode, Prism::ModuleNode
         inner = nesting + [node.constant_path.slice.delete_prefix("::")]
-        node.compact_child_nodes.each { walk(_1, inner, path, found, false, nil) }
+        above = node.is_a?(Prism::ClassNode) ? node.superclass : nil
+        plain = above.nil? || above.is_a?(Prism::ConstantReadNode) || above.is_a?(Prism::ConstantPathNode) || record?(above)
+        kind = node.is_a?(Prism::ModuleNode) ? "module" : (plain ? "class" : "loose")
+        node.compact_child_nodes.each { walk(_1, inner, path, found, false, nil, Frame.new(kind: kind, name: nil)) }
+        return
+      when Prism::SingletonClassNode
+        node.compact_child_nodes.each { walk(_1, nesting, path, found, false, blocked, Frame.new(kind: "loose", name: nil)) }
         return
       when Prism::AssocNode
         # `price: 1` keys a hash or a keyword; the value may still name one.
-        walk(node.value, nesting, path, found, false, blocked) if node.value
-        walk(node.key, nesting, path, found, false, blocked) unless node.key.is_a?(Prism::SymbolNode)
+        walk(node.value, nesting, path, found, false, blocked, frame) if node.value
+        walk(node.key, nesting, path, found, false, blocked, frame) unless node.key.is_a?(Prism::SymbolNode)
         return
       when Prism::SymbolNode
         found << Name.new(path: path, line: node.location.start_line, owner: owner, name: node.unescaped, how: "symbol", passes: nil) unless quiet
@@ -870,26 +928,73 @@ module Sigfactory
             argument.is_a?(Prism::SplatNode) || argument.is_a?(Prism::KeywordHashNode) || argument.is_a?(Prism::ForwardingArgumentsNode)
           end
           found << Name.new(path: path, line: node.location.start_line, owner: owner, name: nil, how: how, passes: plain ? given.arguments.size - 1 : nil)
+          if blocked == "block" && how == "dynamic"
+            found << Name.new(path: path, line: node.location.start_line, owner: owner, name: nil, how: "loose", passes: plain ? given.arguments.size - 1 : nil)
+          end
         end
         own = node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)
         note = ->(name, how) { found << Name.new(path: path, line: node.location.start_line, owner: owner, name: name, how: how, passes: nil) }
         note.(node.name.to_s, blocked) if blocked && own
         publishes(node).each { note.(_1, "published") }
+        run_words(node).each { note.(_1, "run") }
         taken = blocked == "block" || !ITERATORS.include?(node.name.to_s) ? "block" : "iterated"
         hushed = VISIBILITY.include?(node.name.to_s) && node.receiver.nil?
-        node.compact_child_nodes.each { walk(_1, nesting, path, found, hushed && _1.equal?(node.arguments), _1.is_a?(Prism::BlockNode) ? taken : blocked) }
+        node.compact_child_nodes.each do |part|
+          block = part.is_a?(Prism::BlockNode)
+          walk(part, nesting, path, found, hushed && part.equal?(node.arguments), block ? taken : blocked, block ? block_frame(node, frame) : frame)
+        end
         return
       when Prism::ArgumentsNode
-        node.arguments.each { walk(_1, nesting, path, found, quiet, blocked) }
+        node.arguments.each { walk(_1, nesting, path, found, quiet, blocked, frame) }
         return
       end
       # A def in the checked code may run the block it takes on any object.
       if node.is_a?(Prism::DefNode) && ITERATORS.include?(node.name.to_s)
         found << Name.new(path: path, line: node.location.start_line, owner: owner, name: node.name.to_s, how: "defines", passes: nil)
       end
+      if (node.is_a?(Prism::SuperNode) || node.is_a?(Prism::ForwardingSuperNode)) && frame.kind != "class"
+        found << Name.new(path: path, line: node.location.start_line, owner: owner, name: frame.name, how: "super", passes: nil)
+      end
+      if node.is_a?(Prism::DefNode)
+        frame = Frame.new(kind: node.receiver || frame.name ? "loose" : frame.kind, name: node.name.to_s)
+      end
       # super hands its block to a method the text does not name.
       blocked = "block" if node.is_a?(Prism::LambdaNode) || node.is_a?(Prism::SuperNode) || node.is_a?(Prism::ForwardingSuperNode)
-      node.compact_child_nodes.each { walk(_1, nesting, path, found, false, blocked) }
+      node.compact_child_nodes.each { walk(_1, nesting, path, found, false, blocked, frame) }
+    end
+
+    # The frame of a call's block. A super in the block of define_method is
+    # that method's, and any other block in a def leaves super the def's.
+    # Outside a def, a block may be the body of a class made at run time.
+    # @rbs call: Prism::CallNode
+    # @rbs frame: Frame
+    #: (Prism::CallNode, Frame) -> Frame
+    def self.block_frame(call, frame)
+      if BODIES.include?(call.name)
+        name = call.arguments&.arguments&.first
+        literal = name.is_a?(Prism::SymbolNode) || name.is_a?(Prism::StringNode) ? name.unescaped : nil
+        return Frame.new(kind: "loose", name: literal)
+      end
+      frame.name ? frame : Frame.new(kind: record?(call) ? "class" : "loose", name: nil)
+    end
+
+    # Whether the node makes a class of Ruby's own Data or Struct. A super
+    # in its body or below it goes to that class, never to one of the app's.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> bool
+    def self.record?(node)
+      node.is_a?(Prism::CallNode) && [["Data", :define], ["Struct", :new]].include?([node.receiver&.slice.to_s.delete_prefix("::"), node.name])
+    end
+
+    # The words of the string a call runs as code, or nil alone where the
+    # text does not give the whole string.
+    # @rbs node: Prism::CallNode
+    #: (Prism::CallNode) -> Array[String?]
+    def self.run_words(node)
+      return [] unless ClosedWorld::STRING_EVALS.include?(node.name)
+
+      code = node.arguments&.arguments&.first or return []
+      code.is_a?(Prism::StringNode) ? code.unescaped.scan(/[a-zA-Z_]\w*[?!]?/).map(&:to_s).uniq : [nil]
     end
 
     # The names a `public` or `protected` call with arguments may publish:

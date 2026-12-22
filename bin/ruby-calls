@@ -1,0 +1,97 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Writes lib/sigfactory/ruby_calls.rb: the names of the methods that Ruby's
+# own C code, the interpreter's and that of the libraries it ships, calls on
+# a value. rb_funcall and its kin ignore that a method is private, so a
+# private method of one of these names has callers no Ruby text shows. The
+# names are read from the source of each Ruby given, so the list is never
+# typed in by hand. It is a research tool for this repository and ships in
+# no gem.
+#
+#   bin/ruby-calls ruby-3.4.7 ruby-4.0.6   folders of unpacked releases
+#
+# It reads a name where the text gives it: a literal of rb_intern, or an ID
+# that id.c or the file itself ties to one. A name that C code builds at run
+# time is not found, and a call on a class of Ruby's own (File.stat for
+# Pathname) is listed though no object of an app can be its receiver.
+
+module RubyCalls
+  # The functions that call a method by its ID, and the ones that name the
+  # conversion they call.
+  CALL = /\b(?:\w*funcall\w*|rb_call_super|rb_block_call\w*|rb_enumeratorize\w*|rb_convert_type\w*|rb_check_convert_type\w*|rb_vm_call\w*|call_method|rb_num_coerce_\w+|rb_iterate|rb_obj_respond_to|rb_respond_to|ADD_SEND\w*|rb_callable_method_entry\w*)\s*\(/
+  INTERN = /rb_intern(?:_const)?\s*\(\s*"([^"]+)"/
+  # Names of C's own values that the pattern of an ID also fits.
+  INTERNAL = /\Arb_|\Aon_|stub_hit\z|\Awin32_|#/
+
+  module_function
+
+  def read(path) = File.read(path, encoding: "BINARY").scrub.gsub(%r{/\*.*?\*/}m, "")
+
+  def names(source)
+    known = read(File.join(source, "id.c")).scan(/REGISTER_SYMID\((\w+),\s*"([^"]+)"/).to_h
+    { "idPLUS" => "+", "idMINUS" => "-", "idMULT" => "*", "idDIV" => "/", "idMOD" => "%", "idLT" => "<", "idGT" => ">", "idNot" => "!" }.each { |id, name| known[id] ||= name }
+    files = Dir[File.join(source, "*.c")] + Dir[File.join(source, "ext/**/*.c")].reject { _1.include?("/-test-/") }
+    files.flat_map { |path| called(read(path), known.dup) }
+  end
+
+  def called(text, ids)
+    text.scan(/\b(\w+)\s*=\s*#{INTERN}/) { |id, name| ids[id] = name }
+    text.scan(/CONST_ID(?:_CACHE)?\s*\(\s*(\w+)\s*,\s*"([^"]+)"/) { |id, name| ids[id] = name }
+    text.scan(/#\s*define\s+name_(\w+)\s+"([^"]+)"/) { |id, name| ids[id] = name }
+    text.scan(/#\s*define\s+(\w+)\s+'(\W)'/) { |id, name| ids[id] = name }
+    text.scan(/#\s*define\s+(\w+)\s+(id\w+)\b/) { |id, other| ids[id] = ids[other] if ids[other] }
+    found = [] #: Array[String]
+    text.scan(CALL) do
+      call = Regexp.last_match
+      given = arguments(text, call.end(0))
+      found.concat(given.scan(INTERN).flatten)
+      found.concat(given.scan(/"([a-z_]\w*[?!]?)"/).flatten) if call[0].include?("convert")
+      found.concat(given.scan(/\b\w+\b/).filter_map { ids[_1] })
+    end
+    found
+  end
+
+  # The text between the parenthesis that opens before from and its own end.
+  def arguments(text, from)
+    depth = 1
+    at = from
+    while depth.positive? && at < text.size
+      depth += { "(" => 1, ")" => -1 }.fetch(text[at], 0)
+      at += 1
+    end
+    text[from...(at - 1)]
+  end
+
+  def written(names, versions)
+    lines = names.each_with_object([+""]) do |name, rows|
+      rows << +"" if rows.last.size + name.size > 110
+      rows.last << " " unless rows.last.empty?
+      rows.last << name
+    end
+    <<~RUBY
+      # frozen_string_literal: true
+      # rbs_inline: enabled
+
+      module Sigfactory
+        # The names of the methods Ruby's own C code calls on a value, private
+        # ones too: `1 + cart` runs a private coerce of Cart's. bin/ruby-calls
+        # writes this file from the source of Ruby #{versions.join(" and ")}; no name
+        # is added by hand.
+        module RubyCalls
+          NAMES = %w[
+            #{lines.join("\n      ")}
+          ].freeze #: Array[String]
+        end
+      end
+    RUBY
+  end
+end
+
+sources = ARGV
+abort "usage: bin/ruby-calls RUBY_SOURCE..." if sources.empty? || !sources.all? { File.file?(File.join(_1, "id.c")) }
+
+names = sources.flat_map { RubyCalls.names(_1) }.uniq.grep_v(RubyCalls::INTERNAL).sort
+versions = sources.map { File.basename(File.expand_path(_1)).delete_prefix("ruby-") }
+File.write(File.expand_path("../lib/sigfactory/ruby_calls.rb", __dir__), RubyCalls.written(names, versions))
+puts "#{names.size} names"
