@@ -867,6 +867,7 @@ def self.spec_constants = @spec_constants
       "sqlite_models" => %w[model],
 
       "configured_application" => %w[application],
+      "rails_root" => [], #: Array[String]
       "rails_application" => %w[application],
       "fixture_sets" => %w[accessor model names],
       "unsettled_fixture_sets" => %w[accessor],
@@ -943,6 +944,28 @@ def self.spec_constants = @spec_constants
       "sqlite_models" => lambda do
         none = [] #: Array[Hash[String, String]]
         Counted.sqlite? ? EXPANSIONS.fetch("models").call : none
+      end,
+      # Rails.root calls the configuration reader, which has no Ruby def
+      # body. Check its actual lookup before trusting the booted root.
+      # Later replacements are a separate check on the checked source.
+      "rails_root" => lambda do
+        next [] unless defined?(Rails::Engine::Configuration) && defined?(Pathname)
+
+        rails = Object.const_get(:Rails) #: untyped
+        app = rails.application
+        next [] unless app
+        config = app.config
+        owner = rails.const_get(:Engine).const_get(:Configuration) #: untyped
+        reader = Object.instance_method(:public_method).bind_call(config, :root)
+        next [] unless reader.owner == owner && reader.name == :root && reader.original_name == :root
+        next [] unless reader.parameters.empty? && defined?(RubyVM::InstructionSequence)
+        next [] if RubyVM::InstructionSequence.of(reader)
+        next [] unless reader.source_location&.first&.end_with?("/rails/engine/configuration.rb")
+        next [] unless Pathname === Object.instance_method(:instance_variable_get).bind_call(config, :@root)
+
+        [{}] #: Array[Hash[String, String]]
+      rescue NameError, TypeError
+        [] #: Array[Hash[String, String]]
       end,
       # Rails.application keeps the one instance of the app's own subclass
       # of Rails::Application, made by the time the app has booted. An

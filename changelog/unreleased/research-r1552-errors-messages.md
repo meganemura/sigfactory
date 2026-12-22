@@ -1,0 +1,1 @@
+- Type ActiveModel::Errors#full_messages as an Array with unknown elements when its collection is preserved.

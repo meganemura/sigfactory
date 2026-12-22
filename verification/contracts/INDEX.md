@@ -552,6 +552,17 @@ ActiveModel::Errors#add gives the ActiveModel::Error it appended.
 - Takes for true: no code of the app reopens ActiveModel::Errors to define add; the gem withholds the type where the booted app shows another def
 - Lean model: [ErrorAdd.lean](gems/activemodel/error_add/ErrorAdd.lean)
 
+### error_messages
+
+ActiveModel::Errors#full_messages maps the error collection to an Array.
+
+- Folder: [gems/activemodel/error_messages](gems/activemodel/error_messages/)
+- Reads the signatures after: `model_errors`
+- Stands on activemodel: 4 lines of 1 file
+- Conformance: runs on gems installed from the locked archives
+- Takes for true: No gem replaces the error collection or changes Array#map or deep_dup on it.
+- Lean model: [ErrorMessages.lean](gems/activemodel/error_messages/ErrorMessages.lean)
+
 ### mailbox_mail
 
 The mail of a mailbox: inbound_email is the ActionMailbox::InboundEmail the mailbox was made with, and mail the Mail::Message parsed from its source.
@@ -1190,6 +1201,17 @@ A custom cop inherits add_offense from the locked RuboCop base.
 - Conformance: runs on the target's own bundle
 - Takes for true: the application leaves the RuboCop namespace and base methods in place
 - Lean model: [CopBase.lean](gems/rubocop/cop_base/CopBase.lean)
+
+### application_paths
+
+The root and public directory of a booted Rails application are Pathnames.
+
+- Folder: [gems/railties/application_paths](gems/railties/application_paths/)
+- Reads the signatures after: `application_surface`
+- Stands on railties: 8 lines of 4 files
+- Conformance: runs on gems installed from the locked archives
+- Takes for true: Rails has booted with its standard application configuration and Pathname implementation.
+- Lean model: [ApplicationPaths.lean](gems/railties/application_paths/ApplicationPaths.lean)
 
 ### duration
 
