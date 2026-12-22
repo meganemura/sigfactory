@@ -82,8 +82,9 @@ module Sigfactory
 
     # @rbs config: untyped
     # @rbs path: String
-    # : (untyped, String) -> void
-    def initialize: (untyped, String) -> void
+    # @rbs changed: String?
+    # : (untyped, String, ?String?) -> void
+    def initialize: (untyped, String, ?String?) -> void
 
     # Raises where the database holds nothing to ask about. One with no
     # table was made and never loaded, and Rails makes such a file itself

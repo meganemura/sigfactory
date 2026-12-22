@@ -95,6 +95,50 @@ class SchemaFileTest < Minitest::Test
     end
   end
 
+  # An app may add a function to SQL on each connection. No type of a column
+  # follows from that, and SQLite runs it with no database file.
+  def test_a_set_up_that_changes_no_type_needs_no_database
+    in_shop do |dir|
+      adapter(dir, <<~'RUBY')
+        prepend(Module.new do
+          private def configure_connection
+            super
+            raw_connection.create_function("twice", 1) { |fn, value| fn.result = value.to_s * 2 }
+          end
+        end)
+      RUBY
+      assert_equal Shop.facts.models.map(&:to_h), read(dir).models.map(&:to_h)
+    end
+  end
+
+  # Each gives the varchar columns a number, and the file cannot say so. The
+  # key is what the message names.
+  LATE = <<~'RUBY'
+    late = ActiveRecord::Type::TypeMap.new.tap { connection.class.send(:initialize_type_map, _1) }
+    late.register_type(/varchar/i, ActiveRecord::Type::Integer.new)
+    connection.define_singleton_method(:type_map) { late }
+  RUBY
+  CHANGES = {
+    "#lookup_cast_type at" => "class_eval { def lookup_cast_type(sql) = sql.match?(/varchar/i) ? ActiveRecord::Type::Integer.new : super }\n",
+    "#type_map at" => "prepend(Module.new do\n  private def configure_connection\n    super\n    connection = self\n#{LATE}  end\nend)\n",
+    "a callback to ActiveRecord::ConnectionAdapters::SQLite3Adapter (checkout)" => "set_callback(:checkout, :after) do |connection|\n#{LATE}end\n"
+  }.freeze
+
+  def test_an_adapter_the_app_changed_is_asked_of_the_database
+    CHANGES.each do |reason, text|
+      in_shop(database: true) do |dir|
+        adapter(dir, text)
+        name = read(dir).models.find { _1.name == "Customer" }&.attributes&.find { _1.name == "name" }
+        assert_includes name.to_h.to_s, "nteger", reason
+        FileUtils.rm([File.join(dir, DATABASE), File.join(dir, Sigfactory::Workspace::FACTS)])
+        status, _, err = Shop.sigfactory(dir, "facts")
+        assert_equal 1, status, reason
+        assert_includes err, reason
+        assert_includes err, "the database does not answer"
+      end
+    end
+  end
+
   private
 
   def in_shop(database: false)
@@ -109,6 +153,11 @@ class SchemaFileTest < Minitest::Test
     status, _, err = Shop.sigfactory(dir, "facts")
     assert_equal 0, status, err
     Sigfactory::Facts.load(File.join(dir, Sigfactory::Workspace::FACTS))
+  end
+
+  # Runs the text on the adapter's class while the app boots.
+  def adapter(dir, text)
+    File.write(File.join(dir, "config/initializers/adapter.rb"), "ActiveSupport.on_load(:active_record_sqlite3adapter) do\n#{text}end\n")
   end
 
   def schema(dir)

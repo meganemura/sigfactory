@@ -18,8 +18,10 @@
 # does not name: Rails leaves a view, an ignored table, and a table it
 # cannot write in Ruby out of db/schema.rb. An adapter not listed here, and
 # Rails before 8.1, whose columns do not hold their type, ask the database
-# for every table.
+# for every table. So does an adapter that the app or a gem changed
+# (adapter_changes.rb).
 
+require_relative "adapter_changes"
 require_relative "structure_sql"
 
 module Sigfactory
@@ -93,11 +95,11 @@ module Sigfactory
     #: (untyped) -> SchemaFile?
     def self.read(pool)
       config = pool.db_config
-      return nil unless ADAPTERS.include?(config.adapter_class.name) 
+      return nil unless ADAPTERS.include?(config.adapter_class.name)
 
       given = ActiveRecord::Tasks::DatabaseTasks.schema_dump_path(config) or return nil
       path = File.expand_path(given, Rails.root)
-      new(config, path) if File.file?(path)
+      new(config, path, AdapterChanges.of(pool)) if File.file?(path)
     end
 
     # The foreign keys of the table as the file gives them, nil where only
@@ -130,8 +132,9 @@ module Sigfactory
 
     # @rbs config: untyped
     # @rbs path: String
-    #: (untyped, String) -> void
-    def initialize(config, path)
+    # @rbs changed: String?
+    #: (untyped, String, ?String?) -> void
+    def initialize(config, path, changed = nil)
       @config = config
       @path = path
       @columns = {}
@@ -144,7 +147,8 @@ module Sigfactory
       # An adapter that belongs to no pool: it connects when a query needs
       # it to, and none is sent here.
       @adapter = config.new_connection
-      if config.schema_format == :ruby then run
+      if changed then give_up(changed)
+      elsif config.schema_format == :ruby then run
       elsif postgresql? then read_structure
       else load_structure
       end
