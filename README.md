@@ -97,13 +97,13 @@ The example app is in `test/fixture/shop`.
 
 `check_db` starts on in a Rails app, and the other four start off.
 Set one at a time in `config/sigfactory.rb`, for example `Sigfactory.check_templates = true`.
-To get types for more calls in files you already check, start with `types_from_bodies`.
+To get types for more calls in files you already check, start with `infer_types`.
 To find problems in more files, choose the rows for those files.
 
 | Switch | What changes | Extra seconds | Errors | Warnings |
 | --- | --- | ---: | ---: | ---: |
 | All off | Check the files in the Steepfile | 0 | 1 | 2 |
-| `types_from_bodies` | Use method bodies, assignments and calls to infer results, instance variables and parameters in the generated RBS | 8.71 | 1 | 2 |
+| `infer_types` | Use method bodies, assignments and calls to infer results, instance variables and parameters in the generated RBS | 8.71 | 1 | 2 |
 | `check_templates` | Check compiled views and routes and report problems on the original lines | 5.31 | 1 | 3 |
 | `check_tests` | Check calls in `test/` and `spec/` without running the tests | 4.90 | 1 | 2 |
 | `check_db` | Check migrations and schema files in `db/`, including column calls | 10.89 | 1 | 2 |

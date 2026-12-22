@@ -11,6 +11,15 @@ module Sigfactory
     # what a migration stands on; a text alone does not say it.
     SWITCHES: Array[String]
 
+    # The switches that sigfactory once named otherwise, which still work
+    # under the old name, each with the name it has now.
+    RENAMED: Hash[String, String]
+
+    # The switches a config sets by an old name.
+    # @rbs text: String
+    # : (String) -> Array[String]
+    def self.renamed: (String) -> Array[String]
+
     # The config's text cannot be read without running it.
     class Unreadable < StandardError
     end

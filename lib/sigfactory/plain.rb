@@ -12,7 +12,16 @@ module Sigfactory
     # The switches config/sigfactory.rb can set for such a project, each
     # off by default. Reflect turns check_db on for a booted app, which says
     # what a migration stands on; a text alone does not say it.
-    SWITCHES = %w[types_from_bodies check_templates check_tests check_db check_tasks check_scripts check_config spec_constants].freeze #: Array[String]
+    SWITCHES = %w[infer_types check_templates check_tests check_db check_tasks check_scripts check_config spec_constants].freeze #: Array[String]
+
+    # The switches that sigfactory once named otherwise, which still work
+    # under the old name, each with the name it has now.
+    RENAMED = { "types_from_bodies" => "infer_types" }.freeze #: Hash[String, String]
+
+    # The switches a config sets by an old name.
+    # @rbs text: String
+    #: (String) -> Array[String]
+    def self.renamed(text) = RENAMED.keys.select { |name| text.match?(/^\s*Sigfactory\.#{name}\s*=/) }
 
     # The config's text cannot be read without running it.
     class Unreadable < StandardError; end
@@ -35,6 +44,7 @@ module Sigfactory
         next unless node.is_a?(Prism::CallNode) && node.name.end_with?("=") && Outline.written(node.receiver) == "Sigfactory"
 
         name = node.name.to_s.delete_suffix("=")
+        name = RENAMED.fetch(name, name)
         next unless SWITCHES.include?(name)
 
         value = node.arguments&.arguments&.first

@@ -121,7 +121,7 @@ We call it a **probe**.
 
 ```ruby
 # config/sigfactory.rb
-Sigfactory.types_from_bodies = true
+Sigfactory.infer_types = true
 ```
 
 **Sora**: It is not on from the start?

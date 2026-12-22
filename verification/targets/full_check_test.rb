@@ -18,10 +18,10 @@ class FullCheckTest < Minitest::Test
         test "$SIGFACTORY_CHECKER" = scarp
         case "$3" in
           facts)
-            grep -q "^Sigfactory.types_from_bodies = true" config/sigfactory.rb
+            grep -q "^Sigfactory.infer_types = true" config/sigfactory.rb
             grep -q "^Sigfactory.check_templates = true" config/sigfactory.rb
             if grep -q "^Sigfactory.check_tests = true" config/sigfactory.rb; then tests=true; else tests=false; fi
-            echo "{\"check_templates\":$TEMPLATES,\"types_from_bodies\":true,\"check_tests\":$tests}" > .sigfactory/facts.json ;;
+            echo "{\"check_templates\":$TEMPLATES,\"infer_types\":true,\"check_tests\":$tests}" > .sigfactory/facts.json ;;
           rbs) touch generated ;;
           check)
             test -f generated
@@ -48,7 +48,7 @@ class FullCheckTest < Minitest::Test
   def test_every_place_survives_grouping
     shop(1) do |ok, report|
       assert ok
-      assert_equal [true, true, "scarp", "shop"], report.values_at("check_templates", "types_from_bodies", "checker", "target_commit")
+      assert_equal [true, true, "scarp", "shop"], report.values_at("check_templates", "infer_types", "checker", "target_commit")
       assert_equal [2, 4, 6, 8, 3], report.fetch("diagnostics").map { _1.fetch("line") }
       assert_equal 2, report.dig("check", "lines")
       assert_kind_of Integer, report.fetch("seconds")

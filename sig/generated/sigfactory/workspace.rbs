@@ -186,9 +186,7 @@ module Sigfactory
     # text: Ruby that the check leaves out, templates, and a file of any
     # other name that Ruby would run, since a load takes it all the same. In
     # a folder where tools write, a file counts once one of the texts names
-    # it, and so does a file of another name under vendor/ or public/, which
-    # hold another language's code too. Every reader that asks who else calls
-    # a method reads this one list.
+    # it. Every reader that asks who else calls a method reads this one list.
     # @rbs read: Array[String]
     # : (Array[String]) -> Hash[String, String]
     def other_texts: (Array[String]) -> Hash[String, String]
@@ -495,28 +493,20 @@ module Sigfactory
     # is replaced on that object or a subclass's, and one of instances on an
     # instance or in a class. Where the names a constant may resolve to
     # include classes the facts know, it is one of those. boot says that the
-    # boot ran the definition, so the facts hold it. A class that the facts
-    # do not know is one that a body makes for itself, unless a call
-    # reached it by name.
+    # boot ran the definition, so the facts hold it. One that the boot did
+    # not run and that a module of the booted app gets counts for every
+    # class: the facts do not say which objects hold a module on their own
+    # side. A class or module that the facts do not know counts so too
+    # where the boot ran its file, and is one that a body makes for itself
+    # where it did not, unless a call reached it by name.
     # @rbs definition: Redefined::Definition
     # @rbs owner: String
     # @rbs chains: Hash[String, Set[String]?]
-    # @rbs named: Hash[String, Facts::Namespace]
+    # @rbs kinds: Hash[String, String]
     # @rbs boot: bool
-    # : (Redefined::Definition, String, Hash[String, Set[String]?], Hash[String, Facts::Namespace], boot: bool) -> bool
-    def replaces?: (Redefined::Definition, String, Hash[String, Set[String]?], Hash[String, Facts::Namespace], boot: bool) -> bool
-
-    # Whether the booted app shows a class that mixes in a module, or that
-    # its own object extends (extended), and that inherits from another
-    # class, so a method that the module gets later answers ahead of that
-    # class's own there. A class with an ancestor the facts do not know may.
-    # @rbs name: String
-    # @rbs base: String
-    # @rbs chains: Hash[String, Set[String]?]
-    # @rbs named: Hash[String, Facts::Namespace]
-    # @rbs extended: bool
-    # : (String, String, Hash[String, Set[String]?], Hash[String, Facts::Namespace], extended: bool) -> bool
-    def mixed_into?: (String, String, Hash[String, Set[String]?], Hash[String, Facts::Namespace], extended: bool) -> bool
+    # @rbs ran: bool
+    # : (Redefined::Definition, String, Hash[String, Set[String]?], Hash[String, String], boot: bool, ran: bool) -> bool
+    def replaces?: (Redefined::Definition, String, Hash[String, Set[String]?], Hash[String, String], boot: bool, ran: bool) -> bool
 
     # The superclasses of the errors Ruby itself defines that a library's
     # errors inherit from. A superclass never changes.

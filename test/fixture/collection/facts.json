@@ -1,5 +1,5 @@
 {
- "sigfactory": 81,
+ "sigfactory": 82,
  "read_from": "app",
  "ruby": "4.0",
  "rails": "8.1.4.1",
@@ -6242,7 +6242,7 @@
    "constants": {}
   }
  ],
- "types_from_bodies": false,
+ "infer_types": false,
  "check_templates": false,
  "check_tests": false,
  "check_db": true,

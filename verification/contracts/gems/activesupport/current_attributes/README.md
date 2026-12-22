@@ -6,7 +6,7 @@ What a subclass of `ActiveSupport::CurrentAttributes` answers on the class: `Cur
 
 - Each public instance method that the subclass defines gets a class method of the same name when Ruby adds it (`method_added`, through `ActiveSupport::Delegation.generate`). A name the class does not answer goes to `method_missing`, which sends it to the instance with `public_send`. Both call the method once on `instance`, with every argument and the block, and return what it returns.
 - `instance` is the one object of the class the call is made on for the current execution context, made with `new`. So the class method returns what that class's own instance method of the name returns.
-- So the gem types such a class method by the instance method it calls, in the rounds that read the app's own methods (`Sigfactory.types_from_bodies = true`). Where the instance method stays untyped, the class method stays untyped with its reason.
+- So the gem types such a class method by the instance method it calls, in the rounds that read the app's own methods (`Sigfactory.infer_types = true`). Where the instance method stays untyped, the class method stays untyped with its reason.
 - An attribute's reader and writer are not part of it. `attribute` writes them, its body differs between Rails versions, and the instance reader has no def for the checker to read.
 
 ## What the gem ships
