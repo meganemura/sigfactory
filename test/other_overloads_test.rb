@@ -90,6 +90,104 @@ class OtherOverloadsTest < Minitest::Test
     assert_equal ["3: LineItem has no column nope. (columns: id, order_id, sku, quantity, unit_price, created_at, updated_at)", "8: LineItem.sku takes String, not Integer."], found
   end
 
+  # An Array of orders answers `first` and `map`, but not with these arguments.
+  def test_a_name_that_another_overload_answers_with_other_arguments_is_refused
+    found = lines(<<~RUBY, <<~RBS)
+      def calls(ids)
+        wanted = Order.find(ids)
+        wanted.first(1, 2)
+        wanted.first("bad")
+        wanted.map(1) { |one| one }
+        wanted&.first("bad")
+        wanted.first(*[1, 2])
+        [wanted.first, wanted.first(1), wanted.map { |one| one }, wanted&.first(1)]
+      end
+    RUBY
+      def calls: (untyped ids) -> untyped
+    RBS
+    assert_equal [4, 5, 6, 7, 8], found.map(&:to_i), found.join("\n")
+  end
+
+  # `pair` takes one Order and an Array of them. No choice makes one value
+  # both, however the code hands it on.
+  def test_a_value_read_twice_is_one_value
+    found = lines(<<~RUBY, <<~RBS)
+      def twice(ids)
+        wanted = Order.find(ids)
+        copy = wanted
+        pair(wanted, wanted)
+        pair(wanted, copy)
+        pair(copy, wanted)
+        pair(same(wanted), wanted)
+        pair((wanted if ids) || wanted, wanted)
+        [wanted].each { |one| pair(one, wanted) }
+        [wanted].each { pair(_1, wanted) }
+      end
+
+      def unpacked(ids)
+        wanted = Order.find(ids)
+        one, two = wanted, 1
+        pair(one, wanted) if two
+      end
+
+      def same_call(ids)
+        pair(Order.find(ids), Order.find(ids))
+      end
+
+      def same_argument(ids)
+        copy = ids
+        pair(Order.find(ids), Order.find(copy))
+      end
+
+      def two_types_of_one(order, q:)
+        order.line_items.build(quantity: 10 - q, sku: decimal(q))
+      end
+    RUBY
+      def twice: (untyped ids) -> untyped
+      def unpacked: (untyped ids) -> untyped
+      def same_call: (untyped ids) -> untyped
+      def same_argument: (untyped ids) -> untyped
+      def two_types_of_one: (Order order, q: untyped) -> untyped
+      def pair: (Order, Array[Order]) -> void
+      def same: [T] (T) -> T
+      def decimal: (BigDecimal) -> String
+    RBS
+    assert_equal [5, 6, 7, 8, 9, 10, 11, 17, 21, 26, 30], found.map(&:to_i), found.join("\n")
+  end
+
+  def test_a_value_read_twice_is_not_refused_where_one_choice_is_right
+    assert_equal [], lines(<<~RUBY, <<~RBS)
+      def two_columns(order, q:)
+        order.line_items.build(quantity: 10 - q, order_id: 5 - q)
+      end
+
+      def with_its_text(order, q:)
+        delta = 10 - q
+        order.line_items.build(quantity: delta, sku: delta.to_s)
+        order.line_items.build(quantity: delta, sku: "\#{delta}")
+        order.line_items.build(quantity: delta, sku: order.note || q.to_s)
+      end
+
+      def with_itself(ids)
+        wanted = Order.find(ids)
+        wanted - wanted
+      end
+
+      def two_values(order, one, many)
+        found = Order.find(many)
+        pair(order, found)
+        pair(Order.find(one), found)
+        pair(found.first || order, found)
+      end
+    RUBY
+      def two_columns: (Order order, q: untyped) -> untyped
+      def with_its_text: (Order order, q: untyped) -> untyped
+      def with_itself: (untyped ids) -> untyped
+      def two_values: (Order order, untyped one, untyped many) -> untyped
+      def pair: (Order, Array[Order]) -> void
+    RBS
+  end
+
   # A type that no untyped argument chose, a local written again, a branch
   # that chose nothing, a block's parameter of the local's name, and a
   # parameter written on one way only.

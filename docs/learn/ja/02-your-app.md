@@ -45,7 +45,7 @@ wrote 573 files in sig/sigfactory
 wrote .sigfactory/baseline.json
 ```
 
-**ハル**: サンプルのお店アプリでも、こうなる。10 秒くらいだった。
+**ハル**: サンプルの Shop アプリでも、こうなる。10 秒くらいだった。
 
 **ソラ**: 573 個もファイルができてる。読まなきゃだめ?
 
