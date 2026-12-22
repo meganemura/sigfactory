@@ -245,6 +245,10 @@ module Sigfactory
     # The decision for one run: what every template, controller, and
     # module the texts hold says, read once.
     class Decision
+      @helper_callers: Hash[Symbol, Array[{ path: String, def_node: Prism::DefNode?, call: Prism::CallNode, owner: String?, module: bool }]]
+
+      @helper_targets: Hash[Site, Array[Target]?]
+
       @writes: Hash[String, Array[Results::Assignment]]
 
       @safe: Hash[[ String, String ], [ Array[String]?, String? ]]
@@ -458,9 +462,16 @@ module Sigfactory
       # one per caller, an empty list when no call and no reachable
       # send or method can run the helper, or nil when the switch is
       # off or the callers and their arguments are not all settled.
+      # The answer reads the site, the texts, and the templates alone, and
+      # finding it walks all of them, while every variable of every page
+      # asks: so each site is answered once.
       # @rbs site: Site
       # : (Site) -> Array[Target]?
       def helper_targets: (Site) -> Array[Target]?
+
+      # @rbs site: Site
+      # : (Site) -> Array[Target]?
+      def read_helper_targets: (Site) -> Array[Target]?
 
       # Whether a resolved helper render of this template has the
       # variable written before every caller that names it. True when
@@ -524,6 +535,10 @@ module Sigfactory
       # @rbs method: Symbol
       # : (Symbol) -> Array[{ path: String, def_node: Prism::DefNode?, call: Prism::CallNode, owner: String?, module: bool }]
       def helper_callers: (Symbol) -> Array[{ path: String, def_node: Prism::DefNode?, call: Prism::CallNode, owner: String?, module: bool }]
+
+      # @rbs method: Symbol
+      # : (Symbol) -> Array[{ path: String, def_node: Prism::DefNode?, call: Prism::CallNode, owner: String?, module: bool }]
+      def read_helper_callers: (Symbol) -> Array[{ path: String, def_node: Prism::DefNode?, call: Prism::CallNode, owner: String?, module: bool }]
 
       # Whether the call is one this decision can read: on self, with
       # no splat, in a template or in a def the texts hold.
