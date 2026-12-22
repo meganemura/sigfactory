@@ -12,4 +12,6 @@ A template that Action View compiles ends by reading `@output_buffer`. Does that
 
 **Counterexample.** A gem's helper that writes the buffer by a name it computes is not found. The contract states this as an assumption.
 
+**Follow-up.** The check first counted any mention of `view_assigns`. Two controller specs of Lobsters read it, and 22 actions lost their type. A call of it reads a new hash, so only a definition counts now.
+
 **Decision and next test.** Keep the check on by default, since it only takes types away.

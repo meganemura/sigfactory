@@ -540,6 +540,8 @@ module Sigfactory
 
       # What hands a render the variables of its view: Action View writes
       # each pair of `render(assigns: hash)` and of a call of `assign`.
+      # `view_assigns` gives the pairs of a controller, and a def of it
+      # may give others.
       ASSIGNED: Array[String]
 
       # The view's buffer: its variable, its writer, its text, its class,
@@ -593,6 +595,13 @@ module Sigfactory
       # @rbs names: Array[String]
       # : (untyped, Array[String]) -> bool
       def self.lookup_moved?: (untyped, Array[String]) -> bool
+
+      # Whether the name of a def is the method whose hash a controller
+      # hands its view. A call of it reads a new hash and changes nothing:
+      # a controller spec asks `controller.view_assigns["story"]`.
+      # @rbs name: untyped
+      # : (untyped) -> bool
+      def self.overrides_assigns?: (untyped) -> bool
 
       # Whether a symbol names a method of HANDED or a key of ASSIGNED:
       # `send(:instance_variable_set, "@#{n}", v)` and
