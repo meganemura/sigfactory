@@ -63,7 +63,8 @@ A path parameter of the same name wins over the query. So a query key has its ty
 
 The check of a form writes the cast values into Rack's own form hash.
 `Rack::Request#params["v"]` is then the `Integer` 3, and no more the text `"3"`.
-A rule that takes the values of a form as text does not hold in an app with this middleware.
+Rails 8.1 builds its own `params` from the pairs of the form, so `params[:v]` there is still text.
+Code that reads a form through Rack, as Sinatra does, sees the cast value.
 
 ## Run
 
