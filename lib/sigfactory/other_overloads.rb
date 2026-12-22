@@ -13,12 +13,27 @@ module Sigfactory
   # The untyped argument alone does not drop a refusal: `Order.find(id)` is
   # one Order or an Array of them, and neither answers `nmae`. So a refusal
   # goes only where the type of another overload the same call reaches is
-  # taken in its place. What this file cannot follow (a splat, an instance
-  # variable, a block's parameter) keeps the refusal.
+  # taken in its place, with the arguments the refused call passes. A value
+  # the call reads twice is one value, so both reads take the same overload:
+  # no choice makes `pair(found, found)` right for one Order and an Array of
+  # them. What this file cannot follow (a splat, an instance variable, a
+  # block's parameter) keeps the refusal.
   #
   # It holds the answers for one checked file. It reads Steep's typing and
   # its subtyping, and no file.
   class OtherOverloads
+    # A type a value has under one choice of overloads. given is what the
+    # choice takes for granted, by the text of the code: the overload of a
+    # call (`[:call, text]`, as its method type prints) and the type an
+    # untyped value must have (`[:value, text]`), nil where the checker's own
+    # reading asks two types of it that this file cannot join. It names only
+    # what the refused call reads more than once: one read contradicts
+    # nothing, and each name multiplies the readings.
+    Reading = Data.define(
+      :type, #: untyped
+      :given #: Hash[[Symbol, String], untyped]
+    )
+
     # The diagnostics that name a value the callee does not take, or a
     # method the receiver does not answer.
     IDS = %w[Ruby::NoMethod Ruby::ArgumentTypeMismatch Ruby::UnresolvedOverloading].freeze #: Array[String]
@@ -26,6 +41,16 @@ module Sigfactory
     SCOPES = %i[def defs class module sclass].freeze #: Array[Symbol]
     CALLS = %i[send csend].freeze #: Array[Symbol]
     BLOCKS = %i[block numblock itblock].freeze #: Array[Symbol]
+    HASHES = %i[hash kwargs].freeze #: Array[Symbol]
+    DEFAULTED = %i[optarg kwoptarg].freeze #: Array[Symbol]
+    TEXTS = %i[dstr dsym xstr regexp].freeze #: Array[Symbol]
+
+    # The names a block gives its parameters when it writes none.
+    IMPLICIT = /\A(?:_[1-9]|it)\z/ #: Regexp
+
+    # Code that gives a name its value from elsewhere, with where it holds
+    # that value.
+    BINDERS = { masgn: 1, op_asgn: 2, or_asgn: 1, and_asgn: 1, for: 1, case_match: 0, match_pattern: 0, match_pattern_p: 0 }.freeze #: Hash[Symbol, Integer]
 
     # Arguments whose number or names the text does not give.
     UNCOUNTED = %i[splat kwsplat forwarded_args forwarded_restarg forwarded_kwrestarg].freeze #: Array[Symbol]
@@ -38,7 +63,10 @@ module Sigfactory
     # @rbs @parents: Hash[untyped, untyped]
     # @rbs @subtyping: untyped
     # @rbs @context: ^(untyped) -> untyped
-    # @rbs @others: Hash[untyped, Array[untyped]]
+    # @rbs @counts: Hash[untyped, Hash[[Symbol, String], Integer]]
+    # @rbs @kept: Hash[Set[[Symbol, String]], Hash[untyped, Array[Reading]]]
+    # @rbs @repeated: Set[[Symbol, String]]
+    # @rbs @readings: Hash[untyped, Array[Reading]]
     # @rbs @at: untyped
 
     # The writes of the local a node reads, in the def, class, or file around
@@ -103,8 +131,11 @@ module Sigfactory
       @parents = parents
       @subtyping = subtyping
       @context = context
-      @others = {}
-      @others.compare_by_identity
+      @counts = {}
+      @counts.compare_by_identity
+      @kept = {}
+      @repeated = Set.new
+      @readings = {}
       @at = nil
     end
 
@@ -118,37 +149,77 @@ module Sigfactory
       @at = diagnostic.node
       node = BLOCKS.include?(diagnostic.node.type) ? diagnostic.node.children[0] : diagnostic.node
       case diagnostic.diagnostic_code
-      when "Ruby::NoMethod" then unanswered?(node, diagnostic.method)
-      when "Ruby::ArgumentTypeMismatch" then mismatched?(node, diagnostic.expected)
-      else CALLS.include?(node.type) && refused_call?(node)
+      when "Ruby::NoMethod"
+        reading(node) { unanswered?(node, diagnostic.method) }
+      when "Ruby::ArgumentTypeMismatch"
+        taker = taker_of(node)
+        reading(taker || node) { mismatched?(node, diagnostic.expected, taker) }
+      else reading(node) { CALLS.include?(node.type) && refused_call?(node) }
       end
     end
 
     private
 
+    # Answers with the readings that name what the refused code reads more
+    # than once.
+    # @rbs refused: untyped
+    # @rbs &block: () -> bool
+    #: (untyped) { () -> bool } -> bool
+    def reading(refused, &block)
+      @repeated = counts(refused).select { |_, count| count > 1 }.keys.to_set
+      fresh = {} #: Hash[untyped, Array[Reading]]
+      @readings = (@kept[@repeated] ||= fresh.compare_by_identity)
+      block.call
+    end
+
+    # What takes the value: the call it is an argument of, or the `super` or
+    # `yield` around it.
+    # @rbs node: untyped
+    #: (untyped) -> untyped
+    def taker_of(node)
+      around = @parents[node]
+      around = @parents[around] while around && [:pair, *HASHES].include?(around.type)
+      around
+    end
+
+    # The receiver must answer the name and take what the call passes. A
+    # name that is not the call's own, such as the writer of `a.b += 1`,
+    # is called with something the node does not show.
     # @rbs node: untyped
     # @rbs name: Symbol
     #: (untyped, Symbol) -> bool
     def unanswered?(node, name)
       return false unless CALLS.include?(node.type) && node.children[0]
 
-      others(node.children[0]).any? do |type|
-        type = without_nil(type) if node.type == :csend
-        any?(type) || methods_of(type, public_only: node.children[0].type != :self)&.key?(name)
-      end
+      others_of_receiver(node).any? { |other| any?(other.type) || (node.children[1] == name && fitting(other, node).any?) }
     end
 
     # @rbs node: untyped
     # @rbs expected: untyped
-    #: (untyped, untyped) -> bool
-    def mismatched?(node, expected)
-      return true if others(node).any? { subtype?(_1, expected) }
+    # @rbs taker: untyped
+    #: (untyped, untyped, untyped) -> bool
+    def mismatched?(node, expected, taker)
+      right = others(node).select { subtype?(_1.type, expected) }
+      return true if right.any? { |other| agrees?(other, node, taker) }
+      return false unless taker && CALLS.include?(taker.type) && taker.children[0] && !taker.children[0].equal?(node)
 
-      call = @parents[node]
-      call = @parents[call] while call && %i[pair kwargs hash].include?(call.type)
-      return false unless call && CALLS.include?(call.type) && call.children[0] && !call.children[0].equal?(node)
+      others_of_receiver(taker).any? { |other| fitting(other, taker).any? }
+    end
 
-      others(call.children[0]).any? { |type| fitting(type, call).any? }
+    # Whether the rest of the call stands with what the reading takes for
+    # granted. An argument that no choice makes right has a refusal of its
+    # own, so it does not keep this one.
+    # @rbs reading: Reading
+    # @rbs node: untyped
+    # @rbs taker: untyped
+    #: (Reading, untyped, untyped) -> bool
+    def agrees?(reading, node, taker)
+      return true if reading.given.empty?
+      return false unless taker && CALLS.include?(taker.type) && !uncounted?(taker)
+
+      receiver = readings_of_receiver(taker).fetch(0)
+      given = agreed(reading.given, receiver.given) or return false
+      fitting(receiver.with(given: given), taker, refused: [node, reading]).any?
     end
 
     # The call as the checker typed it must fit no overload here either: if
@@ -159,62 +230,188 @@ module Sigfactory
     def refused_call?(node)
       return false if uncounted?(node)
 
-      receiver = receiver_type(node)
-      return false if fitting(receiver, node, as_typed: true).any?
+      receivers = readings_of_receiver(node)
+      return false if fitting(receivers.fetch(0), node, as_typed: true).any?
 
-      [receiver, *receiver_others(node)].any? { fitting(_1, node).any? }
+      receivers.any? { fitting(_1, node).any? }
     end
 
-    # The types a value would have had, had the checker taken another
-    # overload for an untyped argument; empty where no overload was chosen
-    # so, or where this file cannot follow the value.
+    # How often the code of a node reads each call with arguments and each
+    # untyped value, through the writes of its locals. Two is as good as
+    # any more.
     # @rbs node: untyped
-    #: (untyped) -> Array[untyped]
-    def others(node)
-      return [] unless node.is_a?(::Parser::AST::Node)
-      # A local written from itself asks for its own types again, and gets
-      # the empty list written here first.
-      known = @others[node]
+    #: (untyped) -> Hash[[Symbol, String], Integer]
+    def counts(node)
+      return {} unless node.is_a?(::Parser::AST::Node)
+      # A local written from itself asks for its own counts again.
+      known = @counts[node]
       return known if known
 
-      @others[node] = []
-      @others[node] = found_others(node)
+      @counts[node] = {}
+      parts = node.children.map { counts(_1) }
+      parts.concat(origins(node).map { counts(_1) }) if node.type == :lvar
+      parts << { call_key(node) => 1 } if CALLS.include?(node.type) && node.children.size > 2
+      parts << { [:value, text_of(node)] => 1 } if any?(type_of(node))
+      all = {} #: Hash[[Symbol, String], Integer]
+      parts.each { |part| all.merge!(part) { |_, one, two| [one + two, 2].min } }
+      @counts[node] = all
+    end
+
+    # The code a local's value comes from: what it is written with, the
+    # default of a parameter, the right side of a multiple assignment, what
+    # a pattern matches, and, for a block's parameter, the call of the block.
+    # @rbs node: untyped
+    #: (untyped) -> Array[untyped]
+    def origins(node)
+      block = block_naming(node)
+      return [block.children[0]] if block
+
+      writes, parameters = self.class.writes_of(node, @parents) || [[], []]
+      found = [*writes, *parameters.select { DEFAULTED.include?(_1.type) }].map { _1.children[1] || bound_from(_1) }
+      [*found, *patterns_of(node).map { bound_from(_1) }].compact
+    end
+
+    # The block whose parameter a local is, a numbered one or `it` included.
+    # @rbs node: untyped
+    #: (untyped) -> untyped
+    def block_naming(node)
+      name = node.children[0]
+      child = node
+      scope = @parents[node]
+      while scope && !SCOPES.include?(scope.type)
+        if BLOCKS.include?(scope.type) && !scope.children[0].equal?(child)
+          return scope if scope.type == :block ? !self.class.named_parameters(scope.children[1], name).empty? : IMPLICIT.match?(name)
+        end
+        child = scope
+        scope = @parents[scope]
+      end
+      nil
+    end
+
+    # What gives a value to a name that is written with none beside it.
+    # @rbs node: untyped
+    #: (untyped) -> untyped
+    def bound_from(node)
+      node = @parents[node] while node && !BINDERS.key?(node.type)
+      node && node.children[BINDERS.fetch(node.type)]
+    end
+
+    # The names a pattern gives the local's value to.
+    # @rbs node: untyped
+    #: (untyped) -> Array[untyped]
+    def patterns_of(node)
+      scope = node
+      scope = @parents[scope] while @parents[scope] && !SCOPES.include?(scope.type)
+      found = [] #: Array[untyped]
+      stack = [scope] #: Array[untyped]
+      until stack.empty?
+        inner = stack.pop
+        next unless inner.is_a?(::Parser::AST::Node)
+
+        found << inner if inner.type == :match_var && inner.children[0] == node.children[0]
+        stack.concat(inner.children) if inner.equal?(scope) || !SCOPES.include?(inner.type)
+      end
+      found
     end
 
     # @rbs node: untyped
-    #: (untyped) -> Array[untyped]
-    def found_others(node)
+    #: (untyped) -> [Symbol, String]
+    def call_key(node) = [:call, text_of(node)]
+
+    # Two calls with the same text count as the same call. They may give two
+    # values, and then a refusal stays that could have gone.
+    # @rbs node: untyped
+    #: (untyped) -> String
+    def text_of(node) = node.location.expression&.source || node.type.to_s
+
+    # The texts of the untyped values a node can hold, through its branches
+    # and the writes of its locals.
+    # @rbs node: untyped
+    # @rbs seen: Set[untyped]
+    #: (untyped, ?Set[untyped]) -> Array[String]
+    def untyped_texts(node, seen = Set.new.compare_by_identity)
+      return [] unless node.is_a?(::Parser::AST::Node) && any?(type_of(node)) && seen.add?(node)
+
       case node.type
-      when :begin, :kwbegin then others(node.children.last)
-      when :send, :csend then others_of_call(node, node)
-      when :block, :numblock, :itblock then others_of_call(node.children[0], node)
-      when :lvar then others_of_local(node)
-      when :if then choices(node, [node.children[1], node.children[2]].map { [branch_type(_1), others(_1)] })
-      when :case then choices(node, [*node.children.drop(1).compact.select { _1.type == :when }.map { |arm| arm.children.last }, node.children.last].map { [branch_type(_1), others(_1)] })
-      when :or
-        left, right = node.children
-        choices(node, [[without_nil(type_of(left)), others(left).map { without_nil(_1) }], [type_of(right), others(right)]])
-      else [] #: Array[untyped]
+      when :begin, :kwbegin then untyped_texts(node.children.last, seen)
+      when :or then node.children.flat_map { untyped_texts(_1, seen) }
+      when :if then node.children.drop(1).flat_map { untyped_texts(_1, seen) }
+      when :lvar then [text_of(node), *origins(node).flat_map { untyped_texts(_1, seen) }]
+      else [text_of(node)]
       end
     end
 
+    # The types a value has, each with what it takes for granted. The first
+    # is the checker's, and the others are the ones it would have had, had
+    # the checker taken another overload for an untyped argument; there are
+    # none where no overload was chosen so, or where this file cannot follow
+    # the value. A branch with no code gives nil.
     # @rbs node: untyped
-    #: (untyped) -> untyped
-    def branch_type(node) = node ? type_of(node) : ::Steep::AST::Builtin.nil_type
+    #: (untyped) -> Array[Reading]
+    def readings(node)
+      return [Reading.new(type: ::Steep::AST::Builtin.nil_type, given: {})] unless node.is_a?(::Parser::AST::Node)
+      # A local written from itself asks for its own types again, and gets
+      # the checker's type written here first.
+      known = @readings[node]
+      return known if known
 
-    # Every way to take one type for each part of a value, but the way the
-    # checker took.
+      @readings[node] = [as_checked(node)]
+      @readings[node] = found_readings(node)
+    end
+
     # @rbs node: untyped
-    # @rbs parts: Array[[untyped, Array[untyped]]]
-    #: (untyped, Array[[untyped, Array[untyped]]]) -> Array[untyped]
+    #: (untyped) -> Array[Reading]
+    def others(node) = readings(node).drop(1)
+
+    # The checker's reading of a value this file does not follow. Its type
+    # may stand on any choice its code reads, so it agrees with no other
+    # reading of one: `pair([found].first, found)` keeps its refusal. A text
+    # is a String whatever it is made of, and an untyped value claims no type.
+    # @rbs node: untyped
+    #: (untyped) -> Reading
+    def as_checked(node)
+      type = type_of(node)
+      Reading.new(type: type, given: any?(type) || TEXTS.include?(node.type) ? {} : unfollowed(node))
+    end
+
+    # @rbs node: untyped
+    #: (untyped) -> Hash[[Symbol, String], untyped]
+    def unfollowed(node) = (counts(node).keys & @repeated.to_a).to_h { [_1, nil] }
+
+    # @rbs node: untyped
+    #: (untyped) -> Array[Reading]
+    def found_readings(node)
+      case node.type
+      when :begin, :kwbegin then readings(node.children.last)
+      when :send, :csend then readings_of_call(node, node)
+      when :block, :numblock, :itblock then readings_of_call(node.children[0], node)
+      when :lvar then readings_of_local(node)
+      when :if then choices(node, [node.children[1], node.children[2]].map { readings(_1) })
+      when :case then choices(node, [*node.children.drop(1).compact.select { _1.type == :when }.map { |arm| arm.children.last }, node.children.last].map { readings(_1) })
+      when :or
+        left, right = node.children
+        choices(node, [readings(left).map { _1.with(type: without_nil(_1.type)) }, readings(right)])
+      else [as_checked(node)]
+      end
+    end
+
+    # Every way to take one reading for each part of a value, after the way
+    # the checker took.
+    # @rbs node: untyped
+    # @rbs parts: Array[Array[Reading]]
+    #: (untyped, Array[Array[Reading]]) -> Array[Reading]
     def choices(node, parts)
-      return [] if parts.all? { |_, others| others.empty? }
+      nothing = {} #: Hash[[Symbol, String], untyped]
+      own = Reading.new(type: type_of(node), given: parts.inject(nothing) { |all, part| joined(all, part.fetch(0).given) })
+      return [own] if parts.all? { _1.size == 1 }
+      return [own] if parts.sum(&:size) > MOST_CHOICES || parts.map(&:size).inject(1, :*) > MOST_CHOICES
 
-      options = parts.map { |type, others| [type, *others] }
-      return [] if options.sum(&:size) > MOST_CHOICES || options.map(&:size).inject(1, :*) > MOST_CHOICES
-
-      first, *rest = options
-      differing((first || []).product(*rest).map { union(_1) }, type_of(node))
+      first, *rest = parts
+      found = (first || []).product(*rest).filter_map do |ways|
+        given = ways.inject(nothing) { |all, way| all && agreed(all, way.given) } #: Hash[[Symbol, String], untyped]?
+        given && Reading.new(type: union(ways.map(&:type)), given: given)
+      end
+      distinct(own, found)
     end
 
     # A local holds what its writes gave it. The checker keeps the type of
@@ -222,134 +419,224 @@ module Sigfactory
     # does not reach it; one whose type is a part of it may, so a write that
     # chose no overload keeps its own type in every choice.
     # @rbs node: untyped
-    #: (untyped) -> Array[untyped]
-    def others_of_local(node)
-      written = self.class.writes_of(node, @parents) or return []
+    #: (untyped) -> Array[Reading]
+    def readings_of_local(node)
+      written = self.class.writes_of(node, @parents) or return [as_checked(node)]
       writes, parameters = written
-      # `a, b = pair` and `a += 1` write a value the node does not hold.
-      return [] if writes.any? { _1.children[1].nil? }
+      # `a, b = pair` and `a += 1` write a value the node does not hold, and
+      # a block or a pattern gives one.
+      return [as_checked(node)] if writes.any? { _1.children[1].nil? } || block_naming(node) || !patterns_of(node).empty?
 
       read = members(type_of(node))
       seen = read.to_set(&:to_s)
-      sources = [] #: Array[[untyped, Array[untyped]]]
-      parameters.each { sources << [type_of(_1), []] }
-      writes.each { |write| sources << [type_of(write.children[1]), others(write.children[1])] }
-      reaching = sources.select do |type, _|
-        parts = members(without_nil(type))
+      sources = parameters.map { [as_checked(_1)] } + writes.map { readings(_1.children[1]) }
+      reaching = sources.select do |source|
+        parts = members(without_nil(source.fetch(0).type))
         parts.any? && parts.all? { seen.include?(_1.to_s) }
       end
-      held = reaching.flat_map { |type, _| members(type).map(&:to_s) }
+      held = reaching.flat_map { |source| members(source.fetch(0).type).map(&:to_s) }
       rest = read.reject { held.include?(_1.to_s) }
-      choices(node, rest.empty? ? reaching : [*reaching, [union(rest), []]])
+      choices(node, rest.empty? ? reaching : [*reaching, [Reading.new(type: union(rest), given: unfollowed(node))]])
     end
 
     # @rbs node: untyped
     # @rbs holder: untyped
-    #: (untyped, untyped) -> Array[untyped]
-    def others_of_call(node, holder)
+    #: (untyped, untyped) -> Array[Reading]
+    def readings_of_call(node, holder)
+      own = as_checked(holder)
       # The call of a block may be a `super` or a `->`.
-      return [] if !CALLS.include?(node.type) || uncounted?(node)
+      return [own] if !CALLS.include?(node.type) || uncounted?(node) || any?(own.type)
 
-      type = type_of(holder)
-      return [] if any?(type)
+      type = node.type == :csend ? without_nil(own.type) : own.type
+      receiver, *receivers = readings_of_receiver(node)
+      return [own] unless receiver
 
-      type = without_nil(type) if node.type == :csend
-      arguments = node.children.drop(2)
-      found = receiver_others(node).flat_map { |receiver| fitting(receiver, node, holder: holder).map { returned(_1) } }
-      if arguments.any? { untyped?(_1) || others(_1).any? }
-        reached = fitting(receiver_type(node), node, holder: holder)
+      found = receivers.flat_map { |other| fitting(other, node, holder: holder).flat_map { |method_type, givens| givens.map { Reading.new(type: returned(method_type), given: _1) } } }
+      chosen = node.children.drop(2).any? { untyped?(_1) || readings(_1).size > 1 }
+      if chosen || !own.given.empty?
+        reached = fitting(receiver, node, holder: holder)
         # The one the checker took: the one that returns the call's type,
         # else the first whose return the call's own arguments decide.
-        taken = reached.find { _1.type_params.empty? && _1.type.return_type.to_s == type.to_s } || reached.find { !_1.type_params.empty? }
-        return [] unless taken
+        taken = reached.map(&:first).find { _1.type_params.empty? && _1.type.return_type.to_s == type.to_s } || reached.map(&:first).find { !_1.type_params.empty? }
+        return [own] if chosen && taken.nil?
 
-        found.concat(reached.reject { _1.equal?(taken) }.map { returned(_1) })
+        # What a method with type parameters of its own returns may come
+        # from its arguments or its block, and this file does not follow
+        # their values into it, so such a call keeps what as_checked said.
+        settled = taken && taken.type_params.empty?
+        own = own.with(given: chosen_as_typed(receiver, node, holder, taken)) if settled
+        reached.each do |method_type, givens|
+          next if !chosen || (method_type.equal?(taken) && !settled)
+
+          returns = method_type.equal?(taken) ? type : returned(method_type)
+          found.concat(givens.map { Reading.new(type: returns, given: _1) })
+        end
       end
-      found = found.map { union([_1, ::Steep::AST::Builtin.nil_type]) } if node.type == :csend
-      differing(found, type_of(holder))
+      found = found.map { _1.with(type: union([_1.type, ::Steep::AST::Builtin.nil_type])) } if node.type == :csend
+      distinct(own, found)
     end
 
-    # @rbs types: Array[untyped]
-    # @rbs type: untyped
-    #: (Array[untyped], untyped) -> Array[untyped]
-    def differing(types, type) = types.uniq(&:to_s).reject { _1.to_s == type.to_s }
+    # What the checker's own way through a call takes for granted.
+    # @rbs receiver: Reading
+    # @rbs node: untyped
+    # @rbs holder: untyped
+    # @rbs taken: untyped
+    #: (Reading, untyped, untyped, untyped) -> Hash[[Symbol, String], untyped]
+    def chosen_as_typed(receiver, node, holder, taken)
+      _, givens = fitting(receiver, node, holder: holder, as_typed: true).find { |method_type, _| method_type.equal?(taken) }
+      givens&.first || unfollowed(node)
+    end
 
-    # The overloads of the method that take what the call passes, each
-    # argument by the checker's type or, unless as_typed, by another it
-    # could have had.
-    # @rbs receiver: untyped
+    # The checker's reading, and each other one once.
+    # @rbs own: Reading
+    # @rbs found: Array[Reading]
+    #: (Reading, Array[Reading]) -> Array[Reading]
+    def distinct(own, found) = [own, *found].uniq { |reading| [reading.type.to_s, reading.given.transform_values(&:to_s)] }
+
+    # What both take for granted, or nil where they contradict each other.
+    # @rbs one: Hash[[Symbol, String], untyped]
+    # @rbs two: Hash[[Symbol, String], untyped]
+    #: (Hash[[Symbol, String], untyped], Hash[[Symbol, String], untyped]) -> Hash[[Symbol, String], untyped]?
+    def agreed(one, two)
+      all = joined(one, two)
+      all unless (one.keys & two.keys).any? { all[_1].nil? }
+    end
+
+    # What both take for granted, with nil for what they contradict each
+    # other on. The checker reads each call by itself, so its own reading
+    # may ask two types of one untyped value.
+    # @rbs one: Hash[[Symbol, String], untyped]
+    # @rbs two: Hash[[Symbol, String], untyped]
+    #: (Hash[[Symbol, String], untyped], Hash[[Symbol, String], untyped]) -> Hash[[Symbol, String], untyped]
+    def joined(one, two) = one.merge(two) { |_, left, right| narrower(left, right) }
+
+    # One value fits two types where one of them holds the other. Two types
+    # that only overlap may leave it no value, so they count as none.
+    # @rbs left: untyped
+    # @rbs right: untyped
+    #: (untyped, untyped) -> untyped
+    def narrower(left, right)
+      return nil if left.nil? || right.nil?
+      return left if left.to_s == right.to_s
+      return nil if left.is_a?(String) || right.is_a?(String)
+
+      if subtype?(left, right) then left
+      elsif subtype?(right, left) then right
+      end
+    end
+
+    # The overloads of the method that take what the call passes, each with
+    # what that takes for granted: each argument is read as the checker did
+    # or, unless as_typed, in another way. refused is an argument with the
+    # one reading to take for it; another argument that no reading makes
+    # right is then left out.
+    # @rbs receiver: Reading
     # @rbs node: untyped
     # @rbs holder: untyped
     # @rbs as_typed: bool
-    #: (untyped, untyped, ?holder: untyped, ?as_typed: bool) -> Array[untyped]
-    def fitting(receiver, node, holder: nil, as_typed: false)
+    # @rbs refused: [untyped, Reading]?
+    #: (Reading, untyped, ?holder: untyped, ?as_typed: bool, ?refused: [untyped, Reading]?) -> Array[[untyped, Array[Hash[[Symbol, String], untyped]]]]
+    def fitting(receiver, node, holder: nil, as_typed: false, refused: nil)
       return [] if uncounted?(node)
 
-      method = methods_of(receiver, public_only: !(node.children[0].nil? || node.children[0].type == :self))&.[](node.children[1]) or return []
+      method = methods_of(receiver.type, public_only: !(node.children[0].nil? || node.children[0].type == :self))&.[](node.children[1]) or return []
       above = holder || @parents[node]
       arguments = node.children.drop(2)
       block = (above && BLOCKS.include?(above.type) && above.children[0].equal?(node)) || arguments.any? { _1.type == :block_pass }
-      method.method_types.select { |type| takes?(type, node, arguments, block, as_typed) }
+      key = call_key(node)
+      method.method_types.filter_map do |method_type|
+        given = receiver.given
+        given = given.merge(key => method_type.to_s) if @repeated.include?(key)
+        givens = taking(method_type, node, arguments, block, given, as_typed, refused)
+        [method_type, givens] unless givens.empty?
+      end
     end
 
+    # What each way to pass the arguments takes for granted, on top of what
+    # is given; empty where the overload does not take them.
     # @rbs method_type: untyped
     # @rbs node: untyped
     # @rbs arguments: Array[untyped]
     # @rbs block: bool
+    # @rbs given: Hash[[Symbol, String], untyped]
     # @rbs as_typed: bool
-    #: (untyped, untyped, Array[untyped], bool, bool) -> bool
-    def takes?(method_type, node, arguments, block, as_typed)
-      return false if block ? method_type.block.nil? : method_type.block && !method_type.block.optional?
-      return true unless method_type.type.params
+    # @rbs refused: [untyped, Reading]?
+    #: (untyped, untyped, Array[untyped], bool, Hash[[Symbol, String], untyped], bool, [untyped, Reading]?) -> Array[Hash[[Symbol, String], untyped]]
+    def taking(method_type, node, arguments, block, given, as_typed, refused)
+      return [] if block ? method_type.block.nil? : method_type.block && !method_type.block.optional?
+      return [given] unless method_type.type.params
 
       open = instantiated(method_type)
-      fits = true
+      givens = [given]
       _, errors = ::Steep::TypeInference::SendArgs.new(node: node, arguments: arguments, type: open).each do |argument|
         case argument
         when ::Steep::TypeInference::SendArgs::PositionalArgs::NodeParamPair
-          fits &&= passes?(argument.node, argument.param.type, as_typed)
+          givens = passing(argument.node, argument.param.type, givens, as_typed, refused)
         when ::Steep::TypeInference::SendArgs::KeywordArgs::ArgTypePairs
-          fits &&= argument.pairs.all? { |value, type| passes?(value, type, as_typed) }
+          argument.pairs.each { |value, type| givens = passing(value, type, givens, as_typed, refused) }
         end
       end
-      fits && errors.empty?
+      # A keyword the method does not take has a refusal of its own.
+      errors.empty? || refused ? givens : []
     end
 
     # @rbs node: untyped
     # @rbs type: untyped
+    # @rbs givens: Array[Hash[[Symbol, String], untyped]]
     # @rbs as_typed: bool
-    #: (untyped, untyped, bool) -> bool
-    def passes?(node, type, as_typed)
-      return true if any?(type)
-      return pairs_pass?(node, type, as_typed) if %i[hash kwargs].include?(node.type)
+    # @rbs refused: [untyped, Reading]?
+    #: (untyped, untyped, Array[Hash[[Symbol, String], untyped]], bool, [untyped, Reading]?) -> Array[Hash[[Symbol, String], untyped]]
+    def passing(node, type, givens, as_typed, refused)
+      return givens if givens.empty? || any?(type)
+      return subtype?(refused.last.type, type) ? givens : [] if refused && refused.first.equal?(node)
+      return passing_pairs(node, type, givens, as_typed, refused) if HASHES.include?(node.type)
 
-      subtype?(type_of(node), type) || (!as_typed && others(node).any? { subtype?(_1, type) })
+      ways = (as_typed ? readings(node).first(1) : readings(node)).select { subtype?(_1.type, type) }.map(&:given)
+      asked = {} #: Hash[[Symbol, String], untyped]
+      untyped_texts(node).each { |text| asked[[:value, text]] = type if @repeated.include?([:value, text]) }
+      ways = ways.filter_map { |way| as_typed ? joined(way, asked) : agreed(way, asked) }
+      return givens if refused && ways.empty?
+
+      found = givens.flat_map { |given| ways.filter_map { |way| as_typed ? joined(given, way) : agreed(given, way) } }.uniq
+      found.size > MOST_CHOICES ? [] : found
     end
 
     # A hash with its keys written out, against a record or a Hash.
     # @rbs node: untyped
     # @rbs type: untyped
+    # @rbs givens: Array[Hash[[Symbol, String], untyped]]
     # @rbs as_typed: bool
-    #: (untyped, untyped, bool) -> bool
-    def pairs_pass?(node, type, as_typed)
+    # @rbs refused: [untyped, Reading]?
+    #: (untyped, untyped, Array[Hash[[Symbol, String], untyped]], bool, [untyped, Reading]?) -> Array[Hash[[Symbol, String], untyped]]
+    def passing_pairs(node, type, givens, as_typed, refused)
       pairs = node.children
-      return false unless pairs.all? { _1.type == :pair && _1.children[0].type == :sym }
+      return [] unless pairs.all? { _1.type == :pair && _1.children[0].type == :sym }
 
-      members(@subtyping.factory.deep_expand_alias(type)).any? do |member|
-        case member
-        when ::Steep::AST::Types::Record
-          keys = pairs.map { _1.children[0].children[0] }
-          (member.required_keys.to_a - keys).empty? &&
-            pairs.all? { |pair| (element = member.elements[pair.children[0].children[0]]) && passes?(pair.children[1], element, as_typed) }
-        when ::Steep::AST::Types::Name::Instance
-          key, value = member.args
-          if member.name.to_s == "::Hash"
-            pairs.all? { |pair| subtype?(::Steep::AST::Builtin::Symbol.instance_type, key) && passes?(pair.children[1], value, as_typed) }
-          else
-            subtype?(::Steep::AST::Builtin::Hash.instance_type(::Steep::AST::Builtin::Symbol.instance_type, ::Steep::AST::Builtin.any_type), member)
-          end
-        else any?(member)
-        end
+      members(@subtyping.factory.deep_expand_alias(type)).flat_map { passing_member(pairs, _1, givens, as_typed, refused) }.uniq
+    end
+
+    # @rbs pairs: Array[untyped]
+    # @rbs member: untyped
+    # @rbs givens: Array[Hash[[Symbol, String], untyped]]
+    # @rbs as_typed: bool
+    # @rbs refused: [untyped, Reading]?
+    #: (Array[untyped], untyped, Array[Hash[[Symbol, String], untyped]], bool, [untyped, Reading]?) -> Array[Hash[[Symbol, String], untyped]]
+    def passing_member(pairs, member, givens, as_typed, refused)
+      case member
+      when ::Steep::AST::Types::Record
+        keys = pairs.map { _1.children[0].children[0] }
+        return [] unless (member.required_keys.to_a - keys).empty? && keys.all? { member.elements[_1] }
+
+        pairs.inject(givens) { |all, pair| passing(pair.children[1], member.elements[pair.children[0].children[0]], all, as_typed, refused) }
+      when ::Steep::AST::Types::Name::Instance
+        symbol = ::Steep::AST::Builtin::Symbol.instance_type
+        return subtype?(::Steep::AST::Builtin::Hash.instance_type(symbol, ::Steep::AST::Builtin.any_type), member) ? givens : [] unless member.name.to_s == "::Hash"
+
+        key, value = member.args
+        return [] unless pairs.empty? || subtype?(symbol, key)
+
+        pairs.inject(givens) { |all, pair| passing(pair.children[1], value, all, as_typed, refused) }
+      else any?(member) ? givens : []
       end
     end
 
@@ -371,32 +658,30 @@ module Sigfactory
     # @rbs node: untyped
     #: (untyped) -> bool
     def uncounted?(node)
-      node.children.drop(2).any? { |argument| UNCOUNTED.include?(argument.type) || (%i[hash kwargs].include?(argument.type) && argument.children.any? { UNCOUNTED.include?(_1.type) }) }
+      node.children.drop(2).any? { |argument| UNCOUNTED.include?(argument.type) || (HASHES.include?(argument.type) && argument.children.any? { UNCOUNTED.include?(_1.type) }) }
     end
 
     # @rbs node: untyped
     #: (untyped) -> bool
     def untyped?(node)
-      return node.children.any? { _1.type == :pair && untyped?(_1.children[1]) } if %i[hash kwargs].include?(node.type)
+      return node.children.any? { _1.type == :pair && untyped?(_1.children[1]) } if HASHES.include?(node.type)
 
       node.type != :block_pass && any?(type_of(node))
     end
 
+    # The receiver as `&.` calls it: with no nil.
     # @rbs node: untyped
-    #: (untyped) -> untyped
-    def receiver_type(node)
+    #: (untyped) -> Array[Reading]
+    def readings_of_receiver(node)
       receiver = node.children[0]
-      return ::Steep::AST::Types::Self.instance unless receiver
+      return [Reading.new(type: ::Steep::AST::Types::Self.instance, given: {})] unless receiver
 
-      node.type == :csend ? without_nil(type_of(receiver)) : type_of(receiver)
+      node.type == :csend ? readings(receiver).map { _1.with(type: without_nil(_1.type)) } : readings(receiver)
     end
 
     # @rbs node: untyped
-    #: (untyped) -> Array[untyped]
-    def receiver_others(node)
-      found = others(node.children[0])
-      node.type == :csend ? found.map { without_nil(_1) } : found
-    end
+    #: (untyped) -> Array[Reading]
+    def others_of_receiver(node) = readings_of_receiver(node).drop(1)
 
     # @rbs type: untyped
     # @rbs public_only: bool

@@ -171,12 +171,12 @@ module Sigfactory
     # @rbs text: String
     # @rbs names: Array[String]
     # @rbs bare_outside: bool
-    # classes holds the last names of constants that are classes or
-    # modules, for names that no class answers itself: a call on one of
-    # those runs no method named.
-    # @rbs classes: Set[String]
-    # : (String, Array[String], ?bare_outside: bool, ?classes: Set[String]) -> Array[String]
-    def self.calls: (String, Array[String], ?bare_outside: bool, ?classes: Set[String]) -> Array[String]
+    # classes holds, for a name that only objects of the library answer,
+    # the last names of the constants whose class answers it with a method
+    # of its own: a call on one of those runs that method.
+    # @rbs classes: Hash[String, Set[String]]
+    # : (String, Array[String], ?bare_outside: bool, ?classes: Hash[String, Set[String]]) -> Array[String]
+    def self.calls: (String, Array[String], ?bare_outside: bool, ?classes: Hash[String, Set[String]]) -> Array[String]
 
     # The writers a node may run without calling one by name.
     #
@@ -248,11 +248,20 @@ module Sigfactory
     # with arguments, or a name to call.
     CODE: Regexp
 
+    # The names that the text of a template may call, for a template with
+    # no Ruby to parse, as its handler did not compile it for the facts: a
+    # writer where the text may assign through its name, and any other name
+    # where the text calls or names it.
+    # @rbs text: String
+    # @rbs names: Array[String]
+    # : (String, Array[String]) -> Array[String]
+    def self.template_calls: (String, Array[String]) -> Array[String]
+
     # Whether the receiver is a constant of one of the names.
     # @rbs receiver: Prism::Node?
-    # @rbs classes: Set[String]
-    # : (Prism::Node?, Set[String]) -> bool
-    def self.on_class?: (Prism::Node?, Set[String]) -> bool
+    # @rbs classes: Set[String]?
+    # : (Prism::Node?, Set[String]?) -> bool
+    def self.on_class?: (Prism::Node?, Set[String]?) -> bool
 
     # The names a node reaches a method by without calling it by name, as
     # Outline.calls counts them. A name with no = or ! is a common word, so
@@ -340,8 +349,25 @@ module Sigfactory
     # even when another file supplies its name. A library source audit
     # still needs positive evidence that a particular slot is written.
     # @rbs possible: bool
-    # : (String, Array[String], ?possible: bool) -> Array[[String, String?]]
-    def self.writes_on: (String, Array[String], ?possible: bool) -> Array[[ String, String? ]]
+    # A template runs on an object of its view class, which view names, so
+    # a write on self there is on that object, whatever its name.
+    # @rbs view: String?
+    # : (String, Array[String], ?possible: bool, ?view: String?) -> Array[[String, String?]]
+    def self.writes_on: (String, Array[String], ?possible: bool, ?view: String?) -> Array[[ String, String? ]]
+
+    # The variables a string writes where it is run as Ruby, as
+    # `instance_eval("@request = nil")` does. A value it interpolates reads
+    # as a name, so a variable named with one may be any that fits.
+    # @rbs node: Prism::StringNode | Prism::InterpolatedStringNode
+    # @rbs names: Array[String]
+    # : (Prism::StringNode | Prism::InterpolatedStringNode, Array[String]) -> Array[String]
+    def self.coded_writes: (Prism::StringNode | Prism::InterpolatedStringNode, Array[String]) -> Array[String]
+
+    # What stands for a value that a string of code interpolates.
+    GIVEN: String
+
+    # What a string needs to hold to write an instance variable.
+    CODED_WRITE: Regexp
 
     # The calls that make a writer of an instance variable, whose name they
     # take with no @. The writer runs on any object of the class, so its
