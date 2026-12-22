@@ -1,0 +1,22 @@
+# Generated from lib/sigfactory/cache_file.rb with RBS::Inline
+
+module Sigfactory
+  # A JSON file under .sigfactory/cache/ that only saves time: a read that
+  # finds nothing it can use, and a write that fails, both leave the caller
+  # to do the work again. It knows nothing of what the file holds; the
+  # caller keys it and checks what it reads.
+  module CacheFile
+    # What the file holds, or nil when there is no file or it does not parse.
+    # @rbs path: String
+    # : (String) -> untyped
+    def self.read: (String) -> untyped
+
+    # Writes the file beside a .gitignore that keeps the folder out of the
+    # app's history: what it holds is of this machine. The file is renamed
+    # into place, so another run never reads half of it.
+    # @rbs path: String
+    # @rbs data: untyped
+    # : (String, untyped) -> void
+    def self.write: (String, untyped) -> void
+  end
+end

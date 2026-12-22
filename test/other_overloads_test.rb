@@ -56,6 +56,65 @@ class OtherOverloadsTest < Minitest::Test
     RBS
   end
 
+  # scarp's document gives a hash in braces a type that says nothing of the
+  # untyped value in it, so such a call alone has to be asked about.
+  def test_an_untyped_value_of_a_hash_in_braces_chooses_too
+    assert_equal [], lines(<<~RUBY, <<~RBS)
+      def picked(given)
+        pick({ a: given }).upcase
+      end
+
+      def pick(hash) = hash.fetch(:a)
+    RUBY
+      def picked: (untyped given) -> untyped
+      def pick: (Hash[Symbol, Integer] hash) -> Integer
+              | (Hash[Symbol, String] hash) -> String
+    RBS
+  end
+
+  # ScarpProject hands Steep a text with the defs it does not ask about
+  # blanked (AskedDefs), and only the lines it finds a choice in. What is
+  # dropped is what Steep drops when it reads all of every def.
+  def test_what_steep_is_asked_about_drops_what_the_whole_file_does
+    skip "only scarp's project asks Steep" unless Sigfactory::ScarpProject.available?
+
+    bodies = [
+      "box.at(given).upcase", "box.at(1).upcase", "box.at(given).nope", "box&.at(given)&.upcase", "box[given].upcase", "want(box.at(given))", "want(box.at(1))",
+      "box.pick(\"a\" => given).upcase", "box.pick({ a: given }).upcase", "box.pick(a: 1).nope(given)", "nope(given)", "box.at(*given).upcase",
+      "v = box.at(given)\n    [1].each { v.upcase }", "v = box.at(given)\n    v = box.at(v)\n    want(v)", "v = box.at(given)\n    v += box.at(given)\n    v.upcase",
+      "v = flag ? box.at(given) : \"s\"\n    v.upcase", "(box.at(given) || \"s\").upcase", "v = 1\n    while flag\n      v.upcase\n      v = box.at(given)\n    end",
+      "box.with(given) { _1 }.upcase", "-> { box.at(given).upcase }.call", "want(\"\#{box.at(given).upcase}\")", "return 1\n    box.at(given).upcase"
+    ]
+    # Each alone in a file, and all in one, where a file asked about for
+    # one call holds the others.
+    files = bodies.each_with_index.to_h { |body, i| ["app/one#{i}.rb", "class Probe\n  def use(box, given, flag)\n    #{body}\n  end\nend\n"] }
+    files["app/all.rb"] = "class Probe\n#{bodies.map { "  def use(box, given, flag)\n    #{_1}\n  end\n  def quiet; 1.nope; end\n" }.join}end\n"
+    rbs = <<~RBS
+      class Box
+        def at: (Integer) -> Integer | (String) -> String
+        def []: (Integer) -> Integer | (String) -> String
+        def pick: (Hash[untyped, Integer]) -> Integer | (Hash[untyped, String]) -> String
+        def with: (Integer) { (Integer) -> untyped } -> Integer | (String) { (Integer) -> untyped } -> String
+      end
+      class Probe
+        def use: (Box box, untyped given, bool flag) -> untyped
+        def quiet: () -> untyped
+        def want: (String) -> untyped
+      end
+    RBS
+    Dir.mktmpdir do |dir|
+      { "Steepfile" => Probe::STEEPFILE, "sig/probe.rbs" => rbs, **files }.each { |path, text| Probe.write(dir, path, text) }
+      row = ->(path, (line, column, id)) { "#{path}:#{line}:#{column} #{id}" }
+      whole = Sigfactory::Project.new(dir)
+      reported = whole.diagnostics.map { |found, _| row.(found.path, [found.line, found.column, found.id]) }
+      dropped = Sigfactory::Project.new(dir).refused_by_choice(files).flat_map { |path, rows| rows.map { row.(path, _1) } }
+      assert_operator dropped.size, :>, 20
+      # Steep's own project drops them as it reports.
+      assert_empty reported & dropped
+      assert_equal reported.sort, Sigfactory::ScarpProject.new(dir).diagnostics.map { |found, _| row.(found.path, [found.line, found.column, found.id]) }.sort
+    end
+  end
+
   # `find` gives one Order or an Array of them, and neither answers nmae.
   def test_a_name_that_no_overload_answers_is_refused
     assert_equal ["3: Type `::Order` does not have method `nmae`", "8: Type `::Order` does not have method `nmae`"], lines(<<~RUBY, <<~RBS)

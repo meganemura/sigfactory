@@ -25,6 +25,9 @@ It does not count where the booted app shows that its owner is no class whose ob
 **A module mixed in after the boot.**
 A method with `Time.singleton_class.prepend(OddZone)` puts the `zone` of `OddZone` ahead of the library's once it is called, and the text of `OddZone` names no owner that has the method.
 A definition in a module now counts for every object where code that runs after the boot hands that module to `include`, `extend`, `prepend`, or one of their kin, by name or through `send`, and so does a definition in a module that one holds.
+Where the mixer is handed something else than such a name, it may be any module of the app: a constant in parentheses, a splat, a local, a parameter, the two sides of a condition, `Other = OddZone`, or `OddZone = Module.new`.
+There every definition of the method's name counts, unless the app shows that it stands in a class.
+A string is no module, and `include` with no receiver in a spec is RSpec's matcher, so neither counts.
 A class body or an initializer that mixes a module in while the app boots is not counted here, since the booted app shows what it did.
 
 **A write on another object.**
@@ -34,7 +37,6 @@ A string that parses as Ruby now counts for what its code writes, and a block co
 ## What it does not see
 
 A definition by any other call with a computed name still goes unseen, as does a module of a gem that `extend` gives one object, since only the app's own files are read.
-A module that reaches the mixer in a variable goes unseen as well.
 Campfire sends a computed name to an object the text does not name (`relation.public_send(direction, size)`), so counting these would take every one of these types away there.
 The methods that a contract marks `closed: true` do count them.
 An object that YAML or Marshal builds can hold any value in any variable, and no write shows it.

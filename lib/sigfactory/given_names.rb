@@ -234,7 +234,7 @@ module Sigfactory
       return unless first.is_a?(Prism::InterpolatedStringNode) || first.is_a?(Prism::InterpolatedSymbolNode)
       return unless [ClosedWorld::SENDS, ClosedWorld::TRIES, ClosedWorld::METHOD_OBJECTS].any? { _1.include?(node.name) }
 
-      head, tail = [first.parts.first, first.parts.last].map { _1.is_a?(Prism::StringNode) ? Regexp.escape(_1.unescaped) : "" }
+      head, tail = [first.parts.first, first.parts.last].map { _1.is_a?(Prism::StringNode) ? Literal.pattern(_1.unescaped) : "" }
       @partly << /\A#{head}.*#{tail}\z/m
     end
 

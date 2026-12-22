@@ -538,10 +538,12 @@ module Sigfactory
     TEST_SIGNATURES = "sig/sigfactory/#{Signatures::TESTS_PATH}" #: String
 
     # The project of the app at root, checked by scarp where its gem and
-    # its binary are there, and by Steep anywhere else.
+    # its binary are there, and by Steep anywhere else. refusals is the file
+    # that keeps what scarp's project asks Steep (KeptRefusals).
     # @rbs root: String
-    #: (String) -> Project
-    def self.open(root) = ScarpProject.available? ? ScarpProject.new(root) : new(root)
+    # @rbs refusals: String?
+    #: (String, ?refusals: String?) -> Project
+    def self.open(root, refusals: nil) = ScarpProject.available? ? ScarpProject.new(root, refusals: refusals) : new(root)
 
     # Whether Ruby itself comes with the library: as a default gem, or as a
     # file of its standard library. A name that is neither may be misspelled.
@@ -576,16 +578,19 @@ module Sigfactory
     end
 
     # Where in the files the checker refused a call only because of the
-    # overload it took for an untyped argument (OtherOverloads): the path,
-    # line, column, and id of each such diagnostic. ScarpProject asks a
-    # Steep project, because scarp's document does not say what the other
-    # overloads return.
-    # @rbs paths: Array[String]
-    #: (Array[String]) -> Set[[String, Integer, Integer, String]]
-    def refused_by_choice(paths)
-      load
-      found = Set.new #: Set[[String, Integer, Integer, String]]
-      paths.each do |name|
+    # overload it took for an untyped argument (OtherOverloads): the line,
+    # column, and id of each such diagnostic, by path. A file that Steep gave
+    # no typing has no entry. The texts are the files as Steep is to read
+    # them (AskedDefs); it reads no other Ruby file, since none of them says
+    # a type. ScarpProject asks a Steep project, because scarp's document
+    # does not say what the other overloads return.
+    # @rbs texts: Hash[String, String]
+    #: (Hash[String, String]) -> Hash[String, Array[[Integer, Integer, String]]]
+    def refused_by_choice(texts)
+      read = signature_paths.to_h { [_1, source(_1)] }.merge(texts)
+      service.update(changes: read.to_h { |name, text| [Pathname(name), [Steep::Services::ContentChange.string(text)]] })
+      found = {} #: Hash[String, Array[[Integer, Integer, String]]]
+      texts.each_key do |name|
         path = Pathname(name)
         target = @steep.target_for_source_path(path) or next
         diagnostics = typecheck(path, target) || []
@@ -593,12 +598,16 @@ module Sigfactory
         next unless file.typing
 
         others = other_overloads(path, target, file, parents_of(file.node)) or next
-        diagnostics.each do |diagnostic|
-          line, column = start_of(diagnostic.location)
-          found << [name, line, column, diagnostic.diagnostic_code] if others.explains?(diagnostic)
-        end
+        found[name] = diagnostics.select { others.explains?(_1) }.map { [*start_of(_1.location), _1.diagnostic_code] }
       end
       found
+    end
+
+    # Every signature file of the app that some target reads, sigfactory's
+    # own included.
+    #: () -> Array[String]
+    def signature_paths
+      Dir.glob("**/*.rbs", base: @root).select { |file| @steep.targets.any? { _1.possible_signature_file?(Pathname(file)) } }.sort
     end
 
     # Every Ruby file some target of the Steepfile type checks, by its path

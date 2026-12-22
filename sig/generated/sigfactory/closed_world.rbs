@@ -133,10 +133,33 @@ module Sigfactory
     # The last names of the modules that code run after the boot mixes in
     # or prepends, on anything: each constant that a def, a lambda, or a
     # block that may run later hands to a mixer, by its name or through a
-    # send, and the receiver of append_features and its kin.
+    # send, and the receiver of append_features and its kin. nil where a
+    # mixer there is handed something else, such as a splat or a local, or
+    # a constant that a text writes, as `Other = Odd` and `Odd = Module.new`
+    # do: it may be any module. A send of a name the text does not give is
+    # no mixer in sight, and does not count.
     # @rbs texts: Hash[String, String]
-    # : (Hash[String, String]) -> Set[String]
-    def self.mixed_later: (Hash[String, String]) -> Set[String]
+    # : (Hash[String, String]) -> Set[String]?
+    def self.mixed_later: (Hash[String, String]) -> Set[String]?
+
+    # What a call hands to a mixer, nil standing for self and for the
+    # argument that a method object of a mixer gets later, or nil where the
+    # call names no mixer. A literal that is never a module is left out.
+    # : (Prism::CallNode) -> Array[Prism::Node?]?
+    def self.handed_modules: (Prism::CallNode) -> Array[Prism::Node?]?
+
+    # Each call that may run after the boot: one in a def, in a lambda, or
+    # in a block other than BOOT_BLOCKS, which runs when it is called (a
+    # block of IMMEDIATE_BLOCKS runs where the code around it does), with
+    # whether it is one with no receiver on a module that the block around
+    # it makes, or on an example of RSpec's, which is none.
+    # @rbs path: String
+    # @rbs text: String
+    # : (String, String) -> Array[[Prism::CallNode, bool]]
+    def self.late_calls: (String, String) -> Array[[ Prism::CallNode, bool ]]
+
+    # : (String) -> bool
+    def self.spec?: (String) -> bool
 
     # RSpec's blocks, in a spec file: a group's block is the body of a new
     # example group class, and an example's or a hook's block runs on an
