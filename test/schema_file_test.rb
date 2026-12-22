@@ -120,7 +120,9 @@ class SchemaFileTest < Minitest::Test
   RUBY
   CHANGES = {
     "#lookup_cast_type at" => "class_eval { def lookup_cast_type(sql) = sql.match?(/varchar/i) ? ActiveRecord::Type::Integer.new : super }\n",
-    "#type_map at" => "prepend(Module.new do\n  private def configure_connection\n    super\n    connection = self\n#{LATE}  end\nend)\n",
+    "#type_map at" => "prepend(Module.new do\n  private def type_map\n    @late ||= ActiveRecord::Type::TypeMap.new.tap { self.class.send(:initialize_type_map, _1); _1.register_type(/varchar/i, ActiveRecord::Type::Integer.new) }\n  end\nend)\n",
+    # On another database than the app's, this one changes nothing.
+    "and line 5 holds return" => "prepend(Module.new do\n  private def configure_connection\n    super\n    return if @config[:database] == \":memory:\"\n    connection = self\n#{LATE}  end\nend)\n",
     "a callback to ActiveRecord::ConnectionAdapters::SQLite3Adapter (checkout)" => "set_callback(:checkout, :after) do |connection|\n#{LATE}end\n"
   }.freeze
 

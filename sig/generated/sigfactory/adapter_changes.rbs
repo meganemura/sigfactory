@@ -17,13 +17,18 @@ module Sigfactory
     # : (untyped) -> String?
     def self.of: (untyped) -> String?
 
-    # What the app's own set-up of a SQLite connection changes. An app often
-    # has one, to set a pragma or to add a function to SQL. SQLite needs no
-    # server, so the set-up runs here on a database in memory, and the
-    # connection it leaves is held to the same question.
-    # @rbs config: untyped
+    # The app's own set-up of a SQLite connection where its text does not
+    # show that it leaves the types alone. Each override that super reaches
+    # is read, down to Active Record's own.
+    # @rbs owner: untyped
     # : (untyped) -> String?
     def self.configured: (untyped) -> String?
+
+    # Whether no one but Ruby answers the name for the objects of the class.
+    # @rbs owner: untyped
+    # @rbs name: Symbol
+    # : (untyped, Symbol) -> bool
+    def self.ruby?: (untyped, Symbol) -> bool
 
     # A method of Active Record's that another definition answers for the
     # objects of the class, or one written into a class of Active Record's.

@@ -10,7 +10,10 @@
 # types with no connection. It asks one question of every method and holds
 # no list of the ones that matter: a list would miss the next one. So a
 # change that has nothing to do with types counts too, and the database is
-# asked, which is never wrong.
+# asked, which is never wrong. The one change read further is the set-up of
+# a SQLite connection, which many apps have (connection_setup.rb).
+
+require_relative "connection_setup"
 
 module Sigfactory
   module AdapterChanges
@@ -34,36 +37,46 @@ module Sigfactory
       open = pool.connections #: Array[untyped]
       [adapter, *open.map(&:singleton_class), adapter.singleton_class, pool.singleton_class, config.singleton_class].each do |owner|
         name = displaced(owner, sqlite ? [CONFIGURE] : [])
+        name ||= configured(owner) if sqlite && owner <= adapter
         return "the app or a gem defines #{name}" if name
       end
 
       event = adapter.__callbacks.find { |_, callbacks| callbacks.any? }&.first
       return "the app or a gem adds a callback to #{adapter.name} (#{event})" if event
-      return configured(config) if sqlite && displaced(adapter, [])
 
       # PostgreSQL's map of types belongs to one connection, and whoever held
       # it may have added to it. Its database is there to ask.
       "the app connected while it booted" if !sqlite && open.any?(&:connected?)
     end
 
-    # What the app's own set-up of a SQLite connection changes. An app often
-    # has one, to set a pragma or to add a function to SQL. SQLite needs no
-    # server, so the set-up runs here on a database in memory, and the
-    # connection it leaves is held to the same question.
-    # @rbs config: untyped
+    # The app's own set-up of a SQLite connection where its text does not
+    # show that it leaves the types alone. Each override that super reaches
+    # is read, down to Active Record's own.
+    # @rbs owner: untyped
     #: (untyped) -> String?
-    def self.configured(config)
-      copy = ActiveRecord::DatabaseConfigurations::HashConfig.new(config.env_name, config.name, config.configuration_hash.merge(database: ":memory:")) #: untyped
-      memory = copy.new_connection
-      begin
-        memory.connect!
-        name = displaced(memory.singleton_class, [CONFIGURE])
-        "the app or a gem defines #{name}" if name
-      ensure
-        memory.disconnect!
+    def self.configured(owner)
+      method = owner.instance_method(CONFIGURE) #: untyped
+      until method.nil? || written_by_rails?(method)
+        file, line = method.source_location
+        reason = file && File.file?(file) ? ConnectionSetup.reason(File.read(file, encoding: "UTF-8"), line, CONFIGURE) : "its text is in no file"
+        return "#{CONFIGURE}#{" at #{File.basename(file)}:#{line}" if file}, and #{reason}" if reason
+
+        name = ConnectionSetup::BLOCK.find { !ruby?(owner, _1) }
+        return "#{name}, which its #{CONFIGURE} may call" if name
+
+        method = method.super_method
       end
-    rescue StandardError => e
-      "the app's own set-up of a connection fails on a database in memory: #{e.message.lines.first.to_s.chomp}"
+      nil
+    end
+
+    # Whether no one but Ruby answers the name for the objects of the class.
+    # @rbs owner: untyped
+    # @rbs name: Symbol
+    #: (untyped, Symbol) -> bool
+    def self.ruby?(owner, name)
+      return true unless owner.method_defined?(name) || owner.private_method_defined?(name)
+
+      owner.instance_method(name).owner == Kernel
     end
 
     # A method of Active Record's that another definition answers for the
