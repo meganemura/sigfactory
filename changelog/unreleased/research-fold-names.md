@@ -1,0 +1,1 @@
+- A method that a module may replace no longer keeps its type where a fold runs the mixer and Ruby ignores the block beside it, as `[Loud].reduce(Order, "extend") { nil }` and `[Order, Loud].reduce("extend", &nil)` do.

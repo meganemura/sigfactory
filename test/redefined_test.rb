@@ -750,7 +750,7 @@ class RedefinedTest < Minitest::Test
   def test_a_macro_that_may_be_called_with_no_call_in_sight_is_none
     mk = "class Pic\n  def self.mk(name) = class_eval(name)\n  mk :other\nend\n"
     assert_equal [:mk], macros(mk)
-    ["Pic.try(NAME, 1)", "[Pic, 1].inject(NAME)", "[Pic].reduce(1, NAME)", "Pic.send(:try, NAME, 1)", "Pic.send(*LIST)", "Pic.send(:public_send, NAME, 1)",
+    ["Pic.try(NAME, 1)", "[Pic, 1].inject(NAME)", "[Pic].reduce(1, NAME)", "[Pic].reduce(1, NAME) { nil }", "[Pic, 1].reduce(NAME, &nil)", "Pic.send(:try, NAME, 1)", "Pic.send(*LIST)", "Pic.send(:public_send, NAME, 1)",
      "Class.new(Pic).define_singleton_method(NAME) { super(1) }", "Pic.singleton_class.alias_method(:go, NAME)"].each do |call|
       assert_empty macros("#{mk}#{call}\n"), call
     end
