@@ -20,6 +20,29 @@ class QueryArgumentsReplay < Minitest::Test
       end
     end
 
+    check_queries(calls)
+  end
+
+  def test_joined_subclass_alias
+    joined(false)
+  end
+
+  def test_joined_parent_alias
+    joined(true)
+  end
+
+  def joined(parent_alias)
+    calls = {}
+    { select: ".to_a", pluck: "", pick: "", group: ".count" }.each do |op, suffix|
+      %w[code other_code bad_code].each do |column|
+        calls["Order.joins(:coupon).#{op}(coupons: [:#{column}])#{suffix}"] =
+          column == "bad_code" || (column == "other_code" && !parent_alias)
+      end
+    end
+    check_queries(calls, parent_alias:)
+  end
+
+  def check_queries(calls, parent_alias: false)
     Dir.mktmpdir do |root|
       Shop.copy(root, database: true)
       Probe.write(root, "app/models/gift_coupon.rb", <<~SRC)
@@ -27,6 +50,11 @@ class QueryArgumentsReplay < Minitest::Test
           alias_attribute :other_code, :code
         end
       SRC
+      if parent_alias
+        File.open(File.join(root, "app/models/coupon.rb"), "a") do |file|
+          file.puts "\nclass Coupon; alias_attribute :other_code, :code; end"
+        end
+      end
       FileUtils.rm_f(File.join(root, ".sigfactory/facts.json"))
       path = "app/models/probe.rb"
       methods = calls.keys.each_with_index.map { |expr, i| "  def run#{i} = #{expr}" }
