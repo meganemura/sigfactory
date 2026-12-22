@@ -57,8 +57,14 @@ module Contracts
     gives DEFAULT, ZONE, by: FOUND, reads: "@zone_default", writers: ["zone_default="], expands: "default_time_zone"
     gives "Time::<<self#zone", ZONE, by: [*READ, *FOUND], through: DEFAULT, expands: "default_time_zone"
     gives "Time::<<self#current", TIME, by: ["Time::<<self#current", *READ, *NOW], through: DEFAULT, expands: "default_time_zone"
-    gives "ActiveSupport::TimeZone#now", TIME, by: NOW
-    gives "ActiveSupport::TimeZone#at", "(*untyped) -> ::ActiveSupport::TimeWithZone", by: ["ActiveSupport::TimeZone#at", *MADE]
+    # Time.zone gives whatever zone the request set, which may be an object
+    # of a subclass of TimeZone or hold a method of its own, so the readers
+    # of a zone hold only where the checked code can give none of these
+    # names another body. Time.current reads through now, and falls with it.
+    gives "ActiveSupport::TimeZone#now", TIME, by: NOW, closed: true,
+      calls: ["ActiveSupport::TimeZone#time_now", "DateAndTime::Zones#in_time_zone", "DateAndTime::Zones#time_with_zone"]
+    gives "ActiveSupport::TimeZone#at", "(*untyped) -> ::ActiveSupport::TimeWithZone", by: ["ActiveSupport::TimeZone#at", *MADE], closed: true,
+      calls: ["DateAndTime::Zones#in_time_zone", "DateAndTime::Zones#time_with_zone"]
 
     # The class each call of the conformance gave: with the default alone,
     # with a zone of the request's own, and after that zone was set to nil

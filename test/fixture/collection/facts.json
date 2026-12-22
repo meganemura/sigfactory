@@ -40002,6 +40002,17 @@
       "ahead": []
     },
     {
+      "owner": "ActiveSupport::TimeZone",
+      "name": "time_now",
+      "state": "defined",
+      "gem": "activesupport",
+      "path": "lib/active_support/values/time_zone.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": []
+    },
+    {
       "owner": "Date",
       "name": "blank?",
       "state": "defined",
@@ -40032,6 +40043,28 @@
           "kind": "class"
         }
       ]
+    },
+    {
+      "owner": "DateAndTime::Zones",
+      "name": "in_time_zone",
+      "state": "defined",
+      "gem": "activesupport",
+      "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": []
+    },
+    {
+      "owner": "DateAndTime::Zones",
+      "name": "time_with_zone",
+      "state": "defined",
+      "gem": "activesupport",
+      "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": []
     },
     {
       "owner": "DateTime",

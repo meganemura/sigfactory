@@ -14,6 +14,8 @@ The time in the app's zone: `Time.zone`, `Time.current`, `Time.zone.now`, and `T
 - the booted app has no default zone (`config.time_zone = nil`), since `Time.zone` is then nil and `Time.current` a plain `Time`,
 - the app's code calls `Time.zone_default=`.
 
+`Time.current`, and `now` and `at` of a zone, also keep it where the checked code may give a zone a method of its own: a class under `ActiveSupport::TimeZone` that defines `now`, a `define_singleton_method(:now)`, or a mixin that runs after the boot.
+
 `Time.zone = nil` takes no type away: `Time.zone` gives the default again.
 
 ## What it stands on

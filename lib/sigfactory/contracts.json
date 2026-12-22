@@ -27550,8 +27550,11 @@
           ],
           "registry": null,
           "partial": false,
-          "calls": [],
-          "closed": false
+          "calls": [
+            "DateAndTime::Zones#in_time_zone",
+            "DateAndTime::Zones#time_with_zone"
+          ],
+          "closed": true
         }
       ],
       "guards": [],
@@ -27659,8 +27662,12 @@
           ],
           "registry": null,
           "partial": false,
-          "calls": [],
-          "closed": false
+          "calls": [
+            "ActiveSupport::TimeZone#time_now",
+            "DateAndTime::Zones#in_time_zone",
+            "DateAndTime::Zones#time_with_zone"
+          ],
+          "closed": true
         }
       ],
       "guards": [],
