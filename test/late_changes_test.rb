@@ -1,0 +1,124 @@
+# frozen_string_literal: true
+
+require "test_helper"
+require "sigfactory/late_changes"
+require "sigfactory/signatures"
+
+# Which calls may change a column or an association of a model. The names
+# and the models are given, and each text stands alone. Whether the boot
+# ran the call is the caller's question (replaced_readers_test.rb).
+class LateChangesTest < Minitest::Test
+  NAMES = Set["placed_at", "total", "customer", "markdown_body"].freeze
+  MODELS = { "Order" => ["Order"], "Shop::Cart" => ["Shop::Cart"], "ApplicationRecord" => ["Order", "Shop::Cart"] }.freeze
+  # A model that the text names, and any model.
+  ORDER = ["Order"].freeze
+  ANY = nil
+
+  def found(text, more = {})
+    rows = Sigfactory::LateChanges.new({ "app/services/late.rb" => text, **more }, names: NAMES, columns: %w[placed_at total], models: MODELS).definitions
+    rows.select { _1.path == "app/services/late.rb" }.map { [_1.owners, _1.names] }
+  end
+
+  def go(code) = "class Late\n  def go(any, name) = #{code}\nend"
+
+  def test_a_call_on_a_model_that_spells_the_name_counts
+    ["Order.enum(:placed_at, { a: 0 })", "Order.enum(placed_at: { a: 0 })", "Order.serialize(\"placed_at\", coder: JSON)", "Order.decorate_attributes([:placed_at]) { Whole.new }",
+     "Order.composed_of(:placed_at, class_name: \"String\")", "Order.monetize(:placed_at)", "Order.of_a_gem(of: { it: [\"placed_at\"] })", "Order.of_a_gem(\"placed_at=\")",
+     "Order.send(:enum, :placed_at, { a: 0 })", "Order.public_send(name, :placed_at)", "::Order.enum(:placed_at, { a: 0 })", "Order.class_eval { of_a_gem :placed_at }",
+     "Order.class_eval(\"of_a_gem :placed_at\")", "Order.itself && Order.of_a_gem(:placed_at)"].each { |code| assert_includes found(go(code)), [ORDER, ["placed_at"]], code }
+    assert_equal [[ORDER, ["customer"]]], found(go("Order.belongs_to(:customer, class_name: \"Coupon\")"))
+    assert_equal [[%w[Order Shop::Cart], ["placed_at"]]], found(go("ApplicationRecord.of_a_gem(:placed_at)"))
+  end
+
+  # Self is the model in its class methods, and in what an object calls its
+  # class.
+  def test_self_is_the_model_in_its_class_methods
+    ["def self.go = of_a_gem(:placed_at)", "class << self\n    def go = of_a_gem(:placed_at)\n  end", "def go = self.class.of_a_gem(:placed_at)",
+     "def self.go = [1].each { of_a_gem(:placed_at) }"].each { |code| assert_equal [[ORDER, ["placed_at"]]], found("class Order\n  #{code}\nend"), code }
+    assert_empty found("class Order\n  def go = of_a_gem(:placed_at)\nend")
+    assert_empty found("class Late\n  def self.go = of_a_gem(:placed_at)\nend")
+    assert_equal [[["Shop::Cart"], ["total"]]], found("module Shop\n  class Late\n    def go = Cart.of_a_gem(:total)\n  end\nend")
+    # The constant is the class of the name that stands nearest.
+    assert_empty found("class Late\n  class Order\n  end\n  def go = Order.enum(:placed_at)\nend")
+  end
+
+  # Such a block or module may stand in any model.
+  def test_a_concern_counts_for_any_model
+    ["module Labelled\n  included do\n    of_a_gem :placed_at\n  end\nend", "module Labelled\n  class_methods do\n    def go = of_a_gem(:placed_at)\n  end\nend",
+     "module Labelled\n  module ClassMethods\n    def go = of_a_gem(:placed_at)\n  end\nend", "module Labelled\n  def go = enum(:placed_at, { a: 0 })\nend"].each { assert_equal [[ANY, ["placed_at"]]], found(_1), _1 }
+    assert_empty found("module Labelled\n  def go = of_a_gem(:placed_at)\nend")
+  end
+
+  def test_a_call_that_reads_writes_or_queries_changes_nothing
+    ["Order.where(placed_at: nil)", "Order.create!(placed_at: any)", "Order.order(:placed_at)", "Order.upsert_all([{ placed_at: 1 }])", "Order.send(:pluck, :placed_at)", "Order.reflect_on_association(:customer)",
+     "Order.class_eval { where(placed_at: 1) }", "any.of_a_gem(:placed_at)", "Late.enum(:placed_at)", "\"x\".store(:placed_at)", "Order.of_a_gem(:other)", "Order.of_a_gem { :placed_at }",
+     # These give the reader another body, which Redefined reads.
+     "Order.define_method(:placed_at) { 7 }", "Order.include(any)"].each { assert_empty found(go(_1)), _1 }
+  end
+
+  # On an object whose class the text does not show, the macros of Rails
+  # alone count.
+  def test_a_macro_on_any_object_counts
+    ["any.enum(:placed_at, { a: 0 })", "[Order].each { |one| one.serialize(:placed_at) }", "any.send(:composed_of, :placed_at)", "any.then { _1.enum(placed_at: {}) }",
+     "any.tap { enum(:placed_at) }"].each { assert_equal [[ANY, ["placed_at"]]], found(go(_1)), _1 }
+    # A table's definition names columns of the same words.
+    assert_empty found("class Late\n  def change\n    create_table(:orders) { |t| t.belongs_to :customer }\n  end\nend")
+  end
+
+  # A name that the text computes may be any that the file spells.
+  def test_a_name_that_the_text_computes
+    assert_equal [[ORDER, ["placed_at"]]], found(go("%i[placed_at].each { |one| Order.enum(one, { a: 0 }) }"))
+    assert_equal [[ORDER, ["placed_at"]]], found("class Late\n  NAMES = %w[placed_at]\n  def go = Order.enum(*NAMES)\nend")
+    assert_equal [[ORDER, ["markdown_body"]]], found(go("%i[body placed_at].each { |one| Order.has_one(:\"markdown_\#{one}\") }"))
+    assert_equal [[ORDER, ["placed_at"]]], found("class Late\n  def go\n    macro = Order.method(:enum)\n    macro.call(:placed_at, { a: 0 })\n  end\nend")
+    assert_empty found(go("any.enum(name, { a: 0 })"))
+    # The app's own `store` is as likely as the one of Rails.
+    own = { "app/models/shelf.rb" => "class Shelf\n  def store(one) = one\nend" }
+    text = go("any.store(LIST.first, by: :placed_at)")
+    assert_equal [[ANY, ["placed_at"]]], found(text)
+    assert_empty found(text, own)
+  end
+
+  # A method of the app's own is read where it is written. One that hands
+  # the name it is given to a macro is a macro itself.
+  def test_a_method_of_the_app_counts_where_it_hands_the_name_on
+    own = ->(body) { { "app/models/order.rb" => "class Order\n  #{body}\nend" } }
+    text = go("Order.turn!(:placed_at)")
+    assert_empty found(text, own.("def self.turn!(name) = where(name => 1)"))
+    ["def self.turn!(name) = enum(name, { a: 0 })", "def self.turn!(*names) = enum(*names)", "def self.turn!(name) = define_method(name) { 7 }",
+     "def self.turn!(name) = twist!(name)\n  def self.twist!(name) = send(:enum, name)", "define_singleton_method(:turn!) { |name| enum(name) }"].each { assert_equal [[ANY, ["placed_at"]]], found(text, own.(_1)), _1 }
+    # What stands above the app's method is not in the texts.
+    assert_equal [[ORDER, ["placed_at"]]], found(text, own.("def self.turn!(name) = super"))
+    assert_equal [[ANY, ["markdown_body"]]], found(go("Order.has_markdown(:body)"), own.("def self.has_markdown(name) = has_one(:\"markdown_\#{name}\")"))
+    # The caller gives the name, so the macro in the method says nothing.
+    assert_empty found("class Order\n  def self.turn!(name) = enum(name, { placed_at: 0 })\nend")
+    ["def self.turn!(name = :placed_at) = enum(name)", "def self.turn!(name)\n    name = :placed_at\n    enum(name)\n  end"].each { |body| assert_equal [[ORDER, ["placed_at"]]], found("class Order\n  #{body}\nend"), body }
+  end
+
+  # What a class keeps of its columns says how each is read.
+  def test_a_change_of_what_the_class_keeps_reaches_every_column
+    all = [[ORDER, %w[placed_at total]]]
+    ["Order.attribute_types[\"placed_at\"] = any", "Order.attribute_types.merge!(any)", "any.go(Order.columns_hash)", "Order.table_name = \"coupons\"", "Order.ignored_columns += [\"note\"]",
+     "Order.public_send(:table_name=, \"coupons\")"].each { assert_equal all, found(go(_1)), _1 }
+    ["Order.attribute_types[\"placed_at\"]", "Order.columns_hash.keys", "Order.table_name"].each { assert_empty found(go(_1)), _1 }
+  end
+
+  # The name of the model is then the name of another class.
+  def test_another_class_under_the_name_of_a_model
+    ["Object.const_set(:Order, any)", "Object.send(:remove_const, :Order)"].each { assert_equal [[ORDER, nil]], found(go(_1)), _1 }
+    assert_equal [[["Shop::Cart"], nil]], found(go("Shop.const_set(\"Cart\", any)"))
+    assert_equal [[ORDER, nil]], found("Order = Struct.new(:placed_at)")
+    ["Shop.const_set(:Order, any)", "Object.const_set(:Other, any)"].each { assert_empty found(go(_1)), _1 }
+  end
+
+  # A query takes and gives the column's type too, so it goes with the
+  # reader's.
+  def test_a_column_that_later_code_changes_is_untyped_in_the_queries
+    keys = %w[placed_at customer].to_h { [Sigfactory::Signatures.changed_key("Order", _1), "app/services/late.rb:1"] }
+    lines = Sigfactory::Signatures.of(Shop.facts, Shop.declarations, written: keys).fetch("order.rbs").lines.map(&:strip)
+    assert_includes lines.join("\n"), "(:placed_at column) -> ::Array[untyped]"
+    assert_empty lines.grep(/placed_at: \(?::/)
+    assert_includes lines, "def customer: () -> untyped"
+    assert_includes lines, "%a{pure} def note: () -> ::String?"
+  end
+end

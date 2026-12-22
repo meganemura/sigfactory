@@ -180,6 +180,39 @@ module Sigfactory
     # : (String) -> Array[String]
     def self.made_classes: (String) -> Array[String]
 
+    # The names of the methods that Rails makes for each column, alias,
+    # association, and scope of the models, by its name.
+    # @rbs models: Array[Facts::Model]
+    # : (Array[Facts::Model]) -> Hash[String, Array[String]]
+    def self.generated_names: (Array[Facts::Model]) -> Hash[String, Array[String]]
+
+    # The columns of the models, under each name they have.
+    # @rbs models: Array[Facts::Model]
+    # : (Array[Facts::Model]) -> Array[String]
+    def self.column_names: (Array[Facts::Model]) -> Array[String]
+
+    # @rbs model: Facts::Model
+    # : (Facts::Model) -> Array[String]
+    def self.attribute_names: (Facts::Model) -> Array[String]
+
+    # The key, among what the app's files write, of a column or an
+    # association that code run after the boot may give another type.
+    CHANGED: String
+
+    # @rbs model: String
+    # @rbs name: String
+    # : (String, String) -> String
+    def self.changed_key: (String, String) -> String
+
+    # The facts with no type for each such column and association, so that
+    # no query takes or gives one either.
+    # @rbs facts: Facts
+    # @rbs written: Hash[String, String]
+    # : (Facts, Hash[String, String]) -> Facts
+    def self.unsettled: (Facts, Hash[String, String]) -> Facts
+
+    CHANGES: String
+
     # The same for a relation and for an association's proxy.
     RELATION_METHODS: String
 

@@ -505,6 +505,13 @@ module Sigfactory
     # : (Array[String], Facts) -> [Hash[String, String], Hash[String, String], Hash[String, String]]
     def other_code: (Array[String], Facts) -> [ Hash[String, String], Hash[String, String], Hash[String, String] ]
 
+    # The Ruby in the tags of each ERB template that the facts hold no code
+    # of, as where the app loads no Action View. It stands in a method of a
+    # class with no name, so it defines nothing on a class of the app.
+    # @rbs templates: Hash[String, String]
+    # : (Hash[String, String]) -> Hash[String, String]
+    def uncompiled_code: (Hash[String, String]) -> Hash[String, String]
+
     # The variables a template writes, each with the template's path. A write
     # on self is on the view, so it counts only where a view may hold the
     # variable: where it answers the reader of it. A method that reads the
@@ -557,6 +564,22 @@ module Sigfactory
     # @rbs facts: Facts
     # : (Array[Contracts::Member], Hash[String, String], Facts) -> Hash[String, String]
     def replaced_readers: (Array[Contracts::Member], Hash[String, String], Facts) -> Hash[String, String]
+
+    # What the changes take away of each model: the methods that Rails makes
+    # for each column, association, and scope, and the types that a query
+    # takes and gives for it.
+    # @rbs changes: Array[Redefined::Definition]
+    # @rbs facts: Facts
+    # : (Array[Redefined::Definition], Facts) -> Hash[String, String]
+    def changed_models: (Array[Redefined::Definition], Facts) -> Hash[String, String]
+
+    # The calls that may change what a column or an association of a model
+    # gives (LateChanges), with the ones that the boot ran among them.
+    # @rbs texts: Hash[String, String]
+    # @rbs facts: Facts
+    # @rbs chains: Hash[String, Set[String]?]
+    # : (Hash[String, String], Facts, Hash[String, Set[String]?]) -> Array[Redefined::Definition]
+    def late_changes: (Hash[String, String], Facts, Hash[String, Set[String]?]) -> Array[Redefined::Definition]
 
     # Whether a definition of `new` may answer in place of Ruby's own on a
     # class: one on a class it inherits from, or one of what Class holds.
