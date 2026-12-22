@@ -120,8 +120,8 @@ class LiteralConstantsTest < Minitest::Test
 
   def test_a_template_that_may_write_takes_every_type_away
     assert_equal({ "Shop::LIMIT" => "::Integer" }, types(HELD, unread: ["<%= Shop::LIMIT %>"]))
-    ["<% Shop.const_set(name, 1) %>", "<%= shop.send(name, :LIMIT, 1) %>", "<%= Shop.public_send name, :LIMIT, 1 %>", "<%= Shop.method(name).call(:LIMIT, 1) %>", "<%= Shop.send(*args) %>"].each { assert_empty types(HELD, unread: [_1]), _1 }
-    ["<%= shop.send(:total) %>", "<%= shop.public_send(\"#{name}?\") %>", "<% if request.method == 'GET' %>", "Click to send it."].each { refute_empty types(HELD, unread: [_1]), _1 }
+    ["<% Shop.const_set(name, 1) %>", "<%= shop.send(name, :LIMIT, 1) %>", "<%= Shop.public_send name, :LIMIT, 1 %>", "<%= Shop.method(name).call(:LIMIT, 1) %>", "<%= Shop.send(*args) %>", "<% load \"config/limits.rules\" %>", "- load path"].each { assert_empty types(HELD, unread: [_1]), _1 }
+    ["<%= shop.send(:total) %>", "<%= shop.public_send(\"#{name}?\") %>", "<% if request.method == 'GET' %>", "Click to send it.", "<p>load more</p>", "<%= link_to \"load more\", path %>"].each { refute_empty types(HELD, unread: [_1]), _1 }
   end
 
   def test_a_file_no_list_names_counts_by_what_it_assigns

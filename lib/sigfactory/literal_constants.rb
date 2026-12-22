@@ -79,6 +79,7 @@ module Sigfactory
     UNREAD = /\b(?:const_set|const_missing|const_added|stub_consts?|as_stubbed_const|eval|class_eval|module_eval|instance_eval|InstructionSequence|inline:)(?!\w)
               |(?:\.|::|<%=?\s*)\s*(?:__send__|public_send|send|try!?)\b(?!\s*\(?\s*:\w|\s*\([^,()*&]*\)|\s*[^\s(:\w])
               |(?:\.|::)\s*(?:public_|instance_)?method\s*\((?!\s*:\w)
+              |(?:<%|^\s*[-=~])(?:(?!%>).)*?(?<![\w.:@"'-])(?:(?:::)?Kernel\.)?load[\s(]+[\w"':(]
               |\(&[a-z_]\w*\)/x #: Regexp
 
     # One write of a constant. path is its full name where the text settles
