@@ -1,0 +1,79 @@
+# frozen_string_literal: true
+
+require "test_helper"
+
+# The checker types `Array(value)` of an untyped value as the empty list and
+# refuses every call on an element. Each refusal that goes has one beside it
+# that stays.
+class WrappedListsTest < Minitest::Test
+  # Each call, with whether it stays refused.
+  CALLS = {
+    "Array(given).map(&:to_i)" => false,
+    "Array(given).map { |one| one.to_s }" => false,
+    "Array(given).map { it.to_s }" => false,
+    "Array(given).map { _1.to_s }" => false,
+    "Array(given).each_with_index { |one, index| one.to_s * index }" => false,
+    "Array(given).each_with_index { |one, index| one.to_s; index.upcase }" => true,
+    "Array(given).zip([1]).map { |one, two| one.to_s * two }" => false,
+    "Array(given).any? { |one| [1].any? { |two| one > two } }" => false,
+    "Array(given).group_by(&:kind)" => false,
+    "ids = Array(given); ids.map(&:to_i)" => false,
+    "held = Array(given); held.each { |one| one.to_i }" => false,
+    "list = Array(given); list = Array(nil) if given; list.map(&:to_i)" => true,
+    "Array(nil).map { |one| one.to_i }" => true,
+    "Array(order).map { |one| one.nmae }" => true,
+    "Array(order).map(&:nmae)" => true,
+    "[order].map(&:nmae)" => true,
+    "Array(given).nmae" => true,
+    "Array(given).map { |one| order.nmae }" => true,
+    "none = nil; Array(given).map { |one| none&.nmae }" => true,
+    "raise(\"stop\").nmae" => true,
+    "Array(given).map(&:to_i).each { |one| Array(nil).each { |one| one.nmae } }" => true,
+    "Own.new.run(given)" => false
+  }.freeze
+
+  LISTS = <<~RUBY
+    class Lists
+      class Own
+        def Array(value) = [value]
+        def run(given) = Array(given)
+      end
+      def run(given)
+        order = Order.first!
+    #{CALLS.keys.map { "    #{_1}\n" }.join}  end
+    end
+  RUBY
+
+  def test_an_element_of_a_wrapped_list_is_refused_nothing
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      File.write(File.join(dir, "app/models/lists.rb"), LISTS)
+      _, out, err = Shop.sigfactory(dir, "check", "--no-baseline", "app/models/lists.rb")
+
+      first = LISTS.lines.index { _1.include?("order = Order") } + 2
+      refused = out.lines.filter_map { Integer($1) if _1 =~ /\Aapp\/models\/lists\.rb:(\d+):/ }.uniq
+      found = CALLS.keys.each_with_index.to_h { |call, index| [call, refused.include?(first + index)] }
+      assert_equal CALLS, found, out + err
+    end
+  end
+
+  def element?(code, message = "Type `bot` does not have method `to_s`", argument: "untyped", reached: "::Kernel#Array", at: code.index("to_s"))
+    call = Sigfactory::Parameters::Call.new(path: "a.rb", line: 1, name: "Array", kind: "typed", receiver: nil, receiver_type: nil, reached: [reached],
+                                            arguments: [["lvar", argument]], keywords: {}, spread: nil)
+    diagnostic = Sigfactory::Diagnostic.new(path: "a.rb", line: 1, column: at, severity: "error", id: "Ruby::NoMethod", message: message,
+                                            model: nil, kind: nil, name: nil, suggestion: nil, nil_read: nil)
+    Sigfactory::WrappedLists.new([call]) { code }.element?(diagnostic)
+  end
+
+  def test_only_an_element_that_the_text_shows_counts
+    assert element?("Array(x).each { |one| one.to_s }")
+    assert element?("Array(x).compact.each_slice(2) { |(one, two)| one.to_s }")
+    refute element?("Array(x).each { |one| one.to_s }", argument: "nil")
+    refute element?("Array(x).each { |one| one.to_s }", reached: "::Lists#Array")
+    refute element?("Array(x).each { |one| one.to_s }", "Type `::Integer` does not have method `to_s`")
+    ["Array(x).each { |one| one = nil; one.to_s }", "Array(x).each { |one| one&.to_i; none.to_s }", "Array(x).each { |one = nil| one.to_s }", "Array(x).each { |one; two| two.to_s }",
+     "Array(x).each { ->(one) { one.to_s } }", "Array(x).each { one = nil; one.to_s }", "one = nil; Array(x).each { one.to_s }", "list = Array(x); list << 1; list += [nil]; list.each { |one| one.to_s }",
+     "def a(list) = (list = Array(x); list.each { |one| one.to_s })", "Array(x).each { def b(one) = one.to_s }", "self.Array(x).each { |one| one.to_s }", "[Array(x)].each { |one| one.to_s }",
+     "a = b = Array(x); a.each { |one| one.to_s }"].each { |code| refute element?(code), code }
+  end
+end

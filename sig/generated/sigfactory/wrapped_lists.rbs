@@ -1,0 +1,101 @@
+# Generated from lib/sigfactory/wrapped_lists.rb with RBS::Inline
+
+module Sigfactory
+  # Finds the refusals that speak of the elements of `Array(value)` where
+  # value is untyped. The checker takes the first overload that fits, the one
+  # that makes `[]` of nil, so the elements have the type `bot`, which no
+  # object has, and it refuses every call on them:
+  # `Array(params[:ids]).map(&:to_i)`. Such a refusal names no mistake, and a
+  # correct name and a misspelled one get the same one. The elements are as
+  # untyped as the value.
+  #
+  # Only the way from `Array(value)` to the element that the text shows
+  # counts: the calls written on it, or on a local that holds it and has no
+  # other write, to a parameter of a block that nothing writes. Any other
+  # refusal of a `bot` stays.
+  #
+  # It is pure: the diagnostics, the calls the checker found, and the text of
+  # a file in. It knows Prism and nothing of Steep or files.
+  class WrappedLists
+    # What the checker says of a call on an element, and of a block that
+    # takes one.
+    CALLED: Regexp
+
+    TAKEN: Regexp
+
+    WRAPS: String
+
+    REACHED: String
+
+    # The nodes that open a scope of locals of its own.
+    SCOPES: Array[singleton(Prism::Node)]
+
+    @programs: Hash[String, Prism::Node]
+
+    @text: ^(String) -> String?
+
+    @untyped: Hash[String, bool]
+
+    # Whether the diagnostic may be one of these, by its words alone.
+    # @rbs diagnostic: Diagnostic
+    # : (Diagnostic) -> bool
+    def self.speaks?: (Diagnostic) -> bool
+
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs &text: (String) -> String?
+    # : (Array[Parameters::Call]) { (String) -> String? } -> void
+    def initialize: (Array[Parameters::Call]) { (String) -> String? } -> void
+
+    # @rbs diagnostic: Diagnostic
+    # : (Diagnostic) -> bool
+    def element?: (Diagnostic) -> bool
+
+    private
+
+    # The refused node after the nodes around it: a call of the name, or
+    # without one the block that a call is handed. The checker points at the
+    # name of a call, and at the start of one with `&.`.
+    # @rbs node: Prism::Node
+    # @rbs at: [Integer, Integer]
+    # @rbs name: Symbol?
+    # @rbs above: Array[Prism::Node]
+    # : (Prism::Node, [Integer, Integer], Symbol?, ?Array[Prism::Node]) -> Array[Prism::Node]?
+    def around: (Prism::Node, [ Integer, Integer ], Symbol?, ?Array[Prism::Node]) -> Array[Prism::Node]?
+
+    # Whether the node reads a parameter that a block gets from a wrapped
+    # list, and that nothing writes.
+    # @rbs path: String
+    # @rbs node: Prism::Node?
+    # @rbs around: Array[Prism::Node]
+    # : (String, Prism::Node?, Array[Prism::Node]) -> bool
+    def parameter?: (String, Prism::Node?, Array[Prism::Node]) -> bool
+
+    # `it` and `_1` belong to the innermost block.
+    # @rbs path: String
+    # @rbs around: Array[Prism::Node]
+    # : (String, Array[Prism::Node]) -> bool
+    def implicit?: (String, Array[Prism::Node]) -> bool
+
+    # Whether a parameter that has no default has the name, also one inside
+    # parentheses.
+    # @rbs node: Prism::Node
+    # @rbs name: Symbol
+    # : (Prism::Node, Symbol) -> bool
+    def takes?: (Prism::Node, Symbol) -> bool
+
+    # Whether the calls written one on the other start at an `Array()` of an
+    # untyped value.
+    # @rbs path: String
+    # @rbs node: Prism::Node?
+    # @rbs around: Array[Prism::Node]
+    # @rbs local: bool
+    # : (String, Prism::Node?, Array[Prism::Node], ?local: bool) -> bool
+    def wrapped?: (String, Prism::Node?, Array[Prism::Node], ?local: bool) -> bool
+
+    # Each node that gives the local a value, also as a parameter.
+    # @rbs node: Prism::Node?
+    # @rbs name: Symbol
+    # : (Prism::Node?, Symbol) -> Array[Prism::Node]
+    def writes: (Prism::Node?, Symbol) -> Array[Prism::Node]
+  end
+end
