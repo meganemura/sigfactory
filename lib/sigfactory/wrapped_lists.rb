@@ -20,8 +20,11 @@ module Sigfactory
   # on the other, to a parameter of a block that nothing writes. `fill` and
   # `map` put other values in, whose types the checker knows no better, so a
   # call on one of those may be a mistake, and so may one on a local that
-  # holds the list, since code can change the list there. Any other refusal
-  # of a `bot` stays.
+  # holds the list, since code can change the list there. `Array(value)` is
+  # the value itself where that is a list, so code that runs between the
+  # two may change it by another name: the calls on the way take literals
+  # alone and no block, and the block does nothing but call its own
+  # parameters. Any other refusal of a `bot` stays.
   #
   # It is pure: the diagnostics, the calls the checker found, the
   # texts of the app's code, and the text of a file in. It knows Prism and
@@ -45,6 +48,12 @@ module Sigfactory
       all? any? collect collect_concat count cycle detect drop_while each each_cons each_entry each_slice each_with_index filter filter_map find find_all find_index
       flat_map group_by index map max_by min_by none? one? partition reject reverse_each select sort sort_by sum take_while tally_by to_h uniq
     ].freeze #: Array[Symbol]
+
+    # The nodes of a block that only calls its own parameters: each read of a
+    # local is asked apart, as is each call (apart?).
+    QUIET = [Prism::StatementsNode, Prism::ParenthesesNode, Prism::ArgumentsNode, Prism::AndNode, Prism::OrNode, Prism::IfNode, Prism::ElseNode, Prism::UnlessNode,
+             Prism::InterpolatedStringNode, Prism::EmbeddedStatementsNode, Prism::ArrayNode, Prism::HashNode, Prism::KeywordHashNode, Prism::AssocNode,
+             Prism::StringNode, Prism::SymbolNode, Prism::IntegerNode, Prism::FloatNode, Prism::NilNode, Prism::TrueNode, Prism::FalseNode, Prism::RegularExpressionNode].freeze #: Array[singleton(Prism::Node)]
 
     # The nodes that open a scope of locals of its own.
     SCOPES = [Prism::DefNode, Prism::ClassNode, Prism::ModuleNode, Prism::SingletonClassNode, Prism::ProgramNode].freeze #: Array[singleton(Prism::Node)]
@@ -87,7 +96,7 @@ module Sigfactory
       case node
       when Prism::BlockArgumentNode
         taker = around[-2]
-        taker.is_a?(Prism::CallNode) && handed?(diagnostic.path, taker)
+        taker.is_a?(Prism::CallNode) && plain?(node) && handed?(diagnostic.path, taker)
       when Prism::CallNode then parameter?(diagnostic.path, node.receiver, around)
       else false
       end
@@ -133,7 +142,7 @@ module Sigfactory
       given = parameters.parameters if parameters.is_a?(Prism::BlockParametersNode)
       return false unless given
 
-      takes?(given, node.name) && writes(block.body, node.name).empty? && handed?(path, call)
+      takes?(given, node.name) && quiet?(block.body, block.locals) && handed?(path, call)
     end
 
     # `it` and `_1` belong to the innermost block.
@@ -143,7 +152,8 @@ module Sigfactory
     def implicit?(path, around)
       index = around.rindex { _1.is_a?(Prism::BlockNode) || _1.is_a?(Prism::LambdaNode) } or return false
       call = around[index - 1]
-      call.is_a?(Prism::CallNode) && around[index].is_a?(Prism::BlockNode) && handed?(path, call)
+      block = around[index]
+      call.is_a?(Prism::CallNode) && block.is_a?(Prism::BlockNode) && quiet?(block.body, block.locals) && handed?(path, call)
     end
 
     # Whether a parameter that has no default has the name, also one inside
@@ -164,7 +174,7 @@ module Sigfactory
     # @rbs path: String
     # @rbs call: Prism::CallNode
     #: (String, Prism::CallNode) -> bool
-    def handed?(path, call) = HANDS.include?(call.name) && !replaced?(call.name) && wrapped?(path, call.receiver)
+    def handed?(path, call) = HANDS.include?(call.name) && !replaced?(call.name) && quiet?(call.arguments, []) && wrapped?(path, call.receiver)
 
     # Whether the node is an `Array()` of an untyped value, or calls written
     # on it that each give its elements.
@@ -173,7 +183,9 @@ module Sigfactory
     #: (String, Prism::Node?) -> bool
     def wrapped?(path, node)
       return false unless node.is_a?(Prism::CallNode) && !replaced?(node.name)
-      return KEEPS.include?(node.name) && wrapped?(path, node.receiver) if node.receiver
+      if node.receiver
+        return KEEPS.include?(node.name) && (node.block.nil? || plain?(node.block)) && quiet?(node.arguments, []) && wrapped?(path, node.receiver)
+      end
 
       node.name == WRAPS.to_sym && @untyped.fetch("#{path}:#{node.location.start_line}", false)
     end
@@ -184,21 +196,25 @@ module Sigfactory
     #: (Symbol) -> bool
     def replaced?(name) = @replaced.fetch(name) { @replaced[name] = ClosedWorld.may_replace?(@code, name.to_s) }
 
-    # Each node that gives the local a value, also as a parameter.
+    # Whether the code does nothing but call the locals named and what their
+    # calls give, with literals. It writes no local, leaves no block early,
+    # and calls nothing on self, as `binding` is, or on a name from outside,
+    # which may be the list that is walked.
     # @rbs node: Prism::Node?
-    # @rbs name: Symbol
-    #: (Prism::Node?, Symbol) -> Array[Prism::Node]
-    def writes(node, name)
-      return [] unless node
-
-      found = node.compact_child_nodes.flat_map { writes(_1, name) }
+    # @rbs locals: Array[Symbol]
+    #: (Prism::Node?, Array[Symbol]) -> bool
+    def quiet?(node, locals)
       case node
-      when Prism::LocalVariableWriteNode, Prism::LocalVariableTargetNode, Prism::LocalVariableOrWriteNode, Prism::LocalVariableAndWriteNode, Prism::LocalVariableOperatorWriteNode,
-           Prism::RequiredParameterNode, Prism::OptionalParameterNode, Prism::RestParameterNode, Prism::RequiredKeywordParameterNode, Prism::OptionalKeywordParameterNode,
-           Prism::KeywordRestParameterNode, Prism::BlockParameterNode, Prism::BlockLocalVariableNode
-        found.unshift(node) if node.name == name
+      when nil, Prism::ItLocalVariableReadNode then true
+      when Prism::LocalVariableReadNode then locals.include?(node.name) || node.name.match?(/\A_[1-9]\z/)
+      when Prism::CallNode then !node.receiver.nil? && !node.attribute_write? && (node.block.nil? || plain?(node.block)) && [node.receiver, node.arguments].all? { quiet?(_1, locals) }
+      else QUIET.include?(node.class) && node.compact_child_nodes.all? { quiet?(_1, locals) }
       end
-      found
     end
+
+    # Whether the block is a name alone, `&:name`.
+    # @rbs block: Prism::Node?
+    #: (Prism::Node?) -> bool
+    def plain?(block) = block.is_a?(Prism::BlockArgumentNode) && block.expression.is_a?(Prism::SymbolNode)
   end
 end

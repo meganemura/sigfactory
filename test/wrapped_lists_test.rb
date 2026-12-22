@@ -16,7 +16,13 @@ class WrappedListsTest < Minitest::Test
     "Array(given).each_with_index { |one, index| one.to_s; index.upcase }" => true,
     "Array(given).compact.uniq.map { |one| one.to_s }" => false,
     "Array(given).map.with_index { |one, index| one.to_s * index }" => true,
-    "Array(given).any? { |one| [1].any? { |two| one > two } }" => false,
+    "Array(given).any? { |one| one > 1 && one.even? }" => false,
+    "Array(given[:hosts] || given[:host]).map { |one| one.to_s.strip.downcase }" => false,
+    "Array(given).each { |one| given << 1 if given.size == 1; one.upcase }" => true,
+    "Array(given).drop(given.replace([1]).size - 1).each { |one| one.upcase }" => true,
+    "Array(given).select { break [1] }.each { |one| one.upcase }" => true,
+    "Array(given).each { |one| binding.local_variable_set(:one, 1); one.upcase }" => true,
+    "Array(given).each { |one| 1.times { one = 1 }; one.upcase }" => true,
     "Array(given).group_by(&:kind)" => false,
     "Array(given).fill(1).each { |one| one.upcase }" => true,
     "Array(given).replace([1]).each { |one| one.upcase }" => true,
@@ -75,7 +81,9 @@ class WrappedListsTest < Minitest::Test
     ["Array(x).each { |one| one = nil; one.to_s }", "Array(x).each { |one| one&.to_i; none.to_s }", "Array(x).each { |one = nil| one.to_s }", "Array(x).each { |one; two| two.to_s }",
      "Array(x).each { ->(one) { one.to_s } }", "Array(x).each { one = nil; one.to_s }", "one = nil; Array(x).each { one.to_s }", "list = Array(x); list << 1; list += [nil]; list.each { |one| one.to_s }",
      "def a(list) = (list = Array(x); list.each { |one| one.to_s })", "Array(x).each { def b(one) = one.to_s }", "self.Array(x).each { |one| one.to_s }", "[Array(x)].each { |one| one.to_s }",
-     "list = Array(x); list.each { |one| one.to_s }", "Array(x).tap { _1.fill(1) }.each { |one| one.to_s }", "Array(x).zip(y).each { |one| one.to_s }", "Array(x).each_with_object([]) { |one, two| two.to_s }", "Array(x).each { 1 }.each { |one| one.to_s }"].each { |code| refute element?(code), code }
+     "list = Array(x); list.each { |one| one.to_s }", "Array(x).tap { _1.fill(1) }.each { |one| one.to_s }", "Array(x).zip(y).each { |one| one.to_s }", "Array(x).each_with_object([]) { |one, two| two.to_s }", "Array(x).each { |one| LISTS.clear; one.to_s }", "Array(x).each { |one| @list.clear; one.to_s }", "Array(x).each { |one| change; one.to_s }",
+     "Array(x).sort_by { rand }.each { |one| one.to_s }", "Array(x).each { |one| one.each { list.clear }; one.to_s }", "Array(x).each { |one| one.name = 1; one.to_s }",
+     "Array(x).each { 1 }.each { |one| one.to_s }"].each { |code| refute element?(code), code }
   end
 
   # A macro as Action Text's has_rich_text: its calls say each name it makes.

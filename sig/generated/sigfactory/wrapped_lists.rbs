@@ -14,8 +14,11 @@ module Sigfactory
   # on the other, to a parameter of a block that nothing writes. `fill` and
   # `map` put other values in, whose types the checker knows no better, so a
   # call on one of those may be a mistake, and so may one on a local that
-  # holds the list, since code can change the list there. Any other refusal
-  # of a `bot` stays.
+  # holds the list, since code can change the list there. `Array(value)` is
+  # the value itself where that is a list, so code that runs between the
+  # two may change it by another name: the calls on the way take literals
+  # alone and no block, and the block does nothing but call its own
+  # parameters. Any other refusal of a `bot` stays.
   #
   # It is pure: the diagnostics, the calls the checker found, the
   # texts of the app's code, and the text of a file in. It knows Prism and
@@ -39,6 +42,10 @@ module Sigfactory
     # other value of an unknown type: the second one of `each_with_index` is
     # an Integer. `inject` is none, since it hands on what the block gave.
     HANDS: Array[Symbol]
+
+    # The nodes of a block that only calls its own parameters: each read of a
+    # local is asked apart, as is each call (apart?).
+    QUIET: Array[singleton(Prism::Node)]
 
     # The nodes that open a scope of locals of its own.
     SCOPES: Array[singleton(Prism::Node)]
@@ -121,10 +128,18 @@ module Sigfactory
     # : (Symbol) -> bool
     def replaced?: (Symbol) -> bool
 
-    # Each node that gives the local a value, also as a parameter.
+    # Whether the code does nothing but call the locals named and what their
+    # calls give, with literals. It writes no local, leaves no block early,
+    # and calls nothing on self, as `binding` is, or on a name from outside,
+    # which may be the list that is walked.
     # @rbs node: Prism::Node?
-    # @rbs name: Symbol
-    # : (Prism::Node?, Symbol) -> Array[Prism::Node]
-    def writes: (Prism::Node?, Symbol) -> Array[Prism::Node]
+    # @rbs locals: Array[Symbol]
+    # : (Prism::Node?, Array[Symbol]) -> bool
+    def quiet?: (Prism::Node?, Array[Symbol]) -> bool
+
+    # Whether the block is a name alone, `&:name`.
+    # @rbs block: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def plain?: (Prism::Node?) -> bool
   end
 end
