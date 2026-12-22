@@ -60,8 +60,9 @@ module Sigfactory
     )
     UNTYPED = Typed.new(locals: Set.new, variables: Set.new, stores: Set.new, refused: Set.new) #: Typed
 
-    # The type of a collection whose elements the checker knows.
-    COLLECTION = /::(?:Array|Hash|Set)\[(?!untyped(?:, untyped)?\])/ #: Regexp
+    # The type of a collection whose elements the checker knows. A call may
+    # give a tuple, as `Array(1)` and `divmod` do, or a record.
+    COLLECTION = /::(?:Array|Hash|Set)\[(?!untyped(?:, untyped)?\])|(?<![\w:])\[(?!\])|\{/ #: Regexp
 
     # A store of an untyped value may store anything, and one in a union
     # says nothing of the one collection that it reaches.
