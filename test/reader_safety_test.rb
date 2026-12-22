@@ -24,6 +24,18 @@ class ReaderSafetyTest < Minitest::Test
     end
   end
 
+  def test_computed_dispatch_without_a_literal_writer
+    [
+      'alias_method(:w, "instance_variable_#{"set"}")',
+      'alias_method(:w, :"instance_variable_#{"set"}")',
+      'alias_method(:w, %w[instance variable set].join("_"))',
+      'public_send(methods.grep(/variable_set/).first, slot, v)'
+    ].each do |source|
+      assert Prism.parse(source).success?, source
+      assert rejected(source), source
+    end
+  end
+
   def test_stock_macro_requires_inert_hooks
     assert_nil rejected("attr_writer :other")
     assert rejected("attr_writer :other", "lib/hooks.rb" => "def self.method_added(name); define_method(:request) { 7 }; end")
