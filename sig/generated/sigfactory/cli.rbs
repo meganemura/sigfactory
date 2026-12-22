@@ -312,14 +312,9 @@ module Sigfactory
     # of it.
     HOLLOW: Array[String]
 
-    # The files of the app that may call one of its methods and that the
-    # check does not read: templates, tests, scripts, and tasks. Each name
-    # such a file holds, with the first file that holds it.
-    UNREAD: Array[String]
-
-    # The folders that hold no code of the app.
-    NOT_CODE: Array[String]
-
+    # The names in the app's files that may call one of its methods and that
+    # the check does not read: templates, tests, scripts, and tasks. Each
+    # with the first file that holds it.
     # @rbs checked: Set[String]
     # : (Set[String]) -> Hash[String, String]
     def unread_names: (Set[String]) -> Hash[String, String]

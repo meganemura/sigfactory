@@ -187,6 +187,11 @@ class ReplacedReadersTest < Minitest::Test
     assert_equal ["Report::<<self#latest"], found("class Report\n  def self.latest = 7\nend", path: "lib/late.rb").keys
     assert_equal ["customer="], found("task(:late) { Coupon.first.customer = 7 }", path: "lib/tasks/late.rake").keys
     assert_equal ["customer="], found("Coupon.first.customer = 7", path: "config/initializers/late.rb").keys
+    # A load runs a file of any name, and one of a folder that tools write
+    # where the app names it.
+    assert_equal ["Report::<<self#latest"], found("Report.define_singleton_method(:latest) { 7 }", path: "lib/late.rules").keys
+    assert_equal READERS, found("module Odd\n  def code = 7\n  def latest = 7\nend\nCoupon.prepend(Odd)", path: "config/late").keys
+    assert_empty found("Coupon.first.customer = 7", path: "tmp/late.rules")
     # A call with no receiver in an example runs on the example.
     assert_empty found("RSpec.describe(Coupon) { it('swaps') { swap(7) } }", path: "spec/late_spec.rb")
     assert_equal ["customer="], found("RSpec.describe(Coupon) { it('writes') { swap(7); coupon.customer = 7 } }", path: "spec/late_spec.rb").keys

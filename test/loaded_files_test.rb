@@ -1,0 +1,52 @@
+# frozen_string_literal: true
+
+require "test_helper"
+
+class LoadedFilesTest < Minitest::Test
+  def test_a_text_that_does_something_as_ruby_is_code
+    assert Sigfactory::LoadedFiles.code?("Time.singleton_class.prepend(OddZone)\n")
+    assert Sigfactory::LoadedFiles.code?("LIMIT = 3\n")
+    assert Sigfactory::LoadedFiles.code?("reload!\n")
+    assert Sigfactory::LoadedFiles.code?("`make`\n")
+  end
+
+  def test_data_and_prose_are_no_code
+    refute Sigfactory::LoadedFiles.code?(%({"name": "shop", "ports": [80, 443], "open": true}\n))
+    refute Sigfactory::LoadedFiles.code?("# notes\n\n42\n")
+    refute Sigfactory::LoadedFiles.code?("The shop opens at nine.\nIt closes at five.\n")
+    refute Sigfactory::LoadedFiles.code?("")
+  end
+
+  def test_a_text_names_a_file_by_its_whole_name_or_as_require_does
+    paths = %w[tmp/late.rules tmp/patch.rb vendor/other.rules log/patch]
+    named = ->(text) { Sigfactory::LoadedFiles.named(paths, [text]) }
+    assert_equal %w[tmp/late.rules], named.("load Rails.root.join('tmp', 'late.rules')")
+    assert_equal %w[tmp/late.rules], named.('load "#{Rails.root}/tmp/late.rules"')
+    assert_equal %w[tmp/patch.rb], named.("load 'tmp/patch.rb'")
+    assert_equal %w[tmp/patch.rb log/patch], named.("require_relative '../tmp/patch'")
+    assert_empty named.("load 'late'")
+    assert_empty Sigfactory::LoadedFiles.named(paths, [])
+  end
+
+  # The one list of the files that no check reads.
+  def test_other_texts_hold_every_file_that_ruby_would_run
+    Dir.mktmpdir do |dir|
+      late = "Time.singleton_class.prepend(OddZone)\n"
+      Probe.write(dir, "app/models/shelf.rb", "load Rails.root.join('tmp/late.rb')\n")
+      Probe.write(dir, "lib/factory.rules", late)
+      Probe.write(dir, "config/limits", late)
+      Probe.write(dir, "lib/data.json", %({"name": "shop"}\n))
+      Probe.write(dir, "lib/notes.txt", "The shop opens at nine.\n")
+      Probe.write(dir, "lib/shop.rbs", "class Shop\nend\n")
+      Probe.write(dir, "app/assets/images/logo.png", "\x89PNG\0\0")
+      Probe.write(dir, "tmp/late.rb", "load 'log/later.rules'\n")
+      Probe.write(dir, "tmp/unnamed.rb", late)
+      Probe.write(dir, "log/later.rules", late)
+      Probe.write(dir, "vendor/bundle/ruby/3.4.0/gems/late/lib/late.rb", late)
+      Probe.write(dir, ".sigfactory/late.rb", late)
+      others = Sigfactory::Workspace.new(dir).other_texts(["app/models/shelf.rb"])
+      assert_equal %w[config/limits lib/factory.rules log/later.rules tmp/late.rb], others.keys.sort
+      assert_equal late, others["lib/factory.rules"]
+    end
+  end
+end
