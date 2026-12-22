@@ -235,6 +235,9 @@ module Sigfactory
 
     CHANGES: String
 
+    # What Reflect says of a model whose default scope it cannot read.
+    LATE_SCOPE: Facts::Untyped
+
     # The same for a relation and for an association's proxy.
     RELATION_METHODS: String
 

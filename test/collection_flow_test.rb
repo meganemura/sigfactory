@@ -2,6 +2,12 @@
 require "test_helper"
 
 class CollectionFlowTest < Minitest::Test
+  # `Array(1)` gives a tuple, and `minmax` one of members that may be nil.
+  def test_a_tuple_and_a_record_are_collections
+    ["::Array[::Integer]", "[ ::Integer ]", "[::Integer, ::String]", "([::Integer] | nil)", "{ a: ::Integer }", "::Hash[::Symbol, untyped]"].each { assert_match Sigfactory::CollectionFlow::COLLECTION, _1 }
+    ["::Integer", "[]", "::Array[untyped]", "::Hash[untyped, untyped]", "::Order::Relation[::Order]", "singleton(::Box)"].each { refute_match Sigfactory::CollectionFlow::COLLECTION, _1 }
+  end
+
   def test_elements_and_data
     Dir.mktmpdir do |root|
       FileUtils.mkdir_p(File.join(root, "lib"))

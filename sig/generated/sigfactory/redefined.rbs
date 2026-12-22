@@ -337,9 +337,12 @@ module Sigfactory
     # source finds are the ones that answer at run time. The caller records
     # it beside every type it gives under it.
     # @rbs texts: Hash[String, String]
+    # among has the definitions that count, where files beside the texts may
+    # hold some too.
     # @rbs static: bool
-    # : (Hash[String, String], ?static: bool) -> Hash[[String, Integer], String]
-    def self.places: (Hash[String, String], ?static: bool) -> Hash[[ String, Integer ], String]
+    # @rbs among: Array[Definition]?
+    # : (Hash[String, String], ?static: bool, ?among: Array[Definition]?) -> Hash[[String, Integer], String]
+    def self.places: (Hash[String, String], ?static: bool, ?among: Array[Definition]?) -> Hash[[ String, Integer ], String]
 
     # The definitions with the names of each prepend: the instance methods
     # the texts define on the module it names, or any name where it names
@@ -818,6 +821,16 @@ module Sigfactory
 
     # The label of a call that may be a runner only because any may.
     ANY_CALL: String
+
+    # The label of a load of a path that the text does not give.
+    COMPUTED_LOAD: String
+
+    # The label of an extend of an object that the text does not name.
+    EXTENDED: String
+
+    # The definitions of any name that a caller which holds every text of
+    # the app reads in another way.
+    READ_APART: Array[String]
 
     # What a call of name runs, by the aliases: a runner, WILD, or nil.
     # @rbs aliases: Hash[Symbol | Regexp, Symbol]
