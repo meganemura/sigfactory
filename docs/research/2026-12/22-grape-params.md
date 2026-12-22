@@ -20,7 +20,7 @@ Grape differs in one point: it converts and checks the value itself, after the `
 What was written earlier is converted too, or the request ends with an error.
 So only the code that runs between that check and the read can make the type untrue, and that code is short.
 
-This page is the rule before the code. Nothing in the gem gives these types yet.
+The page was first the rule on paper. An attack on it found three misses, and the section [What the attack changed](#what-the-attack-changed) says what became of them. The rule below is the one the code follows, behind `Sigfactory.grape_params = true`.
 
 ## What the conversion gives
 
@@ -57,33 +57,54 @@ A block of the app's text is an endpoint's block when a booted endpoint gives it
 - **D4.** A default for `k` is a value of `T` or nil. A default that is a block of no argument leaves `k` untyped.
 - **D5.** The params object is the default one, `HashWithIndifferentAccess`, and no helper defines `params` or `request`.
 
-**Nothing writes between the check and the read.** The code that runs there with the endpoint as self is the block, the `after_validation` filters, and the helpers.
+**Nothing writes between the check and the read.** Only the literal block of a route has the types. A helper may run from a `before` filter, where the value is still text, so `params` in a helper has none.
 
-- **W1.** In the block, in each `after_validation` filter, and in each helper method the endpoint answers, `params` is used only in these ways: as the receiver of a method on a list of reads (`[]`, `fetch`, `dig`, `key?`, `slice`, `except`, `values_at`, and the like), as the argument of `declared`, and as the argument of `ActionController::Parameters.new`, which copies it. Any other use, such as `Service.new(params)`, `p = params`, or `params[:k] = 1`, takes the types of that endpoint away.
-- **W2.** In the same code, `self`, `env`, and `request` do not leave: each is only the receiver of a method on a list of reads.
-- **W3.** `before` and `before_validation` filters may write `params`, but they may not hand it on or keep it, since what they keep can be written later.
-- **W4.** Elsewhere in the app, no code writes through a reader: `x.params[:k] = 1`, `x.params.merge!(...)`, or a hand-over of `x.params`. An entity and a subscriber can be handed the endpoint or its `env`, and this is how they would reach the params.
-- **W5.** No code subscribes to the events Grape sends between the check and the read (`endpoint_run_validators.grape`, `endpoint_run_filters.grape`, `endpoint_render.grape`), as the booted app answers.
+- **W1.** In the block, in each `after_validation` filter, and in each helper method the endpoint answers, a gem's included, `params` is only the receiver of a method on a list of reads, or the argument of `declared` or of a class that copies it. Each read on the list gives a value or a new object. Any other use, such as `Service.new(params)`, `other = params`, `params.itself`, or `params.each`, takes the types of that endpoint away. A write that names its key, such as `params[:k] = 1`, takes away the type of `k` alone.
+- **W2.** The same holds in the `before` and `before_validation` filters, but a write that names its key does no harm there, since the check comes after it.
+- **W3.** Elsewhere in `app/`, `lib/`, and `config/`, no code uses `x.params` in any other way than those reads. An entity, a subscriber, or a service that is handed the endpoint, its `request`, or its `env` would reach the params so.
 
-A library's value that is replaced under a hidden name, such as `send(name)` with a computed name, is outside the rule, as for the other values a library holds.
+A library's value that is replaced under a hidden name, such as `send(name)` with a computed name, is outside the rule, as for the other values a library holds. So is a write in the code of a gem that is no helper of the endpoint.
 
 **When nil goes.** The type loses its nil in three cases:
 
 - **N1.** A default that is not nil runs after the coercion.
 - **N2.** `k` is required, and `allow_blank: false` runs after the coercion.
-- **N3.** `k` is a required segment of the path in every route of the endpoint, and no `before` or `before_validation` filter, and no helper, writes `params`. A segment is a text that is not empty, and Grape writes it over the body and the query.
+- **N3.** `k` is a required segment of the path in every route of the endpoint, and no `before` or `before_validation` filter writes `k`. A segment is a text that is not empty, and Grape writes it over the body and the query.
 
 ## What stays untyped
 
 - A key with no `type:`, with `coerce_with`, with several types, with a class of the app, `JSON`, and `File`.
 - A key declared only inside `given`. When the condition is not met, its validators do not run, and the raw value stays.
-- What is inside a nested `Hash` or `Array`. The outer value is typed, and its elements are not, since a callee that is handed the value may write into it.
+- `Hash` and `Array`, and what is inside them: code that reads one can change it in place, as `params[:tags] << 1` does.
 - The result of `declared(params)`.
 - `params` in a helper, which runs for many endpoints.
 
-## What to attack
+## What the attack changed
 
-- A form in plain sight that writes the params between the check and the read and that W1 to W5 miss.
-- A way for a request to reach the block with a validator of D1 not run.
-- A value that a coercer gives and the table does not list.
-- A path segment that is empty (N3).
+- A helper called from `before` reads the text, and so do `rescue_from` and `finally` after a refusal. The first rule typed `params` in every helper. Now only the route's own block has types.
+- `params.itself`, `params.tap`, `request.params`, and `env["api.endpoint"].params` all give the object itself, and a write through each shows in `params[:id]`. The list of reads now holds only reads whose result is a value or a new object, and W3 reads every `x.params`.
+- `params[:tags] << 1` puts an `Integer` into an `Array[String]`. Arrays and hashes have no type now.
+
+Writing the code showed one more: a `before` filter that keeps the object (`@kept = params`) lets the block write through it later. W2 covers it.
+
+## How it was checked
+
+`verification/grape/params_conformance.rb` defines an API, sends it 4,000 requests with a fixed seed, and holds each param to its type. On Ruby 3.4.10 it held 10,575 to 17,012 values to 32 types with none wrong, on each of Grape 2.0.0, 2.4.0, 3.0.1, 3.3.7, 4.1.0, and 4.2.3. Five endpoints that write their params in plain sight had no type.
+
+## What it gives on a real app
+
+[doubtfire-api](https://github.com/doubtfire-lms/doubtfire-api) is a public Rails app with 385 Grape routes, on Grape 2.3. One run each, with scarp, types from bodies off:
+
+| | before | endpoints known | with `grape_params` |
+|---|---|---|---|
+| findings under `app/api` at the default level | 3,765 | 248 | 274 |
+| typed calls, whole app | 19,868 of 39,880 | 23,158 | 24,104 |
+
+Most of what went away was false: a block of a route was read with the API class as self, so `error!`, `requires`, and every helper were refused.
+Of 585 declared params, 485 have a type, and 268 of those are never nil. The other 100 are files, hashes, arrays, and JSON.
+Many of the findings that came with the types say that a required param can be nil, as in `params[:weeks_requested] < 1`. That is what Grape does with `weeks_requested=`, and `allow_blank: false` closes it.
+The last column was measured before a test such as `if params[:page]` counted for the next read.
+
+## What is not done
+
+The type rests on methods of Grape that no contract lists yet, so a new version of Grape is covered only when the script above is run on it. That is one reason the switch is off by default.
