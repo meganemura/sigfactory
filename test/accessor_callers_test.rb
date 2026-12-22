@@ -62,7 +62,7 @@ class AccessorCallersTest < Minitest::Test
       application = File.join(dir, "config/application.rb")
       File.write(application, File.read(application).sub(/^require_relative .*vendor.*\n/, ""))
       FileUtils.cp(File.join(__dir__, "support/rails.rbs"), File.join(dir, "sig/rails.rbs"))
-      File.write(File.join(dir, "config/sigfactory.rb"), "Sigfactory.infer_types = true\n")
+      File.write(File.join(dir, "config/sigfactory.rb"), "Sigfactory.infer_types = true\nSigfactory.check_db = false\n")
       File.write(File.join(dir, "app/models/application_record.rb"), BASE)
       File.write(File.join(dir, "app/models/order.rb"), MODEL)
       caller_path = File.join(dir, "app/models/customer.rb")
