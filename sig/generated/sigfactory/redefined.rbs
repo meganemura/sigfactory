@@ -672,13 +672,22 @@ module Sigfactory
     # : (Prism::DefNode, Symbol) -> bool
     def self.writes?: (Prism::DefNode, Symbol) -> bool
 
-    # Whether a def may run code before its first statement: the default of
-    # a parameter that is no literal. Such code can write another parameter
-    # (`name, extra = (name = :size)`), set it by its name through a
-    # binding, or change the string it holds.
+    # Whether a def may run code before its first statement that reaches its
+    # parameters: a default that settled_default? does not hold for. Such
+    # code can write another parameter (`name, extra = (name = :size)`), set
+    # it by its name through a binding, or change the string it holds.
     # @rbs definition: Prism::DefNode
     # : (Prism::DefNode) -> bool
     def self.runs_first?: (Prism::DefNode) -> bool
+
+    # Whether a default leaves the parameters as the call gave them: a
+    # literal, a constant, an instance variable, or a call on self that takes
+    # nothing. The method that such a call runs is given no parameter and no
+    # block of the def, so it can neither write one nor change its string. A
+    # call on another value may, as in `extra = binding.eval("name = :size")`.
+    # @rbs value: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.settled_default?: (Prism::Node) -> bool
 
     # Whether a value runs no code of the app: a literal, or an array or a
     # hash of literals alone.

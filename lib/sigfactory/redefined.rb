@@ -1352,16 +1352,31 @@ module Sigfactory
       false
     end
 
-    # Whether a def may run code before its first statement: the default of
-    # a parameter that is no literal. Such code can write another parameter
-    # (`name, extra = (name = :size)`), set it by its name through a
-    # binding, or change the string it holds.
+    # Whether a def may run code before its first statement that reaches its
+    # parameters: a default that settled_default? does not hold for. Such
+    # code can write another parameter (`name, extra = (name = :size)`), set
+    # it by its name through a binding, or change the string it holds.
     # @rbs definition: Prism::DefNode
     #: (Prism::DefNode) -> bool
     def self.runs_first?(definition)
       parameters = definition.parameters or return false
       [*parameters.optionals, *parameters.keywords].any? do |parameter|
-        (parameter.is_a?(Prism::OptionalParameterNode) || parameter.is_a?(Prism::OptionalKeywordParameterNode)) && !literal?(parameter.value)
+        (parameter.is_a?(Prism::OptionalParameterNode) || parameter.is_a?(Prism::OptionalKeywordParameterNode)) && !settled_default?(parameter.value)
+      end
+    end
+
+    # Whether a default leaves the parameters as the call gave them: a
+    # literal, a constant, an instance variable, or a call on self that takes
+    # nothing. The method that such a call runs is given no parameter and no
+    # block of the def, so it can neither write one nor change its string. A
+    # call on another value may, as in `extra = binding.eval("name = :size")`.
+    # @rbs value: Prism::Node
+    #: (Prism::Node) -> bool
+    def self.settled_default?(value)
+      case value
+      when Prism::ConstantReadNode, Prism::ConstantPathNode, Prism::InstanceVariableReadNode then true
+      when Prism::CallNode then (value.receiver.nil? || value.receiver.is_a?(Prism::SelfNode)) && value.arguments.nil? && value.block.nil? && !BINDERS.include?(value.name.to_s)
+      else literal?(value)
       end
     end
 
