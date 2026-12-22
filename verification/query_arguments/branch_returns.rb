@@ -4,6 +4,20 @@ require "open3"
 require "json"
 require "rbs/test"
 class BranchReturns < Minitest::Test
+  # Run from the checkout under test. CHECK_PRECISION=1 also requires the
+  # four controls to retain Integer. Unknown types never count as matches.
+  def unknown?(type)
+    case type
+    when RBS::Types::Bases::Any, RBS::Types::Bases::Top, RBS::Types::Bases::Void then true
+    else type.each_type.any? { unknown?(_1) }
+    end
+  end
+
+  def test_unknown_types
+    ["untyped", "::Integer | untyped", "top", "void"].each { |s| assert unknown?(RBS::Parser.parse_type(s)) }
+    refute unknown?(RBS::Parser.parse_type("::Integer? | ::String"))
+  end
+
   def test_helpers
     Dir.mktmpdir do |root|
       Shop.copy(root, database: true)
@@ -53,6 +67,9 @@ class BranchReturns < Minitest::Test
       order = declarations.select { |d| d.respond_to?(:name) && d.name.to_s == "::Order" }
       members = order.flat_map(&:members).grep(RBS::AST::Members::MethodDefinition)
       mismatches = []
+      unknown = []
+      lost_controls = []
+      checked = 0
       methods.zip(observations).each do |(name, kind), values|
         key = :"probe_#{name}_#{kind}"
         definitions = members.select { |m| m.kind == :instance && m.name == key }
@@ -60,15 +77,24 @@ class BranchReturns < Minitest::Test
         overloads = definitions.first.overloads
         assert_equal 1, overloads.size, key.to_s
         type = overloads.first.method_type.type.return_type
-        if type.is_a?(RBS::Types::Bases::Any)
-          puts "#{key} untyped"
+        if %i[early recheck].include?(name) && !(type.is_a?(RBS::Types::ClassInstance) && type.name.to_s.delete_prefix("::") == "Integer")
+          lost_controls << key
+        end
+        if unknown?(type)
+          unknown << key
+          puts "#{key} unchecked (#{type})"
           next
         end
         [true, false].zip(values).each do |flag, value|
+          checked += 1
           mismatches << [key, flag, value, type.to_s] unless checker.value(value, type)
         end
         puts "#{key} #{type}"
       end
+      puts JSON.generate(methods: methods.size, unchecked_methods: unknown, checked_values: checked,
+                         accepted_values: checked - mismatches.size, rejected_values: mismatches.size, lost_controls: lost_controls)
+      assert_operator checked, :>, 0, "No typed result to check"
+      assert_empty lost_controls if ENV["CHECK_PRECISION"] == "1"
       assert_empty mismatches
     end
   end
