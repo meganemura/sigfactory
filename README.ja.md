@@ -196,7 +196,7 @@ sigfactory 独自の型はまだ付きません。
 | コマンド | 説明 |
 | --- | --- |
 | `sigfactory init` | `Steepfile`、`config/sigfactory.rb`、facts、RBS、`.sigfactory/baseline.json` をまとめて準備する |
-| `sigfactory rbs` | facts とアプリ自身の RBS から `sig/sigfactory/` を生成する（入力が変わったときだけアプリを起動） |
+| `sigfactory rbs` | facts とアプリ自身の RBS から `sig/sigfactory/` を生成する（入力が変わったときだけアプリを起動）。自分で書いた RBS はこのフォルダーの外に置く。中にあると、sigfactory は消さずに停止する |
 | `sigfactory check [PATH ...]` | facts と RBS を更新し、Steep で型検査する（`--json`、`--frozen`、`--no-baseline`） |
 | `sigfactory baseline` | 既存の診断と `untyped` 呼び出しを `.sigfactory/baseline.json` に記録する |
 | `sigfactory unchecked [PATH ...]` | レシーバが `untyped` のため検査できないクエリ呼び出しと候補モデルを一覧表示する |

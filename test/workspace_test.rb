@@ -41,6 +41,22 @@ class WorkspaceTest < Minitest::Test
     end
   end
 
+  # check writes the signatures too, so a file a person put there would go
+  # with no word. The refusal comes before any write.
+  def test_a_file_a_person_wrote_in_the_generated_folder_is_never_removed_or_replaced
+    ["sig/sigfactory/mine.rbs", "sig/sigfactory/order.rbs"].each do |path|
+      Dir.mktmpdir do |dir|
+        FileUtils.mkdir_p(File.join(dir, "sig/sigfactory"))
+        File.write(File.join(dir, path), "class Mine\nend\n")
+        error = assert_raises(Sigfactory::Workspace::NotOurs) { Sigfactory::Workspace.new(dir).write_signatures(Shop.facts, Shop.declarations) }
+        assert_equal "#{path} was not written by sigfactory, which replaces and removes files in sig/sigfactory; " \
+                     "move it to another folder under sig/, where sigfactory only reads it", error.message
+        assert_equal [path], Dir.glob("sig/**/*.rbs", base: dir)
+        assert_equal "class Mine\nend\n", File.read(File.join(dir, path))
+      end
+    end
+  end
+
   # The text does not say whether a class the checked code defines is a
   # new one or one of a library that the code reopens, so the booted app
   # is asked about each that no signature declares, from the top. The
@@ -97,7 +113,7 @@ class WorkspaceTest < Minitest::Test
     Dir.mktmpdir do |dir|
       workspace = Sigfactory::Workspace.new(dir)
       workspace.write_signatures(Shop.facts, Shop.declarations)
-      File.write(File.join(dir, "sig/sigfactory/order.rbs"), "class ::Order\nend\n")
+      File.write(File.join(dir, "sig/sigfactory/order.rbs"), "#{Sigfactory::Signatures::HEADER}class ::Order\nend\n")
       File.write(File.join(dir, "sig/sigfactory/stray.rbs"), "")
       assert_equal "sig/sigfactory/order.rbs", workspace.stale_signature(Shop.facts, Shop.declarations)
       assert_equal %w[sig/sigfactory/order.rbs sig/sigfactory/stray.rbs], workspace.write_signatures(Shop.facts, Shop.declarations)
