@@ -1,9 +1,9 @@
 ---
-title: "How it works · Chat 5: Who vouches for a Rails method?"
+title: "How it works · Chat 7: The types of Rails methods"
 ---
 
 ::: summary In this chat
-The database tells us the types of the columns. For the methods of Rails and other gems, a "contract" vouches for the type, after a check of the code inside the method.
+The database gives the types of the columns. For the methods of Rails and other gems, a "contract" gives the type, after a check of the code inside the method.
 :::
 
 ## 1. The app cannot answer this
@@ -25,20 +25,18 @@ Your app may also have replaced a method with its own.
 **Haru**: So sigfactory comes with **contracts**.
 
 ::: pin
-| A contract holds | Meaning |
+| A contract has | Example |
 | --- | --- |
-| Premises | Which methods it relies on, and what is in them |
-| Types | What to write in the RBS |
-| A model | Only the rule itself, written in Lean |
-| A check against the real thing | Run the real Rails, and compare it with the model |
-| A test that must fail | Break a premise, and see that the check stops |
+| Premises | The code of `params` is the code that was checked |
+| Types | `params` returns `ActionController::Parameters` |
 :::
 
-**Sora**: A contract between what and what?
+**Sora**: What does a contract promise?
 
-**Haru**: It says: "If these premises hold, you may write this type."
+**Haru**: "If these premises are true, you may write this type."
+Each contract in sigfactory was checked against the code of Rails, by reading it and by running it. Chat 11 shows how.
 
-**Sora**: And if they do not hold?
+**Sora**: And if a premise is not true?
 
 **Haru**: Then sigfactory does not write the type. It goes back to `untyped`.
 
@@ -51,16 +49,16 @@ Your app may also have replaced a method with its own.
 
 **Haru**: It does not look at the number. It looks **inside** the method.
 
-**Haru**: sigfactory makes a short value from the body of the method, like a fingerprint.
+**Haru**: sigfactory makes a short value from the code of the method, like a fingerprint.
 A new space or a new comment does not change it. A change in what the code does changes it.
 
-**Sora**: So if a new Rails comes out, and the body is the same?
+**Sora**: So if a new Rails comes out, and the code of the method is the same?
 
-**Haru**: The contract still works. If the body changed, the type stays away until someone checks it again.
+**Haru**: The contract still works. If the code changed, the type stays away until someone checks it again.
 
 ```mermaid
 flowchart TB
-  A["The method body<br>in your app's gems"] --> B{"Same fingerprint as<br>the checked body?"}
+  A["The code of the method<br>in your app's gems"] --> B{"Same fingerprint as<br>the checked code?"}
   B -->|"yes"| C{"Did the app<br>replace it?"}
   B -->|"no"| E["untyped, with the reason"]
   C -->|"no"| D["Write the type"]
@@ -86,7 +84,7 @@ module ActionController::StrongParameters
 end
 ```
 
-**Sora**: That is mean.
+**Sora**: That is a nasty trick.
 
 **Haru**: The type goes away and becomes `untyped`. `sigfactory untyped` gives the reason.
 
@@ -97,18 +95,26 @@ is the method it checked, and here defined again in
 config/initializers/params.rb, so it stays untyped
 ```
 
-**Sora**: It vouches only for the method it checked. This is another method now, so it gives no type.
+**Sora**: It gives a type only to the method that it checked. Here the method is defined again, so it gives none.
 
 **Haru**: +👍
 
-**Haru**: It would rather take a type back than leave a wrong one. It is the same promise again.
+**Haru**: sigfactory would rather take a type back than keep a wrong one. It is the same promise again.
+
+**Sora**: Does it find every way to replace a method?
+
+**Haru**: No. Rails holds some values of its own, such as `Rails.application`. If code replaces one of them in a hidden way, sigfactory cannot see it.
+
+**Haru**: There it assumes that nobody does that, and writes the type.
+Other contracts have assumptions that are not checked too. `sigfactory assumed` shows which type relies on which assumption.
 
 ::: summary What Sora learned
 - Contracts give the types of Rails methods.
-- A contract is tied to what is inside a method, not to a version number.
-- If the body is different, or the app replaced the method, there is no type.
+- A contract is tied to the code inside a method, not to a version number.
+- If the code is different, or sigfactory sees that it was replaced, there is no type.
+- Some assumptions are not checked. sigfactory does not hide them. It lists them.
 :::
 
 **Sora**: So we have the database and Rails. The rest is the code I wrote.
 
-**Haru**: That is [the next chat](06-your-own-code.md).
+**Haru**: That is [the next chat](your-own-code.md).
