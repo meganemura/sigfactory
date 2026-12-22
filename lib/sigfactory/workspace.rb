@@ -858,7 +858,7 @@ module Sigfactory
         instance = !member.owner.include?(Signatures::SINGLETON) && member.calls.none? { _1.include?(Signatures::SINGLETON) }
         answered_ahead(texts, names, aside(facts, lines, held), inventory, late, instance:).each { |name, place| found[name] ||= place }
       end
-      found.merge!(replaced_readers(typed, Redefined.definitions(every), ClosedWorld.mixed_later(every), facts)) unless typed.empty?
+      found.merge!(replaced_readers(typed, Redefined.definitions(every), ClosedWorld.mixed_later(every, ran: ran(facts), held: booted_names(facts)), facts)) unless typed.empty?
       hierarchy = receivers(every.values, facts) unless readers.empty?
       parents = hierarchy ? library_parents(facts).merge(hierarchy.parents) : {} #: Hash[String, String?]
       # Two classes whose superclasses are all known share no object when
@@ -939,6 +939,22 @@ module Sigfactory
       end
       found
     end
+
+    # The Ruby files whose top level the boot ran, so what the facts say of a
+    # class holds what they mix in: the ones it loaded, as the facts' inputs
+    # name them. A template runs when it is rendered, a file of
+    # config/environments in its own environment alone, and what defines
+    # test data when a test asks.
+    # @rbs facts: Facts
+    #: (Facts) -> Set[String]
+    def ran(facts)
+      facts.inputs.files.keys.select { |path| path.end_with?(".rb") && !path.start_with?("config/environments/", "test/", "spec/") }.to_set - facts.unloaded
+    end
+
+    # The last names of the classes and modules the booted app holds.
+    # @rbs facts: Facts
+    #: (Facts) -> Set[String]
+    def booted_names(facts) = known_classes(facts).flat_map(&:keys).to_set { _1.split("::").last.to_s }
 
     # The typed methods of a library, as "Owner#name", that a text gives
     # another body where the booted app cannot say so, each with the place:

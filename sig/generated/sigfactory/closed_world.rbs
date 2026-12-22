@@ -131,16 +131,23 @@ module Sigfactory
     def self.late_mixins: (Hash[String, String]) -> Array[String]
 
     # The last names of the modules that code run after the boot mixes in
-    # or prepends, on anything: each constant that a def, a lambda, or a
-    # block that may run later hands to a mixer, by its name or through a
-    # send, and the receiver of append_features and its kin. nil where a
-    # mixer there is handed something else, such as a splat or a local, or
-    # a constant that a text writes, as `Other = Odd` and `Odd = Module.new`
-    # do: it may be any module. A send of a name the text does not give is
-    # no mixer in sight, and does not count.
+    # or prepends, on anything: each constant that a def, a lambda, a
+    # branch, or a block that may run later hands to a mixer, by its name or
+    # through a send, and the receiver of append_features and its kin. In a
+    # file that ran does not name, which the boot did not load, all code is
+    # such code. nil where a mixer there is handed something else, such as a
+    # splat or a local, or a constant that a text writes, as `Other = Odd`
+    # and `Odd = Module.new` do: it may be any module. A send of a name the
+    # text does not give is no mixer in sight, and does not count. held
+    # names the classes of the booted app, by their last names: a class
+    # statement of another name, in a file the boot did not load, makes a
+    # class of its own, and what its body mixes in changes no object of the
+    # library's.
     # @rbs texts: Hash[String, String]
-    # : (Hash[String, String]) -> Set[String]?
-    def self.mixed_later: (Hash[String, String]) -> Set[String]?
+    # @rbs ran: Set[String]
+    # @rbs held: Set[String]
+    # : (Hash[String, String], ran: Set[String], held: Set[String]) -> Set[String]?
+    def self.mixed_later: (Hash[String, String], ran: Set[String], held: Set[String]) -> Set[String]?
 
     # What a call hands to a mixer, nil standing for self and for the
     # argument that a method object of a mixer gets later, or nil where the
@@ -152,11 +159,19 @@ module Sigfactory
     # in a block other than BOOT_BLOCKS, which runs when it is called (a
     # block of IMMEDIATE_BLOCKS runs where the code around it does), with
     # whether it is one with no receiver on a module that the block around
-    # it makes, or on an example of RSpec's, which is none.
+    # it makes, or on an example of RSpec's, which is none. With branches, a
+    # call in a branch counts, which another boot may take. Every call
+    # counts where held is given: the boot did not run the file, and a class
+    # statement there of a name that held lacks makes a class.
     # @rbs path: String
     # @rbs text: String
-    # : (String, String) -> Array[[Prism::CallNode, bool]]
-    def self.late_calls: (String, String) -> Array[[ Prism::CallNode, bool ]]
+    # @rbs held: Set[String]?
+    # @rbs branches: bool
+    # : (String, String, ?held: Set[String]?, ?branches: bool) -> Array[[Prism::CallNode, bool]]
+    def self.late_calls: (String, String, ?held: Set[String]?, ?branches: bool) -> Array[[ Prism::CallNode, bool ]]
+
+    # What runs or not as the process that boots finds things.
+    BRANCHES: Array[singleton(Prism::Node)]
 
     # : (String) -> bool
     def self.spec?: (String) -> bool
