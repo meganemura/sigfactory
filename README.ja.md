@@ -187,6 +187,15 @@ entity が expose する名前はオブジェクトのメソッドでなけれ�
 この型には前提が 1 つあり、`sigfactory assumed` が表示します。フォームに渡る値は Ruby 自身のクラスと同じように変換できる、という前提です。
 既定ではオフです。
 
+`Sigfactory.graphql_type_arguments = true` は、[GraphQL](https://graphql-ruby.org/) の mutation や resolver が受け取る値に、宣言した引数から型をつけます。
+`argument :count, Integer` があれば `resolve` の `count:` は `Integer` になり、input object の値を読むメソッドにも同じように型がつきます。
+型がつくのは整数、浮動小数点数、文字列、ID、真偽値、日付、時刻、enum、input object です。
+リストは、クエリが中に nil を入れられるので、型なしのままです。
+必須の引数に型がつくのは、schema で `allow_legacy_invalid_variable_usages(false)` を指定しているときだけです。
+指定がないと、graphql-ruby は必須の引数に nil が届くクエリの一部を、ログに警告を出すだけで受け付けます。
+`prepare` や `loads` のある引数と、ほかのコードが値を渡すかもしれない引数も型なしのままで、理由は `sigfactory untyped` が示します。
+既定ではオフです。
+
 `Sigfactory.check_config = true` は、通常の検査に `config/` 以下の Ruby ファイルを加えます。
 `routes.rb` と `sigfactory.rb` は除きます。両方を有効にしても各ファイルを読むのは一度です。
 `check_config` を有効にして、起動したアプリが確認済みのメソッドを継承しているときは、

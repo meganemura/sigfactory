@@ -151,6 +151,12 @@ An attribute also stays untyped where code run after the boot may declare it aga
 The types take one thing for granted, which `sigfactory assumed` prints: a value that reaches the form converts as Ruby's own classes do.
 It is off by default.
 
+`Sigfactory.graphql_type_arguments = true` types what a [GraphQL](https://graphql-ruby.org/) mutation or resolver gets, from the arguments it declares: `argument :count, Integer` makes the `count:` of `resolve` an `Integer`, and an input object's readers get their types the same way.
+It types integers, floats, strings, IDs, booleans, dates, times, enums, and input objects. A list stays untyped, since a query can put a nil in it.
+A required argument has a type only where the schema sets `allow_legacy_invalid_variable_usages(false)`: without it, graphql-ruby accepts some queries that bring a nil there, with only a warning in the log.
+An argument with `prepare` or `loads`, and one that other code may give a value to, stays untyped, and `sigfactory untyped` gives the reason.
+It is off by default.
+
 Set `Sigfactory.check_config = true` to read just the Ruby files under
 `config/` in addition to the usual files. It leaves out `routes.rb` and
 `sigfactory.rb`. With both switches on, the checker reads each file once.

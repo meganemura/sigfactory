@@ -714,10 +714,6 @@ module Sigfactory
     # Writes every file and gathers what it leaves untyped, in one pass, so
     # the two never disagree.
     class Writer
-      @resting: Array[[ String, Contracts::Contract ]]
-
-      @routed: Set[String]
-
       @ahead: Hash[String, Array[[ Regexp, String ]]]
 
       @written: Hash[String, String]
@@ -756,6 +752,12 @@ module Sigfactory
 
       @entity_reads: Hash[String, Array[Facts::EntityRead]]?
 
+      @graphql_types: Hash[[ String, String ], Hash[String, String]]?
+
+      @graphql_rules: Array[Contracts::Contract]
+
+      @graphql_break: String?
+
       @form_attributes: Hash[[ String, String ], Facts::FormAttribute]?
 
       @form_rules: Array[Contracts::Contract]
@@ -767,6 +769,8 @@ module Sigfactory
       @endpoint_names: Array[String]?
 
       @relation_names: Array[String]?
+
+      @resting: Array[[ String, Contracts::Contract ]]
 
       @shipped_contract_names: Set[[ String, String ]]?
 
@@ -819,6 +823,8 @@ module Sigfactory
       @late: Hash[String, Array[[ Regexp, String ]]]
 
       @ahead_answers: Hash[[ Array[String], String ], String?]
+
+      @routed: Set[String]
 
       attr_reader files: Hash[String, String]
 
@@ -1245,6 +1251,47 @@ module Sigfactory
       # Each attribute that has a type, by the class that declares it.
       # : () -> Hash[[String, String], Facts::FormAttribute]
       def form_attributes: () -> Hash[[ String, String ], Facts::FormAttribute]
+
+      # Why no argument of a GraphQL resolver or an input object has a type,
+      # nil where they can: a schema says so, a body of graphql-ruby that the
+      # types stand on is not the reviewed one, or code run after the boot
+      # may change a declaration or a body.
+      # @rbs graphql: Facts::Graphql
+      # : (Facts::Graphql) -> String?
+      def graphql_unread: (Facts::Graphql) -> String?
+
+      # The type of each argument, by the class or module and the method
+      # that takes it: `resolve`, or the reader's own name.
+      # : () -> Hash[[String, String], Hash[String, String]]
+      def graphql_types: () -> Hash[[ String, String ], Hash[String, String]]
+
+      # @rbs return: Hash[[String, String], Hash[String, String]]
+      def read_graphql: () -> Hash[[ String, String ], Hash[String, String]]
+
+      # Why the app's code may hand the argument another value, nil where it
+      # does not.
+      # @rbs row: Facts::GraphqlArgument
+      # @rbs reader: bool
+      # : (Facts::GraphqlArgument, bool) -> String?
+      def graphql_reason: (Facts::GraphqlArgument, bool) -> String?
+
+      # The classes of the values, with the ones of the default that a def
+      # gives a keyword left out, or why that is not known.
+      # @rbs row: Facts::GraphqlArgument
+      # @rbs reader: bool
+      # : (Facts::GraphqlArgument, bool) -> [Array[String]?, String?]
+      def graphql_reads: (Facts::GraphqlArgument, bool) -> [ Array[String]?, String? ]
+
+      # The type of a reader that graphql-ruby made for an argument of an
+      # input object.
+      # @rbs owner: String
+      # @rbs method: Facts::Method
+      # : (String, Facts::Method) -> String?
+      def graphql_reader: (String, Facts::Method) -> String?
+
+      # What the types of the arguments take for granted.
+      # : () -> void
+      def rest_graphql: () -> void
 
       # Whether the class method is one Active Support writes on a subclass
       # of CurrentAttributes for a public instance method the subclass's
@@ -2780,6 +2827,10 @@ module Sigfactory
     # The types of a form's attributes hold while the app holds the bodies
     # that the contract of this method names.
     FORM_READER: String
+
+    # The way of graphql-ruby from a query to the method of a resolver, which
+    # the types of its keywords and of an input object's readers stand on.
+    GRAPHQL: String
 
     # What the writer of an attribute takes, by the type class it casts
     # with: the values that the cast reads as Ruby's own do. Anything else

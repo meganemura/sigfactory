@@ -1,0 +1,92 @@
+# frozen_string_literal: true
+
+require "test_helper"
+require "sigfactory/contracts"
+
+# The types that Signatures writes for the keywords of a GraphQL `resolve`
+# and the readers of an input object, from what a booted app would answer
+# and from the places its code names (GraphqlUses).
+class GraphqlTypesTest < Minitest::Test
+  Facts = Sigfactory::Facts
+  CONTRACTS = Sigfactory::Contracts.shipped.select { _1.forwards.include?(Sigfactory::Signatures::GRAPHQL) }.freeze
+  RUBY = <<~RUBY
+    class AddLine
+      def resolve(count:, line:, note: nil, size: "S") = count
+    end
+  RUBY
+
+  def row(owner, name, reads, **rest) = Facts::GraphqlArgument.new(owner:, name:, reads:, empty: false, absent: false, enum: false, reason: nil, **rest)
+
+  def rows
+    { arguments: [row("AddLine", "count", ["::Integer"]), row("AddLine", "line", ["::LineInput"]), row("AddLine", "note", ["::String"], empty: true, absent: true),
+                  row("AddLine", "size", ["::String"], absent: true, enum: true)],
+      readers: [row("LineInput", "note", ["::String"], empty: true), row("LineInput", "quantity", ["::Integer"])] }
+  end
+
+  # The namespace of the input object, whose readers graphql-ruby makes.
+  def input
+    order = Shop.facts.namespaces.find { _1.name == "Order" }
+    methods = %w[note quantity].map { |name| order.defined_methods.first.with(name:, singleton: false, visibility: "public", parameters: []) }
+    order.with(name: "LineInput", superclass: "Object", includes: [], extends: [], defined_methods: [], generated_methods: methods, record: nil)
+  end
+
+  # What a def gives an argument that the query leaves out.
+  DEFAULTS = { "default AddLine#note" => "nil", "default AddLine#size" => "::String" }.freeze
+
+  # The signatures of the two classes.
+  def written(uses = {}, digest: nil, **changed)
+    graphql = Facts::Graphql.new(broken: nil, unchecked: nil, schemas: ["ShopSchema"], family: ["AddLine", "LineInput"], declaring: [], **rows, **changed)
+    bodies = CONTRACTS.flat_map(&:premises).map { Facts::Body.new(gem: _1.gem, version: "0", path: _1.path, key: _1.key, digest: digest || _1.bodies.first, state: "active", detail: nil) }
+    places = DEFAULTS.merge(uses).transform_keys { "#{Sigfactory::Signatures::GRAPHQL} #{_1}" }
+    writer = Sigfactory::Signatures.of(Shop.facts.with(graphql:, bodies:, namespaces: Shop.facts.namespaces + [input]), Shop.declarations, Sigfactory::Outline.of(RUBY), CONTRACTS, written: places)
+    writer.values.join[/class ::AddLine.*?^end/m].to_s + writer.values.join[/class ::LineInput.*?^end/m].to_s
+  end
+
+  def test_each_argument_has_the_class_of_its_declared_type
+    text = written
+    assert_includes text, "(count: ::Integer, line: ::LineInput, ?note: ::String?, ?size: ::String?)"
+    assert_includes text, "%a{pure} def quantity: () -> ::Integer\n"
+    assert_includes text, "%a{pure} def note: () -> ::String?\n"
+  end
+
+  LEFT = "(count: untyped, line: untyped, ?note: untyped, ?size: untyped)"
+
+  # A schema that takes a variable of another type, and a query with no
+  # validation, bring a nil to an argument that the app requires.
+  def test_a_required_argument_has_no_type_where_a_query_may_skip_the_check
+    [written(unchecked: "ShopSchema takes a variable of another type"), written({ "nil" => "app/models/order.rb:3" })].each do |text|
+      assert_includes text, "(count: untyped, line: untyped, ?note: ::String?, ?size: ::String?)"
+      assert_match(/def quantity: \(\) \?\{.*untyped$/, text)
+      assert_includes text, "def note: () -> ::String?\n"
+    end
+  end
+
+  def test_nothing_has_a_type_where_the_way_to_resolve_is_not_the_read_one
+    assert_includes written(broken: "ShopSchema rescues StandardError"), LEFT
+    assert_includes written({ "any" => "app/models/order.rb:3" }), LEFT
+    assert_includes written(digest: "another body"), LEFT
+  end
+
+  # What a place in the app's code takes, by what it does.
+  def test_a_place_takes_only_what_it_may_change
+    {
+      "argument count" => ["(count: untyped, line: ::LineInput,", "quantity: () -> ::Integer"],
+      "argument quantity" => ["(count: ::Integer, line: ::LineInput,", "def quantity: () ?{"],
+      "enums" => ["(count: ::Integer, line: ::LineInput, ?note: ::String?, ?size: untyped)"],
+      "resolve line" => ["(count: ::Integer, line: untyped,", "quantity: () -> ::Integer"],
+      "resolve any" => [LEFT, "quantity: () -> ::Integer"],
+      "inputs" => ["(count: ::Integer, line: ::LineInput,", "def quantity: () ?{", "def note: () ?{"],
+      "written AddLine#count" => ["(count: untyped, line: ::LineInput,"],
+      "default AddLine#size" => ["?note: ::String?, ?size: untyped)"]
+    }.each do |key, held|
+      text = written({ key => key.start_with?("default") ? "" : "app/models/order.rb:3" })
+      held.each { assert_includes text, _1, key }
+    end
+  end
+
+  def test_a_reason_of_the_booted_app_and_a_class_no_signature_declares
+    known = rows.fetch(:arguments)
+    text = written(arguments: [known.first.with(reads: nil, reason: "the argument has a prepare"), known[1].with(reads: ["::Nowhere"]), *known.drop(2)])
+    assert_includes text, "(count: untyped, line: untyped, ?note: ::String?"
+  end
+end
