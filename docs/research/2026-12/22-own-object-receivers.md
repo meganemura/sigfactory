@@ -46,6 +46,7 @@ The first row is one cause: the symbol `:class` is left out of the names that co
 The other rows are deserializers, and `Marshal.load` of a file spells nothing at all.
 
 More forms will not close this: which calls can return a module is a question about every method of Ruby and of every library.
+A sweep of the CRuby 3.4.5 source and of Active Support, Active Record, Active Job, GlobalID, and Zeitwerk for ways to come to hold an existing module without writing its constant found 144, each run on Ruby 3.4.10 ([the table](../../../verification/own_object_receivers/lookups.md), `lookups.rb`). The candidate's list has 23 of them. Among the others: an alias constant or a table that a library keeps, `alias_method :kind, :class`, the receiver of a rescued error, a class given back by a deserializer or a cache, and 40 hooks in which Ruby or a library passes the module to the app's code as `self` or as an argument. The count is what was found, not what exists.
 So the honest wording is a premise, with the list as its check for the common forms: *the app's code gets a module from no call but the ones listed.*
 
 ### In a string that a library runs
