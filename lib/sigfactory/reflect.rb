@@ -5,6 +5,7 @@ require "json"
 require "ripper"
 require "yaml"
 require_relative "inputs"
+require_relative "schema_file"
 
 # Reads the facts of a booted Rails app: its models, each attribute's Ruby
 # types, its associations, enums, and scopes, the shape of every class and
@@ -383,6 +384,8 @@ def self.grape_type_inputs = @grape_type_inputs
       views = view_roots(root)
       patterns = Inputs::FACTS + roots.map { "#{_1}/**/*.rb" } + views.map { "#{_1}/**/*" } + FactoryAttributes.patterns(root) + Inputs::SIGNATURES
       inputs = Inputs.read(root, patterns + required(root, patterns))
+      # Before any model is asked for its columns.
+      SchemaFile.install
       ActiveRecord::Base.singleton_class.prepend(EnumRecorder)
       ActiveRecord::Base.singleton_class.prepend(ScopeRecorder)
       Module.prepend(MissingRecorder)
@@ -456,7 +459,7 @@ def self.grape_type_inputs = @grape_type_inputs
       object = application_object
       endpoints = endpoints(root)
       facts = {
-        sigfactory: 79,
+        sigfactory: 80,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
@@ -466,6 +469,7 @@ def self.grape_type_inputs = @grape_type_inputs
         routes: routes(root),
         namespaces: namespaces,
         constants: reader.values,
+        held_constants: reader.held_constants,
         models: read.map(&:last),
         tableless: tableless.map { { name: _1.name, table: _1.table_name } },
         unloaded: unloaded(root, inputs),
@@ -4497,9 +4501,10 @@ def self.grape_type_inputs = @grape_type_inputs
     # @rbs klass: untyped
     #: (untyped) -> Array[[String, String, String]]
     def self.checked_references(klass)
-      keys = klass.connection_pool.with_connection do |connection|
-        connection.foreign_keys(klass.table_name) if connection.supports_foreign_keys?
-      end #: Array[untyped]?
+      keys = SchemaFile.foreign_keys(klass.connection_pool, klass.table_name) ||
+             klass.connection_pool.with_connection do |connection|
+               connection.foreign_keys(klass.table_name) if connection.supports_foreign_keys?
+             end #: Array[untyped]?
       (keys || []).filter_map do |key|
         next unless key.column.is_a?(String) && key.primary_key.is_a?(String)
         next unless key.validated? && !key.deferrable
@@ -4691,6 +4696,7 @@ def self.grape_type_inputs = @grape_type_inputs
     class Namespaces
       # @rbs @files: Set[String]
       # @rbs @dirs: Array[String]
+      # @rbs @read: Hash[String, untyped]
       # @rbs @root: String
       # @rbs @real: Hash[String, String?]
       # @rbs @classes: Array[untyped]
@@ -4715,6 +4721,7 @@ def self.grape_type_inputs = @grape_type_inputs
         @root = root
         @real = {} #: Hash[String, String?]
         @route_extensions = []
+        @read = {} #: Hash[String, untyped]
         @classes = ObjectSpace.each_object(Class).to_a #: Array[untyped]
         routes = Rails.application.routes
         # The modules Rails includes for the named routes: a controller's
@@ -4726,7 +4733,7 @@ def self.grape_type_inputs = @grape_type_inputs
       #: () -> Array[Hash[Symbol, untyped]]
       def read
         @route_extensions.clear
-        found = {} #: Hash[String, untyped]
+        found = @read = {} #: Hash[String, untyped]
         queue = tops
         while (mod = queue.shift)
           name = MODULE_NAME.bind_call(mod)
@@ -4763,6 +4770,62 @@ def self.grape_type_inputs = @grape_type_inputs
         rescue StandardError, ScriptError
           nil
         end
+      end
+
+      # The classes whose value a literal writes.
+      PLAIN = [Integer, Float, String, Symbol, Regexp, Range, Array, Hash, TrueClass, FalseClass].freeze #: Array[Class]
+      # What the types of a literal stand on: Ruby's own, not a gem's.
+      LITERAL_METHODS = { Array => %i[freeze], Hash => %i[freeze], String => %i[freeze], Integer => %i[+ - *] }.freeze #: Hash[Class, Array[Symbol]]
+
+      # The constants the app's files set in the classes and modules read,
+      # by path, with the class of the value, where it is one of PLAIN with
+      # no method of its own. A name that any module holds from outside the
+      # app's files is left out, wherever that module is: a read before the
+      # app's assignment runs, or after a later mixin, could find that one.
+      # So is one that holds a value of another class anywhere, and every
+      # name where a class read, or one around it, answers
+      # const_missing itself.
+      #: () -> Hash[String, String]
+      def held_constants
+        none = {} #: Hash[String, String]
+        return none unless LITERAL_METHODS.all? { |owner, names| names.all? { owner.instance_method(_1).source_location.nil? } }
+
+        around = @read.keys.flat_map { |name| parts = name.split("::"); (1..parts.size).map { parts.take(_1).join("::") } }.uniq.filter_map { lookup(_1) }
+        ask = Kernel.instance_method(:method)
+        return none unless around.all? { |mod| (missing = ask.bind_call(mod, :const_missing)).owner.equal?(Module) && missing.source_location.nil? }
+
+        found = {} #: Hash[String, [Symbol, String]]
+        @read.each do |path, mod|
+          loadable(mod).each do |name, value|
+            kind = Kernel.instance_method(:class).bind_call(value)
+            next unless PLAIN.include?(kind) && Kernel.instance_method(:singleton_methods).bind_call(value).empty?
+
+            found["#{path}::#{name}"] = [name, kind.name.to_s] if app_constant?(mod, name)
+          end
+        end
+        kinds = found.values.group_by(&:first).transform_values { |all| all.map(&:last).uniq }
+        defined = Module.instance_method(:const_defined?)
+        elsewhere = Set.new #: Set[Symbol]
+        ObjectSpace.each_object(Module) do |mod|
+          kinds.each_key do |name|
+            next if elsewhere.include?(name) || !defined.bind_call(mod, name, false)
+
+            elsewhere << name unless app_constant?(mod, name) && kinds[name] == [kind_of(mod, name)]
+          end
+        end
+        found.reject { |_, (name, _)| elsewhere.include?(name) }.transform_values(&:last).sort.to_h
+      end
+
+      # The class of the value the module's own constant holds, "" for one
+      # whose autoload has not run.
+      # @rbs mod: untyped
+      # @rbs name: Symbol
+      #: (untyped, Symbol) -> String
+      def kind_of(mod, name)
+        return "" if Module.instance_method(:autoload?).bind_call(mod, name, false)
+
+        value = Module.instance_method(:const_get).bind_call(mod, name, false)
+        Kernel.instance_method(:class).bind_call(value).name.to_s
       end
 
       # The classes and modules outside the app's own code that the read
@@ -5306,6 +5369,15 @@ def self.grape_type_inputs = @grape_type_inputs
       # @rbs path: String
       #: (untyped, String) -> untyped
       def named(value, path) = Module === value && MODULE_NAME.bind_call(value) == path ? value : nil
+
+      # Whether a file of the app wrote the constant the module holds.
+      # @rbs mod: untyped
+      # @rbs name: Symbol
+      #: (untyped, Symbol) -> bool
+      def app_constant?(mod, name)
+        file, = Module.instance_method(:const_source_location).bind_call(mod, name, false)
+        !file.nil? && !file.empty? && app_file?(file)
+      end
 
       # @rbs path: String
       #: (String) -> bool

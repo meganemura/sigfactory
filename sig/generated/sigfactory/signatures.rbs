@@ -771,6 +771,14 @@ module Sigfactory
       # : (String) -> bool
       def known?: (String) -> bool
 
+      # The type a literal gives the constant of the path, untyped for any
+      # other. The class of the value the booted app holds is no type, since
+      # another boot may hold another, so Workspace puts the types of
+      # LiteralConstants in place of the classes.
+      # @rbs path: String
+      # : (String) -> String
+      def constant_type: (String) -> String
+
       # The helper module Rails includes in a test of Action View
       # (Signatures.helpers_under_test), nil for any other class.
       # @rbs name: String
