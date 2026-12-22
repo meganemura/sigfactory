@@ -2180,6 +2180,13 @@ end
       def call(node, scope)
         name = node.name
         arguments = node.arguments&.arguments || []
+        # A single expansion can carry both an eval selector and source
+        # reopening any owner, even through instance_eval on an object.
+        first_argument = arguments.first
+        if Redefined::SENDS.include?(name) && (first_argument.is_a?(Prism::SplatNode) || first_argument.is_a?(Prism::ForwardingArgumentsNode))
+          add(node, scope, nil, nil, nil, "#{name} with a packed selector")
+          return
+        end
         receiver = node.receiver
         side = scope.singleton #: bool?
         on_self = receiver.nil? || receiver.is_a?(Prism::SelfNode)

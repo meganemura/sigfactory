@@ -761,13 +761,15 @@ module Sigfactory
 
     # A literal chain ending at an ordinary selector already contributes
     # its name through walk. A computed first selector uses the existing
-    # dynamic call checks. Only a hidden subsequent selector needs a veto.
+    # dynamic call checks. A leading splat or forwarding argument can
+    # supply both the first selector and another one, even on public_send.
     #: (Prism::CallNode) -> bool
     def self.relay?(node)
       args = node.arguments
       return false unless args
 
       args.arguments.each_with_index do |arg, index|
+        return true if arg.is_a?(Prism::SplatNode) || arg.is_a?(Prism::ForwardingArgumentsNode)
         return index.positive? unless arg.is_a?(Prism::SymbolNode) || arg.is_a?(Prism::StringNode)
 
         name = arg.unescaped
