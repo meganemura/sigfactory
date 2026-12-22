@@ -23,3 +23,14 @@ ruby verification/binding_uses/cost.rb CHECKOUT GEMS_FOLDER...
 | Traces: `add_trace_func`, a handler with `(...)`, a handler that a subclass defines again | 34 to 36 | The first two are one word each. The last one stays unseen |
 
 On 525 gems (9,153 files under `lib/` and `app/`, the gems that hold a prompt left out) the conditions `cost.rb` holds name no place that the rule does not name today. They find 16 of the 28 forms, and cost no type on those gems.
+
+## Names of classes, or the methods
+
+A rule that takes the names of Proc's ancestors from the booted app and looks for a class of that name in the text answers the second family where the def stands in a class body. `proc_methods.rb` has 12 other ways to give a Proc such a method. The names miss 11: a string to `class_eval`, a class in a variable, `send(:define_method)`, `Module.new`, `Class.new(Proc)`, a class under another name.
+
+```bash
+ruby verification/binding_uses/proc_methods.rb [CHECKOUT]
+```
+
+The booted app holds the methods as well as the names. Reading each one where its `source_location` says it was written, and counting one that has no file or is not on its line, misses 2 of the 12: a method bound with `bind_call`, and one of the block's own singleton class, which no app can be asked about before the block exists.
+In the booted shop a Proc answers 36 methods written in Ruby. None takes a `binding`, and the reading takes 16 ms.
