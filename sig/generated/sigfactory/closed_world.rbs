@@ -67,6 +67,13 @@ module Sigfactory
     # : (Hash[String, String], String, ?definitions: Array[Redefined::Definition]) -> bool
     def self.may_define?: (Hash[String, String], String, ?definitions: Array[Redefined::Definition]) -> bool
 
+    # Whether the definition's text gives the name: as one it defines, or
+    # as one that an interpolated name it defines may be.
+    # @rbs definition: Redefined::Definition
+    # @rbs name: String
+    # : (Redefined::Definition, String) -> bool
+    def self.gives?: (Redefined::Definition, String) -> bool
+
     # The iterators, as "Class#name", that the class answers with Ruby's
     # own method: no definition of the texts may give the name a body on
     # the class, where one whose owner the texts do not settle may, and a
@@ -122,6 +129,14 @@ module Sigfactory
     # @rbs texts: Hash[String, String]
     # : (Hash[String, String]) -> Array[String]
     def self.late_mixins: (Hash[String, String]) -> Array[String]
+
+    # The last names of the modules that code run after the boot mixes in
+    # or prepends, on anything: each constant that a def, a lambda, or a
+    # block that may run later hands to a mixer, by its name or through a
+    # send, and the receiver of append_features and its kin.
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> Set[String]
+    def self.mixed_later: (Hash[String, String]) -> Set[String]
 
     # RSpec's blocks, in a spec file: a group's block is the body of a new
     # example group class, and an example's or a hook's block runs on an
