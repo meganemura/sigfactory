@@ -1,5 +1,5 @@
 {
- "sigfactory": 87,
+ "sigfactory": 90,
  "read_from": "app",
  "ruby": "4.0",
  "rails": "8.1.4.1",
@@ -6287,7 +6287,9 @@
    "changed": []
   }
  ],
+ "required_constants": {"rails/test_help":[],"test_helper":[]},
  "rake_files": null,
+ "library_files": null,
  "gems": [
   "actioncable",
   "actionmailbox",

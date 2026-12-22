@@ -33,10 +33,12 @@ require_relative "closed_world"
 require_relative "redefined"
 require_relative "renamed"
 require_relative "literal_constants"
+require_relative "library_files"
 require_relative "rake_files"
 require_relative "endpoint_params"
 require_relative "form_writes"
 require_relative "conversions"
+require_relative "required_constants"
 require_relative "receivers"
 require_relative "replaced"
 require_relative "spec_constants"
@@ -247,8 +249,10 @@ module Sigfactory
     # rake says whether the checked files hold a Rake file, so Reflect
     # reads how Rake runs one.
     # @rbs rake: bool
-    #: (FalseSignatures::Claims, ?Array[String]?, ?Array[Facts::Reference]?, ?Array[String], ?checked: Array[String], ?helpers: Array[[String, String]], ?rake: bool) -> Facts
-    def reflect(claims, declared = nil, referenced = nil, read = [], checked: [], helpers: test_requires, rake: checked.any? { RakeFiles.file?(_1) })
+    # requires lists each file a checked file requires at its top.
+    # @rbs requires: Array[String]
+    #: (FalseSignatures::Claims, ?Array[String]?, ?Array[Facts::Reference]?, ?Array[String], ?checked: Array[String], ?helpers: Array[[String, String]], ?rake: bool, ?requires: Array[String]) -> Facts
+    def reflect(claims, declared = nil, referenced = nil, read = [], checked: [], helpers: test_requires, rake: checked.any? { RakeFiles.file?(_1) }, requires: own_requires(checked))
       reason = unbootable
       raise BootFailed.new(reason, "") if reason
       return read_text(declared, referenced, read, checked) if plain?
@@ -286,7 +290,9 @@ module Sigfactory
                                             expansions: (expanded unless expanded.empty?),
                                             test_libraries: ({ patches: patches, requires: helpers.map { |feature, helper| { feature: feature, helper: helper } }, modules: Specs::FRAMEWORKS.keys,
                                                                matcher_bodies: Contracts.asked(matchers).map(&:to_h), groups: groups.flat_map { _1.spec_groups.to_a }.to_h, shared: groups.flat_map(&:spec_shared), delegates: delegates, folders: groups.flat_map { _1.spec_folders.to_a }.to_h, group_bodies: Contracts.asked(groups + group_rules + lets).map(&:to_h) } if declared),
-                                            rake_files: ({ feature: RakeFiles::FEATURE } if declared && rake) }),
+                                            requires: requires,
+                                            rake_files: ({ feature: RakeFiles::FEATURE } if declared && rake),
+                                            library_files: (LibraryFiles.among(checked) if declared) }),
                    encoding: "UTF-8")
         output, status = unbundled { Open3.capture2e(RbConfig.ruby, rails, "runner", RUNNER, scratch, request, chdir: @root) }
         unless status.success? && File.file?(scratch)
@@ -529,7 +535,7 @@ module Sigfactory
         outside: (empty if declared), referenced: referenced, indexed: {}, installations: {}, delegate_links: {}, libraries: libraries, bodies: nil, typed_methods: nil, expansions: nil,
         patches: empty, views: empty, controllers: empty, templates: empty, config_options: empty, load_hooks: empty, binding_writer: nil, answers: empty,
         infer_types: switches.fetch("infer_types"), check_templates: switches.fetch("check_templates"), check_tests: switches.fetch("check_tests"), check_db: switches.fetch("check_db"), check_tasks: switches.fetch("check_tasks"), check_scripts: switches.fetch("check_scripts"), check_config: switches.fetch("check_config"), spec_constants: switches.fetch("spec_constants"),
-        untyped_constants: empty, constants: empty, held_constants: {}, anonymous_concerns: empty, application_object: nil, endpoints: nil, forms: nil, test_libraries: nil, rake_files: nil
+        untyped_constants: empty, constants: empty, held_constants: {}, anonymous_concerns: empty, application_object: nil, endpoints: nil, forms: nil, test_libraries: nil, rake_files: nil, required_constants: {}, library_files: nil
       )
       write_facts(facts)
       facts
@@ -586,12 +592,17 @@ module Sigfactory
       # And whether a checked file is a Rake file, which no input names either.
       rake = libraries && checked.any? { RakeFiles.file?(_1) }
       unraked = current && current.rake_files.nil? == rake
-      return reflect(claims, names, referenced, reading, helpers: helpers, rake: rake) if current.nil? || other_ruby?(current) || (libraries && current.outside.nil?) || unasked || unread || unrequired || unraked || claims.unanswered(current.answers) || Contracts.unanswered?(@contracts, current.bodies, current.typed_methods, current.expansions)
+      # And the requires of the checked files, which are not all inputs.
+      requires = own_requires(checked)
+      unbrought = libraries && current && !(requires - current.required_constants.keys).empty?
+      # And of each file a library runs, which object it runs on.
+      unrun = libraries && LibraryFiles.among(checked) != (current&.library_files&.files || []).map(&:path)
+      return reflect(claims, names, referenced, reading, checked: checked, helpers: helpers, rake: rake, requires: requires) if current.nil? || unbrought || other_ruby?(current) || (libraries && current.outside.nil?) || unasked || unread || unrequired || unraked || unrun || claims.unanswered(current.answers) || Contracts.unanswered?(@contracts, current.bodies, current.typed_methods, current.expansions)
 
       inputs = current.inputs.reread(@root)
       changes = inputs.changes_since(current.inputs)
       return current if changes.empty?
-      return reflect(claims, names, referenced, reading, helpers: helpers, rake: rake) unless changes.all? { Inputs.signature_only?(_1) }
+      return reflect(claims, names, referenced, reading, checked: checked, helpers: helpers, rake: rake, requires: requires) unless changes.all? { Inputs.signature_only?(_1) }
 
       refreshed = current.with(inputs: inputs, answers: claims.kept(current.answers))
       write_facts(refreshed)
@@ -716,6 +727,14 @@ module Sigfactory
         elsif File.file?(full) then yield path, Pathname(File.realpath(full)).relative_path_from(root).to_s
         end
       end
+    end
+
+    # The files the checked Ruby files require at their top, by the name
+    # `require` takes.
+    # @rbs checked: Array[String]
+    #: (Array[String]) -> Array[String]
+    def own_requires(checked)
+      checked.select { _1.end_with?(".rb") }.flat_map { RequiredConstants.requires(File.read(File.join(@root, _1), encoding: "UTF-8")).keys }.uniq.sort
     end
 
     # The test helpers that load the libraries of the tests, from the root.

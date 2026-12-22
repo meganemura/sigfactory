@@ -120,7 +120,7 @@ Verified coverage: N/A (no verification evidence at .sigfactory/verified-methods
 
 ### 検査する範囲を選ぶ
 
-5 つの設定はどれも既定でオフです。
+sigfactory がマイグレーションに型を付けられる Rails アプリでは `check_db` が既定でオンで、ほかの 4 つの設定は既定でオフです。
 たとえば `config/sigfactory.rb` に `Sigfactory.check_templates = true` と書いて、1 つずつ試せます。
 今の検査範囲で型の付く呼び出しを増やすには、まず `infer_types` を試します。
 ほかのファイルも検査するには、そのファイルに対応する設定を選びます。
@@ -136,7 +136,7 @@ Verified coverage: N/A (no verification evidence at .sigfactory/verified-methods
 
 例の shop で Ruby 4.0 と scarp 0.2.0 を使い、`sigfactory check --no-baseline --json` を実行しました。
 この比較には実際のアプリ名もデータも載せていません。
-既定の検査には 3.15 秒かかりました。
+5 つともオフの検査には 3.15 秒かかりました。
 各設定だけをオンにし、毎回新しい shop のコピーで最初の検査を 3 回測った中央値を使いました。
 追加の時間には設定変更後に保存済みの facts を更新する時間も含みます。
 件数は表示されたエラーと警告の総数です。
@@ -155,13 +155,15 @@ sigfactory がまだ型をつけないヘルパーをテストが呼ぶので、
 `app/` を検査するターゲットは、そのフォルダを読みません。
 `sigfactory init` が書く Steepfile はそのフォルダを除くので、ふつうに `steep check` で `app/` を検査するときも読みません。
 
-`Sigfactory.check_db = true` は、同じターゲットで `db/` のマイグレーションとスキーマのファイルも読ませます。
+sigfactory は、同じターゲットで `db/` のマイグレーションとスキーマのファイルも読みます。
+古いマイグレーションがもうないコードを呼んでいる場合など、検査から外すには `Sigfactory.check_db = false` と書きます。
+後のマイグレーションで消える列を使うマイグレーションは、実行される時点では正しいので、その使い方は指摘しません。
 マイグレーションはスキーマの命令を `method_missing` 経由で呼び、それは接続に送られます。
 どのデータベース設定も 1 つのアダプターを指し、マイグレーションの実行戦略が Active Record のものなら、sigfactory はアダプターのメソッドをマイグレーションに宣言します。
 さらに `create_table` と `change_table` のブロックにアダプターが作るものの型を付け、`ActiveRecord::Schema[8.1].define` のブロックの self にも型を付けます。
 そのため `t.strng` や `add_colum` は検査の行になります。
-それ以外のアプリでは命令を宣言しないので、その 1 つずつが検査の行になります。
-既定ではオフです。
+それ以外では命令を宣言しないので、オンにするとその 1 つずつが検査の行になります。
+そのため、アダプターが複数あるアプリ、RBS コレクションが `ActiveRecord::Migration` を宣言しているアプリ、Rails アプリでないプロジェクトでは、`check_db` は既定でオフです。
 
 `Sigfactory.check_tasks = true` で、アプリを検査するターゲットに `lib/tasks/**/*.rake` だけを追加できます。既定ではオフです。
 
@@ -190,6 +192,11 @@ entity が expose する名前はオブジェクトのメソッドでなけれ�
 `check_config` を有効にして、起動したアプリが確認済みのメソッドを継承しているときは、
 `Rails.application.configure` のブロックの self をアプリとして読みます。
 初期化ファイル全体の self は変えません。既定では無効です。
+
+importmap-rails、Puma、SitemapGenerator は、`config/importmap.rb`、`config/puma.rb`、`config/sitemap.rb` をそれぞれ自分のオブジェクトの上で動かします。
+sigfactory は、ファイルの中身を 1 行も動かさずに、それがどのオブジェクトかを各ライブラリに聞きます。
+そのため `pin`、`threads`、`add` はそのオブジェクトの呼び出しになり、綴りの間違いは検査の行になります。
+ライブラリの答えが 1 つのクラスに決まらないときは、ファイルの先頭の階層を `Object` として読み、理由は `sigfactory untyped` が示します。
 
 Rake ファイルは Rake が動かすとおり、Rake の DSL を持つ Ruby の main オブジェクトの上で読むので、`task` や `namespace` はそこで self の呼び出しになります。
 `config/`、`lib/`、Rake タスク、`Rakefile`、`config.ru`、そして `bin/` と `script/` にある Ruby のシバンで始まるスクリプトです。

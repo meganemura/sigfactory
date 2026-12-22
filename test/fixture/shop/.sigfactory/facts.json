@@ -1,5 +1,5 @@
 {
- "sigfactory": 87,
+ "sigfactory": 90,
  "read_from": "app",
  "ruby": "4.0",
  "rails": "8.1.4.1",
@@ -2723,6 +2723,8 @@
   {"path":"ActiveRecord::RecordInvalid","nesting":[]},
   {"path":"ActiveRecord::RecordNotFound","nesting":[]},
   {"path":"ActiveRecord::Relation","nesting":[]},
+  {"path":"ActiveRecord::Schema","nesting":[]},
+  {"path":"ActiveRecord::Schema[8.1]","nesting":[]},
   {"path":"ActiveSupport::Concern","nesting":["Labelled"]},
   {"path":"ActiveSupport::Concern","nesting":["Order::Printable"]},
   {"path":"ActiveSupport::Concern","nesting":["RoundedPrice"]},
@@ -6412,7 +6414,7 @@
  "infer_types": false,
  "check_templates": false,
  "check_tests": false,
- "check_db": false,
+ "check_db": true,
  "check_tasks": false,
  "check_scripts": false,
  "check_config": false,
@@ -6442,7 +6444,9 @@
    "changed": []
   }
  ],
+ "required_constants": {"rails/test_help":[],"test_helper":[]},
  "rake_files": null,
+ "library_files": null,
  "gems": [
   "actioncable",
   "actionmailbox",
