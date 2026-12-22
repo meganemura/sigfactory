@@ -4,6 +4,8 @@
 require "prism"
 require "set"
 require_relative "closed_world"
+require_relative "computed_names"
+require_relative "literal"
 
 module Sigfactory
   # Which of the app's private methods and initializes a file that the
@@ -27,13 +29,18 @@ module Sigfactory
     PUBLIC = %i[public_send public_method public_instance_method try try!].to_set.freeze #: Set[Symbol]
     NAMED = [*ClosedWorld::SENDS, *ClosedWorld::METHOD_OBJECTS, *PUBLIC, :define_method, :alias_method].to_set.freeze #: Set[Symbol]
 
+    # The calls above, and the ones that run a string as code. One of them
+    # handed on as a name takes its own name from the arguments after it.
+    HANDED = (NAMED + ClosedWorld::STRING_EVALS + ComputedNames::FOLDS + [:to_proc]).freeze #: Set[Symbol]
+
     # Code in a template, and the forms above in a text that Prism does not
     # parse: a call that takes a name or a string as code, with an argument
-    # that is no literal, and a `new` on what is no constant.
+    # that is no literal alone, one of these calls handed on as a name, and
+    # a `new` on what is no constant.
     TAG = /<%(.*?)%>/m #: Regexp
-    VALUE = /(?![\w:=?!])(?>\s*\(?\s*)(?!\)|\z|\{|do\b|:[a-z_]\w*[?!]?|"[\w?!]*"|'[\w?!]*')/ #: Regexp
-    SENT = /(?<![\w:"'-])(?:#{Regexp.union([*(NAMED - PUBLIC), *ClosedWorld::STRING_EVALS].map(&:to_s).sort_by { -_1.size })})#{VALUE}/ #: Regexp
-    SENT_PUBLIC = /(?<![\w:"'-])(?:#{Regexp.union(PUBLIC.map(&:to_s).sort_by { -_1.size })})#{VALUE}/ #: Regexp
+    ALONE = /(?=\s*(?:[,)\]};\n]|\z|(?:do|if|unless|and|or)\b))/ #: Regexp
+    VALUE = /(?![\w:=?!])(?>\s*\(?\s*)(?!\)|\z|\{|do\b|(?::[a-z_]\w*[?!]?|"[\w?!]*"|'[\w?!]*')#{ALONE})/ #: Regexp
+    SENT = /(?<![\w:"'-])(?:#{Regexp.union([*(HANDED - ComputedNames::FOLDS - [:to_proc])].map(&:to_s).sort_by { -_1.size })})#{VALUE}|(?<![\w:]):["']?(?:#{Regexp.union((HANDED - %i[method]).map(&:to_s).sort_by { -_1.size })})(?![\w?!:])|\(\s*["':]+(?:method|#{Regexp.union((HANDED - %i[method]).map(&:to_s))})\b/ #: Regexp
     BUILT = /(?:[)\]}?!]|(?<![\w:])[a-z_@$][\w@]*)\s*(?:&?\.|::)\s*new\b|&\s*:new\b|\(\s*:new\b/ #: Regexp
 
     # @rbs @words: Hash[String, String]
@@ -50,9 +57,26 @@ module Sigfactory
         # A shell script says what it runs in its own words alone.
         next if text.start_with?("#!") && !text.lines.first.to_s.match?(/ruby|rails|rake/)
 
-        parsed = Prism.parse(text)
+        parsed = Prism.parse(path.end_with?(".erb") || text.include?("<%") ? Elsewhere.ruby_of(text) : text)
         parsed.success? ? read(path, parsed.value) : skim(path, text)
       end
+    end
+
+    # The Ruby of an ERB template, with each tag on its own line, as the body
+    # of a method, since a layout yields. What stands between the tags is text
+    # of the page.
+    # @rbs text: String
+    #: (String) -> String
+    def self.ruby_of(text)
+      at = 0
+      code = +"def page;"
+      text.scan(/<%(%|#|=|-)?(.*?)-?%>/m) do
+        found = Regexp.last_match #: MatchData
+        code << "\n" * found.pre_match[at..].to_s.count("\n") << ";"
+        code << (%w[% #].include?(found[1].to_s) ? "\n" * found[2].to_s.count("\n") : found[2].to_s) << ";"
+        at = found.end(0).to_i
+      end
+      code << "\nend"
     end
 
     # Why a file the checker does not read may call the method, nil when
@@ -81,30 +105,64 @@ module Sigfactory
     # @rbs root: Prism::Node
     #: (String, Prism::Node) -> void
     def read(path, root)
+      # A block, a fold, an enumerator, or a second name that runs a method
+      # by a name the text does not give.
+      by_value = ComputedNames.new(Set.new, Set.new).places(root).first
+      @private_calls ||= "#{path}:#{by_value.first.location.start_line}" if by_value
       left = [root] #: Array[Prism::Node]
       while (node = left.pop)
         left.concat(node.compact_child_nodes)
-        @builds ||= "#{path}:#{node.location.start_line}" if builds?(node)
-        next unless node.is_a?(Prism::CallNode) && computed?(node)
-
         place = "#{path}:#{node.location.start_line}"
-        PUBLIC.include?(node.name) ? @public_calls ||= place : @private_calls ||= place
+        @builds ||= place if builds?(node)
+        next unless node.is_a?(Prism::CallNode)
+
+        arguments = node.arguments&.arguments || []
+        case reach(node.name, arguments)
+        when :private then @private_calls ||= place
+        when :public then @public_calls ||= place
+        end
+        code = arguments.first
+        read(path, Prism.parse(code.unescaped).value) if ClosedWorld::STRING_EVALS.include?(node.name) && code.is_a?(Prism::StringNode)
       end
     end
 
-    # Whether the call takes the name of a method, or code, from a value
-    # that the text does not spell. A string's own words are among the
-    # words of the text.
-    # @rbs node: Prism::CallNode
-    #: (Prism::CallNode) -> bool
-    def computed?(node)
-      return false unless NAMED.include?(node.name) || ClosedWorld::STRING_EVALS.include?(node.name)
+    # Which methods the call may reach by a name, or code, that it takes
+    # from a value the text does not spell: any one, a public one alone, or
+    # none (nil). A string's own words are among the words of the text.
+    # @rbs name: Symbol
+    # @rbs arguments: Array[Prism::Node]
+    #: (Symbol, Array[Prism::Node]) -> Symbol?
+    def reach(name, arguments)
+      return nil unless HANDED.include?(name)
 
-      first = node.arguments&.arguments&.first
+      first, *rest = arguments
       # With no argument, instance_eval runs its block, and `method` is a
       # method of the app's or a local.
-      !first.nil? && !first.is_a?(Prism::SymbolNode) && !first.is_a?(Prism::StringNode)
+      return nil if first.nil?
+      # ComputedNames reads a fold, but not one that another call runs.
+      return (:private unless arguments.all? { spelt(_1) }) if name == :alias_method
+
+      sent = spelt(first)
+      if sent
+        return nil if ClosedWorld::STRING_EVALS.include?(name) || !HANDED.include?(sent)
+        # The object runs the call it names wherever it goes, and the block
+        # of a symbol runs the method of any name.
+        return :private if ClosedWorld::METHOD_OBJECTS.include?(name) || sent == :to_proc
+        return reach(sent, rest) unless ComputedNames::FOLDS.include?(sent)
+
+        return rest.all? { spelt(_1) } ? nil : :private
+      end
+      return nil if ComputedNames::FOLDS.include?(name) || name == :to_proc
+      return :private if !PUBLIC.include?(name) || ClosedWorld::METHOD_OBJECTS.include?(name) || first.is_a?(Prism::SplatNode)
+
+      # The name may be `send`, which then takes its own from the next one.
+      rest.all? { spelt(_1) } ? :public : :private
     end
+
+    # The name a symbol or a string spells, nil for another value.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> Symbol?
+    def spelt(node) = node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode) ? Literal.symbol(node.unescaped) : nil
 
     # Whether the node builds an object of a class that the text need not
     # spell: a new on what is no constant, or `new` handed on as a name.
@@ -113,9 +171,11 @@ module Sigfactory
     def builds?(node)
       case node
       when Prism::CallNode
-        return true if NAMED.include?(node.name) && node.arguments&.arguments&.first.then { _1.is_a?(Prism::SymbolNode) && _1.unescaped == "new" }
+        return true if HANDED.include?(node.name) && (node.arguments&.arguments || []).any? { spelt(_1) == :new }
 
         receiver = node.receiver
+        return true if node.name == :to_proc && receiver && spelt(receiver) == :new
+
         node.name == :new && !receiver.nil? && !spelled?(receiver)
       when Prism::BlockArgumentNode then node.expression.then { _1.is_a?(Prism::SymbolNode) && _1.unescaped == "new" }
       else false
@@ -149,7 +209,6 @@ module Sigfactory
       code = text.include?("<%") ? text.scan(TAG).join("\n") : text
       @builds ||= path if code.match?(BUILT)
       @private_calls ||= path if code.match?(SENT)
-      @public_calls ||= path if code.match?(SENT_PUBLIC)
     end
   end
 end
