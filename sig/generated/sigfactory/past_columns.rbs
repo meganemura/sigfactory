@@ -61,6 +61,9 @@ module Sigfactory
 
     WAYS: Array[Symbol]
 
+    # Every statement whose name says here what it does.
+    STATEMENTS: Array[Symbol]
+
     # What stands around a statement that every run reaches.
     PLAIN: Array[singleton(Prism::Node)]
 
@@ -127,8 +130,8 @@ module Sigfactory
     end
 
     # What stands around a statement: the def, the way, and what each block
-    # parameter holds, a table's own object (:table) or a table's name or
-    # model (:name). sure is whether every run of the def reaches it, and
+    # parameter holds, a table's own object (:table), a table's name or
+    # model (:name), or what a reversible gives its block (:ways). sure is whether every run of the def reaches it, and
     # leaves where the def's first `return` or its like stands.
     class Around < Data
       attr_reader scope(): Integer
@@ -223,6 +226,10 @@ module Sigfactory
     def read: (Integer, String) -> Migration
 
     # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def redefined?: (Prism::Node) -> bool
+
+    # @rbs node: Prism::Node
     # @rbs around: Around
     # @rbs migration: Migration
     # : (Prism::Node, Around, Migration) -> void
@@ -238,9 +245,22 @@ module Sigfactory
     # : (Prism::CallNode, Prism::BlockNode, Around, Migration) -> Around
     def inside: (Prism::CallNode, Prism::BlockNode, Around, Migration) -> Around
 
+    # Whether the call is `up` or `down` on what a reversible gave: another
+    # object answers the same names in its own way.
+    # @rbs node: Prism::CallNode
+    # @rbs around: Around
+    # : (Prism::CallNode, Around) -> bool
+    def way?: (Prism::CallNode, Around) -> bool
+
+    # Whether something in the block writes the local.
+    # @rbs node: Prism::Node
+    # @rbs name: Symbol
+    # : (Prism::Node, Symbol) -> bool
+    def written?: (Prism::Node, Symbol) -> bool
+
     # Whether a call runs its block to the end each time: a statement of the
-    # migration's own that runs its block once, a way of a reversible, or
-    # `each` on a list that is not empty.
+    # migration's own that runs its block once, or `each` on a list that is
+    # not empty.
     # @rbs node: Prism::CallNode
     # : (Prism::CallNode) -> bool
     def runs?: (Prism::CallNode) -> bool

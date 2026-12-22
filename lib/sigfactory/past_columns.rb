@@ -62,6 +62,9 @@ module Sigfactory
     ONCE = %i[reversible up_only say_with_time suppress_messages create_table change_table create_join_table].freeze #: Array[Symbol]
     WAYS = %i[up down].freeze #: Array[Symbol]
 
+    # Every statement whose name says here what it does.
+    STATEMENTS = (ADDS + REMOVES + TABLES + ONCE + %i[rename_column drop_table rename_table revert execute]).freeze #: Array[Symbol]
+
     # What stands around a statement that every run reaches.
     PLAIN = [Prism::ProgramNode, Prism::StatementsNode, Prism::ClassNode, Prism::ModuleNode, Prism::SingletonClassNode].freeze #: Array[singleton(Prism::Node)]
 
@@ -106,8 +109,8 @@ module Sigfactory
     )
 
     # What stands around a statement: the def, the way, and what each block
-    # parameter holds, a table's own object (:table) or a table's name or
-    # model (:name). sure is whether every run of the def reaches it, and
+    # parameter holds, a table's own object (:table), a table's name or
+    # model (:name), or what a reversible gives its block (:ways). sure is whether every run of the def reaches it, and
     # leaves where the def's first `return` or its like stands.
     Around = Data.define(
       :scope, #: Integer
@@ -255,8 +258,18 @@ module Sigfactory
     #: (Integer, String) -> Migration
     def read(version, text)
       migration = Migration.new(version: version, effects: [], scopes: [])
-      visit(Prism.parse(text).value, Around.new(scope: 0, down: false, held: {}, sure: true, leaves: nil), migration)
+      program = Prism.parse(text).value
+      # A statement that the file defines itself does what that def does.
+      visit(program, Around.new(scope: 0, down: false, held: {}, sure: !redefined?(program), leaves: nil), migration)
       migration.with(effects: migration.effects.sort_by.with_index { |effect, index| [effect.line, index] })
+    end
+
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> bool
+    def redefined?(node)
+      return true if node.is_a?(Prism::DefNode) && STATEMENTS.include?(node.name)
+
+      node.compact_child_nodes.any? { redefined?(_1) }
     end
 
     # @rbs node: Prism::Node
@@ -299,18 +312,23 @@ module Sigfactory
     # @rbs migration: Migration
     #: (Prism::CallNode, Prism::BlockNode, Around, Migration) -> Around
     def inside(node, block, around, migration)
-      if node.name == :down && node.receiver
+      way = way?(node, around)
+      if way && node.name == :down
         around = around.with(down: true)
         migration.scopes << [block.location.start_line..block.location.end_line, around.scope, true]
       end
-      around = around.with(sure: around.sure && runs?(node))
-      parameter = parameter_of(block) or return around
+      around = around.with(sure: around.sure && (way || runs?(node)))
+      # A name of the block's own hides one outside, and a name that the
+      # block writes holds no longer what the call gave.
+      around = around.with(held: around.held.except(*block.locals))
+      parameter = parameter_of(block)
+      return around if parameter.nil? || written?(block, parameter)
 
-      # A parameter of the same name as one outside hides it.
-      around = around.with(held: around.held.except(parameter))
       list = node.receiver
       if TABLES.include?(node.name)
         held = [:table, tables_in(node.arguments&.arguments&.first, around)] #: [Symbol, Array[String]?]
+      elsif node.name == :reversible && list.nil?
+        held = [:ways, nil] #: [Symbol, Array[String]?]
       elsif node.name == :each && list.is_a?(Prism::ArrayNode)
         tables = list.elements.map { tables_in(_1, around) }
         held = [:name, (tables.compact.flatten if tables.all?)] #: [Symbol, Array[String]?]
@@ -320,16 +338,36 @@ module Sigfactory
       around.with(held: around.held.merge(parameter => held))
     end
 
+    # Whether the call is `up` or `down` on what a reversible gave: another
+    # object answers the same names in its own way.
+    # @rbs node: Prism::CallNode
+    # @rbs around: Around
+    #: (Prism::CallNode, Around) -> bool
+    def way?(node, around)
+      receiver = node.receiver
+      receiver.is_a?(Prism::LocalVariableReadNode) && WAYS.include?(node.name) && around.held[receiver.name]&.first == :ways
+    end
+
+    # Whether something in the block writes the local.
+    # @rbs node: Prism::Node
+    # @rbs name: Symbol
+    #: (Prism::Node, Symbol) -> bool
+    def written?(node, name)
+      case node
+      when Prism::LocalVariableWriteNode, Prism::LocalVariableTargetNode, Prism::LocalVariableOrWriteNode, Prism::LocalVariableAndWriteNode, Prism::LocalVariableOperatorWriteNode
+        return true if node.name == name
+      end
+      node.compact_child_nodes.any? { written?(_1, name) }
+    end
+
     # Whether a call runs its block to the end each time: a statement of the
-    # migration's own that runs its block once, a way of a reversible, or
-    # `each` on a list that is not empty.
+    # migration's own that runs its block once, or `each` on a list that is
+    # not empty.
     # @rbs node: Prism::CallNode
     #: (Prism::CallNode) -> bool
     def runs?(node)
       receiver = node.receiver
       return node.name == :each && receiver.elements.any? && receiver.elements.none?(Prism::SplatNode) if receiver.is_a?(Prism::ArrayNode)
-      return WAYS.include?(node.name) if receiver.is_a?(Prism::LocalVariableReadNode)
-
       receiver.nil? && ONCE.include?(node.name) && !guarded?(node)
     end
 
