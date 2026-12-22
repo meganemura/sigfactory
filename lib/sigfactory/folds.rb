@@ -14,22 +14,16 @@ module Sigfactory
   module Folds
     NAMES = %i[inject reduce].freeze #: Array[Symbol]
 
-    # Values that Ruby refuses as a name, as the 0 in `reduce(0, &block)`.
-    NO_NAMES = [
-      Prism::IntegerNode, Prism::FloatNode, Prism::RationalNode, Prism::ImaginaryNode, Prism::RangeNode, Prism::ArrayNode, Prism::HashNode,
-      Prism::KeywordHashNode, Prism::NilNode, Prism::TrueNode, Prism::FalseNode, Prism::RegularExpressionNode, Prism::LambdaNode
-    ].freeze #: Array[singleton(Prism::Node)]
-
     # The arguments that may be the name of the method the fold runs. A splat
-    # among them is one that may hold it.
+    # among them is one that may hold it. No literal is left out: Ruby asks
+    # any object for its to_str, and a class such as Array may be given one.
     # @rbs arguments: Array[Prism::Node]
     # @rbs block: Prism::Node?
     #: (Array[Prism::Node], Prism::Node?) -> Array[Prism::Node]
     def self.names(arguments, block)
       return [] if arguments.size < 2 && block?(block) && arguments.none? { open?(_1) }
 
-      held = arguments.size < 2 || arguments.any? { open?(_1) } ? arguments : arguments.drop(1)
-      held.reject { |each| NO_NAMES.any? { each.is_a?(_1) } }
+      arguments.size < 2 || arguments.any? { open?(_1) } ? arguments : arguments.drop(1)
     end
 
     # Whether the argument stands for any number of them. Keywords that are

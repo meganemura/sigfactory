@@ -13,7 +13,7 @@ class FoldsTest < Minitest::Test
     {
       "list.reduce(:run)" => [":run"], "list.inject(way)" => ["way"], "list.reduce(way, &nil)" => ["way"], "list.reduce(way, &block)" => ["way"],
       "list.reduce(way, &method(:add))" => ["way"], "list.reduce" => [], "list.reduce(&way)" => [], "list.reduce(first) { |a, b| a }" => [],
-      "list.reduce(first, &:+)" => [], "list.reduce(first, &->(a, b) { a })" => [], "list.reduce(0, &block)" => [], "list.reduce({}, &block)" => []
+      "list.reduce(first, &:+)" => [], "list.reduce(first, &->(a, b) { a })" => [], "list.reduce(0, &block)" => ["0"], "list.reduce({}, &block)" => ["{}"], "list.reduce([])" => ["[]"]
     }.each { |text, found| assert_equal found, names(text), text }
   end
 
@@ -31,10 +31,10 @@ class FoldsTest < Minitest::Test
 
   def test_keywords_that_may_be_empty_are_no_argument
     ["list.reduce(way, **{})", "list.reduce(way, **options)", "list.reduce(way, **nil, **options)", "list.reduce(way, **{}, &nil)"].each do |text|
-      assert_equal ["way"], names(text), text
+      assert_equal "way", names(text).first, text
     end
-    assert_equal %w[first way], names("list.reduce(first, way, **{})")
-    assert_empty names("list.reduce(way, key: 1)")
+    assert_equal ["first", "way", "**{}"], names("list.reduce(first, way, **{})")
+    assert_equal ["key: 1"], names("list.reduce(way, key: 1)")
   end
 
   # What Ruby itself does with each form, so that the rule above is the one

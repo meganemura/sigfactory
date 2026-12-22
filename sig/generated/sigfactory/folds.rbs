@@ -11,11 +11,9 @@ module Sigfactory
   module Folds
     NAMES: Array[Symbol]
 
-    # Values that Ruby refuses as a name, as the 0 in `reduce(0, &block)`.
-    NO_NAMES: Array[singleton(Prism::Node)]
-
     # The arguments that may be the name of the method the fold runs. A splat
-    # among them is one that may hold it.
+    # among them is one that may hold it. No literal is left out: Ruby asks
+    # any object for its to_str, and a class such as Array may be given one.
     # @rbs arguments: Array[Prism::Node]
     # @rbs block: Prism::Node?
     # : (Array[Prism::Node], Prism::Node?) -> Array[Prism::Node]
