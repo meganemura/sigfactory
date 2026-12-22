@@ -147,7 +147,12 @@ class ReplacedReadersTest < Minitest::Test
     ["while go\n  Coupon.prepend(Odd)\n  break\nend", "Coupon.prepend(Odd) until go", "for x in xs do Coupon.prepend(Odd) end", "return unless go\nCoupon.prepend(Odd)", "go or raise\nCoupon.prepend(Odd)",
      "LIST.each { Coupon.prepend(Odd) }", "loop do\n  break\n  Coupon.prepend(Odd)\nend", "begin\n  go\n  Coupon.prepend(Odd)\nrescue StandardError\nend", "catch(:x) { go; Coupon.prepend(Odd) }",
      "go&.prepend(Odd)", "X ||= Coupon.prepend(Odd)", "Coupon.class_eval do\n  next if go\n  prepend Odd\nend", "END { Coupon.prepend(Odd) }", "Other.configure { Coupon.prepend(Odd) }",
-     "ActiveSupport.on_load(:no_such_hook) { Coupon.prepend(Odd) }", "module Base\n  included { prepend Odd }\nend"].each do |text|
+     "ActiveSupport.on_load(:no_such_hook) { Coupon.prepend(Odd) }", "module Base\n  included { prepend Odd }\nend",
+     # A part of an expression that leaves skips what comes after it.
+     "[(return unless go), Coupon.prepend(Odd)]", "Coupon.prepend((return unless go; Odd))", "go((raise if go), Coupon.prepend(Odd))",
+     # An object may have a `tap` or a `class_eval` that runs no block.
+     "go.tap { Coupon.prepend(Odd) }", "go.then { Coupon.prepend(Odd) }", "go.class_eval { Coupon.prepend(Odd) }", "go.to_prepare { Coupon.prepend(Odd) }",
+     "class Gate\n  def self.class_eval = go\nend\nGate.class_eval { Coupon.prepend(Odd) }", "class Shop::Module\nend\nModule.new { Coupon.prepend(Odd) }"].each do |text|
       assert_equal READERS, found(odd + text, path: "config/initializers/late.rb").keys, text
     end
     # What runs whenever the file does is in the facts, and only the prepend
@@ -158,6 +163,24 @@ class ReplacedReadersTest < Minitest::Test
     end
   end
 
+  # A mixer that the boot ran runs again when the file is loaded again, and
+  # then may be handed another module. What it is handed says so: a
+  # condition, a local, a call of the app's own method, or a constant that
+  # is written as one of these.
+  def test_a_mixer_that_may_get_another_module_takes_the_type_away
+    odd = "module Odd\n  def code = 7\n  def latest = 7\nend\n"
+    ["Report.singleton_class.prepend(go ? Odd : Module.new)", "Pick = go ? Odd : Module.new\nReport.singleton_class.prepend(Pick)", "Pick = go || Odd\nOther = Pick\nReport.extend(Other)",
+     "Pick ||= Odd\nReport.extend(Pick)", "Pick = Odd if go\nReport.extend(Pick)", "Shop::Pick = go(Odd)\nReport.extend(Shop::Pick)", "pick = Odd\nReport.extend(pick)", "Report.extend(go(Odd))",
+     "Pick, Rest = go\nReport.extend(Pick)", "pick = Module.new\npick = Odd if go\nReport.extend(pick)", "module Search\n  def self.[](way)\n    return Odd if way\n    Module.new { way }\n  end\nend\nReport.extend(Search[go])", "module Late\n  def code = 7 if go\n  def latest = 7 if go\nend\nReport.singleton_class.prepend(Late)",
+     "module Late\n  define_method(:code) { 7 } if go\n  define_method(:latest) { 7 } if go\nend\nReport.singleton_class.prepend(Late)"].each do |text|
+      assert_equal READERS, found(odd + text, path: "config/initializers/late.rb").keys.sort_by { READERS.index(_1) }, text
+    end
+    ["Report.extend(Odd)", "Report.extend((Odd))", "Report.singleton_class.include(Odd, Comparable)", "Pick = Odd\nReport.extend(Pick)", "Pick = Module.new\nReport.extend(Pick)", "Report.extend(Module.new { go })", "pick = Module.new { go }\nReport.extend(pick)", "module Search\n  def self.[](way) = Module.new { way }\nend\nReport.extend(Search[:title])",
+     "class Report\n  include Rails.application.routes.url_helpers\n  extend self\nend"].each do |text|
+      assert_empty found(odd + text, path: "config/initializers/late.rb"), text
+    end
+  end
+
   # The app's Coupon inherits from ApplicationRecord and mixes in Labelled,
   # and its own object extends Labelled::ClassMethods. A method that one of
   # them gets after the boot answers ahead of the library's there.
@@ -165,8 +188,8 @@ class ReplacedReadersTest < Minitest::Test
     records = [C::Contract.new(name: "shop/records", premises: [], typed: [member("ApplicationRecord", "code"), member("ApplicationRecord::<<self", "latest")], guards: [], assumed: [])]
     on_records = ->(text, **rest) { found(text, contracts: records, **rest).keys }
     late = { "ApplicationRecord#code" => ["class Coupon\n  def code = 7 if go\nend", "module Labelled\n  return if go\n  def code = 7\nend".sub("return if go", "go or raise"), "module Labelled\n  define_method(:code) { 7 } if go\nend",
-                                          "def late = Labelled.define_method(:code) { 7 }", "Labelled&.define_method(:code) { 7 }"],
-             "ApplicationRecord::<<self#latest" => ["class Coupon\n  def self.latest = 7 if go\nend", "module Labelled\n  module ClassMethods\n    def latest = 7 if go\n  end\nend"] }
+                                          "def late = Labelled.define_method(:code) { 7 }", "Labelled&.define_method(:code) { 7 }", "module RoundedPrice\n  def code = 7 if go\nend"],
+             "ApplicationRecord::<<self#latest" => ["class Coupon\n  def self.latest = 7 if go\nend", "module Labelled\n  module ClassMethods\n    def latest = 7 if go\n  end\nend", "module Labelled\n  def latest = 7 if go\nend"] }
     late.each { |key, texts| texts.each { |text| assert_equal [key], on_records.(text), text } }
     ["class Coupon\n  def code = 7\nend", "module Labelled\n  def code = 7\nend", "class Coupon\n  def code\n    go\n  rescue StandardError\n    7\n  end\nend"].each do |text|
       assert_empty on_records.(text), text
@@ -174,7 +197,7 @@ class ReplacedReadersTest < Minitest::Test
     end
     # Another class, a module of another class, and the other side answer
     # no call of the library's method.
-    ["class Checkout\n  def code = 7 if go\nend", "module RoundedPrice\n  def code = 7 if go\nend", "class Coupon\n  def self.code = 7 if go\nend", "module Labelled\n  def latest = 7 if go\nend"].each { assert_empty on_records.(_1), _1 }
+    ["class Checkout\n  def code = 7 if go\nend", "class Coupon\n  def self.code = 7 if go\nend"].each { assert_empty on_records.(_1), _1 }
   end
 
   # A type that stands on a method the library calls by name goes with it.
@@ -209,6 +232,11 @@ class ReplacedReadersTest < Minitest::Test
     assert_equal ["Report::<<self#latest"], found("class Report\n  def self.latest = 7\nend", path: "lib/late.rb").keys
     assert_equal ["customer="], found("task(:late) { Coupon.first.customer = 7 }", path: "lib/tasks/late.rake").keys
     assert_equal ["customer="], found("Coupon.first.customer = 7", path: "config/initializers/late.rb").keys
+    # A load runs a file of any name, and one of a folder that tools write
+    # where the app names it.
+    assert_equal ["Report::<<self#latest"], found("Report.define_singleton_method(:latest) { 7 }", path: "lib/late.rules").keys
+    assert_equal READERS, found("module Odd\n  def code = 7\n  def latest = 7\nend\nCoupon.prepend(Odd)", path: "config/late").keys
+    assert_empty found("Coupon.first.customer = 7", path: "tmp/late.rules")
     # A call with no receiver in an example runs on the example.
     assert_empty found("RSpec.describe(Coupon) { it('swaps') { swap(7) } }", path: "spec/late_spec.rb")
     assert_equal ["customer="], found("RSpec.describe(Coupon) { it('writes') { swap(7); coupon.customer = 7 } }", path: "spec/late_spec.rb").keys

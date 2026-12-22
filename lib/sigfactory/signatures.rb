@@ -1274,6 +1274,17 @@ module Sigfactory
         @declared.declared?(name) || (!namespace_named(name).nil? && name.match?(CONSTANT_PATH))
       end
 
+      # The type a literal gives the constant of the path, untyped for any
+      # other. The class of the value the booted app holds is no type, since
+      # another boot may hold another, so Workspace puts the types of
+      # LiteralConstants in place of the classes.
+      # @rbs path: String
+      #: (String) -> String
+      def constant_type(path)
+        type = @facts.held_constants[path]
+        type && (type == "bool" || type.start_with?("::")) ? type : "untyped"
+      end
+
       # The helper module Rails includes in a test of Action View
       # (Signatures.helpers_under_test), nil for any other class.
       # @rbs name: String
@@ -1748,7 +1759,7 @@ module Sigfactory
           end
           Parameters::Method.new(owner: "::#{owner}", name: name, parameters: found.fetch(key).parameters,
                                  callers: callers.sort.map { "::#{_1}" }, open: reason && "#{reason}, so sigfactory leaves its parameters untyped",
-                                 forwarders: [])
+                                 forwarders: [], above: (callers.flat_map { reach.fetch(_1) }.uniq - callers).sort.map { "::#{_1}" })
         end
       end
 
@@ -1777,7 +1788,7 @@ module Sigfactory
                      else overridden(owner, name, callers)
                      end
             Parameters::Method.new(owner: "::#{owner}", name: name, parameters: method.parameters,
-                                   callers: callers.sort.map { "::#{_1}" }, open: reason, forwarders: [])
+                                   callers: callers.sort.map { "::#{_1}" }, open: reason, forwarders: [], above: [])
           end
         end + (ENV["SIGFACTORY_CLASS_METHODS"] == "1" ? own_class_publics(own) : [])
       end
@@ -1821,7 +1832,7 @@ module Sigfactory
             callers = [owner, *heirs].flat_map { ["::#{_1}", "singleton(::#{_1})"] } +
                       forwarders.map { _1.split("#").fetch(0) } + %w[::Class ::Module]
             Parameters::Method.new(owner: "::#{owner}", name: "self.#{name}", parameters: method.parameters,
-                                   callers: callers.sort, open: reason, forwarders: forwarders.sort)
+                                   callers: callers.sort, open: reason, forwarders: forwarders.sort, above: [])
           end
         end
       end
@@ -1859,7 +1870,7 @@ module Sigfactory
                      end
             forwarders = callers.flat_map { ["::#{_1}.#{name}", "::#{_1}::_Parameterized##{name}"] }
             Parameters::Method.new(owner: "::#{owner}", name: name, parameters: method.parameters,
-                                   callers: callers.flat_map { ["::#{_1}", "singleton(::#{_1})"] }.sort, open: reason, forwarders: forwarders.sort)
+                                   callers: callers.flat_map { ["::#{_1}", "singleton(::#{_1})"] }.sort, open: reason, forwarders: forwarders.sort, above: [])
           end
         end
       end
@@ -3749,7 +3760,7 @@ module Sigfactory
       def queries
         tableless = @writer.tableless(@name) or return []
         leave("table #{tableless.table}",
-              "it does not exist in the database sigfactory read, so the class answers the query methods untyped and a record answers no column",
+              "neither the schema file nor the database sigfactory could ask has it, so the class answers the query methods untyped and a record answers no column",
               "create the table with a migration; sigfactory reads the app again when db/schema.rb changes")
         rails?(CLASS_METHODS) ? ["extend ::#{CLASS_METHODS}[untyped, untyped, untyped]"] : []
       end
@@ -3932,7 +3943,7 @@ module Sigfactory
           # constant; RBS refuses a constant beside a class or module of the
           # name, and the declaration says more than an untyped value.
           next if @writer.known?("#{@name}::#{name}")
-          next "#{name}: untyped" if name.match?(/\A[A-Z][A-Za-z0-9_]*\z/)
+          next "#{name}: #{@writer.constant_type("#{@name}::#{name}")}" if name.match?(/\A[A-Z][A-Za-z0-9_]*\z/)
 
           @writer.leave(@name, "constant #{name}", "RBS cannot spell its name, so sigfactory leaves it out")
         end

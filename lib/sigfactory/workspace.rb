@@ -5,6 +5,7 @@ require "digest"
 require "fileutils"
 require "json"
 require "open3"
+require "pathname"
 require "rbconfig"
 require_relative "assigned"
 require_relative "baseline"
@@ -16,15 +17,18 @@ require_relative "facts"
 require_relative "false_signatures"
 require_relative "init"
 require_relative "ledger"
+require_relative "loaded_files"
 require_relative "inputs"
 require_relative "outline"
 require_relative "reassigned"
+require_relative "frame_writes"
 require_relative "next_values"
 require_relative "parameters"
 require_relative "plain"
 require_relative "plain_shadows"
 require_relative "closed_world"
 require_relative "redefined"
+require_relative "literal_constants"
 require_relative "rake_files"
 require_relative "receivers"
 require_relative "replaced"
@@ -40,7 +44,8 @@ require_relative "mattr_writers"
 require_relative "memo_ends"
 
 module Sigfactory
-  # The files sigfactory owns in an app: .sigfactory/facts.json,
+  # The files sigfactory owns in an app: .sigfactory/facts.json with the
+  # files of the gems in .sigfactory/facts/,
   # .sigfactory/baseline.json, the signatures under sig/sigfactory/, and the
   # caches under .sigfactory/cache/: the library signatures, which only
   # Declarations reads and writes, and what Steep said of the refused calls
@@ -49,6 +54,8 @@ module Sigfactory
   # when a file the facts depend on changed.
   class Workspace
     FACTS = ".sigfactory/facts.json" #: String
+    # What GitHub folds in a diff.
+    ATTRIBUTES = "facts.json linguist-generated=true\nfacts/*.json linguist-generated=true\n" #: String
     BASELINE = ".sigfactory/baseline.json" #: String
     RESULTS = ".sigfactory/results.json" #: String
     # Research (SIGFACTORY_LEDGER=1): each decision with what it stands on
@@ -88,6 +95,8 @@ module Sigfactory
     # @rbs @hypotheses: Array[String]
     # @rbs @closed_world_unread: Hash[String, String]?
     # @rbs @other_texts: Hash[String, String]?
+    # @rbs @code_files: [Hash[String, String], Hash[String, String], Hash[String, String]]?
+    # @rbs @linked: bool
     # @rbs @written_variables: [Facts, Hash[String, String], Hash[String, String]]?
     # @rbs @foreign: [Hash[String, String], String?]?
 
@@ -101,6 +110,8 @@ module Sigfactory
       @root = File.expand_path(root)
       @contracts = contracts
       @unheld = nil
+      # Whether a link leads to some of the files that code_files read.
+      @linked = false
       # The hypotheses the types of a run stand on, recorded with them.
       @hypotheses = [] #: Array[String]
       # Research: the closed-world rule for public parameters (Parameters.decide_public).
@@ -124,6 +135,29 @@ module Sigfactory
       File.file?(path) ? Facts.load(path) : nil
     rescue Facts::Invalid
       nil
+    end
+
+    # Writes the files of the facts that changed, and removes the file of
+    # each gem that gives nothing now. facts.json goes first and comes back
+    # last: a run that stops halfway leaves no facts, which the next run
+    # reads again from the app, and never those of two runs.
+    # @rbs facts: Facts
+    #: (Facts) -> void
+    def write_facts(facts)
+      folder = File.dirname(File.join(@root, FACTS))
+      files = facts.files
+      gone = Dir.glob("facts/*.json", base: folder) - files.keys
+      changed = files.reject { |path, text| (full = File.join(folder, path)) && File.file?(full) && File.read(full, encoding: "UTF-8") == text }
+      gems = changed.except("facts.json")
+      FileUtils.mkdir_p(File.join(folder, "facts")) unless gems.empty?
+      FileUtils.rm_f(File.join(@root, FACTS)) unless gems.empty? && gone.empty?
+      gone.each { FileUtils.rm_f(File.join(folder, _1)) }
+      gems.each { |path, text| File.write(File.join(folder, path), text) }
+      File.write(File.join(@root, FACTS), files.fetch("facts.json")) unless changed.empty? && gone.empty?
+      # A review reads what changed in the code, and these are written from
+      # it. A file the app has is the app's to keep.
+      attributes = File.join(folder, ".gitattributes")
+      File.write(attributes, ATTRIBUTES) unless File.exist?(attributes)
     end
 
     # The shelf as committed, or nil when the app has none. A file this
@@ -273,7 +307,7 @@ module Sigfactory
             output
           )
         end
-        File.write(File.join(@root, FACTS), facts.to_json)
+        write_facts(facts)
         facts
       ensure
         FileUtils.rm_f([scratch, request])
@@ -314,28 +348,61 @@ module Sigfactory
       Assigned.library(facts, File.file?(lock) ? File.read(lock, encoding: "UTF-8") : nil, unread.map { File.read(_1, encoding: "UTF-8").scrub }, plain? ? {} : other_texts(read + facts.templates.map(&:path)))
     end
 
+    # A file of a bundle installed inside the app, as under vendor/bundle:
+    # a library's code, where the rest of vendor/ is the app's to load.
+    INSTALLED_GEMS = %r{(?:\A|/)ruby/\d+\.\d+\.\d+/(?:bin|build_info|bundler|cache|doc|extensions|gems|plugins|specifications)/} #: Regexp
+
+    # The endings of the files that hold the app's code by their kind.
+    CODE_KINDS = %w[.rb .erb .rake .haml .slim .jbuilder .builder .ru .rabl].freeze #: Array[String]
+
     # The app's files with code that the caller does not read, each with its
-    # text: Ruby that the check leaves out, and templates. Every reader that
-    # asks who else calls a method reads this one list.
+    # text: Ruby that the check leaves out, templates, and a file of any
+    # other name that Ruby would run, since a load takes it all the same. In
+    # a folder where tools write, a file counts once one of the texts names
+    # it. Every reader that asks who else calls a method reads this one list.
     # @rbs read: Array[String]
     #: (Array[String]) -> Hash[String, String]
     def other_texts(read)
-      texts = @other_texts ||= Dir.glob("**/*", File::FNM_DOTMATCH, base: @root).sort.filter_map do |path|
-        next if %w[.git .sigfactory node_modules tmp log vendor public coverage sig].include?(path.split("/").first)
-
-        full = File.join(@root, path)
-        next unless File.file?(full)
-        next unless %w[.rb .erb .rake .haml .slim .jbuilder .builder .ru .rabl .yml .yaml].include?(File.extname(path)) || File.basename(path) == "Rakefile" ||
-                    (File.extname(path).empty? && %w[bin script exe].include?(path.split("/").first))
-
-        text = File.read(full, encoding: "UTF-8").scrub
-        # Rails runs the ERB of a configuration file; other YAML holds no code.
-        next if path.end_with?(".yml", ".yaml") && !text.include?("<%")
-
-        [path, text]
-      end.to_h
+      texts = @other_texts ||= begin
+        files = Dir.glob("**/*", File::FNM_DOTMATCH, base: @root).sort.reject { %w[.git .sigfactory].include?(_1.split("/").first) || _1.match?(INSTALLED_GEMS) }
+        # RBS that names a class alone parses as Ruby.
+        apart, own = files.partition { %w[node_modules tmp log coverage sig].include?(_1.split("/").first) || _1.end_with?(".rbs") }
+        found = own.filter_map { |path| (text = code_of(path)) && [path, text] }.to_h
+        added = found #: Hash[String, String]
+        until added.empty?
+          paths = LoadedFiles.named(apart, added.values)
+          apart -= paths
+          added = paths.filter_map { |path| (text = code_of(path)) && [path, text] }.to_h
+          found.merge!(added)
+        end
+        found
+      end
       taken = read.to_set
       texts.reject { |path, _| taken.include?(path) }
+    end
+
+    # Whether a file holds code by its kind.
+    # @rbs path: String
+    #: (String) -> bool
+    def code_kind?(path)
+      CODE_KINDS.include?(File.extname(path)) || File.basename(path) == "Rakefile" ||
+        (File.extname(path).empty? && %w[bin script exe].include?(path.split("/").first))
+    end
+
+    # The text of a file that holds code, or nil.
+    # @rbs path: String
+    #: (String) -> String?
+    def code_of(path)
+      full = File.join(@root, path)
+      return unless File.file?(full)
+
+      by_kind = code_kind?(path)
+      return if !by_kind && File.binread(full, 200).to_s.include?("\0")
+
+      text = File.read(full, encoding: "UTF-8").scrub
+      # Rails runs the ERB of a configuration file, and builds an object for
+      # a tag that names a class; other YAML holds no code.
+      text if by_kind || (path.end_with?(".yml", ".yaml") && (text.include?("<%") || text.match?(Loaders::TAG))) || LoadedFiles.code?(text)
     end
 
     # The facts of a plain project, from its text alone, written as
@@ -371,12 +438,9 @@ module Sigfactory
         outside: (empty if declared), referenced: referenced, indexed: {}, installations: {}, delegate_links: {}, libraries: libraries, bodies: nil, typed_methods: nil, expansions: nil,
         patches: empty, views: empty, controllers: empty, templates: empty, config_options: empty, load_hooks: empty, answers: empty,
         types_from_bodies: switches.fetch("types_from_bodies"), check_templates: switches.fetch("check_templates"), check_tests: switches.fetch("check_tests"), check_db: switches.fetch("check_db"), check_tasks: switches.fetch("check_tasks"), check_scripts: switches.fetch("check_scripts"), check_config: switches.fetch("check_config"), spec_constants: switches.fetch("spec_constants"),
-        untyped_constants: empty, constants: empty, anonymous_concerns: empty, application_object: nil, test_libraries: nil, rake_files: nil
+        untyped_constants: empty, constants: empty, held_constants: {}, anonymous_concerns: empty, application_object: nil, test_libraries: nil, rake_files: nil
       )
-      FileUtils.mkdir_p(File.join(@root, ".sigfactory"))
-      path = File.join(@root, FACTS)
-      text = facts.to_json
-      File.write(path, text) unless File.file?(path) && File.read(path, encoding: "UTF-8") == text
+      write_facts(facts)
       facts
     end
 
@@ -439,7 +503,7 @@ module Sigfactory
       return reflect(claims, names, referenced, reading, helpers: helpers, rake: rake) unless changes.all? { Inputs.signature_only?(_1) }
 
       refreshed = current.with(inputs: inputs, answers: claims.kept(current.answers))
-      File.write(File.join(@root, FACTS), refreshed.to_json)
+      write_facts(refreshed)
       refreshed
     end
 
@@ -452,6 +516,7 @@ module Sigfactory
     # @rbs declared: Declarations
     #: (Facts, Array[String], Declarations) -> Facts
     def with_checked(facts, checked, declared)
+      facts = facts.with(held_constants: literal_constants(facts.held_constants))
       local = SpecConstants.new if facts.check_tests && facts.spec_constants
       names = [] #: Array[String]
       rows = {} #: Hash[String, Array[Hash[String, String]]]
@@ -475,6 +540,91 @@ module Sigfactory
       return facts if rows.empty?
 
       facts.with(expansions: (facts.expansions || {}).merge(rows.transform_values(&:uniq)))
+    end
+
+    # The files that Ruby reads as they are, by their ending and by their name.
+    RUBY_KINDS = %w[.rb .rake .ru .gemspec .thor].freeze #: Array[String]
+    RUBY_NAMES = %w[Rakefile Gemfile Thorfile Guardfile Capfile Steepfile Vagrantfile .irbrc .pryrc].freeze #: Array[String]
+    # The folders that hold no code of the app, and those where the app and
+    # its tools write, which count by their Ruby files alone: a script there
+    # may still be required.
+    NOT_CODE = %w[.git .sigfactory node_modules sig vendor/bundle vendor/cache].freeze #: Array[String]
+    WRITTEN = %w[tmp log storage public coverage].freeze #: Array[String]
+    TEMPLATES = %w[.erb .haml .slim .jbuilder .builder .rabl .ruby .arb .axlsx .prawn .jb].freeze #: Array[String]
+    SHELL = %r{\A#!.*/(?:env )?(?:ba|z|da)?sh\b}n #: Regexp
+    # The endings of files that no template handler and no Ruby reads.
+    ASSETS = %w[.js .mjs .ts .css .scss .sass .map .json .svg .png .jpg .jpeg .gif .webp .ico .woff .woff2 .ttf .md .txt .pdf .zip .mp3 .mp4 .webm .mov .avif .sqlite3 .lock .rbs .coffee .less].freeze #: Array[String]
+
+    # The type of each constant the booted app holds that the app's texts
+    # settle (LiteralConstants), where the class of the value agrees. Every
+    # Ruby file of the app is read, checked or not, since each may write the
+    # constant, as a test that stubs it does. Off by default
+    # (SIGFACTORY_LITERAL_CONSTANTS=1 turns it on), since it stands on
+    # LiteralConstants::PREMISE.
+    # @rbs held: Hash[String, String]
+    #: (Hash[String, String]) -> Hash[String, String]
+    def literal_constants(held)
+      none = {} #: Hash[String, String]
+      return none if held.empty? || ENV["SIGFACTORY_LITERAL_CONSTANTS"] != "1"
+
+      texts, templates, others = code_files
+      types = LiteralConstants.types(texts, templates.values, others.values, skipped: NOT_CODE, linked: @linked)
+      held.filter_map { |path, name| (type = types[path]) && (type == "bool" ? name.match?(/\A(?:True|False)Class\z/) : type.match?(/\A::#{name}\b/)) ? [path, type] : nil }.to_h
+    end
+
+    # Every file of the app that can hold code, each with its text: the Ruby
+    # ones, the templates, and the rest. The rest counts too: a file no list
+    # names, such as `config/limits.rules`, may be loaded all the same, so a
+    # file of any kind that Ruby would run is in it. The path is the file's
+    # own, not that of a link to it, as `__dir__` gives it. The text keeps
+    # bytes that are no UTF-8, as they may say that it is read wrong. This
+    # is not the list of other_texts: a file there can take a type or a
+    # finding of another rule away, so only this rule reads the wider one.
+    #: () -> [Hash[String, String], Hash[String, String], Hash[String, String]]
+    def code_files
+      @code_files ||= begin
+        found = [{}, {}, {}] #: [Hash[String, String], Hash[String, String], Hash[String, String]]
+        ruby, templates, rest = found
+        each_file(@root) do |path, real|
+          full = File.join(@root, path)
+          kind = File.extname(path)
+          head = File.binread(full, 200).to_s
+          if RUBY_KINDS.include?(kind) || RUBY_NAMES.include?(File.basename(path)) || head.match?(/\A#!.*(?:ruby|rails)/n)
+            ruby[real] = File.read(full, encoding: "UTF-8")
+          elsif !WRITTEN.include?(path.split("/").first)
+            text = File.read(full, encoding: "UTF-8")
+            if ASSETS.include?(kind) || head.include?("\0") || head.match?(SHELL)
+              rest[real] = text if LiteralConstants.ruby?(text)
+            else
+              # Rails runs a config file as an ERB template too.
+              (TEMPLATES.include?(kind) || path.include?("views/") || text.include?("<%") ? templates : rest)[real] = text
+            end
+          end
+        end
+        found
+      end
+    end
+
+    # Each file under a folder, through links to folders too, which a glob
+    # does not follow: its path from the root as it is reached, and its real
+    # one, which starts with `../` where a link leads out of the app.
+    # @rbs folder: String
+    # @rbs seen: Set[String]
+    #: (String, ?Set[String]) { (String, String) -> void } -> void
+    def each_file(folder, seen = Set.new, &block)
+      return unless seen.add?(File.realpath(folder))
+
+      root = Pathname(File.realpath(@root))
+      Dir.children(folder).sort.each do |name|
+        full = File.join(folder, name)
+        path = full.delete_prefix("#{@root}/")
+        next if NOT_CODE.include?(path)
+
+        @linked ||= File.symlink?(full)
+        if File.directory?(full) then each_file(full, seen, &block)
+        elsif File.file?(full) then yield path, Pathname(File.realpath(full)).relative_path_from(root).to_s
+        end
+      end
     end
 
     # The test helpers that load the libraries of the tests, from the root.
@@ -989,16 +1139,17 @@ module Sigfactory
     def replaced_readers(typed, texts, facts)
       definitions = Redefined.definitions(texts)
       booted = ran(facts)
-      hooks = facts.load_hooks.to_set(&:name)
-      mixed = ClosedWorld.mixed_later(texts, ran: booted, held: booted_names(facts), hooks:)
+      boot = ClosedWorld.boot(texts, facts.load_hooks.to_set(&:name), definitions)
+      mixed = ClosedWorld.mixed_later(texts, ran: booted, held: booted_names(facts), boot:)
       skipped = {} #: Hash[String, Array[Range[Integer]]]
       at_boot = lambda do |definition|
         path = definition.path
-        definition.settled && booted.include?(path) && (skipped[path] ||= ClosedWorld.skipped(texts.fetch(path), hooks)).none? { _1.cover?(definition.offset) }
+        definition.settled && booted.include?(path) && (skipped[path] ||= ClosedWorld.skipped(texts.fetch(path), boot)).none? { _1.cover?(definition.offset) }
       end
       named, settled = known_classes(facts)
       chains = { "Object" => Set["Object"], "Kernel" => Set["Kernel"], "BasicObject" => Set["BasicObject"] } #: Hash[String, Set[String]?]
       [*named.keys, *settled.keys].each { |name| chains[name] ||= ancestors_of(name, named, settled, Set.new) }
+      kinds = facts.patches.to_h { [_1.name.delete_prefix("::"), _1.kind] }.merge(named.transform_values(&:kind)) #: Hash[String, String]
       last = ->(name) { name.split("::").last.to_s }
       mixed |= chains.flat_map { |name, chain| mixed.include?(last.(name)) ? chain.to_a.map(&last) : [] } if mixed
       anywhere = definitions.select do |definition|
@@ -1023,7 +1174,7 @@ module Sigfactory
         next if giving.empty?
 
         rows.each do |_, owner, key|
-          place = giving.find { anywhere.include?(_1) || replaces?(_1, owner, chains, named, boot: at_boot.(_1)) || (name == "new" && makes?(_1, owner, chains)) }
+          place = giving.find { anywhere.include?(_1) || replaces?(_1, owner, chains, kinds, boot: at_boot.(_1), ran: booted.include?(_1.path)) || (name == "new" && makes?(_1, owner, chains)) }
           found[key] ||= "#{place.path}:#{place.line}" if place
         end
       end
@@ -1053,16 +1204,20 @@ module Sigfactory
     # is replaced on that object or a subclass's, and one of instances on an
     # instance or in a class. Where the names a constant may resolve to
     # include classes the facts know, it is one of those. boot says that the
-    # boot ran the definition, so the facts hold it. A class that the facts
-    # do not know is one that a body makes for itself, unless a call
-    # reached it by name.
+    # boot ran the definition, so the facts hold it. One that the boot did
+    # not run and that a module of the booted app gets counts for every
+    # class: the facts do not say which objects hold a module on their own
+    # side. A class or module that the facts do not know counts so too
+    # where the boot ran its file, and is one that a body makes for itself
+    # where it did not, unless a call reached it by name.
     # @rbs definition: Redefined::Definition
     # @rbs owner: String
     # @rbs chains: Hash[String, Set[String]?]
-    # @rbs named: Hash[String, Facts::Namespace]
+    # @rbs kinds: Hash[String, String]
     # @rbs boot: bool
-    #: (Redefined::Definition, String, Hash[String, Set[String]?], Hash[String, Facts::Namespace], boot: bool) -> bool
-    def replaces?(definition, owner, chains, named, boot:)
+    # @rbs ran: bool
+    #: (Redefined::Definition, String, Hash[String, Set[String]?], Hash[String, String], boot: bool, ran: bool) -> bool
+    def replaces?(definition, owner, chains, kinds, boot:, ran:)
       owners = definition.owners
       return true if owners.nil? || owners.include?(Redefined::ANY)
 
@@ -1075,31 +1230,10 @@ module Sigfactory
       return false if boot
 
       known = names.select { chains.key?(_1) }
-      return on_class && known.any? { mixed_into?(_1, base, chains, named, extended: true) } if other_side
-      return !definition.settled if known.empty?
+      return ran || !definition.settled if known.empty?
+      return true if definition.singleton != true && known.any? { kinds[_1] == "module" }
 
-      extended || known.any? { |name| chains.fetch(name)&.include?(base) != false || mixed_into?(name, base, chains, named, extended: false) }
-    end
-
-    # Whether the booted app shows a class that mixes in a module, or that
-    # its own object extends (extended), and that inherits from another
-    # class, so a method that the module gets later answers ahead of that
-    # class's own there. A class with an ancestor the facts do not know may.
-    # @rbs name: String
-    # @rbs base: String
-    # @rbs chains: Hash[String, Set[String]?]
-    # @rbs named: Hash[String, Facts::Namespace]
-    # @rbs extended: bool
-    #: (String, String, Hash[String, Set[String]?], Hash[String, Facts::Namespace], extended: bool) -> bool
-    def mixed_into?(name, base, chains, named, extended:)
-      return false unless named[name]&.kind == "module"
-
-      holds = ->(each) { each == name || (chains[each] || [each, *named[each]&.includes, *named[each]&.prepends].to_set { |above| above.delete_prefix("::") }).include?(name) }
-      named.any? do |other, namespace|
-        next false unless chains[other].nil? || chains.fetch(other)&.include?(base)
-
-        extended ? namespace.extends.any? { holds.(_1.delete_prefix("::")) } : other != name && holds.(other)
-      end
+      !other_side && (extended || known.any? { chains.fetch(_1)&.include?(base) != false })
     end
 
     # The superclasses of the errors Ruby itself defines that a library's
@@ -1825,9 +1959,12 @@ module Sigfactory
       names = {} #: Hash[String, String]
       all = nil #: String?
       own = {} #: Hash[[String, String], String]
+      owned = texts.values.map { Loaders.owned(Prism.parse(_1).value) }.reduce(Set.new, :|) #: Set[String?]
       texts.sort.each do |path, text|
         Outline.own_variable_sets(text).each { |owner, name, line, _| own[[owner, name]] ||= "#{path}:#{line}" }
-        Outline.variable_sets(text, iterators:, responders:, formats:).each do |name, line|
+        tag = text.lines.index { _1.match?(Loaders::TAG) } if path.end_with?(".yml", ".yaml")
+        all ||= "#{path}:#{tag + 1}" if tag
+        Outline.variable_sets(text, iterators:, responders:, formats:, owned:).each do |name, line|
           place = "#{path}:#{line}"
           name ? names[name] ||= place : all ||= place
         end
@@ -1908,15 +2045,8 @@ module Sigfactory
     # @rbs checked: Array[String]
     #: (Array[String]) -> Set[String]
     def unread_writes(checked)
-      read = checked.to_set
       found = Set.new #: Set[String]
-      Dir.glob("**/*", File::FNM_DOTMATCH, base: @root).sort.each do |path|
-        next if read.include?(path) || %w[.git .sigfactory node_modules tmp log vendor public coverage sig].include?(path.split("/").first)
-
-        full = File.join(@root, path)
-        next unless File.file?(full) && (%w[.rb .erb .rake .haml .slim .jbuilder .builder .ru .rabl].include?(File.extname(path)) || File.basename(path) == "Rakefile")
-
-        text = File.read(full, encoding: "UTF-8").scrub
+      other_texts(checked).each_value do |text|
         text.scan(/\.\s*([a-z_][a-zA-Z0-9_]*)\s*(?:=(?![=~>])|,)/) { found << "#{Regexp.last_match(1)}=" }
         text.scan(/[:"']([a-z_][a-zA-Z0-9_]*)=/) { found << "#{Regexp.last_match(1)}=" }
       end
@@ -2095,8 +2225,18 @@ module Sigfactory
       # callers of a gem outside its own text are not shown at all.
       apart = plain? ? {} : Assigned.run(other_texts(texts.keys + facts.templates.map(&:path))) #: Hash[String, String]
       sets = Workspace.variable_sets(apart.merge(texts), responders: responders(texts, facts))
+      # A Binding writes a local by its name, from any file (FrameWrites).
+      outside = library(facts, texts.keys)
+      rendered = facts.templates.filter_map { |template| (source = template.code) && [template.path, source] }.to_h
+      by_name = FrameWrites.anywhere(rendered.merge(apart, texts), outside.unread + (outside.others.keys - apart.keys).reject { _1.start_with?("test/", "spec/") }.map { outside.others.fetch(_1) })
+      named = {} #: Hash[[String, Integer], String]
+      texts.each do |path, text|
+        found = FrameWrites.scan(text, by_name)
+        found.defs.each { |line, why| named[[path, line]] = why }
+        found.lines.each { early_lines << [path, _1] }
+      end
       mixins = texts.sort.flat_map { |path, text| Outline.dynamic_mixins(text).map { |name, line| [name, "#{path}:#{line}"] } } #: Array[[String?, String]]
-      code = Assigned::Code.new(texts, facts.templates, library: library(facts, texts.keys))
+      code = Assigned::Code.new(texts, facts.templates, library: outside)
 # Research: the parameters of a mailer's actions from the class calls
 # that deliver them (Signatures#own_mailer_actions).
 mailer_parameters = ENV["SIGFACTORY_MAILER_PARAMETERS"] == "1"
@@ -2113,10 +2253,11 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       collections = CollectionFlow.new(code, exposed, related, CollectionFlow.named(texts.values), CollectionFlow.held_hashes(texts.values).last,
                                        result_flow: ENV["SIGFACTORY_RESULT_FLOW"] == "1")
       filled = collections.filled(code, texts, exposed) if ENV["SIGFACTORY_FILLED_COLLECTIONS"] == "1"
+      apart_writes = ENV["SIGFACTORY_COLLECTION_WRITES"] == "1"
       concerns = Assigned.concerns(code, facts.controllers, hierarchy)
       shapes = call_shapes(texts, facts)
       replaced = Replaced.writes(code, facts.controllers)
-      lets = memoized(texts, facts)
+      lets = memoized(texts, facts).map { |path, owner, name, line, refused| [path, owner, name, line, refused || named[[path, line]]] } #: Array[[String, String, String, Integer, String?]]
       decisions = Results::NONE
       # What the last round saw, which the ledger reads its deps from.
       seen = nil #: [Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment]]?
@@ -2148,11 +2289,15 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
           collections.defs.include?([row.path, row.line]) ? row.with(body: "untyped", input: "mutable array") : row
         end
         unfollowed, unfollowed_lines, loose = unfollowed_locals(project, reassigned, typed, literal_exits)
+        # The holds of every rule but the collections': a write that stands
+        # apart from its def's collections still answers to them
+        # (SIGFACTORY_COLLECTION_WRITES=1).
+        other_lines = unfollowed_lines | early_lines
         unfollowed_lines.merge(collections.lines)
         unfollowed_lines.merge(early_lines)
         observed = project.calls(typed)
         results = shaped(results, shapes, observed) unless shapes.empty?
-        reasons = early.merge(redefined)
+        reasons = named.merge(early, redefined)
         unless lets.empty?
           rows, refused = let_results(project, lets)
           results += rows
@@ -2163,9 +2308,14 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
           shadowed, affected = shadows.affected(results, observed)
           reasons = reasons.merge(shadowed)
           unfollowed_lines.merge(affected)
+          other_lines.merge(affected)
           results = results.map { reasons.key?([_1.path, _1.line]) ? _1.with(body: "untyped", input: nil) : _1 }
         end
-        assignments = Replaced.applied(project.assignments(typed), replaced).map { unfollowed_lines.include?([_1.path, _1.line]) ? _1.with(type: "untyped") : _1 }
+        assignments = Replaced.applied(project.assignments(typed), replaced).map do |write|
+          place = [write.path, write.line] #: [String, Integer]
+          keeps_type = apart_writes && !other_lines.include?(place) && collections.apart?(write.path, write.line, write.name)
+          unfollowed_lines.include?(place) && !keeps_type ? write.with(type: "untyped") : write
+        end
         if filled
           assignments = assignments.map do |write|
             type = filled[[write.path, write.line, write.owner.to_s, write.name]]
@@ -2482,7 +2632,8 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       SIGFACTORY_CLEAR_EXITS SIGFACTORY_HELPER_RENDERS SIGFACTORY_HELPER_WRITE_CALLS SIGFACTORY_INDEX_WRITE_VALUE SIGFACTORY_INITIALIZE_ARGUMENTS SIGFACTORY_INTERPOLATED_EVAL SIGFACTORY_IVAR_MEMO SIGFACTORY_LAST_STATEMENT SIGFACTORY_LEDGER SIGFACTORY_LITERAL_EXIT SIGFACTORY_MACRO_SENDS SIGFACTORY_MAILER_PARAMETERS SIGFACTORY_MATTR_WRITER SIGFACTORY_MODULE_VARIABLES SIGFACTORY_NEW_SHAPE SIGFACTORY_OVERRIDES_ALIASES
       SIGFACTORY_PERMITTED_PARAMS SIGFACTORY_RELATION_READS SIGFACTORY_RENDER_CALLERS SIGFACTORY_RESPOND_TO SIGFACTORY_RESPONSE_BLOCKS SIGFACTORY_RESULT_FLOW SIGFACTORY_SEND_ARITY SIGFACTORY_STATIC_HYPOTHESIS SIGFACTORY_STRING_MACROS SIGFACTORY_SUPER_RESULT SIGFACTORY_TEST_SELF SIGFACTORY_WRITER_CALLS
       SIGFACTORY_SHARED_VIEW_VARIABLES SIGFACTORY_CALLBACK_SYMBOLS SIGFACTORY_ACCESSOR_CALLERS SIGFACTORY_HELPER_VIEW_WRITES SIGFACTORY_TEMPLATE_WRITES
-      SIGFACTORY_BUILT_WITH_NEW SIGFACTORY_UNSAVED_BODIES SIGFACTORY_UNSAVED_TO_PARAM SIGFACTORY_WRITER_READS SIGFACTORY_ATTACHMENT_SENDS SIGFACTORY_GROUPED_RELATIONS
+      SIGFACTORY_BUILT_WITH_NEW SIGFACTORY_UNSAVED_BODIES SIGFACTORY_UNSAVED_TO_PARAM SIGFACTORY_WRITER_READS SIGFACTORY_ATTACHMENT_SENDS SIGFACTORY_GROUPED_RELATIONS SIGFACTORY_LITERAL_CONSTANTS
+      SIGFACTORY_COLLECTION_WRITES
     ].freeze #: Array[String]
 
     # The switches whose value names a file the rounds read.

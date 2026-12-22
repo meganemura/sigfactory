@@ -439,9 +439,12 @@ module Sigfactory
     # @rbs text: String
     # @rbs iterators: Array[String]
     # @rbs responders: Set[String]
+    # owned holds the names of the app's constants (Loaders.owned): a loader
+    # told to build a class of another name builds none of the app's.
     # @rbs formats: Set[String]
-    # : (String, ?iterators: Array[String], ?responders: Set[String], ?formats: Set[String]) -> Array[[String?, Integer]]
-    def self.variable_sets: (String, ?iterators: Array[String], ?responders: Set[String], ?formats: Set[String]) -> Array[[ String?, Integer ]]
+    # @rbs owned: Set[String?]
+    # : (String, ?iterators: Array[String], ?responders: Set[String], ?formats: Set[String], ?owned: Set[String?]) -> Array[[String?, Integer]]
+    def self.variable_sets: (String, ?iterators: Array[String], ?responders: Set[String], ?formats: Set[String], ?owned: Set[String?]) -> Array[[ String?, Integer ]]
 
     # The iterators that the class of a literal defines itself and that
     # call their block with `yield`, so it runs with the caller's self.
@@ -545,34 +548,9 @@ module Sigfactory
     # @rbs own: Set[Integer]
     # @rbs iterators: Array[String]
     # @rbs responded: Set[Prism::Node]
-    # : (Prism::Node, ?Set[Integer], ?Array[String], ?Set[Prism::Node]) -> Array[[String?, Integer]]
-    def self.variable_sets_in: (Prism::Node, ?Set[Integer], ?Array[String], ?Set[Prism::Node]) -> Array[[ String?, Integer ]]
-
-    # The libraries that revive objects from data. Marshal, Oj, and Ox
-    # build any class from their data.
-    REVIVERS: Set[String]
-
-    # YAML builds only plain data through these calls, unless a keyword
-    # below names classes to build. JSON revives only a class that defines
-    # json_create, a hook below, so it is not listed.
-    PLAIN_LOADS: Hash[String, Array[Symbol]]
-
-    # The keyword that lets YAML build a class of the app.
-    BUILDING: Set[Symbol]
-
-    # The hooks a loader calls on the object it revives; a class that
-    # defines one is revived somewhere, possibly outside the texts.
-    REVIVE_HOOKS: Set[Symbol]
-
-    # Whether the node may revive an object. A call on YAML or Psych
-    # in PLAIN_LOADS with no keyword in BUILDING marks its receiver quiet;
-    # any other reference to them, as `coder: YAML`, may hand them data
-    # that names a class. A name of a loader as a value may reach one by
-    # const_get.
-    # @rbs node: Prism::Node
-    # @rbs quiet: Set[Prism::Node]
-    # : (Prism::Node, Set[Prism::Node]) -> bool
-    def self.revives?: (Prism::Node, Set[Prism::Node]) -> bool
+    # @rbs owned: Set[String?]
+    # : (Prism::Node, ?Set[Integer], ?Array[String], ?Set[Prism::Node], ?Set[String?]) -> Array[[String?, Integer]]
+    def self.variable_sets_in: (Prism::Node, ?Set[Integer], ?Array[String], ?Set[Prism::Node], ?Set[String?]) -> Array[[ String?, Integer ]]
 
     # Each instance variable a tree writes, with its line.
     # @rbs tree: Prism::Node
