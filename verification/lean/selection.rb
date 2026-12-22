@@ -157,10 +157,11 @@ module VerifiedGeneration
       # Availability includes lookup checks outside the formal model.
       shape = nil if member.answered_by && a&.ahead&.any? { _1.kind == "class" }
       shape = nil if displaced_call(member, answers, originals)
-      # The association may extend the relation, so the file leaves the
-      # name untyped. That refusal is outside the formal model, the same
-      # way a displaced lookup is: the observed shape is missing, and Lean
-      # then treats the row as ineligible.
+      # Something may extend the relation, or it is of a class the type
+      # does not name, so the file leaves the name untyped. That refusal is
+      # outside the formal model, the same way a displaced lookup is: the
+      # observed shape is missing, and Lean then treats the row as
+      # ineligible.
       shape = nil if extended_relation_member(member)
       # So is the refusal of a read whose scope may group or select.
       shape = nil if scope_refusal(member)
