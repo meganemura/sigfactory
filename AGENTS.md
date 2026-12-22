@@ -38,7 +38,7 @@ The rules, which the skill gives in full:
 
 ## What this is
 
-sigfactory reads the models of a booted Rails app and writes RBS that names every column and association, so plain Steep refuses a misspelled column, a misspelled association, a value of the wrong type, and the id of another table.
+sigfactory reads the models of a booted Rails app and writes RBS that names every column and association, so plain Steep refuses a misspelled column, a misspelled association, a value of the wrong type, and, where the app's ids have types of their own, the id of another table.
 It also writes an untyped skeleton, exact in shape, of every other class and module the app's own code defines, and leaves out whatever the app's own signature files declare.
 `sigfactory check` runs Steep in process, rewrites each refused query call in the model's own words, and says where the app's own signature files claim what the booted app denies.
 The shape is fixed: Reflect (inside the app) writes the facts, which lie in `.sigfactory/facts.json` and `.sigfactory/facts/<gem>.json`, with its answers about the names the app's own signature files declare; Facts parses it at the boundary; Declarations reads what the app's own signature files and the library signatures declare, and what the app's own files claim; Outline reads the classes and modules of the checked code the autoloaders do not load; Signatures turns facts, declarations, and outlines into RBS; Project reads Steep; Diagnosis turns a Steep diagnostic, its call, and the facts into a sentence; FalseSignatures holds the claims to the answers.
