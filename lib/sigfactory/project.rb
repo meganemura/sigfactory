@@ -385,7 +385,7 @@ module Sigfactory
       @templates = reads.to_h { [_1.checked, _1] }
     end
 
-    # Has the checker read each Rake file as the body of a method of
+    # Has the checker read the top level of each Rake file with self as
     # RakeFiles::MAIN, whose signature includes the modules Rake extends
     # main with, where on is true. Until then it reads them as they are.
     # @rbs on: bool

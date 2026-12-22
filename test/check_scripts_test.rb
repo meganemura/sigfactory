@@ -57,8 +57,7 @@ class CheckScriptsTest < Minitest::Test
   # Rake loads a Rake file with `load`, so its top level runs on main,
   # which Rake extends with its DSL, and a def in a namespace's block is
   # the top level's. The checker reads the file so, and still checks the
-  # code in the tasks. A file whose first line holds code is read as it
-  # is, and untyped says why.
+  # code in the tasks.
   def test_only_tasks_under_lib_are_added_once
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
@@ -112,12 +111,26 @@ class CheckScriptsTest < Minitest::Test
 
         Rake::Task["orders:tidy"].enhance
       RUBY
-      File.write(File.join(dir, "lib/tasks/plain.rake"), "Order.where(totl: 1)\n")
+      # Code on the first line and a class are Rake's too, and a misspelled
+      # task is still no method of main.
+      File.write(File.join(dir, "lib/tasks/plain.rake"), <<~RUBY)
+        desc "Count the orders"
+        class OrderCount
+          def run = task(:count)
+        end
+        task(count: :environment) { Order.where(totl: 1) }
+        tsk :count
+      RUBY
+      File.write(File.join(dir, "lib/tasks/data.rake"), "task :data\n__END__\nrows\n")
 
       _, out, = Shop.sigfactory(dir, "check", "--no-baseline")
-      assert_equal ["lib/tasks/orders.rake:7", "lib/tasks/plain.rake:1"], out.lines.grep(/has no column/).map { _1[/\A[^:]+:\d+/] }.sort, out
+      assert_equal ["lib/tasks/orders.rake:7", "lib/tasks/plain.rake:5"], out.lines.grep(/has no column/).map { _1[/\A[^:]+:\d+/] }.sort, out
       assert_empty out.lines.grep(/lib\/tasks\/orders\.rake/).grep_v(/has no column/), out
       assert_empty out.lines.grep(/\ARakefile/), out
+      assert_equal [
+        "lib/tasks/plain.rake:3:12: [error] Type `::OrderCount` does not have method `task`",
+        "lib/tasks/plain.rake:6:0: [error] Type `::Sigfactory::RakeMain` does not have method `tsk`"
+      ], out.lines.grep(/plain\.rake/).grep_v(/has no column/).map(&:chomp), out
       # A frozen check reads the Rake files the same way.
       _, frozen, = Shop.sigfactory(dir, "check", "--no-baseline", "--frozen")
       assert_equal out.lines.grep(/lib\/tasks/), frozen.lines.grep(/lib\/tasks/), frozen
@@ -125,7 +138,8 @@ class CheckScriptsTest < Minitest::Test
       assert_includes facts.rake_files&.extends, "Rake::DSL"
 
       _, untyped, = Shop.sigfactory(dir, "untyped")
-      assert_includes untyped, "lib/tasks/plain.rake"
+      assert_includes untyped, "lib/tasks/data.rake"
+      refute_includes untyped, "lib/tasks/plain.rake is read"
     end
   end
 
