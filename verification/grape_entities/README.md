@@ -48,3 +48,13 @@ ruby app.rb report OUT CHECK
 - Eight are objects that answer more than their class says: `method_missing`, `SimpleDelegator`, `delegate_missing_to`, `extend`, and a method of the object's own.
 - Two have their answer replaced after `present`, and one is guarded by `respond_to?`.
 - Five are findings about something else in the call: `OpenStruct.new(id: 1)` three times, `Order.first.id`, and a signature of a case that names a type the app does not declare.
+
+## The rule with conditions C7 and C8
+
+`more_cases.rb` holds 53 calls for the two conditions that came last: an object that answers any name, and a name that a query gives. The app collects the names of its queries as a whole, so these run alone, with `MORE=1`.
+
+Of the first 153 calls, 18 that work are still refused: the wrong documents, the rare forms the rule leaves, and findings about something else in the call. Of the 53, Steep and scarp both refuse 16 that work. Four of these come from the case and not the rule (a method RBS gives to part of a union, a call on nil, a child the signature does not say, a query argument). The other 12 have three causes:
+
+- **The type is read only at the top.** An object that answers any name, or a record with a queried column, passes as itself and in a plain list. It is refused in a list that may hold nil, and under `using:` where a method gives it and not an association.
+- **`map` with a block, right in the call.** The overload types the block, so the refusal is said of the block's value, with another id, and is not read as one of `present`.
+- **A queried name that no text spells:** the star of another table, a name with an interpolated part, and a list of columns kept in a constant with no `AS`.

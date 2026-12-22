@@ -9,12 +9,13 @@
 require "fileutils"
 require_relative "cases"
 require_relative "app_cases"
+require_relative "more_cases"
 
 GLOBAL = CASES.select { _1[4] }.freeze
 # A private name of one class takes the name out of every entity (E6), so
 # those cases have a name of their own.
 ALL = ((CASES - GLOBAL) + APP_CASES).map { |c| c[0].match?(/\Aa (private|protected) method\z/) ? c.map { |t| t.gsub(/\bid\b/, c[0][/private|protected/]) } : c }.freeze
-def cases = ENV["GLOBAL"] == "1" ? GLOBAL : ALL
+def cases = ENV["MORE"] == "1" ? MORE_CASES : ENV["GLOBAL"] == "1" ? GLOBAL : ALL
 
 case ARGV[0]
 when "write"
