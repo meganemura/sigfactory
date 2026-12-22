@@ -62,6 +62,17 @@ class DbReplay < Minitest::Test
     CODE
   end
 
+  def test_lexical
+    check_file("db/seeds.rb", <<~CODE, 4, NameError, "Mocks")
+      require "rspec/mocks"
+      module LocalSeed
+        module RSpec; end
+        RSpec::Mocks.space
+        RSpec::Moks.space
+      end
+    CODE
+  end
+
   def test_shadowed
     check_file("db/seeds.rb", <<~CODE, 3, NameError, "RSpec")
       def self.require(feature) = false
