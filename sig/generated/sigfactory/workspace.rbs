@@ -3,8 +3,9 @@
 module Sigfactory
   # The files sigfactory owns in an app: .sigfactory/facts.json,
   # .sigfactory/baseline.json, the signatures under sig/sigfactory/, and the
-  # cache of the library signatures under .sigfactory/cache/, which only
-  # Declarations reads and writes. It knows when each is stale and how to
+  # caches under .sigfactory/cache/: the library signatures, which only
+  # Declarations reads and writes, and what Steep said of the refused calls
+  # (KeptRefusals). It knows when each is stale and how to
   # bring it up to date; it boots the app only in a child process, and only
   # when a file the facts depend on changed.
   class Workspace
@@ -21,6 +22,8 @@ module Sigfactory
     LEDGER_ROOTS: String
 
     CACHE: String
+
+    REFUSALS: String
 
     SIGNATURES: String
 
@@ -321,11 +324,15 @@ module Sigfactory
     # booted app and the checked files: the builder of the shipped
     # contracts holds the library's own writes to the same rule. A method
     # that a library made for a value of the app names its variable with
-    # that value, which the facts' expansions give.
+    # that value, which the facts' expansions give. The app's files that the
+    # check leaves out run in the same process, so an initializer, a Rake
+    # task, or a template writes and calls as a checked file does. What
+    # gives a typed method another body on one object, or after the boot,
+    # is here too, keyed by the method (replaced_readers).
     #
     # A check asks twice, for the signatures and for the guards, so the last
     # answer is kept while the contracts, the facts, and the texts are the
-    # same.
+    # same. The other files are read once for a workspace.
     # @rbs checked: Array[String]
     # @rbs facts: Facts
     # : (Array[String], Facts) -> Hash[String, String]
@@ -335,6 +342,63 @@ module Sigfactory
     # @rbs facts: Facts
     # : (Hash[String, String], Facts) -> Hash[String, String]
     def variables_written: (Hash[String, String], Facts) -> Hash[String, String]
+
+    # The app's files that the check leaves out (other_texts): the Ruby
+    # ones, the templates whose handler gave the facts their Ruby, as that
+    # Ruby, and the other templates as they are.
+    # @rbs checked: Array[String]
+    # @rbs facts: Facts
+    # : (Array[String], Facts) -> [Hash[String, String], Hash[String, String], Hash[String, String]]
+    def other_code: (Array[String], Facts) -> [ Hash[String, String], Hash[String, String], Hash[String, String] ]
+
+    # The variables a template writes, each with the template's path. A write
+    # on self is on the view, so it counts only where a view may hold the
+    # variable: where it answers the reader of it. A method that reads the
+    # variable through that reader, as a view's flash reads its
+    # controller's, reads the other object. The facts hold what
+    # ActionView::Base and each helper module mix in; where they do not, a
+    # view may answer any.
+    # @rbs templates: Hash[String, String]
+    # @rbs variables: Array[String]
+    # @rbs contracts: Array[Contracts::Contract]
+    # @rbs facts: Facts
+    # : (Hash[String, String], Array[String], Array[Contracts::Contract], Facts) -> Hash[String, String]
+    def written_by_templates: (Hash[String, String], Array[String], Array[Contracts::Contract], Facts) -> Hash[String, String]
+
+    # The typed methods of a library, as "Owner#name", that a text gives
+    # another body where the booted app cannot say so, each with the place:
+    # on one object (`def response.headers`, `define_singleton_method`,
+    # `class << zone`), or on a class by code that runs after the boot. A
+    # definition a class body runs is the boot's to answer, unless it stands
+    # in the method's owner itself, which a file the boot does not load may
+    # reopen. A definition counts where its text gives the name, or where
+    # it is a define_singleton_method of a computed one, and where nothing
+    # shows that its owner is no class whose objects have the method. One in
+    # a module that code run after the boot mixes in (mixed) counts on any
+    # object, and so does one in a module which that module holds; a prepend
+    # there puts a body ahead of that module's own, whose text is read. mixed
+    # is nil where that code may mix in any module: there a definition
+    # counts unless the facts call its owner a class.
+    # @rbs typed: Array[Contracts::Member]
+    # @rbs definitions: Array[Redefined::Definition]
+    # @rbs mixed: Set[String]?
+    # @rbs facts: Facts
+    # : (Array[Contracts::Member], Array[Redefined::Definition], Set[String]?, Facts) -> Hash[String, String]
+    def replaced_readers: (Array[Contracts::Member], Array[Redefined::Definition], Set[String]?, Facts) -> Hash[String, String]
+
+    # The classes that a class inherits from and a module does not.
+    RUBY_ROOTS: Set[String]
+
+    # Whether a definition of a method's name may answer in place of the
+    # one its owner has (replaced_readers). A method of a class's own object
+    # is replaced on that object or a subclass's, and one of instances on an
+    # instance or in a class. Where the names a constant may resolve to
+    # include classes the facts know, it is one of those.
+    # @rbs definition: Redefined::Definition
+    # @rbs owner: String
+    # @rbs chains: Hash[String, Set[String]?]
+    # : (Redefined::Definition, String, Hash[String, Set[String]?]) -> bool
+    def replaces?: (Redefined::Definition, String, Hash[String, Set[String]?]) -> bool
 
     # The superclasses of the errors Ruby itself defines that a library's
     # errors inherit from. A superclass never changes.
@@ -348,14 +412,27 @@ module Sigfactory
     # : (Facts) -> Hash[String, String?]
     def library_parents: (Facts) -> Hash[String, String?]
 
-    # The last names of the constants that hold a class or a module of the
-    # app wherever the checked code writes them: a name that some text also
-    # gives a value is left out. A constant named at run time is not seen,
-    # as no name built at run time is where a writer is called.
+    # For each writer that only objects of a library answer, the last names
+    # of the constants whose class in the booted app answers the name with
+    # a method of its own, as `Current.request = request` calls one that
+    # CurrentAttributes made. A class that does not may pass the call on to
+    # an object, as one with a method_missing does, so a call on it counts.
+    # A name that some text also gives a value is left out. A constant
+    # named at run time is not seen, as no name built at run time is where
+    # a writer is called.
+    # @rbs writers: Array[String]
     # @rbs texts: Array[String]
     # @rbs facts: Facts
-    # : (Array[String], Facts) -> Set[String]
-    def class_constants: (Array[String], Facts) -> Set[String]
+    # : (Array[String], Array[String], Facts) -> Hash[String, Set[String]]
+    def own_writers: (Array[String], Array[String], Facts) -> Hash[String, Set[String]]
+
+    # Whether the class, or a superclass of it the facts hold, has a method
+    # of the name on itself.
+    # @rbs space: Facts::Namespace
+    # @rbs name: String
+    # @rbs spaces: Hash[String, Facts::Namespace]
+    # : (Facts::Namespace, String, Hash[String, Facts::Namespace]) -> bool
+    def answers_itself?: (Facts::Namespace, String, Hash[String, Facts::Namespace]) -> bool
 
     # For each name a closed member stands on (Contracts::Member#closed)
     # that the checked code may answer ahead of the library after the boot
@@ -404,6 +481,12 @@ module Sigfactory
     # @rbs texts: Hash[String, String]
     # : (Facts, Hash[String, String]) -> Hash[String, Set[String]]
     def ancestries: (Facts, Hash[String, String]) -> Hash[String, Set[String]]
+
+    # What the facts say of each class and module: itself, and its
+    # ancestors where Ruby's own listed them.
+    # @rbs facts: Facts
+    # : (Facts) -> [Hash[String, Facts::Namespace], Hash[String, Array[String]]]
+    def known_classes: (Facts) -> [ Hash[String, Facts::Namespace], Hash[String, Array[String]] ]
 
     # Every ancestor of a class or module, from the patches' ancestors where
     # Ruby's own listed them, else from the facts' superclass and mixins of

@@ -63,10 +63,16 @@ module Sigfactory
     # @rbs definitions: Array[Redefined::Definition]
     #: (Hash[String, String], String, ?definitions: Array[Redefined::Definition]) -> bool
     def self.may_define?(texts, name, definitions: Redefined.definitions(texts))
-      definitions.any? do |definition|
-        names = definition.names
-        names.nil? || names.any? { |each| each.is_a?(Regexp) ? each.match?(name) : each == name }
-      end
+      definitions.any? { _1.names.nil? || gives?(_1, name) }
+    end
+
+    # Whether the definition's text gives the name: as one it defines, or
+    # as one that an interpolated name it defines may be.
+    # @rbs definition: Redefined::Definition
+    # @rbs name: String
+    #: (Redefined::Definition, String) -> bool
+    def self.gives?(definition, name)
+      (definition.names || []).any? { |each| each.is_a?(Regexp) ? each.match?(name) : each == name }
     end
 
     # The iterators, as "Class#name", that the class answers with Ruby's
@@ -163,33 +169,99 @@ module Sigfactory
     #: (Hash[String, String]) -> Array[String]
     def self.late_mixins(texts)
       texts.sort.flat_map do |path, text|
-        spec = path.start_with?("spec/") || path.include?("/spec/") || path.end_with?("_spec.rb")
-        late = [] #: Array[String]
-        pending = [[Prism.parse(text).value, false, false]] #: Array[[Prism::Node, bool, bool]]
-        until pending.empty?
-          node, deferred, fresh = pending.pop || break
-          if deferred && node.is_a?(Prism::CallNode) && late_mixin?(node)
-            late << "#{path}:#{node.location.start_line}" unless fresh && node.receiver.nil?
-          end
-          inner = deferred || node.is_a?(Prism::DefNode) || node.is_a?(Prism::LambdaNode)
-          if node.is_a?(Prism::CallNode) && node.block.is_a?(Prism::BlockNode)
-            made = node.name == :new && %w[Module Class].include?(node.receiver&.slice&.delete_prefix("::"))
-            made ||= spec && spec_self?(node)
-            # A block that runs where it is written with the self around it
-            # keeps what self is there.
-            made ||= fresh && LEXICAL_BLOCKS.include?(node.name)
-            node.compact_child_nodes.each do |child|
-              next pending << [child, inner, false] unless child.equal?(node.block)
-
-              pending << [child, inner || !(BOOT_BLOCKS + IMMEDIATE_BLOCKS).include?(node.name), made]
-            end
-          else
-            node.compact_child_nodes.each { pending << [_1, inner, fresh && !node.is_a?(Prism::DefNode)] }
-          end
-        end
-        late
+        late_calls(path, text).filter_map { |node, own| "#{path}:#{node.location.start_line}" if !own && late_mixin?(node) }
       end
     end
+
+    # The last names of the modules that code run after the boot mixes in
+    # or prepends, on anything: each constant that a def, a lambda, or a
+    # block that may run later hands to a mixer, by its name or through a
+    # send, and the receiver of append_features and its kin. nil where a
+    # mixer there is handed something else, such as a splat or a local, or
+    # a constant that a text writes, as `Other = Odd` and `Odd = Module.new`
+    # do: it may be any module. A send of a name the text does not give is
+    # no mixer in sight, and does not count.
+    # @rbs texts: Hash[String, String]
+    #: (Hash[String, String]) -> Set[String]?
+    def self.mixed_later(texts)
+      found = Set.new #: Set[String]
+      texts.each do |path, text|
+        next unless text.match?(/\b(?:#{MIXERS.join("|")})\b/)
+
+        late_calls(path, text).each do |node, own|
+          # `include` with no receiver in a spec is RSpec's matcher.
+          next if own || (node.receiver.nil? && spec?(path))
+
+          (handed_modules(node) || []).each do |each|
+            return nil unless each.is_a?(Prism::ConstantReadNode) || each.is_a?(Prism::ConstantPathNode)
+
+            found << each.slice.split("::").last.to_s
+          end
+        end
+      end
+      naming = texts.each_value.select { |text| found.any? { text.include?(_1) } }
+      found unless naming.any? { |text| Outline.constant_writes(text).any? { found.include?(_1.to_s) } }
+    end
+
+    # What a call hands to a mixer, nil standing for self and for the
+    # argument that a method object of a mixer gets later, or nil where the
+    # call names no mixer. A literal that is never a module is left out.
+    #: (Prism::CallNode) -> Array[Prism::Node?]?
+    def self.handed_modules(node)
+      given = node.arguments&.arguments || []
+      mixer = node.name
+      if SENDS.include?(mixer) || METHOD_OBJECTS.include?(mixer)
+        first = given.first
+        name = first.unescaped if first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)
+        mixer = MIXERS.find { _1.name == name }
+        return [nil] if mixer && METHOD_OBJECTS.include?(node.name)
+
+        given = given.drop(1)
+      end
+      return unless mixer && MIXERS.include?(mixer)
+
+      %i[append_features prepend_features extend_object].include?(mixer) ? [node.receiver] : given.reject { |each| NOT_MODULES.any? { each.is_a?(_1) } }
+    end
+    private_class_method :handed_modules
+
+    # Each call that may run after the boot: one in a def, in a lambda, or
+    # in a block other than BOOT_BLOCKS, which runs when it is called (a
+    # block of IMMEDIATE_BLOCKS runs where the code around it does), with
+    # whether it is one with no receiver on a module that the block around
+    # it makes, or on an example of RSpec's, which is none.
+    # @rbs path: String
+    # @rbs text: String
+    #: (String, String) -> Array[[Prism::CallNode, bool]]
+    def self.late_calls(path, text)
+      spec = spec?(path)
+      late = [] #: Array[[Prism::CallNode, bool]]
+      pending = [[Prism.parse(text).value, false, false]] #: Array[[Prism::Node, bool, bool]]
+      until pending.empty?
+        node, deferred, fresh = pending.pop || break
+        late << [node, fresh && node.receiver.nil?] if deferred && node.is_a?(Prism::CallNode)
+        inner = deferred || node.is_a?(Prism::DefNode) || node.is_a?(Prism::LambdaNode)
+        if node.is_a?(Prism::CallNode) && node.block.is_a?(Prism::BlockNode)
+          made = node.name == :new && %w[Module Class].include?(node.receiver&.slice&.delete_prefix("::"))
+          made ||= spec && spec_self?(node)
+          # A block that runs where it is written with the self around it
+          # keeps what self is there.
+          made ||= fresh && LEXICAL_BLOCKS.include?(node.name)
+          node.compact_child_nodes.each do |child|
+            next pending << [child, inner, false] unless child.equal?(node.block)
+
+            pending << [child, inner || !(BOOT_BLOCKS + IMMEDIATE_BLOCKS).include?(node.name), made]
+          end
+        else
+          node.compact_child_nodes.each { pending << [_1, inner, fresh && !node.is_a?(Prism::DefNode)] }
+        end
+      end
+      late
+    end
+    private_class_method :late_calls
+
+    #: (String) -> bool
+    def self.spec?(path) = path.start_with?("spec/") || path.include?("/spec/") || path.end_with?("_spec.rb")
+    private_class_method :spec?
 
     # RSpec's blocks, in a spec file: a group's block is the body of a new
     # example group class, and an example's or a hook's block runs on an

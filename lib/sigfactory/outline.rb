@@ -258,12 +258,12 @@ module Sigfactory
     # @rbs text: String
     # @rbs names: Array[String]
     # @rbs bare_outside: bool
-    # classes holds the last names of constants that are classes or
-    # modules, for names that no class answers itself: a call on one of
-    # those runs no method named.
-    # @rbs classes: Set[String]
-    #: (String, Array[String], ?bare_outside: bool, ?classes: Set[String]) -> Array[String]
-    def self.calls(text, names, bare_outside: true, classes: Set.new)
+    # classes holds, for a name that only objects of the library answer,
+    # the last names of the constants whose class answers it with a method
+    # of its own: a call on one of those runs that method.
+    # @rbs classes: Hash[String, Set[String]]
+    #: (String, Array[String], ?bare_outside: bool, ?classes: Hash[String, Set[String]]) -> Array[String]
+    def self.calls(text, names, bare_outside: true, classes: {})
       # A name can be written with escapes (:"reque\x73t=") or in parts
       # ("req" "uest="), which only the parser reads.
       wanted = text.include?("\\") || text.match?(SPLIT_LITERAL) || text.match?(WITH) || text.match?(CALLED) ? names : names.select { text.include?(_1.delete_suffix("=")) }
@@ -280,7 +280,7 @@ module Sigfactory
           # bare_outside false leaves out a call with no receiver written
           # outside every class and module body, whose self is not an
           # object of a library's class where a test runs it.
-          found << node.name.to_s if (bare_outside || inside || node.receiver) && !on_class?(node.receiver, classes)
+          found << node.name.to_s if (bare_outside || inside || node.receiver) && !on_class?(node.receiver, classes[node.name.to_s])
           first = node.arguments&.arguments&.first
           if %i[send public_send __send__ method].include?(node.name) && (name = spelled(first))
             found << name
@@ -424,11 +424,28 @@ module Sigfactory
     # with arguments, or a name to call.
     CODE = /=|\bwith\b\s*[\s(*]|(?:send|try!?|method)\b/ #: Regexp
 
+    # The names that the text of a template may call, for a template with
+    # no Ruby to parse, as its handler did not compile it for the facts: a
+    # writer where the text may assign through its name, and any other name
+    # where the text calls or names it.
+    # @rbs text: String
+    # @rbs names: Array[String]
+    #: (String, Array[String]) -> Array[String]
+    def self.template_calls(text, names)
+      names.select do |name|
+        base = Regexp.escape(name.delete_suffix("="))
+        assigned = name.end_with?("=") ? /["']?\s*(?:(?:[-+*\/%|&^]|\|\||&&|\*\*|<<|>>)?=(?![=~>])|,)/ : /(?!\w)/
+        text.match?(/[.:"']#{base}#{assigned}/)
+      end
+    end
+
     # Whether the receiver is a constant of one of the names.
     # @rbs receiver: Prism::Node?
-    # @rbs classes: Set[String]
-    #: (Prism::Node?, Set[String]) -> bool
+    # @rbs classes: Set[String]?
+    #: (Prism::Node?, Set[String]?) -> bool
     def self.on_class?(receiver, classes)
+      return false unless classes
+
       case receiver
       when Prism::ConstantReadNode, Prism::ConstantPathNode then classes.include?(receiver.name.to_s)
       else false
@@ -619,8 +636,11 @@ module Sigfactory
     # even when another file supplies its name. A library source audit
     # still needs positive evidence that a particular slot is written.
     # @rbs possible: bool
-    #: (String, Array[String], ?possible: bool) -> Array[[String, String?]]
-    def self.writes_on(text, names, possible: false)
+    # A template runs on an object of its view class, which view names, so
+    # a write on self there is on that object, whatever its name.
+    # @rbs view: String?
+    #: (String, Array[String], ?possible: bool, ?view: String?) -> Array[[String, String?]]
+    def self.writes_on(text, names, possible: false, view: nil)
       # An attribute writer names the variable with no @, attr_internal
       # with no @_, and a name written with escapes only the parser reads.
       internal = text.include?("attr_internal")
@@ -634,7 +654,8 @@ module Sigfactory
 
       found = [] #: Array[[String, String?]]
       selectors = Set.new #: Set[Prism::Node]
-      queue = [[result.value, nil]] #: Array[[Prism::Node, String?]]
+      core = CORE_ITERATORS.flat_map { |owner, iterators| iterators.map { "#{owner}##{_1}" } }
+      queue = [[result.value, view]] #: Array[[Prism::Node, String?]]
       nesting = {} #: Hash[Prism::Node, Array[String]]
       nesting[result.value] = []
       while (pair = queue.pop)
@@ -658,8 +679,13 @@ module Sigfactory
         when Prism::CallNode
           first = node.arguments&.arguments&.first
           if possible
+            on_view = view && owner == view && (node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode))
             if node.name == :instance_variable_set
-              return names.map { [_1, nil] } unless first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)
+              unless first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)
+                return names.map { [_1, nil] } unless on_view
+
+                found.concat(names.map { [_1, view] })
+              end
             elsif %i[send public_send __send__].include?(node.name) &&
                   (first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)) && first.unescaped == "instance_variable_set"
               slot = node.arguments&.arguments&.at(1)
@@ -677,7 +703,11 @@ module Sigfactory
             found << [name, node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode) ? owner : nil]
           end
         end
+        found.concat(coded_writes(node, names).map { [_1, nil] }) if possible && (node.is_a?(Prism::StringNode) || node.is_a?(Prism::InterpolatedStringNode))
         inner, inner_nesting = within(node, owner, around)
+        # The method that takes a block may run it on another object, as
+        # define_method does.
+        inner = nil if possible && node.is_a?(Prism::CallNode) && node.block.is_a?(Prism::BlockNode) && !followed_block?(node, core)
         node.compact_child_nodes.each do |child|
           nesting[child] = inner_nesting
           queue << [child, inner]
@@ -685,6 +715,28 @@ module Sigfactory
       end
       found
     end
+
+    # The variables a string writes where it is run as Ruby, as
+    # `instance_eval("@request = nil")` does. A value it interpolates reads
+    # as a name, so a variable named with one may be any that fits.
+    # @rbs node: Prism::StringNode | Prism::InterpolatedStringNode
+    # @rbs names: Array[String]
+    #: (Prism::StringNode | Prism::InterpolatedStringNode, Array[String]) -> Array[String]
+    def self.coded_writes(node, names)
+      code = node.is_a?(Prism::StringNode) ? node.unescaped : node.parts.map { spelled(_1) || GIVEN }.join
+      return [] unless code.valid_encoding? && code.match?(CODED_WRITE)
+
+      result = Prism.parse(code)
+      return [] unless result.success?
+
+      fits = ivar_writes(result.value).filter_map(&:first).select { _1.include?(GIVEN) }.map { /\A#{Regexp.escape(_1).gsub(GIVEN, ".*")}\z/ }
+      (writes_on(code, names, possible: true).map(&:first) + names.select { |name| fits.any? { name.match?(_1) } }).uniq
+    end
+
+    # What stands for a value that a string of code interpolates.
+    GIVEN = "given__value" #: String
+    # What a string needs to hold to write an instance variable.
+    CODED_WRITE = /@\w|instance_variable_set|attr/ #: Regexp
 
     # The calls that make a writer of an instance variable, whose name they
     # take with no @. The writer runs on any object of the class, so its
