@@ -18,7 +18,7 @@ class PresentedTest < Minitest::Test
     facts = Shop.facts.with(endpoints: Sigfactory::Facts::Endpoints.new(helpers: [], places: [], files: [], scopes: [], inputs: [], entities: [], answering: answering))
     argument = Sigfactory::Argument.new(keyword: nil, symbol: nil, type: object, at: [1, 8], value_at: [1, 8])
     call = Sigfactory::Call.new(method: "present", receiver: receiver, arguments: [argument])
-    Sigfactory::Presented.of([[REFUSED.with(id: id), call]], text, { "Entities::OrderEntity" => reads, **others }, facts, -> { Sigfactory::Presented.queried(queried, facts) }).dig(0, 0)&.message
+    Sigfactory::Presented.of([[REFUSED.with(id: id), call]], text, { "Entities::OrderEntity" => reads, **others }, facts, -> { Sigfactory::QueryNames.of(queried, facts) }).dig(0, 0)&.message
   end
 
   def test_a_call_that_names_the_entity_is_said_in_its_words
@@ -91,6 +91,24 @@ class PresentedTest < Minitest::Test
     assert_includes said(text, reads: [read("paid_cuont")], queried: ['Order.select("3 AS #{s}_count")']), "`paid_cuont`"
     [ 'Order.select("3 AS #{name}")', 'Order.select("other_things.*")', 'Order.select("c.*").joins("JOIN customers c")'].each { |query| assert_nil said(text, queried: [query]), query }
     ['Order.select("COUNT(*) AS c, #{table}.id")', 'log("saved as #{name}")'].each { |query| refute_nil said(text, queried: [query]), query }
+  end
+
+  # A select whose text does not show every name it gives leaves each name
+  # possible, whatever it writes the name with.
+  def test_a_name_of_a_query_that_the_text_does_not_show
+    text = "present order, with: Entities::OrderEntity"
+    ['Order.select("orders.*, 3 #{name}")', 'Order.select("3 `#{name}`, id")', 'Order.select("#{columns}, id")', 'Order.select(:id, name)', "Order.select(*names)",
+     "def self.with(names) = select(names)", "names = [:id]\nnames << name\nOrder.select(names)", "names = [:id]\nnames += others\nOrder.select(names)", "names = \"3 bonus\"\nnames << \"_count\"\nOrder.select(names)",
+     'Order.select("1 bonus" + suffix)', "Order.select(names.map { |name| next name if name; :id })", 'Order.find_by_sql("SELECT 3 #{name} FROM orders")',
+     'Order.from("(SELECT COALESCE(a, 1) #{name} FROM orders) orders")', "Order.find_by_sql(sql)", "Order.select(price.as(name))", "Order.select(COLUMNS)", 'Order.select(:"#{name}")'].each do |query|
+      assert_nil said(text, queried: [query]), query
+    end
+    ['Order.select("orders.id, CASE WHEN a = #{id} THEN 1 ELSE 0 END AS total")', 'Order.select("COALESCE(#{a}, 1) AS total, #{b} AS other, #{table}.id")', "names = [:id]\nOrder.select(*names)", "names = []\nnames << \"1 AS total\"\nOrder.select(*names)",
+     'Order.select(*ids.map { |id| "MAX(#{id}) AS total_#{id}" })', "COLUMNS = %i[id total].freeze\nOrder.select(COLUMNS)", 'Order.select(Arel.sql("#{a} AS total"))',
+     'Order.find_by_sql(["SELECT id FROM orders WHERE id = ? AND a = #{a}", id])', "sql = <<~SQL\n  SELECT id FROM orders WHERE id = \#{id}\nSQL\nOrder.find_by_sql(sql)", "table = Order.arel_table\nOrder.select(table[:id])"].each do |query|
+      refute_nil said(text, queried: [query]), query
+    end
+    assert_nil said(text, reads: [read("total_1")], queried: ['Order.select(*ids.map { |id| "MAX(#{id}) AS total_#{id}" })'])
   end
 
   # The objects of a list count each, and nothing says what a method gives

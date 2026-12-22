@@ -3,6 +3,7 @@
 
 require "prism"
 require_relative "diagnosis"
+require_relative "query_names"
 
 module Sigfactory
   # What a refused `present x, with: Entity` in a Grape API means. The
@@ -23,12 +24,6 @@ module Sigfactory
     # What the refusal of a value inside an argument of present names, such
     # as that of the block in `present orders.map { ... }, with: E`.
     EXPECTED = "::Sigfactory::Entities::_" #: String
-
-    # Stands among the names of queries for any name.
-    ANY = "*" #: String
-
-    # The calls that take SQL or name what a query gives.
-    QUERIES = %i[select reselect from joins left_joins left_outer_joins find_by_sql select_all pluck as].freeze #: Array[Symbol]
 
     # The diagnostics of one file, without the refusals of present that do
     # not count. made gives the names a query of the app may give a record
@@ -74,74 +69,6 @@ module Sigfactory
     #: (Diagnostic, Call) -> String
     def self.receiver(diagnostic, call)
       call.receiver == "self" ? diagnostic.message[/ of type `([^`]+)`/, 1].to_s : call.receiver
-    end
-
-    # The words that a query of the texts may give a record as a name: those
-    # of each string or symbol handed to a call of QUERIES, and of each
-    # string that is SQL by its look. A star gives the columns of its table.
-    # Where an expression makes a part of a name, a `*` stands for that part.
-    # @rbs texts: Array[String]
-    # @rbs facts: Facts
-    #: (Array[String], Facts) -> Set[String]
-    def self.queried(texts, facts)
-      columns = facts.models.group_by(&:table).transform_values { |models| models.flat_map(&:attributes).map(&:name).uniq }
-      words = Set.new #: Set[String]
-      texts.each do |text|
-        next unless text.match?(/select|\bas\b|from|joins|pluck/i)
-
-        Prism.parse(text).value.breadth_first_search do |node|
-          case node
-          when Prism::CallNode
-            node.arguments&.breadth_first_search { |inner| words.merge(names_of(inner, columns)) && false } if QUERIES.include?(node.name)
-          when Prism::StringNode, Prism::InterpolatedStringNode
-            words.merge(names_of(node, columns)) if text_of(node).match?(/\bAS\s|\bSELECT\b.*\bFROM\b/m)
-          end
-          false
-        end
-      end
-      words
-    end
-
-    # The names that a literal of a query may give, with the columns of each
-    # table by its name.
-    # @rbs node: Prism::Node
-    # @rbs columns: Hash[String, Array[String]]
-    #: (Prism::Node, Hash[String, Array[String]]) -> Array[String]
-    def self.names_of(node, columns)
-      text = text_of(node)
-      return [] if text.empty?
-
-      names = [text, text.downcase].flat_map { _1.scan(/\w+/).map(&:to_s) }
-      names.concat(made_up(node)) if node.is_a?(Prism::InterpolatedStringNode)
-      names.concat(columns.values.flatten) if text.strip == "*" || text.match?(/\bselect\s+(?:distinct\s+)?\*/i)
-      text.scan(/(\w+)["`]?\.\*/) do |found|
-        table = Array(found).first.to_s
-        # A table may go by another name in the query.
-        table = columns.keys.find { text.match?(/\b#{Regexp.escape(_1)}["`]?\s+(?:as\s+)?["`]?#{table}\b/i) }.to_s unless columns.key?(table)
-        names.concat(columns.fetch(table, [ANY]))
-      end
-      names
-    end
-
-    # The names that the string makes with an expression: the words that one
-    # stands in, and the whole word where it follows AS.
-    # @rbs node: Prism::InterpolatedStringNode
-    #: (Prism::InterpolatedStringNode) -> Array[String]
-    def self.made_up(node)
-      text = node.parts.map { _1.is_a?(Prism::StringNode) ? _1.unescaped.to_s.scrub.delete(ANY) : ANY }.join
-      text.scan(/[\w*]*\*[\w*]*/).map(&:to_s).select { _1.match?(/\w/) } + (text.match?(/\bas\s+["`]?\*(?!\w)/i) ? [ANY] : [])
-    end
-
-    # The text a literal holds, without what it interpolates. The slice of a
-    # heredoc is only its opening.
-    # @rbs node: Prism::Node
-    #: (Prism::Node) -> String
-    def self.text_of(node)
-      case node
-      when Prism::StringNode, Prism::SymbolNode then node.unescaped.to_s.scrub
-      when Prism::InterpolatedStringNode then node.parts.grep(Prism::StringNode).map { text_of(_1) }.join(" ")
-      else ""
-      end
     end
 
     # A call of present: the names its `with:` constant may have, nearest
@@ -242,7 +169,7 @@ module Sigfactory
     # @rbs name: String
     # @rbs made: ^() -> Set[String]
     #: (String, ^() -> Set[String]) -> bool
-    def self.made?(name, made) = made.call.any? { _1 == name || (_1.include?(ANY) && File.fnmatch?(_1, name)) }
+    def self.made?(name, made) = made.call.any? { _1 == name || (_1.include?(QueryNames::ANY) && File.fnmatch?(_1, name)) }
 
     # One entity that a call presents a model with: the call's own, or, by
     # the name of an association, the one its `using:` names. It is open where a method of the

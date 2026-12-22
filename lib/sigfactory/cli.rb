@@ -1136,7 +1136,7 @@ module Sigfactory
       return checked if entities.empty?
 
       # No request runs a query of a migration or a test.
-      made = -> { @queried ||= Presented.queried(@workspace.code_files.fetch(0).reject { |path, _| path.start_with?("db/", "test/", "spec/") }.values, facts) } #: ^() -> Set[String]
+      made = -> { @queried ||= QueryNames.of(@workspace.code_files.fetch(0).reject { |path, _| path.start_with?("db/", "test/", "spec/") }.values, facts) } #: ^() -> Set[String]
       checked.group_by { |diagnostic, _| diagnostic.path }.flat_map do |path, found|
         file = File.join(@workspace.root, path)
         Presented.of(found, File.file?(file) ? File.read(file, encoding: "UTF-8") : "", entities, facts, made)
