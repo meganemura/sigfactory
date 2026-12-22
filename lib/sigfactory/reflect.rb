@@ -233,6 +233,28 @@ end
 #: () -> bool
 def self.spec_constants = @spec_constants
 
+# @rbs!
+#   self.@grape_type_inputs: bool
+
+@grape_type_inputs = false
+
+# Whether `params[:key]` in the block of a Grape endpoint has the type that
+# the `params do` block declares, where sigfactory sees that no code writes
+# the key after Grape converted it. config/sigfactory.rb turns it on:
+#
+#   Sigfactory.grape_type_inputs = true
+#
+# @rbs on: bool
+#: (bool) -> void
+def self.grape_type_inputs=(on)
+  raise ArgumentError, "config/sigfactory.rb: grape_type_inputs takes true or false, not #{on.inspect}" unless on == true || on == false
+
+  @grape_type_inputs = on
+end
+
+#: () -> bool
+def self.grape_type_inputs = @grape_type_inputs
+
   module Reflect
     # Each type class Rails ships, by exact class name, to what a read returns
     # and what an assignment or a query condition accepts. A subclass is not
@@ -446,8 +468,9 @@ def self.spec_constants = @spec_constants
       # app holds them by now.
       expansions = expansions(asked["typed_methods"], asked["expansions"])
       object = application_object
+      endpoints = endpoints(root)
       facts = {
-        sigfactory: 82,
+        sigfactory: 83,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
@@ -465,7 +488,7 @@ def self.spec_constants = @spec_constants
                                                                     patches.flat_map { [*_1[:includes], *_1[:extends]] } +
                                                                     view_classes.flat_map { _1[:helpers] } + value_classes(read.map(&:last)) +
                                                                     library.map { Namespaces::MODULE_NAME.bind_call(_1) } +
-                                                                    typed + enclosing + expanded_classes(expansions) + named_classes(asked["named_classes"]) + [*object&.fetch(:superclass)]),
+                                                                    typed + enclosing + expanded_classes(expansions) + named_classes(asked["named_classes"]) + [*object&.fetch(:superclass)] + endpoint_classes(endpoints)),
         referenced: referenced,
         indexed: indexed(reader, referenced || []),
         delegate_links: evidence&.links(models) || {},
@@ -491,7 +514,8 @@ def self.spec_constants = @spec_constants
         spec_constants: Sigfactory.spec_constants,
         untyped_constants: untyped_constants,
         anonymous_concerns: anonymous_concerns(root, inputs),
-        application_object: object
+        application_object: object,
+        endpoints: endpoints
       }
       # After every other fact is read: asking an owner for a method can
       # load the owner, and the rest describes the app as it was booted.
@@ -545,6 +569,27 @@ def self.spec_constants = @spec_constants
       matcher.instance_method(name).owner == matcher
     rescue NameError
       false
+    end
+
+    # The endpoints of the Grape APIs the app holds (Endpoints), nil where
+    # it has none.
+    # @rbs root: String
+    #: (String) -> Hash[Symbol, untyped]?
+    def self.endpoints(root)
+      require_relative "endpoints"
+      found = Endpoints.read(root, ->(name, method) { method_fact(name, false, "public", method) })
+      none = [] #: Array[Hash[Symbol, untyped]]
+      found&.merge(inputs: Sigfactory.grape_type_inputs ? Endpoints.inputs(root) : none)
+    end
+
+    # The classes and modules that code run on an endpoint names or calls
+    # on: the endpoint, the scope of a params block, and the helpers.
+    # @rbs endpoints: Hash[Symbol, untyped]?
+    #: (Hash[Symbol, untyped]?) -> Array[String]
+    def self.endpoint_classes(endpoints)
+      return [] unless endpoints
+
+      ["Grape::Endpoint", "Grape::Validations::ParamsScope", "ActiveSupport::HashWithIndifferentAccess", *endpoints.fetch(:helpers).flat_map { _1.fetch(:modules) }].uniq
     end
 
     # Each file the app's test helpers require by a literal name, as asked:
