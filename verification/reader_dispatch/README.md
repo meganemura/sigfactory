@@ -51,3 +51,22 @@ On cfae9505 both mutations escape the reader check. Inspecting how a
 constant occurs in source cannot by itself exclude other references
 to the same object. The two routes depend on Shop's superclass and
 the runtime date conversion. Replay them before relying on either.
+
+## Class forwarding to a controller
+
+Select `-n /request_relay/` in response_pair.rb for the second sequence.
+It enables body inference in the temporary Shop. The first assignment
+goes to an independent class accessor. The second writes directly to the
+controller. The next two forward the same assignment via method_missing, first
+with a splat and then with one positional argument.
+The last restores the independent accessor. Direct and forwarded writes
+both make the controller return an Integer. Inspect Metal#request and
+BoxesController#read_request together, since withdrawing the library
+contract alone could leave a stale caller type.
+
+The two sequences use distinct manifest names. To run only the response
+comparison use `-n /single_response_override/`.
+
+On cfae9505 the splat case withdraws both types. In the positional
+case the caller is untyped but Metal#request still claims Request.
+An untyped caller can mask an incorrect library declaration.
