@@ -20,10 +20,11 @@ class OtherTextsTest < Minitest::Test
     end
   end
 
-  # A load of each file of a folder names none of them.
+  # A load of each file of a folder names none of them. The text does not say
+  # which folders such a list can reach, so a file of another folder counts.
   def test_a_file_where_tools_write_counts_once_a_text_runs_files_it_does_not_name
-    listed = %w[tmp/made/one.rb tmp/made/one.rules]
-    unlisted = %w[tmp/other/two.rules tmp/local_secret.txt log/made.log node_modules/made/gen.rules]
+    listed = %w[tmp/made/one.rb tmp/made/one.rules tmp/other/two.rules]
+    unlisted = %w[tmp/local_secret.txt log/made.log node_modules/made/gen.rules]
     Dir.mktmpdir do |root|
       write = lambda do |path, text|
         FileUtils.mkdir_p(File.dirname(File.join(root, path)))
