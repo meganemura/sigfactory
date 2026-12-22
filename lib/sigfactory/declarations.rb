@@ -37,10 +37,11 @@ module Sigfactory
     # How the cache spells a member's kind.
     # A member is a method of each kind, a constant, a type alias, or a
     # module or an interface the declaration includes or extends, by the
-    # name written.
+    # name written. A pure one is a reader that the checker takes to give the
+    # same value twice: an attribute, or a method annotated so.
     KINDS = { "instance" => :instance, "singleton" => :singleton, "constant" => :constant, "type" => :type, "include" => :include, "extend" => :extend,
               "prepend" => :prepend, "variable" => :variable, "returns_self" => :returns_self, "mentions_self" => :mentions_self, "alias" => :alias,
-              "overloads" => :overloads, "private" => :private }.freeze #: Hash[String, Symbol]
+              "overloads" => :overloads, "private" => :private, "pure" => :pure }.freeze #: Hash[String, Symbol]
 
     # The app's own signature files under the app root, in path order.
     # @rbs root: String
@@ -295,6 +296,21 @@ module Sigfactory
     # @rbs member: String
     #: (String, Symbol, String) -> bool
     def member?(name, kind, member) = @entries.dig(name, :members)&.include?([kind, member]) || false
+
+    # The readers whose value the checker takes to stand until it sees a
+    # change, as it names what a call reached (`::URI::Generic#host`), with
+    # their aliases.
+    #: () -> Set[String]
+    def pure
+      @entries.each_with_object(Set.new) do |(name, entry), found|
+        own = entry[:members].filter_map { |kind, member| member if kind == :pure }
+        next if own.empty?
+
+        renamed = entry[:members].filter_map { |kind, member| member.split(" ") if kind == :alias }
+        renamed.each { |given, kept| own << "##{given}" if own.include?("##{kept}") }
+        own.each { found << "::#{name.delete_prefix("::")}#{_1}" }
+      end
+    end
 
     # Whether any class, module, or interface declares a method of the
     # name. A library may call a method of a name it declares on any
@@ -573,9 +589,10 @@ module Sigfactory
         members << [:overloads, "#{member.name} #{member.overloads.map(&:method_type).join("\n | ")}"] if selfish && !member.overloading? && member.kind == :instance
         visibility = member.visibility || (member.kind == :singleton ? :public : section)
         members << [:private, member.name.to_s] if visibility == :private && member.kind != :singleton
+        kinds.each { members << [:pure, "#{_1 == :singleton ? "." : "#"}#{member.name}"] } if [member, *member.overloads].any? { |each| each.annotations.any? { _1.string == "pure" } }
       when RBS::AST::Members::AttrReader, RBS::AST::Members::AttrWriter, RBS::AST::Members::AttrAccessor
         name = member.name.to_s
-        members << [member.kind, name] unless member.is_a?(RBS::AST::Members::AttrWriter)
+        members << [member.kind, name] << [:pure, "#{member.kind == :singleton ? "." : "#"}#{name}"] unless member.is_a?(RBS::AST::Members::AttrWriter)
         members << [member.kind, "#{name}="] unless member.is_a?(RBS::AST::Members::AttrReader)
         # An attribute declares its instance variable too, unless it says
         # it has none.
