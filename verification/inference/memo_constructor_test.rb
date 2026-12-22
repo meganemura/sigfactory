@@ -18,7 +18,7 @@ class MemoConstructorTest < Minitest::Test
     ENV["SIGFACTORY_IVAR_MEMO"] = mode
     Dir.mktmpdir do |root|
       Shop.copy(root)
-      File.write("#{root}/config/sigfactory.rb", "Sigfactory.types_from_bodies = true\n", mode: "a")
+      File.write("#{root}/config/sigfactory.rb", "Sigfactory.infer_types = true\n", mode: "a")
       File.write("#{root}/#{PATH}", SOURCE)
       File.write("#{root}/app/services/memo_item.rb", "class MemoItem; def initialize(id:); @id = id; end; end")
       trace = File.join(root, "memo.json")

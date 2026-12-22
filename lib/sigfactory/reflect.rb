@@ -31,27 +31,38 @@ module Sigfactory
   end
 
   # @rbs!
-  #   self.@types_from_bodies: bool
+  #   self.@infer_types: bool
 
-  @types_from_bodies = false
+  @infer_types = false
 
   # Whether sigfactory writes the result type of each method of the app's
   # own, and the type of each instance variable, from the types the
   # checker gives their bodies and the values written to them.
   # config/sigfactory.rb turns it on:
   #
-  #   Sigfactory.types_from_bodies = true
+  #   Sigfactory.infer_types = true
   #
   # @rbs on: bool
   #: (bool) -> void
-  def self.types_from_bodies=(on)
-    raise ArgumentError, "config/sigfactory.rb: types_from_bodies takes true or false, not #{on.inspect}" unless on == true || on == false
+  def self.infer_types=(on)
+    raise ArgumentError, "config/sigfactory.rb: infer_types takes true or false, not #{on.inspect}" unless on == true || on == false
 
-    @types_from_bodies = on
+    @infer_types = on
   end
 
   #: () -> bool
-  def self.types_from_bodies = @types_from_bodies
+  def self.infer_types = @infer_types
+
+  # The name of the switch before any release had it. An app that sets it keeps its
+  # types, and the command says what to write (CLI#renamed).
+  # @rbs on: bool
+  #: (bool) -> void
+  def self.types_from_bodies=(on)
+    self.infer_types = on
+  end
+
+  #: () -> bool
+  def self.types_from_bodies = infer_types
 
   # Says that premises of the types sigfactory ships do not hold in the
   # app, each as the sentence `sigfactory assumed` prints. sigfactory reads
@@ -459,7 +470,7 @@ def self.grape_type_inputs = @grape_type_inputs
       object = application_object
       endpoints = endpoints(root)
       facts = {
-        sigfactory: 82,
+        sigfactory: 83,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
@@ -493,7 +504,7 @@ def self.grape_type_inputs = @grape_type_inputs
         controllers: controllers(root),
         templates: compiled,
         answers: answers,
-        types_from_bodies: Sigfactory.types_from_bodies,
+        infer_types: Sigfactory.infer_types,
         check_templates: Sigfactory.check_templates,
         check_tests: Sigfactory.check_tests,
         check_db: Sigfactory.check_db,

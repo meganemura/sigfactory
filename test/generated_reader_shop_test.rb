@@ -38,7 +38,7 @@ class GeneratedReaderShopTest < Minitest::Test
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
       Probe.write(dir, "app/models/contact_card.rb", CARD)
-      File.write(File.join(dir, Sigfactory::Init::CONFIG), "\nSigfactory.types_from_bodies = true\n", mode: "a")
+      File.write(File.join(dir, Sigfactory::Init::CONFIG), "\nSigfactory.infer_types = true\n", mode: "a")
       status, out, err = Shop.sigfactory(dir, "rbs")
       assert_equal 0, status, out + err
       written = File.read(File.join(dir, "sig/sigfactory/contact_card.rbs"))

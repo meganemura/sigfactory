@@ -9,7 +9,7 @@ class ClosedWorldContractsTest < Minitest::Test
   def test_a_mixin_in_a_def_takes_the_closed_types_away
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
-      File.write(File.join(dir, Sigfactory::Init::CONFIG), "\nSigfactory.types_from_bodies = true\n", mode: "a")
+      File.write(File.join(dir, Sigfactory::Init::CONFIG), "\nSigfactory.infer_types = true\n", mode: "a")
       config = File.join(dir, "config/application.rb")
       File.write(config, File.read(config).sub('require "rails"', "require \"rails\"\nrequire \"action_controller/railtie\""))
       FileUtils.mkdir_p(File.join(dir, "app/controllers"))
