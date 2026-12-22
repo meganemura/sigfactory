@@ -452,7 +452,8 @@ module Sigfactory
       # An attribute writer names the variable with no @, attr_internal
       # with no @_, and a name written with escapes only the parser reads.
       internal = text.include?("attr_internal")
-      indirect = possible && text.include?("instance_variable_set")
+      # Adjacent literals can split the selector at any byte.
+      indirect = possible && (text.include?("instance_variable_set") || text.match?(/['"%]/))
       wanted = indirect || text.include?("\\") ? names : names.select { text.include?(_1.delete_prefix("@")) || (internal && text.include?(_1.delete_prefix("@_"))) }
       return [] if wanted.empty?
 
@@ -468,6 +469,11 @@ module Sigfactory
         node, owner = pair
         around = nesting.fetch(node)
         case node
+        when Prism::InterpolatedStringNode
+          if possible
+            parts = node.parts.filter_map { _1.unescaped if _1.is_a?(Prism::StringNode) }
+            return names.map { [_1, nil] } if parts.length == node.parts.length && parts.join == "instance_variable_set"
+          end
         when Prism::SymbolNode, Prism::StringNode
           # Bound/unbound methods, alias_method, alias and symbol procs.
           # Do not infer which arguments reach an escaped method.
