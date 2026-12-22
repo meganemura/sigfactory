@@ -469,18 +469,25 @@ module Sigfactory
     # library.
     # @rbs text: String
     # @rbs names: Array[String]
-    #: (String, Array[String]) -> Array[[String, String?]]
-    def self.writes_on(text, names)
+    # At an application boundary an escaped writer can reach any slot,
+    # even when another file supplies its name. A library source audit
+    # still needs positive evidence that a particular slot is written.
+    # @rbs possible: bool
+    #: (String, Array[String], ?possible: bool) -> Array[[String, String?]]
+    def self.writes_on(text, names, possible: false)
       # An attribute writer names the variable with no @, attr_internal
       # with no @_, and a name written with escapes only the parser reads.
       internal = text.include?("attr_internal")
-      wanted = text.include?("\\") ? names : names.select { text.include?(_1.delete_prefix("@")) || (internal && text.include?(_1.delete_prefix("@_"))) }
+      # Adjacent literals can split the selector at any byte.
+      indirect = possible && (text.include?("instance_variable_set") || text.match?(/['"%]/))
+      wanted = indirect || text.include?("\\") ? names : names.select { text.include?(_1.delete_prefix("@")) || (internal && text.include?(_1.delete_prefix("@_"))) }
       return [] if wanted.empty?
 
       result = Prism.parse(text)
       return [] unless result.success?
 
       found = [] #: Array[[String, String?]]
+      selectors = Set.new #: Set[Prism::Node]
       queue = [[result.value, nil]] #: Array[[Prism::Node, String?]]
       nesting = {} #: Hash[Prism::Node, Array[String]]
       nesting[result.value] = []
@@ -488,11 +495,33 @@ module Sigfactory
         node, owner = pair
         around = nesting.fetch(node)
         case node
+        when Prism::InterpolatedStringNode
+          if possible
+            parts = node.parts.filter_map { _1.unescaped if _1.is_a?(Prism::StringNode) }
+            return names.map { [_1, nil] } if parts.length == node.parts.length && parts.join == "instance_variable_set"
+          end
+        when Prism::SymbolNode, Prism::StringNode
+          # Bound/unbound methods, alias_method, alias and symbol procs.
+          # Do not infer which arguments reach an escaped method.
+          if possible && node.unescaped == "instance_variable_set" && !selectors.include?(node)
+            return names.map { [_1, nil] }
+          end
         when Prism::InstanceVariableWriteNode, Prism::InstanceVariableOrWriteNode, Prism::InstanceVariableAndWriteNode,
              Prism::InstanceVariableOperatorWriteNode, Prism::InstanceVariableTargetNode
           found << [node.name.to_s, owner] if wanted.include?(node.name.to_s)
         when Prism::CallNode
           first = node.arguments&.arguments&.first
+          if possible
+            if node.name == :instance_variable_set
+              return names.map { [_1, nil] } unless first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)
+            elsif %i[send public_send __send__].include?(node.name) &&
+                  (first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)) && first.unescaped == "instance_variable_set"
+              slot = node.arguments&.arguments&.at(1)
+              return names.map { [_1, nil] } unless slot.is_a?(Prism::SymbolNode) || slot.is_a?(Prism::StringNode)
+
+              selectors << first
+            end
+          end
           if node.name == :instance_variable_set && (first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)) && wanted.include?(first.unescaped)
             found << [first.unescaped, node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode) ? owner : nil]
           end
