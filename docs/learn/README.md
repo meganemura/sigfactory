@@ -1,21 +1,38 @@
 # Learning pages
 
-Eight chats between two people, for someone who has written a little Rails.
-Chats 1 to 3 are a tutorial: what sigfactory finds, how to add it to an app, and how to let it check more.
-Chats 4 to 8 explain how it works: where a type comes from, what is proved, and how far it is.
+Thirteen chats between two people, for someone who has written a little Rails and knows nothing yet about RBS or Lean.
 They are at https://meganemura.github.io/sigfactory/learn/ in English, drawn in blue, and at https://meganemura.github.io/sigfactory/learn/ja/ in Japanese, drawn in green.
 
+| Chats | What the reader learns |
+| --- | --- |
+| 1 | The mistake that sigfactory finds, and which chats to read |
+| 2 and 3 | What a type is, and how to read RBS |
+| 4 and 5 | How to add sigfactory to an app, and how to let it check more |
+| 6 to 8 | Where a type comes from |
+| 9 to 11 | What a proof is, how to read a Lean theorem, and what sigfactory proves |
+| 12 and 13 | How far sigfactory is, and where it goes next |
+
 `en/` and `ja/` hold the sources, one Markdown file per chat with the same name in both, in the form that [dialogue](https://github.com/meganemura/dialogue) reads.
-`docs/learn/build.sh FOLDER` builds both, and the Pages workflow runs it. It needs Node 22.18 or later.
+The file names have no number: `dialogue.json` gives the order, so a new chat in the middle changes no address.
+`examples/chats.lean` holds the Lean code that the chats show, in one file that a reader can open in a browser. CI runs Lean on it.
+`docs/learn/build.sh FOLDER` builds both languages, and the Pages workflow runs it. It needs Node 22.18 or later.
 
 ## Write
 
+- Start from zero. Explain each word before you use it, and say a theorem in plain words before you show its symbols.
 - Change both languages in the same commit. Each one is written for its own reader, so a line need not match the other word for word, but it must claim the same.
-- Copy output from a real run on the fixture shop. Where a line is shortened, say so in the chat.
-- Say what is not done or not proved as clearly as what is.
-- Numbers stay in the last chat, with the date and the commit they were measured at. Take them from an official run (see [metrics](../metrics.md)), and link to the project's page for newer ones.
+- Copy output from a real run: of the fixture shop, of Steep on the few lines a chat shows, or of Lean. Where a line is shortened, say so in the chat.
+- Say what is not done or not proved as clearly as what is. Name the switch when a result needs one that is off by default.
+- Numbers stay in chat 12 (`how-far.md`), with the date and the commit they were measured at. Take them from an official run (see [metrics](../metrics.md)), and link to the project's page for newer ones.
+- Chat 13 (`the-road.md`) says what comes next as of a date. Read it again when [the goals](../goals.md) change or a step of it is done.
 - Keep a bubble shorter than a phone's screen.
 - Keep a Japanese big slide to one line of at most nine characters, which fits a phone 360 pixels wide, and use no comma in it or in a title.
 - Open each chat with a `::: summary` card that says in two or three short sentences what it covers.
 - In a Japanese chat, put the English word after a term of sigfactory's own where the chat first uses it, such as 契約(contract). The reader meets the English word in the commands, the code, and the other docs.
-- Call the sample app Shop アプリ in Japanese.
+- In Japanese, call the sample app Shop アプリ, and a model of a Lean proof 模型(model), since モデル is a Rails model there.
+
+## Review
+
+Before a chat goes out, let people who are not its writer read it, and fix what stopped them.
+Ask for at least one reader who is new to the subject and one who knows it well.
+A new reader finds the word that nobody explained. An expert finds the sentence that claims too much.

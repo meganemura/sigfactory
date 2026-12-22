@@ -3378,8 +3378,14 @@ module Sigfactory
         end
 
         gem = broken.premise.gem
-        ["sigfactory types it only while #{broken.method_name} of #{gem} is the method it checked, and here #{broken.here}, so it stays untyped",
-         "update sigfactory; until it has checked this #{gem}, the method stays untyped"]
+        # Another definition answers in this app, so no update of sigfactory
+        # brings the type back.
+        fix = if broken.state == "displaced"
+                "leave #{broken.method_name} to #{gem}, or declare this method in the app's own signature files if you know its type there"
+              else
+                "update sigfactory; until it has checked this #{gem}, the method stays untyped"
+              end
+        ["sigfactory types it only while #{broken.method_name} of #{gem} is the method it checked, and here #{broken.here}, so it stays untyped", fix]
       end
 
       # The names a library answers in method_missing on a class sigfactory
