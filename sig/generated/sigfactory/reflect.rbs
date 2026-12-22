@@ -1975,6 +1975,8 @@ module Sigfactory
 
       @root: String
 
+      @read: Hash[String, untyped]
+
       @dirs: Array[String]
 
       @files: Set[String]
@@ -2005,6 +2007,30 @@ module Sigfactory
       # there has none.
       # : () -> Array[String]
       def values: () -> Array[String]
+
+      # The classes whose value a literal writes.
+      PLAIN: Array[Class]
+
+      # What the types of a literal stand on: Ruby's own, not a gem's.
+      LITERAL_METHODS: Hash[Class, Array[Symbol]]
+
+      # The constants the app's files set in the classes and modules read,
+      # by path, with the class of the value, where it is one of PLAIN with
+      # no method of its own. A name that any module holds from outside the
+      # app's files is left out, wherever that module is: a read before the
+      # app's assignment runs, or after a later mixin, could find that one.
+      # So is one that holds a value of another class anywhere, and every
+      # name where a class read, or one around it, answers
+      # const_missing itself.
+      # : () -> Hash[String, String]
+      def held_constants: () -> Hash[String, String]
+
+      # The class of the value the module's own constant holds, "" for one
+      # whose autoload has not run.
+      # @rbs mod: untyped
+      # @rbs name: Symbol
+      # : (untyped, Symbol) -> String
+      def kind_of: (untyped, Symbol) -> String
 
       # The classes and modules outside the app's own code that the read
       # ones mix in, descend from, or take as their self type, and in turn
@@ -2237,6 +2263,12 @@ module Sigfactory
       # @rbs path: String
       # : (untyped, String) -> untyped
       def named: (untyped, String) -> untyped
+
+      # Whether a file of the app wrote the constant the module holds.
+      # @rbs mod: untyped
+      # @rbs name: Symbol
+      # : (untyped, Symbol) -> bool
+      def app_constant?: (untyped, Symbol) -> bool
 
       # @rbs path: String
       # : (String) -> bool
