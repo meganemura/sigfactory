@@ -5,6 +5,16 @@ namespace Withdrawal.EmissionScope
 def complete (out declared direct registry : Keys) : Bool :=
   out.all fun k => decide (k ∈ declared ∨ k ∈ direct ∨ k ∈ registry)
 
+def completeIn (out declared direct registry : Keys) : Bool :=
+  let a := within declared
+  let b := within direct
+  let c := within registry
+  out.all fun k => a.contains k || b.contains k || c.contains k
+
+@[csimp] theorem complete_in : @complete = @completeIn := by
+  funext out declared direct registry
+  simp [complete, completeIn, Bool.or_assoc]
+
 theorem exact (out declared direct registry : Keys) :
     complete out declared direct registry = true ↔
       ∀ k ∈ out, k ∉ declared → k ∈ direct ∨ k ∈ registry := by
@@ -41,6 +51,41 @@ def verifiedKeys (out declared direct shapes : Keys) : Keys :=
 
 def agrees (expected reported : Keys) : Bool :=
   decide reported.Nodup && expected.all (· ∈ reported) && reported.all (· ∈ expected)
+
+def verifiedIn (out declared direct shapes : Keys) : Keys :=
+  let a := within declared
+  let b := within direct
+  (out.filter fun k => !a.contains k && b.contains k) ++ shapes
+
+@[csimp] theorem verified_in : @verifiedKeys = @verifiedIn := by
+  funext out declared direct shapes
+  simp [verifiedKeys, verifiedIn]
+
+-- No text twice, with what was seen so far in a set.
+def distinct : Keys → Std.HashSet String → Bool
+  | [], _ => true
+  | k :: rest, seen => !seen.contains k && distinct rest (seen.insert k)
+
+theorem distinct_iff (s : Keys) (seen : Std.HashSet String) :
+    distinct s seen = true ↔ s.Nodup ∧ ∀ k ∈ s, k ∉ seen := by
+  induction s generalizing seen with
+  | nil => simp [distinct]
+  | cons k rest ih =>
+    simp only [distinct, Bool.and_eq_true, ih, List.nodup_cons, List.mem_cons, Std.HashSet.mem_insert,
+      Bool.not_eq_true', ← Std.HashSet.mem_iff_contains, Bool.eq_false_iff, ne_eq, beq_iff_eq]
+    grind
+
+def agreesIn (expected reported : Keys) : Bool :=
+  let a := within reported
+  let b := within expected
+  distinct reported ∅ && (expected.all fun k => a.contains k) && reported.all fun k => b.contains k
+
+@[csimp] theorem agrees_in : @agrees = @agreesIn := by
+  funext expected reported
+  have same : distinct reported ∅ = decide reported.Nodup := by
+    rw [Bool.eq_iff_iff, distinct_iff]
+    simp
+  simp only [agrees, agreesIn, within_eq, same]
 
 theorem agrees_exact (out declared direct shapes reported : Keys) :
     agrees (verifiedKeys out declared direct shapes) reported = true ↔

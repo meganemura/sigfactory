@@ -27,6 +27,16 @@ class RedefinedTest < Minitest::Test
 
   def places(text) = Sigfactory::Redefined.places({ PATH => text })
 
+  def test_an_argument_pack_can_supply_both_an_eval_selector_and_its_body
+    ["def self.run(*xs) = public_send(*xs)", "def self.run(...) = public_send(...)",
+     "def run(*) = __send__(*)", "def run(*xs) = other.send(*xs)"].each do |dispatch|
+      text = "class Box; def x = 1; end\nclass Relay; #{dispatch}; end"
+      assert Prism.parse(text).success?, dispatch
+      assert places(text).key?([PATH, 1]), dispatch
+    end
+    refute places("class Box; def x = 1; def self.run(*xs) = public_send(:size, *xs); end").key?([PATH, 1])
+  end
+
   def test_a_def_left_unnamed_is_the_one_ruby_keeps
     Hegel.test(test_cases: 60, seed: 4) do |tc|
       picks = tc.draw(arrays(integers(min_value: 0, max_value: FORMS.size - 1), min_size: 1, max_size: 6))

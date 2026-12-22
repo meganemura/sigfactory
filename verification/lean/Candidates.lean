@@ -117,6 +117,52 @@ def checks (c : Context) (rs : List Row) (g : Graph) (initial : Keys) :=
   initial.all (fun k => (chosen c rs k).any (fun r => assembled (held c rs) k r.signature == g.signature k)) &&
   rs.all (fun r => !eligible c r || decide (r.key ∈ initial))
 
+-- The last eligible row of each key.
+def latest (c : Context) (rs : List Row) : Std.HashMap String Row :=
+  rs.foldl (fun m r => if eligible c r then m.insert r.key r else m) ∅
+
+theorem latest_from (c : Context) (rs : List Row) (m : Std.HashMap String Row) (k : String) :
+    (rs.foldl (fun m r => if eligible c r then m.insert r.key r else m) m)[k]? =
+      (chosen c rs k).or m[k]? := by
+  induction rs generalizing m with
+  | nil => simp [chosen]
+  | cons r rest ih =>
+    have one : applies c k r = (r.key == k && eligible c r) := rfl
+    simp only [List.foldl_cons, ih, chosen, List.reverse_cons, List.find?_append, List.find?_cons, List.find?_nil, one]
+    cases List.find? (applies c k) rest.reverse <;>
+      by_cases e : eligible c r = true <;> by_cases h : r.key = k <;>
+        simp [e, h, beq_false_of_ne, Std.HashMap.getElem?_insert]
+
+theorem latest_eq (c : Context) (rs : List Row) (k : String) : (latest c rs)[k]? = chosen c rs k := by
+  simp [latest, latest_from]
+
+theorem assembled_other (parts : List Row) (k ordinary : String) (h : k ∉ parts.map Row.key) :
+    assembled parts k ordinary = ordinary := by
+  have none : parts.filter (fun r => r.key == k) = [] := by
+    simp only [List.filter_eq_nil_iff, beq_iff_eq]
+    exact fun r hr e => h (List.mem_map.mpr ⟨r, hr, e⟩)
+  simp [assembled, none]
+
+def checksIn (c : Context) (rs : List Row) (g : Graph) (initial : Keys) : Bool :=
+  let table := latest c rs
+  let parts := held c rs
+  let partly := within (parts.map Row.key)
+  let known := within initial
+  initial.all (fun k => (table[k]?).any fun r =>
+    (if partly.contains k then assembled parts k r.signature else r.signature) == g.signature k) &&
+  rs.all (fun r => !eligible c r || known.contains r.key)
+
+@[csimp] theorem checks_in : @checks = @checksIn := by
+  funext c rs g initial
+  simp only [checks, checksIn, latest_eq, within_eq]
+  congr 2
+  funext k
+  congr 1
+  funext r
+  by_cases h : k ∈ (held c rs).map Row.key
+  · simp only [h, decide_true, ite_true]
+  · simp only [h, decide_false, assembled_other _ _ _ h, Bool.false_eq_true, ite_false]
+
 def Exact (c : Context) (rs : List Row) (g : Graph) (initial : Keys) : Prop :=
   (∀ k ∈ initial, ∃ r before later, rs = before ++ r :: later ∧
     r.key = k ∧ Authorized c r ∧ assembled (held c rs) k r.signature = g.signature k ∧

@@ -15,3 +15,11 @@
 **What it showed.** With more receivers typed, `sigfactory check` on Lobsters reports four more lines. Two are false: `eager_load` refused a hash between two names, and `typed_store` makes a `?` method that the facts did not hold. Both are gaps that `untyped` had hidden.
 
 **Decision and next test.** The types are on by default. The two gaps get a fix of their own.
+
+## The check of the generated signatures
+
+The relation classes of each model raise the contract methods of Lobsters from 3,154 to 8,588.
+The Lean check asked a list for membership once for each key, so it took more than the four minutes a Targets run allows, and one long list was too deep for Lean to read.
+Each check now has a second form that reads a hash set.
+Lean proves that the two forms are equal, and the theorems still speak of the first.
+On one machine the whole check fell from 516 seconds, with two other checks beside it, to 151 seconds, and 8,588 of 8,588 methods are verified.
