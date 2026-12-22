@@ -53,3 +53,42 @@ Reproduce the bounded tests with bundle exec ruby -Itest
 test/reader_safety_test.rb and bundle exec ruby -Itest
 test/workspace_switches_test.rb. The Shop hook case compares generated
 request signatures across the unset, enabled and unset sequence.
+
+## Isolating lost calls
+
+Starting with the same generated Campfire baseline, replace one
+declaration at a time with its experimental form and rerun Scarp on the
+same call locations. Removing response alone loses 16 typed calls,
+errors 17, Rails.application 20, Rails.configuration three, inbound_email
+and mail zero each. Removing Application#config alone loses six. Together
+with Rails.application it loses 20, so those six must not be counted
+twice. These are sensitivity tests on generated RBS, not gem gains.
+
+## Definition effects
+
+Checking the owner of inherited is insufficient. Under Active Record
+8.1.4.1 the entire inherited chain can belong to gems and Class, yet
+ActiveRecord::Core::ClassMethods#inherited calls a method whose body is
+provided by the app. Observed on Ruby 3.4.10 in an isolated process:
+
+```ruby
+require "active_record"
+class Parent < ActiveRecord::Base
+  def self.initialize_find_by_cache(...)
+    $marker = 7
+    super
+  end
+end
+$marker = 0
+class Child < Parent
+end
+raise unless $marker == 7
+```
+
+Any reusable hook summary must cover outgoing dispatch and invalidation
+by such overrides. No header exemption follows from a gem source path.
+Plain parentheses, grouping begin and short-circuit truth tests can be
+checked by recursively checking all children in the original parse.
+Rescue, ensure, implicit matches, flip-flops and explicit negation remain
+unresolved. The change moved a Campfire blocker from an and expression
+to a nested call. Neither app gained a wholly accepted source file.

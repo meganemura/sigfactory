@@ -70,7 +70,15 @@ module Sigfactory
         queue = [tree.value] #: Array[Prism::Node]
         while (node = queue.pop)
           case node
-          when Prism::ProgramNode, Prism::StatementsNode, Prism::IfNode, Prism::UnlessNode, Prism::ElseNode,
+          # Plain grouping and Ruby truth tests do not dispatch. Check
+          # both operands in context, even when one appears unreachable.
+          when Prism::BeginNode
+            return "#{path}:#{node.location.start_line}: #{node.type}" if node.rescue_clause || node.else_clause || node.ensure_clause
+
+            queue.concat(node.compact_child_nodes.reverse)
+            next
+          when Prism::ParenthesesNode, Prism::AndNode, Prism::OrNode,
+               Prism::ProgramNode, Prism::StatementsNode, Prism::IfNode, Prism::UnlessNode, Prism::ElseNode,
                Prism::LocalVariableWriteNode, Prism::LocalVariableReadNode, Prism::TrueNode, Prism::FalseNode,
                Prism::NilNode, Prism::IntegerNode, Prism::StringNode, Prism::SymbolNode, Prism::InstanceVariableReadNode
             queue.concat(node.compact_child_nodes.reverse)

@@ -43,6 +43,20 @@ class ReaderSafetyTest < Minitest::Test
     assert rejected("attr_reader :request")
   end
 
+  def test_truth_tests_require_safe_operands_in_the_original_parse
+    %w[&& || and or].each do |operator|
+      assert_nil rejected("begin; (0 #{operator} nil); end")
+      assert rejected("false #{operator} (@_request = 7)")
+      assert rejected("(@_request = 7) #{operator} true")
+    end
+    assert rejected("begin; true; rescue; nil; end")
+    assert rejected("begin; true; ensure; nil; end")
+    assert rejected("BEGIN { nil }")
+    assert rejected("if (/foo/ && true); nil; end")
+    assert rejected("if (true..false); nil; end")
+    assert rejected("!true")
+  end
+
   def test_implicit_dispatch_and_incomplete_evidence
     assert_nil rejected("x = true; @other = 1 if x")
     assert rejected("case 1; when 1 then true; end")
