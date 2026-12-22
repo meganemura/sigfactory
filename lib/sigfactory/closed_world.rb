@@ -627,19 +627,26 @@ module Sigfactory
 
     # Whether a statement may end the code around it before the next one runs:
     # one with a return, a next, a throw, or a raise outside every def in it.
+    # A next, a break, or a redo in a block of the statement, as in
+    # `validate { next if draft? }`, ends that block or the call that runs it.
     #: (Prism::Node) -> bool
     def self.leaves?(statement)
-      pending = [statement] #: Array[Prism::Node]
-      while (node = pending.pop)
-        return true if JUMPS.any? { node.is_a?(_1) } || (node.is_a?(Prism::CallNode) && LEAVING_CALLS.include?(node.name))
+      pending = [[statement, false]] #: Array[[Prism::Node, bool]]
+      while (entry = pending.pop)
+        node, inside = entry
+        return true if (inside ? JUMPS - OF_BLOCKS : JUMPS).any? { node.is_a?(_1) } || (node.is_a?(Prism::CallNode) && LEAVING_CALLS.include?(node.name))
+        next if node.is_a?(Prism::DefNode) || node.is_a?(Prism::LambdaNode)
 
-        pending.concat(node.compact_child_nodes) unless node.is_a?(Prism::DefNode) || node.is_a?(Prism::LambdaNode)
+        inside ||= node.is_a?(Prism::BlockNode)
+        node.compact_child_nodes.each { pending << [_1, inside] }
       end
       false
     end
     private_class_method :leaves?
 
     JUMPS = [Prism::ReturnNode, Prism::BreakNode, Prism::NextNode, Prism::RedoNode, Prism::RetryNode].freeze #: Array[singleton(Prism::Node)]
+    # The jumps that end a block, not the code around it.
+    OF_BLOCKS = [Prism::BreakNode, Prism::NextNode, Prism::RedoNode].freeze #: Array[singleton(Prism::Node)]
     LEAVING_CALLS = %i[raise fail throw exit exit! abort].freeze #: Array[Symbol]
 
     #: (String) -> bool
