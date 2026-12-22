@@ -742,7 +742,8 @@ module Sigfactory
 
     # The instance variables that a contract's reader reads and a checked
     # file writes, and the library's public writers of them that a checked
-    # file calls, each with the first such file, from the root. Read on
+    # file calls, or its calls that group a relation, each with the first
+    # such file, from the root. Read on
     # every run, as the outlines are. A write counts unless Receivers shows
     # that it lands on no object of any reader of its variable, from the
     # booted app and the checked files: the builder of the shipped
@@ -763,6 +764,10 @@ module Sigfactory
       # A guard's reader keeps its value in a variable the same way.
       expanded.flat_map(&:guards).each { |guard| (kept = guard.kept) && (readers[kept] ||= []) << guard.owner }
       writers = (typed.flat_map(&:writers) + expanded.flat_map(&:answered).flat_map(&:overridden_by)).uniq
+      # A call that groups a relation takes away what a contract says of a
+      # read that a group changes.
+      counted = typed.any? { _1.answered_by && Signatures::GROUPED_READS.include?(_1.name) }
+      writers |= Signatures::GROUPING_CALLS if counted
       closed = typed.select(&:closed)
       return {} if readers.empty? && writers.empty? && closed.empty?
 
@@ -770,6 +775,8 @@ module Sigfactory
       # Each member's own modules decide which classes are aside from it,
       # so one member's modules take no class away from another's.
       found = {} #: Hash[String, String]
+      grouping = GroupedScopes.runs_class_method(texts) if counted
+      found[GroupedScopes::KEY] = grouping if grouping
       # Share only the source inventory for this pass. Which definitions
       # can answer still depends on each member's receiver and side.
       late = ClosedWorld.late_mixins(texts).first unless closed.empty?

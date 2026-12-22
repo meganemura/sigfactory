@@ -97,6 +97,13 @@ module Sigfactory
     # the relation is grouped.
     GROUPED_READS: Array[String]
 
+    # The calls that group a relation the signatures name with no group:
+    # in place, or for the model's own relations while a block runs.
+    GROUPING_CALLS: Array[String]
+
+    # The reads that give every record of the relation at once.
+    RECORD_LISTS: Array[String]
+
     # The registry's methods whose result a group changes, or whose
     # argument is a relation a grouped one may not fit, which the grouped
     # relation's class declares untyped.
@@ -1528,6 +1535,13 @@ module Sigfactory
       # @rbs answers: Array[Facts::TypedMethod]?
       # : (Contracts::Standing, Contracts::Member, Facts::Method, Facts::TypedMethod?, ?Array[Facts::TypedMethod]?) -> [String, String]?
       def withheld: (Contracts::Standing, Contracts::Member, Facts::Method, Facts::TypedMethod?, ?Array[Facts::TypedMethod]?) -> [ String, String ]?
+
+      # What may group a relation of the model that the signatures name
+      # with no group: a scope, or a call in a checked file, whose receiver
+      # the text does not settle.
+      # @rbs target: String
+      # : (String) -> String?
+      def grouped_by: (String) -> String?
 
       # Where something answers a method the member's bodies call on self
       # ahead of its owner, or the owner's def is not the one the contract

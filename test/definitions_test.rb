@@ -224,6 +224,39 @@ class DefinitionsTest < Minitest::Test
     assert_equal "def", typed("Sheet", "fold").fetch(:defined_as)
   end
 
+  # Ruby names the line of the def for every other name of it. The one
+  # `alias` of the file that gives the name is what defines it. An
+  # alias_method, two aliases of the name, and an alias of another def
+  # show no such statement.
+  def test_an_alias_is_named_by_its_statement
+    source = <<~RUBY
+      module DefinitionsProbe
+        class Drawer
+          def pull = 1
+          alias open pull
+          alias_method :slide, :pull
+          def push = 2
+          alias shut push
+          alias shut pull
+        end
+        class Tray
+          def push = 3
+          alias shut push
+        end
+      end
+    RUBY
+    File.write(File.join(@dir, "drawer.rb"), source)
+    load File.join(@dir, "drawer.rb")
+    statement = Prism.parse("alias open pull").value.statements.body.first
+    digest = Sigfactory::TreeDigest.of(statement, Encoding::UTF_8)
+    asked = %w[pull open slide].map { { "owner" => "DefinitionsProbe::Drawer", "name" => _1 } } + [{ "owner" => "DefinitionsProbe::Tray", "name" => "shut" }]
+    pull, open, slide, shut = Sigfactory::Definitions.typed(asked, @dir)
+    assert_equal ["def", nil], pull.values_at(:defined_as, :defined_by)
+    assert_equal ["statement", digest], open.values_at(:defined_as, :defined_by)
+    refute_equal "statement", slide.fetch(:defined_as)
+    refute_equal "statement", shut.fetch(:defined_as)
+  end
+
   def test_what_answers_the_name_ahead_of_the_owner_is_listed
     assert_equal({ state: "defined", gem: nil, path: "sheet.rb", defined_as: "def", defined_by: nil, reads: nil, ahead: [{ name: "DefinitionsProbe::Card", kind: "class" }] }, typed("Sheet", "fold"))
     # A module prepended to the owner and one included in a subclass

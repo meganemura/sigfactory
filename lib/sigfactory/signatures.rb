@@ -5,6 +5,7 @@ require_relative "contracts"
 require_relative "declarations"
 require_relative "facts"
 require_relative "rake_files"
+require_relative "grouped_scopes"
 require_relative "guards"
 require_relative "outline"
 require_relative "parameters"
@@ -152,6 +153,13 @@ module Sigfactory
     # The reads of a relation that give a Hash by the group's values where
     # the relation is grouped.
     GROUPED_READS = %w[minimum maximum count size].freeze #: Array[String]
+
+    # The calls that group a relation the signatures name with no group:
+    # in place, or for the model's own relations while a block runs.
+    GROUPING_CALLS = %w[group! regroup! group_values= merge! scoping current_scope=].freeze #: Array[String]
+
+    # The reads that give every record of the relation at once.
+    RECORD_LISTS = %w[to_a to_ary records].freeze #: Array[String]
 
     # The registry's methods whose result a group changes, or whose
     # argument is a relation a grouped one may not fit, which the grouped
@@ -2904,9 +2912,13 @@ module Sigfactory
 
         # Keep contract evidence consistent with the registry even when
         # the association scope is active on the model's own class.
-        if member.answered_by && PARTIAL_READS.include?(member.name)
+        if member.answered_by && (PARTIAL_READS + RECORD_LISTS + GROUPED_READS).include?(member.name)
           target = member.owner.delete_suffix(SINGLETON).sub(/::ActiveRecord_(?:AssociationRelation|Associations_CollectionProxy|Relation)\z/, "")
-          if Signatures.partial_records?(@facts.model_line(target))
+          if GROUPED_READS.include?(member.name)
+            if (why = grouped_by(target))
+              return ["#{why}, and #{member.name} of a grouped relation gives a Hash, so it stays untyped", "count with SQL that groups nothing, or declare #{member.name} on #{member.owner} in the app's own signature files"]
+            end
+          elsif Signatures.partial_records?(@facts.model_line(target))
             return ["a scope may group and project partial records, so this read cannot assume a complete #{target}",
                     "check which columns the active scope selects"]
           end
@@ -2944,6 +2956,25 @@ module Sigfactory
         end
         here = held(member, method, answer) || displaced_call(member, answers, stood.contract.premises)
         here && refusal(member.name, here)
+      end
+
+      # What may group a relation of the model that the signatures name
+      # with no group: a scope, or a call in a checked file, whose receiver
+      # the text does not settle.
+      # @rbs target: String
+      #: (String) -> String?
+      def grouped_by(target)
+        subjects = @facts.model_line(target).flat_map { |model| model.untyped.map(&:subject) }
+        return "a default scope of #{target} may group" if subjects.include?("grouped relation")
+        # The collection runs a class method of the model in its own scope,
+        # so the scope reaches the class and its relations too.
+        return "the scope of an association that holds #{target} may group" if subjects.include?("grouped proxy")
+
+        if (path = @written[GroupedScopes::KEY])
+          return "a file of the app calls a class method on a relation it grouped (#{path}), which counts by the group in that method"
+        end
+        call = GROUPING_CALLS.find { @written.key?(_1) } or return nil
+        "a file of the app calls #{call} (#{@written.fetch(call)}), which may group it"
       end
 
       # Where something answers a method the member's bodies call on self
