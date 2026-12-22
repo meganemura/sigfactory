@@ -592,7 +592,52 @@ module Sigfactory
       end
 
       type = call["return_type"]
-      type if type.is_a?(String) && /\A::[A-Z]\w*(?:::[A-Z]\w*)*\z/.match?(type)
+      return unless type.is_a?(String) && /\A::[A-Z]\w*(?:::[A-Z]\w*)*\z/.match?(type)
+
+      type if range_agreement?(owner, name, args.size, type)
+    end
+
+    # The calls document names a declaration once even when it has
+    # multiple alternatives. Read the local overlays as well as core.
+    #: (String, Symbol, Integer, String) -> bool
+    def range_agreement?(owner, name, count, result)
+      return false unless @steep.targets.one?
+
+      unless @loaded
+        @service = nil
+        load
+      end
+      signatures = service.signature_services.values.first
+      return false unless signatures&.current_subtyping
+
+      definition = signatures.latest_builder.build_singleton(RBS::TypeName.parse(owner))
+      method = definition.methods[name]
+      return false unless method
+
+      covered = false
+      method.defs.each do |entry|
+        signature = entry.type
+        fn = signature.type
+        return false unless signature.type_params.empty? && fn.is_a?(RBS::Types::Function)
+        return false if fn.rest_positionals || !fn.trailing_positionals.empty?
+
+        slots = fn.required_positionals + fn.optional_positionals
+        next unless count.between?(fn.required_positionals.size, slots.size)
+        return false unless fn.return_type.to_s == result
+        next if signature.block&.required || !fn.required_keywords.empty?
+
+        covered = true if slots.take(count).all? { |slot| integer_domain?(slot.type) }
+      end
+      covered
+    rescue RBS::BaseError, KeyError
+      false
+    end
+
+    #: (untyped) -> bool
+    def integer_domain?(type)
+      return type.types.any? { |arm| integer_domain?(arm) } if type.is_a?(RBS::Types::Union)
+
+      type.is_a?(RBS::Types::ClassInstance) && %w[::Integer ::Numeric].include?(type.name.to_s)
     end
 
     # An independent terminal literal survives an earlier overload choice.
@@ -1039,6 +1084,7 @@ module Sigfactory
 
         JSON.parse(File.read(output.path, encoding: "UTF-8"))
       end
+      @loaded = false if ENV["SIGFACTORY_GENERIC_TAIL"] == "range_result"
       @range_answers = nil
       @defined_names = nil if ENV["SIGFACTORY_GENERIC_TAIL"] == "range_result"
       @with_results = results

@@ -63,3 +63,33 @@ reread after an unrelated iterator and then a Range replacement.
 Focused Steep and Scarp hint checks passed. Fresh text-only generation
 retained Array[Time] in three rounds and the 608 diagnostic lines
 matched the off run byte for byte.
+
+## Positional overload coverage
+
+RangeOverloads.coverage/mapped (9eef9b29) requires at least one
+alternative covering the entire actual domain and agreement on the
+result across compatible alternatives. A Scarp declaration name
+does not identify those alternatives. For the disabled experiment,
+load a single Steep target with its local signatures and require a
+current builder. Rebuild on the next Scarp check. Unknown or multiple
+targets are not evidence. The projection accepts only non-generic
+fixed or optional positional slots. A covering alternative requires
+Integer, Numeric or a union containing one of them at every supplied
+position, without required keywords or a required block. Even an
+alternative with incompatible parameter types of the same arity must
+agree on the nominal result. Reject rest and trailing parameters.
+
+The two focused tests passed 21 assertions. A local signature with
+opposing results is refused in both orders. A required keyword and
+a String-only alternative cannot supply the witness. Time.utc accepts
+six integer positions in the loaded signatures. Eight positions are
+outside that coverage even when the runtime accepts the call. This
+does not infer an exception. The experiment still assumes that both
+checkers see equivalent environments and the contracts describe
+the effective runtime methods. Those assumptions have no general proof.
+
+Focused Steep and Scarp hint checks passed. CodeTriage text-only
+generation retained the same files as 522cd780 in three rounds.
+All 608 frozen diagnostic lines matched the off run byte for byte.
+Loading the extra signature environment can cost time and memory.
+Measure that cost before any consideration of enabling this rule.

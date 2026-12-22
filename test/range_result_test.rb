@@ -3,6 +3,36 @@
 require "test_helper"
 
 class RangeResultTest < Minitest::Test
+  def test_agreement_requires_coverage_and_checks_every_compatible_alternative
+    Dir.mktmpdir do |root|
+      Probe.write(root, "Steepfile", "target :probe do\n  check 'probe.rb'\n  signature 'probe.rbs'\nend\n")
+      Probe.write(root, "probe.rb", "class Slots; end\n")
+      Probe.write(root, "probe.rbs", <<~RBS)
+        class Slots
+          def self.ok: (Integer | String, ?Numeric) -> Time
+                     | (Integer, Integer, Integer) -> String
+          def self.partial: (String) -> Time
+          def self.ambiguous: (Integer) -> Time
+                            | (String) -> String
+          def self.reverse: (String) -> String
+                          | (Integer) -> Time
+          def self.keyword: (Integer, zone: String) -> Time
+        end
+      RBS
+      project = Sigfactory::ScarpProject.new(root)
+      check = ->(name, count) { project.send(:range_agreement?, "::Slots", name, count, "::Time") }
+      assert check.call(:ok, 2)
+      refute check.call(:ok, 3)
+      refute check.call(:partial, 1)
+      refute check.call(:ambiguous, 1)
+      refute check.call(:reverse, 1)
+      refute check.call(:keyword, 1)
+      refute check.call(:missing, 1)
+      assert project.send(:range_agreement?, "::Time", :utc, 6, "::Time")
+      refute project.send(:range_agreement?, "::Time", :utc, 8, "::Time")
+    end
+  end
+
   def test_independent_block_result_on_an_integer_range
     key = "SIGFACTORY_GENERIC_TAIL"
     old = ENV[key]

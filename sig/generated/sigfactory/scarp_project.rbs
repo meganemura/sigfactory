@@ -202,6 +202,14 @@ module Sigfactory
     # : (untyped, untyped) -> String?
     def range_element: (untyped, untyped) -> String?
 
+    # The calls document names a declaration once even when it has
+    # multiple alternatives. Read the local overlays as well as core.
+    # : (String, Symbol, Integer, String) -> bool
+    def range_agreement?: (String, Symbol, Integer, String) -> bool
+
+    # : (untyped) -> bool
+    def integer_domain?: (untyped) -> bool
+
     # An independent terminal literal survives an earlier overload choice.
     # @rbs file: Hash[String, untyped]
     # @rbs rows: Array[Results::Result]
