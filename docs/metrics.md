@@ -209,7 +209,7 @@ the `verified-methods-<target>-<part>` artifact only, since it names methods.
 | Field | Meaning |
 |---|---|
 | `format` | 1 |
-| `app`, `revision`, `app_revision`, `fixture` | The app, the sigfactory commit that measured, the app's commit, and the shop fixture's tree |
+| `app`, `revision`, `app_revision`, `app_root`, `fixture` | The app, the sigfactory commit that measured, the app's commit, the app's folder in its repository (empty at the root), and the shop fixture's tree |
 | `measured`, `failure` | A run that did not finish says why and has no `methods` and no `totals`, never zeros |
 | `methods[].key` | `Owner#name`, or `Owner.name` for a singleton method; an overload list is one key |
 | `methods[].emitted_key`, `output`, `definitions` | The definition written for it (the key itself, or `Owner::_Record#name` when only the record interface has it), its file and line, and how many definitions have that key; `null` when nothing is written |
@@ -218,6 +218,17 @@ the `verified-methods-<target>-<part>` artifact only, since it names methods.
 | `methods[].unmet` | The obligations left: `argument_shape`, `overload_completeness`, `registry_correspondence`, `interface_correspondence`, `not_eligible`, `withdrawn`, `declared_by_app`, `no_contract`, `expansion_correspondence` (a definition a contract writes beside its typed rows, such as one per adapter statement, which no Lean check covers yet), `origin`; empty only when verified |
 | `methods[].evidence` | For a verified key: the theorem (`Withdrawal.Candidates.verified_on`, `Withdrawal.RegistryShape.verified` or `Withdrawal.RecordEmission.verified`), the checkers it stands on, the sigfactory revision, the overloads in order, and the contract's assumptions as `<contract>.assumed.<n>` |
 | `totals` | `generated`, `contract`, and `verified`, equal to the two fractions above, and the rows by status |
+
+The assumptions of a row are the ones its contract states. An empty list
+does not mean that nothing is taken on trust: which class answers a call
+in the booted app, the reading of the gem's source into premises, and the
+checker's own rules are inputs of every verified row
+([Verified RBS Generation](verified-rbs-generation.md#current-scope)).
+
+`sigfactory stats --evidence FILE` counts from this report only when it
+names the same app, by name and by folder, at the same full commit, and the same sigfactory commit
+where sigfactory runs from a checkout, with totals that can be true. The
+commit does not cover edits made since, so the output names the commit.
 
 `--attribute SECONDS` finds the contracts that a definition no typed row
 claims stands on: it writes the signatures without a group of contracts,

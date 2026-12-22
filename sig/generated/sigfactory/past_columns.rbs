@@ -252,6 +252,14 @@ module Sigfactory
     # : (Prism::CallNode, Around) -> bool
     def way?: (Prism::CallNode, Around) -> bool
 
+    # Whether the block does more with what the reversible gave than call
+    # `up` and `down` on it with a block: handed on, or asked for anything
+    # else, it may answer them in another way.
+    # @rbs node: Prism::Node
+    # @rbs name: Symbol
+    # : (Prism::Node, Symbol) -> bool
+    def handed?: (Prism::Node, Symbol) -> bool
+
     # Whether something in the block writes the local.
     # @rbs node: Prism::Node
     # @rbs name: Symbol

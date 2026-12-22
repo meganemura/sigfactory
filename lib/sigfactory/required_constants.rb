@@ -251,23 +251,35 @@ module Sigfactory
 
     # Each constant a text names, whole and as written, by where it starts
     # and by where each further name of its path stands: the checker points
-    # at the first name it cannot find.
+    # at the first name it cannot find. In the body of a class or a module a
+    # name may be one of that body, or of what the class descends from, so
+    # there only one written from the root, `::Faker`, is known.
     # @rbs node: Prism::Node
     # @rbs names: Hash[[Integer, Integer], String]
-    # @rbs whole: String?
-    #: (Prism::Node, Hash[[Integer, Integer], String], ?String?) -> void
-    def written(node, names, whole = nil)
+    # @rbs nested: bool
+    #: (Prism::Node, Hash[[Integer, Integer], String], ?bool) -> void
+    def written(node, names, nested = false)
       case node
-      when Prism::ConstantReadNode
-        names[[node.location.start_line, node.location.start_character_column]] = whole || node.slice
-      when Prism::ConstantPathNode
-        whole ||= node.slice
-        [node.location, node.name_loc].each { names[[_1.start_line, _1.start_character_column]] = whole }
-        parent = node.parent
-        written(parent, names, whole) if parent
+      when Prism::ConstantReadNode, Prism::ConstantPathNode
+        path = node.slice
+        return node.compact_child_nodes.each { written(_1, names, nested) } if path.match?(/[^\w:]/)
+        return if nested && !path.start_with?("::")
+
+        places(node).each { names[[_1.start_line, _1.start_character_column]] = path.delete_prefix("::") }
+      when Prism::ClassNode, Prism::ModuleNode, Prism::SingletonClassNode
+        node.compact_child_nodes.each { written(_1, names, true) }
       else
-        node.compact_child_nodes.each { written(_1, names) }
+        node.compact_child_nodes.each { written(_1, names, nested) }
       end
+    end
+
+    # Where each name of a constant's path stands.
+    # @rbs node: Prism::Node?
+    #: (Prism::Node?) -> Array[Prism::Location]
+    def places(node)
+      return [node.location, node.name_loc, *places(node.parent)] if node.is_a?(Prism::ConstantPathNode)
+
+      node ? [node.location] : []
     end
   end
 end

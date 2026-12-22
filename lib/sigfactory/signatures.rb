@@ -7,6 +7,7 @@ require_relative "facts"
 require_relative "rake_files"
 require_relative "grouped_scopes"
 require_relative "guards"
+require_relative "helper_self"
 require_relative "outline"
 require_relative "parameters"
 require_relative "current_attributes"
@@ -233,6 +234,23 @@ module Sigfactory
     # the skeleton writes with `self.`: the reviewed list keys a def of
     # `class << self` the same way.
     SINGLETON = "::<<self" #: String
+    # The key, among what the app's files write, of a name that code run
+    # after the boot may give another body on a class that Rails fills: the
+    # class, its own object marked as SINGLETON, and the name as a pattern.
+    LATE = "late " #: String
+
+    # The type of a method that such code may give another body.
+    LATE_CALL = "(*untyped) ?{ (*untyped) [self: untyped] -> untyped } -> untyped" #: String
+
+    # @rbs owner: String
+    # @rbs name: String | Regexp
+    #: (String, String | Regexp) -> String
+    def self.late_key(owner, name) = "#{LATE}#{owner}##{name.is_a?(Regexp) ? name.source : "\\A#{Regexp.escape(name)}\\z"}"
+
+    # The classes that Rails fills for a model, as late_key names them.
+    # @rbs model: String
+    #: (String) -> Array[String]
+    def self.made_classes(model) = [model, "#{model}#{SINGLETON}", "#{model}::ActiveRecord_Relation", "#{model}::ActiveRecord_AssociationRelation", "#{model}::ActiveRecord_Associations_CollectionProxy"]
     # The same for a relation and for an association's proxy.
     RELATION_METHODS = "ActiveRecord::Relation::Methods" #: String
     RELATION = "ActiveRecord::Relation" #: String
@@ -487,6 +505,18 @@ module Sigfactory
       return [] if contracts.all? { _1.guards.empty? }
 
       Writer.new(facts, declared, outlines, contracts, written:, files: false).guards
+    end
+
+    # The view helpers of the app that a class includes too, each with who
+    # holds it, for HelperSelf to say what self is in their defs.
+    # @rbs facts: Facts
+    # @rbs declared: Declarations
+    # @rbs outlines: Array[Outline::Namespace]
+    # @rbs contracts: Array[Contracts::Contract]
+    #: (Facts, Declarations, Array[Outline::Namespace], Array[Contracts::Contract]) -> [Array[HelperSelf::Mixed], ^(String) -> bool]
+    def self.mixed_helpers(facts, declared, outlines, contracts)
+      writer = Writer.new(facts, declared, outlines, contracts, files: false)
+      [writer.mixed_helpers, ->(name) { writer.known?(name) }]
     end
 
     # The interface a guard's reader is read through after the callback:
@@ -1044,6 +1074,7 @@ module Sigfactory
       # @rbs @answered_names: Hash[String, Array[[String, String]]]
       # @rbs @guard_types: Hash[String, String]
       # @rbs @written: Hash[String, String]
+      # @rbs @late: Hash[String, Array[[Regexp, String]]]
       # @rbs @module_calls: Hash[String, Array[String]?]?
       # @rbs @hypotheses: Array[String]
       # @rbs @results: Hash[[String, bool, String], Results::Decision]
@@ -1054,6 +1085,8 @@ module Sigfactory
       # @rbs @writer_chains: Array[[Array[String], Array[String]]]?
       # @rbs @record_hosts: Set[String]?
       # @rbs @column_tags: Hash[bool, Hash[String, Integer]]
+      # @rbs @view_helpers: Hash[Array[String], Set[String]]
+      # @rbs @mixed_helper_holders: Hash[String, Array[String]]?
       # @rbs @tested: Hash[String, String]
       # @rbs @mailer_forwards: bool
       # @rbs @mailer_redelivers: bool
@@ -1147,6 +1180,7 @@ module Sigfactory
         @untyped = []
         @models = {} #: Hash[String, Model]
         @column_tags = {} #: Hash[bool, Hash[String, Integer]]
+        @view_helpers = {} #: Hash[Array[String], Set[String]]
         @shared = {} #: Hash[String, Array[String]]
         @before_enumerable = {} #: Hash[String, Array[[String, String]]]
         outside.each do |found|
@@ -1188,6 +1222,13 @@ module Sigfactory
           end
         end
         @written = written
+        @late = {} #: Hash[String, Array[[Regexp, String]]]
+        written.each do |key, place|
+          next unless key.start_with?(LATE)
+
+          owner, _, pattern = key.delete_prefix(LATE).partition("#")
+          (@late[owner] ||= []) << [Regexp.new(pattern), place]
+        end
         @assumed = []
         @resting = []
         # A template is filled with the values the booted app gave, so a
@@ -1414,14 +1455,83 @@ module Sigfactory
       # @rbs name: String
       #: (String) -> Array[Facts::Method]
       def view_methods(name)
-        views = @facts.views.select { _1.helpers.include?(name) }
+        views = @facts.views.select { view_helpers(_1).include?(name) }
         return [] if views.empty?
 
-        fellows = views.map { _1.helpers.to_set }.reduce(:&).to_a.sort - [name]
+        fellows = views.map { view_helpers(_1) }.reduce(:&).to_a.sort - [name, *answered_helpers(name)]
         shared = views.map { |view| view.helper_methods.map(&:name).to_set }.reduce(:&)
         helpers = fellows.flat_map { |fellow| namespace_named(fellow)&.defined_methods || [] }
         given = views.first&.helper_methods || []
         [*helpers, *given.select { shared.include?(_1.name) }].select { !_1.singleton && _1.visibility == "public" }.uniq(&:name)
+      end
+
+      # The modules that a helper of views and classes includes, itself or
+      # through another, where its signature includes them all. They answer
+      # with their own types there, and an untyped copy in the interface
+      # beside them would hide those types and keep a rename from the def.
+      # Its signature leaves out a module with a self type (Skeleton#mixins),
+      # so the interface then says what each of them answers.
+      # @rbs name: String
+      #: (String) -> Array[String]
+      def answered_helpers(name)
+        return [] unless mixed_helper?(name)
+
+        above = lineage([name]) - [name]
+        above.all? { known?(_1) && !self_typed?(_1) && !@declared.self_type?(_1) } ? above : []
+      end
+
+      # The helper modules a view mixes in: the ones the facts name, and the
+      # app's modules those include, since the module Rails makes for a
+      # controller's helpers holds the app's own.
+      # @rbs view: Facts::View
+      #: (Facts::View) -> Set[String]
+      def view_helpers(view)
+        @view_helpers[view.helpers] ||= view.helpers.to_set | lineage(view.helpers).reject { outside?(_1) }
+      end
+
+      # Whether views mix the module in and a class of the app includes it
+      # too, so that neither is its self type.
+      # @rbs name: String
+      #: (String) -> bool
+      def mixed_helper?(name) = mixed_helper_holders.key?(name)
+
+      # The classes of the app that include each helper module of a view,
+      # itself or through another module, by the module. A module that only
+      # views mix in, as the one Rails makes for a controller, holds
+      # nothing.
+      #: () -> Hash[String, Array[String]]
+      def mixed_helper_holders
+        @mixed_helper_holders ||= begin
+          classes = (@facts.namespaces + @facts.patches).select { _1.kind == "class" }
+          @facts.views.map { view_helpers(_1) }.uniq.reduce(Set.new, :|).sort.filter_map do |name|
+            namespace = namespace_named(name)
+            next unless namespace && namespace.kind == "module" && !outside?(name) && namespace.self_type.nil? && !@declared.self_type?(name)
+
+            holders = classes.select { |held| lineage(held.includes + held.prepends).include?(name) }.map(&:name)
+            [name, holders]
+          end.to_h
+        end
+      end
+
+      #: () -> Array[HelperSelf::Mixed]
+      def mixed_helpers
+        mixed_helper_holders.filter_map do |name, holders|
+          # Something extends a module's object with it, or the module
+          # itself: its defs run there too.
+          next if (@facts.namespaces + @facts.patches).any? { lineage(_1.extends).include?(name) }
+          next unless known?(name) && holders.all? { known?(_1) }
+
+          below = @facts.namespaces.map(&:name).select { |each| holders.include?(each) || lineage([each]).intersect?(holders) }
+          above = lineage(holders) - [name]
+          called = namespace_of(name).defined_methods.reject(&:singleton).map(&:name).select do |method|
+            @declared.method_named?(method) || above.any? { outside?(_1) && instance_method?(_1, method) }
+          end
+          HelperSelf::Mixed.new(
+            name:, view: Skeleton.new(namespace_of(name), self).view_type, holders:, called: called.to_set, selves: (below.flat_map { lineage([_1]) } + above).to_set,
+            mixers: @facts.namespaces.map(&:name).select { lineage([_1]).include?(name) }.to_set,
+            methods: namespace_of(name).defined_methods.reject(&:singleton).to_h { [_1.name, _1.parameters] }
+          )
+        end
       end
 
       # The tag of each column name across the models (Signatures.column_tags).
@@ -2429,6 +2539,14 @@ module Sigfactory
         end
         names.include?([owner, name])
       end
+
+      # Where code that runs after the boot may give the method of a class
+      # that Rails fills another body (Workspace#replaced_readers), or nil.
+      # @rbs owner: String
+      # @rbs singleton: bool
+      # @rbs name: String
+      #: (String, bool, String) -> String?
+      def late(owner, singleton, name) = @late["#{owner}#{SINGLETON if singleton}"]&.find { _1.first.match?(name) }&.last
 
       # The class of the endpoints that run the block or the def which
       # opens at a line of a file, nil where none does.
@@ -3998,6 +4116,14 @@ module Sigfactory
       #: (bool, String) -> bool
       def defines?(singleton, name) = @namespace.defined_methods.any? { _1.singleton == singleton && _1.name == name }
 
+      # Where code that runs after the boot may give a method of a class
+      # that Rails fills another body (Writer#late), or nil.
+      # @rbs owner: String
+      # @rbs singleton: bool
+      # @rbs name: String
+      #: (String, bool, String) -> String?
+      def late(owner, singleton, name) = @writer.late(owner.delete_prefix("::"), singleton, name)
+
       # Whether the model inherits a class method of the name from the app's
       # own code (Writer#inherits_class_method?).
       # @rbs name: String
@@ -4028,6 +4154,12 @@ module Sigfactory
       # @rbs name: String
       #: (String, String) -> bool
       def declared_on?(owner, name) = @writer.declared.member?(owner, :instance, name)
+
+      # Self in a def of a helper module that runs in a view. Every view
+      # answers the route helpers, which a module that a class includes too
+      # does not include in its signature.
+      #: () -> String
+      def view_type = ["::#{VIEW}", *ROUTE_HELPERS.fetch("paths").map { "::#{_1}" }, "::#{@name}", ("::#{@name}::_View" unless view_lines.empty?)].compact.join(" & ")
 
       private
 
@@ -4384,7 +4516,7 @@ module Sigfactory
       #: () -> String
       def view_interface
         lines = view_lines
-        lines.empty? || @namespace.self_type != VIEW ? "" : "\ninterface ::#{@name}::_View\n#{Signatures.indent(lines)}\nend\n"
+        lines.empty? || !(@namespace.self_type == VIEW || @writer.mixed_helper?(@name)) ? "" : "\ninterface ::#{@name}::_View\n#{Signatures.indent(lines)}\nend\n"
       end
 
       # The record methods the models that include the module share, when
@@ -5414,6 +5546,11 @@ module Sigfactory
         # source to name it, such as a column, keeps it.
         return nil if @written.include?([owner, singleton, name])
 
+        # Code that runs after the boot may give the name another body, with
+        # parameters of its own, so a call that Rails's method refuses may be
+        # right.
+        late = @skeleton.late(owner == @grouped ? @relation : owner, singleton, name)
+        overloads = [LATE_CALL] if late
         head = "def #{"self." if singleton}#{Signatures.method_name(name)}:"
         pad = " " * (head.size - 1)
         line = "#{head} #{overloads.first}#{overloads.drop(1).map { "\n#{pad}| #{_1}" }.join}"
@@ -5422,6 +5559,9 @@ module Sigfactory
           return nil
         end
 
+        if late
+          @skeleton.leave_on(owner, "method #{"self." if singleton}#{name}", "#{late} may give it another body after the boot, so its arguments and result stay untyped")
+        end
         @written << [owner, singleton, name]
         line
       end
@@ -5465,6 +5605,8 @@ module Sigfactory
             written = define(format(pattern, attribute.name), [format(type, **types)])
             next written unless written && pattern == READER
 
+            next written if @skeleton.late(@model.name, false, attribute.name)
+
             @unsaved[attribute.name] = Signatures.optional(reads) if held
             Signatures.reads_nil?(attribute) && reads != "untyped" ? Signatures.pure(written) : written
           end
@@ -5481,6 +5623,8 @@ module Sigfactory
 
           ["", "=", "?"].filter_map do |suffix|
             next if @written.include?([@model.name, false, "#{name}#{suffix}"]) || taken?(@model.name, :instance, "#{name}#{suffix}")
+
+            next define("#{name}#{suffix}", [LATE_CALL]) if @skeleton.late(@model.name, false, "#{name}#{suffix}")
 
             @written << [@model.name, false, "#{name}#{suffix}"]
             reads = @unsaved[target]
@@ -5553,6 +5697,8 @@ module Sigfactory
           unsaved = "(#{target} & #{Signatures.unsaved_interface(target.delete_prefix("::"))})"
           written = define(format(pattern, association.name), [format(type, reads: reads, target: target, unsaved: unsaved)])
           next written unless written && pattern == SINGULAR_METHODS.first.first
+
+          next written if @skeleton.late(@model.name, false, association.name)
 
           @unsaved[association.name] = "#{target}?" if association.held
           association.held ? written : Signatures.pure(written)

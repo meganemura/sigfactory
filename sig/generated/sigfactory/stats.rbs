@@ -120,14 +120,17 @@ module Sigfactory
 
     # Reads Verified RBS Generation coverage from a verified-methods.json
     # document (format 1). Fails closed with nil percentage and a reason when
-    # evidence is missing, malformed, incomplete, or does not match the app
-    # and revision.
+    # evidence is missing, malformed, incomplete, or does not name exactly this
+    # app, by its name and its folder in the repository, at this commit. The
+    # commits say nothing about edits since, so what
+    # format_text prints names the commit it was measured at.
     # @rbs path: String
     # @rbs app_name: String
     # @rbs app_revision: String?
+    # @rbs app_root: String?
     # @rbs sigfactory_revision: String?
-    # : (String, app_name: String, ?app_revision: String?, ?sigfactory_revision: String?) -> VerifiedCoverage
-    def self.verified_coverage: (String, app_name: String, ?app_revision: String?, ?sigfactory_revision: String?) -> VerifiedCoverage
+    # : (String, app_name: String, ?app_revision: String?, ?app_root: String?, ?sigfactory_revision: String?) -> VerifiedCoverage
+    def self.verified_coverage: (String, app_name: String, ?app_revision: String?, ?app_root: String?, ?sigfactory_revision: String?) -> VerifiedCoverage
 
     # @rbs report: Report
     # : (Report) -> String
@@ -149,11 +152,6 @@ module Sigfactory
     # @rbs revision: String?
     # : (String, String, ?app: String?, ?app_revision: String?, ?revision: String?) -> VerifiedCoverage
     def self.unavailable: (String, String, ?app: String?, ?app_revision: String?, ?revision: String?) -> VerifiedCoverage
-
-    # @rbs a: String
-    # @rbs b: String
-    # : (String, String) -> bool
-    def self.matching_revision?: (String, String) -> bool
 
     # @rbs rev: String
     # : (String) -> String

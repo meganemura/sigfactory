@@ -112,14 +112,17 @@ module Sigfactory
 
     # Reads Verified RBS Generation coverage from a verified-methods.json
     # document (format 1). Fails closed with nil percentage and a reason when
-    # evidence is missing, malformed, incomplete, or does not match the app
-    # and revision.
+    # evidence is missing, malformed, incomplete, or does not name exactly this
+    # app, by its name and its folder in the repository, at this commit. The
+    # commits say nothing about edits since, so what
+    # format_text prints names the commit it was measured at.
     # @rbs path: String
     # @rbs app_name: String
     # @rbs app_revision: String?
+    # @rbs app_root: String?
     # @rbs sigfactory_revision: String?
-    #: (String, app_name: String, ?app_revision: String?, ?sigfactory_revision: String?) -> VerifiedCoverage
-    def self.verified_coverage(path, app_name:, app_revision: nil, sigfactory_revision: nil)
+    #: (String, app_name: String, ?app_revision: String?, ?app_root: String?, ?sigfactory_revision: String?) -> VerifiedCoverage
+    def self.verified_coverage(path, app_name:, app_revision: nil, app_root: "", sigfactory_revision: nil)
       return unavailable(path, "no verification evidence at #{path}") unless File.file?(path)
 
       document = JSON.parse(File.read(path, encoding: "UTF-8"))
@@ -129,30 +132,46 @@ module Sigfactory
       ev_app = document["app"]
       ev_app_rev = document["app_revision"]
       ev_rev = document["revision"]
-      unless document["measured"] == true
-        why = document["failure"]
+      why = document["failure"]
+      if document["measured"] != true || why
         return unavailable(path, why ? "verification did not complete: #{why}" : "verification measurement did not complete",
                            app: ev_app, app_revision: ev_app_rev, revision: ev_rev)
       end
 
-      if ev_app && ev_app != app_name
+      if ev_app.nil? || ev_app.to_s.empty?
+        return unavailable(path, "evidence names no app", app_revision: ev_app_rev, revision: ev_rev)
+      end
+
+      if ev_app != app_name
         return unavailable(path, "evidence is for app #{ev_app}, not #{app_name}",
                            app: ev_app, app_revision: ev_app_rev, revision: ev_rev)
       end
 
-      if app_revision
-        if ev_app_rev.nil? || ev_app_rev.to_s.empty?
-          return unavailable(path, "evidence has no app_revision for HEAD #{short_rev(app_revision)}",
-                             app: ev_app, app_revision: ev_app_rev, revision: ev_rev)
-        end
-        unless matching_revision?(ev_app_rev.to_s, app_revision)
-          return unavailable(path, "evidence is stale: app_revision #{short_rev(ev_app_rev.to_s)} does not match HEAD #{short_rev(app_revision)}",
-                             app: ev_app, app_revision: ev_app_rev, revision: ev_rev)
-        end
+      if app_revision.nil?
+        return unavailable(path, "the app has no git commit to compare the evidence with",
+                           app: ev_app, app_revision: ev_app_rev, revision: ev_rev)
+      end
+      if ev_app_rev.nil? || ev_app_rev.to_s.empty?
+        return unavailable(path, "evidence has no app_revision for HEAD #{short_rev(app_revision)}",
+                           app: ev_app, app_revision: ev_app_rev, revision: ev_rev)
+      end
+      if ev_app_rev != app_revision
+        return unavailable(path, "evidence is stale: app_revision #{short_rev(ev_app_rev.to_s)} does not match HEAD #{short_rev(app_revision)}",
+                           app: ev_app, app_revision: ev_app_rev, revision: ev_rev)
       end
 
-      if sigfactory_revision && ev_rev && !ev_rev.to_s.empty? && !matching_revision?(ev_rev.to_s, sigfactory_revision)
-        return unavailable(path, "evidence is stale: sigfactory revision #{short_rev(ev_rev.to_s)} does not match #{short_rev(sigfactory_revision)}",
+      # Two apps of one repository can have the same folder name, and they
+      # share every commit.
+      ev_root = document["app_root"]
+      if ev_root != app_root
+        named = ->(root) { root == "" ? "the repository's root" : root }
+        why = ev_root.is_a?(String) ? "evidence is for the app at #{named.(ev_root)}, not #{named.(app_root)}" : "evidence does not name the app's folder in the repository"
+        return unavailable(path, why, app: ev_app, app_revision: ev_app_rev, revision: ev_rev)
+      end
+
+      # An installed gem has no commit of its own to compare.
+      if sigfactory_revision && ev_rev != sigfactory_revision
+        return unavailable(path, "evidence is stale: sigfactory revision #{ev_rev.to_s.empty? ? "(none)" : short_rev(ev_rev.to_s)} does not match #{short_rev(sigfactory_revision)}",
                            app: ev_app, app_revision: ev_app_rev, revision: ev_rev)
       end
 
@@ -164,6 +183,11 @@ module Sigfactory
 
       verified = totals.fetch("verified")
       generated = totals.fetch("generated")
+      unless verified.between?(0, generated)
+        return unavailable(path, "verification evidence has impossible totals: #{verified} verified of #{generated} generated",
+                           app: ev_app, app_revision: ev_app_rev, revision: ev_rev)
+      end
+
       if generated.zero?
         VerifiedCoverage.new(verified: 0, total: 0, percentage: nil, reason: "no generated methods in verification evidence",
                              evidence_path: path, app: ev_app, app_revision: ev_app_rev, revision: ev_rev)
@@ -190,6 +214,7 @@ module Sigfactory
       lines << call_line
       lines << "  breakdown: #{cc.typed} typed, #{cc.untyped} untyped, #{cc.error} error across #{cc.files} #{cc.files == 1 ? "file" : "files"}"
       lines << "Verified coverage: #{format_ratio(vc.verified, vc.total, vc.percentage, vc.reason, "generated methods")}"
+      lines << "  measured at app commit #{short_rev(vc.app_revision.to_s)}; edits since then are not in it" if vc.percentage
       lines << "  scope: #{report.scope.empty? ? "all checked files" : report.scope.join(", ")}"
       "#{lines.join("\n")}\n"
     end
@@ -250,13 +275,6 @@ module Sigfactory
     def self.unavailable(path, reason, app: nil, app_revision: nil, revision: nil)
       VerifiedCoverage.new(verified: nil, total: nil, percentage: nil, reason: reason,
                            evidence_path: path, app: app, app_revision: app_revision, revision: revision)
-    end
-
-    # @rbs a: String
-    # @rbs b: String
-    #: (String, String) -> bool
-    def self.matching_revision?(a, b)
-      a == b || a.start_with?(b) || b.start_with?(a)
     end
 
     # @rbs rev: String

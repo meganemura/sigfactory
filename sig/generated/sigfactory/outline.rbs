@@ -398,6 +398,10 @@ module Sigfactory
     # text does not give.
     FORWARDERS: Array[String]
 
+    # The calls whose first argument variable_sets_in reads as the name of a
+    # method or a variable.
+    SELECTED_CALLS: Array[Symbol]
+
     # The writes of an instance variable that the checker does not see, or
     # sees on the wrong object, each with the variable's name, or nil when
     # the text does not give it, and its line:
@@ -805,6 +809,33 @@ module Sigfactory
     # @rbs read: Array[Prism::CallNode]
     # : (Prism::Node, Array[Prism::CallNode]) -> String?
     def self.dynamic_lets: (Prism::Node, Array[Prism::CallNode]) -> String?
+
+    # The method, and the variable, where RSpec's Example keeps the object
+    # its block runs on.
+    EXAMPLE_READER: String
+
+    # Whether a call is given the class of self, as
+    # `allow_any_instance_of(self.class)` is, which may then define any
+    # method of it.
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> bool
+    def self.hands_class?: (Prism::CallNode) -> bool
+
+    # The blocks that run on something other than an example: a module, a
+    # class, a shared group, a matcher or a factory, or whatever self is
+    # around the call.
+    BODIES: Set[String]
+
+    # What a file holds that changes the example it runs in, outside the
+    # groups it writes: a hook of the configuration, a method of a helper
+    # module, and a shared context run in the examples of other files. A
+    # module extended there, or a method made there, answers ahead of a
+    # let. In a class or module body, and in the blocks of BODIES, self is
+    # no example. A group's own body is dynamic_lets' to read, and changes
+    # the examples of its own file alone.
+    # @rbs tree: Prism::Node
+    # : (Prism::Node) -> [Integer, String]?
+    def self.changes_example: (Prism::Node) -> [ Integer, String ]?
 
     # The calls that may give a group, or a group inside it, a method the
     # text does not settle: a shared group's block run in it, a module

@@ -153,11 +153,18 @@ module Sigfactory
 
     # Each constant a text names, whole and as written, by where it starts
     # and by where each further name of its path stands: the checker points
-    # at the first name it cannot find.
+    # at the first name it cannot find. In the body of a class or a module a
+    # name may be one of that body, or of what the class descends from, so
+    # there only one written from the root, `::Faker`, is known.
     # @rbs node: Prism::Node
     # @rbs names: Hash[[Integer, Integer], String]
-    # @rbs whole: String?
-    # : (Prism::Node, Hash[[Integer, Integer], String], ?String?) -> void
-    def written: (Prism::Node, Hash[[ Integer, Integer ], String], ?String?) -> void
+    # @rbs nested: bool
+    # : (Prism::Node, Hash[[Integer, Integer], String], ?bool) -> void
+    def written: (Prism::Node, Hash[[ Integer, Integer ], String], ?bool) -> void
+
+    # Where each name of a constant's path stands.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> Array[Prism::Location]
+    def places: (Prism::Node?) -> Array[Prism::Location]
   end
 end
