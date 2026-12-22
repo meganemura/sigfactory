@@ -3007,12 +3007,6 @@ module Sigfactory
                   "leave #{writer} to #{member.gem}, or declare #{member.name} on the app's class in the app's own signature files if you know its type there"]
         end
 
-        # A key with a name before its # is a typed method's own.
-        if (place = @written[member.method_name])
-          return ["sigfactory has a type for it, and #{place} may give #{member.name} another body or value on one object or while the app runs, so it stays untyped",
-                  "give that object another name to answer, or declare #{member.name} on #{member.owner} in the app's own signature files if you know its type there"]
-        end
-
         if member.closed
           ahead = [member.name, *member.calls.map { _1.split("#", 2).last }].find { @written.key?("##{_1}") }
           if ahead
@@ -3022,7 +3016,14 @@ module Sigfactory
           end
         end
         here = held(member, method, answer) || displaced_call(member, answers, stood.contract.premises)
-        here && refusal(member.name, here)
+        return refusal(member.name, here) if here
+
+        # What the booted app says comes first, since it is exact. A key with
+        # a name before its # is a typed method's own.
+        return unless (place = @written[member.method_name])
+
+        ["sigfactory has a type for it, and #{place} may give #{member.name} another body or value on one object or while the app runs, so it stays untyped",
+         "give that object another name to answer, or declare #{member.name} on #{member.owner} in the app's own signature files if you know its type there"]
       end
 
       # What may group a relation of the model that the signatures name
