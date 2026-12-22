@@ -63,6 +63,17 @@ A review found more forms, and each one is an answer to the same two questions.
 
 A module of the booted app whose body skips a definition (`define_method(:zone) { 7 } if flag`) counts for every class, because the facts do not say which objects hold a module on their own side.
 
+## A mixer under another name
+
+`alias attach extend` in a class body, and then `GiftCoupon.attach(LocalCount)` in a method, changes `count` as `extend` does, and no text calls `extend`.
+Every reader of what the app may replace looks for Ruby's own names, and there are many of them, so a list of aliases in each would be out of date at once.
+The names are put back in one place instead: before any of them reads the app's texts, a call by a name that the app gives to such a method is written with Ruby's name, on the same line (`Renamed`).
+It follows `alias`, `alias_method`, `define_method` with a method object, `def_delegator`, and `delegate` with a prefix, an alias of an alias, and code in a string, for the mixers, the sends, the definers, and the calls that run a block or a string on a class.
+Where the text does not spell the new name, or keeps a mixer as an object (`SWAP = Time.singleton_class.method(:prepend)`), any module may be mixed into anything.
+
+A call by such a name counts on every receiver, though only one class may have the name.
+None of the four measured apps and not the fixture gives one of these methods another name, so no type is lost there.
+
 ## What it does not see
 
 A definition by any other call with a computed name still goes unseen, as does a module of a gem that `extend` gives one object, since only the app's own files are read.
