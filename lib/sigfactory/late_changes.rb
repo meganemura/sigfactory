@@ -4,6 +4,7 @@
 require "prism"
 require "set"
 require_relative "closed_world"
+require_relative "grouped_scopes"
 require_relative "literal"
 require_relative "outline"
 require_relative "redefined"
@@ -63,6 +64,20 @@ module Sigfactory
     SCOPE_WRITERS = %i[default_scope default_scopes default_scopes= default_scope_override=].to_set.freeze #: Set[Symbol]
     DEFAULT_SCOPE = "a default scope" #: String
 
+    # What gives a relation other columns in place. The relation keeps its
+    # type, so each record that it gives after that is one of the model to a
+    # signature, and holds nil or another value under the name of a column.
+    # No text shows which objects are the same relation, so the name counts
+    # wherever a text spells it. `merge!` is a name of a Hash too, so it
+    # counts where it takes a relation of other columns, or a hash of them.
+    PROJECTS = %i[reselect! _select! select_values= from! from_clause=].to_set.freeze #: Set[Symbol]
+
+    # The keys that merge! takes in place of a relation, and refuses others.
+    MERGED_KEYS = %w[
+      annotate create_with distinct eager_load extending from group having includes joins left_outer_joins limit lock offset optimizer_hints order preload
+      readonly references reordering reverse_order select skip_query_cache strict_loading unscope where with
+    ].to_set.freeze #: Set[String]
+
     # Calls that give a constant another value or take it away.
     CONSTANT_CALLS = %i[const_set remove_const].freeze #: Array[Symbol]
     # Calls whose block has rows of a table to name, not a class.
@@ -98,6 +113,7 @@ module Sigfactory
     # @rbs @passing: Set[Symbol]
     # @rbs @own: Set[Symbol]
     # @rbs @found: Array[Redefined::Definition]
+    # @rbs @merging: bool
     # @rbs @path: String
     # @rbs @at: Prism::Node? -- the call whose string is read as code
     # @rbs @spelled: Hash[String, Array[String]]
@@ -117,6 +133,7 @@ module Sigfactory
       @columns = columns
       @models = models
       @trees = texts.filter_map { |path, text| (result = Prism.parse(text)).success? ? [path, result.value] : nil }.to_h
+      @merging = texts.each_value.any? { _1.include?("merge!") }
       @found = [] #: Array[Redefined::Definition]
       @path = ""
       @spelled = {} #: Hash[String, Array[String]]
@@ -136,6 +153,12 @@ module Sigfactory
       @trees.each do |path, tree|
         @path = path
         visit(tree, Frame.new(on: NO_CLASS, of: NO_CLASS, concern: false, nesting: [], kind: :main, tables: [], given: []))
+      end
+      # The walk reads every text, and most apps merge nothing in place.
+      merged = @merging ? GroupedScopes.merged(@trees) : [] #: Array[[String, Prism::CallNode]]
+      merged.each do |path, node|
+        @path = path
+        projected(node)
       end
       @found
     end
@@ -278,7 +301,11 @@ module Sigfactory
       when Prism::DefNode then return visit_def(node, frame)
       when Prism::LambdaNode then return visit_all(node, frame.with(on: loosened(frame)))
       when Prism::CallNode then return visit_call(node, frame)
+      when Prism::SymbolNode, Prism::StringNode
+        name = Redefined.literal_name(node)
+        projected(node) if name && PROJECTS.include?(name) && !@own.include?(name)
       when Prism::CallOperatorWriteNode, Prism::CallOrWriteNode, Prism::CallAndWriteNode
+        projected(node) if PROJECTS.include?(node.write_name)
         note(node, reached(node.receiver, frame), @columns) if STATE_WRITERS.include?(node.write_name)
         note(node, reached(node.receiver, frame), [DEFAULT_SCOPE]) if SCOPE_WRITERS.include?(node.write_name)
       when Prism::ConstantWriteNode, Prism::ConstantOrWriteNode, Prism::ConstantAndWriteNode, Prism::ConstantOperatorWriteNode, Prism::ConstantTargetNode
@@ -365,6 +392,7 @@ module Sigfactory
     # @rbs frame: Frame
     #: (Prism::CallNode, Frame) -> void
     def visit_call(node, frame)
+      projected(node) if projects?(node)
       on = reached(node.receiver, frame)
       name, arguments = called(node)
       own = node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)
@@ -379,6 +407,20 @@ module Sigfactory
         else visit(child, frame)
         end
       end
+    end
+
+    # Whether the call gives its receiver other columns in place. A class is
+    # no relation, and neither is what a method of the app's by the name is
+    # called on with no receiver.
+    #: (Prism::CallNode) -> bool
+    def projects?(node)
+      return PROJECTS.include?(node.name) && (node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode) ? !@own.include?(node.name) : Outline.written(node.receiver).nil?) unless node.name == :merge! || node.name == :merge
+
+      hash = node.arguments&.arguments&.first
+      return false unless hash.is_a?(Prism::KeywordHashNode) || hash.is_a?(Prism::HashNode)
+
+      keys = hash.elements.map { Redefined.literal_name(_1.key)&.to_s if _1.is_a?(Prism::AssocNode) }
+      keys.all? { _1 && MERGED_KEYS.include?(_1) } && keys.intersect?(GroupedScopes::SELECTS)
     end
 
     # A literal string that a call runs as code is read as code there.
@@ -508,16 +550,22 @@ module Sigfactory
       @models[name] || NO_CLASS
     end
 
+    # A relation outlives the boot, so the change counts where the boot ran
+    # it too: it is not settled.
+    #: (Prism::Node) -> void
+    def projected(node) = note(node, nil, @columns, settled: false)
+
     # @rbs node: Prism::Node
     # @rbs owners: Array[String]?
     # @rbs names: Array[String]?
-    #: (Prism::Node, Array[String]?, Array[String]?) -> void
-    def note(node, owners, names)
+    # @rbs settled: bool
+    #: (Prism::Node, Array[String]?, Array[String]?, ?settled: bool) -> void
+    def note(node, owners, names, settled: true)
       return if names&.empty? || owners&.empty?
 
       node = @at || node
       @found << Redefined::Definition.new(path: @path, offset: node.location.start_offset, line: node.location.start_line, owners:, singleton: nil, names:,
-                                          label: "a change of the model", settled: true, def: false)
+                                          label: "a change of the model", settled:, def: false)
     end
   end
 end

@@ -20,6 +20,13 @@ class GroupedScopesTest < Minitest::Test
     Sigfactory::GroupedScopes.found({ "app/models/order.rb" => MODEL, "app/models/report.rb" => "class Report\n#{code}\nend\n", **more })
   end
 
+  # What a branch asks is not what the method gives.
+  def test_a_method_that_only_tests_a_grouped_relation_gives_none
+    asks = ["if Order.group(:status).any?\n  Order.all\nend", "unless (rows = Order.group(:status))\n  Order.all\nend", "case Order.group(:status)\nwhen nil then Order.all\nend"]
+    asks.each { |body| assert_nil runs("def held\n#{body}\nend\ndef a = held.total"), body }
+    assert_equal "app/models/report.rb", runs("def held\nif @few\n  Order.group(:status)\nend\nend\ndef a = held.total")
+  end
+
   def test_a_class_method_called_on_a_grouped_relation_is_found
     [
       "def a = Order.group(:status).total",
