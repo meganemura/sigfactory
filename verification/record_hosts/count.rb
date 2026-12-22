@@ -17,7 +17,7 @@ class MixerAliasTest < Minitest::Test
     end
   end
 
-  %i[extend attach].each do |name|
+  %i[extend attach send].each do |name|
     define_method("test_#{name}") do
       Dir.mktmpdir do |root|
         Shop.copy(root, database: true)
@@ -27,7 +27,7 @@ class MixerAliasTest < Minitest::Test
               def count = "local"
             end
             class << ::GiftCoupon
-              alias attach extend
+              alias #{name == :send ? :send : :attach} extend
             end
             def self.run = ::GiftCoupon.#{name}(LocalCount)
           end
