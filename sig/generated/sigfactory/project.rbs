@@ -333,10 +333,12 @@ module Sigfactory
     TEST_SIGNATURES: String
 
     # The project of the app at root, checked by scarp where its gem and
-    # its binary are there, and by Steep anywhere else.
+    # its binary are there, and by Steep anywhere else. refusals is the file
+    # that keeps what scarp's project asks Steep (KeptRefusals).
     # @rbs root: String
-    # : (String) -> Project
-    def self.open: (String) -> Project
+    # @rbs refusals: String?
+    # : (String, ?refusals: String?) -> Project
+    def self.open: (String, ?refusals: String?) -> Project
 
     # Whether Ruby itself comes with the library: as a default gem, or as a
     # file of its standard library. A name that is neither may be misspelled.
@@ -356,13 +358,20 @@ module Sigfactory
     def diagnostics: (?Array[String], ?untyped: bool) -> Array[[ Diagnostic, (Call | Read)? ]]
 
     # Where in the files the checker refused a call only because of the
-    # overload it took for an untyped argument (OtherOverloads): the path,
-    # line, column, and id of each such diagnostic. ScarpProject asks a
-    # Steep project, because scarp's document does not say what the other
-    # overloads return.
-    # @rbs paths: Array[String]
-    # : (Array[String]) -> Set[[String, Integer, Integer, String]]
-    def refused_by_choice: (Array[String]) -> Set[[ String, Integer, Integer, String ]]
+    # overload it took for an untyped argument (OtherOverloads): the line,
+    # column, and id of each such diagnostic, by path. A file that Steep gave
+    # no typing has no entry. The texts are the files as Steep is to read
+    # them (AskedDefs); it reads no other Ruby file, since none of them says
+    # a type. ScarpProject asks a Steep project, because scarp's document
+    # does not say what the other overloads return.
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> Hash[String, Array[[Integer, Integer, String]]]
+    def refused_by_choice: (Hash[String, String]) -> Hash[String, Array[[ Integer, Integer, String ]]]
+
+    # Every signature file of the app that some target reads, sigfactory's
+    # own included.
+    # : () -> Array[String]
+    def signature_paths: () -> Array[String]
 
     # Every Ruby file some target of the Steepfile type checks, by its path
     # from the root, found as Steep finds them: by the check patterns.

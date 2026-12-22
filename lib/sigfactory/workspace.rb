@@ -44,8 +44,9 @@ require_relative "memo_ends"
 module Sigfactory
   # The files sigfactory owns in an app: .sigfactory/facts.json,
   # .sigfactory/baseline.json, the signatures under sig/sigfactory/, and the
-  # cache of the library signatures under .sigfactory/cache/, which only
-  # Declarations reads and writes. It knows when each is stale and how to
+  # caches under .sigfactory/cache/: the library signatures, which only
+  # Declarations reads and writes, and what Steep said of the refused calls
+  # (KeptRefusals). It knows when each is stale and how to
   # bring it up to date; it boots the app only in a child process, and only
   # when a file the facts depend on changed.
   class Workspace
@@ -57,6 +58,7 @@ module Sigfactory
     LEDGER = ".sigfactory/ledger.tsv" #: String
     LEDGER_ROOTS = ".sigfactory/ledger_roots.tsv" #: String
     CACHE = ".sigfactory/cache/declarations.json" #: String
+    REFUSALS = ".sigfactory/cache/refusals.json" #: String
     SIGNATURES = "sig/sigfactory" #: String
     RUNNER = File.expand_path("runner.rb", File.dirname(__FILE__)) #: String
 
@@ -1025,18 +1027,30 @@ module Sigfactory
     # shows that its owner is no class whose objects have the method. One in
     # a module that code run after the boot mixes in (mixed) counts on any
     # object, and so does one in a module which that module holds; a prepend
-    # there puts a body ahead of that module's own, whose text is read.
+    # there puts a body ahead of that module's own, whose text is read. mixed
+    # is nil where that code may mix in any module: there a definition
+    # counts unless the facts call its owner a class.
     # @rbs typed: Array[Contracts::Member]
     # @rbs definitions: Array[Redefined::Definition]
-    # @rbs mixed: Set[String]
+    # @rbs mixed: Set[String]?
     # @rbs facts: Facts
-    #: (Array[Contracts::Member], Array[Redefined::Definition], Set[String], Facts) -> Hash[String, String]
+    #: (Array[Contracts::Member], Array[Redefined::Definition], Set[String]?, Facts) -> Hash[String, String]
     def replaced_readers(typed, definitions, mixed, facts)
       named, settled = known_classes(facts)
       chains = { "Object" => Set["Object"], "Kernel" => Set["Kernel"], "BasicObject" => Set["BasicObject"] } #: Hash[String, Set[String]?]
       [*named.keys, *settled.keys].each { |name| chains[name] ||= ancestors_of(name, named, settled, Set.new) }
-      mixed |= chains.flat_map { |name, chain| mixed.include?(name.split("::").last.to_s) ? chain.to_a.map { _1.split("::").last.to_s } : [] }
-      anywhere = definitions.select { |definition| definition.owners&.any? { mixed.include?(_1.split("::").last.to_s) } }.to_set.compare_by_identity
+      last = ->(name) { name.split("::").last.to_s }
+      mixed |= chains.flat_map { |name, chain| mixed.include?(last.(name)) ? chain.to_a.map(&last) : [] } if mixed
+      anywhere = definitions.select do |definition|
+        owners = definition.owners or next
+        next owners.any? { mixed.include?(last.(_1)) } if mixed
+
+        # A def in a block may be one of a module that the block makes.
+        !definition.settled || owners.any? do |owner|
+          name = owner.delete_prefix("::")
+          named[name]&.kind != "class" && !chains[name]&.intersect?(RUBY_ROOTS)
+        end
+      end.to_set.compare_by_identity
       any = definitions.select { _1.names.nil? && (_1.label.start_with?("define_singleton_method") || (anywhere.include?(_1) && !_1.label.start_with?("prepend"))) }
       found = {} #: Hash[String, String]
       typed.group_by(&:name).each do |name, members|
@@ -1050,6 +1064,9 @@ module Sigfactory
       end
       found
     end
+
+    # The classes that a class inherits from and a module does not.
+    RUBY_ROOTS = Set["Object", "BasicObject"].freeze #: Set[String]
 
     # Whether a definition of a method's name may answer in place of the
     # one its owner has (replaced_readers). A method of a class's own object

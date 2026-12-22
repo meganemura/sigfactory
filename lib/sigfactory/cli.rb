@@ -241,7 +241,7 @@ module Sigfactory
     #: () -> Project
     def open_project
       before = @project
-      project = Project.open(@workspace.root)
+      project = Project.open(@workspace.root, refusals: File.join(@workspace.root, Workspace::REFUSALS))
       @project = project
       left = project.unshipped_libraries
       unless left.empty? || left == before&.unshipped_libraries
