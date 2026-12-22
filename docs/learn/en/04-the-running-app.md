@@ -33,7 +33,7 @@ Ask the app
 **Sora**: Does it create orders or anything like that?
 
 **Haru**: No. It asks which models, columns, and associations there are, and writes them down.
-That is why it had to reach your database.
+The tables come from `db/schema.rb`. It asks your database only for what that file does not say.
 
 ## 2. From notes to the manual
 

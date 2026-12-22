@@ -102,8 +102,9 @@ module Sigfactory
     # @rbs controllers: Array[Facts::Controller]
     # @rbs guards: Array[Guard]
     # @rbs taken: Hash[String, Set[Integer]]
-    # : (Hash[String, String], Array[Facts::Controller], Array[Guard], ?taken: Hash[String, Set[Integer]], ?reads: Array[Refusal]) -> [Array[Note], Array[Refusal]]
-    def self.notes: (Hash[String, String], Array[Facts::Controller], Array[Guard], ?taken: Hash[String, Set[Integer]], ?reads: Array[Refusal]) -> [ Array[Note], Array[Refusal] ]
+    # @rbs others: Hash[String, String]
+    # : (Hash[String, String], Array[Facts::Controller], Array[Guard], ?taken: Hash[String, Set[Integer]], ?reads: Array[Refusal], ?others: Hash[String, String]) -> [Array[Note], Array[Refusal]]
+    def self.notes: (Hash[String, String], Array[Facts::Controller], Array[Guard], ?taken: Hash[String, Set[Integer]], ?reads: Array[Refusal], ?others: Hash[String, String]) -> [ Array[Note], Array[Refusal] ]
 
     # Why the body of a callback the app defines does not guard the
     # reader, or nil when it does.
@@ -167,8 +168,8 @@ module Sigfactory
 
       @authenticate: bool
 
-      # : (ReaderWalk, String, String, Guard, ?authenticate: bool) -> void
-      def initialize: (ReaderWalk, String, String, Guard, ?authenticate: bool) -> void
+      # : (ReaderWalk, String, String, Guard, ?authenticate: bool, ?within: Symbol?) -> void
+      def initialize: (ReaderWalk, String, String, Guard, ?authenticate: bool, ?within: Symbol?) -> void
 
       private
 
@@ -186,7 +187,9 @@ module Sigfactory
     class Walk
       @loose_calls: Hash[String, Set[Symbol]]
 
-      @module_calls: Set[Symbol]
+      @modules: Hash[Symbol, Array[Prism::DefNode]]
+
+      @unwalked: Set[Symbol?]
 
       @refusals: Hash[[ String, Integer, String ], Refusal]
 
@@ -198,8 +201,8 @@ module Sigfactory
 
       @code: Assigned::Code
 
-      # : (Assigned::Code, Hash[String, String], Array[Facts::Controller], Array[Guard]) -> void
-      def initialize: (Assigned::Code, Hash[String, String], Array[Facts::Controller], Array[Guard]) -> void
+      # : (Assigned::Code, Hash[String, String], Array[Facts::Controller], Array[Guard], Set[Symbol?]) -> void
+      def initialize: (Assigned::Code, Hash[String, String], Array[Facts::Controller], Array[Guard], Set[Symbol?]) -> void
 
       # : (Hash[String, Set[Integer]], Array[Refusal]) -> [Array[Note], Array[Refusal]]
       def notes: (Hash[String, Set[Integer]], Array[Refusal]) -> [ Array[Note], Array[Refusal] ]
@@ -207,7 +210,9 @@ module Sigfactory
       private
 
       # Whether each def is guarded, read again until nothing changes: a
-      # private def is guarded only when each def that calls it is.
+      # private def is guarded only when each def that calls it is, and an
+      # action only when no call on self runs it without the guard. Each def
+      # starts as not guarded, so the rounds only ever add a guard.
       # : (Array[[String, Symbol, Assigned::Def]], Guard, Array[Refusal]) -> Hash[[String, Symbol], bool]
       def settle: (Array[[ String, Symbol, Assigned::Def ]], Guard, Array[Refusal]) -> Hash[[ String, Symbol ], bool]
 
@@ -240,6 +245,11 @@ module Sigfactory
       # A private name may also be reached from inside a def.
       # : (String, Symbol) -> bool
       def named?: (String, Symbol) -> bool
+
+      # Whether a call that the branch walk does not follow can run the def:
+      # one in a module or a block, or a send.
+      # : (String, Symbol) -> bool
+      def unwalked?: (String, Symbol) -> bool
 
       # Whether the def, or an app def it reaches through calls on self,
       # can change the reader's value.

@@ -8,6 +8,11 @@ module Sigfactory
   # read_from says which: "app" for a booted app, "text" for a project
   # whose code sigfactory reads and never runs, where the parts that only a
   # booted Rails app answers are empty.
+  # held_constants are the constants of the app's classes that hold a plain
+  # value, each with the value's class, where no library holds a constant of
+  # the name. The class is no type yet: Workspace#with_checked puts the type
+  # the texts settle in its place for a run (LiteralConstants), and drops
+  # the rest.
   class Facts < Data
     attr_reader read_from(): String
 
@@ -26,6 +31,8 @@ module Sigfactory
     attr_reader namespaces(): Array[Facts::Namespace]
 
     attr_reader constants(): Array[String]
+
+    attr_reader held_constants(): Hash[String, String]
 
     attr_reader models(): Array[Facts::Model]
 
@@ -91,12 +98,12 @@ module Sigfactory
 
     attr_reader rake_files(): Facts::RakeFiles?
 
-    def self.new: (String read_from, String ruby, String rails, Inputs inputs, Array[String] route_extensions, Array[String] route_helpers, Array[Facts::Route] routes, Array[Facts::Namespace] namespaces, Array[String] constants, Array[Facts::Model] models, Array[Facts::Tableless] tableless, Array[String] unloaded, Array[Facts::Outside]? outside, Array[Facts::Reference]? referenced, Hash[String, String] indexed, Hash[String, String] delegate_links, Hash[String, String] installations, Facts::Libraries? libraries, Array[Facts::Body]? bodies, Array[Facts::TypedMethod]? typed_methods, Hash[String, Array[Hash[String, String]]]? expansions, Array[Facts::Patch] patches, Array[Facts::View] views, Array[Facts::Controller] controllers, Array[Facts::Template] templates, Array[String] config_options, Array[Facts::LoadHook] load_hooks, Array[Facts::Answer] answers, bool types_from_bodies, bool check_templates, bool check_tests, bool check_db, bool check_tasks, bool check_scripts, bool check_config, bool spec_constants, Array[String] untyped_constants, Array[Facts::AnonymousConcern] anonymous_concerns, Facts::ApplicationObject? application_object, Array[Facts::TestLibrary]? test_libraries, Facts::RakeFiles? rake_files) -> instance
-                | (read_from: String, ruby: String, rails: String, inputs: Inputs, route_extensions: Array[String], route_helpers: Array[String], routes: Array[Facts::Route], namespaces: Array[Facts::Namespace], constants: Array[String], models: Array[Facts::Model], tableless: Array[Facts::Tableless], unloaded: Array[String], outside: Array[Facts::Outside]?, referenced: Array[Facts::Reference]?, indexed: Hash[String, String], delegate_links: Hash[String, String], installations: Hash[String, String], libraries: Facts::Libraries?, bodies: Array[Facts::Body]?, typed_methods: Array[Facts::TypedMethod]?, expansions: Hash[String, Array[Hash[String, String]]]?, patches: Array[Facts::Patch], views: Array[Facts::View], controllers: Array[Facts::Controller], templates: Array[Facts::Template], config_options: Array[String], load_hooks: Array[Facts::LoadHook], answers: Array[Facts::Answer], types_from_bodies: bool, check_templates: bool, check_tests: bool, check_db: bool, check_tasks: bool, check_scripts: bool, check_config: bool, spec_constants: bool, untyped_constants: Array[String], anonymous_concerns: Array[Facts::AnonymousConcern], application_object: Facts::ApplicationObject?, test_libraries: Array[Facts::TestLibrary]?, rake_files: Facts::RakeFiles?) -> instance
+    def self.new: (String read_from, String ruby, String rails, Inputs inputs, Array[String] route_extensions, Array[String] route_helpers, Array[Facts::Route] routes, Array[Facts::Namespace] namespaces, Array[String] constants, Hash[String, String] held_constants, Array[Facts::Model] models, Array[Facts::Tableless] tableless, Array[String] unloaded, Array[Facts::Outside]? outside, Array[Facts::Reference]? referenced, Hash[String, String] indexed, Hash[String, String] delegate_links, Hash[String, String] installations, Facts::Libraries? libraries, Array[Facts::Body]? bodies, Array[Facts::TypedMethod]? typed_methods, Hash[String, Array[Hash[String, String]]]? expansions, Array[Facts::Patch] patches, Array[Facts::View] views, Array[Facts::Controller] controllers, Array[Facts::Template] templates, Array[String] config_options, Array[Facts::LoadHook] load_hooks, Array[Facts::Answer] answers, bool types_from_bodies, bool check_templates, bool check_tests, bool check_db, bool check_tasks, bool check_scripts, bool check_config, bool spec_constants, Array[String] untyped_constants, Array[Facts::AnonymousConcern] anonymous_concerns, Facts::ApplicationObject? application_object, Array[Facts::TestLibrary]? test_libraries, Facts::RakeFiles? rake_files) -> instance
+                | (read_from: String, ruby: String, rails: String, inputs: Inputs, route_extensions: Array[String], route_helpers: Array[String], routes: Array[Facts::Route], namespaces: Array[Facts::Namespace], constants: Array[String], held_constants: Hash[String, String], models: Array[Facts::Model], tableless: Array[Facts::Tableless], unloaded: Array[String], outside: Array[Facts::Outside]?, referenced: Array[Facts::Reference]?, indexed: Hash[String, String], delegate_links: Hash[String, String], installations: Hash[String, String], libraries: Facts::Libraries?, bodies: Array[Facts::Body]?, typed_methods: Array[Facts::TypedMethod]?, expansions: Hash[String, Array[Hash[String, String]]]?, patches: Array[Facts::Patch], views: Array[Facts::View], controllers: Array[Facts::Controller], templates: Array[Facts::Template], config_options: Array[String], load_hooks: Array[Facts::LoadHook], answers: Array[Facts::Answer], types_from_bodies: bool, check_templates: bool, check_tests: bool, check_db: bool, check_tasks: bool, check_scripts: bool, check_config: bool, spec_constants: bool, untyped_constants: Array[String], anonymous_concerns: Array[Facts::AnonymousConcern], application_object: Facts::ApplicationObject?, test_libraries: Array[Facts::TestLibrary]?, rake_files: Facts::RakeFiles?) -> instance
 
-    def self.members: () -> [ :read_from, :ruby, :rails, :inputs, :route_extensions, :route_helpers, :routes, :namespaces, :constants, :models, :tableless, :unloaded, :outside, :referenced, :indexed, :delegate_links, :installations, :libraries, :bodies, :typed_methods, :expansions, :patches, :views, :controllers, :templates, :config_options, :load_hooks, :answers, :types_from_bodies, :check_templates, :check_tests, :check_db, :check_tasks, :check_scripts, :check_config, :spec_constants, :untyped_constants, :anonymous_concerns, :application_object, :test_libraries, :rake_files ]
+    def self.members: () -> [ :read_from, :ruby, :rails, :inputs, :route_extensions, :route_helpers, :routes, :namespaces, :constants, :held_constants, :models, :tableless, :unloaded, :outside, :referenced, :indexed, :delegate_links, :installations, :libraries, :bodies, :typed_methods, :expansions, :patches, :views, :controllers, :templates, :config_options, :load_hooks, :answers, :types_from_bodies, :check_templates, :check_tests, :check_db, :check_tasks, :check_scripts, :check_config, :spec_constants, :untyped_constants, :anonymous_concerns, :application_object, :test_libraries, :rake_files ]
 
-    def members: () -> [ :read_from, :ruby, :rails, :inputs, :route_extensions, :route_helpers, :routes, :namespaces, :constants, :models, :tableless, :unloaded, :outside, :referenced, :indexed, :delegate_links, :installations, :libraries, :bodies, :typed_methods, :expansions, :patches, :views, :controllers, :templates, :config_options, :load_hooks, :answers, :types_from_bodies, :check_templates, :check_tests, :check_db, :check_tasks, :check_scripts, :check_config, :spec_constants, :untyped_constants, :anonymous_concerns, :application_object, :test_libraries, :rake_files ]
+    def members: () -> [ :read_from, :ruby, :rails, :inputs, :route_extensions, :route_helpers, :routes, :namespaces, :constants, :held_constants, :models, :tableless, :unloaded, :outside, :referenced, :indexed, :delegate_links, :installations, :libraries, :bodies, :typed_methods, :expansions, :patches, :views, :controllers, :templates, :config_options, :load_hooks, :answers, :types_from_bodies, :check_templates, :check_tests, :check_db, :check_tasks, :check_scripts, :check_config, :spec_constants, :untyped_constants, :anonymous_concerns, :application_object, :test_libraries, :rake_files ]
   end
 
   class Facts
@@ -1041,9 +1048,16 @@ module Sigfactory
       def members: () -> [ :method, :only, :except, :conditional ]
     end
 
+    class ActionCallback
+      # Whether the callback may run for the action.
+      # : (String) -> bool
+      def runs?: (String) -> bool
+    end
+
     # A controller or a mailer that the app defines: the actions Rails
     # runs on it, its before_action callbacks in the order the chain runs
-    # them, where each instance method is written in the app's code, and
+    # them, its around_action callbacks but for a library's own, where each
+    # instance method is written in the app's code, and
     # whether code of its own can run once an action has raised (a
     # rescue_from handler or an around callback). Left out, that is taken
     # to be so, which is what a caller that does not ask can assume.
@@ -1054,26 +1068,29 @@ module Sigfactory
 
       attr_reader callbacks(): Array[ActionCallback]
 
+      attr_reader arounds(): Array[ActionCallback]
+
       attr_reader defined(): Hash[String, Place]
 
       attr_reader after_raise(): bool
 
-      def self.new: (String name, Array[String] actions, Array[ActionCallback] callbacks, Hash[String, Place] defined, bool after_raise) -> instance
-                  | (name: String, actions: Array[String], callbacks: Array[ActionCallback], defined: Hash[String, Place], after_raise: bool) -> instance
+      def self.new: (String name, Array[String] actions, Array[ActionCallback] callbacks, Array[ActionCallback] arounds, Hash[String, Place] defined, bool after_raise) -> instance
+                  | (name: String, actions: Array[String], callbacks: Array[ActionCallback], arounds: Array[ActionCallback], defined: Hash[String, Place], after_raise: bool) -> instance
 
-      def self.members: () -> [ :name, :actions, :callbacks, :defined, :after_raise ]
+      def self.members: () -> [ :name, :actions, :callbacks, :arounds, :defined, :after_raise ]
 
-      def members: () -> [ :name, :actions, :callbacks, :defined, :after_raise ]
+      def members: () -> [ :name, :actions, :callbacks, :arounds, :defined, :after_raise ]
     end
 
     class Controller
       # @rbs name: String
       # @rbs actions: Array[String]
       # @rbs callbacks: Array[ActionCallback]
+      # @rbs arounds: Array[ActionCallback]
       # @rbs defined: Hash[String, Place]
       # @rbs after_raise: bool
-      # : (name: String, actions: Array[String], callbacks: Array[ActionCallback], defined: Hash[String, Place], ?after_raise: bool) -> void
-      def initialize: (name: String, actions: Array[String], callbacks: Array[ActionCallback], defined: Hash[String, Place], ?after_raise: bool) -> void
+      # : (name: String, actions: Array[String], callbacks: Array[ActionCallback], defined: Hash[String, Place], ?arounds: Array[ActionCallback], ?after_raise: bool) -> void
+      def initialize: (name: String, actions: Array[String], callbacks: Array[ActionCallback], defined: Hash[String, Place], ?arounds: Array[ActionCallback], ?after_raise: bool) -> void
     end
 
     # A template of the app, as its handler compiled it in the booted app:
@@ -1358,6 +1375,9 @@ module Sigfactory
 
       # : () -> Controller
       def controller: () -> Controller
+
+      # : () -> ActionCallback
+      def action_callback: () -> ActionCallback
 
       # A template has its Ruby or the reason it has none, never both.
       # : () -> Template

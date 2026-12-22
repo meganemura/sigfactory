@@ -54,6 +54,10 @@ module Sigfactory
 
     @written_variables: [ Facts, Hash[String, String], Hash[String, String] ]?
 
+    @linked: bool
+
+    @code_files: [ Hash[String, String], Hash[String, String], Hash[String, String] ]?
+
     @other_texts: Hash[String, String]?
 
     @closed_world_unread: Hash[String, String]?
@@ -159,6 +163,10 @@ module Sigfactory
     # : (Facts, Array[String]) -> Assigned::Library
     def library: (Facts, Array[String]) -> Assigned::Library
 
+    # A file of a bundle installed inside the app, as under vendor/bundle:
+    # a library's code, where the rest of vendor/ is the app's to load.
+    INSTALLED_GEMS: Regexp
+
     # The app's files with code that the caller does not read, each with its
     # text: Ruby that the check leaves out, and templates. Every reader that
     # asks who else calls a method reads this one list.
@@ -222,6 +230,54 @@ module Sigfactory
     # @rbs declared: Declarations
     # : (Facts, Array[String], Declarations) -> Facts
     def with_checked: (Facts, Array[String], Declarations) -> Facts
+
+    # The files that Ruby reads as they are, by their ending and by their name.
+    RUBY_KINDS: Array[String]
+
+    RUBY_NAMES: Array[String]
+
+    # The folders that hold no code of the app, and those where the app and
+    # its tools write, which count by their Ruby files alone: a script there
+    # may still be required.
+    NOT_CODE: Array[String]
+
+    WRITTEN: Array[String]
+
+    TEMPLATES: Array[String]
+
+    SHELL: Regexp
+
+    # The endings of files that no template handler and no Ruby reads.
+    ASSETS: Array[String]
+
+    # The type of each constant the booted app holds that the app's texts
+    # settle (LiteralConstants), where the class of the value agrees. Every
+    # Ruby file of the app is read, checked or not, since each may write the
+    # constant, as a test that stubs it does. Off by default
+    # (SIGFACTORY_LITERAL_CONSTANTS=1 turns it on), since it stands on
+    # LiteralConstants::PREMISE.
+    # @rbs held: Hash[String, String]
+    # : (Hash[String, String]) -> Hash[String, String]
+    def literal_constants: (Hash[String, String]) -> Hash[String, String]
+
+    # Every file of the app that can hold code, each with its text: the Ruby
+    # ones, the templates, and the rest. The rest counts too: a file no list
+    # names, such as `config/limits.rules`, may be loaded all the same, so a
+    # file of any kind that Ruby would run is in it. The path is the file's
+    # own, not that of a link to it, as `__dir__` gives it. The text keeps
+    # bytes that are no UTF-8, as they may say that it is read wrong. This
+    # is not the list of other_texts: a file there can take a type or a
+    # finding of another rule away, so only this rule reads the wider one.
+    # : () -> [Hash[String, String], Hash[String, String], Hash[String, String]]
+    def code_files: () -> [ Hash[String, String], Hash[String, String], Hash[String, String] ]
+
+    # Each file under a folder, through links to folders too, which a glob
+    # does not follow: its path from the root as it is reached, and its real
+    # one, which starts with `../` where a link leads out of the app.
+    # @rbs folder: String
+    # @rbs seen: Set[String]
+    # : (String, ?Set[String]) { (String, String) -> void } -> void
+    def each_file: (String, ?Set[String]) { (String, String) -> void } -> void
 
     # The test helpers that load the libraries of the tests, from the root.
     TEST_HELPERS: Array[String]
@@ -383,22 +439,24 @@ module Sigfactory
     # another body where the booted app cannot say so, each with the place:
     # on one object (`def response.headers`, `define_singleton_method`,
     # `class << zone`), or on a class by code that runs after the boot. A
-    # definition a class body runs is the boot's to answer, unless it stands
-    # in the method's owner itself, which a file the boot does not load may
-    # reopen. A definition counts where its text gives the name, or where
+    # definition that a class body runs is the boot's to answer where the
+    # boot ran the file and cannot have skipped the statement
+    # (ClosedWorld.skipped), unless it stands in the method's owner itself.
+    # A definition counts where its text gives the name, or where
     # it is a define_singleton_method of a computed one, and where nothing
     # shows that its owner is no class whose objects have the method. One in
     # a module that code run after the boot mixes in (mixed) counts on any
     # object, and so does one in a module which that module holds; a prepend
     # there puts a body ahead of that module's own, whose text is read. mixed
     # is nil where that code may mix in any module: there a definition
-    # counts unless the facts call its owner a class.
+    # counts unless the facts call its owner a class. A method that a typed
+    # one calls by name (Contracts::Member#calls) is asked for the same way,
+    # keyed by "#" and its name, as answered_ahead keys it.
     # @rbs typed: Array[Contracts::Member]
-    # @rbs definitions: Array[Redefined::Definition]
-    # @rbs mixed: Set[String]?
+    # @rbs texts: Hash[String, String]
     # @rbs facts: Facts
-    # : (Array[Contracts::Member], Array[Redefined::Definition], Set[String]?, Facts) -> Hash[String, String]
-    def replaced_readers: (Array[Contracts::Member], Array[Redefined::Definition], Set[String]?, Facts) -> Hash[String, String]
+    # : (Array[Contracts::Member], Hash[String, String], Facts) -> Hash[String, String]
+    def replaced_readers: (Array[Contracts::Member], Hash[String, String], Facts) -> Hash[String, String]
 
     # The classes that a class inherits from and a module does not.
     RUBY_ROOTS: Set[String]
@@ -407,12 +465,29 @@ module Sigfactory
     # one its owner has (replaced_readers). A method of a class's own object
     # is replaced on that object or a subclass's, and one of instances on an
     # instance or in a class. Where the names a constant may resolve to
-    # include classes the facts know, it is one of those.
+    # include classes the facts know, it is one of those. boot says that the
+    # boot ran the definition, so the facts hold it. A class that the facts
+    # do not know is one that a body makes for itself, unless a call
+    # reached it by name.
     # @rbs definition: Redefined::Definition
     # @rbs owner: String
     # @rbs chains: Hash[String, Set[String]?]
-    # : (Redefined::Definition, String, Hash[String, Set[String]?]) -> bool
-    def replaces?: (Redefined::Definition, String, Hash[String, Set[String]?]) -> bool
+    # @rbs named: Hash[String, Facts::Namespace]
+    # @rbs boot: bool
+    # : (Redefined::Definition, String, Hash[String, Set[String]?], Hash[String, Facts::Namespace], boot: bool) -> bool
+    def replaces?: (Redefined::Definition, String, Hash[String, Set[String]?], Hash[String, Facts::Namespace], boot: bool) -> bool
+
+    # Whether the booted app shows a class that mixes in a module, or that
+    # its own object extends (extended), and that inherits from another
+    # class, so a method that the module gets later answers ahead of that
+    # class's own there. A class with an ancestor the facts do not know may.
+    # @rbs name: String
+    # @rbs base: String
+    # @rbs chains: Hash[String, Set[String]?]
+    # @rbs named: Hash[String, Facts::Namespace]
+    # @rbs extended: bool
+    # : (String, String, Hash[String, Set[String]?], Hash[String, Facts::Namespace], extended: bool) -> bool
+    def mixed_into?: (String, String, Hash[String, Set[String]?], Hash[String, Facts::Namespace], extended: bool) -> bool
 
     # The superclasses of the errors Ruby itself defines that a library's
     # errors inherit from. A superclass never changes.
