@@ -16,6 +16,7 @@ require_relative "overloads"
 require_relative "signatures"
 require_relative "steepfile"
 require_relative "templates"
+require_relative "library_files"
 require_relative "rake_files"
 require_relative "reader_tests"
 require_relative "reassigned"
@@ -87,6 +88,7 @@ module Sigfactory
     # @rbs @told_at: Hash[String, Array[ReaderTests::Place]]
     # @rbs @mixed_at: Hash[String, Hash[Integer, String]]
     # @rbs @raking: bool
+    # @rbs @file_owners: Hash[String, String]
     # @rbs @templates: Hash[String, Templates::Read]
     # @rbs @loaded: bool
     # @rbs @checked: Set[Pathname]
@@ -198,6 +200,7 @@ module Sigfactory
       @told_at = {}
       @mixed_at = {}
       @raking = false
+      @file_owners = {}
       @templates = {}
       @loaded = false
       @checked = Set.new
@@ -425,6 +428,15 @@ module Sigfactory
       @raking = on
     end
 
+    # Has the checker read the top level of each file a library runs with
+    # self as the class given for its path (LibraryFiles). Until then it
+    # reads them as they are.
+    # @rbs owners: Hash[String, String]
+    #: (Hash[String, String]) -> void
+    def running(owners)
+      @file_owners = owners
+    end
+
     # The Rake files the checker reads as they are though raking is on,
     # each with the reason.
     #: () -> Hash[String, String]
@@ -433,6 +445,16 @@ module Sigfactory
 
       checked_files.select { RakeFiles.file?(_1) }.filter_map do |path|
         _, reason = RakeFiles.wrap(File.read(File.join(@root, path), encoding: "UTF-8"))
+        [path, reason] if reason
+      end.to_h
+    end
+
+    # The files a library runs that the checker reads as they are though
+    # running names their object, each with the reason.
+    #: () -> Hash[String, String]
+    def library_files_unwrapped
+      @file_owners.filter_map do |path, owner|
+        _, reason = LibraryFiles.wrap(File.read(File.join(@root, path), encoding: "UTF-8"), owner)
         [path, reason] if reason
       end.to_h
     end
@@ -463,7 +485,11 @@ module Sigfactory
       text = Implements.noted(text, mixed) if mixed
       held = @held_at[path]
       text = Implements.held(text, held) if held
-      Implements.annotate(text, @known, @self_of, @instance_of, path)
+      text = Implements.annotate(text, @known, @self_of, @instance_of, path)
+      owner = @file_owners.fetch(path, nil)
+      return text unless owner
+
+      LibraryFiles.wrap(text, owner).first || text
     end
 
     # The text with test/ and spec/ where check_tests is on, db/ where

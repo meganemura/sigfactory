@@ -184,6 +184,11 @@ entity が expose する名前はオブジェクトのメソッドでなけれ�
 `Rails.application.configure` のブロックの self をアプリとして読みます。
 初期化ファイル全体の self は変えません。既定では無効です。
 
+importmap-rails、Puma、SitemapGenerator は、`config/importmap.rb`、`config/puma.rb`、`config/sitemap.rb` をそれぞれ自分のオブジェクトの上で動かします。
+sigfactory は、ファイルの中身を 1 行も動かさずに、それがどのオブジェクトかを各ライブラリに聞きます。
+そのため `pin`、`threads`、`add` はそのオブジェクトの呼び出しになり、綴りの間違いは検査の行になります。
+ライブラリの答えが 1 つのクラスに決まらないときは、ファイルの先頭の階層を `Object` として読み、理由は `sigfactory untyped` が示します。
+
 Rake ファイルは Rake が動かすとおり、Rake の DSL を持つ Ruby の main オブジェクトの上で読むので、`task` や `namespace` はそこで self の呼び出しになります。
 `config/`、`lib/`、Rake タスク、`Rakefile`、`config.ru`、そして `bin/` と `script/` にある Ruby のシバンで始まるスクリプトです。
 これらのファイルは sigfactory がまだ型をつけないメソッドで Rails や Rake を呼ぶので、既定ではオフです。

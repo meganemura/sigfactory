@@ -388,6 +388,54 @@ module Sigfactory
     # : (String, Namespaces, Set[String], Array[Hash[Symbol, untyped]], Array[Hash[String, untyped]], Hash[Symbol, untyped]) -> Hash[Symbol, untyped]
     def self.rake_load: (String, Namespaces, Set[String], Array[Hash[Symbol, untyped]], Array[Hash[String, untyped]], Hash[Symbol, untyped]) -> Hash[Symbol, untyped]
 
+    self.@ran: Array[[ String, untyped ]]
+
+    # What a file that a library ran says of itself: the object it ran on.
+    # @rbs object: untyped
+    # @rbs path: String
+    # : (untyped, String) -> void
+    def self.ran: (untyped, String) -> void
+
+    # Which object each asked file of the app runs on, where a library
+    # reads the file as text (LibraryFiles). The library is asked, not its
+    # source: in a child process that cannot reach a database, each path
+    # holds a file in an empty folder whose one line hands self to ran, and
+    # the library reads the files it would read in the app's folder. So no
+    # line of the app's own files runs here. The classes the files ran on
+    # come back as outside ones, each with the route helpers it answers,
+    # as SitemapGenerator's interpreter includes them.
+    # @rbs asked: Array[String]?
+    # @rbs reader: Namespaces
+    # @rbs declared: Set[String]
+    # @rbs known: Array[Hash[Symbol, untyped]]
+    # : (Array[String]?, Namespaces, Set[String], Array[Hash[Symbol, untyped]]) -> Hash[Symbol, untyped]?
+    def self.library_files: (Array[String]?, Namespaces, Set[String], Array[Hash[Symbol, untyped]]) -> Hash[Symbol, untyped]?
+
+    # What the child writes back for library_files.
+    # @rbs asked: Array[String]
+    # @rbs reader: Namespaces
+    # @rbs declared: Set[String]
+    # @rbs known: Array[Hash[Symbol, untyped]]
+    # : (Array[String], Namespaces, Set[String], Array[Hash[Symbol, untyped]]) -> Hash[Symbol, untyped]
+    def self.library_files_run: (Array[String], Namespaces, Set[String], Array[Hash[Symbol, untyped]]) -> Hash[Symbol, untyped]
+
+    # The class of the objects a file ran on, or nil with why there is not
+    # one that says all of them. An object with methods or modules of its
+    # own answers what no class does.
+    # @rbs objects: Array[untyped]
+    # : (Array[untyped]) -> [String?, String?]
+    def self.file_owner: (Array[untyped]) -> [ String?, String? ]
+
+    # Whether the app's bundle holds the file of a feature.
+    # @rbs feature: String
+    # : (String) -> bool
+    def self.bundled?: (String) -> bool
+
+    # How each library is asked to read the files of its name under
+    # config/, given the app's root, the folder that stands for it, which
+    # is the current one, and the paths of the files there.
+    FILE_RUNNERS: Hash[String, ^(String, String, Array[String]) -> void]
+
     # A library can define a module without enabling its feature. Read
     # the filters as data so no example group or application hook runs.
     # @rbs entries: untyped
@@ -2137,6 +2185,11 @@ module Sigfactory
       # @rbs name: Symbol
       # : (untyped, Symbol) -> String
       def kind_of: (untyped, Symbol) -> String
+
+      # Which of the app's route helpers a class or module includes.
+      # @rbs name: String
+      # : (String) -> String?
+      def url_helpers_in: (String) -> String?
 
       # The classes and modules outside the app's own code that the read
       # ones mix in, descend from, or take as their self type, and in turn

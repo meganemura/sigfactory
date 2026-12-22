@@ -71,6 +71,8 @@ module Sigfactory
 
     @raking: bool
 
+    @file_owners: Hash[String, String]
+
     @templates: Hash[String, Templates::Read]
 
     @loaded: bool
@@ -285,10 +287,22 @@ module Sigfactory
     # : (bool) -> void
     def raking: (bool) -> void
 
+    # Has the checker read the top level of each file a library runs with
+    # self as the class given for its path (LibraryFiles). Until then it
+    # reads them as they are.
+    # @rbs owners: Hash[String, String]
+    # : (Hash[String, String]) -> void
+    def running: (Hash[String, String]) -> void
+
     # The Rake files the checker reads as they are though raking is on,
     # each with the reason.
     # : () -> Hash[String, String]
     def rake_files_unwrapped: () -> Hash[String, String]
+
+    # The files a library runs that the checker reads as they are though
+    # running names their object, each with the reason.
+    # : () -> Hash[String, String]
+    def library_files_unwrapped: () -> Hash[String, String]
 
     # The text the checker reads for a Ruby file, a path from the root.
     # The notes about unsaved records go in first: Implements leaves a
