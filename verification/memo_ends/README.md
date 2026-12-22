@@ -15,8 +15,8 @@ Steep and scarp type the expression from `value` alone, wherever it stands.
 
 On main 3c9676ba and on 06b9242c with the memo rule, with Steep and scarp alike:
 
-- At the end of a body, the join holds in every row that asks about the old
-  value. The rows that fail are lists and hashes whose type is wrong before the
+- At the end of a body, each row that asks about the old value is typed right or
+  left untyped. The rows that fail are lists and hashes whose type is wrong before the
   memo reads them: the last seven rows of `inner_cases.rb` fail without a memo.
 - Read in place, the type is the value's alone in 10 rows: an instance variable
   that also holds a Symbol gives `::String` for `(@y ||= "all").downcase`, on a
