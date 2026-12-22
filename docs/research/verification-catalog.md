@@ -6306,3 +6306,19 @@ substituting two nonnullable User declarations removed all 113 extra
 NoMethod sites but added two argument mismatches relative to baseline.
 This substitution contradicts possible entry and query states. Use
 per-read certificates only. No site has been certified by this experiment.
+
+### Immediate receiver replay
+
+Run `ruby verification/metrics/ivar_guard_sites.rb ROOT @user @edit_user`.
+The Lobsters controller scan found 142 direct calls (14 safe navigation,
+one immediate truthy branch, 127 unknown). Matching the 111 new nullable
+receiver reports by file, call start and method identified one immediate
+setter receiver and 110 unknowns. This narrow rule alone has little reach.
+
+Generate with `ruby verification/metrics/ivar_guard_certificate.rb FILE @user @edit_user`
+into a fresh Lean file beside IvarReadGuard and use `bin/lean-run --check`.
+One conditional theorem elaborated. The digest is provenance only.
+Regenerate on any edit. Trust Prism, the same-slot match and absence of
+interference between test and read. Lean checks the supplied successful
+transition. It does not check the source mapping, setter availability,
+argument type, persistence or the whole method. No KPI change.
