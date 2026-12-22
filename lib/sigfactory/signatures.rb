@@ -5665,7 +5665,8 @@ module Sigfactory
         # Code that runs after the boot may give the name another body. The
         # arguments stay, so that a misspelled column is still refused.
         late = @skeleton.late(owner == @grouped ? @relation : owner, singleton, name)
-        overloads = overloads.map { "#{_1[/\A.* -> /m]}untyped" } if late
+        # "..." is what the class above declares, and has no result here.
+        overloads = overloads.map { _1 == "..." ? _1 : "#{_1[/\A.* -> /m]}untyped" } if late
         head = "def #{"self." if singleton}#{Signatures.method_name(name)}:"
         pad = " " * (head.size - 1)
         line = "#{head} #{overloads.first}#{overloads.drop(1).map { "\n#{pad}| #{_1}" }.join}"

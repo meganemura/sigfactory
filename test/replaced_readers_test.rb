@@ -233,6 +233,15 @@ class ReplacedReadersTest < Minitest::Test
      "module Labelled\n  extend ActiveSupport::Concern\n  included do\n    delegate :title, to: :leaf\n  end\n  class_methods do\n    def where = 7\n  end\nend"].each { assert_empty late(_1), _1 }
   end
 
+  # The macros of a model end with "...", an overload with no arrow, and a
+  # signature that does not parse stops the check of the whole app.
+  def test_the_macros_of_a_model_that_late_code_may_replace_parse
+    written = { Sigfactory::Signatures.late_key("Customer::<<self", /\Ahas_/) => "app/models/late.rb:1" }
+    text = Sigfactory::Signatures.of(Shop.facts, Shop.declarations, written:).fetch("customer.rbs")
+    RBS::Parser.parse_signature(text)
+    assert_match(/def self\.has_many: .* -> untyped\n +\| \.\.\.$/, text)
+  end
+
   # A concern's block runs again where code mixes the concern in later, and
   # does not run where the app gives `included` a body of its own.
   def test_a_concern_mixed_in_later_counts
