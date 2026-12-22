@@ -873,7 +873,7 @@ end
         given = Reader.new(part, file).fetch("gem", String)
         raise Invalid, "#{file}.gem: expected #{name.inspect}, got #{given.inspect}" unless given == name
 
-        part.slice(*FactsFiles::SECTIONS.keys).each_key { |section| Reader.new(part, file).each(section) { _1.as(Hash) } }
+        FactsFiles::SECTIONS.each_key { |section| Reader.new(part, file).each(section) { _1.as(Hash) } if part.key?(section) }
         part
       end
       read(app, gems)
