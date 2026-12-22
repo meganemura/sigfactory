@@ -92,15 +92,48 @@ module Sigfactory
     # : (Hash[String, String]) -> Hash[Symbol, Array[Prism::DefNode]]
     def self.module_defs: (Hash[String, String]) -> Hash[Symbol, Array[Prism::DefNode]]
 
-    # The calls whose name no text defines or spells. The checker reads a call
-    # on self with the class the text is in, and a subclass of it may define
-    # the method again and return nil, so only a method the texts leave to a
-    # library keeps its type for every object. A key of a hash, as in
-    # `render: { escape: true }`, defines nothing and does not count.
+    # The calls of the truths that hold for every object. The checker reads a
+    # call on self with the class the text is in, and a subclass of it may
+    # define the method again and return nil. So only the two calls an action
+    # ends with count, and only where the texts show that they leave both to
+    # the library: no text defines or spells the name, defines a method under
+    # a name it does not spell, or runs a string as code.
     # @rbs truths: Set[[String, Integer, Integer, String]]
     # @rbs files: Hash[String, String]
     # : (Set[[String, Integer, Integer, String]], Hash[String, String]) -> Set[[String, Integer, Integer, String]]
     def self.library_only: (Set[[ String, Integer, Integer, String ]], Hash[String, String]) -> Set[[ String, Integer, Integer, String ]]
+
+    # The calls that end an action, as `render(:new) and return` does.
+    ENDERS: Set[String]
+
+    # The calls that define a method by a name they are given, of Ruby, of
+    # Forwardable, and of Active Support.
+    DEFINER: Regexp
+
+    # The calls that run a string as code.
+    EVALS: Set[Symbol]
+
+    # The calls that call a method by a name they are given.
+    SENDS: Set[Symbol]
+
+    # Whether the node may define a method under a name the text does not
+    # spell. A computed send with no other argument defines none, since
+    # every call that defines a method takes the name.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.unnamed?: (Prism::Node) -> bool
+
+    # Whether an argument spells the names it gives: a symbol, a string, or
+    # options that put no prefix before a name.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def self.literal?: (Prism::Node?) -> bool
+
+    # The values of a hash and of each hash in it, and its keys that are no
+    # plain symbol.
+    # @rbs hash: Prism::HashNode
+    # : (Prism::HashNode) -> Array[Prism::Node]
+    def self.values: (Prism::HashNode) -> Array[Prism::Node]
 
     # The type without nil, or nil when nil is all it holds or it holds
     # no nil.

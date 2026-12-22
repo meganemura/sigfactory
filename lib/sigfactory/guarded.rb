@@ -126,29 +126,104 @@ module Sigfactory
       found
     end
 
-    # The calls whose name no text defines or spells. The checker reads a call
-    # on self with the class the text is in, and a subclass of it may define
-    # the method again and return nil, so only a method the texts leave to a
-    # library keeps its type for every object. A key of a hash, as in
-    # `render: { escape: true }`, defines nothing and does not count.
+    # The calls of the truths that hold for every object. The checker reads a
+    # call on self with the class the text is in, and a subclass of it may
+    # define the method again and return nil. So only the two calls an action
+    # ends with count, and only where the texts show that they leave both to
+    # the library: no text defines or spells the name, defines a method under
+    # a name it does not spell, or runs a string as code.
     # @rbs truths: Set[[String, Integer, Integer, String]]
     # @rbs files: Hash[String, String]
     #: (Set[[String, Integer, Integer, String]], Hash[String, String]) -> Set[[String, Integer, Integer, String]]
     def self.library_only(truths, files)
-      return truths if truths.empty?
+      kept = truths.select { ENDERS.include?(_1.last) }.to_set
+      return kept if kept.empty?
 
       spelled = Set.new #: Set[String]
       files.each_value do |text|
         pending = [Prism.parse(text).value] #: Array[Prism::Node]
         while (node = pending.pop)
+          return Set.new if unnamed?(node)
+
           case node
           when Prism::DefNode then spelled << node.name.to_s
           when Prism::SymbolNode, Prism::StringNode then spelled << node.unescaped
+          when Prism::ConstantWriteNode
+            # A key of a constant's hash, as in `OPTIONS = { render: 1 }`,
+            # defines nothing until a computed name takes it.
+            value = node.value
+            value = value.receiver if value.is_a?(Prism::CallNode) && value.name == :freeze
+            if value.is_a?(Prism::HashNode)
+              pending.concat(values(value))
+              next
+            end
           end
-          pending.concat(node.is_a?(Prism::AssocNode) && node.key.is_a?(Prism::SymbolNode) ? [node.value] : node.compact_child_nodes)
+          pending.concat(node.compact_child_nodes)
         end
       end
-      truths.reject { spelled.include?(_1.last) }.to_set
+      kept.reject { spelled.include?(_1.last) }.to_set
+    end
+
+    # The calls that end an action, as `render(:new) and return` does.
+    ENDERS = %w[render redirect_to].to_set.freeze #: Set[String]
+
+    # The calls that define a method by a name they are given, of Ruby, of
+    # Forwardable, and of Active Support.
+    DEFINER = /\A(?:re)?define_|\Adef_|\Aalias_|\A(?:attr|[mc]attr|thread_[mc]attr)(?:_|\z)|\A(?:instance_)?delegate|\Aclass_attribute\z/ #: Regexp
+
+    # The calls that run a string as code.
+    EVALS = %i[eval class_eval module_eval instance_eval].to_set.freeze #: Set[Symbol]
+
+    # The calls that call a method by a name they are given.
+    SENDS = %i[send public_send __send__].to_set.freeze #: Set[Symbol]
+
+    # Whether the node may define a method under a name the text does not
+    # spell. A computed send with no other argument defines none, since
+    # every call that defines a method takes the name.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> bool
+    def self.unnamed?(node)
+      case node
+      when Prism::SymbolNode, Prism::StringNode then EVALS.include?(node.unescaped.to_sym) || DEFINER.match?(node.unescaped)
+      when Prism::AliasMethodNode then !node.new_name.is_a?(Prism::SymbolNode)
+      when Prism::CallNode
+        args = node.arguments&.arguments || []
+        return !args.empty? if EVALS.include?(node.name)
+        if SENDS.include?(node.name)
+          return false if args.size == 1 && !args.first.is_a?(Prism::SplatNode)
+
+          return !literal?(args.first)
+        end
+
+        DEFINER.match?(node.name) && !args.all? { literal?(_1) }
+      else false
+      end
+    end
+
+    # Whether an argument spells the names it gives: a symbol, a string, or
+    # options that put no prefix before a name.
+    # @rbs node: Prism::Node?
+    #: (Prism::Node?) -> bool
+    def self.literal?(node)
+      case node
+      when Prism::SymbolNode, Prism::StringNode then true
+      when Prism::KeywordHashNode
+        node.elements.all? { |pair| pair.is_a?(Prism::AssocNode) && (key = pair.key).is_a?(Prism::SymbolNode) && key.unescaped != "prefix" }
+      else false
+      end
+    end
+
+    # The values of a hash and of each hash in it, and its keys that are no
+    # plain symbol.
+    # @rbs hash: Prism::HashNode
+    #: (Prism::HashNode) -> Array[Prism::Node]
+    def self.values(hash)
+      hash.elements.flat_map do |pair|
+        next [pair] unless pair.is_a?(Prism::AssocNode) && pair.key.is_a?(Prism::SymbolNode)
+
+        value = pair.value
+        value.is_a?(Prism::HashNode) ? values(value) : [value]
+      end
     end
 
     # The type without nil, or nil when nil is all it holds or it holds

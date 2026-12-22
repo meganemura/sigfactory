@@ -1197,8 +1197,6 @@ end
     end
   end
 
-  private
-
   # Which calls with no receiver a condition always takes as true, by the
   # type the checker gave them. A type that can be nil or false, an untyped
   # one, and Object, which nil is too, are none of them.
@@ -1217,6 +1215,8 @@ end
       end
     end
   end
+
+  private
 
   def with_probe_shop
     Dir.mktmpdir do |dir|
