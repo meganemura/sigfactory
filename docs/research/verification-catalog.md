@@ -6095,3 +6095,24 @@ second call returned String between two Time values. The synthetic class
 illustrates why endpoint comparison alone fails. It is not a claim that
 the inference engine accepts this class. Require a no-change argument
 covering every call, or invalidate on unresolved dynamic definitions.
+
+#### Narrowing dynamic definition invalidation
+
+[RangeEffects.stable](../../verification/lean/RangeEffects.lean) connects
+DefinitionEffects.excludesThreat to the per-invocation accepts premise
+of RangeLookup.mapped. For each interval before a send, check proposed
+definition writes against every possible lookup owner and selector, then
+check transitive hook summaries. An unknown selector on a proven disjoint
+owner can pass. An unknown selector on a possible owner or a missing
+hook summary cannot. Owner identity must account for aliases, singleton
+classes and ancestors that could gain precedence.
+
+Run `ruby verification/lean/range_effects_test.rb` to stage the shared Lean
+imports and compare eight Ruby singleton mutations with the checker plus
+three unknown-effect controls. In three of eight cases disjoint direct
+writes preserved the method. A singleton_method_added hook can redirect
+even a write on an unrelated class to the reviewed definition.
+
+Covers is an explicit assumption about complete effect extraction, including
+new ancestors and hooks. The test supplies effect summaries by construction.
+No automatic Ruby effect extractor or production coverage gain is claimed.
