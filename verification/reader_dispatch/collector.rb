@@ -8,6 +8,7 @@ require "rbs"
 class CollectorDispatch < Minitest::Test
   def test_replay
     modes = ENV["READER_FILES"] == "1" ? %w[rb rules] : %w[plain prepend direct reload]
+    modes = %w[glob] if ENV["READER_FILES"] == "glob"
     gate = ENV["READER_GATE"]
     modes = %w[reload] if gate
     modes.each do |mode|
@@ -16,10 +17,13 @@ class CollectorDispatch < Minitest::Test
         File.unlink(File.join(root, Sigfactory::Workspace::FACTS))
         replace = case mode
                   when "plain" then "nil"
-                  when "direct", "rb", "rules" then "ActionController::MimeResponds::Collector.define_singleton_method(:new) { |*| 7 }"
+                  when "direct", "rb", "rules", "glob" then "ActionController::MimeResponds::Collector.define_singleton_method(:new) { |*| 7 }"
                   when "prepend", "reload" then "ActionController::MimeResponds::Collector.singleton_class.prepend(OddFactory)"
                   end
-        if %w[rb rules].include?(mode)
+        if mode == "glob"
+          Probe.write(root, "vendor/crating/factory.rules", replace)
+          replace = "Dir[Rails.root.join('vendor/crating/*.rules').to_s].each { |file| load file }"
+        elsif %w[rb rules].include?(mode)
           path = "lib/factory.#{mode}"
           Probe.write(root, path, replace)
           replace = "load Rails.root.join(#{path.dump})"
