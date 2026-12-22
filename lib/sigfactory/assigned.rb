@@ -66,7 +66,9 @@ module Sigfactory
     # where a text holds code that could build one behind initialize, such
     # as a call by a computed name, and names nothing that does. That is an
     # assumption about the app and never shown: `sigfactory assumed` lists
-    # each place it covers (Code#taken).
+    # each place it covers (Code#assumptions). Where such a place does build
+    # one, as `to.prepend("Skip")` does with an app's own prepend that
+    # finds the module by its name, a variable can be nil against its type.
     #: () -> bool
     def self.built_with_new? = ENV["SIGFACTORY_BUILT_WITH_NEW"] == "1"
 
@@ -644,9 +646,10 @@ module Sigfactory
       # Whether a call is String's own prepend, as in
       # `url.prepend("https://")`: Ruby's prepend of a module refuses a
       # string. An app can define a prepend that takes a module's name, on
-      # a class or on Module itself, and hand the module on through super,
-      # so this holds only where no text may define one, and never on self
-      # or a constant, which can be a class.
+      # a class or on Module itself, and hand the module on through super.
+      # A delegator's method_missing can do the same. So this holds only
+      # where no text may define either, and never on self or a constant,
+      # which can be a class.
       #: (Prism::CallNode, Array[Prism::Node]) -> bool
       def string_prepend?(node, args)
         return false unless node.name == :prepend && !args.empty?
@@ -654,7 +657,7 @@ module Sigfactory
 
         case node.receiver
         when nil, Prism::SelfNode, Prism::ConstantReadNode, Prism::ConstantPathNode then false
-        else !may_define?(:prepend)
+        else !may_define?(:prepend) && !may_define?(:method_missing)
         end
       end
 

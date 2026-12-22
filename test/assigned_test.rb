@@ -513,6 +513,7 @@ end
      "Box.define_method(:reset) { @x = nil }", "Box.prepend(mod)", "klass.prepend", 'klass.prepend("a", Mod)', 'klass.include("Mod")',
      'Box.prepend("Mod")', 'class Box; prepend "Mod"; end', 'class Module; def prepend(n) = super(Object.const_get(n)); end; to.prepend("Mod")',
      'class Module; alias prepend by_name; end; to.prepend("Mod")', 'Module.define_method(:prepend) { }; to.prepend("Mod")',
+     'class Mixer < SimpleDelegator; def method_missing(m, *a) = super(m, *a.map { Object.const_get(_1) }); end; to.prepend("Mod")',
      'module Names; refine(Module) { def prepend(n) = super(Object.const_get(n)) }; end; to.prepend("Mod")', "Box.include(mod)",
      "Box.send(name)", "Box.public_send(name, :x)", "Box.method(name).call", "class Other; def self.go(name) = send(name); end", "class Other; def go(name) = [1].each { send(name) }; end",
      "class Box; def init_with(coder) = nil; end", "class Box; def marshal_load(data) = nil; end",

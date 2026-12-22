@@ -19,5 +19,8 @@ CASES = [
    "Box.new.x", "::Box#x"],
   ["SP7 a refinement of Module",
    "#{SKIP}module Named\n  refine Module do\n    def prepend(name) = super(Object.const_get(name))\n  end\nend\nusing Named\n#{box}Box.prepend(\"Skip\")\n",
-   "Box.new.x", "::Box#x"]
+   "Box.new.x", "::Box#x"],
+  ["SP8 a delegator's method_missing finds the module",
+   "require \"delegate\"\n#{SKIP}#{box}class Mixer < SimpleDelegator\n  def method_missing(name, *given) = super(name, *given.map { |each| Object.const_get(each) })\nend\nclass Link\n  def add(to) = to.prepend(\"Skip\")\nend\n",
+   "Link.new.add(Mixer.new(Box)); Box.new.x", "::Box#x"]
 ].freeze
