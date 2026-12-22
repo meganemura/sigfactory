@@ -9,7 +9,8 @@
 未設定のアプリで初回の型検査までを一度に準備します。
 各ステップでは不足しているものだけを作成するため、2 回目の実行では何も書き込みません。
 作成したファイルや既存のファイルは 1 件ずつ 1 行で表示します。
-`bin/rails` がないディレクトリでは何も書き込みません。
+`bin/rails` がなく `*.gemspec` が 1 つだけあるディレクトリでは、gem のソースを読むだけで準備し、何も起動しません。
+`bin/rails` がないほかのディレクトリでは何も書き込みません。
 
 1. **Steepfile の作成**
    `Steepfile` がなければ、`sig` を読み込み、`app` や `lib` のうちアプリに存在するディレクトリを検査するターゲットを 1 つ作成します。
@@ -197,9 +198,11 @@ test/support/receipt_printer.rb:8:38: where is not checked: order.line_items is 
 呼び出しを検査対象にするには、`sig/` 配下のアプリ自身の RBS ファイルに `def heading: (Customer customer) -> String` のように型を宣言してください。
 `--json` ではメソッド名が `calls`、候補モデルが `models` に入ります。
 
-## `sigfactory untyped [--json]`
+## `sigfactory untyped [--all] [--json]`
 
 sigfactory が `untyped` のまま残した箇所、その理由、アプリ側でできる対処をクラス・モジュールごとに一覧表示します。
+同じ理由が 4 項目以上に当てはまる場合は、最初の項目の位置に 1 度だけ、3 項目の名前と全体の件数を付けて表示します。
+`--all` を付けると 1 項目ずつ表示します。
 `--json` を付けると 1 項目につき 1 オブジェクトを出力し、`owner`、`subject`、`reason`、`fix` を含みます。
 
 ## `sigfactory assumed [--json] [PATH ...]`

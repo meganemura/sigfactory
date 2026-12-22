@@ -488,10 +488,20 @@ module Sigfactory
     # : (untyped, Hash[untyped, untyped]) -> untyped
     def enclosing_scope: (untyped, Hash[untyped, untyped]) -> untyped
 
-    # @rbs scope: untyped
-    # @rbs name: Symbol
-    # : (untyped, Symbol) -> Array[untyped]
-    def local_assignments_in: (untyped, Symbol) -> Array[untyped]
+    # Whether a diagnostic of the file may come only from the overload the
+    # checker took for an untyped argument: a call with an untyped argument
+    # is part of what it refused, or of a value of a local in it. Steep then
+    # says whether it does.
+    # @rbs file: Hash[String, untyped]
+    # : (Hash[String, untyped]) -> bool
+    def choice_in_refusals?: (Hash[String, untyped]) -> bool
+
+    # @rbs file: Hash[String, untyped]
+    # @rbs node: untyped
+    # @rbs parents: Hash[untyped, untyped]
+    # @rbs seen: Set[untyped]
+    # : (Hash[String, untyped], untyped, Hash[untyped, untyped], Set[untyped]) -> bool
+    def made_by_choice?: (Hash[String, untyped], untyped, Hash[untyped, untyped], Set[untyped]) -> bool
 
     # @rbs file: Hash[String, untyped]
     # @rbs root: untyped

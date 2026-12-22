@@ -1,0 +1,236 @@
+# Generated from lib/sigfactory/other_overloads.rb with RBS::Inline
+
+module Sigfactory
+  # Whether the checker refused a call only because of the overload it took
+  # for an untyped argument. It takes the first overload that fits, so
+  # `Order.find(ids)` with an untyped `ids` is one Order, and it then
+  # refuses `[order] - Order.find(ids)`, which is right code where `ids` is
+  # an array. Such a refusal says nothing about the code.
+  #
+  # The untyped argument alone does not drop a refusal: `Order.find(id)` is
+  # one Order or an Array of them, and neither answers `nmae`. So a refusal
+  # goes only where the type of another overload the same call reaches is
+  # taken in its place. What this file cannot follow (a splat, an instance
+  # variable, a block's parameter) keeps the refusal.
+  #
+  # It holds the answers for one checked file. It reads Steep's typing and
+  # its subtyping, and no file.
+  class OtherOverloads
+    # The diagnostics that name a value the callee does not take, or a
+    # method the receiver does not answer.
+    IDS: Array[String]
+
+    SCOPES: Array[Symbol]
+
+    CALLS: Array[Symbol]
+
+    BLOCKS: Array[Symbol]
+
+    # Arguments whose number or names the text does not give.
+    UNCOUNTED: Array[Symbol]
+
+    # A value with several branches is read by each choice of their types.
+    # Past this many, the refusal stays.
+    MOST_CHOICES: Integer
+
+    @at: untyped
+
+    @others: Hash[untyped, Array[untyped]]
+
+    @context: ^(untyped) -> untyped
+
+    @subtyping: untyped
+
+    @parents: Hash[untyped, untyped]
+
+    @typing: untyped
+
+    # The writes of the local a node reads, in the def, class, or file around
+    # it, and the parameters of the def by its name. nil where a parameter
+    # of a block hides the name.
+    # @rbs node: untyped
+    # @rbs parents: Hash[untyped, untyped]
+    # : (untyped, Hash[untyped, untyped]) -> [Array[untyped], Array[untyped]]?
+    def self.writes_of: (untyped, Hash[untyped, untyped]) -> [ Array[untyped], Array[untyped] ]?
+
+    # @rbs scope: untyped
+    # @rbs name: Symbol
+    # : (untyped, Symbol) -> Array[untyped]
+    def self.writes_in: (untyped, Symbol) -> Array[untyped]
+
+    # @rbs arguments: untyped
+    # @rbs name: Symbol
+    # : (untyped, Symbol) -> Array[untyped]
+    def self.named_parameters: (untyped, Symbol) -> Array[untyped]
+
+    # @rbs typing: untyped
+    # @rbs parents: Hash[untyped, untyped]
+    # @rbs subtyping: untyped
+    # @rbs context: ^(untyped) -> untyped
+    # : (untyped, Hash[untyped, untyped], untyped, ^(untyped) -> untyped) -> void
+    def initialize: (untyped, Hash[untyped, untyped], untyped, ^(untyped) -> untyped) -> void
+
+    # Whether the refusal goes once a call takes another overload that its
+    # untyped argument reaches.
+    # @rbs diagnostic: untyped
+    # : (untyped) -> bool
+    def explains?: (untyped) -> bool
+
+    private
+
+    # @rbs node: untyped
+    # @rbs name: Symbol
+    # : (untyped, Symbol) -> bool
+    def unanswered?: (untyped, Symbol) -> bool
+
+    # @rbs node: untyped
+    # @rbs expected: untyped
+    # : (untyped, untyped) -> bool
+    def mismatched?: (untyped, untyped) -> bool
+
+    # The call as the checker typed it must fit no overload here either: if
+    # one does, the checker refused it for something this file does not
+    # read, such as what its block gives.
+    # @rbs node: untyped
+    # : (untyped) -> bool
+    def refused_call?: (untyped) -> bool
+
+    # The types a value would have had, had the checker taken another
+    # overload for an untyped argument; empty where no overload was chosen
+    # so, or where this file cannot follow the value.
+    # @rbs node: untyped
+    # : (untyped) -> Array[untyped]
+    def others: (untyped) -> Array[untyped]
+
+    # @rbs node: untyped
+    # : (untyped) -> Array[untyped]
+    def found_others: (untyped) -> Array[untyped]
+
+    # @rbs node: untyped
+    # : (untyped) -> untyped
+    def branch_type: (untyped) -> untyped
+
+    # Every way to take one type for each part of a value, but the way the
+    # checker took.
+    # @rbs node: untyped
+    # @rbs parts: Array[[untyped, Array[untyped]]]
+    # : (untyped, Array[[untyped, Array[untyped]]]) -> Array[untyped]
+    def choices: (untyped, Array[[ untyped, Array[untyped] ]]) -> Array[untyped]
+
+    # A local holds what its writes gave it. The checker keeps the type of
+    # the write a read sees, so a write whose type is no part of the read's
+    # does not reach it; one whose type is a part of it may, so a write that
+    # chose no overload keeps its own type in every choice.
+    # @rbs node: untyped
+    # : (untyped) -> Array[untyped]
+    def others_of_local: (untyped) -> Array[untyped]
+
+    # @rbs node: untyped
+    # @rbs holder: untyped
+    # : (untyped, untyped) -> Array[untyped]
+    def others_of_call: (untyped, untyped) -> Array[untyped]
+
+    # @rbs types: Array[untyped]
+    # @rbs type: untyped
+    # : (Array[untyped], untyped) -> Array[untyped]
+    def differing: (Array[untyped], untyped) -> Array[untyped]
+
+    # The overloads of the method that take what the call passes, each
+    # argument by the checker's type or, unless as_typed, by another it
+    # could have had.
+    # @rbs receiver: untyped
+    # @rbs node: untyped
+    # @rbs holder: untyped
+    # @rbs as_typed: bool
+    # : (untyped, untyped, ?holder: untyped, ?as_typed: bool) -> Array[untyped]
+    def fitting: (untyped, untyped, ?holder: untyped, ?as_typed: bool) -> Array[untyped]
+
+    # @rbs method_type: untyped
+    # @rbs node: untyped
+    # @rbs arguments: Array[untyped]
+    # @rbs block: bool
+    # @rbs as_typed: bool
+    # : (untyped, untyped, Array[untyped], bool, bool) -> bool
+    def takes?: (untyped, untyped, Array[untyped], bool, bool) -> bool
+
+    # @rbs node: untyped
+    # @rbs type: untyped
+    # @rbs as_typed: bool
+    # : (untyped, untyped, bool) -> bool
+    def passes?: (untyped, untyped, bool) -> bool
+
+    # A hash with its keys written out, against a record or a Hash.
+    # @rbs node: untyped
+    # @rbs type: untyped
+    # @rbs as_typed: bool
+    # : (untyped, untyped, bool) -> bool
+    def pairs_pass?: (untyped, untyped, bool) -> bool
+
+    # A method type with its own type parameters untyped: what the call
+    # makes of them is not known for an overload the checker did not take.
+    # @rbs method_type: untyped
+    # : (untyped) -> untyped
+    def instantiated: (untyped) -> untyped
+
+    # @rbs method_type: untyped
+    # : (untyped) -> untyped
+    def returned: (untyped) -> untyped
+
+    # @rbs node: untyped
+    # : (untyped) -> bool
+    def uncounted?: (untyped) -> bool
+
+    # @rbs node: untyped
+    # : (untyped) -> bool
+    def untyped?: (untyped) -> bool
+
+    # @rbs node: untyped
+    # : (untyped) -> untyped
+    def receiver_type: (untyped) -> untyped
+
+    # @rbs node: untyped
+    # : (untyped) -> Array[untyped]
+    def receiver_others: (untyped) -> Array[untyped]
+
+    # @rbs type: untyped
+    # @rbs public_only: bool
+    # : (untyped, public_only: bool) -> untyped
+    def methods_of: (untyped, public_only: bool) -> untyped
+
+    # The class around the refused call, which only a type that names self,
+    # instance, or class needs: finding it reads the file once more.
+    # @rbs types: Array[untyped]
+    # : (*untyped) -> untyped
+    def around: (*untyped) -> untyped
+
+    # @rbs type: untyped
+    # : (untyped) -> untyped
+    def config: (untyped) -> untyped
+
+    # @rbs type: untyped
+    # @rbs expected: untyped
+    # : (untyped, untyped) -> bool
+    def subtype?: (untyped, untyped) -> bool
+
+    # A node the checker gave no type is one it did not reach.
+    # @rbs node: untyped
+    # : (untyped) -> untyped
+    def type_of: (untyped) -> untyped
+
+    # @rbs type: untyped
+    # : (untyped) -> bool
+    def any?: (untyped) -> bool
+
+    # @rbs type: untyped
+    # : (untyped) -> Array[untyped]
+    def members: (untyped) -> Array[untyped]
+
+    # @rbs types: Array[untyped]
+    # : (Array[untyped]) -> untyped
+    def union: (Array[untyped]) -> untyped
+
+    # @rbs type: untyped
+    # : (untyped) -> untyped
+    def without_nil: (untyped) -> untyped
+  end
+end

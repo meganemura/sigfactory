@@ -687,6 +687,21 @@ class RedefinedTest < Minitest::Test
     end
   end
 
+  # A method object of a computed name may be alias_method's, so every call
+  # of the texts may define any method. The calls are no cause to change:
+  # the reason names the method objects, and three of them at most.
+  def test_a_reason_names_what_makes_any_call_a_definer_and_not_the_calls
+    box = "class Box\n  def x = 1\nend\nputs 1\nputs 2\n"
+    ending = "may give any name to a method that defines methods or runs code"
+    one = { "lib/box.rb" => box, "lib/look.rb" => "Box.instance_method(NAME)\n" }
+    assert_equal "lib/look.rb:1 #{ending}", Sigfactory::Redefined.any_call(one)
+    assert_equal ["lib/look.rb:1 #{ending}, so any call may replace it or a method it calls"], Sigfactory::Redefined.places(one).values
+
+    many = one.merge("lib/look.rb" => "Box.instance_method(NAME)\n" * 5)
+    assert_equal "lib/look.rb:1, lib/look.rb:2, lib/look.rb:3 (the first 3 of 5 places) #{ending}", Sigfactory::Redefined.any_call(many)
+    assert_nil Sigfactory::Redefined.any_call({ "lib/box.rb" => box })
+  end
+
   def test_an_interpolated_instance_eval_stays_any_name
     text = INTERPOLATED.sub("    class_eval <<-CODE", "    instance_eval <<-CODE")
     with_interpolated_eval do

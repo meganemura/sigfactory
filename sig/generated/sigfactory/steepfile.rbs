@@ -20,6 +20,26 @@ module Sigfactory
     # : (String, Array[String], Hash[String, Array[String]]) -> String
     def self.with_libraries: (String, Array[String], Hash[String, Array[String]]) -> String
 
+    # The text with the names given left out of every `library` call that
+    # writes them as a string or a symbol. A call that names nothing else
+    # stays, with no argument, because a target that calls `library` at all
+    # sets its own libraries and does not read the ones of the top level.
+    # The line breaks inside a call stay in it, so no line of the text
+    # moves. A name the text computes stays.
+    # @rbs text: String
+    # @rbs names: Array[String]
+    # : (String, Array[String]) -> String
+    def self.without_libraries: (String, Array[String]) -> String
+
+    # @rbs node: untyped
+    # : (untyped) -> Array[untyped]
+    def self.library_calls: (untyped) -> Array[untyped]
+
+    # The library an argument names, without the version after its colon.
+    # @rbs argument: untyped
+    # : (untyped) -> String?
+    def self.library_name: (untyped) -> String?
+
     # The text with `implicitly_returns_nil!` at the start of the block of
     # each target the text shows under its name, so a call of a method its
     # signature marks `%a{implicitly-returns-nil}`, such as `Hash#[]`, has

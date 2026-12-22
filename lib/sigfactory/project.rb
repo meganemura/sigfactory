@@ -11,6 +11,7 @@ require_relative "diagnosis"
 require_relative "registry"
 require_relative "results"
 require_relative "nil_reads"
+require_relative "other_overloads"
 require_relative "overloads"
 require_relative "signatures"
 require_relative "steepfile"
@@ -143,6 +144,14 @@ module Sigfactory
     # The libraries the project reads that its Steepfile does not name.
     attr_reader :added_libraries #: Array[String]
 
+    # The libraries of Ruby itself that the Steepfile names and the rbs here
+    # ships no signatures for, which the project leaves out.
+    attr_reader :unshipped_libraries #: Array[String]
+
+    # The other libraries the Steepfile names that no signatures are found
+    # for. No signature loads with one of them.
+    attr_reader :unknown_libraries #: Array[String]
+
     # The files Steep raised an error on when it last checked them, by
     # path, each with what it raised and where. Steep gives the code it
     # raised on, or the whole file, no typing, and says nothing of what
@@ -164,7 +173,8 @@ module Sigfactory
 
       # Steep logs its own reasoning; sigfactory prints diagnostics only.
       Steep.logger.level = ::Logger::FATAL
-      @steepfile = File.read(File.join(@root, "Steepfile"), encoding: "UTF-8")
+      @unshipped_libraries, @unknown_libraries = undeclared_libraries.partition { Project.ruby_ships?(_1) }
+      @steepfile = written_steepfile
       @steep = steep_of(@steepfile)
       @added_libraries = []
       @libraries = []
@@ -200,7 +210,7 @@ module Sigfactory
     #: (Array[String]) -> void
     def reading(libraries)
       @libraries = libraries
-      written = File.read(File.join(@root, "Steepfile"), encoding: "UTF-8")
+      written = written_steepfile
       plain = steep_of(written)
       missing = lambda do |options|
         named = options.libraries.map { _1.split(":").first }
@@ -533,6 +543,14 @@ module Sigfactory
     #: (String) -> Project
     def self.open(root) = ScarpProject.available? ? ScarpProject.new(root) : new(root)
 
+    # Whether Ruby itself comes with the library: as a default gem, or as a
+    # file of its standard library. A name that is neither may be misspelled.
+    # @rbs library: String
+    #: (String) -> bool
+    def self.ruby_ships?(library)
+      Gem::Specification.default_stubs.any? { _1.name == library } || File.file?(File.join(RbConfig::CONFIG.fetch("rubylibdir"), "#{library}.rb"))
+    end
+
     # Every error and warning of the given files, paths from the root, or of
     # every file the Steepfile names, with the call each argument diagnostic
     # sits on. Code Steep did not check comes as an error whatever the
@@ -555,6 +573,32 @@ module Sigfactory
         end
       end
       in_templates(found)
+    end
+
+    # Where in the files the checker refused a call only because of the
+    # overload it took for an untyped argument (OtherOverloads): the path,
+    # line, column, and id of each such diagnostic. ScarpProject asks a
+    # Steep project, because scarp's document does not say what the other
+    # overloads return.
+    # @rbs paths: Array[String]
+    #: (Array[String]) -> Set[[String, Integer, Integer, String]]
+    def refused_by_choice(paths)
+      load
+      found = Set.new #: Set[[String, Integer, Integer, String]]
+      paths.each do |name|
+        path = Pathname(name)
+        target = @steep.target_for_source_path(path) or next
+        diagnostics = typecheck(path, target) || []
+        file = service.source_files.fetch(path)
+        next unless file.typing
+
+        others = other_overloads(path, target, file, parents_of(file.node)) or next
+        diagnostics.each do |diagnostic|
+          line, column = start_of(diagnostic.location)
+          found << [name, line, column, diagnostic.diagnostic_code] if others.explains?(diagnostic)
+        end
+      end
+      found
     end
 
     # Every Ruby file some target of the Steepfile type checks, by its path
@@ -804,7 +848,9 @@ module Sigfactory
         calls = typing.method_calls.map { |node, call| call_entry(node, call) }
                       .sort_by { [_1.dig("start", "line"), _1.dig("start", "column"), _1.dig("end", "line").to_i, _1.dig("end", "column").to_i] }
         diagnostics = typing.errors.map do |error|
-          { "code" => error.diagnostic_code, "start" => { "line" => error.location&.line.to_i, "column" => error.location&.column.to_i },
+          # A diagnostic about a type comment has the location of the RBS.
+          line, column = error.location ? start_of(error.location) : [0, 0]
+          { "code" => error.diagnostic_code, "start" => { "line" => line, "column" => column },
             "message" => error.header_line }
         end
         { "path" => name, "kind" => "ruby", "status" => "typed", "calls" => calls, "diagnostics" => diagnostics }
@@ -936,6 +982,37 @@ module Sigfactory
       project = Steep::Project.new(steepfile_path: Pathname(path))
       Steep::Project::DSL.parse(project, text, filename: path)
       project
+    end
+
+    # The Steepfile of the app, without the libraries of Ruby that this rbs
+    # does not ship. Which ones it ships changes with its version (4.3.0
+    # added weakref), and init writes the Steepfile once, so a bundle that
+    # goes back to an older rbs would stop at a line sigfactory wrote.
+    #: () -> String
+    def written_steepfile
+      Steepfile.without_libraries(File.read(File.join(@root, "Steepfile"), encoding: "UTF-8"), @unshipped_libraries)
+    end
+
+    # The libraries the targets name that neither rbs, a gem of the bundle,
+    # a collection, nor a folder the Steepfile names has signatures for.
+    #: () -> Array[String]
+    def undeclared_libraries
+      targets = steep_of(File.read(File.join(@root, "Steepfile"), encoding: "UTF-8")).targets
+      targets.flat_map { |target| undeclared_in(target.options) }.uniq.sort
+    end
+
+    # @rbs options: untyped
+    #: (untyped) -> Array[String]
+    def undeclared_in(options)
+      paths = options.paths
+      repository = RBS::Repository.new(no_stdlib: paths.customized_stdlib?)
+      [paths.stdlib_root, *paths.repo_paths].compact.each { repository.add(Pathname(@root).join(_1)) }
+      loader = RBS::EnvironmentLoader.new(core_root: nil, repository: repository)
+      locked = options.collection_config_path && options.collection_lock ? options.collection_lock.gems.keys : [] #: Array[String]
+      options.libraries.filter_map do |library|
+        name, version = library.split(":", 2)
+        name unless locked.include?(name) || loader.has_library?(library: name.to_s, version: version)
+      end
     end
 
     # Built on first use: it reads every signature of the Steepfile's
@@ -2023,11 +2100,14 @@ module Sigfactory
     
       parents = parents_of(file.node)
       formatter = Steep::Diagnostic::LSPFormatter.new(target.code_diagnostics_config)
+      others = other_overloads(path, target, file, parents)
       found = diagnostics.filter_map do |diagnostic|
         line, column = start_of(diagnostic.location)
         next [not_checked(path, line, column, "Steep stopped on this code, so it is not checked: #{diagnostic.header_line}"), nil] if diagnostic.diagnostic_code == UNEXPECTED
     
         severity = SEVERITIES[formatter.severity_for(diagnostic)] or next
+        next if others&.explains?(diagnostic)
+
         self_type = ->(node) { context_at(path, target, file.content, node)&.self_type&.to_s } #: ^(untyped) -> String?
         row = build(path, line, column, severity, diagnostic)
         if row.id == NO_METHOD
@@ -2039,6 +2119,18 @@ module Sigfactory
       found
     end
     
+    # @rbs path: Pathname
+    # @rbs target: untyped
+    # @rbs file: untyped
+    # @rbs parents: Hash[untyped, untyped]
+    #: (Pathname, untyped, untyped, Hash[untyped, untyped]) -> OtherOverloads?
+    def other_overloads(path, target, file, parents)
+      subtyping = service.signature_services.fetch(target.name).current_subtyping or return nil
+      contexts = {} #: Hash[untyped, untyped]
+      contexts.compare_by_identity
+      OtherOverloads.new(file.typing, parents, subtyping, ->(node) { contexts[node] ||= context_at(path, target, file.content, node) })
+    end
+
     # A file Steep has no typing for: it did not parse, or Steep raised on it
     # and checked none of it.
     # @rbs path: Pathname
@@ -2249,16 +2341,7 @@ module Sigfactory
         scope = parents[value]
         scope = parents[scope] while scope && !LOCAL_SCOPES.include?(scope.type) && parents[scope]
         name = value.children[0]
-        if scope
-          stack = [scope] #: Array[untyped]
-          while (node = stack.pop)
-            next unless node.is_a?(::Parser::AST::Node)
-            return "untyped" if node.type == :lvasgn && node.children[0] == name && overload_by_untyped?(node.children[1], typing)
-            next if !node.equal?(scope) && LOCAL_SCOPES.include?(node.type)
-
-            stack.concat(node.children)
-          end
-        end
+        return "untyped" if scope && OtherOverloads.writes_in(scope, name).any? { overload_by_untyped?(_1.children[1], typing) }
       end
       type_of(value, typing)
     end

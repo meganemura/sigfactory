@@ -12,11 +12,12 @@ module Sigfactory
   class PlainShadows
     # @rbs @known: Set[String]
     # @rbs @assigned: Set[String]
-    # @rbs @names: Hash[[String, String?], String]
+    # @rbs @names: Hash[[String, String?], Array[String]]
     # @rbs @patterns: Hash[String, Array[[String, String, String]]]
     # @rbs @ends: Hash[[String, Integer], Integer]
     # @rbs @passed: Set[Integer]
     # @rbs @aliases: Hash[Symbol | Regexp, Symbol]
+    # @rbs @any_call: String?
 
     # The calls that change which body answers a name of their receiver,
     # under the name of their first argument.
@@ -70,7 +71,7 @@ module Sigfactory
           end
         end
       end
-      @names = {} #: Hash[[String, String?], String]
+      @names = {} #: Hash[[String, String?], Array[String]]
       @patterns = {} #: Hash[String, Array[[String, String, String]]]
       @ends = {} #: Hash[[String, Integer], Integer]
       @passed = Set.new #: Set[Integer]
@@ -78,6 +79,7 @@ module Sigfactory
       # Redefined reads it (`class << self; alias zz_def define_method;
       # end`), and a text that calls it defines what the runner would.
       @aliases = texts.values.any? { _1.match?(ALIASING) } ? Redefined.runner_aliases(texts) : {}
+      @any_call = @aliases.key?(Redefined::WILD) ? Redefined.any_call(texts) : nil #: String?
       mentions = @aliases.empty? ? MENTIONS : aliased_mentions
       texts.each do |path, text|
         next unless text.match?(mentions)
@@ -110,7 +112,7 @@ module Sigfactory
               literal = name.is_a?(Prism::SymbolNode) || name.is_a?(Prism::StringNode) ? Literal.symbol(name.unescaped) : nil
               if literal.nil? || (DEFINERS + EVALS + SENDS + %i[eval]).include?(literal)
                 wildcard = ["*", nil] #: [String, String?]
-                @names[wildcard] = [@names.fetch(wildcard, nil), "#{called} at #{path}:#{node.location.start_line}"].compact.join(", ")
+                (@names[wildcard] ||= []) << "#{called} at #{path}:#{node.location.start_line}"
               end
             end
             if EVALS.include?(called) && node.block
@@ -156,7 +158,7 @@ module Sigfactory
                 end
                 keys.each do |selector|
                   index = [host, selector] #: [String, String?]
-                  @names[index] = [@names.fetch(index, nil), label].compact.join(", ")
+                  (@names[index] ||= []) << label
                 end
               end
             end
@@ -304,7 +306,7 @@ module Sigfactory
     #: (String, String) -> String?
     def matching(host, name)
       exact = @names.fetch([host, name], nil) || @names.fetch([host, nil], nil)
-      return exact if exact
+      return Redefined.shown(exact.uniq) if exact
 
       @patterns.fetch(host, []).each do |prefix, suffix, reason|
         return reason if name.start_with?(prefix) && name.end_with?(suffix)
@@ -463,7 +465,11 @@ module Sigfactory
             why = matching(host, call.name) || matching("*", call.name)
             next unless why
 
-            reasons[key] = "#{why} may replace #{host}##{call.name} at #{row.path}:#{call.line}, so its ancestor's result is not evidence"
+            # Where any call may define any name, the calls that may are
+            # all of them, so the reason names what makes them so.
+            reasons[key] = if @any_call then "#{@any_call}, so any call may replace it or a method it calls"
+                           else "#{why} may replace #{host}##{call.name} at #{row.path}:#{call.line}, so its ancestor's result is not evidence"
+                           end
             (row.line..last).each { lines << [row.path, _1] }
           end
         end
