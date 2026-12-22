@@ -373,34 +373,31 @@ module Sigfactory
     # shows that its owner is no class whose objects have the method. One in
     # a module that code run after the boot mixes in (mixed) counts on any
     # object, and so does one in a module which that module holds; a prepend
-    # there puts a body ahead of that module's own, whose text is read.
+    # there puts a body ahead of that module's own, whose text is read. mixed
+    # is nil where that code may mix in any module: there a definition
+    # counts unless the facts call its owner a class.
+    # The new that makes a member's value (makes) is such a method too, which
+    # Ruby's Class answers.
     # @rbs typed: Array[Contracts::Member]
     # @rbs definitions: Array[Redefined::Definition]
-    # @rbs mixed: Set[String]
+    # @rbs mixed: Set[String]?
     # @rbs facts: Facts
-    # : (Array[Contracts::Member], Array[Redefined::Definition], Set[String], Facts) -> Hash[String, String]
-    def replaced_readers: (Array[Contracts::Member], Array[Redefined::Definition], Set[String], Facts) -> Hash[String, String]
+    # : (Array[Contracts::Member], Array[Redefined::Definition], Set[String]?, Facts) -> Hash[String, String]
+    def replaced_readers: (Array[Contracts::Member], Array[Redefined::Definition], Set[String]?, Facts) -> Hash[String, String]
 
-    # The definitions without those that a file of config/ makes while the
-    # app boots, as an initializer's prepend at its top does: the booted app
-    # says who answers after them.
-    # @rbs definitions: Array[Redefined::Definition]
-    # @rbs texts: Hash[String, String]
-    # : (Array[Redefined::Definition], Hash[String, String]) -> Array[Redefined::Definition]
-    def after_boot: (Array[Redefined::Definition], Hash[String, String]) -> Array[Redefined::Definition]
-
-    # The place ("path:line") of a definition that may answer `new` on a
-    # class in place of Ruby's own: one on the class's own object or on
-    # that of a class it inherits from, one of instances of Class or of a
-    # module that Class holds, or one whose owner the text does not give.
-    # @rbs definitions: Array[Redefined::Definition]
-    # @rbs made: String
-    # @rbs facts: Facts
-    # : (Array[Redefined::Definition], String, Facts) -> String?
-    def another_new: (Array[Redefined::Definition], String, Facts) -> String?
+    # Whether a definition of `new` may answer in place of Ruby's own on a
+    # class: one on a class it inherits from, or one of what Class holds.
+    # @rbs definition: Redefined::Definition
+    # @rbs owner: String
+    # @rbs chains: Hash[String, Set[String]?]
+    # : (Redefined::Definition, String, Hash[String, Set[String]?]) -> bool
+    def makes?: (Redefined::Definition, String, Hash[String, Set[String]?]) -> bool
 
     # Where a class finds its methods: the ancestors of Class.
-    RUBY_FACTORIES: Array[String]
+    FACTORIES: Array[String]
+
+    # The classes that a class inherits from and a module does not.
+    RUBY_ROOTS: Set[String]
 
     # Whether a definition of a method's name may answer in place of the
     # one its owner has (replaced_readers). A method of a class's own object

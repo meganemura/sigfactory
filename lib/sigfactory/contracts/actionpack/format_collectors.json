@@ -39,7 +39,7 @@
           "registry": null,
           "partial": false,
           "calls": [],
-          "closed": true,
+          "closed": false,
           "makes": [
             "ActionController::MimeResponds::Collector"
           ]

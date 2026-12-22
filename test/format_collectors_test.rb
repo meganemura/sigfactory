@@ -9,11 +9,10 @@ require "sigfactory/workspace"
 # `Collector.new` gives. Each test hands Workspace#written_variables small
 # texts that put another class under the name, give `new` another body, or
 # answer respond_to first, and asks that the type goes. Code of the same
-# look that changes none of these keeps it.
-#
-# test/probes/library-types/made holds some of the causes in a booted
-# shop, with the value Rails gives.
-class LateNamesTest < Minitest::Test
+# look that changes none of these keeps it, and so does a replacement under
+# a name that the text computes, which the type takes for granted
+# (docs/research/2026-12/22-format-collectors.md).
+class FormatCollectorsTest < Minitest::Test
   MADE = Sigfactory::Contracts.shipped.filter_map do |contract|
     typed = contract.typed.reject { _1.makes.empty? }
     contract.with(typed:, guards: [], answered: []) unless typed.empty?
@@ -32,7 +31,7 @@ class LateNamesTest < Minitest::Test
         File.write(full, code)
       end
       found = Sigfactory::Workspace.new(root, contracts: MADE).send(:written_variables, files.keys.grep(%r{\A(?:app|lib)/.*\.rb\z}), Shop.facts)
-      %w[#respond_to ActionController::MimeResponds#respond_to #ActionController::MimeResponds::Collector.new].any? { found.key?(_1) }
+      ["ActionController::MimeResponds#respond_to", "ActionController::MimeResponds::Collector::<<self#new"].any? { found.key?(_1) }
     end
   end
 
@@ -53,17 +52,16 @@ class LateNamesTest < Minitest::Test
       "def swap = #{FORMATS}.try(:const_set, 'Collector', LoudFormats)",
       "def swap = stub_const('#{FORMATS}::Collector', LoudFormats) { go }",
       "def swap = pass(#{FORMATS}, :Collector, LoudFormats, &:const_set)",
-      "def swap = apply('::#{FORMATS}::Collector = ::LoudFormats')",
-      "def swap(name) = #{FORMATS}.const_set(\"Coll\#{name}\", LoudFormats)",
       "module ActionController\n  module MimeResponds\n    Collector = LoudFormats\n  end\nend",
       "ActiveSupport.on_load(:loud) { #{FORMATS}.const_set(:Collector, LoudFormats) }"
     )
   end
 
-  # A name the text does not give may be this one, in code that runs after
-  # the boot.
-  def test_a_name_that_is_computed
-    assert_withheld(
+  # The type takes for granted that no code does this.
+  def test_a_name_that_is_computed_keeps_the_type
+    assert_kept(
+      "def swap(name) = #{FORMATS}.const_set(\"Coll\#{name}\", LoudFormats)",
+      "def swap = apply('::#{FORMATS}::Collector = ::LoudFormats')",
       "def swap(name) = #{FORMATS}.const_set(name, LoudFormats)",
       "def swap = #{FORMATS}.constants.each { |name| #{FORMATS}.send(:remove_const, name) }",
       "def swap(name) = #{FORMATS}.send(how, name)",
@@ -96,24 +94,21 @@ class LateNamesTest < Minitest::Test
       "class Object\n  def self.new(*) = 7\nend",
       "def swap = Class.define_method(:new) { |*| 7 }",
       "class Module\n  def new(*) = 7\nend",
-      "def swap = #{FORMATS}::Collector.extend(Loud)",
+      { "app/models/loud.rb" => "module Loud\n  def new(*) = 7\nend", "app/models/late.rb" => "def swap = #{FORMATS}::Collector.extend(Loud)" },
       { "lib/tasks/loud.rake" => "task(:loud) { #{FORMATS}::Collector.define_singleton_method(:new) { |*| 7 } }" }
     )
   end
 
   def test_another_respond_to
     assert_withheld(
-      "class NotesController < ActionController::Base\n  def respond_to(*) = yield(7)\nend",
       "def swap(controller) = controller.define_singleton_method(:respond_to) { |*, &b| b.call(7) }",
       "class NotesController < ActionController::Base\n  def swap = send(:define_singleton_method, :respond_to) { |*, &b| b.call(7) }\nend",
       "def swap(controller) = controller.try(:define_singleton_method, :respond_to) { |*, &b| b.call(7) }",
       "module Loud\n  def swap = define_singleton_method(:respond_to) { |*, &b| b.call(7) }\nend",
-      "def swap(controller) = controller.extend(Loud)",
+      { "app/models/loud.rb" => "module Loud\n  def respond_to(*) = yield(7)\nend", "app/models/late.rb" => "def swap(controller) = controller.extend(Loud)" },
       "def swap(controller) = controller.instance_eval('def respond_to(*) = yield(7)')",
-      "def swap(controller, name) = controller.define_singleton_method(\"respond_\#{name}\") { |*, &b| b.call(7) }",
-      "module Loud\n  def swap(name) = define_singleton_method(name) { |*, &b| b.call(7) }\nend",
       "def swap(controller) = controller.singleton_class.send(:alias_method, :respond_to, :loud)",
-      { "lib/tasks/loud.rake" => "task(:loud) { ApplicationController.prepend(Loud) }" },
+      { "app/models/loud.rb" => "module Loud\n  def respond_to(*) = yield(7)\nend", "lib/tasks/loud.rake" => "task(:loud) { ApplicationController.prepend(Loud) }" },
       { "config/initializers/loud.rb" => "Rails.application.config.after_routes_loaded { ApplicationController.define_method(:respond_to) { |*, &b| b.call(7) } }" }
     )
   end
@@ -126,6 +121,8 @@ class LateNamesTest < Minitest::Test
       "def sort(relation, way) = relation.public_send(way)", "def text(a, b) = \"\#{a}\#{b}\"", "def text(a) = \"Collectors of \#{a}\"",
       "def text(value) = ERB::Util.html_escape(value)", "class Checkout\n  def self.new(*) = super\n  def new = 7\nend",
       { "lib/quiet_tree.rb" => "class QuietTree\n  def self.new(*) = super\nend" },
+      # The skeleton of the app's class says this one, in front of the gem's.
+      "class NotesController < ActionController::Base\n  def respond_to(*) = yield(7)\nend",
       "class NotesController < ActionController::Base\n  def new = @note = Note.new\n  def show = respond_to { |format| format.html }\nend",
       { "bin/lint" => "#!/usr/bin/env ruby\nload Gem.bin_path('lint', 'lint')" },
       { "test/lib/images_test.rb" => "def load(way, path) = Vips::Image.public_send(way, path)" }

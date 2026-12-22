@@ -3047,7 +3047,7 @@ module Sigfactory
         return "the booted app does not say that Ruby answers it" unless answer && answer.state == "defined" && answer.gem.nil? && answer.path.nil?
         return "#{answer.ahead.first&.name || "a module with no name"} answers it first in the booted app" unless answer.ahead.empty?
 
-        place = @written["##{made}.new"]
+        place = @written["#{factory}#new"]
         "#{place} may answer it, or name another #{made.split("::").last}" if place
       end
 

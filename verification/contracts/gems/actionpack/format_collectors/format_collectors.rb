@@ -25,7 +25,7 @@ module Contracts
     # The result stays untyped: it is what the block of the format gives.
     gives "ActionController::MimeResponds#respond_to",
       "(*untyped) { (::ActionController::MimeResponds::Collector) -> untyped } -> untyped | (*untyped) -> untyped",
-      by: ["ActionController::MimeResponds#respond_to"], makes: "ActionController::MimeResponds::Collector", closed: true
+      by: ["ActionController::MimeResponds#respond_to"], makes: "ActionController::MimeResponds::Collector"
 
     # What the block got in two calls on one controller: the class of the
     # object, and whether the second call made a new one.

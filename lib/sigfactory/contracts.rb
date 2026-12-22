@@ -144,8 +144,8 @@ module Sigfactory
 # makes names the classes whose `new` gives the value the type names, as
 # respond_to yields what Collector.new gives. An object or a module of the
 # app's may answer `new` in place of Ruby's own, on the class itself, in
-# front of it, or on Class. The booted app is asked who answers it, and the
-# checked code on each run, as for a closed name.
+# front of it, or on Class, or the app may put another class under the name.
+# The booted app is asked who answers it, and the app's texts on each run.
 #
 # partial says that type answers only the calls that name one value of
 # its expansion, as FactoryBot's `create(:user)` names one factory. Such

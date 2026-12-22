@@ -12,7 +12,7 @@ class FormatCollectorsTest < Minitest::Test
 
   def test_the_block_names_its_collector
     row, = Contracts::FormatCollectors.gives
-    assert_equal ["ActionController::MimeResponds#respond_to", ["ActionController::MimeResponds::Collector"], true], row.values_at(:method, :makes, :closed)
+    assert_equal ["ActionController::MimeResponds#respond_to", ["ActionController::MimeResponds::Collector"]], row.values_at(:method, :makes)
     assert_match(/\{ \(::ActionController::MimeResponds::Collector\) -> untyped \}/, row.fetch(:type))
   end
 

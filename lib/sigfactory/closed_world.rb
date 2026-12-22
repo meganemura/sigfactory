@@ -169,84 +169,147 @@ module Sigfactory
     #: (Hash[String, String]) -> Array[String]
     def self.late_mixins(texts)
       texts.sort.flat_map do |path, text|
-        spec = path.start_with?("spec/") || path.include?("/spec/") || path.end_with?("_spec.rb")
-        late = [] #: Array[String]
-        pending = [[Prism.parse(text).value, false, false]] #: Array[[Prism::Node, bool, bool]]
-        until pending.empty?
-          node, deferred, fresh = pending.pop || break
-          if deferred && node.is_a?(Prism::CallNode) && late_mixin?(node)
-            late << "#{path}:#{node.location.start_line}" unless fresh && node.receiver.nil?
-          end
-          inner = deferred || node.is_a?(Prism::DefNode) || node.is_a?(Prism::LambdaNode)
-          if node.is_a?(Prism::CallNode) && node.block.is_a?(Prism::BlockNode)
-            made = node.name == :new && %w[Module Class].include?(node.receiver&.slice&.delete_prefix("::"))
-            made ||= spec && spec_self?(node)
-            # A block that runs where it is written with the self around it
-            # keeps what self is there.
-            made ||= fresh && LEXICAL_BLOCKS.include?(node.name)
-            node.compact_child_nodes.each do |child|
-              next pending << [child, inner, false] unless child.equal?(node.block)
-
-              pending << [child, inner || !(BOOT_BLOCKS + IMMEDIATE_BLOCKS).include?(node.name), made]
-            end
-          else
-            node.compact_child_nodes.each { pending << [_1, inner, fresh && !node.is_a?(Prism::DefNode)] }
-          end
-        end
-        late
+        late_calls(path, text).filter_map { |node, own| "#{path}:#{node.location.start_line}" if !own && late_mixin?(node) }
       end
-    end
-
-    # The parts of a text that run when something calls them, as offsets: the
-    # inside of a def, a lambda, and a block that neither the boot nor the
-    # call it is given to runs at once.
-    # @rbs text: String
-    #: (String) -> Array[Range[Integer]]
-    def self.deferred(text)
-      found = [] #: Array[Range[Integer]]
-      pending = [Prism.parse(text).value] #: Array[Prism::Node]
-      until pending.empty?
-        node = pending.pop || break
-        inner = case node
-                when Prism::DefNode, Prism::LambdaNode then node
-                when Prism::CallNode then node.block if node.block.is_a?(Prism::BlockNode) && !(BOOT_BLOCKS + IMMEDIATE_BLOCKS).include?(node.name)
-                end
-        found << ((inner.location.start_offset + 1)..inner.location.end_offset) if inner
-        pending.concat(node.compact_child_nodes)
-      end
-      found
     end
 
     # The last names of the modules that code run after the boot mixes in
     # or prepends, on anything: each constant that a def, a lambda, or a
     # block that may run later hands to a mixer, by its name or through a
-    # send, and the receiver of append_features and its kin.
+    # send, and the receiver of append_features and its kin. nil where a
+    # mixer there is handed something else, such as a splat or a local, or
+    # a constant that a text writes, as `Other = Odd` and `Odd = Module.new`
+    # do: it may be any module. A send of a name the text does not give is
+    # no mixer in sight, and does not count.
     # @rbs texts: Hash[String, String]
-    #: (Hash[String, String]) -> Set[String]
+    #: (Hash[String, String]) -> Set[String]?
     def self.mixed_later(texts)
       found = Set.new #: Set[String]
-      texts.each_value do |text|
+      texts.each do |path, text|
         next unless text.match?(/\b(?:#{MIXERS.join("|")})\b/)
 
-        pending = [[Prism.parse(text).value, false]] #: Array[[Prism::Node, bool]]
-        until pending.empty?
-          node, deferred = pending.pop || break
-          inner = deferred || node.is_a?(Prism::DefNode) || node.is_a?(Prism::LambdaNode)
-          if node.is_a?(Prism::CallNode)
-            given = node.arguments&.arguments || []
-            first = given.first
-            sent = SENDS.include?(node.name) && (first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)) ? first.unescaped.to_sym : node.name
-            if deferred && MIXERS.include?(sent)
-              handed = %i[append_features prepend_features extend_object].include?(sent) ? [node.receiver] : given
-              handed.each { |each| found << each.slice.split("::").last.to_s if each.is_a?(Prism::ConstantReadNode) || each.is_a?(Prism::ConstantPathNode) }
-            end
-            inner ||= node.block.is_a?(Prism::BlockNode) && !(BOOT_BLOCKS + IMMEDIATE_BLOCKS).include?(node.name)
+        late_calls(path, text).each do |node, own|
+          # `include` with no receiver in a spec is RSpec's matcher.
+          next if own || (node.receiver.nil? && spec?(path))
+
+          (handed_modules(node) || []).each do |each|
+            return nil unless each.is_a?(Prism::ConstantReadNode) || each.is_a?(Prism::ConstantPathNode)
+
+            found << each.slice.split("::").last.to_s
           end
-          node.compact_child_nodes.each { pending << [_1, inner] }
         end
       end
-      found
+      naming = texts.each_value.select { |text| found.any? { text.include?(_1) } }
+      found unless naming.any? { |text| Outline.constant_writes(text).any? { found.include?(_1.to_s) } }
     end
+
+    # What a call hands to a mixer, nil standing for self and for the
+    # argument that a method object of a mixer gets later, or nil where the
+    # call names no mixer. A literal that is never a module is left out.
+    #: (Prism::CallNode) -> Array[Prism::Node?]?
+    def self.handed_modules(node)
+      given = node.arguments&.arguments || []
+      mixer = node.name
+      if SENDS.include?(mixer) || METHOD_OBJECTS.include?(mixer)
+        first = given.first
+        name = first.unescaped if first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)
+        mixer = MIXERS.find { _1.name == name }
+        return [nil] if mixer && METHOD_OBJECTS.include?(node.name)
+
+        given = given.drop(1)
+      end
+      return unless mixer && MIXERS.include?(mixer)
+
+      %i[append_features prepend_features extend_object].include?(mixer) ? [node.receiver] : given.reject { |each| NOT_MODULES.any? { each.is_a?(_1) } }
+    end
+    private_class_method :handed_modules
+
+    # Each call that may run after the boot: one in a def, in a lambda, or
+    # in a block other than BOOT_BLOCKS, which runs when it is called (a
+    # block of IMMEDIATE_BLOCKS runs where the code around it does), with
+    # whether it is one with no receiver on a module that the block around
+    # it makes, or on an example of RSpec's, which is none.
+    # @rbs path: String
+    # @rbs text: String
+    #: (String, String) -> Array[[Prism::CallNode, bool]]
+    def self.late_calls(path, text)
+      spec = spec?(path)
+      late = [] #: Array[[Prism::CallNode, bool]]
+      pending = [[Prism.parse(text).value, false, false]] #: Array[[Prism::Node, bool, bool]]
+      until pending.empty?
+        node, deferred, fresh = pending.pop || break
+        late << [node, fresh && node.receiver.nil?] if deferred && node.is_a?(Prism::CallNode)
+        inner = deferred || node.is_a?(Prism::DefNode) || node.is_a?(Prism::LambdaNode)
+        if node.is_a?(Prism::CallNode) && node.block.is_a?(Prism::BlockNode)
+          made = node.name == :new && %w[Module Class].include?(node.receiver&.slice&.delete_prefix("::"))
+          made ||= spec && spec_self?(node)
+          # A block that runs where it is written with the self around it
+          # keeps what self is there.
+          made ||= fresh && LEXICAL_BLOCKS.include?(node.name)
+          node.compact_child_nodes.each do |child|
+            next pending << [child, inner, false] unless child.equal?(node.block)
+
+            pending << [child, inner || !(BOOT_BLOCKS + IMMEDIATE_BLOCKS).include?(node.name), made]
+          end
+        else
+          node.compact_child_nodes.each { pending << [_1, inner, fresh && !node.is_a?(Prism::DefNode)] }
+        end
+      end
+      late
+    end
+    private_class_method :late_calls
+
+    #: (String) -> bool
+    def self.spec?(path) = path.start_with?("spec/") || path.include?("/spec/") || path.end_with?("_spec.rb")
+    private_class_method :spec?
+
+    # The first place ("path:line") where a text spells the name of a
+    # library's constant or method for a call to write: a symbol or a string
+    # of it, whoever takes it, since a list of the calls that write a name is
+    # never whole, or an assignment to the constant. A `def` of a method's
+    # name is Redefined's to read, and a name that a text computes is outside
+    # what a library's type stands on (Contracts::LIBRARY_VALUES).
+    # @rbs texts: Hash[String, String]
+    # @rbs name: String
+    #: (Hash[String, String], String) -> String?
+    def self.spelled(texts, name)
+      inside, last = ["", *name.split("::")].last(2)
+      texts.sort.each do |path, text|
+        next unless last && text.include?(last)
+
+        nodes = [[Prism.parse(text).value, nil]] #: Array[[Prism::Node, String?]]
+        nodes.each do |node, around|
+          case node
+          when Prism::SymbolNode, Prism::StringNode
+            return "#{path}:#{node.location.start_line}" if node.unescaped.scrub.split("::").last == last
+          when Prism::ConstantWriteNode, Prism::ConstantOrWriteNode, Prism::ConstantOperatorWriteNode, Prism::ConstantAndWriteNode, Prism::ConstantTargetNode
+            return "#{path}:#{node.location.start_line}" if node.name.to_s == last && around == inside
+          when Prism::ConstantPathWriteNode, Prism::ConstantPathOrWriteNode, Prism::ConstantPathOperatorWriteNode, Prism::ConstantPathAndWriteNode
+            return "#{path}:#{node.location.start_line}" if written_path?(node.target, inside, last)
+          when Prism::ConstantPathTargetNode
+            return "#{path}:#{node.location.start_line}" if written_path?(node, inside, last)
+          when Prism::ClassNode, Prism::ModuleNode
+            around = node.constant_path.slice.split("::").last
+          end
+          node.compact_child_nodes.each { nodes << [_1, around] }
+        end
+      end
+      nil
+    end
+
+    # Whether a path may be the constant's: one that ends in its name, after
+    # its module or after what is no constant.
+    #: (Prism::ConstantPathNode | Prism::ConstantPathTargetNode, String?, String?) -> bool
+    def self.written_path?(node, inside, last)
+      return false unless node.name.to_s == last
+
+      case parent = node.parent
+      when Prism::ConstantReadNode, Prism::ConstantPathNode then parent.name.to_s == inside
+      when nil then false
+      else true
+      end
+    end
+    private_class_method :written_path?
 
     # RSpec's blocks, in a spec file: a group's block is the body of a new
     # example group class, and an example's or a hook's block runs on an

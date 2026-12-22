@@ -11,8 +11,9 @@ The object a controller calls `format.html` and `format.json` on, inside `respon
 
 - `respond_to` makes the collector with `Collector.new` and yields it in the same body.
 - Ruby's own `new` makes it. Where the booted app or the app's code may answer `new` on the class, the type is left out.
-- `Collector` names Action Controller's class in that body. Where the app's code holds that name as a symbol, a string, or an assignment in `MimeResponds`, or gives a computed name to a call that can write a constant after the boot, the type is left out (`lib/sigfactory/late_names.rb`).
+- `Collector` names Action Controller's class in that body. Where a text of the app holds that name as a symbol or a string, or assigns the constant, the type is left out.
 - Nothing of the app answers `respond_to` in front of Action Controller's.
+- A replacement under a name that the text computes is outside what the type stands on.
 - `format_collectors_conformance.rb` calls `respond_to` twice inside a request.
 
 ## What Lean proves

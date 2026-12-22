@@ -15,6 +15,7 @@ The type holds while three things do:
 
 A contract can now say this as `makes:`, the class whose `new` makes the value.
 The booted app answers for what the boot did, and the app's texts for what may come later.
+The type takes one thing for granted: no code replaces a value of a library under a name that its text hides, such as one it computes or one inside a string it runs.
 
 ## Counterexamples that decided the form
 
@@ -24,8 +25,12 @@ Each round closed the calls that the last one had used, and the next round used 
 
 A list of the calls that may write a constant is never whole, so the rule no longer has one.
 It asks which texts hold the name.
-Any symbol or string of the name counts, whoever takes it, in every file of the app: `:Collector`, `"ActionController::MimeResponds::Collector"`, or a string that writes it when run as Ruby.
-A name that the text computes counts where a call that can write a constant or a method takes it, in code that runs after the boot.
+Any symbol or string of the name counts, whoever takes it, in every file of the app: `:Collector` or `"ActionController::MimeResponds::Collector"`.
+So does an assignment to the constant.
+
+A first form also counted every name that a text computes, where a call that can write a constant or a method took it, and every string that is run.
+It took the type away in Campfire for `relation.public_send(direction, size)`, a call that has nothing to do with formats, and it needed about 300 lines.
+A program that replaces Action Controller's class in such a way is not one that people write, so the type now takes it for granted that no code does, and says so.
 
 The other four types were dropped.
 `tag` and `flash.now` keep their object in an instance variable that a `render` with `assigns:` or a YAML document can fill, with no text that names the variable.
@@ -33,9 +38,8 @@ The other four types were dropped.
 
 ## Limits
 
+- A name that the text computes, and a string that is run as Ruby, are not read (above).
 - Code of a gem that runs after the boot is not read, nor is a file outside the app.
-- A test or a command under `bin/` that computes a name is not held against the app: it runs in a process of its own. One that writes the name is.
-- Campfire sends a computed name to an object the text does not name, `relation.public_send(direction, size)`, so the type stays out there. That app calls three methods on a `format`.
 
 ## Measured
 
