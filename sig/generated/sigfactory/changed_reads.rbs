@@ -38,6 +38,9 @@ module Sigfactory
     # The id of the diagnostic sigfactory check prints for a read.
     ID: String
 
+    # The methods of a record that write the readers their keywords name.
+    ASSIGNS: Set[Symbol]
+
     # A read, the test that narrowed it, and the first change between them.
     class Read < Data
       attr_reader path(): String
@@ -104,9 +107,16 @@ module Sigfactory
     # @rbs calls: Array[Parameters::Call]
     # @rbs pure: Set[String]
     # @rbs read_only: Set[String]
+    #
+    # A record handed on, or written by a writer whose text does not say what
+    # it changes, is a change only where a write of the reader is found: the
+    # checker calls such a read sound, and a finding on it needs a reason.
+    # With guessed, what cannot be read is a change too, for a caller that
+    # asks whether a refusal the checker gave may go.
     # @rbs writes: Hash[String, Set[String]]
-    # : (Hash[String, String], Array[Parameters::Call], Set[String], Set[String], ?Hash[String, Set[String]]) -> Array[Read]
-    def self.of: (Hash[String, String], Array[Parameters::Call], Set[String], Set[String], ?Hash[String, Set[String]]) -> Array[Read]
+    # @rbs guessed: bool
+    # : (Hash[String, String], Array[Parameters::Call], Set[String], Set[String], ?Hash[String, Set[String]], ?guessed: bool) -> Array[Read]
+    def self.of: (Hash[String, String], Array[Parameters::Call], Set[String], Set[String], ?Hash[String, Set[String]], ?guessed: bool) -> Array[Read]
 
     # The calls by their path, line, and name.
     # @rbs calls: Array[Parameters::Call]
@@ -143,6 +153,8 @@ module Sigfactory
 
       @defs: Hash[String, Array[[ String, Prism::DefNode, Set[Symbol] ]]]
 
+      @owned: Hash[String, Array[[ String, Prism::DefNode ]]]
+
       @declared: Hash[String, String]?
 
       @writes: Hash[String, Set[String]]
@@ -170,6 +182,21 @@ module Sigfactory
       # : (String) -> Set[String]?
       def by_writer: (String) -> Set[String]?
 
+      # The readers that a writer of the name changes for sure: those of
+      # by_writer, or else the one it is named after.
+      # @rbs name: String
+      # : (String) -> Set[String]
+      def written_by: (String) -> Set[String]
+
+      # The readers of the object passed as the argument of the index that
+      # the methods reached write, in their own text or in a method of the
+      # app they hand the object or a call on it to. What cannot be read
+      # adds none.
+      # @rbs reached: Array[String]
+      # @rbs at: Integer
+      # : (Array[String], Integer) -> Set[String]
+      def written: (Array[String], Integer) -> Set[String]
+
       # What a call of the app's own methods can change of the object it
       # passes as the argument of the index, as of says it: what the method
       # calls on its parameter. A method of a library is not followed.
@@ -189,6 +216,28 @@ module Sigfactory
       def of: (Array[String]) -> Set[String]?
 
       private
+
+      # Adds the writes of written. Without an index, the object is the
+      # receiver of the call.
+      # @rbs reached: Array[String]
+      # @rbs at: Integer?
+      # @rbs found: Set[String]
+      # @rbs seen: Set[[Prism::DefNode, Integer?]]
+      # : (Array[String], Integer?, Set[String], Set[[Prism::DefNode, Integer?]]) -> void
+      def gather_written: (Array[String], Integer?, Set[String], Set[[ Prism::DefNode, Integer? ]]) -> void
+
+      # @rbs node: Prism::Node?
+      # @rbs local: Symbol?
+      # @rbs path: String
+      # @rbs found: Set[String]
+      # @rbs seen: Set[[Prism::DefNode, Integer?]]
+      # : (Prism::Node?, Symbol?, String, Set[String], Set[[Prism::DefNode, Integer?]]) -> void
+      def add_written: (Prism::Node?, Symbol?, String, Set[String], Set[[ Prism::DefNode, Integer? ]]) -> void
+
+      # The names that the arguments of one of ASSIGNS spell.
+      # @rbs arguments: Array[Prism::Node]
+      # : (Array[Prism::Node]) -> Array[String]
+      def keys: (Array[Prism::Node]) -> Array[String]
 
       # Adds what the node and the nodes in it change of the object in the
       # local to found; false when they can change anything of it.
@@ -271,6 +320,8 @@ module Sigfactory
 
       @parents: Hash[Prism::Node, Prism::Node]
 
+      @guessed: bool
+
       @effects: Effects
 
       @writes: Hash[String, Set[String]]
@@ -292,8 +343,9 @@ module Sigfactory
       # @rbs read_only: Set[String]
       # @rbs writes: Hash[String, Set[String]]
       # @rbs effects: Effects
-      # : (String, String, Hash[[String, Integer, String], Array[Parameters::Call]], Set[String], Set[String], Hash[String, Set[String]], Effects) -> void
-      def initialize: (String, String, Hash[[ String, Integer, String ], Array[Parameters::Call]], Set[String], Set[String], Hash[String, Set[String]], Effects) -> void
+      # @rbs guessed: bool
+      # : (String, String, Hash[[String, Integer, String], Array[Parameters::Call]], Set[String], Set[String], Hash[String, Set[String]], Effects, ?guessed: bool) -> void
+      def initialize: (String, String, Hash[[ String, Integer, String ], Array[Parameters::Call]], Set[String], Set[String], Hash[String, Set[String]], Effects, ?guessed: bool) -> void
 
       # : () -> Array[Read]
       def reads: () -> Array[Read]
@@ -407,6 +459,15 @@ module Sigfactory
       # @rbs read: Prism::Node
       # : (Array[Prism::Node], Prism::Node, String, Prism::Node) -> bool
       def kept_change?: (Array[Prism::Node], Prism::Node, String, Prism::Node) -> bool
+
+      # Whether the node keeps the record, or one it was read from, where
+      # other code finds it, or calls an object whose code the def does not
+      # give.
+      # @rbs nodes: Array[Prism::Node]
+      # @rbs node: Prism::Node
+      # @rbs key: String
+      # : (Array[Prism::Node], Prism::Node, String) -> bool
+      def unread_change?: (Array[Prism::Node], Prism::Node, String) -> bool
 
       # @rbs value: Prism::Node
       # : (Prism::Node) -> Prism::Node?

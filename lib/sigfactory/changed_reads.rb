@@ -45,6 +45,9 @@ module Sigfactory
     # The id of the diagnostic sigfactory check prints for a read.
     ID = "Sigfactory::ChangedRead" #: String
 
+    # The methods of a record that write the readers their keywords name.
+    ASSIGNS = %i[assign_attributes attributes= update update! update_columns update_attribute update_column write_attribute []=].to_set.freeze #: Set[Symbol]
+
     # A read, the test that narrowed it, and the first change between them.
     Read = Data.define(
       :path, #: String
@@ -116,15 +119,22 @@ module Sigfactory
     # @rbs calls: Array[Parameters::Call]
     # @rbs pure: Set[String]
     # @rbs read_only: Set[String]
+    #
+    # A record handed on, or written by a writer whose text does not say what
+    # it changes, is a change only where a write of the reader is found: the
+    # checker calls such a read sound, and a finding on it needs a reason.
+    # With guessed, what cannot be read is a change too, for a caller that
+    # asks whether a refusal the checker gave may go.
     # @rbs writes: Hash[String, Set[String]]
-    #: (Hash[String, String], Array[Parameters::Call], Set[String], Set[String], ?Hash[String, Set[String]]) -> Array[Read]
-    def self.of(files, calls, pure, read_only, writes = {})
+    # @rbs guessed: bool
+    #: (Hash[String, String], Array[Parameters::Call], Set[String], Set[String], ?Hash[String, Set[String]], ?guessed: bool) -> Array[Read]
+    def self.of(files, calls, pure, read_only, writes = {}, guessed: false)
       by_place = places(calls)
       effects = Effects.new(files, by_place, pure, read_only, writes)
       files.sort.flat_map do |path, text|
         next [] unless calls.any? { _1.path == path && _1.reached.any? { |reached| pure.include?(reached) } }
 
-        Code.new(path, text, by_place, pure, read_only, writes, effects).reads
+        Code.new(path, text, by_place, pure, read_only, writes, effects, guessed:).reads
       end
     end
 
@@ -171,6 +181,7 @@ module Sigfactory
       # @rbs @read_only: Set[String]
       # @rbs @writes: Hash[String, Set[String]]
       # @rbs @declared: Hash[String, String]?
+      # @rbs @owned: Hash[String, Array[[String, Prism::DefNode]]]
       # @rbs @defs: Hash[String, Array[[String, Prism::DefNode, Set[Symbol]]]]
       # @rbs @memo: Hash[[String, Integer], Set[String]?]
 
@@ -187,6 +198,7 @@ module Sigfactory
         @read_only = read_only
         @writes = writes
         @declared = nil
+        @owned = {}
         @defs = {}
         @memo = {}
       end
@@ -204,6 +216,26 @@ module Sigfactory
         found.reduce(:|) unless found.empty?
       end
 
+      # The readers that a writer of the name changes for sure: those of
+      # by_writer, or else the one it is named after.
+      # @rbs name: String
+      #: (String) -> Set[String]
+      def written_by(name) = by_writer(name) || Set[name.delete_suffix("=")]
+
+      # The readers of the object passed as the argument of the index that
+      # the methods reached write, in their own text or in a method of the
+      # app they hand the object or a call on it to. What cannot be read
+      # adds none.
+      # @rbs reached: Array[String]
+      # @rbs at: Integer
+      #: (Array[String], Integer) -> Set[String]
+      def written(reached, at)
+        index
+        found = Set.new #: Set[String]
+        gather_written(reached, at, found, Set.new)
+        found
+      end
+
       # What a call of the app's own methods can change of the object it
       # passes as the argument of the index, as of says it: what the method
       # calls on its parameter. A method of a library is not followed.
@@ -212,6 +244,8 @@ module Sigfactory
       # @rbs seen: Array[[Prism::DefNode, Integer]]
       #: (Array[String], Integer, ?Array[[Prism::DefNode, Integer]]) -> Set[String]?
       def given(reached, at, seen = [])
+        return if reached.empty?
+
         index
         found = Set.new #: Set[String]
         reached.each do |declaration|
@@ -221,7 +255,9 @@ module Sigfactory
 
             parameters = definition.parameters or next
             parameter = [*parameters.requireds, *parameters.optionals][at]
-            next unless parameter.is_a?(Prism::RequiredParameterNode) || parameter.is_a?(Prism::OptionalParameterNode)
+            # A splat, or one the text takes apart, holds the object in a list.
+            return unless parameter.is_a?(Prism::RequiredParameterNode) || parameter.is_a?(Prism::OptionalParameterNode)
+
             deeper = seen.dup << [definition, at]
             return unless passed(definition.body, parameter.name, path, readers, found, deeper)
           end
@@ -259,6 +295,66 @@ module Sigfactory
 
       private
 
+      # Adds the writes of written. Without an index, the object is the
+      # receiver of the call.
+      # @rbs reached: Array[String]
+      # @rbs at: Integer?
+      # @rbs found: Set[String]
+      # @rbs seen: Set[[Prism::DefNode, Integer?]]
+      #: (Array[String], Integer?, Set[String], Set[[Prism::DefNode, Integer?]]) -> void
+      def gather_written(reached, at, found, seen)
+        reached.flat_map { @owned[_1] || [] }.each do |path, definition|
+          next unless seen.add?([definition, at])
+
+          local = nil #: Symbol?
+          if at
+            parameters = definition.parameters or next
+            parameter = [*parameters.requireds, *parameters.optionals][at]
+            next unless parameter.is_a?(Prism::RequiredParameterNode) || parameter.is_a?(Prism::OptionalParameterNode)
+
+            local = parameter.name
+          end
+          add_written(definition.body, local, path, found, seen)
+        end
+      end
+
+      # @rbs node: Prism::Node?
+      # @rbs local: Symbol?
+      # @rbs path: String
+      # @rbs found: Set[String]
+      # @rbs seen: Set[[Prism::DefNode, Integer?]]
+      #: (Prism::Node?, Symbol?, String, Set[String], Set[[Prism::DefNode, Integer?]]) -> void
+      def add_written(node, local, path, found, seen)
+        return if node.nil? || node.is_a?(Prism::DefNode)
+
+        if (name = ChangedReads.writer(node))
+          found.merge(written_by(name)) if self_path(ChangedReads.written_on(node), local) == ""
+        elsif node.is_a?(Prism::CallNode)
+          arguments = node.arguments&.arguments || []
+          reached = @calls.fetch([path, node.location.start_line, node.name.to_s], []).flat_map(&:reached)
+          if self_path(node.receiver, local) == ""
+            if ASSIGNS.include?(node.name) then keys(arguments).each { found.merge(written_by("#{_1}=")) }
+            elsif node.attribute_write? then found.merge(written_by(node.name.to_s))
+            else gather_written(reached, nil, found, seen)
+            end
+          end
+          arguments.each_with_index do |argument, at|
+            same = local ? argument.is_a?(Prism::LocalVariableReadNode) && argument.name == local : argument.is_a?(Prism::SelfNode)
+            gather_written(reached, at, found, seen) if same
+          end
+        end
+        node.compact_child_nodes.each { add_written(_1, local, path, found, seen) }
+      end
+
+      # The names that the arguments of one of ASSIGNS spell.
+      # @rbs arguments: Array[Prism::Node]
+      #: (Array[Prism::Node]) -> Array[String]
+      def keys(arguments)
+        first = arguments.first
+        names = first.is_a?(Prism::KeywordHashNode) || first.is_a?(Prism::HashNode) ? first.elements.filter_map { _1.key if _1.is_a?(Prism::AssocNode) } : [first]
+        names.filter_map { |name| name.unescaped if name.is_a?(Prism::SymbolNode) || name.is_a?(Prism::StringNode) }
+      end
+
       # Adds what the node and the nodes in it change of the object in the
       # local to found; false when they can change anything of it.
       # @rbs node: Prism::Node?
@@ -272,11 +368,18 @@ module Sigfactory
         return true if node.nil? || node.is_a?(Prism::DefNode)
         return false if (name = ChangedReads.writer(node)) && !write(name, self_path(ChangedReads.written_on(node), local), found)
 
+        # Kept in a variable, a list, or a keyword, the object can be changed
+        # by code that does not name the local.
+        held = node.is_a?(Prism::CallNode) || node.is_a?(Prism::ArgumentsNode)
+        return false if !held && node.compact_child_nodes.any? { _1.is_a?(Prism::LocalVariableReadNode) && _1.name == local }
+
         if node.is_a?(Prism::CallNode)
           return false unless call(node, path, readers, found, local)
 
           node.arguments&.arguments&.each_with_index do |argument, at|
             next unless argument.is_a?(Prism::LocalVariableReadNode) && argument.name == local
+            # An object built with it may keep it.
+            return false if node.name == :new
 
             reached = @calls.fetch([path, node.location.start_line, node.name.to_s], []).flat_map(&:reached)
             found.merge(given(reached, at, seen) || (return false))
@@ -336,6 +439,7 @@ module Sigfactory
           name = node.name.to_s
           declared["::#{nesting.join("::")}##{name}"] = name
           (@defs[name] ||= []) << [path, node, readers]
+          (@owned["::#{nesting.join("::")}##{name}"] ||= []) << [path, node]
           return
         end
         node.compact_child_nodes.each { collect(_1, nesting, path, readers, declared) }
@@ -452,6 +556,7 @@ module Sigfactory
       # @rbs @read_only: Set[String]
       # @rbs @writes: Hash[String, Set[String]]
       # @rbs @effects: Effects
+      # @rbs @guessed: bool
       # @rbs @parents: Hash[Prism::Node, Prism::Node]
       # @rbs @readers: Set[Symbol]
       # @rbs @modifiers: Array[[Range[Integer], Range[Integer]]]
@@ -463,8 +568,10 @@ module Sigfactory
       # @rbs read_only: Set[String]
       # @rbs writes: Hash[String, Set[String]]
       # @rbs effects: Effects
-      #: (String, String, Hash[[String, Integer, String], Array[Parameters::Call]], Set[String], Set[String], Hash[String, Set[String]], Effects) -> void
-      def initialize(path, text, calls, pure, read_only, writes, effects)
+      # @rbs guessed: bool
+      #: (String, String, Hash[[String, Integer, String], Array[Parameters::Call]], Set[String], Set[String], Hash[String, Set[String]], Effects, ?guessed: bool) -> void
+      def initialize(path, text, calls, pure, read_only, writes, effects, guessed: false)
+        @guessed = guessed
         @path = path
         @root = Prism.parse(text).value
         @calls = calls
@@ -707,7 +814,7 @@ module Sigfactory
           starts = flipped?(node, read, read) || (node.location.start_offset < read.location.start_offset && !flipped?(read, node, read))
           between = starts && before?(test, node, read) && !other_branch?(node, read)
           within = loop_node && inside?(node, loop_node)
-          (between || within) && !inside?(read, node) && !inside?(test, node) && (changes?(node, key, read) || kept_change?(nodes, node, key, read))
+          (between || within) && !inside?(read, node) && !inside?(test, node) && (changes?(node, key, read) || kept_change?(nodes, node, key, read) || (@guessed && unread_change?(nodes, node, key)))
         end
       end
 
@@ -725,6 +832,30 @@ module Sigfactory
           next false unless write.is_a?(Prism::LocalVariableWriteNode) && write.name == node.name && (block = kept_block(write.value))
 
           !inside?(read, block) && body_nodes(block).any? { changes?(_1, key, read) }
+        end
+      end
+
+      # Whether the node keeps the record, or one it was read from, where
+      # other code finds it, or calls an object whose code the def does not
+      # give.
+      # @rbs nodes: Array[Prism::Node]
+      # @rbs node: Prism::Node
+      # @rbs key: String
+      #: (Array[Prism::Node], Prism::Node, String) -> bool
+      def unread_change?(nodes, node, key)
+        case node
+        when Prism::CallNode
+          return false unless node.name == :call && node.receiver
+
+          on = node.receiver
+          !(on.is_a?(Prism::LocalVariableReadNode) && nodes.any? { |write| write.is_a?(Prism::LocalVariableWriteNode) && write.name == on.name && kept_block(write.value) })
+        when Prism::SelfNode, Prism::LocalVariableReadNode, Prism::InstanceVariableReadNode
+          parent = @parents[node]
+          return false if parent.nil? || parent.is_a?(Prism::CallNode) || parent.is_a?(Prism::ArgumentsNode) || parent.is_a?(Prism::IfNode) || parent.is_a?(Prism::UnlessNode)
+
+          on = receiver_key(node)
+          !on.nil? && (key == on || key.start_with?("#{on}."))
+        else false
         end
       end
 
@@ -788,7 +919,8 @@ module Sigfactory
           # after the test.
           return false if node.is_a?(Prism::CallOrWriteNode) && path == "#{on}.#{node.read_name}"
 
-          written = @effects.by_writer(ChangedReads.writer(node).to_s)
+          name = ChangedReads.writer(node).to_s
+          written = @guessed ? @effects.by_writer(name) : @effects.written_by(name)
           return key == on || key.start_with?("#{on}.") unless written
 
           path.start_with?("#{on}.") && written.include?(path.delete_prefix("#{on}.").split(".").first.to_s)
@@ -835,7 +967,10 @@ module Sigfactory
           on = receiver_key(argument)
           next false unless on && path.start_with?("#{on}.")
 
-          changed = @effects.given(calls_at(node).flat_map(&:reached), at)
+          reached = calls_at(node).flat_map(&:reached)
+          return true if @guessed && node.name == :new
+
+          changed = @guessed ? @effects.given(reached, at) : @effects.written(reached, at)
           changed.nil? || changed.any? { path == "#{on}.#{_1}" || path.start_with?("#{on}.#{_1}.") }
         end
       end

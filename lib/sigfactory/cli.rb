@@ -1105,7 +1105,7 @@ module Sigfactory
         changed = [] #: Array[ChangedReads::Read]
         after = project.telling(turn) do
           again = project.diagnostics(turn.keys).map(&:first)
-          changed = ChangedReads.of(told, calls_named(project, facts, turn.keys), pure, read_only, writes)
+          changed = ChangedReads.of(told, calls_named(project, facts, turn.keys), pure, read_only, writes, guessed: true)
           # A file the checker fails on has no refusal left, and shows none gone.
           turn = turn.except(*project.failed.keys)
           again

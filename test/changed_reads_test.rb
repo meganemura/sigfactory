@@ -28,7 +28,9 @@ class ChangedReadsTest < Minitest::Test
       if node.is_a?(Prism::CallNode)
         reached = { box: ["::Crate::_Record#box"], label: ["::Crate::_Record#label"], "box_id=": ["::Crate#box_id="], "note=": ["::Crate#note="],
                     cache: ["::Crate#cache"], stamp: ["::Crate#stamp"], swap: ["::Crate#swap"], loop_back: ["::Crate#loop_back"], renew: ["::Crate#renew"],
-                    empty: ["::Crate#empty"], pass_on: ["::Crate#pass_on"], weigh: ["::Crate#weigh"] }.fetch(node.name, [])
+                    empty: ["::Crate#empty"], pass_on: ["::Crate#pass_on"], weigh: ["::Crate#weigh"], renote: ["::Crate#renote"], rebox: ["::Crate#rebox"],
+                    unread: ["::Crate#unread"], tilt: ["::Crate#tilt"], tip: ["::Crate#tip"], keep: ["::Crate#keep"], many: ["::Crate#many"], lid: ["::Crate#lid"],
+                    new: ["::Class#new"] }.fetch(node.name, [])
         narrowed = node.receiver.is_a?(Prism::CallNode) && node.receiver.name == :box
         found << Sigfactory::Parameters::Call.new(
           path: PATH, line: node.location.start_line, name: node.name.to_s, kind: "typed", receiver: nil,
@@ -131,11 +133,29 @@ class ChangedReadsTest < Minitest::Test
     end
 
     def weigh(other) = other.label
+
+    def renote(other) = other.update!(note: 1)
+
+    def rebox(other) = other.update!("box" => nil)
+
+    def unread(other) = other.scramble
+
+    def tilt(other) = other.tip
+
+    def keep(other) = @kept = other
+
+    def many(*others) = others.each { _1.box = nil }
+
+    def lid(other) = Lid.new(other)
+
+    def tip
+      self.box = nil
+    end
   RUBY
 
-  def reads_with_helpers(body)
+  def reads_with_helpers(body, guessed: false)
     text = "class Crate\n#{HELPERS.gsub(/^(?=.)/, "  ")}\n  def pack(crate)\n#{body.gsub(/^/, "    ")}  end\n\n#{TAKERS.gsub(/^(?=.)/, "  ")}end\n"
-    Sigfactory::ChangedReads.of({ PATH => text }, calls(text), PURE, READ_ONLY, WRITES).map(&:message)
+    Sigfactory::ChangedReads.of({ PATH => text }, calls(text), PURE, READ_ONLY, WRITES, guessed:).map(&:message)
   end
 
   def test_a_method_of_the_app_changes_what_its_body_can_change
@@ -150,7 +170,7 @@ class ChangedReadsTest < Minitest::Test
   end
 
   # The change a line of the def makes, in the words of the message.
-  def change(body) = reads_with_helpers(body).map { _1[/but (.*) can change it/, 1] }
+  def change(body, guessed: false) = reads_with_helpers(body, guessed:).map { _1[/but (.*) can change it/, 1] }
 
   def test_a_write_with_no_call_written_is_a_change
     ["self.box, self.note = nil, 1", "self.box_id, self.note = nil, 1", "self.box &&= nil", "for self.box in [nil] do end", "self.box_id += 1"].each do |line|
@@ -173,6 +193,26 @@ class ChangedReadsTest < Minitest::Test
     assert_equal ["the call pass_on on line 25"], change("return unless box\npass_on(1, self)\nbox.open\n")
     assert_empty change("return unless crate.box\nweigh(crate)\ncrate.box.open\n")
     assert_empty change("return unless crate.box\npass_on(crate, 1)\ncrate.box.open\n")
+    assert_equal ["the call rebox on line 25"], change("return unless box\nrebox(self)\nbox.open\n")
+    assert_equal ["the call tilt on line 25"], change("return unless box\ntilt(self)\nbox.open\n")
+    assert_empty change("return unless box\nrenote(self)\nbox.open\n")
+  end
+
+  # The checker holds such a read sound, so a finding needs a write that was
+  # read; a refusal the checker gave stays where one may be.
+  def test_a_call_on_the_parameter_that_cannot_be_read_counts_only_where_guessed
+    body = "return unless box\nunread(self)\nbox.open\n"
+    assert_empty change(body)
+    assert_equal ["the call unread on line 25"], change(body, guessed: true)
+    # A record that is kept, and code that the text does not give.
+    ["keep(self)", "weigh(size: self)", "weigh(*[self])", "Lid.new(self)", "many(self)", "lid(self)", "me = self", "@drop.call", "label.take(self)"].each do |line|
+      assert_empty change("return unless box\n#{line}\nbox.open\n"), line
+      assert_equal 1, change("return unless box\n#{line}\nbox.open\n", guessed: true).size, line
+    end
+    ["weigh(self)", "return if self == label"].each { assert_empty change("return unless box\n#{_1}\nbox.open\n", guessed: true), _1 }
+    list = "return unless box\nself.unknown, self.note = 1, 2\nbox.open\n"
+    assert_empty change(list)
+    assert_equal 1, change(list, guessed: true).size
   end
 
   # A modifier's test stands after the code it guards, and runs before it.
