@@ -248,6 +248,11 @@ module Sigfactory
       found unless once.any? && swapped?(texts, once, boot)
     end
 
+    # The key of variables_written that says which modules code run after the
+    # boot mixes in (mixed_later): their last names, or ANY_MODULE.
+    MIXED = "modules mixed in after the boot" #: String
+    ANY_MODULE = "*" #: String
+
     # What the boot ran of the blocks that a text hands to a call: the load
     # hooks it ran, and the names of the calls with a block and of the
     # constants, of those that this module knows as Ruby's or Rails', that

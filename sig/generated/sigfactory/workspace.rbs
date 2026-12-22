@@ -555,8 +555,11 @@ module Sigfactory
     # @rbs typed: Array[Contracts::Member]
     # @rbs texts: Hash[String, String]
     # @rbs facts: Facts
-    # : (Array[Contracts::Member], Hash[String, String], Facts) -> Hash[String, String]
-    def replaced_readers: (Array[Contracts::Member], Hash[String, String], Facts) -> Hash[String, String]
+    # @rbs definitions: Array[Redefined::Definition]
+    # @rbs boot: ClosedWorld::Boot
+    # @rbs mixed: Set[String]?
+    # : (Array[Contracts::Member], Hash[String, String], Facts, Array[Redefined::Definition], ClosedWorld::Boot, Set[String]?) -> Hash[String, String]
+    def replaced_readers: (Array[Contracts::Member], Hash[String, String], Facts, Array[Redefined::Definition], ClosedWorld::Boot, Set[String]?) -> Hash[String, String]
 
     # Whether a definition of `new` may answer in place of Ruby's own on a
     # class: one on a class it inherits from, or one of what Class holds.
