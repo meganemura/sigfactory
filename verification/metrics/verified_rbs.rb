@@ -35,7 +35,7 @@ module VerifiedRbs
 
   def self.git(dir, argument)
     out, status = Open3.capture2e("git", "-C", dir, "rev-parse", argument)
-    status.success? ? out.strip : nil
+    status.success? ? out.chomp : nil
   end
 end
 

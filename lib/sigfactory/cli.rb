@@ -712,7 +712,7 @@ module Sigfactory
     #: (String, *String) -> String?
     def git(dir, *command)
       out, _err, status = Open3.capture3("git", "-C", dir, *command)
-      status.success? ? out.strip : nil
+      status.success? ? out.chomp : nil
     rescue Errno::ENOENT
       nil
     end
