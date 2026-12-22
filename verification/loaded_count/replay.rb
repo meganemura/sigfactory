@@ -60,9 +60,9 @@ class LoadedCountTest < Minitest::Test
         original, edit, restored = snapshots
         assert_equal ["::Integer"], original.last.first
         assert_equal original, restored
-        assert_equal [["untyped"]] * 3, edit.last.take(3)
-        assert_equal original.last.last, edit.last.last
-        refute_equal original.first, edit.first
+        expected = { key_changed: true, affected: [["untyped"]] * 3, control: original.last.last }
+        actual = { key_changed: original.first != edit.first, affected: edit.last.take(3), control: edit.last.last }
+        assert_equal expected, actual
       end
     end
   end
