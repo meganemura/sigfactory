@@ -70,6 +70,38 @@ class PastColumnsTest < Minitest::Test
     refute_nil settle(diagnostic: STEEP.with(line: 8), third: reversible)
   end
 
+  # An addition that a run may skip leaves open whether the column is there.
+  def test_an_addition_that_may_not_run_shows_no_column
+    ["#{ADD} if false", "unless column_exists?(:orders, :tracker)\n#{ADD}\nend", "return if ready?\n#{ADD}", "ready? && #{ADD.sub(" ", "(")})",
+     "tables.each do |t|\nreturn unless t\nend\n#{ADD}", "[].each { |t| #{ADD} }", "later do\n#{ADD}\nend", "[:orders].each { |t| next if ready?; add_column t, :tracker, :string }",
+     "begin\n#{ADD}\nrescue StandardError\nend", "job = -> { #{ADD} }", "other.#{ADD}", "create_table :orders, if_not_exists: true do |t|\nt.string :tracker\nend",
+     "create_table :orders do |t|\nt.string :tracker if ready?\nend", "execute \"ALTER TABLE orders ADD tracker text\""].each do |text|
+      refute_nil settle(first: migration(text)), text
+    end
+    refute_nil settle(diagnostic: STEEP.with(line: 4), third: migration("#{ADD} if false\nuse"))
+    refute_nil settle(first: "class M < ActiveRecord::Migration[8.1]\ndef add\n#{ADD}\nend\nend\n"), "a method that nothing may call"
+  end
+
+  def test_an_addition_that_may_not_run_takes_no_column_away
+    assert_nil settle(first: migration(ADD), second: migration("#{ADD} unless ready?"))
+    assert_nil settle(first: migration("#{ADD}\nreturn if ready?\nuse"))
+    assert_nil settle(first: migration("say_with_time(\"add\") do\n#{ADD}\nend"))
+    assert_nil settle(first: migration("reversible do |way|\nway.up { #{ADD} }\nend"))
+    assert_nil settle(first: migration("#{ADD}, if_not_exists: true"))
+  end
+
+  # A removal shows that the column was there before it only where it would
+  # fail without the column, and nothing between may have added it.
+  def test_a_removal_that_may_not_run_shows_no_column
+    ["#{REMOVE}, if_exists: true", "#{REMOVE}, **options", "#{REMOVE} if column_exists?(:orders, :tracker)", "return if ready?\n#{REMOVE}"].each do |text|
+      refute_nil settle(fourth: migration(text)), text
+      refute_nil settle(first: migration(ADD), second: migration(text)), "gone: #{text}"
+    end
+    refute_nil settle(third: migration("use\n#{ADD} if ready?\n#{REMOVE}"))
+    refute_nil settle(third: migration("use\nexecute sql\n#{REMOVE}"))
+    refute_nil settle(third: migration("use\nadd_column :orders, name, :string\n#{REMOVE}"))
+  end
+
   def test_what_another_method_of_the_file_does_settles_nothing
     text = "class M < ActiveRecord::Migration[8.1]\ndef up\nuse\nend\ndef clean\n#{REMOVE}\nend\nend\n"
     refute_nil settle(first: migration(ADD), third: text)

@@ -19,6 +19,11 @@ module Sigfactory
   # SQL is read for its words alone: a column whose name stands in SQL that
   # drops or renames counts as gone.
   #
+  # An addition shows the column only where every run of the method reaches
+  # it, and a removal shows that the column was there before it only then:
+  # not under a condition, in a block that may not run, after a `return`, or
+  # with `if_exists: true`. A removal takes the column away wherever it is.
+  #
   # It is pure: the app's Ruby texts, the facts, and a diagnostic with its
   # call in. It knows Prism and nothing of Steep or files.
   class PastColumns
@@ -48,6 +53,23 @@ module Sigfactory
     # its default, or a comment.
     ONE_COLUMN: Array[Symbol]
 
+    # The methods of a migration that Rails runs.
+    RUN: Array[Symbol]
+
+    # The calls whose block runs once, and a block of the way up or down.
+    ONCE: Array[Symbol]
+
+    WAYS: Array[Symbol]
+
+    # What stands around a statement that every run reaches.
+    PLAIN: Array[singleton(Prism::Node)]
+
+    # What leaves a method or a block before its end.
+    LEAVES: Array[singleton(Prism::Node)]
+
+    # The options that make a statement do nothing where the schema differs.
+    GUARDED: Array[String]
+
     # SQL that can take a column away, or give its name to another.
     SQL_REMOVES: Regexp
 
@@ -61,9 +83,9 @@ module Sigfactory
     ROLES: Array[Symbol]
 
     # One statement's effect. tables and names are nil where the text does
-    # not give them, which only a removal keeps, for any of them. scope is
-    # the line of the def around it, and down whether it runs only when the
-    # migration is undone.
+    # not give them: it may be any of them. scope is the line of the def
+    # around it, and down whether it runs only when the migration is undone.
+    # sure is whether every run of the migration does it, to these names.
     class Effect < Data
       attr_reader there(): bool
 
@@ -77,12 +99,14 @@ module Sigfactory
 
       attr_reader down(): bool
 
-      def self.new: (bool there, Array[String]? tables, Array[String]? names, Integer line, Integer scope, bool down) -> instance
-                  | (there: bool, tables: Array[String]?, names: Array[String]?, line: Integer, scope: Integer, down: bool) -> instance
+      attr_reader sure(): bool
 
-      def self.members: () -> [ :there, :tables, :names, :line, :scope, :down ]
+      def self.new: (bool there, Array[String]? tables, Array[String]? names, Integer line, Integer scope, bool down, bool sure) -> instance
+                  | (there: bool, tables: Array[String]?, names: Array[String]?, line: Integer, scope: Integer, down: bool, sure: bool) -> instance
 
-      def members: () -> [ :there, :tables, :names, :line, :scope, :down ]
+      def self.members: () -> [ :there, :tables, :names, :line, :scope, :down, :sure ]
+
+      def members: () -> [ :there, :tables, :names, :line, :scope, :down, :sure ]
     end
 
     # A migration: its effects in the order of their lines, and its methods
@@ -104,7 +128,8 @@ module Sigfactory
 
     # What stands around a statement: the def, the way, and what each block
     # parameter holds, a table's own object (:table) or a table's name or
-    # model (:name).
+    # model (:name). sure is whether every run of the def reaches it, and
+    # leaves where the def's first `return` or its like stands.
     class Around < Data
       attr_reader scope(): Integer
 
@@ -112,12 +137,16 @@ module Sigfactory
 
       attr_reader held(): Hash[Symbol, [ Symbol, Array[String]? ]]
 
-      def self.new: (Integer scope, bool down, Hash[Symbol, [ Symbol, Array[String]? ]] held) -> instance
-                  | (scope: Integer, down: bool, held: Hash[Symbol, [ Symbol, Array[String]? ]]) -> instance
+      attr_reader sure(): bool
 
-      def self.members: () -> [ :scope, :down, :held ]
+      attr_reader leaves(): Integer?
 
-      def members: () -> [ :scope, :down, :held ]
+      def self.new: (Integer scope, bool down, Hash[Symbol, [ Symbol, Array[String]? ]] held, bool sure, Integer? leaves) -> instance
+                  | (scope: Integer, down: bool, held: Hash[Symbol, [ Symbol, Array[String]? ]], sure: bool, leaves: Integer?) -> instance
+
+      def self.members: () -> [ :scope, :down, :held, :sure, :leaves ]
+
+      def members: () -> [ :scope, :down, :held, :sure, :leaves ]
     end
 
     @migrations: Hash[String, Migration]
@@ -164,6 +193,12 @@ module Sigfactory
     # : (Migration, Integer, String, String) -> bool
     def there?: (Migration, Integer, String, String) -> bool
 
+    # Whether the statement says what is there after it: an addition that
+    # may not run leaves that open, and any removal counts as done.
+    # @rbs effect: Effect
+    # : (Effect) -> bool
+    def settled?: (Effect) -> bool
+
     # @rbs migration: Migration
     # @rbs table: String
     # @rbs name: String
@@ -202,6 +237,24 @@ module Sigfactory
     # @rbs migration: Migration
     # : (Prism::CallNode, Prism::BlockNode, Around, Migration) -> Around
     def inside: (Prism::CallNode, Prism::BlockNode, Around, Migration) -> Around
+
+    # Whether a call runs its block to the end each time: a statement of the
+    # migration's own that runs its block once, a way of a reversible, or
+    # `each` on a list that is not empty.
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> bool
+    def runs?: (Prism::CallNode) -> bool
+
+    # Whether an option of the statement lets it do nothing, or may: its
+    # name is not in the text.
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> bool
+    def guarded?: (Prism::CallNode) -> bool
+
+    # Where the first statement that can leave a def early stands.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Integer?
+    def leaves_in: (Prism::Node) -> Integer?
 
     # @rbs node: Prism::CallNode
     # @rbs around: Around

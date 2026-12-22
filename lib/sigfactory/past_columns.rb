@@ -24,6 +24,11 @@ module Sigfactory
   # SQL is read for its words alone: a column whose name stands in SQL that
   # drops or renames counts as gone.
   #
+  # An addition shows the column only where every run of the method reaches
+  # it, and a removal shows that the column was there before it only then:
+  # not under a condition, in a block that may not run, after a `return`, or
+  # with `if_exists: true`. A removal takes the column away wherever it is.
+  #
   # It is pure: the app's Ruby texts, the facts, and a diagnostic with its
   # call in. It knows Prism and nothing of Steep or files.
   class PastColumns
@@ -50,6 +55,22 @@ module Sigfactory
     ONE_COLUMN = %i[add_column change_column change_column_default change_column_null change_column_comment add_reference add_belongs_to
                     remove_column remove_reference remove_belongs_to column change change_default change_null].freeze #: Array[Symbol]
 
+    # The methods of a migration that Rails runs.
+    RUN = %i[up down change].freeze #: Array[Symbol]
+
+    # The calls whose block runs once, and a block of the way up or down.
+    ONCE = %i[reversible up_only say_with_time suppress_messages create_table change_table create_join_table].freeze #: Array[Symbol]
+    WAYS = %i[up down].freeze #: Array[Symbol]
+
+    # What stands around a statement that every run reaches.
+    PLAIN = [Prism::ProgramNode, Prism::StatementsNode, Prism::ClassNode, Prism::ModuleNode, Prism::SingletonClassNode].freeze #: Array[singleton(Prism::Node)]
+
+    # What leaves a method or a block before its end.
+    LEAVES = [Prism::ReturnNode, Prism::NextNode, Prism::BreakNode, Prism::RedoNode, Prism::RetryNode].freeze #: Array[singleton(Prism::Node)]
+
+    # The options that make a statement do nothing where the schema differs.
+    GUARDED = %w[if_exists if_not_exists].freeze #: Array[String]
+
     # SQL that can take a column away, or give its name to another.
     SQL_REMOVES = /\b(?:drop|rename|change)\b/i #: Regexp
 
@@ -63,16 +84,17 @@ module Sigfactory
     ROLES = %i[record class relation proxy where_chain].freeze #: Array[Symbol]
 
     # One statement's effect. tables and names are nil where the text does
-    # not give them, which only a removal keeps, for any of them. scope is
-    # the line of the def around it, and down whether it runs only when the
-    # migration is undone.
+    # not give them: it may be any of them. scope is the line of the def
+    # around it, and down whether it runs only when the migration is undone.
+    # sure is whether every run of the migration does it, to these names.
     Effect = Data.define(
       :there, #: bool
       :tables, #: Array[String]?
       :names, #: Array[String]?
       :line, #: Integer
       :scope, #: Integer
-      :down #: bool
+      :down, #: bool
+      :sure #: bool
     )
 
     # A migration: its effects in the order of their lines, and its methods
@@ -85,11 +107,14 @@ module Sigfactory
 
     # What stands around a statement: the def, the way, and what each block
     # parameter holds, a table's own object (:table) or a table's name or
-    # model (:name).
+    # model (:name). sure is whether every run of the def reaches it, and
+    # leaves where the def's first `return` or its like stands.
     Around = Data.define(
       :scope, #: Integer
       :down, #: bool
-      :held #: Hash[Symbol, [Symbol, Array[String]?]]
+      :held, #: Hash[Symbol, [Symbol, Array[String]?]]
+      :sure, #: bool
+      :leaves #: Integer?
     )
 
     # @rbs @facts: Facts
@@ -172,22 +197,29 @@ module Sigfactory
       # and so may another statement of the line itself.
       return false if own.any? { _1.scope != scope || _1.line == line }
 
-      above = own.select { _1.line < line }.last
+      above = own.select { _1.line < line && settled?(_1) }.last
       return above.there if above
 
       earlier = @migrations.values.select { _1.version < migration.version }.sort_by(&:version)
       before = earlier.flat_map { |one| effects_on(one, table, name).reject(&:down) }
       before += others if down
-      return before.fetch(-1).there if before.any?
+      last = before.select { settled?(_1) }.last
+      return last.there if last
 
       # No migration that is left adds it, as where old ones were folded into
       # the schema: the first statement that names it says whether it was.
       later = @migrations.values.select { _1.version > migration.version }.sort_by(&:version)
       after = later.flat_map { |one| effects_on(one, table, name).reject(&:down) }
-      after = own + after unless down
+      after = own.select { _1.line > line } + after unless down
       first = after.first
-      !first.nil? && !first.there && !first.names.nil? && !first.tables.nil?
+      !first.nil? && !first.there && first.sure
     end
+
+    # Whether the statement says what is there after it: an addition that
+    # may not run leaves that open, and any removal counts as done.
+    # @rbs effect: Effect
+    #: (Effect) -> bool
+    def settled?(effect) = effect.sure || !effect.there
 
     # @rbs migration: Migration
     # @rbs table: String
@@ -223,7 +255,7 @@ module Sigfactory
     #: (Integer, String) -> Migration
     def read(version, text)
       migration = Migration.new(version: version, effects: [], scopes: [])
-      visit(Prism.parse(text).value, Around.new(scope: 0, down: false, held: {}), migration)
+      visit(Prism.parse(text).value, Around.new(scope: 0, down: false, held: {}, sure: true, leaves: nil), migration)
       migration.with(effects: migration.effects.sort_by.with_index { |effect, index| [effect.line, index] })
     end
 
@@ -234,7 +266,8 @@ module Sigfactory
     def visit(node, around, migration)
       case node
       when Prism::DefNode
-        around = Around.new(scope: node.location.start_line, down: node.name == :down, held: {})
+        around = Around.new(scope: node.location.start_line, down: node.name == :down, held: {},
+                            sure: around.sure && around.scope.zero? && RUN.include?(node.name), leaves: leaves_in(node))
         migration.scopes << [node.location.start_line..node.location.end_line, around.scope, around.down]
       when Prism::CallNode
         called(node, around, migration)
@@ -244,10 +277,15 @@ module Sigfactory
 
         block = node.block
         if block.is_a?(Prism::BlockNode)
-          node.compact_child_nodes.each { visit(_1, around, migration) unless _1.equal?(block) }
+          beside = around.with(sure: false)
+          node.compact_child_nodes.each { visit(_1, beside, migration) unless _1.equal?(block) }
           around = inside(node, block, around, migration)
           node = block
+        else
+          around = around.with(sure: false)
         end
+      else
+        around = around.with(sure: false) unless PLAIN.include?(node.class)
       end
       node.compact_child_nodes.each { visit(_1, around, migration) }
     end
@@ -265,6 +303,7 @@ module Sigfactory
         around = around.with(down: true)
         migration.scopes << [block.location.start_line..block.location.end_line, around.scope, true]
       end
+      around = around.with(sure: around.sure && runs?(node))
       parameter = parameter_of(block) or return around
 
       # A parameter of the same name as one outside hides it.
@@ -281,6 +320,42 @@ module Sigfactory
       around.with(held: around.held.merge(parameter => held))
     end
 
+    # Whether a call runs its block to the end each time: a statement of the
+    # migration's own that runs its block once, a way of a reversible, or
+    # `each` on a list that is not empty.
+    # @rbs node: Prism::CallNode
+    #: (Prism::CallNode) -> bool
+    def runs?(node)
+      receiver = node.receiver
+      return node.name == :each && receiver.elements.any? && receiver.elements.none?(Prism::SplatNode) if receiver.is_a?(Prism::ArrayNode)
+      return WAYS.include?(node.name) if receiver.is_a?(Prism::LocalVariableReadNode)
+
+      receiver.nil? && ONCE.include?(node.name) && !guarded?(node)
+    end
+
+    # Whether an option of the statement lets it do nothing, or may: its
+    # name is not in the text.
+    # @rbs node: Prism::CallNode
+    #: (Prism::CallNode) -> bool
+    def guarded?(node)
+      options = node.arguments&.arguments&.last
+      return false unless options.is_a?(Prism::KeywordHashNode) || options.is_a?(Prism::HashNode)
+
+      options.elements.any? do |option|
+        key = literal(option.key) if option.is_a?(Prism::AssocNode)
+        key.nil? || GUARDED.include?(key)
+      end
+    end
+
+    # Where the first statement that can leave a def early stands.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> Integer?
+    def leaves_in(node)
+      return node.location.start_offset if LEAVES.include?(node.class) || (node.is_a?(Prism::CallNode) && node.name == :throw)
+
+      node.compact_child_nodes.filter_map { leaves_in(_1) }.min
+    end
+
     # @rbs node: Prism::CallNode
     # @rbs around: Around
     # @rbs migration: Migration
@@ -290,10 +365,13 @@ module Sigfactory
       receiver = node.receiver
       kind, tables = around.held[receiver.name] if receiver.is_a?(Prism::LocalVariableReadNode)
       put = lambda do |there, on, names|
-        # Only a removal counts where the text does not say of what.
-        return if there && (on.nil? || names.nil?)
-
-        migration.effects << Effect.new(there: there, tables: on, names: names, line: node.location.start_line, scope: around.scope, down: around.down)
+        sure = around.sure && !around.scope.zero? && !on.nil? && !names.nil?
+        # An addition with if_not_exists leaves the column there all the same.
+        sure &&= there || !guarded?(node)
+        sure &&= node.location.start_offset < around.leaves if around.leaves
+        # A statement of another object, such as of another database.
+        sure &&= kind == :table || receiver.nil? || receiver.is_a?(Prism::SelfNode)
+        migration.effects << Effect.new(there: there, tables: on, names: names, line: node.location.start_line, scope: around.scope, down: around.down, sure: sure)
       end #: ^(bool, Array[String]?, Array[String]?) -> void
 
       if kind == :table
@@ -342,10 +420,11 @@ module Sigfactory
     # @rbs put: ^(bool, Array[String]?, Array[String]?) -> void
     #: (Prism::Node?, ^(bool, Array[String]?, Array[String]?) -> void) -> void
     def sql(node, put)
-      return unless node && SQL_REMOVES.match?(node.slice)
+      return unless node
 
+      # SQL that takes nothing away may add, so it shows nothing.
       words = node.unescaped.tr("^A-Za-z0-9_", " ").split if node.is_a?(Prism::StringNode)
-      put.(false, nil, words)
+      put.(!SQL_REMOVES.match?(node.slice), nil, words)
     end
 
     # The columns that a statement's arguments after the table name, or nil
