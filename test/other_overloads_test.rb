@@ -219,6 +219,64 @@ class OtherOverloadsTest < Minitest::Test
     RBS
   end
 
+  # Each order of the array lacks `nmae`, whichever way the block names it.
+  def test_a_wrong_call_on_what_a_block_is_given_is_refused
+    found = lines(<<~RUBY, <<~RBS)
+      def calls(ids)
+        wanted = Order.find(ids)
+        wanted.map { |one| one.nmae }
+        wanted.map { _1.nmae }
+        wanted.map { it.nmae }
+        wanted.each { |one| one.note.to_s if one.nmae }
+        wanted.each_with_index { |one, index| [one.id, index.nmae] }
+        wanted.each { |one| 3.times { one.nmae } }
+        wanted.each { |one| one.tap { |same| same.nmae } }
+        wanted.each { |one| [defined?(one.nmae), one.nmae] }
+        wanted.each { |one| one.nmae, other = 1, 2 }
+        wanted.each { |one| one.update(1, 2, 3) }
+        wanted.each do |one|
+          one.note
+          one&.nmae
+        end
+      end
+    RUBY
+      def calls: (untyped ids) -> untyped
+    RBS
+    assert_equal [*4..14], found.map(&:to_i).uniq, found.join("\n")
+  end
+
+  # What the types do not settle keeps no refusal: the name is another
+  # value, the body asks what it is, or the block takes the value apart.
+  def test_a_block_whose_calls_may_be_right_is_not_refused
+    assert_equal [], lines(<<~RUBY, <<~RBS)
+      def calls(ids, text)
+        wanted = Order.find(ids)
+        wanted.each { |one| one.note }
+        wanted.each { |one| one.update(note: text) }
+        wanted.each { |one| one.update(note: "a", customer: one.customer) }
+        wanted.each { |one| one.line_items.each { |item| item.quantity } }
+        wanted.each { |one| one.note = text }
+        wanted.each { |one| one = one.note; one.upcase }
+        wanted.each { |one| one.nmae if one.respond_to?(:nmae) }
+        wanted.each { |one| defined?(one.nmae) }
+        wanted.each { |one| defined?(one.nmae.other(one.nmae)) }
+        wanted.each { |one| one.nmae if defined?(one.nmae) }
+        wanted.each { |one| one.note, other = text, 2 }
+        wanted.each { |one| one.note, *one.customer = text, 2 }
+        wanted.each { |one| one.note ||= text }
+        wanted.each { |one| ["a"].each { |one| one.upcase } }
+        wanted.each_slice(2) { |one, two| [one.note, two.note] }
+        wanted.each_with_index { |one, index| one.note if index + 1 > 2 }
+        wanted.each_with_object({}) { |one, all| all[one.id] = one }
+        wanted.sort_by { |one| [one.id, one.note.to_s] }
+        wanted.sum { |one| one.id }
+        wanted.fetch(0) { |index| index + 1 }
+      end
+    RUBY
+      def calls: (untyped ids, untyped text) -> untyped
+    RBS
+  end
+
   # `pair` takes one Order and an Array of them. No choice makes one value
   # both, however the code hands it on.
   def test_a_value_read_twice_is_one_value
