@@ -1,0 +1,131 @@
+# Generated from lib/sigfactory/frame_writes.rb with RBS::Inline
+
+module Sigfactory
+  # Pure: the app's Ruby texts in, the defs whose locals code may write
+  # with no write in the def's text out, with the lines of the calls and
+  # instance variable writes around their reads. The checkers type a local
+  # from the writes the def shows, and a Binding writes one by its name:
+  # `x = 1; run { }; x` reads as Integer and holds what the method that took
+  # the block wrote with `block.binding.local_variable_set(:x, "s")`.
+  # Results leaves such a def untyped, and Workspace leaves untyped a value
+  # written to an instance variable or passed to a method on one of those
+  # lines. It knows Prism and nothing of Steep, files, or Rails.
+  #
+  # The question is whether any text names a way to a Binding, wherever it
+  # stands. Which frame a Binding is of is not asked: a block of the def
+  # gives one, a TracePoint gives one of a def with no block, and so does a
+  # bare `binding` in a method that a Proc answers. Where a Binding goes is
+  # not asked either, since a template engine writes locals through one with
+  # no name of a local in the app's text.
+  module FrameWrites
+    # The nodes whose body is a frame of its own, that no write by name on
+    # the def around it reaches.
+    SCOPES: Array[singleton(Prism::Node)]
+
+    # The names that lead to a Binding or write through one: as a call, or
+    # as a symbol or a string, which a send, a Method, or a Proc may take.
+    NAMES: Array[String]
+
+    # What a Binding answers and no local changes by, called on it where
+    # it is made.
+    READS: Array[Symbol]
+
+    # The calls that run a string in the frame they stand in.
+    EVALS: Array[Symbol]
+
+    # The calls that take the name of the method to call.
+    BY_NAME: Array[Symbol]
+
+    # Every name that a computed one is held back for.
+    HELD: Array[String]
+
+    # The nodes that carry a value on to a call's argument or an instance
+    # variable: what the checker reports a type for at the node's first line.
+    CARRIERS: Array[singleton(Prism::Node)]
+
+    # The writes that also read the local.
+    READ_WRITES: Array[singleton(Prism::Node)]
+
+    # What a text holds: the reason for each def, and each memoized helper of
+    # RSpec, whose block is a method's body, by its first line, and the lines
+    # of the calls and writes around the reads of its locals.
+    class Found < Data
+      attr_reader defs(): Hash[Integer, String]
+
+      attr_reader lines(): Set[Integer]
+
+      def self.new: (Hash[Integer, String] defs, Set[Integer] lines) -> instance
+                  | (defs: Hash[Integer, String], lines: Set[Integer]) -> instance
+
+      def self.members: () -> [ :defs, :lines ]
+
+      def members: () -> [ :defs, :lines ]
+    end
+
+    # The first place where a text of the app may write the locals of any
+    # frame, or nil. unread are the texts that Prism refuses, such as a
+    # template no handler gave the Ruby of, which are searched for the names.
+    #
+    # A name the text does not spell may be one of NAMES. One such call
+    # reaches a Binding at most, and another one has to write through it,
+    # with an argument: the texts count where they hold both.
+    # @rbs texts: Hash[String, String]
+    # @rbs unread: Array[String]
+    # : (Hash[String, String], ?Array[String]) -> String?
+    def self.anywhere: (Hash[String, String], ?Array[String]) -> String?
+
+    # A text with none of these has no call or name that counts.
+    MAY: Regexp
+
+    # Whether a text no one parsed names a way to a Binding: the word after
+    # a dot or a colon, or as a string, as a call or a name of it stands.
+    # : (String) -> bool
+    def self.named?: (String) -> bool
+
+    # The lines of the first name of a tree that leads to a Binding, of the
+    # first call that may give one by a computed name, and of the first that
+    # may write through one.
+    # @rbs tree: Prism::Node
+    # : (Prism::Node) -> [Integer?, Integer?, Integer?]
+    def self.reach: (Prism::Node) -> [ Integer?, Integer?, Integer? ]
+
+    # Whether a symbol or a string is one of the names, or holds code that
+    # calls one. Prose with the word, as "key binding", does not count.
+    # : (String) -> bool
+    def self.names?: (String) -> bool
+
+    # Whether a name is one the text does not spell, that one of HELD may be.
+    # : (Prism::Node?) -> bool
+    def self.computed?: (Prism::Node?) -> bool
+
+    # The defs of a text whose locals may be written so: each one that reads
+    # a local where place says that any frame may be, and otherwise each
+    # one that runs a string in its own frame.
+    # @rbs text: String
+    # @rbs place: String?
+    # : (String, String?) -> Found
+    def self.scan: (String, String?) -> Found
+
+    # The def, or the block RSpec makes a method of, that a node opens.
+    # : (Prism::Node) -> (Prism::DefNode | Prism::BlockNode)?
+    def self.body_of: (Prism::Node) -> (Prism::DefNode | Prism::BlockNode)?
+
+    # The line of the first call in a def or a block that runs a string there
+    # which may write a local, or that may run one by a computed name.
+    # @rbs body: Prism::Node
+    # : (Prism::Node) -> Integer?
+    def self.runs_string: (Prism::Node) -> Integer?
+
+    # Whether a string is written out and writes no local.
+    # : (Prism::Node) -> bool
+    def self.harmless?: (Prism::Node) -> bool
+
+    # Whether the def reads a local or a parameter of its own, with the
+    # first lines of the calls and writes around each read put in lines.
+    # @rbs node: Prism::Node
+    # @rbs around: Array[Integer]
+    # @rbs lines: Array[Integer]
+    # : (Prism::Node, Array[Integer], Array[Integer]) -> bool
+    def self.reads: (Prism::Node, Array[Integer], Array[Integer]) -> bool
+  end
+end
