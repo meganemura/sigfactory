@@ -242,10 +242,19 @@ module Sigfactory
     # : (Array[String], json: bool, frozen: bool, evidence: String?) -> Integer
     def stats: (Array[String], json: bool, frozen: bool, evidence: String?) -> Integer
 
-    # The git HEAD commit SHA of a directory, or nil when not a git checkout.
+    # The commit of a sigfactory checkout, or nil for an installed gem. One
+    # that sits inside another repository, as in an app's vendor/, would give
+    # that repository's commit, which says nothing of the gem.
     # @rbs dir: String
     # : (String) -> String?
-    def git_head: (String) -> String?
+    def own_revision: (String) -> String?
+
+    # What a git command prints in a directory, or nil when it fails, as it
+    # does outside a git checkout.
+    # @rbs dir: String
+    # @rbs *command: String
+    # : (String, *String) -> String?
+    def git: (String, *String) -> String?
 
     # Writes the texts the checker reads in place of the app's files into
     # the folder, as a rename tool reads them: templates.json lists each

@@ -209,7 +209,7 @@ the `verified-methods-<target>-<part>` artifact only, since it names methods.
 | Field | Meaning |
 |---|---|
 | `format` | 1 |
-| `app`, `revision`, `app_revision`, `fixture` | The app, the sigfactory commit that measured, the app's commit, and the shop fixture's tree |
+| `app`, `revision`, `app_revision`, `app_root`, `fixture` | The app, the sigfactory commit that measured, the app's commit, the app's folder in its repository (empty at the root), and the shop fixture's tree |
 | `measured`, `failure` | A run that did not finish says why and has no `methods` and no `totals`, never zeros |
 | `methods[].key` | `Owner#name`, or `Owner.name` for a singleton method; an overload list is one key |
 | `methods[].emitted_key`, `output`, `definitions` | The definition written for it (the key itself, or `Owner::_Record#name` when only the record interface has it), its file and line, and how many definitions have that key; `null` when nothing is written |
@@ -226,7 +226,7 @@ checker's own rules are inputs of every verified row
 ([Verified RBS Generation](verified-rbs-generation.md#current-scope)).
 
 `sigfactory stats --evidence FILE` counts from this report only when it
-names the same app at the same full commit, and the same sigfactory commit
+names the same app, by name and by folder, at the same full commit, and the same sigfactory commit
 where sigfactory runs from a checkout, with totals that can be true. The
 commit does not cover edits made since, so the output names the commit.
 
