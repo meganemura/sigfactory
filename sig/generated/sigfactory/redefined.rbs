@@ -101,13 +101,79 @@ module Sigfactory
     # : (Array[Prism::Node]) -> Hash[String, Hash[Symbol, Array[String]?]]
     def self.interpolated_calls: (Array[Prism::Node]) -> Hash[String, Hash[Symbol, Array[String]?]]
 
+    # Whether the block of a call runs on the class around it, or in a test,
+    # whose class is below no other one.
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> bool
+    def self.keeps_self?: (Prism::CallNode) -> bool
+
+    # Whether a value is written out and holds no class: a literal, or a
+    # lambda, which runs where it is called.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.spelled?: (Prism::Node) -> bool
+
+    # The calls of a test whose block defines on the test alone.
+    TESTS: Set[Symbol]
+
     # Marks in a nesting for any owner and for none.
     ANY: String
 
     NONE: String
 
+    # The owner of what a class made from nothing defines, as in
+    # `Point = Struct.new(:x) do`. No module, and below no class of the texts,
+    # so it answers for nothing else. No constant is written so.
+    MADE: String
+
+    MARKS: Array[String]
+
     # Calls that yield each element of a literal table to their block.
     EACH: Array[Symbol]
+
+    # Whether every name the definition may give stands in a definition of
+    # its own: a prepend puts a module of the texts ahead, whose methods the
+    # texts define, and a load runs a file of the app, which the caller has
+    # read with the others. modules holds the full names of the modules that
+    # only the texts define (modules_in), and tree is the definition's text. A
+    # name counts as the module of the innermost nesting, since a library may
+    # hold one of the name further out, unless the booted app shows the module
+    # further out in front of the class (ahead).
+    # @rbs definition: Definition
+    # @rbs modules: Set[String]
+    # @rbs tree: Prism::Node
+    # @rbs ahead: Hash[String, Array[String]] -- the modules prepended to each class or module
+    # : (Definition, Set[String], Prism::Node, ?ahead: Hash[String, Array[String]]) -> bool
+    def self.told_apart?: (Definition, Set[String], Prism::Node, ?ahead: Hash[String, Array[String]]) -> bool
+
+    # The full name of the class or module whose body holds the offset, nil
+    # at the top.
+    # @rbs node: Prism::Node
+    # @rbs offset: Integer
+    # @rbs nesting: String?
+    # : (Prism::Node, Integer, ?String?) -> String?
+    def self.nesting_at: (Prism::Node, Integer, ?String?) -> String?
+
+    # @rbs node: Prism::ModuleNode | Prism::ClassNode
+    # @rbs nesting: String?
+    # : (Prism::ModuleNode | Prism::ClassNode, String?) -> String
+    def self.nested_name: (Prism::ModuleNode | Prism::ClassNode, String?) -> String
+
+    # The full names of the modules a text defines, and the last names of the
+    # constants it writes: a constant may hold a module of a library under a
+    # name of the app's.
+    # @rbs node: Prism::Node
+    # @rbs nesting: String?
+    # @rbs found: [Set[String], Set[String]]
+    # : (Prism::Node, ?String?, ?[Set[String], Set[String]]) -> [Set[String], Set[String]]
+    def self.modules_in: (Prism::Node, ?String?, ?[ Set[String], Set[String] ]) -> [ Set[String], Set[String] ]
+
+    # The byte ranges of a text whose code a call may run on another self
+    # than the text around it says: a block or a lambda, as a callback's.
+    # @rbs node: Prism::Node
+    # @rbs found: Array[Range[Integer]]
+    # : (Prism::Node, ?Array[Range[Integer]]) -> Array[Range[Integer]]
+    def self.run_later: (Prism::Node, ?Array[Range[Integer]]) -> Array[Range[Integer]]
 
     # One definition of a name. owners lists the names it may be on (a
     # relative constant may resolve in any enclosing namespace), or nil for
@@ -544,11 +610,34 @@ module Sigfactory
     # its name as a word in a string an eval may run, no
     # method object takes a name the text does not give, and no send of a
     # name the text does not give passes a count of arguments the method
-    # takes (Ruby refuses any other count before the body runs). A method
+    # takes (Ruby refuses any other count before the body runs), and Ruby
+    # does not call the name by itself (RubyCalls). A method
     # missing from the table may be reached some other way.
     # @rbs trees: Array[[String, Prism::Node]]
     # : (Array[[String, Prism::Node]]) -> Hash[Symbol, Array[Array[Prism::Node]]]
     def self.macro_calls: (Array[[ String, Prism::Node ]]) -> Hash[Symbol, Array[Array[Prism::Node]]]
+
+    # The method a call comes to and the arguments it gets there, through
+    # each send of a name that the text gives.
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> [Symbol, Array[Prism::Node]]
+    def self.sent: (Prism::CallNode) -> [ Symbol, Array[Prism::Node] ]
+
+    # The counts of arguments that a super in the block of a definer
+    # passes. One with no parentheses raises there.
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> Array[Range[Integer]?]
+    def self.supers: (Prism::CallNode) -> Array[Range[Integer]?]
+
+    # The calls whose block becomes a method.
+    DEFINES: Array[Symbol]
+
+    # The calls of Active Support that send a name they are given.
+    LIBRARY_SENDS: Array[Symbol]
+
+    # The calls that send the name they are given last to a collection's
+    # values, where they are given no block.
+    FOLDS: Array[Symbol]
 
     # Whether a node makes a proc of a name the text does not give, which
     # calls that method on whatever the proc gets (`name.to_proc.call(Box,
@@ -576,11 +665,26 @@ module Sigfactory
     # : (Array[Prism::Node], Prism::Node?) -> Range[Integer]?
     def self.counts: (Array[Prism::Node], Prism::Node?) -> Range[Integer]?
 
-    # Whether a def writes the local anywhere in its body.
+    # Whether a def writes the local anywhere, the defaults of its
+    # parameters included, which run before its first statement.
     # @rbs definition: Prism::DefNode
     # @rbs name: Symbol
     # : (Prism::DefNode, Symbol) -> bool
     def self.writes?: (Prism::DefNode, Symbol) -> bool
+
+    # Whether a def may run code before its first statement: the default of
+    # a parameter that is no literal. Such code can write another parameter
+    # (`name, extra = (name = :size)`), set it by its name through a
+    # binding, or change the string it holds.
+    # @rbs definition: Prism::DefNode
+    # : (Prism::DefNode) -> bool
+    def self.runs_first?: (Prism::DefNode) -> bool
+
+    # Whether a value runs no code of the app: a literal, or an array or a
+    # hash of literals alone.
+    # @rbs value: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.literal?: (Prism::Node) -> bool
 
     # Whether a call on receiver reaches Kernel#load, which is private:
     # with no receiver, on self, or on Kernel itself. Marshal's, YAML's,
@@ -1189,6 +1293,13 @@ module Sigfactory
       # @rbs rewrite: Array[Array[String]]
       # : (String | Regexp, Array[Array[String]]) -> Array[String | Regexp]
       def expand_name: (String | Regexp, Array[Array[String]]) -> Array[String | Regexp]
+
+      # The nesting entry of the class that a call makes with a block, or nil
+      # where it makes none.
+      # @rbs node: Prism::CallNode
+      # @rbs scope: Scope
+      # : (Prism::CallNode, Scope) -> String?
+      def made_from: (Prism::CallNode, Scope) -> String?
 
       # @rbs receiver: Prism::Node?
       # @rbs scope: Scope

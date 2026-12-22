@@ -24,7 +24,7 @@ class MemoResultTest < Minitest::Test
     ENV["SIGFACTORY_IVAR_MEMO"] = mode
     Dir.mktmpdir do |root|
       Shop.copy(root)
-      File.write("#{root}/config/sigfactory.rb", "Sigfactory.types_from_bodies = true\n", mode: "a")
+      File.write("#{root}/config/sigfactory.rb", "Sigfactory.infer_types = true\n", mode: "a")
       File.write("#{root}/app/services/memo_box.rb", SOURCE)
       status, _, err = Shop.sigfactory(root, "rbs")
       assert_equal 0, status, err

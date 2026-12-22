@@ -46,7 +46,7 @@ ruby verification/targets/renamable.rb /tmp/axiom /tmp/axiom-renames --tydy <tyd
 
 ### FactoryBot strategies, with the tests checked
 
-This needs a booted copy of the target, as `verification/targets/gem_app.sh` makes, with `types_from_bodies`, `check_templates`, and `check_tests` on in `config/sigfactory.rb`, and `sigfactory facts`, `sigfactory rbs`, and `sigfactory checked <run>/compiled` run there (`RAILS_ENV=test CI=true`).
+This needs a booted copy of the target, as `verification/targets/gem_app.sh` makes, with `infer_types`, `check_templates`, and `check_tests` on in `config/sigfactory.rb`, and `sigfactory facts`, `sigfactory rbs`, and `sigfactory checked <run>/compiled` run there (`RAILS_ENV=test CI=true`).
 
 ```sh
 bin/rails runner <checkout>/verification/research/rails_axioms/factory_facts.rb > /tmp/axiom/factories.tsv

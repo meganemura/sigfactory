@@ -40,7 +40,9 @@ Ruby 3.4 以上と Steep 2.1 が必要です。
 Rails 8.1.4.1 と SQLite で動作を確認しています。
 
 sigfactory はモデルを読むために `bin/rails runner` でアプリを起動します（`init`、`facts`、`rbs` と、facts が古いときの `check`）。
-そのため、development 環境のデータベースに接続できる必要があります。
+テーブルは `db/schema.rb` か `db/structure.sql` から読むので、Rails 8.1 以上で SQLite か PostgreSQL を使うアプリでは、データベースは止まっていてもかまいません。
+データベースに聞くのは、ビューや Active Record の知らない型のカラムのように、このファイルだけでは決まらないテーブルだけです。
+ほかのアダプターを使うアプリ、カラムの型が変わりうる形でアダプターに手を加えているアプリ、それより古い Rails のアプリでは、接続できるデータベースが必要です。
 `check --frozen` はアプリを起動しません。
 
 ## クイックスタート
@@ -65,12 +67,13 @@ Rails や他の gem のシグネチャは、起動したアプリから構造を
 アプリに `rbs_collection.yaml` がある場合はそのまま活用し、コレクションに含まれない部分だけを sigfactory が補います。
 
 `init` は最後に、コミットするファイルを示します（`Steepfile`、`config/sigfactory.rb`、`.sigfactory/`、`sig/sigfactory/`）。
-大きなアプリでは後ろの 2 つが数十 MB になり、その大半は `.sigfactory/facts.json` です。
+大きなアプリでは後ろの 2 つが数十 MB になり、その大半は facts です。
+アプリの分は `.sigfactory/facts.json` に、gem の分は `.sigfactory/facts/<gem 名>.json` に分かれています。
 これらをコミットすると、CI で `sigfactory check --frozen` を実行できます。
 `--frozen` はコミットされた facts とシグネチャを読み、アプリを起動しないので、データベースも要りません。
 facts やシグネチャが古いと終了コード 2 で終わるため、新しい facts が要る変更は、誰かが `sigfactory rbs` を実行して書かれたものをコミットするまで CI で失敗します。
 `.sigfactory/cache/` はなければ書き直されるので、git に入れなくてもかまいません。
-facts とシグネチャも git に入れない場合は、CI でデータベースを起動し、`sigfactory check` の前に `sigfactory rbs` を実行します。
+facts とシグネチャも git に入れない場合は、CI で `sigfactory check` の前に `sigfactory rbs` を実行します。
 
 手動でセットアップする場合は、`sig` を読み込む `Steepfile` を用意して `sigfactory rbs` と `sigfactory check` を実行します。
 
@@ -118,13 +121,13 @@ Verified coverage: N/A (no verification evidence at .sigfactory/verified-methods
 
 5 つの設定はどれも既定でオフです。
 たとえば `config/sigfactory.rb` に `Sigfactory.check_templates = true` と書いて、1 つずつ試せます。
-今の検査範囲で型の付く呼び出しを増やすには、まず `types_from_bodies` を試します。
+今の検査範囲で型の付く呼び出しを増やすには、まず `infer_types` を試します。
 ほかのファイルも検査するには、そのファイルに対応する設定を選びます。
 
 | 設定 | 変わること | 追加の秒数 | エラー | 警告 |
 | --- | --- | ---: | ---: | ---: |
 | すべてオフ | Steepfile で指定したファイルを検査する | 0 | 1 | 2 |
-| `types_from_bodies` | メソッド本体、代入、呼び出しから戻り値、インスタンス変数、引数の型を推論し、生成する RBS に書く | 8.71 | 1 | 2 |
+| `infer_types` | メソッド本体、代入、呼び出しから戻り値、インスタンス変数、引数の型を推論し、生成する RBS に書く | 8.71 | 1 | 2 |
 | `check_templates` | ビューとルートを Ruby に変換して検査し、元のファイルの行に問題を表示する | 5.31 | 1 | 3 |
 | `check_tests` | テストを実行せずに `test/` と `spec/` の呼び出しを検査する | 4.90 | 1 | 2 |
 | `check_db` | `db/` のマイグレーションとスキーマを読み、カラムを定義する呼び出しも検査する | 10.89 | 1 | 2 |
@@ -163,6 +166,11 @@ sigfactory がまだ型をつけないヘルパーをテストが呼ぶので、
 
 `Sigfactory.check_scripts = true` は、同じターゲットでアプリのほかの Ruby ファイルも読ませます。
 
+`Sigfactory.grape_type_inputs = true` は、[Grape](https://github.com/ruby-grape/grape) の API のルートで読む `params[:key]` に、その上の `params do` ブロックから型をつけます。
+`requires :id, type: Integer` があれば `params[:id]` は `Integer` になり、リクエストが空にできる場合は nil も含みます。
+Grape の検査のあとでコードが書き換えるかもしれないキーは型なしのままで、理由は `sigfactory untyped` が示します。
+既定ではオフです。
+
 `Sigfactory.check_config = true` は、通常の検査に `config/` 以下の Ruby ファイルを加えます。
 `routes.rb` と `sigfactory.rb` は除きます。両方を有効にしても各ファイルを読むのは一度です。
 `check_config` を有効にして、起動したアプリが確認済みのメソッドを継承しているときは、
@@ -175,6 +183,8 @@ Rake ファイルは Rake が動かすとおり、Rake の DSL を持つ Ruby �
 
 ヘルパーが `rspec/rails` を読み込み、確認済みの設定が使われているとき、グループの `type:` に直接書いたシンボルに応じて request、controller、helper、routing、feature のモジュールを取り込みます。
 ヘルパーで `config.infer_spec_type_from_file_location!` を直接呼ぶと、型の指定がないときだけフォルダ名から補います。
+グループが取り込むのは、そのファイル自身が読み込むファイルのモジュールだけです。
+先頭の `require`、`Dir[Rails.root.join("spec/support/**/*.rb")].each { |file| require file }` のようにパターンを直接書いた読み込み、`.rspec` の `--require` をたどります。
 式で指定した型は推測しません。
 モジュールを選べない理由は `sigfactory untyped` で確認できます。
 
@@ -201,13 +211,14 @@ sigfactory 独自の型はまだ付きません。
 | `sigfactory baseline` | 既存の診断と `untyped` 呼び出しを `.sigfactory/baseline.json` に記録する |
 | `sigfactory unchecked [PATH ...]` | レシーバが `untyped` のため検査できないクエリ呼び出しと候補モデルを一覧表示する |
 | `sigfactory untyped` | `untyped` のまま残した箇所、理由、対処方法を一覧表示する。シグネチャのない gem のクラスは gem ごとの数で出し、`--all` で 1 つずつ出す |
-| `sigfactory untyped --roots` | レシーバーの型が最初に分からなくなった原因ごとに呼び出しを一度ずつ数え、多い順に表示します。型を一つ書けば直る件数の予測ではありません。`--json` で 1 行に 1 件を出します。 |
+| `sigfactory untyped --roots` | レシーバーの型が最初に分からなくなった原因ごとに呼び出しを一度ずつ数え、多い順に表示します。コードの 1 行がアプリのインスタンス変数すべての型を止めているときは、その変数への呼び出しをその行に数えます。型を一つ書けば直る件数の予測ではありません。`--json` で 1 行に 1 件を出します。 |
+| `sigfactory untyped --lines` | RBS を 1 行書くと型が決まる呼び出しの多いメソッドを、多い順に表示します。型の分からないレシーバーをたどってそのメソッドの引数に行き着く呼び出しの数、呼び出し側が渡している型を入れた書き始めの 1 行、private にするだけで足りるかどうかを出します。件数は 1 行で決まる上限です。`--json` で 1 行に 1 件を出します。 |
 | `sigfactory assumed [PATH ...]` | `check` が前提を置いて通した箇所（モデルのメソッドは保存済みのレコードで実行される、など）と、出荷する型それぞれの前提を一覧表示する。アプリで成り立たない前提があれば、その文を `config/sigfactory.rb` に `Sigfactory.does_not_hold "..."` と書き写すと、それに立つ型は untyped のままになる |
 | `sigfactory templates DIR` | アプリのテンプレートを、各行をテンプレートの同じ行に置いた Ruby として書き出す。型検査器が注釈をつけて読む Ruby ファイルも書き出し、型検査器が見つけた呼び出しを添える。リネームの道具が読む形（`templates.json`、コンパイルしたファイル、`noted/`、`calls.json`） |
 | `DIR` 内のルート | Rails 8 以降では `templates.json` の `routes` に変換先を記録し、ルートの定義行にアクションの呼び出しを置きます。`unsettled_routes` に変換できない宛先と理由を、各ビューの `default_render` に既定で表示するアクションを記録します。`check_templates` でルートも検査します。 |
 | `sigfactory checked [--frozen] DIR` | 同じものを書く。`--frozen` なら `check --frozen` と同じく記録済みの facts と署名を使う。ただしテンプレートは `check_templates` が on のときだけ。`check` がファイルの代わりに読むもの。Steepfile は検査に使うものに、アプリのすべての Ruby ファイル（テスト、`db/`、`config/`、Rake タスク、スクリプト）の検査を足したもので、リネームの道具がすべての呼び出しを見られる |
 
-| `sigfactory facts [--json]` | アプリを起動してモデル情報を読み取り、`.sigfactory/facts.json` に書き出す |
+| `sigfactory facts [--json]` | アプリを起動してモデル情報を読み取り、`.sigfactory/facts.json` と `.sigfactory/facts/` に書き出す |
 
 ## scarp による型検査
 

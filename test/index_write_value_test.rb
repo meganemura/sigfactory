@@ -14,7 +14,7 @@ class IndexWriteValueTest < Minitest::Test
     Shop.require!(self)
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
-      File.write(File.join(dir, Sigfactory::Init::CONFIG), "\nSigfactory.types_from_bodies = true\n", mode: "a")
+      File.write(File.join(dir, Sigfactory::Init::CONFIG), "\nSigfactory.infer_types = true\n", mode: "a")
       File.write("#{dir}/app/models/cart.rb", <<~RUBY)
         class Cart
           def write(box)

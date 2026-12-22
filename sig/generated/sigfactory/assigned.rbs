@@ -219,7 +219,9 @@ module Sigfactory
 
       attr_reader module_reads: Set[Symbol]
 
-      @safe: Set[Prism::Node]
+      @asked: Set[Prism::Node]
+
+      @loaders: Loaders
 
       @at: String
 
@@ -249,8 +251,6 @@ module Sigfactory
 
       @written: Hash[String, Set[Symbol]]
 
-      @asked: Set[Prism::Node]
-
       @opened: Set[String]
 
       @hooked: Set[String]
@@ -275,19 +275,26 @@ module Sigfactory
 
       @foreign: Set[Symbol]
 
+      @replaced: Set[Symbol]?
+
       @mixes: Hash[String, Array[Prism::Node]]
+
+      @published: bool
 
       # @rbs files: Hash[String, String]
       # @rbs templates: Array[Facts::Template]
       # @rbs library: Library
-      # : (Hash[String, String], ?Array[Facts::Template], ?library: Library) -> void
-      def initialize: (Hash[String, String], ?Array[Facts::Template], ?library: Library) -> void
+      # @rbs replaced: Set[Symbol]?
+      # : (Hash[String, String], ?Array[Facts::Template], ?library: Library, ?replaced: Set[Symbol]?) -> void
+      def initialize: (Hash[String, String], ?Array[Facts::Template], ?library: Library, ?replaced: Set[Symbol]?) -> void
 
       # Whether a call of the name with no receiver ends the path. raise and
       # fail end it, and render and the redirects end a before_action's,
       # only as the library defines them: a definition of the name anywhere in
       # the app's texts, by any way ClosedWorld reads, may be the one the
-      # call reaches, and it may return.
+      # call reaches, and it may return. A caller that read the files the
+      # check leaves out too says which of the names one may replace
+      # (Workspace#replaced_halts).
       # : (Symbol, bool) -> bool
       def ends?: (Symbol, bool) -> bool
 
@@ -404,25 +411,9 @@ module Sigfactory
       # Calls of a string or a method the text does not give whole.
       COMPUTED: Set[Symbol]
 
-      # Psych's loaders that build no class but its own plain ones. Psych 4
-      # and later, which every supported Ruby has, reads `load` so too.
-      SAFE_LOADS: Set[Symbol]
-
-      # A safe load of YAML or Psych, with no class it is told to permit: a
-      # second positional argument was that list before Psych 4, and a
-      # keyword splat can hold it.
-      # : (Prism::CallNode) -> bool
-      def safe_load?: (Prism::CallNode) -> bool
-
       # The names that mark a program loud wherever the text spells them,
       # as a call, a symbol, or a string.
       LOUD: Set[Symbol]
-
-      # A def of one of these says that a loader builds the class.
-      HOOKS: Set[Symbol]
-
-      # The libraries that build objects from data without initialize.
-      LOADERS: Set[String]
 
       # The calls that reach a method by a name given as an argument.
       BY_NAME: Set[Symbol]
@@ -433,6 +424,11 @@ module Sigfactory
 
       # Every call that can change how a class builds its objects.
       CHANGES: Set[Symbol]
+
+      # The same calls in a template that no one parsed, where a word may be
+      # text: a call on a receiver, and of a call by a name, one whose name is
+      # no literal.
+      UNREAD_BUILDS: Regexp
 
       # Modules of Ruby's own that define no initialize and no hook.
       PLAIN_MIXINS: Set[String]
@@ -514,11 +510,6 @@ module Sigfactory
       # : (Prism::CallNode, Around) -> void
       def called: (Prism::CallNode, Around) -> void
 
-      # Whether the call is a try that runs its block and calls no method by
-      # a name.
-      # : (Symbol, Array[Prism::Node]) -> bool
-      def tries_block?: (Symbol, Array[Prism::Node]) -> bool
-
       # Whether a bind takes a string, as the address in Puma's
       # `bind "tcp://0.0.0.0:3000"`. A method bound to a string runs on that
       # string, and builds nothing.
@@ -528,7 +519,9 @@ module Sigfactory
       # A call by a name given as an argument. A name the text spells is the
       # call it makes; so is each name a parameter can hold, where every
       # caller spells one. Any other name may be allocate, or a change of a
-      # class, unless the receiver is an object that is no class.
+      # class, unless the receiver is an object that is no class. With no
+      # argument there is no name: `try { }` runs its block, `request.method`
+      # is another method, and Ruby raises on the rest.
       # : (Prism::CallNode, Symbol, Array[Prism::Node], Around) -> void
       def sent: (Prism::CallNode, Symbol, Array[Prism::Node], Around) -> void
 
@@ -845,7 +838,8 @@ module Sigfactory
       # : (Prism::Node, Array[String], String, (String | :singleton)?) -> void
       def visit: (Prism::Node, Array[String], String, (String | :singleton)?) -> void
 
-      # The statements of a class body: its defs with their visibility,
+      # The statements of a class body: its defs with their visibility
+      # (public where the app may answer the call that says otherwise),
       # the symbols it names, and the reads outside a def, which run with
       # no write before them that the text shows.
       # : (Prism::Node?, Array[String], String, String, Body) -> void
@@ -974,6 +968,8 @@ module Sigfactory
       # : (Facts::Controller, String) -> bool
       def before?: (Facts::Controller, String) -> bool
 
+      # Whether something may run the method with no call of it in the text:
+      # a symbol names it, or Ruby calls a method of that name itself.
       # : (Symbol) -> bool
       def named?: (Symbol) -> bool
 

@@ -4,6 +4,7 @@
 require_relative "literal"
 require "prism"
 require_relative "facts"
+require_relative "loaders"
 require_relative "specs"
 require_relative "reassigned"
 
@@ -790,6 +791,11 @@ module Sigfactory
     FORWARDERS = %w[send public_send __send__ method public_method instance_method public_instance_method singleton_method to_proc
                     instance_eval instance_exec class_eval class_exec module_eval module_exec eval].freeze #: Array[String]
 
+    # The calls whose first argument variable_sets_in reads as the name of a
+    # method or a variable.
+    SELECTED_CALLS = %i[instance_variable_set send public_send __send__ enum_for to_enum method public_method instance_method public_instance_method singleton_method
+                     respond_to? method_defined?].freeze #: Array[Symbol]
+
     # The writes of an instance variable that the checker does not see, or
     # sees on the wrong object, each with the variable's name, or nil when
     # the text does not give it, and its line:
@@ -799,7 +805,9 @@ module Sigfactory
     #   or a splat, as instance_variable_set needs) can be one;
     # - a block of instance_eval, instance_exec, and the class and module
     #   forms runs with another self, which the checker does not follow;
-    # - a string that an eval runs, read as Ruby when it is a literal.
+    # - a string that an eval runs, read as Ruby when it is a literal;
+    # - `rescue => @error` and `for @item in items` write what the checker
+    #   gives no type.
     # iterators names the core iterators, as "Class#name", whose block
     # runs with self as it is (Outline.followed_block?), which the caller
     # found no text gives another body. responders names the classes,
@@ -809,14 +817,17 @@ module Sigfactory
     # @rbs text: String
     # @rbs iterators: Array[String]
     # @rbs responders: Set[String]
+    # owned holds the names of the app's constants (Loaders.owned): a loader
+    # told to build a class of another name builds none of the app's.
     # @rbs formats: Set[String]
-    #: (String, ?iterators: Array[String], ?responders: Set[String], ?formats: Set[String]) -> Array[[String?, Integer]]
-    def self.variable_sets(text, iterators: [], responders: Set.new, formats: Set.new)
+    # @rbs owned: Set[String?]
+    #: (String, ?iterators: Array[String], ?responders: Set[String], ?formats: Set[String], ?owned: Set[String?]) -> Array[[String?, Integer]]
+    def self.variable_sets(text, iterators: [], responders: Set.new, formats: Set.new, owned: Set[nil])
       result = Prism.parse(text)
       return [] unless result.success?
 
       own = own_variable_sets_in(result.value).to_set { _1[3] }
-      variable_sets_in(result.value, own, iterators, responded_blocks(result.value, responders, formats))
+      variable_sets_in(result.value, own, iterators, responded_blocks(result.value, responders, formats), owned)
     end
 
     # The iterators that the class of a literal defines itself and that
@@ -975,7 +986,7 @@ module Sigfactory
     end
 
     # The calls of instance_variable_set with a literal name on self (or
-    # no receiver) written in an instance method of a class, outside any
+    # no receiver), and the variables a rescue or a for writes, written in an instance method of a class, outside any
     # block, each with the class, the variable, the line, and the call's
     # offset. Such a call writes on an object of the class or a subclass,
     # so it reaches the class's family alone; a block may run with another
@@ -1093,10 +1104,24 @@ module Sigfactory
       found
     end
 
+    # The instance variables that a rescue or a for writes, as
+    # `rescue => @error` and `for @item in items` do.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> Array[Prism::InstanceVariableTargetNode]
+    def self.ivar_targets(node)
+      left = [node.is_a?(Prism::RescueNode) ? node.reference : (node.index if node.is_a?(Prism::ForNode))].compact #: Array[Prism::Node]
+      found = [] #: Array[Prism::InstanceVariableTargetNode]
+      while (target = left.pop)
+        found << target if target.is_a?(Prism::InstanceVariableTargetNode)
+        left.concat(target.compact_child_nodes)
+      end
+      found
+    end
+
     # @rbs definition: Prism::DefNode
-    #: (Prism::DefNode) -> Array[[Prism::CallNode, String]]
+    #: (Prism::DefNode) -> Array[[Prism::Node, String]]
     def self.own_calls(definition)
-      found = [] #: Array[[Prism::CallNode, String]]
+      found = [] #: Array[[Prism::Node, String]]
       nodes = [definition.parameters, definition.body].compact #: Array[Prism::Node]
       nodes.each do |node|
         next if node.is_a?(Prism::BlockNode) || node.is_a?(Prism::LambdaNode) || node.is_a?(Prism::DefNode) || node.is_a?(Prism::ClassNode) ||
@@ -1106,6 +1131,7 @@ module Sigfactory
           first = node.arguments&.arguments&.first
           found << [node, first.unescaped] if first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)
         end
+        ivar_targets(node).each { found << [_1, _1.name.to_s] }
         nodes.concat(node.compact_child_nodes)
       end
       found
@@ -1117,21 +1143,21 @@ module Sigfactory
     # @rbs own: Set[Integer]
     # @rbs iterators: Array[String]
     # @rbs responded: Set[Prism::Node]
-    #: (Prism::Node, ?Set[Integer], ?Array[String], ?Set[Prism::Node]) -> Array[[String?, Integer]]
-    def self.variable_sets_in(tree, own = Set.new, iterators = [], responded = Set.new)
+    # @rbs owned: Set[String?]
+    #: (Prism::Node, ?Set[Integer], ?Array[String], ?Set[Prism::Node], ?Set[String?]) -> Array[[String?, Integer]]
+    def self.variable_sets_in(tree, own = Set.new, iterators = [], responded = Set.new, owned = Set[nil])
       followed = responded.dup #: Set[Prism::Node]
       literal = ->(node) { node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode) ? node.unescaped : nil } #: ^(Prism::Node?) -> String?
       found = [] #: Array[[String?, Integer]]
       named = Set.new #: Set[Prism::Node]
-      quiet = Set.new #: Set[Prism::Node]
+      loaders = Loaders.new(owned)
       nodes = [tree] #: Array[Prism::Node]
       nodes.each do |node|
         nodes.concat(node.compact_child_nodes)
         # A loader that revives an object from data sets its variables to
         # whatever the data holds, with no write the checker sees, on any
-        # class it may build. Only the listed calls that build plain data
-        # are quiet; any other reference to a loader may be one.
-        found << [nil, node.location.start_line] if revives?(node, quiet)
+        # class it may build.
+        found << [nil, node.location.start_line] if loaders.builds?(node) || (node.is_a?(Prism::DefNode) && Loaders::HOOKS.include?(node.name))
         # The name as a value reaches the method without a send:
         # `:instance_variable_set.to_proc.call(box, :@x, 1)`, `&:send`.
         value = literal.(node)
@@ -1142,6 +1168,7 @@ module Sigfactory
         # Any block or lambda may run with another self: define_method,
         # instance_exec, or a callee that hands it to either.
         found.concat(ivar_writes(node)) if (node.is_a?(Prism::BlockNode) || node.is_a?(Prism::LambdaNode)) && !followed.include?(node)
+        ivar_targets(node).each { found << [_1.name.to_s, _1.location.start_line] unless own.include?(_1.location.start_offset) }
         next unless node.is_a?(Prism::CallNode)
 
         # A core iterator yields to its block, which writes on this self.
@@ -1155,8 +1182,14 @@ module Sigfactory
         # together, or both arguments after a computed selector.
         splat = args.any? { _1.is_a?(Prism::SplatNode) || _1.is_a?(Prism::ForwardingArgumentsNode) }
         first = args.first
-        named << first if first
         name = literal.(first)
+        # Any other call may keep the name and send it later, as
+        # `enum_for(:instance_variable_set, :@x, 1)` does.
+        if SELECTED_CALLS.include?(node.name)
+          named << first if first
+        elsif name && FORWARDERS.include?(name) && args.size > 1
+          found << [nil, line]
+        end
         case node.name
         when :instance_variable_set
           found << [name, line] unless own.include?(node.location.start_offset)
@@ -1169,7 +1202,7 @@ module Sigfactory
         when :to_proc
           receiver = node.receiver
           found << [nil, line] unless receiver.is_a?(Prism::SymbolNode) && !FORWARDERS.include?(receiver.unescaped)
-        when :send, :public_send, :__send__
+        when :send, :public_send, :__send__, :enum_for, :to_enum
           if name == "instance_variable_set"
             found << [literal.(args[1]), line]
           elsif name && ATTRIBUTE_WRITERS.include?(Literal.symbol(name))
@@ -1195,58 +1228,6 @@ module Sigfactory
         end
       end
       found
-    end
-
-    # The libraries that revive objects from data. Marshal, Oj, and Ox
-    # build any class from their data.
-    REVIVERS = %w[Marshal Oj Ox].to_set.freeze #: Set[String]
-
-    # YAML builds only plain data through these calls, unless a keyword
-    # below names classes to build. JSON revives only a class that defines
-    # json_create, a hook below, so it is not listed.
-    PLAIN_LOADS = {
-      "YAML" => %i[load safe_load load_file safe_load_file dump safe_dump dump_stream parse parse_file],
-      "Psych" => %i[load safe_load load_file safe_load_file dump safe_dump dump_stream parse parse_file]
-    }.freeze #: Hash[String, Array[Symbol]]
-
-    # The keyword that lets YAML build a class of the app.
-    BUILDING = %i[permitted_classes].to_set.freeze #: Set[Symbol]
-
-    # The hooks a loader calls on the object it revives; a class that
-    # defines one is revived somewhere, possibly outside the texts.
-    REVIVE_HOOKS = %i[init_with marshal_load _load revive yaml_initialize json_create].to_set.freeze #: Set[Symbol]
-
-    # Whether the node may revive an object. A call on YAML or Psych
-    # in PLAIN_LOADS with no keyword in BUILDING marks its receiver quiet;
-    # any other reference to them, as `coder: YAML`, may hand them data
-    # that names a class. A name of a loader as a value may reach one by
-    # const_get.
-    # @rbs node: Prism::Node
-    # @rbs quiet: Set[Prism::Node]
-    #: (Prism::Node, Set[Prism::Node]) -> bool
-    def self.revives?(node, quiet)
-      case node
-      when Prism::CallNode
-        receiver = node.receiver
-        if receiver.is_a?(Prism::ConstantReadNode) || receiver.is_a?(Prism::ConstantPathNode)
-          plain = PLAIN_LOADS[receiver.name.to_s]
-          keywords = [] #: Array[Prism::Node]
-          (node.arguments&.arguments || []).each { keywords.concat(_1.elements) if _1.is_a?(Prism::KeywordHashNode) }
-          building = keywords.any? { !_1.is_a?(Prism::AssocNode) || !_1.key.is_a?(Prism::SymbolNode) || BUILDING.include?(Literal.symbol(_1.key.unescaped)) }
-          quiet << receiver if plain&.include?(node.name) && !building
-        end
-        false
-      when Prism::ConstantReadNode, Prism::ConstantPathNode
-        name = node.name.to_s
-        REVIVERS.include?(name) || (PLAIN_LOADS.key?(name) && !quiet.include?(node))
-      when Prism::DefNode
-        REVIVE_HOOKS.include?(node.name)
-      when Prism::SymbolNode, Prism::StringNode
-        text = node.unescaped
-        REVIVERS.include?(text) || PLAIN_LOADS.key?(text) || REVIVE_HOOKS.include?(Literal.symbol(text))
-      else
-        false
-      end
     end
 
     # Each instance variable a tree writes, with its line.
@@ -1946,11 +1927,86 @@ module Sigfactory
           # code (a partial double, a stub, a helper that changes it), may
           # answer the name with another value.
           return "the file calls `#{name}` at line #{at}, which reaches the memoized values" if Outline.reaches_memo?(part)
+          return "the file calls `#{name}` at line #{at}, which gives the example as a value" if name == EXAMPLE_READER
+          return "the file hands the class of the example to `#{name}` at line #{at}" if Outline.hands_class?(part)
           if (part.arguments&.arguments || []).any? { Outline.holds_self?(_1) } || (part.receiver && name != "class" && Outline.holds_self?(part.receiver) && !part.receiver.is_a?(Prism::SelfNode))
             return "the file hands the example to `#{name}` at line #{at}, which may change what it answers"
           end
+        when Prism::SymbolNode, Prism::StringNode
+          return "the file names #{EXAMPLE_READER} at line #{at}, which gives the example as a value" if part.unescaped.include?(EXAMPLE_READER)
         end
         parts.concat(part.compact_child_nodes)
+      end
+      nil
+    end
+
+    # The method, and the variable, where RSpec's Example keeps the object
+    # its block runs on.
+    EXAMPLE_READER = "example_group_instance" #: String
+
+    # Whether a call is given the class of self, as
+    # `allow_any_instance_of(self.class)` is, which may then define any
+    # method of it.
+    # @rbs call: Prism::CallNode
+    #: (Prism::CallNode) -> bool
+    def self.hands_class?(call)
+      parts = (call.arguments&.arguments || []).dup #: Array[Prism::Node]
+      until parts.empty?
+        part = parts.pop || raise
+        return true if part.is_a?(Prism::CallNode) && !part.receiver.nil? && on_self?(part)
+
+        # `self.class.name` reads the class and hands out a name.
+        inner = part.is_a?(Prism::CallNode) ? part.receiver : nil
+        parts.concat(part.compact_child_nodes.reject { _1.equal?(inner) })
+      end
+      false
+    end
+
+    # The blocks that run on something other than an example: a module, a
+    # class, a shared group, a matcher or a factory, or whatever self is
+    # around the call.
+    BODIES = %w[configure included extended prepended class_methods new define refine shared_examples shared_examples_for shared_context].to_set.freeze #: Set[String]
+
+    # What a file holds that changes the example it runs in, outside the
+    # groups it writes: a hook of the configuration, a method of a helper
+    # module, and a shared context run in the examples of other files. A
+    # module extended there, or a method made there, answers ahead of a
+    # let. In a class or module body, and in the blocks of BODIES, self is
+    # no example. A group's own body is dynamic_lets' to read, and changes
+    # the examples of its own file alone.
+    # @rbs tree: Prism::Node
+    #: (Prism::Node) -> [Integer, String]?
+    def self.changes_example(tree)
+      pending = [[tree, false]] #: Array[[Prism::Node, bool]]
+      until pending.empty?
+        node, inside = pending.pop || raise
+        at = node.location.start_line
+        case node
+        when Prism::ClassNode, Prism::ModuleNode then inside = false
+        when Prism::LambdaNode then inside = true
+        when Prism::DefNode
+          return [at, "defines #{node.name} in a block or a def"] if inside
+
+          inside = node.receiver.nil?
+        when Prism::AliasMethodNode, Prism::UndefNode
+          return [at, "changes a method in a block or a def"] if inside
+        when Prism::SymbolNode, Prism::StringNode
+          return [at, "names #{EXAMPLE_READER}"] if node.unescaped.include?(EXAMPLE_READER)
+        when Prism::CallNode
+          next if Specs.group?(node)
+
+          name = node.name.to_s
+          return [at, "calls #{name}"] if name == EXAMPLE_READER || name == "instance_exec" || hands_class?(node)
+          matcher = name == "include"
+          return [at, "calls #{name} on the example"] if inside && OPENERS.include?(name) && on_self?(node.receiver) && !matcher && !sent_plainly?(node)
+
+          if (block = node.block).is_a?(Prism::BlockNode)
+            pending << [block, inside || !BODIES.include?(name)]
+            node.compact_child_nodes.each { pending << [_1, inside] unless _1.equal?(block) }
+            next
+          end
+        end
+        node.compact_child_nodes.each { pending << [_1, inside] }
       end
       nil
     end
@@ -2194,6 +2250,9 @@ module Sigfactory
       # `allow(itself)` do, so the place is not one the checks below see.
       if (line = Outline.example_escapes(result.value))
         return "#{path} holds the example as a value at line #{line}, which any code may then change"
+      end
+      if (change = Outline.changes_example(result.value))
+        return "#{path} #{change.last} at line #{change.first}, which may change what an example answers"
       end
       reader = Reader.new([], path)
       reader.read(result.value)

@@ -10,6 +10,8 @@ module Sigfactory
 
     @result_flow: bool
 
+    @typed: Typed
+
     @named: Set[String]
 
     @hashes: Set[[ String, Integer, String, Integer ]]
@@ -38,6 +40,45 @@ module Sigfactory
     # A send by a literal name is the call it names; one by any other name
     # may be any mutator, so it changes its receiver too.
     SENDS: Array[Symbol]
+
+    # The mutators that store what they are given, and nothing a block or
+    # the elements make.
+    STORES: Array[Symbol]
+
+    # What the checker says of the collections the texts make with a call:
+    # locals has the place of each write of a local whose value it typed as
+    # one, and variables that of each such write of an instance variable.
+    # stores has the calls by line whose every store it accepted, and
+    # refused the other stores in what it typed as a collection.
+    class Typed < Data
+      attr_reader locals(): Set[[ String, Integer, Integer ]]
+
+      attr_reader variables(): Set[[ String, Integer, String ]]
+
+      attr_reader stores(): Set[[ String, Integer, String ]]
+
+      attr_reader refused(): Set[[ String, Integer, String ]]
+
+      def self.new: (Set[[ String, Integer, Integer ]] locals, Set[[ String, Integer, String ]] variables, Set[[ String, Integer, String ]] stores, Set[[ String, Integer, String ]] refused) -> instance
+                  | (locals: Set[[ String, Integer, Integer ]], variables: Set[[ String, Integer, String ]], stores: Set[[ String, Integer, String ]], refused: Set[[ String, Integer, String ]]) -> instance
+
+      def self.members: () -> [ :locals, :variables, :stores, :refused ]
+
+      def members: () -> [ :locals, :variables, :stores, :refused ]
+    end
+
+    UNTYPED: Typed
+
+    # The type of a collection whose elements the checker knows.
+    COLLECTION: Regexp
+
+    # A store of an untyped value may store anything, and one in a union
+    # says nothing of the one collection that it reaches.
+    # @rbs writes: Array[Reassigned::LocalWrite]
+    # @rbs assignments: Array[Results::Assignment]
+    # @rbs calls: Array[Parameters::Call]
+    # : (Array[Reassigned::LocalWrite], Array[Results::Assignment], Array[Parameters::Call]) -> Typed
+    def self.typed: (Array[Reassigned::LocalWrite], Array[Results::Assignment], Array[Parameters::Call]) -> Typed
 
     attr_reader defs: Set[[ String, Integer ]]
 
@@ -149,9 +190,10 @@ module Sigfactory
     # @rbs named: Set[String]
     # @rbs unheld: Set[String]
     # @rbs result_flow: bool
+    # @rbs typed: Typed
     # @rbs growing: bool
-    # : (Assigned::Code, ?Hash[String, Set[String]], ?Hash[String, Array[String]], ?Set[String], ?Set[String], ?result_flow: bool, ?growing: bool) -> void
-    def initialize: (Assigned::Code, ?Hash[String, Set[String]], ?Hash[String, Array[String]], ?Set[String], ?Set[String], ?result_flow: bool, ?growing: bool) -> void
+    # : (Assigned::Code, ?Hash[String, Set[String]], ?Hash[String, Array[String]], ?Set[String], ?Set[String], ?result_flow: bool, ?typed: Typed, ?growing: bool) -> void
+    def initialize: (Assigned::Code, ?Hash[String, Set[String]], ?Hash[String, Array[String]], ?Set[String], ?Set[String], ?result_flow: bool, ?typed: Typed, ?growing: bool) -> void
 
     # The type of a write that gives a variable a collection whose class no
     # later store changes (SIGFACTORY_GROWING_COLLECTIONS=1).
@@ -173,6 +215,18 @@ module Sigfactory
     # @rbs growing: GrowingCollections?
     # : (Array[Assigned::Def], ?Set[String], ?GrowingCollections?) -> Set[String]
     def scan: (Array[Assigned::Def], ?Set[String], ?GrowingCollections?) -> Set[String]
+
+    # @rbs names: Set[String]
+    # @rbs edges: Array[[String, String]]
+    # : (Set[String], Array[[String, String]]) -> void
+    def grow: (Set[String], Array[[ String, String ]]) -> void
+
+    # The names whose collection a value may be: the branches of a
+    # condition, the sides of an `||`, and the value of a write.
+    # @rbs method: Symbol
+    # @rbs node: Prism::Node?
+    # : (Symbol, Prism::Node?) -> Array[String]
+    def references: (Symbol, Prism::Node?) -> Array[String]
 
     # Sorts the instance variable writes of a held def into the ones that
     # stand apart from its collections and the ones that keep the hold.

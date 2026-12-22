@@ -45,7 +45,7 @@ class WriterReadsTest < Minitest::Test
       File.write(File.join(dir, "lib/parcel.rb"), PARCEL)
       status, _out, err = Shop.sigfactory(dir, "init")
       assert_equal 0, status, err
-      File.write(File.join(dir, "config/sigfactory.rb"), "Sigfactory.types_from_bodies = true\n")
+      File.write(File.join(dir, "config/sigfactory.rb"), "Sigfactory.infer_types = true\n")
 
       ENV["SIGFACTORY_WRITER_READS"] = nil
       status, _out, err = Shop.sigfactory(dir, "rbs")

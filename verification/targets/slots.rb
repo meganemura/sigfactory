@@ -4,7 +4,7 @@
 # the slots group of the KPIs reads them (docs/metrics.md). A slot is a
 # method's result, a parameter, or an instance variable of the app's own
 # classes, as `.sigfactory/results.json` holds them after a run with
-# types_from_bodies on.
+# infer_types on.
 #
 #   ruby verification/targets/slots.rb <results.json> <output folder> [--ledger LEDGER_TSV] [--gamma SPLIT_JSON] [--roles FILE] [--signatures SIG_DIR]
 #

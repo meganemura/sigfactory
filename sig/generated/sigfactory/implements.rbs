@@ -193,6 +193,48 @@ module Sigfactory
     # : (Prism::ModuleNode | Prism::ClassNode, String, Array[Found]) -> void
     def self.own_methods: (Prism::ModuleNode | Prism::ClassNode, String, Array[Found]) -> void
 
+    # What a block or a def that Grape runs on an endpoint stands for until
+    # instance_of says the class: `<endpoint:path:line>`. A file that
+    # defines an API or its helpers is `<endpoints:path>`, and the self of a
+    # params block in the body of a class or module is `<params:name>`.
+    ENDPOINT: Regexp
+
+    ENDPOINTS: Regexp
+
+    PARAMS: Regexp
+
+    # The calls whose block has another self than the code around it.
+    OTHER_SELF: Array[Symbol]
+
+    # The notes of a file with a Grape API in it, by line: the self of each
+    # block and def that runs on an endpoint, of each params block, and the
+    # class `helpers do` defines its methods in.
+    # @rbs node: Prism::Node
+    # @rbs path: String
+    # @rbs instance_of: ^(String) -> String?
+    # : (Prism::Node, String, ^(String) -> String?) -> Hash[Integer, String]
+    def self.endpoints: (Prism::Node, String, ^(String) -> String?) -> Hash[Integer, String]
+
+    # The blocks, lambdas, and defs of a file, by the line each opens on.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Hash[Integer, Array[Prism::Node]]
+    def self.opened: (Prism::Node) -> Hash[Integer, Array[Prism::Node]]
+
+    # @rbs node: Prism::Node
+    # @rbs outer: Prism::Node
+    # : (Prism::Node, Prism::Node) -> bool
+    def self.within?: (Prism::Node, Prism::Node) -> bool
+
+    # Notes the self of each params block that a class or module body runs on
+    # itself: `params` in a def is a method of an instance, whatever the
+    # file defines beside it.
+    # @rbs node: Prism::Node
+    # @rbs nesting: Array[String]
+    # @rbs notes: Hash[Integer, String]
+    # @rbs instance_of: ^(String) -> String?
+    # : (Prism::Node, Array[String], Hash[Integer, String], ^(String) -> String?) -> void
+    def self.params_blocks: (Prism::Node, Array[String], Hash[Integer, String], ^(String) -> String?) -> void
+
     # Each block of `Module.new do` that extends ActiveSupport::Concern and
     # calls `included do`, as the line the block opens on and the line of
     # the included block, which is where Ruby says the block is.

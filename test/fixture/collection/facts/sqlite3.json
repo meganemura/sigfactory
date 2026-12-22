@@ -1,0 +1,53 @@
+{
+ "gem": "sqlite3",
+ "version": null,
+ "outside": [
+  {
+   "namespace": {
+    "name": "SQLite3::ForkSafety",
+    "kind": "module",
+    "superclass": null,
+    "includes": [],
+    "extends": [],
+    "self_type": null,
+    "constants": [],
+    "defined_methods": [
+     {"name":"discard","singleton":true,"visibility":"public","parameters":[]},
+     {"name":"hook!","singleton":true,"visibility":"public","parameters":[]},
+     {"name":"suppress_warnings!","singleton":true,"visibility":"public","parameters":[]},
+     {"name":"track","singleton":true,"visibility":"public","parameters":[["req","database"]]}
+    ],
+    "record": null,
+    "url_helpers": null,
+    "generated_methods": [],
+    "mailer_actions": [],
+    "mailer_prefixes": [],
+    "prepends": [],
+    "gem_methods": [],
+    "delivered_later": null
+   },
+   "app_methods": []
+  },
+  {
+   "namespace": {
+    "name": "SQLite3::ForkSafety::CoreExt",
+    "kind": "module",
+    "superclass": null,
+    "includes": [],
+    "extends": [],
+    "self_type": null,
+    "constants": [],
+    "defined_methods": [{"name":"_fork","singleton":false,"visibility":"public","parameters":[]}],
+    "record": null,
+    "url_helpers": null,
+    "generated_methods": [],
+    "mailer_actions": [],
+    "mailer_prefixes": [],
+    "prepends": [],
+    "gem_methods": [],
+    "delivered_later": null
+   },
+   "app_methods": []
+  }
+ ]
+}

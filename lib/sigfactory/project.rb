@@ -17,6 +17,7 @@ require_relative "signatures"
 require_relative "steepfile"
 require_relative "templates"
 require_relative "rake_files"
+require_relative "reader_tests"
 require_relative "reassigned"
 require_relative "unchecked"
 
@@ -83,6 +84,8 @@ module Sigfactory
     # @rbs @unsaved_at: Hash[String, Hash[Integer, String]]
     # @rbs @held_at: Hash[String, Hash[Integer, [String, String]]]
     # @rbs @guarded_at: Hash[String, Hash[Integer, String]]
+    # @rbs @told_at: Hash[String, Array[ReaderTests::Place]]
+    # @rbs @mixed_at: Hash[String, Hash[Integer, String]]
     # @rbs @raking: bool
     # @rbs @templates: Hash[String, Templates::Read]
     # @rbs @loaded: bool
@@ -112,6 +115,7 @@ module Sigfactory
     # file did not parse. Its default severities hide both.
     UNEXPECTED = "Ruby::UnexpectedError" #: String
     NO_METHOD = "Ruby::NoMethod" #: String
+    UNRESOLVED = "Ruby::UnresolvedOverloading" #: String
     SYNTAX = "Ruby::SyntaxError" #: String
 
     # The ids of what sigfactory reports about code Steep did not check.
@@ -191,6 +195,8 @@ module Sigfactory
       @unsaved_at = {}
       @held_at = {}
       @guarded_at = {}
+      @told_at = {}
+      @mixed_at = {}
       @raking = false
       @templates = {}
       @loaded = false
@@ -377,6 +383,31 @@ module Sigfactory
       @guarded_at = notes
     end
 
+    # Yields while the checker reads each named file with an expression in
+    # front of each of its places (ReaderTests), and gives what the block
+    # gave. What it said of the files as they are does not stay with Steep,
+    # which reads them again when it is asked next.
+    # @rbs places: Hash[String, Array[ReaderTests::Place]]
+    # @rbs &block: () -> Array[Diagnostic]
+    #: (Hash[String, Array[ReaderTests::Place]]) { () -> Array[Diagnostic] } -> Array[Diagnostic]
+    def telling(places, &block)
+      @told_at = places
+      reread
+      yield
+    ensure
+      @told_at = {}
+      reread
+    end
+
+    # Names the lines of the defs of a view helper that a class includes
+    # too, by path, each with the type of self there: the view alone, or a
+    # union of the view and those classes (HelperSelf).
+    # @rbs notes: Hash[String, Hash[Integer, String]]
+    #: (Hash[String, Hash[Integer, String]]) -> void
+    def mixed_at(notes)
+      @mixed_at = notes
+    end
+
     # Hands the checker the app's templates, each read as a method body of
     # its view at a path of its own (Templates). Until then it reads none.
     # @rbs reads: Array[Templates::Read]
@@ -385,7 +416,7 @@ module Sigfactory
       @templates = reads.to_h { [_1.checked, _1] }
     end
 
-    # Has the checker read each Rake file as the body of a method of
+    # Has the checker read the top level of each Rake file with self as
     # RakeFiles::MAIN, whose signature includes the modules Rake extends
     # main with, where on is true. Until then it reads them as they are.
     # @rbs on: bool
@@ -419,6 +450,8 @@ module Sigfactory
       return RakeFiles.wrap(text).first || text if @raking && RakeFiles.file?(path)
       return text unless path.end_with?(".rb")
 
+      told = @told_at[path]
+      text = ReaderTests.written(text, told) if told
       # sigfactory's own notes go in after, so they stay.
       text = Asserted.blank(text) if @plain_inference
       text = GenericTails.rewrite(text).text if @generic_tails
@@ -426,6 +459,8 @@ module Sigfactory
       text = Implements.noted(text, notes) if notes
       guarded = @guarded_at[path]
       text = Implements.noted(text, guarded) if guarded
+      mixed = @mixed_at[path]
+      text = Implements.noted(text, mixed) if mixed
       held = @held_at[path]
       text = Implements.held(text, held) if held
       Implements.annotate(text, @known, @self_of, @instance_of, path)
@@ -919,6 +954,7 @@ module Sigfactory
       @unsaved_at = other.unsaved_notes
       @held_at = other.held_notes
       @guarded_at = other.guarded_notes
+      @mixed_at = other.mixed_notes
       @templates = other.templates
       @service = nil
       reread
@@ -979,6 +1015,9 @@ module Sigfactory
 
     #: () -> Hash[String, Hash[Integer, String]]
     def guarded_notes = @guarded_at
+
+    #: () -> Hash[String, Hash[Integer, String]]
+    def mixed_notes = @mixed_at
 
     private
 
@@ -1138,7 +1177,15 @@ module Sigfactory
       return [] unless typing && root
 
       parents = parents_of(root)
-      context = ->(node) { context_at(path, target, file.content, node) } #: ^(untyped) -> untyped
+      # Self, the method, and the instance variables declared are the same
+      # everywhere in one body, and each question checks the whole file
+      # again, so a body is asked once.
+      contexts = {} #: Hash[untyped, untyped]
+      contexts.compare_by_identity
+      context = lambda do |node|
+        body = body_around(node, parents)
+        contexts.fetch(body) { contexts[body] = context_at(path, target, file.content, node) }
+      end #: ^(untyped) -> untyped
       calls = [root, *parents.keys].select { roots ? %i[send csend].include?(_1.type) : query?(_1) }.sort_by do |call|
         location = call.location.selector || call.location.expression
         [location.line, location.column]
@@ -2317,6 +2364,27 @@ module Sigfactory
         cursor: node.location.expression.begin_pos
       )
       typing.cursor_context.context
+    end
+
+    # The body a node is evaluated in: the block, lambda, method, class, or
+    # module around it, nil at the top. The call a block is passed to and a
+    # superclass belong to the body outside.
+    # @rbs node: untyped
+    # @rbs parents: Hash[untyped, untyped]
+    #: (untyped, Hash[untyped, untyped]) -> untyped
+    def body_around(node, parents)
+      child = node
+      while (scope = parents[child])
+        inside = case scope.type
+                 when :block, :numblock, :itblock, :sclass then !scope.children[0].equal?(child)
+                 when :class then scope.children[2].equal?(child)
+                 when :def, :defs, :module then true
+                 end
+        return scope if inside
+
+        child = scope
+      end
+      nil
     end
 
     # @rbs node: untyped

@@ -433,31 +433,92 @@ module Sigfactory
     # string in which a def does.
     OWN = %i[extend singleton_class define_singleton_method instance_eval instance_exec].freeze #: Array[Symbol]
 
-    # Whether some code gives an object a method of its own, in a way that
-    # may be a collection: `def xs.count`, `class << xs`, `xs.extend(Loud)`.
-    # Such an object answers count with anything, whoever holds it, so with
-    # one of these no collection's own answers are known.
+    # The classes a literal array or hash runs the methods of.
+    ABOVE = %w[Array Hash Object BasicObject].freeze #: Array[String]
+
+    # Whether some code may give a collection a method of its own: `def
+    # xs.count`, `class << xs`, `xs.extend(Loud)`. Such an object answers
+    # count with anything, whoever holds it, so with one of these no
+    # collection's own answers are known. Only code whose object is a class
+    # by the text, or self where self is no collection, is passed over: a
+    # constant may name a collection as a local may.
     # @rbs roots: Array[Prism::Node]
     #: (Array[Prism::Node]) -> bool
     def self.own_methods?(roots)
       nodes = roots.dup
       nodes.each { nodes.concat(_1.compact_child_nodes) }
-      nodes.any? do |node|
+      classes = nodes.filter_map { |node| node.constant_path.slice[/\w+\z/] if node.is_a?(Prism::ClassNode) || node.is_a?(Prism::ModuleNode) }.to_set
+      nodes.each do |node|
         case node
-        when Prism::DefNode then object?(node.receiver)
-        when Prism::SingletonClassNode then object?(node.expression)
-        when Prism::CallNode
-          first = node.arguments&.arguments&.first
-          name = CollectionFlow::SENDS.include?(node.name) && first.is_a?(Prism::SymbolNode) ? first.unescaped.to_sym : node.name
-          OWN.include?(name) && object?(node.receiver)
-        else false
+        when Prism::ConstantWriteNode, Prism::ConstantTargetNode, Prism::ConstantOrWriteNode, Prism::ConstantAndWriteNode,
+             Prism::ConstantPathTargetNode then classes.delete(node.name.to_s)
+        when Prism::ConstantPathWriteNode, Prism::ConstantPathOrWriteNode, Prism::ConstantPathAndWriteNode then classes.delete(node.target.name.to_s)
         end
+      end
+      return true if nodes.any? { |node| (node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode)) && OWN.include?(node.unescaped.to_sym) }
+
+      roots.any? { |root| gives_own?(root, true, classes) }
+    end
+
+    # @rbs node: Prism::Node
+    # @rbs plain: bool -- whether self is no collection here
+    # @rbs classes: Set[String] -- the constants the texts make a class or a module
+    #: (Prism::Node, bool, Set[String]) -> bool
+    def self.gives_own?(node, plain, classes)
+      inside = plain
+      case node
+      when Prism::ClassNode then inside = !ABOVE.include?(node.constant_path.slice[/\w+\z/])
+        # The body runs with the class as self, and its defs with an
+        # instance, so only a def asks which class it is.
+        return node.compact_child_nodes.any? { gives_own_body?(_1, inside, classes) }
+      when Prism::ModuleNode then return node.compact_child_nodes.any? { gives_own_body?(_1, false, classes) }
+      when Prism::SingletonClassNode
+        return true unless class?(node.expression, plain, classes)
+
+        inside = true
+      when Prism::DefNode
+        return true if node.receiver && !class?(node.receiver, plain, classes)
+
+        inside = true if node.receiver
+      when Prism::CallNode
+        return true if node.name == :extend_object
+        return true if OWN.include?(node.name) && !class?(node.receiver, plain, classes)
+      end
+      node.compact_child_nodes.any? { gives_own?(_1, inside, classes) }
+    end
+
+    # The statements of a class's or a module's body, where self is the
+    # class, and the defs in it, where self is an instance.
+    # @rbs node: Prism::Node
+    # @rbs instance: bool -- whether an instance is no collection
+    # @rbs classes: Set[String]
+    #: (Prism::Node, bool, Set[String]) -> bool
+    def self.gives_own_body?(node, instance, classes)
+      case node
+      when Prism::DefNode
+        return node.compact_child_nodes.any? { gives_own?(_1, instance, classes) } unless node.receiver
+
+        !class?(node.receiver, true, classes) || node.compact_child_nodes.any? { gives_own?(_1, true, classes) }
+      when Prism::ClassNode, Prism::ModuleNode, Prism::SingletonClassNode then gives_own?(node, true, classes)
+      when Prism::BlockNode then gives_own?(node, instance, classes)
+      when Prism::CallNode
+        (OWN.include?(node.name) && !class?(node.receiver, true, classes)) || node.name == :extend_object ||
+          node.compact_child_nodes.any? { gives_own_body?(_1, instance, classes) }
+      else node.compact_child_nodes.any? { gives_own_body?(_1, instance, classes) }
       end
     end
 
     # @rbs node: Prism::Node?
-    #: (Prism::Node?) -> bool
-    def self.object?(node) = ![NilClass, Prism::SelfNode, Prism::ConstantReadNode, Prism::ConstantPathNode].include?(node.class)
+    # @rbs plain: bool
+    # @rbs classes: Set[String]
+    #: (Prism::Node?, bool, Set[String]) -> bool
+    def self.class?(node, plain, classes)
+      case node
+      when nil, Prism::SelfNode then plain
+      when Prism::ConstantReadNode, Prism::ConstantPathNode then classes.include?(node.slice[/\w+\z/].to_s)
+      else false
+      end
+    end
 
     # Whether a name CollectionFlow follows is open, a reader that Ruby made
     # for an open variable included.

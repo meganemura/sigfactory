@@ -55,10 +55,14 @@ class AccessorCallersTest < Minitest::Test
     skip Shop.missing if Shop.missing
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
-      # Leave only the three classes the proof covers in this copy.
-      Dir[File.join(dir, "{app,test,config/initializers}/**/*.rb")].each { File.unlink(_1) }
+      # Leave only the three classes the proof covers in this copy: a file
+      # under vendor/ counts as any other the app can load, and the shop's
+      # application loads the one there.
+      Dir[File.join(dir, "{app,test,config/initializers,vendor}/**/*.rb")].each { File.unlink(_1) }
+      application = File.join(dir, "config/application.rb")
+      File.write(application, File.read(application).sub(/^require_relative .*vendor.*\n/, ""))
       FileUtils.cp(File.join(__dir__, "support/rails.rbs"), File.join(dir, "sig/rails.rbs"))
-      File.write(File.join(dir, "config/sigfactory.rb"), "Sigfactory.types_from_bodies = true\n")
+      File.write(File.join(dir, "config/sigfactory.rb"), "Sigfactory.infer_types = true\n")
       File.write(File.join(dir, "app/models/application_record.rb"), BASE)
       File.write(File.join(dir, "app/models/order.rb"), MODEL)
       caller_path = File.join(dir, "app/models/customer.rb")

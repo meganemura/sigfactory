@@ -1,0 +1,47 @@
+# frozen_string_literal: true
+
+require "test_helper"
+
+# Overrides says where a method of a class above may be answered by a body
+# that no namespace lists. The probes of test/probes/unlisted-overrides run
+# the same texts.
+class OverridesTest < Minitest::Test
+  BASE = "class Box\n  def title = \"t\"\nend\nclass Crate < Box\nend\n"
+
+  def overrides(code, settled: Set.new)
+    texts = { "lib/box.rb" => BASE, "lib/late.rb" => code }
+    Sigfactory::Overrides.new(texts, texts.each_value.flat_map { Sigfactory::Outline.of(_1) }, settled)
+  end
+
+  # Box lists the method, and Crate stands below it.
+  def place(code, name: "title", singleton: false)
+    overrides(code).place(name, singleton, ->(owner) { owner == "Box" }, ->(owner) { owner == "Crate" })
+  end
+
+  def test_a_body_that_no_class_statement_shows_has_a_place
+    ["Crate.class_eval do\n  def title = 1\nend", "Crate.class_exec { attr_reader :title }", "Crate.define_method(:title) { 1 }", "class Crate\n  def go\n    def title = 1\n  end\nend"].each do |code|
+      assert_match(/ at lib\/late\.rb:\d\z/, place(code), code)
+    end
+    assert_equal "def at lib/late.rb:1", place("def Crate.title = 1", singleton: true)
+    ["class Late\n  def title = 1\nend", "Crate.class_eval do\n  def size = 1\nend", "Crate.class_eval do\n  def self.title = 1\nend", "D = Class.new do\n  def title = 1\nend"].each { assert_nil place(_1), _1 }
+  end
+
+  def test_a_class_is_loose_where_no_text_settles_its_superclass
+    ["class Late < pick\nend", "Parent = Box\nclass Late < Parent\nend", "Late = Class.new(Box)\nclass Late\nend", "Object.const_set(:Parent, Box)\nclass Late < Parent\nend",
+     "Object.const_set(name, Box)\nclass Late < Parent\nend", "class Late < (big ? Box : Object)\nend"].each { assert_equal Set["Late"], overrides(_1).loose, _1 }
+    ["class Late\nend", "class Late < Box\nend", "class Late < Struct.new(:a)\nend", "class Late < Data.define(:a)\nend", "class Late < Gem::Command\nend", "Parent = 1\nclass Late < Struct\nend"].each { assert_empty overrides(_1).loose, _1 }
+    assert_empty overrides("class Late < pick\nend", settled: Set["Late"]).loose, "the booted app gave the superclass"
+  end
+
+  # A block may run on any class that its call is given or makes.
+  def test_a_def_in_a_block_of_an_unknown_call_may_define_on_any_class
+    owners = ->(code) { Sigfactory::Redefined.definitions({ "lib/late.rb" => code }).find { _1.names == ["title"] }.owners }
+    ["maker(Box) { def title = 1 }", "K.new(Box) { def title = 1 }", "Class.new(pick) { def title = 1 }"].each { assert_nil owners.(_1), _1 }
+    assert_equal ["Box"], owners.("Class.new(Box) { def title = 1 }")
+    ["Struct.new(:a) { def title = 1 }", "Class.new { def title = 1 }"].each { assert_equal [Sigfactory::Redefined::MADE], owners.(_1), _1 }
+    ["[1].each { def title = 1 }", "describe('it') { def title = 1 }"].each { assert_equal ["Object"], owners.(_1), _1 }
+    assert_equal ["Late"], owners.("class Late\n  scope :old, -> { all }, if: [:a] do\n    def title = 1\n  end\nend"), "a macro's own class"
+    assert_nil owners.("class Late\n  scope :old, Box do\n    def title = 1\n  end\nend")
+    assert_equal ["Late"], owners.("maker(Box) do\n  class Late\n    def title = 1\n  end\nend"), "a class statement is not changed by the block around it"
+  end
+end

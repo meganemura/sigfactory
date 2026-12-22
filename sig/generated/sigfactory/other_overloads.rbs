@@ -16,6 +16,11 @@ module Sigfactory
   # them. What this file cannot follow (a splat, an instance variable, a
   # block's parameter) keeps the refusal.
   #
+  # The checker also takes one overload for a whole argument, so it refuses
+  # `/a/.match?(name)` with a `String | nil`, where one overload takes the
+  # String and another the nil. Ruby takes the value the argument holds, so
+  # that refusal goes too where some overload takes each value it may hold.
+  #
   # It holds the answers for one checked file. It reads Steep's typing and
   # its subtyping, and no file.
   class OtherOverloads
@@ -83,6 +88,8 @@ module Sigfactory
     MOST_CHOICES: Integer
 
     @at: untyped
+
+    @held: Hash[untyped, untyped]
 
     @readings: Hash[untyped, Array[Reading]]
 
@@ -175,6 +182,13 @@ module Sigfactory
     # @rbs node: untyped
     # : (untyped) -> bool
     def refused_call?: (untyped) -> bool
+
+    # Whether each value that the arguments may hold together is taken by
+    # some overload. A keyword and a block keep the checker's type.
+    # @rbs receiver: Reading
+    # @rbs node: untyped
+    # : (Reading, untyped) -> bool
+    def each_taken?: (Reading, untyped) -> bool
 
     # How often the code of a node reads each call with arguments and each
     # untyped value, through the writes of its locals. Two is as good as

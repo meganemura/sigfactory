@@ -31,11 +31,11 @@ The goal is that every line `sigfactory check` prints is true: false lines are z
 
 | Key | Meaning |
 | --- | --- |
-| `lines` | The lines with every switch on: `types_from_bodies` and `check_templates` (`full_check.rb`, in the daily run) |
+| `lines` | The lines with every switch on: `infer_types` and `check_templates` (`full_check.rb`, in the daily run) |
 | `places` | The places of those lines: a line that one finding repeats at other places counts once in `lines` and at each place here |
 | `real`, `false`, `unsure`, `asks`, `ungraded` | The places by the verdict the ledger of graded check lines gives them. They add up to `places` |
 | `switches_off` | The lines with every switch off, as an app gets them after `sigfactory init` |
-| `types_from_bodies` | The lines with types from bodies on |
+| `types_from_bodies` | The lines with `infer_types` on. The key keeps the switch's old name, so the history stays one line |
 
 The ledger is `ledger/<target>.jsonl` on the targets branch (`verification/targets/ledger.rb`).
 Use `asks` when the checker asks for a type. A graded `Ruby::UnannotatedEmptyCollection` marked `false` also counts as `asks`. The warning stays in the check.
@@ -52,7 +52,7 @@ The ledger keys them as it keys the app's, and `numbers.rb` says how long that c
 
 ### Everything on (`everything_on`)
 
-Goal 2 and goal 1 with everything on that the run turns on at once: `types_from_bodies`, `check_templates`, and `check_tests`, with the rename stage reading the tests and the compiled templates of that check.
+Goal 2 and goal 1 with everything on that the run turns on at once: `infer_types`, `check_templates`, and `check_tests`, with the rename stage reading the tests and the compiled templates of that check.
 The daily run already makes these numbers: after the check of the tests, it renames again on the files and signatures of that check (`renamable_tests` in the run's document).
 So this group adds no pass of its own.
 
@@ -209,7 +209,7 @@ the `verified-methods-<target>-<part>` artifact only, since it names methods.
 | Field | Meaning |
 |---|---|
 | `format` | 1 |
-| `app`, `revision`, `app_revision`, `fixture` | The app, the sigfactory commit that measured, the app's commit, and the shop fixture's tree |
+| `app`, `revision`, `app_revision`, `app_root`, `fixture` | The app, the sigfactory commit that measured, the app's commit, the app's folder in its repository (empty at the root), and the shop fixture's tree |
 | `measured`, `failure` | A run that did not finish says why and has no `methods` and no `totals`, never zeros |
 | `methods[].key` | `Owner#name`, or `Owner.name` for a singleton method; an overload list is one key |
 | `methods[].emitted_key`, `output`, `definitions` | The definition written for it (the key itself, or `Owner::_Record#name` when only the record interface has it), its file and line, and how many definitions have that key; `null` when nothing is written |
@@ -218,6 +218,17 @@ the `verified-methods-<target>-<part>` artifact only, since it names methods.
 | `methods[].unmet` | The obligations left: `argument_shape`, `overload_completeness`, `registry_correspondence`, `interface_correspondence`, `not_eligible`, `withdrawn`, `declared_by_app`, `no_contract`, `expansion_correspondence` (a definition a contract writes beside its typed rows, such as one per adapter statement, which no Lean check covers yet), `origin`; empty only when verified |
 | `methods[].evidence` | For a verified key: the theorem (`Withdrawal.Candidates.verified_on`, `Withdrawal.RegistryShape.verified` or `Withdrawal.RecordEmission.verified`), the checkers it stands on, the sigfactory revision, the overloads in order, and the contract's assumptions as `<contract>.assumed.<n>` |
 | `totals` | `generated`, `contract`, and `verified`, equal to the two fractions above, and the rows by status |
+
+The assumptions of a row are the ones its contract states. An empty list
+does not mean that nothing is taken on trust: which class answers a call
+in the booted app, the reading of the gem's source into premises, and the
+checker's own rules are inputs of every verified row
+([Verified RBS Generation](verified-rbs-generation.md#current-scope)).
+
+`sigfactory stats --evidence FILE` counts from this report only when it
+names the same app, by name and by folder, at the same full commit, and the same sigfactory commit
+where sigfactory runs from a checkout, with totals that can be true. The
+commit does not cover edits made since, so the output names the commit.
 
 `--attribute SECONDS` finds the contracts that a definition no typed row
 claims stands on: it writes the signatures without a group of contracts,
@@ -247,7 +258,7 @@ The page draws at most ten charts, chosen to say what sigfactory gives an app, w
 - Evidence: the shipped contracts and the Lean theorems (`trust`), which are the same for every target, each with the latest count split by gem or by part.
 - Rename (goal 2): the two renamable shares of free names, folded under the charts.
 
-Above them, "How much of my app gets typed?" shows the samples the pages workflow takes itself, for each app with `types_from_bodies` off and on: a table for the newest, and two charts per app over time, for the declarations with a type and for the typed calls.
+Above them, "How much of my app gets typed?" shows the samples the pages workflow takes itself, for each app with `infer_types` off and on: a table for the newest, and two charts per app over time, for the declarations with a type and for the typed calls.
 `verification/metrics/keep_samples.rb` keeps each sample of main in `generation.jsonl` on the `targets` branch, one line for an app at a sigfactory commit, and a new sample of the same commit takes the place of the old one.
 The lines are named by the setting and not "default", so a change of the default moves no line. A commit where the app was not measured is a gap, and a vertical line marks where the app's revision or the files counted changed. These counts cover more than the `slots` of `kpi.jsonl`, so the two are not joined.
 

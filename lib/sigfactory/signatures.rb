@@ -7,12 +7,12 @@ require_relative "facts"
 require_relative "rake_files"
 require_relative "grouped_scopes"
 require_relative "guards"
+require_relative "helper_self"
 require_relative "outline"
 require_relative "parameters"
 require_relative "current_attributes"
 require_relative "registry"
 require_relative "results"
-require_relative "ruby_calls"
 require_relative "scope_bodies"
 require_relative "templates"
 
@@ -234,6 +234,23 @@ module Sigfactory
     # the skeleton writes with `self.`: the reviewed list keys a def of
     # `class << self` the same way.
     SINGLETON = "::<<self" #: String
+    # The key, among what the app's files write, of a name that code run
+    # after the boot may give another body on a class that Rails fills: the
+    # class, its own object marked as SINGLETON, and the name as a pattern.
+    LATE = "late " #: String
+
+    # The type of a method that such code may give another body.
+    LATE_CALL = "(*untyped) ?{ (*untyped) [self: untyped] -> untyped } -> untyped" #: String
+
+    # @rbs owner: String
+    # @rbs name: String | Regexp
+    #: (String, String | Regexp) -> String
+    def self.late_key(owner, name) = "#{LATE}#{owner}##{name.is_a?(Regexp) ? name.source : "\\A#{Regexp.escape(name)}\\z"}"
+
+    # The classes that Rails fills for a model, as late_key names them.
+    # @rbs model: String
+    #: (String) -> Array[String]
+    def self.made_classes(model) = [model, "#{model}#{SINGLETON}", "#{model}::ActiveRecord_Relation", "#{model}::ActiveRecord_AssociationRelation", "#{model}::ActiveRecord_Associations_CollectionProxy"]
     # The same for a relation and for an association's proxy.
     RELATION_METHODS = "ActiveRecord::Relation::Methods" #: String
     RELATION = "ActiveRecord::Relation" #: String
@@ -402,6 +419,7 @@ module Sigfactory
     # Where the singleton class of Rails.application is declared, for an
     # application object with methods of its own.
     APPLICATION_OBJECT_PATH = "_application_object.rbs" #: String
+    ENDPOINTS_PATH = "_endpoints.rbs" #: String
     # Where the params of each controller with keys its routes give as
     # text is declared.
     ROUTE_PARAMETERS_PATH = "_route_parameters.rbs" #: String
@@ -487,6 +505,18 @@ module Sigfactory
       return [] if contracts.all? { _1.guards.empty? }
 
       Writer.new(facts, declared, outlines, contracts, written:, files: false).guards
+    end
+
+    # The view helpers of the app that a class includes too, each with who
+    # holds it, for HelperSelf to say what self is in their defs.
+    # @rbs facts: Facts
+    # @rbs declared: Declarations
+    # @rbs outlines: Array[Outline::Namespace]
+    # @rbs contracts: Array[Contracts::Contract]
+    #: (Facts, Declarations, Array[Outline::Namespace], Array[Contracts::Contract]) -> [Array[HelperSelf::Mixed], ^(String) -> bool]
+    def self.mixed_helpers(facts, declared, outlines, contracts)
+      writer = Writer.new(facts, declared, outlines, contracts, files: false)
+      [writer.mixed_helpers, ->(name) { writer.known?(name) }]
     end
 
     # The interface a guard's reader is read through after the callback:
@@ -607,6 +637,15 @@ module Sigfactory
         if (hook = name[/\A<on_load:(.*)>\z/, 1])
           base = facts.load_hooks.find { _1.name == hook }&.base
           next base && known.call(base) ? "singleton(::#{base})" : nil
+        end
+        if (place = name.match(Implements::ENDPOINT))
+          next writer.endpoint_at(place[1].to_s, place[2].to_i)
+        end
+        if (path = name[Implements::ENDPOINTS, 1])
+          next (path if facts.endpoints&.files&.include?(path))
+        end
+        if (owner = name[Implements::PARAMS, 1])
+          next writer.params_scope(owner)
         end
         # A test of Action View includes its helper when Rails makes it,
         # which RBS cannot say of the class, so its tests and defs run on
@@ -1019,6 +1058,7 @@ module Sigfactory
     # the two never disagree.
     class Writer
       # @rbs @relation_names: Array[String]?
+      # @rbs @endpoint_names: Array[String]?
       # @rbs @unextended: bool?
       # @rbs @standard: Array[Facts::Outside]
       # @rbs @outside: Set[String]
@@ -1034,16 +1074,20 @@ module Sigfactory
       # @rbs @answered_names: Hash[String, Array[[String, String]]]
       # @rbs @guard_types: Hash[String, String]
       # @rbs @written: Hash[String, String]
+      # @rbs @late: Hash[String, Array[[Regexp, String]]]
       # @rbs @module_calls: Hash[String, Array[String]?]?
       # @rbs @hypotheses: Array[String]
       # @rbs @results: Hash[[String, bool, String], Results::Decision]
       # @rbs @variables: Hash[String, Array[Results::Variable]]
       # @rbs @from_body: Hash[[String, bool, String], Facts::Method]?
+      # @rbs @holders: Hash[[String, Symbol], Set[[String, Symbol]]]?
       # @rbs @from_calls: Hash[[String, String], Facts::Method]?
       # @rbs @parameters: Hash[[String, String], Hash[String, String]]
       # @rbs @writer_chains: Array[[Array[String], Array[String]]]?
       # @rbs @record_hosts: Set[String]?
       # @rbs @column_tags: Hash[bool, Hash[String, Integer]]
+      # @rbs @view_helpers: Hash[Array[String], Set[String]]
+      # @rbs @mixed_helper_holders: Hash[String, Array[String]]?
       # @rbs @tested: Hash[String, String]
       # @rbs @mailer_forwards: bool
       # @rbs @mailer_redelivers: bool
@@ -1137,6 +1181,7 @@ module Sigfactory
         @untyped = []
         @models = {} #: Hash[String, Model]
         @column_tags = {} #: Hash[bool, Hash[String, Integer]]
+        @view_helpers = {} #: Hash[Array[String], Set[String]]
         @shared = {} #: Hash[String, Array[String]]
         @before_enumerable = {} #: Hash[String, Array[[String, String]]]
         outside.each do |found|
@@ -1178,6 +1223,13 @@ module Sigfactory
           end
         end
         @written = written
+        @late = {} #: Hash[String, Array[[Regexp, String]]]
+        written.each do |key, place|
+          next unless key.start_with?(LATE)
+
+          owner, _, pattern = key.delete_prefix(LATE).partition("#")
+          (@late[owner] ||= []) << [Regexp.new(pattern), place]
+        end
         @assumed = []
         @resting = []
         # A template is filled with the values the booted app gave, so a
@@ -1268,11 +1320,23 @@ module Sigfactory
       #: (String) -> bool
       def known?(name)
         return application_object? if name == Facts::APPLICATION_OBJECT
+        return true if endpoint_names.include?(name) || name.start_with?("Sigfactory::Endpoints::Route")
         # The class a controller's params returns, which route_parameter_classes
         # declares as a subclass of Parameters.
         return known?("ActionController::Parameters") if route_parameters.any? { _1["parameters"] == name }
 
         @declared.declared?(name) || (!namespace_named(name).nil? && name.match?(CONSTANT_PATH))
+      end
+
+      # The type a literal gives the constant of the path, untyped for any
+      # other. The class of the value the booted app holds is no type, since
+      # another boot may hold another, so Workspace puts the types of
+      # LiteralConstants in place of the classes.
+      # @rbs path: String
+      #: (String) -> String
+      def constant_type(path)
+        type = @facts.held_constants[path]
+        type && (type == "bool" || type.start_with?("::")) ? type : "untyped"
       end
 
       # The helper module Rails includes in a test of Action View
@@ -1392,14 +1456,83 @@ module Sigfactory
       # @rbs name: String
       #: (String) -> Array[Facts::Method]
       def view_methods(name)
-        views = @facts.views.select { _1.helpers.include?(name) }
+        views = @facts.views.select { view_helpers(_1).include?(name) }
         return [] if views.empty?
 
-        fellows = views.map { _1.helpers.to_set }.reduce(:&).to_a.sort - [name]
+        fellows = views.map { view_helpers(_1) }.reduce(:&).to_a.sort - [name, *answered_helpers(name)]
         shared = views.map { |view| view.helper_methods.map(&:name).to_set }.reduce(:&)
         helpers = fellows.flat_map { |fellow| namespace_named(fellow)&.defined_methods || [] }
         given = views.first&.helper_methods || []
         [*helpers, *given.select { shared.include?(_1.name) }].select { !_1.singleton && _1.visibility == "public" }.uniq(&:name)
+      end
+
+      # The modules that a helper of views and classes includes, itself or
+      # through another, where its signature includes them all. They answer
+      # with their own types there, and an untyped copy in the interface
+      # beside them would hide those types and keep a rename from the def.
+      # Its signature leaves out a module with a self type (Skeleton#mixins),
+      # so the interface then says what each of them answers.
+      # @rbs name: String
+      #: (String) -> Array[String]
+      def answered_helpers(name)
+        return [] unless mixed_helper?(name)
+
+        above = lineage([name]) - [name]
+        above.all? { known?(_1) && !self_typed?(_1) && !@declared.self_type?(_1) } ? above : []
+      end
+
+      # The helper modules a view mixes in: the ones the facts name, and the
+      # app's modules those include, since the module Rails makes for a
+      # controller's helpers holds the app's own.
+      # @rbs view: Facts::View
+      #: (Facts::View) -> Set[String]
+      def view_helpers(view)
+        @view_helpers[view.helpers] ||= view.helpers.to_set | lineage(view.helpers).reject { outside?(_1) }
+      end
+
+      # Whether views mix the module in and a class of the app includes it
+      # too, so that neither is its self type.
+      # @rbs name: String
+      #: (String) -> bool
+      def mixed_helper?(name) = mixed_helper_holders.key?(name)
+
+      # The classes of the app that include each helper module of a view,
+      # itself or through another module, by the module. A module that only
+      # views mix in, as the one Rails makes for a controller, holds
+      # nothing.
+      #: () -> Hash[String, Array[String]]
+      def mixed_helper_holders
+        @mixed_helper_holders ||= begin
+          classes = (@facts.namespaces + @facts.patches).select { _1.kind == "class" }
+          @facts.views.map { view_helpers(_1) }.uniq.reduce(Set.new, :|).sort.filter_map do |name|
+            namespace = namespace_named(name)
+            next unless namespace && namespace.kind == "module" && !outside?(name) && namespace.self_type.nil? && !@declared.self_type?(name)
+
+            holders = classes.select { |held| lineage(held.includes + held.prepends).include?(name) }.map(&:name)
+            [name, holders]
+          end.to_h
+        end
+      end
+
+      #: () -> Array[HelperSelf::Mixed]
+      def mixed_helpers
+        mixed_helper_holders.filter_map do |name, holders|
+          # Something extends a module's object with it, or the module
+          # itself: its defs run there too.
+          next if (@facts.namespaces + @facts.patches).any? { lineage(_1.extends).include?(name) }
+          next unless known?(name) && holders.all? { known?(_1) }
+
+          below = @facts.namespaces.map(&:name).select { |each| holders.include?(each) || lineage([each]).intersect?(holders) }
+          above = lineage(holders) - [name]
+          called = namespace_of(name).defined_methods.reject(&:singleton).map(&:name).select do |method|
+            @declared.method_named?(method) || above.any? { outside?(_1) && instance_method?(_1, method) }
+          end
+          HelperSelf::Mixed.new(
+            name:, view: Skeleton.new(namespace_of(name), self).view_type, holders:, called: called.to_set, selves: (below.flat_map { lineage([_1]) } + above).to_set,
+            mixers: @facts.namespaces.map(&:name).select { lineage([_1]).include?(name) }.to_set,
+            methods: namespace_of(name).defined_methods.reject(&:singleton).to_h { [_1.name, _1.parameters] }
+          )
+        end
       end
 
       # The tag of each column name across the models (Signatures.column_tags).
@@ -1743,7 +1876,7 @@ module Sigfactory
         found.keys.sort.map do |key|
           owner, name = key
           callers = own.select { reach.fetch(_1).include?(owner) }
-          reason = name == "initialize" ? built(owner, callers) : overridden(owner, name, callers) || run_by_ruby(name)
+          reason = name == "initialize" ? built(owner, callers) : overridden(owner, name, callers)
           if reason.nil? && !templates && helpers.include?(owner)
             reason = "a view mixes in #{owner}, and the check does not read the templates that may call it"
           end
@@ -1895,15 +2028,6 @@ module Sigfactory
         nil
       end
 
-      # Why Ruby itself may call the private method, nil when it does not: C
-      # code calls a method by name whether it is private or not. An operator
-      # counts too, as `sort` runs `<=>`.
-      # @rbs name: String
-      #: (String) -> String?
-      def run_by_ruby(name)
-        "Ruby itself may call #{name} on an object it is handed" if RubyCalls::NAMES.include?(name)
-      end
-
       # Why a private method's calls cannot decide its parameters because
       # another method of the name stands above or below it, nil when none
       # does: an override shares its callers.
@@ -1933,21 +2057,30 @@ module Sigfactory
       end
 
       # The methods the skeletons write from their bodies alone, as the
-      # pure step takes them: each with the other such methods it
-      # overrides or that override it, and the first method of the name it
-      # overrides that sigfactory does not write from a body.
-      #: () -> Array[Results::Method]
-      def own_methods
+      # pure step takes them: each with the other such methods that may
+      # answer on an object that has it, the first method of the name it
+      # overrides that sigfactory does not write from a body, and a body of
+      # the name that no namespace lists.
+      # @rbs overrides: Overrides?
+      #: (?Overrides?) -> Array[Results::Method]
+      def own_methods(overrides = nil)
         found = @from_body || {} #: Hash[[String, bool, String], Facts::Method]
+        named = found.keys.group_by { |_, singleton, name| [singleton, name] }
+        # What stands in one ancestry with a loose class is loose too.
+        given = overrides&.loose || Set.new #: Set[String]
+        shared = given.flat_map { |each| %i[instance singleton].flat_map { |side| holders.fetch([each, side], Set.new).to_a } }.to_set
+        loose = found.keys.map(&:first).uniq.select { |each| given.include?(each) || %i[instance singleton].any? { |side| holders.fetch([each, side], Set.new).intersect?(shared) } }.to_set
         found.keys.sort_by { [_1[0], _1[1] ? 1 : 0, _1[2]] }.map do |key|
           owner, singleton, name = key
           kind = singleton ? :singleton : :instance
           above = ancestors_of(owner, singleton)
-          family = found.keys.filter_map do |other, other_singleton, other_name|
-            next unless other_singleton == singleton && other_name == name && other != owner
-
-            other if above.include?([other, kind]) || ancestors_of(other, singleton).include?([owner, kind])
-          end
+          family = named.fetch([singleton, name]).filter_map { |other, _, _| other if other != owner && (loose.include?(other) || loose.include?(owner) || meet?(owner, other, kind)) }
+          listed = ->(other) { found.key?([other, singleton, name]) || answers?(other, kind, name) }
+          below = ->(other) { other != owner && !above.include?([other, kind]) && (loose.include?(other) || meet?(owner, other, kind)) }
+          replaced = overrides&.place(name, singleton, listed, below)
+          # A module that a class extends answers for a class method.
+          extended = named.fetch([false, name], []).find { |other, _, _| (loose.include?(other) || holders.fetch([owner, :singleton], Set.new).intersect?(holders.fetch([other, :instance], Set.new))) } if singleton
+          replaced ||= "#{extended.first}##{name}" if extended
           library, how = above.find { |ancestor, how| !found.key?([ancestor, how == :singleton, name]) && answers?(ancestor, how, name) }
           # Where no signature declares the method this one overrides and no
           # contract types it, only the untyped skeleton sigfactory writes
@@ -1957,8 +2090,35 @@ module Sigfactory
           # which this does not do, so that one stays untyped.
           library = nil if library && how && !@declared.answers?(library, how, name) && !@contracted.key?([how == :singleton ? "#{library}#{SINGLETON}" : library, name])
           Results::Method.new(owner: "::#{owner}", name: name, singleton: singleton, overloaded: false, declared: false,
-                              family: family.sort.map { "::#{_1}" }, library: library, bounds: nil)
+                              family: family.sort.map { "::#{_1}" }, library: library, bounds: nil, replaced: replaced)
         end
+      end
+
+      # The classes and modules, each with its side, whose ancestry holds
+      # another's.
+      #: () -> Hash[[String, Symbol], Set[[String, Symbol]]]
+      def holders
+        @holders ||= begin
+          index = {} #: Hash[[String, Symbol], Set[[String, Symbol]]]
+          @facts.namespaces.each do |space|
+            %i[instance singleton].each do |side|
+              own = [space.name, side] #: [String, Symbol]
+              [own, *ancestors_of(space.name, side == :singleton)].each { (index[_1] ||= Set.new) << own }
+            end
+          end
+          index
+        end
+      end
+
+      # Whether an object of some class or module may answer with a method of
+      # either owner: one stands above the other, or a class has both, as one
+      # that inherits a class and includes a module does.
+      # @rbs owner: String
+      # @rbs other: String
+      # @rbs kind: Symbol
+      #: (String, String, Symbol) -> bool
+      def meet?(owner, other, kind)
+        holders.fetch([owner, kind], Set.new).intersect?(holders.fetch([other, kind], Set.new))
       end
 
       # The modules of the app's own, as the pure step names owners.
@@ -1968,12 +2128,16 @@ module Sigfactory
       # For each class of the app's own, the other classes of the app's
       # that it inherits from or that inherit from it: their instances run
       # each other's methods, and so share their instance variables.
-      #: () -> Hash[String, Array[String]]
-      def related_classes
+      # A loose class is one whose superclass nothing settles, so it may stand
+      # below any other.
+      # @rbs loose: Set[String]
+      #: (?Set[String]) -> Hash[String, Array[String]]
+      def related_classes(loose = Set.new)
         classes = @facts.namespaces.select { _1.kind == "class" && !outside?(_1.name) }.map(&:name)
         above = classes.to_h { [_1, superclasses(_1) & classes] }
         classes.to_h do |name|
           below = classes.select { above.fetch(_1).include?(name) }
+          below |= loose.include?(name) ? classes - [name] : (classes & loose.to_a) - [name]
           ["::#{name}", (above.fetch(name) | below).sort.map { "::#{_1}" }]
         end
       end
@@ -2417,6 +2581,53 @@ module Sigfactory
         names.include?([owner, name])
       end
 
+      # Where code that runs after the boot may give the method of a class
+      # that Rails fills another body (Workspace#replaced_readers), or nil.
+      # @rbs owner: String
+      # @rbs singleton: bool
+      # @rbs name: String
+      #: (String, bool, String) -> String?
+      def late(owner, singleton, name) = @late["#{owner}#{SINGLETON if singleton}"]&.find { _1.first.match?(name) }&.last
+
+      # The class of the endpoints that run the block or the def which
+      # opens at a line of a file, nil where none does.
+      # @rbs path: String
+      # @rbs line: Integer
+      #: (String, Integer) -> String?
+      def endpoint_at(path, line)
+        place = @facts.endpoints&.places&.find { _1.path == path && _1.line == line }
+        return unless place && endpoint_names.any?
+
+        route = endpoint_inputs.index { _1.path == path && _1.line == line }
+        route ? "::#{ROUTE}#{route + 1}" : "::#{endpoint_names.fetch(place.helpers)}"
+      end
+
+      # The block of a statement of a Grape API, with the self Grape runs it
+      # on. Implements notes the exact endpoint where the block has a line
+      # to hold the note; a block written on one line has none, and this
+      # answers for it with every helper of the app's endpoints.
+      # @rbs owner: String
+      # @rbs method: Facts::Method
+      #: (String, Facts::Method) -> String?
+      def endpoint_block(owner, method)
+        return unless method.singleton && endpoint_names.any? && superclasses(owner).include?("Grape::API")
+
+        # Grape makes each of its own with a splat and a block. One that names
+        # an argument is the app's, and says nothing about its block.
+        self_type = if ENDPOINT_MACROS.include?(method.name) then (ANY_ENDPOINT unless method.parameters.any? { %w[req opt keyreq key].include?(_1.kind.to_s) })
+                    elsif method.name == "params" && params_scope(owner) then PARAMS_SCOPE
+                    end
+        self_type && "?{ (?) [self: ::#{self_type}] -> untyped }"
+      end
+
+      # The self of a params block in the body of an API or a helper module
+      # whose `params` is Grape's own.
+      # @rbs owner: String
+      #: (String) -> String?
+      def params_scope(owner)
+        "::#{PARAMS_SCOPE}" if @facts.endpoints&.scopes&.include?(owner) && known?(PARAMS_SCOPE)
+      end
+
       private
 
       # Adds the methods the view class of the name declares for the views
@@ -2822,6 +3033,108 @@ module Sigfactory
             "    end"
         end
         "module Sigfactory\n  module RouteParameters\n#{body.join("\n\n")}\n  end\nend\n"
+      end
+
+      ENDPOINT = "Grape::Endpoint" #: String
+      # An endpoint that answers the helpers of all of the app's, in RBS
+      # alone.
+      ANY_ENDPOINT = "Sigfactory::AnyEndpoint" #: String
+      # The statements of a Grape API whose block runs on an endpoint.
+      ENDPOINT_MACROS = %w[
+        get post put patch delete head options route
+        before before_validation after_validation after finally rescue_from
+      ].freeze #: Array[String]
+      PARAMS_SCOPE = "Grape::Validations::ParamsScope" #: String
+      # The class of a route's endpoint, before its number.
+      ROUTE = "Sigfactory::Endpoints::Route" #: String
+
+      # The class of each set of helpers, by the set's index: a subclass of
+      # Grape::Endpoint in RBS alone, or Grape::Endpoint itself for no
+      # helpers. None where nothing declares Grape::Endpoint.
+      #: () -> Array[String]
+      def endpoint_names
+        @endpoint_names ||= begin
+          endpoints = @facts.endpoints
+          declared = endpoints && (@declared.declared?(ENDPOINT) || !namespace_named(ENDPOINT).nil?)
+          names = [] #: Array[String]
+          names = endpoints.helpers.map.with_index(1) { |set, number| set.modules.empty? && set.defined_methods.empty? ? ENDPOINT : "Sigfactory::Endpoints::Helpers#{number}" } if endpoints && declared
+          names
+        end
+      end
+
+      # The routes whose block reads a param with a type.
+      #: () -> Array[Facts::EndpointInput]
+      def endpoint_inputs
+        return [] if endpoint_names.empty? || !known?(MAPPING)
+
+        (@facts.endpoints&.inputs || []).select { |input| input.params.any?(&:type) }
+      end
+
+      # The class of the endpoint of each such route, with the class its
+      # params returns: Grape's own params, whose [] gives the type of a
+      # declared key in either form a read passes it. Only the block of the
+      # route runs on it, since a helper may run before the check too. Both
+      # reads are pure, so a test of a param holds for the next read of it:
+      # a key has a type only where no code of the endpoint writes it.
+      #: () -> Array[String]
+      def route_classes
+        arguments = @declared.type_params(MAPPING).map { "untyped" }
+        mapping = "::#{MAPPING}#{"[#{arguments.join(", ")}]" if arguments.any?}"
+        endpoint_inputs.each.with_index(1).map do |input, number|
+          place = @facts.endpoints&.places&.find { _1.path == input.path && _1.line == input.line }
+          reads = input.params.filter_map { |param| "(:#{param.name} | \"#{param.name}\") -> #{param.type}#{"?" if param.nil}" if param.type }
+          "class ::Sigfactory::Endpoints::Params#{number} < #{mapping}\n  %a{pure}\n  def []: #{[*reads, "(untyped key) -> untyped"].join("\n        | ")}\nend\n\n" \
+            "class ::#{ROUTE}#{number} < ::#{endpoint_names.fetch(place&.helpers || 0)}\n  %a{pure}\n  def params: () -> ::Sigfactory::Endpoints::Params#{number}\nend\n"
+        end
+      end
+
+      # Each param with no type, where the app asks for the types.
+      #: () -> void
+      def leave_params
+        (@facts.endpoints&.inputs || []).each do |input|
+          place = "#{input.path}:#{input.line}"
+          input.reason ? leave(place, "params", input.reason) : input.params.each { |param| leave(place, "params[:#{param.name}]", param.reason) if param.reason }
+        end
+      end
+
+      # Each helper is untyped here, since another endpoint may answer the
+      # name with a method of its own.
+      #: () -> String
+      def any_endpoint
+        names = (@facts.endpoints&.helpers || []).flat_map do |set|
+          set.defined_methods.map(&:name) + set.modules.flat_map { |name| (namespace_named(name)&.defined_methods || []).reject(&:singleton).map(&:name) }
+        end
+        lines = names.uniq.sort.reject { _1.include?("`") }.map { "def #{Signatures.method_name(_1)}: (*untyped, **untyped) #{BLOCK} -> untyped" }
+        "class ::#{ANY_ENDPOINT} < ::#{ENDPOINT}\n#{Signatures.indent(lines)}\nend\n"
+      end
+
+      # The endpoints with helpers: Ruby looks the helpers up nearest
+      # first, and RBS puts the last include first. A helper that `helpers
+      # do` defines is untyped.
+      #: () -> String?
+      def endpoint_classes
+        body = endpoint_names.zip(@facts.endpoints&.helpers || []).filter_map do |name, set|
+          next if set.nil? || name == ENDPOINT
+
+          included, other = set.modules.select { known?(_1) }.partition { |mod| @declared.type_params(mod).empty? && !@declared.self_type?(mod) && !self_typed?(mod) }
+          lines = included.reverse.map { "include ::#{_1}" }
+          # A module that the app mixes into its views too has a view as its
+          # self in RBS, which no endpoint can include, so its methods are
+          # written on the endpoint.
+          methods = set.defined_methods + other.flat_map { |mod| (namespace_named(mod)&.defined_methods || []).reject(&:singleton) }
+          # `helpers do` runs its body on the module of the helpers, where
+          # `params :name` names a group of params.
+          lines << "def self.params: (*untyped, **untyped) ?{ (?) [self: ::#{PARAMS_SCOPE}] -> untyped } -> untyped" if known?(PARAMS_SCOPE)
+          lines += methods.uniq(&:name).reject { _1.name.include?("`") }.map do |method|
+            "def #{Signatures.method_name(method.name)}: #{Signatures.parameters(method.parameters)} #{BLOCK} -> untyped"
+          end
+          "class ::#{name} < ::#{ENDPOINT}\n#{Signatures.indent(lines)}\nend\n"
+        end
+        return if endpoint_names.empty?
+
+        leave_params
+        body += route_classes
+        ["module ::Sigfactory\nend\n", any_endpoint, *("module ::Sigfactory::Endpoints\nend\n" if body.any?), *body].join("\n")
       end
 
       # The singleton class of Rails.application, for an object with
@@ -3244,6 +3557,7 @@ module Sigfactory
         (views = view_classes) && texts[VIEWS_PATH] = [views]
         (interfaces = guard_interfaces) && texts[GUARDS_PATH] = [interfaces]
         (object = application_object) && texts[APPLICATION_OBJECT_PATH] = [object]
+        (endpoints = endpoint_classes) && texts[ENDPOINTS_PATH] = [endpoints]
         (parameters = route_parameter_classes) && texts[ROUTE_PARAMETERS_PATH] = [parameters]
         extends = @facts.rake_files&.extends || []
         texts[RAKE_PATH] = [RakeFiles.signature(extends)] unless extends.empty?
@@ -3737,7 +4051,7 @@ module Sigfactory
       def queries
         tableless = @writer.tableless(@name) or return []
         leave("table #{tableless.table}",
-              "it does not exist in the database sigfactory read, so the class answers the query methods untyped and a record answers no column",
+              "neither the schema file nor the database sigfactory could ask has it, so the class answers the query methods untyped and a record answers no column",
               "create the table with a migration; sigfactory reads the app again when db/schema.rb changes")
         rails?(CLASS_METHODS) ? ["extend ::#{CLASS_METHODS}[untyped, untyped, untyped]"] : []
       end
@@ -3843,6 +4157,14 @@ module Sigfactory
       #: (bool, String) -> bool
       def defines?(singleton, name) = @namespace.defined_methods.any? { _1.singleton == singleton && _1.name == name }
 
+      # Where code that runs after the boot may give a method of a class
+      # that Rails fills another body (Writer#late), or nil.
+      # @rbs owner: String
+      # @rbs singleton: bool
+      # @rbs name: String
+      #: (String, bool, String) -> String?
+      def late(owner, singleton, name) = @writer.late(owner.delete_prefix("::"), singleton, name)
+
       # Whether the model inherits a class method of the name from the app's
       # own code (Writer#inherits_class_method?).
       # @rbs name: String
@@ -3873,6 +4195,12 @@ module Sigfactory
       # @rbs name: String
       #: (String, String) -> bool
       def declared_on?(owner, name) = @writer.declared.member?(owner, :instance, name)
+
+      # Self in a def of a helper module that runs in a view. Every view
+      # answers the route helpers, which a module that a class includes too
+      # does not include in its signature.
+      #: () -> String
+      def view_type = ["::#{VIEW}", *ROUTE_HELPERS.fetch("paths").map { "::#{_1}" }, "::#{@name}", ("::#{@name}::_View" unless view_lines.empty?)].compact.join(" & ")
 
       private
 
@@ -3920,7 +4248,7 @@ module Sigfactory
           # constant; RBS refuses a constant beside a class or module of the
           # name, and the declaration says more than an untyped value.
           next if @writer.known?("#{@name}::#{name}")
-          next "#{name}: untyped" if name.match?(/\A[A-Z][A-Za-z0-9_]*\z/)
+          next "#{name}: #{@writer.constant_type("#{@name}::#{name}")}" if name.match?(/\A[A-Z][A-Za-z0-9_]*\z/)
 
           @writer.leave(@name, "constant #{name}", "RBS cannot spell its name, so sigfactory leaves it out")
         end
@@ -4163,7 +4491,7 @@ module Sigfactory
           # where a research switch types it (CurrentAttributes).
           attribute = @writer.current_attribute?(@name, method)
           result = (@writer.result_type(@name, method) if forwarded || attribute) || "untyped"
-          "#{"private " if method.visibility == "private"}def #{"self." if method.singleton}#{name}: #{Signatures.parameters(method.parameters)} #{BLOCK} -> #{result}"
+          "#{"private " if method.visibility == "private"}def #{"self." if method.singleton}#{name}: #{Signatures.parameters(method.parameters)} #{@writer.endpoint_block(@name, method) || BLOCK} -> #{result}"
         end
       end
 
@@ -4229,7 +4557,7 @@ module Sigfactory
       #: () -> String
       def view_interface
         lines = view_lines
-        lines.empty? || @namespace.self_type != VIEW ? "" : "\ninterface ::#{@name}::_View\n#{Signatures.indent(lines)}\nend\n"
+        lines.empty? || !(@namespace.self_type == VIEW || @writer.mixed_helper?(@name)) ? "" : "\ninterface ::#{@name}::_View\n#{Signatures.indent(lines)}\nend\n"
       end
 
       # The record methods the models that include the module share, when
@@ -5259,6 +5587,11 @@ module Sigfactory
         # source to name it, such as a column, keeps it.
         return nil if @written.include?([owner, singleton, name])
 
+        # Code that runs after the boot may give the name another body, with
+        # parameters of its own, so a call that Rails's method refuses may be
+        # right.
+        late = @skeleton.late(owner == @grouped ? @relation : owner, singleton, name)
+        overloads = [LATE_CALL] if late
         head = "def #{"self." if singleton}#{Signatures.method_name(name)}:"
         pad = " " * (head.size - 1)
         line = "#{head} #{overloads.first}#{overloads.drop(1).map { "\n#{pad}| #{_1}" }.join}"
@@ -5267,6 +5600,9 @@ module Sigfactory
           return nil
         end
 
+        if late
+          @skeleton.leave_on(owner, "method #{"self." if singleton}#{name}", "#{late} may give it another body after the boot, so its arguments and result stay untyped")
+        end
         @written << [owner, singleton, name]
         line
       end
@@ -5310,6 +5646,8 @@ module Sigfactory
             written = define(format(pattern, attribute.name), [format(type, **types)])
             next written unless written && pattern == READER
 
+            next written if @skeleton.late(@model.name, false, attribute.name)
+
             @unsaved[attribute.name] = Signatures.optional(reads) if held
             Signatures.reads_nil?(attribute) && reads != "untyped" ? Signatures.pure(written) : written
           end
@@ -5326,6 +5664,8 @@ module Sigfactory
 
           ["", "=", "?"].filter_map do |suffix|
             next if @written.include?([@model.name, false, "#{name}#{suffix}"]) || taken?(@model.name, :instance, "#{name}#{suffix}")
+
+            next define("#{name}#{suffix}", [LATE_CALL]) if @skeleton.late(@model.name, false, "#{name}#{suffix}")
 
             @written << [@model.name, false, "#{name}#{suffix}"]
             reads = @unsaved[target]
@@ -5398,6 +5738,8 @@ module Sigfactory
           unsaved = "(#{target} & #{Signatures.unsaved_interface(target.delete_prefix("::"))})"
           written = define(format(pattern, association.name), [format(type, reads: reads, target: target, unsaved: unsaved)])
           next written unless written && pattern == SINGULAR_METHODS.first.first
+
+          next written if @skeleton.late(@model.name, false, association.name)
 
           @unsaved[association.name] = "#{target}?" if association.held
           association.held ? written : Signatures.pure(written)

@@ -37,8 +37,9 @@ module VerifiedGeneration
   class Observed < Sigfactory::Signatures::Writer
     attr_reader :members, :answers, :rounds, :result
 
-    def initialize(facts, declarations, outlines, contracts, written: {})
+    def initialize(facts, declarations, outlines, contracts, written: {}, calls: nil)
       @writes = written
+      @observed_calls = calls
       @inputs = [facts, declarations, outlines]
       @given = contracts
       super
@@ -50,7 +51,7 @@ module VerifiedGeneration
     # per-method report's attribution (VerifiedMethods.attribute).
     def files_without(removed)
       ids = removed.map(&:object_id)
-      Sigfactory::Signatures.of(*@inputs, @given.reject { ids.include?(_1.object_id) }, written: @writes)
+      Sigfactory::Signatures.of(*@inputs, @given.reject { ids.include?(_1.object_id) }, written: @writes, calls: @observed_calls)
     end
 
     def observed_facts = @inputs.first
@@ -60,7 +61,7 @@ module VerifiedGeneration
 
     def made_for_model?(owner, singleton) = model_made?(owner, singleton)
 
-    def baseline = Sigfactory::Signatures.of(*@inputs, [], written: @writes)
+    def baseline = Sigfactory::Signatures.of(*@inputs, [], written: @writes, calls: @observed_calls)
 
     def contracted(standing, answers)
       @standing_rows = standing

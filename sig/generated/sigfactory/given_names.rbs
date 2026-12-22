@@ -66,6 +66,8 @@ module Sigfactory
 
     @unread: Array[String]
 
+    @partly: Array[Regexp]
+
     # Unread are sources that hold Ruby no one parsed, such as a template
     # with no handler sigfactory reads. Others are the trees of files the
     # check leaves out: a script that spells `:load` for its own ends names no
@@ -115,6 +117,13 @@ module Sigfactory
     # one of its objects.
     # : (Prism::Node, Prism::Node?, String?, Symbol) -> void
     def read: (Prism::Node, Prism::Node?, String?, Symbol) -> void
+
+    # Keeps the names that a call by a partly computed name, such as
+    # `send("#{key}_at", value)`, can have. Assigned lets such a call pass
+    # where none of the names that build an object fits, and the method this
+    # reader answers for is not one it knows.
+    # : (Prism::CallNode) -> void
+    def partly: (Prism::CallNode) -> void
 
     # Whether a lookup names its constant with a literal, which `spelled`
     # holds.

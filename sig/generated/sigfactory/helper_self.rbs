@@ -1,0 +1,319 @@
+# Generated from lib/sigfactory/helper_self.rb with RBS::Inline
+
+module Sigfactory
+  # What self is in the defs of a view helper that a class includes too,
+  # as `ApplicationHelper` in a controller. The views and that class share
+  # no class but Object, so RBS can give the module no self type, and the
+  # checker refuses `image_tag` in a def that only a view ever calls.
+  #
+  # A def gets one of two notes. Where a call on the class may reach it,
+  # self is a union of every class that holds the module and of the view:
+  # the checker answers a call on a union only where each member answers
+  # it, so `image_tag` there stays refused, as it fails on the controller.
+  # Where nothing outside the views names the def, self is the view alone.
+  #
+  # The second note says that no call was missed, so it is asked by the
+  # name and not by a list of ways to call: any mention of the name that is
+  # not a call with no receiver in code that runs on a view counts as a
+  # call on the class. So does a call by a computed name that may land on
+  # such an object, a name a signature declares, which a library may call,
+  # and a route's action. The tests are read for who includes the module,
+  # and their calls are not callers: a test of a helper runs in no request.
+  #
+  # A module that the texts hand to anything but `include`, `prepend`, or
+  # `helper` gets no note, since its holders are then not all known.
+  #
+  # It is pure: the texts, and what the facts and signatures say of each
+  # module in; the notes out. It knows Prism and nothing of Steep, files,
+  # or Rails beyond the names of those calls.
+  module HelperSelf
+    # A module that views mix in and a class includes. view is the type of
+    # self in a view. holders are the app's classes that include it, and
+    # mixers every class and module of the app that has it among its
+    # ancestors. methods holds each instance method by name, with its
+    # parameters. selves are the classes and modules whose own code may run
+    # on an object of a holder: a holder, what inherits from it, and what
+    # each of those has among its ancestors. called are the names a library
+    # may call on a holder.
+    class Mixed < Data
+      attr_reader name(): String
+
+      attr_reader view(): String
+
+      attr_reader holders(): Array[String]
+
+      attr_reader mixers(): Set[String]
+
+      attr_reader methods(): Hash[String, Array[Facts::Parameter]]
+
+      attr_reader selves(): Set[String]
+
+      attr_reader called(): Set[String]
+
+      def self.new: (String name, String view, Array[String] holders, Set[String] mixers, Hash[String, Array[Facts::Parameter]] methods, Set[String] selves, Set[String] called) -> instance
+                  | (name: String, view: String, holders: Array[String], mixers: Set[String], methods: Hash[String, Array[Facts::Parameter]], selves: Set[String], called: Set[String]) -> instance
+
+      def self.members: () -> [ :name, :view, :holders, :mixers, :methods, :selves, :called ]
+
+      def members: () -> [ :name, :view, :holders, :mixers, :methods, :selves, :called ]
+    end
+
+    # A note for the checker: at the end of a line of a def, the type of
+    # self there. alone says that only views reach the def.
+    class Note < Data
+      attr_reader path(): String
+
+      attr_reader line(): Integer
+
+      attr_reader owner(): String
+
+      attr_reader method(): String
+
+      attr_reader type(): String
+
+      attr_reader alone(): bool
+
+      def self.new: (String path, Integer line, String owner, String method, String type, bool alone) -> instance
+                  | (path: String, line: Integer, owner: String, method: String, type: String, alone: bool) -> instance
+
+      def self.members: () -> [ :path, :line, :owner, :method, :type, :alone ]
+
+      def members: () -> [ :path, :line, :owner, :method, :type, :alone ]
+    end
+
+    # The texts to read. checked are the files the checker reads, others
+    # the app's files with Ruby it does not read, views the Ruby each
+    # template compiles to, and unread the texts of templates and files
+    # that give no Ruby.
+    class Texts < Data
+      attr_reader checked(): Hash[String, String]
+
+      attr_reader others(): Hash[String, String]
+
+      attr_reader views(): Hash[String, String]
+
+      attr_reader unread(): Array[String]
+
+      def self.new: (Hash[String, String] checked, Hash[String, String] others, Hash[String, String] views, Array[String] unread) -> instance
+                  | (checked: Hash[String, String], others: Hash[String, String], views: Hash[String, String], unread: Array[String]) -> instance
+
+      def self.members: () -> [ :checked, :others, :views, :unread ]
+
+      def members: () -> [ :checked, :others, :views, :unread ]
+    end
+
+    # A call by a name the text does not give: the class it is written in
+    # when it runs on self there, nil for any other receiver, and how many
+    # arguments the method gets, nil when that is not plain.
+    class Computed < Data
+      attr_reader owner(): String?
+
+      attr_reader passes(): Integer?
+
+      def self.new: (String? owner, Integer? passes) -> instance
+                  | (owner: String?, passes: Integer?) -> instance
+
+      def self.members: () -> [ :owner, :passes ]
+
+      def members: () -> [ :owner, :passes ]
+    end
+
+    # The ways to name a method whose name a computed argument may hold.
+    # ComputedNames knows the others, such as a block value and a fold.
+    NAMING: Array[Symbol]
+
+    # Calls on the module itself that hand out its methods or run code on
+    # it, so its name before them says nothing of who runs its defs.
+    OPENS: Array[Symbol]
+
+    # Calls whose block, or whose string, runs on another self. The name
+    # alone, as in `method(:instance_eval)`, may reach a caller the text
+    # does not show, and with it any code.
+    ELSEWHERE: Set[String]
+
+    # Calls whose block is a method of another object, or of every object
+    # of a class.
+    DEFINES: Array[Symbol]
+
+    # The routes whose action the facts do not fix.
+    OPEN_ROUTES: Array[String]
+
+    # @rbs modules: Array[Mixed]
+    # @rbs texts: Texts
+    # @rbs routes: Array[Facts::Route]
+    # @rbs views: Set[String]
+    # @rbs known: ^(String) -> bool
+    # : (Array[Mixed], Texts, Array[Facts::Route], Set[String], ^(String) -> bool) -> Array[Note]
+    def self.notes: (Array[Mixed], Texts, Array[Facts::Route], Set[String], ^(String) -> bool) -> Array[Note]
+
+    # Whether a path holds a test.
+    # : (String) -> bool
+    def self.test?: (String) -> bool
+
+    # The mentions of the texts, and which defs they reach.
+    class Reach
+      @names: ComputedNames
+
+      @every: bool
+
+      @defs: Array[[ String, String, Prism::DefNode ]]
+
+      @added: Hash[String, Set[String]]
+
+      @handed: Set[String]
+
+      @computed: Array[Computed]
+
+      @within: Hash[[ String, String ], Set[String]]
+
+      @outside: Set[String]
+
+      @known: ^(String) -> bool
+
+      @views: Set[String]
+
+      @texts: Texts
+
+      @modules: Hash[String, Mixed]
+
+      # @rbs modules: Array[Mixed]
+      # @rbs texts: Texts
+      # @rbs routes: Array[Facts::Route]
+      # @rbs views: Set[String]
+      # @rbs known: ^(String) -> bool
+      # : (Array[Mixed], Texts, Array[Facts::Route], Set[String], ^(String) -> bool) -> void
+      def initialize: (Array[Mixed], Texts, Array[Facts::Route], Set[String], ^(String) -> bool) -> void
+
+      # : () -> Array[Note]
+      def notes: () -> Array[Note]
+
+      private
+
+      # : () -> void
+      def read: () -> void
+
+      # @rbs tree: Prism::Node
+      # @rbs path: String
+      # @rbs kind: Symbol
+      # @rbs checked: bool
+      # : (Prism::Node, String, Symbol, ?checked: bool) -> void
+      def start: (Prism::Node, String, Symbol, ?checked: bool) -> void
+
+      # The defs a call on an object of a holder may reach, by module and
+      # name. A def that is reached reaches what it calls with no receiver.
+      # : () -> Set[[String, String]]
+      def reach: () -> Set[[ String, String ]]
+
+      # Whether a call by a computed name may run the method on an object
+      # of a holder.
+      # : (Mixed, String) -> bool
+      def computed?: (Mixed, String) -> bool
+
+      # Every word of a text that gives no Ruby.
+      # : (String) -> void
+      def words: (String) -> void
+
+      # Where a node stands: its file, whether a request runs that code,
+      # the class or module around it, the def's name, and
+      # whether a block around it, or a string, runs on another self.
+      class Place < Data
+        attr_reader path(): String
+
+        attr_reader kind(): Symbol
+
+        attr_reader checked(): bool
+
+        attr_reader nesting(): Array[String]
+
+        attr_reader method(): String?
+
+        attr_reader rebound(): bool
+
+        def self.new: (String path, Symbol kind, bool checked, Array[String] nesting, String? method, bool rebound) -> instance
+                    | (path: String, kind: Symbol, checked: bool, nesting: Array[String], method: String?, rebound: bool) -> instance
+
+        def self.members: () -> [ :path, :kind, :checked, :nesting, :method, :rebound ]
+
+        def members: () -> [ :path, :kind, :checked, :nesting, :method, :rebound ]
+      end
+
+      class Place
+        # : () -> String?
+        def owner: () -> String?
+      end
+
+      # @rbs node: Prism::Node
+      # @rbs place: Place
+      # : (Prism::Node, Place) -> void
+      def walk: (Prism::Node, Place) -> void
+
+      # @rbs node: Prism::DefNode
+      # @rbs place: Place
+      # : (Prism::DefNode, Place) -> void
+      def define: (Prism::DefNode, Place) -> void
+
+      # @rbs node: Prism::CallNode
+      # @rbs place: Place
+      # : (Prism::CallNode, Place) -> void
+      def called: (Prism::CallNode, Place) -> void
+
+      # @rbs name: String
+      # @rbs own: bool
+      # @rbs receiver: Prism::Node?
+      # @rbs place: Place
+      # : (String, bool, Prism::Node?, Place) -> void
+      def mention: (String, bool, Prism::Node?, Place) -> void
+
+      # A call that runs a method by a name it is given.
+      # @rbs node: Prism::CallNode
+      # @rbs own: bool
+      # @rbs place: Place
+      # : (Prism::CallNode, bool, Place) -> void
+      def by_name: (Prism::CallNode, bool, Place) -> void
+
+      # A string that runs as Ruby: the code it spells, on a self the text
+      # does not follow. With an interpolation, or where it is no Ruby by
+      # itself, it may call any name.
+      # @rbs node: Prism::Node?
+      # @rbs place: Place
+      # : (Prism::Node?, Place) -> void
+      def run: (Prism::Node?, Place) -> void
+
+      # Counts a call by any name on any object.
+      # : () -> void
+      def any: () -> void
+
+      # Whether the node spells a method's name, and not that of another
+      # call by a name, whose own argument may be computed.
+      # : (Prism::Node?) -> bool
+      def named?: (Prism::Node?) -> bool
+
+      # Classes a text mixes a module into by name, as a gem's class whose
+      # objects then run its defs too.
+      # @rbs node: Prism::CallNode
+      # @rbs place: Place
+      # : (Prism::CallNode, Place) -> void
+      def mixes: (Prism::CallNode, Place) -> void
+
+      # Whether an argument names a module in a call that says who holds
+      # it: an include in a class or module the facts know, an include in a
+      # class the texts name, or a `helper` line.
+      # @rbs call: Prism::CallNode
+      # @rbs given: Prism::Node
+      # @rbs place: Place
+      # : (Prism::CallNode, Prism::Node, Place) -> bool
+      def mixed_in?: (Prism::CallNode, Prism::Node, Place) -> bool
+
+      # A module's name as a value: whatever takes it may mix it in.
+      # : (String) -> void
+      def hand: (String) -> void
+
+      # Whether a constant as written may be the module of the full name.
+      # : (String, String) -> bool
+      def ends?: (String, String) -> bool
+
+      # : (Prism::Node?) -> bool
+      def constant?: (Prism::Node?) -> bool
+    end
+  end
+end

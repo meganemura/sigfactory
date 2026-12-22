@@ -5,6 +5,7 @@ require "json"
 require "ripper"
 require "yaml"
 require_relative "inputs"
+require_relative "schema_file"
 
 # Reads the facts of a booted Rails app: its models, each attribute's Ruby
 # types, its associations, enums, and scopes, the shape of every class and
@@ -30,27 +31,38 @@ module Sigfactory
   end
 
   # @rbs!
-  #   self.@types_from_bodies: bool
+  #   self.@infer_types: bool
 
-  @types_from_bodies = false
+  @infer_types = false
 
   # Whether sigfactory writes the result type of each method of the app's
   # own, and the type of each instance variable, from the types the
   # checker gives their bodies and the values written to them.
   # config/sigfactory.rb turns it on:
   #
-  #   Sigfactory.types_from_bodies = true
+  #   Sigfactory.infer_types = true
   #
   # @rbs on: bool
   #: (bool) -> void
-  def self.types_from_bodies=(on)
-    raise ArgumentError, "config/sigfactory.rb: types_from_bodies takes true or false, not #{on.inspect}" unless on == true || on == false
+  def self.infer_types=(on)
+    raise ArgumentError, "config/sigfactory.rb: infer_types takes true or false, not #{on.inspect}" unless on == true || on == false
 
-    @types_from_bodies = on
+    @infer_types = on
   end
 
   #: () -> bool
-  def self.types_from_bodies = @types_from_bodies
+  def self.infer_types = @infer_types
+
+  # The name of the switch before any release had it. An app that sets it keeps its
+  # types, and the command says what to write (CLI#renamed).
+  # @rbs on: bool
+  #: (bool) -> void
+  def self.types_from_bodies=(on)
+    self.infer_types = on
+  end
+
+  #: () -> bool
+  def self.types_from_bodies = infer_types
 
   # Says that premises of the types sigfactory ships do not hold in the
   # app, each as the sentence `sigfactory assumed` prints. sigfactory reads
@@ -221,6 +233,28 @@ end
 #: () -> bool
 def self.spec_constants = @spec_constants
 
+# @rbs!
+#   self.@grape_type_inputs: bool
+
+@grape_type_inputs = false
+
+# Whether `params[:key]` in the block of a Grape endpoint has the type that
+# the `params do` block declares, where sigfactory sees that no code writes
+# the key after Grape converted it. config/sigfactory.rb turns it on:
+#
+#   Sigfactory.grape_type_inputs = true
+#
+# @rbs on: bool
+#: (bool) -> void
+def self.grape_type_inputs=(on)
+  raise ArgumentError, "config/sigfactory.rb: grape_type_inputs takes true or false, not #{on.inspect}" unless on == true || on == false
+
+  @grape_type_inputs = on
+end
+
+#: () -> bool
+def self.grape_type_inputs = @grape_type_inputs
+
   module Reflect
     # Each type class Rails ships, by exact class name, to what a read returns
     # and what an assignment or a query condition accepts. A subclass is not
@@ -361,6 +395,8 @@ def self.spec_constants = @spec_constants
       views = view_roots(root)
       patterns = Inputs::FACTS + roots.map { "#{_1}/**/*.rb" } + views.map { "#{_1}/**/*" } + FactoryAttributes.patterns(root) + Inputs::SIGNATURES
       inputs = Inputs.read(root, patterns + required(root, patterns))
+      # Before any model is asked for its columns.
+      SchemaFile.install
       ActiveRecord::Base.singleton_class.prepend(EnumRecorder)
       ActiveRecord::Base.singleton_class.prepend(ScopeRecorder)
       Module.prepend(MissingRecorder)
@@ -432,8 +468,9 @@ def self.spec_constants = @spec_constants
       # app holds them by now.
       expansions = expansions(asked["typed_methods"], asked["expansions"])
       object = application_object
+      endpoints = endpoints(root)
       facts = {
-        sigfactory: 78,
+        sigfactory: 84,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
@@ -443,6 +480,7 @@ def self.spec_constants = @spec_constants
         routes: routes(root),
         namespaces: namespaces,
         constants: reader.values,
+        held_constants: reader.held_constants,
         models: read.map(&:last),
         tableless: tableless.map { { name: _1.name, table: _1.table_name } },
         unloaded: unloaded(root, inputs),
@@ -450,7 +488,7 @@ def self.spec_constants = @spec_constants
                                                                     patches.flat_map { [*_1[:includes], *_1[:extends]] } +
                                                                     view_classes.flat_map { _1[:helpers] } + value_classes(read.map(&:last)) +
                                                                     library.map { Namespaces::MODULE_NAME.bind_call(_1) } +
-                                                                    typed + enclosing + expanded_classes(expansions) + named_classes(asked["named_classes"]) + [*object&.fetch(:superclass)]),
+                                                                    typed + enclosing + expanded_classes(expansions) + named_classes(asked["named_classes"]) + [*object&.fetch(:superclass)] + endpoint_classes(endpoints)),
         referenced: referenced,
         indexed: indexed(reader, referenced || []),
         delegate_links: evidence&.links(models) || {},
@@ -466,7 +504,7 @@ def self.spec_constants = @spec_constants
         controllers: controllers(root),
         templates: compiled,
         answers: answers,
-        types_from_bodies: Sigfactory.types_from_bodies,
+        infer_types: Sigfactory.infer_types,
         check_templates: Sigfactory.check_templates,
         check_tests: Sigfactory.check_tests,
         check_db: Sigfactory.check_db,
@@ -476,7 +514,8 @@ def self.spec_constants = @spec_constants
         spec_constants: Sigfactory.spec_constants,
         untyped_constants: untyped_constants,
         anonymous_concerns: anonymous_concerns(root, inputs),
-        application_object: object
+        application_object: object,
+        endpoints: endpoints
       }
       # After every other fact is read: asking an owner for a method can
       # load the owner, and the rest describes the app as it was booted.
@@ -532,6 +571,27 @@ def self.spec_constants = @spec_constants
       false
     end
 
+    # The endpoints of the Grape APIs the app holds (Endpoints), nil where
+    # it has none.
+    # @rbs root: String
+    #: (String) -> Hash[Symbol, untyped]?
+    def self.endpoints(root)
+      require_relative "endpoints"
+      found = Endpoints.read(root, ->(name, method) { method_fact(name, false, "public", method) })
+      none = [] #: Array[Hash[Symbol, untyped]]
+      found&.merge(inputs: Sigfactory.grape_type_inputs ? Endpoints.inputs(root) : none)
+    end
+
+    # The classes and modules that code run on an endpoint names or calls
+    # on: the endpoint, the scope of a params block, and the helpers.
+    # @rbs endpoints: Hash[Symbol, untyped]?
+    #: (Hash[Symbol, untyped]?) -> Array[String]
+    def self.endpoint_classes(endpoints)
+      return [] unless endpoints
+
+      ["Grape::Endpoint", "Grape::Validations::ParamsScope", "ActiveSupport::HashWithIndifferentAccess", *endpoints.fetch(:helpers).flat_map { _1.fetch(:modules) }].uniq
+    end
+
     # Each file the app's test helpers require by a literal name, as asked:
     # required when it is a lib file of a gem in the app's bundle, never a
     # file of the app and never one of Rails, with the modules asked about
@@ -561,7 +621,7 @@ def self.spec_constants = @spec_constants
       none = [] #: Array[untyped]
       no_dependencies = {} #: Hash[String, Array[String]]
       unless Process.respond_to?(:fork)
-        return requires.map { { feature: _1.fetch("feature"), helper: _1.fetch("helper"), gem: nil, skipped: "this Ruby cannot fork a process that keeps the database away", error: nil, modules: none, group_modules: none, group_bodies: none, group_dependencies: no_dependencies, outside: none, named: none, patch_bodies: none, patch_methods: none, patches: none } }
+        return requires.map { { feature: _1.fetch("feature"), helper: _1.fetch("helper"), gem: nil, skipped: "this Ruby cannot fork a process that keeps the database away", error: nil, modules: none, group_modules: none, group_bodies: none, group_dependencies: no_dependencies, outside: none, named: none, patch_bodies: none, patch_methods: none, patches: none, includes: none, changed: none } }
       end
 
       from, to = IO.pipe
@@ -571,7 +631,7 @@ def self.spec_constants = @spec_constants
           refuse_databases
           helper_requires(requires, asked.fetch("modules"), reader, declared, known, missing, asked)
         rescue Exception => e # rubocop:disable Lint/RescueException
-          requires.map { { feature: _1.fetch("feature"), helper: _1.fetch("helper"), gem: nil, skipped: nil, error: e.class.name, modules: none, group_modules: none, group_bodies: none, group_dependencies: no_dependencies, outside: none, named: none, patch_bodies: none, patch_methods: none, patches: none } }
+          requires.map { { feature: _1.fetch("feature"), helper: _1.fetch("helper"), gem: nil, skipped: nil, error: e.class.name, modules: none, group_modules: none, group_bodies: none, group_dependencies: no_dependencies, outside: none, named: none, patch_bodies: none, patch_methods: none, patches: none, includes: none, changed: none } }
         end
         to.write(JSON.generate(found))
         to.close
@@ -668,6 +728,30 @@ def self.spec_constants = @spec_constants
       end
     end
 
+    # The modules RSpec's configuration includes in every group, and in
+    # each group of a type, as `config.include Capybara::DSL, type:
+    # :feature` registers them, by whatever library. An entry with any
+    # other filter, or a module with no name, is left out: which groups it
+    # joins is not read. The table is read as data, so nothing runs.
+    #: () -> Array[[String, String?]]
+    def self.registered_modules
+      return [] unless defined?(::RSpec::Core)
+
+      config = Object.const_get("RSpec").instance_variable_get(:@configuration)
+      entries = config&.instance_variable_get(:@include_modules)&.instance_variable_get(:@items_and_filters)
+      return [] unless entries.is_a?(Array)
+
+      entries.filter_map do |mod, filters|
+        next unless mod.is_a?(Module) && filters.is_a?(Hash)
+
+        name = Namespaces::MODULE_NAME.bind_call(mod) or next
+        type = filters[:type]
+        next unless filters.empty? || (filters.keys == [:type] && type.is_a?(Symbol))
+
+        [name, type&.to_s] #: [String, String?]
+      end.uniq
+    end
+
     # Compare literal directory names and choices only. Never run a
     # regular expression from the application.
     # @rbs expected: Hash[String, String]
@@ -726,10 +810,12 @@ def self.spec_constants = @spec_constants
       given = [] #: Array[String]
       named = [] #: Array[String]
       mixed = reader.mixed(declared)
+      registered = registered_modules
+      rows = known.dup
       # @type var libraries: Array[Hash[Symbol, untyped]]
       libraries = requires.map do |wanted|
         feature = wanted.fetch("feature")
-        entry = { feature: feature, helper: wanted.fetch("helper"), gem: nil, skipped: nil, error: nil, modules: [], group_modules: [], group_bodies: [], group_dependencies: {}, outside: [], named: [], patch_bodies: [], patch_methods: [], patches: [] } #: Hash[Symbol, untyped]
+        entry = { feature: feature, helper: wanted.fetch("helper"), gem: nil, skipped: nil, error: nil, modules: [], group_modules: [], group_bodies: [], group_dependencies: {}, outside: [], named: [], patch_bodies: [], patch_methods: [], patches: [], includes: [], changed: [] } #: Hash[Symbol, untyped]
         spec = Gem.loaded_specs.each_value.find { |gem| gem.full_require_paths.any? { File.file?(File.join(_1, "#{feature}.rb")) } }
         next entry.merge(skipped: "it is no lib file of a gem in the app's bundle") unless spec
         next entry.merge(gem: spec.name, skipped: "it is a file of a Rails component, whose test parts come from contracts, not from a require") if RAILS_GEMS.include?(spec.name)
@@ -747,6 +833,9 @@ def self.spec_constants = @spec_constants
         now = reader.mixed(declared)
         patches = now.filter_map { |name, found| (before = mixed[name]) && (added = found - before).any? ? reader.patch_of(name, declared, added) : nil }
         mixed = now
+        joined = registered_modules
+        includes = (joined - registered).select { |name, _| reader.holds?(name) }
+        registered = joined
         answering = modules.select { reader.holds?(_1) } - given
         if feature == "rspec/core/mocking_adapters/rspec" && !reader.rspec_mocks?
           next entry.merge(gem: spec.name, skipped: "the adapter does not include the mock methods")
@@ -820,7 +909,13 @@ def self.spec_constants = @spec_constants
           entry[:group_bodies] = [*entry[:group_bodies], *answers]
         end
         depended = (entry[:group_dependencies].values.flatten - groups).uniq #: Array[String]
-        described = reader.outside([], declared, answering + groups + depended).reject { seen.include?(_1.dig(:namespace, :name)) }
+        entered = includes.map(&:first).uniq
+        entered.each do |name|
+          behind = reader.concern_dependencies(name)
+          entry[:group_dependencies] = entry[:group_dependencies].merge(name => behind) unless behind.empty?
+          depended |= behind
+        end
+        described = reader.outside([], declared, answering + groups + depended + entered).reject { seen.include?(_1.dig(:namespace, :name)) }
         seen.merge(described.map { _1.dig(:namespace, :name) })
         answered = missing.filter_map { reader.resolve(_1.fetch("path"), _1.fetch("nesting")) }.uniq - named
         answered |= patches.flat_map { _1[:includes] + _1[:extends] + _1[:prepends] } - named
@@ -828,8 +923,16 @@ def self.spec_constants = @spec_constants
         # A name may also be a module asked about, which the rows of the
         # modules describe only where a spec group can include it.
         found = reader.outside([], declared, answered).reject { booted.include?(_1.dig(:namespace, :name)) }
-        entry.merge(gem: spec.name, modules: answering, outside: described, named: found, patches: patches)
+        rows.concat(described, found)
+        entry.merge(gem: spec.name, modules: answering, outside: described, named: found, patches: patches, includes: includes.map { |name, type| { module: name, type: type } })
       end
+      # A later require can add a method to a module that was described
+      # before it, as capybara/rspec gives RSpec itself `feature`. Only the
+      # rows it changed are kept, once every require has run. The parts of
+      # Rails stay as the boot left them: the app's own code runs on those.
+      read = rows.reject { RAILS_GEMS.include?(_1[:library].to_s) }.to_h { [_1.dig(:namespace, :name), _1] } #: Hash[String, Hash[Symbol, untyped]]
+      changed = reader.outside([], declared, read.keys).select { (row = read[_1.dig(:namespace, :name)]) && row[:namespace].except(:constants) != _1[:namespace].except(:constants) }
+      libraries.last&.store(:changed, changed)
       # A later helper can replace a method the first one supplied.
       # Ask only after the last require, and only about new patch modules.
       rules = asked.fetch("patches") #: Array[Hash[String, untyped]]
@@ -3110,7 +3213,7 @@ def self.spec_constants = @spec_constants
       AbstractController::Base.descendants.select { own?(_1, root) }.sort_by(&:name).map do |klass|
         actions = klass.abstract? ? [] : klass.action_methods.to_a.sort #: Array[String]
         { name: "::#{klass.name}", actions:,
-          callbacks: action_callbacks(klass), defined: defined(klass, root), after_raise: after_raise?(klass, root) }
+          callbacks: action_callbacks(klass, :before), arounds: action_callbacks(klass, :around) { !library_callback?(klass, _1, root) }, defined: defined(klass, root), after_raise: after_raise?(klass, root) }
       end
     end
 
@@ -3722,17 +3825,19 @@ def self.spec_constants = @spec_constants
       end
     end
 
-    # The before callbacks of the chain Rails runs around an action. Rails
+    # The callbacks of one kind of the chain Rails runs around an action,
+    # those the block holds for where one is given. Rails
     # turns only: and except: into conditions that hold the action names;
     # any other condition, or more than one of either, is told as one the
     # actions alone do not decide.
     # @rbs klass: untyped
-    #: (untyped) -> Array[Hash[Symbol, untyped]]
-    def self.action_callbacks(klass)
+    # @rbs kind: Symbol
+    #: (untyped, Symbol) ?{ (untyped) -> bool } -> Array[Hash[Symbol, untyped]]
+    def self.action_callbacks(klass, kind)
       filter = defined?(AbstractController::Callbacks::ActionFilter) ? AbstractController::Callbacks::ActionFilter : nil #: Class?
       chain = klass.__callbacks[:process_action] or return []
       chain.filter_map do |callback|
-        next unless callback.kind == :before
+        next unless callback.kind == kind && (!block_given? || yield(callback))
 
         # Active Support keeps the conditions in these two variables and
         # gives no reader for them.
@@ -3763,18 +3868,23 @@ def self.spec_constants = @spec_constants
       return true if klass.respond_to?(:rescue_handlers) && !klass.rescue_handlers.empty?
 
       chain = klass.__callbacks[:process_action] or return false
-      chain.any? do |callback|
-        next false unless callback.kind == :around
+      chain.any? { _1.kind == :around && !library_callback?(klass, _1, root) }
+    end
 
-        filter = callback.filter
-        location = case filter
-                   when Symbol, String
-                     (klass.instance_method(filter).source_location if klass.method_defined?(filter) || klass.private_method_defined?(filter))
-                   when Proc then filter.source_location
-                   end
-        # A callback whose code cannot be found is taken to be the app's.
-        location.nil? || !place(location, root).nil?
-      end
+    # Whether a library's code runs as the callback. One whose code cannot
+    # be found is taken to be the app's.
+    # @rbs klass: untyped
+    # @rbs callback: untyped
+    # @rbs root: String
+    #: (untyped, untyped, String) -> bool
+    def self.library_callback?(klass, callback, root)
+      filter = callback.filter
+      location = case filter
+                 when Symbol, String
+                   (klass.instance_method(filter).source_location if klass.method_defined?(filter) || klass.private_method_defined?(filter))
+                 when Proc then filter.source_location
+                 end
+      !location.nil? && place(location, root).nil?
     end
 
     # The owners of each method a record's dup runs, by name, in the order
@@ -4452,9 +4562,10 @@ def self.spec_constants = @spec_constants
     # @rbs klass: untyped
     #: (untyped) -> Array[[String, String, String]]
     def self.checked_references(klass)
-      keys = klass.connection_pool.with_connection do |connection|
-        connection.foreign_keys(klass.table_name) if connection.supports_foreign_keys?
-      end #: Array[untyped]?
+      keys = SchemaFile.foreign_keys(klass.connection_pool, klass.table_name) ||
+             klass.connection_pool.with_connection do |connection|
+               connection.foreign_keys(klass.table_name) if connection.supports_foreign_keys?
+             end #: Array[untyped]?
       (keys || []).filter_map do |key|
         next unless key.column.is_a?(String) && key.primary_key.is_a?(String)
         next unless key.validated? && !key.deferrable
@@ -4646,6 +4757,7 @@ def self.spec_constants = @spec_constants
     class Namespaces
       # @rbs @files: Set[String]
       # @rbs @dirs: Array[String]
+      # @rbs @read: Hash[String, untyped]
       # @rbs @root: String
       # @rbs @real: Hash[String, String?]
       # @rbs @classes: Array[untyped]
@@ -4670,6 +4782,7 @@ def self.spec_constants = @spec_constants
         @root = root
         @real = {} #: Hash[String, String?]
         @route_extensions = []
+        @read = {} #: Hash[String, untyped]
         @classes = ObjectSpace.each_object(Class).to_a #: Array[untyped]
         routes = Rails.application.routes
         # The modules Rails includes for the named routes: a controller's
@@ -4681,7 +4794,7 @@ def self.spec_constants = @spec_constants
       #: () -> Array[Hash[Symbol, untyped]]
       def read
         @route_extensions.clear
-        found = {} #: Hash[String, untyped]
+        found = @read = {} #: Hash[String, untyped]
         queue = tops
         while (mod = queue.shift)
           name = MODULE_NAME.bind_call(mod)
@@ -4718,6 +4831,62 @@ def self.spec_constants = @spec_constants
         rescue StandardError, ScriptError
           nil
         end
+      end
+
+      # The classes whose value a literal writes.
+      PLAIN = [Integer, Float, String, Symbol, Regexp, Range, Array, Hash, TrueClass, FalseClass].freeze #: Array[Class]
+      # What the types of a literal stand on: Ruby's own, not a gem's.
+      LITERAL_METHODS = { Array => %i[freeze], Hash => %i[freeze], String => %i[freeze], Integer => %i[+ - *] }.freeze #: Hash[Class, Array[Symbol]]
+
+      # The constants the app's files set in the classes and modules read,
+      # by path, with the class of the value, where it is one of PLAIN with
+      # no method of its own. A name that any module holds from outside the
+      # app's files is left out, wherever that module is: a read before the
+      # app's assignment runs, or after a later mixin, could find that one.
+      # So is one that holds a value of another class anywhere, and every
+      # name where a class read, or one around it, answers
+      # const_missing itself.
+      #: () -> Hash[String, String]
+      def held_constants
+        none = {} #: Hash[String, String]
+        return none unless LITERAL_METHODS.all? { |owner, names| names.all? { owner.instance_method(_1).source_location.nil? } }
+
+        around = @read.keys.flat_map { |name| parts = name.split("::"); (1..parts.size).map { parts.take(_1).join("::") } }.uniq.filter_map { lookup(_1) }
+        ask = Kernel.instance_method(:method)
+        return none unless around.all? { |mod| (missing = ask.bind_call(mod, :const_missing)).owner.equal?(Module) && missing.source_location.nil? }
+
+        found = {} #: Hash[String, [Symbol, String]]
+        @read.each do |path, mod|
+          loadable(mod).each do |name, value|
+            kind = Kernel.instance_method(:class).bind_call(value)
+            next unless PLAIN.include?(kind) && Kernel.instance_method(:singleton_methods).bind_call(value).empty?
+
+            found["#{path}::#{name}"] = [name, kind.name.to_s] if app_constant?(mod, name)
+          end
+        end
+        kinds = found.values.group_by(&:first).transform_values { |all| all.map(&:last).uniq }
+        defined = Module.instance_method(:const_defined?)
+        elsewhere = Set.new #: Set[Symbol]
+        ObjectSpace.each_object(Module) do |mod|
+          kinds.each_key do |name|
+            next if elsewhere.include?(name) || !defined.bind_call(mod, name, false)
+
+            elsewhere << name unless app_constant?(mod, name) && kinds[name] == [kind_of(mod, name)]
+          end
+        end
+        found.reject { |_, (name, _)| elsewhere.include?(name) }.transform_values(&:last).sort.to_h
+      end
+
+      # The class of the value the module's own constant holds, "" for one
+      # whose autoload has not run.
+      # @rbs mod: untyped
+      # @rbs name: Symbol
+      #: (untyped, Symbol) -> String
+      def kind_of(mod, name)
+        return "" if Module.instance_method(:autoload?).bind_call(mod, name, false)
+
+        value = Module.instance_method(:const_get).bind_call(mod, name, false)
+        Kernel.instance_method(:class).bind_call(value).name.to_s
       end
 
       # The classes and modules outside the app's own code that the read
@@ -5261,6 +5430,15 @@ def self.spec_constants = @spec_constants
       # @rbs path: String
       #: (untyped, String) -> untyped
       def named(value, path) = Module === value && MODULE_NAME.bind_call(value) == path ? value : nil
+
+      # Whether a file of the app wrote the constant the module holds.
+      # @rbs mod: untyped
+      # @rbs name: Symbol
+      #: (untyped, Symbol) -> bool
+      def app_constant?(mod, name)
+        file, = Module.instance_method(:const_source_location).bind_call(mod, name, false)
+        !file.nil? && !file.empty? && app_file?(file)
+      end
 
       # @rbs path: String
       #: (String) -> bool

@@ -178,17 +178,38 @@ module Sigfactory
     # string in which a def does.
     OWN: Array[Symbol]
 
-    # Whether some code gives an object a method of its own, in a way that
-    # may be a collection: `def xs.count`, `class << xs`, `xs.extend(Loud)`.
-    # Such an object answers count with anything, whoever holds it, so with
-    # one of these no collection's own answers are known.
+    # The classes a literal array or hash runs the methods of.
+    ABOVE: Array[String]
+
+    # Whether some code may give a collection a method of its own: `def
+    # xs.count`, `class << xs`, `xs.extend(Loud)`. Such an object answers
+    # count with anything, whoever holds it, so with one of these no
+    # collection's own answers are known. Only code whose object is a class
+    # by the text, or self where self is no collection, is passed over: a
+    # constant may name a collection as a local may.
     # @rbs roots: Array[Prism::Node]
     # : (Array[Prism::Node]) -> bool
     def self.own_methods?: (Array[Prism::Node]) -> bool
 
+    # @rbs node: Prism::Node
+    # @rbs plain: bool -- whether self is no collection here
+    # @rbs classes: Set[String] -- the constants the texts make a class or a module
+    # : (Prism::Node, bool, Set[String]) -> bool
+    def self.gives_own?: (Prism::Node, bool, Set[String]) -> bool
+
+    # The statements of a class's or a module's body, where self is the
+    # class, and the defs in it, where self is an instance.
+    # @rbs node: Prism::Node
+    # @rbs instance: bool -- whether an instance is no collection
+    # @rbs classes: Set[String]
+    # : (Prism::Node, bool, Set[String]) -> bool
+    def self.gives_own_body?: (Prism::Node, bool, Set[String]) -> bool
+
     # @rbs node: Prism::Node?
-    # : (Prism::Node?) -> bool
-    def self.object?: (Prism::Node?) -> bool
+    # @rbs plain: bool
+    # @rbs classes: Set[String]
+    # : (Prism::Node?, bool, Set[String]) -> bool
+    def self.class?: (Prism::Node?, bool, Set[String]) -> bool
 
     # Whether a name CollectionFlow follows is open, a reader that Ruby made
     # for an open variable included.

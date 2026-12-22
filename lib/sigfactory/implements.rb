@@ -102,6 +102,7 @@ module Sigfactory
         end
         Specs.groups(result.value, path).each { notes[_1.line] = "@implements ::#{_1.name}" if known.call(_1.name) }
       end
+      endpoints(result.value, path, instance_of).each { |line, note| notes[line] ||= note if note } if path
       found.each do |each|
         name = owned(each.name, instance_of) or next
         each = each.with(name: name)
@@ -396,6 +397,102 @@ module Sigfactory
 
       defs = statements(node.body).grep(Prism::DefNode).map { note_line(_1) }.compact
       found << Found.new(line: node.location.start_line, name: name, run_elsewhere: true, defs: defs, block: false) unless defs.empty?
+    end
+
+    # What a block or a def that Grape runs on an endpoint stands for until
+    # instance_of says the class: `<endpoint:path:line>`. A file that
+    # defines an API or its helpers is `<endpoints:path>`, and the self of a
+    # params block in the body of a class or module is `<params:name>`.
+    ENDPOINT = /\A<endpoint:(.+):(\d+)>\z/ #: Regexp
+    ENDPOINTS = /\A<endpoints:(.+)>\z/ #: Regexp
+    PARAMS = /\A<params:(.+)>\z/ #: Regexp
+
+    # The calls whose block has another self than the code around it.
+    OTHER_SELF = %i[instance_eval instance_exec class_eval class_exec module_eval module_exec new].freeze #: Array[Symbol]
+
+    # The notes of a file with a Grape API in it, by line: the self of each
+    # block and def that runs on an endpoint, of each params block, and the
+    # class `helpers do` defines its methods in.
+    # @rbs node: Prism::Node
+    # @rbs path: String
+    # @rbs instance_of: ^(String) -> String?
+    #: (Prism::Node, String, ^(String) -> String?) -> Hash[Integer, String]
+    def self.endpoints(node, path, instance_of)
+      notes = {} #: Hash[Integer, String]
+      return notes unless instance_of.call("<endpoints:#{path}>")
+
+      opened = opened(node)
+      at = ->(line) { line && instance_of.call("<endpoint:#{path}:#{line}>") } #: ^(Integer?) -> String?
+      node.breadth_first_search do |inner|
+        case inner
+        when Prism::CallNode
+          block = inner.block
+          line = do_line(block)
+          if line && block.is_a?(Prism::BlockNode)
+            if inner.receiver.nil? && inner.name == :helpers
+              owner = statements(block.body).grep(Prism::DefNode).filter_map { at.call(_1.location.start_line) }.first
+              notes[line] = "@implements #{owner}" if owner
+            # Ruby gives the line a block opens on and no column, so of two
+            # on one line none can be told to be the endpoint's.
+            elsif opened.fetch(line, []) == [block] && (owner = at.call(line))
+              notes[line] = "@type self: #{owner}"
+            end
+          end
+        when Prism::DefNode
+          owner = at.call(inner.location.start_line)
+          line = note_line(inner)
+          notes[line] = "@type self: #{owner}" if owner && line && opened.fetch(inner.location.start_line, []).all? { |other| other.equal?(inner) || within?(other, inner) }
+        end
+        false
+      end
+      params_blocks(node, [], notes, instance_of)
+      notes
+    end
+
+    # The blocks, lambdas, and defs of a file, by the line each opens on.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> Hash[Integer, Array[Prism::Node]]
+    def self.opened(node)
+      found = {} #: Hash[Integer, Array[Prism::Node]]
+      node.breadth_first_search do |inner|
+        (found[inner.location.start_line] ||= []) << inner if inner.is_a?(Prism::BlockNode) || inner.is_a?(Prism::LambdaNode) || inner.is_a?(Prism::DefNode)
+        false
+      end
+      found
+    end
+
+    # @rbs node: Prism::Node
+    # @rbs outer: Prism::Node
+    #: (Prism::Node, Prism::Node) -> bool
+    def self.within?(node, outer)
+      node.location.start_offset > outer.location.start_offset && node.location.end_offset <= outer.location.end_offset
+    end
+
+    # Notes the self of each params block that a class or module body runs on
+    # itself: `params` in a def is a method of an instance, whatever the
+    # file defines beside it.
+    # @rbs node: Prism::Node
+    # @rbs nesting: Array[String]
+    # @rbs notes: Hash[Integer, String]
+    # @rbs instance_of: ^(String) -> String?
+    #: (Prism::Node, Array[String], Hash[Integer, String], ^(String) -> String?) -> void
+    def self.params_blocks(node, nesting, notes, instance_of)
+      case node
+      when Prism::ClassNode, Prism::ModuleNode
+        name = path(node.constant_path) or return
+        node.body&.then { params_blocks(_1, nesting + [name], notes, instance_of) }
+        return
+      when Prism::DefNode, Prism::SingletonClassNode, Prism::LambdaNode
+        return
+      when Prism::CallNode
+        return if OTHER_SELF.include?(node.name)
+
+        if node.name == :params && node.receiver.nil? && (line = do_line(node.block))
+          scope = instance_of.call("<params:#{nesting.join("::")}>")
+          notes[line] = "@type self: #{scope}" if scope
+        end
+      end
+      node.compact_child_nodes.each { params_blocks(_1, nesting, notes, instance_of) }
     end
 
     # Each block of `Module.new do` that extends ActiveSupport::Concern and

@@ -96,7 +96,7 @@ class CollectionFlowTest < Minitest::Test
       APP
       status, _, err = Shop.sigfactory(root, "init")
       assert_equal 0, status, err
-      File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.types_from_bodies = true\n")
+      File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.infer_types = true\n")
       status, _, err = Shop.sigfactory(root, "rbs")
       assert_equal 0, status, err
       path = File.join(root, "sig/sigfactory/sample.rbs")
@@ -199,7 +199,7 @@ class CollectionFlowTest < Minitest::Test
       APP
       status, _, err = Shop.sigfactory(root, "init")
       assert_equal 0, status, err
-      File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.types_from_bodies = true\n")
+      File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.infer_types = true\n")
       status, _, err = Shop.sigfactory(root, "rbs")
       assert_equal 0, status, err
       path = File.join(root, "sig/sigfactory/sample.rbs")
@@ -250,7 +250,7 @@ class CollectionFlowTest < Minitest::Test
       APP
       status, _, err = Shop.sigfactory(root, "init")
       assert_equal 0, status, err
-      File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.types_from_bodies = true\n")
+      File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.infer_types = true\n")
       status, _, err = Shop.sigfactory(root, "rbs")
       assert_equal 0, status, err
       text = File.read(File.join(root, "sig/sigfactory/sample.rbs"))
@@ -321,7 +321,7 @@ class CollectionFlowTest < Minitest::Test
       APP
       status, _, err = Shop.sigfactory(root, "init")
       assert_equal 0, status, err
-      File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.types_from_bodies = true\n")
+      File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.infer_types = true\n")
       status, _, err = Shop.sigfactory(root, "rbs")
       assert_equal 0, status, err
       text = Dir[File.join(root, "sig/sigfactory/*.rbs")].sort.map { File.read(_1) }.join
@@ -389,7 +389,7 @@ class CollectionFlowTest < Minitest::Test
       File.write(File.join(root, "lib/poke.rb"), "class Poke\n  def run(q) = q.instance_variable_get(:@g)\nend\n")
       status, _, err = Shop.sigfactory(root, "init")
       assert_equal 0, status, err
-      File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.types_from_bodies = true\n")
+      File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.infer_types = true\n")
       status, _, err = Shop.sigfactory(root, "rbs")
       assert_equal 0, status, err
       methods = JSON.parse(File.read(File.join(root, ".sigfactory/results.json"))).fetch("methods")
@@ -433,7 +433,7 @@ class CollectionFlowTest < Minitest::Test
       APP
       status, _, err = Shop.sigfactory(root, "init")
       assert_equal 0, status, err
-      File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.types_from_bodies = true\n")
+      File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.infer_types = true\n")
       status, _, err = Shop.sigfactory(root, "rbs")
       assert_equal 0, status, err
       methods = JSON.parse(File.read(File.join(root, ".sigfactory/results.json"))).fetch("methods")
@@ -461,7 +461,7 @@ class CollectionFlowTest < Minitest::Test
         File.write(File.join(root, "lib/poke.rb"), poke)
         status, _, err = Shop.sigfactory(root, "init")
         assert_equal 0, status, err
-        File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.types_from_bodies = true\n")
+        File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.infer_types = true\n")
         status, _, err = Shop.sigfactory(root, "rbs")
         assert_equal 0, status, err
         methods = JSON.parse(File.read(File.join(root, ".sigfactory/results.json"))).fetch("methods")
@@ -532,7 +532,7 @@ end
       APP
       status, _, err = Shop.sigfactory(root, "init")
       assert_equal 0, status, err
-      File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.types_from_bodies = true\n")
+      File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.infer_types = true\n")
       types = lambda do |switch|
         ENV["SIGFACTORY_RESULT_FLOW"] = switch
         status, _, err = Shop.sigfactory(root, "rbs")
@@ -633,7 +633,7 @@ end
       APP
       status, _, err = Shop.sigfactory(root, "init")
       assert_equal 0, status, err
-      File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.types_from_bodies = true\n")
+      File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.infer_types = true\n")
       types = lambda do |switch|
         ENV["SIGFACTORY_COLLECTION_WRITES"] = switch
         status, _, err = Shop.sigfactory(root, "rbs")
