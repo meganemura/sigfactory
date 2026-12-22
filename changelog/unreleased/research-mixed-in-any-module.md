@@ -1,0 +1,1 @@
+- The type of a library's method, such as `Time.zone` or `response.headers`, is also left out where a method mixes in a module by a local, a parameter, a splat, or another constant (`time.singleton_class.prepend(mod)`), and a module of the app defines the method.

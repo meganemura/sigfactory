@@ -81,6 +81,27 @@ class ReplacedReadersTest < Minitest::Test
     assert_empty found("module Odd\n  def code = 7\nend\nclass Checkout\n  include Odd\nend")
   end
 
+  # A mixer handed anything but the name of a `module` statement may mix in
+  # any module of the app.
+  def test_a_module_that_the_mixer_does_not_name_may_be_any
+    odd = "module Odd\n  def code = 7\nend\n"
+    ["def go(coupon) = coupon.extend((Odd))", "def go(coupon) = coupon.extend(*[Odd])", "def go(coupon, way) = coupon.extend(way)",
+     "def go(coupon)\n  way = Odd\n  coupon.singleton_class.prepend(way)\nend", "def go(coupon) = [Odd].each { |way| coupon.extend(way) }",
+     "def go(coupon, way = true) = coupon.extend(way ? Odd : Comparable)", "Other = Odd\ndef go(coupon) = coupon.extend(Other)",
+     "def go(coupon) = Odd.method(:extend_object).call(coupon)", "def go(coupon) = coupon.singleton_class.send(:prepend, Object.const_get(:Odd))"].each do |code|
+      assert_includes found(odd + code).keys, "Coupon#code", code
+    end
+    assert_includes found("Odd = Module.new do\n  def code = 7\nend\ndef go(coupon) = coupon.extend(Odd)").keys, "Coupon#code"
+    assert_includes found("def go(coupon) = coupon.extend(Module.new { def code = 7 })").keys, "Coupon#code"
+    ["def go(coupon) = coupon.extend(\"Odd\")", "Checkout.extend((Odd))", "def go(coupon) = coupon.extend(Comparable)", "def go(coupon) = coupon.include?(Odd)"].each { |code| assert_empty found(odd + code), code }
+    assert_empty found("class Checkout\n  def code = 7\nend\ndef go(coupon, way) = coupon.extend(way)")
+  end
+
+  def test_a_mixin_of_the_boot_or_of_another_name_leaves_it
+    assert_empty found("module Odd\n  def label = 7\nend\ndef go(coupon) = coupon.extend(Odd)")
+    assert_empty found("module Odd\n  def code = 7\nend\nclass Checkout\n  include Odd\nend")
+  end
+
   def test_a_body_that_no_object_with_the_method_answers_leaves_it
     [
       "class Checkout\n  def self.latest = 7\n  def self.code = 7\n  def code = 7\nend",
