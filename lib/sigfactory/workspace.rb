@@ -790,7 +790,7 @@ module Sigfactory
       end
       hierarchy = receivers(texts.values, facts) unless readers.empty?
       texts.each do |path, text|
-        Outline.writes_on(text, readers.keys).each do |name, owner|
+        Outline.writes_on(text, readers.keys, possible: true).each do |name, owner|
           next if found.key?(name)
 
           lands = owner.nil? || hierarchy.nil? || readers.fetch(name).any? { Receivers.shared?(hierarchy, _1, owner) }

@@ -255,8 +255,12 @@ module Sigfactory
     # library.
     # @rbs text: String
     # @rbs names: Array[String]
-    # : (String, Array[String]) -> Array[[String, String?]]
-    def self.writes_on: (String, Array[String]) -> Array[[ String, String? ]]
+    # At an application boundary an escaped writer can reach any slot,
+    # even when another file supplies its name. A library source audit
+    # still needs positive evidence that a particular slot is written.
+    # @rbs possible: bool
+    # : (String, Array[String], ?possible: bool) -> Array[[String, String?]]
+    def self.writes_on: (String, Array[String], ?possible: bool) -> Array[[ String, String? ]]
 
     # The calls that make a writer of an instance variable, whose name they
     # take with no @. The writer runs on any object of the class, so its
