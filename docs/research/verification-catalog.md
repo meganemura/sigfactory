@@ -6141,3 +6141,22 @@ negative controls checked against Ruby Method equality in fresh processes.
 This can reject candidates early. It does not discharge RangeEffects.Covers.
 Hooks, runtime identity, other ancestors, config, external dependencies
 and completeness of extraction still need independent evidence.
+
+#### Identical application text under different definition hooks
+
+Run `bundle exec ruby verification/metrics/range_hooks_test.rb`. In eight
+isolated Ruby processes the checked source added one unrelated method.
+The dependency loaded before that source varied. For both method_added
+and singleton_method_added, inherited and prepended callbacks replaced
+Time.at (four changes). Two standard and two benign cases preserved it.
+The direct screen reported zero overlaps in every case. Comparing the
+effective bound callback with a pre-load baseline flagged six cases,
+including the two benign overrides. A difference requires review or a
+summary of the hook. Equality at one instant cannot cover later changes.
+
+On the same 516 files as the preceding screen, no bounded name pattern
+matched either callback. Four Campfire and one Writebook rows had
+unbounded names. The remaining 2,674 rows excluded both names under the
+extractor. These counts describe app/lib definitions only. They cannot
+establish absence of hooks on runtime owners. The test assumes trusted
+reflection, baseline identity and a fixed host until the definition event.

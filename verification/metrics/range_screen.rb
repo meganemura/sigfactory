@@ -8,6 +8,8 @@ require "json"
 module RangeScreen
   QUERIES = %w[Time.at Time.utc Range#each Range#map Enumerable#map].freeze
 
+  HOOKS = %w[method_added singleton_method_added].freeze
+
   def self.counts(texts)
     sites = texts.sum do |_, source|
       parsed = Prism.parse(source)
@@ -21,6 +23,15 @@ module RangeScreen
     end
     rows = Sigfactory::Redefined.definitions(texts)
     dynamic = rows.select { |r| %w[define_method define_singleton_method].include?(r.label) }
+    hook_rows = rows.group_by do |row|
+      if !row.names
+        :unbounded
+      elsif row.names.any? { |pattern| HOOKS.any? { |name| pattern === name } }
+        :possible_hook
+      else
+        :other
+      end
+    end.transform_values(&:size)
     hits = QUERIES.to_h do |q|
       owner, side, name = q.partition(/[.#]/)
       probe = Sigfactory::Redefined::Definition.new("", 0, 0, [owner], side == ".", [name], "def", true, true)
@@ -29,7 +40,7 @@ module RangeScreen
     { files: texts.size, rows: rows.size, direct_sites: sites, dynamic_rows: dynamic.size,
       with_owner: dynamic.count { _1.owners&.any? },
       with_string_names: dynamic.count { |r| r.names&.any? && r.names.all?(String) },
-      overlaps: hits }
+      hook_rows: hook_rows, overlaps: hits }
   end
 
   def self.measure(root)
