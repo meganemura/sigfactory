@@ -20,6 +20,15 @@ A generated reader is `self.attribute("quantity")`, which is `@attributes.fetch_
 
 So a date is not like an integer. An integer attribute goes wrong for an object whose `to_i` gives no `Integer`, which no JSON text makes. A date goes wrong for a plain number, and `starts_at: payload["timestamp"]` is ordinary code. A premise that says "values convert as the classes of Ruby do" covers the first and not the second.
 
+`date_writes.rb` asks by which calls the number gets in. 37 of 39 entries leave it in a `datetime` column, and it is there when SQLite loads the record again. No list of write methods holds them: `where(at: v).new`, `find_or_create_by(at: v)`, `create_with(at: v)`, a scope, `attribute :at, default: v`, and `normalizes :at` put a value in, and none of them is a write by its name.
+
+So the question is about the name of the attribute and the value beside it, and not about the method.
+
+- **The name stands in the code with a value**, as a key, or as a symbol or a string with a value after it, or as `at=`. The type stands where the checker types that value as nil, a text, or a time. An untyped value and a number take it away, in a `where` and a declaration too. A name with no value, as in `order(:at)` or `pluck(:at)`, says nothing. A range of two values that differ sets nothing in `where`, and a range of one value does.
+- **The name does not stand in the code**: a hash with unspelled keys, `record[key] = v`, `public_send("#{key}=", v)`, `from_json`, rows of `insert_all`, and the attributes of a nested record. The type goes for every date and time of the model that the receiver can be.
+- **The value was never in Ruby**: a row that SQL wrote on SQLite, or a YAML fixture. A database with a real type for a date refuses the number. SQLite takes it.
+
+
 ## The next version of the rule
 
 The rule was written again on the four questions, with the reader asked through a stand-in for `attribute`, and its text stopped every row of `ways.rb`. `second_ways.rb` runs 26 classes made against that text: 23 give a value outside the type, and the rule as written kept the type of 21 of them. They fall in four families, and each has one condition.
@@ -30,6 +39,7 @@ The rule was written again on the four questions, with the reader asked through 
 - **A conversion that no text spells.** `method_missing`, a computed name in `define_method`, the keys of a JSON text in an `OpenStruct`, the columns of a list in `Struct.new`, and a settings object of Active Support, which answers `to_i` with the value of that key. No list of texts closes this one. A model's column has the same cast, and there the type of its writer carries the question: `coupon_id=` takes `::Integer?`. A form's writer that takes `untyped` gives it to nobody. A writer that takes what answers `to_i` with an `Integer` (`::_ToI` of the core signatures, with `bool` and nil) says it, and then no text about `to_i` or `to_s` has to take a type away.
 
 ```bash
+bin/rails runner verification/attribute_values/date_writes.rb   # in an app on SQLite, by its full path
 BUNDLE_GEMFILE=<an app with Active Model 8.1>/Gemfile bundle exec ruby verification/attribute_values/ways.rb
 BUNDLE_GEMFILE=<the same>/Gemfile bundle exec ruby verification/attribute_values/second_ways.rb
 SHOP_ROOT=$PWD/test/fixture/shop bundle exec bin/probe verification/attribute_values/model_shop_cases.rb
