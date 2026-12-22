@@ -228,5 +228,126 @@
       "involved": 24
     }
   },
-  "note": "Ceilings: every added type was written by hand and none is proved. joint_with_public_parameters also assumes that no unread code calls a public method."
+  "note": "Ceilings: every added type was written by hand and none is proved. joint_with_public_parameters also assumes that no unread code calls a public method.",
+  "checker_calls": {
+    "base": {
+      "codetriage": {
+        "typed_calls": 1388,
+        "untyped_calls": 660,
+        "error_calls": 66
+      },
+      "writebook": {
+        "typed_calls": 2366,
+        "untyped_calls": 876,
+        "error_calls": 80
+      },
+      "campfire": {
+        "typed_calls": 3247,
+        "untyped_calls": 1913,
+        "error_calls": 94
+      },
+      "lobsters": {
+        "typed_calls": 6684,
+        "untyped_calls": 3031,
+        "error_calls": 175
+      }
+    },
+    "small_library_types": {
+      "codetriage": {
+        "typed_calls": 1419,
+        "untyped_calls": 609,
+        "error_calls": 80
+      },
+      "writebook": {
+        "typed_calls": 2379,
+        "untyped_calls": 843,
+        "error_calls": 100
+      },
+      "campfire": {
+        "typed_calls": 3316,
+        "untyped_calls": 1807,
+        "error_calls": 131
+      },
+      "lobsters": {
+        "typed_calls": 6734,
+        "untyped_calls": 2887,
+        "error_calls": 258
+      }
+    },
+    "respond_to_block": {
+      "codetriage": {
+        "typed_calls": 1388,
+        "untyped_calls": 656,
+        "error_calls": 70
+      },
+      "writebook": {
+        "typed_calls": 2366,
+        "untyped_calls": 838,
+        "error_calls": 118
+      },
+      "campfire": {
+        "typed_calls": 3247,
+        "untyped_calls": 1907,
+        "error_calls": 100
+      },
+      "lobsters": {
+        "typed_calls": 6684,
+        "untyped_calls": 2948,
+        "error_calls": 258
+      }
+    },
+    "waiting_for_each_other": {
+      "lobsters": {
+        "typed_calls": 6707,
+        "untyped_calls": 2894,
+        "error_calls": 289
+      }
+    },
+    "compound_assignment": {
+      "codetriage": {
+        "typed_calls": 1388,
+        "untyped_calls": 660,
+        "error_calls": 66
+      },
+      "writebook": {
+        "typed_calls": 2366,
+        "untyped_calls": 876,
+        "error_calls": 80
+      },
+      "campfire": {
+        "typed_calls": 3247,
+        "untyped_calls": 1913,
+        "error_calls": 94
+      },
+      "lobsters": {
+        "typed_calls": 6702,
+        "untyped_calls": 2969,
+        "error_calls": 219
+      }
+    },
+    "job_and_mailer_arguments": {
+      "codetriage": {
+        "typed_calls": 1426,
+        "untyped_calls": 615,
+        "error_calls": 73
+      },
+      "lobsters": {
+        "typed_calls": 6804,
+        "untyped_calls": 2905,
+        "error_calls": 181
+      }
+    },
+    "current_user": {
+      "writebook": {
+        "typed_calls": 2368,
+        "untyped_calls": 866,
+        "error_calls": 88
+      },
+      "campfire": {
+        "typed_calls": 3252,
+        "untyped_calls": 1869,
+        "error_calls": 133
+      }
+    }
+  }
 }

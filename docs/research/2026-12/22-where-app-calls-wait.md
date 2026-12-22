@@ -28,6 +28,24 @@ The scripts are `waiting.rb`, `receivers.rb`, `useful.rb`, and `grant.rb` in [ve
 A dash means that we did not run it, since few or no calls wait there. All together takes 41% to 49%.
 The last two rows are totals. The joint runs of Writebook and Campfire hold no job arguments. Those of CodeTriage and Lobsters also switch on `CLOSED_WORLD`, as the job runs do.
 
+## Does the checker then type more results?
+
+**Hypothesis.** A typed receiver gives a typed result.
+
+**Result.** Often not. The checker counts a call on `User | nil` as an error, and it is still untyped afterwards. The same runs, by the checker's own count:
+
+| What is missing | Typed receivers | Typed results | New errors |
+| --- | ---: | ---: | ---: |
+| 25 small types of library methods | +334 | **+163** | 174 |
+| Arguments of jobs and mailers | +171 | **+158** | 13 |
+| Variables that wait for each other | +137 | **+23** | 114 |
+| A def that ends with a read of `x ||= v` | +62 | **+18** | 44 |
+| `Current.user` | +54 | **+7** | 47 |
+| The block of `respond_to` | +131 | **0** | 127 |
+
+For the library types and `respond_to`, most errors come from our empty classes, so their gains are lower bounds.
+For the variables, 113 of the 114 errors say that a value may be nil: a login check in a callback removes the nil, and no rule here follows it.
+
 ## What blocks each group?
 
 - **Small library types.** `Time.current.year`, `Rails.cache.read(key)`, `response.headers["X"]`. Each needs a short proof of its own. Several return a class that no signature declares today, so the class has to come with the contract. We declared such a class empty, which makes the checker refuse calls on it: 286 of the 498 new messages of the first joint run are of this kind and would not appear with a real signature.
@@ -48,9 +66,9 @@ The last two rows are totals. The joint runs of Writebook and Campfire hold no j
 
 - The groups come from a trace, and it explains no reason for 130 of the waiting calls.
 - "Waits only for" is an upper bound: a lock can hide another, as for the computed send.
-- A gain says that the type is known, not that the checker is more useful: 208 new messages of the first joint run say that a value may be nil.
+- A typed receiver says that the type is known, not that the checker is more useful: 208 new messages of the first joint run say that a value may be nil.
 
 ## Decision and next test
 
-- Start with the small library types and with the variables that wait for each other. They need different people and do not touch.
+- Start with the small library types and with the arguments of jobs. The variables that wait for each other pay only together with a rule for a callback that removes nil.
 - Measure each contract again when it is proved, against the ceiling here.
