@@ -74,6 +74,11 @@ module Sigfactory
     # the classes do not say what stands above it (Frame), nil where the text
     # does not give the name. A "loose" name is a computed send in a block,
     # whose self may be any object.
+    # A "hides" name is a symbol or a string that private_class_method takes,
+    # beside the name it also gives, and "class_published" is what
+    # public_class_method publishes. A "foreign" name is a call with no
+    # receiver, or on self, in a def on another object or in its singleton
+    # class.
     #
     # passes is, for a call of the send family, how many positional
     # arguments it hands the method it names, nil when that is not plain
@@ -110,6 +115,8 @@ module Sigfactory
     # same name without a field the results file would carry for every
     # row. Its callers are the types a call of its name may be made on:
     # `singleton(...)` of the class and of each class that inherits it.
+    # A private one is named so too (SIGFACTORY_PRIVATE_CLASS_METHODS=1), and
+    # the calls on self decide it, as they do a private instance method.
     # forwarders are the declarations whose bodies pass their arguments on
     # to it unchanged, as a relation or a collection proxy of a model
     # passes a call of the model class method name to that method, so a
@@ -154,18 +161,30 @@ module Sigfactory
     # it is in. In a "class" body with a plain superclass, a def overrides
     # only what the classes say. A "module" may be prepended anywhere, and a
     # "loose" body (a block, a singleton) belongs to an object or a class
-    # that the text does not name.
+    # that the text does not name. It is foreign where self is an object the
+    # text names in place of the class around it: `def cart.price`, and a
+    # def in `class << cart`.
     class Frame < Data
       attr_reader kind(): String
 
       attr_reader name(): String?
 
-      def self.new: (String kind, String? name) -> instance
-                  | (kind: String, name: String?) -> instance
+      attr_reader foreign(): bool
 
-      def self.members: () -> [ :kind, :name ]
+      def self.new: (String kind, String? name, bool foreign) -> instance
+                  | (kind: String, name: String?, foreign: bool) -> instance
 
-      def members: () -> [ :kind, :name ]
+      def self.members: () -> [ :kind, :name, :foreign ]
+
+      def members: () -> [ :kind, :name, :foreign ]
+    end
+
+    class Frame
+      # @rbs kind: String
+      # @rbs name: String?
+      # @rbs foreign: bool
+      # : (kind: String, name: String?, ?foreign: bool) -> void
+      def initialize: (kind: String, name: String?, ?foreign: bool) -> void
     end
 
     # What was decided for one parameter: its type, or nil with the reason.
@@ -408,6 +427,24 @@ module Sigfactory
     # : (Method, Set[String], Array[Name]) -> String?
     def self.in_a_block: (Method, Set[String], Array[Name]) -> String?
 
+    # The names without the ones private_class_method takes to hide the
+    # method: hiding a method calls nothing.
+    # @rbs bare: String
+    # @rbs names: Array[Name]
+    # : (String, Array[Name]) -> Array[Name]
+    def self.unhidden: (String, Array[Name]) -> Array[Name]
+
+    # Why a call the checker resolved elsewhere may reach a private class
+    # method: its self may be another object than the checker reads. The
+    # class itself has instances with methods of their own, so the class
+    # it is written in says nothing, and each such call must be one the
+    # checker resolved to the method.
+    # @rbs method: Method
+    # @rbs by_name: Hash[String, Array[Call]]
+    # @rbs names: Array[Name]
+    # : (Method, Hash[String, Array[Call]], Array[Name]) -> String?
+    def self.on_another: (Method, Hash[String, Array[Call]], Array[Name]) -> String?
+
     # Why a super may hand the method arguments no call of it shows: a def
     # of the name in a prepended module, a class made at run time, or a
     # singleton stands in front of it. What the classes' own defs do is
@@ -515,6 +552,12 @@ module Sigfactory
     # @rbs node: Prism::Node
     # : (Prism::Node) -> bool
     def self.record?: (Prism::Node) -> bool
+
+    # The literals a private_class_method takes, alone or in an array
+    # literal. The walk finds each of them as a name too.
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> Array[Prism::SymbolNode | Prism::StringNode]
+    def self.hides: (Prism::CallNode) -> Array[Prism::SymbolNode | Prism::StringNode]
 
     # The names a `public` or `protected` call with arguments may publish:
     # each literal, and nil for an argument the text does not settle. A def

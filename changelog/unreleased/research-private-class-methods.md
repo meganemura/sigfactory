@@ -1,0 +1,1 @@
+- Research switch `SIGFACTORY_PRIVATE_CLASS_METHODS=1`: with types from bodies on, a private class method's parameters take the types its callers pass, as a private instance method's do, and `sigfactory untyped` gives the reason where they stay untyped. Off by default.

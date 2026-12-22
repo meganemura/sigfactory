@@ -1707,10 +1707,11 @@ module Sigfactory
       # @rbs method: Facts::Method
       #: (String, Facts::Method) -> void
       def from_calls(owner, method)
-        return if method.singleton || (method.visibility != "private" && method.name != "initialize")
+        return if method.visibility != "private" && (method.singleton || method.name != "initialize")
+        return if method.singleton && ENV["SIGFACTORY_PRIVATE_CLASS_METHODS"] != "1"
 
         found = (@from_calls ||= {}) #: Hash[[String, String], Facts::Method]
-        found[[owner, method.name]] = method
+        found[[owner, method.singleton ? "self.#{method.name}" : method.name]] = method
       end
 
       # The methods whose parameters the calls may type, as Parameters takes
@@ -1728,6 +1729,8 @@ module Sigfactory
         helpers = (@facts.views || []).flat_map(&:helpers).to_set
         found.keys.sort.map do |key|
           owner, name = key
+          next own_class_private(owner, found.fetch(key), own, reach) if name.start_with?("self.")
+
           callers = own.select { reach.fetch(_1).include?(owner) }
           reason = name == "initialize" ? built(owner, callers) : overridden(owner, name, callers) || run_by_ruby(name)
           if reason.nil? && !templates && helpers.include?(owner)
@@ -1737,6 +1740,44 @@ module Sigfactory
                                  callers: callers.sort.map { "::#{_1}" }, open: reason && "#{reason}, so sigfactory leaves its parameters untyped",
                                  forwarders: [], above: (callers.flat_map { reach.fetch(_1) }.uniq - callers).sort.map { "::#{_1}" })
         end
+      end
+
+      # Research (SIGFACTORY_PRIVATE_CLASS_METHODS=1): a private class method
+      # of the app's own, as Parameters takes it, named `self.name`. Ruby lets
+      # only a call on self reach it, so self is its class or one below, and
+      # no assumption about code outside the check is needed. Another method
+      # of the name above or below it shares its callers, and one that Class,
+      # Module, or Object answers is a hook that Ruby runs.
+      # @rbs owner: String
+      # @rbs method: Facts::Method
+      # @rbs own: Array[String]
+      # @rbs reach: Hash[String, Array[String]]
+      #: (String, Facts::Method, Array[String], Hash[String, Array[String]]) -> Parameters::Method
+      def own_class_private(owner, method, own, reach)
+        name = method.name
+        heirs = own.select { superclasses(_1).include?(owner) }
+        line = [owner, *heirs]
+        reason = if !name.match?(/\A[a-z_][a-zA-Z0-9_]*[?!]?\z/) then "Ruby or a library calls #{name} by its form"
+                 else class_overridden(owner, name, heirs) || run_by_ruby(name)
+                 end
+        above = (line.flat_map { superclasses(_1) + reach.fetch(_1) }.uniq - line).sort.map { "::#{_1}" }
+        Parameters::Method.new(owner: "::#{owner}", name: "self.#{name}", parameters: method.parameters,
+                               callers: (line.flat_map { ["::#{_1}", "singleton(::#{_1})"] } + %w[::Class ::Module]).sort,
+                               open: reason && "#{reason}, so sigfactory leaves its parameters untyped", forwarders: [], above: above)
+      end
+
+      # Why another class method of the name may share the callers of the one
+      # of the class or module named: one above it, or one of an heir.
+      # @rbs owner: String
+      # @rbs name: String
+      # @rbs heirs: Array[String]
+      #: (String, String, Array[String]) -> String?
+      def class_overridden(owner, name, heirs)
+        above = ancestors_of(owner, true).find { |ancestor, kind| answers?(ancestor, kind, name) }&.first
+        return "it overrides #{above}.#{name}" if above
+
+        below = heirs.find { |heir| namespace_of(heir).defined_methods.any? { _1.singleton && _1.name == name } }
+        "#{below}.#{name} overrides it" if below
       end
 
       # The public instance methods of the app's own classes and modules,
@@ -1791,10 +1832,7 @@ module Sigfactory
             heirs = below.fetch(owner)
             reason = if !name.match?(/\A[a-z_][a-zA-Z0-9_]*[?!]?\z/) then "Ruby or a library calls #{name} by its form"
                      elsif @declared.method_named?(name) then "a signature declares a method #{name}, which a library may call"
-                     elsif (above = ancestors_of(owner, true).find { |ancestor, kind| answers?(ancestor, kind, name) }&.first)
-                       "it overrides #{above}.#{name}"
-                     elsif (other = heirs.find { |heir| namespace_of(heir).defined_methods.any? { _1.singleton && _1.name == name } })
-                       "#{other}.#{name} overrides it"
+                     else class_overridden(owner, name, heirs)
                      end
             forwarders = @facts.models.flat_map do |model|
               next [] unless model.class_method_owners[name] == Facts::MethodOwner.new(owner: owner, singleton: true)

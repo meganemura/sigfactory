@@ -155,6 +155,33 @@ class ParametersTest < Minitest::Test
     end
   end
 
+  # SIGFACTORY_PRIVATE_CLASS_METHODS: a private class method is reached by
+  # calls on self alone, as a private instance method is. Hiding it names
+  # it, and its class has instances with methods of their own.
+  def test_a_private_class_method_takes_the_calls_on_its_class
+    found = method("self.pack", callers: ["::Crate", "singleton(::Crate)", "::Class", "::Module"])
+    reached = ->(line = 3, type = "::Integer", kind: "typed", target: "::Crate.pack") { call("pack", [["int", type]], line: line, kind: kind, reached: [target]) }
+    typed = { "item" => "::Integer" }
+    hidden = P.names_in(PATH, "class Crate\n  private_class_method :size,\n    :pack\nend")
+    assert_equal typed, decide(found, [reached.()], hidden)
+    assert_equal typed, decide(found, [reached.(), call("pack", kind: "untyped", receiver: "lvar", line: 9)]), "Ruby refuses a private method on another receiver"
+    assert_match(/could not resolve the call/, decide(found, [reached.(), call("pack", kind: "no_method", line: 9)]).fetch("item"))
+
+    names = ->(line, head = "class Crate") { hidden + P.names_in("lib/b.rb", "#{head}\n  #{line}\nend") }
+    {
+      "HOOK = :pack" => /:pack at lib\/b.rb:2 names it/, "private_class_method(:pack); x(:pack)" => /:pack at lib\/b.rb:2 names it/,
+      "public_class_method :pack" => /:pack at lib\/b.rb:2 names it/, "public_class_method(name)" => /may make it public/, "class << self; public :pack; end" => /may make it public/,
+      "def self.run(n) = send(n, 5)" => /names the method it calls at run time/, "def self.pack(x) = super(5)" => /may hand it other values/,
+      "def go = self.class.class_eval { pack(5) }" => /may run on another object/, "def k.go = pack(5)" => /may run on another object/, "class << k; def go = pack(5); end" => /may run on another object/
+    }.each { |line, reason| assert_match reason, decide(found, [reached.()], names.(line)).fetch("item"), line }
+    assert_equal typed, decide(found, [reached.()], names.("def self.go = pack(5)"))
+
+    # A call in a block counts only where it is one the checker resolved to it.
+    block = P.names_in(PATH, "class Crate\n  def self.go(k) = k.class_eval { pack(5) }\nend")
+    assert_equal({ "item" => "::Integer | ::String" }, decide(found, [reached.(), reached.(2, "::String")], block))
+    assert_match(/may run on another object/, decide(found, [reached.(), reached.(2, "::String", target: "::Crate#pack")], block).fetch("item"))
+  end
+
   # An iterator of the checked code's own may run its block on any object.
   def test_a_block_of_an_iterator_the_code_defines_opens_it
     text = "class Other\n  def go(c) = c.map { pack(5) }\n  def map(&) = instance_exec(&)\nend"

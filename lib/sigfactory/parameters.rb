@@ -67,6 +67,11 @@ module Sigfactory
     # the classes do not say what stands above it (Frame), nil where the text
     # does not give the name. A "loose" name is a computed send in a block,
     # whose self may be any object.
+    # A "hides" name is a symbol or a string that private_class_method takes,
+    # beside the name it also gives, and "class_published" is what
+    # public_class_method publishes. A "foreign" name is a call with no
+    # receiver, or on self, in a def on another object or in its singleton
+    # class.
     #
     # passes is, for a call of the send family, how many positional
     # arguments it hands the method it names, nil when that is not plain
@@ -91,6 +96,8 @@ module Sigfactory
     # same name without a field the results file would carry for every
     # row. Its callers are the types a call of its name may be made on:
     # `singleton(...)` of the class and of each class that inherits it.
+    # A private one is named so too (SIGFACTORY_PRIVATE_CLASS_METHODS=1), and
+    # the calls on self decide it, as they do a private instance method.
     # forwarders are the declarations whose bodies pass their arguments on
     # to it unchanged, as a relation or a collection proxy of a model
     # passes a call of the model class method name to that method, so a
@@ -122,11 +129,22 @@ module Sigfactory
     # it is in. In a "class" body with a plain superclass, a def overrides
     # only what the classes say. A "module" may be prepended anywhere, and a
     # "loose" body (a block, a singleton) belongs to an object or a class
-    # that the text does not name.
+    # that the text does not name. It is foreign where self is an object the
+    # text names in place of the class around it: `def cart.price`, and a
+    # def in `class << cart`.
     Frame = Data.define(
       :kind, #: String
-      :name #: String?
+      :name, #: String?
+      :foreign #: bool
     )
+
+    class Frame
+      # @rbs kind: String
+      # @rbs name: String?
+      # @rbs foreign: bool
+      #: (kind: String, name: String?, ?foreign: bool) -> void
+      def initialize(kind:, name:, foreign: false) = super
+    end
 
     # What was decided for one parameter: its type, or nil with the reason.
     Decision = Data.define(
@@ -524,13 +542,15 @@ module Sigfactory
       return "a dispatch at #{relay.path}:#{relay.line} can forward another method name, #{left}" if relay
 
       callers = method.callers.to_set
-      named = names.find { %w[symbol string].include?(_1.how) && _1.name == method.name }
+      on_class = method.name.start_with?("self.")
+      bare = method.name.delete_prefix("self.")
+      named = (on_class ? unhidden(bare, names) : names).find { %w[symbol string].include?(_1.how) && _1.name == bare }
       if named
-        spelled = named.how == "symbol" ? ":#{method.name}" : "\"#{method.name}\""
+        spelled = named.how == "symbol" ? ":#{bare}" : "\"#{bare}\""
         return "#{spelled} at #{named.path}:#{named.line} names it, and something may call it by that name, #{left}"
       end
 
-      reason = published(method, names) || in_a_block(method, callers, names) || through_super(method, names)
+      reason = published(method, names) || (on_class ? on_another(method, by_name, names) : in_a_block(method, callers, names)) || through_super(method, names)
       return "#{reason}, #{left}" if reason
 
       # Research (SIGFACTORY_SEND_ARITY): a send by a computed name that
@@ -588,7 +608,9 @@ module Sigfactory
     def self.published(method, names)
       return if method.name == "initialize"
 
-      name = names.find { _1.how == "published" && (_1.name.nil? || _1.name == method.name) } or return
+      bare = method.name.delete_prefix("self.")
+      kinds = bare == method.name ? %w[published] : %w[published class_published]
+      name = names.find { kinds.include?(_1.how) && (_1.name.nil? || _1.name == bare) } or return
       "a visibility call at #{name.path}:#{name.line} may make it public"
     end
 
@@ -606,6 +628,44 @@ module Sigfactory
       "the block around the call of #{bare} at #{name.path}:#{name.line} may run on another object"
     end
 
+    # The names without the ones private_class_method takes to hide the
+    # method: hiding a method calls nothing.
+    # @rbs bare: String
+    # @rbs names: Array[Name]
+    #: (String, Array[Name]) -> Array[Name]
+    def self.unhidden(bare, names)
+      hidden = names.select { _1.how == "hides" && _1.name == bare }.map { [_1.path, _1.line] }.tally
+      names.reject do |name|
+        place = [name.path, name.line] #: [String, Integer]
+        next false unless name.name == bare && %w[symbol string].include?(name.how) && hidden.fetch(place, 0).positive?
+
+        hidden[place] -= 1
+        true
+      end
+    end
+
+    # Why a call the checker resolved elsewhere may reach a private class
+    # method: its self may be another object than the checker reads. The
+    # class itself has instances with methods of their own, so the class
+    # it is written in says nothing, and each such call must be one the
+    # checker resolved to the method.
+    # @rbs method: Method
+    # @rbs by_name: Hash[String, Array[Call]]
+    # @rbs names: Array[Name]
+    #: (Method, Hash[String, Array[Call]], Array[Name]) -> String?
+    def self.on_another(method, by_name, names)
+      bare = called_as(method)
+      kinds = names.any? { _1.how == "defines" } ? %w[block foreign iterated] : %w[block foreign]
+      places = by_name.fetch(bare, []).group_by { [_1.path, _1.line] }
+      name = names.find do |found|
+        next false unless kinds.include?(found.how) && found.name == bare
+
+        calls = places.fetch([found.path, found.line], [])
+        calls.empty? || !calls.all? { |call| call.kind == "typed" && call.reached.include?(target(method)) }
+      end
+      name && "the call of #{bare} at #{name.path}:#{name.line} may run on another object"
+    end
+
     # Why a super may hand the method arguments no call of it shows: a def
     # of the name in a prepended module, a class made at run time, or a
     # singleton stands in front of it. What the classes' own defs do is
@@ -614,7 +674,7 @@ module Sigfactory
     # @rbs names: Array[Name]
     #: (Method, Array[Name]) -> String?
     def self.through_super(method, names)
-      name = names.find { _1.how == "super" && (_1.name.nil? || _1.name == method.name) } or return
+      name = names.find { _1.how == "super" && (_1.name.nil? || _1.name == method.name.delete_prefix("self.")) } or return
       "the super at #{name.path}:#{name.line} may hand it other values"
     end
 
@@ -846,7 +906,7 @@ module Sigfactory
     #: (String, String) -> Array[Name]
     def self.names_in(path, text)
       found = [] #: Array[Name]
-      walk(Prism.parse(text).value, [], path, found, false, nil, Frame.new(kind: "loose", name: nil))
+      walk(Prism.parse(text).value, [], path, found, false, nil, Frame.new(kind: "loose", name: nil, foreign: false))
       found
     end
 
@@ -887,10 +947,11 @@ module Sigfactory
         above = node.is_a?(Prism::ClassNode) ? node.superclass : nil
         plain = above.nil? || above.is_a?(Prism::ConstantReadNode) || above.is_a?(Prism::ConstantPathNode) || record?(above)
         kind = node.is_a?(Prism::ModuleNode) ? "module" : (plain ? "class" : "loose")
-        node.compact_child_nodes.each { walk(_1, inner, path, found, false, nil, Frame.new(kind: kind, name: nil)) }
+        node.compact_child_nodes.each { walk(_1, inner, path, found, false, nil, Frame.new(kind: kind, name: nil, foreign: false)) }
         return
       when Prism::SingletonClassNode
-        node.compact_child_nodes.each { walk(_1, nesting, path, found, false, blocked, Frame.new(kind: "loose", name: nil)) }
+        other = !node.expression.is_a?(Prism::SelfNode) || frame.foreign || !frame.name.nil?
+        node.compact_child_nodes.each { walk(_1, nesting, path, found, false, blocked, Frame.new(kind: "loose", name: nil, foreign: other)) }
         return
       when Prism::AssocNode
         # `price: 1` keys a hash or a keyword; the value may still name one.
@@ -925,7 +986,9 @@ module Sigfactory
         own = node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)
         note = ->(name, how) { found << Name.new(path: path, line: node.location.start_line, owner: owner, name: name, how: how, passes: nil) }
         note.(node.name.to_s, blocked) if blocked && own
-        publishes(node).each { note.(_1, "published") }
+        note.(node.name.to_s, "foreign") if frame.foreign && own
+        publishes(node).each { note.(_1, node.name == :public_class_method ? "class_published" : "published") }
+        hides(node).each { |literal| found << Name.new(path: path, line: literal.location.start_line, owner: owner, name: literal.unescaped, how: "hides", passes: nil) }
         taken = blocked == "block" || !ITERATORS.include?(node.name.to_s) ? "block" : "iterated"
         hushed = VISIBILITY.include?(node.name.to_s) && node.receiver.nil?
         node.compact_child_nodes.each do |part|
@@ -945,7 +1008,8 @@ module Sigfactory
         found << Name.new(path: path, line: node.location.start_line, owner: owner, name: frame.name, how: "super", passes: nil)
       end
       if node.is_a?(Prism::DefNode)
-        frame = Frame.new(kind: node.receiver || frame.name ? "loose" : frame.kind, name: node.name.to_s)
+        other = frame.foreign || !(node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)) || !frame.name.nil?
+        frame = Frame.new(kind: node.receiver || frame.name ? "loose" : frame.kind, name: node.name.to_s, foreign: other)
       end
       # super hands its block to a method the text does not name.
       blocked = "block" if node.is_a?(Prism::LambdaNode) || node.is_a?(Prism::SuperNode) || node.is_a?(Prism::ForwardingSuperNode)
@@ -962,9 +1026,9 @@ module Sigfactory
       if BODIES.include?(call.name)
         name = call.arguments&.arguments&.first
         literal = name.is_a?(Prism::SymbolNode) || name.is_a?(Prism::StringNode) ? name.unescaped : nil
-        return Frame.new(kind: "loose", name: literal)
+        return Frame.new(kind: "loose", name: literal, foreign: frame.foreign)
       end
-      frame.name ? frame : Frame.new(kind: record?(call) ? "class" : "loose", name: nil)
+      frame.name ? frame : Frame.new(kind: record?(call) ? "class" : "loose", name: nil, foreign: frame.foreign)
     end
 
     # Whether the node makes a class of Ruby's own Data or Struct. A super
@@ -975,6 +1039,18 @@ module Sigfactory
       node.is_a?(Prism::CallNode) && [["Data", :define], ["Struct", :new]].include?([node.receiver&.slice.to_s.delete_prefix("::"), node.name])
     end
 
+    # The literals a private_class_method takes, alone or in an array
+    # literal. The walk finds each of them as a name too.
+    # @rbs node: Prism::CallNode
+    #: (Prism::CallNode) -> Array[Prism::SymbolNode | Prism::StringNode]
+    def self.hides(node)
+      return [] unless node.name == :private_class_method
+
+      given = node.arguments&.arguments.to_a
+      given = given.flat_map { |part| part.is_a?(Prism::ArrayNode) ? part.elements : [part] }
+      given.filter_map { _1 if _1.is_a?(Prism::SymbolNode) || _1.is_a?(Prism::StringNode) }
+    end
+
     # The names a `public` or `protected` call with arguments may publish:
     # each literal, and nil for an argument the text does not settle. A def
     # and a call around one (`public attr_reader :price`) give the names
@@ -982,7 +1058,7 @@ module Sigfactory
     # @rbs node: Prism::CallNode
     #: (Prism::CallNode) -> Array[String?]
     def self.publishes(node)
-      return [] unless PUBLISHING.include?(node.name.to_s)
+      return [] unless PUBLISHING.include?(node.name.to_s) || node.name == :public_class_method
 
       given = node.arguments&.arguments.to_a
       given = given.flat_map { |part| part.is_a?(Prism::ArrayNode) ? part.elements : [part] }
