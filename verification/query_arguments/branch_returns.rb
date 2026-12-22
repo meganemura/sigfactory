@@ -4,8 +4,9 @@ require "open3"
 require "json"
 require "rbs/test"
 class BranchReturns < Minitest::Test
-  # Run from the checkout under test. CHECK_PRECISION=1 also requires the
-  # four controls to retain Integer. Unknown types never count as matches.
+  # Run from the checkout under test. CHECK_PRECISION=1 also requires
+  # all methods to be typed and four controls to retain Integer.
+  # Unknown types never count as matches.
   def unknown?(type)
     case type
     when RBS::Types::Bases::Any, RBS::Types::Bases::Top, RBS::Types::Bases::Void then true
@@ -94,8 +95,12 @@ class BranchReturns < Minitest::Test
       puts JSON.generate(methods: methods.size, unchecked_methods: unknown, checked_values: checked,
                          accepted_values: checked - mismatches.size, rejected_values: mismatches.size, lost_controls: lost_controls)
       assert_operator checked, :>, 0, "No typed result to check"
-      assert_empty lost_controls if ENV["CHECK_PRECISION"] == "1"
       assert_empty mismatches
+      if ENV["CHECK_PRECISION"] == "1"
+        assert_empty lost_controls
+        assert_empty unknown
+      end
+      skip "Incomplete return coverage: #{unknown.join(", ")}" unless unknown.empty?
     end
   end
 end
