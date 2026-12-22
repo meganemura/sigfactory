@@ -6199,6 +6199,7 @@
    "name": "::ReceiptMailer",
    "actions": ["order_mention","receipt"],
    "callbacks": [],
+   "arounds": [],
    "defined": {
     "order_mention": {"path":"app/mailers/order_mention.rb","line":7},
     "receipt": {"path":"app/mailers/receipt_mailer.rb","line":10},

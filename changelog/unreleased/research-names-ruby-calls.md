@@ -1,0 +1,1 @@
+- With types from bodies on, every method name that Ruby's own C code holds counts as one that Ruby may call on a private method, not a list of the ones known so far. Such a call can also come before a write, so a variable that the method reads keeps its nil, and `sigfactory check` reports the reads of it again.

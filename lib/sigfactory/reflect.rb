@@ -3114,7 +3114,7 @@ def self.spec_constants = @spec_constants
       AbstractController::Base.descendants.select { own?(_1, root) }.sort_by(&:name).map do |klass|
         actions = klass.abstract? ? [] : klass.action_methods.to_a.sort #: Array[String]
         { name: "::#{klass.name}", actions:,
-          callbacks: action_callbacks(klass), defined: defined(klass, root), after_raise: after_raise?(klass, root) }
+          callbacks: action_callbacks(klass, :before), arounds: action_callbacks(klass, :around) { !library_callback?(klass, _1, root) }, defined: defined(klass, root), after_raise: after_raise?(klass, root) }
       end
     end
 
@@ -3726,17 +3726,19 @@ def self.spec_constants = @spec_constants
       end
     end
 
-    # The before callbacks of the chain Rails runs around an action. Rails
+    # The callbacks of one kind of the chain Rails runs around an action,
+    # those the block holds for where one is given. Rails
     # turns only: and except: into conditions that hold the action names;
     # any other condition, or more than one of either, is told as one the
     # actions alone do not decide.
     # @rbs klass: untyped
-    #: (untyped) -> Array[Hash[Symbol, untyped]]
-    def self.action_callbacks(klass)
+    # @rbs kind: Symbol
+    #: (untyped, Symbol) ?{ (untyped) -> bool } -> Array[Hash[Symbol, untyped]]
+    def self.action_callbacks(klass, kind)
       filter = defined?(AbstractController::Callbacks::ActionFilter) ? AbstractController::Callbacks::ActionFilter : nil #: Class?
       chain = klass.__callbacks[:process_action] or return []
       chain.filter_map do |callback|
-        next unless callback.kind == :before
+        next unless callback.kind == kind && (!block_given? || yield(callback))
 
         # Active Support keeps the conditions in these two variables and
         # gives no reader for them.
@@ -3767,18 +3769,23 @@ def self.spec_constants = @spec_constants
       return true if klass.respond_to?(:rescue_handlers) && !klass.rescue_handlers.empty?
 
       chain = klass.__callbacks[:process_action] or return false
-      chain.any? do |callback|
-        next false unless callback.kind == :around
+      chain.any? { _1.kind == :around && !library_callback?(klass, _1, root) }
+    end
 
-        filter = callback.filter
-        location = case filter
-                   when Symbol, String
-                     (klass.instance_method(filter).source_location if klass.method_defined?(filter) || klass.private_method_defined?(filter))
-                   when Proc then filter.source_location
-                   end
-        # A callback whose code cannot be found is taken to be the app's.
-        location.nil? || !place(location, root).nil?
-      end
+    # Whether a library's code runs as the callback. One whose code cannot
+    # be found is taken to be the app's.
+    # @rbs klass: untyped
+    # @rbs callback: untyped
+    # @rbs root: String
+    #: (untyped, untyped, String) -> bool
+    def self.library_callback?(klass, callback, root)
+      filter = callback.filter
+      location = case filter
+                 when Symbol, String
+                   (klass.instance_method(filter).source_location if klass.method_defined?(filter) || klass.private_method_defined?(filter))
+                 when Proc then filter.source_location
+                 end
+      !location.nil? && place(location, root).nil?
     end
 
     # The owners of each method a record's dup runs, by name, in the order
