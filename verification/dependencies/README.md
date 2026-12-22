@@ -410,7 +410,8 @@ Archives are kept only when their SHA-256 is the one RubyGems publishes.
 The 8.2 alpha is git commit `439aad5ac9b0af1c24ef0aa0ff05b0d07c9da9a7`, checked out and confirmed at that revision.
 
 ```sh
-ruby verification/dependencies/body_versions.rb /path/to/codetriage "$cache" verification/dependencies/body_versions.jsonl
+ruby verification/dependencies/body_versions.rb /path/to/codetriage "$cache" tmp/body_versions.jsonl
+cp tmp/body_versions_summary.json verification/dependencies/
 ```
 
 On 2026-12-14, Ruby 3.4.10, x86_64 Linux, CodeTriage `b1041cb` (808 call names, 2132 methods present in at least one version).
@@ -423,7 +424,8 @@ From 8.1.4.1 to the alpha, 1468 of 1686 (87.1%) stay the same.
 Of the marker and digest premises that hold on 8.1.4.1, none stop on any patch step.
 `queries/portable_model_queries.rb` stops between 8.0.5.2 and 8.1.0.
 On the alpha, that contract stops, and so do the effects contract (`contracts/shapes/effects`) and the routes contract (`contracts/gems/actionpack/routes`).
-The lines are in `body_versions.jsonl`, and the pairs are in `body_versions_summary.json`.
+The pairs are in `body_versions_summary.json`.
+The command writes the line of each method to `tmp/`, which git ignores: no other tool reads the lines, and they repeat a digest for each version that kept the body.
 
 ## Reviewed method bodies
 
