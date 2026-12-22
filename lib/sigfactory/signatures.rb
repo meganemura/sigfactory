@@ -2,6 +2,7 @@
 # rbs_inline: enabled
 
 require_relative "contracts"
+require_relative "reader_safety"
 require_relative "declarations"
 require_relative "facts"
 require_relative "rake_files"
@@ -2967,6 +2968,9 @@ module Sigfactory
 
         # A method that reads the variable through the reader, as a
         # delegate to it does, stands on the same writers.
+        if (member.reads || member.reaches || member.closed || !member.writers.empty?) && (why = @written[ReaderSafety::KEY])
+          return ["reader effects are unresolved (#{why})", "check the application sources and reader dependencies"]
+        end
         variable = member.reads || member.reaches
         as = member.reads ? "as a reader of #{variable}" : "as a method that reads #{variable}"
         if variable && (path = @written[variable])
