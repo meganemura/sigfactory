@@ -547,7 +547,7 @@ end
     settled = ->(use) { Sigfactory::Assigned.variables(files.merge("use.rb" => use), [], library: Sigfactory::Assigned::UNREAD.with(plain: false)).find { _1.owner == "::Crate" }.settled? }
     ["[Crate].map(&name)", "[Crate].map(&(\"allo\" + \"cate\").to_sym)", "[Crate].map(&@block)", "[Crate].map(&:send)", "def go(list, name) = list.map(&name)", "def go(list, &block); block = name; list.map(&block); end",
      "fold = name; [Crate].map(&fold)", "MAKE = name.to_sym; [Crate].map(&MAKE)", "MAKE = proc { 1 }; MAKE = :allocate; [Crate].map(&MAKE)", "Object.const_set(name, x); [Crate].map(&MAKE)",
-     "def proc(name) = name.to_sym; [Crate].map(&proc(\"allo\" + \"cate\"))", "name.to_sym.to_proc.call(Crate)", "[Loader, Crate].inject(name)", "list.reduce(1, name)", "Loader.new.class.to_enum(name, Crate, how).first",
+     "def proc(name) = name.to_sym; [Crate].map(&proc(\"allo\" + \"cate\"))", "name.to_sym.to_proc.call(Crate)", "[Loader, Crate].inject(name)", "list.reduce(1, name)", "list.reduce(1, name) { nil }", "[Loader, Crate].inject(name, &nil)", "Loader.new.class.to_enum(name, Crate, how).first",
      "class Low; delegate name, to: :up; end", "class Low; delegate(*names, to: :up); end", "class Low; def_delegators :up, :size, name; end", "class Low; instance_delegate name => :up; end", "class Low; delegate :send, to: :up, prefix: true; end",
      "up.method(:public_send).call(name, Crate)", "class Low; alias go send; end", "class Low; alias_method :go, :public_send; end", "ERB.new(code).result", "Loader.new.class.send(\"lo\#{key}\", Crate, how)"].each { refute settled.(_1), _1 }
     ["[Crate].map(&:new)", "def go(list, &block) = list.map(&block)", "def go(list, &) = list.map(&)", "def go(list, &block) = list.map(&block || MAKE)\nMAKE = proc { 1 }", "make = ->(kind) { kind.new }; [Crate].map(&make)",
@@ -584,7 +584,7 @@ end
      'class Mixer < SimpleDelegator; def method_missing(m, *a) = super(m, *a.map { Object.const_get(_1) }); end; to.prepend("Mod")',
      'module Names; refine(Module) { def prepend(n) = super(Object.const_get(n)) }; end; to.prepend("Mod")', "Box.include(mod)",
      "Box.send(name)", "Box.public_send(name, :x)", "Box.method(name).call", "class Other; def self.go(name) = send(name); end", "class Other; def go(name) = list.each { send(name) }; end",
-     "Box.send(:prepend, Mod)", "Box.send(:public_send, :prepend, Mod)", "Box.method(:prepend).call(Mod)", "[Box, Mod].reduce(:prepend)", "[Box, Mod].reduce(&:prepend)",
+     "Box.send(:prepend, Mod)", "Box.send(:public_send, :prepend, Mod)", "Box.method(:prepend).call(Mod)", "[Box, Mod].reduce(:prepend)", "[Mod].reduce(Box, :prepend) { nil }", "[Box, Mod].reduce(:prepend, &nil)", "[Box, Mod].reduce(&:prepend)",
      "Box.send(:define_method, :initialize) { }", "Box.send(:remove_method, :initialize)", "Class.new(Box) { def initialize = nil }", "Kid = Class.new(Box); class Kid; def initialize = nil; end",
      "class Object; def make(name) = send(name); end", "class Module; def make(name) = send(name); end", "class BasicObject; def make(name) = __send__(name); end",
      "class Meta < Module; def make(name) = send(name); end", "Maker = Class; Maker.new(Box) { def initialize = nil }", "Class.send(:new, Box) { def initialize = nil }",

@@ -11,11 +11,15 @@ require_relative "guarded"
 require_relative "guards"
 require_relative "helper_self"
 require_relative "init"
+require_relative "joined_tables"
 require_relative "literal_constants"
 require_relative "workspace"
 require_relative "presented"
 require_relative "project"
 require_relative "line_advice"
+require_relative "ranged_rand"
+require_relative "past_columns"
+require_relative "required_constants"
 require_relative "scarp_project"
 require_relative "stats"
 require_relative "unsaved"
@@ -299,6 +303,7 @@ module Sigfactory
       # The signatures declare RakeFiles::MAIN only where Reflect saw what
       # Rake extends main with.
       project.raking(!(facts&.rake_files&.extends || []).empty?)
+      project.running(facts&.file_owners || {})
       project.added_libraries != added || tests || db || scripts
     end
 
@@ -309,6 +314,7 @@ module Sigfactory
       facts = @workspace.fresh_facts(declared, libraries: project.missing_collection.nil?, checked: project.checked_files, reading: standard_libraries(project))
       # The second read of declared_facts reads the Rake files' facts.
       project.raking(!(facts.rake_files&.extends || []).empty?)
+      project.running(facts.file_owners)
       @workspace.with_checked(facts, project.checked_files, declared)
     end
 
@@ -393,7 +399,7 @@ module Sigfactory
       end
       wanted = scope(paths, project, facts) or return 2
       checked = checked(project, facts, wanted, untyped: !shelf.nil?)
-      reads = NilReads.new(explained(checked, facts, denied + changed_reads(project, facts, wanted), unsaved, wanted))
+      reads = NilReads.new(explained(checked, facts, denied + changed_reads(project, facts, wanted), unsaved, wanted, PastColumns.new(ruby_texts(project), facts) { @workspace.other_texts([]) }))
       found = reads.firsts
       result = shelf&.apply(found, paths: wanted.empty? ? nil : wanted) || Baseline::Result.new(printed: found, hidden: 0, stale: 0)
       report(result, json: json, shelf: !shelf.nil?, reads: reads)
@@ -1106,7 +1112,7 @@ module Sigfactory
     #: (Project, Facts, Array[Diagnostic], Array[Unsaved::Note], Array[String], untyped: bool) -> Array[Diagnostic]
     def diagnose(project, facts, denied, unsaved, paths, untyped:)
       checked = checked(project, facts, paths, untyped: untyped)
-      explained(checked, facts, denied + changed_reads(project, facts, paths), unsaved, paths)
+      explained(checked, facts, denied + changed_reads(project, facts, paths), unsaved, paths, PastColumns.new(ruby_texts(project), facts) { @workspace.other_texts([]) })
     end
 
     # What the checker says of the files, without the refusals of a nil that
@@ -1119,7 +1125,7 @@ module Sigfactory
     # @rbs untyped: bool
     #: (Project, Facts, Array[String], untyped: bool) -> Array[[Diagnostic, (Call | Read)?]]
     def checked(project, facts, paths, untyped:)
-      found = project.diagnostics(paths, untyped: untyped)
+      found = without_ranged_rand(project, project.diagnostics(paths, untyped: untyped), paths)
       rows = found.map(&:first)
       return found if rows.none? { ReaderTests.nil?(_1) }
 
@@ -1155,6 +1161,36 @@ module Sigfactory
         end
       end.to_set
       found.reject { |row, _| gone.include?(row) }
+    end
+
+    # The diagnostics without the refusals of a nil that `rand` of a range
+    # written with two numbers cannot give (RangedRand). The checker reads the
+    # files that may hold one again, with a number in place of each range.
+    # @rbs project: Project
+    # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
+    # @rbs paths: Array[String]
+    #: (Project, Array[[Diagnostic, (Call | Read)?]], Array[String]) -> Array[[Diagnostic, (Call | Read)?]]
+    def without_ranged_rand(project, checked, paths)
+      refused = checked.map(&:first).select { RangedRand.may?(_1) }.group_by(&:path)
+      files = ruby_texts(project).slice(*refused.keys).select { |_, text| text.match?(/\brand\b/) }
+      return checked if files.empty?
+
+      code = @workspace.other_texts([])
+      return checked if code.each_value.any? { RangedRand.replaced?(_1) } || ClosedWorld.may_replace?(code, "rand")
+
+      calls = project.calls(paths).group_by(&:path)
+      drawn = files.to_h { |path, text| [path, RangedRand.new(text, calls.fetch(path, []))] }
+      texts = drawn.filter_map { |path, one| (text = one.written) && [path, text] }.to_h
+      return checked if texts.empty?
+
+      after = project.telling({}, in_place: texts) do
+        again = project.diagnostics(texts.keys).map(&:first)
+        # A file the checker fails on has no refusal left, and shows none gone.
+        texts = texts.except(*project.failed.keys)
+        again
+      end
+      gone = texts.keys.flat_map { |path| drawn.fetch(path).gone(checked.map(&:first).select { _1.path == path }, after.select { _1.path == path }) }.to_set
+      checked.reject { |row, _| gone.include?(row) }
     end
 
     # The def of a method that no other def of the app, and nothing that
@@ -1267,15 +1303,23 @@ module Sigfactory
 
     # What the project gave for the paths, each diagnostic in the model's
     # words where the facts explain it, with the denied claims among them.
+    # A migration's refusal that stands on past columns alone is left out,
+    # and so is a constant that the file's own require brings.
     # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
     # @rbs facts: Facts
     # @rbs denied: Array[Diagnostic]
     # @rbs unsaved: Array[Unsaved::Note]
     # @rbs paths: Array[String]
-    #: (Array[[Diagnostic, (Call | Read)?]], Facts, Array[Diagnostic], Array[Unsaved::Note], Array[String]) -> Array[Diagnostic]
-    def explained(checked, facts, denied, unsaved, paths)
+    # @rbs past: PastColumns
+    #: (Array[[Diagnostic, (Call | Read)?]], Facts, Array[Diagnostic], Array[Unsaved::Note], Array[String], PastColumns) -> Array[Diagnostic]
+    def explained(checked, facts, denied, unsaved, paths, past)
       reached = unsaved.map(&:reached)
-      found = presented(checked, facts).map do |diagnostic, call|
+      required = RequiredConstants.new(facts, -> { @workspace.other_texts([]) }) { text_of(_1) }
+      joined = JoinedTables.new(facts) { text_of(_1) }
+      kept = presented(checked, facts)
+             .reject { |diagnostic, call| required.brought?(diagnostic) || joined.taken?(diagnostic, call) }
+             .filter_map { |diagnostic, call| past.settle(diagnostic, call) }
+      found = kept.map do |diagnostic, call|
         call ? Diagnosis.rewrite(diagnostic, call, facts, Unsaved.around(diagnostic.path, diagnostic.line, reached)) : diagnostic
       end
       among(found, denied.select { paths.empty? || paths.include?(_1.path) })
@@ -1446,6 +1490,10 @@ module Sigfactory
                    [path, Facts::Untyped.new(subject: "Rake file", reason: "#{why}, so the checker reads its top level as Object, not as Rake's main", fix: nil, library: nil)]
                  end
                end #: Array[[String, Facts::Untyped]]
+      unrun = (facts.library_files&.files || []).filter_map { |file| (why = file.reason) && [file.path, why] }.to_h #: Hash[String, String]
+      running = unrun.merge(project.library_files_unwrapped).map do |path, why|
+        [path, Facts::Untyped.new(subject: "top level", reason: "#{why}, so the checker reads it as Object", fix: nil, library: nil)] #: [String, Facts::Untyped]
+      end
       reads = [] #: Array[Guards::Refusal]
       _, refusals = guarded_code(project, facts, declared, sources, [], reads:)
       guarding = refusals.map do |refusal|
@@ -1457,7 +1505,7 @@ module Sigfactory
         owner, _, name = read.callback.partition("#")
         guarding << [owner.delete_prefix("::"), Facts::Untyped.new(subject: "method #{name} (#{read.path}:#{read.line})", reason: read.reason, fix: nil, library: nil)]
       end
-      entries = owned + unread + tests + raking + groups + guarding + unsettled(project, facts) + Signatures.untyped(facts, declared, sources, @workspace.contracts, decisions, written: written(project, facts), calls: @workspace.module_calls(project.checked_files))
+      entries = owned + unread + tests + raking + running + groups + guarding + unsettled(project, facts) + Signatures.untyped(facts, declared, sources, @workspace.contracts, decisions, written: written(project, facts), calls: @workspace.module_calls(project.checked_files))
       sorted = entries.each_with_index.sort_by { |(owner, _), index| [owner, index] }.map(&:first)
       if json
         sorted.each { |owner, entry| @out.puts JSON.generate({ owner: owner, subject: entry.subject, reason: entry.reason, fix: entry.fix, library: entry.library }) }

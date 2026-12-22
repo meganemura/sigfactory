@@ -23,7 +23,8 @@
     },
     "Haru": {
       "side": "left",
-      "color": "#5856d6"
+      "color": "#5856d6",
+      "stickers": "foreman"
     }
   }
 }

@@ -4,6 +4,7 @@
 require_relative "literal"
 require "prism"
 require_relative "closed_world"
+require_relative "folds"
 require_relative "outline"
 require_relative "ruby_calls"
 require "set"
@@ -1239,7 +1240,7 @@ module Sigfactory
 
             passed << (first.is_a?(Prism::SplatNode) ? nil : counts(given.drop(1), node.block)) if computed && (ClosedWorld::SENDS + LIBRARY_SENDS).include?(called)
             # [Pic, :x].inject(name) calls the method on Pic with :x.
-            passed << (1..1) if FOLDS.include?(called) && node.block.nil? && (last = given.last) && Outline.spelled(last).nil?
+            passed << (1..1) if Folds::NAMES.include?(called) && Folds.names(given, node.block).any? { Outline.spelled(_1).nil? }
             # A super in a method of such a name comes to the method above.
             passed.concat(supers(node)) if computed && DEFINES.include?(called)
             plain = node.block.nil? && arguments.none? { _1.is_a?(Prism::SplatNode) || _1.is_a?(Prism::KeywordHashNode) && _1.elements.any? { |each| each.is_a?(Prism::AssocSplatNode) } }
@@ -1294,9 +1295,6 @@ module Sigfactory
     DEFINES = %i[define_method define_singleton_method].freeze #: Array[Symbol]
     # The calls of Active Support that send a name they are given.
     LIBRARY_SENDS = %i[try try!].freeze #: Array[Symbol]
-    # The calls that send the name they are given last to a collection's
-    # values, where they are given no block.
-    FOLDS = %i[inject reduce].freeze #: Array[Symbol]
 
     # Whether a node makes a proc of a name the text does not give, which
     # calls that method on whatever the proc gets (`name.to_proc.call(Box,

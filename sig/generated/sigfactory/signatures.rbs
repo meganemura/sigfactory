@@ -917,6 +917,23 @@ module Sigfactory
       # : (String) -> bool
       def record_host?: (String) -> bool
 
+      # The model alone, as the classes whose objects can stand behind its
+      # record interface, where nothing but the model mixes in a module that
+      # takes the interface as its self type. Nil where another object may
+      # hold one (elsewhere?).
+      # @rbs model: String
+      # : (String) -> Array[String]?
+      def record_implementers: (String) -> Array[String]?
+
+      # Whether another object than one of the classes that include the
+      # modules named may hold one of them: an object of a library class that
+      # the app patches, a class whose own object extends it, or one that
+      # code run after the boot gives it (ClosedWorld.mixed_later). A rename
+      # that follows the classes named alone would miss its methods.
+      # @rbs modules: Array[String]
+      # : (Array[String]) -> bool
+      def elsewhere?: (Array[String]) -> bool
+
       # The names that the modules taking the model's record interface as
       # their self type can call on it, as their texts spell them, or nil
       # when one of those texts was not read or may call any name. Only
@@ -1436,8 +1453,7 @@ module Sigfactory
 
       # The models a module that several models alone include runs on: the
       # ones the booted app answers include or prepend it. Nil when another
-      # object can: one of a library class the app mixes it into, which the
-      # facts do not list.
+      # object can (elsewhere?).
       # @rbs name: String
       # : (String) -> Array[String]?
       def shared_implementers: (String) -> Array[String]?
@@ -2073,6 +2089,10 @@ module Sigfactory
       # : () -> bool
       def record_host?: () -> bool
 
+      # (Writer#record_implementers)
+      # : () -> Array[String]?
+      def record_implementers: () -> Array[String]?
+
       # (Writer#shipped_contract_name?)
       # @rbs owner: String
       # @rbs name: String
@@ -2564,6 +2584,13 @@ module Sigfactory
     # : (Hash[String, String], String) -> String?
     def self.record: (Hash[String, String], String) -> String?
 
+    # A Hash that names columns or tables: a record of the names given, or
+    # a Hash with String keys, which is not checked. A name a record key
+    # cannot spell is left out, as record leaves it out.
+    # @rbs types: Hash[String, String]
+    # : (Hash[String, String]) -> String
+    def self.fields: (Hash[String, String]) -> String
+
     # The name Rails gives an enum value's methods: the value, with what Ruby
     # cannot call bare made an underscore, between the prefix and the suffix.
     # @rbs enum: Facts::Enum
@@ -2800,29 +2827,43 @@ module Sigfactory
     # declares, or that the app's own files define, is left out: what the
     # app wrote is what runs, and Rails' type for it no longer holds.
     class Model
-      @model: Facts::Model
+      # The type aliases a model's class holds: its columns, and the Hash
+      # each kind of query takes.
+      COLUMNS: String
 
-      @facts: Facts
+      SELECTS: String
 
-      @skeleton: Skeleton
+      READS: String
 
-      @name: String
+      ORDERS: String
 
-      @relation: String
+      # The Hash each query of the registry that takes several columns
+      # takes. pluck and pick, whose results differ by column, take READS.
+      HASHES: Hash[String, String]
 
-      @proxy: String
-
-      @associated: String
-
-      @grouped: String
-
-      @either: String
-
-      @joinless: bool
+      @own_all: bool?
 
       @extended_scope: bool?
 
-      @own_all: bool?
+      @joinless: bool
+
+      @either: String
+
+      @grouped: String
+
+      @associated: String
+
+      @proxy: String
+
+      @relation: String
+
+      @name: String
+
+      @skeleton: Skeleton
+
+      @facts: Facts
+
+      @model: Facts::Model
 
       @key_reads: String
 
@@ -3296,6 +3337,22 @@ module Sigfactory
       # @rbs returns: String
       # : (Registry::Entry, String) -> Array[String]
       def column_overloads: (Registry::Entry, String) -> Array[String]
+
+      # What one argument of a method that takes several columns is: a
+      # column or an expression, a Hash that names columns, or an Array of
+      # these, which Rails flattens. An Array inside another is left out.
+      # An order's Array can also be SQL with the values it binds.
+      # @rbs any: String
+      # @rbs hash: String
+      # : (String, String) -> String
+      def listed: (String, String) -> String
+
+      # The model's columns, and the Hashes its queries take, once by name,
+      # since each receiver answers each of these methods. A query takes
+      # another table's columns under its name too, but only where it joins
+      # that table, which no type says: JoinedTables reads that.
+      # : () -> Array[String]
+      def column_aliases: () -> Array[String]
 
       # What includes, joins, and the others of their kind take: names of
       # associations, a hash from one to what it loads, also between two

@@ -4,6 +4,7 @@
 require "prism"
 require_relative "literal"
 require_relative "closed_world"
+require_relative "folds"
 require_relative "given_names"
 
 module Sigfactory
@@ -22,7 +23,6 @@ module Sigfactory
 
     # The calls that run the method their last argument names, where they
     # take no block, and the ones that do so with their first.
-    FOLDS = %i[inject reduce].freeze #: Array[Symbol]
     ENUMERATORS = %i[to_enum enum_for].freeze #: Array[Symbol]
 
     # The calls that define methods which run the methods they are given.
@@ -104,7 +104,7 @@ module Sigfactory
     #: (Prism::CallNode, Prism::Node) -> String?
     def called(node, within)
       arguments = node.arguments&.arguments || []
-      if FOLDS.include?(node.name) then "a fold by a computed name" if node.block.nil? && arguments.any? && !named?(arguments.last)
+      if Folds::NAMES.include?(node.name) then "a fold by a computed name" unless Folds.names(arguments, node.block).all? { named?(_1) }
       elsif ENUMERATORS.include?(node.name) then "an enumerator of a computed name" if arguments.any? && !named?(arguments.first)
       elsif node.name == :to_proc
         receiver = node.receiver

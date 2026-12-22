@@ -159,8 +159,10 @@ module Sigfactory
     # rake says whether the checked files hold a Rake file, so Reflect
     # reads how Rake runs one.
     # @rbs rake: bool
-    # : (FalseSignatures::Claims, ?Array[String]?, ?Array[Facts::Reference]?, ?Array[String], ?checked: Array[String], ?helpers: Array[[String, String]], ?rake: bool) -> Facts
-    def reflect: (FalseSignatures::Claims, ?Array[String]?, ?Array[Facts::Reference]?, ?Array[String], ?checked: Array[String], ?helpers: Array[[ String, String ]], ?rake: bool) -> Facts
+    # requires lists each file a checked file requires at its top.
+    # @rbs requires: Array[String]
+    # : (FalseSignatures::Claims, ?Array[String]?, ?Array[Facts::Reference]?, ?Array[String], ?checked: Array[String], ?helpers: Array[[String, String]], ?rake: bool, ?requires: Array[String]) -> Facts
+    def reflect: (FalseSignatures::Claims, ?Array[String]?, ?Array[Facts::Reference]?, ?Array[String], ?checked: Array[String], ?helpers: Array[[ String, String ]], ?rake: bool, ?requires: Array[String]) -> Facts
 
     # Why sigfactory can read neither a Rails app nor a plain project
     # here, nil when it can.
@@ -362,6 +364,12 @@ module Sigfactory
     # : (String, ?Set[String]) { (String, String) -> void } -> void
     def each_file: (String, ?Set[String]) { (String, String) -> void } -> void
 
+    # The files the checked Ruby files require at their top, by the name
+    # `require` takes.
+    # @rbs checked: Array[String]
+    # : (Array[String]) -> Array[String]
+    def own_requires: (Array[String]) -> Array[String]
+
     # The test helpers that load the libraries of the tests, from the root.
     TEST_HELPERS: Array[String]
 
@@ -562,8 +570,11 @@ module Sigfactory
     # @rbs typed: Array[Contracts::Member]
     # @rbs texts: Hash[String, String]
     # @rbs facts: Facts
-    # : (Array[Contracts::Member], Hash[String, String], Facts) -> Hash[String, String]
-    def replaced_readers: (Array[Contracts::Member], Hash[String, String], Facts) -> Hash[String, String]
+    # @rbs definitions: Array[Redefined::Definition]
+    # @rbs boot: ClosedWorld::Boot
+    # @rbs mixed: Set[String]?
+    # : (Array[Contracts::Member], Hash[String, String], Facts, Array[Redefined::Definition], ClosedWorld::Boot, Set[String]?) -> Hash[String, String]
+    def replaced_readers: (Array[Contracts::Member], Hash[String, String], Facts, Array[Redefined::Definition], ClosedWorld::Boot, Set[String]?) -> Hash[String, String]
 
     # What the changes take away of each model: the methods that Rails makes
     # for each column, association, and scope, and the types that a query

@@ -67,9 +67,13 @@ module Sigfactory
 
     @told_at: Hash[String, Array[ReaderTests::Place]]
 
+    @in_place: Hash[String, String]
+
     @mixed_at: Hash[String, Hash[Integer, String]]
 
     @raking: bool
+
+    @file_owners: Hash[String, String]
 
     @templates: Hash[String, Templates::Read]
 
@@ -257,13 +261,14 @@ module Sigfactory
     def guarded_at: (Hash[String, Hash[Integer, String]]) -> void
 
     # Yields while the checker reads each named file with an expression in
-    # front of each of its places (ReaderTests), and gives what the block
-    # gave. What it said of the files as they are does not stay with Steep,
+    # front of each of its places (ReaderTests), or a text in place of its
+    # own (RangedRand), and gives what the block gave. What it said of the files as they are does not stay with Steep,
     # which reads them again when it is asked next.
     # @rbs places: Hash[String, Array[ReaderTests::Place]]
+    # @rbs in_place: Hash[String, String]
     # @rbs &block: () -> Array[Diagnostic]
-    # : (Hash[String, Array[ReaderTests::Place]]) { () -> Array[Diagnostic] } -> Array[Diagnostic]
-    def telling: (Hash[String, Array[ReaderTests::Place]]) { () -> Array[Diagnostic] } -> Array[Diagnostic]
+    # : (Hash[String, Array[ReaderTests::Place]], ?in_place: Hash[String, String]) { () -> Array[Diagnostic] } -> Array[Diagnostic]
+    def telling: (Hash[String, Array[ReaderTests::Place]], ?in_place: Hash[String, String]) { () -> Array[Diagnostic] } -> Array[Diagnostic]
 
     # Names the lines of the defs of a view helper that a class includes
     # too, by path, each with the type of self there: the view alone, or a
@@ -285,10 +290,22 @@ module Sigfactory
     # : (bool) -> void
     def raking: (bool) -> void
 
+    # Has the checker read the top level of each file a library runs with
+    # self as the class given for its path (LibraryFiles). Until then it
+    # reads them as they are.
+    # @rbs owners: Hash[String, String]
+    # : (Hash[String, String]) -> void
+    def running: (Hash[String, String]) -> void
+
     # The Rake files the checker reads as they are though raking is on,
     # each with the reason.
     # : () -> Hash[String, String]
     def rake_files_unwrapped: () -> Hash[String, String]
+
+    # The files a library runs that the checker reads as they are though
+    # running names their object, each with the reason.
+    # : () -> Hash[String, String]
+    def library_files_unwrapped: () -> Hash[String, String]
 
     # The text the checker reads for a Ruby file, a path from the root.
     # The notes about unsaved records go in first: Implements leaves a
@@ -1091,6 +1108,13 @@ module Sigfactory
     # @rbs parents: Hash[untyped, untyped]
     # : (untyped, Hash[untyped, untyped]) -> untyped
     def body_around: (untyped, Hash[untyped, untyped]) -> untyped
+
+    # The symbols and the symbol keys an Array or a Hash literal holds, or a
+    # symbol itself, as arguments with no type: a diagnostic asks only for
+    # their names and places.
+    # @rbs node: untyped
+    # : (untyped) -> Array[Argument]
+    def self.named_in: (untyped) -> Array[Argument]
 
     # @rbs node: untyped
     # @rbs typing: untyped

@@ -334,7 +334,7 @@ module Sigfactory
       end
       # A file told of its tests is asked only which refusals are left, and
       # one more there keeps a refusal that the app's own text has.
-      unless asked.empty? || @told_at.any?
+      unless asked.empty? || @told_at.any? || @in_place.any?
         refused = refusals_by_choice(asked, files.keys)
         found.reject! { |row, _| refused[row.path]&.include?([row.line, row.column, row.id]) }
       end
@@ -343,9 +343,10 @@ module Sigfactory
 
     # The document of the files as they are is kept for the next question.
     # @rbs places: Hash[String, Array[ReaderTests::Place]]
+    # @rbs in_place: Hash[String, String]
     # @rbs &block: () -> Array[Diagnostic]
-    #: (Hash[String, Array[ReaderTests::Place]]) { () -> Array[Diagnostic] } -> Array[Diagnostic]
-    def telling(places, &block)
+    #: (Hash[String, Array[ReaderTests::Place]], ?in_place: Hash[String, String]) { () -> Array[Diagnostic] } -> Array[Diagnostic]
+    def telling(places, in_place: {}, &block)
       files = @files
       key = @checked_key
       with_results = @with_results
@@ -1333,7 +1334,7 @@ module Sigfactory
         index += 1 unless child.type == :kwargs
         case child.type
         when :sym
-          [Argument.new(keyword: nil, symbol: child.children[0].to_s, type: "::Symbol", at: place(child), value_at: place(child))]
+          [Argument.new(keyword: nil, symbol: child.children[0].to_s, type: "::Symbol", at: place(child), value_at: place(child), inside: [])]
         when :kwargs, :hash
           types = child.type == :kwargs ? entry["keywords"] : positional.dig(index, "entries")
           child.children.filter_map do |pair|
@@ -1341,11 +1342,11 @@ module Sigfactory
 
             key, value = pair.children
             type = chosen_by_untyped?(file, value, parents) ? "untyped" : ((types || {})[key.children[0].to_s] || "untyped")
-            Argument.new(keyword: key.children[0].to_s, symbol: nil, type: type, at: place(key), value_at: place(value))
+            Argument.new(keyword: key.children[0].to_s, symbol: nil, type: type, at: place(key), value_at: place(value), inside: Project.named_in(value))
           end
         else
           type = chosen_by_untyped?(file, child, parents) ? "untyped" : (positional.dig(index, "type") || "untyped")
-          [Argument.new(keyword: nil, symbol: nil, type: type, at: place(child), value_at: place(child))]
+          [Argument.new(keyword: nil, symbol: nil, type: type, at: place(child), value_at: place(child), inside: Project.named_in(child))]
         end
       end
     end

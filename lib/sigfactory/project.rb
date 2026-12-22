@@ -16,6 +16,7 @@ require_relative "overloads"
 require_relative "signatures"
 require_relative "steepfile"
 require_relative "templates"
+require_relative "library_files"
 require_relative "rake_files"
 require_relative "reader_tests"
 require_relative "reassigned"
@@ -85,8 +86,10 @@ module Sigfactory
     # @rbs @held_at: Hash[String, Hash[Integer, [String, String]]]
     # @rbs @guarded_at: Hash[String, Hash[Integer, String]]
     # @rbs @told_at: Hash[String, Array[ReaderTests::Place]]
+    # @rbs @in_place: Hash[String, String]
     # @rbs @mixed_at: Hash[String, Hash[Integer, String]]
     # @rbs @raking: bool
+    # @rbs @file_owners: Hash[String, String]
     # @rbs @templates: Hash[String, Templates::Read]
     # @rbs @loaded: bool
     # @rbs @checked: Set[Pathname]
@@ -196,8 +199,10 @@ module Sigfactory
       @held_at = {}
       @guarded_at = {}
       @told_at = {}
+      @in_place = {}
       @mixed_at = {}
       @raking = false
+      @file_owners = {}
       @templates = {}
       @loaded = false
       @checked = Set.new
@@ -384,18 +389,21 @@ module Sigfactory
     end
 
     # Yields while the checker reads each named file with an expression in
-    # front of each of its places (ReaderTests), and gives what the block
-    # gave. What it said of the files as they are does not stay with Steep,
+    # front of each of its places (ReaderTests), or a text in place of its
+    # own (RangedRand), and gives what the block gave. What it said of the files as they are does not stay with Steep,
     # which reads them again when it is asked next.
     # @rbs places: Hash[String, Array[ReaderTests::Place]]
+    # @rbs in_place: Hash[String, String]
     # @rbs &block: () -> Array[Diagnostic]
-    #: (Hash[String, Array[ReaderTests::Place]]) { () -> Array[Diagnostic] } -> Array[Diagnostic]
-    def telling(places, &block)
+    #: (Hash[String, Array[ReaderTests::Place]], ?in_place: Hash[String, String]) { () -> Array[Diagnostic] } -> Array[Diagnostic]
+    def telling(places, in_place: {}, &block)
       @told_at = places
+      @in_place = in_place
       reread
       yield
     ensure
       @told_at = {}
+      @in_place = {}
       reread
     end
 
@@ -425,6 +433,15 @@ module Sigfactory
       @raking = on
     end
 
+    # Has the checker read the top level of each file a library runs with
+    # self as the class given for its path (LibraryFiles). Until then it
+    # reads them as they are.
+    # @rbs owners: Hash[String, String]
+    #: (Hash[String, String]) -> void
+    def running(owners)
+      @file_owners = owners
+    end
+
     # The Rake files the checker reads as they are though raking is on,
     # each with the reason.
     #: () -> Hash[String, String]
@@ -433,6 +450,16 @@ module Sigfactory
 
       checked_files.select { RakeFiles.file?(_1) }.filter_map do |path|
         _, reason = RakeFiles.wrap(File.read(File.join(@root, path), encoding: "UTF-8"))
+        [path, reason] if reason
+      end.to_h
+    end
+
+    # The files a library runs that the checker reads as they are though
+    # running names their object, each with the reason.
+    #: () -> Hash[String, String]
+    def library_files_unwrapped
+      @file_owners.filter_map do |path, owner|
+        _, reason = LibraryFiles.wrap(File.read(File.join(@root, path), encoding: "UTF-8"), owner)
         [path, reason] if reason
       end.to_h
     end
@@ -450,6 +477,7 @@ module Sigfactory
       return RakeFiles.wrap(text).first || text if @raking && RakeFiles.file?(path)
       return text unless path.end_with?(".rb")
 
+      text = @in_place.fetch(path, text)
       told = @told_at[path]
       text = ReaderTests.written(text, told) if told
       # sigfactory's own notes go in after, so they stay.
@@ -463,7 +491,11 @@ module Sigfactory
       text = Implements.noted(text, mixed) if mixed
       held = @held_at[path]
       text = Implements.held(text, held) if held
-      Implements.annotate(text, @known, @self_of, @instance_of, path)
+      text = Implements.annotate(text, @known, @self_of, @instance_of, path)
+      owner = @file_owners.fetch(path, nil)
+      return text unless owner
+
+      LibraryFiles.wrap(text, owner).first || text
     end
 
     # The text with test/ and spec/ where check_tests is on, db/ where
@@ -2387,6 +2419,31 @@ module Sigfactory
       nil
     end
 
+    # The symbols and the symbol keys an Array or a Hash literal holds, or a
+    # symbol itself, as arguments with no type: a diagnostic asks only for
+    # their names and places.
+    # @rbs node: untyped
+    #: (untyped) -> Array[Argument]
+    def self.named_in(node)
+      expression = node.location.expression
+      at = [expression.line, expression.column] #: [Integer, Integer]
+      case node.type
+      when :sym
+        [Argument.new(keyword: nil, symbol: node.children[0].to_s, type: "::Symbol", at: at, value_at: at, inside: [])]
+      when :array
+        node.children.flat_map { named_in(_1) }
+      when :hash
+        node.children.filter_map do |pair|
+          next unless pair.type == :pair && pair.children[0].type == :sym
+
+          key = named_in(pair.children[0]).fetch(0)
+          key.with(keyword: key.symbol, symbol: nil, type: "untyped", inside: named_in(pair.children[1]))
+        end
+      else
+        [] #: Array[Argument]
+      end
+    end
+
     # @rbs node: untyped
     # @rbs typing: untyped
     # @rbs parents: Hash[untyped, untyped]
@@ -2394,16 +2451,16 @@ module Sigfactory
     def arguments_of(node, typing, parents)
       case node.type
       when :sym
-        [Argument.new(keyword: nil, symbol: node.children[0].to_s, type: "::Symbol", at: place(node), value_at: place(node))]
+        [Argument.new(keyword: nil, symbol: node.children[0].to_s, type: "::Symbol", at: place(node), value_at: place(node), inside: [])]
       when :kwargs, :hash
         node.children.filter_map do |pair|
           next unless pair.type == :pair && pair.children[0].type == :sym
 
           key, value = pair.children
-          Argument.new(keyword: key.children[0].to_s, symbol: nil, type: argument_type(value, typing, parents), at: place(key), value_at: place(value))
+          Argument.new(keyword: key.children[0].to_s, symbol: nil, type: argument_type(value, typing, parents), at: place(key), value_at: place(value), inside: Project.named_in(value))
         end
       else
-        [Argument.new(keyword: nil, symbol: nil, type: argument_type(node, typing, parents), at: place(node), value_at: place(node))]
+        [Argument.new(keyword: nil, symbol: nil, type: argument_type(node, typing, parents), at: place(node), value_at: place(node), inside: Project.named_in(node))]
       end
     end
 

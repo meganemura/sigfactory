@@ -1490,6 +1490,32 @@ module Sigfactory
         hosts.include?(model)
       end
 
+      # The model alone, as the classes whose objects can stand behind its
+      # record interface, where nothing but the model mixes in a module that
+      # takes the interface as its self type. Nil where another object may
+      # hold one (elsewhere?).
+      # @rbs model: String
+      #: (String) -> Array[String]?
+      def record_implementers(model)
+        hosts = @facts.namespaces.filter_map { _1.name if _1.kind == "module" && sole_model(_1.name) == model }
+        ["::#{model}"] unless elsewhere?(hosts)
+      end
+
+      # Whether another object than one of the classes that include the
+      # modules named may hold one of them: an object of a library class that
+      # the app patches, a class whose own object extends it, or one that
+      # code run after the boot gives it (ClosedWorld.mixed_later). A rename
+      # that follows the classes named alone would miss its methods.
+      # @rbs modules: Array[String]
+      #: (Array[String]) -> bool
+      def elsewhere?(modules)
+        return true if @facts.patches.any? { (_1.includes + _1.prepends + _1.extends).intersect?(modules) }
+        return true if @facts.namespaces.any? { _1.extends.intersect?(modules) }
+
+        later = @written.fetch(ClosedWorld::MIXED, "").split
+        later.include?(ClosedWorld::ANY_MODULE) || modules.any? { later.include?(_1.split("::").last.to_s) }
+      end
+
       # The names that the modules taking the model's record interface as
       # their self type can call on it, as their texts spell them, or nil
       # when one of those texts was not read or may call any name. Only
@@ -2474,13 +2500,12 @@ module Sigfactory
 
       # The models a module that several models alone include runs on: the
       # ones the booted app answers include or prepend it. Nil when another
-      # object can: one of a library class the app mixes it into, which the
-      # facts do not list.
+      # object can (elsewhere?).
       # @rbs name: String
       #: (String) -> Array[String]?
       def shared_implementers(name)
         return nil if shared_of(name).nil?
-        return nil if @facts.patches.any? { _1.includes.include?(name) || _1.prepends.include?(name) }
+        return nil if elsewhere?([name])
 
         @facts.namespaces.select { _1.mixes_in?(name) }.map { "::#{_1.name}" }.sort
       end
@@ -4127,6 +4152,10 @@ module Sigfactory
       #: () -> bool
       def record_host? = @writer.record_host?(@name)
 
+      # (Writer#record_implementers)
+      #: () -> Array[String]?
+      def record_implementers = @writer.record_implementers(@name)
+
       # (Writer#shipped_contract_name?)
       # @rbs owner: String
       # @rbs name: String
@@ -4990,6 +5019,16 @@ module Sigfactory
       "({ #{fields.join(", ")} } #{name})" unless fields.empty?
     end
 
+    # A Hash that names columns or tables: a record of the names given, or
+    # a Hash with String keys, which is not checked. A name a record key
+    # cannot spell is left out, as record leaves it out.
+    # @rbs types: Hash[String, String]
+    #: (Hash[String, String]) -> String
+    def self.fields(types)
+      fields = types.filter_map { |key, type| "?#{key}: #{type}" if key.match?(RECORD_KEY) }
+      fields.empty? ? "::Hash[::String, untyped]" : "{ #{fields.join(", ")} } | ::Hash[::String, untyped]"
+    end
+
     # The name Rails gives an enum value's methods: the value, with what Ruby
     # cannot call bare made an underscore, between the prefix and the suffix.
     # @rbs enum: Facts::Enum
@@ -5409,6 +5448,16 @@ module Sigfactory
     # declares, or that the app's own files define, is left out: what the
     # app wrote is what runs, and Rails' type for it no longer holds.
     class Model
+      # The type aliases a model's class holds: its columns, and the Hash
+      # each kind of query takes.
+      COLUMNS = "sigfactory_columns" #: String
+      SELECTS = "sigfactory_selects" #: String
+      READS = "sigfactory_reads" #: String
+      ORDERS = "sigfactory_orders" #: String
+      # The Hash each query of the registry that takes several columns
+      # takes. pluck and pick, whose results differ by column, take READS.
+      HASHES = { "select" => SELECTS, "group" => READS, "order" => ORDERS, "reorder" => ORDERS }.freeze #: Hash[String, String]
+
       # @rbs @model: Facts::Model
       # @rbs @facts: Facts
       # @rbs @skeleton: Skeleton
@@ -5545,14 +5594,15 @@ module Sigfactory
           # call reaches the module's own declaration.
           record - shared - copies,
           members,
-          kept
+          kept,
+          column_aliases
         ].reject(&:empty?)
         <<~RBS
           #{@skeleton.header(superclass: superclass)}
           #{sections.map { indent(_1) }.join("\n\n")}
           end
 
-          #{generated.map { |mod, lines| "module #{mod}\n#{indent(lines)}\nend\n\n" }.join}#{"interface #{interface}\n#{indent(shared)}\nend\n\n" if host}#{Signatures.implemented_by(["::#{@model.name}"])}interface #{Signatures.unsaved_interface(@model.name)}
+          #{generated.map { |mod, lines| "module #{mod}\n#{indent(lines)}\nend\n\n" }.join}#{"#{Signatures.implemented_by(@skeleton.record_implementers)}interface #{interface}\n#{indent(shared)}\nend\n\n" if host}#{Signatures.implemented_by(["::#{@model.name}"])}interface #{Signatures.unsaved_interface(@model.name)}
           #{indent(unsaved)}
           end
 
@@ -6732,15 +6782,50 @@ module Sigfactory
           end
           if entry.many
             many = each ? "::Array[::Array[untyped]]" : "::Array[untyped]?"
-            typed + ["#{other}(#{any}, #{any}, *(#{any})) -> #{many}", "#{other}(#{expression} column) -> #{each ? "::Array[untyped]" : "untyped"}"]
+            # An Array or a Hash can name one column or several, and Rails
+            # gives a value alone for the one.
+            loose = each ? "::Array[untyped]" : "untyped"
+            typed + ["#{other}(#{any}, #{any}, *(#{any})) -> #{many}", "#{other}(#{expression} column) -> #{loose}", "#{other}(*(#{listed(any, READS)})) -> #{loose}"]
           else
             typed + ["#{other}(#{expression} column) -> untyped"]
           end
         else
           directions = entry.directions ? self.directions : {} #: Hash[String, String]
           directions = Signatures.keywords(directions).then { _1.empty? ? "" : ", #{_1}" }
-          entry.many ? ["(*(#{any})#{directions}) -> #{returns}"] : ["(#{any} column) -> #{returns}"]
+          many = entry.many ? listed(any, HASHES.fetch(entry.name)) : any
+          entry.many ? ["(*(#{many})#{directions}) -> #{returns}"] : ["(#{any} column) -> #{returns}"]
         end
+      end
+
+      # What one argument of a method that takes several columns is: a
+      # column or an expression, a Hash that names columns, or an Array of
+      # these, which Rails flattens. An Array inside another is left out.
+      # An order's Array can also be SQL with the values it binds.
+      # @rbs any: String
+      # @rbs hash: String
+      #: (String, String) -> String
+      def listed(any, hash)
+        any = "#{any} | #{@name}::#{hash}"
+        "#{any} | ::Array[#{any}#{" | ::Numeric | ::Array[::Numeric | ::String]" if hash == ORDERS}]"
+      end
+
+      # The model's columns, and the Hashes its queries take, once by name,
+      # since each receiver answers each of these methods. A query takes
+      # another table's columns under its name too, but only where it joins
+      # that table, which no type says: JoinedTables reads that.
+      #: () -> Array[String]
+      def column_aliases
+        name = "::Symbol | ::String"
+        own = columns.empty? ? "::String" : "#{COLUMNS} | ::String"
+        # select gives a column another name, and takes the table's own
+        # columns with or without one.
+        selects = Signatures.queried(@model).to_h { [_1.name, name] }
+        selects[@model.table] = [selects[@model.table], "::Array[#{own}] | ::Hash[#{own}, #{name}]"].compact.join(" | ")
+        # pluck, pick, and group take the columns of the table.
+        reads = { @model.table => "#{own} | ::Array[#{own}]" }
+        orders = directions.slice(*Signatures.queried(@model).map(&:name), @model.table)
+        hashes = { SELECTS => selects, READS => reads, ORDERS => orders }.map { |hash, fields| "type #{hash} = #{Signatures.fields(fields)}" }
+        columns.empty? ? hashes : ["type #{COLUMNS} = #{columns}", *hashes]
       end
 
       # What includes, joins, and the others of their kind take: names of
