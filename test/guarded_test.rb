@@ -103,6 +103,31 @@ class GuardedTest < Minitest::Test
     end
   end
 
+  # A call that always gives a true value makes `and return` always return.
+  # A block may break out of the call with nil, a method of the texts may be
+  # defined again in a subclass, and `or return` never returns.
+  def test_a_call_that_is_always_true_ends_the_path_with_and_return
+    noted = ->(line, rest = "", name: "render", others: {}) {
+      text = "class Shelf\n  def pack\n    if !@box\n      #{line}\n    end\n    @box.size\n  end\nend\n#{rest}"
+      Sigfactory::Guarded.notes({ "shop.rb" => text }, [], [["::Shelf", "@box", "::Box | nil"]], truths: Set[["shop.rb", 4, 6 + line.index(name), name]], others:).any?
+    }
+    ["render :empty and return", "render(:empty) && return", "return if render(:empty)", "render :empty and raise", "x = 1; render :empty and return"].each { assert noted.(_1), _1 }
+    ["render :empty or return", "render(:empty) { break } and return", "render(:empty, &blk) and return", 
+     "self.render(:empty) and return", "!render(:empty) and return"].each { refute noted.(_1), _1 }
+    ["OPTIONS = { render: { escape: true } }\n", "OPTIONS = { a: { render: 1 } }.freeze\n", "class Low < Shelf\n  attr_reader :size\n  delegate :a, to: :b\n  def go(k) = send(k)\nend\n"].each { assert noted.("render :empty and return", _1), _1 }
+    ["Shelf.class_eval 'def render(*) = nil'\n", "Shelf.class_eval <<~R\n  def render(*) = nil\nR\n", "class Low < Shelf\n  instance_delegate render: :@quiet\nend\n",
+     "class Low < Shelf\n  { render: 1 }.each { |k, v| define_method(k) { nil } }\nend\n", "NAMES = { render: 1 }\nclass Low < Shelf\n  NAMES.each_key { |k| define_method(k) { nil } }\nend\n",
+     "class Low < Shelf\n  define_method(\"\#{a}der\") { nil }\nend\n", "class Low < Shelf\n  define_method([\"ren\", \"der\"].join) { nil }\nend\n", "define_all(:render => nil)\n",
+     "class Low < Shelf\n  attr_reader(*names)\nend\n", "class Low < Shelf\n  send(:define_method, name) { nil }\nend\n", "class Low < Shelf\n  send(how, name) { nil }\nend\n",
+     "class Low < Shelf\n  send(*how) { nil }\nend\n", "class Low < Shelf\n  delegate :der, to: :x, prefix: :ren\nend\n", "class Low < Shelf\n  alias :\"ren\#{x}\" quiet\nend\n",
+     "class Low < Shelf\n  redefine_method(name) { nil }\nend\n"].each { refute noted.("render :empty and return", _1), _1 }
+    refute noted.("label :empty and return", name: "label")
+    assert noted.("render :empty and return", others: { "bin/dev" => "if [ -z \"$render\" ]; then\n  exec foreman\nfi\n", "config/a.rb" => "x = 1\n" })
+    ["LowController.define_method(name) { nil }\n", "class Low < Shelf\n  def render(*) = nil\nend\n"].each { refute noted.("render :empty and return", others: { "config/a.rb" => _1 }), _1 }
+    ["class Low < Shelf\n  def render(*) = nil\nend\n", "class Low < Shelf\n  define_method(:render) { nil }\nend\n",
+     "class Low < Shelf\n  def quiet = nil\n  alias render quiet\nend\n"].each { refute noted.("render :empty and return", _1), _1 }
+  end
+
   def test_the_guarded_defs_take_the_type_without_nil
     assert_equal [
       ["courier.rb", 2, "@folder", "::String"],

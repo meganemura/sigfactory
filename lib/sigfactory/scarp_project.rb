@@ -681,6 +681,24 @@ module Sigfactory
       end
     end
 
+    # @rbs paths: Array[String]
+    #: (Array[String]) -> Set[[String, Integer, Integer, String]]
+    def true_calls(paths)
+      found = Set.new #: Set[[String, Integer, Integer, String]]
+      (@files || check).each do |path, file|
+        next unless file["kind"] == "ruby" && file["status"] == "typed" && paths.include?(path)
+
+        (file["calls"] || []).each do |entry|
+          next if entry["built"] || entry["receiver"] || entry["kind"] != "typed" || !Results.always_true?(entry["return_type"])
+          next if (entry["arguments"] || []).any? { (_1["type"] || "untyped") == "untyped" } || (entry["keywords"] || {}).values.any? { (_1 || "untyped") == "untyped" }
+          next unless (entry["keyword_splats"] || []).empty?
+
+          found << [path, entry.dig("start", "line"), entry.dig("start", "column"), entry.fetch("method_name")]
+        end
+      end
+      found
+    end
+
     # This project where scarp prints results with the facts the rounds
     # read, else a Steep project that reads the files as this one does.
     # Without the facts a result can be close, and sigfactory writes a type

@@ -450,6 +450,13 @@ module Sigfactory
     # : (?Array[String]) -> Array[Parameters::Call]
     def calls: (?Array[String]) -> Array[Parameters::Call]
 
+    # The calls with no receiver whose value the checker typed as one that a
+    # condition always takes as true, each by its path, line, column, and
+    # name. An overload that an untyped argument chose says nothing.
+    # @rbs paths: Array[String]
+    # : (Array[String]) -> Set[[String, Integer, Integer, String]]
+    def true_calls: (Array[String]) -> Set[[ String, Integer, Integer, String ]]
+
     # The files as the calls JSON of a rename tool reads them: each file's
     # path, whether the checker read it, and each call with where it is,
     # the declarations it reached, and the types of its receiver and its

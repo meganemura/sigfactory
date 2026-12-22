@@ -51,5 +51,14 @@ CASES = [
   ["CN36 another name of the class, then opened", "#{BOX}Kid = Box\nclass Kid\n  def initialize; end\nend\n", "Kid.new.x", T],
   ["CN37 an array with an each of its own", "#{BOX}class Link\n  def go(name)\n    list = [Box]\n    def list.each(&block) = first.instance_exec(&block)\n    list.each { return send(name) }\n  end\nend\n",
    "Link.new.go([\"al\", \"locate\"].join).x", T],
+  ["CN38 a send in a method of every object", "#{BOX}class Object\n  def make(name) = send(name)\nend\n", "Box.make([\"al\", \"locate\"].join).x", T],
+  ["CN39 a send in a method of every module", "#{BOX}class Module\n  def make(name) = send(name)\nend\n", "Box.make([\"al\", \"locate\"].join).x", T],
+  ["CN40 a send in a method of BasicObject", "#{BOX}class BasicObject\n  def make(name) = __send__(name)\nend\n", "Box.make([\"al\", \"locate\"].join).x", T],
+  ["CN41 a new class by another name of Class", "#{BOX}Maker = Class\nKid = Maker.new(Box) { def initialize; end }\n", "Kid.new.x", T],
+  ["CN42 a new class by send of new", "#{BOX}Kid = Class.send(:new, Box) { def initialize; end }\n", "Kid.new.x", T],
+  ["CN43 a derived class reopened by class_eval", "#{BOX}Kid = Class.new(Box)\nKid.class_eval do\n  def initialize; end\nend\n", "Kid.new.x", T],
+  ["CN44 a derived class given an initialize", "#{BOX}Kid = Class.new(Box)\nKid.define_method(:initialize) { }\n", "Kid.new.x", T],
+  ["CN45 a new class by the class of a class", "#{BOX}Kid = Box.class.new(Box) { def initialize; end }\n", "Kid.new.x", T],
+  ["CN46 the receiver of the error of ago", link("  def go(on, name)\n    on.public_send(name).ago\n  rescue NoMethodError => e\n    e.receiver\n  end\n"), "Link.new.go(Box, [\"al\", \"locate\"].join).x", T],
   ["CN28 control: a send by a computed name on self", "#{BOX}class Box\n  def show(name) = send(name)\nend\n", "b = Box.new; b.show(\"x\"); b.x", T]
 ].freeze
