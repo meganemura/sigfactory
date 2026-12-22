@@ -1,0 +1,138 @@
+# Generated from lib/sigfactory/answered_names.rb with RBS::Inline
+
+module Sigfactory
+  # The names an object answers although no signature can hold them, so that
+  # "does not have method" says nothing of them:
+  #
+  # - Any name, where the class defines `method_missing`, as `SimpleDelegator`,
+  #   `OpenStruct`, a class with `delegate_missing_to`, and an app's own
+  #   proxies do. What it answers is not read: one that hands some names to
+  #   `super` counts as answering all.
+  # - A name that a query of the app gives a record: the record that
+  #   `Order.select("orders.*, 3 AS extra")` gives answers `extra`. Which
+  #   record came from which query is not followed, so the name counts on a
+  #   record of any model, and any other name is still refused.
+  #
+  # Rails defines `method_missing` for its own classes, a record's among
+  # them, and RSpec for its examples, to answer names that sigfactory knows.
+  # There a name that is not among them is a mistake, so these do not count.
+  #
+  # It is pure: the facts with the classes of the checked files, the app's
+  # texts, and a diagnostic in. It knows Prism and nothing of Steep or files.
+  class AnsweredNames
+    REFUSED: Regexp
+
+    MISSING: String
+
+    # The classes of Ruby's own library whose instances answer any name.
+    ANSWERING: Array[String]
+
+    STRUCT: String
+
+    # The libraries whose method_missing answers names that sigfactory knows.
+    KNOWN: Regexp
+
+    # The queries that take SQL. A string in one spells the names it gives.
+    QUERIES: Array[Symbol]
+
+    # A string that is a query wherever it stands, the name it gives a value,
+    # and all the columns of a table.
+    SELECT: Regexp
+
+    ALIAS: Regexp
+
+    WORD: Regexp
+
+    ALL: Regexp
+
+    # What the checker says of `OpenStruct.new(id: 1)`: the signatures of
+    # another library name the class and do not say what `new` takes.
+    UNEXPECTED: Array[String]
+
+    @given: Set[String]?
+
+    @answers: Hash[[ String, bool ], bool]
+
+    @namespaces: Hash[String, Facts::Namespace]?
+
+    @texts: ^() -> Hash[String, String]
+
+    @facts: ^() -> Facts
+
+    # Both are asked for only where a diagnostic needs them: facts gives the
+    # facts with the classes of the checked files merged in, and texts every
+    # text of the app by its path.
+    # @rbs facts: ^() -> Facts
+    # @rbs texts: ^() -> Hash[String, String]
+    # : (^() -> Facts, ^() -> Hash[String, String]) -> void
+    def initialize: (^() -> Facts, ^() -> Hash[String, String]) -> void
+
+    # Whether the diagnostic refuses what the object answers.
+    # @rbs diagnostic: Diagnostic
+    # : (Diagnostic) -> bool
+    def answered?: (Diagnostic) -> bool
+
+    # The parts of a type that stand beside each other, without the
+    # parentheses around it.
+    # @rbs type: String
+    # @rbs by: String
+    # : (String, String) -> Array[String]
+    def self.split: (String, String) -> Array[String]
+
+    private
+
+    # Whether an object of the type answers any name.
+    # @rbs type: String
+    # : (String) -> bool
+    def any?: (String) -> bool
+
+    # Whether the class or module, or one it takes methods from, defines
+    # method_missing, for itself or for its instances.
+    # @rbs name: String
+    # @rbs singleton: bool
+    # @rbs above: Array[String]
+    # : (String, bool, Array[String]) -> bool
+    def missing?: (String, bool, Array[String]) -> bool
+
+    # The classes and modules whose method_missing counts, by name.
+    # : () -> Hash[String, Facts::Namespace]
+    def namespaces: () -> Hash[String, Facts::Namespace]
+
+    # Whether the type is a model's record and a query of the app gives the
+    # name to one.
+    # @rbs type: String
+    # @rbs name: String
+    # : (String, String) -> bool
+    def given?: (String, String) -> bool
+
+    # The names that the queries of the app give.
+    # : () -> Set[String]
+    def given: () -> Set[String]
+
+    # @rbs node: Prism::Node
+    # @rbs found: Set[String]
+    # : (Prism::Node, Set[String]) -> void
+    def queried: (Prism::Node, Set[String]) -> void
+
+    # The names in a query's arguments: each word of its SQL, the new name of
+    # a column (`total: :sum`, `column.as("sum")`), and each column of a table
+    # that it takes whole.
+    # @rbs node: Prism::Node?
+    # @rbs found: Set[String]
+    # : (Prism::Node?, Set[String]) -> void
+    def given_in: (Prism::Node?, Set[String]) -> void
+
+    # Whether the diagnostic refuses what an OpenStruct takes: names with
+    # their values, as keywords or in one Hash.
+    # @rbs diagnostic: Diagnostic
+    # : (Diagnostic) -> bool
+    def struct?: (Diagnostic) -> bool
+
+    # Whether the place is the only argument of `OpenStruct.new`, and may be
+    # a Hash.
+    # @rbs node: Prism::Node
+    # @rbs at: [Integer, Integer]
+    # : (Prism::Node, [Integer, Integer]) -> bool
+    def made?: (Prism::Node, [ Integer, Integer ]) -> bool
+  end
+end

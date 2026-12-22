@@ -8,6 +8,8 @@ module Sigfactory
 
     @unanswered: Hash[String, String]
 
+    @merged: (^() -> Facts)?
+
     @decisions: Results::Decisions?
 
     @pure_results: Array[String]?
@@ -436,7 +438,8 @@ module Sigfactory
     def changed_reads: (Project, Facts, Array[String]) -> Array[Diagnostic]
 
     # What the project gave for the paths, each diagnostic in the model's
-    # words where the facts explain it, with the denied claims among them.
+    # words where the facts explain it, with the denied claims among them. A
+    # refusal of a name that the object answers is left out.
     # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
     # @rbs facts: Facts
     # @rbs denied: Array[Diagnostic]

@@ -5,6 +5,7 @@ require "digest"
 require "fileutils"
 require "json"
 require "optparse"
+require_relative "answered_names"
 require_relative "assigned"
 require_relative "changed_reads"
 require_relative "guarded"
@@ -44,6 +45,7 @@ module Sigfactory
     # @rbs @guards: Array[Guards::Guard]?
     # @rbs @pure_results: Array[String]?
     # @rbs @decisions: Results::Decisions?
+    # @rbs @merged: (^() -> Facts)?
     # @rbs @unanswered: Hash[String, String]
 
     # A signature file sigfactory writes: what reads? and libraries ask about.
@@ -855,6 +857,7 @@ module Sigfactory
       # A method the rounds decide pure, such as a delegate to a reader,
       # is written pure, and changes nothing.
       @decisions = decisions
+      @merged = -> { Signatures.merge(facts, declared, sources) }
       @pure_results = decisions.methods.select { _1.pure && _1.type && !_1.singleton }.map { "#{_1.owner}##{_1.name}" }
       known, self_of, instance_of = Signatures.known(facts, declared, sources, @workspace.contracts)
       project.implementing(known, self_of, instance_of)
@@ -1122,7 +1125,8 @@ module Sigfactory
     end
 
     # What the project gave for the paths, each diagnostic in the model's
-    # words where the facts explain it, with the denied claims among them.
+    # words where the facts explain it, with the denied claims among them. A
+    # refusal of a name that the object answers is left out.
     # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
     # @rbs facts: Facts
     # @rbs denied: Array[Diagnostic]
@@ -1131,7 +1135,8 @@ module Sigfactory
     #: (Array[[Diagnostic, (Call | Read)?]], Facts, Array[Diagnostic], Array[Unsaved::Note], Array[String]) -> Array[Diagnostic]
     def explained(checked, facts, denied, unsaved, paths)
       reached = unsaved.map(&:reached)
-      found = checked.map do |diagnostic, call|
+      answered = AnsweredNames.new(@merged || -> { facts }, -> { @workspace.other_texts([]) })
+      found = checked.reject { |diagnostic,| answered.answered?(diagnostic) }.map do |diagnostic, call|
         call ? Diagnosis.rewrite(diagnostic, call, facts, Unsaved.around(diagnostic.path, diagnostic.line, reached)) : diagnostic
       end
       among(found, denied.select { paths.empty? || paths.include?(_1.path) })
