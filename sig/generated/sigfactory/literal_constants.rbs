@@ -1,0 +1,455 @@
+# Generated from lib/sigfactory/literal_constants.rb with RBS::Inline
+
+module Sigfactory
+  # The type of each constant the app writes with a literal, as in
+  # `MAX_EDIT_MINS = 90`. It is pure: the Ruby texts of the app and the text
+  # of its other code in, the type of each constant by its path out. It
+  # knows Prism and nothing of Steep, Rails, or files.
+  #
+  # A read of a constant names its last part, and which class Ruby finds it
+  # in depends on when the read runs: before the assignment a class above
+  # or around may answer. So the rule asks about the last part alone: every
+  # write of the name, on any owner, gives one type. Which owner answers,
+  # and when, then does not matter. What a library holds under the name
+  # only the booted app can say (Facts#held_constants).
+  #
+  # A text writes a constant without an assignment through a name and a
+  # method that takes one. Both are looked for by their spelling, wherever
+  # they stand, so a form this file does not know takes types away in place
+  # of going unseen: a string or symbol that spells the constant's name
+  # outside a known form takes that name's type, and one that spells a
+  # method of RUNNERS, or a computed name that may give one, every type.
+  # `nil` gives no type either: a constant that is always nil is written to
+  # be replaced.
+  module LiteralConstants
+    # Taken as given, as a def body's type takes ClosedWorld::METHOD_PREMISE.
+    PREMISE: String
+
+    # The methods the types of a compound literal stand on: a text that may
+    # define one, on any owner or in a refinement, takes those types away.
+    FREEZE: Array[String]
+
+    ARITHMETIC: Array[String]
+
+    EVALS: Array[Symbol]
+
+    # The calls that run a method by the name in their first argument.
+    SENDS: Array[Symbol]
+
+    # The calls that run a method by a name on what a collection holds.
+    FOLDS: Array[Symbol]
+
+    # The names that write a constant, run a string, or reach one that does.
+    RUNNERS: Array[String]
+
+    # The same, and Ruby's load, for a call that makes a method object of a
+    # name: the text no longer says which file such a load runs.
+    TAKEN: Array[String]
+
+    # The methods whose very name, spelled as a string or a symbol or
+    # defined again, may write a constant: some call runs it.
+    WRITERS: Array[String]
+
+    # The calls that make a method, or an enumerator, that runs another by
+    # its name.
+    FORWARDERS: Array[Symbol]
+
+    # The calls whose value is a block and no name of a method. What they
+    # are given is read where they are called.
+    BLOCKS: Array[Symbol]
+
+    # The calls that only read a constant by the name they are given, or
+    # change nothing of its value.
+    READERS: Array[Symbol]
+
+    # The calls that only ask what class a value is of.
+    KINDS: Array[Symbol]
+
+    # What stands for the app's root in a path. No file name holds it, so
+    # what is put together from another folder never looks like the app's.
+    ROOT: String
+
+    # The calls that keep an argument, which may change it in place later.
+    KEEPERS: Array[Symbol]
+
+    # The constants Ruby itself sets when a script runs.
+    RUBYS: Array[String]
+
+    ASSIGNED: Regexp
+
+    # The calls on a constant that give its value methods of its own.
+    REOPENERS: Array[Symbol]
+
+    # The hooks that can answer a name with no write, or write one unasked.
+    HOOKS: Array[String]
+
+    # The calls that define a method by the name in their first argument.
+    DEFINERS: Array[Symbol]
+
+    # What a text that Prism does not read may hold, a template or a string
+    # of code: a name that writes a constant or runs a string, or a call by
+    # a computed name with something to hand it.
+    CODE: Regexp
+
+    # A template of its own in a call that may stand in a template or a
+    # string of code. Other files use the word for keys of their own.
+    INLINE: Regexp
+
+    # A load in a template, or its name as a symbol. Prose uses the word, so
+    # no string is asked.
+    LOAD: Regexp
+
+    # The names such a text spells other than to read the constant: in
+    # quotes, as a symbol, assigned, or opened as a class.
+    SPELLED: Regexp
+
+    # The methods of FREEZE and ARITHMETIC such a text defines.
+    DEFINED: Regexp
+
+    # The encodings whose bytes Prism, Ruby, and a search here read alike. In
+    # another, a character may end in the byte of a quote or a backslash.
+    EXACT: Array[Encoding]
+
+    # The encoding the first line of a template names.
+    NAMED: Regexp
+
+    # One write of a constant. path is its full name where the text settles
+    # it: a statement of a class or module body, nested by plain names.
+    # value is the node written, nil where the text does not show it.
+    class Write < Data
+      attr_reader name(): String
+
+      attr_reader path(): String?
+
+      attr_reader value(): Prism::Node?
+
+      def self.new: (String name, String? path, Prism::Node? value) -> instance
+                  | (name: String, path: String?, value: Prism::Node?) -> instance
+
+      def self.members: () -> [ :name, :path, :value ]
+
+      def members: () -> [ :name, :path, :value ]
+    end
+
+    # The type of each constant, by its path, that the texts settle.
+    # templates are the texts that an engine turns into code, and others
+    # those that run only where a load names their file. Of both, one that
+    # Prism takes is read as Ruby, whatever its file is called, and a
+    # template is searched too, as a comment of Ruby may be code there.
+    # skipped are the folders whose files are in none of the three, and
+    # linked says that some of the texts are run through a link.
+    # @rbs texts: Hash[String, String]
+    # @rbs templates: Array[String]
+    # @rbs others: Array[String]
+    # @rbs skipped: Array[String]
+    # @rbs linked: bool
+    # : (Hash[String, String], ?Array[String], ?Array[String], ?skipped: Array[String], ?linked: bool) -> Hash[String, String]
+    def self.types: (Hash[String, String], ?Array[String], ?Array[String], ?skipped: Array[String], ?linked: bool) -> Hash[String, String]
+
+    # Whether Ruby runs the text, whatever its file is called.
+    # : (String) -> bool
+    def self.ruby?: (String) -> bool
+
+    # The tree of a Ruby text, nil where Ruby refuses the text, as it does
+    # one with bytes that are no UTF-8 outside a comment, or where the text
+    # names an encoding whose strings are not read here.
+    # : (String) -> Prism::Node?
+    def self.tree: (String) -> Prism::Node?
+
+    # Whether a template names an encoding that is not read here.
+    # : (String) -> bool
+    def self.reencoded?: (String) -> bool
+
+    # Collects the writes of every text, and whether one may write a name
+    # it does not give.
+    class Reader
+      @program: Prism::Node?
+
+      @elsewhere: bool
+
+      @passing: bool
+
+      @unknown: bool
+
+      @reopened: Set[String]
+
+      @writes: Array[Write]
+
+      @spelled: Set[String]
+
+      @known: Set[Prism::Node]
+
+      @following: Set[Symbol]
+
+      @own: Set[String]?
+
+      @path: String?
+
+      @linked: bool
+
+      @skipped: Array[String]
+
+      @unplaced: Array[Prism::Node]
+
+      @trees: Hash[String, Prism::Node]
+
+      @defined: Set[String]
+
+      # unplaced are the trees of the texts whose path says nothing here.
+      # @rbs trees: Hash[String, Prism::Node]
+      # @rbs unplaced: Array[Prism::Node]
+      # @rbs skipped: Array[String]
+      # @rbs linked: bool
+      # : (Hash[String, Prism::Node], Array[Prism::Node], skipped: Array[String], linked: bool) -> void
+      def initialize: (Hash[String, Prism::Node], Array[Prism::Node], skipped: Array[String], linked: bool) -> void
+
+      # : () -> void
+      def run: () -> void
+
+      # Bytes that are no UTF-8 are no code: a template that says nothing of
+      # its encoding runs as UTF-8, and Ruby refuses a name that is none.
+      # : (String) -> void
+      def template: (String) -> void
+
+      # A text that Prism does not read as Ruby, for the names it spells and
+      # for what may write one.
+      # : (String) -> void
+      def search: (String) -> void
+
+      # : () -> Hash[String, String]
+      def types: () -> Hash[String, String]
+
+      # nesting is the names of the classes and modules around the node, nil
+      # where a constant written there has no path the text settles.
+      # @rbs node: Prism::Node
+      # @rbs nesting: Array[String]?
+      # : (Prism::Node, ?Array[String]?) -> void
+      def read: (Prism::Node, ?Array[String]?) -> void
+
+      private
+
+      # @rbs name: String?
+      # @rbs value: Prism::Node?
+      # @rbs path: String?
+      # : (String?, ?Prism::Node?, ?String?) -> void
+      def write: (String?, ?Prism::Node?, ?String?) -> void
+
+      # : (String) -> void
+      def define: (String) -> void
+
+      # A string or a symbol outside the forms this class knows.
+      # : (String) -> void
+      def spell: (String) -> void
+
+      # A string that names a constant.
+      # : (String) -> void
+      def named: (String) -> void
+
+      # A string may be code, whoever runs it: `delegate :a, to: "code"` and
+      # `trap("USR1", "code")` do.
+      # : (String) -> void
+      def code: (String) -> void
+
+      # Whether a string with interpolations may give a name of WRITERS and
+      # says part of it: `"const_#{kind}"`. One that says no part of a name
+      # counts where a call takes it.
+      # : (Prism::InterpolatedStringNode | Prism::InterpolatedSymbolNode) -> bool
+      def composed?: (Prism::InterpolatedStringNode | Prism::InterpolatedSymbolNode) -> bool
+
+      # The literals that a file only states, as one of JSON does. They run
+      # nothing, so they are searched as the text of any other file is.
+      # : (Prism::Node) -> void
+      def idle: (Prism::Node) -> void
+
+      # The nodes hold names a known form reads.
+      # : (Array[Prism::Node?]) -> void
+      def known: (Array[Prism::Node?]) -> void
+
+      # The names a call or an alias defines, of those the types stand on.
+      # : (Prism::Node?) -> void
+      def defines: (Prism::Node?) -> void
+
+      # : (Array[String]) -> bool
+      def rubys?: (Array[String]) -> bool
+
+      # : (Array[String]?, String?) -> Array[String]?
+      def nested: (Array[String]?, String?) -> Array[String]?
+
+      # A value the text gives methods of its own answers them ahead of its class.
+      # : (Prism::Node?) -> void
+      def reopen: (Prism::Node?) -> void
+
+      # : (Prism::Node?) -> bool
+      def supers?: (Prism::Node?) -> bool
+
+      # A class that turns a string into code that runs.
+      # : (Prism::ConstantReadNode | Prism::ConstantPathNode) -> bool
+      def compiler?: (Prism::ConstantReadNode | Prism::ConstantPathNode) -> bool
+
+      # : (Prism::CallNode) -> void
+      def call: (Prism::CallNode) -> void
+
+      # Whether a call of load may be Kernel's, which runs a file as Ruby
+      # code and takes its path. YAML.load is not; what a variable or a call
+      # gives may be Kernel itself, or an object whose own load calls super.
+      # : (Prism::CallNode, Array[Prism::Node]) -> bool
+      def kernels?: (Prism::CallNode, Array[Prism::Node]) -> bool
+
+      # The names a call makes methods of, each of which runs another.
+      # : (Array[Prism::Node]) -> void
+      def forwarded: (Array[Prism::Node]) -> void
+
+      # The node names a method that the call around it runs. Anywhere else
+      # the name may be handed to a call that defines it, as attr_accessor.
+      # : (Prism::Node?) -> void
+      def runs: (Prism::Node?) -> void
+
+      # A string such as "-" is most often text. It counts as the name of a
+      # method where a class may be told to define it.
+      # : (Prism::CallNode, Array[Prism::Node]) -> void
+      def operators: (Prism::CallNode, Array[Prism::Node]) -> void
+
+      # A refinement of a library may hold another freeze or +, and no
+      # method of the class then shows it.
+      # : () -> void
+      def refined: () -> void
+
+      # `render(inline: code)` runs a template that no file holds. The key
+      # counts in any hash, which a call may be handed later.
+      # : (Prism::AssocNode) -> void
+      def inline: (Prism::AssocNode) -> void
+
+      # Whether the file a load names is one of the texts: the very path, as
+      # another file whose path ends the same way says nothing of this one.
+      # : (Prism::Node?) -> bool
+      def loaded?: (Prism::Node?) -> bool
+
+      # The loads of a block that runs over the Ruby files of a folder, as in
+      # the Rails guide's `Dir.glob("#{overrides}/**/*_override.rb").each { load _1 }`.
+      # Each Ruby file of the app is one of the texts, but for those of the
+      # folders the caller skipped.
+      # : (Prism::CallNode) -> void
+      def globbed: (Prism::CallNode) -> void
+
+      # The patterns of a list of files, sorted or not.
+      # : (Prism::Node?) -> Array[Prism::Node]
+      def globs: (Prism::Node?) -> Array[Prism::Node]
+
+      # Whether each file a pattern can give is one of the texts: a Ruby file
+      # under a folder of the app that holds no skipped one. A link may lead to
+      # one under another name.
+      # : (String?) -> bool
+      def whole?: (String?) -> bool
+
+      # The path from the app's root that a value gives, nil where the text
+      # does not settle it. A path that starts at no known folder depends on
+      # where the process runs, or on Ruby's load path.
+      # : (Prism::Node?) -> String?
+      def placed: (Prism::Node?) -> String?
+
+      # : (String?) -> String?
+      def cleaned: (String?) -> String?
+
+      # The text of a path, with ROOT for the app's root, nil where a part of
+      # it is not shown, or starts at the root of the file system or at home.
+      # : (Prism::Node?) -> String?
+      def resolve: (Prism::Node?) -> String?
+
+      # The path that a call puts together.
+      # : (Prism::CallNode) -> String?
+      def joined: (Prism::CallNode) -> String?
+
+      # What a method of File makes of paths.
+      # : (Symbol, Array[String]) -> String?
+      def of_file: (Symbol, Array[String]) -> String?
+
+      # The parts, nil where one of them is not known.
+      # : (Array[String?]) -> Array[String]?
+      def together: (Array[String?]) -> Array[String]?
+
+      # Whether `root` on the receiver is the folder of the app: `Rails.root`,
+      # or `root` in the body of the application's class.
+      # : (Prism::Node?) -> bool
+      def root?: (Prism::Node?) -> bool
+
+      # Whether the text goes to another folder while it runs.
+      # : () -> bool
+      def moves?: () -> bool
+
+      # Whether a text defines a method or a constant of the name, or calls
+      # a writer of it.
+      # : (String) -> bool
+      def own?: (String) -> bool
+
+      # The values that the text gives a local of the name, in any def, nil
+      # where one is not shown: a parameter, a target of several, a string of
+      # code, or a value that a call may change.
+      # @rbs name: Symbol
+      # @rbs blocks: bool
+      # : (Symbol, ?blocks: bool) -> Array[Prism::Node]?
+      def local_values: (Symbol, ?blocks: bool) -> Array[Prism::Node]?
+
+      # Whether the call may change the value of the local in place: one on
+      # it, or one that hands it to a method of the app or to a list.
+      # : (Prism::CallNode, Symbol) -> bool
+      def changes?: (Prism::CallNode, Symbol) -> bool
+
+      # : (Prism::Node?, Symbol) -> bool
+      def reads?: (Prism::Node?, Symbol) -> bool
+
+      # The values that the texts give a constant of the name, on any owner,
+      # nil where one is not shown.
+      # : (Symbol) -> Array[Prism::Node?]
+      def constant_values: (Symbol) -> Array[Prism::Node?]
+
+      # The name of a constant that a computed path ends with.
+      # : (Prism::InterpolatedStringNode) -> String?
+      def tail: (Prism::InterpolatedStringNode) -> String?
+
+      # A write of the name by a call whose second argument is the value.
+      # : (String?, Array[Prism::Node]) -> void
+      def set: (String?, Array[Prism::Node]) -> void
+
+      # : (Array[Prism::Node]) -> bool
+      def hidden?: (Array[Prism::Node]) -> bool
+
+      # `stub_const("Shop::LIMIT", 1)` of RSpec, and the forms that take the
+      # module, as an argument or as the receiver.
+      # : (Prism::CallNode, Array[Prism::Node]) -> void
+      def stub: (Prism::CallNode, Array[Prism::Node]) -> void
+
+      # An eval of a literal is read as the text it is. Any other string is
+      # code the texts do not show.
+      # : (Prism::Node?) -> void
+      def evaluate: (Prism::Node?) -> void
+
+      # Whether the node may give one of the names: a literal that is one, an
+      # interpolated name whose parts fit one, or any other value. Which
+      # values a parameter takes is not asked: a library may call the method
+      # too, as Ruby calls method_added, and the texts do not show that call.
+      # @rbs node: Prism::Node?
+      # @rbs names: Array[String]
+      # : (Prism::Node?, ?Array[String]) -> bool
+      def runner?: (Prism::Node?, ?Array[String]) -> bool
+
+      # Whether what follows `&` may be the name of a method of RUNNERS: a
+      # symbol, or a value that is no block the text shows. A method's own
+      # block is what its callers gave, and each of them is read too.
+      # : (Prism::Node?) -> bool
+      def named_block?: (Prism::Node?) -> bool
+
+      # : (Prism::Node?) -> String?
+      def literal: (Prism::Node?) -> String?
+
+      # The type of a literal, nil for any other value.
+      # What a container holds is untyped: code may add to it, or to a copy
+      # of a frozen one (`KINDS.dup << 1`), and the checker would take the
+      # copy's elements for the literal's.
+      # : (Prism::Node?) -> String?
+      def type: (Prism::Node?) -> String?
+
+      # : (Prism::CallNode) -> String?
+      def called: (Prism::CallNode) -> String?
+    end
+  end
+end
