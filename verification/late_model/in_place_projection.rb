@@ -11,9 +11,12 @@ class InPlaceProjection < Minitest::Test
       Shop.copy(root, database: true)
       File.open(File.join(root,"config/sigfactory.rb"),"a") { _1.puts "\nSigfactory.infer_types = true" } if ENV["INFER"]
       operations = {full: "nil", direct: "rows = rows.select(:status)", inplace: "rows.reselect!(:status)", writer: "rows.select_values = [:status]", joined: "rows.merge!(Order.select(:status))", via_alias: "other = rows; other.reselect!(:status)"}
+      # Run separately so a direct writer cannot hide a missed interprocedural write.
+      operations = {full: "nil", joined: "apply(rows, Order.select(:status))"} if ENV["FORWARD"]
       source = operations.map do |key, line|
         "  def #{key}\n    rows = Order.all\n    #{line}\n    rows.first!.id\n  end"
       end
+      source << "  def apply(rows, other) = rows.merge!(other)" if ENV["FORWARD"]
       Probe.write(root,"app/models/projection.rb","class Projection\n#{source.join("\n")}\nend\n")
       script = <<~SRC
         require "./config/environment"
