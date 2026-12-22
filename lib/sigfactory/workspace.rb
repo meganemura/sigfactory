@@ -2663,8 +2663,8 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
           place = [write.path, write.line] #: [String, Integer]
           keeps_type = apart_writes && !other_lines.include?(place) && collections.apart?(write.path, write.line, write.name)
           # An array stays an array whatever is stored in it later.
-          grown = collections.grown(write.path, write.line, write.name) unless other_lines.include?(place)
-          next write.with(type: grown, input: nil) if grown
+          whole = collections.grown(write.path, write.line, write.name) unless other_lines.include?(place)
+          next write.with(type: whole, input: nil) if whole
 
           unfollowed_lines.include?(place) && !keeps_type ? write.with(type: "untyped") : write
         end

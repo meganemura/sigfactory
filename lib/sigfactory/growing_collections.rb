@@ -455,7 +455,7 @@ module Sigfactory
         when Prism::ConstantPathWriteNode, Prism::ConstantPathOrWriteNode, Prism::ConstantPathAndWriteNode then classes.delete(node.target.name.to_s)
         end
       end
-      return true if nodes.any? { |node| (node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode)) && OWN.include?(node.unescaped.to_sym) }
+      return true if nodes.any? { |node| (node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode)) && OWN.any? { |name| name.name == node.unescaped } }
 
       roots.any? { |root| gives_own?(root, true, classes) }
     end

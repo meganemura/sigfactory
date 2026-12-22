@@ -648,4 +648,13 @@ end
       assert_equal untyped.merge("@title" => "::String", "@open" => "bool"), types.("1")
     end
   end
+
+  # A gem's text may hold bytes that are no text, as a magic number does.
+  def test_a_string_of_bytes_names_no_method_of_an_object
+    tree = ->(text) { [Prism.parse(text).value] }
+    refute Sigfactory::GrowingCollections.own_methods?(tree.('JPEG = "\xFF\xD8\xFF"'))
+    refute Sigfactory::GrowingCollections.own_methods?(tree.("class Cart\n  class << self\n    def all = []\n  end\n  def self.one = 1\nend"))
+    assert Sigfactory::GrowingCollections.own_methods?(tree.("ITEMS = []\ndef ITEMS.count = 0"))
+    assert Sigfactory::GrowingCollections.own_methods?(tree.("class Array\n  def loud! = extend(Loud)\nend"))
+  end
 end
