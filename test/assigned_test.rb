@@ -252,6 +252,14 @@ class AssignedTest < Minitest::Test
     assert_equal "::ParcelsController#weigh is called before a write, or nothing in the class calls it", parcel.reason
   end
 
+  # `1 + controller` runs a private coerce, before any action does.
+  def test_a_private_method_that_ruby_itself_calls_can_run_before_a_write
+    files = PLAIN.transform_values { _1.gsub(/\bweigh\b/, "coerce") }
+    parcel = verdicts(files:).fetch("::ParcelsController @parcel")
+    refute parcel.settled?
+    assert_equal "Ruby itself may call ::ParcelsController#coerce, private or not, before a write", parcel.reason
+  end
+
   def test_a_method_a_symbol_names_can_run_before_a_write
     parcel = verdicts(files: FILES).fetch("::ParcelsController @parcel")
     refute parcel.settled?
@@ -502,6 +510,52 @@ end
   # Psych.safe_load with the class permitted, YAML.unsafe_load, and
   # Marshal.load build an object with allocate inside the library, so the
   # text names no allocate; a reflection or an eval can do the same.
+  # RevivedTest has the forms. This one checks that the texts' own classes, the
+  # files the check leaves out, and a template no one parsed all reach them.
+  def test_a_loader_told_to_build_a_class_of_the_texts_is_one_that_builds_any
+    files = { "box.rb" => "class Box; def initialize; @x = 1; end; def v = @x; end" }
+    library = Sigfactory::Assigned::UNREAD.with(plain: false, safe_yaml: true)
+    settled = ->(use, others = {}, unread = []) { Sigfactory::Assigned.variables(files.merge("use.rb" => use), [], library: library.with(others:, unread:)).find { _1.owner == "::Box" }.settled? }
+    assert settled.("YAML.safe_load(text, permitted_classes: [Date]); YAML.dump(text)")
+    refute settled.("YAML.safe_load(text, permitted_classes: [Date, Box])")
+    refute settled.("Low = Box; YAML.safe_load(text, permitted_classes: [Low])")
+    refute settled.("YAML.safe_load(text, permitted_classes: [Low])", { "lib/tasks/low.rake" => "Low = Box" })
+    refute settled.("1", { "lib/tasks/move.rake" => "YAML.parse(text).to_ruby" })
+    refute settled.("1", { "config/box.yml" => "box: !ruby/object:Box {}\n" })
+    assert settled.("1", { "config/box.yml" => "box: !ruby/symbol a\n<% 1 %>\n", "test/fixtures/boxes.yml" => "box: !ruby/object:Box {}\n" })
+    refute settled.("1", {}, ["%p= Marshal.load(text)"])
+    assert settled.("1", {}, ["%p Write it as YAML."])
+  end
+
+  # A template is code of the app, whether its handler gives Ruby or not.
+  def test_a_template_can_build_an_object_behind_initialize
+    files = { "box.rb" => "class Box; def initialize; @x = 1; end; def v = @x; end" }
+    page = ->(code) { Sigfactory::Facts::Template.new(default_render: [], path: "app/views/boxes/show.html.erb", handler: "erb", format: "html", owner: nil, owners: [], rendered_by: nil, locals: nil, undeclared_locals: nil, streamed: nil, unrendered: nil, code:, unread: nil) }
+    settled = ->(code, unread) { Sigfactory::Assigned.variables(files, [], templates: [page.(code)], library: Sigfactory::Assigned::UNREAD.with(plain: false, unread: [unread])).fetch(0).settled? }
+    ["Box.allocate.v", "[Box].map(&name)", "Box.send(name, 1)"].each do |line|
+      refute settled.(line, ""), line
+      refute settled.("Box.new.v", "= #{line}\n"), line unless line.include?("&name")
+    end
+    assert settled.("Box.new.v", "p Please send(1) and allocate it.\n= Box.new.try(:v)\n= list.include?(request.method)\n")
+  end
+
+  # A method runs by a computed name through more than a send, and may be
+  # allocate, or one that hands allocate on for a caller that names new.
+  def test_a_computed_name_counts_however_it_is_called
+    files = { "crate.rb" => "class Crate; def initialize; @x = 1; end; def v = @x; end",
+              "loader.rb" => "class Loader; def self.load(records, direction) = records.public_send(direction); def first = Loader.load(Crate, :new); end" }
+    settled = ->(use) { Sigfactory::Assigned.variables(files.merge("use.rb" => use), [], library: Sigfactory::Assigned::UNREAD.with(plain: false)).find { _1.owner == "::Crate" }.settled? }
+    ["[Crate].map(&name)", "[Crate].map(&(\"allo\" + \"cate\").to_sym)", "[Crate].map(&@block)", "[Crate].map(&:send)", "def go(list, name) = list.map(&name)", "def go(list, &block); block = name; list.map(&block); end",
+     "fold = name; [Crate].map(&fold)", "MAKE = name.to_sym; [Crate].map(&MAKE)", "MAKE = proc { 1 }; MAKE = :allocate; [Crate].map(&MAKE)", "Object.const_set(name, x); [Crate].map(&MAKE)",
+     "def proc(name) = name.to_sym; [Crate].map(&proc(\"allo\" + \"cate\"))", "name.to_sym.to_proc.call(Crate)", "[Loader, Crate].inject(name)", "list.reduce(1, name)", "Loader.new.class.to_enum(name, Crate, how).first",
+     "class Low; delegate name, to: :up; end", "class Low; delegate(*names, to: :up); end", "class Low; def_delegators :up, :size, name; end", "class Low; instance_delegate name => :up; end", "class Low; delegate :send, to: :up, prefix: true; end",
+     "up.method(:public_send).call(name, Crate)", "class Low; alias go send; end", "class Low; alias_method :go, :public_send; end", "ERB.new(code).result", "Loader.new.class.send(\"lo\#{key}\", Crate, how)"].each { refute settled.(_1), _1 }
+    ["[Crate].map(&:new)", "def go(list, &block) = list.map(&block)", "def go(list, &) = list.map(&)", "def go(list, &block) = list.map(&block || MAKE)\nMAKE = proc { 1 }", "make = ->(kind) { kind.new }; [Crate].map(&make)",
+     "[Crate].map(&method(:make))", "[Crate].map(&(short ? nil : proc { 1 }))", "list.define(:go) { |&body| run(&body) }", "[1].inject(:+)", "[1].reduce(line) { |all, one| all + one }", "list.each.to_enum(:each_slice, 2)", "list.to_enum",
+     "class Low; delegate :size, \"count\", to: :up, prefix: name; end", "class Low; delegate(*%i[size count], to: :up); end", "class Low; def_delegator :@up, :size, :count; end", "request.method", "alias go run", "ERB.new(\"<%= 1 %>\").result",
+     "record.send(\"at_\#{key}\", 1)"].each { assert settled.(_1), _1 }
+  end
+
   # Time.at, Hash[], and Date.today build an object of the class they are
   # called on and never run its initialize. A library's class may do so too.
   def test_a_superclass_can_build_the_object_without_initialize
@@ -574,7 +628,7 @@ end
      'class Box; def fill(key, value) = send("#{key}=", value); end', "span.public_send(unit).ago", "class Box; class << self; include Mod; end; end",
      "Module.new { extend Mod }", "after_create { |record| keys.map { |key| record.public_send(key) } }", 'Rails.autoloaders.main.on_load("Other") { it.prepend(Mod) }',
      "Box.is_a?(Class)", "case value when Class then 1 end", "value.class == Class", "Class.new(StandardError)", "class Low < Other; def make(name) = send(name); end",
-     "Kid = Class.new(Other); Kid.class_eval { def initialize = nil }", "Kid = Other; Other = Kid; Kid.prepend(Mod)", "LIST = [1]; LIST.extend(Mod)", "self.class.new(value, &body)",
+     "Kid = Class.new(Other); Kid.class_eval { def initialize = nil }", "Kid = Other; Other = Kid; Kid.prepend(Mod)", "LIST = [1]; LIST.extend(Mod)", "class Other; def copy(&body) = self.class.new(value, &body); end",
      "Kid = Class.new(Other); class Kid; end", "Kid = Struct.new(:a); class Kid; end", "Kid = Class.new(Box)", "Kid = [1]; class Lid; end",
      "Other.class_eval { def initialize = nil }", "Other.singleton_class.prepend(Mod)", "Skip.prepend_features(Other)", "module Skip; def self.go = append_features(Other); end",
      "module M; def helper = 1; end; class Box; include M; end", "class Box; include Comparable; end",

@@ -92,6 +92,15 @@ class GuardedTest < Minitest::Test
     Sigfactory::Guarded.notes(FILES, controllers, VARIABLES, **options).map { [_1.path, _1.line, _1.name, _1.type] }
   end
 
+  # The same private method, by a name Ruby calls itself (`1 + courier`),
+  # starts with nothing guarded.
+  def test_a_private_method_that_ruby_itself_calls_starts_unguarded
+    line = COURIER.lines.index("  def measure\n") + 1
+    named = ->(files) { Sigfactory::Guarded.notes(files, [PARCELS_CONTROLLER], VARIABLES).select { _1.path == "courier.rb" }.map(&:line) }
+    assert_includes named.(FILES), line
+    refute_includes named.(FILES.merge("courier.rb" => COURIER.gsub("measure", "coerce"))), line
+  end
+
   def test_a_chain_does_not_guard_the_skipped_path_or_a_later_read
     body = "if @box && !@box.empty? && @box.ready?\n      @box.size\n    end"
     [body, "#{body}\n    @box.size", "return unless @box\n    if (@box = find_box)\n      return\n    end\n    @box.size",
@@ -159,11 +168,54 @@ class GuardedTest < Minitest::Test
 def test_a_call_that_can_reach_a_writer_by_another_way_ends_the_guard
   tray = "class Tray\n  def go\n    return 0 unless @x\n    %s\n    @x.size\n  end\n\n  private\n\n  def reset = @x = nil\n  def peek = 1\nend\n"
   noted = ->(stmt) { !Sigfactory::Guarded.notes({ "tray.rb" => format(tray, stmt) }, [], [["::Tray", "@x", "::String | nil"]]).empty? }
-  ["method(:reset).call", "public_method(:reset).call", "singleton_method(:reset).call", "instance_method(name)",
+  ["remove_instance_variable(:@x)", "method(:reset).call", "public_method(:reset).call", "singleton_method(:reset).call", "instance_method(name)",
    "instance_eval('@x = nil')", "eval('@x = nil')", "binding.eval('@x = nil')", "binding.receiver.send(:reset)",
    "instance_exec(&HOOK)", "Helper.new(self).run"].each { refute noted.(_1), _1 }
   ["1", "method(:peek).call", "Helper.new(1).run"].each { assert noted.(_1), _1 }
 end
+
+  # An action can also be run by a call on self, which runs no callback
+  # before it: by another action, by a subclass through super, by a module's
+  # def, by a block of the class body, by a send, or by a file the check
+  # leaves out. The variable can be nil there.
+  def test_a_call_on_self_that_runs_an_action_with_no_value_takes_its_note_away
+    noted = ->(text, others = {}, more = {}) {
+      Sigfactory::Guarded.notes({ "parcels.rb" => text, **more }, [PARCELS_CONTROLLER], [["::ParcelsController", "@parcel", "::Parcel | nil"]], others:).map(&:line).include?(4)
+    }
+    last = ->(body) { PARCELS.sub("  private\n", "  def undo\n    #{body}\n  end\n\n  private\n") }
+    assert noted.(PARCELS)
+    ["@parcel = nil\n    show", "show", "@parcel = nil\n    send(:show)", "method(:show).call", "public_send(params[:name])", "[1].each { show }"].each { refute noted.(last.(_1)), _1 }
+    ["return unless @parcel\n    show", "@parcel&.public_send(params[:name])", "show_all"].each { assert noted.(last.(_1)), _1 }
+    refute noted.(PARCELS.sub("  private\n", "  rescue_from(KeyError) { show }\n\n  private\n"))
+    refute noted.("#{PARCELS}\nclass ReturnsController < ParcelsController\n  def show\n    @parcel = nil\n    super\n  end\nend\n")
+    assert noted.("#{PARCELS}\nclass ReturnsController < ParcelsController\n  def show\n    super if @parcel\n  end\nend\n")
+    ["  def undo = show\n", "  def show\n    @parcel = nil\n    super\n  end\n"].each { |body| refute noted.(PARCELS, {}, { "undo.rb" => "module Undo\n#{body}end\n" }), body }
+    refute noted.(PARCELS, { "config/initializers/undo.rb" => "class ParcelsController\n  def undo = show\nend\n" })
+    assert noted.(PARCELS, { "test/undo_test.rb" => "def undo = show\n" })
+    # A class method calls on its class, but a block in it may run on any object.
+    ["class Undo\n  def self.go = show\nend\n", "Undo = Data.define(:a) do\n  def self.go = show(1)\nend\n"].each { assert noted.(PARCELS, { "script/undo" => _1, "script/undo.rb" => _1 }), _1 }
+    ["class Undo\n  def self.go(on) = on.instance_exec { show }\nend\n", "class Undo\n  def self.go(on) = on.send(:show)\nend\n", "on.instance_exec do\n  def self.go = show\nend\n"].each do |text|
+      refute noted.(PARCELS, { "script/undo.rb" => text }), text
+    end
+  end
+
+  # The facts give the app's around callbacks apart from the before ones. One
+  # that can write the variable before its yield hands the action any value.
+  def test_an_around_callback_that_can_write_the_variable_guards_no_action
+    around = ->(name, **rest) { PARCELS_CONTROLLER.with(arounds: [Sigfactory::Facts::ActionCallback.new(method: name, only: nil, except: [], conditional: true, **rest)]) }
+    noted = ->(body, controller = around.("wrap"), **more) {
+      text = PARCELS.sub("  def reset_parcel", "  def wrap\n    #{body}\n  end\n\n  def reset_parcel")
+      Sigfactory::Guarded.notes({ "parcels.rb" => text, **more }, [controller], [["::ParcelsController", "@parcel", "::Parcel | nil"]]).map(&:line).include?(4)
+    }
+    ["@parcel = nil\n    yield", "reset_parcel\n    yield", "remove_instance_variable(:@parcel)\n    yield"].each { refute noted.(_1), _1 }
+    ["yield", "@at = 1\n    yield\n    @at = 2"].each { assert noted.(_1), _1 }
+    refute noted.("yield", around.(nil))
+    refute noted.("yield", around.("timed"))
+    refute noted.("yield", around.("timed"), "timed.rb" => "module Timed\n  def timed\n    @parcel = nil\n    yield\n  end\nend\n")
+    assert noted.("yield", around.("timed"), "timed.rb" => "module Timed\n  def timed = yield\nend\n")
+    skipped = around.("wrap").then { |one| one.with(arounds: [one.arounds.first.with(only: %w[index])]) }
+    assert noted.("@parcel = nil\n    yield", skipped)
+  end
 
   def test_a_taken_line_moves_the_note_to_a_statement_of_the_body
     assert_includes notes(taken: { "parcels.rb" => Set[4] }), ["parcels.rb", 5, "@parcel", "::Parcel"]
