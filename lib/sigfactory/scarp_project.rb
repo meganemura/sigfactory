@@ -339,7 +339,14 @@ module Sigfactory
     # @rbs literal_exits: Set[String]?
     #: (?Array[String], ?literal_exits: Set[String]?) -> Array[Results::Result]
     def results(paths = [], literal_exits: nil)
-      files = files_with_results
+      # The range experiment also reads the signature environment.
+      # Validate the snapshot once per query, before walking any files.
+      range_mode = ENV["SIGFACTORY_GENERIC_TAIL"] == "range_result"
+      files = files_with_results(refresh: range_mode)
+      if range_mode && !@range_answers
+        @loaded = false
+        @defined_names = nil
+      end
       files.keys.sort.flat_map do |path|
         file = files.fetch(path)
         next [] unless file["kind"] == "ruby" && file["status"] == "typed" && (paths.empty? || paths.include?(path))
@@ -1044,10 +1051,10 @@ module Sigfactory
       found
     end
 
-    #: () -> Hash[String, Hash[String, untyped]]
-    def files_with_results
+    #: (?refresh: bool) -> Hash[String, Hash[String, untyped]]
+    def files_with_results(refresh: false)
       files = @files
-      return files if files && @with_results
+      return files if files && @with_results && !refresh
       raise Unsupported, "scarp does not print results with the facts sigfactory reads" unless self.class.results_supported?
 
       check(results: true)
@@ -1084,9 +1091,7 @@ module Sigfactory
 
         JSON.parse(File.read(output.path, encoding: "UTF-8"))
       end
-      @loaded = false if ENV["SIGFACTORY_GENERIC_TAIL"] == "range_result"
       @range_answers = nil
-      @defined_names = nil if ENV["SIGFACTORY_GENERIC_TAIL"] == "range_result"
       @with_results = results
       @checked_key = key
       @files = document.fetch("files").to_h { [_1.fetch("path"), _1] } #: Hash[String, Hash[String, untyped]]

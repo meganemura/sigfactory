@@ -347,8 +347,8 @@ module Sigfactory
     # : (untyped, Hash[untyped, untyped]) -> Set[[Integer, String]]
     def built_writes_in: (untyped, Hash[untyped, untyped]) -> Set[[ Integer, String ]]
 
-    # : () -> Hash[String, Hash[String, untyped]]
-    def files_with_results: () -> Hash[String, Hash[String, untyped]]
+    # : (?refresh: bool) -> Hash[String, Hash[String, untyped]]
+    def files_with_results: (?refresh: bool) -> Hash[String, Hash[String, untyped]]
 
     # Runs scarp on the app and returns each file of its document by path.
     # The document goes through a file: with every call it is large, and a

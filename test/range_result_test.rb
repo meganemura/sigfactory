@@ -63,6 +63,28 @@ class RangeResultTest < Minitest::Test
       assert_equal "::Array[untyped]", base.fetch("known")
       ENV[key] = "range_result"
       assert_equal base.merge("known" => "::Array[::Time]"), read.call
+      # A single method name can hide a new, conflicting overload.
+      # Exercise both direct reuse and the workspace reread sequence.
+      signature = File.join(root, "probe.rbs")
+      baseline = File.read(signature)
+      overlay = "class Time\n  def self.at: (String) -> String | ...\nend\n"
+      [false, true].each do |workspace|
+        File.write(signature, baseline + overlay)
+        project.reread_signatures(["probe.rbs"]) if workspace
+        refute_equal "::Array[::Time]", read.call.fetch("known")
+        File.write(signature, baseline)
+        project.reread_signatures(["probe.rbs"]) if workspace
+        assert_equal "::Array[::Time]", read.call.fetch("known")
+      end
+      # A check with the experiment off must invalidate its builder too.
+      ENV[key] = "0"
+      File.write(signature, baseline + overlay)
+      project.reread_signatures(["probe.rbs"])
+      read.call
+      ENV[key] = "range_result"
+      refute_equal "::Array[::Time]", read.call.fetch("known")
+      File.write(signature, baseline)
+      assert_equal "::Array[::Time]", read.call.fetch("known")
       file = project.send(:files_with_results).fetch("probe.rb")
       entry = file.fetch("calls").find { _1["method_name"] == "map" && _1.dig("start", "line") == 2 }
       original = entry.dup

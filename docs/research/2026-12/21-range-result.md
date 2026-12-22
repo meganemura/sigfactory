@@ -93,3 +93,24 @@ generation retained the same files as 522cd780 in three rounds.
 All 608 frozen diagnostic lines matched the off run byte for byte.
 Loading the extra signature environment can cost time and memory.
 Measure that cost before any consideration of enabling this rule.
+
+## Reusing a checked project
+
+Verify reported a stale result when a direct caller reused the project
+after adding a competing Time.at overload. On 6c2a95d4 the regression
+test retained Array[Time] after adding an alternative returning String.
+The calls document had bypassed the input digest. The workspace already
+requests a reread after writing signatures. No stale output from the
+ordinary CLI was demonstrated.
+
+In range_result mode validate the digest once at the results boundary.
+The inner file walk continues to share that snapshot. A new check
+invalidates the iteration evidence. When this evidence is absent the
+next range query also drops the cached definition names and reloads
+the signature environment as needed. This includes a recheck performed
+with the experiment off.
+
+The focused suite passed 27 assertions, including direct reuse, the
+workspace reread sequence and a mode change. The conflicting overload
+withholds the element and removing it restores Time. This is a cache
+correction in a disabled experiment. No new type slots are expected.
