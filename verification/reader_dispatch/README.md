@@ -115,3 +115,25 @@ return an Integer. The library still claims Rack::Headers in both cases.
 Only extend withdraws the application type. The strict test is expected
 to fail while this limitation remains. The default test still checks
 direct definitions and a second unaffected instance.
+
+## Time withdrawal and checker diagnostics
+
+Run from the candidate checkout with the replay file on this branch.
+
+```sh
+for engine in scarp steep; do
+  SIGFACTORY_CHECKER=$engine bundle exec ruby -Itest /path/to/time_diagnostics.rb
+done
+```
+
+Set `TIME_BASELINE=1` only to reproduce the pre-withdrawal observations
+on 849bb194. The default expects an untyped return and a remaining
+diagnostic on the independent string typo. The fixture checks diagnostic
+lines in zone_reader.rb only. Keep the four calls on separate lines.
+
+Before and after restoration, name succeeds and to_a raises. After
+prepend, name raises and to_a succeeds. Those observations apply to the
+path that runs ZoneChange first. On the baseline both checkers flag
+to_a and both typos on all three runs. Withdrawing the type should
+also lose a useful diagnostic on nmae. Silence on an untyped receiver
+does not establish safety.
