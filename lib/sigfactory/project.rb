@@ -1138,7 +1138,15 @@ module Sigfactory
       return [] unless typing && root
 
       parents = parents_of(root)
-      context = ->(node) { context_at(path, target, file.content, node) } #: ^(untyped) -> untyped
+      # Self, the method, and the instance variables declared are the same
+      # everywhere in one body, and each question checks the whole file
+      # again, so a body is asked once.
+      contexts = {} #: Hash[untyped, untyped]
+      contexts.compare_by_identity
+      context = lambda do |node|
+        body = body_around(node, parents)
+        contexts.fetch(body) { contexts[body] = context_at(path, target, file.content, node) }
+      end #: ^(untyped) -> untyped
       calls = [root, *parents.keys].select { roots ? %i[send csend].include?(_1.type) : query?(_1) }.sort_by do |call|
         location = call.location.selector || call.location.expression
         [location.line, location.column]
@@ -2317,6 +2325,27 @@ module Sigfactory
         cursor: node.location.expression.begin_pos
       )
       typing.cursor_context.context
+    end
+
+    # The body a node is evaluated in: the block, lambda, method, class, or
+    # module around it, nil at the top. The call a block is passed to and a
+    # superclass belong to the body outside.
+    # @rbs node: untyped
+    # @rbs parents: Hash[untyped, untyped]
+    #: (untyped, Hash[untyped, untyped]) -> untyped
+    def body_around(node, parents)
+      child = node
+      while (scope = parents[child])
+        inside = case scope.type
+                 when :block, :numblock, :itblock, :sclass then !scope.children[0].equal?(child)
+                 when :class then scope.children[2].equal?(child)
+                 when :def, :defs, :module then true
+                 end
+        return scope if inside
+
+        child = scope
+      end
+      nil
     end
 
     # @rbs node: untyped
