@@ -1,0 +1,1 @@
+- `sigfactory stats --evidence` gives N/A where the evidence is for another app of the same repository with the same folder name, or does not name the app's folder, and a sigfactory kept inside the app's repository is no longer compared with the app's commit.

@@ -38,6 +38,14 @@ class RequiredConstantsTest < Minitest::Test
     end
   end
 
+  def test_a_name_in_a_class_may_be_another_constant
+    ["module Seed\n  module Stamps; end\n  Stamps::Red.new\nend", "class Seed < Base\n  def run = Stamps.new\nend", "class << self\n  Stamps.new\nend"].each do |text|
+      assert_empty brought("require \"stamps\"\n#{text}\n"), text
+    end
+    assert_equal ["3 Stamps", "3 Red"], brought("require \"stamps\"\nmodule Seed\n  ::Stamps::Red.new\nend\n")
+    assert_equal ["2 Stamps", "3 Stamps"], brought("require \"stamps\"\n::Stamps.new\n1.times { Stamps.new }\n")
+  end
+
   # What takes a constant away, or gives its name to something else, may
   # run between the require and the use, wherever the app writes it.
   def test_a_constant_the_app_may_change_keeps_its_finding

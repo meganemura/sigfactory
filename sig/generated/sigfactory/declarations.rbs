@@ -11,6 +11,8 @@ module Sigfactory
   # itself too, so that it knows each one it read. It also reads what the
   # app's own files claim, which FalseSignatures holds against the app.
   class Declarations
+    @library: Set[String]
+
     @method_names: Set[String]?
 
     @written: Array[[ String, String, RBS::TypeName, Array[String], FalseSignatures::Place, bool ]]
@@ -145,6 +147,12 @@ module Sigfactory
     # @rbs name: String
     # : (String) -> bool
     def declared?: (String) -> bool
+
+    # Whether the signatures of a library declare the name, whatever the
+    # app's own files add to it.
+    # @rbs name: String
+    # : (String) -> bool
+    def library?: (String) -> bool
 
     # Every class and module the declarations name.
     # : () -> Array[String]

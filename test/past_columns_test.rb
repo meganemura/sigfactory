@@ -88,7 +88,8 @@ class PastColumnsTest < Minitest::Test
     gate = "gate = Struct.new(:up).new(false)\n"
     ["#{gate}gate.up { #{ADD} }", "#{gate}reversible do |way|\ngate.up { #{ADD} }\nend", "reversible do |way|\nway = Struct.new(:up).new(false)\nway.up { #{ADD} }\nend",
      "reversible do |way|\nsay_with_time(\"add\") { |_, way| way.up { #{ADD} } }\nend", "reversible do |way|\nsay_with_time(\"add\") { |_; way| way.up { #{ADD} } }\nend",
-     "other.reversible do |way|\nway.up { #{ADD} }\nend", "change_table :orders do |t|\nt = other\nt.string :tracker\nend"].each do |text|
+     "reversible do |way|\nway.define_singleton_method(:up) { nil }\nway.up { #{ADD} }\nend", "reversible do |way|\nspoil(way)\nway.up { #{ADD} }\nend",
+     "reversible do |way|\nkept = [way]\nkept.first.stop\nway.up { #{ADD} }\nend", "reversible do |way|\nspoil(binding)\nway.up { #{ADD} }\nend", "other.reversible do |way|\nway.up { #{ADD} }\nend", "change_table :orders do |t|\nt = other\nt.string :tracker\nend"].each do |text|
       refute_nil settle(first: migration(text)), text
     end
     refute_nil settle(first: migration(ADD), second: migration("#{gate}gate.down { #{REMOVE} }")), "it may run on the way up"

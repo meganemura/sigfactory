@@ -17,6 +17,7 @@ require_relative "signatures"
 require_relative "steepfile"
 require_relative "templates"
 require_relative "rake_files"
+require_relative "reader_tests"
 require_relative "reassigned"
 require_relative "unchecked"
 
@@ -83,6 +84,7 @@ module Sigfactory
     # @rbs @unsaved_at: Hash[String, Hash[Integer, String]]
     # @rbs @held_at: Hash[String, Hash[Integer, [String, String]]]
     # @rbs @guarded_at: Hash[String, Hash[Integer, String]]
+    # @rbs @told_at: Hash[String, Array[ReaderTests::Place]]
     # @rbs @mixed_at: Hash[String, Hash[Integer, String]]
     # @rbs @raking: bool
     # @rbs @templates: Hash[String, Templates::Read]
@@ -113,6 +115,7 @@ module Sigfactory
     # file did not parse. Its default severities hide both.
     UNEXPECTED = "Ruby::UnexpectedError" #: String
     NO_METHOD = "Ruby::NoMethod" #: String
+    UNRESOLVED = "Ruby::UnresolvedOverloading" #: String
     SYNTAX = "Ruby::SyntaxError" #: String
 
     # The ids of what sigfactory reports about code Steep did not check.
@@ -192,6 +195,7 @@ module Sigfactory
       @unsaved_at = {}
       @held_at = {}
       @guarded_at = {}
+      @told_at = {}
       @mixed_at = {}
       @raking = false
       @templates = {}
@@ -379,6 +383,22 @@ module Sigfactory
       @guarded_at = notes
     end
 
+    # Yields while the checker reads each named file with an expression in
+    # front of each of its places (ReaderTests), and gives what the block
+    # gave. What it said of the files as they are does not stay with Steep,
+    # which reads them again when it is asked next.
+    # @rbs places: Hash[String, Array[ReaderTests::Place]]
+    # @rbs &block: () -> Array[Diagnostic]
+    #: (Hash[String, Array[ReaderTests::Place]]) { () -> Array[Diagnostic] } -> Array[Diagnostic]
+    def telling(places, &block)
+      @told_at = places
+      reread
+      yield
+    ensure
+      @told_at = {}
+      reread
+    end
+
     # Names the lines of the defs of a view helper that a class includes
     # too, by path, each with the type of self there: the view alone, or a
     # union of the view and those classes (HelperSelf).
@@ -430,6 +450,8 @@ module Sigfactory
       return RakeFiles.wrap(text).first || text if @raking && RakeFiles.file?(path)
       return text unless path.end_with?(".rb")
 
+      told = @told_at[path]
+      text = ReaderTests.written(text, told) if told
       # sigfactory's own notes go in after, so they stay.
       text = Asserted.blank(text) if @plain_inference
       text = GenericTails.rewrite(text).text if @generic_tails

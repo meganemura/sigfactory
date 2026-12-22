@@ -77,11 +77,12 @@ module Sigfactory
     # @rbs guards: Array[Guard]
     # @rbs taken: Hash[String, Set[Integer]]
     # @rbs others: Hash[String, String]
-    #: (Hash[String, String], Array[Facts::Controller], Array[Guard], ?taken: Hash[String, Set[Integer]], ?reads: Array[Refusal], ?others: Hash[String, String]) -> [Array[Note], Array[Refusal]]
-    def self.notes(files, controllers, guards, taken: {}, reads: [], others: {})
+    # @rbs replaced: Set[Symbol]?
+    #: (Hash[String, String], Array[Facts::Controller], Array[Guard], ?taken: Hash[String, Set[Integer]], ?reads: Array[Refusal], ?others: Hash[String, String], ?replaced: Set[Symbol]?) -> [Array[Note], Array[Refusal]]
+    def self.notes(files, controllers, guards, taken: {}, reads: [], others: {}, replaced: nil)
       return [[], []] if guards.empty?
 
-      code = Assigned::Code.new(files)
+      code = Assigned::Code.new(files, replaced:)
       Walk.new(code, files, controllers, guards, Guarded.unwalked(files, others)).notes(taken.transform_values(&:dup), reads)
     end
 
