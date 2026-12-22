@@ -99,7 +99,9 @@ Array.new(3) do |index|
     while (name, files, signature, reader = queue.pop)
       FileUtils.rm_rf(dir)
       FileUtils.cp_r("#{File.expand_path(app)}/.", dir, preserve: true)
-      File.write(File.join(dir, "config/sigfactory.rb"), "\nSigfactory.active_model_type_attributes = true\n", mode: "a")
+      # The signatures of the copy are of another run, so a run that fails must not read them.
+      FileUtils.rm_rf(File.join(dir, "sig/sigfactory"))
+      File.write(File.join(dir, "config/sigfactory.rb"), "\nSigfactory.active_model_type_attributes = true if Sigfactory.respond_to?(:active_model_type_attributes=)\n", mode: "a")
       files.each { |path, text| FileUtils.mkdir_p(File.dirname(File.join(dir, path))) && File.write(File.join(dir, path), text) }
       sigfactory = ->(*args) { Open3.capture2e(tool, "bundle", "exec", "ruby", "-I#{checkout}/lib", "#{checkout}/exe/sigfactory", *args, chdir: dir).first }
       log = sigfactory.("rbs")
