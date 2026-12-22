@@ -1079,7 +1079,7 @@ module Sigfactory
     #: (Array[[Diagnostic, (Call | Read)?]], Facts, Array[Diagnostic], Array[Unsaved::Note], Array[String], PastColumns) -> Array[Diagnostic]
     def explained(checked, facts, denied, unsaved, paths, past)
       reached = unsaved.map(&:reached)
-      required = RequiredConstants.new(facts) { text_of(_1) }
+      required = RequiredConstants.new(facts, -> { @workspace.other_texts([]) }) { text_of(_1) }
       kept = checked.reject { |diagnostic,| required.brought?(diagnostic) }.filter_map { |diagnostic, call| past.settle(diagnostic, call) }
       found = kept.map do |diagnostic, call|
         call ? Diagnosis.rewrite(diagnostic, call, facts, Unsaved.around(diagnostic.path, diagnostic.line, reached)) : diagnostic

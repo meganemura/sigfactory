@@ -12,10 +12,36 @@ module Sigfactory
   # a require brings is what Reflect saw in a process of its own
   # (`Facts#required_constants`).
   #
-  # It is pure: a text, the facts, and a diagnostic in. It knows Prism and
-  # nothing of Steep or files.
+  # The require shows the constant when it returns. Code that runs after it
+  # can take the constant away or give its name to something else, so where
+  # a text of the app may do that to a name of the constant's path, the
+  # finding stays. Which code runs between the two lines is not followed:
+  # any text of the app counts. Another file that calls a method by a name
+  # it computes would keep every finding, and most apps have one, so there
+  # the name has to be written, whole or as the two ends of it; in the file
+  # itself any computed name counts.
+  #
+  # It is pure: the texts, the facts, and a diagnostic in. It knows Prism
+  # and nothing of Steep or files.
   class RequiredConstants
     UNKNOWN: String
+
+    # The methods that take a constant away or set one by a name.
+    CHANGES: Array[String]
+
+    # The methods that call a method by a name, and the ones that run a
+    # text. In the file itself, one whose name or text the file does not
+    # give may do anything.
+    SENDS: Array[String]
+
+    EVALS: Array[String]
+
+    # A text with none of these holds none of the names above, however it
+    # spells them: a string can write a letter as an escape.
+    SPELLED: Regexp
+
+    # A piece of a string that ends or starts as one of CHANGES does.
+    PIECE: Regexp
 
     # The files a text requires by a literal name at its top, each with the
     # line of the first such require. A block or a condition around it may
@@ -24,17 +50,28 @@ module Sigfactory
     # : (String) -> Hash[String, Integer]
     def self.requires: (String) -> Hash[String, Integer]
 
-    @facts: Facts
+    @open: Hash[String, bool]
 
-    @text: ^(String) -> String?
+    @changed: Set[String]?
 
     @files: Hash[String, [ Hash[String, Integer], Hash[[ Integer, Integer ], String] ]]
 
-    # text gives a file's text by its path from the root.
+    @all: Hash[String, String]?
+
+    @texts: ^() -> Hash[String, String]
+
+    @text: ^(String) -> String?
+
+    @facts: Facts
+
+    # texts gives the text of every file of the app by its path from the
+    # root, asked for only where a file has a constant to settle, and text
+    # gives one.
     # @rbs facts: Facts
+    # @rbs texts: ^() -> Hash[String, String]
     # @rbs &text: (String) -> String?
-    # : (Facts) { (String) -> String? } -> void
-    def initialize: (Facts) { (String) -> String? } -> void
+    # : (Facts, ^() -> Hash[String, String]) { (String) -> String? } -> void
+    def initialize: (Facts, ^() -> Hash[String, String]) { (String) -> String? } -> void
 
     # Whether the diagnostic is of a constant that a require above it
     # brings.
@@ -42,7 +79,40 @@ module Sigfactory
     # : (Diagnostic) -> bool
     def brought?: (Diagnostic) -> bool
 
+    # What changed holds where a text changes a constant it does not name.
+    ANY: String
+
     private
+
+    # The last name of each constant that a text of the app takes away or
+    # sets.
+    # : () -> Set[String]
+    def changed: () -> Set[String]
+
+    # : () -> Hash[String, String]
+    def texts: () -> Hash[String, String]
+
+    # Each place of a text that changes a constant: an assignment, a call
+    # that names the constant, or any other mention of such a call, which
+    # may name any.
+    # @rbs node: Prism::Node
+    # @rbs found: Set[String]
+    # : (Prism::Node, Set[String]) -> void
+    def changes: (Prism::Node, Set[String]) -> void
+
+    # Whether the file calls a method by a name it does not give, or runs a
+    # text it does not give.
+    # @rbs path: String
+    # : (String) -> bool
+    def open?: (String) -> bool
+
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def unsaid?: (Prism::Node) -> bool
+
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> String?
+    def literal: (Prism::Node?) -> String?
 
     # @rbs text: String
     # : (String) -> [Hash[String, Integer], Hash[[Integer, Integer], String]]
