@@ -45,3 +45,24 @@ reader precision and assignment call diagnostics separately.
 
 Focused Steep and Scarp hint checks passed. The writer suite passed
 seven tests and 175 assertions without skips, including Rails boot.
+
+## Frozen call comparison
+
+In scratch copies of the same measured apps retain app, lib, Steepfile
+and sig. Compare the saved signatures with just the 13 observed writer
+lines changed to the generic form produced above. Run scarp check
+--format=json --calls --results --jobs=1 in each copy. Compare call
+records by path in both directions. The count below requires kind typed
+and a return type without the substring untyped. It is a local proxy.
+
+| App | Ruby calls | Concrete off | Concrete on | Diagnostics off and on |
+| --- | ---: | ---: | ---: | ---: |
+| Campfire | 5254 | 1240 | 1240 | 143 |
+| Writebook | 3322 | 1249 | 1249 | 100 |
+
+No call records changed. Diagnostic records matched after normalizing
+generated type variable numbers. The two resolved Campfire writers
+still receive unknown arguments. Some Writebook assignment expressions
+already had String results from the right side. Generic signatures alone
+do not help those consumers. Defer promotion pending evidence of useful
+downstream improvements. This comparison does not run inference rounds.
