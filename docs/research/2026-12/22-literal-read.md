@@ -58,3 +58,9 @@ diff -u "$run/base.json" "$run/head.json"
 ```
 
 The Shop fixture starts without copied facts. It observes 90 and 7 after eager loading. The control is a direct integer literal. The second expression calls Array#freeze under a lexical refinement, so even an array with unknown elements would be wrong. Require an explicit untyped declaration for the unsupported call. On 2d35ce96 both declarations are untyped. Baseline mode passes nine assertions. Candidate mode on that same tree fails only the expected Integer assertion and the manifests agree. This protects against a false pass from rejecting everything.
+
+## A lexical outer can supply an earlier value
+
+The outer pair adds a third example on 2d35ce96. In app/models/math/probe.rb, Math::Probe reads PI before and after its only application assignment. Its lexical outer Math provides the earlier Float. Math is absent from the class ancestor chain. Object has no PI and the class uses Module's const_missing. Shop observes the two values in one boot. Both engines leave the baseline untyped. Injecting an Integer declaration yields two early mismatches and two later matches.
+
+Include lexical enclosing modules in the inventory. Use the nesting of the actual definition. A qualified reopening can have different nesting from a nested definition of the same class. Unknown initial bindings preclude a uniform-tag certificate.

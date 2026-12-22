@@ -31,6 +31,10 @@ class LiteralRuntime < Minitest::Test
     run_pair("single", "single_candidate", "[SingleProbe::BEFORE, SingleProbe.minutes]", "[:early, 90]")
   end
 
+  def test_outer_module
+    run_pair("outer", "outer_candidate", "[Math::Probe::BEFORE, Math::Probe.read, Math::Probe.method(:const_missing).owner]", [Math::PI, 90, Module].inspect)
+  end
+
   def test_shadow
     run_pair("scope", "model", "[ScopeProbe::BEFORE, ScopeProbe::Reader.limit, ScopeProbe::Reader.explicit, ScopeProbe::Reader.control]", "[90, :shadow, 90, 90]")
   end
