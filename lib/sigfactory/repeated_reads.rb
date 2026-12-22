@@ -56,12 +56,13 @@ module Sigfactory
       # A name that changes nothing elsewhere may do so where the texts
       # define a method under it.
       defined = defined(texts.values)
+      raises = ChangedReads.own_raise?(texts.values)
       by_place = ChangedReads.places(calls)
       texts.each do |path, text|
         next unless reading.include?(path)
 
         code = Code.new(path, text, by_place, pure, Set.new, {}, ChangedReads::Effects.new({}, by_place, pure, Set.new, {}))
-        code.found(defined).each { |line, each| found[[path, line]] = each }
+        code.found(defined, raises).each { |line, each| found[[path, line]] = each }
       end
       found
     end
@@ -106,11 +107,14 @@ module Sigfactory
     # One file's defs.
     class Code < ChangedReads::Code
       # @rbs @defined: Set[Symbol]
+      # @rbs @raises: bool
 
       # @rbs defined: Set[Symbol]
-      #: (Set[Symbol]) -> Hash[Integer, Found]
-      def found(defined)
+      # @rbs raises: bool -- whether a text gives a method the name raise
+      #: (Set[Symbol], bool) -> Hash[Integer, Found]
+      def found(defined, raises)
         @defined = defined
+        @raises = raises
         found = {} #: Hash[Integer, Found]
         each_def(@root) do |definition|
           read = changed_read(definition) or next
@@ -228,10 +232,8 @@ module Sigfactory
         found
       end
 
-      # A method of the project's own named raise may return.
-      # @rbs statement: Prism::Node
-      #: (Prism::Node) -> bool
-      def leaves?(statement) = super && !(statement.is_a?(Prism::CallNode) && @defined.include?(statement.name))
+      #: () -> bool
+      def own_raise? = @raises
 
       # Whether the node may give the read another value: any call but one
       # that changes nothing, since the object may be reached from any.

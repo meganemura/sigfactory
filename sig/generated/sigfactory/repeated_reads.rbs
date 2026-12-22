@@ -78,9 +78,12 @@ module Sigfactory
     class Code < ChangedReads::Code
       @defined: Set[Symbol]
 
+      @raises: bool
+
       # @rbs defined: Set[Symbol]
-      # : (Set[Symbol]) -> Hash[Integer, Found]
-      def found: (Set[Symbol]) -> Hash[Integer, Found]
+      # @rbs raises: bool -- whether a text gives a method the name raise
+      # : (Set[Symbol], bool) -> Hash[Integer, Found]
+      def found: (Set[Symbol], bool) -> Hash[Integer, Found]
 
       private
 
@@ -123,10 +126,8 @@ module Sigfactory
       # : (Prism::Node) -> Array[Prism::Node]
       def bodies: (Prism::Node) -> Array[Prism::Node]
 
-      # A method of the project's own named raise may return.
-      # @rbs statement: Prism::Node
-      # : (Prism::Node) -> bool
-      def leaves?: (Prism::Node) -> bool
+      # : () -> bool
+      def own_raise?: () -> bool
 
       # Whether the node may give the read another value: any call but one
       # that changes nothing, since the object may be reached from any.

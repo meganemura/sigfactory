@@ -141,6 +141,23 @@ module Sigfactory
       end
     end
 
+    # Whether one of the texts gives a method the name raise.
+    # @rbs texts: Array[String]
+    #: (Array[String]) -> bool
+    def self.own_raise?(texts)
+      texts.grep(/\braise\b/).any? do |text|
+        nodes = [Prism.parse(text).value] #: Array[Prism::Node]
+        nodes.any? do |node|
+          nodes.concat(node.compact_child_nodes)
+          case node
+          when Prism::DefNode then node.name == :raise
+          when Prism::SymbolNode, Prism::StringNode then node.unescaped == "raise"
+          else false
+          end
+        end
+      end
+    end
+
     # The calls by their path, line, and name.
     # @rbs calls: Array[Parameters::Call]
     #: (Array[Parameters::Call]) -> Hash[[String, Integer, String], Array[Parameters::Call]]
@@ -189,6 +206,7 @@ module Sigfactory
       # @rbs @owned: Hash[String, Array[[String, Prism::DefNode]]]
       # @rbs @defs: Hash[String, Array[[String, Prism::DefNode, Set[Symbol]]]]
       # @rbs @memo: Hash[[String, Integer], Set[String]?]
+      # @rbs @own_raise: bool?
 
       # @rbs files: Hash[String, String]
       # @rbs calls: Hash[[String, Integer, String], Array[Parameters::Call]]
@@ -208,6 +226,15 @@ module Sigfactory
         @owned = {}
         @defs = {}
         @memo = {}
+        @own_raise = nil
+      end
+
+      # Whether a text gives a method the name raise: with a def, or in a
+      # symbol or a string that a call may define it by.
+      #: () -> bool
+      def own_raise?
+        @own_raise = ChangedReads.own_raise?(@files.values) if @own_raise.nil?
+        @own_raise == true
       end
 
       # The readers a writer of the name changes, where the checker names no
@@ -967,9 +994,17 @@ module Sigfactory
       # @rbs statement: Prism::Node
       #: (Prism::Node) -> bool
       def leaves?(statement)
-        statement.is_a?(Prism::ReturnNode) ||
-          (statement.is_a?(Prism::CallNode) && statement.receiver.nil? && statement.name == :raise)
+        return true if statement.is_a?(Prism::ReturnNode)
+        return false unless statement.is_a?(Prism::CallNode) && statement.receiver.nil? && statement.name == :raise
+
+        reached = calls_at(statement).flat_map(&:reached)
+        !reached.empty? && reached.all?("::Kernel#raise") && !own_raise?
       end
+
+      # Whether an object of the project may answer raise with a method of
+      # its own, which may return.
+      #: () -> bool
+      def own_raise? = @effects.own_raise?
 
       # What may go on past a return or a raise in it, or before one.
       GOES_ON = [Prism::BeginNode, Prism::RescueModifierNode, Prism::BlockNode, Prism::LambdaNode, Prism::WhileNode, Prism::UntilNode, Prism::ForNode].freeze #: Array[singleton(Prism::Node)]

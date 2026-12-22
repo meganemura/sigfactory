@@ -30,7 +30,7 @@ class ChangedReadsTest < Minitest::Test
                     cache: ["::Crate#cache"], stamp: ["::Crate#stamp"], swap: ["::Crate#swap"], loop_back: ["::Crate#loop_back"], renew: ["::Crate#renew"],
                     empty: ["::Crate#empty"], pass_on: ["::Crate#pass_on"], weigh: ["::Crate#weigh"], renote: ["::Crate#renote"], rebox: ["::Crate#rebox"],
                     unread: ["::Crate#unread"], tilt: ["::Crate#tilt"], tip: ["::Crate#tip"], keep: ["::Crate#keep"], many: ["::Crate#many"], lid: ["::Crate#lid"], fill: ["::Crate#fill"], copy: ["::Crate#copy"], spent: ["::Crate#spent"],
-                    new: ["::Class#new"] }.fetch(node.name, [])
+                    raise: ["::Kernel#raise"], new: ["::Class#new"] }.fetch(node.name, [])
         narrowed = node.receiver.is_a?(Prism::CallNode) && node.receiver.name == :box
         found << Sigfactory::Parameters::Call.new(
           path: PATH, line: node.location.start_line, name: node.name.to_s, kind: "typed", receiver: nil,
@@ -259,6 +259,19 @@ class ChangedReadsTest < Minitest::Test
     ["return unless box\nif label\n  seal\n  return\nend\nbox.open\n", "return unless box\nif label\n  seal\n  raise note\nend\nbox.open\n",
      "return unless box\nif label\n  seal\n  return unless box\nend\nbox.open\n", "return unless box\nseal if label\nreturn unless box\nbox.open\n",
      "return unless box\nseal\nreturn if box.nil?\nbox.open\n", "return unless box\nseal\nbox || label\n", "return unless box\nseal\nbox.open if label && box\n", "return unless box\nseal\nif label\n  return unless box\n  box.open\nend\n"].each { assert_empty reads(_1), _1 }
+  end
+
+  # A method of that name may return, so an arm that ends with it goes on.
+  def test_a_raise_of_the_projects_own_does_not_leave
+    body = "return unless box\nif label\n  seal\n  raise note\nend\nbox.open\n"
+    text = "class Crate\n  def pack\n#{body.gsub(/^/, "    ")}  end\nend\n"
+    found = ->(other, reached = nil) do
+      seen = calls(text).map { |call| reached && call.name == "raise" ? call.with(reached:) : call }
+      Sigfactory::ChangedReads.of({ PATH => text, "app/models/other.rb" => other }, seen, PURE, READ_ONLY, WRITES).size
+    end
+    assert_equal 0, found.("class Other\n  def go = raise(\"raise it\")\nend\n")
+    ["class Small < Crate\n  def raise(*) = nil\nend\n", "Crate.define_method(:raise) { |*| nil }\n", "class Crate\n  alias raise label\nend\n"].each { assert_equal 1, found.(_1), _1 }
+    [["::Crate#raise"], []].each { assert_equal 1, found.("", _1), _1.inspect }
   end
 
   # `other = crate` is one record under two names.

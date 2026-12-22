@@ -121,6 +121,11 @@ module Sigfactory
     # : (Hash[String, String], Array[Parameters::Call], Set[String], Set[String], ?Hash[String, Set[String]], ?keys: Hash[String, Set[String]], ?guessed: bool) -> Array[Read]
     def self.of: (Hash[String, String], Array[Parameters::Call], Set[String], Set[String], ?Hash[String, Set[String]], ?keys: Hash[String, Set[String]], ?guessed: bool) -> Array[Read]
 
+    # Whether one of the texts gives a method the name raise.
+    # @rbs texts: Array[String]
+    # : (Array[String]) -> bool
+    def self.own_raise?: (Array[String]) -> bool
+
     # The calls by their path, line, and name.
     # @rbs calls: Array[Parameters::Call]
     # : (Array[Parameters::Call]) -> Hash[[String, Integer, String], Array[Parameters::Call]]
@@ -153,6 +158,8 @@ module Sigfactory
       # Names whose call on self runs code that sigfactory does not read.
       DYNAMIC: Set[Symbol]
 
+      @own_raise: bool?
+
       @memo: Hash[[ String, Integer ], Set[String]?]
 
       @defs: Hash[String, Array[[ String, Prism::DefNode, Set[Symbol] ]]]
@@ -181,6 +188,11 @@ module Sigfactory
       # @rbs keys: Hash[String, Set[String]]
       # : (Hash[String, String], Hash[[String, Integer, String], Array[Parameters::Call]], Set[String], Set[String], Hash[String, Set[String]], ?Hash[String, Set[String]]) -> void
       def initialize: (Hash[String, String], Hash[[ String, Integer, String ], Array[Parameters::Call]], Set[String], Set[String], Hash[String, Set[String]], ?Hash[String, Set[String]]) -> void
+
+      # Whether a text gives a method the name raise: with a def, or in a
+      # symbol or a string that a call may define it by.
+      # : () -> bool
+      def own_raise?: () -> bool
 
       # The readers a writer of the name changes, where the checker names no
       # call: those of every column writer of the name, and nil, anything,
@@ -522,6 +534,11 @@ module Sigfactory
       # @rbs statement: Prism::Node
       # : (Prism::Node) -> bool
       def leaves?: (Prism::Node) -> bool
+
+      # Whether an object of the project may answer raise with a method of
+      # its own, which may return.
+      # : () -> bool
+      def own_raise?: () -> bool
 
       # What may go on past a return or a raise in it, or before one.
       GOES_ON: Array[singleton(Prism::Node)]
