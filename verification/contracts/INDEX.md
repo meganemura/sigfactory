@@ -1166,6 +1166,17 @@ A custom cop inherits add_offense from the locked RuboCop base.
 - Takes for true: the application leaves the RuboCop namespace and base methods in place
 - Lean model: [CopBase.lean](gems/rubocop/cop_base/CopBase.lean)
 
+### application_paths
+
+The root and public directory of a booted Rails application are Pathnames.
+
+- Folder: [gems/railties/application_paths](gems/railties/application_paths/)
+- Reads the signatures after: `application_surface`
+- Stands on railties: 8 lines of 4 files
+- Conformance: runs on gems installed from the locked archives
+- Takes for true: Rails has booted with its standard application configuration and Pathname implementation.
+- Lean model: [ApplicationPaths.lean](gems/railties/application_paths/ApplicationPaths.lean)
+
 ### duration
 
 Integer durations: 1.minute to 2.days give a Duration, and ago, since, and from_now give a Time or a TimeWithZone.
