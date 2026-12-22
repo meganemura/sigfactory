@@ -803,8 +803,8 @@ module Sigfactory
 
       taken = (unsaved.map { [_1.path, _1.line] } + guarded.map { [_1.path, _1.line] }).group_by(&:first).transform_values { |rows| rows.to_set(&:last) } #: Hash[String, Set[Integer]]
       files = ruby_texts(project)
-      seen, written, writes = guard_starts(project, facts, declared, sources, files)
-      notes = Guarded.notes(files, facts.controllers, variables, taken:, seen:, written:, writes:)
+      seen, written, writes, truths = guard_starts(project, facts, declared, sources, files)
+      notes = Guarded.notes(files, facts.controllers, variables, taken:, seen:, written:, writes:, truths:)
       project.held_at(notes.group_by(&:path).transform_values { |rows| rows.to_h { [_1.line, [_1.name, _1.type]] } })
     end
 
@@ -818,12 +818,15 @@ module Sigfactory
     # @rbs declared: Declarations
     # @rbs sources: Array[Outline::Namespace]
     # @rbs files: Hash[String, String]
-    #: (Project, Facts, Declarations, Array[Outline::Namespace], Hash[String, String]) -> [Set[[String, Symbol]], Set[[String, Integer, String]], Array[Results::Assignment]]
+    #: (Project, Facts, Declarations, Array[Outline::Namespace], Hash[String, String]) -> [Set[[String, Symbol]], Set[[String, Integer, String]], Array[Results::Assignment], Set[[String, Integer, Integer, String]]]
     def guard_starts(project, facts, declared, sources, files)
       paths = files.keys
       answering = project.answering_results
       assignments = answering.assignments(paths)
       calls = project.calls(paths)
+      # Only a file with an `and` or an `or` reads what a condition makes of
+      # a call's value.
+      truths = project.true_calls(files.select { |_, text| text.match?(/\b(?:and|or)\b|&&|\|\|/) }.keys)
       # The calls of a file the checker gave no answer for are not among
       # the calls, so the file counts as one the check does not read.
       failed = answering.failed.merge(project.failed).select { |path, _| files.key?(path) }
@@ -834,7 +837,7 @@ module Sigfactory
                            .keys.to_set #: Set[[String, Integer, String]]
       names = files.flat_map { |path, text| Parameters.names_in(path, text) }
       publics = Signatures::Writer.new(facts, declared, sources, @workspace.contracts).own_publics
-      [Parameters.seen(publics, calls, names, unread_names(files.keys.to_set - failed.keys)), written, assignments]
+      [Parameters.seen(publics, calls, names, unread_names(files.keys.to_set - failed.keys)), written, assignments, truths]
     end
 
     # What sigfactory could not take from a file Steep raised on.

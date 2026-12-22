@@ -238,6 +238,8 @@ module Sigfactory
 
       @safe: Set[Prism::Node]
 
+      @asked: Set[Prism::Node]
+
       @opened: Set[String]
 
       @hooked: Set[String]
@@ -458,6 +460,24 @@ module Sigfactory
 
       # : (Prism::Node, Around) -> void
       def opens: (Prism::Node, Around) -> void
+
+      # The calls that ask which class a value is of, and hand no class on.
+      ASKS: Set[Symbol]
+
+      # Whether self in an instance method of the class may be a class: every
+      # class is an Object too, and one derived from Module is a module.
+      # : (String) -> bool
+      def of_classes?: (String) -> bool
+
+      # Class is read here only to be asked about, or to build a class where
+      # subclass reads it. Anywhere else, as in `Maker = Class` or
+      # `Class.send(:new, Box)`, it may derive a class the text does not show.
+      # : (Prism::Node?) -> void
+      def asked: (Prism::Node?) -> void
+
+      # Whether an expression may name Ruby's own Class.
+      # : (Prism::Node?) -> bool
+      def names_class?: (Prism::Node?) -> bool
 
       # The ways a call can build an object behind initialize, or change how
       # a class builds one.

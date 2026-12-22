@@ -103,6 +103,22 @@ class GuardedTest < Minitest::Test
     end
   end
 
+  # A call that always gives a true value makes `and return` always return.
+  # A block may break out of the call with nil, a method of the texts may be
+  # defined again in a subclass, and `or return` never returns.
+  def test_a_call_that_is_always_true_ends_the_path_with_and_return
+    noted = ->(line, rest = "", name: "render") {
+      text = "class Shelf\n  def pack\n    if !@box\n      #{line}\n    end\n    @box.size\n  end\nend\n#{rest}"
+      Sigfactory::Guarded.notes({ "shop.rb" => text }, [], [["::Shelf", "@box", "::Box | nil"]], truths: Set[["shop.rb", 4, 6 + line.index(name), name]]).any?
+    }
+    ["render :empty and return", "render(:empty) && return", "return if render(:empty)", "render :empty and raise", "x = 1; render :empty and return"].each { assert noted.(_1), _1 }
+    ["render :empty or return", "render(:empty) { break } and return", "render(:empty, &blk) and return", 
+     "self.render(:empty) and return", "!render(:empty) and return"].each { refute noted.(_1), _1 }
+    assert noted.("render :empty and return", "OPTIONS = { render: { escape: true } }\n")
+    ["class Low < Shelf\n  def render(*) = nil\nend\n", "class Low < Shelf\n  define_method(:render) { nil }\nend\n",
+     "class Low < Shelf\n  def quiet = nil\n  alias render quiet\nend\n"].each { refute noted.("render :empty and return", _1), _1 }
+  end
+
   def test_the_guarded_defs_take_the_type_without_nil
     assert_equal [
       ["courier.rb", 2, "@folder", "::String"],

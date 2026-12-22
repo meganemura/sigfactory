@@ -1070,6 +1070,21 @@ module Sigfactory
       arms.join(" | ")
     end
 
+    # The classes whose every object a condition takes as true, and which no
+    # module or class above nil and false stands for.
+    ALWAYS_TRUE = %w[::String ::Symbol ::Integer ::Float ::Array ::Hash].to_set.freeze #: Set[String]
+
+    # Whether a condition takes every value of the type as true. Object,
+    # Kernel, and an interface can hold nil without naming it, so only these
+    # classes count.
+    # @rbs type: String?
+    #: (String?) -> bool
+    def self.always_true?(type)
+      return false unless type
+
+      arms(type.delete_prefix("(").delete_suffix(")")).all? { ALWAYS_TRUE.include?(_1.strip.sub(/\[.*\]\z/m, "")) }
+    end
+
     # The arms of a union as Steep prints it, split where a bar stands
     # outside brackets, braces, parentheses, and string literals. A proc
     # type is one arm: its own result may be a union.
