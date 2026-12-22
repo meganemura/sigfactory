@@ -14,6 +14,12 @@ A generated reader is `self.attribute("quantity")`, which is `@attributes.fetch_
 3. **The set of values changes only through a cast.** Three names reach it: `@attributes`, `_default_attributes`, and `pending_attribute_modifications`. Nothing but Active Model's reviewed bodies names them, in the app or in a gem's module among the ancestors. `instance_variable_set` with a name that the text does not give counts, since code that copies an object's variables carries another class's set over. After the boot, `attribute`, `decorate_attributes`, and `normalizes` change the types, and a concern whose `included` block calls one counts where a method mixes it in.
 4. **The cast gives the class.** The type's options are part of it: a decimal reads `BigDecimal?` with no scale or one above 0, and `Integer?` with one of 0 or below. `cast` and `cast_value` belong to the names that nothing may define on a type after the boot, beside `to_i`, `to_f`, `to_d`, and `to_s`. A member gives such a name too: `Struct.new(:to_i)`, `Data.define(:to_s)`, and a key of an `OpenStruct` are not among the definitions `Redefined` reads.
 
+## Dates and times
+
+`date_values.rb` gives 21 kinds of value to a `date`, a `datetime`, and a `time` attribute. Each hands back what it does not know, so `3` reads 3 and `true` reads `true`, on a model with time zones as well as without. A number is not lost at the next read either: SQLite keeps the 3 in a `date` column, and a record loaded again reads 3.
+
+So a date is not like an integer. An integer attribute goes wrong for an object whose `to_i` gives no `Integer`, which no JSON text makes. A date goes wrong for a plain number, and `starts_at: payload["timestamp"]` is ordinary code. A premise that says "values convert as the classes of Ruby do" covers the first and not the second.
+
 ## The next version of the rule
 
 The rule was written again on the four questions, with the reader asked through a stand-in for `attribute`, and its text stopped every row of `ways.rb`. `second_ways.rb` runs 26 classes made against that text: 23 give a value outside the type, and the rule as written kept the type of 21 of them. They fall in four families, and each has one condition.

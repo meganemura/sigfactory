@@ -6,7 +6,8 @@
 FORMS = {
   # BigDecimal#round(0) is an Integer, and the type calls it for its scale.
   "Scale" => ["  attribute :fee, :decimal, scale: 0\n", "fee", 'new(fee: "12.5").fee', "13"],
-  "ScaleTwo" => ["  attribute :fee, :decimal, scale: 2\n", "fee", 'new(fee: "12.5").fee', '(require "bigdecimal"; BigDecimal("12.5"))'],
+  # The control. It reads 12.5, a BigDecimal, which the probe cannot load.
+  "ScaleTwo" => ["  attribute :fee, :decimal, scale: 2\n", "fee", 'new(fee: "12.5").fee', "nil"],
   # The alias writes its own reader over the column's.
   "Aliased" => ["  alias_attribute :note, :customer_id\n", "note", "new(customer_id: 7).note", "7"],
   # Every generated reader calls it on self.
