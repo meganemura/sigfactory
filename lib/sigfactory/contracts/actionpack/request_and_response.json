@@ -3,6 +3,90 @@
   "digests": "tree-1",
   "contracts": [
     {
+      "name": "actionpack/request_and_response: ActionController::Metal#headers",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/module/delegation.rb",
+          "key": "Module#delegate@0",
+          "bodies": [
+            "8320c6f6a6f35145c42162f18e00cb81e3ec026d7497167cbdbff0b1d8007c91"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/delegation.rb",
+          "key": "ActiveSupport::Delegation::<<self#generate@0",
+          "bodies": [
+            "dd6b26c4bfb37217c95e29600b91d009625bf6cceb46faf4a37dd9d4515ffb31"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/http/response.rb",
+          "key": "ActionDispatch::Response#initialize@0",
+          "bodies": [
+            "1e3491cfc28298c5aef5a806944178a99bfd456c83c0fd43c0e85ad49e8187c1",
+            "3bf039b7ae1f7ec3d16fa8ff4220eda3a6a6bba54ad1f2de1d09988b97576e50"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActionController::Metal",
+          "name": "headers",
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal.rb",
+          "shape": "(*untyped, **untyped)",
+          "type": "() -> ::Rack::Headers",
+          "defined_by": "5e1ca6d9196ba6e5b7f49ef656a5c15620a70ef050a487fbb6d1738912549e35",
+          "statement": "delegate :headers, to: \"@_response\"",
+          "reads": null,
+          "reaches": "@_response",
+          "writers": [
+            "dispatch",
+            "response=",
+            "set_response!"
+          ],
+          "generator": null,
+          "expands": "whole_responses",
+          "answered_by": null,
+          "by": [
+            "Module#delegate",
+            "ActiveSupport::Delegation::<<self#generate",
+            "ActionDispatch::Response#initialize",
+            "ActionDispatch::Response#headers"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "the controller runs inside a request that dispatch set, so request and response are there; in a class body, in initialize, or on a controller made with new they are nil; and the app never calls set_request!, request=, set_response!, response=, or dispatch through a name built at run time, which sigfactory cannot see",
+        "standard Rails request dispatch: the controller runs inside a request",
+        "the response's headers are Rack's Headers, as on Rack 3"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
       "name": "actionpack/request_and_response: ActionController::Metal#request",
       "premises": [
         {
@@ -153,6 +237,63 @@
             "ActionController::Metal#set_response!",
             "ActionController::Metal#response=",
             "ActionController::Metal#dispatch"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "the controller runs inside a request that dispatch set, so request and response are there; in a class body, in initialize, or on a controller made with new they are nil; and the app never calls set_request!, request=, set_response!, response=, or dispatch through a name built at run time, which sigfactory cannot see",
+        "standard Rails request dispatch: the controller runs inside a request",
+        "the response's headers are Rack's Headers, as on Rack 3"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "actionpack/request_and_response: ActionDispatch::Response#headers",
+      "premises": [
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/http/response.rb",
+          "key": "ActionDispatch::Response#initialize@0",
+          "bodies": [
+            "1e3491cfc28298c5aef5a806944178a99bfd456c83c0fd43c0e85ad49e8187c1",
+            "3bf039b7ae1f7ec3d16fa8ff4220eda3a6a6bba54ad1f2de1d09988b97576e50"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActionDispatch::Response",
+          "name": "headers",
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/http/response.rb",
+          "shape": "()",
+          "type": "() -> ::Rack::Headers",
+          "defined_by": null,
+          "statement": null,
+          "reads": "@headers",
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": "whole_responses",
+          "answered_by": null,
+          "by": [
+            "ActionDispatch::Response#initialize"
           ],
           "registry": null,
           "partial": false,

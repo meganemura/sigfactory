@@ -1,0 +1,520 @@
+{
+  "sigfactory_contracts": 20,
+  "digests": "tree-1",
+  "contracts": [
+    {
+      "name": "activesupport/zone_times: ActiveSupport::TimeZone#at",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/values/time_zone.rb",
+          "key": "ActiveSupport::TimeZone#at@0",
+          "bodies": [
+            "50faca23b57d3b37d784346cb5b59d9474a4fc551ac73a18f61a2adabf2248bd"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#in_time_zone@0",
+          "bodies": [
+            "eb976fd558f03ddeb5fd6e9cd3b247af56faad0e479a8ff47e888ca5bac00cf9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#time_with_zone@0",
+          "bodies": [
+            "0d52bd29032c524cde39a7f5510d5746b3f2d552b7eac15f89b2550787c2914f"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/time/zones.rb",
+          "key": "Time::<<self#find_zone!@0",
+          "bodies": [
+            "ca2b7e00695775aa5288ed3d2936a9917268124c1dc18528b9d1dd8ca653e588"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/values/time_zone.rb",
+          "key": "ActiveSupport::TimeZone::<<self#[]@0",
+          "bodies": [
+            "51289e12d2fc2b5e5b9869aa10363bb1483fc6bbd0dbf2abd91ce9b74322f669"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActiveSupport::TimeZone",
+          "name": "at",
+          "gem": "activesupport",
+          "path": "lib/active_support/values/time_zone.rb",
+          "shape": "(*untyped args)",
+          "type": "(*untyped) -> ::ActiveSupport::TimeWithZone",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "ActiveSupport::TimeZone#at",
+            "DateAndTime::Zones#in_time_zone",
+            "DateAndTime::Zones#time_with_zone",
+            "Time::<<self#find_zone!",
+            "ActiveSupport::TimeZone::<<self#[]"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [
+            "DateAndTime::Zones#in_time_zone",
+            "DateAndTime::Zones#time_with_zone"
+          ],
+          "closed": true
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "nothing writes ActiveSupport::IsolatedExecutionState[:time_zone] but Time.zone=, and nothing calls Time.zone_default= after the boot through a name built at run time"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activesupport/zone_times: ActiveSupport::TimeZone#now",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/values/time_zone.rb",
+          "key": "ActiveSupport::TimeZone#now@0",
+          "bodies": [
+            "146ab4c2ef18666e3a916c44c938f47452db902cae6586c085e63abcdde7f788"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/values/time_zone.rb",
+          "key": "ActiveSupport::TimeZone#time_now@0",
+          "bodies": [
+            "495b7a08306aa792114609f4e76305bb3aca154aa5a6c4129de7884b6f5a5e45"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#in_time_zone@0",
+          "bodies": [
+            "eb976fd558f03ddeb5fd6e9cd3b247af56faad0e479a8ff47e888ca5bac00cf9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#time_with_zone@0",
+          "bodies": [
+            "0d52bd29032c524cde39a7f5510d5746b3f2d552b7eac15f89b2550787c2914f"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/time/zones.rb",
+          "key": "Time::<<self#find_zone!@0",
+          "bodies": [
+            "ca2b7e00695775aa5288ed3d2936a9917268124c1dc18528b9d1dd8ca653e588"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/values/time_zone.rb",
+          "key": "ActiveSupport::TimeZone::<<self#[]@0",
+          "bodies": [
+            "51289e12d2fc2b5e5b9869aa10363bb1483fc6bbd0dbf2abd91ce9b74322f669"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActiveSupport::TimeZone",
+          "name": "now",
+          "gem": "activesupport",
+          "path": "lib/active_support/values/time_zone.rb",
+          "shape": "()",
+          "type": "() -> ::ActiveSupport::TimeWithZone",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "ActiveSupport::TimeZone#now",
+            "ActiveSupport::TimeZone#time_now",
+            "DateAndTime::Zones#in_time_zone",
+            "DateAndTime::Zones#time_with_zone",
+            "Time::<<self#find_zone!",
+            "ActiveSupport::TimeZone::<<self#[]"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [
+            "ActiveSupport::TimeZone#time_now",
+            "DateAndTime::Zones#in_time_zone",
+            "DateAndTime::Zones#time_with_zone"
+          ],
+          "closed": true
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "nothing writes ActiveSupport::IsolatedExecutionState[:time_zone] but Time.zone=, and nothing calls Time.zone_default= after the boot through a name built at run time"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activesupport/zone_times: Time::<<self#current",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/time/calculations.rb",
+          "key": "Time::<<self#current@0",
+          "bodies": [
+            "c18dc28745e4a6e2876c2ee6d1ee93d3faa3a6293bf5b5068248138fa2f8deab"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/time/zones.rb",
+          "key": "Time::<<self#zone@0",
+          "bodies": [
+            "85a3b2964ea32fd0bf6e7916fb3fec9d3aca08a4f6d85c954906c11fdc19776a"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/time/zones.rb",
+          "key": "Time::<<self#zone=@0",
+          "bodies": [
+            "0b252df6a16e2cf5129a524ed66ac6c3d969f2142c396698b0e992840ded9d5c"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/values/time_zone.rb",
+          "key": "ActiveSupport::TimeZone#now@0",
+          "bodies": [
+            "146ab4c2ef18666e3a916c44c938f47452db902cae6586c085e63abcdde7f788"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/values/time_zone.rb",
+          "key": "ActiveSupport::TimeZone#time_now@0",
+          "bodies": [
+            "495b7a08306aa792114609f4e76305bb3aca154aa5a6c4129de7884b6f5a5e45"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#in_time_zone@0",
+          "bodies": [
+            "eb976fd558f03ddeb5fd6e9cd3b247af56faad0e479a8ff47e888ca5bac00cf9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#time_with_zone@0",
+          "bodies": [
+            "0d52bd29032c524cde39a7f5510d5746b3f2d552b7eac15f89b2550787c2914f"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/time/zones.rb",
+          "key": "Time::<<self#find_zone!@0",
+          "bodies": [
+            "ca2b7e00695775aa5288ed3d2936a9917268124c1dc18528b9d1dd8ca653e588"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/values/time_zone.rb",
+          "key": "ActiveSupport::TimeZone::<<self#[]@0",
+          "bodies": [
+            "51289e12d2fc2b5e5b9869aa10363bb1483fc6bbd0dbf2abd91ce9b74322f669"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "Time::<<self",
+          "name": "current",
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/time/calculations.rb",
+          "shape": "()",
+          "type": "() -> ::ActiveSupport::TimeWithZone",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": "@zone_default",
+          "writers": [
+            "zone_default="
+          ],
+          "generator": null,
+          "expands": "default_time_zone",
+          "answered_by": null,
+          "by": [
+            "Time::<<self#current",
+            "Time::<<self#zone",
+            "Time::<<self#zone=",
+            "ActiveSupport::TimeZone#now",
+            "ActiveSupport::TimeZone#time_now",
+            "DateAndTime::Zones#in_time_zone",
+            "DateAndTime::Zones#time_with_zone",
+            "Time::<<self#find_zone!",
+            "ActiveSupport::TimeZone::<<self#[]"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "nothing writes ActiveSupport::IsolatedExecutionState[:time_zone] but Time.zone=, and nothing calls Time.zone_default= after the boot through a name built at run time"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activesupport/zone_times: Time::<<self#zone",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/time/zones.rb",
+          "key": "Time::<<self#zone@0",
+          "bodies": [
+            "85a3b2964ea32fd0bf6e7916fb3fec9d3aca08a4f6d85c954906c11fdc19776a"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/time/zones.rb",
+          "key": "Time::<<self#zone=@0",
+          "bodies": [
+            "0b252df6a16e2cf5129a524ed66ac6c3d969f2142c396698b0e992840ded9d5c"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/time/zones.rb",
+          "key": "Time::<<self#find_zone!@0",
+          "bodies": [
+            "ca2b7e00695775aa5288ed3d2936a9917268124c1dc18528b9d1dd8ca653e588"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/values/time_zone.rb",
+          "key": "ActiveSupport::TimeZone::<<self#[]@0",
+          "bodies": [
+            "51289e12d2fc2b5e5b9869aa10363bb1483fc6bbd0dbf2abd91ce9b74322f669"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "Time::<<self",
+          "name": "zone",
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/time/zones.rb",
+          "shape": "()",
+          "type": "() -> ::ActiveSupport::TimeZone",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": "@zone_default",
+          "writers": [
+            "zone_default="
+          ],
+          "generator": null,
+          "expands": "default_time_zone",
+          "answered_by": null,
+          "by": [
+            "Time::<<self#zone",
+            "Time::<<self#zone=",
+            "Time::<<self#find_zone!",
+            "ActiveSupport::TimeZone::<<self#[]"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "nothing writes ActiveSupport::IsolatedExecutionState[:time_zone] but Time.zone=, and nothing calls Time.zone_default= after the boot through a name built at run time"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activesupport/zone_times: Time::<<self#zone_default",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/time/zones.rb",
+          "key": "Time::<<self#find_zone!@0",
+          "bodies": [
+            "ca2b7e00695775aa5288ed3d2936a9917268124c1dc18528b9d1dd8ca653e588"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/values/time_zone.rb",
+          "key": "ActiveSupport::TimeZone::<<self#[]@0",
+          "bodies": [
+            "51289e12d2fc2b5e5b9869aa10363bb1483fc6bbd0dbf2abd91ce9b74322f669"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "Time::<<self",
+          "name": "zone_default",
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/time/zones.rb",
+          "shape": "()",
+          "type": "() -> ::ActiveSupport::TimeZone",
+          "defined_by": null,
+          "statement": null,
+          "reads": "@zone_default",
+          "reaches": null,
+          "writers": [
+            "zone_default="
+          ],
+          "generator": null,
+          "expands": "default_time_zone",
+          "answered_by": null,
+          "by": [
+            "Time::<<self#find_zone!",
+            "ActiveSupport::TimeZone::<<self#[]"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "nothing writes ActiveSupport::IsolatedExecutionState[:time_zone] but Time.zone=, and nothing calls Time.zone_default= after the boot through a name built at run time"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    }
+  ]
+}
