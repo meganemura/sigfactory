@@ -113,6 +113,29 @@ class PlainProjectTest < Minitest::Test
     end
   end
 
+  # The checker reports such a comment at a place in the RBS of the
+  # comment, not in the Ruby: the counts must still come.
+  def test_stats_counts_a_file_whose_type_comment_names_no_known_type
+    Dir.mktmpdir do |dir|
+      root = gem_in(dir)
+      File.write(File.join(root, "lib/basket.rb"), <<~RUBY)
+        class Basket
+          def label
+            items = [] #: Array[json]
+            items.size.to_s
+          end
+        end
+      RUBY
+      status, _, err = Shop.sigfactory(root, "init")
+      assert_equal 0, status, err
+      status, out, err = Shop.sigfactory(root, "stats", "--json", "lib/basket.rb")
+      assert_equal 0, status, err
+      calls = JSON.parse(out).fetch("call_coverage")
+      assert_equal [0, false], calls.values_at("unread", "incomplete"), out
+      assert_equal 2, calls.fetch("total"), out
+    end
+  end
+
   # The project's own signatures are its own: sigfactory writes none of
   # what they declare, and boots nothing to judge them.
   def test_a_plain_gem_cannot_see_all_the_callers_of_a_writer

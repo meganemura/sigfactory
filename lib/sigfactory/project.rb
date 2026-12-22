@@ -848,7 +848,9 @@ module Sigfactory
         calls = typing.method_calls.map { |node, call| call_entry(node, call) }
                       .sort_by { [_1.dig("start", "line"), _1.dig("start", "column"), _1.dig("end", "line").to_i, _1.dig("end", "column").to_i] }
         diagnostics = typing.errors.map do |error|
-          { "code" => error.diagnostic_code, "start" => { "line" => error.location&.line.to_i, "column" => error.location&.column.to_i },
+          # A diagnostic about a type comment has the location of the RBS.
+          line, column = error.location ? start_of(error.location) : [0, 0]
+          { "code" => error.diagnostic_code, "start" => { "line" => line, "column" => column },
             "message" => error.header_line }
         end
         { "path" => name, "kind" => "ruby", "status" => "typed", "calls" => calls, "diagnostics" => diagnostics }
