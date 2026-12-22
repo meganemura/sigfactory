@@ -859,12 +859,13 @@ end
     names = ["request=", "set_request!", "dispatch"]
     ["def a(pair) = (self.request, @rest = pair)", "def a = self.request ||= 7", "alias_method :swap, :request=",
      "alias swap request=", %q(alias_method :swap, :"reque\x73t="), "define_method(:swap, instance_method(:request=))", "delegate :request=, to: :other",
-     "def request=(value)\n  super(7)\nend", "def request=(value)\n  value = 7\n  super\nend"].each do |body|
+     "def request=(value)\n  super(7)\nend", "def request=(value)\n  value = 7\n  super\nend", "def request=(*v)\n  v[0] = 7\n  super\nend",
+     %q(def a = send("req" "uest=", 7)), %q(def a = send("req#{"uest="}", 7))].each do |body|
       assert_equal ["request="], Sigfactory::Outline.calls("class Depot\n#{body}\nend", names), body
     end
     assert_equal ["dispatch"], Sigfactory::Outline.calls("class Depot\nalias_method :run, :dispatch\nend", names)
     assert_equal ["set_request!"], Sigfactory::Outline.calls("class Depot\ndef set_request!(value) = super(7)\nend", names)
-    ["def request=(value)\n  log\n  super\nend", "EVENTS = [:dispatch]", "def a = request", "def dispatch = nil"].each do |body|
+    ["def request=(value)\n  log\n  super\nend", "def request=(*)\n  log\n  super\nend", %q(def a = send("req" "uest", 7)), "EVENTS = [:dispatch]", "def a = request", "def dispatch = nil"].each do |body|
       assert_empty Sigfactory::Outline.calls("class Depot\n#{body}\nend", names), body
     end
   end

@@ -180,15 +180,27 @@ module Sigfactory
     # : (Prism::Node) -> Array[String]
     def self.taken_names: (Prism::Node) -> Array[String]
 
+    # Two string literals side by side, or a literal in an interpolation,
+    # which give one name in parts.
+    SPLIT_LITERAL: Regexp
+
+    # The text of a symbol or a string that its literal parts give whole, or
+    # nil: `"req" "uest="` and `"req#{"uest="}"` give one name.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> String?
+    def self.spelled: (Prism::Node?) -> String?
+
     # The calls that take a method by its name, besides those that call it.
     METHOD_NAMERS: Array[Symbol]
 
     # Whether a body calls super with arguments of its own, or gives a local
     # another value and calls a bare super, which passes on the parameters
-    # as they are then.
+    # as they are then. The array or the hash that gathers the arguments is
+    # read again too, so a body that names it may have changed what is in it.
     # @rbs node: Prism::Node?
-    # : (Prism::Node?) -> bool
-    def self.calls_super?: (Prism::Node?) -> bool
+    # @rbs parameters: Prism::ParametersNode?
+    # : (Prism::Node?, ?Prism::ParametersNode?) -> bool
+    def self.calls_super?: (Prism::Node?, ?Prism::ParametersNode?) -> bool
 
     # Whether the call runs its block with a self the test does not give,
     # so a call with no receiver in it may reach a record: one that runs

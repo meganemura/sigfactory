@@ -157,6 +157,43 @@ class RouteReachTest < Minitest::Test
     assert_equal "the application's code runs an action outside the router", held.find { _1["method"] == "show" }.fetch("reason")
   end
 
+  def test_a_filter_that_is_handed_the_controller_writes_its_params
+    ["before_action { |c| c.params[:id] = 1 }", "before_action { |c| c.params = { id: 1 } }", "before_action { |c| c.params.merge!(id: 1) }",
+     "before_action { |c| given = c.params }", "before_action { |c| c.request.path_parameters[:id] = 1 }", "before_action { |c| c&.params[:id] ||= 1 }",
+     "before_action { itself.params[:id] = 1 }", "before_action { @_params[:id] = 1 }", "before_action { |c| c.send(:params=, { id: 1 }) }"].each do |shape|
+      changed = PARCELS.sub("  before_action :load_parcel", "  #{shape}\n  before_action :load_parcel")
+      held = reads({ "app/controllers/parcels_controller.rb" => changed }).fetch("ParcelsController")
+      assert_equal "ParcelsController writes params", held.fetch(%w[show id]), shape
+    end
+    quiet = PARCELS.sub("  before_action :load_parcel", "  before_action { |c| log(c.params[:id], c.request.remote_ip) }\n  before_action :load_parcel")
+    assert_nil reads({ "app/controllers/parcels_controller.rb" => quiet }).fetch("ParcelsController").fetch(%w[show id])
+  end
+
+  def test_code_that_changes_the_parameters_of_an_object_it_was_handed_keeps_every_read_wide
+    ["@controller.params[:id] = 1", "@controller.params.delete(:id)", "@controller.params = {}", "@controller.params ||= {}", "given = @controller.params",
+     "@controller.request.path_parameters[:id] = 1", "use(@controller.request)", "@controller.request.set_header(\"action_dispatch.request.parameters\", {})",
+     "@controller.public_send(:params)", "@controller.public_send(:\"par\x61ms=\", {})"].each do |shape|
+      assert Contracts::RouteReach.changes_handed?({ "app/services/preparer.rb" => "class Preparer\n  def run = (#{shape})\nend\n" }), shape
+    end
+    ["params[:id] = 1", "use(params)", "request.path_parameters[:id] = 1", "@controller.params[:id]", "@controller.request.remote_ip",
+     "Current.request = request", "@controller.request.params[:id]", "Settings.params[:id] = 1"].each do |shape|
+      refute Contracts::RouteReach.changes_handed?({ "app/services/preparer.rb" => "class Preparer\n  def run = (#{shape})\nend\n" }), shape
+    end
+    summary = Contracts::RouteReach.summary({ "app/controllers/parcels_controller.rb" => PARCELS })
+    held = Contracts::RouteReach.held(summary, observed, VIEWS, handed: true).fetch("ParcelsController")
+    assert_equal "the application's code may change the parameters of an object it was handed", held.find { _1["method"] == "show" }.fetch("reason")
+  end
+
+  def test_a_view_that_changes_params_keeps_every_read_wide
+    ["<% params[:id] = 1 %>", "<% params[:id] ||= 1 %>", "<% controller.params[:id] = 1 %>", "<% params.delete(:id) %>", "<% params.merge!(id: 1) %>"].each do |text|
+      views = Contracts::RouteReach.controller_calls({ "app/views/parcels/show.html.erb" => text })
+      assert_equal "a view or a helper changes params", reads(views:).fetch("ParcelsController").fetch(%w[show id]), text
+    end
+    ["<% if params[:id] == \"1\" %>", "<% params[:id] =~ /a/ %>", "<%= params.merge(id: 1) %>", "<%= link_to params[:id] %>"].each do |text|
+      refute Contracts::RouteReach.controller_calls({ "app/views/parcels/show.html.erb" => text }).fetch("writes"), text
+    end
+  end
+
   def test_a_send_with_a_name_the_text_does_not_give_keeps_the_reads_wide
     sent = PARCELS.sub("def edit = nil", "def edit = send(params[:step])")
     held = reads({ "app/controllers/parcels_controller.rb" => sent }).fetch("ParcelsController")
