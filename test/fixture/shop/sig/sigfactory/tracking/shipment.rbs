@@ -245,9 +245,9 @@ class ::Tracking::Shipment < ::Tracking::Record
                | () { (::Tracking::Shipment) -> boolish } -> ::Tracking::Shipment?
 
   type sigfactory_columns = :id | :number | :carrier
-  type sigfactory_selects = { ?id: ::Symbol | ::String, ?number: ::Symbol | ::String, ?carrier: ::Symbol | ::String, ?tracking_shipments: ::Array[::Tracking::Shipment::sigfactory_columns | ::String] | ::Hash[::Tracking::Shipment::sigfactory_columns | ::String, ::Symbol | ::String], ?tracking_scans: ::Array[::Tracking::Scan::sigfactory_columns | ::String] | ::Hash[::Tracking::Scan::sigfactory_columns | ::String, ::Symbol | ::String] } | ::Hash[::String, untyped]
-  type sigfactory_reads = { ?tracking_shipments: ::Tracking::Shipment::sigfactory_columns | ::String | ::Array[::Tracking::Shipment::sigfactory_columns | ::String], ?tracking_scans: ::Tracking::Scan::sigfactory_columns | ::String | ::Array[::Tracking::Scan::sigfactory_columns | ::String] } | ::Hash[::String, untyped]
-  type sigfactory_orders = { ?id: :asc | :desc | :ASC | :DESC | "asc" | "desc" | "ASC" | "DESC", ?number: :asc | :desc | :ASC | :DESC | "asc" | "desc" | "ASC" | "DESC", ?carrier: :asc | :desc | :ASC | :DESC | "asc" | "desc" | "ASC" | "DESC", ?tracking_shipments: ::Hash[::Symbol | ::String, :asc | :desc | :ASC | :DESC | "asc" | "desc" | "ASC" | "DESC"], ?tracking_scans: ::Hash[::Symbol | ::String, :asc | :desc | :ASC | :DESC | "asc" | "desc" | "ASC" | "DESC"] } | ::Hash[::String, untyped]
+  type sigfactory_selects = { ?id: ::Symbol | ::String, ?number: ::Symbol | ::String, ?carrier: ::Symbol | ::String, ?tracking_shipments: ::Array[sigfactory_columns | ::String] | ::Hash[sigfactory_columns | ::String, ::Symbol | ::String] } | ::Hash[::String, untyped]
+  type sigfactory_reads = { ?tracking_shipments: sigfactory_columns | ::String | ::Array[sigfactory_columns | ::String] } | ::Hash[::String, untyped]
+  type sigfactory_orders = { ?id: :asc | :desc | :ASC | :DESC | "asc" | "desc" | "ASC" | "DESC", ?number: :asc | :desc | :ASC | :DESC | "asc" | "desc" | "ASC" | "DESC", ?carrier: :asc | :desc | :ASC | :DESC | "asc" | "desc" | "ASC" | "DESC", ?tracking_shipments: ::Hash[::Symbol | ::String, :asc | :desc | :ASC | :DESC | "asc" | "desc" | "ASC" | "DESC"] } | ::Hash[::String, untyped]
 end
 
 %a{implemented_by: ::Tracking::Shipment}

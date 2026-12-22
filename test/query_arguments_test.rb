@@ -25,6 +25,13 @@ class QueryArgumentsTest < Minitest::Test
     Order.joins(:customer).pluck(:id, customers: :email)
     Order.joins(:customer).pick(customers: [:email])
     Order.pluck([:id, :total])
+    Order.pluck(orders: [:id, "total"])
+    Order.select(orders: { id: :number }).to_a
+    Order.left_joins(:customer).where(id: 1).order(:id).select(customers: [:email]).to_a
+    Order.joins(customer: :orders).pluck("orders.id", customers: [:email])
+    Order.joins("JOIN customers ON customers.id = orders.customer_id").pluck(customers: [:email])
+    Customer.joins(orders: :line_items).group(line_items: :id).count
+    Customer.first&.orders&.joins(:customer)&.pluck(customers: [:email])
     Order.order([:id, "total"]).to_a
     Order.order([{ total: :desc }]).to_a
     Order.order({ total: :desc }).to_a
@@ -45,6 +52,15 @@ class QueryArgumentsTest < Minitest::Test
     "Order.group([:sttus]).count" => "Order has no column sttus. Did you mean status?",
     "Order.group(status: :x).count" => "Cannot pass a value of type",
     "Order.joins(:customer).group(customers: [:emial]).count" => "Customer has no column emial. Did you mean email?",
+    "Order.select(customers: [:email]).to_a" => "Cannot pass a value of type",
+    "Order.pluck(customers: [:email])" => "Cannot find compatible overloading",
+    "Order.pick(customers: [:email])" => "Cannot find compatible overloading",
+    "Order.group(customers: :email).count" => "Cannot pass a value of type",
+    "Order.includes(:customer).pluck(:id, line_items: :id)" => "Cannot find compatible overloading",
+    "Order.joins(:line_items).pluck(customers: [:email])" => "Cannot find compatible overloading",
+    "Order.joins(:customer).unscope(:joins).pluck(customers: [:email])" => "Cannot find compatible overloading",
+    "Order.joins(:customer).pluck(:id, customers: [:email], line_items: :id)" => "Cannot find compatible overloading",
+    "Order.order([{ customers: { email: :desc } }]).to_a" => "Cannot pass a value of type",
     "Order.pluck([:totl])" => "Order has no column totl. Did you mean total?",
     "Order.pluck(status: :x)" => "Cannot find compatible overloading",
     "Order.pluck(custmers: [:email])" => "Order has no column custmers.",

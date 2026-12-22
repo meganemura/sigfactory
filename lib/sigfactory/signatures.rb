@@ -6473,24 +6473,22 @@ module Sigfactory
         "#{any} | ::Array[#{any}#{" | ::Numeric | ::Array[::Numeric | ::String]" if hash == ORDERS}]"
       end
 
-      # The model's columns, and the Hashes its queries take, once by name:
-      # each receiver answers each of these methods, and a Hash names the
-      # columns of every table the model reaches, so written out in place
-      # they would multiply the size of the signatures.
+      # The model's columns, and the Hashes its queries take, once by name,
+      # since each receiver answers each of these methods. A query takes
+      # another table's columns under its name too, but only where it joins
+      # that table, which no type says: JoinedTables reads that.
       #: () -> Array[String]
       def column_aliases
         name = "::Symbol | ::String"
-        tables = Signatures.tables(@model, @facts).to_h do |table|
-          holders = @facts.models.select { _1.table == table && !Signatures.queried(_1).empty? }
-          [table, [*holders.map { "::#{_1.name}::#{COLUMNS}" }, "::String"].join(" | ")]
-        end
-        # select gives a column of its own table another name, and takes
-        # another table's columns with or without one.
+        own = columns.empty? ? "::String" : "#{COLUMNS} | ::String"
+        # select gives a column another name, and takes the table's own
+        # columns with or without one.
         selects = Signatures.queried(@model).to_h { [_1.name, name] }
-        tables.each { |table, names| selects[table] = [selects[table], "::Array[#{names}] | ::Hash[#{names}, #{name}]"].compact.join(" | ") }
-        # pluck, pick, and group take the columns of a table.
-        reads = tables.transform_values { "#{_1} | ::Array[#{_1}]" }
-        hashes = { SELECTS => selects, READS => reads, ORDERS => directions }.map { |hash, fields| "type #{hash} = #{Signatures.fields(fields)}" }
+        selects[@model.table] = [selects[@model.table], "::Array[#{own}] | ::Hash[#{own}, #{name}]"].compact.join(" | ")
+        # pluck, pick, and group take the columns of the table.
+        reads = { @model.table => "#{own} | ::Array[#{own}]" }
+        orders = directions.slice(*Signatures.queried(@model).map(&:name), @model.table)
+        hashes = { SELECTS => selects, READS => reads, ORDERS => orders }.map { |hash, fields| "type #{hash} = #{Signatures.fields(fields)}" }
         columns.empty? ? hashes : ["type #{COLUMNS} = #{columns}", *hashes]
       end
 

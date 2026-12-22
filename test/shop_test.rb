@@ -579,15 +579,7 @@ def test_check_counts_the_reads_it_took_as_a_saved_records_and_assumed_lists_the
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
       FileUtils.rm(File.join(dir, "app/models/gift_coupon.rb"))
-      # The models that reach the coupons table name its columns by each
-      # model that holds it, so they are written again.
-      assert_equal [0, <<~TEXT, ""], Shop.sigfactory(dir, "rbs")
-        wrote sig/sigfactory/coupon.rbs
-        wrote sig/sigfactory/customer.rbs
-        removed sig/sigfactory/gift_coupon.rbs
-        wrote sig/sigfactory/line_item.rbs
-        wrote sig/sigfactory/order.rbs
-      TEXT
+      assert_equal [0, "removed sig/sigfactory/gift_coupon.rbs\n", ""], Shop.sigfactory(dir, "rbs")
       refute_includes Sigfactory::Facts.load(File.join(dir, ".sigfactory/facts.json")).models.map(&:name), "GiftCoupon"
       assert_equal [0, "", ""], Shop.sigfactory(dir, "rbs")
     end

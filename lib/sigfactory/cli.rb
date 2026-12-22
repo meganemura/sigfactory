@@ -11,6 +11,7 @@ require_relative "guarded"
 require_relative "guards"
 require_relative "helper_self"
 require_relative "init"
+require_relative "joined_tables"
 require_relative "literal_constants"
 require_relative "workspace"
 require_relative "project"
@@ -1131,7 +1132,8 @@ module Sigfactory
     #: (Array[[Diagnostic, (Call | Read)?]], Facts, Array[Diagnostic], Array[Unsaved::Note], Array[String]) -> Array[Diagnostic]
     def explained(checked, facts, denied, unsaved, paths)
       reached = unsaved.map(&:reached)
-      found = checked.map do |diagnostic, call|
+      joined = JoinedTables.new(facts) { text_of(_1) }
+      found = checked.reject { |diagnostic, call| joined.taken?(diagnostic, call) }.map do |diagnostic, call|
         call ? Diagnosis.rewrite(diagnostic, call, facts, Unsaved.around(diagnostic.path, diagnostic.line, reached)) : diagnostic
       end
       among(found, denied.select { paths.empty? || paths.include?(_1.path) })

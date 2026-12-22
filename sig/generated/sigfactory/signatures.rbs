@@ -3171,10 +3171,10 @@ module Sigfactory
       # : (String, String) -> String
       def listed: (String, String) -> String
 
-      # The model's columns, and the Hashes its queries take, once by name:
-      # each receiver answers each of these methods, and a Hash names the
-      # columns of every table the model reaches, so written out in place
-      # they would multiply the size of the signatures.
+      # The model's columns, and the Hashes its queries take, once by name,
+      # since each receiver answers each of these methods. A query takes
+      # another table's columns under its name too, but only where it joins
+      # that table, which no type says: JoinedTables reads that.
       # : () -> Array[String]
       def column_aliases: () -> Array[String]
 
