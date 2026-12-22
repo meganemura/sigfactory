@@ -4,6 +4,7 @@
 require "prism"
 require_relative "closed_world"
 require_relative "computed_names"
+require_relative "folds"
 require_relative "literal"
 require_relative "outline"
 
@@ -53,7 +54,7 @@ module Sigfactory
 
     # The calls that hand two values to the block they take, so that the
     # name of a mixer in its place mixes one into the other.
-    PAIRED = [*ComputedNames::FOLDS, :each_with_object].freeze #: Array[Symbol]
+    PAIRED = [*Folds::NAMES, :each_with_object].freeze #: Array[Symbol]
 
     # The calls above and Symbol#to_proc, which run a method on values they
     # hold. A text that spells the name of one apart from a call of it, as
@@ -342,10 +343,9 @@ module Sigfactory
         value = block.expression
         given = value && literal(value)
         return true if given ? WATCHED.include?(given) : PAIRED.include?(name) && !callables.callable?(value, within)
-      elsif ComputedNames::FOLDS.include?(name) && block.nil? && (last = arguments.last)
-        given = literal(last)
-        return true if given ? WATCHED.include?(given) : ClosedWorld::NOT_MODULES.none? { last.is_a?(_1) } || last.is_a?(Prism::InterpolatedStringNode)
       end
+      return true if Folds::NAMES.include?(name) && Folds.names(arguments, block).any? { |each| (given = literal(each)).nil? || WATCHED.include?(given) }
+
       # kept reads a method object, and read a call that gives a name.
       return false if ASKS.include?(name) || NAMERS.include?(name) || ClosedWorld::METHOD_OBJECTS.include?(name)
 

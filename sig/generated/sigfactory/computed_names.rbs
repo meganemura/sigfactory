@@ -16,8 +16,6 @@ module Sigfactory
 
     # The calls that run the method their last argument names, where they
     # take no block, and the ones that do so with their first.
-    FOLDS: Array[Symbol]
-
     ENUMERATORS: Array[Symbol]
 
     # The calls that define methods which run the methods they are given.
