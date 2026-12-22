@@ -1,14 +1,14 @@
 ---
-title: "Try it · Chat 3: Fewer unknowns"
+title: "Try it · Chat 5: Fewer unknowns"
 ---
 
 ::: summary In this chat
-sigfactory cannot check the new class that Sora wrote. Sora writes RBS in one place, and then it can.
+sigfactory says that it cannot check the new class that Sora wrote. Sora writes one short RBS file, and then it can.
 :::
 
 ## 1. It cannot check this?
 
-**Sora**: I wrote a class that makes a label for a gift.
+**Sora**: This is the class. It makes a label for a gift.
 
 ::: pin
 ```ruby
@@ -30,18 +30,21 @@ end
 to `nots`: its receiver is untyped
 ```
 
-**Haru**: It does not know what is in `@order`. So it does not know if `@order.nots` is right.
+**Haru**: You get the same notice for `customer` and `name`. Let's look at this one.
+
+**Haru**: The receiver is the object that you call `nots` on. Here it is `@order`.
+sigfactory does not know what is in `@order`, so it does not know if `@order.nots` is right.
 
 **Sora**: But the name is `order`. It is an `Order`.
 
 **Haru**: A person reads it that way. But a name is not a promise.
 Somebody could pass only the number of the order.
 
-**Haru**: This "I do not know" is called **`untyped`**. It does not say that your code is wrong. It says that nobody checked it.
+**Haru**: This is the **`untyped`** from chat 3. sigfactory does not say that your code is wrong. It says that it did not check here.
 
 ::: big
-It says so
-when it did not check
+It says what
+it did not check
 :::
 
 ## 2. Tell it one thing
@@ -61,7 +64,7 @@ class GiftLabel
 end
 ```
 
-**Sora**: "`@order` is an `Order`." I can read that.
+**Sora**: "`@order` is an `Order`." I can read that now!
 
 **Sora**: What happens when sigfactory writes the RBS again? Does it overwrite my file?
 
@@ -79,16 +82,20 @@ It reads the files in the rest of `sig/`, and never changes them.
   does not have method `nots`
 ```
 
+**Haru**: I left out the file name. `6:36` is line 6, column 36.
+
 **Sora**: Two mistakes! `nots` is a typo. I wanted `note`.
 
-**Sora**: And the other one says that the customer can be `nil`?
+**Sora**: And the other one says that the customer may be `nil`?
 
 **Haru**: The customer may be deleted while the order stays. The database of this app has no rule against that, no foreign key.
 
-**Sora**: I wrote `@order.customer&.name`, and I fixed `note`.
+**Haru**: `customer_id` is already `null: false`. If you add a foreign key, the database keeps the customer in place. Then the type is no longer "or `nil`", and this finding goes away.
+
+**Sora**: This time I wrote `@order.customer&.name`, and I fixed `note`.
 
 ```
-0 diagnostics (63 in the baseline)
+0 diagnostics (38 in the baseline)
 ```
 
 **Haru**: +🎉
@@ -97,6 +104,15 @@ It reads the files in the rest of `sig/`, and never changes them.
 
 **Haru**: sigfactory already wrote everything about `Order`.
 Once it knows one thing, it can check what comes after it.
+
+**Sora**: What if the RBS that I wrote is wrong?
+
+**Haru**: Where it can check, it tells you that the code and the RBS do not fit, as in chat 2.
+It also tells you when your RBS does not fit the running app, for example when you wrote a method that does not exist.
+
+**Sora**: What if sigfactory writes the same method?
+
+**Haru**: sigfactory skips a method that you already wrote. The two never collide.
 
 ::: unpin
 :::
@@ -108,6 +124,7 @@ Once it knows one thing, it can check what comes after it.
 | What you want to know | Command |
 | --- | --- |
 | What is unknown, and why | `sigfactory untyped` |
+| Where one line may help most (a rough guide) | `sigfactory untyped --lines` |
 | Calls such as `where` that it could not check | `sigfactory unchecked` |
 | How much has a type | `sigfactory stats` |
 
@@ -128,15 +145,15 @@ GiftCoupon answer orders
 
 **Haru**: That is not the plan. The goal is that a person writes almost nothing.
 
-**Haru**: sigfactory can also work out types from the code itself. That part is still off at first.
-We will talk about it in [chat 6](06-your-own-code.md).
+**Haru**: sigfactory can also find types in the code itself. That part is still off by default.
+We will talk about it in [chat 8](your-own-code.md).
 
 ::: summary What Sora learned
 - `untyped` means "I do not know". sigfactory tells you which places it did not check.
 - A short RBS file under `sig/` lets it check what comes after.
-- When you are not sure, look at `sigfactory untyped` and `sigfactory unchecked`.
+- When you do not know where to write one, look at `sigfactory untyped --lines`.
 :::
 
 **Sora**: I can use it now! But how does it know everything about `Order`?
 
-**Haru**: From here on, we look inside. Go to [the next chat](04-the-running-app.md).
+**Haru**: From here on, we look inside. Go to [the next chat](the-running-app.md).

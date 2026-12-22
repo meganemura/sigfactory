@@ -20,7 +20,8 @@
 各指標の定義は [docs/metrics.md](docs/metrics.md) にあります。
 
 sigfactory は、起動した Rails アプリからモデルを読み取り、カラムや関連の RBS シグネチャと JSON 形式のメタデータ（facts）を生成します。
-生成された RBS を使うことで、標準の Steep でカラム名・関連名の打ち間違い、型の不一致、別テーブルの ID の誤用を検出できます。
+生成された RBS を使うことで、標準の Steep でカラム名・関連名の打ち間違いと型の不一致を検出できます。
+アプリが ID に[独自の型](docs/rules/README.ja.md#独自の属性型)を使っていれば、別テーブルの ID の誤用も検出できます。
 `sigfactory check` は Steep を実行し、これらのエラーをモデルの用語で分かりやすく書き換えて報告します。
 
 また、アプリ内のその他のクラスやモジュールについても、構造を正確に反映し型を `untyped` としたスケルトンを生成します。
@@ -28,7 +29,7 @@ sigfactory は、起動した Rails アプリからモデルを読み取り、�
 
 ## ドキュメント
 
-- [会話でわかる sigfactory](https://meganemura.github.io/sigfactory/learn/ja/): 型や証明が初めての人のための、8 つの短い会話
+- [会話でわかる sigfactory](https://meganemura.github.io/sigfactory/learn/ja/): RBS と Lean をゼロから説明し、sigfactory の現在地まで話す短い会話
 - [コマンドリファレンス](docs/commands/README.ja.md): `init`、`rbs`、`check`、`baseline`、`unchecked`、`untyped`、`stats`、`facts` の詳細
 - [生成される型定義と Rails の機能別対応](docs/signatures/README.ja.md): スケルトン、Rails の各機能、テスト、ブロックの self 型
 - [呼び出しの診断とアプリの RBS の修正](docs/diagnostics/README.ja.md): エラーメッセージの書き換えとアプリ自身の RBS の誤り検出

@@ -30,7 +30,7 @@ class ChangedReadsTest < Minitest::Test
                     cache: ["::Crate#cache"], stamp: ["::Crate#stamp"], swap: ["::Crate#swap"], loop_back: ["::Crate#loop_back"], renew: ["::Crate#renew"],
                     empty: ["::Crate#empty"], pass_on: ["::Crate#pass_on"], weigh: ["::Crate#weigh"], renote: ["::Crate#renote"], rebox: ["::Crate#rebox"],
                     unread: ["::Crate#unread"], tilt: ["::Crate#tilt"], tip: ["::Crate#tip"], keep: ["::Crate#keep"], many: ["::Crate#many"], lid: ["::Crate#lid"], fill: ["::Crate#fill"], copy: ["::Crate#copy"], spent: ["::Crate#spent"],
-                    new: ["::Class#new"] }.fetch(node.name, [])
+                    raise: ["::Kernel#raise"], new: ["::Class#new"] }.fetch(node.name, [])
         narrowed = node.receiver.is_a?(Prism::CallNode) && node.receiver.name == :box
         found << Sigfactory::Parameters::Call.new(
           path: PATH, line: node.location.start_line, name: node.name.to_s, kind: "typed", receiver: nil,
@@ -247,6 +247,50 @@ class ChangedReadsTest < Minitest::Test
     assert_empty reads_with_helpers("return unless @crate.box\ncache\n@crate.box.open\n")
     assert_equal ["Crate#box can be nil here. It was checked on line 24, but the call renew on line 25 can change it."],
                  reads_with_helpers("return unless @crate.box\nrenew\n@crate.box.open\n")
+  end
+
+  # A test in one arm says nothing of a change in the other, and an arm that
+  # returns after its change does not reach the read.
+  def test_each_way_to_the_read_is_followed_on_its_own
+    ["return unless box\nif label\n  seal\nelse\n  return unless box\nend\nbox.open\n", "return unless box\nunless label\n  return unless box\nelse\n  seal\nend\nbox.open\n",
+     "return unless box\nseal\nitems.each { return unless box }\nbox.open\n", "return unless box\nif label\n  seal\n  return if note\nend\nbox.open\n",
+     "return unless box\nwhile label\n  seal\n  break if note\n  return\nend\nbox.open\n", "return unless box\nif label\n  seal\n  pack = -> { return }\nend\nbox.open\n",
+     "begin\n  return unless box\n  if label\n    seal\n    raise note\n  end\nrescue\n  box.open\nend\n"].each { assert_equal 1, reads(_1).size, _1 }
+    ["return unless box\nif label\n  seal\n  return\nend\nbox.open\n", "return unless box\nif label\n  seal\n  raise note\nend\nbox.open\n",
+     "return unless box\nif label\n  seal\n  return unless box\nend\nbox.open\n", "return unless box\nseal if label\nreturn unless box\nbox.open\n",
+     "return unless box\nseal\nreturn if box.nil?\nbox.open\n", "return unless box\nseal\nbox || label\n", "return unless box\nseal\nbox.open if label && box\n", "return unless box\nseal\nif label\n  return unless box\n  box.open\nend\n"].each { assert_empty reads(_1), _1 }
+  end
+
+  # A method of that name may return, so an arm that ends with it goes on.
+  def test_a_raise_of_the_projects_own_does_not_leave
+    body = "return unless box\nif label\n  seal\n  raise note\nend\nbox.open\n"
+    text = "class Crate\n  def pack\n#{body.gsub(/^/, "    ")}  end\nend\n"
+    found = ->(other, reached = nil) do
+      seen = calls(text).map { |call| reached && call.name == "raise" ? call.with(reached:) : call }
+      Sigfactory::ChangedReads.of({ PATH => text, "app/models/other.rb" => other }, seen, PURE, READ_ONLY, WRITES).size
+    end
+    assert_equal 0, found.("class Other\n  def go = raise(\"raise it\")\nend\n")
+    ["class Small < Crate\n  def raise(*) = nil\nend\n", "Crate.define_method(:raise) { |*| nil }\n", "class Crate\n  alias raise label\nend\n"].each { assert_equal 1, found.(_1), _1 }
+    [["::Crate#raise"], []].each { assert_equal 1, found.("", _1), _1.inspect }
+  end
+
+  # `other = crate` is one record under two names.
+  def test_a_change_through_another_name_of_the_record_is_named
+    ["other = crate\nreturn unless crate.box\nother.box_id = nil\ncrate.box.open\n", "other = crate\nreturn unless other.box\ncrate.reload\nother.box.open\n",
+     "other = self\nreturn unless box\nother.seal\nbox.open\n", "one = crate\nother = one\nreturn unless crate.box\nother.box_id = nil\ncrate.box.open\n"].each do |body|
+      assert_equal 1, reads(body).size, body
+    end
+    ["other = crate\nreturn unless crate.box\nother.note = nil\ncrate.box.open\n", "other = crate.copy\nreturn unless crate.box\nother.reload\ncrate.box.open\n",
+     "other = crate\nother = label\nreturn unless crate.box\nother.reload\ncrate.box.open\n",
+     "other = crate\nreturn unless crate.box\nother = label\ncrate.box.open\n"].each { assert_empty reads(_1), _1 }
+  end
+
+  # A writer of an association sets the column that keys it.
+  def test_a_record_handed_to_a_writer_of_an_association_loses_its_key
+    text = "class Crate\n  def swap(other) = other.box = label\n\n  def pack\n    return unless box_id\n    swap(self)\n    box_id\n  end\nend\n"
+    found = calls(text).map { _1.name == "box_id" ? _1.with(reached: ["::Crate::_Record#box_id"]) : _1 }
+    named = ->(keys) { Sigfactory::ChangedReads.of({ PATH => text }, found, Set["::Crate::_Record#box_id"], READ_ONLY, WRITES, keys:).size }
+    assert_equal [0, 1], [named.({}), named.({ "box" => Set["box_id"] })]
   end
 
   def test_a_read_the_checker_did_not_narrow_is_left_to_the_checker
