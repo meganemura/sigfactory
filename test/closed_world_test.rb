@@ -107,6 +107,30 @@ end
     refute_empty Sigfactory::ClosedWorld.replaceable_defs(texts)
   end
 
+  def test_a_forwarded_setter_invalidates_an_inferred_integer
+    box = Class.new do
+      def initialize = @item = 1
+      def poke(...) = public_send(...)
+    end.new
+    box.poke(:instance_variable_set, :@item, "s")
+    assert_equal "s", box.instance_variable_get(:@item)
+    sets = Sigfactory::Workspace.variable_sets({ "lib/q.rb" => "class Q; def poke(...) = public_send(...); end" })
+    row = Sigfactory::Results::Variable.new("::Q", "@item", "::Integer", nil)
+    decision = Sigfactory::Workspace.set_writes([row], sets).fetch(0)
+    assert_nil decision.type
+    assert_match(/may write any instance variable/, decision.reason)
+  end
+
+  def test_forwarded_arguments_can_write_an_unseen_variable
+    ["public_send(...)", "send(name, ...)", "other.__send__(...)", "send(*xs)"].each do |call|
+      source = "def go(name, ...) = #{call}"
+      assert Prism.parse(source).success?, call
+      assert_equal [[nil, 1]], Sigfactory::Outline.variable_sets(source), call
+    end
+    assert_empty Sigfactory::Outline.variable_sets("def go(...) = public_send(:size, ...)")
+    assert_equal [["@x", 1]], Sigfactory::Outline.variable_sets("def go(...) = send(:instance_variable_set, :@x, ...)")
+  end
+
   # A block that a literal's own core iterator yields to writes on the
   # caller's self, unless SIGFACTORY_CORE_ITERATOR_BLOCKS=0; any other
   # block may run with another self.

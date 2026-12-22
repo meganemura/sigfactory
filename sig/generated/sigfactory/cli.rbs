@@ -193,12 +193,19 @@ module Sigfactory
     # each with a method whose type the app gets from one, such as that a
     # controller runs inside a request. Then each read in a method of a
     # model that the check took to run on a saved record, as the check
-    # would print it without that. Nothing fails on these: any method can
+    # would print it without that. Between them, where Assigned.built_with_new?
+    # is on, each place that could build an object behind initialize. Nothing fails on these: any method can
     # be called on a record from `new`, and most never are.
     # @rbs paths: Array[String]
     # @rbs json: bool
     # : (Array[String], json: bool) -> Integer
     def assumed: (Array[String], json: bool) -> Integer
+
+    # @rbs texts: Hash[String, String]
+    # @rbs templates: Array[Facts::Template]
+    # @rbs json: bool
+    # : (Hash[String, String], Array[Facts::Template], json: bool) -> void
+    def built_with_new: (Hash[String, String], Array[Facts::Template], json: bool) -> void
 
     # Type, call, and verification coverage over the checked files.
     # @rbs paths: Array[String]

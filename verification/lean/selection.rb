@@ -24,13 +24,15 @@ module VerifiedGeneration
     text + "def #{name} : List #{type} := [#{names.join(",")}].flatten\n"
   end
 
-  # A list of texts, as every table of keys here is one.
-  def texts_definition(name, texts) = list_definition(name, "String", texts.map(&:to_json))
-
   # A lookup table, whose rows Lean elaborates in bounded parts too.
   def table_definition(name, type, hash)
     list_definition(name, type, hash.map { |key, value| "(#{key.to_json}, #{value.to_json})" })
   end
+
+  # One flat literal of a big app's keys passes Lean's recursion limit, and
+  # so does a flatten of its parts written in place: each part is a
+  # definition of its own, and the checks name the list.
+  def keys_definition(name, keys) = list_definition(name, "String", keys.map(&:to_json))
 
   class Observed < Sigfactory::Signatures::Writer
     attr_reader :members, :answers, :rounds, :result
@@ -103,7 +105,8 @@ module VerifiedGeneration
         end
       end
       <<~LEAN
-        def contextData : Candidates.Context := ⟨#{@written.keys.to_json}, #{known.to_json}⟩
+        #{VerifiedGeneration.keys_definition("writtenVariables", @written.keys)}
+        def contextData : Candidates.Context := ⟨writtenVariables, #{known.to_json}⟩
         #{VerifiedGeneration.list_definition("candidates", "Candidates.Row", input)}
         #{VerifiedGeneration.list_definition("expectedEligibility", "Bool", decisions.map(&:to_json))}
         #{standing_checks.join("\n")}
@@ -403,12 +406,12 @@ module VerifiedGeneration
     end
     owners = routes.keys.map { _1.split("#", 2).first }.uniq
     source = <<~LEAN
-      #{texts_definition("initial", keys)}
-      #{texts_definition("survivors", states.last)}
+      #{keys_definition("initial", keys)}
+      #{keys_definition("survivors", states.last)}
       def readDefs (table : Std.HashMap String (List Emission.Overloads)) (k : String) := table[k]?.getD []
       #{table_definition("parsed", "(String × Emission.Overloads)", parsed)}
       #{list_definition("writtenMethods", "(String × List Emission.Overloads)", written.map { |k, v| "(#{k.to_json}, #{v.to_json})" })}
-      #{texts_definition("declaredKeys", declared)}
+      #{keys_definition("declaredKeys", declared)}
       #{table_definition("fallbackMethods", "(String × List Emission.Overloads)", fallback)}
       -- A table a definition of its own holds is built once.
       def parsedTable := firsts parsed
@@ -426,24 +429,24 @@ module VerifiedGeneration
         interfaces := #{layout[:interfaces].select { _1.end_with?("::_Record") }.to_json}
         raw := readDefs rawTable
       #{list_definition("recordRoutes", "RecordEmission.Route", route_rows)}
-      #{texts_definition("logicalKeys", routes.keys)}
-      #{texts_definition("physicalKeys", routes.values)}
+      #{keys_definition("logicalKeys", routes.keys)}
+      #{keys_definition("physicalKeys", routes.values)}
       #guard recordRoutes.map RecordEmission.logical == logicalKeys
       #guard recordRoutes.map RecordEmission.physical == physicalKeys
       #guard RecordEmission.checkOn recordLayout evidence recordRoutes
       #{list_definition("direct", "String", direct.map(&:to_json))}
       #guard Emission.checkOn graph evidence initial survivors direct
-      #{texts_definition("registryScope", result_keys)}
+      #{keys_definition("registryScope", result_keys)}
       #guard EmissionScope.complete survivors evidence.declared direct registryScope
       #{table_definition("resultTypes", "(String × String)", results)}
       def resultTable := firsts resultTypes
       def resultOf : RegistryResults.ResultOf := fun sig => resultTable[sig]?
       #guard RegistryResults.checkOn graph evidence resultOf registryScope
       #{list_definition("registryEntries", "RegistryShape.Entry", shapes.values)}
-      #{texts_definition("shapeKeys", shapes.keys)}
+      #{keys_definition("shapeKeys", shapes.keys)}
       #guard registryEntries.map RegistryShape.key == shapeKeys
       #guard RegistryShape.checkAll evidence survivors registryScope registryEntries
-      #{texts_definition("verifiedKeys", report.fetch(:verified))}
+      #{keys_definition("verifiedKeys", report.fetch(:verified))}
       #guard EmissionScope.agrees (EmissionScope.verifiedKeys survivors evidence.declared direct (registryEntries.map RegistryShape.key)) verifiedKeys
       #{negative.join("\n")}
     LEAN
@@ -479,8 +482,9 @@ module VerifiedGeneration
       "(#{key.to_json}, #{deps.to_json}, [#{entries.join(",")}], #{initial.fetch([owner, name], "").to_json})"
     end
     states = (writer.rounds + [writer.result]).map { |table| table.keys.map { _1.join("#") } }
-    rounds = states.each_with_index.map { |state, index| texts_definition("round#{index}", state) }
-    checks = states.each_index.each_cons(2).map { |before, after| "#guard round graph round#{before} == round#{after}" }
+    checks = states.each_cons(2).with_index.map do |_, index|
+      "#guard round graph state#{index} == state#{index + 1}"
+    end
     output, report, seen = emission(writer, initial, states, mutations)
     source = <<~LEAN
       open Withdrawal
@@ -494,9 +498,9 @@ module VerifiedGeneration
         byKey k := rowTable[k]?.map Prod.fst |>.getD []
         ahead k := rowTable[k]?.map (·.2.1) |>.getD []
         signature k := rowTable[k]?.map (·.2.2) |>.getD ""
-      #{rounds.join}
+      #{states.each_with_index.map { |state, index| keys_definition("state#{index}", state) }.join}
       #{checks.join("\n")}
-      #guard accepts graph round0 round#{states.size - 1}
+      #guard accepts graph state0 state#{states.size - 1}
       #{output}
       #{writer.candidates}
     LEAN

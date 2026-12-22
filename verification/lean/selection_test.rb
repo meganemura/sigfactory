@@ -10,6 +10,14 @@ class SelectionTest < Minitest::Test
   include Hegel::Syntax::Methods
   include VerifiedGeneration
 
+  def lean_check(source)
+    Dir.mktmpdir do |dir|
+      file = File.join(dir, "Check.lean")
+      File.write(file, source)
+      Open3.capture2e("lean", file)
+    end
+  end
+
   def test_shop
     writer = Observed.new(Shop.facts, Shop.declarations, Shop.outlines, C.shipped)
     refute_empty writer.result
@@ -39,6 +47,20 @@ class SelectionTest < Minitest::Test
     assert_equal report[:contract_methods][:total], (covered + registry + interface).uniq.size
     assert_equal covered.size, report[:generated_methods][:verified]
     assert_operator report[:generated_methods][:total], :>=, covered.size
+  end
+
+  # A big app has more keys than Lean elaborates in one flat literal, and
+  # the parts the check writes them in have to hold them all, in order.
+  def test_more_keys_than_one_literal_holds
+    keys = Array.new(6000) { "Owner#{_1}#name" }
+    log, status = lean_check(<<~LEAN)
+      #{VerifiedGeneration.keys_definition("keys", keys)}
+      #guard keys == (List.range 6000).map (fun n => s!"Owner{n}#name")
+    LEAN
+    assert status.success?, log[0, 2000]
+    log, status = lean_check("def keys : List String := #{keys.to_json}\n")
+    refute status.success?
+    assert_match(/maximum recursion depth/, log)
   end
 
   # A grouped or extending association makes the writer refuse contract

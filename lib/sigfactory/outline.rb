@@ -791,7 +791,9 @@ module Sigfactory
 
         args = node.arguments&.arguments || []
         line = node.location.start_line
-        splat = args.any? { _1.is_a?(Prism::SplatNode) }
+        # Forwarding can supply the selector, variable name and value
+        # together, or both arguments after a computed selector.
+        splat = args.any? { _1.is_a?(Prism::SplatNode) || _1.is_a?(Prism::ForwardingArgumentsNode) }
         first = args.first
         named << first if first
         name = literal.(first)
