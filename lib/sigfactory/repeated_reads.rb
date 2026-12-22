@@ -212,13 +212,40 @@ module Sigfactory
         again = loop_around(read, earlier) || retried
         first = retried ? nil : bodies(earlier)
         nodes.find do |node|
-          next false if inside?(read, node) || inside?(earlier, node) || !may_change?(node, key)
+          next holds_between?(node, earlier, read) && may_change?(node, key) && !left?(node, read) if inside?(read, node) || inside?(earlier, node)
+          next false unless may_change?(node, key)
 
           next !(first && before?(node, earlier, read) && first.none? { inside?(node, _1) }) if again
 
           before?(earlier, node, read) && before?(node, read, read) && !other_branch?(node, read) && !left?(node, read)
         end
       end
+
+      # Whether a node that holds one of the reads, or both, runs between
+      # them. A call runs after its receiver and its arguments and before its
+      # block, so it comes after a test in the ones, as in `clear(uri, uri.host
+      # || (return "x"))`, and before a read in the other. An earlier read with
+      # no condition around it in the node tests nothing.
+      # @rbs node: Prism::Node
+      # @rbs earlier: Prism::Node
+      # @rbs read: Prism::Node
+      #: (Prism::Node, Prism::Node, Prism::Node) -> bool
+      def holds_between?(node, earlier, read)
+        block = node.is_a?(Prism::CallNode) || node.is_a?(Prism::SuperNode) || node.is_a?(Prism::ForwardingSuperNode) ? node.block : nil
+        block = nil unless block.is_a?(Prism::BlockNode)
+        return false if inside?(read, node) && !(block && inside?(read, block))
+        return before?(earlier, node, read) unless inside?(earlier, node)
+        return false if block && inside?(earlier, block) && inside?(read, block)
+
+        current = earlier #: Prism::Node?
+        while (current = current && @parents[current]) && !current.equal?(node)
+          return true if CONDITIONS.include?(current.class)
+        end
+        false
+      end
+
+      # What runs a part of itself by what another part gives.
+      CONDITIONS = [Prism::IfNode, Prism::UnlessNode, Prism::AndNode, Prism::OrNode, Prism::CaseNode, Prism::CaseMatchNode, Prism::WhileNode, Prism::UntilNode].freeze #: Array[singleton(Prism::Node)]
 
       # The loops, blocks, and lambdas around a node.
       # @rbs node: Prism::Node

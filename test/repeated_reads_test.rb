@@ -10,7 +10,7 @@ require "sigfactory/repeated_reads"
 # other call reached a method of the texts.
 class RepeatedReadsTest < Minitest::Test
   PATH = "lib/box.rb"
-  REACHED = { host: "::Address#host", port: "::Address#port", "[]": "::Hash#[]", size: "::String#size" }.freeze
+  REACHED = { host: "::Address#host", port: "::Address#port", "[]": "::Hash#[]", size: "::String#size", raise: "::Kernel#raise" }.freeze
   PURE = Set["::Address#host", "::Address#port", "::Hash#[]"].freeze
 
   def calls(text)
@@ -49,6 +49,19 @@ class RepeatedReadsTest < Minitest::Test
     [["return unless uri.host", "while true", "uri.host", "clear", "end"], ["return unless uri.host", "read = -> { uri.host }", "clear", "read"],
      ["begin", "return unless uri.host", "uri.host", "clear", "rescue", "retry", "end"]].each { assert_equal 1, reasons(_1).size, _1.inspect }
     assert_empty reasons(["uri = clear", "return unless uri.host", "3.times { uri.host }"].then { |a, b, _| [a, b, "while true", "uri.host", "end"] })
+  end
+
+  # A call runs after the test in its arguments and before the block it takes.
+  def test_a_call_around_one_of_the_reads_may_change_the_value
+    [["clear(uri, uri.host || (return 1))", "uri.host"], ["clear((return 1 unless uri.host))", "uri.host"], ["clear { return unless uri.host }", "uri.host"],
+     ["return unless uri.host", "clear { uri.host }"], ["clear(uri.host || (return 1)) { uri.host }"], ["uri = (return unless uri.host; other)", "uri.host"]].each { assert_equal 1, reasons(_1).size, _1.inspect }
+    [["clear(uri.host)", "uri.host"], ["return unless uri.host", "clear(uri.host)"], ["uri.host.size", "uri.host"]].each { assert_empty reasons(_1), _1.inspect }
+  end
+
+  def test_a_raise_of_the_projects_own_may_return
+    body = ["return unless uri.host", "if held", "clear", "raise 'x'", "end", "uri.host"]
+    assert_empty reasons(body)
+    ["def raise(*) = 1\n", "alias raise itself\n", "define_method(:raise) { 1 }\n"].each { assert_equal 1, reasons(body, _1).size, _1 }
   end
 
   def test_a_read_stands_where_nothing_between_changes_an_object

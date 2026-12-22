@@ -121,6 +121,20 @@ module Sigfactory
       # : (Array[Prism::Node], String, Prism::Node, Prism::Node) -> Prism::Node?
       def change_between: (Array[Prism::Node], String, Prism::Node, Prism::Node) -> Prism::Node?
 
+      # Whether a node that holds one of the reads, or both, runs between
+      # them. A call runs after its receiver and its arguments and before its
+      # block, so it comes after a test in the ones, as in `clear(uri, uri.host
+      # || (return "x"))`, and before a read in the other. An earlier read with
+      # no condition around it in the node tests nothing.
+      # @rbs node: Prism::Node
+      # @rbs earlier: Prism::Node
+      # @rbs read: Prism::Node
+      # : (Prism::Node, Prism::Node, Prism::Node) -> bool
+      def holds_between?: (Prism::Node, Prism::Node, Prism::Node) -> bool
+
+      # What runs a part of itself by what another part gives.
+      CONDITIONS: Array[singleton(Prism::Node)]
+
       # The loops, blocks, and lambdas around a node.
       # @rbs node: Prism::Node
       # : (Prism::Node) -> Array[Prism::Node]

@@ -19,9 +19,12 @@ CASES = [
   ["case", ["uri = URI.parse(\"http://a.b\")", "case uri.host", "when nil then return \"x\"", "end", "clear(uri)", "uri.host"], "nil"],
   ["and", ["uri = URI.parse(\"http://a.b\")", "uri.host && clear(uri).nil? && uri.host"], "nil"],
   ["interpolated", ["uri = URI.parse(\"http://a.b\")", "return \"x\" unless uri.host", "\"\#{clear(uri)}\"", "uri.host"], "nil"],
-  ["kept", ["uri = URI.parse(\"http://a.b\")", "return \"x\" unless uri.host", "uri.host"], "\"a.b\""],
+  ["enclosing", ["uri = URI.parse(\"http://a.b\")", "clear(uri, uri.host || (return \"x\"))", "uri.host"], "nil"],
+  ["modifier", ["uri = URI.parse(\"http://a.b\")", "clear(uri, (return \"x\" unless uri.host))", "uri.host"], "nil"],
+  ["block", ["uri = URI.parse(\"http://a.b\")", "return \"x\" unless uri.host", "with(uri) { uri.host }"], "nil"],
+  ["raised", ["uri = URI.parse(\"http://a.b\")", "return \"x\" unless uri.host", "if uri.port", "  clear(uri)", "  raise", "end", "uri.host"], "nil"],  ["kept", ["uri = URI.parse(\"http://a.b\")", "return \"x\" unless uri.host", "uri.host"], "\"a.b\""],
   ["held", ["held = { a: \"b\" }", "return \"x\" unless held[:a]", "size = held[:a].to_s.size + 1", "held[:a]"], "\"b\""]
 ].map do |name, body, value|
   owner = name.capitalize
-  [name, "require \"uri\"\nclass #{owner}\n  ADDRESS = URI.parse(\"http://a.b\")\n  def go\n    #{body.join("\n    ")}\n  end\n  def clear(uri) = uri.host = nil\nend\n", value, "#{owner}#go"]
+  [name, "require \"uri\"\nclass #{owner}\n  ADDRESS = URI.parse(\"http://a.b\")\n  def go\n    #{body.join("\n    ")}\n  end\n  def clear(uri, *) = uri.host = nil\n  def with(uri)\n    clear(uri)\n    yield\n  end\n  #{"alias raise itself" if name == "raised"}\nend\n", value, "#{owner}#go"]
 end.map { |name, source, value, target| [name, source, "#{target.split("#").first}.new.go", target] }.freeze
