@@ -102,7 +102,7 @@ When that happens, `sigfactory baseline` tidies the shelf.
 | When | Command |
 | --- | --- |
 | You wrote some code | `sigfactory check` |
-| The shelf got smaller | `sigfactory baseline` |
+| You fixed something from before | `sigfactory baseline` |
 | In CI | `sigfactory check --frozen` |
 :::
 
