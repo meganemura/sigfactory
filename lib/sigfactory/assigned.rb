@@ -627,6 +627,23 @@ module Sigfactory
       # Modules of Ruby's own that define no initialize and no hook.
       PLAIN_MIXINS = %w[Comparable Enumerable].to_set.freeze #: Set[String]
 
+      # The classes outside the texts whose objects only `new` builds, or a
+      # copy of one that `new` built, which keeps its variables. Ruby's other
+      # classes have calls of their own that build an object of the class
+      # they are called on and never run initialize, such as Time.at, Hash[],
+      # and Date.today, and a library's class may have such a call too. Of
+      # Rails, these are the classes an app inherits from, as read in 8.1: no
+      # line of its gems but one of Action Cable's test case allocates one.
+      PLAIN_BASES = %w[
+        Object BasicObject Struct SimpleDelegator
+        Exception ArgumentError EOFError EncodingError FiberError FloatDomainError FrozenError IOError IndexError Interrupt KeyError LoadError LocalJumpError
+        NameError NoMatchingPatternError NoMatchingPatternKeyError NoMemoryError NoMethodError NotImplementedError RangeError RegexpError RuntimeError ScriptError
+        SecurityError SignalException StandardError StopIteration SyntaxError SystemExit SystemStackError ThreadError TypeError UncaughtThrowError ZeroDivisionError
+        ActionCable::Channel::Base ActionCable::Connection::Base ActionController::API ActionController::Base ActionController::Metal ActionMailbox::Base ActionMailer::Base
+        ActiveJob::Base ActiveModel::EachValidator ActiveModel::Type::Value ActiveModel::Validator ActiveStorage::Analyzer ActiveStorage::Previewer
+        ActiveSupport::CurrentAttributes ActiveSupport::LogSubscriber ActiveSupport::Subscriber
+      ].to_set.freeze #: Set[String]
+
       # What self and the locals are where a node stands. A class body gives
       # its class as host; a module body gives the module's last name as mod,
       # since its own mixins and definitions by call decide whether it is
@@ -1279,6 +1296,40 @@ module Sigfactory
         !@hooked.include?(short) && mixes.all? { plain_mixin?(_1, seen) }
       end
 
+      # Whether the class inherits from one that may build its objects behind
+      # initialize: a class the texts do not define and PLAIN_BASES does not
+      # hold. A class body with no superclass can open one too: a constant
+      # that holds such a class, or a class of Ruby's own.
+      #: (String) -> bool
+      def foreign_base?(owner)
+        top = chain(owner).last.to_s
+        return !plain_base?(top) unless @classes.key?(top)
+        return true unless @values.fetch(top.split("::").last.to_s, []).all? { made_plain?(_1) }
+
+        name = top.delete_prefix("::")
+        !plain_base?(top) && name.match?(/\A[A-Z]\w*\z/) && Object.const_defined?(name, false) && Object.const_source_location(name, false) == []
+      end
+
+      #: (String) -> bool
+      def plain_base?(written)
+        name = written.delete_prefix("::")
+        PLAIN_BASES.include?(name) || name.match?(/\AStruct\.new\b/)
+      end
+
+      # Whether what a constant is set to is a class made here, from a base
+      # that builds its objects with `new` alone.
+      #: (Prism::Node?) -> bool
+      def made_plain?(value)
+        return false unless value.is_a?(Prism::CallNode) && value.name == :new && (value.receiver.is_a?(Prism::ConstantReadNode) || value.receiver.is_a?(Prism::ConstantPathNode))
+
+        base = value.arguments&.arguments&.first
+        case value.receiver&.slice&.delete_prefix("::")
+        when "Struct" then true
+        when "Class" then base.nil? || plain_base?(base.slice)
+        else false
+        end
+      end
+
       # A call to allocate can hand an instance to a reader without ever
       # entering initialize. A factory inherited from a superclass can
       # allocate any of its descendants. An unresolved receiver stays open.
@@ -1603,6 +1654,7 @@ module Sigfactory
         constructor = @code.find(@owner, :initialize)&.last unless @code.record?(@owner, models)
         if constructor && Code.writes(constructor.node).include?(@name)
           return verdict(nil, nil, "allocate can bypass initialize") if @code.bypass?(@owner)
+          return verdict(nil, nil, "a class it inherits from may build the object without initialize") if @code.foreign_base?(@owner)
           return verdict(nil, nil, "a loader or reflection in the program can build or fill the object without initialize") unless @code.built_by_new?(@owner) || @code.taken_built_by_new?(@owner)
 
           flow = Flow.new(self, @owner, @name, halts: false, inline: Set[constructor.node], at: @code.find(@owner, :initialize)&.first)

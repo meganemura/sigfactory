@@ -502,6 +502,20 @@ end
   # Psych.safe_load with the class permitted, YAML.unsafe_load, and
   # Marshal.load build an object with allocate inside the library, so the
   # text names no allocate; a reflection or an eval can do the same.
+  # Time.at, Hash[], and Date.today build an object of the class they are
+  # called on and never run its initialize. A library's class may do so too.
+  def test_a_superclass_can_build_the_object_without_initialize
+    body = "def initialize; @x = 1; end; def v = @x; end"
+    settled = ->(text) { Sigfactory::Assigned.variables({ "box.rb" => text }, [], plain: true).fetch(0).settled? }
+    ["class Box < Time; #{body}", "class Box < ::Hash; #{body}", "class Up < Date; end; class Box < Up; #{body}", "class Box < Gem::Base; #{body}",
+     "Base = Time; class Box < Base; #{body}", "class Box < Class.new(Time); #{body}", "class Box < Data.define(:a); #{body}", "class Time; #{body}",
+     "Box = Class.new(Time); class Box; #{body}", "Box ||= Class.new(Hash) { }; class Box; #{body}", "Box = Time; class Box; #{body}", "Up = Class.new(Array); class Box < Up; #{body}",
+     "module M; Box = Class.new(Time); class Box; #{body}; end"].each { refute settled.(_1), _1 }
+    ["class Box; #{body}", "class Box < Object; #{body}", "class Up < StandardError; end; class Box < Up; #{body}", "class Box < Struct.new(:a, :b); #{body}", "class Box < ActiveJob::Base; #{body}",
+     "Box = Struct.new(:a); class Box; #{body}", "Box = Class.new; class Box; #{body}", "Box = Class.new(StandardError); class Box; #{body}",
+     "module M; class Time; end; class Box < Time; #{body}; end", "class Box; #{body}; class Low < Time; end"].each { assert settled.(_1), _1 }
+  end
+
   # Only a program that names none of them settles a read by initialize.
   def test_a_loader_or_reflection_can_skip_the_constructor_write
     src = "class Box; def initialize; @x = 1; end; def v = @x; end"

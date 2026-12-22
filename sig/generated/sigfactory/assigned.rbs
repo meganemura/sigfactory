@@ -437,6 +437,15 @@ module Sigfactory
       # Modules of Ruby's own that define no initialize and no hook.
       PLAIN_MIXINS: Set[String]
 
+      # The classes outside the texts whose objects only `new` builds, or a
+      # copy of one that `new` built, which keeps its variables. Ruby's other
+      # classes have calls of their own that build an object of the class
+      # they are called on and never run initialize, such as Time.at, Hash[],
+      # and Date.today, and a library's class may have such a call too. Of
+      # Rails, these are the classes an app inherits from, as read in 8.1: no
+      # line of its gems but one of Action Cable's test case allocates one.
+      PLAIN_BASES: Set[String]
+
       # What self and the locals are where a node stands. A class body gives
       # its class as host; a module body gives the module's last name as mod,
       # since its own mixins and definitions by call decide whether it is
@@ -748,6 +757,21 @@ module Sigfactory
       # Ruby's own listed above.
       # : (Prism::Node, ?Set[String]) -> bool
       def plain_mixin?: (Prism::Node, ?Set[String]) -> bool
+
+      # Whether the class inherits from one that may build its objects behind
+      # initialize: a class the texts do not define and PLAIN_BASES does not
+      # hold. A class body with no superclass can open one too: a constant
+      # that holds such a class, or a class of Ruby's own.
+      # : (String) -> bool
+      def foreign_base?: (String) -> bool
+
+      # : (String) -> bool
+      def plain_base?: (String) -> bool
+
+      # Whether what a constant is set to is a class made here, from a base
+      # that builds its objects with `new` alone.
+      # : (Prism::Node?) -> bool
+      def made_plain?: (Prism::Node?) -> bool
 
       # A call to allocate can hand an instance to a reader without ever
       # entering initialize. A factory inherited from a superclass can
