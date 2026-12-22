@@ -9908,6 +9908,42 @@
     {
       "gem": "activemodel",
       "version": "8.1.4.1",
+      "path": "lib/active_model/errors.rb",
+      "key": "ActiveModel::Errors#copy!@0",
+      "digest": "a5ff53f7bc8b40df2f2633efb2956527bae5458a42684cbfd9653fb1e2f8a930",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activemodel",
+      "version": "8.1.4.1",
+      "path": "lib/active_model/errors.rb",
+      "key": "ActiveModel::Errors#full_messages@0",
+      "digest": "2f16357a7a160275f1198649cb6a9a8988c88352c596a4163005c1be3223b611",
+      "state": "displaced",
+      "detail": "DistinctMessages is prepended and answers first"
+    },
+    {
+      "gem": "activemodel",
+      "version": "8.1.4.1",
+      "path": "lib/active_model/errors.rb",
+      "key": "ActiveModel::Errors#initialize@0",
+      "digest": "bfb8873646195e21250fe57f3257cf73e09b07788a498f5a7954645a896d6d27",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activemodel",
+      "version": "8.1.4.1",
+      "path": "lib/active_model/errors.rb",
+      "key": "ActiveModel::Errors#initialize_dup@0",
+      "digest": "d93c1113ecd89ffd80255a5a97936ed127366eda28453b7ce984042f902b0c24",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activemodel",
+      "version": "8.1.4.1",
       "path": "lib/active_model/type/integer.rb",
       "key": "ActiveModel::Type::Integer#serialize@0",
       "digest": "fe8cd3fb89c07f6face485a8602aa38b0f4b0bc878823aa9ebad6bfb7a1d2729",
@@ -12788,9 +12824,63 @@
     {
       "gem": "railties",
       "version": "8.1.4.1",
+      "path": "lib/rails.rb",
+      "key": "Rails::<<self#public_path@0",
+      "digest": "063d1a07eada08ad00b971edcc077f9e454c1b83717ac82b08df6c0e0d454546",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "railties",
+      "version": "8.1.4.1",
+      "path": "lib/rails.rb",
+      "key": "Rails::<<self#root@0",
+      "digest": "d4da31a1f32956cf68c5b50e8e809cf0d0a0904971f67a21a9bddea99c4d2e91",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "railties",
+      "version": "8.1.4.1",
       "path": "lib/rails/application.rb",
       "key": "Rails::Application#config@0",
       "digest": "3a0f571c6b5874b01b1381cc6e0876c5d8f8aa334e2c1d7bb60221cdbe22b3a6",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "railties",
+      "version": "8.1.4.1",
+      "path": "lib/rails/application.rb",
+      "key": "Rails::Application::<<self#find_root@0",
+      "digest": "3ad9a4ab53be3b41ec84242f752c20bbcc06ef8a1e23817a24a9f21b6203c7fb",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "railties",
+      "version": "8.1.4.1",
+      "path": "lib/rails/engine.rb",
+      "key": "Rails::Engine.find_root_with_flag@0",
+      "digest": "b53d2af8c75a345317104e39f071f84678163a64ef19629c6704580a9756a44f",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "railties",
+      "version": "8.1.4.1",
+      "path": "lib/rails/engine/configuration.rb",
+      "key": "Rails::Engine::Configuration#initialize@0",
+      "digest": "1a908dd3d0c2eac3f9592dc2507aa59c21f6e8b6ad472cd8f1e8dc8b3831b387",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "railties",
+      "version": "8.1.4.1",
+      "path": "lib/rails/engine/configuration.rb",
+      "key": "Rails::Engine::Configuration#root=@0",
+      "digest": "50e4c5b2d58bf3f4002a7d03afb5e6b0bad5c6bc922d231619f2b447c7815089",
       "state": "active",
       "detail": null
     },
@@ -39278,6 +39368,22 @@
       "ahead": []
     },
     {
+      "owner": "ActiveModel::Errors",
+      "name": "full_messages",
+      "state": "defined",
+      "gem": "activemodel",
+      "path": "lib/active_model/errors.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [
+        {
+          "name": "DistinctMessages",
+          "kind": "module"
+        }
+      ]
+    },
+    {
       "owner": "ActiveModel::Validations",
       "name": "errors",
       "state": "defined",
@@ -39812,6 +39918,28 @@
     {
       "owner": "Rails::<<self",
       "name": "configuration",
+      "state": "defined",
+      "gem": "railties",
+      "path": "lib/rails.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": []
+    },
+    {
+      "owner": "Rails::<<self",
+      "name": "public_path",
+      "state": "defined",
+      "gem": "railties",
+      "path": "lib/rails.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": []
+    },
+    {
+      "owner": "Rails::<<self",
+      "name": "root",
       "state": "defined",
       "gem": "railties",
       "path": "lib/rails.rb",
@@ -40849,6 +40977,9 @@
       {
         "application": "Shop::Application"
       }
+    ],
+    "rails_root": [
+      {}
     ],
     "route_parameters": [],
     "sqlite_models": [

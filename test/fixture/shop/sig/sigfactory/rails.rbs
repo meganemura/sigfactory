@@ -24,7 +24,7 @@ module ::Rails
   def self.initialized?: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
   def self.logger: () ?{ (untyped) -> untyped } -> untyped
   def self.logger=: (untyped) ?{ (untyped) -> untyped } -> untyped
-  def self.public_path: () ?{ (untyped) -> untyped } -> untyped
-  def self.root: () ?{ (untyped) -> untyped } -> untyped
+  def self.public_path: () -> ::Pathname
+  def self.root: () -> ::Pathname
   def self.version: () ?{ (untyped) -> untyped } -> untyped
 end
