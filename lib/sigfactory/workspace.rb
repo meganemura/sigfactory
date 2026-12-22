@@ -114,6 +114,7 @@ module Sigfactory
     # @rbs @all_definitions: [Hash[String, String], Array[Redefined::Definition]]?
     # @rbs @replaced_halts: [Facts, Hash[String, String], Set[Symbol]]?
     # @rbs @written_variables: [Facts, Hash[String, String], Hash[String, String]]?
+    # @rbs @known_names: [Facts, Array[String], bool, GivenNames::Known]?
     # @rbs @foreign: [Hash[String, String], String?]?
 
     # The contracts given, with those that assume a premise the app says
@@ -1148,13 +1149,14 @@ module Sigfactory
     # same. The other files are read once for a workspace.
     # @rbs checked: Array[String]
     # @rbs facts: Facts
-    #: (Array[String], Facts) -> Hash[String, String]
-    def written_variables(checked, facts)
+    # @rbs declared: Declarations?
+    #: (Array[String], Facts, ?Declarations?) -> Hash[String, String]
+    def written_variables(checked, facts, declared = nil)
       texts = checked.sort.to_h { [_1, File.read(File.join(@root, _1), encoding: "UTF-8")] }
       kept = @written_variables
       return kept[2] if kept && kept[0].equal?(facts) && kept[1] == texts
 
-      found = variables_written(by_own_names(texts), facts)
+      found = knowing(checked, facts, declared) { variables_written(by_own_names(texts), facts) }
       @written_variables = [facts, texts, found]
       found
     end
@@ -1405,6 +1407,9 @@ module Sigfactory
     # @rbs mixed: Set[String]?
     #: (Array[Contracts::Member], Hash[String, String], Facts, Array[Redefined::Definition], ClosedWorld::Boot, Set[String]?) -> Hash[String, String]
     def replaced_readers(typed, texts, facts, definitions, boot, mixed)
+      # What such a prepend puts ahead is the def of a module that the boot
+      # or later code (mixed) mixes in, and both are read here.
+      definitions = definitions.reject { _1.label.end_with?(Redefined::TO_ANY) }
       booted = ran(facts)
       at_boot = at_boot(texts, boot, booted)
       named, settled = known_classes(facts)
@@ -1507,6 +1512,60 @@ module Sigfactory
       definitions = Redefined.definitions(every)
       ran = at_boot(every, ClosedWorld.boot(every, facts.load_hooks.to_set(&:name), definitions), ran(facts))
       definitions.reject { !checked.key?(_1.path) && (Redefined::READ_APART.include?(_1.label) || ran.(_1)) }
+    end
+
+    # The classes and modules of the facts that a library defines.
+    # @rbs facts: Facts
+    #: (Facts) -> Set[String]
+    def library_names(facts)
+      facts.namespaces.select { |namespace| namespace.defined_methods.any? { namespace.gem_method?(_1) } }.to_set(&:name) | (facts.outside || []).map { _1.namespace.name }
+    end
+
+    # Runs the block with the names that the sends of the app's code call by
+    # (GivenNames#sent), which take every caller in the app to see, and with
+    # the modules of its libraries, as the facts name them and the signatures
+    # where the caller has them. A plain project's callers are outside it.
+    # @rbs [T] (Array[String], Facts, ?Declarations?) { () -> T } -> T
+    def knowing(checked, facts, declared = nil, &)
+      return yield if plain?
+
+      kept = @known_names
+      unless kept && kept[0].equal?(facts) && kept[1] == checked.sort && (kept[2] || declared.nil?)
+        kept = @known_names = [facts, checked.sort, !declared.nil?, known_names(checked, facts, declared)]
+      end
+      GivenNames.knowing(kept[3], &)
+    end
+
+    # A text that does not parse, or a template of which no one reads the
+    # Ruby, counts as one that may name any class it spells.
+    # @rbs checked: Array[String]
+    # @rbs facts: Facts
+    # @rbs declared: Declarations?
+    #: (Array[String], Facts, Declarations?) -> GivenNames::Known
+    def known_names(checked, facts, declared)
+      there = checked.select { |path| File.file?(File.join(@root, path)) }
+      texts = there.to_h { |path| [path, File.read(File.join(@root, path), encoding: "UTF-8")] }
+      outside = library(facts, checked)
+      # Action View runs a template as a method, so a yield may stand in it.
+      # Of an ERB template with no Ruby in the facts, the tags give it.
+      templates = facts.templates.filter_map do |template|
+        path = File.join(@root, template.path)
+        if (code = template.code) then "def template\n#{code}\nend"
+        elsif File.file?(path)
+          text = File.read(path, encoding: "UTF-8").scrub
+          path.end_with?(".erb") ? RouteReach.erb_code(text) : text
+        end
+      end
+      ours, broken = (texts.values + templates).partition { Prism.parse_success?(_1) }
+      others = outside.others.select { |path, text| !path.end_with?(".erb", ".haml", ".slim") && Prism.parse_success?(text) }
+      trees = [ours, others.values].map { |list| list.map { Prism.parse(_1).value } }
+      names = GivenNames.new(trees[0], broken + outside.others.except(*others.keys).values, trees[1])
+      # Ruby's own modules are named by the signatures, and by the facts
+      # where the boot added to one.
+      libraries = library_names(facts) | facts.patches.map(&:name)
+      opened = trees.flatten.flat_map { Redefined.modules_in(_1).first.to_a }
+      libraries |= opened.select { declared.library?("::#{_1}") } if declared
+      GivenNames::Known.new(sent: names.sent(others.merge(texts)), libraries: libraries.to_set { _1.delete_prefix("::") })
     end
 
     # What the changes take away of each model: the methods that Rails makes
@@ -1829,12 +1888,19 @@ module Sigfactory
       kept = @replaced_halts
       return kept[2] if kept && kept[0].equal?(facts) && kept[1] == texts
 
+      knowing(texts.keys, facts) { halts_replaced(texts, facts) }
+    end
+
+    # @rbs texts: Hash[String, String]
+    # @rbs facts: Facts
+    #: (Hash[String, String], Facts) -> Set[Symbol]
+    def halts_replaced(texts, facts)
       others, = other_code(texts.keys, facts)
       every = Assigned.run(others).reject { |path, _| path.end_with?(".yml", ".yaml") }.merge(texts)
       trees = every.transform_values { Prism.parse(_1).value }
       found = [Set.new, Set.new] #: [Set[String], Set[String]]
       trees.each_value { Redefined.modules_in(_1, nil, found) }
-      theirs = facts.namespaces.select { |namespace| namespace.defined_methods.any? { namespace.gem_method?(_1) } }.to_set(&:name) | (facts.outside || []).map { _1.namespace.name }
+      theirs = library_names(facts)
       modules = found[0].reject { |name| theirs.include?(name) || found[1].include?(name.split("::").last.to_s) }.to_set
       ahead = facts.namespaces.to_h { |namespace| [namespace.name.delete_prefix("::"), namespace.prepends.map { _1.delete_prefix("::") }] }
       lines = ancestries(facts, every)
@@ -2642,6 +2708,16 @@ module Sigfactory
     # @rbs settled: Array[[String, String]]
     #: (Project, Facts, Declarations, Array[Outline::Namespace], ?settled: Array[[String, String]]) -> Settled
     def settle(project, facts, declared, outlines, settled: [])
+      knowing(project.checked_files, facts, declared) { rounds(project, facts, declared, outlines, settled:) }
+    end
+
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs declared: Declarations
+    # @rbs outlines: Array[Outline::Namespace]
+    # @rbs settled: Array[[String, String]]
+    #: (Project, Facts, Declarations, Array[Outline::Namespace], settled: Array[[String, String]]) -> Settled
+    def rounds(project, facts, declared, outlines, settled:)
       # A plain project's type comments are its author's claims, which the
       # checker takes as given: the rounds read the text without them
       # (Asserted), so a body gives only the type its code gives.
@@ -2650,7 +2726,7 @@ module Sigfactory
       checked = project.checked_files.select { _1.end_with?(".rb") }
       project.raise_ends(raise_ends?(checked, facts)) if ENV["SIGFACTORY_BRANCH_ENDS"] == "1"
       key = results_key(facts, checked + project.dependency_signatures)
-      writes = written_variables(project.checked_files, facts)
+      writes = written_variables(project.checked_files, facts, declared)
       calls = module_calls(project.checked_files)
       if (kept = decisions(key))
         return Settled.new(decisions: kept, rounds: 0, touched: write_signatures(facts, declared, outlines, kept, written: writes, calls:), bounded: false)

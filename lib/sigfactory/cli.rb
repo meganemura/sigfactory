@@ -222,7 +222,7 @@ module Sigfactory
     def write_signatures(project, facts, declared, sources)
       unless facts.infer_types
         @workspace.forget_decisions
-        return [@workspace.write_signatures(facts, declared, sources, written: written(project, facts), calls: @workspace.module_calls(project.checked_files)), Results::NONE, []]
+        return [@workspace.write_signatures(facts, declared, sources, written: written(project, facts, declared), calls: @workspace.module_calls(project.checked_files)), Results::NONE, []]
       end
 
       known, self_of, instance_of = Signatures.known(facts, declared, sources, @workspace.contracts)
@@ -345,8 +345,9 @@ module Sigfactory
     # variables of a method a library made for one of the app's values.
     # @rbs project: Project
     # @rbs facts: Facts
-    #: (Project, Facts) -> Hash[String, String]
-    def written(project, facts) = @workspace.written_variables(project.checked_files, facts)
+    # @rbs declared: Declarations
+    #: (Project, Facts, Declarations) -> Hash[String, String]
+    def written(project, facts, declared) = @workspace.written_variables(project.checked_files, facts, declared)
 
     # The files that the paths a command was given name, from the root: a
     # file as it is, and a folder as every file in it that the check reads,
@@ -646,7 +647,7 @@ module Sigfactory
       prepared = prepare(frozen: false) or return 2
       project, facts, _, unsaved, declared, sources = prepared
       wanted = scope(paths, project, facts) or return 2
-      contracts = Signatures.assumed(facts, declared, sources, @workspace.contracts, written: written(project, facts))
+      contracts = Signatures.assumed(facts, declared, sources, @workspace.contracts, written: written(project, facts, declared))
       contracts.each { |method, sentence| @out.puts(json ? JSON.generate({ method: method, assumed: sentence }) : "#{method}: #{sentence}") }
       built_with_new(ruby_texts(project), facts, json:) if facts.infer_types
       unless facts.held_constants.empty?
@@ -867,7 +868,7 @@ module Sigfactory
           @err.puts "sigfactory: #{Workspace::RESULTS} does not match the checked code; run sigfactory rbs"
           return nil
         end
-        if (stale = @workspace.stale_signature(facts, declared, sources, decisions, written: written(project, facts), calls: @workspace.module_calls(project.checked_files)))
+        if (stale = @workspace.stale_signature(facts, declared, sources, decisions, written: written(project, facts, declared), calls: @workspace.module_calls(project.checked_files)))
           @err.puts "sigfactory: #{stale} does not match #{Workspace::FACTS}; run sigfactory rbs"
           return nil
         end
@@ -980,7 +981,7 @@ module Sigfactory
     # @rbs unsaved: Array[Unsaved::Note]
     #: (Project, Facts, Declarations, Array[Outline::Namespace], Array[Unsaved::Note], ?reads: Array[Guards::Refusal]) -> [Array[Guards::Note], Array[Guards::Refusal]]
     def guarded_code(project, facts, declared, sources, unsaved, reads: [])
-      guards = Signatures.guards(facts, declared, sources, @workspace.contracts, written: written(project, facts))
+      guards = Signatures.guards(facts, declared, sources, @workspace.contracts, written: written(project, facts, declared))
       @guards = guards
       return [[], []] if guards.empty?
 
@@ -1516,7 +1517,7 @@ module Sigfactory
         owner, _, name = read.callback.partition("#")
         guarding << [owner.delete_prefix("::"), Facts::Untyped.new(subject: "method #{name} (#{read.path}:#{read.line})", reason: read.reason, fix: nil, library: nil)]
       end
-      entries = owned + unread + tests + raking + running + groups + guarding + unsettled(project, facts) + Signatures.untyped(facts, declared, sources, @workspace.contracts, decisions, written: written(project, facts), calls: @workspace.module_calls(project.checked_files))
+      entries = owned + unread + tests + raking + running + groups + guarding + unsettled(project, facts) + Signatures.untyped(facts, declared, sources, @workspace.contracts, decisions, written: written(project, facts, declared), calls: @workspace.module_calls(project.checked_files))
       sorted = entries.each_with_index.sort_by { |(owner, _), index| [owner, index] }.map(&:first)
       if json
         sorted.each { |owner, entry| @out.puts JSON.generate({ owner: owner, subject: entry.subject, reason: entry.reason, fix: entry.fix, library: entry.library }) }
