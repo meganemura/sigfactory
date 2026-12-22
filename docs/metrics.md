@@ -247,6 +247,10 @@ The page draws at most ten charts, chosen to say what sigfactory gives an app, w
 - Evidence: the shipped contracts and the Lean theorems (`trust`), which are the same for every target, each with the latest count split by gem or by part.
 - Rename (goal 2): the two renamable shares of free names, folded under the charts.
 
+Above them, "How much of my app gets typed?" shows the samples the pages workflow takes itself, for each app with `types_from_bodies` off and on: a table for the newest, and two charts per app over time, for the declarations with a type and for the typed calls.
+`verification/metrics/keep_samples.rb` keeps each sample of main in `generation.jsonl` on the `targets` branch, one line for an app at a sigfactory commit, and a new sample of the same commit takes the place of the old one.
+The lines are named by the setting and not "default", so a change of the default moves no line. A commit where the app was not measured is a gap, and a vertical line marks where the app's revision or the files counted changed. These counts cover more than the `slots` of `kpi.jsonl`, so the two are not joined.
+
 The detailed charts open with type slots and false findings. The page opens with the project goals and the two verification coverage measures above.
 A run whose commit holds a merged change whose soundness or run-time review issue is still open is preliminary. The pages workflow asks `bin/review-pending --json --all` when it builds the page, since a review that ends later makes the run official, and stops when it cannot read the list, so the published page stays. The page leads with the newest official value and shows a preliminary one beside it, with the number of changes it awaits, dashed and hollow in the charts.
 Each chart has a table with the last value of each target and its change over a day. Hover a run to see each target's value there.

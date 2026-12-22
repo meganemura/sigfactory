@@ -40,7 +40,7 @@ module Dashboard
     HTML
   end
 
-  def self.generate(samples, preliminary)
+  def self.generate(samples, preliminary, history = [])
     environment = APPS.filter_map do |app|
       versions = samples.dig(app, "versions")
       next unless versions
@@ -93,6 +93,7 @@ module Dashboard
         <details class="trend"><summary>Experiment · infer types from method bodies</summary>
         <p>The same applications with <code>Sigfactory.types_from_bodies = true</code>. These measurements stay separate from the defaults.</p>
         #{generation_table(samples, "body")}</details>
+        #{coverage(history)}
         <p>Default skeletons preserve method shapes. To fill in parameters we need evidence about callers. Dynamic dispatch can hide those callers, and a later write can invalidate a field type. Tracking these dependencies is an open research problem.</p>
         <a href="#{REPOSITORY}/blob/main/docs/research/2026-12/21-pages.md">Counting rules and limitations</a> ·
         <a href="#{REPOSITORY}/actions/workflows/pages.yml">Measurement runs</a>

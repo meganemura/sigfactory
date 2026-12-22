@@ -167,3 +167,6 @@ svg .dot:not(.early) {filter:drop-shadow(0 0 3px currentColor)}
   .generation td::before {text-align:left}
 }
 .intro .mission {max-width:74%}
+.charts.coverage {grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:8px 20px}
+.coverage .what {min-height:0}
+.overview h4 {margin:24px 0 0;font-size:1.04rem}
