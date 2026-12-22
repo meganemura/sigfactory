@@ -34,6 +34,11 @@ class TemporaryWriter < Minitest::Test
   end
 
   {
+    from_date: 'Date.today.to_time.class.method(:public_send).call(%w[wi th].join, zone_default: nil) { values }',
+    from_app: <<~'SOURCE',
+      framework = Rails.application.class.superclass.module_parent
+      framework.method(:public_send).call(%w[wi th].join, application: 7) { values }
+    SOURCE
     time: 'Time.method(:public_send).call(%w[wi th].join, zone_default: nil) { values }',
     setter: <<~'SOURCE',
       old = Rails.application
@@ -80,7 +85,7 @@ class TemporaryWriter < Minitest::Test
         expected = NORMAL.dup
         case kind
         when :control then nil
-        when :time then expected[1..] = %w[NilClass Time]
+        when :time, :from_date then expected[1..] = %w[NilClass Time]
         else expected[0] = "Integer"
         end
         assert_equal expected, out.lines.last.strip.split(",")

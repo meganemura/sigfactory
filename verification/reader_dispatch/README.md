@@ -38,3 +38,16 @@ The two overrides should withdraw the return type. Removing them should
 restore the control type and all original RBS hashes. Loss of the
 control type is reported as a coverage regression. On d582857e both
 overrides retained Rack::Headers for a receiver returning Integer.
+
+## Receivers recovered from return values
+
+Select `-n '/from_|control/'` to compare ordinary reads with two
+indirect writes. In Shop the superclass of the application class is
+Rails::Application, whose module_parent is Rails. Date.today.to_time
+returns an instance of Time. In both examples the only explicit Rails
+and Time receivers in the fixture call application, zone or current.
+
+On cfae9505 both mutations escape the reader check. Inspecting how a
+constant occurs in source cannot by itself exclude other references
+to the same object. The two routes depend on Shop's superclass and
+the runtime date conversion. Replay them before relying on either.
