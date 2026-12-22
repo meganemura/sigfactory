@@ -731,4 +731,21 @@ class RedefinedTest < Minitest::Test
       assert_equal({ ["lib/box.rb", 13] => "a def in a string at lib/box.rb:3 may replace it" }, found)
     end
   end
+
+  # The names of the macros whose every call the texts show.
+  def macros(text) = Sigfactory::Redefined.macro_calls([["a.rb", Prism.parse(text).value]]).keys
+
+  def test_a_macro_that_may_be_called_with_no_call_in_sight_is_none
+    mk = "class Pic\n  def self.mk(name) = class_eval(name)\n  mk :other\nend\n"
+    assert_equal [:mk], macros(mk)
+    ["Pic.try(NAME, 1)", "[Pic, 1].inject(NAME)", "[Pic].reduce(1, NAME)", "Pic.singleton_class.alias_method(:go, NAME)"].each do |call|
+      assert_empty macros("#{mk}#{call}\n"), call
+    end
+    ["Pic.try(NAME)", "[1].inject(0) { |sum, each| sum + each }", "[1].inject(:+)", "Pic.alias_method(:go, :other)"].each do |call|
+      assert_equal [:mk], macros("#{mk}#{call}\n"), call
+    end
+    %w[[] === made= method_missing const_missing inherited coerce call].each do |name|
+      assert_empty macros("class Pic\n  def self.#{name}(name) = class_eval(name)\nend\n"), name
+    end
+  end
 end

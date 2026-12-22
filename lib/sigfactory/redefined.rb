@@ -1055,7 +1055,8 @@ module Sigfactory
     # its name as a word in a string an eval may run, no
     # method object takes a name the text does not give, and no send of a
     # name the text does not give passes a count of arguments the method
-    # takes (Ruby refuses any other count before the body runs). A method
+    # takes (Ruby refuses any other count before the body runs), and Ruby
+    # does not call the name by itself (RUBY_CALLS). A method
     # missing from the table may be reached some other way.
     # @rbs trees: Array[[String, Prism::Node]]
     #: (Array[[String, Prism::Node]]) -> Hash[Symbol, Array[Array[Prism::Node]]]
@@ -1092,13 +1093,19 @@ module Sigfactory
             # A method object of a name the text does not give may be
             # called with anything.
             return {} if computed && ClosedWorld::METHOD_OBJECTS.include?(node.name)
-            passed << counts(arguments.drop(1), node.block) if computed && ClosedWorld::SENDS.include?(node.name)
+            # An alias of such a name is another way to call it.
+            return {} if node.name == :alias_method && arguments.size == 2 && Outline.spelled(arguments.fetch(1)).nil?
+
+            passed << counts(arguments.drop(1), node.block) if computed && (ClosedWorld::SENDS + LIBRARY_SENDS).include?(node.name)
+            # [Pic, :x].inject(name) calls the method on Pic with :x.
+            passed << (1..1) if FOLDS.include?(node.name) && node.block.nil? && (last = arguments.last) && Outline.spelled(last).nil?
             plain = node.block.nil? && arguments.none? { _1.is_a?(Prism::SplatNode) || _1.is_a?(Prism::KeywordHashNode) && _1.elements.any? { |each| each.is_a?(Prism::AssocSplatNode) } }
             plain ? (calls[node.name] ||= []) << arguments : open << node.name
           end
         end
       end
       defs.filter_map do |name, count|
+        next if !name.match?(/\A[a-z_]\w*[?!]?\z/i) || RUBY_CALLS.include?(name)
         next unless count == 1 && !named.include?(name.to_s) && !open.include?(name)
 
         least, most = arities.fetch(name)
@@ -1106,6 +1113,24 @@ module Sigfactory
         [name, calls[name] || []] unless reached
       end.to_h
     end
+
+    # The calls of Active Support that send a name they are given.
+    LIBRARY_SENDS = %i[try try!].freeze #: Array[Symbol]
+    # The calls that send the name they are given last to a collection's
+    # values, where they are given no block.
+    FOLDS = %i[inject reduce].freeze #: Array[Symbol]
+
+    # The names Ruby may call by itself, with arguments that no text shows,
+    # such as method_missing, inherited, and coerce: every name that a class
+    # or module of its core holds, private ones too, and the few that it
+    # only looks for. A name with an operator or an = is left out by its
+    # form: `Pic[name] ||= 1`, `case name when Pic`, and `for Pic.made in
+    # names` call one with no call in the tree.
+    RUBY_CALLS = [BasicObject, Object, Kernel, Module, Class, Comparable, Enumerable, Array, Hash, String, Symbol, Integer, Float, Rational, Complex, Range,
+                  Struct, Data, Proc, Method, UnboundMethod, Regexp, MatchData, Exception, NameError, IO, File, Dir, Time, Enumerator, Enumerator::Lazy,
+                  Thread, Fiber, Random, Marshal, ObjectSpace, Process, Signal, GC, Warning].flat_map do |mod|
+      [mod, mod.singleton_class].flat_map { _1.instance_methods(false) + _1.private_instance_methods(false) }
+    end.to_set.merge(%i[marshal_dump marshal_load _dump _load]).freeze #: Set[Symbol]
 
     # Whether a node makes a proc of a name the text does not give, which
     # calls that method on whatever the proc gets (`name.to_proc.call(Box,
