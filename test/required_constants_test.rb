@@ -43,11 +43,28 @@ class RequiredConstantsTest < Minitest::Test
   def test_a_constant_the_app_may_change_keeps_its_finding
     ["Object.send(:remove_const, :Stamps)", "Object.class_eval { remove_const(\"Stamps\") }", "Object.__send__(\"remove\\x5fconst\", :Stamps)", "Object.const_set(:Stamps, nil)",
      "Object.send(:remove_const, name)", "wipe(:remove_const)", "eval(\"Object.send(:remove_const, :Stamps)\")", "alias wipe remove_const", "Stamps = nil", "Stamps ||= nil",
-     "Stamps, Other = nil", "Object::Stamps = nil"].each do |change|
+     "Stamps, Other = nil", "Object::Stamps = nil", "Object.private_constant :Stamps", "Object.private_constant(:Paper, \"Stamps\")", "Object.private_constant(*names)",
+     "Object.autoload(:Stamps, \"nothing\")", "hide(%w[Stamps])", "Object.send(\"private_\" + \"constant\", :Stamps)"].each do |change|
       assert_empty brought("require \"stamps\"\n#{change}\nStamps::Red.new\n").grep(/\A3/), change
       assert_empty brought("require \"stamps\"\nStamps::Red.new\n", "lib/wipe.rb" => "def wipe = 1\n#{change.start_with?("alias") ? "class Module; #{change}; end" : change}\n"), "elsewhere: #{change}"
     end
     assert_empty brought("require \"stamps\"\nStamps.send(:remove_const, :Red)\nStamps::Red.new\n").grep(/\A3/), "a constant under it"
+  end
+
+  # The constant is there only where `require` is Ruby's own and finds the
+  # gem's file.
+  def test_a_require_that_the_app_may_answer_keeps_the_finding
+    ["def self.require(feature) = false", "def require(feature)\n  super\nend", "define_method(:require) { |feature| false }", "alias require puts", "alias_method \"require\", :puts",
+     "$LOADED_FEATURES << \"stamps.rb\"", "$\" << \"stamps.rb\"", "class_eval \"def require(feature) = false\""].each do |change|
+      assert_empty brought("#{change}\nrequire \"stamps\"\nStamps.new\n"), change
+      assert_empty brought("require \"stamps\"\nStamps.new\n", "lib/load.rb" => "class Load\n#{change}\nend\n"), "elsewhere: #{change}"
+    end
+    assert_empty brought("define_singleton_method(name) { |_| false }\nrequire \"stamps\"\nStamps.new\n")
+    assert_empty brought("require \"stamps\"\nStamps.new\n", "lib/stamps.rb" => "")
+    { "Gemfile" => "gem \"stamps\", require: false\n", "app/controllers/orders_controller.rb" => "class OrdersController\n  def order = params.require(:order)\nend\n",
+      "lib/other_stamps.rb" => "require 'ink'\nrequire(\"paper\")\n" }.each do |path, text|
+      assert_equal ["2 Stamps"], brought("require \"stamps\"\nStamps.new\n", path => text), path
+    end
   end
 
   # A call of the file by a name, or of a text, that the file does not give
@@ -64,7 +81,7 @@ class RequiredConstantsTest < Minitest::Test
   end
 
   def test_a_change_of_another_constant_takes_nothing
-    ["Object.send(:remove_const, :Paper)", "Paper = 1", "Paper.print(\"\\xff\")", "Stamps.send(:print, name)", "Stamps.configure { |stamps| stamps.ink = 1 }", "Stamps.class_eval { def print = 1 }"].each do |text|
+    ["Object.send(:remove_const, :Paper)", "Paper = 1", "pin \"tom-remove\"", "Paper.print(\"\\xff\")", "Stamps.send(:print, name)", "Stamps.configure { |stamps| stamps.ink = 1 }", "Stamps.class_eval { def print = 1 }"].each do |text|
       assert_includes brought("require \"stamps\"\n#{text}\nStamps.new\n"), "3 Stamps", text
       assert_equal ["2 Stamps"], brought("require \"stamps\"\nStamps.new\n", "lib/other.rb" => text), text
     end

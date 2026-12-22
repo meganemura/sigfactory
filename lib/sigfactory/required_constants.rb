@@ -19,9 +19,11 @@ module Sigfactory
   # (`Facts#required_constants`).
   #
   # The require shows the constant when it returns. Code that runs after it
-  # can take the constant away or give its name to something else, so where
-  # a text of the app may do that to a name of the constant's path, the
-  # finding stays. Which code runs between the two lines is not followed:
+  # can take the constant away, hide it, or give its name to something else,
+  # and does so by writing the constant's name as a symbol or a string, or by
+  # an assignment. So where a text of the app does either to a name of the
+  # constant's path, the finding stays. It stays too where the app may answer
+  # `require` itself, or holds a file of the name that is required. Which code runs between the two lines is not followed:
   # any text of the app counts. Another file that calls a method by a name
   # it computes would keep every finding, and most apps have one, so there
   # the name has to be written, whole or as the two ends of it; in the file
@@ -32,8 +34,8 @@ module Sigfactory
   class RequiredConstants
     UNKNOWN = "Ruby::UnknownConstant" #: String
 
-    # The methods that take a constant away or set one by a name.
-    CHANGES = %w[remove_const const_set].freeze #: Array[String]
+    # The methods that take a constant away, hide one, or set one by a name.
+    CHANGES = %w[remove_const const_set private_constant].freeze #: Array[String]
 
     # The methods that call a method by a name, and the ones that run a
     # text. In the file itself, one whose name or text the file does not
@@ -41,12 +43,28 @@ module Sigfactory
     SENDS = %w[send __send__ public_send method public_method singleton_method instance_method public_instance_method].freeze #: Array[String]
     EVALS = %w[eval instance_eval class_eval module_eval].freeze #: Array[String]
 
+    # The methods that define one by a name, which may be `require`.
+    DEFINES = %w[define_method define_singleton_method alias_method].freeze #: Array[String]
+
+    # The method that brings the constants, and the global variables that
+    # say which files it holds for loaded.
+    REQUIRE = "require" #: String
+    LOADED = %i[$" $LOADED_FEATURES].freeze #: Array[Symbol]
+
+    # A text that may define `require`, or run a text that does: what is
+    # left of it without the lines that only call it.
+    REQUIRES = /^\s*require\s*\(?\s*(?:"[^"\n]*"|'[^'\n]*')\s*\)?\s*$/ #: Regexp
+    MENTIONS = /\brequire\b(?!:)|\$"|LOADED_FEATURES/ #: Regexp
+
+    # A string that names a constant alone.
+    CONSTANT = /\A(?:::)?[A-Z]\w*(?:::[A-Z]\w*)*\z/ #: Regexp
+
     # A text with none of these holds none of the names above, however it
     # spells them: a string can write a letter as an escape.
-    SPELLED = /remove_|const_|_const|\\[xu0-7\n]/ #: Regexp
+    SPELLED = /remove_|const_|_const|private_|\\[xu0-7\n]/ #: Regexp
 
     # A piece of a string that ends or starts as one of CHANGES does.
-    PIECE = /(?:\A|\W)(?:remove_?|const_)\z|\A(?:_const|const|_set)\b/ #: Regexp
+    PIECE = /(?:\A|[\s.:(])(?:remove_?|const_|private_)\z|\A(?:_const|const|_set|_?constant)\b/ #: Regexp
 
     # The files a text requires by a literal name at its top, each with the
     # line of the first such require. A block or a condition around it may
@@ -101,7 +119,10 @@ module Sigfactory
 
       requires, names = @files[diagnostic.path] ||= read(@text.call(diagnostic.path) || "")
       name = names[[diagnostic.line, diagnostic.column]] or return false
-      return false unless requires.any? { |feature, line| line < diagnostic.line && @facts.required_constants.fetch(feature, []).include?(name) }
+      brings = requires.any? do |feature, line|
+        line < diagnostic.line && @facts.required_constants.fetch(feature, []).include?(name) && !held?(feature)
+      end
+      return false unless brings && !changed.include?(REQUIRE)
 
       !open?(diagnostic.path) && !name.split("::").any? { changed.include?(_1) || changed.include?(ANY) }
     end
@@ -111,15 +132,24 @@ module Sigfactory
 
     private
 
-    # The last name of each constant that a text of the app takes away or
-    # sets.
+    # Whether the app has a file of that name, which a load path can give in
+    # place of the gem's.
+    # @rbs feature: String
+    #: (String) -> bool
+    def held?(feature)
+      file = feature.end_with?(".rb") ? feature : "#{feature}.rb"
+      texts.each_key.any? { _1 == file || _1.end_with?("/#{file}") }
+    end
+
+    # The last name of each constant that a text of the app may take away,
+    # hide, or set, and REQUIRE where one may answer that name.
     #: () -> Set[String]
     def changed
       @changed ||= begin
         found = Set.new #: Set[String]
         written = @facts.required_constants.values.flatten.flat_map { _1.split("::") }.uniq
         names = /\b(?:#{Regexp.union(written).source})\b/
-        texts.each_value { |text| changes(Prism.parse(text).value, found) if SPELLED.match?(text) || names.match?(text) }
+        texts.each_value { |text| changes(Prism.parse(text).value, found) if SPELLED.match?(text) || names.match?(text) || MENTIONS.match?(text.gsub(REQUIRES, "")) }
         found
       end
     end
@@ -127,9 +157,10 @@ module Sigfactory
     #: () -> Hash[String, String]
     def texts = @all ||= @texts.call
 
-    # Each place of a text that changes a constant: an assignment, a call
-    # that names the constant, or any other mention of such a call, which
-    # may name any.
+    # Each place of a text that may change a constant: an assignment, the
+    # name of the constant as a symbol or a string, a call that changes one
+    # it does not name, or any other mention of such a call. And each that
+    # may change what `require` does.
     # @rbs node: Prism::Node
     # @rbs found: Set[String]
     #: (Prism::Node, Set[String]) -> void
@@ -148,16 +179,34 @@ module Sigfactory
           rest = [node.receiver, *(by_name ? given.drop(1) : given), node.block].compact
           return rest.each { changes(_1, found) }
         end
+      when Prism::DefNode
+        found << REQUIRE if node.name.to_s == REQUIRE
       when Prism::AliasMethodNode
         found << ANY if CHANGES.any? { node.slice.include?(_1) }
+        found << REQUIRE if node.slice.match?(/\b#{REQUIRE}\b/)
+      when Prism::GlobalVariableReadNode, Prism::GlobalVariableWriteNode
+        found << REQUIRE if LOADED.include?(node.name)
+      when Prism::AssocNode
+        # The key of `require: false`, as a Gemfile writes it, names no method.
+        return changes(node.value, found) if literal(node.key) == REQUIRE
       when Prism::SymbolNode, Prism::StringNode, Prism::XStringNode
-        found << ANY if CHANGES.any? { node.unescaped.include?(_1) } || PIECE.match?(node.unescaped.scrub)
+        said(node.unescaped.scrub, found)
       end
       node.compact_child_nodes.each { changes(_1, found) }
     end
 
-    # Whether the file calls a method by a name it does not give, or runs a
-    # text it does not give.
+    # What a symbol or a string of the app says: a name, or a text to run.
+    # @rbs text: String
+    # @rbs found: Set[String]
+    #: (String, Set[String]) -> void
+    def said(text, found)
+      found << ANY if CHANGES.any? { text.include?(_1) } || PIECE.match?(text)
+      found << text.split("::").last.to_s if CONSTANT.match?(text)
+      found << REQUIRE if text == REQUIRE || text.match?(/\b(?:def|alias|define_method|define_singleton_method|alias_method)\b.*\b#{REQUIRE}\b/)
+    end
+
+    # Whether the file calls or defines a method by a name it does not give,
+    # or runs a text it does not give.
     # @rbs path: String
     #: (String) -> bool
     def open?(path)
@@ -173,7 +222,7 @@ module Sigfactory
       when Prism::CallNode
         given = node.arguments&.arguments || [] #: Array[Prism::Node]
         name = node.name.to_s
-        return true if SENDS.include?(name) && literal(given.first).nil?
+        return true if (SENDS + DEFINES).include?(name) && literal(given.first).nil?
         return true if EVALS.include?(name) && (given.any? || node.block.is_a?(Prism::BlockArgumentNode))
         # A send by a literal name calls that method.
         return true if SENDS.include?(name) && (SENDS + EVALS).include?(literal(given.first))
