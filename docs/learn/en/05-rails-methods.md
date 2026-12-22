@@ -2,8 +2,9 @@
 title: "How it works · Chat 5: Who vouches for a Rails method?"
 ---
 
-The database tells us the types of the columns.
-Who tells us about the methods of Rails and other gems?
+::: summary In this chat
+The database tells us the types of the columns. For the methods of Rails and other gems, a "contract" vouches for the type, after a check of the code inside the method.
+:::
 
 ## 1. The app cannot answer this
 

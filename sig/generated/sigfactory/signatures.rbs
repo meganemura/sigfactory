@@ -8,6 +8,10 @@ module Sigfactory
   # is left out. It is a pure function of the facts and the declarations, so
   # the same two always give the same text.
   module Signatures
+    # How every generated file starts, in this version and the ones before,
+    # so that sigfactory can tell its own files from a person's.
+    MARK: String
+
     HEADER: String
 
     # Each dirty-tracking and query method Rails defines per attribute, as a
@@ -635,7 +639,7 @@ module Sigfactory
 
       @registered: Hash[[ String, String ], String]
 
-      @answered: Array[[ String, String ]]
+      @answered: Hash[String, Array[String]]
 
       @contracted: Hash[[ String, String ], String]
 

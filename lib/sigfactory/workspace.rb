@@ -70,6 +70,10 @@ module Sigfactory
       end
     end
 
+    # A file under sig/sigfactory/ that sigfactory did not write, where the
+    # next write would replace or remove it.
+    class NotOurs < StandardError; end
+
     attr_reader :root #: String
 
     # The types of library methods that the app gets where their
@@ -82,6 +86,7 @@ module Sigfactory
     # @rbs @hypotheses: Array[String]
     # @rbs @closed_world_unread: Hash[String, String]?
     # @rbs @other_texts: Hash[String, String]?
+    # @rbs @written_variables: [Facts, Hash[String, String], Hash[String, String]]?
     # @rbs @foreign: [Hash[String, String], String?]?
 
     # The contracts given, with those that assume a premise the app says
@@ -790,10 +795,27 @@ module Sigfactory
     # contracts holds the library's own writes to the same rule. A method
     # that a library made for a value of the app names its variable with
     # that value, which the facts' expansions give.
+    #
+    # A check asks twice, for the signatures and for the guards, so the last
+    # answer is kept while the contracts, the facts, and the texts are the
+    # same.
     # @rbs checked: Array[String]
     # @rbs facts: Facts
     #: (Array[String], Facts) -> Hash[String, String]
     def written_variables(checked, facts)
+      texts = checked.sort.to_h { [_1, File.read(File.join(@root, _1), encoding: "UTF-8")] }
+      kept = @written_variables
+      return kept[2] if kept && kept[0].equal?(facts) && kept[1] == texts
+
+      found = variables_written(texts, facts)
+      @written_variables = [facts, texts, found]
+      found
+    end
+
+    # @rbs texts: Hash[String, String]
+    # @rbs facts: Facts
+    #: (Hash[String, String], Facts) -> Hash[String, String]
+    def variables_written(texts, facts)
       expanded = Contracts.expand(@contracts, facts.expansions)
       typed = expanded.flat_map(&:typed)
       readers = {} #: Hash[String, Array[String]]
@@ -811,7 +833,6 @@ module Sigfactory
       closed = typed.select(&:closed)
       return {} if readers.empty? && writers.empty? && closed.empty?
 
-      texts = checked.sort.to_h { [_1, File.read(File.join(@root, _1), encoding: "UTF-8")] }
       # Each member's own modules decide which classes are aside from it,
       # so one member's modules take no class away from another's.
       found = {} #: Hash[String, String]
@@ -822,11 +843,12 @@ module Sigfactory
       late = ClosedWorld.late_mixins(texts).first unless closed.empty?
       inventory = [] #: Array[Redefined::Definition]
       inventory = Redefined.definitions(texts) unless closed.empty? || late
+      lines = closed.empty? ? {} : ancestries(facts, texts) #: Hash[String, Set[String]]
       closed.each do |member|
         names = [member.name, *member.calls.map { _1.split("#", 2).last.to_s }].uniq
         held = [member.owner, *member.calls.map { _1.split("#", 2).first.to_s }].uniq
         instance = !member.owner.include?(Signatures::SINGLETON) && member.calls.none? { _1.include?(Signatures::SINGLETON) }
-        answered_ahead(texts, names, aside(facts, texts, held), inventory, late, instance:).each { |name, place| found[name] ||= place }
+        answered_ahead(texts, names, aside(facts, lines, held), inventory, late, instance:).each { |name, place| found[name] ||= place }
       end
       hierarchy = receivers(texts.values, facts) unless readers.empty?
       parents = hierarchy ? library_parents(facts).merge(hierarchy.parents) : {} #: Hash[String, String?]
@@ -934,27 +956,30 @@ module Sigfactory
     # where a checked file mixes in a module of Action Controller or
     # Abstract Controller, which may hold one of them, only the models are.
     # @rbs facts: Facts
-    # @rbs texts: Hash[String, String]
+    # @rbs lines: Hash[String, Set[String]]
     # @rbs held: Array[String]
-    #: (Facts, Hash[String, String], Array[String]) -> Set[String]
-    def aside(facts, texts, held)
-      models = facts.models.to_set { _1.name.delete_prefix("::") }
+    #: (Facts, Hash[String, Set[String]], Array[String]) -> Set[String]
+    def aside(facts, lines, held)
+      held = held.map { _1.delete_prefix("::") }
+      facts.models.to_set { _1.name.delete_prefix("::") }.merge(lines.reject { |_, ancestors| ancestors.intersect?(held) }.keys)
+    end
+
+    # The ancestors of each class that may be aside from a closed member
+    # (aside), read once for all of the members: they differ only in the
+    # modules they hold. Empty where a checked file mixes one of those in.
+    # @rbs facts: Facts
+    # @rbs texts: Hash[String, String]
+    #: (Facts, Hash[String, String]) -> Hash[String, Set[String]]
+    def ancestries(facts, texts)
       mixes = /\b(?:include|prepend|extend)\b[^\n]*\b(?:ActionController|AbstractController)::/
-      return models if texts.each_value.any? { mixes.match?(_1) }
+      return {} if texts.each_value.any? { mixes.match?(_1) }
 
       named = {} #: Hash[String, Facts::Namespace]
       [*facts.namespaces, *(facts.outside || []).map(&:namespace)].each { named[_1.name.delete_prefix("::")] = _1 }
       settled = {} #: Hash[String, Array[String]]
       facts.patches.each { settled[_1.name.delete_prefix("::")] = _1.ancestors.map { |name| name.delete_prefix("::") } }
-      held = held.map { _1.delete_prefix("::") }
-      found = models.dup
-      named.each do |name, namespace|
-        next unless namespace.kind == "class"
-
-        ancestors = ancestors_of(name, named, settled, Set.new)
-        found << name if ancestors && !ancestors.intersect?(held)
-      end
-      found
+      named.select { |_, namespace| namespace.kind == "class" }
+           .filter_map { |name, _| (ancestors = ancestors_of(name, named, settled, Set.new)) && [name, ancestors] }.to_h
     end
 
     # Every ancestor of a class or module, from the patches' ancestors where
@@ -1296,26 +1321,23 @@ module Sigfactory
     end
 
     # Writes the generated signature files that changed, removes ones no
-    # longer wanted, and returns every path touched.
+    # longer wanted, and returns every path touched. It looks at every file
+    # first, so it changes nothing where one of them is a person's.
     # @rbs files: Hash[String, String]
     #: (Hash[String, String]) -> Array[String]
     def write_wanted(files)
       wanted = files.transform_keys { File.join(SIGNATURES, _1) }
-      touched = [] #: Array[String]
-      wanted.each do |path, text|
+      changed = wanted.reject { |path, text| (held = held_text(path)) && ours!(path, held, text) == text }
+      gone = written_signatures - wanted.keys
+      gone.each { |path| ours!(path, held_text(path).to_s) }
+      changed.each do |path, text|
         full = File.join(@root, path)
-        next if File.file?(full) && File.read(full, encoding: "UTF-8") == text
-
         FileUtils.mkdir_p(File.dirname(full))
         File.write(full, text)
-        touched << path
       end
-      (written_signatures - wanted.keys).each do |path|
-        File.delete(File.join(@root, path))
-        touched << path
-      end
+      gone.each { |path| File.delete(File.join(@root, path)) }
       remove_empty_directories
-      touched.sort
+      (changed.keys + gone).sort
     end
 
     # The first signature file that differs from what the facts and the
@@ -2464,6 +2486,29 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
         variables: after.variables.map { held.include?(_1) ? _1 : _1.with(type: nil, reason: reason) },
         parameters: after.parameters.map { taken.include?(_1) ? _1 : _1.with(type: nil, reason: reason) }
       )
+    end
+
+    # @rbs path: String
+    #: (String) -> String?
+    def held_text(path)
+      full = File.join(@root, path)
+      File.read(full, encoding: "UTF-8") if File.file?(full)
+    end
+
+    # The text a file under sig/sigfactory/ holds, once it is clear that
+    # sigfactory wrote it: it is the text wanted there, it starts as every
+    # generated file does, or it is empty, as a write that was cut off
+    # leaves it. Any other file is a person's, who can lose it without a
+    # word, since check writes the signatures too.
+    # @rbs path: String
+    # @rbs held: String
+    # @rbs text: String?
+    #: (String, String, ?String?) -> String
+    def ours!(path, held, text = nil)
+      return held if held == text || held.empty? || held.b.start_with?(Signatures::MARK)
+
+      raise NotOurs, "#{path} was not written by sigfactory, which replaces and removes files in #{SIGNATURES}; " \
+                     "move it to another folder under sig/, where sigfactory only reads it"
     end
 
     #: () -> Array[String]

@@ -60,7 +60,9 @@ class ContractTypesTest < Minitest::Test
     Dir.mktmpdir do |root|
       workspace = Sigfactory::Workspace.new(root, contracts: [contract])
       file = File.join(root, "app.rb")
-      check = -> { workspace.send(:written_variables, ["app.rb"], facts) }
+      # One facts object for every read, so only the text can change the answer.
+      given = facts
+      check = -> { workspace.send(:written_variables, ["app.rb"], given) }
       File.write(file, "module Extra\n  def self.controller_path = 1\n  def self.lookup = 2\nend")
       assert_equal({ "#lookup" => "app.rb:3" }, check.call)
       File.write(file, "def later = target.prepend(Extra)")
