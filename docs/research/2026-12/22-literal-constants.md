@@ -36,7 +36,7 @@ The rule now looks for the names themselves, wherever they stand.
 - The constant's name as a string or a symbol, or before an assignment inside a string, takes the type of that name away. A call that only reads, as `const_get` does, is left out.
 - A method that writes a constant or runs a string (`const_set`, `class_eval`, and the like), spelled as a string or a symbol or defined again, takes every type away. The literal form `send(:const_set, :NAME, value)` counts as the write it is.
 - A computed name takes every type away wherever a call takes the name of a method, and so does an eval of code that is no literal. Nobody asks which values the name can have.
-- A template, or a file of any other kind that no parser here reads, is searched for the same by its text.
+- A template, or a file of any other kind that no parser here reads, is searched for the same by its text. A `load` in a template takes every type away, whatever its path.
 
 ## Which files count
 
@@ -65,10 +65,10 @@ Calls whose result has a type, off and on for the switch. The two columns are wi
 
 | App | Types from bodies off | Types from bodies on | Constants typed |
 | --- | ---: | ---: | ---: |
-| CodeTriage | TODO(measure) | TODO(measure) | 7 |
-| Writebook | TODO(measure) | TODO(measure) | 0 |
-| Campfire | TODO(measure) | TODO(measure) | 0 |
-| Lobsters | TODO(measure) | TODO(measure) | 69 |
+| CodeTriage | 1,319 → 1,328 | 1,402 → 1,411 | 7 |
+| Writebook | 2,251 → 2,251 | 2,322 → 2,322 | 0 |
+| Campfire | 3,294 → 3,294 | 3,334 → 3,334 | 0 |
+| Lobsters | 7,070 → 7,119 | 7,183 → 7,232 | 69 |
 
 Writebook had 48 and Campfire 68 under the first rule.
 One line in each takes them all away: a `class_eval` of `"def #{name}"` in Writebook, and `public_send(direction, size)` in Campfire.
