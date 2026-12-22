@@ -69,7 +69,8 @@ class CheckDbTest < Minitest::Test
 
   # A migration runs before the columns that a later one removes are gone,
   # so a use of one there is no finding; a misspelled name, a use after the
-  # removal, and the same name in the app's own code are.
+  # removal, the same name in the app's own code, and a writer that a model
+  # made of the older columns lacks are.
   def test_a_migration_finds_the_columns_a_later_one_removes
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
@@ -99,7 +100,8 @@ class CheckDbTest < Minitest::Test
       _, out, = Shop.sigfactory(dir, "check", "--no-baseline")
 
       assert_equal ["app/models/order_cleanup.rb:2 tracker", "db/migrate/20250101000000_add_tracker.rb:5 trackr",
-                    "db/migrate/20250101000000_add_tracker.rb:6 trackr", "db/migrate/20250201000000_remove_tracker.rb:5 tracker"],
+                    "db/migrate/20250101000000_add_tracker.rb:6 tracker", "db/migrate/20250101000000_add_tracker.rb:6 trackr",
+                    "db/migrate/20250201000000_remove_tracker.rb:5 tracker"],
                    out.lines.grep(/order_cleanup|db\/migrate/).map { |line| "#{line[/\A[^:]+:\d+/]} #{line[/(?:column |`)(tracke?r)/, 1]}" }, out
     end
   end
