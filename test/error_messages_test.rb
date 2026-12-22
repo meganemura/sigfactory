@@ -37,6 +37,12 @@ class ErrorMessagesTest < Minitest::Test
         end
       SRC
       assert_equal ["  def full_messages: () ?{ (untyped) -> untyped } -> untyped"], read.call
+      Probe.write(dir, "app/models/message_write.rb", <<~SRC)
+        class MessageWrite
+          def change(errors) = errors.define_singleton_method(:errors) { 7 }
+        end
+      SRC
+      assert_equal ["  def full_messages: () ?{ (untyped) -> untyped } -> untyped"], read.call
     end
   end
 end

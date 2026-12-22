@@ -782,6 +782,8 @@ module Sigfactory
         # on the Array, outside the on-self chain checked by member.calls.
         if member.owner == "ActiveModel::Errors" && member.name == "full_messages"
           replacements = answered_ahead(texts, %w[map deep_dup], aside(facts, texts, ["Array"]), inventory, late, instance: true)
+          # initialize_dup reads other.errors before sending deep_dup.
+          replacements.merge!(answered_ahead(texts, %w[errors], aside(facts, texts, [member.owner]), inventory, late, instance: true))
           if (place = replacements.values.first)
             found["#full_messages"] ||= place
           end
