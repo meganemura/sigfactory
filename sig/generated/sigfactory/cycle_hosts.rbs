@@ -1,0 +1,10 @@
+# Generated from lib/sigfactory/cycle_hosts.rb with RBS::Inline
+
+module Sigfactory
+  # A direct class-body include has an unknown module but a named host.
+  # Preserve the ordinary holds for nested calls, hooks and unresolved hosts.
+  module CycleHosts
+    # : (Hash[String, String], Array[[String?, String]], Receivers::Hierarchy, Array[[String, Integer, String, String]]) -> Set[[String, String]]
+    def self.disjoint: (Hash[String, String], Array[[ String?, String ]], Receivers::Hierarchy, Array[[ String, Integer, String, String ]]) -> Set[[ String, String ]]
+  end
+end

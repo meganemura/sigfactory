@@ -34,10 +34,14 @@ module Sigfactory
         end
       end
       return empty unless sites.uniq.size == sites.size && sites.all? { hosts.key?(_1) }
+      # Workspace normalizes both implicit roots to nil. Neither is disjoint.
+      return empty unless (hierarchy.parents.keys & %w[Object BasicObject]).empty?
       written = texts.values.flat_map { Outline.constant_writes(_1) }
       return empty if written.include?(nil)
       hierarchy.parents.each_key do |owner|
         next if written.include?(owner)
+        family = Receivers.ancestry(hierarchy.parents, owner).first + Receivers.descendants(hierarchy, owner)
+        next unless family.all? { |klass| hierarchy.mixins.fetch(klass, []).empty? }
         next unless hosts.values.all? { |host| !written.include?(host) && !Receivers.related?(hierarchy.parents, owner, host) }
         names.each { |name| empty << ["::#{owner}", name] }
       end

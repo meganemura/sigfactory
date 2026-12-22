@@ -1737,12 +1737,12 @@ module Sigfactory
         redefined = static
       end
       sets = Workspace.variable_sets(texts, responders: responders(texts, facts))
-      mixins = texts.sort.flat_map { |path, text| Outline.dynamic_mixins(text).map { |name, line| [name, "#{path}:#{line}"] } }
+      mixins = texts.sort.flat_map { |path, text| Outline.dynamic_mixins(text).map { |name, line| [name, "#{path}:#{line}"] } } #: Array[[String?, String]]
       independent = Set.new #: Set[[String, String]]
       if ENV["SIGFACTORY_IVAR_CYCLE"] == "1"
         require_relative "cycle_hosts"
         independent = CycleHosts.disjoint(texts, mixins, hierarchy, reads)
-      end #: Array[[String?, String]]
+      end
       code = Assigned::Code.new(texts, facts.templates)
 # Research: the parameters of a mailer's actions from the class calls
 # that deliver them (Signatures#own_mailer_actions).
