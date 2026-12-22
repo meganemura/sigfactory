@@ -4,6 +4,7 @@
 require "prism"
 require "set"
 require_relative "assigned"
+require_relative "binding_uses"
 require_relative "outline"
 
 module Sigfactory
@@ -96,7 +97,7 @@ module Sigfactory
     end
 
     # A text with none of these has no call or name that counts.
-    MAY = /#{(["Binding"] + NAMES + EVALS.map(&:to_s) + BY_NAME.map(&:to_s)).uniq.map { Regexp.escape(_1) }.join("|")}/ #: Regexp
+    MAY = /#{(["Binding"] + BindingUses::ASSERTIONS.map(&:to_s) + NAMES + EVALS.map(&:to_s) + BY_NAME.map(&:to_s)).uniq.map { Regexp.escape(_1) }.join("|")}/ #: Regexp
 
     # Whether a text no one parsed names a way to a Binding: the word after
     # a dot or a colon, or as a string, as a call or a name of it stands.
@@ -128,6 +129,9 @@ module Sigfactory
 
           # On a Proc, a string that asks for its binding gives the frame of its block.
           return [line, nil, nil] if EVALS.include?(node.name) && args.first&.slice&.match?(/\bbinding\b/)
+
+          # The first argument is the code; what follows says the difference.
+          return [line, nil, nil] if BindingUses::ASSERTIONS.include?(node.name) && args.first&.then { BindingUses.writes?(_1) }
 
           if BY_NAME.include?(node.name) && computed?(args.first)
             more = args.size > 1 || args.any? { _1.is_a?(Prism::SplatNode) || _1.is_a?(Prism::ForwardingArgumentsNode) }
