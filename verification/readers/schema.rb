@@ -193,7 +193,7 @@ module Schema
       calls: calls.select { ASSOC.include?(_1.name) && !_1.receiver } }
   end
 
-  def self.association_options(node, extension: nil, class_name: nil, polymorphic: false, belongs_to: false)
+  def self.association_options(node, extension: nil, class_name: nil, polymorphic: false, belongs_to: false, inverse: nil)
     return {} unless node
     return unless node.is_a?(Prism::KeywordHashNode)
     options = {}
@@ -202,6 +202,7 @@ module Schema
       key = entry.key.unescaped
       return if options.key?(key)
       options[key] = case key
+                     when "inverse_of" then ":#{inverse}" if inverse && entry.value.is_a?(Prism::SymbolNode) && literal(entry.value) == inverse
                      when "dependent" then ":destroy" if entry.value.slice == ":destroy"
                      when "optional" then "true" if entry.value.is_a?(Prism::TrueNode)
                      # A counter or a touch writes the parent when the record changes;
@@ -229,8 +230,10 @@ module Schema
     # A scope can narrow a singular read or group a collection. Keep it for the
     # contracts that read what the reader gives.
     scoped = args.shift if args.first.is_a?(Prism::LambdaNode)
-    return result.merge(reason: "unsupported options") if (call.block && !block_extension) || args.size > 1 ||
-      !association_options(args.first, extension:, class_name: singular && singular[:class_name], belongs_to: call.name == :belongs_to)
+    inverse = row[:stem] if call.name == :has_many && !scoped && !call.block && !extension && !singular
+    options = association_options(args.first, extension:, class_name: singular && singular[:class_name],
+      belongs_to: call.name == :belongs_to, inverse:)
+    return result.merge(reason: "unsupported options") if (call.block && !block_extension) || args.size > 1 || !options
     many = call.name == :has_many
     class_name = singular && singular[:class_name]
     matches = models.select do |model|
@@ -241,6 +244,17 @@ module Schema
     from, to = call.name == :belongs_to ? [row, target] : [target, row]
     fk = "#{to[:stem]}_id"
     return result.merge(reason: "no matching keys") unless tables[from[:table]][fk] && tables[to[:table]]["id"]
+    if options.key?("inverse_of")
+      return result.merge(reason: "unsupported options") unless (options.keys - %w[inverse_of dependent]).empty?
+
+      # Only a direct reciprocal reader on the same key. The portable
+      # collection offers block find, never the loaded proxy's ID scan.
+      back = target.fetch(:associations, []).select { _1[:name] == inverse }
+      return result.merge(reason: "unsupported options") unless back.one? && back.first[:type] &&
+        back.first[:kind] == :belongs_to && back.first[:target] == row[:owner] &&
+        !back.first[:scoped] && back.first[:foreign_key] == fk && back.first[:key_table] == from[:table]
+      result[:inverse] = inverse
+    end
     result.merge(target: target[:owner], foreign_key: fk, key_table: from[:table],
                  type: many ? "::#{target[:owner]}::_Rows" : "::#{target[:owner]}?", **(scoped ? { scoped: true } : {}))
   end
@@ -267,10 +281,21 @@ module Schema
     raise "No conventional base" unless base
     models = groups.filter_map { |name, defs| model(name, *defs.first, tables, base, booted[name]) if defs.one? }
     models.each do |row|
-      calls = row.delete(:calls)
+      calls = row.fetch(:calls)
       row[:associations] = calls.map { edge(row, _1, models, tables) }
       duplicates = (row[:columns] + row[:associations]).group_by { _1[:name] }.values.select { _1.size > 1 }
       duplicates.flatten.each { _1.merge!(reason: "name collision", type: nil) }
+    end
+    # Resolve inverses after the target's collisions have been checked,
+    # independent of the order in which model files were scanned.
+    models.each do |row|
+      row[:associations].each_with_index do |edge, index|
+        next unless edge[:kind] == :has_many && edge[:reason] == "unsupported options"
+        decl = row.fetch(:calls).fetch(index)
+        candidate = self.edge(row, decl, models, tables)
+        edge.replace(candidate) if candidate[:inverse]
+      end
+      row.delete(:calls)
     end
     rows = models.flat_map { _1[:columns] + _1[:associations] }
     { base:, models:, unmatched_tables: tables.keys - models.map { _1[:table] },
