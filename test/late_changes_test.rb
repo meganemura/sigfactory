@@ -164,7 +164,8 @@ class LateChangesTest < Minitest::Test
     keys = %w[placed_at customer].to_h { [Sigfactory::Signatures.changed_key("Order", _1), "app/services/late.rb:1"] }
     lines = Sigfactory::Signatures.of(Shop.facts, Shop.declarations, written: keys).fetch("order.rbs").lines.map(&:strip)
     assert_includes lines.join("\n"), "(:placed_at column) -> ::Array[untyped]"
-    assert_empty lines.grep(/placed_at: \(?::/)
+    # The keys of a select are names, whatever the column holds.
+    assert_empty lines.reject { _1.start_with?("type sigfactory_selects") }.grep(/placed_at: \(?::/)
     assert_includes lines, "def customer: () -> untyped"
     assert_includes lines, "%a{pure} def note: () -> ::String?"
   end

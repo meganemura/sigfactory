@@ -6,8 +6,8 @@ module Sigfactory
   # with columns gives an untyped value, but that value goes on: a class
   # method of the model runs inside it, so in `Order.select(:status).latest`
   # the `first!` of `def self.latest = first!.id` loads a record whose id
-  # is nil; a merge! puts its columns into another relation in place; and
-  # code that a create or a scoping block runs reads the model in it.
+  # is nil, and code that a create or a scoping block runs reads the model
+  # in it. A relation given other columns in place is LateChanges'.
   #
   # A value is followed from a constant that names a model, an association
   # by its name, or self on the class, through query methods, scopes, class
@@ -20,10 +20,6 @@ module Sigfactory
   # Pure: the texts and the models in, each model with the first path that
   # does so out. Knows Prism and nothing of Rails' code, files, or Steep.
   class ProjectedScopes
-    # The calls that change the columns of a relation in place, or run a
-    # block inside it. No receiver is asked: a name in the text is enough.
-    CALLS: Array[String]
-
     SELECTS: Array[Symbol]
 
     # The query methods that give the relation on, with its columns.
@@ -33,8 +29,8 @@ module Sigfactory
     # SQL, names, a value the database counts, or a row it writes.
     WITHOUT_RECORDS: Set[Symbol]
 
-    # The calls that run code of the model inside the relation: Active
-    # Record makes the record in the relation's scope, callbacks included.
+    # The calls that run code of the model inside the relation: a block, or
+    # the callbacks of the record that Active Record makes in its scope.
     MAKES: Set[Symbol]
 
     SENDS: Array[Symbol]
@@ -166,13 +162,6 @@ module Sigfactory
     # @rbs part: Part
     # : (Prism::CallNode, Part) -> Set[String]
     def projected_by: (Prism::CallNode, Part) -> Set[String]
-
-    # Whether the argument of a merge! brings columns: a projected relation,
-    # or a hash that names the query method.
-    # @rbs argument: Prism::Node
-    # @rbs part: Part
-    # : (Prism::Node, Part) -> bool
-    def projects?: (Prism::Node, Part) -> bool
 
     # Whether the model's class method or scope of the name may load a
     # record in the scope it runs in, or hand that scope on.

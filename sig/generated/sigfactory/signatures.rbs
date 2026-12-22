@@ -227,7 +227,7 @@ module Sigfactory
     def self.unsettled: (Facts, Hash[String, String]) -> Facts
 
     # The models that code of the app may read with chosen columns, each with
-    # the reason. A call that projects a relation in place names no model.
+    # the reason.
     # @rbs facts: Facts
     # @rbs written: Hash[String, String]
     # : (Facts, Hash[String, String]) -> Hash[String, String]
