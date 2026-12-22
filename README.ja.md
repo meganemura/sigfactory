@@ -171,6 +171,11 @@ sigfactory がまだ型をつけないヘルパーをテストが呼ぶので、
 Grape の検査のあとでコードが書き換えるかもしれないキーは型なしのままで、理由は `sigfactory untyped` が示します。
 既定ではオフです。
 
+`Sigfactory.grape_check_entities = true` は、`present order, with: OrderEntity` に渡すオブジェクトを entity と照合します。
+entity が expose する名前はオブジェクトのメソッドでなければならず、`documentation: { type: Integer }` に書いた型はそのメソッドが返す型と合っていなければなりません。
+たとえば、`OrderEntity` は `nmae` を expose しているが `Order` にそのメソッドはない、と指摘します。
+既定ではオフです。
+
 `Sigfactory.check_config = true` は、通常の検査に `config/` 以下の Ruby ファイルを加えます。
 `routes.rb` と `sigfactory.rb` は除きます。両方を有効にしても各ファイルを読むのは一度です。
 `check_config` を有効にして、起動したアプリが確認済みのメソッドを継承しているときは、

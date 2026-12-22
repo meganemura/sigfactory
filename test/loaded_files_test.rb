@@ -62,4 +62,18 @@ class LoadedFilesTest < Minitest::Test
       assert_equal late, others["lib/factory.rules"]
     end
   end
+
+  def test_a_listing_reaches_a_folder_that_no_text_spells
+    ["tmp/**/*.rules", "**/*.rules"].each do |pattern|
+      Dir.mktmpdir do |dir|
+        Probe.write(dir, "app/models/shelf.rb", "load Rails.root.join('tmp/loader.rb')\n")
+        Probe.write(dir, "tmp/loader.rb", "Dir['#{pattern}'].each { |file| load file }\n")
+        Probe.write(dir, "tmp/generated/deep/count.rules", "GiftCoupon.define_singleton_method(:count) { 'local' }\n")
+        Probe.write(dir, "tmp/generated/server.pid", "4321\n")
+        Probe.write(dir, "log/shop.log", "puts :shop\n")
+        others = Sigfactory::Workspace.new(dir).other_texts(["app/models/shelf.rb"])
+        assert_equal %w[tmp/generated/deep/count.rules tmp/loader.rb], others.keys.sort, pattern
+      end
+    end
+  end
 end

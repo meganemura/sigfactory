@@ -665,11 +665,26 @@ module Sigfactory
     # : (Array[Prism::Node], Prism::Node?) -> Range[Integer]?
     def self.counts: (Array[Prism::Node], Prism::Node?) -> Range[Integer]?
 
-    # Whether a def writes the local anywhere in its body.
+    # Whether a def writes the local anywhere, the defaults of its
+    # parameters included, which run before its first statement.
     # @rbs definition: Prism::DefNode
     # @rbs name: Symbol
     # : (Prism::DefNode, Symbol) -> bool
     def self.writes?: (Prism::DefNode, Symbol) -> bool
+
+    # Whether a def may run code before its first statement: the default of
+    # a parameter that is no literal. Such code can write another parameter
+    # (`name, extra = (name = :size)`), set it by its name through a
+    # binding, or change the string it holds.
+    # @rbs definition: Prism::DefNode
+    # : (Prism::DefNode) -> bool
+    def self.runs_first?: (Prism::DefNode) -> bool
+
+    # Whether a value runs no code of the app: a literal, or an array or a
+    # hash of literals alone.
+    # @rbs value: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.literal?: (Prism::Node) -> bool
 
     # Whether a call on receiver reaches Kernel#load, which is private:
     # with no receiver, on self, or on Kernel itself. Marshal's, YAML's,

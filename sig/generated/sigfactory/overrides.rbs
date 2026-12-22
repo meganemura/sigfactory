@@ -11,9 +11,38 @@ module Sigfactory
   #
   # A method that a namespace lists is not asked about here. The family of a
   # method (Signatures::Writer#own_methods) compares its body with the others.
+  #
+  # A file that the check leaves out, and that the boot does not load, may
+  # still run later and make a class below one of the app's. No namespace
+  # lists that class, so it is one of the unread here.
   class Overrides
     # What a superclass is written as where it makes a new class of its own.
-    MAKES: Regexp
+    MAKES: Array[[ String, Symbol ]]
+
+    # A class or module that an unread text states: the last names of what it
+    # stands below and of what it mixes in, and its methods with the side of
+    # each.
+    class Space < Data
+      attr_reader name(): String
+
+      attr_reader path(): String
+
+      attr_reader parents(): Array[String]
+
+      attr_reader mixins(): Array[String]
+
+      attr_reader defined(): Set[[ String, bool ]]
+
+      def self.new: (String name, String path, Array[String] parents, Array[String] mixins, Set[[ String, bool ]] defined) -> instance
+                  | (name: String, path: String, parents: Array[String], mixins: Array[String], defined: Set[[ String, bool ]]) -> instance
+
+      def self.members: () -> [ :name, :path, :parents, :mixins, :defined ]
+
+      def members: () -> [ :name, :path, :parents, :mixins, :defined ]
+    end
+
+    # The calls that run their block on an object of another class.
+    MOVES: Set[Symbol]
 
     # The classes and modules of the texts whose ancestry no text settles, by
     # name: each may stand below any class. In `class Sub < pick`, a call gives
@@ -21,17 +50,30 @@ module Sigfactory
     # constant does that is written with a value.
     attr_reader loose: Set[String]
 
-    @named: Hash[String, Array[Redefined::Definition]]
-
     @open: Array[Redefined::Definition]
 
+    @named: Hash[String, Array[Redefined::Definition]]
+
+    # The classes and modules of the unread texts.
+    attr_reader unread: Array[Space]
+
+    # The variables that an unread text writes, each with the place: by the
+    # class and the name where the write is on self in a class statement, and
+    # by the name alone where it may be on any object.
+    attr_reader written_on: Hash[[ String, String ], String]
+
+    attr_reader written_anywhere: Hash[String, String]
+
     # outlines are the namespaces of the texts, and settled the names of those
-    # whose superclass the booted app gave.
+    # whose superclass the booted app gave. unread are the texts among them
+    # that the outlines do not hold.
     # @rbs texts: Hash[String, String]
     # @rbs outlines: Array[Outline::Namespace]
     # @rbs settled: Set[String]
-    # : (Hash[String, String], Array[Outline::Namespace], Set[String]) -> void
-    def initialize: (Hash[String, String], Array[Outline::Namespace], Set[String]) -> void
+    # @rbs unread: Hash[String, String]
+    # @rbs hooks: Array[String]
+    # : (Hash[String, String], Array[Outline::Namespace], Set[String], ?unread: Hash[String, String], ?hooks: Array[String]) -> void
+    def initialize: (Hash[String, String], Array[Outline::Namespace], Set[String], ?unread: Hash[String, String], ?hooks: Array[String]) -> void
 
     # The place of a definition of the name that may answer ahead of a listed
     # method, or nil. listed says whether a namespace lists the method of an
@@ -50,13 +92,41 @@ module Sigfactory
     def last: (String) -> String
 
     # Whether no text settles the superclass of a class. held is what the
-    # texts define where one of them writes a constant that it does not name,
-    # which may then be any that no text defines.
+    # texts define, and any says that one of them writes a constant that it
+    # does not name, which may then be any that no text defines.
     # @rbs outline: Outline::Namespace
     # @rbs written: Set[String]
-    # @rbs held: Set[String]?
-    # : (Outline::Namespace, Set[String], Set[String]?) -> bool
-    def loose?: (Outline::Namespace, Set[String], Set[String]?) -> bool
+    # @rbs held: Set[String]
+    # @rbs any: bool
+    # : (Outline::Namespace, Set[String], Set[String], bool) -> bool
+    def loose?: (Outline::Namespace, Set[String], Set[String], bool) -> bool
+
+    # Whether a value is a new class that stands below none of the project's.
+    # A call on that class may give any other (`Struct.new(:a).then { Base }`).
+    # @rbs value: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def makes?: (Prism::Node?) -> bool
+
+    # @rbs path: String
+    # @rbs outline: Outline::Namespace
+    # : (String, Outline::Namespace) -> Space
+    def space: (String, Outline::Namespace) -> Space
+
+    # Records on each unread class the variables that a module it mixes in
+    # writes, whichever text states the module.
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> void
+    def mix: (Hash[String, String]) -> void
+
+    # Records the instance variables that a text writes. nesting holds the
+    # names of the class statements around the node, and own says whether self
+    # there is of the innermost one, or the program's own object.
+    # @rbs path: String
+    # @rbs node: Prism::Node
+    # @rbs nesting: Array[String]
+    # @rbs own: bool
+    # : (String, Prism::Node, Array[String], bool) -> void
+    def variables: (String, Prism::Node, Array[String], bool) -> void
 
     # The last names of the constants that a text writes with a value other
     # than a literal, and whether a text writes one it does not name.

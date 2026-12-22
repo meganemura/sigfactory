@@ -48,6 +48,7 @@ module Sigfactory
     :templates, #: Array[Facts::Template]
     :config_options, #: Array[String]
     :load_hooks, #: Array[Facts::LoadHook]
+    :binding_writer, #: String?
     :answers, #: Array[Facts::Answer]
     :infer_types, #: bool
     :check_templates, #: bool
@@ -671,13 +672,35 @@ end
     # they answer, each place in the app's files where a block or a def
     # opens that runs on an endpoint, the files that define an API or its
     # helpers, and those of the APIs and helper modules whose `params` is
-    # Grape's own.
+    # Grape's own. answering lists the classes whose objects answer names
+    # in method_missing, where the app asks to check its entities.
     Endpoints = Data.define(
       :helpers, #: Array[EndpointHelpers]
       :places, #: Array[EndpointPlace]
       :files, #: Array[String]
       :scopes, #: Array[String]
-      :inputs #: Array[EndpointInput]
+      :inputs, #: Array[EndpointInput]
+      :entities, #: Array[Entity]
+      :answering #: Array[String]
+    )
+
+    # A Grape entity, where the app asks to check them (grape_check_entities):
+    # the names it surely sends to its object, or why that is not known.
+    Entity = Data.define(
+      :name, #: String
+      :superclass, #: String?
+      :reason, #: String?
+      :reads #: Array[EntityRead]
+    )
+
+    # A name an entity sends to its object: the entity its value is
+    # presented with, the type its documentation gives, and whether each
+    # record of Active Record answers it.
+    EntityRead = Data.define(
+      :name, #: String
+      :using, #: String?
+      :type, #: String?
+      :record #: bool
     )
 
     # The params that the block of a route reads, where the app asks for
@@ -1064,6 +1087,7 @@ end
         patches: patches.map(&:to_json_value),
         config_options: config_options,
         load_hooks: load_hooks.map(&:to_h),
+        binding_writer: binding_writer,
         views: views.map { { owner: _1.owner, helpers: _1.helpers, helper_methods: _1.helper_methods.map(&:to_json_value) } },
         controllers: controllers.map { _1.to_h.merge(callbacks: _1.callbacks.map(&:to_h), arounds: _1.arounds.map(&:to_h), defined: _1.defined.transform_values(&:to_h)) },
         templates: templates.map(&:to_h),
@@ -1079,7 +1103,7 @@ end
         untyped_constants: untyped_constants,
         anonymous_concerns: anonymous_concerns.map(&:to_h),
         application_object: application_object && { superclass: application_object.superclass, methods: application_object.defined_methods.map(&:to_json_value) },
-        endpoints: endpoints && { helpers: endpoints.helpers.map { { modules: _1.modules, methods: _1.defined_methods.map(&:to_json_value) } }, places: endpoints.places.map(&:to_h), files: endpoints.files, scopes: endpoints.scopes, inputs: endpoints.inputs.map { |input| input.to_h.merge(params: input.params.map(&:to_h)) } },
+        endpoints: endpoints && { helpers: endpoints.helpers.map { { modules: _1.modules, methods: _1.defined_methods.map(&:to_json_value) } }, places: endpoints.places.map(&:to_h), files: endpoints.files, scopes: endpoints.scopes, inputs: endpoints.inputs.map { |input| input.to_h.merge(params: input.params.map(&:to_h)) }, entities: endpoints.entities.map { |entity| entity.to_h.merge(reads: entity.reads.map(&:to_h)) }, answering: endpoints.answering },
         test_libraries: test_libraries&.map { { feature: _1.feature, helper: _1.helper, gem: _1.gem, skipped: _1.skipped, error: _1.error, modules: _1.modules, group_modules: _1.group_modules, group_bodies: _1.group_bodies.map(&:to_h), patch_bodies: _1.patch_bodies.map(&:to_h), patch_methods: _1.patch_methods.map(&:to_json_value), group_dependencies: _1.group_dependencies, outside: _1.outside.map { |found| Facts.outside_value(found) }, named: _1.named.map { |found| Facts.outside_value(found) }, patches: _1.patches.map(&:to_json_value), includes: _1.includes.map { |mixin| { type: mixin.type, module: mixin.path } }, changed: _1.changed.map { |found| Facts.outside_value(found) } } },
         rake_files: rake_files && { gem: rake_files.gem, skipped: rake_files.skipped, error: rake_files.error, extends: rake_files.extends, outside: rake_files.outside.map { Facts.outside_value(_1) } },
         library_files: library_files && { files: library_files.files.map(&:to_h), outside: library_files.outside.map { Facts.outside_value(_1) } }
@@ -1176,6 +1200,7 @@ end
           patches: each("patches") { _1.patch },
           config_options: each("config_options") { _1.as(String) },
           load_hooks: each("load_hooks") { LoadHook.new(name: _1.fetch("name", String), base: _1.fetch("base", String)) },
+          binding_writer: self["binding_writer"].value.nil? ? nil : fetch("binding_writer", String),
           views: each("views") { View.new(owner: _1.fetch("owner", String), helpers: _1.each("helpers") { |name| name.as(String) }, helper_methods: _1.each("helper_methods") { |method| method.defined_method }) },
           controllers: each("controllers") { _1.controller },
           templates: each("templates") { _1.template },
@@ -1308,7 +1333,13 @@ end
           end
           EndpointInput.new(path: input.fetch("path", String), line: input.fetch("line", Integer), reason: input.optional("reason", String), params: params)
         end
-        Endpoints.new(helpers: helpers, places: places, files: each("files") { _1.as(String) }, scopes: each("scopes") { _1.as(String) }, inputs: inputs)
+        entities = each("entities") do |entity|
+          reads = entity.each("reads") do |read|
+            EntityRead.new(name: read.fetch("name", String), using: read.optional("using", String), type: read.optional("type", String), record: read.boolean("record"))
+          end
+          Entity.new(name: entity.fetch("name", String), superclass: entity.optional("superclass", String), reason: entity.optional("reason", String), reads: reads)
+        end
+        Endpoints.new(helpers: helpers, places: places, files: each("files") { _1.as(String) }, scopes: each("scopes") { _1.as(String) }, inputs: inputs, entities: entities, answering: each("answering") { _1.as(String) })
       end
 
       #: () -> Body
