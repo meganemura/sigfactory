@@ -2090,10 +2090,8 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
         end
         assignments = Replaced.applied(project.assignments(typed), replaced).map do |write|
           place = [write.path, write.line] #: [String, Integer]
-          next write unless unfollowed_lines.include?(place)
-          next write if apart_writes && !other_lines.include?(place) && collections.apart?(write.path, write.line, write.name)
-
-          write.with(type: "untyped")
+          keeps_type = apart_writes && !other_lines.include?(place) && collections.apart?(write.path, write.line, write.name)
+          unfollowed_lines.include?(place) && !keeps_type ? write.with(type: "untyped") : write
         end
         if filled
           assignments = assignments.map do |write|
