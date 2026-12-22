@@ -653,8 +653,6 @@ module Sigfactory
     class Writer
       @results: Hash[[ String, bool, String ], Results::Decision]
 
-      @results: Hash[[ String, bool, String ], Results::Decision]
-
       @hypotheses: Array[String]
 
       @module_calls: Hash[String, Array[String]?]?
