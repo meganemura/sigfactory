@@ -337,12 +337,14 @@ module Sigfactory
       every([first.is_a?(Prism::KeywordHashNode) ? nil : first, *keys].compact).all? do |node|
         case node
         when Prism::LocalVariableReadNode then frame.given.include?(node.name)
-        when Prism::CallNode then !node.receiver.nil? && node.arguments.nil? && node.block.nil?
+        when Prism::CallNode then KEEPS.include?(node.name) && !node.receiver.nil? && node.arguments.nil? && node.block.nil?
         else NAME_PARTS.include?(node.class)
         end
       end
     end
 
+    # What gives the name back as it was: `name.to_s.pluralize` is another one.
+    KEEPS = %i[to_s to_sym itself freeze dup first last].freeze #: Array[Symbol]
     NAME_PARTS = [Prism::SymbolNode, Prism::StringNode, Prism::InterpolatedSymbolNode, Prism::InterpolatedStringNode, Prism::EmbeddedStatementsNode, Prism::StatementsNode,
                   Prism::SplatNode, Prism::ArrayNode].freeze #: Array[singleton(Prism::Node)]
 
@@ -393,25 +395,33 @@ module Sigfactory
         # An object whose class the text does not show may have a method of
         # the app's own by that name, which takes no name of a column.
         other = on.nil? && @own.include?(name) && computed?(arguments)
-        note(node, on, handed(arguments)) unless other || from_caller?(arguments, frame)
+        note(node, on, handed(arguments, on)) unless other || from_caller?(arguments, frame)
       elsif name && (STATE.include?(name) || STATE_WRITERS.include?(name)) then note(node, on, @columns)
       elsif name && CONSTANT_CALLS.include?(name) then constant(node, name, arguments)
-      elsif ClosedWorld::METHOD_OBJECTS.include?(node.name) && macro?(arguments.first) then note(node, on, file_names)
-      elsif certain && !(name && (HARMLESS.include?(name) || READ_ELSEWHERE.include?(name) || @own.include?(name))) then note(node, on, spelled(arguments))
+      elsif ClosedWorld::METHOD_OBJECTS.include?(node.name) && macro?(arguments.first) then note(node, on, on ? @names.to_a : file_names)
+      elsif certain && !(name && (HARMLESS.include?(name) || READ_ELSEWHERE.include?(name) || @own.include?(name)))
+        # A send of a name that the text does not give may be of a macro.
+        note(node, on, name ? spelled(arguments) : handed(arguments, on))
       end
     end
 
     #: (Prism::Node?) -> bool
     def macro?(node) = (name = Redefined.literal_name(node)) ? MACROS.include?(name) || @passing.include?(name) : false
 
-    # The names that a macro is handed. Where its text computes one, it may
-    # be any that the file spells, as in `%i[placed_at].each { enum(_1) }`.
-    #: (Array[Prism::Node]) -> Array[String]
-    def handed(arguments)
+    # The names that a macro is handed. One that the text computes may be any
+    # where on holds the models it is called on, since a text can build a
+    # name that it spells nowhere. On any other value it is one that the file
+    # spells: `serializer.serialize(order)` would else take every column.
+    # @rbs arguments: Array[Prism::Node]
+    # @rbs on: Array[String]?
+    #: (Array[Prism::Node], ?Array[String]?) -> Array[String]
+    def handed(arguments, on = nil)
       return spelled(arguments) unless computed?(arguments)
 
       found = patterns(arguments)
-      found.empty? ? file_names : found | spelled(arguments)
+      return found | spelled(arguments) unless found.empty?
+
+      on ? @names.to_a : file_names
     end
 
     #: () -> Array[String]

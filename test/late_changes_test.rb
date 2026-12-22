@@ -65,13 +65,18 @@ class LateChangesTest < Minitest::Test
     assert_empty found("class Late\n  def change\n    create_table(:orders) { |t| t.belongs_to :customer }\n  end\nend")
   end
 
-  # A name that the text computes may be any that the file spells.
+  # A name that the text computes may be any, or any of its shape.
   def test_a_name_that_the_text_computes
-    assert_equal [[ORDER, ["placed_at"]]], found(go("%i[placed_at].each { |one| Order.enum(one, { a: 0 }) }"))
-    assert_equal [[ORDER, ["placed_at"]]], found("class Late\n  NAMES = %w[placed_at]\n  def go = Order.enum(*NAMES)\nend")
+    ["%i[placed_at].each { |one| Order.enum(one, { a: 0 }) }", "Order.attribute(%w[placed at].join(\"_\"), :integer)", "Order.enum(:\"\#{KEYS.first}\", { a: 0 })", "Order.enum(\"placed\" + name, { a: 0 })",
+     "Order.public_send(any, name, :integer)", "Order.method(:enum).call(name, { a: 0 })"].each { |code| assert_equal [[ORDER, NAMES.to_a]], found(go(code)), code }
+    assert_equal [[ORDER, NAMES.to_a]], found("class Late\n  NAMES = %w[placed_at]\n  def go = Order.enum(*NAMES)\nend")
+
     assert_equal [[ORDER, ["markdown_body"]]], found(go("%i[body placed_at].each { |one| Order.has_one(:\"markdown_\#{one}\") }"))
-    assert_equal [[ORDER, ["placed_at"]]], found("class Late\n  def go\n    macro = Order.method(:enum)\n    macro.call(:placed_at, { a: 0 })\n  end\nend")
-    assert_empty found(go("any.enum(name, { a: 0 })"))
+    assert_empty found(go("Order.public_send(any)"))
+    # `serializer.serialize(order)` spells the word of a macro too, so on
+    # any object it is a name that the file spells.
+    assert_empty found(go("any.serialize(name)"))
+    assert_equal [[ANY, ["placed_at"]]], found(go("%i[placed_at].each { |one| any.serialize(one) }"))
     # The app's own `store` is as likely as the one of Rails.
     own = { "app/models/shelf.rb" => "class Shelf\n  def store(one) = one\nend" }
     text = go("any.store(LIST.first, by: :placed_at)")
@@ -92,7 +97,9 @@ class LateChangesTest < Minitest::Test
     assert_equal [[ANY, ["markdown_body"]]], found(go("Order.has_markdown(:body)"), own.("def self.has_markdown(name) = has_one(:\"markdown_\#{name}\")"))
     # The caller gives the name, so the macro in the method says nothing.
     assert_empty found("class Order\n  def self.turn!(name) = enum(name, { placed_at: 0 })\nend")
-    ["def self.turn!(name = :placed_at) = enum(name)", "def self.turn!(name)\n    name = :placed_at\n    enum(name)\n  end"].each { |body| assert_equal [[ORDER, ["placed_at"]]], found("class Order\n  #{body}\nend"), body }
+    ["def self.turn!(name = :placed_at) = enum(name)", "def self.turn!(name)\n    name = :placed_at\n    enum(name)\n  end", "def self.turn!(name) = has_many(name.to_s.pluralize)",
+     "def self.turn!(*names) = enum(names.join)"].each { |body| assert_equal [[ORDER, NAMES.to_a]], found("class Order\n  #{body}\nend"), body }
+
   end
 
   # What a class keeps of its columns says how each is read.
