@@ -5920,3 +5920,28 @@ project overlays by design and rejects unsupported shapes. Before use in
 inference require the complete effective environment, pinned iteration and
 dispatch, trusted library behavior and actual integer argument evidence.
 No additional verified method or generated type is claimed.
+
+### Does a final local read recover both sides of ||=?
+
+[GuardedLocal.exactCoverage](../../verification/lean/GuardedLocal.lean)
+characterizes normal paths. The inferred result must cover the prior value
+when the guard skips the assignment or that value is truthy. It must cover
+the RHS when the guard executes and the old value is nil or false.
+GuardedLocal.joined gives a conservative implementation check. Require
+both independently established types to fit the candidate. GuardedLocal.nullable
+specializes this to a nullable record and a record RHS. Check all reaching
+definitions, including implicit nil, and reject incomplete evidence,
+rebindings, hidden writes, captures, partial calls and other exits.
+The final local must denote the same binding through the read.
+
+Run ruby verification/metrics/guarded_local.rb. Scarp missed String after
+an unconditional fallback from String? to Integer. With an independent
+boolean guard it included all observed classes. Guarding with the local
+itself again lost String. The probe exhausts four boolean input pairs per
+case. These are raw body reports, outside the gem's existing veto.
+
+In a historical Lobsters snapshot the final body and initial find_by
+were Comment? and the fallback find was Comment. This satisfies the
+nominal inclusion check only. Multiple receiver alternatives, scalar
+lookup inputs, stable bindings and actual contract applicability remain
+obligations. No measured gain follows from this proof alone.
