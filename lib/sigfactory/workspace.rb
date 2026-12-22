@@ -28,6 +28,7 @@ require_relative "plain"
 require_relative "plain_shadows"
 require_relative "closed_world"
 require_relative "redefined"
+require_relative "renamed"
 require_relative "literal_constants"
 require_relative "rake_files"
 require_relative "receivers"
@@ -96,6 +97,7 @@ module Sigfactory
     # @rbs @hypotheses: Array[String]
     # @rbs @closed_world_unread: Hash[String, String]?
     # @rbs @other_texts: Hash[String, String]?
+    # @rbs @renamed: Renamed?
     # @rbs @replaced: String?
     # @rbs @code_files: [Hash[String, String], Hash[String, String], Hash[String, String]]?
     # @rbs @linked: bool
@@ -380,7 +382,9 @@ module Sigfactory
           added = paths.filter_map { |path| (text = code_of(path)) && [path, text] }.to_h
           found.merge!(added)
         end
-        found
+        renamed = Renamed.new(found)
+        @renamed = renamed
+        renamed.plain(found)
       end
       taken = read.to_set
       texts.reject { |path, _| taken.include?(path) }
@@ -393,6 +397,7 @@ module Sigfactory
     def replacing(folder)
       @replaced = "#{folder.delete_prefix("#{File.expand_path(@root)}/")}/"
       @other_texts = nil
+      @renamed = nil
     end
 
     # The files by which a folder that the templates and checked commands
@@ -427,6 +432,16 @@ module Sigfactory
     def digest_of(path)
       full = File.join(@root, path.to_s)
       Digest::SHA256.file(full).hexdigest if File.file?(full)
+    end
+
+    # The texts as the readers of what the app may replace read them: with
+    # Ruby's own names where the app gives another to one of Ruby's methods
+    # that change a class (Renamed), as other_texts are already.
+    # @rbs texts: Hash[String, String]
+    #: (Hash[String, String]) -> Hash[String, String]
+    def by_own_names(texts)
+      other_texts([]) unless @renamed
+      @renamed&.plain(texts) || texts
     end
 
     # Whether a file holds code by its kind.
@@ -1067,7 +1082,7 @@ module Sigfactory
       kept = @written_variables
       return kept[2] if kept && kept[0].equal?(facts) && kept[1] == texts
 
-      found = variables_written(texts, facts)
+      found = variables_written(by_own_names(texts), facts)
       @written_variables = [facts, texts, found]
       found
     end
@@ -1562,6 +1577,7 @@ module Sigfactory
     def raise_ends?(checked, facts)
       names = %w[raise fail]
       texts = checked.to_h { |path| [path, File.read(File.join(@root, path), encoding: "UTF-8")] }
+      texts = by_own_names(texts)
       return false if names.any? { ClosedWorld.may_answer_ahead?(texts, _1) }
 
       facts.patches.none? { |patch| %w[Kernel Object BasicObject].include?(patch.name) && patch.defined_methods.any? { names.include?(_1.name) } }
@@ -2321,7 +2337,7 @@ module Sigfactory
       # one, unless each round's types of the local's writes settle it.
       reassigned = checked.to_h { |path| [path, Reassigned.scan(File.read(File.join(@root, path), encoding: "UTF-8"))] }
       reads = checked.flat_map { |path| Outline.variable_reads(File.read(File.join(@root, path), encoding: "UTF-8")).map { |line, written, read| [path, line, written, read] } } #: Array[[String, Integer, String, String]]
-      texts = checked.to_h { |path| [path, File.read(File.join(@root, path), encoding: "UTF-8")] }
+      texts = by_own_names(checked.to_h { |path| [path, File.read(File.join(@root, path), encoding: "UTF-8")] })
       accessor_sites = if ENV["SIGFACTORY_ACCESSOR_CALLERS"] == "1" && project.failed.empty?
                          AccessorCallers.sites(texts, attributes, facts, closed_world_unread(checked))
                        end

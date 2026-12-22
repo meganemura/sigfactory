@@ -64,6 +64,8 @@ module Sigfactory
 
     @replaced: String?
 
+    @renamed: Renamed?
+
     @other_texts: Hash[String, String]?
 
     @closed_world_unread: Hash[String, String]?
@@ -220,6 +222,13 @@ module Sigfactory
     # @rbs path: String?
     # : (String?) -> String?
     def digest_of: (String?) -> String?
+
+    # The texts as the readers of what the app may replace read them: with
+    # Ruby's own names where the app gives another to one of Ruby's methods
+    # that change a class (Renamed), as other_texts are already.
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> Hash[String, String]
+    def by_own_names: (Hash[String, String]) -> Hash[String, String]
 
     # Whether a file holds code by its kind.
     # @rbs path: String
