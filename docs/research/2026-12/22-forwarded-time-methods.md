@@ -37,6 +37,11 @@ An untyped result claims nothing about the value, so it holds there too.
 - A test boots the shop and checks calls through a value of `Time.current` and through a datetime column. `monday?`, `beginning_of_day`, `round(2)`, and a method that an initializer adds to `Time` pass. `no_such_thing`, `mnday?`, and `beginning_of_dy` are refused.
 - Active Support 8.2.0.alpha has the same three bodies under these names, by their digests.
 
+## Measured
+
+On Lobsters the one false finding of this kind, `Time.current.monday?`, is gone, and Campfire and Writebook had none.
+No typed call and no other finding changed on the three, with types from bodies on.
+
 ## Left out
 
 - `method_missing` calls `__send__`, so a zoned time answers the private methods of `Time` as well, such as `puts`. They stay undeclared, and a call of one is still refused.
@@ -53,4 +58,3 @@ The checker refuses `message.list_id`, and the call raises. Nothing had to chang
 The results are untyped, so a call on `Time.current.beginning_of_day` is not checked.
 `method_missing` gives a `TimeWithZone` where the method of `Time` gives a time, a range of them for a range, and any other value as it is.
 A type for the calculations can stand on that, once the bodies of `DateAndTime::Calculations` are read.
-No app was measured with this change yet.
