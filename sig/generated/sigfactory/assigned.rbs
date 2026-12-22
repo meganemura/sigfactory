@@ -75,6 +75,42 @@ module Sigfactory
     # : () -> bool
     def self.built_with_new?: () -> bool
 
+    # What the booted app says of the libraries that run its code: the class
+    # each load hook ran its blocks on, whether its Psych loads YAML with no
+    # class but its own plain ones, whether code outside the texts may call
+    # them, as it may a plain project's, and the source of each template that
+    # sigfactory reads no Ruby of.
+    class Library < Data
+      attr_reader hooks(): Hash[String, String]
+
+      attr_reader safe_yaml(): bool
+
+      attr_reader plain(): bool
+
+      attr_reader unread(): Array[String]
+
+      def self.new: (Hash[String, String] hooks, bool safe_yaml, bool plain, Array[String] unread) -> instance
+                  | (hooks: Hash[String, String], safe_yaml: bool, plain: bool, unread: Array[String]) -> instance
+
+      def self.members: () -> [ :hooks, :safe_yaml, :plain, :unread ]
+
+      def members: () -> [ :hooks, :safe_yaml, :plain, :unread ]
+    end
+
+    UNREAD: Library
+
+    # @rbs facts: Facts
+    # @rbs lock: String?
+    # @rbs unread: Array[String]
+    # : (Facts, String?, Array[String]) -> Library
+    def self.library: (Facts, String?, Array[String]) -> Library
+
+    # Whether YAML.load is a safe load in the app: Psych 4 made it one. Ruby
+    # 3.1 and later come with it, and the lock can name an older one. With
+    # no lock, nothing says which Psych the app loads.
+    # : (String?, String?) -> bool
+    def self.safe_yaml?: (String?, String?) -> bool
+
     # A place the assumption covers, and what the code there does.
     class Taken < Data
       attr_reader path(): String
@@ -96,8 +132,9 @@ module Sigfactory
     # @rbs plain: bool
     # @rbs models: Array[String]
     # @rbs templates: Array[Facts::Template]
-    # : (Hash[String, String], Array[Facts::Controller], ?plain: bool, ?models: Array[String], ?templates: Array[Facts::Template]) -> Array[Variable]
-    def self.variables: (Hash[String, String], Array[Facts::Controller], ?plain: bool, ?models: Array[String], ?templates: Array[Facts::Template]) -> Array[Variable]
+    # @rbs library: Library
+    # : (Hash[String, String], Array[Facts::Controller], ?plain: bool, ?models: Array[String], ?templates: Array[Facts::Template], ?library: Library) -> Array[Variable]
+    def self.variables: (Hash[String, String], Array[Facts::Controller], ?plain: bool, ?models: Array[String], ?templates: Array[Facts::Template], ?library: Library) -> Array[Variable]
 
     # A module alone has no one receiver. The booted controller gives
     # both the effective callback chain and the def reached by a symbol.
@@ -205,12 +242,25 @@ module Sigfactory
 
       @hooked: Set[String]
 
+      @library: Library
+
+      @given: GivenNames
+
+      @timed: Hash[Prism::Node, Symbol]
+
+      @runs_hooks: bool
+
+      @changes_array: bool
+
+      @reopened: Set[String]
+
       @mixes: Hash[String, Array[Prism::Node]]
 
       # @rbs files: Hash[String, String]
       # @rbs templates: Array[Facts::Template]
-      # : (Hash[String, String], ?Array[Facts::Template]) -> void
-      def initialize: (Hash[String, String], ?Array[Facts::Template]) -> void
+      # @rbs library: Library
+      # : (Hash[String, String], ?Array[Facts::Template], ?library: Library) -> void
+      def initialize: (Hash[String, String], ?Array[Facts::Template], ?library: Library) -> void
 
       # Whether a call of the name with no receiver ends the path. raise and
       # fail end it, and render and the redirects end a before_action's,
@@ -363,27 +413,204 @@ module Sigfactory
       # The calls that mix a module into their receiver.
       MIXERS: Set[Symbol]
 
+      # Every call that can change how a class builds its objects.
+      CHANGES: Set[Symbol]
+
       # Modules of Ruby's own that define no initialize and no hook.
       PLAIN_MIXINS: Set[String]
 
-      # A class body gives its class as host; a module body gives the
-      # module's last name as mod, since its own mixins and definitions by
-      # call decide whether it is plain; anything else, a def, a block, or
-      # the top of a text, gives neither, and a reopening there may be on
-      # any class.
-      # inst says that self is an instance of a class of the texts, as in
-      # the body of its instance method, where a send by a name the text
-      # does not spell reaches no class method such as allocate.
-      # : (Prism::Node, String?, String?, ?bool) -> void
-      def opens: (Prism::Node, String?, String?, ?bool) -> void
+      # What self and the locals are where a node stands. A class body gives
+      # its class as host; a module body gives the module's last name as mod,
+      # since its own mixins and definitions by call decide whether it is
+      # plain; anything else, a def, a block, or the top of a text, gives
+      # neither, and a reopening there may be on any class.
+      # meta says that self is the singleton class of a class or a module of
+      # the texts, and inst that it is an instance of a class of the texts,
+      # as in the body of its instance method, where a send by a name the
+      # text does not spell reaches no class method such as allocate.
+      # method is the def around, with the last name of the class whose body
+      # holds it. locals has the block parameters whose value a library
+      # decides: a class by its name, or nil for an object that is no class.
+      class Around < Data
+        attr_reader host(): String?
+
+        attr_reader mod(): String?
+
+        attr_reader meta(): bool
+
+        attr_reader inst(): bool
+
+        attr_reader method(): [ Prism::DefNode, String ]?
+
+        attr_reader locals(): Hash[Symbol, String?]
+
+        def self.new: (String? host, String? mod, bool meta, bool inst, [ Prism::DefNode, String ]? method, Hash[Symbol, String?] locals) -> instance
+                    | (host: String?, mod: String?, meta: bool, inst: bool, method: [ Prism::DefNode, String ]?, locals: Hash[Symbol, String?]) -> instance
+
+        def self.members: () -> [ :host, :mod, :meta, :inst, :method, :locals ]
+
+        def members: () -> [ :host, :mod, :meta, :inst, :method, :locals ]
+      end
+
+      NO_LOCALS: Hash[Symbol, String?]
+
+      NOWHERE: Around
+
+      # : (Prism::Node, Around) -> void
+      def opens: (Prism::Node, Around) -> void
+
+      # The ways a call can build an object behind initialize, or change how
+      # a class builds one.
+      # : (Prism::CallNode, Around) -> void
+      def called: (Prism::CallNode, Around) -> void
+
+      # A call by a name given as an argument. A name the text spells is the
+      # call it makes; so is each name a parameter can hold, where every
+      # caller spells one. Any other name may be allocate, or a change of a
+      # class, unless the receiver is an object that is no class.
+      # : (Prism::CallNode, Symbol, Array[Prism::Node], Around) -> void
+      def sent: (Prism::CallNode, Symbol, Array[Prism::Node], Around) -> void
+
+      # The names a parameter of the def around can hold, nil where the
+      # texts do not show each caller. Code outside a plain project calls
+      # its methods too.
+      # : (Prism::Node?, Around) -> Array[Symbol]?
+      def given: (Prism::Node?, Around) -> Array[Symbol]?
+
+      # Whether a receiver is an object that is no class.
+      # : (Prism::Node?, Around) -> bool
+      def object?: (Prism::Node?, Around) -> bool
+
+      # Whether a call by a name passes nothing on: no method of an object
+      # that is no class empties it with no argument.
+      # : (Prism::CallNode, Symbol, Array[Prism::Node]) -> bool
+      def bare?: (Prism::CallNode, Symbol, Array[Prism::Node]) -> bool
+
+      # The methods of any object that, given an argument, can empty it, run
+      # code on it, or make a call by another name.
+      FILLS: Array[String]
+
+      # Whether a computed name keeps a text around it that none of those
+      # has, as in `send("#{key}=", value)`.
+      # : (Prism::Node?) -> bool
+      def self.affixed?: (Prism::Node?) -> bool
+
+      # Whether what a send with no argument gives can only be a number or a
+      # duration: `length.public_send(unit).ago`. allocate would give an
+      # object with no `ago`, and Ruby would raise before anything reads it.
+      # Active Support defines the four names on nothing else, and no text
+      # may define one, or answer it through method_missing.
+      # : (Prism::CallNode) -> bool
+      def duration?: (Prism::CallNode) -> bool
+
+      # A call that runs a block or a string with a class as self, defines,
+      # removes, or renames a method of it, or mixes a module into it.
+      # : (Prism::CallNode, Symbol, Array[Prism::Node], Around) -> void
+      def changed: (Prism::CallNode, Symbol, Array[Prism::Node], Around) -> void
+
+      # A module mixed into a class. A module's own mixins are read when the
+      # module is mixed in, and extend changes no instance, as a mixin of a
+      # singleton class changes none.
+      # : (Prism::CallNode, Symbol, Array[Prism::Node], Around) -> void
+      def mixed: (Prism::CallNode, Symbol, Array[Prism::Node], Around) -> void
+
+      # Whether an expression is a class or a module made there with nothing
+      # above it, as in `Class.new.include(Helper)`: nothing else holds it.
+      # : (Prism::Node?) -> bool
+      def fresh?: (Prism::Node?) -> bool
+
+      # Whether an expression names Ruby's own Class or Module.
+      # : (Prism::Node?) -> bool
+      def ruby_class?: (Prism::Node?) -> bool
+
+      # A class made by `Class.new(Box)` whose block, or whose name, gives it
+      # an initialize of its own runs that in place of Box's.
+      # : (Prism::Node, Prism::Node) -> void
+      def subclass: (Prism::Node, Prism::Node) -> void
+
+      # A constant the texts give a class by hand, and then open with
+      # `class Kid`, holds that class: its initialize may be another class's.
+      # Name is nil where the text does not spell it, and value where it does
+      # not say which value the constant takes.
+      # : (Prism::Node, String?, Prism::Node?) -> void
+      def assigned: (Prism::Node, String?, Prism::Node?) -> void
+
+      # Whether a block of a new class may change how its objects are built.
+      # : (Prism::Node) -> bool
+      def self.shapes?: (Prism::Node) -> bool
+
+      # Reads the block of a call that a library, or Ruby, runs in a known
+      # way: what self is in it, and what it passes. Gives whether it did.
+      # Any other block may run anywhere.
+      # : (Prism::CallNode, Around) -> bool
+      def ran: (Prism::CallNode, Around) -> bool
+
+      # `Module.new { ... }` runs its block with the module as self, which no
+      # class holds yet. A mixin of it is judged where it is mixed in, as one
+      # the texts do not give whole.
+      # : (Prism::CallNode) -> Around?
+      def made: (Prism::CallNode) -> Around?
+
+      # `ActiveSupport.on_load(:active_record) { ... }` runs its block on the
+      # one class the booted app ran that name's blocks on. A text that runs
+      # load hooks itself may add another. A class of the texts stays
+      # unread, since the verdict reads no def of such a block.
+      # : (Prism::CallNode, Around) -> Around?
+      def hooked: (Prism::CallNode, Around) -> Around?
+
+      # Zeitwerk's `Rails.autoloaders.main.on_load("Name") { |name| ... }`
+      # passes the class it loaded under that name.
+      # : (Prism::CallNode, Prism::BlockNode, Around) -> Around?
+      def autoloaded: (Prism::CallNode, Prism::BlockNode, Around) -> Around?
+
+      ITERATORS: Set[Symbol]
+
+      # An array the def writes out runs the block of its each with self as
+      # it is, so a block in an instance method keeps its object.
+      # : (Prism::CallNode, Around) -> Around?
+      def iterated: (Prism::CallNode, Around) -> Around?
+
+      # The callbacks Active Record and Active Model run with the record.
+      CALLBACKS: Set[Symbol]
+
+      # `after_create { |record| ... }` passes the record, which is an object
+      # of a model and no class.
+      # : (Prism::CallNode, Prism::BlockNode, Around) -> Around?
+      def recorded: (Prism::CallNode, Prism::BlockNode, Around) -> Around?
+
+      # The name of the one parameter a block takes, `it` where it takes it
+      # by that word, nil where the block writes it again or takes another.
+      # : (Prism::BlockNode) -> Symbol?
+      def self.passed: (Prism::BlockNode) -> Symbol?
+
+      # Whether every binding of a local in a tree writes an array out.
+      # : (Prism::Node, Symbol) -> bool
+      def self.arrays_only?: (Prism::Node, Symbol) -> bool
+
+      # : (Prism::Node, Symbol) -> Integer
+      def self.written_arrays: (Prism::Node, Symbol) -> Integer
+
+      # What the whole program says that a block or a send is judged by: a
+      # load hook it runs, a change of Array or of one array, the time names
+      # called on what a send gives, and the classes it opens with no
+      # superclass written, which a constant may have held before.
+      # : (Prism::Node) -> void
+      def surveyed: (Prism::Node) -> void
+
+      # : (Prism::Node?) -> bool
+      def self.array?: (Prism::Node?) -> bool
 
       # The receiver of a reopening call names the classes it opens: self
       # in a class body is that class, in a module body it makes the
       # module not plain, a constant names the classes of the texts it may
       # be, `X.singleton_class` is X's, and anything else may be any class.
       # what is loud's, for that last case.
-      # : (Prism::Node, Prism::Node?, String?, String?, String?) -> void
-      def touch: (Prism::Node, Prism::Node?, String?, String?, String?) -> void
+      # : (Prism::Node, Prism::Node?, Around, String?) -> void
+      def touch: (Prism::Node, Prism::Node?, Around, String?) -> void
+
+      # Opens the classes of the texts that a written name may be.
+      # : (String) -> void
+      def named: (String) -> void
 
       # Whether a call is String's own prepend, as in
       # `url.prepend("https://")`: Ruby's prepend of a module refuses a

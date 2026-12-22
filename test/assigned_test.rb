@@ -515,7 +515,22 @@ end
      'class Module; alias prepend by_name; end; to.prepend("Mod")', 'Module.define_method(:prepend) { }; to.prepend("Mod")',
      'class Mixer < SimpleDelegator; def method_missing(m, *a) = super(m, *a.map { Object.const_get(_1) }); end; to.prepend("Mod")',
      'module Names; refine(Module) { def prepend(n) = super(Object.const_get(n)) }; end; to.prepend("Mod")', "Box.include(mod)",
-     "Box.send(name)", "Box.public_send(name, :x)", "Box.method(name).call", "class Other; def self.go(name) = send(name); end", "class Other; def go(name) = [1].each { send(name) }; end",
+     "Box.send(name)", "Box.public_send(name, :x)", "Box.method(name).call", "class Other; def self.go(name) = send(name); end", "class Other; def go(name) = list.each { send(name) }; end",
+     "Box.send(:prepend, Mod)", "Box.send(:public_send, :prepend, Mod)", "Box.method(:prepend).call(Mod)", "[Box, Mod].reduce(:prepend)", "[Box, Mod].reduce(&:prepend)",
+     "Box.send(:define_method, :initialize) { }", "Box.send(:remove_method, :initialize)", "Class.new(Box) { def initialize = nil }", "Kid = Class.new(Box); class Kid; def initialize = nil; end",
+     "Class.new(Box, &body)", "module M; end; M::Kid = Class.new(Box); class M::Kid; def initialize = nil; end", "Kid ||= Class.new(Box); class Kid; end",
+     "Kid, other = Class.new(Box), 1; class Kid; end", "Object.const_set(:Kid, Class.new(Box)); class Kid; end", "Object.const_set(name, Class.new(Box)); class Kid; end",
+     "kid = Class.new(Box); Kid = kid; class Kid; end", "Kid = Box.dup; class Kid; end", "Kid = Box; class Kid; end",
+     "class Other; def go(name); list = []; def list.each = yield; list.each { send(name) }; end; end",
+     "class Other; def go(name); list = []; class << list; def each = yield; end; list.each { send(name) }; end; end",
+     "Class.new(base) { def initialize = nil }", "class Box; def fill(name, key) = send(name, key); end", "class Box; def fill(*all) = send(*all); end", "class Box; def handle(name) = method(name); end",
+     'class Box; def fill(key) = send("#{key}variable", :@x); end', "span.public_send(unit).to_s", "class Box; def ago = v; end; span.public_send(unit).ago",
+     "Class.new(Box).prepend(Mod)", "class Class; end; Class.new.prepend(Mod)", "class Array; end; class Other; def go(name) = [1].each { send(name) }; end",
+     "Array.prepend(Mod); class Other; def go(name) = [1].each { send(name) }; end", "class Other; def go(name); list = []; list = other; list.each { send(name) }; end; end",
+     "after_create { |record, other| record.send(name) }", "after_create { |record| record = Box; record.send(name) }", "def after_create = yield(Box); after_create { |record| record.send(name) }",
+     "ActiveSupport.on_load(:active_record) { prepend Mod }", 'Rails.autoloaders.main.on_load("Other") { |made, path| made.prepend(Mod) }',
+     'Rails.autoloaders.main.on_load("Box") { it.prepend(Mod) }', 'loader.on_load("Other") { it.prepend(Mod) }',
+     "class Link; def self.go(on, name) = on.send(name); end; Link.go(Box, :new)",
      "class Box; def init_with(coder) = nil; end", "class Box; def marshal_load(data) = nil; end",
      "Box.class_eval { def initialize = nil }", "Box.singleton_class.prepend(Mod)",
      "module M; def self.included(base) = nil; end; class Box; include M; end",
@@ -534,12 +549,65 @@ end
     # library class reopened, a module of the texts with no initialize or
     # hook, and Comparable reach no Box built without initialize.
     ["Box.new.v", "Box.send(:new).v", "JSON.parse(text)", "Object.const_get(:Box)", "box.instance_exec { @y = 2 }", "box.instance_eval('@y = 2')", "class Other; def go(name) = send(name); end",
+     "class Other; def go(name) = [1].each { send(name) }; end", "class Other; def go(name); list = []; list.each { send(name) }; end; end",
+     "Box.send(:new)", "Other.send(:prepend, Mod)", "Class.new(Other) { def initialize = nil }", "Class.new(Box) { def w = v }", "Class.new.include(Mod)",
+     'class Box; def fill(key, value) = send("#{key}=", value); end', "span.public_send(unit).ago", "class Box; class << self; include Mod; end; end",
+     "Module.new { extend Mod }", "after_create { |record| keys.map { |key| record.public_send(key) } }", 'Rails.autoloaders.main.on_load("Other") { it.prepend(Mod) }',
+     "Kid = Class.new(Other); class Kid; end", "Kid = Struct.new(:a); class Kid; end", "Kid = Class.new(Box)", "Kid = [1]; class Lid; end",
      "Other.class_eval { def initialize = nil }", "Other.singleton_class.prepend(Mod)",
      "module M; def helper = 1; end; class Box; include M; end", "class Box; include Comparable; end",
      'url.prepend("https://")', '@url&.prepend("#{scheme}://")',
      "class Other; def marshal_load(data) = nil; end", "class Box; alias_method :heading, :v; alias label v; end"].each do |line|
       assert Sigfactory::Assigned.variables({ "box.rb" => src, "use.rb" => line }, [], plain: true).find { _1.owner == "::Box" }.settled?, line
     end
+  end
+
+  LINK = "class Link; def self.go(on, name, size) = on.public_send(name, size); end; "
+
+  # What a booted app says of its libraries settles a load hook's class and
+  # a load of YAML. Its own texts are then all of its code, so a class
+  # method's callers give every name a parameter of it holds, as long as no
+  # text hands the class on.
+  def test_a_booted_app_shows_more_of_its_objects_built_with_new
+    src = "class Box; def initialize; @x = 1; end; def v = @x; end"
+    library = Sigfactory::Assigned::Library.new(hooks: { "active_record" => "ActiveRecord::Base", "own" => "Box" }, safe_yaml: true, plain: false, unread: ["<%= link_to box.name %>"])
+    settled = ->(line, library) { Sigfactory::Assigned.variables({ "box.rb" => src, "use.rb" => line }, [], library:).find { _1.owner == "::Box" }.settled? }
+    ["ActiveSupport.on_load(:active_record) { prepend Mod }", "YAML.load_file(path)", "#{LINK}Link.go(rows, :first, 1); Link.go(rows, :last, 2)",
+     "class Link; class << self; def w = 1; end; end; #{LINK}Link.go(rows, :first, 1)", "#{LINK}Link.go(rows, :first, 1); Link.go(rows)"].each do |line|
+      assert settled.call(line, library), line
+      refute settled.call(line, library.with(hooks: {}, safe_yaml: false, plain: true)), line
+    end
+    ["ActiveSupport.on_load(:own) { prepend Mod }", "ActiveSupport.on_load(:other) { prepend Mod }", "ActiveSupport.on_load(:active_record, yield: true) { prepend Mod }",
+     "ActiveSupport.run_load_hooks(:active_record, Box); ActiveSupport.on_load(:active_record) { prepend Mod }",
+     "#{LINK}Link.go(rows, 'first', 1)",
+     "YAML.load(text, permitted_classes: [Box])", "#{LINK}Link.go(rows, name, 1)", LINK, "#{LINK}Link.go(rows, :first, 1); Link.go(*all)", "#{LINK}Link.go(Box, :prepend, Mod)",
+     "#{LINK}Link.go(rows, :first, 1); hand(Link)", "#{LINK}Link.go(rows, :first, 1); Link.send(:go, *all)", "#{LINK}Link.go(rows, :first, 1); Link.method(:go)",
+     "#{LINK}Link.go(rows, :first, 1); hand('Link')", "#{LINK}Link.go(rows, :first, 1); hand(name.constantize)", "#{LINK}Link.go(rows, :first, 1); class Kid < Link; end",
+     "#{LINK}Link.go(rows, :first, 1); class Link; def self.me = hand(self); end", "#{LINK}Link.go(rows, :first, 1); class Link; def me = hand(self.class); end",
+     "#{LINK}Link.go(rows, :first, 1); class Link; class << self; def me = self; end; end", "#{LINK}Link.go(rows, :first, 1); class Link; extend Mod; end",
+     "#{LINK.sub("Link;", "Link < Base;")}Link.go(rows, :first, 1)", "#{LINK.sub("self.go", "go")}Link.new.go(rows, :first, 1)",
+     "class Link; def self.go(on, name) = (name = other; on.send(name)); end; Link.go(rows, :first)", "#{LINK}Link.go(rows, :first, 1); Link.go(...)",
+     "#{LINK}Link.go(rows, :first, 1); Other = Link"].each do |line|
+      refute settled.call(line, library), line
+    end
+  end
+
+  # A template sigfactory reads no Ruby of can call the method too.
+  def test_a_template_with_no_ruby_read_keeps_a_name_open_where_it_may_call_the_method
+    files = { "box.rb" => "class Box; def initialize; @x = 1; end; def v = @x; end", "use.rb" => "#{LINK}Link.go(rows, :first, 1)" }
+    settled = ->(text) { Sigfactory::Assigned.variables(files, [], library: Sigfactory::Assigned::UNREAD.with(plain: false, unread: [text])).fetch(0).settled? }
+    assert settled.call("<%= link_to 'x', path, class: 'going' %>")
+    ["<%= Link.go(@rows, params[:by], 1) %>", "<%= params[:kind].constantize.new %>", "<%= @link.class.go(1) %>"].each { refute settled.call(_1), _1 }
+  end
+
+  # Psych 4 made YAML.load a safe load. The lock can name an older one.
+  def test_which_psych_loads_yaml_safely
+    lock = "GEM\n  specs:\n    psych (5.2.1)\n      date\n"
+    assert Sigfactory::Assigned.safe_yaml?("3.4", lock)
+    assert Sigfactory::Assigned.safe_yaml?("4.0", "GEM\n  specs:\n    rake (13.0)\n")
+    refute Sigfactory::Assigned.safe_yaml?("3.4", lock.sub("5.2.1", "3.3.2"))
+    refute Sigfactory::Assigned.safe_yaml?("3.0", "GEM\n")
+    refute Sigfactory::Assigned.safe_yaml?("3.4", nil)
   end
 
   # With the assumption on, a place that only may build a Box behind

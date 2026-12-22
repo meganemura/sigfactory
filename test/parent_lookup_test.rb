@@ -28,7 +28,7 @@ class ParentLookupTest < Minitest::Test
     end
     assert_equal "F3::Dumper", parents.fetch("F3::Adapters::Dumper")
     assert_equal "F3::Adapters::Dumper", parents.fetch("F3::Adapters::Child")
-    code = Sigfactory::Assigned::Code.new("lib/f3.rb" => SOURCE)
+    code = Sigfactory::Assigned::Code.new({ "lib/f3.rb" => SOURCE })
     assert_equal %w[::F3::Adapters::Child ::F3::Adapters::Dumper ::F3::Dumper], code.chain("::F3::Adapters::Child")
   end
 
