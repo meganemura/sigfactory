@@ -73,7 +73,8 @@ module Sigfactory
     # A "super" name is the method a super hands its arguments up from, where
     # the classes do not say what stands above it (Frame), nil where the text
     # does not give the name. A "loose" name is a computed send in a block,
-    # whose self may be any object.
+    # whose self may be any object. A "run" name is a word of a string that
+    # is run as code, nil where the text does not give the string.
     #
     # passes is, for a call of the send family, how many positional
     # arguments it hands the method it names, nil when that is not plain
@@ -417,6 +418,12 @@ module Sigfactory
     # : (Method, Array[Name]) -> String?
     def self.through_super: (Method, Array[Name]) -> String?
 
+    # Why code in a string may call the method: the checker reads no string.
+    # @rbs method: Method
+    # @rbs names: Array[Name]
+    # : (Method, Array[Name]) -> String?
+    def self.in_a_string: (Method, Array[Name]) -> String?
+
     # Whether an unresolved call of new is written on a constant whose type
     # the checker still knows as one class that is none of the callers. Such
     # a call builds that class, so it cannot reach a caller's initialize
@@ -515,6 +522,12 @@ module Sigfactory
     # @rbs node: Prism::Node
     # : (Prism::Node) -> bool
     def self.record?: (Prism::Node) -> bool
+
+    # The words of the string a call runs as code, or nil alone where the
+    # text does not give the whole string.
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> Array[String?]
+    def self.run_words: (Prism::CallNode) -> Array[String?]
 
     # The names a `public` or `protected` call with arguments may publish:
     # each literal, and nil for an argument the text does not settle. A def

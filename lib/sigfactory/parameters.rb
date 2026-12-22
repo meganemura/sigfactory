@@ -66,7 +66,8 @@ module Sigfactory
     # A "super" name is the method a super hands its arguments up from, where
     # the classes do not say what stands above it (Frame), nil where the text
     # does not give the name. A "loose" name is a computed send in a block,
-    # whose self may be any object.
+    # whose self may be any object. A "run" name is a word of a string that
+    # is run as code, nil where the text does not give the string.
     #
     # passes is, for a call of the send family, how many positional
     # arguments it hands the method it names, nil when that is not plain
@@ -530,7 +531,7 @@ module Sigfactory
         return "#{spelled} at #{named.path}:#{named.line} names it, and something may call it by that name, #{left}"
       end
 
-      reason = published(method, names) || in_a_block(method, callers, names) || through_super(method, names)
+      reason = published(method, names) || in_a_block(method, callers, names) || through_super(method, names) || in_a_string(method, names)
       return "#{reason}, #{left}" if reason
 
       # Research (SIGFACTORY_SEND_ARITY): a send by a computed name that
@@ -616,6 +617,15 @@ module Sigfactory
     def self.through_super(method, names)
       name = names.find { _1.how == "super" && (_1.name.nil? || _1.name == method.name) } or return
       "the super at #{name.path}:#{name.line} may hand it other values"
+    end
+
+    # Why code in a string may call the method: the checker reads no string.
+    # @rbs method: Method
+    # @rbs names: Array[Name]
+    #: (Method, Array[Name]) -> String?
+    def self.in_a_string(method, names)
+      name = names.find { _1.how == "run" && (_1.name.nil? || _1.name == called_as(method)) } or return
+      "the string run as code at #{name.path}:#{name.line} may call it"
     end
 
     # Whether an unresolved call of new is written on a constant whose type
@@ -926,6 +936,7 @@ module Sigfactory
         note = ->(name, how) { found << Name.new(path: path, line: node.location.start_line, owner: owner, name: name, how: how, passes: nil) }
         note.(node.name.to_s, blocked) if blocked && own
         publishes(node).each { note.(_1, "published") }
+        run_words(node).each { note.(_1, "run") }
         taken = blocked == "block" || !ITERATORS.include?(node.name.to_s) ? "block" : "iterated"
         hushed = VISIBILITY.include?(node.name.to_s) && node.receiver.nil?
         node.compact_child_nodes.each do |part|
@@ -973,6 +984,17 @@ module Sigfactory
     #: (Prism::Node) -> bool
     def self.record?(node)
       node.is_a?(Prism::CallNode) && [["Data", :define], ["Struct", :new]].include?([node.receiver&.slice.to_s.delete_prefix("::"), node.name])
+    end
+
+    # The words of the string a call runs as code, or nil alone where the
+    # text does not give the whole string.
+    # @rbs node: Prism::CallNode
+    #: (Prism::CallNode) -> Array[String?]
+    def self.run_words(node)
+      return [] unless ClosedWorld::STRING_EVALS.include?(node.name)
+
+      code = node.arguments&.arguments&.first or return []
+      code.is_a?(Prism::StringNode) ? code.unescaped.scan(/[a-zA-Z_]\w*[?!]?/).map(&:to_s).uniq : [nil]
     end
 
     # The names a `public` or `protected` call with arguments may publish:

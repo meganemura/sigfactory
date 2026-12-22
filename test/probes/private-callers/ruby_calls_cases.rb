@@ -8,5 +8,6 @@ CASES = [
   ["PR3 to_str", "class Cart\n  def show = to_str(\"a\")\n  private def to_str(text = 1)\n    $seen = text\n    text\n  end\nend\n", "c = Cart.new; c.show; ('a' + c rescue 0); $seen", "Cart#to_str"],
   ["PR4 exception", "class Cart\n  def show = exception(\"a\")\n  private def exception(text)\n    $seen = text\n    text\n  end\nend\n", "c = Cart.new; c.show; (raise(c, 5) rescue 0); $seen", "Cart#exception"],
   ["PR5 each", "class Cart\n  def show = each(\"a\")\n  private def each(text)\n    $seen = text\n    text\n  end\nend\n", "c = Cart.new; c.show; (Enumerator.new(3){}.size; c.to_enum(:each, 5).to_a rescue 0); $seen", "Cart#each"],
-  ["PR6 call", "class Cart\n  def show = call(\"a\")\n  private def call(text)\n    $seen = text\n    text\n  end\nend\n", "c = Cart.new; c.show; (trap(:USR1, c); Process.kill(:USR1, $$); sleep 0.1 rescue 0); $seen", "Cart#call"]
+  ["PR6 call", "class Cart\n  def show = call(\"a\")\n  private def call(text)\n    $seen = text\n    text\n  end\nend\n", "c = Cart.new; c.show; (trap(:USR1, c); Process.kill(:USR1, $$); sleep 0.1 rescue 0); $seen", "Cart#call"],
+  ["PR7 ===", "class Cart\n  def show = self.===(\"a\")\n  def title = @title\n  private def ===(text)\n    @title = text\n    true\n  end\nend\n", "c = Cart.new; c.show; (case 5 when c then 1 end); c.title", "Cart#title"]
 ].freeze

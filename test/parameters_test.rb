@@ -155,6 +155,16 @@ class ParametersTest < Minitest::Test
     end
   end
 
+  # The checker reads no code in a string, so a string that holds the name,
+  # and one the text does not give, may call it.
+  def test_a_string_run_as_code_that_may_name_it_opens_it
+    reason = { "item" => "the string run as code at app/models/crate.rb:1 may call it, so sigfactory leaves its parameters untyped" }
+    ['c.instance_eval("x = pack(5)")', "Crate.class_eval(code)", 'eval("self.#{name}(5)")', "Crate.class_eval <<~CODE\n  def go = pack(5)\nCODE\n"].each do |text|
+      assert_equal reason, decide(method, [call], P.names_in(PATH, text)), text
+    end
+    ['c.instance_eval("unpack(5)")', "c.instance_eval { size }", 'puts("x = pack(5)")'].each { |text| assert_equal({ "item" => "::Integer" }, decide(method, [call], P.names_in(PATH, text)), text) }
+  end
+
   # An iterator of the checked code's own may run its block on any object.
   def test_a_block_of_an_iterator_the_code_defines_opens_it
     text = "class Other\n  def go(c) = c.map { pack(5) }\n  def map(&) = instance_exec(&)\nend"

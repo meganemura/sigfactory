@@ -1,0 +1,11 @@
+# Generated from lib/sigfactory/ruby_calls.rb with RBS::Inline
+
+module Sigfactory
+  # The names of the methods Ruby's own C code calls on a value, private
+  # ones too: `1 + cart` runs a private coerce of Cart's. bin/ruby-calls
+  # writes this file from the source of Ruby 3.4.7 and 4.0.6; no name
+  # is added by hand.
+  module RubyCalls
+    NAMES: Array[String]
+  end
+end
