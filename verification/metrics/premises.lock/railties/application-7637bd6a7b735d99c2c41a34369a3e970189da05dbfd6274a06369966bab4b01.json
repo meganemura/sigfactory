@@ -1,0 +1,1 @@
+{"form":{"name":"tree-1","prism":"1.9.0"},"railties lib/rails/application.rb Rails::Application::<<self#inherited@0":{"markers":["Rails.app_class = base"],"claim":"Defining a subclass of Rails::Application sets it as Rails.app_class and runs the before_configuration hooks on it.","reviewed":{"42aae45c6eeeda5d7165485d34a0d1cdab21eeb23a32658aeb137a95b600933d":"railties-8.1.4.1"}}}

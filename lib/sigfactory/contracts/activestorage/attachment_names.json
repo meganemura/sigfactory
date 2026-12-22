@@ -1,0 +1,164 @@
+{
+  "sigfactory_contracts": 20,
+  "digests": "tree-1",
+  "contracts": [
+    {
+      "name": "activestorage/attachment_names: ActiveRecord::Base#attachment_reflections",
+      "premises": [
+        {
+          "gem": "activestorage",
+          "path": "lib/active_storage/reflection.rb",
+          "key": "ActiveStorage::Reflection::ReflectionExtension#add_attachment_reflection@0",
+          "bodies": [
+            "d05e345afcb68ba7118563deb781821b1705eab8bad78f4d8e0cd560eb6ecfed"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/class/attribute.rb",
+          "key": "Class#class_attribute@0",
+          "bodies": [
+            "23633398517ac8d44bad8be957a2e453272ae622d3352644d369e110e27f60f7",
+            "9b7eeeb14b45e8d6bb7c62e1d59a8ec81835290f58893863b16611c8a6aed793"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/class_attribute.rb",
+          "key": "ActiveSupport::ClassAttribute::<<self#redefine@0",
+          "bodies": [
+            "b6b440db3c2aa4b47e41e788ed8cc536a27cf00cf8a23ec51443a58e18a96ce0",
+            "dee95d3dd7f04fdc25afbc7cda3ca845c9b48c7abbed238a1195a41f26cd97e5"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActiveRecord::Base",
+          "name": "attachment_reflections",
+          "gem": "activestorage",
+          "path": "lib/active_storage/reflection.rb",
+          "shape": "()",
+          "type": "() -> ::Hash[%{names}, untyped]",
+          "defined_by": "21d792388f6b6c35e0b566bb06b01dde79e51bdd0c278ce421a52a256d242628",
+          "statement": "class_attribute :attachment_reflections, instance_writer: false, default: {}",
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": "attachment_names",
+          "answered_by": null,
+          "by": [
+            "ActiveStorage::Reflection::ReflectionExtension#add_attachment_reflection",
+            "Class#class_attribute",
+            "ActiveSupport::ClassAttribute::<<self#redefine"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": true
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "the app and its gems declare attachments and write attachment_reflections only while the app boots, so the keys the booted app lists are every key; a use of the names that reads the checked code (SIGFACTORY_ATTACHMENT_SENDS) asks it on each run for any write of its own in a method or a block and settles nothing there",
+        "no code changes the hash attachment_reflections gives in place"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activestorage/attachment_names: ActiveRecord::Base::<<self#attachment_reflections",
+      "premises": [
+        {
+          "gem": "activestorage",
+          "path": "lib/active_storage/reflection.rb",
+          "key": "ActiveStorage::Reflection::ReflectionExtension#add_attachment_reflection@0",
+          "bodies": [
+            "d05e345afcb68ba7118563deb781821b1705eab8bad78f4d8e0cd560eb6ecfed"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/class/attribute.rb",
+          "key": "Class#class_attribute@0",
+          "bodies": [
+            "23633398517ac8d44bad8be957a2e453272ae622d3352644d369e110e27f60f7",
+            "9b7eeeb14b45e8d6bb7c62e1d59a8ec81835290f58893863b16611c8a6aed793"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/class_attribute.rb",
+          "key": "ActiveSupport::ClassAttribute::<<self#redefine@0",
+          "bodies": [
+            "b6b440db3c2aa4b47e41e788ed8cc536a27cf00cf8a23ec51443a58e18a96ce0",
+            "dee95d3dd7f04fdc25afbc7cda3ca845c9b48c7abbed238a1195a41f26cd97e5"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActiveRecord::Base::<<self",
+          "name": "attachment_reflections",
+          "gem": "activestorage",
+          "path": "lib/active_storage/reflection.rb",
+          "shape": "()",
+          "type": "() -> ::Hash[%{names}, untyped]",
+          "defined_by": "21d792388f6b6c35e0b566bb06b01dde79e51bdd0c278ce421a52a256d242628",
+          "statement": "class_attribute :attachment_reflections, instance_writer: false, default: {}",
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": "attachment_names",
+          "answered_by": null,
+          "by": [
+            "ActiveStorage::Reflection::ReflectionExtension#add_attachment_reflection",
+            "Class#class_attribute",
+            "ActiveSupport::ClassAttribute::<<self#redefine"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": true
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "the app and its gems declare attachments and write attachment_reflections only while the app boots, so the keys the booted app lists are every key; a use of the names that reads the checked code (SIGFACTORY_ATTACHMENT_SENDS) asks it on each run for any write of its own in a method or a block and settles nothing there",
+        "no code changes the hash attachment_reflections gives in place"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    }
+  ]
+}

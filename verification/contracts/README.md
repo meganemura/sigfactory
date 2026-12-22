@@ -1,13 +1,13 @@
 # Contracts in folders of their own
 
 A contract here is one folder. The pipeline finds the folder, and no shared file names the contract.
-Two sessions that add two contracts change no file in common, but for one sorted line a method in [the reviewed list](../metrics/premises.lock.json).
+Each contract owns its shipped JSON. The [reviewed list](../metrics/premises.lock/) groups methods by gem. A method shared by several contracts has one review, named by its source stem and the digest of its stable key.
 
 Most contracts still sit in the area directories beside this one ([the index](../README.md#layout)), each with lines of its own in `pipeline/chain.rb` and `pipeline/run.sh`.
 They move here one at a time. A new contract starts here.
 
-[INDEX.md](INDEX.md) lists the contracts that are here, in the order the pipeline runs them, each with what its head says: what it is about, the lines it stands on, where its conformance runs, and what it takes for true.
-Nobody writes that page by hand. `ruby verification/contracts/list.rb --index > verification/contracts/INDEX.md` writes it from the heads, and a test in `contracts_test.rb` fails when the page says another thing than the heads do.
+`ruby verification/contracts/list.rb --index` lists the contracts that are here, in the order the pipeline runs them, each with what its head says: what it is about, the lines it stands on, where its conformance runs, and what it takes for true.
+Redirect the output to `verification/contracts/INDEX.md` for a local copy. Git ignores that file.
 
 ## Where a contract goes
 
@@ -143,7 +143,7 @@ gives "ActionController::StrongParameters#params", PARAMS,
 - The second is the RBS method type, with every class and module named from the root (`::Name`). `write` reads the same constant, so the type the pipeline writes and probes is the type the gem ships.
 - `by:` names the methods of the library whose bodies the type stands on, each as `Owner#name`, as `Owner::<<self#name` for a method of `class << self`, or as `Owner.name` for one that `def self.name` defines. It is not empty, and it is narrower than the contract's markers on purpose: a change of another method the contract reads does not take this type away.
 
-`ruby verification/contracts/shipped.rb --cache DIR` writes `lib/sigfactory/contracts.json`, the one file the gem reads (`Sigfactory::Contracts.shipped`), and `--check` exits 1 when the file differs from what the folders give. `DIR` holds the shop's locked gems (`ruby verification/dependencies/cache_shop.rb DIR`).
+`ruby verification/contracts/shipped.rb --cache DIR` writes `lib/sigfactory/contracts/<gem>/<contract>.json`. The gem combines the files in full contract name order and checks duplicate methods across files. Add `--check` to detect missing, stale or unexpected files without rewriting them. `DIR` holds the shop's locked gems (`ruby verification/dependencies/cache_shop.rb DIR`).
 Each `gives` becomes one shipped contract, named `<gem>/<contract>: Owner#name`, so a premise that does not hold in an application withholds that one method.
 Its premises are the `by:` methods with every body that the reviewed list holds for them, in a file the contract stands on, and its member is the def of the method in the shop's locked source, with the parameters an untyped skeleton writes.
 A method that a call in a class body defines, as `delegate` does, has no def. Name that statement and the shape:
@@ -423,7 +423,7 @@ A contract that moves from an area directory writes the same signatures after th
 3. Take the stage's lines out of `pipeline/chain.rb` and `pipeline/run.sh`. `verification/check.sh` names no test and no model, so nothing changes there. If `PLACES` has a place with the contract's name, take it out of the list and take its `contracts.stage` line out of the chain: the contract has the name now, and the contracts that follow it name it as before. A stage between `numeric_parsers` and `application_surface` has its lines together, from `was = web` to the key of its measure (`report[:with_cookies] = measured`): all of them go, with its line in `report[:probes]`, and the lines of its neighbours stay as they are. The place before it takes the measure after the contract.
 4. What read `report[:<stage>]` reads `report[:contracts][:<name>]` for the contract's own report, and `report[:measures][:<name>]` for the checker's counts after it. Add no line to the chain that keeps the stage's old key: until 1.0 no old key stays for its readers. The place hands the next stage the measure after the last of its contracts that changed something, as the second value of `contracts.stage`, and the chain passes that value on, with no fallback to a key of its own.
 5. Compare the `.rbs` files of two runs of the pipeline, before and after.
-6. Write the index again: `ruby verification/contracts/list.rb --index > verification/contracts/INDEX.md`. When a rebase stops on that file, write it again, do not merge it by hand.
+6. Inspect the generated index with `ruby verification/contracts/list.rb --index`.
 
 ## A certificate
 

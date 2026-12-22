@@ -1,0 +1,82 @@
+{
+  "sigfactory_contracts": 20,
+  "digests": "tree-1",
+  "contracts": [
+    {
+      "name": "parslet/rule_blocks: Parslet::ClassMethods#rule",
+      "premises": [
+        {
+          "gem": "parslet",
+          "path": "lib/parslet.rb",
+          "key": "Parslet::ClassMethods#rule@0",
+          "bodies": [
+            "e5ae4dec6a1450369cd9c488e71f90d8b43f857d6adb0957d2f9cb1b7c092c55"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "parslet",
+          "path": "lib/parslet/atoms/entity.rb",
+          "key": "Parslet::Atoms::Entity#initialize@0",
+          "bodies": [
+            "84aaab2b6f6776d458985b739416ddfdc2dbf92128b6eb8df24072f63a8279b1"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "parslet",
+          "path": "lib/parslet/atoms/entity.rb",
+          "key": "Parslet::Atoms::Entity#parslet@0",
+          "bodies": [
+            "819795e2f70a2dbce9e9ef3bb3f8f34a865ed84bc40eaa30eaf536201ec6b847"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "Parslet::ClassMethods",
+          "name": "rule",
+          "gem": "parslet",
+          "path": "lib/parslet.rb",
+          "shape": "(untyped name, ?untyped opts)",
+          "type": "(untyped name, ?untyped opts) ?{ (instance) [self: instance] -> untyped } -> untyped",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "Parslet::ClassMethods#rule",
+            "Parslet::Atoms::Entity#initialize",
+            "Parslet::Atoms::Entity#parslet"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "no file of the application defines rule again on a parser class, or calls the block that rule keeps in another way"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    }
+  ]
+}

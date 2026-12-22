@@ -23,7 +23,7 @@ Work from the sigfactory root. Read [the repository instructions](../../../AGENT
 
 ## 2. Find out why it is untyped
 
-Before you write anything, look for a contract that already types the method (`grep -rn "Owner#name" verification/contracts`, and [INDEX.md](../../../verification/contracts/INDEX.md)). Often one exists and does not stand in the app:
+Before you write anything, look for a contract that already types the method (`grep -rn "Owner#name" verification/contracts`, and `ruby verification/contracts/list.rb --index`). Often one exists and does not stand in the app:
 
 - A premise does not hold: the app's lock holds a body that the reviewed list does not (`verification/dependencies/method_review.rb diff`), or another class or module answers the name ahead of the owner. `sigfactory untyped` in the app gives the reason with each member.
 - The contract types the method, and the value is lost one call later, at a method it does not type.
@@ -43,7 +43,7 @@ Follow the README: one folder under `verification/contracts/gems/<gem>/<contract
 
 - `stands_on` names each marker line by its method, and each method's body goes on the reviewed list with a claim (`method_review.rb accept ... --note`). Read every body before you accept it: never add one unread.
 - `at_run_time` names each value the bodies read while they run. `assumes` says, in one sentence each, what the contract takes for true without a check; `sigfactory assumed` prints those sentences to users.
-- A type every app gets goes through `gives` (the shipped form). Then run `ruby verification/contracts/shipped.rb --cache DIR` to write `lib/sigfactory/contracts.json`, with `DIR` from `ruby verification/dependencies/cache_shop.rb DIR`.
+- A type every app gets goes through `gives` (the shipped form). Then run `ruby verification/contracts/shipped.rb --cache DIR` to write `lib/sigfactory/contracts/`, with `DIR` from `ruby verification/dependencies/cache_shop.rb DIR`.
 - `examples` must refuse a wrong use as well as accept the right one.
 
 ## 5. Check it at run time

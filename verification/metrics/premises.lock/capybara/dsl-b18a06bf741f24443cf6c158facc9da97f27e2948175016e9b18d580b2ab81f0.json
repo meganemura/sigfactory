@@ -1,0 +1,1 @@
+{"form":{"name":"tree-1","prism":"1.9.0"},"capybara lib/capybara/dsl.rb Capybara::DSL#page@0":{"markers":["Capybara.current_session","def page"],"claim":"page in a test that includes the DSL returns Capybara.current_session, a Capybara::Session.","reviewed":{"37cae7c6f4976f6b87060487b142d8b77b8f38bd0a93d6164967512ce4c9ad36":"capybara-3.40.0"}}}

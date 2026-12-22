@@ -1,0 +1,4615 @@
+{
+  "sigfactory_contracts": 20,
+  "digests": "tree-1",
+  "contracts": [
+    {
+      "name": "activerecord/relation_reads: %{model}::<<self#any?",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/module/delegation.rb",
+          "key": "Module#delegate@0",
+          "bodies": [
+            "8320c6f6a6f35145c42162f18e00cb81e3ec026d7497167cbdbff0b1d8007c91"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/delegation.rb",
+          "key": "ActiveSupport::Delegation::<<self#generate@0",
+          "bodies": [
+            "dd6b26c4bfb37217c95e29600b91d009625bf6cceb46faf4a37dd9d4515ffb31"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/scoping/named.rb",
+          "key": "ActiveRecord::Scoping::Named::ClassMethods#all@0",
+          "bodies": [
+            "6a53598f1668be4a27d7960ea13c76ac7a37616cf972d2a7bcef51b485d5eadf",
+            "9865cb78abf6addedc5e63df7681e53873f025854974506297b8de75e36edfea"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "key": "ActiveRecord::Relation#any?@0",
+          "bodies": [
+            "45a0ab6f2a7ad571d424207243240f06bf4c67496d4339f5381ecae210837aca"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "key": "ActiveRecord::Relation#empty?@0",
+          "bodies": [
+            "b71f2b87f829e4cce1f74dd7eed141aecbd9d2e730370aae028bda9cbe4950d0"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/finder_methods.rb",
+          "key": "ActiveRecord::FinderMethods#exists?@0",
+          "bodies": [
+            "64aa6b63e9e415fc7bce1cb2cf7862000ccc4d152c9b3db0dbc40ac38e8855f4"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "%{model}::<<self",
+          "name": "any?",
+          "gem": "activerecord",
+          "path": "lib/active_record/querying.rb",
+          "shape": "(*untyped, **untyped)",
+          "type": "() -> bool | () { (::%{model}) -> untyped } -> bool | (untyped pattern) -> bool",
+          "defined_by": "a65334e84bddc221819231ffa9eb37bf7da6b85e1f48b94bfad287c7280097f4",
+          "statement": "delegate(*QUERYING_METHODS, to: :all)",
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": "models",
+          "answered_by": "ActiveRecord::Querying",
+          "by": [
+            "Module#delegate",
+            "ActiveSupport::Delegation::<<self#generate",
+            "ActiveRecord::Scoping::Named::ClassMethods#all",
+            "ActiveRecord::Relation#any?",
+            "ActiveRecord::Relation#empty?",
+            "ActiveRecord::FinderMethods#exists?"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "no code runs these inside the scoping of a grouped relation that the checked text does not show: a scoping call, or a class method called on what group gives",
+        "the limit a relation holds is the Integer that limit makes of its argument"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activerecord/relation_reads: %{model}::<<self#count",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/module/delegation.rb",
+          "key": "Module#delegate@0",
+          "bodies": [
+            "8320c6f6a6f35145c42162f18e00cb81e3ec026d7497167cbdbff0b1d8007c91"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/delegation.rb",
+          "key": "ActiveSupport::Delegation::<<self#generate@0",
+          "bodies": [
+            "dd6b26c4bfb37217c95e29600b91d009625bf6cceb46faf4a37dd9d4515ffb31"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/scoping/named.rb",
+          "key": "ActiveRecord::Scoping::Named::ClassMethods#all@0",
+          "bodies": [
+            "6a53598f1668be4a27d7960ea13c76ac7a37616cf972d2a7bcef51b485d5eadf",
+            "9865cb78abf6addedc5e63df7681e53873f025854974506297b8de75e36edfea"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/calculations.rb",
+          "key": "ActiveRecord::Calculations#count@0",
+          "bodies": [
+            "a7fcba3c31e4a5bdb5e12214686c25484dcce3c597a6ef95067b69c94dbd01e8"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/calculations.rb",
+          "key": "ActiveRecord::Calculations#calculate@0",
+          "bodies": [
+            "118aa77ed011498cf9edd6893f5dfd4d9630e2160aed457b74baae4ff89e41d6",
+            "fe2d29d5a82e4d8be843d12fa0416ec2f264e39f6c529699c0f86d296f721579"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/calculations.rb",
+          "key": "ActiveRecord::Calculations#perform_calculation@0",
+          "bodies": [
+            "a629da7fd7ad0871d0eff29ac3ed4ca14c5b006a977619536c884d0e521b5cfd"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/calculations.rb",
+          "key": "ActiveRecord::Calculations#execute_simple_calculation@0",
+          "bodies": [
+            "afc829c47c99d0937ee691ca69fd78e50f774353dc23f2ec9453acd1026c5345",
+            "db8c01e9744271dae59461242cab37f4c37c2a67b1e5544b0d906018cc0dc0ea"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/calculations.rb",
+          "key": "ActiveRecord::Calculations#type_cast_calculated_value@0",
+          "bodies": [
+            "bb4b7f8e4b0147549eba2c1931ff4edff5910f0ac4dcfdabbe7c3a33782b864e"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "%{model}::<<self",
+          "name": "count",
+          "gem": "activerecord",
+          "path": "lib/active_record/querying.rb",
+          "shape": "(*untyped, **untyped)",
+          "type": "() { (::%{model}) -> untyped } -> ::Integer | (?untyped column_name) -> ::Integer",
+          "defined_by": "a65334e84bddc221819231ffa9eb37bf7da6b85e1f48b94bfad287c7280097f4",
+          "statement": "delegate(*QUERYING_METHODS, to: :all)",
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": "models",
+          "answered_by": "ActiveRecord::Querying",
+          "by": [
+            "Module#delegate",
+            "ActiveSupport::Delegation::<<self#generate",
+            "ActiveRecord::Scoping::Named::ClassMethods#all",
+            "ActiveRecord::Calculations#count",
+            "ActiveRecord::Calculations#calculate",
+            "ActiveRecord::Calculations#perform_calculation",
+            "ActiveRecord::Calculations#execute_simple_calculation",
+            "ActiveRecord::Calculations#type_cast_calculated_value"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "no code runs these inside the scoping of a grouped relation that the checked text does not show: a scoping call, or a class method called on what group gives",
+        "the limit a relation holds is the Integer that limit makes of its argument"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activerecord/relation_reads: %{model}::<<self#many?",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/module/delegation.rb",
+          "key": "Module#delegate@0",
+          "bodies": [
+            "8320c6f6a6f35145c42162f18e00cb81e3ec026d7497167cbdbff0b1d8007c91"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/delegation.rb",
+          "key": "ActiveSupport::Delegation::<<self#generate@0",
+          "bodies": [
+            "dd6b26c4bfb37217c95e29600b91d009625bf6cceb46faf4a37dd9d4515ffb31"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/scoping/named.rb",
+          "key": "ActiveRecord::Scoping::Named::ClassMethods#all@0",
+          "bodies": [
+            "6a53598f1668be4a27d7960ea13c76ac7a37616cf972d2a7bcef51b485d5eadf",
+            "9865cb78abf6addedc5e63df7681e53873f025854974506297b8de75e36edfea"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "key": "ActiveRecord::Relation#many?@0",
+          "bodies": [
+            "ad295ffb2bd6cddc8bfd1ad1e209aa7e711d95258b055eb6be2858e4dce774ad"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/enumerable.rb",
+          "key": "Enumerable#many?@0",
+          "bodies": [
+            "3a895ce1a62bb865bddb14858b377ff544de7b3871098d5342107bf8e4e10cf0"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "key": "ActiveRecord::Relation#limited_count@0",
+          "bodies": [
+            "45b638e929063c30865aedab0ba624e7c260ce59ce686124539a08a9e8735ce1",
+            "8f089108c83e14bdfb1c1c1fffefca0269c906141eb2fe16893279fdb935c57a"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/calculations.rb",
+          "key": "ActiveRecord::Calculations#count@0",
+          "bodies": [
+            "a7fcba3c31e4a5bdb5e12214686c25484dcce3c597a6ef95067b69c94dbd01e8"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/calculations.rb",
+          "key": "ActiveRecord::Calculations#calculate@0",
+          "bodies": [
+            "118aa77ed011498cf9edd6893f5dfd4d9630e2160aed457b74baae4ff89e41d6",
+            "fe2d29d5a82e4d8be843d12fa0416ec2f264e39f6c529699c0f86d296f721579"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/calculations.rb",
+          "key": "ActiveRecord::Calculations#perform_calculation@0",
+          "bodies": [
+            "a629da7fd7ad0871d0eff29ac3ed4ca14c5b006a977619536c884d0e521b5cfd"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/calculations.rb",
+          "key": "ActiveRecord::Calculations#execute_simple_calculation@0",
+          "bodies": [
+            "afc829c47c99d0937ee691ca69fd78e50f774353dc23f2ec9453acd1026c5345",
+            "db8c01e9744271dae59461242cab37f4c37c2a67b1e5544b0d906018cc0dc0ea"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/calculations.rb",
+          "key": "ActiveRecord::Calculations#type_cast_calculated_value@0",
+          "bodies": [
+            "bb4b7f8e4b0147549eba2c1931ff4edff5910f0ac4dcfdabbe7c3a33782b864e"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "%{model}::<<self",
+          "name": "many?",
+          "gem": "activerecord",
+          "path": "lib/active_record/querying.rb",
+          "shape": "(*untyped, **untyped)",
+          "type": "() -> bool | () { (::%{model}) -> untyped } -> bool",
+          "defined_by": "a65334e84bddc221819231ffa9eb37bf7da6b85e1f48b94bfad287c7280097f4",
+          "statement": "delegate(*QUERYING_METHODS, to: :all)",
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": "models",
+          "answered_by": "ActiveRecord::Querying",
+          "by": [
+            "Module#delegate",
+            "ActiveSupport::Delegation::<<self#generate",
+            "ActiveRecord::Scoping::Named::ClassMethods#all",
+            "ActiveRecord::Relation#many?",
+            "Enumerable#many?",
+            "ActiveRecord::Relation#limited_count",
+            "ActiveRecord::Calculations#count",
+            "ActiveRecord::Calculations#calculate",
+            "ActiveRecord::Calculations#perform_calculation",
+            "ActiveRecord::Calculations#execute_simple_calculation",
+            "ActiveRecord::Calculations#type_cast_calculated_value"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "no code runs these inside the scoping of a grouped relation that the checked text does not show: a scoping call, or a class method called on what group gives",
+        "the limit a relation holds is the Integer that limit makes of its argument"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activerecord/relation_reads: %{model}::<<self#none?",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/module/delegation.rb",
+          "key": "Module#delegate@0",
+          "bodies": [
+            "8320c6f6a6f35145c42162f18e00cb81e3ec026d7497167cbdbff0b1d8007c91"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/delegation.rb",
+          "key": "ActiveSupport::Delegation::<<self#generate@0",
+          "bodies": [
+            "dd6b26c4bfb37217c95e29600b91d009625bf6cceb46faf4a37dd9d4515ffb31"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/scoping/named.rb",
+          "key": "ActiveRecord::Scoping::Named::ClassMethods#all@0",
+          "bodies": [
+            "6a53598f1668be4a27d7960ea13c76ac7a37616cf972d2a7bcef51b485d5eadf",
+            "9865cb78abf6addedc5e63df7681e53873f025854974506297b8de75e36edfea"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "key": "ActiveRecord::Relation#none?@0",
+          "bodies": [
+            "2b397981d56bbc25e45084764add088508ab3c338559073b86dabf23902f8c92"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "key": "ActiveRecord::Relation#empty?@0",
+          "bodies": [
+            "b71f2b87f829e4cce1f74dd7eed141aecbd9d2e730370aae028bda9cbe4950d0"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/finder_methods.rb",
+          "key": "ActiveRecord::FinderMethods#exists?@0",
+          "bodies": [
+            "64aa6b63e9e415fc7bce1cb2cf7862000ccc4d152c9b3db0dbc40ac38e8855f4"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "%{model}::<<self",
+          "name": "none?",
+          "gem": "activerecord",
+          "path": "lib/active_record/querying.rb",
+          "shape": "(*untyped, **untyped)",
+          "type": "() -> bool | () { (::%{model}) -> untyped } -> bool | (untyped pattern) -> bool",
+          "defined_by": "a65334e84bddc221819231ffa9eb37bf7da6b85e1f48b94bfad287c7280097f4",
+          "statement": "delegate(*QUERYING_METHODS, to: :all)",
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": "models",
+          "answered_by": "ActiveRecord::Querying",
+          "by": [
+            "Module#delegate",
+            "ActiveSupport::Delegation::<<self#generate",
+            "ActiveRecord::Scoping::Named::ClassMethods#all",
+            "ActiveRecord::Relation#none?",
+            "ActiveRecord::Relation#empty?",
+            "ActiveRecord::FinderMethods#exists?"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "no code runs these inside the scoping of a grouped relation that the checked text does not show: a scoping call, or a class method called on what group gives",
+        "the limit a relation holds is the Integer that limit makes of its argument"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activerecord/relation_reads: %{model}::<<self#one?",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/module/delegation.rb",
+          "key": "Module#delegate@0",
+          "bodies": [
+            "8320c6f6a6f35145c42162f18e00cb81e3ec026d7497167cbdbff0b1d8007c91"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/delegation.rb",
+          "key": "ActiveSupport::Delegation::<<self#generate@0",
+          "bodies": [
+            "dd6b26c4bfb37217c95e29600b91d009625bf6cceb46faf4a37dd9d4515ffb31"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/scoping/named.rb",
+          "key": "ActiveRecord::Scoping::Named::ClassMethods#all@0",
+          "bodies": [
+            "6a53598f1668be4a27d7960ea13c76ac7a37616cf972d2a7bcef51b485d5eadf",
+            "9865cb78abf6addedc5e63df7681e53873f025854974506297b8de75e36edfea"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "key": "ActiveRecord::Relation#one?@0",
+          "bodies": [
+            "573d8b8f0c320a3c2b9873aa59dbb512fe7a66fe4d32c4f8579fbe3eca9ebdbf"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "key": "ActiveRecord::Relation#limited_count@0",
+          "bodies": [
+            "45b638e929063c30865aedab0ba624e7c260ce59ce686124539a08a9e8735ce1",
+            "8f089108c83e14bdfb1c1c1fffefca0269c906141eb2fe16893279fdb935c57a"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/calculations.rb",
+          "key": "ActiveRecord::Calculations#count@0",
+          "bodies": [
+            "a7fcba3c31e4a5bdb5e12214686c25484dcce3c597a6ef95067b69c94dbd01e8"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/calculations.rb",
+          "key": "ActiveRecord::Calculations#calculate@0",
+          "bodies": [
+            "118aa77ed011498cf9edd6893f5dfd4d9630e2160aed457b74baae4ff89e41d6",
+            "fe2d29d5a82e4d8be843d12fa0416ec2f264e39f6c529699c0f86d296f721579"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/calculations.rb",
+          "key": "ActiveRecord::Calculations#perform_calculation@0",
+          "bodies": [
+            "a629da7fd7ad0871d0eff29ac3ed4ca14c5b006a977619536c884d0e521b5cfd"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/calculations.rb",
+          "key": "ActiveRecord::Calculations#execute_simple_calculation@0",
+          "bodies": [
+            "afc829c47c99d0937ee691ca69fd78e50f774353dc23f2ec9453acd1026c5345",
+            "db8c01e9744271dae59461242cab37f4c37c2a67b1e5544b0d906018cc0dc0ea"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/calculations.rb",
+          "key": "ActiveRecord::Calculations#type_cast_calculated_value@0",
+          "bodies": [
+            "bb4b7f8e4b0147549eba2c1931ff4edff5910f0ac4dcfdabbe7c3a33782b864e"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "%{model}::<<self",
+          "name": "one?",
+          "gem": "activerecord",
+          "path": "lib/active_record/querying.rb",
+          "shape": "(*untyped, **untyped)",
+          "type": "() -> bool | () { (::%{model}) -> untyped } -> bool | (untyped pattern) -> bool",
+          "defined_by": "a65334e84bddc221819231ffa9eb37bf7da6b85e1f48b94bfad287c7280097f4",
+          "statement": "delegate(*QUERYING_METHODS, to: :all)",
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": "models",
+          "answered_by": "ActiveRecord::Querying",
+          "by": [
+            "Module#delegate",
+            "ActiveSupport::Delegation::<<self#generate",
+            "ActiveRecord::Scoping::Named::ClassMethods#all",
+            "ActiveRecord::Relation#one?",
+            "ActiveRecord::Relation#limited_count",
+            "ActiveRecord::Calculations#count",
+            "ActiveRecord::Calculations#calculate",
+            "ActiveRecord::Calculations#perform_calculation",
+            "ActiveRecord::Calculations#execute_simple_calculation",
+            "ActiveRecord::Calculations#type_cast_calculated_value"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "no code runs these inside the scoping of a grouped relation that the checked text does not show: a scoping call, or a class method called on what group gives",
+        "the limit a relation holds is the Integer that limit makes of its argument"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activerecord/relation_reads: %{model}::ActiveRecord_AssociationRelation#any?",
+      "premises": [
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "key": "ActiveRecord::Relation#any?@0",
+          "bodies": [
+            "45a0ab6f2a7ad571d424207243240f06bf4c67496d4339f5381ecae210837aca"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "key": "ActiveRecord::Relation#empty?@0",
+          "bodies": [
+            "b71f2b87f829e4cce1f74dd7eed141aecbd9d2e730370aae028bda9cbe4950d0"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/finder_methods.rb",
+          "key": "ActiveRecord::FinderMethods#exists?@0",
+          "bodies": [
+            "64aa6b63e9e415fc7bce1cb2cf7862000ccc4d152c9b3db0dbc40ac38e8855f4"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "%{model}::ActiveRecord_AssociationRelation",
+          "name": "any?",
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "shape": "(*untyped args)",
+          "type": "() -> bool | () { (::%{model}) -> untyped } -> bool | (untyped pattern) -> bool",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": "models",
+          "answered_by": "ActiveRecord::Relation",
+          "by": [
+            "ActiveRecord::Relation#any?",
+            "ActiveRecord::Relation#empty?",
+            "ActiveRecord::FinderMethods#exists?"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "no code runs these inside the scoping of a grouped relation that the checked text does not show: a scoping call, or a class method called on what group gives",
+        "the limit a relation holds is the Integer that limit makes of its argument"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activerecord/relation_reads: %{model}::ActiveRecord_AssociationRelation#count",
+      "premises": [
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/calculations.rb",
+          "key": "ActiveRecord::Calculations#count@0",
+          "bodies": [
+            "a7fcba3c31e4a5bdb5e12214686c25484dcce3c597a6ef95067b69c94dbd01e8"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/calculations.rb",
+          "key": "ActiveRecord::Calculations#calculate@0",
+          "bodies": [
+            "118aa77ed011498cf9edd6893f5dfd4d9630e2160aed457b74baae4ff89e41d6",
+            "fe2d29d5a82e4d8be843d12fa0416ec2f264e39f6c529699c0f86d296f721579"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/calculations.rb",
+          "key": "ActiveRecord::Calculations#perform_calculation@0",
+          "bodies": [
+            "a629da7fd7ad0871d0eff29ac3ed4ca14c5b006a977619536c884d0e521b5cfd"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/calculations.rb",
+          "key": "ActiveRecord::Calculations#execute_simple_calculation@0",
+          "bodies": [
+            "afc829c47c99d0937ee691ca69fd78e50f774353dc23f2ec9453acd1026c5345",
+            "db8c01e9744271dae59461242cab37f4c37c2a67b1e5544b0d906018cc0dc0ea"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/calculations.rb",
+          "key": "ActiveRecord::Calculations#type_cast_calculated_value@0",
+          "bodies": [
+            "bb4b7f8e4b0147549eba2c1931ff4edff5910f0ac4dcfdabbe7c3a33782b864e"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "%{model}::ActiveRecord_AssociationRelation",
+          "name": "count",
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/calculations.rb",
+          "shape": "(?untyped column_name)",
+          "type": "() { (::%{model}) -> untyped } -> ::Integer | (?untyped column_name) -> ::Integer",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": "models",
+          "answered_by": "ActiveRecord::Calculations",
+          "by": [
+            "ActiveRecord::Calculations#count",
+            "ActiveRecord::Calculations#calculate",
+            "ActiveRecord::Calculations#perform_calculation",
+            "ActiveRecord::Calculations#execute_simple_calculation",
+            "ActiveRecord::Calculations#type_cast_calculated_value"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "no code runs these inside the scoping of a grouped relation that the checked text does not show: a scoping call, or a class method called on what group gives",
+        "the limit a relation holds is the Integer that limit makes of its argument"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activerecord/relation_reads: %{model}::ActiveRecord_AssociationRelation#empty?",
+      "premises": [
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "key": "ActiveRecord::Relation#empty?@0",
+          "bodies": [
+            "b71f2b87f829e4cce1f74dd7eed141aecbd9d2e730370aae028bda9cbe4950d0"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/finder_methods.rb",
+          "key": "ActiveRecord::FinderMethods#exists?@0",
+          "bodies": [
+            "64aa6b63e9e415fc7bce1cb2cf7862000ccc4d152c9b3db0dbc40ac38e8855f4"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "%{model}::ActiveRecord_AssociationRelation",
+          "name": "empty?",
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "shape": "()",
+          "type": "() -> bool",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": "models",
+          "answered_by": "ActiveRecord::Relation",
+          "by": [
+            "ActiveRecord::Relation#empty?",
+            "ActiveRecord::FinderMethods#exists?"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "no code runs these inside the scoping of a grouped relation that the checked text does not show: a scoping call, or a class method called on what group gives",
+        "the limit a relation holds is the Integer that limit makes of its argument"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activerecord/relation_reads: %{model}::ActiveRecord_AssociationRelation#length",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/module/delegation.rb",
+          "key": "Module#delegate@0",
+          "bodies": [
+            "8320c6f6a6f35145c42162f18e00cb81e3ec026d7497167cbdbff0b1d8007c91"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/delegation.rb",
+          "key": "ActiveSupport::Delegation::<<self#generate@0",
+          "bodies": [
+            "dd6b26c4bfb37217c95e29600b91d009625bf6cceb46faf4a37dd9d4515ffb31"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "key": "ActiveRecord::Relation#records@0",
+          "bodies": [
+            "217e443b92e4e5aec013596223e5f7f68e71c568402323d8a53c95c5f5e8c12a"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "key": "ActiveRecord::Relation#load@0",
+          "bodies": [
+            "8e6f87bd0e75cef139f53e2e398499f9234a4ab6b3b4bc80b9f6e7e37da1eaee"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "key": "ActiveRecord::Relation#exec_queries@0",
+          "bodies": [
+            "a4ecbc47d3b7b16a025c8cd4b5ba9989665d47d2e1671f3ba14523011c663343"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "key": "ActiveRecord::Relation#instantiate_records@0",
+          "bodies": [
+            "91b444bccbe561cc3754de6d84a3306f20e2e373bc01ed1c86098175c99fa952"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/association_relation.rb",
+          "key": "ActiveRecord::AssociationRelation#exec_queries@0",
+          "bodies": [
+            "c2d054068a885fd90eb521509024c1759913c0b772cc6dcc5d8fe2a6ad3fa0fc"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "%{model}::ActiveRecord_AssociationRelation",
+          "name": "length",
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/delegation.rb",
+          "shape": "(*untyped, **untyped)",
+          "type": "() -> ::Integer",
+          "defined_by": "74d852a9d9316638f171cf244fd8f649e4acefa0517495b33f3ae0eb343bcaaa",
+          "statement": "delegate :to_xml, :encode_with, :length, :each, :join, :intersect?,\n             :[], :&, :|, :+, :-, :sample, :reverse, :rotate, :compact, :in_groups, :in_groups_of,\n             :to_sentence, :to_fs, :to_formatted_s, :as_json,\n             :shuffle, :split, :slice, :index, :rindex, to: :records",
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": "models",
+          "answered_by": "ActiveRecord::Delegation",
+          "by": [
+            "Module#delegate",
+            "ActiveSupport::Delegation::<<self#generate",
+            "ActiveRecord::Relation#records",
+            "ActiveRecord::Relation#load",
+            "ActiveRecord::Relation#exec_queries",
+            "ActiveRecord::Relation#instantiate_records",
+            "ActiveRecord::AssociationRelation#exec_queries"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "no code runs these inside the scoping of a grouped relation that the checked text does not show: a scoping call, or a class method called on what group gives",
+        "the limit a relation holds is the Integer that limit makes of its argument"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activerecord/relation_reads: %{model}::ActiveRecord_AssociationRelation#many?",
+      "premises": [
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "key": "ActiveRecord::Relation#many?@0",
+          "bodies": [
+            "ad295ffb2bd6cddc8bfd1ad1e209aa7e711d95258b055eb6be2858e4dce774ad"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/enumerable.rb",
+          "key": "Enumerable#many?@0",
+          "bodies": [
+            "3a895ce1a62bb865bddb14858b377ff544de7b3871098d5342107bf8e4e10cf0"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "key": "ActiveRecord::Relation#limited_count@0",
+          "bodies": [
+            "45b638e929063c30865aedab0ba624e7c260ce59ce686124539a08a9e8735ce1",
+            "8f089108c83e14bdfb1c1c1fffefca0269c906141eb2fe16893279fdb935c57a"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/calculations.rb",
+          "key": "ActiveRecord::Calculations#count@0",
+          "bodies": [
+            "a7fcba3c31e4a5bdb5e12214686c25484dcce3c597a6ef95067b69c94dbd01e8"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/calculations.rb",
+          "key": "ActiveRecord::Calculations#calculate@0",
+          "bodies": [
+            "118aa77ed011498cf9edd6893f5dfd4d9630e2160aed457b74baae4ff89e41d6",
+            "fe2d29d5a82e4d8be843d12fa0416ec2f264e39f6c529699c0f86d296f721579"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/calculations.rb",
+          "key": "ActiveRecord::Calculations#perform_calculation@0",
+          "bodies": [
+            "a629da7fd7ad0871d0eff29ac3ed4ca14c5b006a977619536c884d0e521b5cfd"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/calculations.rb",
+          "key": "ActiveRecord::Calculations#execute_simple_calculation@0",
+          "bodies": [
+            "afc829c47c99d0937ee691ca69fd78e50f774353dc23f2ec9453acd1026c5345",
+            "db8c01e9744271dae59461242cab37f4c37c2a67b1e5544b0d906018cc0dc0ea"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/calculations.rb",
+          "key": "ActiveRecord::Calculations#type_cast_calculated_value@0",
+          "bodies": [
+            "bb4b7f8e4b0147549eba2c1931ff4edff5910f0ac4dcfdabbe7c3a33782b864e"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "%{model}::ActiveRecord_AssociationRelation",
+          "name": "many?",
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "shape": "()",
+          "type": "() -> bool | () { (::%{model}) -> untyped } -> bool",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": "models",
+          "answered_by": "ActiveRecord::Relation",
+          "by": [
+            "ActiveRecord::Relation#many?",
+            "Enumerable#many?",
+            "ActiveRecord::Relation#limited_count",
+            "ActiveRecord::Calculations#count",
+            "ActiveRecord::Calculations#calculate",
+            "ActiveRecord::Calculations#perform_calculation",
+            "ActiveRecord::Calculations#execute_simple_calculation",
+            "ActiveRecord::Calculations#type_cast_calculated_value"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "no code runs these inside the scoping of a grouped relation that the checked text does not show: a scoping call, or a class method called on what group gives",
+        "the limit a relation holds is the Integer that limit makes of its argument"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activerecord/relation_reads: %{model}::ActiveRecord_AssociationRelation#none?",
+      "premises": [
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "key": "ActiveRecord::Relation#none?@0",
+          "bodies": [
+            "2b397981d56bbc25e45084764add088508ab3c338559073b86dabf23902f8c92"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "key": "ActiveRecord::Relation#empty?@0",
+          "bodies": [
+            "b71f2b87f829e4cce1f74dd7eed141aecbd9d2e730370aae028bda9cbe4950d0"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/finder_methods.rb",
+          "key": "ActiveRecord::FinderMethods#exists?@0",
+          "bodies": [
+            "64aa6b63e9e415fc7bce1cb2cf7862000ccc4d152c9b3db0dbc40ac38e8855f4"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "%{model}::ActiveRecord_AssociationRelation",
+          "name": "none?",
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "shape": "(*untyped args)",
+          "type": "() -> bool | () { (::%{model}) -> untyped } -> bool | (untyped pattern) -> bool",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": "models",
+          "answered_by": "ActiveRecord::Relation",
+          "by": [
+            "ActiveRecord::Relation#none?",
+            "ActiveRecord::Relation#empty?",
+            "ActiveRecord::FinderMethods#exists?"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "no code runs these inside the scoping of a grouped relation that the checked text does not show: a scoping call, or a class method called on what group gives",
+        "the limit a relation holds is the Integer that limit makes of its argument"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activerecord/relation_reads: %{model}::ActiveRecord_AssociationRelation#one?",
+      "premises": [
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "key": "ActiveRecord::Relation#one?@0",
+          "bodies": [
+            "573d8b8f0c320a3c2b9873aa59dbb512fe7a66fe4d32c4f8579fbe3eca9ebdbf"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "key": "ActiveRecord::Relation#limited_count@0",
+          "bodies": [
+            "45b638e929063c30865aedab0ba624e7c260ce59ce686124539a08a9e8735ce1",
+            "8f089108c83e14bdfb1c1c1fffefca0269c906141eb2fe16893279fdb935c57a"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/calculations.rb",
+          "key": "ActiveRecord::Calculations#count@0",
+          "bodies": [
+            "a7fcba3c31e4a5bdb5e12214686c25484dcce3c597a6ef95067b69c94dbd01e8"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/calculations.rb",
+          "key": "ActiveRecord::Calculations#calculate@0",
+          "bodies": [
+            "118aa77ed011498cf9edd6893f5dfd4d9630e2160aed457b74baae4ff89e41d6",
+            "fe2d29d5a82e4d8be843d12fa0416ec2f264e39f6c529699c0f86d296f721579"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/calculations.rb",
+          "key": "ActiveRecord::Calculations#perform_calculation@0",
+          "bodies": [
+            "a629da7fd7ad0871d0eff29ac3ed4ca14c5b006a977619536c884d0e521b5cfd"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/calculations.rb",
+          "key": "ActiveRecord::Calculations#execute_simple_calculation@0",
+          "bodies": [
+            "afc829c47c99d0937ee691ca69fd78e50f774353dc23f2ec9453acd1026c5345",
+            "db8c01e9744271dae59461242cab37f4c37c2a67b1e5544b0d906018cc0dc0ea"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/calculations.rb",
+          "key": "ActiveRecord::Calculations#type_cast_calculated_value@0",
+          "bodies": [
+            "bb4b7f8e4b0147549eba2c1931ff4edff5910f0ac4dcfdabbe7c3a33782b864e"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "%{model}::ActiveRecord_AssociationRelation",
+          "name": "one?",
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "shape": "(*untyped args)",
+          "type": "() -> bool | () { (::%{model}) -> untyped } -> bool | (untyped pattern) -> bool",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": "models",
+          "answered_by": "ActiveRecord::Relation",
+          "by": [
+            "ActiveRecord::Relation#one?",
+            "ActiveRecord::Relation#limited_count",
+            "ActiveRecord::Calculations#count",
+            "ActiveRecord::Calculations#calculate",
+            "ActiveRecord::Calculations#perform_calculation",
+            "ActiveRecord::Calculations#execute_simple_calculation",
+            "ActiveRecord::Calculations#type_cast_calculated_value"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "no code runs these inside the scoping of a grouped relation that the checked text does not show: a scoping call, or a class method called on what group gives",
+        "the limit a relation holds is the Integer that limit makes of its argument"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activerecord/relation_reads: %{model}::ActiveRecord_AssociationRelation#records",
+      "premises": [
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "key": "ActiveRecord::Relation#records@0",
+          "bodies": [
+            "217e443b92e4e5aec013596223e5f7f68e71c568402323d8a53c95c5f5e8c12a"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "key": "ActiveRecord::Relation#load@0",
+          "bodies": [
+            "8e6f87bd0e75cef139f53e2e398499f9234a4ab6b3b4bc80b9f6e7e37da1eaee"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "key": "ActiveRecord::Relation#exec_queries@0",
+          "bodies": [
+            "a4ecbc47d3b7b16a025c8cd4b5ba9989665d47d2e1671f3ba14523011c663343"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "key": "ActiveRecord::Relation#instantiate_records@0",
+          "bodies": [
+            "91b444bccbe561cc3754de6d84a3306f20e2e373bc01ed1c86098175c99fa952"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/association_relation.rb",
+          "key": "ActiveRecord::AssociationRelation#exec_queries@0",
+          "bodies": [
+            "c2d054068a885fd90eb521509024c1759913c0b772cc6dcc5d8fe2a6ad3fa0fc"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "%{model}::ActiveRecord_AssociationRelation",
+          "name": "records",
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "shape": "()",
+          "type": "() -> ::Array[::%{model}]",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": "models",
+          "answered_by": "ActiveRecord::Relation",
+          "by": [
+            "ActiveRecord::Relation#records",
+            "ActiveRecord::Relation#load",
+            "ActiveRecord::Relation#exec_queries",
+            "ActiveRecord::Relation#instantiate_records",
+            "ActiveRecord::AssociationRelation#exec_queries"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "no code runs these inside the scoping of a grouped relation that the checked text does not show: a scoping call, or a class method called on what group gives",
+        "the limit a relation holds is the Integer that limit makes of its argument"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activerecord/relation_reads: %{model}::ActiveRecord_AssociationRelation#size",
+      "premises": [
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "key": "ActiveRecord::Relation#size@0",
+          "bodies": [
+            "9af4ecf05aabfc4fac78e468e435d53a97c15c8651edb405a49e6073489e9ea5"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "key": "ActiveRecord::Relation#records@0",
+          "bodies": [
+            "217e443b92e4e5aec013596223e5f7f68e71c568402323d8a53c95c5f5e8c12a"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "key": "ActiveRecord::Relation#load@0",
+          "bodies": [
+            "8e6f87bd0e75cef139f53e2e398499f9234a4ab6b3b4bc80b9f6e7e37da1eaee"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "key": "ActiveRecord::Relation#exec_queries@0",
+          "bodies": [
+            "a4ecbc47d3b7b16a025c8cd4b5ba9989665d47d2e1671f3ba14523011c663343"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "key": "ActiveRecord::Relation#instantiate_records@0",
+          "bodies": [
+            "91b444bccbe561cc3754de6d84a3306f20e2e373bc01ed1c86098175c99fa952"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/association_relation.rb",
+          "key": "ActiveRecord::AssociationRelation#exec_queries@0",
+          "bodies": [
+            "c2d054068a885fd90eb521509024c1759913c0b772cc6dcc5d8fe2a6ad3fa0fc"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/calculations.rb",
+          "key": "ActiveRecord::Calculations#count@0",
+          "bodies": [
+            "a7fcba3c31e4a5bdb5e12214686c25484dcce3c597a6ef95067b69c94dbd01e8"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/calculations.rb",
+          "key": "ActiveRecord::Calculations#calculate@0",
+          "bodies": [
+            "118aa77ed011498cf9edd6893f5dfd4d9630e2160aed457b74baae4ff89e41d6",
+            "fe2d29d5a82e4d8be843d12fa0416ec2f264e39f6c529699c0f86d296f721579"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/calculations.rb",
+          "key": "ActiveRecord::Calculations#perform_calculation@0",
+          "bodies": [
+            "a629da7fd7ad0871d0eff29ac3ed4ca14c5b006a977619536c884d0e521b5cfd"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/calculations.rb",
+          "key": "ActiveRecord::Calculations#execute_simple_calculation@0",
+          "bodies": [
+            "afc829c47c99d0937ee691ca69fd78e50f774353dc23f2ec9453acd1026c5345",
+            "db8c01e9744271dae59461242cab37f4c37c2a67b1e5544b0d906018cc0dc0ea"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/calculations.rb",
+          "key": "ActiveRecord::Calculations#type_cast_calculated_value@0",
+          "bodies": [
+            "bb4b7f8e4b0147549eba2c1931ff4edff5910f0ac4dcfdabbe7c3a33782b864e"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "%{model}::ActiveRecord_AssociationRelation",
+          "name": "size",
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "shape": "()",
+          "type": "() -> ::Integer",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": "models",
+          "answered_by": "ActiveRecord::Relation",
+          "by": [
+            "ActiveRecord::Relation#size",
+            "ActiveRecord::Relation#records",
+            "ActiveRecord::Relation#load",
+            "ActiveRecord::Relation#exec_queries",
+            "ActiveRecord::Relation#instantiate_records",
+            "ActiveRecord::AssociationRelation#exec_queries",
+            "ActiveRecord::Calculations#count",
+            "ActiveRecord::Calculations#calculate",
+            "ActiveRecord::Calculations#perform_calculation",
+            "ActiveRecord::Calculations#execute_simple_calculation",
+            "ActiveRecord::Calculations#type_cast_calculated_value"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "no code runs these inside the scoping of a grouped relation that the checked text does not show: a scoping call, or a class method called on what group gives",
+        "the limit a relation holds is the Integer that limit makes of its argument"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activerecord/relation_reads: %{model}::ActiveRecord_AssociationRelation#to_a",
+      "premises": [
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "key": "ActiveRecord::Relation#to_ary@0",
+          "bodies": [
+            "944569878912a4c28df7ba2b2043db41196055bd55c5fbd3f4822d3bb53be89d"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "key": "ActiveRecord::Relation#records@0",
+          "bodies": [
+            "217e443b92e4e5aec013596223e5f7f68e71c568402323d8a53c95c5f5e8c12a"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "key": "ActiveRecord::Relation#load@0",
+          "bodies": [
+            "8e6f87bd0e75cef139f53e2e398499f9234a4ab6b3b4bc80b9f6e7e37da1eaee"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "key": "ActiveRecord::Relation#exec_queries@0",
+          "bodies": [
+            "a4ecbc47d3b7b16a025c8cd4b5ba9989665d47d2e1671f3ba14523011c663343"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "key": "ActiveRecord::Relation#instantiate_records@0",
+          "bodies": [
+            "91b444bccbe561cc3754de6d84a3306f20e2e373bc01ed1c86098175c99fa952"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/association_relation.rb",
+          "key": "ActiveRecord::AssociationRelation#exec_queries@0",
+          "bodies": [
+            "c2d054068a885fd90eb521509024c1759913c0b772cc6dcc5d8fe2a6ad3fa0fc"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "%{model}::ActiveRecord_AssociationRelation",
+          "name": "to_a",
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "shape": "()",
+          "type": "() -> ::Array[::%{model}]",
+          "defined_by": "1c152f692db899cf2bc88be7d86284d95af8370e6edb54223ed129cf05555747",
+          "statement": "alias to_a to_ary",
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": "models",
+          "answered_by": "ActiveRecord::Relation",
+          "by": [
+            "ActiveRecord::Relation#to_ary",
+            "ActiveRecord::Relation#records",
+            "ActiveRecord::Relation#load",
+            "ActiveRecord::Relation#exec_queries",
+            "ActiveRecord::Relation#instantiate_records",
+            "ActiveRecord::AssociationRelation#exec_queries"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "no code runs these inside the scoping of a grouped relation that the checked text does not show: a scoping call, or a class method called on what group gives",
+        "the limit a relation holds is the Integer that limit makes of its argument"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activerecord/relation_reads: %{model}::ActiveRecord_AssociationRelation#to_ary",
+      "premises": [
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "key": "ActiveRecord::Relation#to_ary@0",
+          "bodies": [
+            "944569878912a4c28df7ba2b2043db41196055bd55c5fbd3f4822d3bb53be89d"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "key": "ActiveRecord::Relation#records@0",
+          "bodies": [
+            "217e443b92e4e5aec013596223e5f7f68e71c568402323d8a53c95c5f5e8c12a"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "key": "ActiveRecord::Relation#load@0",
+          "bodies": [
+            "8e6f87bd0e75cef139f53e2e398499f9234a4ab6b3b4bc80b9f6e7e37da1eaee"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "key": "ActiveRecord::Relation#exec_queries@0",
+          "bodies": [
+            "a4ecbc47d3b7b16a025c8cd4b5ba9989665d47d2e1671f3ba14523011c663343"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "key": "ActiveRecord::Relation#instantiate_records@0",
+          "bodies": [
+            "91b444bccbe561cc3754de6d84a3306f20e2e373bc01ed1c86098175c99fa952"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/association_relation.rb",
+          "key": "ActiveRecord::AssociationRelation#exec_queries@0",
+          "bodies": [
+            "c2d054068a885fd90eb521509024c1759913c0b772cc6dcc5d8fe2a6ad3fa0fc"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "%{model}::ActiveRecord_AssociationRelation",
+          "name": "to_ary",
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "shape": "()",
+          "type": "() -> ::Array[::%{model}]",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": "models",
+          "answered_by": "ActiveRecord::Relation",
+          "by": [
+            "ActiveRecord::Relation#to_ary",
+            "ActiveRecord::Relation#records",
+            "ActiveRecord::Relation#load",
+            "ActiveRecord::Relation#exec_queries",
+            "ActiveRecord::Relation#instantiate_records",
+            "ActiveRecord::AssociationRelation#exec_queries"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "no code runs these inside the scoping of a grouped relation that the checked text does not show: a scoping call, or a class method called on what group gives",
+        "the limit a relation holds is the Integer that limit makes of its argument"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activerecord/relation_reads: %{model}::ActiveRecord_Associations_CollectionProxy#any?",
+      "premises": [
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "key": "ActiveRecord::Relation#any?@0",
+          "bodies": [
+            "45a0ab6f2a7ad571d424207243240f06bf4c67496d4339f5381ecae210837aca"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "key": "ActiveRecord::Relation#empty?@0",
+          "bodies": [
+            "b71f2b87f829e4cce1f74dd7eed141aecbd9d2e730370aae028bda9cbe4950d0"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/finder_methods.rb",
+          "key": "ActiveRecord::FinderMethods#exists?@0",
+          "bodies": [
+            "64aa6b63e9e415fc7bce1cb2cf7862000ccc4d152c9b3db0dbc40ac38e8855f4"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/associations/collection_proxy.rb",
+          "key": "ActiveRecord::Associations::CollectionProxy#empty?@0",
+          "bodies": [
+            "9f535c6505fa5dffaebbd65e677c0cf584e064bd3e5bb280342838f434a5c9bd"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/associations/collection_association.rb",
+          "key": "ActiveRecord::Associations::CollectionAssociation#empty?@0",
+          "bodies": [
+            "eccb0dffc54ce24bc787641a6031ebb8ac351b54036cbf6ce31b473cdb2faaf9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/associations/collection_proxy.rb",
+          "key": "ActiveRecord::Associations::CollectionProxy#size@0",
+          "bodies": [
+            "c9429c88cbf1b5ad9f59b51b0a4f56d26bcc28d694e40ef65bec9c532bbc283f"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/associations/collection_association.rb",
+          "key": "ActiveRecord::Associations::CollectionAssociation#size@0",
+          "bodies": [
+            "1d36d9d21f3fbcf4a02e5a7d7ad6efb42c575a7ecb72cfdf218962d1d490a7e4"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/associations/has_many_association.rb",
+          "key": "ActiveRecord::Associations::HasManyAssociation#count_records@0",
+          "bodies": [
+            "2226d7a16673de32cb2fccd553d9aef1018510f374563db7cdde377099aac955",
+            "8a85713c2208e82455e85814bfb6ea81d1b472f61da2577da9f859649446a867"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/associations/collection_proxy.rb",
+          "key": "ActiveRecord::Associations::CollectionProxy#calculate@0",
+          "bodies": [
+            "d26ee987f8368ee7d80f39bc45de36264a285688a1a66099eeaf39caa396fda0"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/calculations.rb",
+          "key": "ActiveRecord::Calculations#count@0",
+          "bodies": [
+            "a7fcba3c31e4a5bdb5e12214686c25484dcce3c597a6ef95067b69c94dbd01e8"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/calculations.rb",
+          "key": "ActiveRecord::Calculations#calculate@0",
+          "bodies": [
+            "118aa77ed011498cf9edd6893f5dfd4d9630e2160aed457b74baae4ff89e41d6",
+            "fe2d29d5a82e4d8be843d12fa0416ec2f264e39f6c529699c0f86d296f721579"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/calculations.rb",
+          "key": "ActiveRecord::Calculations#perform_calculation@0",
+          "bodies": [
+            "a629da7fd7ad0871d0eff29ac3ed4ca14c5b006a977619536c884d0e521b5cfd"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/calculations.rb",
+          "key": "ActiveRecord::Calculations#execute_simple_calculation@0",
+          "bodies": [
+            "afc829c47c99d0937ee691ca69fd78e50f774353dc23f2ec9453acd1026c5345",
+            "db8c01e9744271dae59461242cab37f4c37c2a67b1e5544b0d906018cc0dc0ea"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/calculations.rb",
+          "key": "ActiveRecord::Calculations#type_cast_calculated_value@0",
+          "bodies": [
+            "bb4b7f8e4b0147549eba2c1931ff4edff5910f0ac4dcfdabbe7c3a33782b864e"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "%{model}::ActiveRecord_Associations_CollectionProxy",
+          "name": "any?",
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "shape": "(*untyped args)",
+          "type": "() -> bool | () { (::%{model}) -> untyped } -> bool | (untyped pattern) -> bool",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": "models",
+          "answered_by": "ActiveRecord::Relation",
+          "by": [
+            "ActiveRecord::Relation#any?",
+            "ActiveRecord::Relation#empty?",
+            "ActiveRecord::FinderMethods#exists?",
+            "ActiveRecord::Associations::CollectionProxy#empty?",
+            "ActiveRecord::Associations::CollectionAssociation#empty?",
+            "ActiveRecord::Associations::CollectionProxy#size",
+            "ActiveRecord::Associations::CollectionAssociation#size",
+            "ActiveRecord::Associations::HasManyAssociation#count_records",
+            "ActiveRecord::Associations::CollectionProxy#calculate",
+            "ActiveRecord::Calculations#count",
+            "ActiveRecord::Calculations#calculate",
+            "ActiveRecord::Calculations#perform_calculation",
+            "ActiveRecord::Calculations#execute_simple_calculation",
+            "ActiveRecord::Calculations#type_cast_calculated_value"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "no code runs these inside the scoping of a grouped relation that the checked text does not show: a scoping call, or a class method called on what group gives",
+        "the limit a relation holds is the Integer that limit makes of its argument"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activerecord/relation_reads: %{model}::ActiveRecord_Associations_CollectionProxy#count",
+      "premises": [
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/calculations.rb",
+          "key": "ActiveRecord::Calculations#count@0",
+          "bodies": [
+            "a7fcba3c31e4a5bdb5e12214686c25484dcce3c597a6ef95067b69c94dbd01e8"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/calculations.rb",
+          "key": "ActiveRecord::Calculations#calculate@0",
+          "bodies": [
+            "118aa77ed011498cf9edd6893f5dfd4d9630e2160aed457b74baae4ff89e41d6",
+            "fe2d29d5a82e4d8be843d12fa0416ec2f264e39f6c529699c0f86d296f721579"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/calculations.rb",
+          "key": "ActiveRecord::Calculations#perform_calculation@0",
+          "bodies": [
+            "a629da7fd7ad0871d0eff29ac3ed4ca14c5b006a977619536c884d0e521b5cfd"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/calculations.rb",
+          "key": "ActiveRecord::Calculations#execute_simple_calculation@0",
+          "bodies": [
+            "afc829c47c99d0937ee691ca69fd78e50f774353dc23f2ec9453acd1026c5345",
+            "db8c01e9744271dae59461242cab37f4c37c2a67b1e5544b0d906018cc0dc0ea"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/calculations.rb",
+          "key": "ActiveRecord::Calculations#type_cast_calculated_value@0",
+          "bodies": [
+            "bb4b7f8e4b0147549eba2c1931ff4edff5910f0ac4dcfdabbe7c3a33782b864e"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/associations/collection_proxy.rb",
+          "key": "ActiveRecord::Associations::CollectionProxy#calculate@0",
+          "bodies": [
+            "d26ee987f8368ee7d80f39bc45de36264a285688a1a66099eeaf39caa396fda0"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "%{model}::ActiveRecord_Associations_CollectionProxy",
+          "name": "count",
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/calculations.rb",
+          "shape": "(?untyped column_name)",
+          "type": "() { (::%{model}) -> untyped } -> ::Integer | (?untyped column_name) -> ::Integer",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": "models",
+          "answered_by": "ActiveRecord::Calculations",
+          "by": [
+            "ActiveRecord::Calculations#count",
+            "ActiveRecord::Calculations#calculate",
+            "ActiveRecord::Calculations#perform_calculation",
+            "ActiveRecord::Calculations#execute_simple_calculation",
+            "ActiveRecord::Calculations#type_cast_calculated_value",
+            "ActiveRecord::Associations::CollectionProxy#calculate"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "no code runs these inside the scoping of a grouped relation that the checked text does not show: a scoping call, or a class method called on what group gives",
+        "the limit a relation holds is the Integer that limit makes of its argument"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activerecord/relation_reads: %{model}::ActiveRecord_Associations_CollectionProxy#empty?",
+      "premises": [
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/associations/collection_proxy.rb",
+          "key": "ActiveRecord::Associations::CollectionProxy#empty?@0",
+          "bodies": [
+            "9f535c6505fa5dffaebbd65e677c0cf584e064bd3e5bb280342838f434a5c9bd"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/associations/collection_association.rb",
+          "key": "ActiveRecord::Associations::CollectionAssociation#empty?@0",
+          "bodies": [
+            "eccb0dffc54ce24bc787641a6031ebb8ac351b54036cbf6ce31b473cdb2faaf9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/finder_methods.rb",
+          "key": "ActiveRecord::FinderMethods#exists?@0",
+          "bodies": [
+            "64aa6b63e9e415fc7bce1cb2cf7862000ccc4d152c9b3db0dbc40ac38e8855f4"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/associations/collection_proxy.rb",
+          "key": "ActiveRecord::Associations::CollectionProxy#size@0",
+          "bodies": [
+            "c9429c88cbf1b5ad9f59b51b0a4f56d26bcc28d694e40ef65bec9c532bbc283f"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/associations/collection_association.rb",
+          "key": "ActiveRecord::Associations::CollectionAssociation#size@0",
+          "bodies": [
+            "1d36d9d21f3fbcf4a02e5a7d7ad6efb42c575a7ecb72cfdf218962d1d490a7e4"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/associations/has_many_association.rb",
+          "key": "ActiveRecord::Associations::HasManyAssociation#count_records@0",
+          "bodies": [
+            "2226d7a16673de32cb2fccd553d9aef1018510f374563db7cdde377099aac955",
+            "8a85713c2208e82455e85814bfb6ea81d1b472f61da2577da9f859649446a867"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/associations/collection_proxy.rb",
+          "key": "ActiveRecord::Associations::CollectionProxy#calculate@0",
+          "bodies": [
+            "d26ee987f8368ee7d80f39bc45de36264a285688a1a66099eeaf39caa396fda0"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/calculations.rb",
+          "key": "ActiveRecord::Calculations#count@0",
+          "bodies": [
+            "a7fcba3c31e4a5bdb5e12214686c25484dcce3c597a6ef95067b69c94dbd01e8"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/calculations.rb",
+          "key": "ActiveRecord::Calculations#calculate@0",
+          "bodies": [
+            "118aa77ed011498cf9edd6893f5dfd4d9630e2160aed457b74baae4ff89e41d6",
+            "fe2d29d5a82e4d8be843d12fa0416ec2f264e39f6c529699c0f86d296f721579"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/calculations.rb",
+          "key": "ActiveRecord::Calculations#perform_calculation@0",
+          "bodies": [
+            "a629da7fd7ad0871d0eff29ac3ed4ca14c5b006a977619536c884d0e521b5cfd"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/calculations.rb",
+          "key": "ActiveRecord::Calculations#execute_simple_calculation@0",
+          "bodies": [
+            "afc829c47c99d0937ee691ca69fd78e50f774353dc23f2ec9453acd1026c5345",
+            "db8c01e9744271dae59461242cab37f4c37c2a67b1e5544b0d906018cc0dc0ea"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/calculations.rb",
+          "key": "ActiveRecord::Calculations#type_cast_calculated_value@0",
+          "bodies": [
+            "bb4b7f8e4b0147549eba2c1931ff4edff5910f0ac4dcfdabbe7c3a33782b864e"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "%{model}::ActiveRecord_Associations_CollectionProxy",
+          "name": "empty?",
+          "gem": "activerecord",
+          "path": "lib/active_record/associations/collection_proxy.rb",
+          "shape": "()",
+          "type": "() -> bool",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": "models",
+          "answered_by": "ActiveRecord::Associations::CollectionProxy",
+          "by": [
+            "ActiveRecord::Associations::CollectionProxy#empty?",
+            "ActiveRecord::Associations::CollectionAssociation#empty?",
+            "ActiveRecord::FinderMethods#exists?",
+            "ActiveRecord::Associations::CollectionProxy#size",
+            "ActiveRecord::Associations::CollectionAssociation#size",
+            "ActiveRecord::Associations::HasManyAssociation#count_records",
+            "ActiveRecord::Associations::CollectionProxy#calculate",
+            "ActiveRecord::Calculations#count",
+            "ActiveRecord::Calculations#calculate",
+            "ActiveRecord::Calculations#perform_calculation",
+            "ActiveRecord::Calculations#execute_simple_calculation",
+            "ActiveRecord::Calculations#type_cast_calculated_value"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "no code runs these inside the scoping of a grouped relation that the checked text does not show: a scoping call, or a class method called on what group gives",
+        "the limit a relation holds is the Integer that limit makes of its argument"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activerecord/relation_reads: %{model}::ActiveRecord_Associations_CollectionProxy#length",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/module/delegation.rb",
+          "key": "Module#delegate@0",
+          "bodies": [
+            "8320c6f6a6f35145c42162f18e00cb81e3ec026d7497167cbdbff0b1d8007c91"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/delegation.rb",
+          "key": "ActiveSupport::Delegation::<<self#generate@0",
+          "bodies": [
+            "dd6b26c4bfb37217c95e29600b91d009625bf6cceb46faf4a37dd9d4515ffb31"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/associations/collection_proxy.rb",
+          "key": "ActiveRecord::Associations::CollectionProxy#records@0",
+          "bodies": [
+            "8b292a28de69bcdb8577f264e903543a665d796b002ed314bd967239bcda34a0"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/associations/collection_proxy.rb",
+          "key": "ActiveRecord::Associations::CollectionProxy#load_target@0",
+          "bodies": [
+            "a3553ea922f15be17906baa67a27990527e9e543fb859eac78276cbc33073fba"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/associations/collection_association.rb",
+          "key": "ActiveRecord::Associations::CollectionAssociation#load_target@0",
+          "bodies": [
+            "7f84af8bae8b4e97b54b435577fe4042aeb4dfbdd55d58367f8622f347d6b460"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "%{model}::ActiveRecord_Associations_CollectionProxy",
+          "name": "length",
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/delegation.rb",
+          "shape": "(*untyped, **untyped)",
+          "type": "() -> ::Integer",
+          "defined_by": "74d852a9d9316638f171cf244fd8f649e4acefa0517495b33f3ae0eb343bcaaa",
+          "statement": "delegate :to_xml, :encode_with, :length, :each, :join, :intersect?,\n             :[], :&, :|, :+, :-, :sample, :reverse, :rotate, :compact, :in_groups, :in_groups_of,\n             :to_sentence, :to_fs, :to_formatted_s, :as_json,\n             :shuffle, :split, :slice, :index, :rindex, to: :records",
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": "models",
+          "answered_by": "ActiveRecord::Delegation",
+          "by": [
+            "Module#delegate",
+            "ActiveSupport::Delegation::<<self#generate",
+            "ActiveRecord::Associations::CollectionProxy#records",
+            "ActiveRecord::Associations::CollectionProxy#load_target",
+            "ActiveRecord::Associations::CollectionAssociation#load_target"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "no code runs these inside the scoping of a grouped relation that the checked text does not show: a scoping call, or a class method called on what group gives",
+        "the limit a relation holds is the Integer that limit makes of its argument"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activerecord/relation_reads: %{model}::ActiveRecord_Associations_CollectionProxy#many?",
+      "premises": [
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "key": "ActiveRecord::Relation#many?@0",
+          "bodies": [
+            "ad295ffb2bd6cddc8bfd1ad1e209aa7e711d95258b055eb6be2858e4dce774ad"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/enumerable.rb",
+          "key": "Enumerable#many?@0",
+          "bodies": [
+            "3a895ce1a62bb865bddb14858b377ff544de7b3871098d5342107bf8e4e10cf0"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "key": "ActiveRecord::Relation#limited_count@0",
+          "bodies": [
+            "45b638e929063c30865aedab0ba624e7c260ce59ce686124539a08a9e8735ce1",
+            "8f089108c83e14bdfb1c1c1fffefca0269c906141eb2fe16893279fdb935c57a"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/calculations.rb",
+          "key": "ActiveRecord::Calculations#count@0",
+          "bodies": [
+            "a7fcba3c31e4a5bdb5e12214686c25484dcce3c597a6ef95067b69c94dbd01e8"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/calculations.rb",
+          "key": "ActiveRecord::Calculations#calculate@0",
+          "bodies": [
+            "118aa77ed011498cf9edd6893f5dfd4d9630e2160aed457b74baae4ff89e41d6",
+            "fe2d29d5a82e4d8be843d12fa0416ec2f264e39f6c529699c0f86d296f721579"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/calculations.rb",
+          "key": "ActiveRecord::Calculations#perform_calculation@0",
+          "bodies": [
+            "a629da7fd7ad0871d0eff29ac3ed4ca14c5b006a977619536c884d0e521b5cfd"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/calculations.rb",
+          "key": "ActiveRecord::Calculations#execute_simple_calculation@0",
+          "bodies": [
+            "afc829c47c99d0937ee691ca69fd78e50f774353dc23f2ec9453acd1026c5345",
+            "db8c01e9744271dae59461242cab37f4c37c2a67b1e5544b0d906018cc0dc0ea"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/calculations.rb",
+          "key": "ActiveRecord::Calculations#type_cast_calculated_value@0",
+          "bodies": [
+            "bb4b7f8e4b0147549eba2c1931ff4edff5910f0ac4dcfdabbe7c3a33782b864e"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/associations/collection_proxy.rb",
+          "key": "ActiveRecord::Associations::CollectionProxy#empty?@0",
+          "bodies": [
+            "9f535c6505fa5dffaebbd65e677c0cf584e064bd3e5bb280342838f434a5c9bd"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/associations/collection_association.rb",
+          "key": "ActiveRecord::Associations::CollectionAssociation#empty?@0",
+          "bodies": [
+            "eccb0dffc54ce24bc787641a6031ebb8ac351b54036cbf6ce31b473cdb2faaf9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/finder_methods.rb",
+          "key": "ActiveRecord::FinderMethods#exists?@0",
+          "bodies": [
+            "64aa6b63e9e415fc7bce1cb2cf7862000ccc4d152c9b3db0dbc40ac38e8855f4"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/associations/collection_proxy.rb",
+          "key": "ActiveRecord::Associations::CollectionProxy#size@0",
+          "bodies": [
+            "c9429c88cbf1b5ad9f59b51b0a4f56d26bcc28d694e40ef65bec9c532bbc283f"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/associations/collection_association.rb",
+          "key": "ActiveRecord::Associations::CollectionAssociation#size@0",
+          "bodies": [
+            "1d36d9d21f3fbcf4a02e5a7d7ad6efb42c575a7ecb72cfdf218962d1d490a7e4"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/associations/has_many_association.rb",
+          "key": "ActiveRecord::Associations::HasManyAssociation#count_records@0",
+          "bodies": [
+            "2226d7a16673de32cb2fccd553d9aef1018510f374563db7cdde377099aac955",
+            "8a85713c2208e82455e85814bfb6ea81d1b472f61da2577da9f859649446a867"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/associations/collection_proxy.rb",
+          "key": "ActiveRecord::Associations::CollectionProxy#calculate@0",
+          "bodies": [
+            "d26ee987f8368ee7d80f39bc45de36264a285688a1a66099eeaf39caa396fda0"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "%{model}::ActiveRecord_Associations_CollectionProxy",
+          "name": "many?",
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "shape": "()",
+          "type": "() -> bool | () { (::%{model}) -> untyped } -> bool",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": "models",
+          "answered_by": "ActiveRecord::Relation",
+          "by": [
+            "ActiveRecord::Relation#many?",
+            "Enumerable#many?",
+            "ActiveRecord::Relation#limited_count",
+            "ActiveRecord::Calculations#count",
+            "ActiveRecord::Calculations#calculate",
+            "ActiveRecord::Calculations#perform_calculation",
+            "ActiveRecord::Calculations#execute_simple_calculation",
+            "ActiveRecord::Calculations#type_cast_calculated_value",
+            "ActiveRecord::Associations::CollectionProxy#empty?",
+            "ActiveRecord::Associations::CollectionAssociation#empty?",
+            "ActiveRecord::FinderMethods#exists?",
+            "ActiveRecord::Associations::CollectionProxy#size",
+            "ActiveRecord::Associations::CollectionAssociation#size",
+            "ActiveRecord::Associations::HasManyAssociation#count_records",
+            "ActiveRecord::Associations::CollectionProxy#calculate"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "no code runs these inside the scoping of a grouped relation that the checked text does not show: a scoping call, or a class method called on what group gives",
+        "the limit a relation holds is the Integer that limit makes of its argument"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activerecord/relation_reads: %{model}::ActiveRecord_Associations_CollectionProxy#none?",
+      "premises": [
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "key": "ActiveRecord::Relation#none?@0",
+          "bodies": [
+            "2b397981d56bbc25e45084764add088508ab3c338559073b86dabf23902f8c92"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "key": "ActiveRecord::Relation#empty?@0",
+          "bodies": [
+            "b71f2b87f829e4cce1f74dd7eed141aecbd9d2e730370aae028bda9cbe4950d0"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/finder_methods.rb",
+          "key": "ActiveRecord::FinderMethods#exists?@0",
+          "bodies": [
+            "64aa6b63e9e415fc7bce1cb2cf7862000ccc4d152c9b3db0dbc40ac38e8855f4"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/associations/collection_proxy.rb",
+          "key": "ActiveRecord::Associations::CollectionProxy#empty?@0",
+          "bodies": [
+            "9f535c6505fa5dffaebbd65e677c0cf584e064bd3e5bb280342838f434a5c9bd"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/associations/collection_association.rb",
+          "key": "ActiveRecord::Associations::CollectionAssociation#empty?@0",
+          "bodies": [
+            "eccb0dffc54ce24bc787641a6031ebb8ac351b54036cbf6ce31b473cdb2faaf9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/associations/collection_proxy.rb",
+          "key": "ActiveRecord::Associations::CollectionProxy#size@0",
+          "bodies": [
+            "c9429c88cbf1b5ad9f59b51b0a4f56d26bcc28d694e40ef65bec9c532bbc283f"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/associations/collection_association.rb",
+          "key": "ActiveRecord::Associations::CollectionAssociation#size@0",
+          "bodies": [
+            "1d36d9d21f3fbcf4a02e5a7d7ad6efb42c575a7ecb72cfdf218962d1d490a7e4"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/associations/has_many_association.rb",
+          "key": "ActiveRecord::Associations::HasManyAssociation#count_records@0",
+          "bodies": [
+            "2226d7a16673de32cb2fccd553d9aef1018510f374563db7cdde377099aac955",
+            "8a85713c2208e82455e85814bfb6ea81d1b472f61da2577da9f859649446a867"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/associations/collection_proxy.rb",
+          "key": "ActiveRecord::Associations::CollectionProxy#calculate@0",
+          "bodies": [
+            "d26ee987f8368ee7d80f39bc45de36264a285688a1a66099eeaf39caa396fda0"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/calculations.rb",
+          "key": "ActiveRecord::Calculations#count@0",
+          "bodies": [
+            "a7fcba3c31e4a5bdb5e12214686c25484dcce3c597a6ef95067b69c94dbd01e8"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/calculations.rb",
+          "key": "ActiveRecord::Calculations#calculate@0",
+          "bodies": [
+            "118aa77ed011498cf9edd6893f5dfd4d9630e2160aed457b74baae4ff89e41d6",
+            "fe2d29d5a82e4d8be843d12fa0416ec2f264e39f6c529699c0f86d296f721579"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/calculations.rb",
+          "key": "ActiveRecord::Calculations#perform_calculation@0",
+          "bodies": [
+            "a629da7fd7ad0871d0eff29ac3ed4ca14c5b006a977619536c884d0e521b5cfd"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/calculations.rb",
+          "key": "ActiveRecord::Calculations#execute_simple_calculation@0",
+          "bodies": [
+            "afc829c47c99d0937ee691ca69fd78e50f774353dc23f2ec9453acd1026c5345",
+            "db8c01e9744271dae59461242cab37f4c37c2a67b1e5544b0d906018cc0dc0ea"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/calculations.rb",
+          "key": "ActiveRecord::Calculations#type_cast_calculated_value@0",
+          "bodies": [
+            "bb4b7f8e4b0147549eba2c1931ff4edff5910f0ac4dcfdabbe7c3a33782b864e"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "%{model}::ActiveRecord_Associations_CollectionProxy",
+          "name": "none?",
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "shape": "(*untyped args)",
+          "type": "() -> bool | () { (::%{model}) -> untyped } -> bool | (untyped pattern) -> bool",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": "models",
+          "answered_by": "ActiveRecord::Relation",
+          "by": [
+            "ActiveRecord::Relation#none?",
+            "ActiveRecord::Relation#empty?",
+            "ActiveRecord::FinderMethods#exists?",
+            "ActiveRecord::Associations::CollectionProxy#empty?",
+            "ActiveRecord::Associations::CollectionAssociation#empty?",
+            "ActiveRecord::Associations::CollectionProxy#size",
+            "ActiveRecord::Associations::CollectionAssociation#size",
+            "ActiveRecord::Associations::HasManyAssociation#count_records",
+            "ActiveRecord::Associations::CollectionProxy#calculate",
+            "ActiveRecord::Calculations#count",
+            "ActiveRecord::Calculations#calculate",
+            "ActiveRecord::Calculations#perform_calculation",
+            "ActiveRecord::Calculations#execute_simple_calculation",
+            "ActiveRecord::Calculations#type_cast_calculated_value"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "no code runs these inside the scoping of a grouped relation that the checked text does not show: a scoping call, or a class method called on what group gives",
+        "the limit a relation holds is the Integer that limit makes of its argument"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activerecord/relation_reads: %{model}::ActiveRecord_Associations_CollectionProxy#one?",
+      "premises": [
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "key": "ActiveRecord::Relation#one?@0",
+          "bodies": [
+            "573d8b8f0c320a3c2b9873aa59dbb512fe7a66fe4d32c4f8579fbe3eca9ebdbf"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "key": "ActiveRecord::Relation#limited_count@0",
+          "bodies": [
+            "45b638e929063c30865aedab0ba624e7c260ce59ce686124539a08a9e8735ce1",
+            "8f089108c83e14bdfb1c1c1fffefca0269c906141eb2fe16893279fdb935c57a"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/calculations.rb",
+          "key": "ActiveRecord::Calculations#count@0",
+          "bodies": [
+            "a7fcba3c31e4a5bdb5e12214686c25484dcce3c597a6ef95067b69c94dbd01e8"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/calculations.rb",
+          "key": "ActiveRecord::Calculations#calculate@0",
+          "bodies": [
+            "118aa77ed011498cf9edd6893f5dfd4d9630e2160aed457b74baae4ff89e41d6",
+            "fe2d29d5a82e4d8be843d12fa0416ec2f264e39f6c529699c0f86d296f721579"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/calculations.rb",
+          "key": "ActiveRecord::Calculations#perform_calculation@0",
+          "bodies": [
+            "a629da7fd7ad0871d0eff29ac3ed4ca14c5b006a977619536c884d0e521b5cfd"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/calculations.rb",
+          "key": "ActiveRecord::Calculations#execute_simple_calculation@0",
+          "bodies": [
+            "afc829c47c99d0937ee691ca69fd78e50f774353dc23f2ec9453acd1026c5345",
+            "db8c01e9744271dae59461242cab37f4c37c2a67b1e5544b0d906018cc0dc0ea"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/calculations.rb",
+          "key": "ActiveRecord::Calculations#type_cast_calculated_value@0",
+          "bodies": [
+            "bb4b7f8e4b0147549eba2c1931ff4edff5910f0ac4dcfdabbe7c3a33782b864e"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/associations/collection_proxy.rb",
+          "key": "ActiveRecord::Associations::CollectionProxy#empty?@0",
+          "bodies": [
+            "9f535c6505fa5dffaebbd65e677c0cf584e064bd3e5bb280342838f434a5c9bd"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/associations/collection_association.rb",
+          "key": "ActiveRecord::Associations::CollectionAssociation#empty?@0",
+          "bodies": [
+            "eccb0dffc54ce24bc787641a6031ebb8ac351b54036cbf6ce31b473cdb2faaf9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/finder_methods.rb",
+          "key": "ActiveRecord::FinderMethods#exists?@0",
+          "bodies": [
+            "64aa6b63e9e415fc7bce1cb2cf7862000ccc4d152c9b3db0dbc40ac38e8855f4"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/associations/collection_proxy.rb",
+          "key": "ActiveRecord::Associations::CollectionProxy#size@0",
+          "bodies": [
+            "c9429c88cbf1b5ad9f59b51b0a4f56d26bcc28d694e40ef65bec9c532bbc283f"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/associations/collection_association.rb",
+          "key": "ActiveRecord::Associations::CollectionAssociation#size@0",
+          "bodies": [
+            "1d36d9d21f3fbcf4a02e5a7d7ad6efb42c575a7ecb72cfdf218962d1d490a7e4"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/associations/has_many_association.rb",
+          "key": "ActiveRecord::Associations::HasManyAssociation#count_records@0",
+          "bodies": [
+            "2226d7a16673de32cb2fccd553d9aef1018510f374563db7cdde377099aac955",
+            "8a85713c2208e82455e85814bfb6ea81d1b472f61da2577da9f859649446a867"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/associations/collection_proxy.rb",
+          "key": "ActiveRecord::Associations::CollectionProxy#calculate@0",
+          "bodies": [
+            "d26ee987f8368ee7d80f39bc45de36264a285688a1a66099eeaf39caa396fda0"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "%{model}::ActiveRecord_Associations_CollectionProxy",
+          "name": "one?",
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "shape": "(*untyped args)",
+          "type": "() -> bool | () { (::%{model}) -> untyped } -> bool | (untyped pattern) -> bool",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": "models",
+          "answered_by": "ActiveRecord::Relation",
+          "by": [
+            "ActiveRecord::Relation#one?",
+            "ActiveRecord::Relation#limited_count",
+            "ActiveRecord::Calculations#count",
+            "ActiveRecord::Calculations#calculate",
+            "ActiveRecord::Calculations#perform_calculation",
+            "ActiveRecord::Calculations#execute_simple_calculation",
+            "ActiveRecord::Calculations#type_cast_calculated_value",
+            "ActiveRecord::Associations::CollectionProxy#empty?",
+            "ActiveRecord::Associations::CollectionAssociation#empty?",
+            "ActiveRecord::FinderMethods#exists?",
+            "ActiveRecord::Associations::CollectionProxy#size",
+            "ActiveRecord::Associations::CollectionAssociation#size",
+            "ActiveRecord::Associations::HasManyAssociation#count_records",
+            "ActiveRecord::Associations::CollectionProxy#calculate"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "no code runs these inside the scoping of a grouped relation that the checked text does not show: a scoping call, or a class method called on what group gives",
+        "the limit a relation holds is the Integer that limit makes of its argument"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activerecord/relation_reads: %{model}::ActiveRecord_Associations_CollectionProxy#records",
+      "premises": [
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/associations/collection_proxy.rb",
+          "key": "ActiveRecord::Associations::CollectionProxy#records@0",
+          "bodies": [
+            "8b292a28de69bcdb8577f264e903543a665d796b002ed314bd967239bcda34a0"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/associations/collection_proxy.rb",
+          "key": "ActiveRecord::Associations::CollectionProxy#load_target@0",
+          "bodies": [
+            "a3553ea922f15be17906baa67a27990527e9e543fb859eac78276cbc33073fba"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/associations/collection_association.rb",
+          "key": "ActiveRecord::Associations::CollectionAssociation#load_target@0",
+          "bodies": [
+            "7f84af8bae8b4e97b54b435577fe4042aeb4dfbdd55d58367f8622f347d6b460"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "%{model}::ActiveRecord_Associations_CollectionProxy",
+          "name": "records",
+          "gem": "activerecord",
+          "path": "lib/active_record/associations/collection_proxy.rb",
+          "shape": "()",
+          "type": "() -> ::Array[::%{model}]",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": "models",
+          "answered_by": "ActiveRecord::Associations::CollectionProxy",
+          "by": [
+            "ActiveRecord::Associations::CollectionProxy#records",
+            "ActiveRecord::Associations::CollectionProxy#load_target",
+            "ActiveRecord::Associations::CollectionAssociation#load_target"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "no code runs these inside the scoping of a grouped relation that the checked text does not show: a scoping call, or a class method called on what group gives",
+        "the limit a relation holds is the Integer that limit makes of its argument"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activerecord/relation_reads: %{model}::ActiveRecord_Associations_CollectionProxy#size",
+      "premises": [
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/associations/collection_proxy.rb",
+          "key": "ActiveRecord::Associations::CollectionProxy#size@0",
+          "bodies": [
+            "c9429c88cbf1b5ad9f59b51b0a4f56d26bcc28d694e40ef65bec9c532bbc283f"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/associations/collection_association.rb",
+          "key": "ActiveRecord::Associations::CollectionAssociation#size@0",
+          "bodies": [
+            "1d36d9d21f3fbcf4a02e5a7d7ad6efb42c575a7ecb72cfdf218962d1d490a7e4"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/associations/has_many_association.rb",
+          "key": "ActiveRecord::Associations::HasManyAssociation#count_records@0",
+          "bodies": [
+            "2226d7a16673de32cb2fccd553d9aef1018510f374563db7cdde377099aac955",
+            "8a85713c2208e82455e85814bfb6ea81d1b472f61da2577da9f859649446a867"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/associations/collection_proxy.rb",
+          "key": "ActiveRecord::Associations::CollectionProxy#calculate@0",
+          "bodies": [
+            "d26ee987f8368ee7d80f39bc45de36264a285688a1a66099eeaf39caa396fda0"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/calculations.rb",
+          "key": "ActiveRecord::Calculations#count@0",
+          "bodies": [
+            "a7fcba3c31e4a5bdb5e12214686c25484dcce3c597a6ef95067b69c94dbd01e8"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/calculations.rb",
+          "key": "ActiveRecord::Calculations#calculate@0",
+          "bodies": [
+            "118aa77ed011498cf9edd6893f5dfd4d9630e2160aed457b74baae4ff89e41d6",
+            "fe2d29d5a82e4d8be843d12fa0416ec2f264e39f6c529699c0f86d296f721579"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/calculations.rb",
+          "key": "ActiveRecord::Calculations#perform_calculation@0",
+          "bodies": [
+            "a629da7fd7ad0871d0eff29ac3ed4ca14c5b006a977619536c884d0e521b5cfd"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/calculations.rb",
+          "key": "ActiveRecord::Calculations#execute_simple_calculation@0",
+          "bodies": [
+            "afc829c47c99d0937ee691ca69fd78e50f774353dc23f2ec9453acd1026c5345",
+            "db8c01e9744271dae59461242cab37f4c37c2a67b1e5544b0d906018cc0dc0ea"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/calculations.rb",
+          "key": "ActiveRecord::Calculations#type_cast_calculated_value@0",
+          "bodies": [
+            "bb4b7f8e4b0147549eba2c1931ff4edff5910f0ac4dcfdabbe7c3a33782b864e"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "%{model}::ActiveRecord_Associations_CollectionProxy",
+          "name": "size",
+          "gem": "activerecord",
+          "path": "lib/active_record/associations/collection_proxy.rb",
+          "shape": "()",
+          "type": "() -> ::Integer",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": "models",
+          "answered_by": "ActiveRecord::Associations::CollectionProxy",
+          "by": [
+            "ActiveRecord::Associations::CollectionProxy#size",
+            "ActiveRecord::Associations::CollectionAssociation#size",
+            "ActiveRecord::Associations::HasManyAssociation#count_records",
+            "ActiveRecord::Associations::CollectionProxy#calculate",
+            "ActiveRecord::Calculations#count",
+            "ActiveRecord::Calculations#calculate",
+            "ActiveRecord::Calculations#perform_calculation",
+            "ActiveRecord::Calculations#execute_simple_calculation",
+            "ActiveRecord::Calculations#type_cast_calculated_value"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "no code runs these inside the scoping of a grouped relation that the checked text does not show: a scoping call, or a class method called on what group gives",
+        "the limit a relation holds is the Integer that limit makes of its argument"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activerecord/relation_reads: %{model}::ActiveRecord_Associations_CollectionProxy#to_a",
+      "premises": [
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "key": "ActiveRecord::Relation#to_ary@0",
+          "bodies": [
+            "944569878912a4c28df7ba2b2043db41196055bd55c5fbd3f4822d3bb53be89d"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/associations/collection_proxy.rb",
+          "key": "ActiveRecord::Associations::CollectionProxy#records@0",
+          "bodies": [
+            "8b292a28de69bcdb8577f264e903543a665d796b002ed314bd967239bcda34a0"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/associations/collection_proxy.rb",
+          "key": "ActiveRecord::Associations::CollectionProxy#load_target@0",
+          "bodies": [
+            "a3553ea922f15be17906baa67a27990527e9e543fb859eac78276cbc33073fba"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/associations/collection_association.rb",
+          "key": "ActiveRecord::Associations::CollectionAssociation#load_target@0",
+          "bodies": [
+            "7f84af8bae8b4e97b54b435577fe4042aeb4dfbdd55d58367f8622f347d6b460"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "%{model}::ActiveRecord_Associations_CollectionProxy",
+          "name": "to_a",
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "shape": "()",
+          "type": "() -> ::Array[::%{model}]",
+          "defined_by": "1c152f692db899cf2bc88be7d86284d95af8370e6edb54223ed129cf05555747",
+          "statement": "alias to_a to_ary",
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": "models",
+          "answered_by": "ActiveRecord::Relation",
+          "by": [
+            "ActiveRecord::Relation#to_ary",
+            "ActiveRecord::Associations::CollectionProxy#records",
+            "ActiveRecord::Associations::CollectionProxy#load_target",
+            "ActiveRecord::Associations::CollectionAssociation#load_target"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "no code runs these inside the scoping of a grouped relation that the checked text does not show: a scoping call, or a class method called on what group gives",
+        "the limit a relation holds is the Integer that limit makes of its argument"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activerecord/relation_reads: %{model}::ActiveRecord_Associations_CollectionProxy#to_ary",
+      "premises": [
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "key": "ActiveRecord::Relation#to_ary@0",
+          "bodies": [
+            "944569878912a4c28df7ba2b2043db41196055bd55c5fbd3f4822d3bb53be89d"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/associations/collection_proxy.rb",
+          "key": "ActiveRecord::Associations::CollectionProxy#records@0",
+          "bodies": [
+            "8b292a28de69bcdb8577f264e903543a665d796b002ed314bd967239bcda34a0"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/associations/collection_proxy.rb",
+          "key": "ActiveRecord::Associations::CollectionProxy#load_target@0",
+          "bodies": [
+            "a3553ea922f15be17906baa67a27990527e9e543fb859eac78276cbc33073fba"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/associations/collection_association.rb",
+          "key": "ActiveRecord::Associations::CollectionAssociation#load_target@0",
+          "bodies": [
+            "7f84af8bae8b4e97b54b435577fe4042aeb4dfbdd55d58367f8622f347d6b460"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "%{model}::ActiveRecord_Associations_CollectionProxy",
+          "name": "to_ary",
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "shape": "()",
+          "type": "() -> ::Array[::%{model}]",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": "models",
+          "answered_by": "ActiveRecord::Relation",
+          "by": [
+            "ActiveRecord::Relation#to_ary",
+            "ActiveRecord::Associations::CollectionProxy#records",
+            "ActiveRecord::Associations::CollectionProxy#load_target",
+            "ActiveRecord::Associations::CollectionAssociation#load_target"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "no code runs these inside the scoping of a grouped relation that the checked text does not show: a scoping call, or a class method called on what group gives",
+        "the limit a relation holds is the Integer that limit makes of its argument"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activerecord/relation_reads: %{model}::ActiveRecord_Relation#any?",
+      "premises": [
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "key": "ActiveRecord::Relation#any?@0",
+          "bodies": [
+            "45a0ab6f2a7ad571d424207243240f06bf4c67496d4339f5381ecae210837aca"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "key": "ActiveRecord::Relation#empty?@0",
+          "bodies": [
+            "b71f2b87f829e4cce1f74dd7eed141aecbd9d2e730370aae028bda9cbe4950d0"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/finder_methods.rb",
+          "key": "ActiveRecord::FinderMethods#exists?@0",
+          "bodies": [
+            "64aa6b63e9e415fc7bce1cb2cf7862000ccc4d152c9b3db0dbc40ac38e8855f4"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "%{model}::ActiveRecord_Relation",
+          "name": "any?",
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "shape": "(*untyped args)",
+          "type": "() -> bool | () { (::%{model}) -> untyped } -> bool | (untyped pattern) -> bool",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": "models",
+          "answered_by": "ActiveRecord::Relation",
+          "by": [
+            "ActiveRecord::Relation#any?",
+            "ActiveRecord::Relation#empty?",
+            "ActiveRecord::FinderMethods#exists?"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "no code runs these inside the scoping of a grouped relation that the checked text does not show: a scoping call, or a class method called on what group gives",
+        "the limit a relation holds is the Integer that limit makes of its argument"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activerecord/relation_reads: %{model}::ActiveRecord_Relation#count",
+      "premises": [
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/calculations.rb",
+          "key": "ActiveRecord::Calculations#count@0",
+          "bodies": [
+            "a7fcba3c31e4a5bdb5e12214686c25484dcce3c597a6ef95067b69c94dbd01e8"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/calculations.rb",
+          "key": "ActiveRecord::Calculations#calculate@0",
+          "bodies": [
+            "118aa77ed011498cf9edd6893f5dfd4d9630e2160aed457b74baae4ff89e41d6",
+            "fe2d29d5a82e4d8be843d12fa0416ec2f264e39f6c529699c0f86d296f721579"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/calculations.rb",
+          "key": "ActiveRecord::Calculations#perform_calculation@0",
+          "bodies": [
+            "a629da7fd7ad0871d0eff29ac3ed4ca14c5b006a977619536c884d0e521b5cfd"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/calculations.rb",
+          "key": "ActiveRecord::Calculations#execute_simple_calculation@0",
+          "bodies": [
+            "afc829c47c99d0937ee691ca69fd78e50f774353dc23f2ec9453acd1026c5345",
+            "db8c01e9744271dae59461242cab37f4c37c2a67b1e5544b0d906018cc0dc0ea"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/calculations.rb",
+          "key": "ActiveRecord::Calculations#type_cast_calculated_value@0",
+          "bodies": [
+            "bb4b7f8e4b0147549eba2c1931ff4edff5910f0ac4dcfdabbe7c3a33782b864e"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "%{model}::ActiveRecord_Relation",
+          "name": "count",
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/calculations.rb",
+          "shape": "(?untyped column_name)",
+          "type": "() { (::%{model}) -> untyped } -> ::Integer | (?untyped column_name) -> ::Integer",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": "models",
+          "answered_by": "ActiveRecord::Calculations",
+          "by": [
+            "ActiveRecord::Calculations#count",
+            "ActiveRecord::Calculations#calculate",
+            "ActiveRecord::Calculations#perform_calculation",
+            "ActiveRecord::Calculations#execute_simple_calculation",
+            "ActiveRecord::Calculations#type_cast_calculated_value"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "no code runs these inside the scoping of a grouped relation that the checked text does not show: a scoping call, or a class method called on what group gives",
+        "the limit a relation holds is the Integer that limit makes of its argument"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activerecord/relation_reads: %{model}::ActiveRecord_Relation#empty?",
+      "premises": [
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "key": "ActiveRecord::Relation#empty?@0",
+          "bodies": [
+            "b71f2b87f829e4cce1f74dd7eed141aecbd9d2e730370aae028bda9cbe4950d0"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/finder_methods.rb",
+          "key": "ActiveRecord::FinderMethods#exists?@0",
+          "bodies": [
+            "64aa6b63e9e415fc7bce1cb2cf7862000ccc4d152c9b3db0dbc40ac38e8855f4"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "%{model}::ActiveRecord_Relation",
+          "name": "empty?",
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "shape": "()",
+          "type": "() -> bool",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": "models",
+          "answered_by": "ActiveRecord::Relation",
+          "by": [
+            "ActiveRecord::Relation#empty?",
+            "ActiveRecord::FinderMethods#exists?"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "no code runs these inside the scoping of a grouped relation that the checked text does not show: a scoping call, or a class method called on what group gives",
+        "the limit a relation holds is the Integer that limit makes of its argument"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activerecord/relation_reads: %{model}::ActiveRecord_Relation#length",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/module/delegation.rb",
+          "key": "Module#delegate@0",
+          "bodies": [
+            "8320c6f6a6f35145c42162f18e00cb81e3ec026d7497167cbdbff0b1d8007c91"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/delegation.rb",
+          "key": "ActiveSupport::Delegation::<<self#generate@0",
+          "bodies": [
+            "dd6b26c4bfb37217c95e29600b91d009625bf6cceb46faf4a37dd9d4515ffb31"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "key": "ActiveRecord::Relation#records@0",
+          "bodies": [
+            "217e443b92e4e5aec013596223e5f7f68e71c568402323d8a53c95c5f5e8c12a"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "key": "ActiveRecord::Relation#load@0",
+          "bodies": [
+            "8e6f87bd0e75cef139f53e2e398499f9234a4ab6b3b4bc80b9f6e7e37da1eaee"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "key": "ActiveRecord::Relation#exec_queries@0",
+          "bodies": [
+            "a4ecbc47d3b7b16a025c8cd4b5ba9989665d47d2e1671f3ba14523011c663343"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "key": "ActiveRecord::Relation#instantiate_records@0",
+          "bodies": [
+            "91b444bccbe561cc3754de6d84a3306f20e2e373bc01ed1c86098175c99fa952"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "%{model}::ActiveRecord_Relation",
+          "name": "length",
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/delegation.rb",
+          "shape": "(*untyped, **untyped)",
+          "type": "() -> ::Integer",
+          "defined_by": "74d852a9d9316638f171cf244fd8f649e4acefa0517495b33f3ae0eb343bcaaa",
+          "statement": "delegate :to_xml, :encode_with, :length, :each, :join, :intersect?,\n             :[], :&, :|, :+, :-, :sample, :reverse, :rotate, :compact, :in_groups, :in_groups_of,\n             :to_sentence, :to_fs, :to_formatted_s, :as_json,\n             :shuffle, :split, :slice, :index, :rindex, to: :records",
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": "models",
+          "answered_by": "ActiveRecord::Delegation",
+          "by": [
+            "Module#delegate",
+            "ActiveSupport::Delegation::<<self#generate",
+            "ActiveRecord::Relation#records",
+            "ActiveRecord::Relation#load",
+            "ActiveRecord::Relation#exec_queries",
+            "ActiveRecord::Relation#instantiate_records"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "no code runs these inside the scoping of a grouped relation that the checked text does not show: a scoping call, or a class method called on what group gives",
+        "the limit a relation holds is the Integer that limit makes of its argument"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activerecord/relation_reads: %{model}::ActiveRecord_Relation#many?",
+      "premises": [
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "key": "ActiveRecord::Relation#many?@0",
+          "bodies": [
+            "ad295ffb2bd6cddc8bfd1ad1e209aa7e711d95258b055eb6be2858e4dce774ad"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/enumerable.rb",
+          "key": "Enumerable#many?@0",
+          "bodies": [
+            "3a895ce1a62bb865bddb14858b377ff544de7b3871098d5342107bf8e4e10cf0"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "key": "ActiveRecord::Relation#limited_count@0",
+          "bodies": [
+            "45b638e929063c30865aedab0ba624e7c260ce59ce686124539a08a9e8735ce1",
+            "8f089108c83e14bdfb1c1c1fffefca0269c906141eb2fe16893279fdb935c57a"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/calculations.rb",
+          "key": "ActiveRecord::Calculations#count@0",
+          "bodies": [
+            "a7fcba3c31e4a5bdb5e12214686c25484dcce3c597a6ef95067b69c94dbd01e8"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/calculations.rb",
+          "key": "ActiveRecord::Calculations#calculate@0",
+          "bodies": [
+            "118aa77ed011498cf9edd6893f5dfd4d9630e2160aed457b74baae4ff89e41d6",
+            "fe2d29d5a82e4d8be843d12fa0416ec2f264e39f6c529699c0f86d296f721579"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/calculations.rb",
+          "key": "ActiveRecord::Calculations#perform_calculation@0",
+          "bodies": [
+            "a629da7fd7ad0871d0eff29ac3ed4ca14c5b006a977619536c884d0e521b5cfd"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/calculations.rb",
+          "key": "ActiveRecord::Calculations#execute_simple_calculation@0",
+          "bodies": [
+            "afc829c47c99d0937ee691ca69fd78e50f774353dc23f2ec9453acd1026c5345",
+            "db8c01e9744271dae59461242cab37f4c37c2a67b1e5544b0d906018cc0dc0ea"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/calculations.rb",
+          "key": "ActiveRecord::Calculations#type_cast_calculated_value@0",
+          "bodies": [
+            "bb4b7f8e4b0147549eba2c1931ff4edff5910f0ac4dcfdabbe7c3a33782b864e"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "%{model}::ActiveRecord_Relation",
+          "name": "many?",
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "shape": "()",
+          "type": "() -> bool | () { (::%{model}) -> untyped } -> bool",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": "models",
+          "answered_by": "ActiveRecord::Relation",
+          "by": [
+            "ActiveRecord::Relation#many?",
+            "Enumerable#many?",
+            "ActiveRecord::Relation#limited_count",
+            "ActiveRecord::Calculations#count",
+            "ActiveRecord::Calculations#calculate",
+            "ActiveRecord::Calculations#perform_calculation",
+            "ActiveRecord::Calculations#execute_simple_calculation",
+            "ActiveRecord::Calculations#type_cast_calculated_value"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "no code runs these inside the scoping of a grouped relation that the checked text does not show: a scoping call, or a class method called on what group gives",
+        "the limit a relation holds is the Integer that limit makes of its argument"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activerecord/relation_reads: %{model}::ActiveRecord_Relation#none?",
+      "premises": [
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "key": "ActiveRecord::Relation#none?@0",
+          "bodies": [
+            "2b397981d56bbc25e45084764add088508ab3c338559073b86dabf23902f8c92"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "key": "ActiveRecord::Relation#empty?@0",
+          "bodies": [
+            "b71f2b87f829e4cce1f74dd7eed141aecbd9d2e730370aae028bda9cbe4950d0"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/finder_methods.rb",
+          "key": "ActiveRecord::FinderMethods#exists?@0",
+          "bodies": [
+            "64aa6b63e9e415fc7bce1cb2cf7862000ccc4d152c9b3db0dbc40ac38e8855f4"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "%{model}::ActiveRecord_Relation",
+          "name": "none?",
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "shape": "(*untyped args)",
+          "type": "() -> bool | () { (::%{model}) -> untyped } -> bool | (untyped pattern) -> bool",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": "models",
+          "answered_by": "ActiveRecord::Relation",
+          "by": [
+            "ActiveRecord::Relation#none?",
+            "ActiveRecord::Relation#empty?",
+            "ActiveRecord::FinderMethods#exists?"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "no code runs these inside the scoping of a grouped relation that the checked text does not show: a scoping call, or a class method called on what group gives",
+        "the limit a relation holds is the Integer that limit makes of its argument"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activerecord/relation_reads: %{model}::ActiveRecord_Relation#one?",
+      "premises": [
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "key": "ActiveRecord::Relation#one?@0",
+          "bodies": [
+            "573d8b8f0c320a3c2b9873aa59dbb512fe7a66fe4d32c4f8579fbe3eca9ebdbf"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "key": "ActiveRecord::Relation#limited_count@0",
+          "bodies": [
+            "45b638e929063c30865aedab0ba624e7c260ce59ce686124539a08a9e8735ce1",
+            "8f089108c83e14bdfb1c1c1fffefca0269c906141eb2fe16893279fdb935c57a"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/calculations.rb",
+          "key": "ActiveRecord::Calculations#count@0",
+          "bodies": [
+            "a7fcba3c31e4a5bdb5e12214686c25484dcce3c597a6ef95067b69c94dbd01e8"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/calculations.rb",
+          "key": "ActiveRecord::Calculations#calculate@0",
+          "bodies": [
+            "118aa77ed011498cf9edd6893f5dfd4d9630e2160aed457b74baae4ff89e41d6",
+            "fe2d29d5a82e4d8be843d12fa0416ec2f264e39f6c529699c0f86d296f721579"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/calculations.rb",
+          "key": "ActiveRecord::Calculations#perform_calculation@0",
+          "bodies": [
+            "a629da7fd7ad0871d0eff29ac3ed4ca14c5b006a977619536c884d0e521b5cfd"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/calculations.rb",
+          "key": "ActiveRecord::Calculations#execute_simple_calculation@0",
+          "bodies": [
+            "afc829c47c99d0937ee691ca69fd78e50f774353dc23f2ec9453acd1026c5345",
+            "db8c01e9744271dae59461242cab37f4c37c2a67b1e5544b0d906018cc0dc0ea"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/calculations.rb",
+          "key": "ActiveRecord::Calculations#type_cast_calculated_value@0",
+          "bodies": [
+            "bb4b7f8e4b0147549eba2c1931ff4edff5910f0ac4dcfdabbe7c3a33782b864e"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "%{model}::ActiveRecord_Relation",
+          "name": "one?",
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "shape": "(*untyped args)",
+          "type": "() -> bool | () { (::%{model}) -> untyped } -> bool | (untyped pattern) -> bool",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": "models",
+          "answered_by": "ActiveRecord::Relation",
+          "by": [
+            "ActiveRecord::Relation#one?",
+            "ActiveRecord::Relation#limited_count",
+            "ActiveRecord::Calculations#count",
+            "ActiveRecord::Calculations#calculate",
+            "ActiveRecord::Calculations#perform_calculation",
+            "ActiveRecord::Calculations#execute_simple_calculation",
+            "ActiveRecord::Calculations#type_cast_calculated_value"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "no code runs these inside the scoping of a grouped relation that the checked text does not show: a scoping call, or a class method called on what group gives",
+        "the limit a relation holds is the Integer that limit makes of its argument"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activerecord/relation_reads: %{model}::ActiveRecord_Relation#records",
+      "premises": [
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "key": "ActiveRecord::Relation#records@0",
+          "bodies": [
+            "217e443b92e4e5aec013596223e5f7f68e71c568402323d8a53c95c5f5e8c12a"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "key": "ActiveRecord::Relation#load@0",
+          "bodies": [
+            "8e6f87bd0e75cef139f53e2e398499f9234a4ab6b3b4bc80b9f6e7e37da1eaee"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "key": "ActiveRecord::Relation#exec_queries@0",
+          "bodies": [
+            "a4ecbc47d3b7b16a025c8cd4b5ba9989665d47d2e1671f3ba14523011c663343"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "key": "ActiveRecord::Relation#instantiate_records@0",
+          "bodies": [
+            "91b444bccbe561cc3754de6d84a3306f20e2e373bc01ed1c86098175c99fa952"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "%{model}::ActiveRecord_Relation",
+          "name": "records",
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "shape": "()",
+          "type": "() -> ::Array[::%{model}]",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": "models",
+          "answered_by": "ActiveRecord::Relation",
+          "by": [
+            "ActiveRecord::Relation#records",
+            "ActiveRecord::Relation#load",
+            "ActiveRecord::Relation#exec_queries",
+            "ActiveRecord::Relation#instantiate_records"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "no code runs these inside the scoping of a grouped relation that the checked text does not show: a scoping call, or a class method called on what group gives",
+        "the limit a relation holds is the Integer that limit makes of its argument"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activerecord/relation_reads: %{model}::ActiveRecord_Relation#size",
+      "premises": [
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "key": "ActiveRecord::Relation#size@0",
+          "bodies": [
+            "9af4ecf05aabfc4fac78e468e435d53a97c15c8651edb405a49e6073489e9ea5"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "key": "ActiveRecord::Relation#records@0",
+          "bodies": [
+            "217e443b92e4e5aec013596223e5f7f68e71c568402323d8a53c95c5f5e8c12a"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "key": "ActiveRecord::Relation#load@0",
+          "bodies": [
+            "8e6f87bd0e75cef139f53e2e398499f9234a4ab6b3b4bc80b9f6e7e37da1eaee"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "key": "ActiveRecord::Relation#exec_queries@0",
+          "bodies": [
+            "a4ecbc47d3b7b16a025c8cd4b5ba9989665d47d2e1671f3ba14523011c663343"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "key": "ActiveRecord::Relation#instantiate_records@0",
+          "bodies": [
+            "91b444bccbe561cc3754de6d84a3306f20e2e373bc01ed1c86098175c99fa952"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/calculations.rb",
+          "key": "ActiveRecord::Calculations#count@0",
+          "bodies": [
+            "a7fcba3c31e4a5bdb5e12214686c25484dcce3c597a6ef95067b69c94dbd01e8"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/calculations.rb",
+          "key": "ActiveRecord::Calculations#calculate@0",
+          "bodies": [
+            "118aa77ed011498cf9edd6893f5dfd4d9630e2160aed457b74baae4ff89e41d6",
+            "fe2d29d5a82e4d8be843d12fa0416ec2f264e39f6c529699c0f86d296f721579"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/calculations.rb",
+          "key": "ActiveRecord::Calculations#perform_calculation@0",
+          "bodies": [
+            "a629da7fd7ad0871d0eff29ac3ed4ca14c5b006a977619536c884d0e521b5cfd"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/calculations.rb",
+          "key": "ActiveRecord::Calculations#execute_simple_calculation@0",
+          "bodies": [
+            "afc829c47c99d0937ee691ca69fd78e50f774353dc23f2ec9453acd1026c5345",
+            "db8c01e9744271dae59461242cab37f4c37c2a67b1e5544b0d906018cc0dc0ea"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/calculations.rb",
+          "key": "ActiveRecord::Calculations#type_cast_calculated_value@0",
+          "bodies": [
+            "bb4b7f8e4b0147549eba2c1931ff4edff5910f0ac4dcfdabbe7c3a33782b864e"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "%{model}::ActiveRecord_Relation",
+          "name": "size",
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "shape": "()",
+          "type": "() -> ::Integer",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": "models",
+          "answered_by": "ActiveRecord::Relation",
+          "by": [
+            "ActiveRecord::Relation#size",
+            "ActiveRecord::Relation#records",
+            "ActiveRecord::Relation#load",
+            "ActiveRecord::Relation#exec_queries",
+            "ActiveRecord::Relation#instantiate_records",
+            "ActiveRecord::Calculations#count",
+            "ActiveRecord::Calculations#calculate",
+            "ActiveRecord::Calculations#perform_calculation",
+            "ActiveRecord::Calculations#execute_simple_calculation",
+            "ActiveRecord::Calculations#type_cast_calculated_value"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "no code runs these inside the scoping of a grouped relation that the checked text does not show: a scoping call, or a class method called on what group gives",
+        "the limit a relation holds is the Integer that limit makes of its argument"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activerecord/relation_reads: %{model}::ActiveRecord_Relation#to_a",
+      "premises": [
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "key": "ActiveRecord::Relation#to_ary@0",
+          "bodies": [
+            "944569878912a4c28df7ba2b2043db41196055bd55c5fbd3f4822d3bb53be89d"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "key": "ActiveRecord::Relation#records@0",
+          "bodies": [
+            "217e443b92e4e5aec013596223e5f7f68e71c568402323d8a53c95c5f5e8c12a"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "key": "ActiveRecord::Relation#load@0",
+          "bodies": [
+            "8e6f87bd0e75cef139f53e2e398499f9234a4ab6b3b4bc80b9f6e7e37da1eaee"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "key": "ActiveRecord::Relation#exec_queries@0",
+          "bodies": [
+            "a4ecbc47d3b7b16a025c8cd4b5ba9989665d47d2e1671f3ba14523011c663343"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "key": "ActiveRecord::Relation#instantiate_records@0",
+          "bodies": [
+            "91b444bccbe561cc3754de6d84a3306f20e2e373bc01ed1c86098175c99fa952"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "%{model}::ActiveRecord_Relation",
+          "name": "to_a",
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "shape": "()",
+          "type": "() -> ::Array[::%{model}]",
+          "defined_by": "1c152f692db899cf2bc88be7d86284d95af8370e6edb54223ed129cf05555747",
+          "statement": "alias to_a to_ary",
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": "models",
+          "answered_by": "ActiveRecord::Relation",
+          "by": [
+            "ActiveRecord::Relation#to_ary",
+            "ActiveRecord::Relation#records",
+            "ActiveRecord::Relation#load",
+            "ActiveRecord::Relation#exec_queries",
+            "ActiveRecord::Relation#instantiate_records"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "no code runs these inside the scoping of a grouped relation that the checked text does not show: a scoping call, or a class method called on what group gives",
+        "the limit a relation holds is the Integer that limit makes of its argument"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activerecord/relation_reads: %{model}::ActiveRecord_Relation#to_ary",
+      "premises": [
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "key": "ActiveRecord::Relation#to_ary@0",
+          "bodies": [
+            "944569878912a4c28df7ba2b2043db41196055bd55c5fbd3f4822d3bb53be89d"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "key": "ActiveRecord::Relation#records@0",
+          "bodies": [
+            "217e443b92e4e5aec013596223e5f7f68e71c568402323d8a53c95c5f5e8c12a"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "key": "ActiveRecord::Relation#load@0",
+          "bodies": [
+            "8e6f87bd0e75cef139f53e2e398499f9234a4ab6b3b4bc80b9f6e7e37da1eaee"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "key": "ActiveRecord::Relation#exec_queries@0",
+          "bodies": [
+            "a4ecbc47d3b7b16a025c8cd4b5ba9989665d47d2e1671f3ba14523011c663343"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "key": "ActiveRecord::Relation#instantiate_records@0",
+          "bodies": [
+            "91b444bccbe561cc3754de6d84a3306f20e2e373bc01ed1c86098175c99fa952"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "%{model}::ActiveRecord_Relation",
+          "name": "to_ary",
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "shape": "()",
+          "type": "() -> ::Array[::%{model}]",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": "models",
+          "answered_by": "ActiveRecord::Relation",
+          "by": [
+            "ActiveRecord::Relation#to_ary",
+            "ActiveRecord::Relation#records",
+            "ActiveRecord::Relation#load",
+            "ActiveRecord::Relation#exec_queries",
+            "ActiveRecord::Relation#instantiate_records"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "no code runs these inside the scoping of a grouped relation that the checked text does not show: a scoping call, or a class method called on what group gives",
+        "the limit a relation holds is the Integer that limit makes of its argument"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    }
+  ]
+}

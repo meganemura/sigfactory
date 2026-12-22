@@ -1,0 +1,546 @@
+{
+  "sigfactory_contracts": 20,
+  "digests": "tree-1",
+  "contracts": [
+    {
+      "name": "activesupport/never_blank: ActiveSupport::TimeWithZone#blank?",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/time_with_zone.rb",
+          "key": "ActiveSupport::TimeWithZone#blank?@0",
+          "bodies": [
+            "fe1d4c4e9a81f51124d0c76e011d50374f142a4d9370f82eda0d13f371495548"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActiveSupport::TimeWithZone",
+          "name": "blank?",
+          "gem": "activesupport",
+          "path": "lib/active_support/time_with_zone.rb",
+          "shape": "()",
+          "type": "() -> false",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "ActiveSupport::TimeWithZone#blank?"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "no file of the application defines blank? or present? again on Numeric, Time, Date, DateTime, or ActiveSupport::TimeWithZone, or on a subclass of one"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activesupport/never_blank: ActiveSupport::TimeWithZone#present?",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/time_with_zone.rb",
+          "key": "ActiveSupport::TimeWithZone#present?@0",
+          "bodies": [
+            "999e3916df8648182ed569984d844df72461404c9d8b18ad0f47ef46e74888e5"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActiveSupport::TimeWithZone",
+          "name": "present?",
+          "gem": "activesupport",
+          "path": "lib/active_support/time_with_zone.rb",
+          "shape": "()",
+          "type": "() -> true",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "ActiveSupport::TimeWithZone#present?"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "no file of the application defines blank? or present? again on Numeric, Time, Date, DateTime, or ActiveSupport::TimeWithZone, or on a subclass of one"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activesupport/never_blank: Date#blank?",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date/blank.rb",
+          "key": "Date#blank?@0",
+          "bodies": [
+            "fe1d4c4e9a81f51124d0c76e011d50374f142a4d9370f82eda0d13f371495548"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "Date",
+          "name": "blank?",
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date/blank.rb",
+          "shape": "()",
+          "type": "() -> false",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "Date#blank?"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "no file of the application defines blank? or present? again on Numeric, Time, Date, DateTime, or ActiveSupport::TimeWithZone, or on a subclass of one"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activesupport/never_blank: Date#present?",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date/blank.rb",
+          "key": "Date#present?@0",
+          "bodies": [
+            "999e3916df8648182ed569984d844df72461404c9d8b18ad0f47ef46e74888e5"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "Date",
+          "name": "present?",
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date/blank.rb",
+          "shape": "()",
+          "type": "() -> true",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "Date#present?"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "no file of the application defines blank? or present? again on Numeric, Time, Date, DateTime, or ActiveSupport::TimeWithZone, or on a subclass of one"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activesupport/never_blank: DateTime#blank?",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_time/blank.rb",
+          "key": "DateTime#blank?@0",
+          "bodies": [
+            "fe1d4c4e9a81f51124d0c76e011d50374f142a4d9370f82eda0d13f371495548"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "DateTime",
+          "name": "blank?",
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_time/blank.rb",
+          "shape": "()",
+          "type": "() -> false",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "DateTime#blank?"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "no file of the application defines blank? or present? again on Numeric, Time, Date, DateTime, or ActiveSupport::TimeWithZone, or on a subclass of one"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activesupport/never_blank: DateTime#present?",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_time/blank.rb",
+          "key": "DateTime#present?@0",
+          "bodies": [
+            "999e3916df8648182ed569984d844df72461404c9d8b18ad0f47ef46e74888e5"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "DateTime",
+          "name": "present?",
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_time/blank.rb",
+          "shape": "()",
+          "type": "() -> true",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "DateTime#present?"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "no file of the application defines blank? or present? again on Numeric, Time, Date, DateTime, or ActiveSupport::TimeWithZone, or on a subclass of one"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activesupport/never_blank: Numeric#blank?",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/object/blank.rb",
+          "key": "Numeric#blank?@0",
+          "bodies": [
+            "fe1d4c4e9a81f51124d0c76e011d50374f142a4d9370f82eda0d13f371495548"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "Numeric",
+          "name": "blank?",
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/object/blank.rb",
+          "shape": "()",
+          "type": "() -> false",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "Numeric#blank?"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "no file of the application defines blank? or present? again on Numeric, Time, Date, DateTime, or ActiveSupport::TimeWithZone, or on a subclass of one"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activesupport/never_blank: Numeric#present?",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/object/blank.rb",
+          "key": "Numeric#present?@0",
+          "bodies": [
+            "999e3916df8648182ed569984d844df72461404c9d8b18ad0f47ef46e74888e5"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "Numeric",
+          "name": "present?",
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/object/blank.rb",
+          "shape": "()",
+          "type": "() -> true",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "Numeric#present?"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "no file of the application defines blank? or present? again on Numeric, Time, Date, DateTime, or ActiveSupport::TimeWithZone, or on a subclass of one"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activesupport/never_blank: Time#blank?",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/object/blank.rb",
+          "key": "Time#blank?@0",
+          "bodies": [
+            "fe1d4c4e9a81f51124d0c76e011d50374f142a4d9370f82eda0d13f371495548"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "Time",
+          "name": "blank?",
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/object/blank.rb",
+          "shape": "()",
+          "type": "() -> false",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "Time#blank?"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "no file of the application defines blank? or present? again on Numeric, Time, Date, DateTime, or ActiveSupport::TimeWithZone, or on a subclass of one"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activesupport/never_blank: Time#present?",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/object/blank.rb",
+          "key": "Time#present?@0",
+          "bodies": [
+            "999e3916df8648182ed569984d844df72461404c9d8b18ad0f47ef46e74888e5"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "Time",
+          "name": "present?",
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/object/blank.rb",
+          "shape": "()",
+          "type": "() -> true",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "Time#present?"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "no file of the application defines blank? or present? again on Numeric, Time, Date, DateTime, or ActiveSupport::TimeWithZone, or on a subclass of one"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    }
+  ]
+}

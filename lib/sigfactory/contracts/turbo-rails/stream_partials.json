@@ -1,0 +1,201 @@
+{
+  "sigfactory_contracts": 20,
+  "digests": "tree-1",
+  "contracts": [
+    {
+      "name": "turbo-rails/stream_partials: renders Turbo::StreamsHelper#turbo_stream",
+      "premises": [
+        {
+          "gem": "turbo-rails",
+          "path": "app/helpers/turbo/streams_helper.rb",
+          "key": "Turbo::StreamsHelper#turbo_stream@0",
+          "bodies": [
+            "32b96b82ff755c9614c82d0c23f61f468c77c24141b1f82bd7562780b3c8163c"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "turbo-rails",
+          "path": "app/models/turbo/streams/tag_builder.rb",
+          "key": "Turbo::Streams::TagBuilder#initialize@0",
+          "bodies": [
+            "82b686e9e1b8c25ea29c9d7bf326a32eb7fd310b6c4e768125784e01983dddf9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "turbo-rails",
+          "path": "app/models/turbo/streams/tag_builder.rb",
+          "key": "Turbo::Streams::TagBuilder#replace@0",
+          "bodies": [
+            "f8e01a14024105481a045dd5b79f5f9f093a7614fc6c2ad080aa50c3971ae87a"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "turbo-rails",
+          "path": "app/models/turbo/streams/tag_builder.rb",
+          "key": "Turbo::Streams::TagBuilder#replace_all@0",
+          "bodies": [
+            "6d090a5386a886aec6bea09d3a1efff918a81e3ac4830413415b4ebb22e67cd8"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "turbo-rails",
+          "path": "app/models/turbo/streams/tag_builder.rb",
+          "key": "Turbo::Streams::TagBuilder#update@0",
+          "bodies": [
+            "b33cead497611ebd6b1cc13759f215fd494ea314396b4aa9a36ae89f57ce7737"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "turbo-rails",
+          "path": "app/models/turbo/streams/tag_builder.rb",
+          "key": "Turbo::Streams::TagBuilder#update_all@0",
+          "bodies": [
+            "4ed72caef87967de841f1433c9be808717726a4981a2f780844c763880adc852"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "turbo-rails",
+          "path": "app/models/turbo/streams/tag_builder.rb",
+          "key": "Turbo::Streams::TagBuilder#append@0",
+          "bodies": [
+            "1995920c7208a5ebffd930578cfe67c8b76c5a32d18ffef4f51b3699ab805c09"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "turbo-rails",
+          "path": "app/models/turbo/streams/tag_builder.rb",
+          "key": "Turbo::Streams::TagBuilder#append_all@0",
+          "bodies": [
+            "6083b5e9df756391a802cd126bafd837552f7bf3015515a7fde63cbb1c581924"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "turbo-rails",
+          "path": "app/models/turbo/streams/tag_builder.rb",
+          "key": "Turbo::Streams::TagBuilder#prepend@0",
+          "bodies": [
+            "d63a4bba12b34264b2f9af2d5c9cd49efdcc272dbc3e6df9bb3ba424ebc25946"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "turbo-rails",
+          "path": "app/models/turbo/streams/tag_builder.rb",
+          "key": "Turbo::Streams::TagBuilder#prepend_all@0",
+          "bodies": [
+            "39dfe008c69163a8220e9bf40adbcae764f483d061ae6278aeac849e1f9200fc"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "turbo-rails",
+          "path": "app/models/turbo/streams/tag_builder.rb",
+          "key": "Turbo::Streams::TagBuilder#before@0",
+          "bodies": [
+            "cefd056a6f73ec658a8c09a44726fefc023b6f01aa8d1bf0b85596c1e984fdc5"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "turbo-rails",
+          "path": "app/models/turbo/streams/tag_builder.rb",
+          "key": "Turbo::Streams::TagBuilder#before_all@0",
+          "bodies": [
+            "24eb6480cabfcea9d1c2ed322eb6b423a911af25bb2f5dcc6861af881c4c5719"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "turbo-rails",
+          "path": "app/models/turbo/streams/tag_builder.rb",
+          "key": "Turbo::Streams::TagBuilder#after@0",
+          "bodies": [
+            "70bd483d66857229fab5df8651b4678f4564910603dc45bbf83772076d8f8b7e"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "turbo-rails",
+          "path": "app/models/turbo/streams/tag_builder.rb",
+          "key": "Turbo::Streams::TagBuilder#after_all@0",
+          "bodies": [
+            "9b7cf7b6901d22292a0f19ebc20db209c6e618f85785c145e838e487cad0d73b"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "turbo-rails",
+          "path": "app/models/turbo/streams/tag_builder.rb",
+          "key": "Turbo::Streams::TagBuilder#action@0",
+          "bodies": [
+            "548b06c44e2f8954003cb3b3d033a570fefce44d5c3cfffa05a49dc6d3fbfc0f"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "turbo-rails",
+          "path": "app/models/turbo/streams/tag_builder.rb",
+          "key": "Turbo::Streams::TagBuilder#action_all@0",
+          "bodies": [
+            "285e16d2a21af051882d6e9749bc1306e3877ea0f85ca3c9a7085f64e87dca6f"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "turbo-rails",
+          "path": "app/models/turbo/streams/tag_builder.rb",
+          "key": "Turbo::Streams::TagBuilder#render_template@0",
+          "bodies": [
+            "3085de6574e0d7788fc7a394b54589de90e0fa07147b5c0067765284c3f0f3b7",
+            "8f0887332b820693172e0b61f0fb1b0645bcf3601124074367a4be31b7ed8888"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "a target written in the call answers no render_in, as a symbol, a string, and a record do; a target that answers it renders itself in place of the partial",
+        "the target of the action answers no render_in, so the action renders the partial and not the target",
+        "no file of the application defines turbo_stream or the actions again"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [
+        "Turbo::StreamsHelper#turbo_stream"
+      ],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    }
+  ]
+}

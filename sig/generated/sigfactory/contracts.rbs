@@ -20,7 +20,7 @@ module Sigfactory
     # read raises it.
     FORMAT: Integer
 
-    FILE: String
+    DIRECTORY: String
 
     # The text is not a list of contracts this sigfactory can read.
     class Invalid < StandardError
@@ -466,9 +466,17 @@ module Sigfactory
 
     self.@shipped: Array[Contract]?
 
-    # The contracts this sigfactory ships; none until the file is there.
+    # : (?String) -> String
+    def self.source: (?String) -> String
+
+    # Read once. Check duplicate method signatures across the entire set.
     # : () -> Array[Contract]
     def self.shipped: () -> Array[Contract]
+
+    # Shard paths do not determine precedence. Preserve the full name order
+    # used by dump, including where one folder name prefixes another.
+    # : (String) -> Array[untyped]
+    def self.rows: (String) -> Array[untyped]
 
     # What the booted app is asked: each method the contracts stand on,
     # once, by the file it is in.
@@ -663,6 +671,12 @@ module Sigfactory
     # @rbs text: String
     # : (String) -> Array[Contract]
     def self.read: (String) -> Array[Contract]
+
+    # : (String) -> Array[untyped]
+    def self.parse: (String) -> Array[untyped]
+
+    # : (Array[untyped]) -> Array[Contract]
+    def self.decode: (Array[untyped]) -> Array[Contract]
 
     # An answered name as dump writes it.
     # @rbs found: untyped

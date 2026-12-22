@@ -1,0 +1,111 @@
+{
+  "sigfactory_contracts": 20,
+  "digests": "tree-1",
+  "contracts": [
+    {
+      "name": "activerecord/column_writes: writes ActiveRecord::AttributeMethods::Write#_write_attribute",
+      "premises": [
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/attribute_methods/write.rb",
+          "key": "ActiveRecord::AttributeMethods::Write#_write_attribute@0",
+          "bodies": [
+            "5ca9c4aa1f584e9593305d56bf7b95468e69ae9796bc5e9be03e2148ab8e60cf"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/attribute_methods/write.rb",
+          "key": "ActiveRecord::AttributeMethods::Write::ClassMethods#define_method_attribute=@0",
+          "bodies": [
+            "c6622020f43d2c8993306b5cf1e7933b674cefd97f967981ba8454f915704064"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/readonly_attributes.rb",
+          "key": "ActiveRecord::ReadonlyAttributes::HasReadonlyAttributes#_write_attribute@0",
+          "bodies": [
+            "194b266cd1ee6369604889f15b19328e42b4daa0ea6567bd5c42befe8d7fc8ec"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/attribute_set.rb",
+          "key": "ActiveModel::AttributeSet#write_from_user@0",
+          "bodies": [
+            "99a27afe5b67ea8ec6918f8abea8368a3c38dab85e5e731e5aabd7147c7be1cd"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/associations/builder/association.rb",
+          "key": "ActiveRecord::Associations::Builder::Association.define_readers@0",
+          "bodies": [
+            "83e2fab14fbc108b06d23d0db739b883c1b94d26138076afe909dde14c9e5d38"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/associations/singular_association.rb",
+          "key": "ActiveRecord::Associations::SingularAssociation#reader@0",
+          "bodies": [
+            "3f8560a091d1eb38892172c7bafcd4dfd2d9629b4170511115c6e2df4aca0cc1",
+            "e9419c180ebfdac9051d89960f3c543708bd9d88c99a2ac8b60919df5556981b"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/associations/association.rb",
+          "key": "ActiveRecord::Associations::Association#stale_target?@0",
+          "bodies": [
+            "69bc30158778975e5f0d56c2b113d6ad3d418b760c2b08411e95c97d6b20394d"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/associations/belongs_to_association.rb",
+          "key": "ActiveRecord::Associations::BelongsToAssociation#stale_state@0",
+          "bodies": [
+            "b7352615db4449435e80e2af542096aa07b36185b5437d7597b039dd59c99dd5"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "the key of a belongs_to is the column the facts name for it",
+        "no file of the app defines the column writer, _write_attribute, or the belongs_to reader again, and no module the app or a gem puts in front of Active Record's does",
+        "the reader of a has_one, which can read through a belongs_to of the record, is taken as changed by every column writer"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [
+        "ActiveRecord::AttributeMethods::Write#_write_attribute"
+      ],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    }
+  ]
+}

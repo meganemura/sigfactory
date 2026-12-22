@@ -68,7 +68,7 @@ It loads the schema rather than running `db:prepare`, because CodeTriage's seeds
 ## Premises
 
 `premises.rb` lists what each contract assumes about the locked code, read from the contract's source with Prism: a derived premise (named in `DERIVED_PREMISES`, read from the locked code at run time), a reviewed digest (a SHA-256 of a locked file), or a marker line (a line under a locked file's path, or in a `*MARKERS` or `*SOURCES` constant, or in a local `markers` list).
-A marker line that sits in a method with a reviewed body counts as the kind `method`: `premises.lock.json` lists those methods, one a line, each with its marker texts, its claim, and its reviewed bodies ([how it is kept](../dependencies/README.md#reviewed-method-bodies)).
+A marker line that sits in a method with a reviewed body counts as the kind `method`: `premises.lock/` lists those methods, one file per method under its gem, each with its marker texts, its claim, and its reviewed bodies ([how it is kept](../dependencies/README.md#reviewed-method-bodies)).
 What stays a `marker` is a line in a class body, or a line that no reviewed method holds.
 `ruby verification/metrics/premises.rb` prints the counts per file and the methods of the list, `--json` every premise, and `--check` compares two counts with `premises.ratchet.json`, which `check.sh` runs: the bare markers, and the listed methods that have no claim. Each may only go down.
 `measure.rb` puts the four counts in each history line, and the page shows their shares.
@@ -280,7 +280,7 @@ What three wider rules would take, alone and together, over today's 23:
 | c. one expression language (literals, variables, branches, arrays, hashes, `\|\|=`, calls typed from the environment) | 3 | 3 | 3 | `ChainedCookieJars#permanent`, `#signed`, `#encrypted` (`@permanent \|\|= PermanentCookieJar.new(self)`) |
 | all | 4 | 4 | 4 | the four above |
 
-None of the four has a claim in `premises.lock.json`. What the contract takes is read from its markers: the parameter contract reads `presence` as self or nil, and the cookie contract holds that the three jars return their named classes. A type from the rule is that.
+None of the four has a claim in `premises.lock/`. What the contract takes is read from its markers: the parameter contract reads `presence` as self or nil, and the cookie contract holds that the three jars return their named classes. A type from the rule is that.
 
 Upper bounds, with callees that are not known today counted as typed:
 
