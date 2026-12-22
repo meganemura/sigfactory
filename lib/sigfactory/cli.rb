@@ -813,12 +813,12 @@ module Sigfactory
     # The project, the facts its signatures were written from, and what
     # the app's own signature files claim that the app denies, and the
     # lines of the code that runs before a model's row is written, which
-    # the project then reads as such. The facts are the committed ones when frozen,
+    # the project then reads as such, with what the rounds decided. The facts are the committed ones when frozen,
     # which must match what they were written from, and otherwise the
     # app's, with the signatures brought up to date. nil when frozen and
     # the committed files are stale.
     # @rbs frozen: bool
-    #: (frozen: bool) -> [Project, Facts, Array[Diagnostic], Array[Unsaved::Note], Declarations, Array[Outline::Namespace]]?
+    #: (frozen: bool) -> [Project, Facts, Array[Diagnostic], Array[Unsaved::Note], Declarations, Array[Outline::Namespace], Results::Decisions]?
     def prepare(frozen:)
       project = open_project
       # Without the collection no Rails signature loads, and the checker
@@ -866,7 +866,7 @@ module Sigfactory
       unsaved = unsaved_code(project, facts)
       guarded, = guarded_code(project, facts, declared, sources, unsaved)
       held_code(project, facts, decisions, unsaved, guarded, declared, sources)
-      [project, facts, denied_claims(declared, facts, sources), unsaved, declared, sources]
+      [project, facts, denied_claims(declared, facts, sources), unsaved, declared, sources, decisions]
     end
 
     # Give the checker a narrower type only where it holds for every
@@ -1189,8 +1189,8 @@ module Sigfactory
     #: (json: bool) -> Integer
     def roots(json:)
       prepared = prepare(frozen: false) or return 2
-      project = prepared.first
-      ranked = Unchecked.roots(project.queries(roots: true))
+      project, _, _, _, _, _, decisions = prepared
+      ranked = Unchecked.roots(project.queries(roots: true), Workspace.held_by(decisions.variables))
       ranked.each do |row|
         @out.puts(json ? JSON.generate(row.to_h) : "#{row.count}  #{row.root}  #{row.reason}. #{row.fix}")
       end

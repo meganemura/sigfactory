@@ -815,6 +815,18 @@ module Sigfactory
     # : (Array[Results::Variable], [Hash[String, String], String?, Hash[[String, String], String]], ?Hash[String, Array[String]]) -> Array[Results::Variable]
     def self.set_writes: (Array[Results::Variable], [ Hash[String, String], String?, Hash[[ String, String ], String] ], ?Hash[String, Array[String]]) -> Array[Results::Variable]
 
+    # What a call does that leaves every variable untyped, as a reason says
+    # it after the place.
+    WRITES_ANY: String
+
+    # The place that holds each variable back which would have a type
+    # without it, by the variable's class and name: one line of code can
+    # hold every variable of an app, and a report that names each variable
+    # as a cause of its own hides that line.
+    # @rbs variables: Array[Results::Variable]
+    # : (Array[Results::Variable]) -> Hash[[String, String], String]
+    def self.held_by: (Array[Results::Variable]) -> Hash[[ String, String ], String]
+
     # The models whose records Active Job gives back as a record of their
     # class: the Global ID locator calls the class's find, so a model with
     # a find of the app's own, on itself or a superclass of the app's, is

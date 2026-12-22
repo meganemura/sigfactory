@@ -1793,9 +1793,28 @@ module Sigfactory
         place = all || names[variable.name] || family.filter_map { own[[_1, variable.name]] }.first
         next variable unless place && variable.type
 
-        what = all ? "a call at #{place} may write any instance variable by a name the text does not give" : "instance_variable_set at #{place} writes #{variable.name}"
+        what = all ? "a call at #{place} #{WRITES_ANY}" : "instance_variable_set at #{place} writes #{variable.name}"
         variable.with(type: nil, reason: "#{what} on an object the checker does not follow, so sigfactory leaves it untyped")
       end
+    end
+
+    # What a call does that leaves every variable untyped, as a reason says
+    # it after the place.
+    WRITES_ANY = "may write any instance variable by a name the text does not give" #: String
+
+    # The place that holds each variable back which would have a type
+    # without it, by the variable's class and name: one line of code can
+    # hold every variable of an app, and a report that names each variable
+    # as a cause of its own hides that line.
+    # @rbs variables: Array[Results::Variable]
+    #: (Array[Results::Variable]) -> Hash[[String, String], String]
+    def self.held_by(variables)
+      held = {} #: Hash[[String, String], String]
+      variables.each do |variable|
+        place = variable.reason.to_s[/\Aa call at (\S+) #{WRITES_ANY}/o, 1]
+        held[[variable.owner.delete_prefix("::"), variable.name]] = place if place
+      end
+      held
     end
 
     # The models whose records Active Job gives back as a record of their
