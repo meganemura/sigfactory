@@ -4112,6 +4112,97 @@
       "routed_tests": []
     },
     {
+      "name": "activemodel/error_messages: ActiveModel::Errors#full_messages",
+      "premises": [
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/errors.rb",
+          "key": "ActiveModel::Errors#initialize@0",
+          "bodies": [
+            "bfb8873646195e21250fe57f3257cf73e09b07788a498f5a7954645a896d6d27"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/errors.rb",
+          "key": "ActiveModel::Errors#initialize_dup@0",
+          "bodies": [
+            "d93c1113ecd89ffd80255a5a97936ed127366eda28453b7ce984042f902b0c24"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/errors.rb",
+          "key": "ActiveModel::Errors#copy!@0",
+          "bodies": [
+            "a5ff53f7bc8b40df2f2633efb2956527bae5458a42684cbfd9653fb1e2f8a930"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/errors.rb",
+          "key": "ActiveModel::Errors#full_messages@0",
+          "bodies": [
+            "2f16357a7a160275f1198649cb6a9a8988c88352c596a4163005c1be3223b611"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActiveModel::Errors",
+          "name": "full_messages",
+          "gem": "activemodel",
+          "path": "lib/active_model/errors.rb",
+          "shape": "()",
+          "type": "() -> ::Array[untyped]",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": "@errors",
+          "writers": [
+            "copy!",
+            "initialize_dup"
+          ],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "ActiveModel::Errors#initialize",
+            "ActiveModel::Errors#initialize_dup",
+            "ActiveModel::Errors#copy!",
+            "ActiveModel::Errors#full_messages"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": true
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "The library keeps an Array with standard map and deep_dup. An application copy! can replace the collection, so withdraw on that writer.",
+        "No gem replaces the error collection or changes Array#map or deep_dup on it."
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
       "name": "activemodel/model_errors: ActiveModel::Validations#errors",
       "premises": [
         {

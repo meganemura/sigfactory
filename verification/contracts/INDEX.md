@@ -552,6 +552,17 @@ ActiveModel::Errors#add gives the ActiveModel::Error it appended.
 - Takes for true: no code of the app reopens ActiveModel::Errors to define add; the gem withholds the type where the booted app shows another def
 - Lean model: [ErrorAdd.lean](gems/activemodel/error_add/ErrorAdd.lean)
 
+### error_messages
+
+ActiveModel::Errors#full_messages maps the error collection to an Array.
+
+- Folder: [gems/activemodel/error_messages](gems/activemodel/error_messages/)
+- Reads the signatures after: `model_errors`
+- Stands on activemodel: 4 lines of 1 file
+- Conformance: runs on gems installed from the locked archives
+- Takes for true: No gem replaces the error collection or changes Array#map or deep_dup on it.
+- Lean model: [ErrorMessages.lean](gems/activemodel/error_messages/ErrorMessages.lean)
+
 ### mailbox_mail
 
 The mail of a mailbox: inbound_email is the ActionMailbox::InboundEmail the mailbox was made with, and mail the Mail::Message parsed from its source.
