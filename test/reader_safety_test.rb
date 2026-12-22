@@ -67,4 +67,32 @@ class ReaderSafetyTest < Minitest::Test
       assert_includes Sigfactory::ReaderSafety.check(root, {}, ["@_request"], ["request"]), "config/initializers/a.rb"
     end
   end
+
+  def test_method_added_withdraws_the_generated_reader_across_mode_changes
+    saved = ENV.delete("SIGFACTORY_READER_SAFETY")
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      Probe.write(dir, "app/controllers/parcels_controller.rb", <<~SRC)
+        class ParcelsController < ActionController::Base
+          def self.method_added(name)
+            define_method(:request) { 7 } if name == :other=
+          end
+          attr_writer :other
+          def show = request
+        end
+      SRC
+      assert_equal 0, Shop.sigfactory(dir, "facts").first
+      metal = File.join(dir, "sig/sigfactory/action_controller/metal.rbs")
+      [nil, "1", nil].each do |mode|
+        ENV["SIGFACTORY_READER_SAFETY"] = mode
+        status, out, err = Shop.sigfactory(dir, "rbs")
+        assert_equal 0, status, out + err
+        line = File.readlines(metal).grep(/^  def request:/).fetch(0)
+        assert_match(mode ? / -> untyped$/ : / -> ::ActionDispatch::Request$/, line)
+      end
+    end
+  ensure
+    ENV["SIGFACTORY_READER_SAFETY"] = saved
+  end
 end
