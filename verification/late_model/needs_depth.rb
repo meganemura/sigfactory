@@ -1,7 +1,7 @@
 # Run from a checkout providing Needs with bundle exec ruby -Ilib PATH.
 # Exact call targets. Compare semantic controls before comparing precision.
 require "sigfactory/needs"
-def probe(depth, reverse, cycle)
+def relay_source(depth, reverse, cycle)
   defs = (0...depth).map { |i| "def pass#{i}(x, n) = pass#{i+1}(x, n)" }
   tail = case cycle
          when :seeded then "n > 0 ? (x.title; pass0(x, n-1)) : x.title"
@@ -12,7 +12,11 @@ def probe(depth, reverse, cycle)
          end
   defs << "def pass#{depth}(x, n) = #{tail}"
   defs.reverse! if reverse
-  source = "class Relay\n#{defs.join("\n")}\nend\n"
+  "class Relay\n#{defs.join("\n")}\nend\n"
+end
+
+def probe(depth, reverse, cycle)
+  source = relay_source(depth, reverse, cycle)
   scope = Module.new
   scope.module_eval(source)
   instance = scope.const_get(:Relay).new
@@ -38,6 +42,8 @@ def probe(depth, reverse, cycle)
   raise if !observed && found.positive?
   found
 end
+return unless $PROGRAM_NAME == __FILE__
+
 [:straight, :seeded, :base_only, :bypass, :free].each do |cycle|
   [1,9,10,11,20].each do |depth|
     results = [false,true].map { |reverse| probe(depth, reverse, cycle) }

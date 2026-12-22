@@ -43,3 +43,20 @@ contain infeasible paths, so concrete reachability still needs independent
 evidence. Lean 4.36 reports the standard propext, Classical.choice and
 Quot.sound for the executable checker theorem. The underlying abstract
 certificate and relayMandatory theorems remain axiom-free.
+
+## Concrete trace replay
+
+Run `bundle exec ruby -Ilib PATH/relay_trace.rb` from the Needs checkout.
+The test parses only the generated Relay fixture with Prism and matches
+the exact method bodies above. TracePoint records the indices of methods
+entered before the first title send and checks argument identity. The
+script submits the graph, all indices and that path to Lean. It does not
+derive the graph from the observed path.
+
+On b2db9b55 the 60 comparisons passed (five chain lengths, two definition
+orders, six scenarios). Thirty mandatory cases passed acceptance. Twenty
+no-send cases were rejected. In ten more, the observed input zero *did*
+call title, but the graph also admits an exit without it, so acceptance
+failed as intended. These are synthetic comparisons only. The fixture
+matcher, runtime trace, dispatch and graph serialization are trusted.
+No proof of general AST translation or count of application slots follows.
