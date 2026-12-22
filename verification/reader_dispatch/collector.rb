@@ -6,16 +6,21 @@ require "rbs"
 
 class CollectorDispatch < Minitest::Test
   def test_replay
-    %w[plain prepend direct reload].each do |mode|
+    modes = ENV["READER_FILES"] == "1" ? %w[rb rules] : %w[plain prepend direct reload]
+    modes.each do |mode|
       Dir.mktmpdir do |root|
         Shop.copy(root, database: true)
         File.unlink(File.join(root, Sigfactory::Workspace::FACTS))
         replace = case mode
                   when "plain" then "nil"
-                  when "direct" then "ActionController::MimeResponds::Collector.define_singleton_method(:new) { |*| 7 }"
+                  when "direct", "rb", "rules" then "ActionController::MimeResponds::Collector.define_singleton_method(:new) { |*| 7 }"
                   when "prepend", "reload" then "ActionController::MimeResponds::Collector.singleton_class.prepend(OddFactory)"
                   end
-        if mode == "reload"
+        if %w[rb rules].include?(mode)
+          path = "lib/factory.#{mode}"
+          Probe.write(root, path, replace)
+          replace = "load Rails.root.join(#{path.dump})"
+        elsif mode == "reload"
           Probe.write(root, "config/initializers/late_factory.rb", "return unless Thread.current[:late_factory]; #{replace}")
           replace = "Thread.current[:late_factory] = true; load Rails.root.join('config/initializers/late_factory.rb')"
         end

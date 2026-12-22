@@ -10,6 +10,7 @@ class LateLoad < Minitest::Test
     mode = ENV.fetch("READER_RELOAD", "0")
     replay = mode != "0"
     path = replay ? "config/initializers/odd_change.rb" : "lib/odd_change.rb"
+      path = "lib/odd_change.rules" if !replay && ENV["READER_FILES"] == "1"
     Dir.mktmpdir do |root|
       Shop.copy(root, database: true)
       File.unlink(File.join(root, Sigfactory::Workspace::FACTS))
