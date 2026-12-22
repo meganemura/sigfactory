@@ -96,6 +96,7 @@ module Sigfactory
     # @rbs @hypotheses: Array[String]
     # @rbs @closed_world_unread: Hash[String, String]?
     # @rbs @other_texts: Hash[String, String]?
+    # @rbs @replaced: String?
     # @rbs @code_files: [Hash[String, String], Hash[String, String], Hash[String, String]]?
     # @rbs @linked: bool
     # @rbs @written_variables: [Facts, Hash[String, String], Hash[String, String]]?
@@ -366,6 +367,9 @@ module Sigfactory
     def other_texts(read)
       texts = @other_texts ||= begin
         files = Dir.glob("**/*", File::FNM_DOTMATCH, base: @root).sort.reject { %w[.git .sigfactory].include?(_1.split("/").first) || _1.match?(INSTALLED_GEMS) }
+        written = files.select { File.basename(_1) == CALLS }.flat_map { copies(File.dirname(_1)) }.to_set
+        gone = @replaced
+        files = files.reject { written.include?(_1) || (gone && _1.start_with?(gone)) }
         # RBS that names a class alone parses as Ruby.
         apart, own = files.partition { %w[node_modules tmp log coverage sig].include?(_1.split("/").first) || _1.end_with?(".rbs") }
         found = own.filter_map { |path| (text = code_of(path)) && [path, text] }.to_h
@@ -380,6 +384,49 @@ module Sigfactory
       end
       taken = read.to_set
       texts.reject { |path, _| taken.include?(path) }
+    end
+
+    # Leaves a folder out of the app's texts, for a command that is about to
+    # delete it and write it again.
+    # @rbs folder: String
+    #: (String) -> void
+    def replacing(folder)
+      @replaced = "#{folder.delete_prefix("#{File.expand_path(@root)}/")}/"
+      @other_texts = nil
+    end
+
+    # The files by which a folder that the templates and checked commands
+    # wrote is known: the list of its texts, and the checker's calls over
+    # them.
+    COMPILED = "templates.json" #: String
+    CALLS = "calls.json" #: String
+    CALLS_HEAD = '{"version":1,"files":[' #: String
+
+    # The files of a folder that hold nothing the app's own files do not:
+    # the two lists, which are data, and each noted copy that still says what
+    # the app's file says now. Anything else there counts as the app's: a
+    # program may load a file that someone added, or a copy of an older text.
+    # @rbs folder: String
+    #: (String) -> Array[String]
+    def copies(folder)
+      list = File.join(folder, COMPILED)
+      calls = File.join(folder, CALLS)
+      return [] unless File.file?(File.join(@root, list)) && File.binread(File.join(@root, calls), CALLS_HEAD.size) == CALLS_HEAD
+
+      JSON.parse(File.read(File.join(@root, calls), encoding: "UTF-8"))
+      noted = JSON.parse(File.read(File.join(@root, list), encoding: "UTF-8")).to_h.fetch("noted", nil).to_a #: Array[Hash[String, String]]
+      same = noted.select { |entry| digest_of(entry["path"]) == entry["original"] && digest_of(File.join(folder, entry["text"].to_s)) == entry["digest"] }
+      [list, calls] + same.map { File.join(folder, _1.fetch("text")) }
+    rescue JSON::ParserError, TypeError
+      []
+    end
+
+    # The digest of the bytes of a file of the app, or nil where it is gone.
+    # @rbs path: String?
+    #: (String?) -> String?
+    def digest_of(path)
+      full = File.join(@root, path.to_s)
+      Digest::SHA256.file(full).hexdigest if File.file?(full)
     end
 
     # Whether a file holds code by its kind.
@@ -1217,13 +1264,36 @@ module Sigfactory
         owner, _, name = call.partition("#")
         asked << [name, owner, "##{name}"]
       end
+      libraries = chains.keys.to_set - own_classes(facts)
+      made = facts.models.flat_map { |model| Signatures.made_classes(model.name) }
+      parents = [*made, *asked.map { _1[1] }].map { _1.delete_suffix(Signatures::SINGLETON) }.uniq.to_h { [_1, superclasses_of(_1, named, settled, libraries)] } #: Hash[String, Set[String]]
       asked.group_by(&:first).each do |name, rows|
         giving = any + definitions.select { ClosedWorld.gives?(_1, name) }
         next if giving.empty?
 
         rows.each do |_, owner, key|
-          place = giving.find { anywhere.include?(_1) || replaces?(_1, owner, chains, kinds, boot: at_boot.(_1), ran: booted.include?(_1.path)) }
+          place = giving.find { anywhere.include?(_1) || replaces?(_1, owner, chains, kinds, parents, boot: at_boot.(_1), ran: booted.include?(_1.path)) }
           found[key] ||= "#{place.path}:#{place.line}" if place
+        end
+      end
+      # What Rails gives a model and its relations is replaced the same way.
+      # What the boot ran is in the facts, and so is what it ran where it
+      # mixed a concern in. No model is the application.
+      hosted = ClosedWorld.hosted(texts, definitions)
+      late = definitions.reject do |definition|
+        next !any.include?(definition) if definition.names.nil?
+
+        place = [definition.path, definition.offset] #: [String, Integer]
+        next at_boot.(definition) unless hosted.key?(place)
+
+        concern, offset = hosted[place]
+        concern.nil? || offset.nil? || (mixed && !mixed.include?(concern) && at_boot.(definition.with(settled: true, offset:)))
+      end
+      made.each do |owner|
+        late.each do |definition|
+          next unless anywhere.include?(definition) || replaces?(definition, owner, chains, kinds, parents, boot: false, ran: booted.include?(definition.path))
+
+          (definition.names || [//]).each { |name| found[Signatures.late_key(owner, name)] ||= "#{definition.path}:#{definition.line}" }
         end
       end
       found
@@ -1247,10 +1317,11 @@ module Sigfactory
     # @rbs owner: String
     # @rbs chains: Hash[String, Set[String]?]
     # @rbs kinds: Hash[String, String]
+    # @rbs parents: Hash[String, Set[String]] -- the classes that may stand above each owner
     # @rbs boot: bool
     # @rbs ran: bool
-    #: (Redefined::Definition, String, Hash[String, Set[String]?], Hash[String, String], boot: bool, ran: bool) -> bool
-    def replaces?(definition, owner, chains, kinds, boot:, ran:)
+    #: (Redefined::Definition, String, Hash[String, Set[String]?], Hash[String, String], Hash[String, Set[String]], boot: bool, ran: bool) -> bool
+    def replaces?(definition, owner, chains, kinds, parents, boot:, ran:)
       owners = definition.owners
       return true if owners.nil? || owners.include?(Redefined::ANY)
 
@@ -1266,8 +1337,52 @@ module Sigfactory
       return ran || !definition.settled if known.empty?
       return true if definition.singleton != true && known.any? { kinds[_1] == "module" }
 
-      !other_side && (extended || known.any? { chains.fetch(_1)&.include?(base) != false })
+      return false if other_side
+
+      # A contract's owner may be a class of the app, which has the method
+      # from its superclass: a method that a class between them gets later
+      # answers in place of the library's.
+      extended || known.any? { chains.fetch(_1)&.include?(base) != false || parents.fetch(base).include?(_1) }
     end
+
+    # The classes that may stand above a class, but Ruby's own roots: every
+    # class inherits from them, and the library's method stands ahead of
+    # theirs. Unlike ancestors_of, a mixin that the facts do not hold leaves
+    # the superclasses known. Where the facts lack a class on the way, it is
+    # a library's, and each class of a library may stand above it, while a
+    # class of the app does not: a library writes what its class inherits.
+    # @rbs name: String
+    # @rbs named: Hash[String, Facts::Namespace]
+    # @rbs settled: Hash[String, Array[String]]
+    # @rbs libraries: Set[String]
+    #: (String, Hash[String, Facts::Namespace], Hash[String, Array[String]], Set[String]) -> Set[String]
+    def superclasses_of(name, named, settled, libraries)
+      found = Set.new #: Set[String]
+      until ROOTS.include?(name)
+        more = settled[name]&.to_set || (libraries unless named.key?(name))
+        return (found | more) - ROOTS if more
+
+        namespace = named.fetch(name)
+        break if namespace.kind == "module"
+
+        name = namespace.superclass&.delete_prefix("::") || "Object"
+        break unless found.add?(name)
+      end
+      found - ROOTS
+    end
+
+    # The classes and modules that the app's own files make, by name: the
+    # autoloaded ones, and each other one that no gem is known to define and
+    # whose every method a file of the app writes.
+    # @rbs facts: Facts
+    #: (Facts) -> Set[String]
+    def own_classes(facts)
+      loaded = (facts.outside || []).select { |one| one.library.nil? && one.app_methods.any? && one.app_methods.size == one.namespace.defined_methods.size }
+      [*facts.namespaces, *loaded.map(&:namespace)].to_set { _1.name.delete_prefix("::") }
+    end
+
+    # What every object inherits from.
+    ROOTS = Set["Object", "Kernel", "BasicObject"].freeze #: Set[String]
 
     # The superclasses of the errors Ruby itself defines that a library's
     # errors inherit from. A superclass never changes.
