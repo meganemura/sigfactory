@@ -29,6 +29,11 @@ module VerifiedGeneration
   # definition of its own, and the checks name the list.
   def keys_definition(name, keys) = list_definition(name, "String", keys.map(&:to_json))
 
+  # A table of names or signatures grows with the app as the keys do.
+  def table_definition(name, type, hash)
+    list_definition(name, "(String × #{type})", hash.map { |k, v| "(#{k.to_json}, #{v.to_json})" })
+  end
+
   class Observed < Sigfactory::Signatures::Writer
     attr_reader :members, :answers, :rounds, :result
 
@@ -390,19 +395,22 @@ module VerifiedGeneration
       #{keys_definition("survivors", states.last)}
       def readDefs (xs : List (String × List Emission.Overloads)) (k : String) :=
         (xs.lookup k).getD []
-      def parsed : List (String × Emission.Overloads) := #{table(parsed)}
-      #{list_definition("writtenMethods", "(String × List Emission.Overloads)", written.map { |k, v| "(#{k.to_json}, #{v.to_json})" })}
+      #{table_definition("parsed", "Emission.Overloads", parsed)}
+      #{table_definition("writtenMethods", "List Emission.Overloads", written)}
+      #{table_definition("fallbackMethods", "List Emission.Overloads", fallback)}
       #{keys_definition("declaredKeys", declared)}
       def evidence : Emission.Evidence where
         parse t := (parsed.lookup t).getD []
         declared := declaredKeys
         written := readDefs writtenMethods
-        fallback := readDefs #{table(fallback)}
+        fallback := readDefs fallbackMethods
+      #{table_definition("includedModules", "Keys", layout[:includes].slice(*owners))}
+      #{table_definition("routedMethods", "List Emission.Overloads", all.slice(*routes.keys, *routes.values))}
       def recordLayout : RecordEmission.Layout where
-        includes k := (#{table(layout[:includes].slice(*owners))} : List (String × Keys)).lookup k |>.getD []
+        includes k := (includedModules.lookup k).getD []
         interfaces := #{layout[:interfaces].select { _1.end_with?("::_Record") }.to_json}
-        raw := readDefs #{table(all.slice(*routes.keys, *routes.values))}
-      def recordRoutes : List RecordEmission.Route := [#{route_rows.join(", ")}]
+        raw := readDefs routedMethods
+      #{list_definition("recordRoutes", "RecordEmission.Route", route_rows)}
       #{keys_definition("logicalKeys", routes.keys)}
       #{keys_definition("physicalKeys", routes.values)}
       #guard recordRoutes.map RecordEmission.logical == logicalKeys
@@ -412,7 +420,7 @@ module VerifiedGeneration
       #guard Emission.checkOn graph evidence initial survivors direct
       #{keys_definition("registryScope", result_keys)}
       #guard EmissionScope.complete survivors evidence.declared direct registryScope
-      def resultTypes : List (String × String) := #{table(results)}
+      #{table_definition("resultTypes", "String", results)}
       def resultOf : RegistryResults.ResultOf := fun sig => resultTypes.lookup sig
       #guard RegistryResults.checkOn graph evidence resultOf registryScope
       #{list_definition("registryEntries", "RegistryShape.Entry", shapes.values)}

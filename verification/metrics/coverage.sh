@@ -6,7 +6,7 @@
 # Finding the contracts behind unclaimed definitions runs until 200 seconds
 # after the start, so the whole run stays inside the timeout whatever the
 # comparison took; the report says if it stopped. The timeout leaves room for
-# a big app: Lobsters took 290 seconds with 5,000 typed rows, on 4 cores.
+# a big app: with 8,600 typed rows Lobsters took 750 seconds, on 4 cores.
 # TARGET names the app.
 set -euo pipefail
 destination=$1
@@ -16,7 +16,7 @@ mkdir -p "$(dirname "$destination")"
 phase_file="$destination.phase"
 rm -f "$methods" "$phase_file"
 export SIGFACTORY_VERIFICATION_PHASE_FILE="$phase_file"
-if timeout 600s bundle exec ruby verification/metrics/verified_rbs.rb --methods "$methods" --attribute-until 200 ${TARGET:+--app "$TARGET"} "$@" 2>"$destination.log" |
+if timeout 1800s bundle exec ruby verification/metrics/verified_rbs.rb --methods "$methods" --attribute-until 200 ${TARGET:+--app "$TARGET"} "$@" 2>"$destination.log" |
    ruby verification/metrics/coverage_summary.rb >"$destination.tmp" 2>>"$destination.log"; then
   mv "$destination.tmp" "$destination"
 else
