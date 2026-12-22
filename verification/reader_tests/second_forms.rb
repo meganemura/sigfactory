@@ -83,5 +83,19 @@ SECOND_FORMS = [
   ["harmless: modifier if", "def go\n  coupon.code if coupon\nend", WITH],
   ["harmless: modifier if, two reads", "def go\n  note.to_s + coupon.code if coupon && coupon.percent\nend", WITH],
   ["harmless: a modifier after a change", "def go\n  self.coupon = nil if note\n  coupon.code if coupon\nend", WITH],
-  ["harmless: assigned, then read under a modifier", "def go\n  self.coupon = Coupon.first unless coupon\n  coupon&.code\nend", WITH]
+  ["harmless: assigned, then read under a modifier", "def go\n  self.coupon = Coupon.first unless coupon\n  coupon&.code\nend", WITH],
+
+  # Handed on, and the reader is written, but not with nil, or not there
+  ["harmless: handed on, given another", hand.("o.coupon = Coupon.first!"), WITH],
+  ["harmless: handed on, ||= on the reader", hand.("o.coupon ||= Coupon.first!"), WITH],
+  ["harmless: handed on, written where it is nil", hand.("o.coupon = Coupon.first! if o.coupon.nil?"), WITH],
+  ["harmless: handed on, a guard before the write", hand.("return if o.coupon\n    o.coupon = nil"), WITH],
+  ["harmless: handed on, the write in a kept block", hand.("@later = -> { o.coupon = nil }"), WITH],
+  ["harmless: handed on, a copy written", hand.("o.dup.coupon = nil"), WITH],
+  ["harmless: handed on, the local written first", hand.("o = o.dup\n    o.coupon = nil"), WITH],
+  ["harmless: self given another", "def go\n  if coupon\n    self.coupon = Coupon.first!\n    coupon.code\n  end\nend", WITH],
+  ["handed on, cleared through its id by update!", hand.("o.update!(coupon_id: nil)"), WITH],
+  ["handed on, its id cleared", hand.("o.coupon_id = nil"), WITH],
+  ["handed on, cleared by a method of the app", "def clearN = self.coupon = nil\n#{hand.("o.clearN")}", WITH],
+  ["handed on twice, cleared", "class Clear\n  def clearN(x) = x.coupon = nil\nend\n#{hand.("Clear.new.clearN(o)")}", WITH]
 ].freeze
