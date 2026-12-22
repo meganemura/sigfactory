@@ -1,0 +1,143 @@
+{
+  "sigfactory_contracts": 20,
+  "digests": "tree-1",
+  "contracts": [
+    {
+      "name": "activerecord/delegated_types: %{model}#%{singular}",
+      "premises": [
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/delegated_type.rb",
+          "key": "ActiveRecord::DelegatedType#define_delegated_type_methods@0",
+          "bodies": [
+            "c496e89d1d351fe29819b7ea20852eabb83238cdf05775eeed1663740e7af4b7",
+            "d384dd1ea3c08f4843749a6785db2b1b3b4700ab1f2321ffae0e039745becb24"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/associations/belongs_to_polymorphic_association.rb",
+          "key": "ActiveRecord::Associations::BelongsToPolymorphicAssociation#klass@0",
+          "bodies": [
+            "39422d7c0e3aae364a8e501bdeed871f48a33fc3aa64d912ff27c40d877a0f6b",
+            "dbf64a827a428e838daf83b8ad18902c9c4121c09c7c09d560bd3628a65fe106"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/inheritance.rb",
+          "key": "ActiveRecord::Inheritance::ClassMethods#polymorphic_class_for@0",
+          "bodies": [
+            "637fd29821ddd005ace493d66489e3336f0dbee6560b649982254aa5e68e6e44"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "%{model}",
+          "name": "%{singular}",
+          "gem": "activerecord",
+          "path": "lib/active_record/delegated_type.rb",
+          "shape": "()",
+          "type": "() -> ::%{listed}?",
+          "defined_by": null,
+          "statement": "define_method singular do",
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": "ActiveRecord::DelegatedType#define_delegated_type_methods@0",
+          "expands": "delegated_types",
+          "answered_by": null,
+          "by": [
+            "ActiveRecord::DelegatedType#define_delegated_type_methods",
+            "ActiveRecord::Associations::BelongsToPolymorphicAssociation#klass",
+            "ActiveRecord::Inheritance::ClassMethods#polymorphic_class_for"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "a record's <role>_type and <role> are the column reader and the association reader that Active Record makes, and the model keeps store_full_class_name, so the column holds the full name of the class",
+        "no file of the application defines <role> or <role>_type again on a model with delegated_type",
+        "no model with delegated_type sets store_full_class_name to false"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activerecord/delegated_types: %{model}#%{singular}?",
+      "premises": [
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/delegated_type.rb",
+          "key": "ActiveRecord::DelegatedType#define_delegated_type_methods@0",
+          "bodies": [
+            "c496e89d1d351fe29819b7ea20852eabb83238cdf05775eeed1663740e7af4b7",
+            "d384dd1ea3c08f4843749a6785db2b1b3b4700ab1f2321ffae0e039745becb24"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "%{model}",
+          "name": "%{singular}?",
+          "gem": "activerecord",
+          "path": "lib/active_record/delegated_type.rb",
+          "shape": "()",
+          "type": "() -> bool",
+          "defined_by": null,
+          "statement": "define_method query do",
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": "ActiveRecord::DelegatedType#define_delegated_type_methods@0",
+          "expands": "delegated_types",
+          "answered_by": null,
+          "by": [
+            "ActiveRecord::DelegatedType#define_delegated_type_methods"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "a record's <role>_type and <role> are the column reader and the association reader that Active Record makes, and the model keeps store_full_class_name, so the column holds the full name of the class",
+        "no file of the application defines <role> or <role>_type again on a model with delegated_type",
+        "no model with delegated_type sets store_full_class_name to false"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    }
+  ]
+}

@@ -29,15 +29,16 @@ require "fileutils"
 require "json"
 require "open3"
 require "set"
+require_relative "../../lib/sigfactory/contracts"
 
 module GammaSplit
   CONFIG = "config/sigfactory.rb"
-  CONTRACTS = File.expand_path("../../lib/sigfactory/contracts.json", __dir__)
+  CONTRACTS = Sigfactory::Contracts.source
 
   # Every sentence a shipped contract assumes, in the order the contracts
   # give them.
   def self.hypotheses(contracts = CONTRACTS)
-    JSON.parse(File.read(contracts)).fetch("contracts").flat_map { _1["assumed"] || [] }.uniq
+    Sigfactory::Contracts.rows(contracts).flat_map { _1["assumed"] || [] }.uniq
   end
 
   # The config text with the sentences withdrawn after what it already

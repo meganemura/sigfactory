@@ -1,0 +1,61 @@
+{
+  "sigfactory_contracts": 20,
+  "digests": "tree-1",
+  "contracts": [
+    {
+      "name": "actionpack/helper_methods: forwards AbstractController::Helpers::ClassMethods#helper_method",
+      "premises": [
+        {
+          "gem": "actionpack",
+          "path": "lib/abstract_controller/helpers.rb",
+          "key": "AbstractController::Helpers::ClassMethods#helper_method@0",
+          "bodies": [
+            "106349123fa5c5254a9f7a08adf1d2532baa792c03935db2d985e0f352273ab5",
+            "4f3a0d849cde78f2d80c7f547eccb2b88e7fe2e456d8928707403c6de28412e8"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/abstract_controller/helpers.rb",
+          "key": "AbstractController::Helpers::ClassMethods#_helpers_for_modification@0",
+          "bodies": [
+            "b65b8bebd02f558d23dbe273567990357aec7c423a45a5b16f00f3b34b185cca"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/abstract_controller/helpers.rb",
+          "key": "AbstractController::Helpers::ClassMethods#define_helpers_module@0",
+          "bodies": [
+            "c1baa478cfb12850ac41386de70d64b11e190d1dc0f506b019bdc5e4a03614ce"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "a controller's HelperMethods module is mixed only into the views of that controller and its subclasses, so the view's controller is one of them; an app that mixes it into another class reaches another object",
+        "a controller's HelperMethods module is mixed only into the views of that controller and its subclasses",
+        "no file of the application defines a method of the same name on the HelperMethods module again"
+      ],
+      "string_ids": false,
+      "forwards": [
+        "AbstractController::Helpers::ClassMethods#helper_method"
+      ],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    }
+  ]
+}

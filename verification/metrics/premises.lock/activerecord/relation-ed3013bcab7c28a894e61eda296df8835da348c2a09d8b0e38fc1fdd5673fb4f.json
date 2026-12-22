@@ -1,0 +1,1 @@
+{"form":{"name":"tree-1","prism":"1.9.0"},"activerecord lib/active_record/relation.rb ActiveRecord::Relation#reset@0":{"markers":["ActiveRecord::Relation#reset: @to_sql = @arel = @loaded = @should_eager_load = nil"],"claim":"It puts nil in @arel, and no other value.","reviewed":{"7ea7691dd141c7b825aea83d91ed53830d2529c90199b386589a1bc658d2c6eb":"activerecord-8.1.4.1"}}}

@@ -292,6 +292,15 @@ module Sigfactory
     #: () -> bool
     def plain? = !File.file?(File.join(@root, "bin/rails")) && Dir.glob("*.gemspec", base: @root).size == 1
 
+    # What the booted app says of the libraries that run its code, which
+    # Assigned judges a block and a load of YAML by.
+    #: (Facts) -> Assigned::Library
+    def library(facts)
+      lock = File.join(@root, "Gemfile.lock")
+      unread = facts.templates.reject(&:code).map { File.join(@root, _1.path) }.select { File.file?(_1) }
+      Assigned.library(facts, File.file?(lock) ? File.read(lock, encoding: "UTF-8") : nil, unread.map { File.read(_1, encoding: "UTF-8").scrub })
+    end
+
     # The facts of a plain project, from its text alone, written as
     # reflect writes a booted app's. Its classes and modules come from the
     # checked files on every run (outlines), so the facts hold none, and
@@ -1784,7 +1793,7 @@ module Sigfactory
       end
       sets = Workspace.variable_sets(texts, responders: responders(texts, facts))
       mixins = texts.sort.flat_map { |path, text| Outline.dynamic_mixins(text).map { |name, line| [name, "#{path}:#{line}"] } } #: Array[[String?, String]]
-      code = Assigned::Code.new(texts, facts.templates)
+      code = Assigned::Code.new(texts, facts.templates, library: library(facts))
 # Research: the parameters of a mailer's actions from the class calls
 # that deliver them (Signatures#own_mailer_actions).
 mailer_parameters = ENV["SIGFACTORY_MAILER_PARAMETERS"] == "1"

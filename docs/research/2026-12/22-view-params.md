@@ -18,3 +18,10 @@ Three places that nothing read are read now: a template in `render inline: "..."
 On Lobsters, Writebook, and Campfire the signatures are the same, byte for byte, before and after (18, 10, and 0 typed controllers), so no typed call is lost.
 On CodeTriage none of the 31 Slim templates and no helper counts as a write.
 Before the handler was asked for the Ruby of Slim, six of its templates did, and every key there would have been lost.
+
+## A template given as a text
+
+Options travel: `render` takes `inline:` from a hash that a method gives, from a splat, or under a key in a variable, and `type:` hands the text to another handler than ERB.
+So the word `inline`, as a symbol or a string, now counts as a write wherever it stands.
+Two places are left out: a render that spells the template and all its other options and leaves it to ERB, whose text is read, and the value of `disposition:`.
+None of the four apps has another one.

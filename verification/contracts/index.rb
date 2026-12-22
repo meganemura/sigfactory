@@ -3,8 +3,7 @@
 # The one page that lists every folder contract: what each types, what it
 # stands on, where its conformance runs, and what it takes for true. The
 # page is written from the head words of each class, so it says what the
-# pipeline runs and cannot fall behind it. `list.rb --index` prints it, and
-# INDEX.md beside this file holds it; a test keeps the two the same.
+# pipeline runs and cannot fall behind it. `list.rb --index` prints it on demand.
 #
 # Boundary: this file reads the heads and the layout. It runs no contract
 # and reads no lock, so the page lists the contracts of every gem.
@@ -26,7 +25,7 @@ module Contracts
         "# The contracts",
         "",
         "Every contract of this folder, in the order the pipeline runs them, from the head words of each class.",
-        "`ruby verification/contracts/list.rb --index > verification/contracts/INDEX.md` writes this page, and a test holds the page to the heads: do not edit it.",
+        "`ruby verification/contracts/list.rb --index > verification/contracts/INDEX.md` writes this page locally.",
         "[README.md](README.md) says how a contract is written."
       ]
       order.each do |place, chain|

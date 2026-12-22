@@ -21,6 +21,12 @@ class ProgressTest < Minitest::Test
                        targets: { "codetriage" => row }, pending:)
   end
 
+  def test_the_top_of_the_page_links_the_learning_pages_in_both_languages
+    page = Dashboard.page([])
+    assert_includes page, %(href="./learn/")
+    assert_includes page, %(href="./learn/ja/")
+  end
+
   def test_required_comparisons_after_attachment
     row = CoverageSummary.of(example)
     kpi = {}

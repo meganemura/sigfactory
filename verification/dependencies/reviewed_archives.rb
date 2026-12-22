@@ -78,7 +78,7 @@ module ReviewedArchives
 
     cache = argv.first
     FileUtils.mkdir_p(cache)
-    ids(JSON.parse(File.read(MethodDigests::LOCK))).each { fetch(cache, _1) }
+    ids(ContractFiles.read_reviews(MethodDigests::LOCK)).each { fetch(cache, _1) }
   end
 end
 

@@ -1,0 +1,83 @@
+{
+  "sigfactory_contracts": 20,
+  "digests": "tree-1",
+  "contracts": [
+    {
+      "name": "activemodel/model_errors: ActiveModel::Validations#errors",
+      "premises": [
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/validations.rb",
+          "key": "ActiveModel::Validations#errors@0",
+          "bodies": [
+            "74df1d8b7295c982589fb6e281a1f6de1d14295d3913e474ca5f1a473baae3f7"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/validations.rb",
+          "key": "ActiveModel::Validations#initialize_dup@0",
+          "bodies": [
+            "160edb51ac53be5fddfd9b5b7271710e1fbf6c2ccc9ee12cdb99bb784953c489"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/validations.rb",
+          "key": "ActiveModel::Validations#init_internals@0",
+          "bodies": [
+            "7279d689d8cb7f982dc53f403cd507031c0502b939d377cfc4db7650410397e9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActiveModel::Validations",
+          "name": "errors",
+          "gem": "activemodel",
+          "path": "lib/active_model/validations.rb",
+          "shape": "()",
+          "type": "() -> ::ActiveModel::Errors",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": "@errors",
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "ActiveModel::Validations#errors",
+            "ActiveModel::Validations#initialize_dup",
+            "ActiveModel::Validations#init_internals"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "only the library writes a record's @errors: errors builds an ActiveModel::Errors there, and initialize_dup and init_internals put nil there, which the next read replaces",
+        "no gem writes a record's @errors; the gem withholds the type where a checked file of the application writes it on an object that is not plain"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    }
+  ]
+}

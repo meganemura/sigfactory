@@ -1,0 +1,215 @@
+{
+  "sigfactory_contracts": 20,
+  "digests": "tree-1",
+  "contracts": [
+    {
+      "name": "railties/application_surface: Rails::<<self#application",
+      "premises": [
+        {
+          "gem": "railties",
+          "path": "lib/rails.rb",
+          "key": "Rails::<<self#application@0",
+          "bodies": [
+            "f3c9e3b78d9eb3ddce6d3133c8eb79a98edfdbcb54a877659166e2207fa1a9fe"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "Rails::<<self",
+          "name": "application",
+          "gem": "railties",
+          "path": "lib/rails.rb",
+          "shape": "()",
+          "type": "() -> ::%{application}",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": "@application",
+          "writers": [
+            "application="
+          ],
+          "generator": null,
+          "expands": "rails_application",
+          "answered_by": null,
+          "by": [
+            "Rails::<<self#application"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "The application installed at boot stays the instance of the class found in the application file.",
+        "The application root and the cached configuration belong to that same application.",
+        "Boot and later code leave the literal configuration values used by the contract in place.",
+        "The application keeps its configured route set with the helpers seen at boot.",
+        "Each cached module still provides the helpers for the corresponding route set.",
+        "Configuration and application boot run before app code",
+        "Rails keeps the configured application and routes",
+        "Literal configuration assignments are not replaced later"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "railties/application_surface: Rails::<<self#configuration",
+      "premises": [
+        {
+          "gem": "railties",
+          "path": "lib/rails.rb",
+          "key": "Rails::<<self#configuration@0",
+          "bodies": [
+            "cd5161846f8e05e0e3dd8a9da2ad9667e005a074609803e23940b8545079dc0d"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "railties",
+          "path": "lib/rails.rb",
+          "key": "Rails::<<self#application@0",
+          "bodies": [
+            "f3c9e3b78d9eb3ddce6d3133c8eb79a98edfdbcb54a877659166e2207fa1a9fe"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "railties",
+          "path": "lib/rails/application.rb",
+          "key": "Rails::Application#config@0",
+          "bodies": [
+            "3a0f571c6b5874b01b1381cc6e0876c5d8f8aa334e2c1d7bb60221cdbe22b3a6"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "Rails::<<self",
+          "name": "configuration",
+          "gem": "railties",
+          "path": "lib/rails.rb",
+          "shape": "()",
+          "type": "() -> ::Rails::Application::Configuration",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "Rails::<<self#configuration",
+            "Rails::<<self#application",
+            "Rails::Application#config"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "The application installed at boot stays the instance of the class found in the application file.",
+        "The application root and the cached configuration belong to that same application.",
+        "Boot and later code leave the literal configuration values used by the contract in place.",
+        "The application keeps its configured route set with the helpers seen at boot.",
+        "Each cached module still provides the helpers for the corresponding route set.",
+        "Configuration and application boot run before app code",
+        "Rails keeps the configured application and routes",
+        "Literal configuration assignments are not replaced later"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "railties/application_surface: Rails::Application#config",
+      "premises": [
+        {
+          "gem": "railties",
+          "path": "lib/rails/application.rb",
+          "key": "Rails::Application#config@0",
+          "bodies": [
+            "3a0f571c6b5874b01b1381cc6e0876c5d8f8aa334e2c1d7bb60221cdbe22b3a6"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "Rails::Application",
+          "name": "config",
+          "gem": "railties",
+          "path": "lib/rails/application.rb",
+          "shape": "()",
+          "type": "() -> ::Rails::Application::Configuration",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": "@config",
+          "writers": [
+            "config="
+          ],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "Rails::Application#config"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "The application installed at boot stays the instance of the class found in the application file.",
+        "The application root and the cached configuration belong to that same application.",
+        "Boot and later code leave the literal configuration values used by the contract in place.",
+        "The application keeps its configured route set with the helpers seen at boot.",
+        "Each cached module still provides the helpers for the corresponding route set.",
+        "Configuration and application boot run before app code",
+        "Rails keeps the configured application and routes",
+        "Literal configuration assignments are not replaced later"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    }
+  ]
+}

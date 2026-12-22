@@ -212,10 +212,14 @@ class RouteReachTest < Minitest::Test
 
   def test_a_template_in_a_render_counts_as_a_view
     inline = ->(call) { Contracts::RouteReach.inline_writes?("class ParcelsController\n  def show = #{call}\nend\n") }
-    assert inline.('render(inline: "<% params[:id] = 1 %>")')
-    assert inline.("render_to_string(inline: body)")
-    refute inline.('render(inline: "<%= params[:id] %>")')
-    refute inline.('send_data(file, disposition: "inline")')
+    write = '"<% params[:id] = 1 %>"'
+    ["render(inline: #{write})", "render_to_string(inline: body)", "{ inline: #{write} }", "{ \"inline\" => #{write} }", "render(**options, inline: #{write})",
+     "send(:render, inline: #{write})", "render_to_body(inline: #{write})", "[:inline].each { render(_1 => #{write}) }", 'render(inline: "params[:id] = 1; xml.ok", type: :builder)',
+     'render(inline: "<%= 1 %>", type: kind)', 'render(inline: "<%= 1 %>", **options)', 'render("in\x6cine": body)',
+     'render(inline: "<%= render(inline: params.delete(:id)) %>")'].each { assert inline.(_1), _1 }
+    ['render(inline: "<%= params[:id] %>")', 'render({ inline: "<%= 1 %>", type: :erb, layout: false })', 'send_data(file, disposition: "inline")',
+     "inline(params[:id])"].each { refute inline.(_1), _1 }
+    assert Contracts::RouteReach.view_writes?("app/views/parcels/show.html.erb", "<%= render inline: body %>")
   end
 
   def test_a_send_with_a_name_the_text_does_not_give_keeps_the_reads_wide

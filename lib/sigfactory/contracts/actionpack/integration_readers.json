@@ -1,0 +1,416 @@
+{
+  "sigfactory_contracts": 20,
+  "digests": "tree-1",
+  "contracts": [
+    {
+      "name": "actionpack/integration_readers: answers ActionDispatch::Integration::Runner#flash",
+      "premises": [
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/testing/integration.rb",
+          "key": "ActionDispatch::Integration::Runner#method_missing@0",
+          "bodies": [
+            "0d2e7511b88b76732f248026bdcf703814a4d390144153baa9979598d1ee598f"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/testing/integration.rb",
+          "key": "ActionDispatch::Integration::Runner#respond_to_missing?@0",
+          "bodies": [
+            "28bb3e171625474d1c8ad6b08aa97ea028475146e1b76b084f8f5dd821377cf6"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/testing/integration.rb",
+          "key": "ActionDispatch::Integration::Runner#integration_session@0",
+          "bodies": [
+            "dc6fca09b5a9042e3c2456abf2897ae3756eb8366a5970451314fb081f3f3568"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/testing/integration.rb",
+          "key": "ActionDispatch::Integration::Runner#create_session@0",
+          "bodies": [
+            "4bc6aac6b9e6f74f92b4aa025514053530b7e1573c7ccb53a7e8234f38c4029d"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [],
+      "guards": [],
+      "answered": [
+        {
+          "owner": "ActionDispatch::Integration::Runner",
+          "name": "flash",
+          "type": "() -> untyped",
+          "answered_by": "ActionDispatch::Integration::Runner#method_missing",
+          "enabled_by": null,
+          "reads": null,
+          "forwards_to": "ActionDispatch::Integration::Session#flash",
+          "on_include": null,
+          "required": null,
+          "expands": null,
+          "by": [
+            "ActionDispatch::Integration::Runner#method_missing",
+            "ActionDispatch::Integration::Runner#respond_to_missing?",
+            "ActionDispatch::Integration::Runner#integration_session",
+            "ActionDispatch::Integration::Runner#create_session"
+          ],
+          "untyped": "the runner passes flash to the current session, whose result stays untyped",
+          "overridden_by": []
+        }
+      ],
+      "assumed": [
+        "the runner uses a session it creates and the route helpers leave its public methods in place",
+        "a class that includes the runner does not intercept the forwarded names before it"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "actionpack/integration_readers: answers ActionDispatch::Integration::Runner#process",
+      "premises": [
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/testing/integration.rb",
+          "key": "ActionDispatch::Integration::Runner#method_missing@0",
+          "bodies": [
+            "0d2e7511b88b76732f248026bdcf703814a4d390144153baa9979598d1ee598f"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/testing/integration.rb",
+          "key": "ActionDispatch::Integration::Runner#respond_to_missing?@0",
+          "bodies": [
+            "28bb3e171625474d1c8ad6b08aa97ea028475146e1b76b084f8f5dd821377cf6"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/testing/integration.rb",
+          "key": "ActionDispatch::Integration::Runner#integration_session@0",
+          "bodies": [
+            "dc6fca09b5a9042e3c2456abf2897ae3756eb8366a5970451314fb081f3f3568"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/testing/integration.rb",
+          "key": "ActionDispatch::Integration::Runner#create_session@0",
+          "bodies": [
+            "4bc6aac6b9e6f74f92b4aa025514053530b7e1573c7ccb53a7e8234f38c4029d"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [],
+      "guards": [],
+      "answered": [
+        {
+          "owner": "ActionDispatch::Integration::Runner",
+          "name": "process",
+          "type": "(untyped method, untyped path, ?params: untyped, ?headers: untyped, ?env: untyped, ?xhr: untyped, ?as: untyped) -> untyped",
+          "answered_by": "ActionDispatch::Integration::Runner#method_missing",
+          "enabled_by": null,
+          "reads": null,
+          "forwards_to": "ActionDispatch::Integration::Session#process",
+          "on_include": null,
+          "required": null,
+          "expands": null,
+          "by": [
+            "ActionDispatch::Integration::Runner#method_missing",
+            "ActionDispatch::Integration::Runner#respond_to_missing?",
+            "ActionDispatch::Integration::Runner#integration_session",
+            "ActionDispatch::Integration::Runner#create_session"
+          ],
+          "untyped": "the runner passes process to the current session, whose result stays untyped",
+          "overridden_by": []
+        }
+      ],
+      "assumed": [
+        "the runner uses a session it creates and the route helpers leave its public methods in place",
+        "a class that includes the runner does not intercept the forwarded names before it"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "actionpack/integration_readers: answers ActionDispatch::Integration::Runner#request",
+      "premises": [
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/testing/integration.rb",
+          "key": "ActionDispatch::Integration::Runner#method_missing@0",
+          "bodies": [
+            "0d2e7511b88b76732f248026bdcf703814a4d390144153baa9979598d1ee598f"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/testing/integration.rb",
+          "key": "ActionDispatch::Integration::Runner#respond_to_missing?@0",
+          "bodies": [
+            "28bb3e171625474d1c8ad6b08aa97ea028475146e1b76b084f8f5dd821377cf6"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/testing/integration.rb",
+          "key": "ActionDispatch::Integration::Runner#integration_session@0",
+          "bodies": [
+            "dc6fca09b5a9042e3c2456abf2897ae3756eb8366a5970451314fb081f3f3568"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/testing/integration.rb",
+          "key": "ActionDispatch::Integration::Runner#create_session@0",
+          "bodies": [
+            "4bc6aac6b9e6f74f92b4aa025514053530b7e1573c7ccb53a7e8234f38c4029d"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [],
+      "guards": [],
+      "answered": [
+        {
+          "owner": "ActionDispatch::Integration::Runner",
+          "name": "request",
+          "type": "() -> untyped",
+          "answered_by": "ActionDispatch::Integration::Runner#method_missing",
+          "enabled_by": null,
+          "reads": "ActionDispatch::Integration::Session#request",
+          "forwards_to": null,
+          "on_include": null,
+          "required": null,
+          "expands": null,
+          "by": [
+            "ActionDispatch::Integration::Runner#method_missing",
+            "ActionDispatch::Integration::Runner#respond_to_missing?",
+            "ActionDispatch::Integration::Runner#integration_session",
+            "ActionDispatch::Integration::Runner#create_session"
+          ],
+          "untyped": "the session has no request before the first request or after reset, so the result stays untyped",
+          "overridden_by": []
+        }
+      ],
+      "assumed": [
+        "the runner uses a session it creates and the route helpers leave its public methods in place",
+        "a class that includes the runner does not intercept the forwarded names before it"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "actionpack/integration_readers: answers ActionDispatch::Integration::Runner#response",
+      "premises": [
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/testing/integration.rb",
+          "key": "ActionDispatch::Integration::Runner#method_missing@0",
+          "bodies": [
+            "0d2e7511b88b76732f248026bdcf703814a4d390144153baa9979598d1ee598f"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/testing/integration.rb",
+          "key": "ActionDispatch::Integration::Runner#respond_to_missing?@0",
+          "bodies": [
+            "28bb3e171625474d1c8ad6b08aa97ea028475146e1b76b084f8f5dd821377cf6"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/testing/integration.rb",
+          "key": "ActionDispatch::Integration::Runner#integration_session@0",
+          "bodies": [
+            "dc6fca09b5a9042e3c2456abf2897ae3756eb8366a5970451314fb081f3f3568"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/testing/integration.rb",
+          "key": "ActionDispatch::Integration::Runner#create_session@0",
+          "bodies": [
+            "4bc6aac6b9e6f74f92b4aa025514053530b7e1573c7ccb53a7e8234f38c4029d"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [],
+      "guards": [],
+      "answered": [
+        {
+          "owner": "ActionDispatch::Integration::Runner",
+          "name": "response",
+          "type": "() -> untyped",
+          "answered_by": "ActionDispatch::Integration::Runner#method_missing",
+          "enabled_by": null,
+          "reads": "ActionDispatch::Integration::Session#response",
+          "forwards_to": null,
+          "on_include": null,
+          "required": null,
+          "expands": null,
+          "by": [
+            "ActionDispatch::Integration::Runner#method_missing",
+            "ActionDispatch::Integration::Runner#respond_to_missing?",
+            "ActionDispatch::Integration::Runner#integration_session",
+            "ActionDispatch::Integration::Runner#create_session"
+          ],
+          "untyped": "the session has no response before the first request or after reset, so the result stays untyped",
+          "overridden_by": []
+        }
+      ],
+      "assumed": [
+        "the runner uses a session it creates and the route helpers leave its public methods in place",
+        "a class that includes the runner does not intercept the forwarded names before it"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "actionpack/integration_readers: answers ActionDispatch::Integration::Runner#session",
+      "premises": [
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/testing/integration.rb",
+          "key": "ActionDispatch::Integration::Runner#method_missing@0",
+          "bodies": [
+            "0d2e7511b88b76732f248026bdcf703814a4d390144153baa9979598d1ee598f"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/testing/integration.rb",
+          "key": "ActionDispatch::Integration::Runner#respond_to_missing?@0",
+          "bodies": [
+            "28bb3e171625474d1c8ad6b08aa97ea028475146e1b76b084f8f5dd821377cf6"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/testing/integration.rb",
+          "key": "ActionDispatch::Integration::Runner#integration_session@0",
+          "bodies": [
+            "dc6fca09b5a9042e3c2456abf2897ae3756eb8366a5970451314fb081f3f3568"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/testing/integration.rb",
+          "key": "ActionDispatch::Integration::Runner#create_session@0",
+          "bodies": [
+            "4bc6aac6b9e6f74f92b4aa025514053530b7e1573c7ccb53a7e8234f38c4029d"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [],
+      "guards": [],
+      "answered": [
+        {
+          "owner": "ActionDispatch::Integration::Runner",
+          "name": "session",
+          "type": "() -> untyped",
+          "answered_by": "ActionDispatch::Integration::Runner#method_missing",
+          "enabled_by": null,
+          "reads": null,
+          "forwards_to": "ActionDispatch::Integration::Session#session",
+          "on_include": null,
+          "required": null,
+          "expands": null,
+          "by": [
+            "ActionDispatch::Integration::Runner#method_missing",
+            "ActionDispatch::Integration::Runner#respond_to_missing?",
+            "ActionDispatch::Integration::Runner#integration_session",
+            "ActionDispatch::Integration::Runner#create_session"
+          ],
+          "untyped": "the runner passes session to the current session, whose result stays untyped",
+          "overridden_by": []
+        }
+      ],
+      "assumed": [
+        "the runner uses a session it creates and the route helpers leave its public methods in place",
+        "a class that includes the runner does not intercept the forwarded names before it"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    }
+  ]
+}

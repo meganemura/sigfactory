@@ -202,10 +202,10 @@ module Sigfactory
     def assumed: (Array[String], json: bool) -> Integer
 
     # @rbs texts: Hash[String, String]
-    # @rbs templates: Array[Facts::Template]
+    # @rbs facts: Facts
     # @rbs json: bool
-    # : (Hash[String, String], Array[Facts::Template], json: bool) -> void
-    def built_with_new: (Hash[String, String], Array[Facts::Template], json: bool) -> void
+    # : (Hash[String, String], Facts, json: bool) -> void
+    def built_with_new: (Hash[String, String], Facts, json: bool) -> void
 
     # Type, call, and verification coverage over the checked files.
     # @rbs paths: Array[String]
