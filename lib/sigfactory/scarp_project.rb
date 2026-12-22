@@ -1356,7 +1356,7 @@ module Sigfactory
         # A value that does not fit sits in the call that takes it.
         node = parents[node] while node && !%i[send csend].include?(node.type) && ARGUMENT_PARTS.include?(parents[node]&.type)
         node = parents[node] if node && %i[send csend].include?(parents[node]&.type)
-        node && passes_untyped?(file, node, parents, Set.new.compare_by_identity)
+        node && node.children.any? { made_by_choice?(file, _1, parents, Set.new.compare_by_identity) }
       end
     end
 
@@ -1365,7 +1365,7 @@ module Sigfactory
     # @rbs parents: Hash[untyped, untyped]
     # @rbs seen: Set[untyped]
     #: (Hash[String, untyped], untyped, Hash[untyped, untyped], Set[untyped]) -> bool
-    def passes_untyped?(file, node, parents, seen)
+    def made_by_choice?(file, node, parents, seen)
       return false unless node.is_a?(::Parser::AST::Node) && seen.add?(node)
       return false if LOCAL_SCOPES.include?(node.type)
 
@@ -1374,9 +1374,9 @@ module Sigfactory
         types = [*entry&.fetch("arguments", nil)&.map { _1["type"] }, *entry&.fetch("keywords", nil)&.values]
         return true if types.include?("untyped")
       end
-      return true if node.type == :lvar && OtherOverloads.writes_of(node, parents)&.first&.any? { passes_untyped?(file, _1.children[1], parents, seen) }
+      return true if node.type == :lvar && OtherOverloads.writes_of(node, parents)&.first&.any? { made_by_choice?(file, _1.children[1], parents, seen) }
 
-      node.children.any? { passes_untyped?(file, _1, parents, seen) }
+      node.children.any? { made_by_choice?(file, _1, parents, seen) }
     end
 
     # @rbs file: Hash[String, untyped]

@@ -497,7 +497,7 @@ module Sigfactory
     # @rbs parents: Hash[untyped, untyped]
     # @rbs seen: Set[untyped]
     # : (Hash[String, untyped], untyped, Hash[untyped, untyped], Set[untyped]) -> bool
-    def passes_untyped?: (Hash[String, untyped], untyped, Hash[untyped, untyped], Set[untyped]) -> bool
+    def made_by_choice?: (Hash[String, untyped], untyped, Hash[untyped, untyped], Set[untyped]) -> bool
 
     # @rbs file: Hash[String, untyped]
     # @rbs root: untyped
