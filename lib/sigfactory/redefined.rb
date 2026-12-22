@@ -1117,7 +1117,7 @@ module Sigfactory
       index = requireds.index { _1.is_a?(Prism::RequiredParameterNode) && _1.name == read.name }
       keyword = (parameters&.keywords || []).any? { _1.is_a?(Prism::RequiredKeywordParameterNode) && _1.name == read.name }
       calls = macros[definition.name]
-      return unless (index || keyword) && calls && !calls.empty? && !writes?(definition, read.name)
+      return unless (index || keyword) && calls && !calls.empty? && !writes?(definition, read.name) && !runs_first?(definition)
 
       values = calls.map { |arguments| index ? arguments[index] : keyword_value(arguments, read.name) }
       return unless values.all? { _1.is_a?(Prism::SymbolNode) || _1.is_a?(Prism::StringNode) }
@@ -1300,12 +1300,13 @@ module Sigfactory
       hash ? (size - 1)..size : size..size
     end
 
-    # Whether a def writes the local anywhere in its body.
+    # Whether a def writes the local anywhere, the defaults of its
+    # parameters included, which run before its first statement.
     # @rbs definition: Prism::DefNode
     # @rbs name: Symbol
     #: (Prism::DefNode, Symbol) -> bool
     def self.writes?(definition, name)
-      nodes = [definition.body].compact #: Array[Prism::Node]
+      nodes = [definition.parameters, definition.body].compact #: Array[Prism::Node]
       nodes.each do |node|
         nodes.concat(node.compact_child_nodes)
         case node
@@ -1315,6 +1316,31 @@ module Sigfactory
         end
       end
       false
+    end
+
+    # Whether a def may run code before its first statement: the default of
+    # a parameter that is no literal. Such code can write another parameter
+    # (`name, extra = (name = :size)`), set it by its name through a
+    # binding, or change the string it holds.
+    # @rbs definition: Prism::DefNode
+    #: (Prism::DefNode) -> bool
+    def self.runs_first?(definition)
+      parameters = definition.parameters or return false
+      [*parameters.optionals, *parameters.keywords].any? do |parameter|
+        (parameter.is_a?(Prism::OptionalParameterNode) || parameter.is_a?(Prism::OptionalKeywordParameterNode)) && !literal?(parameter.value)
+      end
+    end
+
+    # Whether a value runs no code of the app: a literal, or an array or a
+    # hash of literals alone.
+    # @rbs value: Prism::Node
+    #: (Prism::Node) -> bool
+    def self.literal?(value)
+      case value
+      when Prism::NilNode, Prism::TrueNode, Prism::FalseNode, Prism::IntegerNode, Prism::FloatNode, Prism::SymbolNode, Prism::StringNode then true
+      when Prism::ArrayNode, Prism::HashNode, Prism::AssocNode then value.compact_child_nodes.all? { literal?(_1) }
+      else false
+      end
     end
 
     # Whether a call on receiver reaches Kernel#load, which is private:
@@ -2735,9 +2761,10 @@ end
         return unless %i[class_eval module_eval class_exec module_exec].include?(node.name) && (node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode))
 
         statements = definition.body
-        # The first statement, so no code of the body runs before it that
-        # may give the parameter another value (`binding.local_variable_set`)
-        # or change the string it holds in place.
+        # The first statement, and no default that runs code (runs_first?
+        # below), so none runs before it that may give the parameter another
+        # value (`binding.local_variable_set`) or change the string it holds
+        # in place.
         return unless statements.is_a?(Prism::StatementsNode) && statements.body.first.equal?(node)
 
         requireds = definition.parameters&.requireds || []
@@ -2753,7 +2780,7 @@ end
 
           read = one.name
         end
-        return if read.nil? || Redefined.writes?(definition, read)
+        return if read.nil? || Redefined.writes?(definition, read) || Redefined.runs_first?(definition)
 
         index = names.index(read)
         calls = macros[definition.name]
@@ -3150,7 +3177,7 @@ end
       def slot_values(slot)
         local = Redefined.slot_local(slot) or return
         definition = @def
-        return unless @def_params.include?(local) && @def_name && definition && !Redefined.writes?(definition, local)
+        return unless @def_params.include?(local) && @def_name && definition && !Redefined.writes?(definition, local) && !Redefined.runs_first?(definition)
 
         @interpolated.dig(@def_name, local)
       end
