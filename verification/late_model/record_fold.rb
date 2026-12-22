@@ -4,7 +4,14 @@ require "test_helper"
 require "open3"
 
 class LateRecordHost < Minitest::Test
-  { captured: %q{[Other.new, Order::Printable].method(:reduce).call("extend")}, direct: %q{[Other.new, Order::Printable].reduce("extend")}, object: "Other.new.extend(Order::Printable)" }.each do |mode, make|
+  {
+    captured: %q{[Other.new, Order::Printable].method(:reduce).call("extend")},
+    direct: %q{[Other.new, Order::Printable].reduce("extend")},
+    object: "Other.new.extend(Order::Printable)",
+    ignored: %q{[Order::Printable].reduce(Other.new, "extend") { nil }},
+    absent: %q{[Other.new, Order::Printable].reduce("extend", &nil)},
+    symbol: %q{[Order::Printable].inject(Other.new, :extend) { nil }}
+  }.each do |mode, make|
     define_method("test_#{mode}") do
       Dir.mktmpdir do |root|
         Shop.copy(root, database: true)

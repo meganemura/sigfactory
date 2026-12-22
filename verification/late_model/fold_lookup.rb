@@ -10,14 +10,19 @@ require "rbs"
 
 class FoldMetric < Minitest::Test
   def test_count
-    op = { "bound" => 'method(:reduce).call("extend")', "direct" => 'reduce("extend")' }.fetch(ENV.fetch("FORM", "bound"))
+    op = {
+      "bound" => '[::GiftCoupon, LocalCount].method(:reduce).call("extend")',
+      "direct" => '[::GiftCoupon, LocalCount].reduce("extend")',
+      "ignored" => '[LocalCount].reduce(::GiftCoupon, "extend") { nil }',
+      "absent" => '[::GiftCoupon, LocalCount].reduce("extend", &nil)'
+    }.fetch(ENV.fetch("FORM", "bound"))
     Dir.mktmpdir do |root|
       Shop.copy(root, database: true)
       FileUtils.rm_f(File.join(root, Sigfactory::Workspace::FACTS))
       Probe.write(root, "app/models/local_count.rb", "module LocalCount\n  def count = 'local'\nend\n")
       Probe.write(root, "app/models/count_probe.rb", <<~RB)
         class CountProbe
-          def change = [::GiftCoupon, LocalCount].#{op}
+          def change = #{op}
           def total = ::GiftCoupon.count
         end
       RB
