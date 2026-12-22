@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 require "test_helper"
 require "open3"
+require "json"
+require "rbs/test"
 class BranchReturns < Minitest::Test
   def test_helpers
     Dir.mktmpdir do |root|
@@ -29,22 +31,45 @@ class BranchReturns < Minitest::Test
       end
       script = <<~SRC
         require "./config/environment"
-        p #{methods.inspect}.map { |name, kind|
+        values = #{methods.inspect}.map { |name, kind|
           [true, false].map { |flag|
             Order.new(coupon_id: 1, gift_wrap: flag).public_send("probe_" + name.to_s + "_" + kind.to_s)
           }
         }
+        puts JSON.generate(values)
       SRC
       out, err, ok = Bundler.with_unbundled_env { Open3.capture3(RbConfig.ruby, "-e", script, chdir: root) }
       assert ok.success?, err
       changed = [[nil, 1], ["gone", 1]]
-      assert_equal (changed * 2 + [[0, 1]] * 4 + changed).inspect, out.lines.last.strip
+      observations = JSON.parse(out.lines.last)
+      assert_equal changed * 2 + [[0, 1]] * 4 + changed, observations
       status, msg, log = Shop.sigfactory(root, "rbs")
       assert_equal 0, status, msg + log
-      rows = File.readlines(File.join(root, "sig/sigfactory/order.rbs")).grep(/def probe_/)
-      puts rows
-      assert_equal methods.size, rows.size
-      assert_empty rows.grep(/def probe_(sibling|reverse|stale)_.* -> ::Integer$/)
+      # These fixtures return only JSON primitives. Check both observations
+      # against the generated return type, keeping untyped separate.
+      env = RBS::Environment.from_loader(RBS::EnvironmentLoader.new).resolve_type_names
+      checker = RBS::Test::TypeCheck.new(self_class: Object, builder: RBS::DefinitionBuilder.new(env: env), sample_size: 100, unchecked_classes: [])
+      declarations = RBS::Parser.parse_signature(File.read(File.join(root, "sig/sigfactory/order.rbs"))).last
+      order = declarations.select { |d| d.respond_to?(:name) && d.name.to_s == "::Order" }
+      members = order.flat_map(&:members).grep(RBS::AST::Members::MethodDefinition)
+      mismatches = []
+      methods.zip(observations).each do |(name, kind), values|
+        key = :"probe_#{name}_#{kind}"
+        definitions = members.select { |m| m.kind == :instance && m.name == key }
+        assert_equal 1, definitions.size, key.to_s
+        overloads = definitions.first.overloads
+        assert_equal 1, overloads.size, key.to_s
+        type = overloads.first.method_type.type.return_type
+        if type.is_a?(RBS::Types::Bases::Any)
+          puts "#{key} untyped"
+          next
+        end
+        [true, false].zip(values).each do |flag, value|
+          mismatches << [key, flag, value, type.to_s] unless checker.value(value, type)
+        end
+        puts "#{key} #{type}"
+      end
+      assert_empty mismatches
     end
   end
 end
