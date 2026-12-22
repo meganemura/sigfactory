@@ -24,6 +24,11 @@ module ActiveRecord
     module ClassMethods
     end
   end
+  # Whose define_attribute_methods a library overrides to add its own.
+  module AttributeMethods
+    module ClassMethods
+    end
+  end
   class Base
     def self.descendants: () -> Array[untyped]
     def self.connection_handler: () -> ConnectionAdapters::ConnectionHandler

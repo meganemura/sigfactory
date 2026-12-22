@@ -119,11 +119,15 @@ module Sigfactory
     # the one: a call in a class body holds no statement of its own on
     # that line. A shared line, as the one a reader of attr_internal names,
     # does not say which method it made; that is for a contract to refuse.
+    # Of another name of a def, as `alias to_a to_ary` gives, Ruby names
+    # the def's line: the `alias` that gives the name in the same file is
+    # its statement where the file holds one such.
     # @rbs file: String?
     # @rbs line: Integer?
     # @rbs name: String
-    # : (String?, Integer?, String) -> [String, String?]
-    def self.definition: (String?, Integer?, String) -> [ String, String? ]
+    # @rbs original: String -- the name the method was defined with
+    # : (String?, Integer?, String, ?original: String) -> [String, String?]
+    def self.definition: (String?, Integer?, String, ?original: String) -> [ String, String? ]
 
     # Whether a def of the name starts on the line, with no receiver or
     # `self.` (a method of the object, which Ruby asks about the same
@@ -133,6 +137,14 @@ module Sigfactory
     # @rbs name: String
     # : (Prism::Node, Integer, String) -> bool
     def self.def_at?: (Prism::Node, Integer, String) -> bool
+
+    # The `alias` statements that give the original method the name. One in
+    # a def runs when the def does, so it is not looked for there.
+    # @rbs node: Prism::Node
+    # @rbs name: String
+    # @rbs original: String
+    # : (Prism::Node, String, String) -> Array[Prism::Node]
+    def self.aliases: (Prism::Node, String, String) -> Array[Prism::Node]
 
     # The innermost statement of a list that starts on the line. A def's
     # own body defines nothing on the class, so it is not looked into.

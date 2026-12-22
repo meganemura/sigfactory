@@ -288,7 +288,8 @@ module Sigfactory
 
     # The instance variables that a contract's reader reads and a checked
     # file writes, and the library's public writers of them that a checked
-    # file calls, each with the first such file, from the root. Read on
+    # file calls, or its calls that group a relation, each with the first
+    # such file, from the root. Read on
     # every run, as the outlines are. A write counts unless Receivers shows
     # that it lands on no object of any reader of its variable, from the
     # booted app and the checked files: the builder of the shipped

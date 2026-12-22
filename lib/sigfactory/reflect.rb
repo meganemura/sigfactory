@@ -3659,18 +3659,38 @@ def self.spec_constants = @spec_constants
     # The model's generated instance methods. The modules Rails keeps a
     # model's attribute and association methods in are left out, because
     # the columns and the associations give those their types, except for
-    # the writers accepts_nested_attributes_for adds there. The autosave and
+    # the writers accepts_nested_attributes_for adds there and the methods
+    # of a name that is no attribute (attribute_method_names). The autosave and
     # validation callbacks of each association are Rails' own hooks.
     # @rbs klass: untyped
     # @rbs dirs: Array[String]
     #: (untyped, Array[String]) -> Array[Hash[Symbol, untyped]]
     def self.model_generated(klass, dirs)
       nested = klass.nested_attributes_options.keys.map { "#{_1}_attributes=" }
+      attributes = attribute_method_names(klass)
       instance = generated(klass, dirs) do |name, owner|
         name.start_with?("autosave_associated_records_for_", "validate_associated_records_for_") ||
-          (owner.name&.end_with?("::GeneratedAttributeMethods", "::GeneratedAssociationMethods") && !nested.include?(name))
+          (owner.name&.end_with?("::GeneratedAttributeMethods") && attributes.include?(name)) ||
+          (owner.name&.end_with?("::GeneratedAssociationMethods") && !nested.include?(name))
       end
       instance + generated_class_methods(klass, dirs)
+    end
+
+    # The names of the methods Active Record defines for the model's
+    # attributes and their aliases. A library may ask it to define the same
+    # methods for a name that is no attribute, as activerecord-typedstore
+    # does for each key of a store: nothing else in the signatures would
+    # write `email_mentions?`, and a call of it would read as misspelled.
+    # @rbs klass: untyped
+    #: (untyped) -> Set[String]
+    def self.attribute_method_names(klass)
+      return Set.new if klass.abstract_class? || !klass.table_exists?
+
+      # Active Record defines them on the first use of a record, and such a
+      # library adds its own there.
+      klass.define_attribute_methods unless klass.method(:define_attribute_methods).owner.equal?(ActiveRecord::AttributeMethods::ClassMethods)
+      names = klass.attribute_names + klass.attribute_aliases.keys
+      klass.attribute_method_patterns.flat_map { |pattern| names.map { pattern.method_name(_1).to_s } }.to_set
     end
 
     # The class methods a macro of a library defines on the class itself,

@@ -24,6 +24,11 @@ module VerifiedGeneration
     text + "def #{name} : List #{type} := [#{names.join(",")}].flatten\n"
   end
 
+  # A lookup table, whose rows Lean elaborates in bounded parts too.
+  def table_definition(name, type, hash)
+    list_definition(name, type, hash.map { |key, value| "(#{key.to_json}, #{value.to_json})" })
+  end
+
   # One flat literal of a big app's keys passes Lean's recursion limit, and
   # so does a flatten of its parts written in place: each part is a
   # definition of its own, and the checks name the list.
@@ -52,6 +57,8 @@ module VerifiedGeneration
     def observed_namespace(owner) = namespace_of(owner)
 
     def model_for(owner) = @inputs.first.model(owner)
+
+    def made_for_model?(owner, singleton) = model_made?(owner, singleton)
 
     def baseline = Sigfactory::Signatures.of(*@inputs, [], written: @writes)
 
@@ -154,8 +161,8 @@ module VerifiedGeneration
       # way a displaced lookup is: the observed shape is missing, and Lean
       # then treats the row as ineligible.
       shape = nil if extended_relation_member(member)
-      # So is the refusal of a read that may load partial records.
-      shape = nil if partial_read_of(member)
+      # So is the refusal of a read whose scope may group or select.
+      shape = nil if scope_refusal(member)
       if member.closed
         names = [member.name, *member.calls.map { _1.split("#", 2).last }]
         shape = nil if names.any? { @written.key?("##{_1}") }
@@ -168,7 +175,10 @@ module VerifiedGeneration
     end
 
     def obstruction(answer, type, types)
-      @rounds << types.dup if @rounds.last != types
+      # The writer only deletes from one table, so its size tells the
+      # rounds apart, and compare refuses a type that changed. Comparing
+      # the tables at each answer took minutes on a large app.
+      @rounds << types.dup if @rounds.last&.size != types.size
       super
     end
 
@@ -366,12 +376,22 @@ module VerifiedGeneration
     results = signatures.flatten.uniq.reject { _1 == "..." }.to_h do |signature|
       [signature, RBS::Parser.parse_method_type(signature, require_eof: true).type.return_type.to_s]
     end
-    fallback = definitions(writer.baseline, keys - states.last)
+    lost = keys - states.last
+    fallback = definitions(writer.baseline, lost)
+    # On a class Active Record makes for a model, the writer spells out a
+    # name that a contract answers and loses, so that no library signature
+    # answers it instead. A run with no contract at all does not know the
+    # name, so its text is no baseline there.
+    (lost & writer.members.select(&:answered_by).map(&:method_name)).each do |key|
+      owner = key.split("#", 2).first
+      base = owner.delete_suffix("::<<self")
+      fallback[key] = [["(*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped"]] if writer.made_for_model?(base, base != owner)
+    end
     negative = mutations.map.with_index do |change, index|
       changed = files.transform_values(&change)
       raise "Mutation did not apply" if files == changed
       altered = definitions(changed, keys)
-      output = "{ evidence with written := readDefs #{table(altered)} }"
+      output = "{ evidence with written := readDefs (firsts #{table(altered)}) }"
       guard = "#guard !Emission.checks graph #{output} initial survivors"
       # Removing the survivor from both sides must still fail against
       # the original candidates and dependencies.
@@ -388,21 +408,27 @@ module VerifiedGeneration
     source = <<~LEAN
       #{keys_definition("initial", keys)}
       #{keys_definition("survivors", states.last)}
-      def readDefs (xs : List (String × List Emission.Overloads)) (k : String) :=
-        (xs.lookup k).getD []
-      def parsed : List (String × Emission.Overloads) := #{table(parsed)}
+      def readDefs (table : Std.HashMap String (List Emission.Overloads)) (k : String) := table[k]?.getD []
+      #{table_definition("parsed", "(String × Emission.Overloads)", parsed)}
       #{list_definition("writtenMethods", "(String × List Emission.Overloads)", written.map { |k, v| "(#{k.to_json}, #{v.to_json})" })}
       #{keys_definition("declaredKeys", declared)}
+      #{table_definition("fallbackMethods", "(String × List Emission.Overloads)", fallback)}
+      -- A table a definition of its own holds is built once.
+      def parsedTable := firsts parsed
+      def writtenTable := firsts writtenMethods
+      def fallbackTable := firsts fallbackMethods
       def evidence : Emission.Evidence where
-        parse t := (parsed.lookup t).getD []
+        parse t := parsedTable[t]?.getD []
         declared := declaredKeys
-        written := readDefs writtenMethods
-        fallback := readDefs #{table(fallback)}
+        written := readDefs writtenTable
+        fallback := readDefs fallbackTable
+      #{table_definition("rawMethods", "(String × List Emission.Overloads)", all.slice(*routes.keys, *routes.values))}
+      def rawTable := firsts rawMethods
       def recordLayout : RecordEmission.Layout where
         includes k := (#{table(layout[:includes].slice(*owners))} : List (String × Keys)).lookup k |>.getD []
         interfaces := #{layout[:interfaces].select { _1.end_with?("::_Record") }.to_json}
-        raw := readDefs #{table(all.slice(*routes.keys, *routes.values))}
-      def recordRoutes : List RecordEmission.Route := [#{route_rows.join(", ")}]
+        raw := readDefs rawTable
+      #{list_definition("recordRoutes", "RecordEmission.Route", route_rows)}
       #{keys_definition("logicalKeys", routes.keys)}
       #{keys_definition("physicalKeys", routes.values)}
       #guard recordRoutes.map RecordEmission.logical == logicalKeys
@@ -412,8 +438,9 @@ module VerifiedGeneration
       #guard Emission.checkOn graph evidence initial survivors direct
       #{keys_definition("registryScope", result_keys)}
       #guard EmissionScope.complete survivors evidence.declared direct registryScope
-      def resultTypes : List (String × String) := #{table(results)}
-      def resultOf : RegistryResults.ResultOf := fun sig => resultTypes.lookup sig
+      #{table_definition("resultTypes", "(String × String)", results)}
+      def resultTable := firsts resultTypes
+      def resultOf : RegistryResults.ResultOf := fun sig => resultTable[sig]?
       #guard RegistryResults.checkOn graph evidence resultOf registryScope
       #{list_definition("registryEntries", "RegistryShape.Entry", shapes.values)}
       #{keys_definition("shapeKeys", shapes.keys)}
@@ -440,13 +467,14 @@ module VerifiedGeneration
     keys = writer.members.group_by(&:method_name)
     raise "Ambiguous key" unless keys.size == writer.members.map { [_1.owner, _1.name] }.uniq.size
     raise "Changed type" unless initial.slice(*writer.result.keys) == writer.result
+    # The last member that a module answers, by its class and that module.
+    answered = {}
+    writer.members.each { answered[[_1.owner, "#{_1.answered_by}##{_1.name}"]] = _1.method_name if _1.answered_by }
     rows = keys.map do |key, members|
       owner, name = members.first.owner, members.first.name
       deps = members.flat_map do |member|
         member.by.map do |dep|
-          next dep if keys.key?(dep)
-          resolved = writer.members.reverse.find { _1.owner == member.owner && _1.answered_by && "#{_1.answered_by}##{_1.name}" == dep }
-          resolved ? resolved.method_name : dep
+          keys.key?(dep) ? dep : answered.fetch([member.owner, dep], dep)
         end
       end
       ahead = writer.answers.select { _1.owner == owner && _1.name == name }.flat_map(&:ahead)
@@ -461,11 +489,15 @@ module VerifiedGeneration
     source = <<~LEAN
       open Withdrawal
       #{list_definition("rows", "(String × Keys × List Ahead × String)", rows)}
+      -- What List.lookup gives: the first row of a key.
+      def firsts {α : Type} (rows : List (String × α)) : Std.HashMap String α :=
+        rows.foldr (fun row table => table.insert row.1 row.2) ∅
+      def rowTable := firsts rows
       def graph : Graph where
         members := rows.map Prod.fst
-        byKey k := (rows.lookup k).map Prod.fst |>.getD []
-        ahead k := (rows.lookup k).map (·.2.1) |>.getD []
-        signature k := (rows.lookup k).map (·.2.2) |>.getD ""
+        byKey k := rowTable[k]?.map Prod.fst |>.getD []
+        ahead k := rowTable[k]?.map (·.2.1) |>.getD []
+        signature k := rowTable[k]?.map (·.2.2) |>.getD ""
       #{states.each_with_index.map { |state, index| keys_definition("state#{index}", state) }.join}
       #{checks.join("\n")}
       #guard accepts graph state0 state#{states.size - 1}

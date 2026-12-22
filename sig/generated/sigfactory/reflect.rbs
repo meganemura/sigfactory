@@ -1545,12 +1545,22 @@ module Sigfactory
     # The model's generated instance methods. The modules Rails keeps a
     # model's attribute and association methods in are left out, because
     # the columns and the associations give those their types, except for
-    # the writers accepts_nested_attributes_for adds there. The autosave and
+    # the writers accepts_nested_attributes_for adds there and the methods
+    # of a name that is no attribute (attribute_method_names). The autosave and
     # validation callbacks of each association are Rails' own hooks.
     # @rbs klass: untyped
     # @rbs dirs: Array[String]
     # : (untyped, Array[String]) -> Array[Hash[Symbol, untyped]]
     def self.model_generated: (untyped, Array[String]) -> Array[Hash[Symbol, untyped]]
+
+    # The names of the methods Active Record defines for the model's
+    # attributes and their aliases. A library may ask it to define the same
+    # methods for a name that is no attribute, as activerecord-typedstore
+    # does for each key of a store: nothing else in the signatures would
+    # write `email_mentions?`, and a call of it would read as misspelled.
+    # @rbs klass: untyped
+    # : (untyped) -> Set[String]
+    def self.attribute_method_names: (untyped) -> Set[String]
 
     # The class methods a macro of a library defines on the class itself,
     # such as the reader and writer of thread_mattr_accessor, which its

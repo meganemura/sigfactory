@@ -5,6 +5,7 @@ require_relative "contracts"
 require_relative "declarations"
 require_relative "facts"
 require_relative "rake_files"
+require_relative "grouped_scopes"
 require_relative "guards"
 require_relative "outline"
 require_relative "parameters"
@@ -152,6 +153,13 @@ module Sigfactory
     # The reads of a relation that give a Hash by the group's values where
     # the relation is grouped.
     GROUPED_READS = %w[minimum maximum count size].freeze #: Array[String]
+
+    # The calls that group a relation the signatures name with no group:
+    # in place, or for the model's own relations while a block runs.
+    GROUPING_CALLS = %w[group! regroup! group_values= scoping current_scope=].freeze #: Array[String]
+
+    # The reads that give every record of the relation at once.
+    RECORD_LISTS = %w[to_a to_ary records].freeze #: Array[String]
 
     # The registry's methods whose result a group changes, or whose
     # argument is a relation a grouped one may not fit, which the grouped
@@ -2942,9 +2950,8 @@ module Sigfactory
 
         # Keep contract evidence consistent with the registry even when
         # the association scope is active on the model's own class.
-        if (target = partial_read_of(member))
-          return ["a scope may group and project partial records, so this read cannot assume a complete #{target}",
-                  "check which columns the active scope selects"]
+        if (refused = scope_refusal(member))
+          return refused
         end
 
         # The association relation and the proxy write this name untyped
@@ -2981,6 +2988,25 @@ module Sigfactory
         here && refusal(member.name, here)
       end
 
+      # What may group a relation of the model that the signatures name
+      # with no group: a scope, or a call in a checked file, whose receiver
+      # the text does not settle.
+      # @rbs target: String
+      #: (String) -> String?
+      def grouped_by(target)
+        subjects = @facts.model_line(target).flat_map { |model| model.untyped.map(&:subject) }
+        return "a default scope of #{target} may group" if subjects.include?("grouped relation")
+        # The collection runs a class method of the model in its own scope,
+        # so the scope reaches the class and its relations too.
+        return "the scope of an association that holds #{target} may group" if subjects.include?("grouped proxy")
+
+        if (path = @written[GroupedScopes::KEY])
+          return "a file of the app calls a class method on a grouped relation, or merges one into another in place (#{path})"
+        end
+        call = GROUPING_CALLS.find { @written.key?(_1) } or return nil
+        "a file of the app calls #{call} (#{@written.fetch(call)}), which may group it"
+      end
+
       # Where something answers a method the member's bodies call on self
       # ahead of its owner, or the owner's def is not the one the contract
       # read: the signatures declare the method on the owner, so the type
@@ -3012,17 +3038,25 @@ module Sigfactory
         nil
       end
 
-      # The model whose records a contract's finder may load with some of
-      # their columns only, nil when the member is no such read or its
-      # model has no such scope. The verified count reads this too, so its
-      # model of a refusal cannot fall behind the refusal itself.
+      # Why a contract's read of a relation stays untyped where a scope of
+      # its model may group or select, with what the person can do: a
+      # finder or a list may load records with some of their columns only,
+      # and a count of a grouped relation is a Hash. nil when the member is
+      # no such read or its model has no such scope. The verified count
+      # reads this too, so its model of a refusal cannot fall behind the
+      # refusal itself.
       # @rbs member: Contracts::Member
-      #: (Contracts::Member) -> String?
-      def partial_read_of(member)
-        return nil unless member.answered_by && PARTIAL_READS.include?(member.name)
+      #: (Contracts::Member) -> [String, String]?
+      def scope_refusal(member)
+        return nil unless member.answered_by && (PARTIAL_READS + RECORD_LISTS + GROUPED_READS).include?(member.name)
 
         target = member.owner.delete_suffix(SINGLETON).sub(/::ActiveRecord_(?:AssociationRelation|Associations_CollectionProxy|Relation)\z/, "")
-        target if Signatures.partial_records?(@facts.model_line(target))
+        if GROUPED_READS.include?(member.name)
+          why = grouped_by(target) or return nil
+          ["#{why}, and #{member.name} of a grouped relation gives a Hash, so it stays untyped", "count with SQL that groups nothing, or declare #{member.name} on #{member.owner} in the app's own signature files"]
+        elsif Signatures.partial_records?(@facts.model_line(target))
+          ["a scope may group and project partial records, so this read cannot assume a complete #{target}", "check which columns the active scope selects"]
+        end
       end
 
       # Why a finder or a batch method of an association relation or a
@@ -5982,11 +6016,15 @@ module Sigfactory
         end
       end
 
+      # What includes, joins, and the others of their kind take: names of
+      # associations, a hash from one to what it loads, also between two
+      # names (`eager_load(:user, { comment: :story }, :tag)`), and an
+      # Array of these, which Rails flattens.
       # @rbs returns: String
       #: (String) -> Array[String]
       def association_overloads(returns)
         names = @model.associations.map { Signatures.symbol(_1.name) }
-        names.empty? ? ["(**untyped nested) -> #{returns}"] : ["(*(#{names.join(" | ")}), **untyped nested) -> #{returns}"]
+        ["(*(#{[*names, "::Hash[::Symbol | ::String, untyped]", "::Array[untyped]"].join(" | ")}), **untyped nested) -> #{returns}"]
       end
     end
   end

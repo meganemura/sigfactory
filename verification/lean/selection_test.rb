@@ -76,6 +76,11 @@ class SelectionTest < Minitest::Test
     covered = compare(Observed.new(grouped, Shop.declarations, Shop.outlines, C.shipped)).fetch(:verified)
     refute_includes covered, "Order::<<self#take"
     assert_includes covered, "Comment::<<self#take"
+    # A count of a grouped relation is a Hash, and one? reads through it.
+    refute_includes covered, "Order::ActiveRecord_Relation#count"
+    refute_includes covered, "Order::ActiveRecord_Relation#one?"
+    assert_includes covered, "Comment::ActiveRecord_Relation#count"
+    assert_includes covered, "Comment::ActiveRecord_Relation#one?"
   end
 
   def test_record_include_must_belong_to_the_same_model

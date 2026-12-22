@@ -23,6 +23,17 @@ def checkOn (g : Graph) (e : Evidence) (initial out scope : Keys) : Bool :=
   accepts g initial out &&
   scope.all fun k => e.written k == expected g e out k
 
+def checkIn (g : Graph) (e : Evidence) (initial out scope : Keys) : Bool :=
+  let declared := within e.declared
+  let kept := within out
+  accepts g initial out &&
+  scope.all fun k => e.written k ==
+    if declared.contains k then [] else if kept.contains k then [e.parse (g.signature k)] else e.fallback k
+
+@[csimp] theorem check_in : @checkOn = @checkIn := by
+  funext g e initial out scope
+  simp [checkOn, checkIn, expected]
+
 def checks (g : Graph) (e : Evidence) (initial out : Keys) :=
   checkOn g e initial out initial
 

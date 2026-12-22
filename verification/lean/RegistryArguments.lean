@@ -35,6 +35,18 @@ def checkAll (e : Emission.Evidence) (out results : Keys) (entries : List Entry)
     decide (key x ∈ results) &&
     e.written (key x) == [(rule x.kind).overloads x.model]
 
+def checkIn (e : Emission.Evidence) (out results : Keys) (entries : List Entry) :=
+  let kept := within out
+  let declared := within e.declared
+  let result := within results
+  entries.all fun x =>
+    kept.contains (key x) && !declared.contains (key x) && result.contains (key x) &&
+    e.written (key x) == [(rule x.kind).overloads x.model]
+
+@[csimp] theorem check_in : @checkAll = @checkIn := by
+  funext e out results entries
+  simp [checkAll, checkIn]
+
 -- Completeness is relative to the supplied entries and their model facts.
 theorem checkAll_iff (e : Emission.Evidence) (out results : Keys) (xs : List Entry) :
     checkAll e out results xs = true ↔

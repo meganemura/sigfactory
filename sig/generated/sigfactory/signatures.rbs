@@ -97,6 +97,13 @@ module Sigfactory
     # the relation is grouped.
     GROUPED_READS: Array[String]
 
+    # The calls that group a relation the signatures name with no group:
+    # in place, or for the model's own relations while a block runs.
+    GROUPING_CALLS: Array[String]
+
+    # The reads that give every record of the relation at once.
+    RECORD_LISTS: Array[String]
+
     # The registry's methods whose result a group changes, or whose
     # argument is a relation a grouped one may not fit, which the grouped
     # relation's class declares untyped.
@@ -1553,6 +1560,13 @@ module Sigfactory
       # : (Contracts::Standing, Contracts::Member, Facts::Method, Facts::TypedMethod?, ?Array[Facts::TypedMethod]?) -> [String, String]?
       def withheld: (Contracts::Standing, Contracts::Member, Facts::Method, Facts::TypedMethod?, ?Array[Facts::TypedMethod]?) -> [ String, String ]?
 
+      # What may group a relation of the model that the signatures name
+      # with no group: a scope, or a call in a checked file, whose receiver
+      # the text does not settle.
+      # @rbs target: String
+      # : (String) -> String?
+      def grouped_by: (String) -> String?
+
       # Where something answers a method the member's bodies call on self
       # ahead of its owner, or the owner's def is not the one the contract
       # read: the signatures declare the method on the owner, so the type
@@ -1568,13 +1582,16 @@ module Sigfactory
       # : (Contracts::Member, Array[Facts::TypedMethod]?, ?Array[Contracts::Premise]) -> String?
       def displaced_call: (Contracts::Member, Array[Facts::TypedMethod]?, ?Array[Contracts::Premise]) -> String?
 
-      # The model whose records a contract's finder may load with some of
-      # their columns only, nil when the member is no such read or its
-      # model has no such scope. The verified count reads this too, so its
-      # model of a refusal cannot fall behind the refusal itself.
+      # Why a contract's read of a relation stays untyped where a scope of
+      # its model may group or select, with what the person can do: a
+      # finder or a list may load records with some of their columns only,
+      # and a count of a grouped relation is a Hash. nil when the member is
+      # no such read or its model has no such scope. The verified count
+      # reads this too, so its model of a refusal cannot fall behind the
+      # refusal itself.
       # @rbs member: Contracts::Member
-      # : (Contracts::Member) -> String?
-      def partial_read_of: (Contracts::Member) -> String?
+      # : (Contracts::Member) -> [String, String]?
+      def scope_refusal: (Contracts::Member) -> [ String, String ]?
 
       # Why a finder or a batch method of an association relation or a
       # proxy stays untyped: the association may extend that relation, and
@@ -2893,6 +2910,10 @@ module Sigfactory
       # : (Registry::Entry, String) -> Array[String]
       def column_overloads: (Registry::Entry, String) -> Array[String]
 
+      # What includes, joins, and the others of their kind take: names of
+      # associations, a hash from one to what it loads, also between two
+      # names (`eager_load(:user, { comment: :story }, :tag)`), and an
+      # Array of these, which Rails flattens.
       # @rbs returns: String
       # : (String) -> Array[String]
       def association_overloads: (String) -> Array[String]

@@ -195,7 +195,7 @@ module Sigfactory
                 end
         file, line = own&.source_location
         gem, path = own ? written(file, root) : [nil, nil]
-        defined_as, defined_by = own ? definition(file, line, name) : ["none", nil]
+        defined_as, defined_by = own ? definition(file, line, name, original: own.original_name.to_s) : ["none", nil]
         answer = { owner: owner, name: name, state: state, gem: gem, path: path, defined_as: defined_as, defined_by: defined_by, reads: own && reads(own),
                    ahead: own && !row["public_call"] ? ahead(holder, name.to_sym, ancestor || holder, under[holder] ||= below(holder, modules)) : [] } #: Hash[Symbol, untyped]
         answer[:parameters] = own.parameters.map { |kind, parameter| parameter ? [kind.to_s, parameter.to_s] : [kind.to_s] } if own && (row["answered_by"] || row["public_call"])
@@ -255,11 +255,15 @@ module Sigfactory
     # the one: a call in a class body holds no statement of its own on
     # that line. A shared line, as the one a reader of attr_internal names,
     # does not say which method it made; that is for a contract to refuse.
+    # Of another name of a def, as `alias to_a to_ary` gives, Ruby names
+    # the def's line: the `alias` that gives the name in the same file is
+    # its statement where the file holds one such.
     # @rbs file: String?
     # @rbs line: Integer?
     # @rbs name: String
-    #: (String?, Integer?, String) -> [String, String?]
-    def self.definition(file, line, name)
+    # @rbs original: String -- the name the method was defined with
+    #: (String?, Integer?, String, ?original: String) -> [String, String?]
+    def self.definition(file, line, name, original: name)
       full = file && real(file)
       return ["unread", nil] unless full && line && File.file?(full)
 
@@ -269,6 +273,10 @@ module Sigfactory
       parsed = (@parsed ||= {}) #: Hash[String, Prism::ParseResult]
       result = parsed[source] ||= Prism.parse(source)
       return ["def", nil] if def_at?(result.value, line, name)
+      if original != name && def_at?(result.value, line, original)
+        named = aliases(result.value, name, original)
+        return ["statement", TreeDigest.of(named.fetch(0), result.source.encoding)] if named.one?
+      end
 
       inside = Bodies.around(source, line, digests: false)
       return ["generated", inside.key] if inside
@@ -291,6 +299,23 @@ module Sigfactory
       return true if node.is_a?(Prism::DefNode) && node.location.start_line == line && (node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)) && node.name.to_s == name
 
       node.compact_child_nodes.any? { (_1.location.start_line.._1.location.end_line).cover?(line) && def_at?(_1, line, name) }
+    end
+
+    # The `alias` statements that give the original method the name. One in
+    # a def runs when the def does, so it is not looked for there.
+    # @rbs node: Prism::Node
+    # @rbs name: String
+    # @rbs original: String
+    #: (Prism::Node, String, String) -> Array[Prism::Node]
+    def self.aliases(node, name, original)
+      return [] if node.is_a?(Prism::DefNode)
+
+      if node.is_a?(Prism::AliasMethodNode)
+        given, taken = node.new_name, node.old_name
+        return given.is_a?(Prism::SymbolNode) && taken.is_a?(Prism::SymbolNode) && given.unescaped == name && taken.unescaped == original ? [node] : []
+      end
+
+      node.compact_child_nodes.flat_map { aliases(_1, name, original) }
     end
 
     # The innermost statement of a list that starts on the line. A def's

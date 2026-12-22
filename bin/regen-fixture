@@ -76,7 +76,11 @@ Shop.copy(shop, database: true)
 jobs = [Thread.new { run(shop, "facts", "rbs") }]
 if options[:collection] && installed
   FileUtils.mkdir_p(collection)
-  Shop.copy(collection, database: true, collection: true)
+  # Not `collection: true`, which writes the signatures from the kept
+  # facts in a copy with no database: a new contract asks the app more
+  # than those facts answer, and that copy cannot answer it.
+  Shop.copy(collection, database: true)
+  Shop::Collection.name_in(collection)
   jobs << Thread.new { run(collection, "facts") }
 end
 jobs.each(&:join)

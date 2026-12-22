@@ -1035,6 +1035,19 @@ save, update, update!, assign_attributes, update_columns, update_column, increme
 - Takes for true: a record answers these methods with Active Record's own defs: the gem withholds the type where the app holds another, and the type of update, update!, and toggle! falls with save and save!
 - Lean model: [RecordPersistence.lean](gems/activerecord/record_persistence/RecordPersistence.lean)
 
+### relation_reads
+
+to_a and records of a model's relation, association relation, and collection give an Array of the model's records; count, size, and length an Integer; empty?, any?, none?, one?, and many? true or false; and count, any?, none?, one?, and many? the same on the model.
+
+- Folder: [gems/activerecord/relation_reads](gems/activerecord/relation_reads/)
+- Reads the signatures after: `record_finders`
+- Stands on activerecord: 39 lines of 10 files
+- Stands on activesupport: 3 lines of 3 files
+- Conformance: runs on the gems that the conformances share
+- Takes for true: no code runs these inside the scoping of a grouped relation that the checked text does not show: a scoping call, or a class method called on what group gives
+- Takes for true: the limit a relation holds is the Integer that limit makes of its argument
+- Lean model: [RelationReads.lean](gems/activerecord/relation_reads/RelationReads.lean)
+
 ### row_counts
 
 update_all and delete_all on a model's relation and its own object, and update_all on its collection, give the count of rows the statement changed, an Integer, where every database configuration names SQLite3's adapter.
@@ -1047,6 +1060,18 @@ update_all and delete_all on a model's relation and its own object, and update_a
 - Takes for true: SQLite3::Database#changes gives an Integer, as the sqlite3 gem's C code makes it
 - Takes for true: a model's relation class, its collection class, and its own object answer update_all and delete_all with Active Record's own defs; the gem withholds the type where the app holds another
 - Lean model: [RowCounts.lean](gems/activerecord/row_counts/RowCounts.lean)
+
+### relation_spawns
+
+limit, offset, distinct, readonly, lock, strict_loading, reverse_order, references, having, unscope, except, only, annotate, excluding, and without give a relation of the receiver's class, and on a collection an association relation; all and unscoped give the model's relation.
+
+- Folder: [gems/activerecord/relation_spawns](gems/activerecord/relation_spawns/)
+- Reads the signatures after: `relation_reads`
+- Stands on activerecord: 40 lines of 11 files
+- Stands on activesupport: 2 lines of 2 files
+- Its part `underscored` stands on activerecord: 4 lines of 1 file
+- Conformance: runs on the gems that the conformances share
+- Lean model: [RelationSpawns.lean](gems/activerecord/relation_spawns/RelationSpawns.lean)
 
 ## After the stage `model_sheets`
 
