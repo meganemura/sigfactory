@@ -72,6 +72,36 @@ class InheritedWritesTest < Minitest::Test
     end
   end
 
+  def test_inherited_concern_class_method
+    Dir.mktmpdir do |root|
+      Shop.copy(root, database: true)
+      path = File.join(root, "app/models/order.rb")
+      original = File.read(path)
+      File.write(path, original.sub("class Order < ApplicationRecord", <<~SOURCE))
+        class Order < ApplicationRecord
+          def self.install_override
+            ::Labelled::ClassMethods.module_eval do
+              def count = "late"
+            end
+          end
+      SOURCE
+      generate(root, <<~RUBY)
+        require "./config/environment"
+        Rails.application.eager_load!
+        abort unless GiftCoupon.count.is_a?(Integer)
+        Order.install_override
+        abort unless GiftCoupon.method(:count).owner == Labelled::ClassMethods
+        abort unless [GiftCoupon, Coupon, Customer].all? { _1.count == "late" }
+        abort unless Comment.count.is_a?(Integer)
+      RUBY
+      check_report(root, [".count"]) if ENV["REPLAY_LEAN"] == "1"
+      assert_equal [["::Integer"]], returns(root, "comment", [:count], :singleton)
+      %w[coupon customer gift_coupon].each do |model|
+        assert_equal [["untyped"]], returns(root, model, [:count], :singleton), model
+      end
+    end
+  end
+
   def check_report(root, suffixes)
     path = File.join(root, "verified-methods.json")
     _, errors, status = Open3.capture3(RbConfig.ruby, "-Ilib", "verification/metrics/verified_rbs.rb",
