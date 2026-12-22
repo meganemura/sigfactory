@@ -1,0 +1,2 @@
+- `sigfactory check` reads a view helper that a class includes too, as `ApplicationHelper` in a controller, as what runs it. Views and the class share no class but `Object`, so every `image_tag`, `link_to`, and `render` in such a helper was refused. A method that only views call is now read as a view's. One that code on the class may call is read as both, so a call that only a view answers stays refused there.
+- A view helper's signature knows the helpers of a module that `ApplicationController` includes beside it, and the ones a gem mixes into such a module.
