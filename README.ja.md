@@ -119,7 +119,7 @@ Verified coverage: N/A (no verification evidence at .sigfactory/verified-methods
 
 ### 検査する範囲を選ぶ
 
-Rails アプリでは `check_db` が既定でオンで、ほかの 4 つの設定は既定でオフです。
+sigfactory がマイグレーションに型を付けられる Rails アプリでは `check_db` が既定でオンで、ほかの 4 つの設定は既定でオフです。
 たとえば `config/sigfactory.rb` に `Sigfactory.check_templates = true` と書いて、1 つずつ試せます。
 今の検査範囲で型の付く呼び出しを増やすには、まず `infer_types` を試します。
 ほかのファイルも検査するには、そのファイルに対応する設定を選びます。
@@ -156,13 +156,12 @@ sigfactory がまだ型をつけないヘルパーをテストが呼ぶので、
 
 sigfactory は、同じターゲットで `db/` のマイグレーションとスキーマのファイルも読みます。
 古いマイグレーションがもうないコードを呼んでいる場合など、検査から外すには `Sigfactory.check_db = false` と書きます。
-Rails アプリでないプロジェクトでは、マイグレーションがどのクラスと接続で動くかを決めるものがないので、既定でオフです。
 マイグレーションはスキーマの命令を `method_missing` 経由で呼び、それは接続に送られます。
 どのデータベース設定も 1 つのアダプターを指し、マイグレーションの実行戦略が Active Record のものなら、sigfactory はアダプターのメソッドをマイグレーションに宣言します。
 さらに `create_table` と `change_table` のブロックにアダプターが作るものの型を付け、`ActiveRecord::Schema[8.1].define` のブロックの self にも型を付けます。
 そのため `t.strng` や `add_colum` は検査の行になります。
-それ以外のアプリでは命令を宣言しないので、その 1 つずつが検査の行になります。
-既定ではオフです。
+それ以外では命令を宣言しないので、オンにするとその 1 つずつが検査の行になります。
+そのため、アダプターが複数あるアプリ、RBS コレクションが `ActiveRecord::Migration` を宣言しているアプリ、Rails アプリでないプロジェクトでは、`check_db` は既定でオフです。
 
 `Sigfactory.check_tasks = true` で、アプリを検査するターゲットに `lib/tasks/**/*.rake` だけを追加できます。既定ではオフです。
 

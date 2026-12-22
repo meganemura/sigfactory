@@ -87,13 +87,13 @@ module Sigfactory
   # : () -> bool
   def self.check_tests: () -> bool
 
-  self.@check_db: bool
+  self.@check_db: bool?
 
   # Whether the checker reads the app's db/ too (its migrations and schema
   # files), in the target of the Steepfile that checks app/, as check_tests
-  # does for the tests. On by default, since a booted app says which class
-  # and which connection a migration runs on. config/sigfactory.rb turns it
-  # off:
+  # does for the tests. Nil, where the app does not say, is on where the
+  # booted app settles the statements of a migration and sigfactory declares
+  # them (Reflect.migrations_typed?). config/sigfactory.rb turns it off:
   #
   #   Sigfactory.check_db = false
   #
@@ -101,8 +101,8 @@ module Sigfactory
   # : (bool) -> void
   def self.check_db=: (bool) -> void
 
-  # : () -> bool
-  def self.check_db: () -> bool
+  # : () -> bool?
+  def self.check_db: () -> bool?
 
   self.@check_tasks: bool
 
@@ -1050,6 +1050,16 @@ module Sigfactory
     # @rbs named: Array[String]?
     # : (Array[Hash[String, untyped]]?, ?Array[String]?) -> Hash[String, Array[Hash[String, String]]]?
     def self.expansions: (Array[Hash[String, untyped]]?, ?Array[String]?) -> Hash[String, Array[Hash[String, String]]]?
+
+    # Whether sigfactory declares the statements a migration calls: the app
+    # settles what answers them, and no other signature declares the
+    # migration, as an RBS collection's of Active Record does. Elsewhere
+    # each statement of db/ is a finding that says nothing of the app, so
+    # db/ is read only where the app asks for it.
+    # @rbs declared: Set[String]?
+    # @rbs expansions: Hash[String, Array[Hash[String, String]]]?
+    # : (Set[String]?, Hash[String, Array[Hash[String, String]]]?) -> bool
+    def self.migrations_typed?: (Set[String]?, Hash[String, Array[Hash[String, String]]]?) -> bool
 
     # The classes the shipped contracts' types name, but for one that
     # answers any call through method_missing: a skeleton of it would refuse

@@ -122,15 +122,15 @@ end
 def self.check_tests = @check_tests
 
 # @rbs!
-#   self.@check_db: bool
+#   self.@check_db: bool?
 
-@check_db = true
+@check_db = nil
 
 # Whether the checker reads the app's db/ too (its migrations and schema
 # files), in the target of the Steepfile that checks app/, as check_tests
-# does for the tests. On by default, since a booted app says which class
-# and which connection a migration runs on. config/sigfactory.rb turns it
-# off:
+# does for the tests. Nil, where the app does not say, is on where the
+# booted app settles the statements of a migration and sigfactory declares
+# them (Reflect.migrations_typed?). config/sigfactory.rb turns it off:
 #
 #   Sigfactory.check_db = false
 #
@@ -142,7 +142,7 @@ def self.check_db=(on)
   @check_db = on
 end
 
-#: () -> bool
+#: () -> bool?
 def self.check_db = @check_db
 
 # @rbs!
@@ -486,7 +486,7 @@ def self.spec_constants = @spec_constants
         infer_types: Sigfactory.infer_types,
         check_templates: Sigfactory.check_templates,
         check_tests: Sigfactory.check_tests,
-        check_db: Sigfactory.check_db,
+        check_db: Sigfactory.check_db.nil? ? migrations_typed?(declared, expansions) : Sigfactory.check_db,
         check_tasks: Sigfactory.check_tasks,
         check_scripts: Sigfactory.check_scripts,
         check_config: Sigfactory.check_config,
@@ -2452,6 +2452,20 @@ def self.spec_constants = @spec_constants
         fit = values.select { |value| value.keys.sort == fills && value.all? { |key, text| text.match?(EXPANSION_FORMS.fetch(key)) } }
         [name, fit.uniq.sort_by { _1.values }]
       end
+    end
+
+    # Whether sigfactory declares the statements a migration calls: the app
+    # settles what answers them, and no other signature declares the
+    # migration, as an RBS collection's of Active Record does. Elsewhere
+    # each statement of db/ is a finding that says nothing of the app, so
+    # db/ is read only where the app asks for it.
+    # @rbs declared: Set[String]?
+    # @rbs expansions: Hash[String, Array[Hash[String, String]]]?
+    #: (Set[String]?, Hash[String, Array[Hash[String, String]]]?) -> bool
+    def self.migrations_typed?(declared, expansions)
+      return false if declared.nil? || declared.include?("ActiveRecord::Migration")
+
+      %w[migration_statements migration_tables].all? { expansions&.fetch(_1, nil)&.any? }
     end
 
     # The classes the shipped contracts' types name, but for one that

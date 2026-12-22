@@ -2,7 +2,8 @@
 
 require "test_helper"
 
-# The check_db switch of config/sigfactory.rb, on by default: the checker
+# The check_db switch of config/sigfactory.rb, on by default where
+# sigfactory declares the statements of a migration: the checker
 # reads db/ in the target that checks app/, from the Steepfile's text, as
 # check_tests does for the tests, and the Steepfile on disk stays as the
 # app wrote it.
@@ -129,6 +130,10 @@ class CheckDbTest < Minitest::Test
             adapter: postgresql
             database: queue
       YAML
+      _, off, = Shop.sigfactory(dir, "check", "--no-baseline")
+      assert_empty off.lines.grep(%r{\Adb/}), "db/ is read only where the app asks for it"
+
+      File.write(File.join(dir, "config/sigfactory.rb"), "Sigfactory.check_db = true\n", mode: "a")
       _, out, = Shop.sigfactory(dir, "check", "--no-baseline")
       lines = out.lines.grep(%r{\Adb/migrate/}).map { _1[/does not have method `\w+`/] }
       assert_equal ["does not have method `add_colum`", "does not have method `add_column`"], lines.compact.sort, out
@@ -193,6 +198,10 @@ class CheckDbTest < Minitest::Test
           def self.migration_strategy = ActiveRecord::Migration::ExecutionStrategy
         end
       RUBY
+      _, off, = Shop.sigfactory(dir, "check", "--no-baseline")
+      assert_empty off.lines.grep(%r{\Adb/}), "db/ is read only where the app asks for it"
+
+      File.write(File.join(dir, "config/sigfactory.rb"), "Sigfactory.check_db = true\n", mode: "a")
       _, out, = Shop.sigfactory(dir, "check", "--no-baseline")
       lines = out.lines.grep(%r{\Adb/migrate/}).map { _1[/does not have method `\w+`/] }
       assert_equal ["does not have method `add_colum`", "does not have method `add_column`"], lines.compact.sort, out

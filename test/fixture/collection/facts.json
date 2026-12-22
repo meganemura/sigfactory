@@ -6245,7 +6245,7 @@
  "infer_types": false,
  "check_templates": false,
  "check_tests": false,
- "check_db": true,
+ "check_db": false,
  "check_tasks": false,
  "check_scripts": false,
  "check_config": false,
