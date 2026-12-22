@@ -291,6 +291,28 @@ class ReplacedReadersTest < Minitest::Test
     assert_empty changed.("module Tracking\n  class Shipment < Record\n    self.table_name = \"tracking_shipments\"\n  end\nend", path: "vendor/tracking/records.rb", ran: false)
   end
 
+  # The boot ran the file of the module, so its def is old, and the mixing is
+  # what comes later. A loop over a list that the text writes runs at once.
+  def test_a_module_of_the_boot_that_later_code_mixes_into_a_model_counts
+    shouting = "module Shouting\n  def percent = \"\#{super}%\"\nend\n"
+    ["def go(coupon) = coupon.extend(Shouting)", "def go = Coupon.include(Shouting)", "def go = Coupon.prepend(Shouting)", "def go(coupon) = coupon.singleton_class.include(Shouting)",
+     "list.each { |one| one.include(Shouting) }", "[*list].each { |one| one.include(Shouting) }",
+     "class Array\n  def each = 7\nend\n[Coupon].each { |one| one.include(Shouting) }"].each { |code| assert_includes late(shouting + code).fetch("Coupon", []), "\\Apercent\\z", code }
+    ["", "Coupon.include(Shouting)", "[Coupon, Order].each { |one| one.include(Shouting) }"].each { |code| assert_empty late(shouting + code), code }
+  end
+
+  # Redefined gives a body of an unknown name to no object. A model that the
+  # text names gets one of any name of its own.
+  def test_code_on_a_model_that_the_text_does_not_show_counts
+    ["def go = Coupon.define_method(ENV.fetch(\"READER\")) { 7 }", "def go(path) = Coupon.class_eval(File.read(path))"].each do |code|
+      found = late(code)
+      assert_equal ["Coupon", "GiftCoupon"], found.keys.grep(/\A\w+\z/).sort, code
+      assert found.fetch("Coupon").any? { Regexp.new(_1).match?("percent") }, code
+    end
+    built = late("def go = %w[a b].each { |name| Coupon.define_method(\"with_\#{name}\") { 7 } }")
+    refute built.values.flatten.any? { Regexp.new(_1).match?("percent") }
+  end
+
   # A concern's block runs again where code mixes the concern in later, and
   # does not run where the app gives `included` a body of its own.
   def test_a_concern_mixed_in_later_counts

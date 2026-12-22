@@ -325,8 +325,9 @@ module Sigfactory
     # app's own `configure`, and a load hook that the boot ran. A name that
     # a text defines is not Ruby's, and `tap` and `then` are left out, since
     # a library's object may have its own. An `each` runs its block for no
-    # element of an empty list, and a load hook of a class that the boot
-    # did not load runs its block later, if ever.
+    # element of an empty list, so only one on a list that the text writes
+    # with an element counts, and a load hook of a class that the boot did
+    # not load runs its block later, if ever.
     # : (Prism::CallNode, Boot) -> bool
     def self.runs_block?: (Prism::CallNode, Boot) -> bool
 
