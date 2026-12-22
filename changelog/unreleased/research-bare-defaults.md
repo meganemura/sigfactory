@@ -1,0 +1,1 @@
+- A macro that runs a string, as `class_eval "def #{name} …"` does, keeps defining only the names its calls pass where the default of another parameter calls a method with nothing, as `strict_loading: strict_loading_by_default` does, or reads a constant. Since the check of what a default may write, such a macro took the types of every method away.
