@@ -867,6 +867,7 @@ def self.spec_constants = @spec_constants
       "sqlite_models" => %w[model],
 
       "configured_application" => %w[application],
+      "rails_cache" => %w[store],
       "rails_application" => %w[application],
       "fixture_sets" => %w[accessor model names],
       "unsettled_fixture_sets" => %w[accessor],
@@ -961,6 +962,16 @@ def self.spec_constants = @spec_constants
         next [] unless name
 
         [{ "application" => application_object ? APPLICATION_OBJECT : name }]
+      end,
+      # lookup_store also accepts arbitrary objects. Inspect the slot
+      # directly, without calling an application-provided reader.
+      "rails_cache" => lambda do
+        next [] unless defined?(Rails) && defined?(ActiveSupport::Cache::Store)
+
+        cache = Object.instance_method(:instance_variable_get).bind_call(Rails, :@cache)
+        next [] unless ActiveSupport::Cache::Store === cache
+
+        [{ "store" => "ActiveSupport::Cache::Store" }]
       end,
       # The block runs on the actual receiver. A replacement of either
       # call, even on just the one object, can change that receiver.

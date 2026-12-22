@@ -32902,6 +32902,63 @@
       "routed_tests": []
     },
     {
+      "name": "railties/application_cache: Rails::<<self#cache",
+      "premises": [
+        {
+          "gem": "railties",
+          "path": "lib/rails.rb",
+          "key": "Rails::<<self#application@0",
+          "bodies": [
+            "f3c9e3b78d9eb3ddce6d3133c8eb79a98edfdbcb54a877659166e2207fa1a9fe"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "Rails::<<self",
+          "name": "cache",
+          "gem": "railties",
+          "path": "lib/rails.rb",
+          "shape": "()",
+          "type": "() -> ::ActiveSupport::Cache::Store",
+          "defined_by": null,
+          "statement": null,
+          "reads": "@cache",
+          "reaches": null,
+          "writers": [
+            "cache="
+          ],
+          "generator": null,
+          "expands": "rails_cache",
+          "answered_by": null,
+          "by": [
+            "Rails::<<self#application"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": true
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "The application keeps the Store observed after boot. No unchecked code replaces it.",
+        "No unchecked cache= calls or reflective writes after boot."
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
       "name": "railties/application_surface: Rails::<<self#application",
       "premises": [
         {

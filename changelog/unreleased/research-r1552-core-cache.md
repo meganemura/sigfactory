@@ -1,0 +1,1 @@
+- Type Rails.cache as ActiveSupport::Cache::Store when the booted store and reader are preserved.

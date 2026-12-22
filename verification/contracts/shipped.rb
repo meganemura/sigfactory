@@ -640,7 +640,7 @@ module Contracts
                        "and writers: names #{named.empty? ? "none" : named.join(', ')}: name each public writer in writers:, so the gem withholds the type where the app calls one"
       end
       Sigfactory::Contracts::Member.new(owner:, name:, gem:, path:, shape: "()", type: row.fetch(:type), defined_by: nil, statement: nil, reads: row.fetch(:reads),
-                                        reaches: nil, writers: named, generator: nil, expands: nil, by: row.fetch(:by))
+                                        reaches: nil, writers: named, generator: nil, expands: row[:expands], by: row.fetch(:by), closed: row.fetch(:closed, false))
     end
 
     # Each def of the contract's gems in the shop's lock that writes the
@@ -857,6 +857,11 @@ module Contracts
     # owner, outside its defs: another class of the same file can name a
     # reader of the same name, as a response names its request.
     def self.class_statements(node, owner, nesting = [])
+      if node.is_a?(Prism::SingletonClassNode)
+        return [] unless node.expression.is_a?(Prism::SelfNode) && [*nesting, "<<self"].join("::") == owner
+
+        return node.body&.body || []
+      end
       if node.is_a?(Prism::ClassNode) || node.is_a?(Prism::ModuleNode)
         nesting = [*nesting, node.constant_path.full_name]
         return node.body&.body || [] if nesting.join("::") == owner

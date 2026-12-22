@@ -1191,6 +1191,17 @@ A custom cop inherits add_offense from the locked RuboCop base.
 - Takes for true: the application leaves the RuboCop namespace and base methods in place
 - Lean model: [CopBase.lean](gems/rubocop/cop_base/CopBase.lean)
 
+### application_cache
+
+Rails.cache reads a booted store when the application preserves it.
+
+- Folder: [gems/railties/application_cache](gems/railties/application_cache/)
+- Reads the signatures after: `application_surface`
+- Stands on railties: 2 lines of 1 file
+- Conformance: runs on gems installed from the locked archives
+- Takes for true: No unchecked cache= calls or reflective writes after boot.
+- Lean model: [ApplicationCache.lean](gems/railties/application_cache/ApplicationCache.lean)
+
 ### duration
 
 Integer durations: 1.minute to 2.days give a Duration, and ago, since, and from_now give a Time or a TimeWithZone.
