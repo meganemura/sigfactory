@@ -1229,6 +1229,18 @@ module Sigfactory
       # : () -> Hash[[String, Symbol], Set[[String, Symbol]]]
       def holders: () -> Hash[[ String, Symbol ], Set[[ String, Symbol ]]]
 
+      # Counts the classes and modules of the unread texts among the holders.
+      # A superclass or a mixin is matched by the last part of its name, and a
+      # mixin counts on both sides, as an include or an extend may be meant:
+      # more holders only take types away.
+      # @rbs unread: Array[Overrides::Space]
+      # : (Array[Overrides::Space]) -> void
+      def add_holders: (Array[Overrides::Space]) -> void
+
+      # @rbs name: String
+      # : (String) -> String
+      def last_name: (String) -> String
+
       # Whether an object of some class or module may answer with a method of
       # either owner: one stands above the other, or a class has both, as one
       # that inherits a class and includes a module does.
@@ -1246,10 +1258,12 @@ module Sigfactory
       # that it inherits from or that inherit from it: their instances run
       # each other's methods, and so share their instance variables.
       # A loose class is one whose superclass nothing settles, so it may stand
-      # below any other.
+      # below any other. A class of the unread texts counts where own_methods
+      # placed it below one of the app's (add_holders).
       # @rbs loose: Set[String]
-      # : (?Set[String]) -> Hash[String, Array[String]]
-      def related_classes: (?Set[String]) -> Hash[String, Array[String]]
+      # @rbs unread: Array[Overrides::Space]
+      # : (?Set[String], ?Array[Overrides::Space]) -> Hash[String, Array[String]]
+      def related_classes: (?Set[String], ?Array[Overrides::Space]) -> Hash[String, Array[String]]
 
       # For each class of the app's own, the classes of the app's it
       # inherits from, nearest first. A variable one of them writes too is

@@ -384,7 +384,7 @@ module Sigfactory
         until added.empty?
           paths = LoadedFiles.named(apart, added.values)
           listing = true if added.each_value.any? { LoadedFiles.unspelled?(_1) }
-          paths |= listed(apart, found.values) if listing
+          paths |= listed(apart) if listing
           apart -= paths
           added = paths.filter_map { |path| (text = code_of(path)) && [path, text] }.to_h
           found.merge!(added)
@@ -402,19 +402,16 @@ module Sigfactory
     LOCAL_SECRET = "tmp/local_secret.txt" #: String
 
     # The files, of a folder where tools write, that a text may run without
-    # naming them: Ruby's by their kind, and any other in a folder that a text
-    # spells. The packages of a script language and the pages of a coverage
-    # report are too many to read, and a log is too long, so there the kind
-    # decides.
+    # naming them. A listing can reach any folder (`Dir["**/*.rules"]`), so the
+    # folder is not asked. The packages of a script language and the pages of
+    # a coverage report are too many to read, and a log is too long, so there
+    # the kind decides.
     # @rbs paths: Array[String]
-    # @rbs texts: Array[String]
-    #: (Array[String], Array[String]) -> Array[String]
-    def listed(paths, texts)
-      ruby, other = paths.partition { code_kind?(_1) }
-      other.reject! { _1.start_with?("node_modules/", "coverage/") || _1.end_with?(".log", ".rbs") || _1 == LOCAL_SECRET }
-      folders = other.to_h { [_1, File.dirname(_1)] }
-      spelled = LoadedFiles.named(folders.values.uniq, texts).to_set
-      ruby + other.select { spelled.include?(folders.fetch(_1)) }
+    #: (Array[String]) -> Array[String]
+    def listed(paths)
+      paths.select do |path|
+        code_kind?(path) || !(path.start_with?("node_modules/", "coverage/") || path.end_with?(".log", ".rbs") || path == LOCAL_SECRET)
+      end
     end
 
     # Leaves a folder out of the app's texts, for a command that is about to
@@ -2416,13 +2413,14 @@ module Sigfactory
       project.unsaved_at(unsaved_notes(checked, facts)) if ENV["SIGFACTORY_UNSAVED_BODIES"] == "1"
       writer = Signatures::Writer.new(facts, declared, outlines, @contracts, written: writes, calls:)
       sources = checked.to_h { |path| [path, File.read(File.join(@root, path), encoding: "UTF-8")] }
+      unread = plain? ? {} : Assigned.run(other_texts(sources.keys + facts.templates.map(&:path))).except(*sources.keys, *facts.inputs.files.keys.select { facts.inputs.autoloaded?(_1) && !facts.unloaded.include?(_1) }) #: Hash[String, String]
       sources = Assigned.run(other_texts(sources.keys + facts.templates.map(&:path))).merge(sources) unless plain?
-      overrides = Overrides.new(sources, outlines, facts.namespaces.to_set(&:name))
+      overrides = Overrides.new(sources, outlines, facts.namespaces.to_set(&:name), unread:, hooks: HOOKS)
       methods = writer.own_methods(overrides).reject { tag_element?(facts, outlines, _1) }
       takers = writer.own_parameters(templates: project.reads_templates?)
       names = checked.flat_map { |path| Parameters.names_in(path, File.read(File.join(@root, path), encoding: "UTF-8")) }
       modules = writer.own_modules
-      related = writer.related_classes(overrides.loose)
+      related = writer.related_classes(overrides.loose, overrides.unread)
       ancestors = writer.ancestor_classes
       # Research: the readers of the app's CurrentAttributes (CurrentAttributes).
       current = ENV["SIGFACTORY_CURRENT_ATTRIBUTES"] == "1" ? writer.current_attributes : [] #: Array[CurrentAttributes::Attribute]
@@ -2554,6 +2552,8 @@ module Sigfactory
         redefined = static
       end
       sets = Workspace.variable_sets(apart.merge(texts), responders: responders(texts, facts))
+      sets[0].merge!(overrides.written_anywhere) { |_, first, _| first }
+      overrides.written_on.each { |(owner, name), place| sets[2][["::#{owner}", name]] ||= place }
       # A Binding writes a local by its name, from any file (FrameWrites).
       outside = library(facts, texts.keys)
       rendered = facts.templates.filter_map { |template| (source = template.code) && [template.path, source] }.to_h

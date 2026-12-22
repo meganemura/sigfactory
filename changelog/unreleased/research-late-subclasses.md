@@ -1,0 +1,2 @@
+- With types from bodies on, the classes in a file that the check leaves out and the boot does not load, such as one under `tmp/` that the app requires later, count too. A method that such a class overrides, and an instance variable that it writes, stay untyped in the classes above it.
+- A class whose superclass is an indexed value (`class Sub < [Base][0]`) or a call on a new Struct (`Struct.new(:a).then { Base }`) may stand below any class, so the methods it overrides stay untyped.
