@@ -87,3 +87,15 @@ On f0f0bbdb with literal constants and body inference enabled, a synthetic Shop 
 [Loads.lean](../../../verification/literal_read/Loads.lean) checks an inventory against a graph of possible loads. A known leaf has no successors. An unresolved target or a successor outside the inventory rejects the check. Cycles are allowed. Given covered roots, Loads.inside proves membership for every finitely reachable source. Loads.safe composes this with across_sources for successful reads starting from the empty store, including fallback returns.
 
 The graph must cover all actual loads, including those through aliases and computed paths. Each actual write and fallback must be represented in a reachable report. This is conditional on extraction and the same tag semantics as Evidence.lean. The theorem does not show that the gem recovers such a graph. An implementation can conservatively decline when it cannot place a target in the analyzed inventory.
+
+### Replaying the post-boot checks
+
+Run [late_writes.rb](../../../verification/literal_read/late_writes.rb) from each checkout under test. Use a new output directory each time. Compare matching JSON files across revisions to identify changed RBS paths. Run adoption.rb alongside this test to ensure the implementation still accepts a plain integer.
+
+```sh
+out=$(mktemp -d)
+SIGFACTORY_CHECKER=scarp SIGFACTORY_LITERAL_CONSTANTS=1 LITERAL_MANIFEST_DIR="$out" \
+  bundle exec ruby -Itest "$proof_checkout/verification/literal_read/late_writes.rb"
+```
+
+On f0f0bbdb the five executions all observed 90 then false. The direct .rules and .rb loads passed. The bare file, local variable and implicit method_added cases failed with Integer for both the constant and its reader. The last case defines an instance method named const_set after boot. Ruby passes that name to the class hook even though the explicit call supplies only const_defined?. The gate requires both declarations to exist and return untyped under this rule. It is an opt-in reproduction of the adoption blockers.
