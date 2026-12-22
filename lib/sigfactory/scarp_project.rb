@@ -334,7 +334,7 @@ module Sigfactory
       end
       # A file told of its tests is asked only which refusals are left, and
       # one more there keeps a refusal that the app's own text has.
-      unless asked.empty? || @told_at.any?
+      unless asked.empty? || @told_at.any? || @in_place.any?
         refused = refusals_by_choice(asked, files.keys)
         found.reject! { |row, _| refused[row.path]&.include?([row.line, row.column, row.id]) }
       end
@@ -343,9 +343,10 @@ module Sigfactory
 
     # The document of the files as they are is kept for the next question.
     # @rbs places: Hash[String, Array[ReaderTests::Place]]
+    # @rbs in_place: Hash[String, String]
     # @rbs &block: () -> Array[Diagnostic]
-    #: (Hash[String, Array[ReaderTests::Place]]) { () -> Array[Diagnostic] } -> Array[Diagnostic]
-    def telling(places, &block)
+    #: (Hash[String, Array[ReaderTests::Place]], ?in_place: Hash[String, String]) { () -> Array[Diagnostic] } -> Array[Diagnostic]
+    def telling(places, in_place: {}, &block)
       files = @files
       key = @checked_key
       with_results = @with_results

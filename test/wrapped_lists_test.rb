@@ -68,7 +68,7 @@ class WrappedListsTest < Minitest::Test
                                             arguments: [["lvar", argument]], keywords: {}, spread: nil)
     diagnostic = Sigfactory::Diagnostic.new(path: "a.rb", line: 1, column: at, severity: "error", id: "Ruby::NoMethod", message: message,
                                             model: nil, kind: nil, name: nil, suggestion: nil, nil_read: nil)
-    Sigfactory::WrappedLists.new([call], Sigfactory::Redefined.definitions(texts)) { code }.element?(diagnostic)
+    Sigfactory::WrappedLists.new([call], texts) { code }.element?(diagnostic)
   end
 
   def test_only_an_element_that_the_text_shows_counts
@@ -83,10 +83,24 @@ class WrappedListsTest < Minitest::Test
      "list = Array(x); list.each { |one| one.to_s }", "Array(x).tap { _1.fill(1) }.each { |one| one.to_s }", "Array(x).zip(y).each { |one| one.to_s }", "Array(x).each_with_object([]) { |one, two| two.to_s }", "Array(x).each { 1 }.each { |one| one.to_s }"].each { |code| refute element?(code), code }
   end
 
+  # A macro as Action Text's has_rich_text: its calls say each name it makes.
+  MACRO = <<~'RUBY'
+    module Marks
+      def marks(name, strict: strict_by_default)
+        class_eval <<-CODE, __FILE__, __LINE__ + 1
+          def #{name}
+            text_#{name}
+          end
+        CODE
+      end
+    end
+  RUBY
+
   def test_a_method_of_a_list_that_the_app_replaces_gives_any_value
     code = "Array(x).compact.each { |one| one.to_s }"
     ["class Array\n  def compact = [1]\nend", "module Enumerable\n  def each = 1\nend", "Array.define_method(:each) { 1 }", "Array.prepend(Ones)", "def ones(list) = list.define_singleton_method(:each) { 1 }",
-     "module Kernel\n  def Array(value) = [1]\nend", "refine(Array) do\n  def compact = [1]\nend"].each { |text| refute element?(code, texts: { "a.rb" => text }), text }
-    ["class Basket\n  def each = 1\nend", "class Array\n  def second = self[1]\nend"].each { |text| assert element?(code, texts: { "a.rb" => text }), text }
+     "module Kernel\n  def Array(value) = [1]\nend", "refine(Array) do\n  def compact = [1]\nend", "module Ones\n  def each = 1\nend",
+     "def Ones.change(code) = class_eval(code)", "def Ones.change = define_method(\"ea\" + \"ch\") { 1 }", "#{MACRO}Array.extend(Marks)\nArray.marks(:each)"].each { |text| refute element?(code, texts: { "a.rb" => text }), text }
+    ["class Basket\n  def total = 1\nend", "class Array\n  def second = self[1]\nend", "#{MACRO}class Page\n  extend Marks\n  marks :body\nend"].each { |text| assert element?(code, texts: { "a.rb" => text }), text }
   end
 end

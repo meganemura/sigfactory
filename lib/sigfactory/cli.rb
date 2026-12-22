@@ -16,6 +16,7 @@ require_relative "workspace"
 require_relative "presented"
 require_relative "project"
 require_relative "line_advice"
+require_relative "ranged_rand"
 require_relative "scarp_project"
 require_relative "stats"
 require_relative "unsaved"
@@ -1121,9 +1122,11 @@ module Sigfactory
     # @rbs untyped: bool
     #: (Project, Facts, Array[String], untyped: bool) -> Array[[Diagnostic, (Call | Read)?]]
     def checked(project, facts, paths, untyped:)
-      found = project.diagnostics(paths, untyped: untyped)
+      found = without_ranged_rand(project, project.diagnostics(paths, untyped: untyped), paths)
       if found.any? { |diagnostic,| WrappedLists.speaks?(diagnostic) }
-        lists = WrappedLists.new(project.calls(paths), Redefined.definitions(@workspace.other_texts([]))) { text_of(_1) }
+        # Tests that the check leaves out run in no process of the app.
+        files = ruby_texts(project)
+        lists = WrappedLists.new(project.calls(paths), Assigned.run(@workspace.other_texts(files.keys)).merge(files)) { text_of(_1) }
         found = found.reject { |diagnostic,| lists.element?(diagnostic) }
       end
       rows = found.map(&:first)
@@ -1132,7 +1135,8 @@ module Sigfactory
       files = ruby_texts(project)
       pure, read_only, writes = readers(facts)
       calls = calls_named(project, facts, paths)
-      effects = ChangedReads.effects(files, calls, pure, read_only, writes)
+      keys = Signatures.association_keys(facts)
+      effects = ChangedReads.effects(files, calls, pure, read_only, writes, keys)
       columns = facts.models.to_h { |model| ["::#{model.name}", model.attributes.to_set(&:name)] }
       # A change of a column of its own row leaves the reader that gave the
       # record as it was.
@@ -1143,13 +1147,13 @@ module Sigfactory
       places = ReaderTests.of(files, calls, pure, rows, changes_nothing, single_defs(files, facts))
       return found if places.empty?
 
-      before = ChangedReads.of(files, calls, pure, read_only, writes).map { [_1.path, _1.line, _1.owner, _1.name] }
+      before = ChangedReads.of(files, calls, pure, read_only, writes, keys:).map { [_1.path, _1.line, _1.owner, _1.name] }
       gone = ReaderTests.turns(places).flat_map do |turn|
         told = files.to_h { |path, text| [path, turn.key?(path) ? ReaderTests.written(text, turn.fetch(path)) : text] }
         changed = [] #: Array[ChangedReads::Read]
         after = project.telling(turn) do
           again = project.diagnostics(turn.keys).map(&:first)
-          changed = ChangedReads.of(told, calls_named(project, facts, turn.keys), pure, read_only, writes, guessed: true)
+          changed = ChangedReads.of(told, calls_named(project, facts, turn.keys), pure, read_only, writes, keys:, guessed: true)
           # A file the checker fails on has no refusal left, and shows none gone.
           turn = turn.except(*project.failed.keys)
           again
@@ -1160,6 +1164,36 @@ module Sigfactory
         end
       end.to_set
       found.reject { |row, _| gone.include?(row) }
+    end
+
+    # The diagnostics without the refusals of a nil that `rand` of a range
+    # written with two numbers cannot give (RangedRand). The checker reads the
+    # files that may hold one again, with a number in place of each range.
+    # @rbs project: Project
+    # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
+    # @rbs paths: Array[String]
+    #: (Project, Array[[Diagnostic, (Call | Read)?]], Array[String]) -> Array[[Diagnostic, (Call | Read)?]]
+    def without_ranged_rand(project, checked, paths)
+      refused = checked.map(&:first).select { RangedRand.may?(_1) }.group_by(&:path)
+      files = ruby_texts(project).slice(*refused.keys).select { |_, text| text.match?(/\brand\b/) }
+      return checked if files.empty?
+
+      code = @workspace.other_texts([])
+      return checked if code.each_value.any? { RangedRand.replaced?(_1) } || ClosedWorld.may_replace?(code, "rand")
+
+      calls = project.calls(paths).group_by(&:path)
+      drawn = files.to_h { |path, text| [path, RangedRand.new(text, calls.fetch(path, []))] }
+      texts = drawn.filter_map { |path, one| (text = one.written) && [path, text] }.to_h
+      return checked if texts.empty?
+
+      after = project.telling({}, in_place: texts) do
+        again = project.diagnostics(texts.keys).map(&:first)
+        # A file the checker fails on has no refusal left, and shows none gone.
+        texts = texts.except(*project.failed.keys)
+        again
+      end
+      gone = texts.keys.flat_map { |path| drawn.fetch(path).gone(checked.map(&:first).select { _1.path == path }, after.select { _1.path == path }) }.to_set
+      checked.reject { |row, _| gone.include?(row) }
     end
 
     # The def of a method that no other def of the app, and nothing that
@@ -1196,7 +1230,7 @@ module Sigfactory
       files = ruby_texts(project)
       files = files.slice(*paths) unless paths.empty?
       pure, read_only, writes = readers(facts)
-      ChangedReads.of(files, calls_named(project, facts, paths), pure, read_only, writes).map(&:diagnostic)
+      ChangedReads.of(files, calls_named(project, facts, paths), pure, read_only, writes, keys: Signatures.association_keys(facts)).map(&:diagnostic)
     end
 
     # The checker's calls, where a method of a model's record that a file of

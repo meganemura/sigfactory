@@ -2621,6 +2621,11 @@ module Sigfactory
     # : (Facts) -> Hash[String, Array[Facts::EntityRead]]
     def self.entity_reads: (Facts) -> Hash[String, Array[Facts::EntityRead]]
 
+    # A signature file's text without the marks.
+    # @rbs text: String
+    # : (String) -> String
+    def self.unmarked: (String) -> String
+
     # The declarations of the readers marked pure, and of the methods
     # Rails generates for a model that change nothing of the record, each
     # as the checker names what a call reached (`::Story::_Record#domain`).
@@ -2634,6 +2639,12 @@ module Sigfactory
     # shipped contract says changes the column and the belongs_to keyed by
     # it alone (Contracts.unwritten).
     COLUMN_WRITE: String
+
+    # The columns that key a belongs_to of a name in any model, and their
+    # aliases: a writer of the association sets them too.
+    # @rbs facts: Facts
+    # : (Facts) -> Hash[String, Set[String]]
+    def self.association_keys: (Facts) -> Hash[String, Set[String]]
 
     # For each column writer Rails generates for a model, by its
     # declarations as the checker names what a call reached

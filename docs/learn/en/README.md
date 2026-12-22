@@ -3,9 +3,10 @@
 sigfactory is a gem that finds typos and type mistakes in a Rails app before anyone uses the app.
 Sora has written a little Rails and asks the questions. Haru knows sigfactory and answers.
 
-Chats 1 to 3 are "Try it": find a mistake, run sigfactory on your app, and let it check more of your code.
-Chats 4 to 8 are "How it works": where a type comes from, and what is proved.
+Types, RBS, proofs, and Lean are all explained from zero.
+Chats 1 to 3 are about RBS, 4 and 5 about using sigfactory, 6 to 8 about how it works, 9 to 11 about Lean, and 12 and 13 about today and the road ahead.
+If you want to try it now, read chat 1 and go on to chat 4.
 
-Each chat takes a few minutes. You do not need to know types or proofs.
+Each chat takes about five minutes.
 
 [日本語](ja/) · [sigfactory's numbers today](../) · [GitHub](https://github.com/meganemura/sigfactory)

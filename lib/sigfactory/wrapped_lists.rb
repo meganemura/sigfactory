@@ -2,9 +2,9 @@
 # rbs_inline: enabled
 
 require "prism"
+require_relative "closed_world"
 require_relative "diagnosis"
 require_relative "parameters"
-require_relative "redefined"
 
 module Sigfactory
   # Finds the refusals that speak of the elements of `Array(value)` where
@@ -23,9 +23,9 @@ module Sigfactory
   # holds the list, since code can change the list there. Any other refusal
   # of a `bot` stays.
   #
-  # It is pure: the diagnostics, the calls the checker found, the definitions
-  # of the app's texts, and the text of a file in. It knows Prism and nothing
-  # of Steep or files.
+  # It is pure: the diagnostics, the calls the checker found, the
+  # texts of the app's code, and the text of a file in. It knows Prism and
+  # nothing of Steep or files.
   class WrappedLists
     # What the checker says of a call on an element, and of a block that
     # takes one.
@@ -45,15 +45,12 @@ module Sigfactory
       all? any? collect collect_concat count cycle detect drop_while each each_cons each_entry each_slice each_with_index filter filter_map find find_all find_index
       flat_map group_by index map max_by min_by none? one? partition reject reverse_each select sort sort_by sum take_while tally_by to_h uniq
     ].freeze #: Array[Symbol]
-    # The classes and modules where Ruby looks for the methods of a list, of
-    # its enumerator, and for `Array()`.
-    HOMES = %w[Array Enumerable Enumerator Object Kernel BasicObject].freeze #: Array[String]
 
     # The nodes that open a scope of locals of its own.
     SCOPES = [Prism::DefNode, Prism::ClassNode, Prism::ModuleNode, Prism::SingletonClassNode, Prism::ProgramNode].freeze #: Array[singleton(Prism::Node)]
 
     # @rbs @untyped: Hash[String, bool]
-    # @rbs @definitions: Array[Redefined::Definition]
+    # @rbs @code: Hash[String, String]
     # @rbs @replaced: Hash[Symbol, bool]
     # @rbs @text: ^(String) -> String?
     # @rbs @programs: Hash[String, Prism::Node]
@@ -64,16 +61,16 @@ module Sigfactory
     def self.speaks?(diagnostic) = CALLED.match?(diagnostic.message) || TAKEN.match?(diagnostic.message)
 
     # @rbs calls: Array[Parameters::Call]
-    # @rbs definitions: Array[Redefined::Definition]
+    # @rbs code: Hash[String, String]
     # @rbs &text: (String) -> String?
-    #: (Array[Parameters::Call], Array[Redefined::Definition]) { (String) -> String? } -> void
-    def initialize(calls, definitions, &text)
+    #: (Array[Parameters::Call], Hash[String, String]) { (String) -> String? } -> void
+    def initialize(calls, code, &text)
       # A call has no column, so every `Array()` of a line must agree. An
       # `Array` that the app defines is none.
       @untyped = calls.select { _1.name == WRAPS && _1.receiver.nil? }.group_by { "#{_1.path}:#{_1.line}" }.transform_values do |found|
         found.all? { |call| call.reached == [REACHED] && call.spread.nil? && call.arguments.map(&:last) == ["untyped"] }
       end
-      @definitions = definitions.select { |one| one.owners.nil? || one.owners.any? { HOMES.include?(_1.delete_prefix("::")) } }
+      @code = code
       @replaced = {}
       @text = text
       @programs = {}
@@ -181,17 +178,11 @@ module Sigfactory
       node.name == WRAPS.to_sym && @untyped.fetch("#{path}:#{node.location.start_line}", false)
     end
 
-    # Whether the app may give a list's method another body: a definition of
-    # the name, or one on a list's own class whose name the text does not say.
-    # A name that no text says on an owner that none names either is let be:
-    # Rails apps hold such an eval for the attributes of their models.
+    # Whether the app may give the method another body while it runs, on any
+    # class: a module with the name may be mixed into a list.
     # @rbs name: Symbol
     #: (Symbol) -> bool
-    def replaced?(name)
-      @replaced.fetch(name) do
-        @replaced[name] = @definitions.any? { |one| one.names.nil? ? !one.owners.nil? : ClosedWorld.gives?(one, name.to_s) }
-      end
-    end
+    def replaced?(name) = @replaced.fetch(name) { @replaced[name] = ClosedWorld.may_replace?(@code, name.to_s) }
 
     # Each node that gives the local a value, also as a parameter.
     # @rbs node: Prism::Node?

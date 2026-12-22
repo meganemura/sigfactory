@@ -56,13 +56,28 @@ module Sigfactory
     # The macros that define on the class and on its instances.
     BOTH_SIDES = MACROS.keys.grep(/\A(?:class_attribute|(?:thread_)?[cm]attr_)/).freeze #: Array[Symbol]
     METHOD_OBJECTS = ClosedWorld::METHOD_OBJECTS #: Array[Symbol]
+    # Active Support's forms of a definer of Ruby's, each read as that one.
+    SAME_AS = {
+      redefine_method: :define_method, redefine_singleton_method: :define_singleton_method,
+      remove_possible_method: :undef_method, remove_possible_singleton_method: :define_singleton_method
+    }.freeze #: Hash[Symbol, Symbol]
+    # Forwardable's calls, by which arguments name the methods they define:
+    # each after the accessor, the last of two or three, or a hash's keys.
+    # `delegate` is one of them too, where it is given no more than a hash.
+    FORWARDERS = {
+      def_delegators: :rest, def_instance_delegators: :rest, def_single_delegators: :rest,
+      def_delegator: :last, def_instance_delegator: :last, def_single_delegator: :last,
+      instance_delegate: :keys, single_delegate: :keys
+    }.freeze #: Hash[Symbol, Symbol]
+    # Every call the walk reads as one that defines the names it is given.
+    NAMED_DEFINERS = [*DEFINERS, :define_singleton_method, :module_function, *SAME_AS.keys, *MACROS.keys, *FORWARDERS.keys, :delegate, :alias_attribute].freeze #: Array[Symbol]
 
     # Whether a name may be one that defines, runs code, or hands on a
     # name: a definer, an eval, a send, or a method object.
     # @rbs name: String | Regexp
     #: (String | Regexp) -> bool
     def self.runs?(name)
-      every = [*DEFINERS, :define_singleton_method, :module_function, *BODIES, *EVALS, *SENDS, *METHOD_OBJECTS, *PREPENDERS].map(&:to_s)
+      every = [*NAMED_DEFINERS, *BODIES, *EVALS, *SENDS, *METHOD_OBJECTS, *PREPENDERS].map(&:to_s)
       name.is_a?(Regexp) ? every.any? { name.match?(_1) } : every.include?(name)
     end
 
@@ -1190,6 +1205,15 @@ module Sigfactory
         nodes = [tree] #: Array[Prism::Node]
         nodes.each do |node|
           nodes.concat(node.compact_child_nodes)
+          if node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode)
+            # The name of a fold or of to_proc as a value: a method object,
+            # an alias, or a send can run it (`names.method(:reduce).call(x)`)
+            # with a name that no call of the text shows.
+            case node.unescaped
+            when "inject", "reduce" then passed << (1..1)
+            when "to_proc" then return {}
+            end
+          end
           case node
           when Prism::DefNode
             defs[node.name] += 1
@@ -1242,7 +1266,7 @@ module Sigfactory
     def self.sent(node)
       name = node.name
       arguments = node.arguments&.arguments || []
-      while ClosedWorld::SENDS.include?(name)
+      while SENDS.include?(name) || LIBRARY_SENDS.include?(name)
         first = arguments.first
         break unless first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)
 
@@ -1355,13 +1379,29 @@ module Sigfactory
     # Whether a def may run code before its first statement: the default of
     # a parameter that is no literal. Such code can write another parameter
     # (`name, extra = (name = :size)`), set it by its name through a
-    # binding, or change the string it holds.
+    # binding, or change the string it holds. With apart, a default that
+    # reaches nothing of the def (apart?) does not count: the caller knows
+    # that no code reads its value before the parameter is read.
     # @rbs definition: Prism::DefNode
-    #: (Prism::DefNode) -> bool
-    def self.runs_first?(definition)
+    # @rbs apart: bool
+    #: (Prism::DefNode, ?apart: bool) -> bool
+    def self.runs_first?(definition, apart: false)
       parameters = definition.parameters or return false
       [*parameters.optionals, *parameters.keywords].any? do |parameter|
-        (parameter.is_a?(Prism::OptionalParameterNode) || parameter.is_a?(Prism::OptionalKeywordParameterNode)) && !literal?(parameter.value)
+        (parameter.is_a?(Prism::OptionalParameterNode) || parameter.is_a?(Prism::OptionalKeywordParameterNode)) && !literal?(parameter.value) && !(apart && apart?(parameter.value))
+      end
+    end
+
+    # Whether a default is a call on self that passes nothing, or a constant.
+    # The method it runs gets no value of the def. One that gives the def's
+    # own binding, as another name of `binding` does, writes nothing alone.
+    # @rbs value: Prism::Node
+    #: (Prism::Node) -> bool
+    def self.apart?(value)
+      case value
+      when Prism::ConstantReadNode then true
+      when Prism::CallNode then value.receiver.nil? && value.arguments.nil? && value.block.nil?
+      else false
       end
     end
 
@@ -1529,7 +1569,7 @@ module Sigfactory
 
     # The methods that define, run code, or hand on a name to one that
     # does, by name: an alias of one of them is one too.
-    RUNNERS = [*DEFINERS, :define_singleton_method, :module_function, *SENDS, *BODIES, *EVALS,
+    RUNNERS = [*NAMED_DEFINERS, *SENDS, *BODIES, *EVALS,
                *PREPENDERS, *METHOD_OBJECTS].uniq.freeze #: Array[Symbol]
     # The aliases' mark for a method that may be any of the runners, or
     # for every name where the alias's own name is not written.
@@ -2151,6 +2191,7 @@ end
       # @rbs @code: Array[Symbol]
       # @rbs @macros: Hash[Symbol, Array[Array[Prism::Node]]]?
       # @rbs @interpolated: Hash[String, Hash[Symbol, Array[String]?]]
+
       # @rbs @def: Prism::DefNode?
       # @rbs @def_name: String?
       # @rbs @def_params: Array[Symbol]
@@ -2169,9 +2210,11 @@ end
       # @rbs code: Array[Symbol]
       # @rbs macros: Hash[Symbol, Array[Array[Prism::Node]]]?
       # @rbs interpolated: Hash[String, Hash[Symbol, Array[String]?]]
+
       #: (String, Hash[Symbol, Prism::ArrayNode], Array[Definition], Hierarchy, ?Prism::Node?, ?Hash[Symbol | Regexp, Symbol], ?Array[[Array[String | Regexp]?, Array[String | Regexp]? | Symbol, String]], ?Array[[Definition, Array[String]?]], ?Set[Symbol], ?Array[Symbol], ?Hash[Symbol, Array[Array[Prism::Node]]]?, ?Hash[String, Hash[Symbol, Array[String]?]]) -> void
       def initialize(path, tables, found, hierarchy, at = nil, aliases = {}, pairs = [], prepends = [], assigned = Set.new, code = [], macros = nil, interpolated = {})
         @code = code
+
         @macros = macros
         @interpolated = interpolated
         @def = nil
@@ -2446,12 +2489,13 @@ end
       # @rbs scope: Scope
       #: (Prism::CallNode, Scope) -> void
       def call(node, scope)
-        name = node.name
-        arguments = node.arguments&.arguments || []
+        # A send of a name the text gives is read as the call it makes, so
+        # every reader below sees one form.
+        name, arguments = sent(node)
         # A single expansion can carry both an eval selector and source
         # reopening any owner, even through instance_eval on an object.
         first_argument = arguments.first
-        if Redefined::SENDS.include?(name) && (first_argument.is_a?(Prism::SplatNode) || first_argument.is_a?(Prism::ForwardingArgumentsNode))
+        if sends?(name, arguments) && (first_argument.is_a?(Prism::SplatNode) || first_argument.is_a?(Prism::ForwardingArgumentsNode))
           add(node, scope, nil, nil, nil, "#{name} with a packed selector")
           return
         end
@@ -2462,6 +2506,7 @@ end
         # is the object's own method, not Module's. The object's own
         # definers still put a method ahead of its class's: a singleton
         # method, a module it extends, or a string it runs.
+        name = Redefined::SAME_AS.fetch(name, name)
         if on_self && scope.instance
           if OBJECT_DEFINERS.include?(name)
             first = %i[define_singleton_method].include?(name) ? names(arguments.first, scope) : nil
@@ -2476,16 +2521,16 @@ end
         if original
           # An alias of a method-object maker is read as the maker, which
           # hands out a callable of Module's that may be bound to any module.
-          if original == Redefined::WILD || !(Redefined::DEFINERS + %i[define_singleton_method module_function] + Redefined::SENDS + Redefined::METHOD_OBJECTS).include?(original)
+          if original == Redefined::WILD || !(Redefined::NAMED_DEFINERS + Redefined::SENDS + Redefined::METHOD_OBJECTS).include?(original)
             # An alias of an eval runs a string, which may reopen any class.
             # An alias of one that runs a file or a template may define on any owner.
             owners = (original == Redefined::WILD || Redefined::EVALS.include?(original)) && Redefined.code?(arguments) || @code.include?(original) ? nil : (on_self ? Redefined.here(scope.nesting) : owners_of(receiver, scope))
             add(node, scope, owners, nil, nil, Redefined.aliased?(@aliases, name) ? "#{name}, an alias of a definer" : Redefined::ANY_CALL)
             return
           end
-          name = original
+          name = Redefined::SAME_AS.fetch(original, original)
         end
-        if Redefined::SENDS.include?(name)
+        if sends?(name, arguments)
           # method_missing passing the missed call on as it came: the
           # call is in the texts, where it counts on any owner.
           return if passed_on?(arguments)
@@ -2508,7 +2553,7 @@ end
             add(node, scope, owners, nil, nil, "#{name} of an eval or a send")
             return
           end
-          definers = (Redefined::DEFINERS + %i[define_singleton_method module_function]).map(&:to_s)
+          definers = Redefined::NAMED_DEFINERS.map(&:to_s)
           return if sent && sent.none? { |each| each.is_a?(Regexp) ? definers.any? { each.match?(_1) } : definers.include?(each) }
 
           method = sent&.one? ? sent.first : nil
@@ -2535,6 +2580,7 @@ end
             return
           end
           name = Literal.symbol(method)
+          name = Redefined::SAME_AS.fetch(name, name)
           arguments = arguments.drop(1)
         end
         if Redefined::METHOD_OBJECTS.include?(name)
@@ -2566,9 +2612,11 @@ end
           end
           return
         end
+        return forwarder(node, scope, name, arguments) if Redefined::FORWARDERS.key?(name) || (name == :delegate && arguments.one? && [Prism::KeywordHashNode, Prism::HashNode].include?(arguments.first.class))
         return macro(node, scope, name, arguments) if Redefined::MACROS.key?(name) || name == :delegate || name == :alias_attribute
         # A module extended onto an object the texts do not name answers
         # ahead of the instance methods of the object's class, any name.
+
         if name == :extend && !on_self && owners_of(receiver, scope).nil?
           add(node, scope, nil, false, nil, "extend on an object")
           return
@@ -2612,6 +2660,35 @@ end
           end
           add(node, scope, owners, side, written, name.to_s)
         end
+      end
+
+      # Whether a call sends a name it is given. `try` with no argument
+      # runs its block.
+      # @rbs name: Symbol
+      # @rbs arguments: Array[Prism::Node]
+      #: (Symbol, Array[Prism::Node]) -> bool
+      def sends?(name, arguments) = Redefined::SENDS.include?(name) || (Redefined::LIBRARY_SENDS.include?(name) && !arguments.empty?)
+
+      # A call of Forwardable. The same names define on a class's instances
+      # after `extend Forwardable` and on the object itself after `extend
+      # SingleForwardable`, so the definition is on either side.
+      # @rbs node: Prism::CallNode
+      # @rbs scope: Scope
+      # @rbs name: Symbol
+      # @rbs arguments: Array[Prism::Node]
+      #: (Prism::CallNode, Scope, Symbol, Array[Prism::Node]) -> void
+      def forwarder(node, scope, name, arguments)
+        owners = owners_of(node.receiver, scope)
+        given = case Redefined::FORWARDERS[name]
+                when :rest then arguments.drop(1)
+                when :last then arguments.last(1)
+                else
+                  pairs = arguments.flat_map { _1.is_a?(Prism::KeywordHashNode) || _1.is_a?(Prism::HashNode) ? _1.elements : [_1] }
+                  pairs.map { _1.is_a?(Prism::AssocNode) ? _1.key : _1 }.flat_map { _1.is_a?(Prism::ArrayNode) ? _1.elements : [_1] }
+                end
+        # A splat may hold the accessor and the names.
+        given = arguments if arguments.first.is_a?(Prism::SplatNode)
+        given.each { add(node, scope, owners, nil, names(_1, scope), name.to_s) }
       end
 
       # A macro of Active Support or Active Model, on the owner the call's
@@ -2693,6 +2770,7 @@ end
         case node
         when Prism::SymbolNode, Prism::StringNode then [node.unescaped]
         when Prism::LocalVariableReadNode
+
           held = scope.bound[node.name]
           guard = @guards[node.name]
           held && guard && unexposed?(node, guard) ? held : nil
@@ -2820,7 +2898,10 @@ end
         # The first statement, and no default that runs code (runs_first?
         # below), so none runs before it that may give the parameter another
         # value (`binding.local_variable_set`) or change the string it holds
-        # in place.
+        # in place. A default that calls a method of self with nothing, as
+        # `strict_loading: strict_loading_by_default` does, hands it neither
+        # the parameter nor this frame, and no code reads what it gives
+        # before the string runs.
         return unless statements.is_a?(Prism::StatementsNode) && statements.body.first.equal?(node)
 
         requireds = definition.parameters&.requireds || []
@@ -2836,7 +2917,7 @@ end
 
           read = one.name
         end
-        return if read.nil? || Redefined.writes?(definition, read) || Redefined.runs_first?(definition)
+        return if read.nil? || Redefined.writes?(definition, read) || Redefined.runs_first?(definition, apart: true)
 
         index = names.index(read)
         calls = macros[definition.name]
@@ -2856,18 +2937,9 @@ end
         trees
       end
 
-      # The method a call runs and the arguments it gets: for a send of a
-      # literal name, the named method with the arguments after the name.
       # @rbs node: Prism::CallNode
       #: (Prism::CallNode) -> [Symbol, Array[Prism::Node]]
-      def sent(node)
-        given = node.arguments&.arguments || []
-        first = given.first
-        return [node.name, given] unless Redefined::SENDS.include?(node.name)
-        return [node.name, given] unless first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)
-
-        [Literal.symbol(first.unescaped), given.drop(1)]
-      end
+      def sent(node) = Redefined.sent(node)
 
       # The names a definer may define from the arguments a call passes it:
       # every argument that may be a name, as `attr_accessor` and
