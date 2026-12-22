@@ -298,8 +298,10 @@ module Sigfactory
     # The writers a call of Active Support's Object#with may run on its
     # receiver: `Time.with(zone_default: nil) { … }` calls
     # `Time.zone_default=`, and calls it again after the block. The call
-    # gives each one by a keyword. A splat, a key that is no literal, and
-    # `with` taken as a method object may give any.
+    # gives each one by a keyword. A splat, which may forward keywords
+    # through ruby2_keywords, a key that is no literal, and `with` taken as
+    # a method object may give any. A plain argument gives none, since
+    # Object#with takes keywords alone.
     # @rbs node: Prism::Node
     # @rbs names: Array[String]
     #: (Prism::Node, Array[String]) -> Array[String]
@@ -316,7 +318,7 @@ module Sigfactory
       end
       given.flat_map do |argument|
         case argument
-        when Prism::ForwardingArgumentsNode then any
+        when Prism::SplatNode, Prism::ForwardingArgumentsNode then any
         when Prism::KeywordHashNode
           argument.elements.flat_map do |element|
             name = spelled(element.key) if element.is_a?(Prism::AssocNode)
@@ -328,7 +330,7 @@ module Sigfactory
     end
 
     # Where a text may hand Object#with names it does not spell.
-    WITH = /\bwith\b\s*(?:\(|\*\*)|[:"']with\b|\balias\s+\S+\s+with\b/ #: Regexp
+    WITH = /\bwith\b\s*(?:\(|\*)|[:"']with\b|\balias\s+\S+\s+with\b/ #: Regexp
 
     # Whether the receiver is a constant of one of the names.
     # @rbs receiver: Prism::Node?

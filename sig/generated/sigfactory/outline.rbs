@@ -181,8 +181,10 @@ module Sigfactory
     # The writers a call of Active Support's Object#with may run on its
     # receiver: `Time.with(zone_default: nil) { … }` calls
     # `Time.zone_default=`, and calls it again after the block. The call
-    # gives each one by a keyword. A splat, a key that is no literal, and
-    # `with` taken as a method object may give any.
+    # gives each one by a keyword. A splat, which may forward keywords
+    # through ruby2_keywords, a key that is no literal, and `with` taken as
+    # a method object may give any. A plain argument gives none, since
+    # Object#with takes keywords alone.
     # @rbs node: Prism::Node
     # @rbs names: Array[String]
     # : (Prism::Node, Array[String]) -> Array[String]

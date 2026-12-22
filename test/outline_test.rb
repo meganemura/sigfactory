@@ -768,6 +768,22 @@ end
   # an attribute, or send, public_send, __send__, or method with the name
   # as a literal, and the name of a writer as a symbol, which any code may
   # send. A def of the name and a computed name are no call.
+  def test_with_can_temporarily_replace_the_application
+    [
+      "Rails.with(application: 7) {}",
+      "Shop::Application.superclass.module_parent.with(application: 7) {}",
+      "target&.with(**opts) {}",
+      "target.with(*args) {}",
+      "with(key => 7) {}",
+      "def pass(...) = target.with(...)",
+      "Object.instance_method(:with).bind_call(target, application: 7) {}",
+      "target.public_send(:with, **opts) {}"
+    ].each { |text| assert Sigfactory::Outline.calls(text, %w[application=]).any?, text }
+    ["mock.with(value)", "target.with(locale: :en) {}", "target.without(application: 7)", "Rails.application"].each do |text|
+      refute Sigfactory::Outline.calls(text, %w[application=]).any?, text
+    end
+  end
+
   def test_calls_are_the_named_methods_the_text_calls
     text = <<~RUBY
       class Hand
@@ -885,7 +901,7 @@ end
     ["Time.with(zone_default: nil) { read }", "Time.with \"zone_default\": nil do read end", "Time.send(:with, zone_default: nil) { read }", "Time&.with(other: 1, zone_default: nil) { read }"].each do |body|
       assert_equal ["zone_default="], Sigfactory::Outline.calls("def a\n#{body}\nend", names), body
     end
-    ["Time.with(**given) { read }", "Time.with(name => nil) { read }", "def b(...) = Time.with(...)", "Time.public_send(\"with\", **given) { read }",
+    ["Time.with(**given) { read }", "Time.with(*given) { read }", "Time.with *given do read end", "Time.with(name => nil) { read }", "def b(...) = Time.with(...)", "Time.public_send(\"with\", **given) { read }",
      "Time.method(:with).call(**given) { read }", "alias_method :put, :with", "alias put with"].each do |body|
       assert_equal %w[zone_default= zone=], Sigfactory::Outline.calls("class Clock\n#{body}\nend", names), body
     end
