@@ -155,6 +155,7 @@ sigfactory がまだ型をつけないヘルパーをテストが呼ぶので、
 `sigfactory init` が書く Steepfile はそのフォルダを除くので、ふつうに `steep check` で `app/` を検査するときも読みません。
 
 `Sigfactory.check_db = true` は、同じターゲットで `db/` のマイグレーションとスキーマのファイルも読ませます。
+後のマイグレーションで消える列を使うマイグレーションは、実行される時点では正しいので、その使い方は指摘しません。
 マイグレーションはスキーマの命令を `method_missing` 経由で呼び、それは接続に送られます。
 どのデータベース設定も 1 つのアダプターを指し、マイグレーションの実行戦略が Active Record のものなら、sigfactory はアダプターのメソッドをマイグレーションに宣言します。
 さらに `create_table` と `change_table` のブロックにアダプターが作るものの型を付け、`ActiveRecord::Schema[8.1].define` のブロックの self にも型を付けます。
