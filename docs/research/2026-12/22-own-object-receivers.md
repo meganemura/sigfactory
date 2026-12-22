@@ -99,3 +99,13 @@ The file also holds a program where the premise is false, so it is an assumption
 ```sh
 bin/lean-run --check verification/lean/LibraryValues.lean
 ```
+
+## A computed send that passes nothing
+
+One hidden name needs no premise. A send that passes nothing runs no method that needs an argument, whatever name it computes: Ruby raises ArgumentError before the body starts.
+`LibraryValues.unrun` states it: where every site either passes nothing or gives a name in plain sight that is not the writer's, no site runs the writer, with no hypothesis.
+
+It asks two things of a rule. Every writer of the value needs an argument, which `Method#parameters` answers in the booted app; a writer that takes nothing, such as a reset, is run by such a send, and the file holds that as an example. And "passes nothing" is read from the text: no positional argument, no splat, no keyword, no keyword splat. A block is not an argument.
+In Ruby 3.4.10, on a setter reached by a computed name: `send(n)`, `send(n) { }`, `send(n, *[])` and `send(n, **{})` raise and leave the value; `send(n, **{a: 1})` and `send(n, *[1])` write it. So a splat counts as passing, since the text does not show it empty.
+
+A method that such a send does run may itself call the writer. That call is a site of its own, in plain sight where the method is the app's, and under the premise where it is a gem's.

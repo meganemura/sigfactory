@@ -14,6 +14,10 @@ assume it: for those `HeldObjects.unreached` stays the statement.
 What a rule still has to show is everything in plain sight, and under the
 premise it may close the key alone: `unreached_by_name`.
 
+The product states the premise once, as the text of
+`Sigfactory::Contracts::LIBRARY_VALUES`, and its documents call it "library
+values". `NoHiddenReplacement` is that text as a hypothesis.
+
 The premise is not proved here and cannot be. `lookup` below is a program
 where it is false, so a type that rests on it is recorded as resting on it.
 -/
@@ -117,7 +121,54 @@ example : Reaches nothing nothing (written.map Body.plain) 7 1 :=
   .sent (x := Body.plain { id := 0, values := [7], sends := [.lit 1] }) (n := .lit 1) (.head _)
     (.value (.head _) (.head _)) (by decide) rfl
 
+/-! One hidden name needs no premise. A site that computes its name and
+passes nothing runs no method that needs an argument, whatever name it
+computes: Ruby raises ArgumentError before the body starts. So where every
+writer of the value needs an argument, which `Method#parameters` answers in
+the booted app, such a site is no way to replace the value, and a type that
+meets only such sites does not rest on `NoHiddenReplacement`.
+
+A site passes something where it has a positional argument, a splat, a
+keyword, or a keyword splat: an empty splat passes nothing when it runs, and
+the text does not show that it is empty. A block is not an argument. -/
+
+/-- A site of a send: the name it gives and whether it passes anything. -/
+structure Site where
+  name : Name
+  passes : Bool
+
+/-- A site runs a method where its name gives the method and the method gets
+the argument it needs. -/
+def Site.Runs (param : Nat → Nat → Prop) (u : Nat) (needs : Nat → Prop) (s : Site) (m : Nat) : Prop :=
+  s.name.Gives param u m ∧ (needs m → s.passes = true)
+
+/-- A send that passes nothing runs no writer that needs an argument. -/
+theorem bare_send {param : Nat → Nat → Prop} {u w : Nat} {needs : Nat → Prop} {s : Site}
+    (needed : needs w) (bare : s.passes = false) : ¬ s.Runs param u needs w := by
+  intro runs
+  have passed := runs.2 needed
+  rw [bare] at passed
+  exact Bool.noConfusion passed
+
+/-- Where each site of a body either passes nothing or gives a name in plain
+sight that is not the writer's, no site runs the writer. No premise is used:
+the computed names among them are all on sends that pass nothing. -/
+theorem unrun {param : Nat → Nat → Prop} {u w : Nat} {needs : Nat → Prop} {sites : List Site}
+    (needed : needs w)
+    (each : ∀ s ∈ sites, s.passes = false ∨ ¬ s.name.Gives param u w) :
+    ∀ s ∈ sites, ¬ s.Runs param u needs w := by
+  intro s mem runs
+  cases each s mem with
+  | inl bare => exact bare_send needed bare runs
+  | inr other => exact other runs.1
+
+/-- The condition on the writer is needed: a writer that takes nothing is run
+by a send that passes nothing and computes its name. -/
+example : (Site.mk .any false).Runs nothing 0 (fun _ => False) 1 :=
+  ⟨trivial, fun needed => needed.elim⟩
+
 end Sigfactory.LibraryValues
 
 #print axioms Sigfactory.LibraryValues.unreached
 #print axioms Sigfactory.LibraryValues.unreached_by_name
+#print axioms Sigfactory.LibraryValues.unrun
