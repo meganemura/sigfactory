@@ -13,9 +13,11 @@ module Sigfactory
   # (`Facts#required_constants`).
   #
   # The require shows the constant when it returns. Code that runs after it
-  # can take the constant away or give its name to something else, so where
-  # a text of the app may do that to a name of the constant's path, the
-  # finding stays. Which code runs between the two lines is not followed:
+  # can take the constant away, hide it, or give its name to something else,
+  # and does so by writing the constant's name as a symbol or a string, or by
+  # an assignment. So where a text of the app does either to a name of the
+  # constant's path, the finding stays. It stays too where the app may answer
+  # `require` itself, or holds a file of the name that is required. Which code runs between the two lines is not followed:
   # any text of the app counts. Another file that calls a method by a name
   # it computes would keep every finding, and most apps have one, so there
   # the name has to be written, whole or as the two ends of it; in the file
@@ -26,7 +28,7 @@ module Sigfactory
   class RequiredConstants
     UNKNOWN: String
 
-    # The methods that take a constant away or set one by a name.
+    # The methods that take a constant away, hide one, or set one by a name.
     CHANGES: Array[String]
 
     # The methods that call a method by a name, and the ones that run a
@@ -35,6 +37,24 @@ module Sigfactory
     SENDS: Array[String]
 
     EVALS: Array[String]
+
+    # The methods that define one by a name, which may be `require`.
+    DEFINES: Array[String]
+
+    # The method that brings the constants, and the global variables that
+    # say which files it holds for loaded.
+    REQUIRE: String
+
+    LOADED: Array[Symbol]
+
+    # A text that may define `require`, or run a text that does: what is
+    # left of it without the lines that only call it.
+    REQUIRES: Regexp
+
+    MENTIONS: Regexp
+
+    # A string that names a constant alone.
+    CONSTANT: Regexp
 
     # A text with none of these holds none of the names above, however it
     # spells them: a string can write a letter as an escape.
@@ -84,24 +104,37 @@ module Sigfactory
 
     private
 
-    # The last name of each constant that a text of the app takes away or
-    # sets.
+    # Whether the app has a file of that name, which a load path can give in
+    # place of the gem's.
+    # @rbs feature: String
+    # : (String) -> bool
+    def held?: (String) -> bool
+
+    # The last name of each constant that a text of the app may take away,
+    # hide, or set, and REQUIRE where one may answer that name.
     # : () -> Set[String]
     def changed: () -> Set[String]
 
     # : () -> Hash[String, String]
     def texts: () -> Hash[String, String]
 
-    # Each place of a text that changes a constant: an assignment, a call
-    # that names the constant, or any other mention of such a call, which
-    # may name any.
+    # Each place of a text that may change a constant: an assignment, the
+    # name of the constant as a symbol or a string, a call that changes one
+    # it does not name, or any other mention of such a call. And each that
+    # may change what `require` does.
     # @rbs node: Prism::Node
     # @rbs found: Set[String]
     # : (Prism::Node, Set[String]) -> void
     def changes: (Prism::Node, Set[String]) -> void
 
-    # Whether the file calls a method by a name it does not give, or runs a
-    # text it does not give.
+    # What a symbol or a string of the app says: a name, or a text to run.
+    # @rbs text: String
+    # @rbs found: Set[String]
+    # : (String, Set[String]) -> void
+    def said: (String, Set[String]) -> void
+
+    # Whether the file calls or defines a method by a name it does not give,
+    # or runs a text it does not give.
     # @rbs path: String
     # : (String) -> bool
     def open?: (String) -> bool
