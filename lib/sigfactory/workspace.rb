@@ -96,6 +96,7 @@ module Sigfactory
     # @rbs @hypotheses: Array[String]
     # @rbs @closed_world_unread: Hash[String, String]?
     # @rbs @other_texts: Hash[String, String]?
+    # @rbs @replaced: String?
     # @rbs @code_files: [Hash[String, String], Hash[String, String], Hash[String, String]]?
     # @rbs @linked: bool
     # @rbs @written_variables: [Facts, Hash[String, String], Hash[String, String]]?
@@ -366,8 +367,9 @@ module Sigfactory
     def other_texts(read)
       texts = @other_texts ||= begin
         files = Dir.glob("**/*", File::FNM_DOTMATCH, base: @root).sort.reject { %w[.git .sigfactory].include?(_1.split("/").first) || _1.match?(INSTALLED_GEMS) }
-        copies = files.select { File.basename(_1) == CALLS }.map { File.dirname(_1) }.select { copied?(_1) }
-        files = files.reject { |path| copies.any? { path.start_with?("#{_1}/") } }
+        written = files.select { File.basename(_1) == CALLS }.flat_map { copies(File.dirname(_1)) }.to_set
+        gone = @replaced
+        files = files.reject { written.include?(_1) || (gone && _1.start_with?(gone)) }
         # RBS that names a class alone parses as Ruby.
         apart, own = files.partition { %w[node_modules tmp log coverage sig].include?(_1.split("/").first) || _1.end_with?(".rbs") }
         found = own.filter_map { |path| (text = code_of(path)) && [path, text] }.to_h
@@ -384,6 +386,15 @@ module Sigfactory
       texts.reject { |path, _| taken.include?(path) }
     end
 
+    # Leaves a folder out of the app's texts, for a command that is about to
+    # delete it and write it again.
+    # @rbs folder: String
+    #: (String) -> void
+    def replacing(folder)
+      @replaced = "#{folder.delete_prefix("#{File.expand_path(@root)}/")}/"
+      @other_texts = nil
+    end
+
     # The files by which a folder that the templates and checked commands
     # wrote is known: the list of its texts, and the checker's calls over
     # them.
@@ -391,12 +402,31 @@ module Sigfactory
     CALLS = "calls.json" #: String
     CALLS_HEAD = '{"version":1,"files":[' #: String
 
-    # Whether a folder holds the texts that sigfactory wrote for another
-    # tool: copies of the app's own files, which run nowhere.
+    # The files of a folder that hold nothing the app's own files do not:
+    # the two lists, which are data, and each noted copy that still says what
+    # the app's file says now. Anything else there counts as the app's: a
+    # program may load a file that someone added, or a copy of an older text.
     # @rbs folder: String
-    #: (String) -> bool
-    def copied?(folder)
-      File.file?(File.join(@root, folder, COMPILED)) && File.binread(File.join(@root, folder, CALLS), CALLS_HEAD.size) == CALLS_HEAD
+    #: (String) -> Array[String]
+    def copies(folder)
+      list = File.join(folder, COMPILED)
+      calls = File.join(folder, CALLS)
+      return [] unless File.file?(File.join(@root, list)) && File.binread(File.join(@root, calls), CALLS_HEAD.size) == CALLS_HEAD
+
+      JSON.parse(File.read(File.join(@root, calls), encoding: "UTF-8"))
+      noted = JSON.parse(File.read(File.join(@root, list), encoding: "UTF-8")).to_h.fetch("noted", nil).to_a #: Array[Hash[String, String]]
+      same = noted.select { |entry| digest_of(entry["path"]) == entry["original"] && digest_of(File.join(folder, entry["text"].to_s)) == entry["digest"] }
+      [list, calls] + same.map { File.join(folder, _1.fetch("text")) }
+    rescue JSON::ParserError, TypeError
+      []
+    end
+
+    # The digest of the bytes of a file of the app, or nil where it is gone.
+    # @rbs path: String?
+    #: (String?) -> String?
+    def digest_of(path)
+      full = File.join(@root, path.to_s)
+      Digest::SHA256.file(full).hexdigest if File.file?(full)
     end
 
     # Whether a file holds code by its kind.

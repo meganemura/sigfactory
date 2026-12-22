@@ -740,6 +740,7 @@ module Sigfactory
         return 2
       end
 
+      @workspace.replacing(folder)
       prepared = prepare(frozen:) or return 1
       project, facts, _, _, declared, sources = prepared
       reads = compiled || facts.check_templates ? Templates.read(facts, @workspace.contracts) : [] #: Array[Templates::Read]
