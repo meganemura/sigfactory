@@ -29,6 +29,22 @@ So the question is about the name of the attribute and the value beside it, and 
 - **The value was never in Ruby**: a row that SQL wrote on SQLite, or a YAML fixture. A database with a real type for a date refuses the number. SQLite takes it.
 
 
+## An object that converts itself
+
+The cast of an integer, a float, a decimal, and a string attribute calls `to_i`, `to_f`, `to_d`, or `to_s` on an object it does not know. So an untyped value can bring its own answer. `conversions.rb` writes 33 objects to a form's attributes and reads each back.
+
+An object of Ruby's own and an object of a library leave the attribute's class or nil, or the write raises. A Nokogiri builder is the one exception: it answers every name with a node. What gives a wrong value besides it is the app's own code, or a key of outside data that has the name of a conversion.
+
+So most of the question can be asked, and is no premise.
+
+- **The booted app says who defines a conversion.** In the shop, few bodies outside Ruby's C code define `to_i`, `to_f`, or `to_d`: those of Active Support, of the decimal and date libraries, of a tool, and the forwards of a delegator. Each is a reviewed body, or the type goes.
+- **The texts say where the app names one**: a def, a symbol, a key, or a member called `to_i`, in tests and scripts too. The type of the attributes with that cast stands only where the checker types that answer as the class or nil. A call of `to_i` says nothing, and neither does `&:to_i`.
+- **A `method_missing` of the app's own** answers for a conversion that its class does not define. The type stands where its answer for that name is the class or nil.
+- **What no text shows** is a key called `to_i` in outside data that becomes an `OpenStruct` or the like. A text that names such a class and gives it keys that are not spelled is in plain sight, so the type can go there.
+
+The same holds for the attributes of a model, since they use the same casts. Campfire's own code has no such def, no `method_missing`, and no `OpenStruct`. The other targets are not counted here.
+
+
 ## The next version of the rule
 
 The rule was written again on the four questions, with the reader asked through a stand-in for `attribute`, and its text stopped every row of `ways.rb`. `second_ways.rb` runs 26 classes made against that text: 23 give a value outside the type, and the rule as written kept the type of 21 of them. They fall in four families, and each has one condition.
@@ -39,6 +55,7 @@ The rule was written again on the four questions, with the reader asked through 
 - **A conversion that no text spells.** `method_missing`, a computed name in `define_method`, the keys of a JSON text in an `OpenStruct`, the columns of a list in `Struct.new`, and a settings object of Active Support, which answers `to_i` with the value of that key. No list of texts closes this one. A model's column has the same cast, and there the type of its writer carries the question: `coupon_id=` takes `::Integer?`. A form's writer that takes `untyped` gives it to nobody. A writer that takes what answers `to_i` with an `Integer` (`::_ToI` of the core signatures, with `bool` and nil) says it, and then no text about `to_i` or `to_s` has to take a type away.
 
 ```bash
+bin/rails runner verification/attribute_values/conversions.rb   # by its full path
 bin/rails runner verification/attribute_values/date_writes.rb   # in an app on SQLite, by its full path
 BUNDLE_GEMFILE=<an app with Active Model 8.1>/Gemfile bundle exec ruby verification/attribute_values/ways.rb
 BUNDLE_GEMFILE=<the same>/Gemfile bundle exec ruby verification/attribute_values/second_ways.rb
