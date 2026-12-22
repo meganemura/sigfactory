@@ -2006,6 +2006,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       collections = CollectionFlow.new(code, exposed, related, CollectionFlow.named(texts.values), CollectionFlow.held_hashes(texts.values).last,
                                        result_flow: ENV["SIGFACTORY_RESULT_FLOW"] == "1")
       filled = collections.filled(code, texts, exposed) if ENV["SIGFACTORY_FILLED_COLLECTIONS"] == "1"
+      apart_writes = ENV["SIGFACTORY_COLLECTION_WRITES"] == "1"
       concerns = Assigned.concerns(code, facts.controllers, hierarchy)
       shapes = call_shapes(texts, facts)
       replaced = Replaced.writes(code, facts.controllers)
@@ -2041,6 +2042,10 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
           collections.defs.include?([row.path, row.line]) ? row.with(body: "untyped", input: "mutable array") : row
         end
         unfollowed, unfollowed_lines, loose = unfollowed_locals(project, reassigned, typed, literal_exits)
+        # The holds of every rule but the collections': a write that stands
+        # apart from its def's collections still answers to them
+        # (SIGFACTORY_COLLECTION_WRITES=1).
+        other_lines = unfollowed_lines | early_lines
         unfollowed_lines.merge(collections.lines)
         unfollowed_lines.merge(early_lines)
         observed = project.calls(typed)
@@ -2056,9 +2061,16 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
           shadowed, affected = shadows.affected(results, observed)
           reasons = reasons.merge(shadowed)
           unfollowed_lines.merge(affected)
+          other_lines.merge(affected)
           results = results.map { reasons.key?([_1.path, _1.line]) ? _1.with(body: "untyped", input: nil) : _1 }
         end
-        assignments = Replaced.applied(project.assignments(typed), replaced).map { unfollowed_lines.include?([_1.path, _1.line]) ? _1.with(type: "untyped") : _1 }
+        assignments = Replaced.applied(project.assignments(typed), replaced).map do |write|
+          place = [write.path, write.line] #: [String, Integer]
+          next write unless unfollowed_lines.include?(place)
+          next write if apart_writes && !other_lines.include?(place) && collections.apart?(write.path, write.line, write.name)
+
+          write.with(type: "untyped")
+        end
         if filled
           assignments = assignments.map do |write|
             type = filled[[write.path, write.line, write.owner.to_s, write.name]]
@@ -2376,6 +2388,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       SIGFACTORY_PERMITTED_PARAMS SIGFACTORY_RELATION_READS SIGFACTORY_RENDER_CALLERS SIGFACTORY_RESPOND_TO SIGFACTORY_RESPONSE_BLOCKS SIGFACTORY_RESULT_FLOW SIGFACTORY_SEND_ARITY SIGFACTORY_STATIC_HYPOTHESIS SIGFACTORY_STRING_MACROS SIGFACTORY_SUPER_RESULT SIGFACTORY_TEST_SELF SIGFACTORY_WRITER_CALLS
       SIGFACTORY_SHARED_VIEW_VARIABLES SIGFACTORY_CALLBACK_SYMBOLS SIGFACTORY_ACCESSOR_CALLERS SIGFACTORY_HELPER_VIEW_WRITES SIGFACTORY_TEMPLATE_WRITES
       SIGFACTORY_BUILT_WITH_NEW SIGFACTORY_UNSAVED_BODIES SIGFACTORY_UNSAVED_TO_PARAM SIGFACTORY_WRITER_READS SIGFACTORY_ATTACHMENT_SENDS SIGFACTORY_GROUPED_RELATIONS
+      SIGFACTORY_COLLECTION_WRITES
     ].freeze #: Array[String]
 
     # The switches whose value names a file the rounds read.
