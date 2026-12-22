@@ -14,6 +14,7 @@ class FoldMetric < Minitest::Test
       "bound" => '[::GiftCoupon, LocalCount].method(:reduce).call("extend")',
       "direct" => '[::GiftCoupon, LocalCount].reduce("extend")',
       "ignored" => '[LocalCount].reduce(::GiftCoupon, "extend") { nil }',
+      "keywords" => '[::GiftCoupon, LocalCount].reduce("extend", **{})',
       "absent" => '[::GiftCoupon, LocalCount].reduce("extend", &nil)'
     }.fetch(ENV.fetch("FORM", "bound"))
     Dir.mktmpdir do |root|

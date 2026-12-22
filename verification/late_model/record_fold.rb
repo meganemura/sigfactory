@@ -10,6 +10,7 @@ class LateRecordHost < Minitest::Test
     object: "Other.new.extend(Order::Printable)",
     ignored: %q{[Order::Printable].reduce(Other.new, "extend") { nil }},
     absent: %q{[Other.new, Order::Printable].reduce("extend", &nil)},
+    keywords: %q{[Other.new, Order::Printable].reduce("extend", **{})},
     symbol: %q{[Order::Printable].inject(Other.new, :extend) { nil }}
   }.each do |mode, make|
     define_method("test_#{mode}") do
