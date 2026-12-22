@@ -67,7 +67,7 @@ module Sigfactory
 
   class Facts
     # The facts format. A change that an older sigfactory cannot read raises it.
-    FORMAT = 83 #: Integer
+    FORMAT = 84 #: Integer
 
     # A route either names a call at its source line or says why it cannot.
     Route = Data.define(
@@ -527,6 +527,12 @@ module Sigfactory
     # include puts them in, the nearest last (group_dependencies).
     # The patch bodies and method answers are from the child, after all
     # the helper requires. They cannot replace a method the app boot saw.
+    # includes is what the require registered in RSpec's configuration:
+    # the modules every spec group includes, and the ones each group of a
+    # type does, whatever library registers them. changed holds the
+    # classes and modules of libraries that a later require gave other
+    # methods or mixins, as they stand once the last one has run; they are
+    # with the last library.
     TestLibrary = Data.define(
       :feature, #: String
       :helper, #: String
@@ -541,7 +547,9 @@ module Sigfactory
       :group_dependencies, #: Hash[String, Array[String]]
       :outside, #: Array[Outside]
       :named, #: Array[Outside]
-      :patches #: Array[Patch]
+      :patches, #: Array[Patch]
+      :includes, #: Array[Specs::Included]
+      :changed #: Array[Outside]
     )
 
     # The facts with the outside classes and modules of the test libraries
@@ -554,7 +562,11 @@ module Sigfactory
       libraries = test_libraries or return self
       known = (outside || []).to_set { _1.namespace.name }
       added = libraries.flat_map { groups ? [*_1.outside, *_1.named] : _1.named }.reject { known.include?(_1.namespace.name) }.uniq { _1.namespace.name }
-      added.empty? ? self : with(outside: [*outside, *added])
+      changed = libraries.flat_map(&:changed).to_h { [_1.namespace.name, _1] }
+      return self if added.empty? && changed.empty?
+
+      rows = (outside || []) + added
+      with(outside: rows.map { changed.fetch(_1.namespace.name, _1) })
     end
 
 # How the app's Rake files run, where the checked files hold one (a
@@ -1043,7 +1055,7 @@ end
         anonymous_concerns: anonymous_concerns.map(&:to_h),
         application_object: application_object && { superclass: application_object.superclass, methods: application_object.defined_methods.map(&:to_json_value) },
         endpoints: endpoints && { helpers: endpoints.helpers.map { { modules: _1.modules, methods: _1.defined_methods.map(&:to_json_value) } }, places: endpoints.places.map(&:to_h), files: endpoints.files, scopes: endpoints.scopes, inputs: endpoints.inputs.map { |input| input.to_h.merge(params: input.params.map(&:to_h)) } },
-        test_libraries: test_libraries&.map { { feature: _1.feature, helper: _1.helper, gem: _1.gem, skipped: _1.skipped, error: _1.error, modules: _1.modules, group_modules: _1.group_modules, group_bodies: _1.group_bodies.map(&:to_h), patch_bodies: _1.patch_bodies.map(&:to_h), patch_methods: _1.patch_methods.map(&:to_json_value), group_dependencies: _1.group_dependencies, outside: _1.outside.map { |found| Facts.outside_value(found) }, named: _1.named.map { |found| Facts.outside_value(found) }, patches: _1.patches.map(&:to_json_value) } },
+        test_libraries: test_libraries&.map { { feature: _1.feature, helper: _1.helper, gem: _1.gem, skipped: _1.skipped, error: _1.error, modules: _1.modules, group_modules: _1.group_modules, group_bodies: _1.group_bodies.map(&:to_h), patch_bodies: _1.patch_bodies.map(&:to_h), patch_methods: _1.patch_methods.map(&:to_json_value), group_dependencies: _1.group_dependencies, outside: _1.outside.map { |found| Facts.outside_value(found) }, named: _1.named.map { |found| Facts.outside_value(found) }, patches: _1.patches.map(&:to_json_value), includes: _1.includes.map { |mixin| { type: mixin.type, module: mixin.path } }, changed: _1.changed.map { |found| Facts.outside_value(found) } } },
         rake_files: rake_files && { gem: rake_files.gem, skipped: rake_files.skipped, error: rake_files.error, extends: rake_files.extends, outside: rake_files.outside.map { Facts.outside_value(_1) } }
       }
     end
@@ -1154,7 +1166,7 @@ end
           anonymous_concerns: each("anonymous_concerns") { AnonymousConcern.new(path: _1.fetch("path", String), line: _1.fetch("line", Integer), hosts: _1["hosts"].value.nil? ? nil : _1.names("hosts")) },
           application_object: self["application_object"].value.nil? ? nil : self["application_object"].then { |found| ApplicationObject.new(superclass: found.fetch("superclass", String), defined_methods: found.each("methods") { _1.defined_method }) },
           endpoints: self["endpoints"].value.nil? ? nil : self["endpoints"].endpoints,
-          test_libraries: self["test_libraries"].value.nil? ? nil : each("test_libraries") { TestLibrary.new(feature: _1.fetch("feature", String), helper: _1.fetch("helper", String), gem: _1.optional("gem", String), skipped: _1.optional("skipped", String), error: _1.optional("error", String), modules: _1.names("modules"), group_modules: _1.names("group_modules"), group_bodies: _1.each("group_bodies") { |item| item.body }, patch_bodies: _1.each("patch_bodies") { |item| item.body }, patch_methods: _1.each("patch_methods") { |item| item.typed_method }, group_dependencies: _1.dependencies("group_dependencies"), outside: _1.each("outside") { |found| found.test_outside }, named: _1.each("named") { |found| found.test_outside }, patches: _1.each("patches") { |found| found.patch }) },
+          test_libraries: self["test_libraries"].value.nil? ? nil : each("test_libraries") { TestLibrary.new(feature: _1.fetch("feature", String), helper: _1.fetch("helper", String), gem: _1.optional("gem", String), skipped: _1.optional("skipped", String), error: _1.optional("error", String), modules: _1.names("modules"), group_modules: _1.names("group_modules"), group_bodies: _1.each("group_bodies") { |item| item.body }, patch_bodies: _1.each("patch_bodies") { |item| item.body }, patch_methods: _1.each("patch_methods") { |item| item.typed_method }, group_dependencies: _1.dependencies("group_dependencies"), outside: _1.each("outside") { |found| found.test_outside }, named: _1.each("named") { |found| found.test_outside }, patches: _1.each("patches") { |found| found.patch }, includes: _1.each("includes") { |mixin| Specs::Included.new(path: mixin.fetch("module", String), type: mixin.optional("type", String)) }, changed: _1.each("changed") { |found| found.test_outside }) },
           rake_files: self["rake_files"].value.nil? ? nil : self["rake_files"].then { |found| RakeFiles.new(gem: found.optional("gem", String), skipped: found.optional("skipped", String), error: found.optional("error", String), extends: found.names("extends"), outside: found.each("outside") { _1.test_outside }) }
         )
       end

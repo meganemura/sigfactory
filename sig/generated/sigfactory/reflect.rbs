@@ -367,6 +367,14 @@ module Sigfactory
     # : (untyped, String, String) -> bool
     def self.registered_group?: (untyped, String, String) -> bool
 
+    # The modules RSpec's configuration includes in every group, and in
+    # each group of a type, as `config.include Capybara::DSL, type:
+    # :feature` registers them, by whatever library. An entry with any
+    # other filter, or a module with no name, is left out: which groups it
+    # joins is not read. The table is read as data, so nothing runs.
+    # : () -> Array[[String, String?]]
+    def self.registered_modules: () -> Array[[ String, String? ]]
+
     # Compare literal directory names and choices only. Never run a
     # regular expression from the application.
     # @rbs expected: Hash[String, String]

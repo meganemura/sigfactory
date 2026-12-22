@@ -470,7 +470,7 @@ def self.grape_type_inputs = @grape_type_inputs
       object = application_object
       endpoints = endpoints(root)
       facts = {
-        sigfactory: 83,
+        sigfactory: 84,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
@@ -621,7 +621,7 @@ def self.grape_type_inputs = @grape_type_inputs
       none = [] #: Array[untyped]
       no_dependencies = {} #: Hash[String, Array[String]]
       unless Process.respond_to?(:fork)
-        return requires.map { { feature: _1.fetch("feature"), helper: _1.fetch("helper"), gem: nil, skipped: "this Ruby cannot fork a process that keeps the database away", error: nil, modules: none, group_modules: none, group_bodies: none, group_dependencies: no_dependencies, outside: none, named: none, patch_bodies: none, patch_methods: none, patches: none } }
+        return requires.map { { feature: _1.fetch("feature"), helper: _1.fetch("helper"), gem: nil, skipped: "this Ruby cannot fork a process that keeps the database away", error: nil, modules: none, group_modules: none, group_bodies: none, group_dependencies: no_dependencies, outside: none, named: none, patch_bodies: none, patch_methods: none, patches: none, includes: none, changed: none } }
       end
 
       from, to = IO.pipe
@@ -631,7 +631,7 @@ def self.grape_type_inputs = @grape_type_inputs
           refuse_databases
           helper_requires(requires, asked.fetch("modules"), reader, declared, known, missing, asked)
         rescue Exception => e # rubocop:disable Lint/RescueException
-          requires.map { { feature: _1.fetch("feature"), helper: _1.fetch("helper"), gem: nil, skipped: nil, error: e.class.name, modules: none, group_modules: none, group_bodies: none, group_dependencies: no_dependencies, outside: none, named: none, patch_bodies: none, patch_methods: none, patches: none } }
+          requires.map { { feature: _1.fetch("feature"), helper: _1.fetch("helper"), gem: nil, skipped: nil, error: e.class.name, modules: none, group_modules: none, group_bodies: none, group_dependencies: no_dependencies, outside: none, named: none, patch_bodies: none, patch_methods: none, patches: none, includes: none, changed: none } }
         end
         to.write(JSON.generate(found))
         to.close
@@ -728,6 +728,30 @@ def self.grape_type_inputs = @grape_type_inputs
       end
     end
 
+    # The modules RSpec's configuration includes in every group, and in
+    # each group of a type, as `config.include Capybara::DSL, type:
+    # :feature` registers them, by whatever library. An entry with any
+    # other filter, or a module with no name, is left out: which groups it
+    # joins is not read. The table is read as data, so nothing runs.
+    #: () -> Array[[String, String?]]
+    def self.registered_modules
+      return [] unless defined?(::RSpec::Core)
+
+      config = Object.const_get("RSpec").instance_variable_get(:@configuration)
+      entries = config&.instance_variable_get(:@include_modules)&.instance_variable_get(:@items_and_filters)
+      return [] unless entries.is_a?(Array)
+
+      entries.filter_map do |mod, filters|
+        next unless mod.is_a?(Module) && filters.is_a?(Hash)
+
+        name = Namespaces::MODULE_NAME.bind_call(mod) or next
+        type = filters[:type]
+        next unless filters.empty? || (filters.keys == [:type] && type.is_a?(Symbol))
+
+        [name, type&.to_s] #: [String, String?]
+      end.uniq
+    end
+
     # Compare literal directory names and choices only. Never run a
     # regular expression from the application.
     # @rbs expected: Hash[String, String]
@@ -786,10 +810,12 @@ def self.grape_type_inputs = @grape_type_inputs
       given = [] #: Array[String]
       named = [] #: Array[String]
       mixed = reader.mixed(declared)
+      registered = registered_modules
+      rows = known.dup
       # @type var libraries: Array[Hash[Symbol, untyped]]
       libraries = requires.map do |wanted|
         feature = wanted.fetch("feature")
-        entry = { feature: feature, helper: wanted.fetch("helper"), gem: nil, skipped: nil, error: nil, modules: [], group_modules: [], group_bodies: [], group_dependencies: {}, outside: [], named: [], patch_bodies: [], patch_methods: [], patches: [] } #: Hash[Symbol, untyped]
+        entry = { feature: feature, helper: wanted.fetch("helper"), gem: nil, skipped: nil, error: nil, modules: [], group_modules: [], group_bodies: [], group_dependencies: {}, outside: [], named: [], patch_bodies: [], patch_methods: [], patches: [], includes: [], changed: [] } #: Hash[Symbol, untyped]
         spec = Gem.loaded_specs.each_value.find { |gem| gem.full_require_paths.any? { File.file?(File.join(_1, "#{feature}.rb")) } }
         next entry.merge(skipped: "it is no lib file of a gem in the app's bundle") unless spec
         next entry.merge(gem: spec.name, skipped: "it is a file of a Rails component, whose test parts come from contracts, not from a require") if RAILS_GEMS.include?(spec.name)
@@ -807,6 +833,9 @@ def self.grape_type_inputs = @grape_type_inputs
         now = reader.mixed(declared)
         patches = now.filter_map { |name, found| (before = mixed[name]) && (added = found - before).any? ? reader.patch_of(name, declared, added) : nil }
         mixed = now
+        joined = registered_modules
+        includes = (joined - registered).select { |name, _| reader.holds?(name) }
+        registered = joined
         answering = modules.select { reader.holds?(_1) } - given
         if feature == "rspec/core/mocking_adapters/rspec" && !reader.rspec_mocks?
           next entry.merge(gem: spec.name, skipped: "the adapter does not include the mock methods")
@@ -880,7 +909,13 @@ def self.grape_type_inputs = @grape_type_inputs
           entry[:group_bodies] = [*entry[:group_bodies], *answers]
         end
         depended = (entry[:group_dependencies].values.flatten - groups).uniq #: Array[String]
-        described = reader.outside([], declared, answering + groups + depended).reject { seen.include?(_1.dig(:namespace, :name)) }
+        entered = includes.map(&:first).uniq
+        entered.each do |name|
+          behind = reader.concern_dependencies(name)
+          entry[:group_dependencies] = entry[:group_dependencies].merge(name => behind) unless behind.empty?
+          depended |= behind
+        end
+        described = reader.outside([], declared, answering + groups + depended + entered).reject { seen.include?(_1.dig(:namespace, :name)) }
         seen.merge(described.map { _1.dig(:namespace, :name) })
         answered = missing.filter_map { reader.resolve(_1.fetch("path"), _1.fetch("nesting")) }.uniq - named
         answered |= patches.flat_map { _1[:includes] + _1[:extends] + _1[:prepends] } - named
@@ -888,8 +923,16 @@ def self.grape_type_inputs = @grape_type_inputs
         # A name may also be a module asked about, which the rows of the
         # modules describe only where a spec group can include it.
         found = reader.outside([], declared, answered).reject { booted.include?(_1.dig(:namespace, :name)) }
-        entry.merge(gem: spec.name, modules: answering, outside: described, named: found, patches: patches)
+        rows.concat(described, found)
+        entry.merge(gem: spec.name, modules: answering, outside: described, named: found, patches: patches, includes: includes.map { |name, type| { module: name, type: type } })
       end
+      # A later require can add a method to a module that was described
+      # before it, as capybara/rspec gives RSpec itself `feature`. Only the
+      # rows it changed are kept, once every require has run. The parts of
+      # Rails stay as the boot left them: the app's own code runs on those.
+      read = rows.reject { RAILS_GEMS.include?(_1[:library].to_s) }.to_h { [_1.dig(:namespace, :name), _1] } #: Hash[String, Hash[Symbol, untyped]]
+      changed = reader.outside([], declared, read.keys).select { (row = read[_1.dig(:namespace, :name)]) && row[:namespace].except(:constants) != _1[:namespace].except(:constants) }
+      libraries.last&.store(:changed, changed)
       # A later helper can replace a method the first one supplied.
       # Ask only after the last require, and only about new patch modules.
       rules = asked.fetch("patches") #: Array[Hash[String, untyped]]
