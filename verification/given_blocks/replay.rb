@@ -8,6 +8,24 @@ require "open3"
 require "json"
 
 class GivenBlockReplay < Minitest::Test
+  # Each compound assignment reads keep without a block before it can
+  # invoke the writer. An ordinary assignment is the negative control.
+  { or_write: "||=", and_write: "&&=", operator_write: "+=", write_only: "=" }.each do |label, operator|
+    define_method("test_#{label}") do
+      replay(<<~RUBY, ["Lock.new.keep { 1 }", "Lock.new.update"], operator == "=" ? "1" : "ThreadError")
+        class Lock
+          def keep=(value)
+            value
+          end
+
+          def update
+            self.keep #{operator} 1
+          end
+        end
+      RUBY
+    end
+  end
+
   LOCK = <<~RUBY
     class Lock
       def keep(&block)
