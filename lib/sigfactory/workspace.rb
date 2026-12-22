@@ -2620,7 +2620,12 @@ module Sigfactory
       # A Binding writes a local by its name, from any file (FrameWrites).
       outside = library(facts, texts.keys)
       rendered = facts.templates.filter_map { |template| (source = template.code) && [template.path, source] }.to_h
-      by_name = FrameWrites.anywhere(rendered.merge(apart, texts), outside.unread + (outside.others.keys - apart.keys).reject { _1.start_with?("test/", "spec/") }.map { outside.others.fetch(_1) }) || facts.binding_writer
+      every = rendered.merge(apart, texts)
+      unread = outside.unread + (outside.others.keys - apart.keys).reject { _1.start_with?("test/", "spec/") }.map { outside.others.fetch(_1) }
+      # Only an assertion that puts an id into its code asks this, and most
+      # apps write none.
+      numbers = every.any? { |_, text| FrameWrites.puts_id?(text) } && FrameWrites.numbers?(every, facts.models, Redefined.definitions(every), unread)
+      by_name = FrameWrites.anywhere(every, unread, numbers:) || facts.binding_writer
       named = {} #: Hash[[String, Integer], String]
       texts.each do |path, text|
         found = FrameWrites.scan(text, by_name)

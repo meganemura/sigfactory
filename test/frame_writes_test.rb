@@ -8,7 +8,7 @@ require "sigfactory/frame_writes"
 class FrameWritesTest < Minitest::Test
   ONE = "def a\n  x = 1\n  take(x)\n  x\nend\n"
 
-  def anywhere(text, unread = []) = Sigfactory::FrameWrites.anywhere({ "app/models/a.rb" => text }, unread)
+  def anywhere(text, unread = [], numbers: false) = Sigfactory::FrameWrites.anywhere({ "app/models/a.rb" => text }, unread, numbers:)
 
   def scan(text, place = nil) = Sigfactory::FrameWrites.scan(text, place)
 
@@ -46,15 +46,45 @@ class FrameWritesTest < Minitest::Test
 
   # The assertion's block is written out, so the string runs in a frame of
   # this text and no other text loses a type.
-  def test_a_string_with_a_value_in_it_counts_in_the_text_of_its_assertion_alone
-    ["assert_difference(\"Box.find(\#{box.id}).count\", 1) { x }", "assert_changes([\"\#{name}.count\", 'Box.count']) { x }", "assert_no_difference({ \"\#{name}.count\" => 1 }) { x }"].each do |call|
-      assert_nil anywhere(call), call
+  def test_a_string_with_a_number_in_it_counts_in_the_text_of_its_assertion_alone
+    ["assert_difference(\"Box.find(\#{box.id}).count\", 1) { x }", "assert_changes([\"Box.find(\#{1}).count\", 'Box.count']) { x }",
+     "assert_no_difference({ \"x = \#{box.id}\" => 1 }) { x }"].each do |call|
+      assert_nil anywhere(call, numbers: true), call
       found = Sigfactory::FrameWrites.scan("class BoxTest\n  def one = 1\n  def two(x) = take(x)\n  test(\"it\") do\n    x = 1\n    #{call}\n    take(x)\n  end\nend\n", nil)
       assert_equal [3], found.defs.keys, call
       assert_equal [3, 4, 6, 7], found.lines.to_a.sort, call
     end
-    ["assert_difference(\"\#{name}.count\", &blk)", "assert_difference(\"\#{name}.binding\") { x }", "assert_difference(\"\#{blk.binding}\") { x }",
-     "assert_difference([\"\#{name}.count\", code]) { x }", "assert_difference({ **codes, \"\#{name}.count\" => 1 }) { x }"].each { |call| assert_equal "app/models/a.rb:1", anywhere(call), call }
+    assert_equal "app/models/a.rb:1", anywhere("assert_difference(\"Box.find(\#{box.id}).count\", 1) { x }")
+  end
+
+  # What is put into the string is code, and may ask a Proc for its binding.
+  def test_a_string_with_any_other_value_in_it_counts_everywhere
+    ["\"callback.\#{name}\"", "\"\#{name}.binding\"", "\"\#{blk.binding}\"", "\"\#{box.id(1)}\"", "\"\#{box.id { 1 }}\"", "\"\#{id}\"", "\"\#{name; box.id}\"", "\"\#{box.id}\#{name}\"",
+     "\"\#@name.count\"", "[\"\#{box.id}\", code]", "{ **codes, \"\#{box.id}\" => 1 }",
+     "\"callback.\\x62inding.eval('x = \#{1}')\"", "\"callback.bind\\\ning.eval('x = \#{1}')\"", "\"callback.send('bind' + 'ing').eval('x = \#{1}')\"", "\"\#{1} +\""].each do |code|
+      assert_equal "app/models/a.rb:1", anywhere("assert_difference(#{code}) { x }", numbers: true), code
+    end
+    assert_equal "app/models/a.rb:1", anywhere("assert_difference(\"Box.find(\#{box.id}).count\", &blk)", numbers: true)
+  end
+
+  # The shop has models whose key is an object of its own, which alone say no.
+  def numbered = Shop.facts.models.select { |model| model.attributes.any? { _1.name == model.primary_key && _1.type.end_with?("Integer") } }
+
+  def numbers?(text, models: numbered)
+    texts = { "app/models/a.rb" => text }
+    Sigfactory::FrameWrites.numbers?(texts, models, Sigfactory::Redefined.definitions(texts))
+  end
+
+  def test_an_id_is_a_number_unless_something_may_give_another
+    ["class Box\n  def size = 1\nend\n", "Point = Struct.new(:x)\n", "Box.where(id: 1)\n", "box.stubs(:size)\n", "box.stub(:rows, -> { [{ \"id\" => \"a\" }] })\n", "double(Box, size: 1)\n"].each { |text| assert numbers?(text), text }
+    ["class Box\n  def id = 'a'\nend\n", "class Box\n  attr_accessor :id\nend\n", "class Box\n  def method_missing(name) = name\nend\n", "class Box\n  define_method(name) { 'a' }\nend\n",
+     "Point = Struct.new(:id)\n", "Point = Struct.new(*NAMES)\n", "Data.define(:x, :id)\n", "OpenStruct.new(id: code)\n", "OpenStruct.new(**codes)\n", "box.stubs(:id)\n", "double(id: 'a')\n", "box.stub(name, 1)\n", "double(name => 1)\n", "allow(box).to receive_message_chain(\"rows.id\")\n", "OpenStruct.new(codes)\n"].each { |text| refute numbers?(text), text }
+    refute numbers?("", models: [])
+    # A text Prism refuses, such as a template no handler compiled.
+    assert numbers?("<p>Data the reader expects</p>\n")
+    refute numbers?("<% Point = Struct.new(:id) %>\n")
+    refute numbers?("<% def id = 'a' %>\n")
+    refute numbers?("", models: Shop.facts.models)
   end
 
   def test_two_names_the_text_does_not_spell_can_give_a_binding_and_write_through_it
