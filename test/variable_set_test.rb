@@ -56,7 +56,7 @@ class VariableSetTest < Minitest::Test
         APP
         status, _, err = Shop.sigfactory(root, "init")
         assert_equal 0, status, err
-        File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.types_from_bodies = true\n")
+        File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.infer_types = true\n")
         status, _, err = Shop.sigfactory(root, "rbs")
         assert_equal 0, status, err
         decisions = JSON.parse(File.read(File.join(root, ".sigfactory/results.json")))
@@ -105,7 +105,7 @@ class VariableSetTest < Minitest::Test
         APP
         status, _, err = Shop.sigfactory(root, "init")
         assert_equal 0, status, err
-        File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.types_from_bodies = true\n")
+        File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.infer_types = true\n")
         status, _, err = Shop.sigfactory(root, "rbs")
         assert_equal 0, status, err
         decisions = JSON.parse(File.read(File.join(root, ".sigfactory/results.json")))
@@ -151,7 +151,7 @@ class VariableSetTest < Minitest::Test
         APP
         status, _, err = Shop.sigfactory(root, "init")
         assert_equal 0, status, err
-        File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.types_from_bodies = true\n")
+        File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.infer_types = true\n")
         status, _, err = Shop.sigfactory(root, "rbs")
         assert_equal 0, status, err
         decisions = JSON.parse(File.read(File.join(root, ".sigfactory/results.json")))
@@ -190,7 +190,7 @@ class VariableSetTest < Minitest::Test
         APP
         status, _, err = Shop.sigfactory(root, "init")
         assert_equal 0, status, err
-        File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.types_from_bodies = true\n")
+        File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.infer_types = true\n")
         status, _, err = Shop.sigfactory(root, "rbs")
         assert_equal 0, status, err
         methods = JSON.parse(File.read(File.join(root, ".sigfactory/results.json"))).fetch("methods")
@@ -227,7 +227,7 @@ class VariableSetTest < Minitest::Test
         File.write(File.join(root, "lib/probe.rb"), "class Crate\n  def initialize = @x = 1\n  def v = @x\nend\n#{extra}")
         status, _, err = Shop.sigfactory(root, "init")
         assert_equal 0, status, err
-        File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.types_from_bodies = true\n")
+        File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.infer_types = true\n")
         status, _, err = Shop.sigfactory(root, "rbs")
         assert_equal 0, status, err
         methods = JSON.parse(File.read(File.join(root, ".sigfactory/results.json"))).fetch("methods")

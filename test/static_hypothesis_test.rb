@@ -29,7 +29,7 @@ class StaticHypothesisTest < Minitest::Test
       Probe.write(root, "lib/reader.rb", source)
       status, _, err = Shop.sigfactory(root, "init")
       assert_equal 0, status, err
-      File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.types_from_bodies = true\n")
+      File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.infer_types = true\n")
       before = ENV.fetch("SIGFACTORY_STATIC_HYPOTHESIS", nil)
       ENV["SIGFACTORY_STATIC_HYPOTHESIS"] = switch
       status, _, err = Shop.sigfactory(root, "rbs")

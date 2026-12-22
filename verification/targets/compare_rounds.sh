@@ -13,7 +13,7 @@ scarp=${3:?scarp binary}
 here=$(cd "$(dirname "$0")" && pwd)
 [[ -e $out ]] && { echo "$out exists; name a new folder" >&2; exit 2; }
 [[ -x $scarp ]] || { echo "$scarp is not an executable file" >&2; exit 2; }
-grep -q 'types_from_bodies = true' "$app/config/sigfactory.rb" || { echo "types from bodies are off in $app" >&2; exit 2; }
+grep -q 'infer_types = true' "$app/config/sigfactory.rb" || { echo "types from bodies are off in $app" >&2; exit 2; }
 mkdir -p "$out/kept"
 seconds=()
 for checker in steep scarp; do

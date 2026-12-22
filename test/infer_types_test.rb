@@ -9,7 +9,20 @@ require "tmpdir"
 # changes. The classes here are invented; the shop boots with them. The
 # test passes with each checker: CI runs scarp, and SIGFACTORY_CHECKER=steep
 # runs Steep.
-class TypesFromBodiesTest < Minitest::Test
+class InferTypesTest < Minitest::Test
+  # The name the switch had before a release held it, in a booted app.
+  def test_the_old_name_of_the_switch_still_works_and_says_the_new_one
+    Shop.require!(self)
+    Dir.mktmpdir do |tmp|
+      dir = Shop.copy(tmp, database: true)
+      File.write(File.join(dir, "config/sigfactory.rb"), "\nSigfactory.types_from_bodies = true\n", mode: "a")
+      status, _, err = Shop.sigfactory(dir, "facts")
+      assert_equal 0, status, err
+      assert_includes err, "sigfactory: config/sigfactory.rb: types_from_bodies is now infer_types; write the new name and keep the value\n"
+      assert Sigfactory::Facts.load(File.join(dir, Sigfactory::Workspace::FACTS)).infer_types
+    end
+  end
+
   TAGS = <<~RUBY
     class ShelfTag
       # Each method of the chain gets its type one round after the one it
@@ -70,7 +83,7 @@ class TypesFromBodiesTest < Minitest::Test
       Shop.copy(dir, database: true)
       Probe.write(dir, "app/models/shelf_tag.rb", TAGS)
       Probe.write(dir, "app/models/gift_tag.rb", GIFT)
-      File.write(File.join(dir, Sigfactory::Init::CONFIG), "\nSigfactory.types_from_bodies = true\n", mode: "a")
+      File.write(File.join(dir, Sigfactory::Init::CONFIG), "\nSigfactory.infer_types = true\n", mode: "a")
 
       status, out, err = Shop.sigfactory(dir, "rbs")
       assert_equal 0, status, err
@@ -130,7 +143,7 @@ class TypesFromBodiesTest < Minitest::Test
       # The checker takes the defs of the block as the module's only when
       # each can take a note at the end of its line, so none is endless.
       Probe.write(dir, "app/models/concerns/labelled.rb", labelled.sub("    def label_prefix = model_name.human\n", "    def label_prefix\n      model_name.human\n    end\n\n    def label_word\n      \"label\"\n    end\n"))
-      File.write(File.join(dir, Sigfactory::Init::CONFIG), "\nSigfactory.types_from_bodies = true\n", mode: "a")
+      File.write(File.join(dir, Sigfactory::Init::CONFIG), "\nSigfactory.infer_types = true\n", mode: "a")
 
       status, _out, err = Shop.sigfactory(dir, "rbs")
       assert_equal 0, status, err
@@ -146,7 +159,7 @@ class TypesFromBodiesTest < Minitest::Test
       assert_match(/-> ::String\z/, line_of(concern, "label_word"))
 
       # Without the switch, the copies stay untyped as the class methods do.
-      File.write(File.join(dir, Sigfactory::Init::CONFIG), File.read(File.join(dir, Sigfactory::Init::CONFIG)).sub("Sigfactory.types_from_bodies = true", ""))
+      File.write(File.join(dir, Sigfactory::Init::CONFIG), File.read(File.join(dir, Sigfactory::Init::CONFIG)).sub("Sigfactory.infer_types = true", ""))
       status, _out, err = Shop.sigfactory(dir, "rbs")
       assert_equal 0, status, err
       found = section_of(File.read(File.join(dir, "sig/sigfactory/customer.rbs")), "class ::Customer::ActiveRecord_Relation ")
@@ -201,7 +214,7 @@ class TypesFromBodiesTest < Minitest::Test
       Probe.write(dir, "app/models/concerns/contacted.rb", CONTACTED)
       order = File.join(dir, "app/models/order.rb")
       File.write(order, File.read(order).sub(/^  belongs_to :customer\n/, "\\0  include Contacted\n  def contact_name = 7\n"))
-      File.write(File.join(dir, Sigfactory::Init::CONFIG), "\nSigfactory.types_from_bodies = true\n", mode: "a")
+      File.write(File.join(dir, Sigfactory::Init::CONFIG), "\nSigfactory.infer_types = true\n", mode: "a")
 
       status, _out, err = Shop.sigfactory(dir, "rbs")
       assert_equal 0, status, err
@@ -225,7 +238,7 @@ class TypesFromBodiesTest < Minitest::Test
       Probe.write(dir, "app/models/order_note.rb", NOTE)
       current = File.join(dir, "app/models/current.rb")
       File.write(current, File.read(current).sub(/^  def customer_name.*\n/) { "#{_1}\n  def region = \"north\"\n" })
-      File.write(File.join(dir, Sigfactory::Init::CONFIG), "\nSigfactory.types_from_bodies = true\n", mode: "a")
+      File.write(File.join(dir, Sigfactory::Init::CONFIG), "\nSigfactory.infer_types = true\n", mode: "a")
 
       status, _out, err = Shop.sigfactory(dir, "rbs")
       assert_equal 0, status, err
@@ -296,7 +309,7 @@ def test_a_variable_a_class_and_its_subclass_write_takes_one_type_on_the_class
   Dir.mktmpdir do |dir|
     Shop.copy(dir, database: true)
     SHELVES.each { Probe.write(dir, _1, _2) }
-    File.write(File.join(dir, Sigfactory::Init::CONFIG), "\nSigfactory.types_from_bodies = true\n", mode: "a")
+    File.write(File.join(dir, Sigfactory::Init::CONFIG), "\nSigfactory.infer_types = true\n", mode: "a")
 
     status, _out, err = Shop.sigfactory(dir, "rbs")
     assert_equal 0, status, err
@@ -321,7 +334,7 @@ end
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
       CYCLES.each { Probe.write(dir, _1, _2) }
-      File.write(File.join(dir, Sigfactory::Init::CONFIG), "\nSigfactory.types_from_bodies = true\n", mode: "a")
+      File.write(File.join(dir, Sigfactory::Init::CONFIG), "\nSigfactory.infer_types = true\n", mode: "a")
 
       status, _out, err = Shop.sigfactory(dir, "rbs")
       assert_equal 0, status, err
@@ -342,7 +355,7 @@ end
     end
   end
 
-  def test_with_types_from_bodies_off_the_signatures_stay_as_the_skeleton_writes_them
+  def test_with_infer_types_off_the_signatures_stay_as_the_skeleton_writes_them
     Shop.require!(self)
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
@@ -373,7 +386,7 @@ end
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
       Probe.write(dir, "app/models/shelf_type.rb", SHELF_TYPE)
-      File.write(File.join(dir, Sigfactory::Init::CONFIG), "\nSigfactory.types_from_bodies = true\n", mode: "a")
+      File.write(File.join(dir, Sigfactory::Init::CONFIG), "\nSigfactory.infer_types = true\n", mode: "a")
       status, _, err = Shop.sigfactory(dir, "rbs")
       assert_equal 0, status, err
       shelf = File.read(File.join(dir, "sig/sigfactory/shelf_type.rbs"))
@@ -417,7 +430,7 @@ end
       Shop.copy(dir, database: true)
       Probe.write(dir, "app/mailers/receipt_mailer.rb", MAILER)
       Probe.write(dir, "app/views/receipt_mailer/receipt.html.erb", "<p><%= @copies.succ %> <%= @note %></p>\n")
-      File.write(File.join(dir, Sigfactory::Init::CONFIG), "\nSigfactory.types_from_bodies = true\n", mode: "a")
+      File.write(File.join(dir, Sigfactory::Init::CONFIG), "\nSigfactory.infer_types = true\n", mode: "a")
 
       status, _out, err = Shop.sigfactory(dir, "rbs")
       assert_equal 0, status, err

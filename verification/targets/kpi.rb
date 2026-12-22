@@ -26,7 +26,7 @@ module Kpi
   GEM_FAILED = "the gem's run on the copy failed"
   RENAMABLE_FAILED = "renamable.rb failed on the copy"
   NO_LEDGER = "the run could not read the ledger of graded check lines"
-  BOTH_SWITCHES = "the run did not check the target with both types_from_bodies and check_templates on"
+  BOTH_SWITCHES = "the run did not check the target with both infer_types and check_templates on"
   FULL_FAILED = "the check with both switches on failed"
   TESTS_SWITCH = "the run did not check the target's tests with check_tests on"
   TESTS_FAILED = "the check with check_tests on failed"
@@ -108,7 +108,7 @@ module Kpi
   # of its own. Its check lines are the app's lines and the tests' lines
   # together, with each count summed only where both sides have it. Its
   # seconds are what the second rename adds to the job.
-  ALL_ON = %w[types_from_bodies check_templates check_tests].freeze
+  ALL_ON = %w[infer_types check_templates check_tests].freeze
   ALL_ON_STEPS = ["job: rename_tests", "job: renamable_tests"].freeze
 
   def self.everything_on(document, checked, tests, ran)

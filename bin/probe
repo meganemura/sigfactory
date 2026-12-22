@@ -184,7 +184,8 @@ module ProbeTool
       command_env = env.merge("SIGFACTORY_CHECKER" => checker)
       out, status = sigfactory_run(root, sigfactory, command_env, "init")
       return Row.new(name: kase.name, checker: checker, verdict: "error", detail: out.lines.last.to_s.strip) unless status.success?
-
+      # A base from before infer_types knows the switch by this name only,
+      # and every later one still takes it.
       File.write(File.join(root, "config/sigfactory.rb"), (["Sigfactory.types_from_bodies = true"] + config).join("\n") + "\n")
       out, status = sigfactory_run(root, sigfactory, command_env, "rbs")
       return Row.new(name: kase.name, checker: checker, verdict: "error", detail: out.lines.last.to_s.strip) unless status.success?
