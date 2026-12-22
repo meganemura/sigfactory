@@ -1,0 +1,120 @@
+# frozen_string_literal: true
+
+require "test_helper"
+require "tmpdir"
+require "sigfactory/contracts"
+require "sigfactory/workspace"
+
+# A contract types a library's method as the library defines it. The app's
+# code may give the name another body on one object, or after the boot, and
+# may call the library's writers from a file the check leaves out. Each
+# test hands Workspace#written_variables one text. The contract is
+# invented, and its owners are the shop's own classes, so the facts hold
+# their ancestors.
+class ReplacedReadersTest < Minitest::Test
+  C = Sigfactory::Contracts
+
+  def member(owner, name, **rest)
+    C::Member.new(owner:, name:, gem: "shop", path: "a.rb", shape: "()", type: "() -> ::String", defined_by: nil, statement: nil, reads: nil, reaches: nil, writers: [], generator: nil, expands: nil, **rest)
+  end
+
+  # Coupon#code answers objects, and Report.latest a class.
+  READERS = ["Coupon#code", "Report::<<self#latest"].freeze
+
+  def contracts
+    typed = [member("Coupon", "code", reads: "@held", writers: ["customer=", "swap"]), member("Report::<<self", "latest")]
+    [C::Contract.new(name: "shop/readers", premises: [], typed:, guards: [], assumed: [])]
+  end
+
+  # What takes a type away when the file holds the text. A path under app/
+  # is a checked file.
+  def found(text, path: "app/models/late.rb")
+    Dir.mktmpdir do |root|
+      full = File.join(root, path)
+      FileUtils.mkdir_p(File.dirname(full))
+      File.write(full, text)
+      facts = Shop.facts
+      facts = facts.with(templates: [template(path, text)]) if path.end_with?(".erb") && !text.include?("uncompiled")
+      Sigfactory::Workspace.new(root, contracts:).send(:written_variables, path.start_with?("app/models/") ? [path] : [], facts)
+    end
+  end
+
+  # The template with the Ruby its handler would give.
+  def template(path, text)
+    code = text.scan(/<%=?(.*?)%>/m).join(";")
+    Sigfactory::Facts::Template.new(default_render: [], path:, handler: "erb", format: "html", owner: nil, owners: [], rendered_by: nil, locals: nil, undeclared_locals: nil,
+                                    streamed: nil, unrendered: nil, code:, unread: nil)
+  end
+
+  def test_a_body_on_one_object_takes_the_type_away
+    {
+      "def go(coupon)\n  def coupon.code = 7\nend" => ["Coupon#code"],
+      "def go(coupon) = coupon.define_singleton_method(:code) { 7 }" => ["Coupon#code"],
+      "def go(coupon) = coupon.send(:define_singleton_method, 'code') { 7 }" => ["Coupon#code"],
+      "def go(coupon) = coupon.singleton_class.define_method(:code) { 7 }" => ["Coupon#code"],
+      "def go(coupon)\n  class << coupon\n    attr_accessor :code\n  end\nend" => ["Coupon#code"],
+      "def go(coupon) = coupon.instance_eval { def code = 7 }" => ["Coupon#code"],
+      "def go(coupon) = coupon.instance_eval('def code = 7')" => ["Coupon#code"],
+      "class Coupon\n  def go = define_singleton_method(:code) { 7 }\nend" => ["Coupon#code"],
+      "class GiftCoupon\n  def go = define_singleton_method(:code) { 7 }\nend" => ["Coupon#code"],
+      "def go = Coupon.define_method(:code) { 7 }" => ["Coupon#code"],
+      "def go\n  def Report.latest = 7\nend" => ["Report::<<self#latest"],
+      "def go = Report.define_singleton_method(:latest) { 7 }" => ["Report::<<self#latest"],
+      "def go = Report.instance_eval { def latest = 7 }" => ["Report::<<self#latest"],
+      "def go\n  class << Report\n    def latest = 7\n  end\nend" => ["Report::<<self#latest"],
+      "def go(model) = model.define_singleton_method(:latest) { 7 }" => ["Report::<<self#latest"],
+      # A name the text does not give may be any.
+      "def go(model, name) = model.define_singleton_method(name) { 7 }" => READERS
+    }.each { |text, keys| assert_equal keys, found(text).keys, text }
+  end
+
+  def test_a_body_that_no_object_with_the_method_answers_leaves_it
+    [
+      "class Checkout\n  def self.latest = 7\n  def self.code = 7\n  def code = 7\nend",
+      "class Checkout\n  def go = define_singleton_method(:code) { 7 }\nend",
+      "def go\n  def Checkout.latest = 7\nend",
+      "def go = Checkout.define_singleton_method(:latest) { 7 }",
+      # A method of a class's own object is none of its instances'.
+      "def go\n  def Coupon.code = 7\nend",
+      "def go(coupon)\n  def coupon.other = 7\nend"
+    ].each { assert_empty found(_1), _1 }
+  end
+
+  # The booted app answers what a class body defines, and a file the boot
+  # does not load may still reopen the owner itself.
+  def test_a_file_the_check_leaves_out_counts
+    assert_equal ["Report::<<self#latest"], found("task(:late) { Report.define_singleton_method(:latest) { 7 } }", path: "lib/tasks/late.rake").keys
+    assert_equal ["Report::<<self#latest"], found("class Report\n  def self.latest = 7\nend", path: "lib/late.rb").keys
+    assert_equal ["customer="], found("task(:late) { Coupon.first.customer = 7 }", path: "lib/tasks/late.rake").keys
+    assert_equal ["customer="], found("Coupon.first.customer = 7", path: "config/initializers/late.rb").keys
+    # A call with no receiver in an example runs on the example.
+    assert_empty found("RSpec.describe(Coupon) { it('swaps') { swap(7) } }", path: "spec/late_spec.rb")
+    assert_equal ["customer="], found("RSpec.describe(Coupon) { it('writes') { swap(7); coupon.customer = 7 } }", path: "spec/late_spec.rb").keys
+    assert_equal ["@held"], found("Coupon.first.instance_variable_set(:@held, 7)", path: "Rakefile").keys
+    assert_equal ["customer="], found("<p><% coupon.customer = 7 %></p>", path: "app/views/late.html.erb").keys
+    # A write on self there is on the view, which is no coupon.
+    assert_empty found("<% instance_variable_set(\"@\#{name}\", 7); @held = 7 %>", path: "app/views/late.html.erb")
+    assert_equal ["@held"], found("<% coupon.instance_variable_set(\"@\#{name}\", 7) %>", path: "app/views/late.html.erb").keys
+    assert_equal ["customer="], found("<p><% uncompiled.customer = 7 %></p>", path: "app/views/late.html.erb").keys
+    assert_empty found("<p><%= uncompiled.customer == 7 %> customer=</p>", path: "app/views/late.html.erb")
+  end
+
+  # Current answers customer= itself, as CurrentAttributes made it, so the
+  # call writes no coupon. A class that does not may pass the call on.
+  def test_a_call_on_a_class_counts_unless_the_class_answers_it
+    assert_empty found("def go = Current.customer = 7")
+    assert_equal ["customer="], found("def go = Checkout.customer = 7").keys
+    assert_equal ["customer="], found("def go = Elsewhere.customer = 7").keys
+  end
+
+  # The decisions an app folder keeps stand on those files too.
+  def test_another_file_that_changes_decides_again
+    Dir.mktmpdir do |root|
+      keys = ["task(:a)", "task(:b)"].map do |text|
+        File.write(File.join(root, "Rakefile"), text)
+        Sigfactory::Workspace.new(root, contracts:).send(:results_key, Shop.facts, [])
+      end
+      refute_equal(*keys)
+    end
+  end
+end

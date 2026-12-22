@@ -696,6 +696,19 @@ class OutlineTest < Minitest::Test
     assert_empty Sigfactory::Outline.writes_on("obj.instance_variable_set(slot, 7)", slots)
   end
 
+  # A string that is run as Ruby writes what its code writes, on any
+  # object, and a block may run on the object that the method called with
+  # it chooses. A core iterator on a literal keeps self.
+  def test_a_string_of_code_and_a_block_may_write_on_another_object
+    possible = ->(line) { Sigfactory::Outline.writes_on("class Desk\n  def go(obj, name) = #{line}\nend\n", %w[@_seal @_ink], possible: true).uniq.sort_by(&:first) }
+    ["obj.instance_eval('@_seal = 7')", "obj.instance_eval(\"@_seal = \#{name}\")", "obj.instance_eval(\"@_\#{name}al = 7\")", "eval('self.then { @_seal = 7 }')",
+     "obj.class.class_eval(\"def \#{name} = @_seal = 7\")", "obj.class.define_method(:go) { @_seal = 7 }", "obj.each { @_seal = 7 }",
+     "on(obj) { @_seal = 7 }"].each { |line| assert_equal [["@_seal", nil]], possible.(line), line }
+    assert_equal [["@_ink", nil], ["@_seal", nil]], possible.("obj.instance_eval(\"@\#{name} = 7\")")
+    assert_equal [["@_seal", "Desk"]], possible.("[1].each { @_seal = 7 }")
+    ["'@_seal is dry'", "\"see @_seal\"", "\"\#{name}@example.com\"", "obj.instance_eval(\"@_\#{name}x = 7\")"].each { assert_empty possible.(_1), _1 }
+  end
+
   def test_prepended_names_the_classes_a_module_may_be_prepended_to
     text = <<~RUBY
       class Own

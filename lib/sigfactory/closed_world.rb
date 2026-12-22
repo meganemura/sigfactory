@@ -63,10 +63,16 @@ module Sigfactory
     # @rbs definitions: Array[Redefined::Definition]
     #: (Hash[String, String], String, ?definitions: Array[Redefined::Definition]) -> bool
     def self.may_define?(texts, name, definitions: Redefined.definitions(texts))
-      definitions.any? do |definition|
-        names = definition.names
-        names.nil? || names.any? { |each| each.is_a?(Regexp) ? each.match?(name) : each == name }
-      end
+      definitions.any? { _1.names.nil? || gives?(_1, name) }
+    end
+
+    # Whether the definition's text gives the name: as one it defines, or
+    # as one that an interpolated name it defines may be.
+    # @rbs definition: Redefined::Definition
+    # @rbs name: String
+    #: (Redefined::Definition, String) -> bool
+    def self.gives?(definition, name)
+      (definition.names || []).any? { |each| each.is_a?(Regexp) ? each.match?(name) : each == name }
     end
 
     # The iterators, as "Class#name", that the class answers with Ruby's

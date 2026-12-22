@@ -786,11 +786,15 @@ module Sigfactory
     # booted app and the checked files: the builder of the shipped
     # contracts holds the library's own writes to the same rule. A method
     # that a library made for a value of the app names its variable with
-    # that value, which the facts' expansions give.
+    # that value, which the facts' expansions give. The app's files that the
+    # check leaves out run in the same process, so an initializer, a Rake
+    # task, or a template writes and calls as a checked file does. What
+    # gives a typed method another body on one object, or after the boot,
+    # is here too, keyed by the method (replaced_readers).
     #
     # A check asks twice, for the signatures and for the guards, so the last
     # answer is kept while the contracts, the facts, and the texts are the
-    # same.
+    # same. The other files are read once for a workspace.
     # @rbs checked: Array[String]
     # @rbs facts: Facts
     #: (Array[String], Facts) -> Hash[String, String]
@@ -823,8 +827,10 @@ module Sigfactory
       counted = typed.any? { _1.answered_by && Signatures::GROUPED_READS.include?(_1.name) }
       writers |= Signatures::GROUPING_CALLS if counted
       closed = typed.select(&:closed)
-      return {} if readers.empty? && writers.empty? && closed.empty?
+      return {} if typed.empty? && readers.empty? && writers.empty?
 
+      others, compiled, uncompiled = other_code(texts.keys, facts)
+      every = texts.merge(others, compiled)
       # Each member's own modules decide which classes are aside from it,
       # so one member's modules take no class away from another's.
       found = {} #: Hash[String, String]
@@ -842,7 +848,8 @@ module Sigfactory
         instance = !member.owner.include?(Signatures::SINGLETON) && member.calls.none? { _1.include?(Signatures::SINGLETON) }
         answered_ahead(texts, names, aside(facts, lines, held), inventory, late, instance:).each { |name, place| found[name] ||= place }
       end
-      hierarchy = receivers(texts.values, facts) unless readers.empty?
+      found.merge!(replaced_readers(typed, Redefined.definitions(every), facts)) unless typed.empty?
+      hierarchy = receivers(every.values, facts) unless readers.empty?
       parents = hierarchy ? library_parents(facts).merge(hierarchy.parents) : {} #: Hash[String, String?]
       # Two classes whose superclasses are all known share no object when
       # neither inherits from the other, a library's class like the app's.
@@ -851,22 +858,134 @@ module Sigfactory
       # class runs: `Current.request = request` writes no controller.
       on_objects = typed.reject { _1.owner.include?(Signatures::SINGLETON) }.flat_map(&:writers) -
         typed.select { _1.owner.include?(Signatures::SINGLETON) }.flat_map(&:writers) - expanded.flat_map(&:answered).flat_map(&:overridden_by)
-      classes = on_objects.empty? ? Set.new : class_constants(texts.values, facts) #: Set[String]
-      texts.each do |path, text|
-        Outline.writes_on(text, readers.keys, possible: true).each do |name, owner|
+      classes = on_objects.empty? ? {} : own_writers(on_objects.uniq, every.values, facts) #: Hash[String, Set[String]]
+      found.merge!(written_by_templates(compiled, readers.keys, expanded, facts)) { |_, place, _| place } unless readers.empty?
+      every.each do |path, text|
+        written = compiled.key?(path) ? [] : Outline.writes_on(text, readers.keys, possible: true) #: Array[[String, String?]]
+        written.each do |name, owner|
           next if found.key?(name)
 
           lands = owner.nil? || hierarchy.nil? || readers.fetch(name).any? { !apart.(_1, owner) && Receivers.shared?(hierarchy, _1, owner) }
           found[name] = path if lands
         end
-        # Research (SIGFACTORY_TEST_SELF=1), on the condition TEST_SELF: in a
-        # test file, a call with no receiver outside every class body runs on
-        # the test, so it does not reach a library writer of a record.
-        bare = !(ENV["SIGFACTORY_TEST_SELF"] == "1" && %w[spec test].include?(path.split("/").first))
+        # In a test file, a call with no receiver outside every class body
+        # runs on the test, so it does not reach a library writer of a
+        # record. Research (SIGFACTORY_TEST_SELF=1), on the condition
+        # TEST_SELF, for a checked file; a file the check leaves out counts
+        # so in any case, as nothing read it before.
+        test_self = ENV["SIGFACTORY_TEST_SELF"] == "1" || others.key?(path)
+        bare = !(test_self && %w[spec test].include?(path.split("/").first))
         Outline.calls(text, writers - on_objects, bare_outside: bare).each { found[_1] ||= path }
         Outline.calls(text, on_objects.uniq, bare_outside: bare, classes:).each { found[_1] ||= path }
       end
+      uncompiled.each { |path, text| Outline.template_calls(text, writers + readers.keys).each { found[_1] ||= path } }
       found
+    end
+
+    # The app's files that the check leaves out (other_texts): the Ruby
+    # ones, the templates whose handler gave the facts their Ruby, as that
+    # Ruby, and the other templates as they are.
+    # @rbs checked: Array[String]
+    # @rbs facts: Facts
+    #: (Array[String], Facts) -> [Hash[String, String], Hash[String, String], Hash[String, String]]
+    def other_code(checked, facts)
+      code = facts.templates.to_h { [_1.path, _1.code] }
+      others = {} #: Hash[String, String]
+      compiled = {} #: Hash[String, String]
+      uncompiled = {} #: Hash[String, String]
+      other_texts(checked).each do |path, text|
+        if (ruby = code[path]) then compiled[path] = ruby
+        elsif %w[.erb .haml .slim].include?(File.extname(path)) then uncompiled[path] = text
+        else others[path] = text
+        end
+      end
+      [others, compiled, uncompiled]
+    end
+
+    # The variables a template writes, each with the template's path. A write
+    # on self is on the view, so it counts only where a view may hold the
+    # variable: where it answers the reader of it. A method that reads the
+    # variable through that reader, as a view's flash reads its
+    # controller's, reads the other object. The facts hold what
+    # ActionView::Base and each helper module mix in; where they do not, a
+    # view may answer any.
+    # @rbs templates: Hash[String, String]
+    # @rbs variables: Array[String]
+    # @rbs contracts: Array[Contracts::Contract]
+    # @rbs facts: Facts
+    #: (Hash[String, String], Array[String], Array[Contracts::Contract], Facts) -> Hash[String, String]
+    def written_by_templates(templates, variables, contracts, facts)
+      named, settled = known_classes(facts)
+      modules = [Receivers::VIEW, *facts.views.flat_map(&:helpers)].uniq
+      chains = modules.map { ancestors_of(_1.delete_prefix("::"), named, settled, Set.new) }
+      above = chains.compact.flat_map(&:to_a).to_set if chains.all?
+      kept = contracts.flat_map(&:typed).map { [_1.reads, _1.owner] } + contracts.flat_map(&:guards).map { [_1.kept, _1.owner] }
+      on_view = kept.filter_map { |variable, owner| variable if above.nil? || above.include?(owner) }.to_set
+      found = {} #: Hash[String, String]
+      templates.each do |path, code|
+        Outline.writes_on(code, variables, possible: true, view: Receivers::VIEW).each do |name, owner|
+          found[name] ||= path if owner.nil? || on_view.include?(name)
+        end
+      end
+      found
+    end
+
+    # The typed methods of a library, as "Owner#name", that a text gives
+    # another body where the booted app cannot say so, each with the place:
+    # on one object (`def response.headers`, `define_singleton_method`,
+    # `class << zone`), or on a class by code that runs after the boot. A
+    # definition a class body runs is the boot's to answer, unless it stands
+    # in the method's owner itself, which a file the boot does not load may
+    # reopen. A definition counts where its text gives the name, or where
+    # it is a define_singleton_method of a computed one, and where nothing
+    # shows that its owner is no class whose objects have the method.
+    # @rbs typed: Array[Contracts::Member]
+    # @rbs definitions: Array[Redefined::Definition]
+    # @rbs facts: Facts
+    #: (Array[Contracts::Member], Array[Redefined::Definition], Facts) -> Hash[String, String]
+    def replaced_readers(typed, definitions, facts)
+      named, settled = known_classes(facts)
+      chains = { "Object" => Set["Object"], "Kernel" => Set["Kernel"], "BasicObject" => Set["BasicObject"] } #: Hash[String, Set[String]?]
+      [*named.keys, *settled.keys].each { |name| chains[name] ||= ancestors_of(name, named, settled, Set.new) }
+      any = definitions.select { _1.names.nil? && _1.label.start_with?("define_singleton_method") }
+      found = {} #: Hash[String, String]
+      typed.group_by(&:name).each do |name, members|
+        giving = any + definitions.select { ClosedWorld.gives?(_1, name) }
+        next if giving.empty?
+
+        members.each do |member|
+          place = giving.find { replaces?(_1, member.owner, chains) }
+          found["#{member.owner}##{name}"] = "#{place.path}:#{place.line}" if place
+        end
+      end
+      found
+    end
+
+    # Whether a definition of a method's name may answer in place of the
+    # one its owner has (replaced_readers). A method of a class's own object
+    # is replaced on that object or a subclass's, and one of instances on an
+    # instance or in a class. Where the names a constant may resolve to
+    # include classes the facts know, it is one of those.
+    # @rbs definition: Redefined::Definition
+    # @rbs owner: String
+    # @rbs chains: Hash[String, Set[String]?]
+    #: (Redefined::Definition, String, Hash[String, Set[String]?]) -> bool
+    def replaces?(definition, owner, chains)
+      owners = definition.owners
+      return true if owners.nil? || owners.include?(Redefined::ANY)
+
+      extended = owner.end_with?("::ClassMethods")
+      on_class = extended || owner.end_with?(Signatures::SINGLETON)
+      return false if definition.singleton == !on_class
+
+      base = owner.delete_suffix(Signatures::SINGLETON)
+      names = owners.map { _1.delete_prefix("::") }
+      return true if names.include?(base)
+      return false if definition.settled
+      return true if extended
+
+      known = names.select { chains.key?(_1) }
+      known.empty? || known.any? { |name| chains.fetch(name)&.include?(base) != false }
     end
 
     # The superclasses of the errors Ruby itself defines that a library's
@@ -884,17 +1003,41 @@ module Sigfactory
       RUBY_ERRORS.merge(classes.to_h { [_1.name, %w[Object BasicObject].include?(_1.superclass) ? nil : _1.superclass] })
     end
 
-    # The last names of the constants that hold a class or a module of the
-    # app wherever the checked code writes them: a name that some text also
-    # gives a value is left out. A constant named at run time is not seen,
-    # as no name built at run time is where a writer is called.
+    # For each writer that only objects of a library answer, the last names
+    # of the constants whose class in the booted app answers the name with
+    # a method of its own, as `Current.request = request` calls one that
+    # CurrentAttributes made. A class that does not may pass the call on to
+    # an object, as one with a method_missing does, so a call on it counts.
+    # A name that some text also gives a value is left out. A constant
+    # named at run time is not seen, as no name built at run time is where
+    # a writer is called.
+    # @rbs writers: Array[String]
     # @rbs texts: Array[String]
     # @rbs facts: Facts
-    #: (Array[String], Facts) -> Set[String]
-    def class_constants(texts, facts)
+    #: (Array[String], Array[String], Facts) -> Hash[String, Set[String]]
+    def own_writers(writers, texts, facts)
       written = texts.flat_map { Outline.constant_writes(_1) }.compact
       last = ->(name) { name.split("::").last.to_s }
-      facts.namespaces.to_set { last.(_1.name) } - facts.constants.to_set { last.(_1.to_s) } - written
+      spaces = facts.namespaces.to_h { [_1.name, _1] }
+      groups = facts.namespaces.group_by { last.(_1.name) }.except(*written, *facts.constants.map { last.(_1.to_s) })
+      writers.to_h { |writer| [writer, groups.select { |_, group| group.all? { answers_itself?(_1, writer, spaces) } }.keys.to_set] }
+    end
+
+    # Whether the class, or a superclass of it the facts hold, has a method
+    # of the name on itself.
+    # @rbs space: Facts::Namespace
+    # @rbs name: String
+    # @rbs spaces: Hash[String, Facts::Namespace]
+    #: (Facts::Namespace, String, Hash[String, Facts::Namespace]) -> bool
+    def answers_itself?(space, name, spaces)
+      seen = Set.new #: Set[Facts::Namespace]
+      each = space #: Facts::Namespace?
+      while each && seen.add?(each)
+        return true if [*each.defined_methods, *each.generated_methods].any? { _1.singleton && _1.name == name }
+
+        each = spaces[each.superclass]
+      end
+      false
     end
 
     # For each name a closed member stands on (Contracts::Member#closed)
@@ -966,12 +1109,21 @@ module Sigfactory
       mixes = /\b(?:include|prepend|extend)\b[^\n]*\b(?:ActionController|AbstractController)::/
       return {} if texts.each_value.any? { mixes.match?(_1) }
 
+      named, settled = known_classes(facts)
+      named.select { |_, namespace| namespace.kind == "class" }
+           .filter_map { |name, _| (ancestors = ancestors_of(name, named, settled, Set.new)) && [name, ancestors] }.to_h
+    end
+
+    # What the facts say of each class and module: itself, and its
+    # ancestors where Ruby's own listed them.
+    # @rbs facts: Facts
+    #: (Facts) -> [Hash[String, Facts::Namespace], Hash[String, Array[String]]]
+    def known_classes(facts)
       named = {} #: Hash[String, Facts::Namespace]
       [*facts.namespaces, *(facts.outside || []).map(&:namespace)].each { named[_1.name.delete_prefix("::")] = _1 }
       settled = {} #: Hash[String, Array[String]]
       facts.patches.each { settled[_1.name.delete_prefix("::")] = _1.ancestors.map { |name| name.delete_prefix("::") } }
-      named.select { |_, namespace| namespace.kind == "class" }
-           .filter_map { |name, _| (ancestors = ancestors_of(name, named, settled, Set.new)) && [name, ancestors] }.to_h
+      [named, settled]
     end
 
     # Every ancestor of a class or module, from the patches' ancestors where
@@ -2408,6 +2560,10 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       # read it. An app that withdraws one says so in its configuration,
       # an input of the facts.
       digest << Contracts.dump(@contracts) << "\0"
+      # The files the check leaves out, which can write what a contract's
+      # reader reads (written_variables) and call what the app's code does
+      # (Assigned).
+      other_texts(checked).each { |path, text| digest << path << "\0" << text << "\0" } unless plain?
       own = Dir.glob("**/*.rb", base: File.dirname(__FILE__)).sort.map { File.join(File.dirname(__FILE__), _1) }
       files = [*Declarations.app_files(@root), Init::STEEPFILE, "rbs_collection.lock.yaml", *checked].uniq
       files.each { |path| digest << path << "\0" << (File.file?(File.join(@root, path)) ? File.read(File.join(@root, path), mode: "rb") : "") << "\0" }

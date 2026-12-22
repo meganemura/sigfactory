@@ -3007,6 +3007,12 @@ module Sigfactory
                   "leave #{writer} to #{member.gem}, or declare #{member.name} on the app's class in the app's own signature files if you know its type there"]
         end
 
+        # A key with a name before its # is a typed method's own.
+        if (place = @written[member.method_name])
+          return ["sigfactory has a type for it, and #{place} may give #{member.name} another body or value on one object or while the app runs, so it stays untyped",
+                  "give that object another name to answer, or declare #{member.name} on #{member.owner} in the app's own signature files if you know its type there"]
+        end
+
         if member.closed
           ahead = [member.name, *member.calls.map { _1.split("#", 2).last }].find { @written.key?("##{_1}") }
           if ahead
