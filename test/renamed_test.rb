@@ -27,8 +27,27 @@ class RenamedTest < Minitest::Test
 
   def test_the_name_is_put_back_in_a_send_and_in_a_method_object
     given = "class Module\n  alias attach extend\nend\n"
-    assert_equal "# é\nCoupon.send(:extend, Loud); attach; puts :attach\n", plain(given, "# é\nCoupon.send(:attach, Loud); attach; puts :attach\n").last
+    assert_equal "# é\nCoupon.send(:extend, Loud); extend\n", plain(given, "# é\nCoupon.send(:attach, Loud); attach\n").last
     assert_equal "#{OPEN}Coupon.method(:extend).call(Loud)\n", plain(given, "Coupon.method(\"attach\").call(Loud)\n").last
+  end
+
+  def test_two_other_names_in_one_call_are_both_put_back
+    given = "class Object\n  alias attach extend\n  alias relay send\nend\n"
+    {
+      "Coupon.relay(:attach, Loud)\n" => "Coupon.send(:extend, Loud)\n",
+      "Coupon.relay(:extend, Loud)\n" => "Coupon.send(:extend, Loud)\n",
+      "Coupon.send(:relay, 'attach', Loud)\n" => "Coupon.send(:send, :extend, Loud)\n",
+      "Coupon.relay(NAME, Loud)\n" => "Coupon.send(NAME, Loud)\n"
+    }.each { |call, read| assert_equal read, plain(given, call).last, call }
+  end
+
+  # A name outside a call that is put back may reach any call.
+  def test_a_name_the_calls_do_not_show_mixes_in_any_module
+    given = "class Object\n  alias attach extend\n  alias relay send\nend\n"
+    ["HOW = :attach\n", "%w[attach].each { Coupon.send(_1, Loud) }\n", "[Loud].each(&:attach)\n", "Coupon.then { _1.method(:relay) }\n",
+     "[Coupon, Loud].inject(:attach)\n", "eval(\"Coupon.attach(Loud)\")\n", "Coupon.go(attach: Loud)\n"].each do |call|
+      assert_operator plain(given, call).last, :start_with?, OPEN, call
+    end
   end
 
   # A name in parts or by an escape is written out, so that a reader that
