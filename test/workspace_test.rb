@@ -136,7 +136,8 @@ class WorkspaceTest < Minitest::Test
       assert_equal [[], %w[PREFIX], []], [label.constants, label.private_constants, label.defined_methods]
       declared = Sigfactory::Declarations.read(dir, Shop.project(dir).libraries("sig/sigfactory/x.rbs"))
       calls = workspace.module_calls(checked)
-      assert_nil workspace.stale_signature(Shop.facts, declared, outlines, calls:)
+      written = workspace.written_variables(checked, Shop.facts)
+      assert_nil workspace.stale_signature(Shop.facts, declared, outlines, written:, calls:)
       # The overrides mix SupportNote into two of Active Record's errors,
       # so its self is the error class they share.
       assert_equal "module ::SupportNote : ::ActiveRecord::ActiveRecordError",
@@ -145,8 +146,8 @@ class WorkspaceTest < Minitest::Test
       printer = File.join(dir, "test/support/receipt_printer.rb")
       File.write(printer, File.read(printer).sub("class ReceiptPrinter\n", "class ReceiptPrinter\n  def footer = \"thanks\"\n"))
       edited = workspace.outlines(Shop.facts, checked)
-      assert_equal "sig/sigfactory/receipt_printer.rbs", workspace.stale_signature(Shop.facts, declared, edited, calls:)
-      assert_equal ["sig/sigfactory/receipt_printer.rbs"], workspace.write_signatures(Shop.facts, declared, edited, calls:)
+      assert_equal "sig/sigfactory/receipt_printer.rbs", workspace.stale_signature(Shop.facts, declared, edited, written:, calls:)
+      assert_equal ["sig/sigfactory/receipt_printer.rbs"], workspace.write_signatures(Shop.facts, declared, edited, written:, calls:)
       assert_includes File.read(File.join(dir, "sig/sigfactory/receipt_printer.rbs")), "  def footer: () ?{ (?) -> untyped } -> untyped\n"
     end
   end

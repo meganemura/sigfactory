@@ -20,6 +20,31 @@ class OtherTextsTest < Minitest::Test
     end
   end
 
+  # A load of each file of a folder names none of them.
+  def test_a_file_where_tools_write_counts_once_a_text_runs_files_it_does_not_name
+    listed = %w[tmp/made/one.rb tmp/made/one.rules]
+    unlisted = %w[tmp/other/two.rules tmp/local_secret.txt log/made.log node_modules/made/gen.rules]
+    Dir.mktmpdir do |root|
+      write = lambda do |path, text|
+        FileUtils.mkdir_p(File.dirname(File.join(root, path)))
+        File.write(File.join(root, path), text)
+      end
+      (listed + unlisted).each { write.(_1, "Box.new\n") }
+      texts = lambda do |code|
+        write.("lib/box.rb", code)
+        Sigfactory::Workspace.new(root).send(:other_texts, ["lib/box.rb"]).keys.sort
+      end
+      ["Dir['tmp/made/*'].each { |file| require file }", "Dir['tmp/made/*'].each { load _1 }", "Dir['tmp/made/*'].each(&method(:load))", "Dir.each_child('tmp/made') { Kernel.send('load', _1) }",
+       "instance_eval(File.read(path('tmp/made')))", "loader.push_dir('tmp/made')", "import(*Dir['tmp/made/*'])", "require \"tmp/made/\#{name}\"", "alias run load; run('tmp/made/' + name)"].each do |code|
+        assert_equal listed, texts.(code), code
+      end
+      ["require 'set'", "require_relative '../config/boot'", "require File.expand_path('../config/boot', __dir__)", "require \"\#{root}/lib/boot\"", "load Rails.root.join('lib', 'boot.rake').to_s",
+       "YAML.load(text)", "orders.load", "Order.import(rows)", "params.require(:order)", "gem 'box', require: false", "Box.class_eval { made }", "autoload :Box, 'made/boot'"].each do |code|
+        assert_empty texts.(code), code
+      end
+    end
+  end
+
   # The checked command writes copies of the app's files into a folder. A copy
   # that says what its file says now adds nothing. One of an older text, and a
   # file that someone put beside the copies, run what no file of the app shows
