@@ -1684,7 +1684,7 @@ def self.spec_constants = @spec_constants
         texts = Dir.glob("app/**/*.rb", base: root).sort.to_h { [_1, File.read(File.join(root, _1), encoding: "UTF-8")] }
         views = Dir.glob("app/{views,helpers}/**/*.*", base: root).sort.select { File.file?(File.join(root, _1)) }
           .to_h { [_1, File.read(File.join(root, _1), encoding: "UTF-8").scrub] }
-        views = views.merge(elsewhere(dispatched.keys, root))
+        views = views.merge(elsewhere(dispatched.keys, root)).to_h { |path, text| compiled(path, text) }
         summary = RouteReach.summary(texts)
         # Code under lib/ may run an action outside the router, or be
         # handed a controller, too.
@@ -1705,6 +1705,26 @@ def self.spec_constants = @spec_constants
         end
       rescue StandardError, ScriptError
         []
+      end
+
+      # A template whose text RouteReach does not read, as one of Slim, as
+      # the Ruby its handler compiles it to, under its path with `.rb`
+      # added. It runs in a method, so a yield may stand in it. A text with
+      # no handler, or one that its handler refuses, stays as it is.
+      # @rbs path: String
+      # @rbs text: String
+      #: (String, String) -> [String, String]
+      def self.compiled(path, text)
+        extension = File.extname(path)
+        return [path, text] if extension == ".erb" || RouteReach::RUBY_TEMPLATES.include?(extension) || !defined?(ActionView::Template)
+
+        handler = ActionView::Template.registered_template_handler(extension.delete_prefix("."))
+        return [path, text] unless handler
+
+        template = ActionView::Template.new(text.dup, path, handler, locals: [], format: :html, variant: nil, virtual_path: path)
+        ["#{path}.rb", "def template\n#{handler.call(template, text.dup)}\nend"]
+      rescue StandardError, ScriptError
+        [path, text]
       end
 
       # The files that the views of the dispatched controllers run besides

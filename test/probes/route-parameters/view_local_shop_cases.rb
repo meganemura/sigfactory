@@ -1,4 +1,4 @@
-# A write of params in a view or a helper in a form a pattern may not see.
+# A write of params in a view that no pattern of the text shows.
 SHOP = {
   "write" => {
     "config/routes.rb" => "Rails.application.routes.draw do\n  resources :plains, :nests, :locals, :taps, :hands, only: :show\nend\n",

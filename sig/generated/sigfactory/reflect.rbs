@@ -709,6 +709,15 @@ module Sigfactory
       # : (String) -> Array[Hash[String, String]]
       def self.read: (String) -> Array[Hash[String, String]]
 
+      # A template whose text RouteReach does not read, as one of Slim, as
+      # the Ruby its handler compiles it to, under its path with `.rb`
+      # added. It runs in a method, so a yield may stand in it. A text with
+      # no handler, or one that its handler refuses, stays as it is.
+      # @rbs path: String
+      # @rbs text: String
+      # : (String, String) -> [String, String]
+      def self.compiled: (String, String) -> [ String, String ]
+
       # The files that the views of the dispatched controllers run besides
       # those under app/views and app/helpers, by their paths: the app's
       # modules that `helper` takes from another folder, and the templates
