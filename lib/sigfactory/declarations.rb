@@ -2,9 +2,9 @@
 # rbs_inline: enabled
 
 require "digest"
-require "fileutils"
 require "json"
 require "rbs"
+require_relative "cache_file"
 require_relative "false_signatures"
 require_relative "inputs"
 
@@ -124,9 +124,7 @@ module Sigfactory
     # @rbs key: String
     #: (String, String) -> Hash[String, Hash[Symbol, untyped]]?
     def self.cached(path, key)
-      return unless File.file?(path)
-
-      data = JSON.parse(File.read(path, encoding: "UTF-8"))
+      data = CacheFile.read(path)
       return unless data.is_a?(Hash) && data["key"] == key && data["entries"].is_a?(Hash)
 
       entries = {} #: Hash[String, Hash[Symbol, untyped]]
@@ -135,8 +133,6 @@ module Sigfactory
         entries[name] = revived
       end
       entries
-    rescue JSON::ParserError
-      nil
     end
 
     # One entry as the cache keeps it, or nil when it is not one.
@@ -154,25 +150,12 @@ module Sigfactory
         members: Set.new(members.map { [KINDS.fetch(_1), _2] }) }
     end
 
-    # Writes the cache beside a .gitignore that keeps the folder out of the
-    # app's history: the key names files by their place on this machine. A
-    # cache that cannot be written costs the next read its speed only, so a
-    # failure to write it never stops sigfactory.
     # @rbs path: String
     # @rbs key: String
     # @rbs entries: Hash[String, Hash[Symbol, untyped]]
     #: (String, String, Hash[String, Hash[Symbol, untyped]]) -> void
     def self.store(path, key, entries)
-      folder = File.dirname(path)
-      FileUtils.mkdir_p(folder)
-      ignore = File.join(folder, ".gitignore")
-      File.write(ignore, "*\n") unless File.file?(ignore)
-      written = entries.transform_values { |entry| entry.merge(members: entry[:members].to_a) }
-      scratch = "#{path}.#{Process.pid}"
-      File.write(scratch, JSON.generate({ key: key, entries: written }), encoding: "UTF-8")
-      File.rename(scratch, path)
-    rescue SystemCallError
-      nil
+      CacheFile.write(path, { key: key, entries: entries.transform_values { |entry| entry.merge(members: entry[:members].to_a) } })
     end
 
     # The file's directives, such as `use`, and its declarations.

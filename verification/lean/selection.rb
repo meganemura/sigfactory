@@ -163,6 +163,8 @@ module VerifiedGeneration
       shape = nil if extended_relation_member(member)
       # So is the refusal of a read whose scope may group or select.
       shape = nil if scope_refusal(member)
+      # And of a method another body answers on one object.
+      shape = nil if @written.key?(member.method_name)
       if member.closed
         names = [member.name, *member.calls.map { _1.split("#", 2).last }]
         shape = nil if names.any? { @written.key?("##{_1}") }

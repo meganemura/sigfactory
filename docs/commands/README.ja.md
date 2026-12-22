@@ -84,6 +84,8 @@ RBS コレクションを使わないターゲットでは、`Steepfile` に記�
 ライブラリの RBS から読み取った宣言情報は `.sigfactory/cache/` にキャッシュされます。
 キャッシュのキーには各 RBS ファイルのパスと内容を使うため、`rbs_collection.lock.yaml` の更新などでファイルが変わったときだけ再解析します。
 パスにはマシン固有の場所が含まれるため、このディレクトリには専用の `.gitignore` を配置します。
+scarp を使う `sigfactory check` は、一部の呼び出しについて Steep にも確認し、その答えも同じ場所に保存します。
+署名、`Steepfile`、gem のバージョン、その呼び出しの周りのコードのどれかが変わったときだけ、もう一度確認します。
 
 ## `sigfactory check [--json] [--frozen] [--no-baseline] [PATH ...]`
 
