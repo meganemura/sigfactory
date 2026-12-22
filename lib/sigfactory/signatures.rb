@@ -206,8 +206,6 @@ module Sigfactory
                             "so it stays untyped",
       "migration_statements" => "it sends each name it does not define to the connection of the database being migrated, and the booted app does not settle one adapter " \
                                 "(its database configurations name several, its migration strategy is not Active Record's own, or its adapter picks a compatibility behavior of its own), so sigfactory declares none of them",
-      "connection_adapter" => "sigfactory types it as the adapter of the app's database, and the booted app does not settle one adapter " \
-                              "(its database configurations name several or none, or its code connects to a database that is no configuration by its name), so it stays untyped",
       "default_time_zone" => "sigfactory types it by the default zone the app boots with, and here Time.zone_default holds no time zone, " \
                              "or a class inherits from Time or a text writes the zone past Time.zone=, so it stays untyped",
       "whole_responses" => "sigfactory types it where the library alone makes a response, and here a class of the app or its tests may inherit from ActionDispatch::Response, " \

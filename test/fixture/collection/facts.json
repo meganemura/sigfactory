@@ -10232,99 +10232,9 @@
     {
       "gem": "activerecord",
       "version": "8.1.4.1",
-      "path": "lib/active_record/connection_adapters/abstract/connection_handler.rb",
-      "key": "ActiveRecord::ConnectionAdapters::ConnectionHandler#retrieve_connection_pool@0",
-      "digest": "e39cca0a5b78d4df9d9d5d99426b3cdd9c6a0a7c0e804dfa23e249be198b4a1f",
-      "state": "active",
-      "detail": null
-    },
-    {
-      "gem": "activerecord",
-      "version": "8.1.4.1",
-      "path": "lib/active_record/connection_adapters/abstract/connection_pool.rb",
-      "key": "ActiveRecord::ConnectionAdapters::ConnectionPool#acquire_connection@0",
-      "digest": "6694f3e99e62f56e21b6d4c7dccdc65a12b9556d14349ccb9534f80e28cc0b4e",
-      "state": "active",
-      "detail": null
-    },
-    {
-      "gem": "activerecord",
-      "version": "8.1.4.1",
-      "path": "lib/active_record/connection_adapters/abstract/connection_pool.rb",
-      "key": "ActiveRecord::ConnectionAdapters::ConnectionPool#active_connection?@0",
-      "digest": "772bf968a15739c95c6aa1559860a6fe1b1ab6e72c8f512cecdee0c7feeecbf1",
-      "state": "active",
-      "detail": null
-    },
-    {
-      "gem": "activerecord",
-      "version": "8.1.4.1",
-      "path": "lib/active_record/connection_adapters/abstract/connection_pool.rb",
-      "key": "ActiveRecord::ConnectionAdapters::ConnectionPool#checkout@0",
-      "digest": "96a7198a5cc23f9381a7660ee3507adfc9ee3c94866bc993012b350770189754",
-      "state": "active",
-      "detail": null
-    },
-    {
-      "gem": "activerecord",
-      "version": "8.1.4.1",
-      "path": "lib/active_record/connection_adapters/abstract/connection_pool.rb",
-      "key": "ActiveRecord::ConnectionAdapters::ConnectionPool#checkout_new_connection@0",
-      "digest": "84c52df4c1feb9b30aa5d00142465c7d2d5289e632a15af89850e3dfbd75ecad",
-      "state": "active",
-      "detail": null
-    },
-    {
-      "gem": "activerecord",
-      "version": "8.1.4.1",
-      "path": "lib/active_record/connection_adapters/abstract/connection_pool.rb",
-      "key": "ActiveRecord::ConnectionAdapters::ConnectionPool#lease_connection@0",
-      "digest": "a87001902f9855d4f762ed4dc8885fd758fafb1a91fb64b07b1ee4183efded89",
-      "state": "active",
-      "detail": null
-    },
-    {
-      "gem": "activerecord",
-      "version": "8.1.4.1",
-      "path": "lib/active_record/connection_adapters/abstract/connection_pool.rb",
-      "key": "ActiveRecord::ConnectionAdapters::ConnectionPool#new_connection@0",
-      "digest": "5968a753393e7c4a8eac632be1823bd0f12e6c499a943a44cdd2bdbd88ed1770",
-      "state": "active",
-      "detail": null
-    },
-    {
-      "gem": "activerecord",
-      "version": "8.1.4.1",
-      "path": "lib/active_record/connection_adapters/abstract/connection_pool.rb",
-      "key": "ActiveRecord::ConnectionAdapters::ConnectionPool#permanent_lease?@0",
-      "digest": "5db6d7478ff20cb0a600186d045fcb59c3f23889e9a41c41ffc3a20f03d2fbc0",
-      "state": "active",
-      "detail": null
-    },
-    {
-      "gem": "activerecord",
-      "version": "8.1.4.1",
       "path": "lib/active_record/connection_adapters/abstract/connection_pool.rb",
       "key": "ActiveRecord::ConnectionAdapters::ConnectionPool#with_connection@0",
       "digest": "6884e9bed4f0327f628f133f406d66f6275cfd8469f0682cd8b6393681656930",
-      "state": "active",
-      "detail": null
-    },
-    {
-      "gem": "activerecord",
-      "version": "8.1.4.1",
-      "path": "lib/active_record/connection_adapters/abstract/connection_pool.rb",
-      "key": "ActiveRecord::ConnectionAdapters::ConnectionPool::Lease#clear@0",
-      "digest": "99ec4c883de82b6d2995f1fc40df57487d6f88909392a1908a7c78e21edfbe1e",
-      "state": "active",
-      "detail": null
-    },
-    {
-      "gem": "activerecord",
-      "version": "8.1.4.1",
-      "path": "lib/active_record/connection_adapters/abstract/connection_pool.rb",
-      "key": "ActiveRecord::ConnectionAdapters::ConnectionPool::Lease#release@0",
-      "digest": "0df44a7168a4beb8a2cab08e48b9636b226c10c74755cb6f2100db48d536c746",
       "state": "active",
       "detail": null
     },
@@ -10397,15 +10307,6 @@
       "path": "lib/active_record/connection_adapters/abstract/query_cache.rb",
       "key": "ActiveRecord::ConnectionAdapters::QueryCache::<<self#dirties_query_cache@0",
       "digest": "db84fdb9a2037d49128aee9e6ee3788c54e0ac306d85e20b2b06af7e5d5ad8d3",
-      "state": "active",
-      "detail": null
-    },
-    {
-      "gem": "activerecord",
-      "version": "8.1.4.1",
-      "path": "lib/active_record/connection_adapters/abstract/query_cache.rb",
-      "key": "ActiveRecord::ConnectionAdapters::QueryCache::ConnectionPoolConfiguration#checkout_and_verify@0",
-      "digest": "8d1345199312c1eb84238909d95717091deac16655f2c9d635a26e41239718e7",
       "state": "active",
       "detail": null
     },
@@ -10557,33 +10458,6 @@
       "gem": "activerecord",
       "version": "8.1.4.1",
       "path": "lib/active_record/connection_handling.rb",
-      "key": "ActiveRecord::ConnectionHandling#connection@0",
-      "digest": "33c680c712ecd65097db0fb49f5a2954f17e713be42e21d40ec97acc7285bb6d",
-      "state": "active",
-      "detail": null
-    },
-    {
-      "gem": "activerecord",
-      "version": "8.1.4.1",
-      "path": "lib/active_record/connection_handling.rb",
-      "key": "ActiveRecord::ConnectionHandling#connection_pool@0",
-      "digest": "3cf9bdf38388c220595657721e40a65b21d3aa6381f5d0915a4464859f7057fd",
-      "state": "active",
-      "detail": null
-    },
-    {
-      "gem": "activerecord",
-      "version": "8.1.4.1",
-      "path": "lib/active_record/connection_handling.rb",
-      "key": "ActiveRecord::ConnectionHandling#lease_connection@0",
-      "digest": "f599242330b48f4c319e848702bcbb0c2062c2a0a48234fb4e4dc3e7bc773fb6",
-      "state": "active",
-      "detail": null
-    },
-    {
-      "gem": "activerecord",
-      "version": "8.1.4.1",
-      "path": "lib/active_record/connection_handling.rb",
       "key": "ActiveRecord::ConnectionHandling#with_connection@0",
       "digest": "2dbca9d5ed6b7348b76043bd58d92f210bc1af9ef920807c5dc91dec95920dab",
       "state": "active",
@@ -10620,15 +10494,6 @@
       "gem": "activerecord",
       "version": "8.1.4.1",
       "path": "lib/active_record/core.rb",
-      "key": "ActiveRecord::Core::ClassMethods#arel_table@0",
-      "digest": "0a431f18e0dd7e8bbb2c4262c2e12ccdf7f52d19c86b9359c6ec5b44b8f84f55",
-      "state": "active",
-      "detail": null
-    },
-    {
-      "gem": "activerecord",
-      "version": "8.1.4.1",
-      "path": "lib/active_record/core.rb",
       "key": "ActiveRecord::Core::ClassMethods#cached_find_by@0",
       "digest": "f66ba30955fb53cf1d88fc981af0b5166f1f923476e8ee8e7b9323ab8f5270a9",
       "state": "active",
@@ -10647,35 +10512,8 @@
       "gem": "activerecord",
       "version": "8.1.4.1",
       "path": "lib/active_record/core.rb",
-      "key": "ActiveRecord::Core::ClassMethods#inherited@0",
-      "digest": "4da3772599b715ce35dd6b33ad884db7f244ae0d2b91112f88258240b844b5de",
-      "state": "active",
-      "detail": null
-    },
-    {
-      "gem": "activerecord",
-      "version": "8.1.4.1",
-      "path": "lib/active_record/core.rb",
       "key": "ActiveRecord::Core::ClassMethods#relation@0",
       "digest": "54a62ed57641e4a94df777574a512ddbf1d7e8cd8396966c16aa86e49ae45a9e",
-      "state": "active",
-      "detail": null
-    },
-    {
-      "gem": "activerecord",
-      "version": "8.1.4.1",
-      "path": "lib/active_record/database_configurations/database_config.rb",
-      "key": "ActiveRecord::DatabaseConfigurations::DatabaseConfig#adapter_class@0",
-      "digest": "893db3d17f88bfb835672a19045cbb4914d5c4675c7a81338cbeb9c11b578a3d",
-      "state": "active",
-      "detail": null
-    },
-    {
-      "gem": "activerecord",
-      "version": "8.1.4.1",
-      "path": "lib/active_record/database_configurations/database_config.rb",
-      "key": "ActiveRecord::DatabaseConfigurations::DatabaseConfig#new_connection@0",
-      "digest": "f6cf27bf7a289996b9a32c16c3b2187f697f44bc120d6ca5f62a1d81cd6593c4",
       "state": "active",
       "detail": null
     },
@@ -10952,24 +10790,6 @@
     {
       "gem": "activerecord",
       "version": "8.1.4.1",
-      "path": "lib/active_record/model_schema.rb",
-      "key": "ActiveRecord::ModelSchema::ClassMethods#reload_schema_from_cache@0",
-      "digest": "50ce6fa6217107c3207dfdfe5025481606ac21852c36c614fd5afe40eb9cc90f",
-      "state": "active",
-      "detail": null
-    },
-    {
-      "gem": "activerecord",
-      "version": "8.1.4.1",
-      "path": "lib/active_record/model_schema.rb",
-      "key": "ActiveRecord::ModelSchema::ClassMethods#table_name=@0",
-      "digest": "293995d52ee35d35e0a3215e26c8fa640513c1851d5b057eb638488f54aed56a",
-      "state": "active",
-      "detail": null
-    },
-    {
-      "gem": "activerecord",
-      "version": "8.1.4.1",
       "path": "lib/active_record/persistence.rb",
       "key": "ActiveRecord::Persistence#create_or_update@0",
       "digest": "00462942451b271d55c77dd22fbc0585abacf2f45a46c7f3a2555f7385dcc184",
@@ -11234,15 +11054,6 @@
       "path": "lib/active_record/relation.rb",
       "key": "ActiveRecord::Relation#reload@0",
       "digest": "1eceb428f78ea1989f40ba8763c90f436c03cc8cf11a47e7599c2e0120f92746",
-      "state": "active",
-      "detail": null
-    },
-    {
-      "gem": "activerecord",
-      "version": "8.1.4.1",
-      "path": "lib/active_record/relation.rb",
-      "key": "ActiveRecord::Relation#reset@0",
-      "digest": "7ea7691dd141c7b825aea83d91ed53830d2529c90199b386589a1bc658d2c6eb",
       "state": "active",
       "detail": null
     },
@@ -11639,24 +11450,6 @@
       "path": "lib/active_record/relation/query_methods.rb",
       "key": "ActiveRecord::QueryMethods#annotate@0",
       "digest": "5c7370f5f1d87a7811848aed1a00eabc97588dbea6458672d85f4073b71a373b",
-      "state": "active",
-      "detail": null
-    },
-    {
-      "gem": "activerecord",
-      "version": "8.1.4.1",
-      "path": "lib/active_record/relation/query_methods.rb",
-      "key": "ActiveRecord::QueryMethods#arel@0",
-      "digest": "3438a30f05c36e25fa234b937ae791efdfde97c2f5fae2450285a9dfcf5f9a2c",
-      "state": "active",
-      "detail": null
-    },
-    {
-      "gem": "activerecord",
-      "version": "8.1.4.1",
-      "path": "lib/active_record/relation/query_methods.rb",
-      "key": "ActiveRecord::QueryMethods#build_arel@0",
-      "digest": "de7b432ec3023ef5ff53a3d7f2a609a93dff296ceeab60a3797cb7f4ee5b59ed",
       "state": "active",
       "detail": null
     },
@@ -39617,28 +39410,6 @@
       "ahead": []
     },
     {
-      "owner": "ActiveRecord::ConnectionHandling",
-      "name": "connection",
-      "state": "defined",
-      "gem": "activerecord",
-      "path": "lib/active_record/connection_handling.rb",
-      "defined_as": "def",
-      "defined_by": null,
-      "reads": null,
-      "ahead": []
-    },
-    {
-      "owner": "ActiveRecord::ConnectionHandling",
-      "name": "lease_connection",
-      "state": "defined",
-      "gem": "activerecord",
-      "path": "lib/active_record/connection_handling.rb",
-      "defined_as": "def",
-      "defined_by": null,
-      "reads": null,
-      "ahead": []
-    },
-    {
       "owner": "ActiveRecord::Core",
       "name": "blank?",
       "state": "defined",
@@ -39652,17 +39423,6 @@
     {
       "owner": "ActiveRecord::Core",
       "name": "present?",
-      "state": "defined",
-      "gem": "activerecord",
-      "path": "lib/active_record/core.rb",
-      "defined_as": "def",
-      "defined_by": null,
-      "reads": null,
-      "ahead": []
-    },
-    {
-      "owner": "ActiveRecord::Core::ClassMethods",
-      "name": "arel_table",
       "state": "defined",
       "gem": "activerecord",
       "path": "lib/active_record/core.rb",
@@ -39749,22 +39509,6 @@
         },
         {
           "name": "ActiveRecord::Migration::Compatibility::V7_0",
-          "kind": "class"
-        }
-      ]
-    },
-    {
-      "owner": "ActiveRecord::QueryMethods",
-      "name": "arel",
-      "state": "defined",
-      "gem": "activerecord",
-      "path": "lib/active_record/relation/query_methods.rb",
-      "defined_as": "def",
-      "defined_by": null,
-      "reads": null,
-      "ahead": [
-        {
-          "name": "ActiveRecord::Associations::CollectionProxy",
           "kind": "class"
         }
       ]
@@ -40344,11 +40088,6 @@
   "expansions": {
     "attachment_names": [],
     "configured_application": [],
-    "connection_adapter": [
-      {
-        "connection": "ActiveRecord::ConnectionAdapters::SQLite3Adapter"
-      }
-    ],
     "controller_renders": [],
     "default_time_zone": [
       {}

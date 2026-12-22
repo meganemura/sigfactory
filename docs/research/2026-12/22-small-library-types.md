@@ -1,6 +1,6 @@
 # Types of small library methods
 
-Application code calls the same few library methods again and again: `response.headers`, `Time.current`, `Time.zone`, a class's `arel_table` and `connection`, and a relation's `arel`.
+Application code calls the same few library methods again and again: `response.headers`, `Time.current`, and `Time.zone`.
 Their results were untyped, and so was each call on them.
 Each has a type now, with `sigfactory rbs` as it is, where the booted app and its code show that it holds.
 
@@ -11,8 +11,6 @@ Each has a type now, with `sigfactory rbs` as it is, where the booted app and it
 | `Response#headers`, a controller's `headers` | the class that Action Dispatch makes | the code writes the response's `@headers` or calls its writer, or may make a subclass of the response |
 | `Time.zone`, `Time.current` | `ActiveSupport::TimeZone`, `ActiveSupport::TimeWithZone` | the app boots with no default zone, a class inherits from `Time`, the code calls `zone_default=`, or it writes the zone past `Time.zone=` |
 | `now` and `at` of a zone, and `Time.current` through `now` | `ActiveSupport::TimeWithZone` | the code may give a zone a `now` of its own |
-| `arel_table`, `arel` | `Arel::Table`, `Arel::SelectManager` | the code writes the variable |
-| `connection` of a class | the adapter class | the configurations name more than one adapter, or the code connects to a database that the text does not name |
 
 ## Counterexamples that changed the rules
 
@@ -24,10 +22,12 @@ Each has a type now, with `sigfactory rbs` as it is, where the booted app and it
 
 ## Left out
 
-Two more readers had a type in an earlier form of this change, and a counterexample took each away.
+Five more readers had a type in an earlier form of this change, and a counterexample took each away.
 
 - `flash.now` gives what `FlashNow.new` gives, once for a flash. The gate read the writers of the variable and not the `new` of the class, which an app can define again.
 - The `record` of an `ActiveRecord::RecordInvalid` is nil where the code makes the error with no record. The gate let the class stand as the argument of a call that makes no error, such as `retry_on`, and knew the call by its name alone. A method of the app with that name can raise the class.
+- `arel_table` and `arel` give what `Arel::Table.new` and `Arel::SelectManager.new` give, and an app can prepend a `new` of its own to either class.
+- `connection` gives what the class's pool gives, and an app can define `lease_connection` on that one pool object.
 
 Each can come back when its rule asks who answers the call, and not how it is spelled.
 
@@ -38,12 +38,12 @@ Calls with a typed receiver, over the whole app with types from bodies on, check
 | App | Before | After | Calls |
 | --- | --- | --- | --- |
 | Campfire | 670 | 726 | 2,526 |
-| Writebook | 582 | 585 | 1,480 |
-| Lobsters | 2,631 | 2,690 | 5,535 |
+| Writebook | 582 | 582 | 1,480 |
+| Lobsters | 2,631 | 2,654 | 5,535 |
 
 No call lost its receiver's type.
 Campfire keeps `Time.current` untyped: a test gives a class a method under a computed name, which may be `now`.
-The 52 probe rows of `test/probes/library-types`, each run with Steep and scarp on a booted shop, hold no type that a value breaks: 12 types hold, and 40 stay untyped, where the code breaks the premise or the reader is left out.
+The 46 probe rows of `test/probes/library-types`, each run with Steep and scarp on a booted shop, hold no type that a value breaks: 6 types hold, and 40 stay untyped, where the code breaks the premise or the reader is left out.
 
 ## Next
 

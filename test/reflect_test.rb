@@ -24,19 +24,6 @@ class ReflectTest < Minitest::Test
 
   SENTINEL = BasicObject.new
 
-  # A connection by a configuration's name is one of those the booted app
-  # lists. Any other may have another adapter.
-  def test_a_connection_to_no_configuration_by_its_name_settles_no_adapter
-    ["Legacy.establish_connection(ENV[\"LEGACY_URL\"])", "establish_connection(adapter: \"mysql2\")", "establish_connection(**given)", "connects_to database: { writing: ENV[\"X\"] }",
-     "connects_to(**given)", "Legacy.send(:establish_connection, given)", %q(Legacy.send(:"establish_\x63onnection", given))].each do |text|
-      assert Sigfactory::Reflect::Connections.opens_another?(text), text
-    end
-    ["ActiveRecord::Base.establish_connection", "establish_connection :primary", "connects_to database: { writing: :primary, reading: :replica }",
-     "connects_to shards: { one: { writing: :one } }", "# establish_connection(url)"].each do |text|
-      refute Sigfactory::Reflect::Connections.opens_another?(text), text
-    end
-  end
-
   # A subclass may leave out what the library's class sets when it is made.
   def test_a_text_that_may_make_a_subclass
     names = %w[ActionDispatch::Response ActionController::Live::Response]
