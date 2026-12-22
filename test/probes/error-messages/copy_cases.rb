@@ -1,5 +1,6 @@
 SHOP = {
   "write" => {
+    "app/services/overrides/error_summary_override.rb" => "# stock Errors\n",
     "app/models/message_reader.rb" => <<~RUBY
       class MessageReader
         def errors = self

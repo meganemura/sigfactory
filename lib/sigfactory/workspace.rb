@@ -776,6 +776,16 @@ module Sigfactory
       inventory = [] #: Array[Redefined::Definition]
       inventory = Redefined.definitions(texts) unless closed.empty? || late
       closed.each do |member|
+        # Errors exposes its backing Array through objects. A singleton
+        # map can return a scalar, and a replacement deep_dup can install
+        # an arbitrary collection without calling copy!. These calls are
+        # on the Array, outside the on-self chain checked by member.calls.
+        if member.owner == "ActiveModel::Errors" && member.name == "full_messages"
+          replacements = answered_ahead(texts, %w[map deep_dup], aside(facts, texts, ["Array"]), inventory, late, instance: true)
+          if (place = replacements.values.first)
+            found["#full_messages"] ||= place
+          end
+        end
         names = [member.name, *member.calls.map { _1.split("#", 2).last.to_s }].uniq
         held = [member.owner, *member.calls.map { _1.split("#", 2).first.to_s }].uniq
         instance = !member.owner.include?(Signatures::SINGLETON) && member.calls.none? { _1.include?(Signatures::SINGLETON) }

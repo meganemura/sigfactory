@@ -7,6 +7,8 @@ class ErrorMessagesTest < Minitest::Test
     Shop.require!(self)
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
+      # Shop ships an unloaded prepend that replaces full_messages.
+      Probe.write(dir, "app/services/overrides/error_summary_override.rb", "# stock Errors\n")
       path = File.join(dir, "sig/sigfactory/active_model/errors.rbs")
       probe = "app/models/message_probe.rb"
       Probe.write(dir, probe, <<~SRC)
@@ -26,6 +28,12 @@ class ErrorMessagesTest < Minitest::Test
       Probe.write(dir, "app/models/message_write.rb", <<~SRC)
         class MessageWrite
           def change(errors, other) = errors.copy!(other)
+        end
+      SRC
+      assert_equal ["  def full_messages: () ?{ (untyped) -> untyped } -> untyped"], read.call
+      Probe.write(dir, "app/models/message_write.rb", <<~SRC)
+        class MessageWrite
+          def change(errors) = errors.objects.define_singleton_method(:map) { 7 }
         end
       SRC
       assert_equal ["  def full_messages: () ?{ (untyped) -> untyped } -> untyped"], read.call
