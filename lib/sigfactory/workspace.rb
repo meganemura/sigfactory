@@ -314,13 +314,14 @@ module Sigfactory
 
     # The app's files with code that the caller does not read, each with its
     # text: Ruby that the check leaves out, and templates. Every reader that
-    # asks who else calls a method reads this one list.
+    # asks who else calls a method reads this one list. What `vendor/` holds
+    # is a library's code, and the folders the app writes hold no caller.
     # @rbs read: Array[String]
     #: (Array[String]) -> Hash[String, String]
     def other_texts(read)
       ruby, templates = code_files
       taken = read.to_set
-      ruby.merge(templates).reject { |path, _| taken.include?(path) }
+      ruby.merge(templates).reject { |path, _| taken.include?(path) || path.start_with?("vendor/") || WRITTEN.include?(path.split("/").first) }
     end
 
     # The facts of a plain project, from its text alone, written as
