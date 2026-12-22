@@ -261,7 +261,7 @@ module Sigfactory
     def self.calls(text, names, bare_outside: true)
       # A name can be written with escapes (:"reque\x73t="), which only the
       # parser reads.
-      wanted = text.match?(/\\[xu0-7cCM]/) ? names : names.select { text.include?(_1.delete_suffix("=")) }
+      wanted = text.include?("\\") ? names : names.select { text.include?(_1.delete_suffix("=")) }
       return [] if wanted.empty?
 
       result = Prism.parse(text)
@@ -445,7 +445,10 @@ module Sigfactory
     # @rbs names: Array[String]
     #: (String, Array[String]) -> Array[[String, String?]]
     def self.writes_on(text, names)
-      wanted = names.select { text.include?(_1) }
+      # An attribute writer names the variable with no @, attr_internal
+      # with no @_, and a name written with escapes only the parser reads.
+      internal = text.include?("attr_internal")
+      wanted = text.include?("\\") ? names : names.select { text.include?(_1.delete_prefix("@")) || (internal && text.include?(_1.delete_prefix("@_"))) }
       return [] if wanted.empty?
 
       result = Prism.parse(text)
@@ -467,12 +470,62 @@ module Sigfactory
           if node.name == :instance_variable_set && (first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)) && wanted.include?(first.unescaped)
             found << [first.unescaped, node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode) ? owner : nil]
           end
+          # A send of the name, or a method object's call, on any object.
+          found.concat((literals(node.arguments&.arguments || []) & wanted).map { [_1, nil] }) unless IVAR_READS.include?(node.name.to_s)
+          (attribute_writes(node, result.value) & wanted).each do |name|
+            found << [name, node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode) ? owner : nil]
+          end
         end
         inner, inner_nesting = within(node, owner, around)
         node.compact_child_nodes.each do |child|
           nesting[child] = inner_nesting
           queue << [child, inner]
         end
+      end
+      found
+    end
+
+    # The calls that make a writer of an instance variable, whose name they
+    # take with no @. The writer runs on any object of the class, so its
+    # write counts though no text names the variable.
+    WRITER_MACROS = %w[attr_writer attr_accessor attr attr_internal attr_internal_writer attr_internal_accessor].freeze #: Array[String]
+
+    # The calls that take a variable's name and leave it as it is, and
+    # instance_variable_set, whose object writes_on reads.
+    IVAR_READS = %w[instance_variable_get instance_variable_defined? instance_variable_set].freeze #: Array[String]
+
+    # The variables that a call makes a writer of, by one of
+    # WRITER_MACROS or by its name in a send. Where an argument is no
+    # literal, as in `attr_writer(*NAMES)`, it may be any name the text
+    # holds as a symbol or a string.
+    # @rbs node: Prism::CallNode
+    # @rbs root: Prism::Node
+    #: (Prism::CallNode, Prism::Node) -> Array[String]
+    def self.attribute_writes(node, root)
+      given = node.arguments&.arguments || []
+      called = node.name.to_s
+      first = given.first
+      if FORWARDERS.include?(called) && (first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode))
+        called = first.unescaped
+        given = given.drop(1)
+        given = [root] if given.empty?
+      end
+      return [] unless WRITER_MACROS.include?(called)
+
+      given = [root] unless given.all? { _1.is_a?(Prism::SymbolNode) || _1.is_a?(Prism::StringNode) }
+      mark = called.start_with?("attr_internal") ? "@_" : "@"
+      literals(given).map { "#{mark}#{_1}" }
+    end
+
+    # The symbols and strings written under the nodes.
+    # @rbs nodes: Array[Prism::Node]
+    #: (Array[Prism::Node]) -> Array[String]
+    def self.literals(nodes)
+      queue = nodes.dup
+      found = [] #: Array[String]
+      while (node = queue.pop)
+        found << node.unescaped if node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode)
+        queue.concat(node.compact_child_nodes)
       end
       found
     end

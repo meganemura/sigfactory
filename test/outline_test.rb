@@ -655,6 +655,20 @@ class OutlineTest < Minitest::Test
   end
 
   # An alias copies what Ruby finds first, a prepended module included.
+  # An attribute writer writes the variable with no text that names it.
+  def test_attribute_writers_write_the_variable_they_name
+    writes = ->(line) { Sigfactory::Outline.writes_on("class Desk\n  #{line}\nend\n", %w[@_seal]) }
+    ["attr_writer :_seal", "attr_accessor \"_seal\"", "attr_internal_writer :seal", "attr_accessor(*%i[_ink _seal])",
+     "NAMES = %i[_seal].freeze\n  attr_writer(*NAMES)", "%i[_seal].each { attr_writer _1 }", "send(:attr_writer, :_seal)",
+     "attr_writer :\"_sea\\l\""].each do |line|
+      assert_equal [["@_seal", "Desk"]], writes.(line), line
+    end
+    assert_equal [["@_seal", nil]], Sigfactory::Outline.writes_on("Desk.attr_writer :_seal\n", %w[@_seal])
+    assert_equal [["@_seal", nil]], writes.("def a = public_send(:instance_variable_set, :@_seal, 7)")
+    assert_empty writes.("def a = instance_variable_get(:@_seal)")
+    ["attr_reader :_seal", "attr_writer :seal", "attr_internal_reader :seal", "def _seal = 1"].each { |line| assert_empty writes.(line), line }
+  end
+
   def test_prepended_names_the_classes_a_module_may_be_prepended_to
     text = <<~RUBY
       class Own
