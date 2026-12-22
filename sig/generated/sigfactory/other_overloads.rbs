@@ -307,16 +307,17 @@ module Sigfactory
     def fitting: (Reading, untyped, ?holder: untyped, ?as_typed: bool, ?refused: [ untyped, Reading ]?) -> Array[[ untyped, Array[Hash[[ Symbol, String ], untyped]] ]]
 
     # What each way to pass the arguments takes for granted, on top of what
-    # is given; empty where the overload does not take them.
+    # is given; empty where the overload does not take them. block is the
+    # block the call writes, or the `&value` it passes as one.
     # @rbs method_type: untyped
     # @rbs node: untyped
     # @rbs arguments: Array[untyped]
-    # @rbs block: bool
+    # @rbs block: untyped
     # @rbs given: Hash[[Symbol, String], untyped]
     # @rbs as_typed: bool
     # @rbs refused: [untyped, Reading]?
-    # : (untyped, untyped, Array[untyped], bool, Hash[[Symbol, String], untyped], bool, [untyped, Reading]?) -> Array[Hash[[Symbol, String], untyped]]
-    def taking: (untyped, untyped, Array[untyped], bool, Hash[[ Symbol, String ], untyped], bool, [ untyped, Reading ]?) -> Array[Hash[[ Symbol, String ], untyped]]
+    # : (untyped, untyped, Array[untyped], untyped, Hash[[Symbol, String], untyped], bool, [untyped, Reading]?) -> Array[Hash[[Symbol, String], untyped]]
+    def taking: (untyped, untyped, Array[untyped], untyped, Hash[[ Symbol, String ], untyped], bool, [ untyped, Reading ]?) -> Array[Hash[[ Symbol, String ], untyped]]
 
     # @rbs node: untyped
     # @rbs type: untyped
@@ -325,6 +326,40 @@ module Sigfactory
     # @rbs refused: [untyped, Reading]?
     # : (untyped, untyped, Array[Hash[[Symbol, String], untyped]], bool, [untyped, Reading]?) -> Array[Hash[[Symbol, String], untyped]]
     def passing: (untyped, untyped, Array[Hash[[ Symbol, String ], untyped]], bool, [ untyped, Reading ]?) -> Array[Hash[[ Symbol, String ], untyped]]
+
+    # Whether the overload takes the call's block. The body of a block the
+    # call writes is not read here. A `&value` is one only where its type is
+    # a proc the overload takes: what the `to_proc` of anything else gives,
+    # such as that of a Symbol in a local, is not known, so it does not fit.
+    # @rbs block: untyped
+    # @rbs taken: untyped
+    # @rbs givens: Array[Hash[[Symbol, String], untyped]]
+    # @rbs as_typed: bool
+    # : (untyped, untyped, Array[Hash[[Symbol, String], untyped]], bool) -> Array[Hash[[Symbol, String], untyped]]
+    def passing_block: (untyped, untyped, Array[Hash[[ Symbol, String ], untyped]], bool) -> Array[Hash[[ Symbol, String ], untyped]]
+
+    # Whether `&:name` works as the block: what the block is given first
+    # answers the name, and takes the rest.
+    # @rbs name: Symbol
+    # @rbs taken: untyped
+    # : (Symbol, untyped) -> bool
+    def calls_named?: (Symbol, untyped) -> bool
+
+    # Whether `&method(:name)` works as the block.
+    # @rbs node: untyped
+    # @rbs taken: untyped
+    # : (untyped, untyped) -> bool
+    def calls_method?: (untyped, untyped) -> bool
+
+    # Whether an overload of the named method takes and gives what the
+    # function does.
+    # @rbs type: untyped
+    # @rbs name: Symbol
+    # @rbs taken: untyped
+    # @rbs function: untyped
+    # @rbs public_only: bool
+    # : (untyped, Symbol, untyped, untyped, public_only: bool) -> bool
+    def answers?: (untyped, Symbol, untyped, untyped, public_only: bool) -> bool
 
     # A hash with its keys written out, against a record or a Hash.
     # @rbs node: untyped
@@ -343,8 +378,10 @@ module Sigfactory
     # : (Array[untyped], untyped, Array[Hash[[Symbol, String], untyped]], bool, [untyped, Reading]?) -> Array[Hash[[Symbol, String], untyped]]
     def passing_member: (Array[untyped], untyped, Array[Hash[[ Symbol, String ], untyped]], bool, [ untyped, Reading ]?) -> Array[Hash[[ Symbol, String ], untyped]]
 
-    # A method type with its own type parameters untyped: what the call
-    # makes of them is not known for an overload the checker did not take.
+    # A method type with its own type parameters untyped, or at their bounds:
+    # what the call makes of them is not known for an overload the checker
+    # did not take, but no more than the bound fits. A bound that names a
+    # parameter has it untyped.
     # @rbs method_type: untyped
     # : (untyped) -> untyped
     def instantiated: (untyped) -> untyped
@@ -389,6 +426,19 @@ module Sigfactory
     # @rbs expected: untyped
     # : (untyped, untyped) -> bool
     def subtype?: (untyped, untyped) -> bool
+
+    # The type a literal has wherever it stands. The checker types one as
+    # what the overload it took asks for, such as Numeric for 2, and gives
+    # none to an argument of a call with a block that it refused.
+    # @rbs node: untyped
+    # : (untyped) -> untyped
+    def literal_of: (untyped) -> untyped
+
+    # Whether the checker typed the node. An argument it did not type is not
+    # an untyped one: nothing says what it is.
+    # @rbs node: untyped
+    # : (untyped) -> bool
+    def reached?: (untyped) -> bool
 
     # A node the checker gave no type is one it did not reach.
     # @rbs node: untyped
