@@ -8,6 +8,7 @@ require_relative "literal"
 require_relative "closed_world"
 require_relative "facts"
 require_relative "results"
+require_relative "ruby_calls"
 
 module Sigfactory
   # The parameter types of the app's own private methods and of each
@@ -523,6 +524,10 @@ module Sigfactory
       left = "so sigfactory leaves its parameters untyped"
       relay = names.find { _1.how == "relay" }
       return "a dispatch at #{relay.path}:#{relay.line} can forward another method name, #{left}" if relay
+
+      if RubyCalls.may_call?(method.name)
+        return "Ruby itself may call a method named #{method.name}, private or not, #{left}"
+      end
 
       callers = method.callers.to_set
       named = names.find { %w[symbol string].include?(_1.how) && _1.name == method.name }

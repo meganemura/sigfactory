@@ -8,6 +8,7 @@ require_relative "facts"
 require_relative "assigned"
 require_relative "closed_world"
 require_relative "results"
+require_relative "ruby_calls"
 
 module Sigfactory
   # Finds where every read in a def sees the same write or excludes nil.
@@ -599,8 +600,10 @@ module Sigfactory
         @ends[key] = Path.new(self, klass, @name, found.last.path, halts: true).run(found.last.node.body, false) != false
       end
 
+      # Whether something may run the method with no call of it in the text:
+      # a symbol names it, or Ruby calls a method of that name itself.
       #: (Symbol) -> bool
-      def named?(name) = @code.family(@owner).any? { @code.classes.fetch(_1).named.include?(name) }
+      def named?(name) = RubyCalls.may_call?(name) || @code.family(@owner).any? { @code.classes.fetch(_1).named.include?(name) }
     end
 
     # One walk of a def's body in the order Ruby runs it, with whether the
