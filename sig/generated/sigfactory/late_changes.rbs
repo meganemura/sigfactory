@@ -39,6 +39,17 @@ module Sigfactory
 
     DEFAULT_SCOPE: String
 
+    # What gives a relation other columns in place. The relation keeps its
+    # type, so each record that it gives after that is one of the model to a
+    # signature, and holds nil or another value under the name of a column.
+    # No text shows which objects are the same relation, so the name counts
+    # wherever a text spells it. `merge!` is a name of a Hash too, so it
+    # counts where it takes a relation of other columns, or a hash of them.
+    PROJECTS: Set[Symbol]
+
+    # The keys that merge! takes in place of a relation, and refuses others.
+    MERGED_KEYS: Set[String]
+
     # Calls that give a constant another value or take it away.
     CONSTANT_CALLS: Array[Symbol]
 
@@ -97,6 +108,8 @@ module Sigfactory
     @at: Prism::Node?
 
     @path: String
+
+    @merging: bool
 
     @found: Array[Redefined::Definition]
 
@@ -224,6 +237,12 @@ module Sigfactory
     # : (Prism::CallNode, Frame) -> void
     def visit_call: (Prism::CallNode, Frame) -> void
 
+    # Whether the call gives its receiver other columns in place. A class is
+    # no relation, and neither is what a method of the app's by the name is
+    # called on with no receiver.
+    # : (Prism::CallNode) -> bool
+    def projects?: (Prism::CallNode) -> bool
+
     # A literal string that a call runs as code is read as code there.
     # : (Prism::CallNode, Prism::Node?, Frame) -> void
     def run: (Prism::CallNode, Prism::Node?, Frame) -> void
@@ -277,10 +296,16 @@ module Sigfactory
     # : (Prism::ConstantReadNode | Prism::ConstantPathNode, Frame) -> Array[String]?
     def constant_reached: (Prism::ConstantReadNode | Prism::ConstantPathNode, Frame) -> Array[String]?
 
+    # A relation outlives the boot, so the change counts where the boot ran
+    # it too: it is not settled.
+    # : (Prism::Node) -> void
+    def projected: (Prism::Node) -> void
+
     # @rbs node: Prism::Node
     # @rbs owners: Array[String]?
     # @rbs names: Array[String]?
-    # : (Prism::Node, Array[String]?, Array[String]?) -> void
-    def note: (Prism::Node, Array[String]?, Array[String]?) -> void
+    # @rbs settled: bool
+    # : (Prism::Node, Array[String]?, Array[String]?, ?settled: bool) -> void
+    def note: (Prism::Node, Array[String]?, Array[String]?, ?settled: bool) -> void
   end
 end

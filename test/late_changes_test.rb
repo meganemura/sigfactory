@@ -135,6 +135,22 @@ class LateChangesTest < Minitest::Test
     assert_empty found("class Late\n  def default_scope = 1\nend")
   end
 
+  # The relation is the same object under any name, so the change counts on
+  # every model. The boot does not settle it: the relation outlives the boot.
+  def test_a_relation_that_gets_other_columns_in_place
+    ["rows.reselect!(:id)", "Order.all._select!(:id)", "rows.select_values = [:id]", "rows.select_values += [:id]", "rows.from!(\"orders\")", "rows.public_send(:reselect!, :id)",
+     "%w[reselect! limit!].each { rows.send(_1, 1) }", "rows.method(:reselect!).call(:id)", "rows.merge!(Order.select(:id))", "rows.send(:merge!, Order.where(id: 1).select(:id).order(:id))",
+     "(thin = Order.reselect(:id); rows.merge!(thin))", "rows.merge!(few ? Order.all : Order.select(:id))", "rows.merge!(select: [:id])", "rows.merge(limit: 1, \"select\" => [:id])"].each do |code|
+      assert_includes found(go(code)), [ANY, %w[placed_at total]], code
+    end
+    assert_includes found("class Order\n  scope :thin, -> { select(:id) }\n  def self.go(rows) = rows.merge!(thin)\nend"), [ANY, %w[placed_at total]]
+    ["rows.where!(id: 1)", "rows.merge!(Order.where(id: 1))", "rows.merge!(any)", "rows.merge!(limit: 1)", "rows.merge!(select: 1, label: 2)", "rows.merge!(**any)", "rows.merge!(Order.all.select { any })",
+     "Webhook.from!(any)", "any.start_with?(\"\\xFF\\xD8\")"].each { |code| assert_empty found(go(code)), code }
+    own = "class Late\n  def from!(text) = text\n  def go = from!(1)\n  def names = %i[from!]\nend"
+    assert_empty found(own)
+    assert_includes found("#{own}\nclass Later\n  def go(rows) = rows.from!(\"orders\")\nend"), [ANY, %w[placed_at total]]
+  end
+
   def test_another_class_under_the_name_of_a_model
     ["Object.const_set(:Order, any)", "Object.send(:remove_const, :Order)"].each { assert_equal [[ORDER, nil]], found(go(_1)), _1 }
     assert_equal [[["Shop::Cart"], nil]], found(go("Shop.const_set(\"Cart\", any)"))
