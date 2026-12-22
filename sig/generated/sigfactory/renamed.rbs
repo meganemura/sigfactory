@@ -22,6 +22,11 @@ module Sigfactory
     # The methods of Ruby that the readers look for by name.
     WATCHED: Set[Symbol]
 
+    # Those whose other names are put back. The readers of a class_eval find
+    # its other names themselves, and trust a call under one less than the
+    # same call by Ruby's name.
+    PUT_BACK: Set[Symbol]
+
     # The calls that give a method another name, or make a method of a
     # method object.
     NAMERS: Set[Symbol]
@@ -130,7 +135,7 @@ module Sigfactory
     # : (String, Symbol?, Array[Symbol?]) -> void
     def give: (String, Symbol?, Array[Symbol?]) -> void
 
-    # The method of Ruby that a name means.
+    # The method of Ruby that a name means, where it is one to put back.
     # @rbs name: Symbol
     # : (Symbol) -> Symbol?
     def original: (Symbol) -> Symbol?
