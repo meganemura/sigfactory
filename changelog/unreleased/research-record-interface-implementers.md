@@ -1,0 +1,1 @@
+- A model's record interface (`Order::_Record`), which its concerns take as self, now carries `%a{implemented_by: ::Order}`. A rename tool such as tydy can follow a call through it to the model, where it refused the rename before.

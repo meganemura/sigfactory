@@ -1364,6 +1364,20 @@ module Sigfactory
         hosts.include?(model)
       end
 
+      # The model alone, as the classes whose objects can stand behind its
+      # record interface, where nothing but the model mixes in a module that
+      # takes the interface as its self type. Nil where a library class or
+      # another object of the app does, which the interface cannot name.
+      # @rbs model: String
+      #: (String) -> Array[String]?
+      def record_implementers(model)
+        hosts = @facts.namespaces.filter_map { _1.name if _1.kind == "module" && sole_model(_1.name) == model }
+        return nil if @facts.patches.any? { (_1.includes + _1.prepends + _1.extends).intersect?(hosts) }
+        return nil if @facts.namespaces.any? { _1.extends.intersect?(hosts) }
+
+        ["::#{model}"]
+      end
+
       # The names that the modules taking the model's record interface as
       # their self type can call on it, as their texts spell them, or nil
       # when one of those texts was not read or may call any name. Only
@@ -3601,6 +3615,10 @@ module Sigfactory
       #: () -> bool
       def record_host? = @writer.record_host?(@name)
 
+      # (Writer#record_implementers)
+      #: () -> Array[String]?
+      def record_implementers = @writer.record_implementers(@name)
+
       # (Writer#shipped_contract_name?)
       # @rbs owner: String
       # @rbs name: String
@@ -4952,7 +4970,7 @@ module Sigfactory
           #{sections.map { indent(_1) }.join("\n\n")}
           end
 
-          #{generated.map { |mod, lines| "module #{mod}\n#{indent(lines)}\nend\n\n" }.join}#{"interface #{interface}\n#{indent(shared)}\nend\n\n" if host}#{Signatures.implemented_by(["::#{@model.name}"])}interface #{Signatures.unsaved_interface(@model.name)}
+          #{generated.map { |mod, lines| "module #{mod}\n#{indent(lines)}\nend\n\n" }.join}#{"#{Signatures.implemented_by(@skeleton.record_implementers)}interface #{interface}\n#{indent(shared)}\nend\n\n" if host}#{Signatures.implemented_by(["::#{@model.name}"])}interface #{Signatures.unsaved_interface(@model.name)}
           #{indent(unsaved)}
           end
 

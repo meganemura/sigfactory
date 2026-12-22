@@ -198,6 +198,23 @@ class SharedRecordTest < Minitest::Test
     assert_equal "singleton(::Coupon) | singleton(::Customer)", self_of.call("Labelled::ClassMethods")
   end
 
+  # A call that a concern makes on self goes through the model's record
+  # interface, and only the model's records stand behind it, so a rename can
+  # follow the call. Where something else mixes the concern in or extends it,
+  # the interface names no class.
+  def test_the_record_interface_names_its_model_where_nothing_else_takes_the_concern
+    order = ->(facts) { Sigfactory::Signatures.of(facts, Shop.declarations, Shop.outlines).fetch("order.rbs") }
+    listed = "%a{implemented_by: ::Order}\ninterface ::Order::_Record\n"
+    assert_includes order.(Shop.facts), listed
+    first, *rest = Shop.facts.patches
+    %i[includes extends prepends].each do |mixin|
+      patched = Shop.facts.with(patches: [first.with(mixin => [*first.public_send(mixin), "Order::Printable"]), *rest])
+      refute_includes order.(patched), listed, mixin
+    end
+    extending = Shop.facts.with(namespaces: Shop.facts.namespaces.map { _1.name == "Coupon" ? _1.with(extends: [*_1.extends, "Order::Printable"]) : _1 })
+    refute_includes order.(extending), listed
+  end
+
   # A library class the app mixes the concern into runs it too, and the
   # facts list none of its objects, so self stays the shared interface and
   # the interface names no classes.

@@ -424,6 +424,7 @@ class ::Order < ::ApplicationRecord
                | () { (::Order) -> boolish } -> ::Order?
 end
 
+%a{implemented_by: ::Order}
 interface ::Order::_Record
   def class: () -> singleton(::Order)
   %a{pure} def status: () -> ("pending" | "paid" | "shipped")?

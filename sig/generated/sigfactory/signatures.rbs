@@ -833,6 +833,14 @@ module Sigfactory
       # : (String) -> bool
       def record_host?: (String) -> bool
 
+      # The model alone, as the classes whose objects can stand behind its
+      # record interface, where nothing but the model mixes in a module that
+      # takes the interface as its self type. Nil where a library class or
+      # another object of the app does, which the interface cannot name.
+      # @rbs model: String
+      # : (String) -> Array[String]?
+      def record_implementers: (String) -> Array[String]?
+
       # The names that the modules taking the model's record interface as
       # their self type can call on it, as their texts spell them, or nil
       # when one of those texts was not read or may call any name. Only
@@ -1800,6 +1808,10 @@ module Sigfactory
       # its self type (Writer#record_host?).
       # : () -> bool
       def record_host?: () -> bool
+
+      # (Writer#record_implementers)
+      # : () -> Array[String]?
+      def record_implementers: () -> Array[String]?
 
       # (Writer#shipped_contract_name?)
       # @rbs owner: String
