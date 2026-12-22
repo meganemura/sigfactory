@@ -17,31 +17,62 @@ Three things can still answer, and each takes types away:
 
 - A library that holds the name. Reflect asks every module of the booted process, private constants and autoloads that have not run included. On four apps this costs 19 of 191 names.
 - A class that answers `const_missing` itself.
-- Code that writes a constant it does not name: a computed `const_set` or send with something to hand on, an eval of a string, a template that may do so, a `load` of a file that is not Ruby by its name. A computed name counts as settled only where every caller of the method around it spells the name.
+- Code that writes a constant it does not name, which the next section is about.
 
-A list or a hash holds the types of its elements only where `freeze` is called on the literal itself.
+A list or a hash is `::Array[untyped]` or `::Hash[untyped, untyped]`.
+Its elements would be known, but a copy of a frozen list can grow, and the checker keeps the element type of the copy (`KINDS.dup << "total"`).
 Another `freeze`, `+`, `-`, or `*` in the app's texts, on any class or in a refinement, takes the types that stand on it away.
 So does a `using`, since a refinement of a library does not show on the class.
 
+## Which code writes a constant without naming it
+
+The first rule listed the calls that take a name, and followed a parameter to the callers that the texts show.
+Both failed.
+Each review found one more call that takes a name, such as `Symbol#to_proc`, `enum_for`, or `def_delegator`.
+And a method has callers that no text shows: Ruby calls `method_added`, and Active Job calls `perform`.
+
+The rule now looks for the names themselves, wherever they stand.
+
+- The constant's name as a string or a symbol, or before an assignment inside a string, takes the type of that name away. A call that only reads, as `const_get` does, is left out.
+- A method that writes a constant or runs a string (`const_set`, `class_eval`, and the like), spelled as a string or a symbol or defined again, takes every type away. The literal form `send(:const_set, :NAME, value)` counts as the write it is.
+- A computed name takes every type away wherever a call takes the name of a method, and so does an eval of code that is no literal. Nobody asks which values the name can have.
+- A template, or a file of any other kind that no parser here reads, is searched for the same by its text.
+
+## Which files count
+
+Every Ruby file of the app is read, checked or not: tests, Rake tasks, scripts with no ending, and files in folders that a link leads to.
+Files of other kinds count too, since `load` runs a file of any name.
+
+A `load` takes every type away unless its path is settled and is one of the texts read.
+A path is settled when it starts at `Rails.root`, `__dir__`, or `__FILE__` and the rest is written out, in a local too.
+`load "config/limits.rb"` is not settled, because Ruby looks for it on its load path and then in the folder the process runs in.
+An earlier form compared the end of the path. An unrelated `lib/config/limits.rb` then stood for a `config/limits.rb` that no one had read.
+
+`Dir.glob("#{Rails.root}/app/overrides/**/*_override.rb").each { load _1 }`, which the Rails guide shows, takes nothing away: each file it can give is one of the texts.
+That holds for a folder of the app that contains no skipped folder (`node_modules`, `sig`, `vendor/bundle`, `vendor/cache`), and only where no link leads to a file of the app.
+
 ## What is taken for granted
 
-A library may hold, write, or remove the name only for a while during the boot, or be loaded after it.
-The facts are one look at the app after the boot, so they cannot show it.
+- No library holds, writes, or removes the name at another time than the booted app showed. The facts are one look at the app after the boot.
+- The app hands no library a name it put together in place of spelling it, as `%w[const set].join("_")` does.
+- A computed `require` loads one of the app's texts or a library's file.
+
 `sigfactory assumed` prints this.
 
 ## Measured
 
-Calls whose result has a type, on 2d35ce96, off and on for the switch. The two columns are with types from bodies off and on.
+Calls whose result has a type, off and on for the switch. The two columns are with types from bodies off and on.
 
 | App | Types from bodies off | Types from bodies on | Constants typed |
 | --- | ---: | ---: | ---: |
-| CodeTriage | 1,311 to 1,320 | 1,394 to 1,403 | 7 |
-| Writebook | 2,253 to 2,263 | 2,324 to 2,334 | 48 |
-| Campfire | 3,240 to 3,273 | 3,280 to 3,313 | 68 |
-| Lobsters | 7,063 to 7,117 | 7,184 to 7,238 | 70 |
+| CodeTriage | TODO(measure) | TODO(measure) | 7 |
+| Writebook | TODO(measure) | TODO(measure) | 0 |
+| Campfire | TODO(measure) | TODO(measure) | 0 |
+| Lobsters | TODO(measure) | TODO(measure) | 69 |
 
-The sum is 106 more calls in both.
-Campfire gains two false errors: the checker leaves the type variable of `Hash#reduce` open where the start value is untyped, and then refuses `gsub` on it.
+Writebook had 48 and Campfire 68 under the first rule.
+One line in each takes them all away: a `class_eval` of `"def #{name}"` in Writebook, and `public_send(direction, size)` in Campfire.
+Neither writes a constant, but to know that, the rule must show that no one else calls the method around the line.
 
-Nine reads on a booted shop, of which seven find another value than the constant's own, are in `test/probes/literal-constants/`.
-All seven stay untyped with Steep and scarp, and the two controls have a type that holds the value.
+`test/probes/literal-constants/` holds reads that find another value than the constant's own, each seen on a booted shop, and controls beside them.
+No such read has a type that its value breaks, with Steep and scarp, and the controls keep theirs.
