@@ -96,3 +96,17 @@ The booted app holds the schema with its types, so the declaration is read there
 - An argument with `loads:` gives a record of the app. It could have the model's type, through `object_from_id`, which is the app's own code. That is a rule of its own.
 - A list could be typed as `Array[Integer?]`. The nil is real, and it would be a finding in every app that maps over a list, so it waits for a count on real apps.
 - `def resolve(**args)` reads the keys of a hash. A hash has one type for all its values, so only named keywords have types.
+
+## How much there is to type
+
+Five published gems with a GraphQL API (decidim-api, -core, -meetings, and -proposals 0.32.3, and solidus_graphql_api 0.3.1) declare 125 arguments, counted from their text.
+
+| Arguments | Count |
+|---|---:|
+| one of graphql-ruby's scalars | 88 |
+| of these, required, with no `prepare` and no `loads` | 30 |
+| a list | 6 |
+| another type: an enum, an input object, JSON, or a type of the gem | 31 |
+
+So about a quarter could have a type with no nil. Most of the other scalars could have one with nil, but for those with `prepare` or `loads` (20 arguments of any type have one).
+The count reads declarations alone. How many of them reach a method as a named keyword, and how many of those methods keep the type under B3, needs a booted app.
