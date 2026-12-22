@@ -16,7 +16,7 @@ module Sigfactory
     # : (Prism::CallNode, Facts, Array[Redefined::Definition]) -> Array[String]?
     def self.footprint: (Prism::CallNode, Facts, Array[Redefined::Definition]) -> Array[String]?
 
-    # : (Prism::CallNode, Prism::DefNode?, Array[Prism::CallNode]) -> bool
-    def self.forwarded?: (Prism::CallNode, Prism::DefNode?, Array[Prism::CallNode]) -> bool
+    # : (Prism::CallNode, Prism::DefNode?, Array[Prism::CallNode], Array[Symbol]) -> bool
+    def self.forwarded?: (Prism::CallNode, Prism::DefNode?, Array[Prism::CallNode], Array[Symbol]) -> bool
   end
 end

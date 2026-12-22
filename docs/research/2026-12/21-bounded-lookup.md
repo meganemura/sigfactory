@@ -181,3 +181,41 @@ outside the checked source.
 Nine tests passed with 80 assertions. The same 190-file Campfire
 replay retained 8 of 869 blocked keys, unchanged from 8b7f10fc.
 No default change or additional coverage is attributed to this guard.
+
+### Indirect wrapper calls via symbol conversion
+
+An explicit call to a wrapper with first is not evidence that all
+entries use first or last. The following dispatch returns [2] on Ruby
+even though the visible direct call returns [1].
+
+```ruby
+class Box
+  def self.pick(items, key, n) = items.public_send(key, n)
+end
+def dispatch
+  yield Box, [1, 2], :drop, 1
+end
+Box.pick([1, 2], :first, 1)
+chosen = %w[pi ck].join.to_sym
+dispatch(&chosen)
+```
+
+The first yielded argument is the receiver. The remaining arguments
+reach the wrapper. Explicit to_proc has the same issue. On 7cf96f5f
+the computed block case failed to retain the wildcard. Reuse the
+existing computed_proc? screen and reject literal dispatcher symbols
+in block passes or explicit conversions. A named block parameter
+forwarded without rebinding introduces no new selector conversion.
+Its origin still needs coverage. Ordinary literal symbols remain
+eligible unless they name the wrapper or a dispatcher.
+
+This only protects the disabled lookup experiment. It assumes ordinary
+symbol conversion and a complete inventory of origins. It does not
+establish external caller closure or stability of the target methods.
+
+Run bundle exec ruby -Itest test/lookup_premise_test.rb. Ten tests
+passed with 94 assertions. On the partial Campfire 8a58768a snapshot,
+read the 190 Ruby files under app and lib with Redefined.definitions.
+Redefined.reasons_for reported 869 keys before BoundedLookup.narrow
+and eight after, unchanged from the previous experiment. This checks
+retained eligibility, not the number of typed calls or a fresh boot.

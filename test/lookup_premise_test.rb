@@ -104,6 +104,30 @@ class LookupPremiseTest < Minitest::Test
     refute reasons(Source + "Box.try(:other)").key?(["app/box.rb", 8])
   end
 
+  def test_computed_symbol_proc_can_supply_an_unseen_selector
+    receiver = Class.new do
+      def self.pick(items, key, n) = items.public_send(key, n)
+    end
+    chosen = %w[pi ck].join.to_sym
+    dispatch = ->(&action) { action.call(receiver, [1, 2], :drop, 1) }
+    assert_equal [1], receiver.pick([1, 2], :first, 1)
+    assert_equal [2], dispatch.call(&chosen)
+    assert_equal [2], chosen.to_proc.call(receiver, [1, 2], :drop, 1)
+
+    [
+      "class Child < Box; def relay = super(&:send); end",
+      "dispatch(&chosen)", "dispatch(&:send)", "dispatch(&:public_send)",
+      "chosen.to_proc.call(Box, xs, :drop, 1)", ":__send__.to_proc",
+      "def go(&b); b = chosen; dispatch(&b); end",
+      "def go(&b); list.each { |b| dispatch(&b) }; end"
+    ].each do |access|
+      assert reasons(Source + access).key?(["app/box.rb", 8]), access
+    end
+    ["dispatch(&:size)", ":size.to_proc", "def go(&b); dispatch(&b); end"].each do |access|
+      refute reasons(Source + access).key?(["app/box.rb", 8]), access
+    end
+  end
+
   def test_super_can_supply_an_unseen_selector
     ["super(items, :eval, n)", "super", "super()"].each do |body|
       override = "class Child < Box; def self.pick(items, key, n); #{body}; end; end"

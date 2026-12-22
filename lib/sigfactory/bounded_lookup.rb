@@ -9,6 +9,8 @@ module Sigfactory
     def self.narrow(rows, texts, facts, boot: {})
       return rows unless facts.read_from == "app"
 
+      accessors = ClosedWorld::SENDS + ClosedWorld::METHOD_OBJECTS + %i[try try! enum_for to_enum to_proc]
+      unknown_proc = false
       references = Set.new #: Set[String]
       calls = [] #: Array[Prism::CallNode]
       sites = {} #: Hash[[String, Integer, Symbol], [Prism::CallNode, Prism::DefNode?, bool]?]
@@ -16,10 +18,21 @@ module Sigfactory
         parsed = Prism.parse(text)
         return rows unless parsed.success?
 
+        # A computed symbol can dispatch the wrapper with the remaining
+        # yielded arguments. A named block forwarded unchanged is not
+        # itself a new conversion site.
+        unknown_proc ||= Redefined.computed_proc?(parsed.value, nil)
         walk(parsed.value, nil, false) do |node, method, nested|
           if node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode)
             references << node.unescaped
           end
+          # A literal dispatcher can still consume a computed selector
+          # supplied at invocation, including a block passed to super.
+          symbol = case node
+                   when Prism::BlockArgumentNode then node.expression
+                   when Prism::CallNode then node.receiver if node.name == :to_proc
+                   end
+          unknown_proc = true if symbol.is_a?(Prism::SymbolNode) && accessors.any? { _1.to_s == symbol.unescaped }
           # Super reaches a same-name ancestor without a CallNode.
           # Its actual selector may differ from the direct caller's.
           if method && (node.is_a?(Prism::SuperNode) || node.is_a?(Prism::ForwardingSuperNode))
@@ -41,7 +54,7 @@ module Sigfactory
         site = sites[[row.path, row.offset, kind]] or next row
         call, method, nested = site
 
-        if row.label == "public_send of a computed name" && method && !references.include?(method.name.to_s) && forwarded?(call, method, calls)
+        if !unknown_proc && row.label == "public_send of a computed name" && method && !references.include?(method.name.to_s) && forwarded?(call, method, calls, accessors)
           next
         end
         if !nested && row.label.start_with?("prepend of ") && call.name == :prepend
@@ -127,8 +140,8 @@ module Sigfactory
       names
     end
 
-    #: (Prism::CallNode, Prism::DefNode?, Array[Prism::CallNode]) -> bool
-    def self.forwarded?(call, method, calls)
+    #: (Prism::CallNode, Prism::DefNode?, Array[Prism::CallNode], Array[Symbol]) -> bool
+    def self.forwarded?(call, method, calls, accessors)
       return false unless method && method.receiver.is_a?(Prism::SelfNode) && call.name == :public_send && !call.block
       selector = call.arguments&.arguments&.first
       return false unless selector.is_a?(Prism::LocalVariableReadNode) && selector.depth.zero?
@@ -160,9 +173,8 @@ module Sigfactory
       # Deferred enumeration, a method object or try can invoke this
       # wrapper without a direct CallNode naming it. A literal dispatcher
       # can also enter a second dispatch with a computed selector.
-      accessors = ClosedWorld::SENDS + ClosedWorld::METHOD_OBJECTS + %i[try try! enum_for to_enum]
       return false if calls.any? do |other|
-        next false if other.equal?(call) || !accessors.include?(other.name)
+        next false if other.equal?(call) || other.name == :to_proc || !accessors.include?(other.name)
 
         key = other.arguments&.arguments&.first
         next true unless key.is_a?(Prism::SymbolNode) || key.is_a?(Prism::StringNode)
