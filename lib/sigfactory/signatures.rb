@@ -7,6 +7,7 @@ require_relative "facts"
 require_relative "rake_files"
 require_relative "grouped_scopes"
 require_relative "guards"
+require_relative "helper_self"
 require_relative "outline"
 require_relative "parameters"
 require_relative "current_attributes"
@@ -486,6 +487,18 @@ module Sigfactory
       return [] if contracts.all? { _1.guards.empty? }
 
       Writer.new(facts, declared, outlines, contracts, written:, files: false).guards
+    end
+
+    # The view helpers of the app that a class includes too, each with who
+    # holds it, for HelperSelf to say what self is in their defs.
+    # @rbs facts: Facts
+    # @rbs declared: Declarations
+    # @rbs outlines: Array[Outline::Namespace]
+    # @rbs contracts: Array[Contracts::Contract]
+    #: (Facts, Declarations, Array[Outline::Namespace], Array[Contracts::Contract]) -> [Array[HelperSelf::Mixed], ^(String) -> bool]
+    def self.mixed_helpers(facts, declared, outlines, contracts)
+      writer = Writer.new(facts, declared, outlines, contracts, files: false)
+      [writer.mixed_helpers, ->(name) { writer.known?(name) }]
     end
 
     # The interface a guard's reader is read through after the callback:
@@ -1043,6 +1056,8 @@ module Sigfactory
       # @rbs @writer_chains: Array[[Array[String], Array[String]]]?
       # @rbs @record_hosts: Set[String]?
       # @rbs @column_tags: Hash[bool, Hash[String, Integer]]
+      # @rbs @view_helpers: Hash[Array[String], Set[String]]
+      # @rbs @mixed_helper_holders: Hash[String, Array[String]]?
       # @rbs @tested: Hash[String, String]
       # @rbs @mailer_forwards: bool
       # @rbs @mailer_redelivers: bool
@@ -1136,6 +1151,7 @@ module Sigfactory
         @untyped = []
         @models = {} #: Hash[String, Model]
         @column_tags = {} #: Hash[bool, Hash[String, Integer]]
+        @view_helpers = {} #: Hash[Array[String], Set[String]]
         @shared = {} #: Hash[String, Array[String]]
         @before_enumerable = {} #: Hash[String, Array[[String, String]]]
         outside.each do |found|
@@ -1391,14 +1407,68 @@ module Sigfactory
       # @rbs name: String
       #: (String) -> Array[Facts::Method]
       def view_methods(name)
-        views = @facts.views.select { _1.helpers.include?(name) }
+        views = @facts.views.select { view_helpers(_1).include?(name) }
         return [] if views.empty?
 
-        fellows = views.map { _1.helpers.to_set }.reduce(:&).to_a.sort - [name]
+        fellows = views.map { view_helpers(_1) }.reduce(:&).to_a.sort - [name]
         shared = views.map { |view| view.helper_methods.map(&:name).to_set }.reduce(:&)
         helpers = fellows.flat_map { |fellow| namespace_named(fellow)&.defined_methods || [] }
         given = views.first&.helper_methods || []
         [*helpers, *given.select { shared.include?(_1.name) }].select { !_1.singleton && _1.visibility == "public" }.uniq(&:name)
+      end
+
+      # The helper modules a view mixes in: the ones the facts name, and the
+      # app's modules those include, since the module Rails makes for a
+      # controller's helpers holds the app's own.
+      # @rbs view: Facts::View
+      #: (Facts::View) -> Set[String]
+      def view_helpers(view)
+        @view_helpers[view.helpers] ||= view.helpers.to_set | lineage(view.helpers).reject { outside?(_1) }
+      end
+
+      # Whether views mix the module in and a class of the app includes it
+      # too, so that neither is its self type.
+      # @rbs name: String
+      #: (String) -> bool
+      def mixed_helper?(name) = mixed_helper_holders.key?(name)
+
+      # The classes of the app that include each helper module of a view,
+      # itself or through another module, by the module. A module that only
+      # views mix in, as the one Rails makes for a controller, holds
+      # nothing.
+      #: () -> Hash[String, Array[String]]
+      def mixed_helper_holders
+        @mixed_helper_holders ||= begin
+          classes = (@facts.namespaces + @facts.patches).select { _1.kind == "class" }
+          @facts.views.map { view_helpers(_1) }.uniq.reduce(Set.new, :|).sort.filter_map do |name|
+            namespace = namespace_named(name)
+            next unless namespace && namespace.kind == "module" && !outside?(name) && namespace.self_type.nil? && !@declared.self_type?(name)
+
+            holders = classes.select { |held| lineage(held.includes + held.prepends).include?(name) }.map(&:name)
+            [name, holders]
+          end.to_h
+        end
+      end
+
+      #: () -> Array[HelperSelf::Mixed]
+      def mixed_helpers
+        mixed_helper_holders.filter_map do |name, holders|
+          # Something extends a module's object with it, or the module
+          # itself: its defs run there too.
+          next if (@facts.namespaces + @facts.patches).any? { lineage(_1.extends).include?(name) }
+          next unless known?(name) && holders.all? { known?(_1) }
+
+          below = @facts.namespaces.map(&:name).select { |each| holders.include?(each) || lineage([each]).intersect?(holders) }
+          above = lineage(holders) - [name]
+          called = namespace_of(name).defined_methods.reject(&:singleton).map(&:name).select do |method|
+            @declared.method_named?(method) || above.any? { outside?(_1) && instance_method?(_1, method) }
+          end
+          HelperSelf::Mixed.new(
+            name:, view: Skeleton.new(namespace_of(name), self).view_type, holders:, called: called.to_set, selves: (below.flat_map { lineage([_1]) } + above).to_set,
+            mixers: @facts.namespaces.map(&:name).select { lineage([_1]).include?(name) }.to_set,
+            methods: namespace_of(name).defined_methods.reject(&:singleton).to_h { [_1.name, _1.parameters] }
+          )
+        end
       end
 
       # The tag of each column name across the models (Signatures.column_tags).
@@ -3864,6 +3934,12 @@ module Sigfactory
       #: (String, String) -> bool
       def declared_on?(owner, name) = @writer.declared.member?(owner, :instance, name)
 
+      # Self in a def of a helper module that runs in a view. Every view
+      # answers the route helpers, which a module that a class includes too
+      # does not include in its signature.
+      #: () -> String
+      def view_type = ["::#{VIEW}", *ROUTE_HELPERS.fetch("paths").map { "::#{_1}" }, "::#{@name}", ("::#{@name}::_View" unless view_lines.empty?)].compact.join(" & ")
+
       private
 
       # The declaration line with nothing after the name. Every declaration
@@ -4219,7 +4295,7 @@ module Sigfactory
       #: () -> String
       def view_interface
         lines = view_lines
-        lines.empty? || @namespace.self_type != VIEW ? "" : "\ninterface ::#{@name}::_View\n#{Signatures.indent(lines)}\nend\n"
+        lines.empty? || !(@namespace.self_type == VIEW || @writer.mixed_helper?(@name)) ? "" : "\ninterface ::#{@name}::_View\n#{Signatures.indent(lines)}\nend\n"
       end
 
       # The record methods the models that include the module share, when

@@ -1,0 +1,465 @@
+# frozen_string_literal: true
+# rbs_inline: enabled
+
+require "prism"
+require "set"
+require_relative "closed_world"
+require_relative "facts"
+require_relative "given_names"
+require_relative "implements"
+require_relative "parameters"
+require_relative "route_reach"
+
+module Sigfactory
+  # What self is in the defs of a view helper that a class includes too,
+  # as `ApplicationHelper` in a controller. The views and that class share
+  # no class but Object, so RBS can give the module no self type, and the
+  # checker refuses `image_tag` in a def that only a view ever calls.
+  #
+  # A def gets one of two notes. Where a call on the class may reach it,
+  # self is a union of every class that holds the module and of the view:
+  # the checker answers a call on a union only where each member answers
+  # it, so `image_tag` there stays refused, as it fails on the controller.
+  # Where nothing outside the views names the def, self is the view alone.
+  #
+  # The second note says that no call was missed, so it is asked by the
+  # name and not by a list of ways to call: any mention of the name that is
+  # not a call with no receiver in code that runs on a view counts as a
+  # call on the class. So does a call by a computed name that may land on
+  # such an object, a name a signature declares, which a library may call,
+  # and a route's action. The tests are read for who includes the module,
+  # and their calls are not callers: a test of a helper runs in no request.
+  #
+  # A module that the texts hand to anything but `include`, `prepend`, or
+  # `helper` gets no note, since its holders are then not all known.
+  #
+  # It is pure: the texts, and what the facts and signatures say of each
+  # module in; the notes out. It knows Prism and nothing of Steep, files,
+  # or Rails beyond the names of those calls.
+  module HelperSelf
+    # A module that views mix in and a class includes. view is the type of
+    # self in a view. holders are the app's classes that include it, and
+    # mixers every class and module of the app that has it among its
+    # ancestors. methods holds each instance method by name, with its
+    # parameters. selves are the classes and modules whose own code may run
+    # on an object of a holder: a holder, what inherits from it, and what
+    # each of those has among its ancestors. called are the names a library
+    # may call on a holder.
+    Mixed = Data.define(
+      :name, #: String
+      :view, #: String
+      :holders, #: Array[String]
+      :mixers, #: Set[String]
+      :methods, #: Hash[String, Array[Facts::Parameter]]
+      :selves, #: Set[String]
+      :called #: Set[String]
+    )
+
+    # A note for the checker: at the end of a line of a def, the type of
+    # self there. alone says that only views reach the def.
+    Note = Data.define(
+      :path, #: String
+      :line, #: Integer
+      :owner, #: String
+      :method, #: String
+      :type, #: String
+      :alone #: bool
+    )
+
+    # The texts to read. checked are the files the checker reads, others
+    # the app's files with Ruby it does not read, views the Ruby each
+    # template compiles to, and unread the texts of templates and files
+    # that give no Ruby.
+    Texts = Data.define(
+      :checked, #: Hash[String, String]
+      :others, #: Hash[String, String]
+      :views, #: Hash[String, String]
+      :unread #: Array[String]
+    )
+
+    # A call by a name the text does not give: the class it is written in
+    # when it runs on self there, nil for any other receiver, and how many
+    # arguments the method gets, nil when that is not plain.
+    Computed = Data.define(
+      :owner, #: String?
+      :passes #: Integer?
+    )
+
+    # The ways to name a method whose name a computed argument may hold.
+    NAMING = (ClosedWorld::SENDS + ClosedWorld::TRIES + ClosedWorld::METHOD_OBJECTS + %i[alias_method inject reduce to_enum enum_for]).freeze #: Array[Symbol]
+
+    # Calls on the module itself that hand out its methods or run code on
+    # it, so its name before them says nothing of who runs its defs.
+    OPENS = (ClosedWorld::METHOD_OBJECTS + ClosedWorld::BODIES + ClosedWorld::SENDS + %i[extend module_function include? itself then tap dup clone]).freeze #: Array[Symbol]
+
+    # The routes whose action the facts do not fix.
+    OPEN_ROUTES = ["the controller is not fixed", "the action is not fixed"].freeze #: Array[String]
+
+    # @rbs modules: Array[Mixed]
+    # @rbs texts: Texts
+    # @rbs routes: Array[Facts::Route]
+    # @rbs views: Set[String]
+    # @rbs known: ^(String) -> bool
+    #: (Array[Mixed], Texts, Array[Facts::Route], Set[String], ^(String) -> bool) -> Array[Note]
+    def self.notes(modules, texts, routes, views, known)
+      return [] if modules.empty?
+
+      Reach.new(modules, texts, routes, views, known).notes
+    end
+
+    # Whether a path holds a test.
+    #: (String) -> bool
+    def self.test?(path) = path.start_with?("test/", "spec/")
+
+    # The mentions of the texts, and which defs they reach.
+    class Reach
+      # @rbs @modules: Hash[String, Mixed]
+      # @rbs @texts: Texts
+      # @rbs @views: Set[String]
+      # @rbs @known: ^(String) -> bool
+      # @rbs @outside: Set[String]
+      # @rbs @within: Hash[[String, String], Set[String]]
+      # @rbs @computed: Array[Computed]
+      # @rbs @handed: Set[String]
+      # @rbs @added: Hash[String, Set[String]]
+      # @rbs @defs: Array[[String, String, Prism::DefNode]]
+      # @rbs @every: bool
+
+      # @rbs modules: Array[Mixed]
+      # @rbs texts: Texts
+      # @rbs routes: Array[Facts::Route]
+      # @rbs views: Set[String]
+      # @rbs known: ^(String) -> bool
+      #: (Array[Mixed], Texts, Array[Facts::Route], Set[String], ^(String) -> bool) -> void
+      def initialize(modules, texts, routes, views, known)
+        @modules = modules.to_h { [_1.name, _1] }
+        @texts = texts
+        @views = views
+        @known = known
+        @outside = routes.to_set(&:action)
+        @within = Hash.new { |all, key| all[key] = Set.new }
+        @computed = []
+        @handed = Set.new
+        @added = Hash.new { |all, key| all[key] = Set.new }
+        @defs = []
+        code = (texts.checked.to_a + texts.others.to_a).reject { |path, _| HelperSelf.test?(path) }.to_h
+        @every = routes.any? { OPEN_ROUTES.include?(_1.reason) } || RouteReach.runs_actions?(code)
+      end
+
+      #: () -> Array[Note]
+      def notes
+        read
+        reached = reach
+        @defs.filter_map do |path, owner, node|
+          mixed = @modules.fetch(owner)
+          next if @handed.include?(owner) || (mixed.holders.empty? && @added[owner].empty?)
+
+          line = Implements.note_line(node) or next
+          name = node.name.to_s
+          alone = !reached.include?([owner, name])
+          holders = mixed.holders.map { "::#{_1}" } + (@added[owner].to_a - mixed.holders).sort.map { "(::#{_1} & ::#{owner})" }
+          type = alone ? mixed.view : [*holders, "(#{mixed.view})"].join(" | ")
+          Note.new(path:, line:, owner:, method: name, type:, alone:)
+        end
+      end
+
+      private
+
+      #: () -> void
+      def read
+        @texts.checked.each { |path, text| start(Prism.parse(text).value, path, HelperSelf.test?(path) ? :test : :code, checked: true) }
+        @texts.others.each do |path, text|
+          tree = Prism.parse(text)
+          # A template or a configuration file whose Ruby nothing gives.
+          next words(text) if path.end_with?(".erb", ".haml", ".slim", ".yml", ".yaml") || !tree.success?
+
+          start(tree.value, path, HelperSelf.test?(path) ? :test : :code)
+        end
+        @texts.views.each { |path, text| start(Prism.parse(text).value, path, :view) }
+        @texts.unread.each { words(_1) }
+      end
+
+      # @rbs tree: Prism::Node
+      # @rbs path: String
+      # @rbs kind: Symbol
+      # @rbs checked: bool
+      #: (Prism::Node, String, Symbol, ?checked: bool) -> void
+      def start(tree, path, kind, checked: false) = walk(tree, Place.new(path:, kind:, checked:, nesting: [], method: nil, scope: tree, rebound: false))
+
+      # The defs a call on an object of a holder may reach, by module and
+      # name. A def that is reached reaches what it calls with no receiver.
+      #: () -> Set[[String, String]]
+      def reach
+        all = @modules.values.flat_map { |mixed| mixed.methods.keys.map { [mixed, _1] } } #: Array[[Mixed, String]]
+        reached = all.select { |mixed, name| @every || mixed.called.include?(name) || computed?(mixed, name) }.to_set { |mixed, name| [mixed.name, name] } #: Set[[String, String]]
+        keys = all.map { |mixed, name| [mixed.name, name] } #: Array[[String, String]]
+        names = @outside.dup
+        reached.each { names.merge(@within[_1]) }
+        loop do
+          fresh = keys.select { |key| names.include?(key.last) && reached.add?(key) }
+          return reached if fresh.empty?
+
+          fresh.each { names.merge(@within[_1]) }
+        end
+      end
+
+      # Whether a call by a computed name may run the method on an object
+      # of a holder.
+      #: (Mixed, String) -> bool
+      def computed?(mixed, name)
+        method = Parameters::Method.new(owner: mixed.name, name:, parameters: mixed.methods.fetch(name), callers: [mixed.name], open: nil, forwarders: [mixed.name])
+        @computed.any? do |call|
+          owner = call.owner
+          next false if owner && @known.(owner) && !mixed.selves.include?(owner)
+
+          Parameters.accepts?(method, call.passes)
+        end
+      end
+
+      # Every word of a text that gives no Ruby.
+      #: (String) -> void
+      def words(text)
+        text.scan(/[a-zA-Z_][a-zA-Z0-9_]*[?!]?/) { |word| @outside << word.to_s }
+        @modules.each_key { |name| @handed << name if text.include?(name.split("::").last.to_s) }
+      end
+
+      # Where a node stands: its file, whether a request runs that code,
+      # the class or module around it, the def's name, the def or the file
+      # whose locals it reads, and whether a block around it runs on
+      # another self.
+      Place = Data.define(
+        :path, #: String
+        :kind, #: Symbol
+        :checked, #: bool
+        :nesting, #: Array[String]
+        :method, #: String?
+        :scope, #: Prism::Node?
+        :rebound #: bool
+      )
+
+      class Place
+        #: () -> String?
+        def owner = nesting.empty? ? nil : nesting.join("::")
+      end
+
+      # @rbs node: Prism::Node
+      # @rbs place: Place
+      #: (Prism::Node, Place) -> void
+      def walk(node, place)
+        case node
+        when Prism::ClassNode, Prism::ModuleNode
+          walk(node.superclass, place) if node.is_a?(Prism::ClassNode) && node.superclass
+          inner = place.with(nesting: [*place.nesting, node.constant_path.slice.delete_prefix("::")], method: nil, rebound: false)
+          walk(node.body, inner) if node.body
+          return
+        when Prism::SingletonClassNode
+          walk(node.expression, place)
+          # A def there runs on the class or module, and on no view.
+          walk(node.body, place.with(nesting: [*place.nesting, "<singleton>"], method: nil)) if node.body
+          return
+        when Prism::DefNode then return define(node, place)
+        when Prism::AssocNode
+          # The key of a hash or a keyword calls nothing.
+          walk(node.key, place) unless node.key.is_a?(Prism::SymbolNode)
+          walk(node.value, place)
+          return
+        when Prism::SymbolNode, Prism::StringNode
+          @outside << node.unescaped unless place.kind == :test
+          hand(node.unescaped) unless place.kind == :test
+        when Prism::ConstantReadNode, Prism::ConstantPathNode
+          hand(node.slice.delete_prefix("::"))
+          walk(node.parent, place) if node.is_a?(Prism::ConstantPathNode) && node.parent && !constant?(node.parent)
+          return
+        when Prism::BlockArgumentNode then block(node.expression, place)
+        when Prism::CallOrWriteNode, Prism::CallAndWriteNode, Prism::CallOperatorWriteNode
+          @outside << node.read_name.to_s << node.write_name.to_s
+        when Prism::CallNode then return called(node, place)
+        end
+        node.compact_child_nodes.each { walk(_1, place) }
+      end
+
+      # @rbs node: Prism::DefNode
+      # @rbs place: Place
+      #: (Prism::DefNode, Place) -> void
+      def define(node, place)
+        name = node.name.to_s
+        owner = place.owner
+        if owner && @modules.key?(owner) && node.receiver.nil? && place.method.nil?
+          @defs << [place.path, owner, node] if place.checked
+        elsif place.kind != :test
+          # A def of the name elsewhere may stand ahead of the module's and
+          # reach it with super.
+          @outside << name
+        end
+        place = place.with(method: node.receiver ? "self.#{name}" : name, scope: node, rebound: place.rebound || !place.method.nil?)
+        node.compact_child_nodes.each { walk(_1, place) }
+      end
+
+      # @rbs node: Prism::CallNode
+      # @rbs place: Place
+      #: (Prism::CallNode, Place) -> void
+      def called(node, place)
+        receiver = node.receiver
+        own = receiver.nil? || receiver.is_a?(Prism::SelfNode)
+        mention(node.name.to_s, own, receiver, place)
+        by_name(node, own, place)
+        mixes(node, place)
+        walk(receiver, place) if receiver && !(constant?(receiver) && !OPENS.include?(node.name))
+        node.arguments&.arguments&.each { walk(_1, place) unless mixed_in?(node, _1, place) }
+        body = node.block or return
+        # The block of instance_eval runs on another self.
+        place = place.with(rebound: true) if body.is_a?(Prism::BlockNode) && ClosedWorld::BODIES.include?(node.name)
+        walk(body, place)
+      end
+
+      # @rbs name: String
+      # @rbs own: bool
+      # @rbs receiver: Prism::Node?
+      # @rbs place: Place
+      #: (String, bool, Prism::Node?, Place) -> void
+      def mention(name, own, receiver, place)
+        return if place.kind == :test
+
+        owner = place.owner
+        if !own || place.rebound then @outside << name
+        elsif place.kind == :view && owner.nil? then nil
+        elsif owner.nil? || place.method.nil? || place.method.to_s.start_with?("self.") then @outside << name
+        elsif @modules.key?(owner) then @within[[owner, place.method.to_s]] << name
+        elsif !@views.include?(owner) then @outside << name
+        end
+      end
+
+      # A call that runs a method by a name it is given.
+      # @rbs node: Prism::CallNode
+      # @rbs own: bool
+      # @rbs place: Place
+      #: (Prism::CallNode, bool, Place) -> void
+      def by_name(node, own, place)
+        return if place.kind == :test
+
+        given = node.arguments&.arguments || [] #: Array[Prism::Node]
+        if ClosedWorld::STRING_EVALS.include?(node.name) && !given.empty?
+          first = given.first
+          # The words of a string that runs as Ruby, or any name at all.
+          if first.is_a?(Prism::StringNode) || first.is_a?(Prism::InterpolatedStringNode) then words(first.slice)
+          else @computed << Computed.new(owner: nil, passes: nil)
+          end
+          return
+        end
+        return walk_proc(node, place) if node.name == :to_proc
+        return if !NAMING.include?(node.name) || given.empty? || (%i[inject reduce].include?(node.name) && node.block)
+
+        named = %i[inject reduce].include?(node.name) ? given.last : given.first
+        return if named?(named)
+
+        # A view runs its own computed names on itself.
+        return if own && !place.rebound && (place.kind == :view || @views.include?(place.owner.to_s))
+
+        plain = (ClosedWorld::SENDS + ClosedWorld::TRIES).include?(node.name) && !named.is_a?(Prism::SymbolNode) && !named.is_a?(Prism::StringNode) &&
+                given.none? { _1.is_a?(Prism::SplatNode) || _1.is_a?(Prism::KeywordHashNode) || _1.is_a?(Prism::ForwardingArgumentsNode) }
+        @computed << Computed.new(owner: own && !place.rebound ? place.owner : nil, passes: plain ? given.size - 1 : nil)
+      end
+
+      # Whether the node spells a method's name, and not that of another
+      # call by a name, whose own argument may be computed.
+      #: (Prism::Node?) -> bool
+      def named?(node)
+        (node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode)) && !NAMING.include?(node.unescaped.to_sym)
+      end
+
+      # A value handed as a block, which a symbol turns into a call of its
+      # name. A block of the def's own, and a method object, whose name
+      # by_name reads, are no names.
+      # @rbs node: Prism::Node?
+      # @rbs place: Place
+      #: (Prism::Node?, Place) -> void
+      def block(node, place)
+        return if place.kind == :test || node.nil? || named?(node) || node.is_a?(Prism::LambdaNode)
+        return if node.is_a?(Prism::LocalVariableReadNode) && callable?(node.name, place.scope)
+        return if node.is_a?(Prism::CallNode) && ((ClosedWorld::METHOD_OBJECTS + %i[proc lambda]).include?(node.name))
+
+        @computed << Computed.new(owner: nil, passes: nil)
+      end
+
+      # Whether a local is bound once and holds a Proc: the block the def
+      # takes, which Ruby made of a symbol before the body runs, or a
+      # lambda the text writes.
+      # @rbs name: Symbol
+      # @rbs scope: Prism::Node?
+      #: (Symbol, Prism::Node?) -> bool
+      def callable?(name, scope)
+        return false unless scope && GivenNames.bindings(scope, name) == 1
+
+        nodes = [scope] #: Array[Prism::Node]
+        nodes.each do |node|
+          return true if node.is_a?(Prism::BlockParameterNode) && node.name == name
+          return node.value.is_a?(Prism::LambdaNode) if node.is_a?(Prism::LocalVariableWriteNode) && node.name == name
+
+          nodes.concat(node.compact_child_nodes)
+        end
+        false
+      end
+
+      # @rbs node: Prism::CallNode
+      # @rbs place: Place
+      #: (Prism::CallNode, Place) -> void
+      def walk_proc(node, place) = block(node.receiver, place)
+
+      # Classes a text mixes a module into by name, as a gem's class whose
+      # objects then run its defs too.
+      # @rbs node: Prism::CallNode
+      # @rbs place: Place
+      #: (Prism::CallNode, Place) -> void
+      def mixes(node, place)
+        receiver = node.receiver
+        if %i[extend module_function].include?(node.name) && (receiver.nil? || receiver.is_a?(Prism::SelfNode)) && @modules.key?(place.owner.to_s)
+          @handed << place.owner.to_s
+        end
+        return unless %i[include prepend].include?(node.name) && receiver && constant?(receiver)
+
+        target = receiver.slice.delete_prefix("::")
+        node.arguments&.arguments&.each do |given|
+          next unless constant?(given)
+
+          @modules.each_key { |name| @added[name] << target if name == given.slice.delete_prefix("::") && @known.(target) }
+        end
+      end
+
+      # Whether an argument names a module in a call that says who holds
+      # it: an include in a class or module the facts know, an include in a
+      # class the texts name, or a `helper` line.
+      # @rbs call: Prism::CallNode
+      # @rbs given: Prism::Node
+      # @rbs place: Place
+      #: (Prism::CallNode, Prism::Node, Place) -> bool
+      def mixed_in?(call, given, place)
+        return false unless constant?(given)
+
+        name = given.slice.delete_prefix("::")
+        receiver = call.receiver
+        return true if receiver.nil? && call.name == :helper && place.method.nil?
+        return true if place.kind == :test && call.name == :describe
+        return false unless %i[include prepend].include?(call.name)
+        return @added.fetch(name, Set.new).include?(receiver.slice.delete_prefix("::")) if receiver && constant?(receiver)
+
+        mixed = @modules.values.find { ends?(_1.name, name) } or return false
+        receiver.nil? && place.method.nil? && !place.rebound && mixed.mixers.include?(place.owner.to_s)
+      end
+
+      # A module's name as a value: whatever takes it may mix it in.
+      #: (String) -> void
+      def hand(written)
+        @modules.each_key { |name| @handed << name if ends?(name, written) }
+      end
+
+      # Whether a constant as written may be the module of the full name.
+      #: (String, String) -> bool
+      def ends?(name, written) = name == written || name.end_with?("::#{written}")
+
+      #: (Prism::Node?) -> bool
+      def constant?(node)
+        node.is_a?(Prism::ConstantReadNode) || (node.is_a?(Prism::ConstantPathNode) && (node.parent.nil? || constant?(node.parent)))
+      end
+    end
+  end
+end
