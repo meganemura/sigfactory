@@ -804,7 +804,7 @@ module Sigfactory
       taken = (unsaved.map { [_1.path, _1.line] } + guarded.map { [_1.path, _1.line] }).group_by(&:first).transform_values { |rows| rows.to_set(&:last) } #: Hash[String, Set[Integer]]
       files = ruby_texts(project)
       seen, written, writes, truths = guard_starts(project, facts, declared, sources, files)
-      notes = Guarded.notes(files, facts.controllers, variables, taken:, seen:, written:, writes:, truths:)
+      notes = Guarded.notes(files, facts.controllers, variables, taken:, seen:, written:, writes:, truths:, others: @workspace.other_texts(files.keys + facts.templates.map(&:path)))
       project.held_at(notes.group_by(&:path).transform_values { |rows| rows.to_h { [_1.line, [_1.name, _1.type]] } })
     end
 

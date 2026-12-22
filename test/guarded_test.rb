@@ -107,9 +107,9 @@ class GuardedTest < Minitest::Test
   # A block may break out of the call with nil, a method of the texts may be
   # defined again in a subclass, and `or return` never returns.
   def test_a_call_that_is_always_true_ends_the_path_with_and_return
-    noted = ->(line, rest = "", name: "render") {
+    noted = ->(line, rest = "", name: "render", others: {}) {
       text = "class Shelf\n  def pack\n    if !@box\n      #{line}\n    end\n    @box.size\n  end\nend\n#{rest}"
-      Sigfactory::Guarded.notes({ "shop.rb" => text }, [], [["::Shelf", "@box", "::Box | nil"]], truths: Set[["shop.rb", 4, 6 + line.index(name), name]]).any?
+      Sigfactory::Guarded.notes({ "shop.rb" => text }, [], [["::Shelf", "@box", "::Box | nil"]], truths: Set[["shop.rb", 4, 6 + line.index(name), name]], others:).any?
     }
     ["render :empty and return", "render(:empty) && return", "return if render(:empty)", "render :empty and raise", "x = 1; render :empty and return"].each { assert noted.(_1), _1 }
     ["render :empty or return", "render(:empty) { break } and return", "render(:empty, &blk) and return", 
@@ -122,6 +122,8 @@ class GuardedTest < Minitest::Test
      "class Low < Shelf\n  send(*how) { nil }\nend\n", "class Low < Shelf\n  delegate :der, to: :x, prefix: :ren\nend\n", "class Low < Shelf\n  alias :\"ren\#{x}\" quiet\nend\n",
      "class Low < Shelf\n  redefine_method(name) { nil }\nend\n"].each { refute noted.("render :empty and return", _1), _1 }
     refute noted.("label :empty and return", name: "label")
+    assert noted.("render :empty and return", others: { "bin/dev" => "if [ -z \"$render\" ]; then\n  exec foreman\nfi\n", "config/a.rb" => "x = 1\n" })
+    ["LowController.define_method(name) { nil }\n", "class Low < Shelf\n  def render(*) = nil\nend\n"].each { refute noted.("render :empty and return", others: { "config/a.rb" => _1 }), _1 }
     ["class Low < Shelf\n  def render(*) = nil\nend\n", "class Low < Shelf\n  define_method(:render) { nil }\nend\n",
      "class Low < Shelf\n  def quiet = nil\n  alias render quiet\nend\n"].each { refute noted.("render :empty and return", _1), _1 }
   end

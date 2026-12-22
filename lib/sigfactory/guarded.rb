@@ -68,7 +68,8 @@ module Sigfactory
     # reach: each call of one is a call on self that the walk reads.
     # truths holds the calls with no receiver, by path, line, column, and
     # name, whose value is never nil or false, so `render(:new) and return`
-    # always returns.
+    # always returns. others holds the app's files with code that files
+    # leaves out, such as an initializer, which may define the call again.
     # written holds the writes, by path, line, and name, whose value the
     # checker typed without nil. writes holds the values themselves, so
     # a def can exclude types written only in another action.
@@ -80,10 +81,11 @@ module Sigfactory
     # @rbs seen: Set[[String, Symbol]]
     # @rbs written: Set[[String, Integer, String]]
     # @rbs truths: Set[[String, Integer, Integer, String]]
-    #: (Hash[String, String], Array[Facts::Controller], Array[[String, String, String]], ?taken: Hash[String, Set[Integer]], ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?writes: Array[Results::Assignment], ?truths: Set[[String, Integer, Integer, String]]) -> Array[Note]
-    def self.notes(files, controllers, variables, taken: {}, seen: Set.new, written: Set.new, writes: [], truths: Set.new)
+    # @rbs others: Hash[String, String]
+    #: (Hash[String, String], Array[Facts::Controller], Array[[String, String, String]], ?taken: Hash[String, Set[Integer]], ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?writes: Array[Results::Assignment], ?truths: Set[[String, Integer, Integer, String]], ?others: Hash[String, String]) -> Array[Note]
+    def self.notes(files, controllers, variables, taken: {}, seen: Set.new, written: Set.new, writes: [], truths: Set.new, others: {})
       code = Assigned::Code.new(files)
-      truths = library_only(truths, files)
+      truths = library_only(truths, files, others)
       modules = module_defs(files)
       used = taken.transform_values(&:dup)
       groups = writes.group_by { [_1.owner.to_s, _1.name] }
@@ -134,14 +136,17 @@ module Sigfactory
     # a name it does not spell, or runs a string as code.
     # @rbs truths: Set[[String, Integer, Integer, String]]
     # @rbs files: Hash[String, String]
-    #: (Set[[String, Integer, Integer, String]], Hash[String, String]) -> Set[[String, Integer, Integer, String]]
-    def self.library_only(truths, files)
+    # @rbs others: Hash[String, String]
+    #: (Set[[String, Integer, Integer, String]], Hash[String, String], ?Hash[String, String]) -> Set[[String, Integer, Integer, String]]
+    def self.library_only(truths, files, others = {})
       kept = truths.select { ENDERS.include?(_1.last) }.to_set
       return kept if kept.empty?
 
       spelled = Set.new #: Set[String]
-      files.each_value do |text|
-        pending = [Prism.parse(text).value] #: Array[Prism::Node]
+      # What does not parse among the others is no Ruby, such as a shell script.
+      trees = files.values.map { Prism.parse(_1).value } + others.values.map { Prism.parse(_1) }.select(&:success?).map(&:value) #: Array[Prism::Node]
+      trees.each do |tree|
+        pending = [tree]
         while (node = pending.pop)
           return Set.new if unnamed?(node)
 

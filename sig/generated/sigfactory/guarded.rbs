@@ -70,7 +70,8 @@ module Sigfactory
     # reach: each call of one is a call on self that the walk reads.
     # truths holds the calls with no receiver, by path, line, column, and
     # name, whose value is never nil or false, so `render(:new) and return`
-    # always returns.
+    # always returns. others holds the app's files with code that files
+    # leaves out, such as an initializer, which may define the call again.
     # written holds the writes, by path, line, and name, whose value the
     # checker typed without nil. writes holds the values themselves, so
     # a def can exclude types written only in another action.
@@ -82,8 +83,9 @@ module Sigfactory
     # @rbs seen: Set[[String, Symbol]]
     # @rbs written: Set[[String, Integer, String]]
     # @rbs truths: Set[[String, Integer, Integer, String]]
-    # : (Hash[String, String], Array[Facts::Controller], Array[[String, String, String]], ?taken: Hash[String, Set[Integer]], ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?writes: Array[Results::Assignment], ?truths: Set[[String, Integer, Integer, String]]) -> Array[Note]
-    def self.notes: (Hash[String, String], Array[Facts::Controller], Array[[ String, String, String ]], ?taken: Hash[String, Set[Integer]], ?seen: Set[[ String, Symbol ]], ?written: Set[[ String, Integer, String ]], ?writes: Array[Results::Assignment], ?truths: Set[[ String, Integer, Integer, String ]]) -> Array[Note]
+    # @rbs others: Hash[String, String]
+    # : (Hash[String, String], Array[Facts::Controller], Array[[String, String, String]], ?taken: Hash[String, Set[Integer]], ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?writes: Array[Results::Assignment], ?truths: Set[[String, Integer, Integer, String]], ?others: Hash[String, String]) -> Array[Note]
+    def self.notes: (Hash[String, String], Array[Facts::Controller], Array[[ String, String, String ]], ?taken: Hash[String, Set[Integer]], ?seen: Set[[ String, Symbol ]], ?written: Set[[ String, Integer, String ]], ?writes: Array[Results::Assignment], ?truths: Set[[ String, Integer, Integer, String ]], ?others: Hash[String, String]) -> Array[Note]
 
     # The defs of the app's modules, by name: a class that includes a
     # module runs them as its own, so a call on self that no class
@@ -100,8 +102,9 @@ module Sigfactory
     # a name it does not spell, or runs a string as code.
     # @rbs truths: Set[[String, Integer, Integer, String]]
     # @rbs files: Hash[String, String]
-    # : (Set[[String, Integer, Integer, String]], Hash[String, String]) -> Set[[String, Integer, Integer, String]]
-    def self.library_only: (Set[[ String, Integer, Integer, String ]], Hash[String, String]) -> Set[[ String, Integer, Integer, String ]]
+    # @rbs others: Hash[String, String]
+    # : (Set[[String, Integer, Integer, String]], Hash[String, String], ?Hash[String, String]) -> Set[[String, Integer, Integer, String]]
+    def self.library_only: (Set[[ String, Integer, Integer, String ]], Hash[String, String], ?Hash[String, String]) -> Set[[ String, Integer, Integer, String ]]
 
     # The calls that end an action, as `render(:new) and return` does.
     ENDERS: Set[String]
