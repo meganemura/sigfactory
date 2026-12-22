@@ -120,7 +120,10 @@ module Sigfactory
         @nodes[path] = []
         read(path, Prism.parse(text).value, [], false, nil)
       end
-      @reached = calls.group_by { [_1.path, _1.line, _1.name] }.transform_values { |all| all.flat_map(&:reached).map { _1.delete_prefix("::") }.uniq }
+      by_place = calls.group_by do |call|
+        [call.path, call.line, call.name] #: [String, Integer, String]
+      end
+      @reached = by_place.transform_values { |all| all.flat_map(&:reached).map { _1.delete_prefix("::") }.uniq }
       @sites = Hash.new { |hash, key| hash[key] = [] }
       @nodes.each do |path, nodes|
         nodes.each do |node|
@@ -162,7 +165,7 @@ module Sigfactory
     def row(definition, names)
       id = definition.id
       method = @methods[id]
-      parameters = method ? method.parameters : LineAdvice.parameters(definition.node)
+      parameters = @methods.key?(id) ? method.parameters : LineAdvice.parameters(definition.node)
       callers = callers_of(definition)
       types = parameters.to_h { [_1.name.to_s, passed(callers, parameters, _1)] }
       known = types.compact #: Hash[String, String]
@@ -274,10 +277,7 @@ module Sigfactory
       # A value that comes from itself has no source on that way.
       @found[node] = nil
       found = nil #: Source?
-      origins(node).each do |origin|
-        found = origin.is_a?(Source) ? given(origin) : source_of(origin)
-        break if found
-      end
+      origins(node).each { |origin| found ||= origin.is_a?(Source) ? given(origin) : source_of(origin) }
       @found[node] = found
     end
 
