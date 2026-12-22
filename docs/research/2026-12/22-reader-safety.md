@@ -101,7 +101,7 @@ The other two install the writer via on_load and to_prepare in an
 initializer outside the checked files. A separate anonymous class shows
 that installing method_added as an attribute reader can cause an arity
 exception after the next method is already installed. Require names
-disjoint from the Class installation surface in the fragment harness.
+disjoint from the Class and Module installation surfaces in the fragment harness.
 Application mode still has no stock-macro certificate.
 
 Even disregarding all class headers and bare attribute macros, the

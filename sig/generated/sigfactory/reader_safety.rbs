@@ -25,6 +25,7 @@ module Sigfactory
     # The fragment relies on stock installation behavior throughout.
     # Even a disjoint slot must not replace the installation machinery
     # when the receiving module is itself a singleton class.
+    # Class undefines part of Module's API, including module_function.
     INSTALLATION: Set[String]
 
     # : (Prism::CallNode, Array[String], Array[String]) -> bool

@@ -101,7 +101,9 @@ module Sigfactory
     # The fragment relies on stock installation behavior throughout.
     # Even a disjoint slot must not replace the installation machinery
     # when the receiving module is itself a singleton class.
-    INSTALLATION = (Class.instance_methods + Class.private_instance_methods).map(&:to_s).to_set.freeze #: Set[String]
+    # Class undefines part of Module's API, including module_function.
+    INSTALLATION = (Class.instance_methods + Class.private_instance_methods +
+                    Module.instance_methods + Module.private_instance_methods).map(&:to_s).to_set.freeze #: Set[String]
 
     #: (Prism::CallNode, Array[String], Array[String]) -> bool
     def self.inert_attribute?(node, slots, methods)

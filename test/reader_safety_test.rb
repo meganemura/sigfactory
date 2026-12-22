@@ -92,6 +92,25 @@ class ReaderSafetyTest < Minitest::Test
     end
   end
 
+  def test_a_module_can_lose_its_installation_behavior_without_an_exception
+    stock = Module.new do
+      module_function
+      def label = 7
+    end
+    changed = Module.new do
+      singleton_class.attr_reader :module_function
+      module_function
+      def label = 7
+    end
+    assert_equal 7, stock.label
+    refute stock.public_method_defined?(:label)
+    refute_respond_to changed, :label
+    assert changed.public_method_defined?(:label)
+    %w[module_function append_features prepend_features extend_object refine].each do |name|
+      assert rejected("attr_reader :#{name}"), name
+    end
+  end
+
   def test_truth_tests_require_safe_operands_in_the_original_parse
     %w[&& || and or].each do |operator|
       assert_nil rejected("begin; (0 #{operator} nil); end")
