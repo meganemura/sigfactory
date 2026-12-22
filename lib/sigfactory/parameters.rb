@@ -56,6 +56,14 @@ module Sigfactory
     # another selector through a literal dispatch primitive. Its final
     # visibility, receiver and argument count are not established.
     #
+    # A "published" name is one a `public` or `protected` names, so a call on
+    # any receiver may reach the method it makes callable there, nil where
+    # the text does not give it. A "block" name is one a call with no
+    # receiver, or on self, writes in a block: the checker reads it on the
+    # self of the code around, and instance_eval may run it on another. It
+    # is "iterated" where only calls of ITERATORS take the blocks around it,
+    # and an iterator the checked code defines itself is a "defines" name.
+    #
     # passes is, for a call of the send family, how many positional
     # arguments it hands the method it names, nil when that is not plain
     # (a splat, a keyword, or for any other name).
@@ -131,6 +139,18 @@ module Sigfactory
     # Calls whose symbols name a method only to change how it is called:
     # `private :price` does not call price.
     VISIBILITY = %w[private public protected private_constant].freeze #: Array[String]
+
+    # The ones among them that open a private method to a receiver.
+    PUBLISHING = %w[public protected].freeze #: Array[String]
+
+    # The methods of Ruby's collections, and of every object, that call
+    # their block on the self it was written with. Active Record and Active
+    # Support answer several of them, and hand the block on as it came.
+    ITERATORS = %w[each each_with_index each_with_object each_entry each_slice each_cons each_pair each_key each_value reverse_each
+                   map map! collect flat_map filter_map select select! filter filter! reject reject! partition group_by index_by
+                   find detect find_index index rindex any? all? none? one? count sum inject reduce min_by max_by minmax_by sort sort_by
+                   sort_by! uniq zip to_h to_set transform_values transform_values! transform_keys delete_if keep_if take_while
+                   drop_while chunk_while slice_when times upto downto step loop tap then fetch].freeze #: Array[String]
 
     # The types of a receiver that may be an instance of any class.
     ANY = %w[untyped top ::Object ::BasicObject ::Kernel].freeze #: Array[String]
@@ -486,6 +506,9 @@ module Sigfactory
         return "#{spelled} at #{named.path}:#{named.line} names it, and something may call it by that name, #{left}"
       end
 
+      reason = published(method, names) || in_a_block(method, callers, names)
+      return "#{reason}, #{left}" if reason
+
       # Research (SIGFACTORY_SEND_ARITY): a send by a computed name that
       # passes a plain count of arguments reaches only a method that accepts
       # that many, as public_opening reads it; any other raises before its
@@ -525,6 +548,33 @@ module Sigfactory
       return "no call the checker read reaches it, #{left}" if reaching(method, by_name).empty?
 
       nil
+    end
+
+    # Why a call on any receiver may reach a private method: some class, a
+    # subclass of the owner for one, makes the name public again. The
+    # receiver of an unresolved call is unknown, so only the name counts.
+    # @rbs method: Method
+    # @rbs names: Array[Name]
+    #: (Method, Array[Name]) -> String?
+    def self.published(method, names)
+      return if method.name == "initialize"
+
+      name = names.find { _1.how == "published" && (_1.name.nil? || _1.name == method.name) } or return
+      "a visibility call at #{name.path}:#{name.line} may make it public"
+    end
+
+    # Why a call the checker resolved to another method may reach this one:
+    # it has no receiver and sits in a block of a class that is no caller,
+    # and the block may run on an instance of one.
+    # @rbs method: Method
+    # @rbs callers: Set[String]
+    # @rbs names: Array[Name]
+    #: (Method, Set[String], Array[Name]) -> String?
+    def self.in_a_block(method, callers, names)
+      bare = called_as(method)
+      kinds = names.any? { _1.how == "defines" } ? %w[block iterated] : %w[block]
+      name = names.find { kinds.include?(_1.how) && _1.name == bare && !callers.include?(_1.owner.to_s) } or return
+      "the block around the call of #{bare} at #{name.path}:#{name.line} may run on another object"
     end
 
     # Whether an unresolved call of new is written on a constant whose type
@@ -755,7 +805,7 @@ module Sigfactory
     #: (String, String) -> Array[Name]
     def self.names_in(path, text)
       found = [] #: Array[Name]
-      walk(Prism.parse(text).value, [], path, found, false)
+      walk(Prism.parse(text).value, [], path, found, false, nil)
       found
     end
 
@@ -785,18 +835,19 @@ module Sigfactory
     # @rbs path: String
     # @rbs found: Array[Name]
     # @rbs quiet: bool
-    #: (Prism::Node, Array[String], String, Array[Name], bool) -> void
-    def self.walk(node, nesting, path, found, quiet)
+    # @rbs blocked: String?
+    #: (Prism::Node, Array[String], String, Array[Name], bool, String?) -> void
+    def self.walk(node, nesting, path, found, quiet, blocked)
       owner = nesting.empty? ? nil : "::#{nesting.join("::")}"
       case node
       when Prism::ClassNode, Prism::ModuleNode
         inner = nesting + [node.constant_path.slice.delete_prefix("::")]
-        node.compact_child_nodes.each { walk(_1, inner, path, found, false) }
+        node.compact_child_nodes.each { walk(_1, inner, path, found, false, nil) }
         return
       when Prism::AssocNode
         # `price: 1` keys a hash or a keyword; the value may still name one.
-        walk(node.value, nesting, path, found, false) if node.value
-        walk(node.key, nesting, path, found, false) unless node.key.is_a?(Prism::SymbolNode)
+        walk(node.value, nesting, path, found, false, blocked) if node.value
+        walk(node.key, nesting, path, found, false, blocked) unless node.key.is_a?(Prism::SymbolNode)
         return
       when Prism::SymbolNode
         found << Name.new(path: path, line: node.location.start_line, owner: owner, name: node.unescaped, how: "symbol", passes: nil) unless quiet
@@ -820,14 +871,48 @@ module Sigfactory
           end
           found << Name.new(path: path, line: node.location.start_line, owner: owner, name: nil, how: how, passes: plain ? given.arguments.size - 1 : nil)
         end
+        own = node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)
+        note = ->(name, how) { found << Name.new(path: path, line: node.location.start_line, owner: owner, name: name, how: how, passes: nil) }
+        note.(node.name.to_s, blocked) if blocked && own
+        publishes(node).each { note.(_1, "published") }
+        taken = blocked == "block" || !ITERATORS.include?(node.name.to_s) ? "block" : "iterated"
         hushed = VISIBILITY.include?(node.name.to_s) && node.receiver.nil?
-        node.compact_child_nodes.each { walk(_1, nesting, path, found, hushed && _1.equal?(node.arguments)) }
+        node.compact_child_nodes.each { walk(_1, nesting, path, found, hushed && _1.equal?(node.arguments), _1.is_a?(Prism::BlockNode) ? taken : blocked) }
         return
       when Prism::ArgumentsNode
-        node.arguments.each { walk(_1, nesting, path, found, quiet) }
+        node.arguments.each { walk(_1, nesting, path, found, quiet, blocked) }
         return
       end
-      node.compact_child_nodes.each { walk(_1, nesting, path, found, false) }
+      # A def in the checked code may run the block it takes on any object.
+      if node.is_a?(Prism::DefNode) && ITERATORS.include?(node.name.to_s)
+        found << Name.new(path: path, line: node.location.start_line, owner: owner, name: node.name.to_s, how: "defines", passes: nil)
+      end
+      # super hands its block to a method the text does not name.
+      blocked = "block" if node.is_a?(Prism::LambdaNode) || node.is_a?(Prism::SuperNode) || node.is_a?(Prism::ForwardingSuperNode)
+      node.compact_child_nodes.each { walk(_1, nesting, path, found, false, blocked) }
+    end
+
+    # The names a `public` or `protected` call with arguments may publish:
+    # each literal, and nil for an argument the text does not settle. A def
+    # and a call around one (`public attr_reader :price`) give the names
+    # they define, which are no private method's.
+    # @rbs node: Prism::CallNode
+    #: (Prism::CallNode) -> Array[String?]
+    def self.publishes(node)
+      return [] unless PUBLISHING.include?(node.name.to_s)
+
+      given = node.arguments&.arguments.to_a
+      given = given.flat_map { |part| part.is_a?(Prism::ArrayNode) ? part.elements : [part] }
+      given.filter_map do |part|
+        case part
+        when Prism::SymbolNode, Prism::StringNode then [part.unescaped]
+        when Prism::DefNode then nil
+        when Prism::CallNode
+          defines = !part.receiver && (part.arguments&.arguments || []).any? { _1.is_a?(Prism::DefNode) || _1.is_a?(Prism::SymbolNode) || _1.is_a?(Prism::StringNode) }
+          defines ? nil : [nil]
+        else [nil]
+        end
+      end.flatten(1)
     end
   end
 end
