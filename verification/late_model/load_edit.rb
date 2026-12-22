@@ -1,28 +1,37 @@
 # frozen_string_literal: true
 
 # Run with bundle exec ruby -Itest /path/to/load_edit.rb from the target.
-# Only the set of files matching the glob changes between observations.
+# Set NESTED_RULES=1 to edit a file reached through a second loader.
 require "test_helper"
 require "json"
 require "open3"
 require "rbs"
 
 class LoadEditTest < Minitest::Test
-  def test_a_new_file_changes_the_target
+  def test_load_changes_the_target
+    nested = ENV["NESTED_RULES"] == "1"
     Dir.mktmpdir do |root|
       Shop.copy(root, database: true)
       FileUtils.rm_f(File.join(root, Sigfactory::Workspace::FACTS))
+      if nested
+        Probe.write(root, "tmp/loader.rb", 'Dir[Rails.root.join("tmp/**/*.rules")].each { |file| load file }')
+        installer = 'load Rails.root.join("tmp/loader.rb")'
+      else
+        installer = 'Dir[Rails.root.join("tmp/generated/*.rb")].each { |file| require file }'
+      end
       Probe.write(root, "app/models/installer.rb", <<~SRC)
         class Installer
           def self.run
-            Dir[Rails.root.join("tmp/generated/*.rb")].each { |file| require file }
+            #{installer}
           end
         end
       SRC
-      target = "tmp/generated/special_count.rb"
+      target = nested ? "tmp/generated/special_count.rules" : "tmp/generated/special_count.rb"
       observations = [false, true, false].map do |active|
         if active
           Probe.write(root, target, 'GiftCoupon.define_singleton_method(:count) { "local" }')
+        elsif nested
+          Probe.write(root, target, "nil")
         else
           FileUtils.rm_f(File.join(root, target))
         end
@@ -53,6 +62,7 @@ class LoadEditTest < Minitest::Test
     _, err, ok = Open3.capture3(RbConfig.ruby, "-Ilib", "verification/metrics/verified_rbs.rb", "--methods", path, root)
     assert ok.success?, err
     report = JSON.parse(File.read(path))
+    assert_equal ENV.fetch("REV"), report.fetch("revision") if ENV.key?("REV")
     assert_equal true, report.fetch("measured")
     %w[Coupon GiftCoupon Comment].to_h do |model|
       entries = report.fetch("methods").select { _1.fetch("key") == "#{model}.count" }
