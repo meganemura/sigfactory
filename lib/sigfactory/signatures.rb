@@ -1048,6 +1048,8 @@ module Sigfactory
       # @rbs @relation_forwards: bool
       # @rbs @namespaces_by_name: Hash[String, Facts::Namespace]?
       # @rbs @patches_by_name: Hash[String, Facts::Patch]?
+      # @rbs @answer_index: Hash[[String?, String?], Facts::TypedMethod]?
+      # @rbs @indexed_answers: Array[Facts::TypedMethod]?
       # @rbs @shipped_contract_names: Set[[String, String]]?
 
       attr_reader :files #: Hash[String, String]
@@ -2492,7 +2494,7 @@ module Sigfactory
             # skeleton writes as `self.` methods of the owner.
             owner = member.owner.delete_suffix(SINGLETON)
             singleton = owner != member.owner
-            answer = answers&.find { _1.owner == member.owner && _1.name == member.name }
+            answer = answer_to(answers, member.owner, member.name)
             if member.answered_by
               next unless model_made?(owner, singleton) || (!singleton && (configured_application?(owner) || route_parameters?(owner) || controller_renders?(owner)))
 
@@ -2583,6 +2585,26 @@ module Sigfactory
       #: (Contracts::Member) -> String
       def called(member)
         member.owner.end_with?(SINGLETON) ? "#{member.owner.delete_suffix(SINGLETON)}.#{member.name}" : member.method_name
+      end
+
+      # The app's answer for the method of the owner, the first where two
+      # say something of it, from an index per list. The shipped contracts
+      # hold a member for each model and association, so a search of the
+      # list for each took most of the time a large app's check needed.
+      # @rbs answers: Array[Facts::TypedMethod]?
+      # @rbs owner: String?
+      # @rbs name: String?
+      #: (Array[Facts::TypedMethod]?, String?, String?) -> Facts::TypedMethod?
+      def answer_to(answers, owner, name)
+        return nil unless answers
+
+        index = @answer_index
+        # A writer reads one list, so one index is kept.
+        unless index && @indexed_answers.equal?(answers)
+          index = @answer_index = answers.reverse.to_h { [[_1.owner, _1.name], _1] }
+          @indexed_answers = answers
+        end
+        index[[owner, name]]
       end
 
       # The public method of the name that a contract can type: one the
@@ -2696,7 +2718,7 @@ module Sigfactory
             heads = { guard.reader => ["()", guard.kept], guard.test => ["()", nil], guard.callback => [guard.callback_shape, nil] } #: Hash[String, [String, String?]]
             found = heads.to_h do |name, (shape, kept)|
               method = contracted_method(guard.owner, name)
-              answer = answers&.find { _1.owner == guard.owner && _1.name == name }
+              answer = answer_to(answers, guard.owner, name)
               member = Contracts::Member.new(owner: guard.owner, name:, gem: guard.gem, path: guard.path, shape:, type: "() -> untyped", defined_by: nil,
                                              statement: nil, reads: nil, reaches: kept, writers: [], generator: guard.generator, expands: nil, answered_by: nil, by: [], registry: nil,
                                              partial: false, calls: [], closed: false)
@@ -2728,7 +2750,7 @@ module Sigfactory
             # The library's callback guards only where its body runs as it
             # was checked: nothing answers it, or a method it calls on
             # self, ahead of the library's module.
-            called = guard.calls.select { |name| (answers&.find { _1.owner == guard.owner && _1.name == name }&.ahead || []).any? }
+            called = guard.calls.select { |name| (answer_to(answers, guard.owner, name)&.ahead || []).any? }
             library = (found.dig(guard.callback, 1)&.ahead || []).empty? && found.dig(guard.callback, 0).nil? && called.empty?
             unless called.empty?
               leave(guard.owner, subject, "sigfactory reads #{guard.callback} as the app's own callback, since here something answers #{called.join(' and ')} ahead of #{guard.owner}",
@@ -3031,7 +3053,7 @@ module Sigfactory
       def displaced_call(member, answers, premises = [])
         member.calls.each do |call|
           owner, name = call.split("#", 2)
-          answer = answers&.find { _1.owner == owner && _1.name == name }
+          answer = answer_to(answers, owner, name)
           return "the app has not answered for #{call}, which it calls on self" unless answer
           return "#{owner} does not define #{name} itself, which it calls on self" unless answer.state == "defined"
 

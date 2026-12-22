@@ -55,6 +55,41 @@ class SteepfileTest < Minitest::Test
     assert_equal looped, Sigfactory::Steepfile.with_implicit_nil(looped)
   end
 
+  # A name goes with its version, and the line breaks of a call stay.
+  def test_a_library_left_out_moves_no_line
+    text = <<~RUBY
+      library "date"
+      target :app do
+        library "json", "fcntl", "io-nonblock:0"
+        library(
+          "weakref", # added by init
+          "tmpdir"
+        )
+        library :weakref
+        check "app"
+      end
+    RUBY
+    left = Sigfactory::Steepfile.without_libraries(text, %w[fcntl io-nonblock weakref])
+    assert_equal <<~RUBY, left
+      library "date"
+      target :app do
+        library("json")
+        library(
+
+
+      "tmpdir")
+        library()
+        check "app"
+      end
+    RUBY
+    assert_equal text.lines.size, left.lines.size
+  end
+
+  def test_a_name_the_text_computes_stays
+    text = "library(*%w[fcntl])\nlibrary NAME\n"
+    assert_equal text, Sigfactory::Steepfile.without_libraries(text, %w[fcntl])
+  end
+
   def test_text_before_a_block_that_is_not_ascii_moves_nothing
     text = "# 店\ntarget(:app) { check \"app\" }\n"
     assert_equal "# 店\ntarget(:app) { library(\"json\"); check \"app\" }\n", Sigfactory::Steepfile.with_libraries(text, [], { "app" => %w[json] })

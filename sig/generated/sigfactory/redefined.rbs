@@ -9,7 +9,7 @@ module Sigfactory
   # reads only what the texts write; it knows no load order, so another
   # file's definition always counts.
   module Redefined
-    self.@read: [ [ Integer, String?, String? ], [ Array[Definition], Hash[Symbol | Regexp, Symbol] ] ]?
+    self.@read: [ [ Integer, String?, String? ], [ Array[Definition], Hash[Symbol | Regexp, Symbol], Array[String] ] ]?
 
     # Calls that define the names their arguments give.
     DEFINERS: Array[Symbol]
@@ -225,16 +225,31 @@ module Sigfactory
     # : (Hash[String, String]) -> Hash[Symbol | Regexp, Symbol]
     def self.runner_aliases: (Hash[String, String]) -> Hash[Symbol | Regexp, Symbol]
 
-    # The definitions and the runners' aliases of texts, kept for the last
-    # texts read, since Redefined and PlainShadows read the same texts in
-    # one run.
+    # What makes every call of the texts one that may run a runner, as a
+    # clause, or nil where nothing does. A reason names it in place of the
+    # calls, which are all the calls of the texts and nothing to change.
     # @rbs texts: Hash[String, String]
-    # : (Hash[String, String]) -> [Array[Definition], Hash[Symbol | Regexp, Symbol]]
-    def self.read: (Hash[String, String]) -> [ Array[Definition], Hash[Symbol | Regexp, Symbol] ]
+    # : (Hash[String, String]) -> String?
+    def self.any_call: (Hash[String, String]) -> String?
+
+    # The first places of a list, with the total where it holds more.
+    # @rbs places: Array[String]
+    # : (Array[String]) -> String
+    def self.shown: (Array[String]) -> String
+
+    # How many places a reason names.
+    SHOWN: Integer
+
+    # The definitions, the runners' aliases, and the places that make an
+    # alias of any name, of the last texts read, kept since Redefined and
+    # PlainShadows read the same texts in one run.
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> [Array[Definition], Hash[Symbol | Regexp, Symbol], Array[String]]
+    def self.read: (Hash[String, String]) -> [ Array[Definition], Hash[Symbol | Regexp, Symbol], Array[String] ]
 
     # @rbs texts: Hash[String, String]
-    # : (Hash[String, String]) -> [Array[Definition], Hash[Symbol | Regexp, Symbol]]
-    def self.analyze: (Hash[String, String]) -> [ Array[Definition], Hash[Symbol | Regexp, Symbol] ]
+    # : (Hash[String, String]) -> [Array[Definition], Hash[Symbol | Regexp, Symbol], Array[String]]
+    def self.analyze: (Hash[String, String]) -> [ Array[Definition], Hash[Symbol | Regexp, Symbol], Array[String] ]
 
     # The place of each def ("path", line) that another definition may
     # replace, with the reason. With static, only the definitions the text
@@ -653,11 +668,31 @@ module Sigfactory
     # passes, as the walk read them (nil for any). An old name of PROC is
     # a proc or a method object the text does not name, which is a runner
     # only where the texts may make a runner's method object (procs).
-    # @rbs pairs: Array[[Array[String | Regexp]?, Array[String | Regexp]? | Symbol]]
+    # The place of each pair, last, is for a reason.
+    # @rbs pairs: Array[[Array[String | Regexp]?, Array[String | Regexp]? | Symbol, String]]
     # @rbs procs: bool
     # @rbs code: Array[Symbol]
-    # : (Array[[Array[String | Regexp]?, Array[String | Regexp]? | Symbol]], bool, ?Array[Symbol]) -> Hash[Symbol | Regexp, Symbol]
-    def self.alias_map: (Array[[ Array[String | Regexp]?, Array[String | Regexp]? | Symbol ]], bool, ?Array[Symbol]) -> Hash[Symbol | Regexp, Symbol]
+    # : (Array[[Array[String | Regexp]?, Array[String | Regexp]? | Symbol, String]], bool, ?Array[Symbol]) -> Hash[Symbol | Regexp, Symbol]
+    def self.alias_map: (Array[[ Array[String | Regexp]?, Array[String | Regexp]? | Symbol, String ]], bool, ?Array[Symbol]) -> Hash[Symbol | Regexp, Symbol]
+
+    # The runners the old names of one pair stand for, by the aliases found
+    # so far; empty where they stand for none.
+    # @rbs old_names: Array[String | Regexp]? | Symbol
+    # @rbs found: Hash[Symbol | Regexp, Symbol]
+    # @rbs procs: bool
+    # @rbs code: Array[Symbol]
+    # : (Array[String | Regexp]? | Symbol, Hash[Symbol | Regexp, Symbol], bool, Array[Symbol]) -> Array[Symbol]
+    def self.stands: (Array[String | Regexp]? | Symbol, Hash[Symbol | Regexp, Symbol], bool, Array[Symbol]) -> Array[Symbol]
+
+    # Whether the aliases settle the name itself, and not only because any
+    # name may be one.
+    # @rbs aliases: Hash[Symbol | Regexp, Symbol]
+    # @rbs name: Symbol
+    # : (Hash[Symbol | Regexp, Symbol], Symbol) -> bool
+    def self.aliased?: (Hash[Symbol | Regexp, Symbol], Symbol) -> bool
+
+    # The label of a call that may be a runner only because any may.
+    ANY_CALL: String
 
     # What a call of name runs, by the aliases: a runner, WILD, or nil.
     # @rbs aliases: Hash[Symbol | Regexp, Symbol]
@@ -862,7 +897,7 @@ module Sigfactory
 
       @aliases: Hash[Symbol | Regexp, Symbol]
 
-      @pairs: Array[[ Array[String | Regexp]?, Array[String | Regexp]? | Symbol ]]
+      @pairs: Array[[ Array[String | Regexp]?, Array[String | Regexp]? | Symbol, String ]]
 
       @call: Prism::CallNode?
 
@@ -898,14 +933,14 @@ module Sigfactory
       # @rbs hierarchy: Hierarchy
       # @rbs at: Prism::Node?
       # @rbs aliases: Hash[Symbol | Regexp, Symbol]
-      # @rbs pairs: Array[[Array[String | Regexp]?, Array[String | Regexp]? | Symbol]]
+      # @rbs pairs: Array[[Array[String | Regexp]?, Array[String | Regexp]? | Symbol, String]]
       # @rbs prepends: Array[[Definition, Array[String]?]]
       # @rbs assigned: Set[Symbol]
       # @rbs code: Array[Symbol]
       # @rbs macros: Hash[Symbol, Array[Array[Prism::Node]]]?
       # @rbs interpolated: Hash[String, Hash[Symbol, Array[String]?]]
-      # : (String, Hash[Symbol, Prism::ArrayNode], Array[Definition], Hierarchy, ?Prism::Node?, ?Hash[Symbol | Regexp, Symbol], ?Array[[Array[String | Regexp]?, Array[String | Regexp]? | Symbol]], ?Array[[Definition, Array[String]?]], ?Set[Symbol], ?Array[Symbol], ?Hash[Symbol, Array[Array[Prism::Node]]]?, ?Hash[String, Hash[Symbol, Array[String]?]]) -> void
-      def initialize: (String, Hash[Symbol, Prism::ArrayNode], Array[Definition], Hierarchy, ?Prism::Node?, ?Hash[Symbol | Regexp, Symbol], ?Array[[ Array[String | Regexp]?, Array[String | Regexp]? | Symbol ]], ?Array[[ Definition, Array[String]? ]], ?Set[Symbol], ?Array[Symbol], ?Hash[Symbol, Array[Array[Prism::Node]]]?, ?Hash[String, Hash[Symbol, Array[String]?]]) -> void
+      # : (String, Hash[Symbol, Prism::ArrayNode], Array[Definition], Hierarchy, ?Prism::Node?, ?Hash[Symbol | Regexp, Symbol], ?Array[[Array[String | Regexp]?, Array[String | Regexp]? | Symbol, String]], ?Array[[Definition, Array[String]?]], ?Set[Symbol], ?Array[Symbol], ?Hash[Symbol, Array[Array[Prism::Node]]]?, ?Hash[String, Hash[Symbol, Array[String]?]]) -> void
+      def initialize: (String, Hash[Symbol, Prism::ArrayNode], Array[Definition], Hierarchy, ?Prism::Node?, ?Hash[Symbol | Regexp, Symbol], ?Array[[ Array[String | Regexp]?, Array[String | Regexp]? | Symbol, String ]], ?Array[[ Definition, Array[String]? ]], ?Set[Symbol], ?Array[Symbol], ?Hash[Symbol, Array[Array[Prism::Node]]]?, ?Hash[String, Hash[Symbol, Array[String]?]]) -> void
 
       # The bodies that `module_function` with no arguments changes the
       # defs of, from the call to the body's end.
@@ -1184,6 +1219,12 @@ module Sigfactory
       # @rbs label: String
       # : (Prism::Node, Scope, Array[String]?, bool?, Array[String | Regexp]?, String) -> void
       def add: (Prism::Node, Scope, Array[String]?, bool?, Array[String | Regexp]?, String) -> void
+
+      # Where a reason says the node is: the string's own call for a node
+      # of a string the texts run.
+      # @rbs node: Prism::Node
+      # : (Prism::Node) -> String
+      def place: (Prism::Node) -> String
     end
   end
 end

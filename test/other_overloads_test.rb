@@ -1,0 +1,133 @@
+# frozen_string_literal: true
+
+require "test_helper"
+
+# A refusal that comes only from the overload the checker took for an
+# untyped argument is not reported, and every other one is. Each test runs
+# with the checker the run uses, so both are held to the same lines.
+class OtherOverloadsTest < Minitest::Test
+  # Each def of the class with its parameters' types, and what the check
+  # prints for it, without the path.
+  def lines(ruby, rbs)
+    source = "class Probe\n#{ruby.gsub(/^(?=.)/, "  ")}end\n"
+    signature = "class Probe\n#{rbs.gsub(/^/, "  ")}end\n"
+    Probe.check(source, rbs: signature).map { |row| "#{row.line}: #{row.message}" }
+  end
+
+  def test_a_value_that_another_overload_makes_right_is_not_refused
+    assert_equal [], lines(<<~RUBY, <<~RBS)
+      def with_no_else(order, q:)
+        if q
+          delta = 10 - (q || 0)
+          order.line_items.build(quantity: delta)
+        end
+      end
+
+      def in_place(order, q:)
+        order.line_items.build(quantity: 10 - (q || 0))
+      end
+
+      def one_step_on(order, q:)
+        delta = 10 - q
+        total = delta * 2
+        order.line_items.build(quantity: total)
+      end
+
+      def either(order, q:, flag:)
+        order.line_items.build(quantity: flag ? 10 - q : 3)
+      end
+
+      def records(order, ids)
+        wanted = Order.find(ids)
+        [[order] - wanted, wanted - [order], [order] - Order.find(ids), wanted.each { _1 }, wanted.first]
+      end
+
+      def in_a_block(order, ids)
+        wanted = Order.find(ids)
+        3.times { wanted.each { |one| one.note } }
+      end
+    RUBY
+      def with_no_else: (Order order, q: untyped) -> untyped
+      def in_place: (Order order, q: untyped) -> untyped
+      def one_step_on: (Order order, q: untyped) -> untyped
+      def either: (Order order, q: untyped, flag: bool) -> untyped
+      def records: (Order order, untyped ids) -> untyped
+      def in_a_block: (Order order, untyped ids) -> untyped
+    RBS
+  end
+
+  # `find` gives one Order or an Array of them, and neither answers nmae.
+  def test_a_name_that_no_overload_answers_is_refused
+    assert_equal ["3: Type `::Order` does not have method `nmae`", "8: Type `::Order` does not have method `nmae`"], lines(<<~RUBY, <<~RBS)
+      def misspelled(id)
+        Order.find(id).nmae
+      end
+
+      def misspelled_in_a_local(id)
+        order = Order.find(id)
+        order.nmae
+      end
+    RUBY
+      def misspelled: (untyped id) -> untyped
+      def misspelled_in_a_local: (untyped id) -> untyped
+    RBS
+  end
+
+  def test_another_argument_that_is_wrong_is_refused
+    found = lines(<<~RUBY, <<~RBS)
+      def no_column(order, q:)
+        order.line_items.build(quantity: 10 - q, nope: 1)
+      end
+
+      def wrong_type(order, q:)
+        delta = 10 - q
+        order.line_items.build(quantity: delta, sku: 1)
+      end
+    RUBY
+      def no_column: (Order order, q: untyped) -> untyped
+      def wrong_type: (Order order, q: untyped) -> untyped
+    RBS
+    assert_equal ["3: LineItem has no column nope. (columns: id, order_id, sku, quantity, unit_price, created_at, updated_at)", "8: LineItem.sku takes String, not Integer."], found
+  end
+
+  # A type that no untyped argument chose, a local written again, a branch
+  # that chose nothing, a block's parameter of the local's name, and a
+  # parameter written on one way only.
+  def test_a_value_that_no_choice_made_is_refused
+    found = lines(<<~RUBY, <<~RBS)
+      def typed(order)
+        [order] - Order.find(1)
+      end
+
+      def written_again(order, ids)
+        wanted = Order.find(ids)
+        wanted.each { _1 }
+        wanted = 1
+        [order] - wanted
+      end
+
+      def one_branch(order, ids, flag)
+        wanted = flag ? Order.find(ids) : Order.new
+        [order] - wanted
+      end
+
+      def block_parameter(order, ids)
+        wanted = Order.find(ids)
+        [order].each { |wanted| wanted.each { _1 } }
+        wanted
+      end
+
+      def parameter(order, ids, flag)
+        order = Order.find(ids) if flag
+        order.each { _1 }
+      end
+    RUBY
+      def typed: (Order order) -> untyped
+      def written_again: (Order order, untyped ids) -> untyped
+      def one_branch: (Order order, untyped ids, bool flag) -> untyped
+      def block_parameter: (Order order, untyped ids) -> untyped
+      def parameter: (Order order, untyped ids, bool flag) -> untyped
+    RBS
+    assert_equal [3, 10, 15, 20, 26], found.map { _1.to_i }.uniq, found.join("\n")
+  end
+end

@@ -126,7 +126,7 @@ RBS
       kept = JSON.parse(File.read(File.join(dir, Sigfactory::Workspace::RESULTS))).fetch("parameters")
       assert_includes kept, { "owner" => "::Tally", "method" => "counted_by", "parameter" => "count", "type" => "::Integer", "reason" => nil }
 
-      status, out, err = Shop.sigfactory(dir, "untyped")
+      status, out, err = Shop.sigfactory(dir, "untyped", "--all")
       assert_equal 0, status, err
       left = "so sigfactory leaves its parameters untyped"
       [

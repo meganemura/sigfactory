@@ -36,6 +36,45 @@ module Sigfactory
       bytes.force_encoding(text.encoding)
     end
 
+    # The text with the names given left out of every `library` call that
+    # writes them as a string or a symbol. A call that names nothing else
+    # stays, with no argument, because a target that calls `library` at all
+    # sets its own libraries and does not read the ones of the top level.
+    # The line breaks inside a call stay in it, so no line of the text
+    # moves. A name the text computes stays.
+    # @rbs text: String
+    # @rbs names: Array[String]
+    #: (String, Array[String]) -> String
+    def self.without_libraries(text, names)
+      return text if names.empty?
+
+      bytes = text.b
+      library_calls(Prism.parse(text).value).sort_by { _1.location.start_offset }.reverse_each do |node|
+        arguments = node.arguments&.arguments || []
+        kept = arguments.reject { |argument| names.include?(library_name(argument)) }
+        next if kept.size == arguments.size
+
+        place = node.location
+        breaks = "\n" * (place.end_line - place.start_line)
+        bytes[place.start_offset...place.end_offset] = "library(#{breaks}#{kept.map { _1.slice.delete("\n") }.join(", ")})".b
+      end
+      bytes.force_encoding(text.encoding)
+    end
+
+    # @rbs node: untyped
+    #: (untyped) -> Array[untyped]
+    def self.library_calls(node)
+      own = node.is_a?(Prism::CallNode) && node.name == :library && node.receiver.nil? ? [node] : [] #: Array[untyped]
+      own + node.compact_child_nodes.flat_map { library_calls(_1) }
+    end
+
+    # The library an argument names, without the version after its colon.
+    # @rbs argument: untyped
+    #: (untyped) -> String?
+    def self.library_name(argument)
+      argument.unescaped.split(":").first if argument.is_a?(Prism::StringNode) || argument.is_a?(Prism::SymbolNode)
+    end
+
     # The text with `implicitly_returns_nil!` at the start of the block of
     # each target the text shows under its name, so a call of a method its
     # signature marks `%a{implicitly-returns-nil}`, such as `Hash#[]`, has

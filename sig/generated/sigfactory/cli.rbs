@@ -12,6 +12,8 @@ module Sigfactory
 
     @guards: Array[Guards::Guard]?
 
+    @project: Project?
+
     @workspace: Workspace
 
     @err: IO
@@ -60,6 +62,11 @@ module Sigfactory
     # installed.
     # : () -> [Project, Declarations]?
     def library_declarations: () -> [ Project, Declarations ]?
+
+    # The project, with a note of the libraries it leaves out. A command
+    # that opens it again, as init does, says so once.
+    # : () -> Project
+    def open_project: () -> Project
 
     # What the project's signatures declare and the app's facts, each read
     # with what the other says of the standard libraries: the facts name
@@ -453,9 +460,19 @@ module Sigfactory
     # no signature the app reads declares is counted by its library, after
     # the rest, unless all asks for each: an app with no RBS collection has
     # hundreds, and they would hide what the app can do something about.
+    # A reason that holds many entries is printed once, at the first, for
+    # the same cause: one line of code can hold every method of a gem.
     # @rbs json: bool
     # @rbs all: bool
     # : (json: bool, ?all: bool) -> Integer
     def untyped: (json: bool, ?all: bool) -> Integer
+
+    # How many entries a reason that holds more names.
+    HELD_SHOWN: Integer
+
+    # The entries one reason holds, as one subject.
+    # @rbs held: Array[[String, Facts::Untyped]]
+    # : (Array[[String, Facts::Untyped]]) -> String
+    def holds: (Array[[ String, Facts::Untyped ]]) -> String
   end
 end
