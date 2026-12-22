@@ -6199,3 +6199,23 @@ explains that encoding. It does not establish that Ruby extracted all
 scope facts or that every cleared shape was correctly refused. In
 particular, changing an eligible row to a refused row can change output.
 Recheck the bridge whenever writer eligibility changes.
+
+#### Response instance variables and possibly unsaved readers
+
+[ResponseReaders.order](../../verification/lean/ResponseReaders.lean)
+characterizes the two-declaration model with rightmost selection. To
+admit a nullable reader the optional declaration must come last.
+afterSave covers either a valid strict or optional postcondition. It
+does not prove a database transition, nor infer persistence from a call.
+An absent receiver is distinct from a present receiver returning nil.
+
+Run `ruby verification/metrics/response_readers.rb PATH/TO/message.rbs`
+on the historical Lobsters generated file (source 264d589). The reduced
+fixture copies the seven optional reader pairs and save signature, and
+uses the reported instance variable type. Steep 2.1.0 and Scarp each
+rejected 14/14 non-null claims with Message followed by Message::_Unsaved,
+before and after an unchecked save call. Reversing the intersection
+rejected 0/14. This is checker evidence for these signatures only.
+Preserve order through emission. Recheck on checker, projection or
+contract changes. Receiver presence at template reads, actual reader
+contracts and remaining interface members require separate checks.
