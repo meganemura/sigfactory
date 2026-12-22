@@ -3,8 +3,9 @@
 module Sigfactory
   # The files sigfactory owns in an app: .sigfactory/facts.json,
   # .sigfactory/baseline.json, the signatures under sig/sigfactory/, and the
-  # cache of the library signatures under .sigfactory/cache/, which only
-  # Declarations reads and writes. It knows when each is stale and how to
+  # caches under .sigfactory/cache/: the library signatures, which only
+  # Declarations reads and writes, and what Steep said of the refused calls
+  # (KeptRefusals). It knows when each is stale and how to
   # bring it up to date; it boots the app only in a child process, and only
   # when a file the facts depend on changed.
   class Workspace
@@ -21,6 +22,8 @@ module Sigfactory
     LEDGER_ROOTS: String
 
     CACHE: String
+
+    REFUSALS: String
 
     SIGNATURES: String
 
@@ -361,6 +364,20 @@ module Sigfactory
     # @rbs facts: Facts
     # : (Hash[String, String], Array[String], Array[Contracts::Contract], Facts) -> Hash[String, String]
     def written_by_templates: (Hash[String, String], Array[String], Array[Contracts::Contract], Facts) -> Hash[String, String]
+
+    # The Ruby files whose top level the boot ran, so what the facts say of a
+    # class holds what they mix in: the ones it loaded, as the facts' inputs
+    # name them. A template runs when it is rendered, a file of
+    # config/environments in its own environment alone, and what defines
+    # test data when a test asks.
+    # @rbs facts: Facts
+    # : (Facts) -> Set[String]
+    def ran: (Facts) -> Set[String]
+
+    # The last names of the classes and modules the booted app holds.
+    # @rbs facts: Facts
+    # : (Facts) -> Set[String]
+    def booted_names: (Facts) -> Set[String]
 
     # The typed methods of a library, as "Owner#name", that a text gives
     # another body where the booted app cannot say so, each with the place:

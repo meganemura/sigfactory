@@ -42,8 +42,9 @@ require_relative "memo_ends"
 module Sigfactory
   # The files sigfactory owns in an app: .sigfactory/facts.json,
   # .sigfactory/baseline.json, the signatures under sig/sigfactory/, and the
-  # cache of the library signatures under .sigfactory/cache/, which only
-  # Declarations reads and writes. It knows when each is stale and how to
+  # caches under .sigfactory/cache/: the library signatures, which only
+  # Declarations reads and writes, and what Steep said of the refused calls
+  # (KeptRefusals). It knows when each is stale and how to
   # bring it up to date; it boots the app only in a child process, and only
   # when a file the facts depend on changed.
   class Workspace
@@ -55,6 +56,7 @@ module Sigfactory
     LEDGER = ".sigfactory/ledger.tsv" #: String
     LEDGER_ROOTS = ".sigfactory/ledger_roots.tsv" #: String
     CACHE = ".sigfactory/cache/declarations.json" #: String
+    REFUSALS = ".sigfactory/cache/refusals.json" #: String
     SIGNATURES = "sig/sigfactory" #: String
     RUNNER = File.expand_path("runner.rb", File.dirname(__FILE__)) #: String
 
@@ -852,7 +854,7 @@ module Sigfactory
         instance = !member.owner.include?(Signatures::SINGLETON) && member.calls.none? { _1.include?(Signatures::SINGLETON) }
         answered_ahead(texts, names, aside(facts, lines, held), inventory, late, instance:).each { |name, place| found[name] ||= place }
       end
-      found.merge!(replaced_readers(typed, Redefined.definitions(every), ClosedWorld.mixed_later(every), facts)) unless typed.empty?
+      found.merge!(replaced_readers(typed, Redefined.definitions(every), ClosedWorld.mixed_later(every, ran: ran(facts), held: booted_names(facts)), facts)) unless typed.empty?
       typed.reject { _1.makes.empty? }.each do |member|
         { member.method_name => member.name, **member.makes.to_h { ["#{Contracts.factory(_1)}#new", _1] } }.each do |key, name|
           place = ClosedWorld.spelled(every.merge(uncompiled), name)
@@ -939,6 +941,22 @@ module Sigfactory
       end
       found
     end
+
+    # The Ruby files whose top level the boot ran, so what the facts say of a
+    # class holds what they mix in: the ones it loaded, as the facts' inputs
+    # name them. A template runs when it is rendered, a file of
+    # config/environments in its own environment alone, and what defines
+    # test data when a test asks.
+    # @rbs facts: Facts
+    #: (Facts) -> Set[String]
+    def ran(facts)
+      facts.inputs.files.keys.select { |path| path.end_with?(".rb") && !path.start_with?("config/environments/", "test/", "spec/") }.to_set - facts.unloaded
+    end
+
+    # The last names of the classes and modules the booted app holds.
+    # @rbs facts: Facts
+    #: (Facts) -> Set[String]
+    def booted_names(facts) = known_classes(facts).flat_map(&:keys).to_set { _1.split("::").last.to_s }
 
     # The typed methods of a library, as "Owner#name", that a text gives
     # another body where the booted app cannot say so, each with the place:

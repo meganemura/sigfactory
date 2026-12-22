@@ -46,7 +46,7 @@ Where `config/sigfactory.rb` turns them on (`Sigfactory.types_from_bodies = true
 
 In a target that reads no RBS collection, it also reads the signatures RBS ships for each standard library the booted app can call, even when the `Steepfile` does not name it: a library with a file the app has loaded (such as `json` or `tmpdir`), and one that is a gem of the app's bundle (such as `bigdecimal`). The `Steepfile` on disk stays as it is, and `sigfactory check` reads the same libraries. The app is asked with those libraries declared, so the first read of an app with no collection boots it twice. A collection's lock names the standard libraries itself.
 
-sigfactory caches what library signatures declare in `.sigfactory/cache/`, keyed by the path and content of each library signature file it reads, so it parses them again only when one changes (such as after a change to `rbs_collection.lock.yaml`). That folder has its own `.gitignore`, because the key names files by their place on one machine.
+sigfactory caches what library signatures declare in `.sigfactory/cache/`, keyed by the path and content of each library signature file it reads, so it parses them again only when one changes (such as after a change to `rbs_collection.lock.yaml`). That folder has its own `.gitignore`, because the key names files by their place on one machine. With scarp, `sigfactory check` also keeps there what Steep said of the calls it asks Steep about, and asks again only when a signature, the `Steepfile`, a gem's version, or the code around such a call changes.
 
 ## `sigfactory check [--json] [--frozen] [--no-baseline] [PATH ...]`
 

@@ -27,13 +27,14 @@ class ReplacedReadersTest < Minitest::Test
   end
 
   # What takes a type away when the file holds the text. A path under app/
-  # is a checked file.
-  def found(text, path: "app/models/late.rb")
+  # is a checked file, and the boot ran the file unless ran is false.
+  def found(text, path: "app/models/late.rb", ran: true)
     Dir.mktmpdir do |root|
       full = File.join(root, path)
       FileUtils.mkdir_p(File.dirname(full))
       File.write(full, text)
       facts = Shop.facts
+      facts = facts.with(inputs: facts.inputs.with(files: facts.inputs.files.merge(path => ""))) if ran
       facts = facts.with(templates: [template(path, text)]) if path.end_with?(".erb") && !text.include?("uncompiled")
       Sigfactory::Workspace.new(root, contracts:).send(:written_variables, path.start_with?("app/models/") ? [path] : [], facts)
     end
@@ -95,6 +96,26 @@ class ReplacedReadersTest < Minitest::Test
     assert_includes found("def go(coupon) = coupon.extend(Module.new { def code = 7 })").keys, "Coupon#code"
     ["def go(coupon) = coupon.extend(\"Odd\")", "Checkout.extend((Odd))", "def go(coupon) = coupon.extend(Comparable)", "def go(coupon) = coupon.include?(Odd)"].each { |code| assert_empty found(odd + code), code }
     assert_empty found("class Checkout\n  def code = 7\nend\ndef go(coupon, way) = coupon.extend(way)")
+  end
+
+  # In a file that the boot did not load, and in a branch, the mixer at the
+  # top level is one that the facts do not hold.
+  def test_a_mixin_the_boot_did_not_run_takes_the_type_away
+    odd = "module Odd\n  def code = 7\n  def latest = 7\nend\n"
+    ["Report.singleton_class.prepend(Odd)", "class Report\n  class << self\n    prepend Odd\n  end\nend", "class Coupon\n  prepend Odd\nend", "Coupon.class_eval { prepend Odd }",
+     "class << Report\n  prepend Odd\nend", "class Late\n  class << Report\n    prepend Odd\n  end\nend"].each do |text|
+      assert_equal READERS, found(odd + text, ran: false).keys, text
+      # A prepend in the body of the method's own class counts either way.
+      assert_empty found(odd + text), text unless text.start_with?("class Coupon")
+    end
+    assert_equal READERS, found("#{odd}Coupon.prepend(Odd)", path: "lib/tasks/late.rake").keys
+    assert_equal READERS, found("#{odd}Coupon.prepend(Odd)", path: "config/environments/production.rb").keys
+    ["Coupon.prepend(Odd) if ENV[\"LATE\"]", "ENV[\"LATE\"] && Coupon.prepend(Odd)", "case ENV[\"LATE\"]\nwhen \"1\" then Coupon.prepend(Odd)\nend"].each do |text|
+      assert_equal READERS, found(odd + text, path: "config/initializers/late.rb").keys, text
+    end
+    # A class of the file's own is none of the library's, and a hash is no
+    # module.
+    ["class LateTest\n  include Odd\n  [1].each { include Odd }\nend", "class LateTest\n  class << self\n    prepend Odd\n  end\nend", "Coupon.include(type: Odd)"].each { |text| assert_empty found(odd + text, ran: false), text }
   end
 
   def test_a_mixin_of_the_boot_or_of_another_name_leaves_it
