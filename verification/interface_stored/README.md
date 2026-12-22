@@ -62,9 +62,25 @@ So the claim is weaker: **the methods of this object ask the value they keep for
 Condition 5 means that part 2 reports no mistake by itself. It documents the need and fills the slot.
 Coverage therefore counts it in a row of its own ("kept"), not with the interfaces that a run stands behind, and the number without it is given too.
 
-## What to attack
+## What the cases changed
 
-- Is a call of a mailer's action a run of its body? `ActionMailer::MessageDelivery` runs the action when the mail is delivered or read, so `Mailer.reset(nil)` with no delivery raises nothing. A callback that stops the action does the same. This holds for the first rule too: `mail(to: user.email)` is a direct call on the parameter. My proposal: for an action of a mailer, take the interface away at a caller that is surely wrong, as in condition 5 of part 2.
-- The same for a job: `perform_later(nil)` runs `perform` elsewhere, or not at all.
-- Condition 5 of part 1 asks by name. Which write of `@x` between the store and the call does it miss?
-- Part 2 where a subclass has its own `initialize` and does not call `super`, or reads the variable in a method that the text of the parent does not show.
+37 small cases, each with nil passed on, showed where a run stops before it reaches the call. The rule changes so:
+
+- **No stored parameter makes a finding at a caller,** in part 1 either. A `throw`, a `break` in a block, a `rescue`, a `before_action` that answers, or a mail that nobody delivers ends the run first.
+- **The callers are not listed.** `super(nil)` in a subclass and `map(&People.method(:new))` pass a value that the list of calls does not show. The interfaces are laid, the check runs once, and each interface that a new line names is taken away.
+- **One store.** In place of condition 5 of part 1: the store is the only write of the variable for every class that self may be, with no writer method, and no library's class above it writes the name.
+- **A call under a `rescue` is no need.**
+- **No templates.** Too many settings give an action another template, or none.
+- **Any parameter of a mailer's action or a job's `perform`,** stored or not, loses its interface at a caller that is surely wrong, since the call does not run the body.
+
+What is left, a ceiling still, before the callers are asked:
+
+| | four Rails applications | ten gems |
+| --- | ---: | ---: |
+| part 1 | 13 | 11 |
+| of these, the body calls every needed method on the parameter itself | 10 | 10 |
+| part 2 | 9 | 31 |
+| either | 22 | 37 |
+
+So nearly all of part 1 needs no reading of the variable: it is enough that the rule for a parameter that is never stored allows the read in `@x = x`.
+Part 2 is the part that needs code of its own.
