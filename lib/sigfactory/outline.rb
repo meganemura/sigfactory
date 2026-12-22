@@ -261,7 +261,7 @@ module Sigfactory
     def self.calls(text, names, bare_outside: true)
       # A name can be written with escapes (:"reque\x73t="), which only the
       # parser reads.
-      wanted = text.match?(/\[xu0-7cCM]/) ? names : names.select { text.include?(_1.delete_suffix("=")) }
+      wanted = text.match?(/\\[xu0-7cCM]/) ? names : names.select { text.include?(_1.delete_suffix("=")) }
       return [] if wanted.empty?
 
       result = Prism.parse(text)
