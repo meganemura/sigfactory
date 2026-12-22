@@ -82,7 +82,7 @@ module Sigfactory
     # @rbs @closed_world: bool
     # @rbs @hypotheses: Array[String]
     # @rbs @closed_world_unread: Hash[String, String]?
-    # @rbs @other_texts: Hash[String, String]?
+    # @rbs @code_files: [Hash[String, String], Hash[String, String], Hash[String, String]]?
     # @rbs @foreign: [Hash[String, String], String?]?
 
     # The contracts given, with those that assume a premise the app says
@@ -314,18 +314,9 @@ module Sigfactory
     # @rbs read: Array[String]
     #: (Array[String]) -> Hash[String, String]
     def other_texts(read)
-      texts = @other_texts ||= Dir.glob("**/*", File::FNM_DOTMATCH, base: @root).sort.filter_map do |path|
-        next if %w[.git .sigfactory node_modules tmp log vendor public coverage sig].include?(path.split("/").first)
-
-        full = File.join(@root, path)
-        next unless File.file?(full)
-        next unless %w[.rb .erb .rake .haml .slim .jbuilder .builder .ru .rabl].include?(File.extname(path)) || File.basename(path) == "Rakefile" ||
-                    (File.extname(path).empty? && %w[bin script exe].include?(path.split("/").first))
-
-        [path, File.read(full, encoding: "UTF-8").scrub]
-      end.to_h
+      ruby, templates = code_files
       taken = read.to_set
-      texts.reject { |path, _| taken.include?(path) }
+      ruby.merge(templates).reject { |path, _| taken.include?(path) }
     end
 
     # The facts of a plain project, from its text alone, written as
@@ -477,6 +468,7 @@ module Sigfactory
     NOT_CODE = %w[.git .sigfactory node_modules sig vendor/bundle vendor/cache].freeze #: Array[String]
     WRITTEN = %w[tmp log storage public coverage].freeze #: Array[String]
     TEMPLATES = %w[.erb .haml .slim .jbuilder .builder .rabl .ruby .arb .axlsx .prawn .jb].freeze #: Array[String]
+    SHELL = %r{\A#!.*/(?:env )?(?:ba|z|da)?sh\b}n #: Regexp
     # The endings of files that no template handler and no Ruby reads.
     ASSETS = %w[.js .mjs .ts .css .scss .sass .map .json .svg .png .jpg .jpeg .gif .webp .ico .woff .woff2 .ttf .md .txt .pdf .zip .mp3 .mp4 .webm .mov .avif .sqlite3 .lock .rbs .coffee .less].freeze #: Array[String]
 
@@ -492,36 +484,32 @@ module Sigfactory
       return none if held.empty? || ENV["SIGFACTORY_LITERAL_CONSTANTS"] != "1"
 
       texts, templates, others = code_files
-      types = LiteralConstants.types(texts, templates, others)
+      types = LiteralConstants.types(texts, templates.values, others.values)
       held.filter_map { |path, name| (type = types[path]) && (type == "bool" ? name.match?(/\A(?:True|False)Class\z/) : type.match?(/\A::#{name}\b/)) ? [path, type] : nil }.to_h
     end
 
-    # Every file of the app that can hold code: the Ruby ones, each with its
-    # text, the texts of the templates, and the texts of the rest. The rest
-    # counts too: a file no list names, such as `config/limits.rules`, may be
-    # loaded all the same.
-    #: () -> [Hash[String, String], Array[String], Array[String]]
+    # Every file of the app that can hold code, each with its text: the Ruby
+    # ones, the templates, and the rest. The rest counts too: a file no list
+    # names, such as `config/limits.rules`, may be loaded all the same.
+    #: () -> [Hash[String, String], Hash[String, String], Hash[String, String]]
     def code_files
-      texts = {} #: Hash[String, String]
-      templates = [] #: Array[String]
-      others = [] #: Array[String]
-      each_file(@root) do |path|
-        full = File.join(@root, path)
-        kind = File.extname(path)
-        next if ASSETS.include?(kind) || File.size(full) > 1_000_000 || (WRITTEN.include?(path.split("/").first) && !RUBY_KINDS.include?(kind))
-
-        head = File.binread(full, 200).to_s
-        next if head.include?("\0") || head.match?(%r{\A#!.*/(?:env )?(?:ba|z|da)?sh\b}n)
-
-        text = File.read(full, encoding: "UTF-8").scrub
-        if RUBY_KINDS.include?(kind) || RUBY_NAMES.include?(File.basename(path)) || head.match?(/\A#!.*(?:ruby|rails)/n)
-          texts[path] = text
-        # Rails runs a config file as an ERB template too.
-        elsif TEMPLATES.include?(kind) || path.include?("views/") || text.include?("<%") then templates << text
-        else others << text
+      @code_files ||= begin
+        found = [{}, {}, {}] #: [Hash[String, String], Hash[String, String], Hash[String, String]]
+        ruby, templates, rest = found
+        each_file(@root) do |path|
+          full = File.join(@root, path)
+          kind = File.extname(path)
+          head = File.binread(full, 200).to_s
+          if RUBY_KINDS.include?(kind) || RUBY_NAMES.include?(File.basename(path)) || head.match?(/\A#!.*(?:ruby|rails)/n)
+            ruby[path] = File.read(full, encoding: "UTF-8").scrub
+          elsif !ASSETS.include?(kind) && !WRITTEN.include?(path.split("/").first) && !head.include?("\0") && !head.match?(SHELL)
+            text = File.read(full, encoding: "UTF-8").scrub
+            # Rails runs a config file as an ERB template too.
+            (TEMPLATES.include?(kind) || path.include?("views/") || text.include?("<%") ? templates : rest)[path] = text
+          end
         end
+        found
       end
-      [texts, templates, others]
     end
 
     # Each file under a folder, by its path from the root, through links to

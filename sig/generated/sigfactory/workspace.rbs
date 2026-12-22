@@ -44,7 +44,7 @@ module Sigfactory
 
     @foreign: [ Hash[String, String], String? ]?
 
-    @other_texts: Hash[String, String]?
+    @code_files: [ Hash[String, String], Hash[String, String], Hash[String, String] ]?
 
     @closed_world_unread: Hash[String, String]?
 
@@ -227,6 +227,8 @@ module Sigfactory
 
     TEMPLATES: Array[String]
 
+    SHELL: Regexp
+
     # The endings of files that no template handler and no Ruby reads.
     ASSETS: Array[String]
 
@@ -239,12 +241,11 @@ module Sigfactory
     # : (Hash[String, String]) -> Hash[String, String]
     def literal_constants: (Hash[String, String]) -> Hash[String, String]
 
-    # Every file of the app that can hold code: the Ruby ones, each with its
-    # text, the texts of the templates, and the texts of the rest. The rest
-    # counts too: a file no list names, such as `config/limits.rules`, may be
-    # loaded all the same.
-    # : () -> [Hash[String, String], Array[String], Array[String]]
-    def code_files: () -> [ Hash[String, String], Array[String], Array[String] ]
+    # Every file of the app that can hold code, each with its text: the Ruby
+    # ones, the templates, and the rest. The rest counts too: a file no list
+    # names, such as `config/limits.rules`, may be loaded all the same.
+    # : () -> [Hash[String, String], Hash[String, String], Hash[String, String]]
+    def code_files: () -> [ Hash[String, String], Hash[String, String], Hash[String, String] ]
 
     # Each file under a folder, by its path from the root, through links to
     # folders too, which a glob does not follow.
