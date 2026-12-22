@@ -804,6 +804,29 @@ module Sigfactory
       checked_sources(paths).flat_map { source_calls(_1) }
     end
 
+    # The calls with no receiver whose value the checker typed as one that a
+    # condition always takes as true, each by its path, line, column, and
+    # name. An overload that an untyped argument chose says nothing.
+    # @rbs paths: Array[String]
+    #: (Array[String]) -> Set[[String, Integer, Integer, String]]
+    def true_calls(paths)
+      found = checked_sources(paths).flat_map do |path|
+        typing = service.source_files.fetch(path).typing
+        next [] unless typing
+
+        typing.method_calls.filter_map do |node, call|
+          next unless node.type == :send && node.children[0].nil?
+
+          entry = call_entry(node, call)
+          next unless entry["kind"] == "typed" && Results.always_true?(entry["return_type"])
+          next if node.children.drop(2).any? { untyped_argument?(_1, typing) }
+
+          [path.to_s, entry.dig("start", "line"), entry.dig("start", "column"), entry["method_name"]]
+        end
+      end #: Array[[String, Integer, Integer, String]]
+      found.to_set
+    end
+
     # The files as the calls JSON of a rename tool reads them: each file's
     # path, whether the checker read it, and each call with where it is,
     # the declarations it reached, and the types of its receiver and its

@@ -1,1 +1,0 @@
-- `params[:id]` is left untyped where code changes the params of a controller it was handed, as `before_action { |c| c.params[:id] = 1 }`, a service that holds the controller, and a view do.

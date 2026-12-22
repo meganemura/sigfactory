@@ -30,24 +30,51 @@ module Sigfactory
 
     COLLECTIONS: Set[Symbol]
 
-    @unread: Array[String]
+    # The calls that give the classes below their receiver.
+    FAMILIES: Set[Symbol]
 
-    @looked_up: bool
+    # The methods Ruby defines for a class itself, every hook among them
+    # (method_added, inherited, const_missing), and the names it asks a value
+    # for by itself. Ruby may call a class method of such a name with no text
+    # that says so. load is left out: Kernel's is a function that only a
+    # written call runs.
+    ASKED: Array[Symbol]
 
-    @parents: Hash[String, Array[String?]]
+    RUBYS: Set[Symbol]
 
-    @supers: Set[Symbol]
-
-    @handed: Set[String]
-
-    @spelled: Set[String]
+    # Whether Ruby may call a method of the name by itself.
+    # @rbs name: Symbol
+    # : (Symbol) -> bool
+    def self.rubys?: (Symbol) -> bool
 
     @calls: Hash[Symbol, Array[Prism::CallNode]]
 
+    @above: Set[String]
+
+    @named: Set[String]
+
+    @apart: Array[[ Set[String], Set[String] ]]
+
+    @spelled: Set[String]
+
+    @handed: Set[String]
+
+    @renamed: Set[String]
+
+    @supers: Set[Symbol]
+
+    @parents: Hash[String, Array[String?]]
+
+    @looked_up: bool
+
+    @unread: Array[String]
+
     # Unread are sources that hold Ruby no one parsed, such as a template
-    # with no handler sigfactory reads.
-    # : (Array[Prism::Node], ?Array[String]) -> void
-    def initialize: (Array[Prism::Node], ?Array[String]) -> void
+    # with no handler sigfactory reads. Others are the trees of files the
+    # check leaves out: a script that spells `:load` for its own ends names no
+    # method of a class it never mentions.
+    # : (Array[Prism::Node], ?Array[String], ?Array[Prism::Node]) -> void
+    def initialize: (Array[Prism::Node], ?Array[String], ?Array[Prism::Node]) -> void
 
     # The names a local of the def can hold where the text reads it, nil
     # where that is not settled. Owner is the last name of the class whose
@@ -61,6 +88,12 @@ module Sigfactory
     def self.bindings: (Prism::Node, Symbol) -> Integer
 
     private
+
+    # Whether a text may name the method for a call by name on its class. In
+    # a file apart, only where the file mentions the class, or asks a value
+    # for its class.
+    # : (String, String) -> bool
+    def spelled?: (String, String) -> bool
 
     # Whether no text hands the class on: each place that names it calls a
     # method of it, derives from it, or looks a constant up in it, no string

@@ -1197,6 +1197,25 @@ end
     end
   end
 
+  # Which calls with no receiver a condition always takes as true, by the
+  # type the checker gave them. A type that can be nil or false, an untyped
+  # one, and Object, which nil is too, are none of them.
+  def test_each_checker_names_the_calls_that_are_always_true
+    names = { "text" => "::String", "either" => "::String | ::Integer", "list" => "::Array[::String?]", "maybe" => "::String?", "flag" => "bool", "any" => "untyped", "thing" => "::Object" }
+    Dir.mktmpdir do |dir|
+      Dir.mkdir(File.join(dir, "sig"))
+      File.write(File.join(dir, "Steepfile"), "target :app do\n  signature 'sig'\n  check 'a.rb'\nend\n")
+      File.write(File.join(dir, "sig/a.rbs"), "class Shelf\n#{names.map { |name, type| "  def #{name}: () -> #{type.include?("|") ? "(#{type})" : type}\n" }.join}  def picked: (::Integer) -> ::String\n            | (::String) -> ::Integer\n  def go: (untyped x) -> void\nend\n")
+      File.write(File.join(dir, "a.rb"), "class Shelf\n  def go(x)\n#{names.keys.map { "    #{_1} and return\n" }.join}    picked(x) and return\n    self.text and return\n  end\nend\n")
+      projects = [Sigfactory::Project.new(dir)]
+      projects << Sigfactory::ScarpProject.new(dir) if Sigfactory::ScarpProject.executable?
+      projects.each do |project|
+        project.reading([])
+        assert_equal Set[["a.rb", 3, 4, "text"], ["a.rb", 4, 4, "either"], ["a.rb", 5, 4, "list"]], project.true_calls(["a.rb"]), project.class.name
+      end
+    end
+  end
+
   private
 
   def with_probe_shop

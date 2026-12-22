@@ -68,6 +68,10 @@ module Sigfactory
     # path, the lines that have a note already. seen holds the public
     # methods, by owner and name, that no call the caller cannot see may
     # reach: each call of one is a call on self that the walk reads.
+    # truths holds the calls with no receiver, by path, line, column, and
+    # name, whose value is never nil or false, so `render(:new) and return`
+    # always returns. others holds the app's files with code that files
+    # leaves out, such as an initializer, which may define the call again.
     # written holds the writes, by path, line, and name, whose value the
     # checker typed without nil. writes holds the values themselves, so
     # a def can exclude types written only in another action.
@@ -78,8 +82,10 @@ module Sigfactory
     # @rbs taken: Hash[String, Set[Integer]]
     # @rbs seen: Set[[String, Symbol]]
     # @rbs written: Set[[String, Integer, String]]
-    # : (Hash[String, String], Array[Facts::Controller], Array[[String, String, String]], ?taken: Hash[String, Set[Integer]], ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?writes: Array[Results::Assignment]) -> Array[Note]
-    def self.notes: (Hash[String, String], Array[Facts::Controller], Array[[ String, String, String ]], ?taken: Hash[String, Set[Integer]], ?seen: Set[[ String, Symbol ]], ?written: Set[[ String, Integer, String ]], ?writes: Array[Results::Assignment]) -> Array[Note]
+    # @rbs truths: Set[[String, Integer, Integer, String]]
+    # @rbs others: Hash[String, String]
+    # : (Hash[String, String], Array[Facts::Controller], Array[[String, String, String]], ?taken: Hash[String, Set[Integer]], ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?writes: Array[Results::Assignment], ?truths: Set[[String, Integer, Integer, String]], ?others: Hash[String, String]) -> Array[Note]
+    def self.notes: (Hash[String, String], Array[Facts::Controller], Array[[ String, String, String ]], ?taken: Hash[String, Set[Integer]], ?seen: Set[[ String, Symbol ]], ?written: Set[[ String, Integer, String ]], ?writes: Array[Results::Assignment], ?truths: Set[[ String, Integer, Integer, String ]], ?others: Hash[String, String]) -> Array[Note]
 
     # The defs of the app's modules, by name: a class that includes a
     # module runs them as its own, so a call on self that no class
@@ -87,6 +93,50 @@ module Sigfactory
     # @rbs files: Hash[String, String]
     # : (Hash[String, String]) -> Hash[Symbol, Array[Prism::DefNode]]
     def self.module_defs: (Hash[String, String]) -> Hash[Symbol, Array[Prism::DefNode]]
+
+    # The calls of the truths that hold for every object. The checker reads a
+    # call on self with the class the text is in, and a subclass of it may
+    # define the method again and return nil. So only the two calls an action
+    # ends with count, and only where the texts show that they leave both to
+    # the library: no text defines or spells the name, defines a method under
+    # a name it does not spell, or runs a string as code.
+    # @rbs truths: Set[[String, Integer, Integer, String]]
+    # @rbs files: Hash[String, String]
+    # @rbs others: Hash[String, String]
+    # : (Set[[String, Integer, Integer, String]], Hash[String, String], ?Hash[String, String]) -> Set[[String, Integer, Integer, String]]
+    def self.library_only: (Set[[ String, Integer, Integer, String ]], Hash[String, String], ?Hash[String, String]) -> Set[[ String, Integer, Integer, String ]]
+
+    # The calls that end an action, as `render(:new) and return` does.
+    ENDERS: Set[String]
+
+    # The calls that define a method by a name they are given, of Ruby, of
+    # Forwardable, and of Active Support.
+    DEFINER: Regexp
+
+    # The calls that run a string as code.
+    EVALS: Set[Symbol]
+
+    # The calls that call a method by a name they are given.
+    SENDS: Set[Symbol]
+
+    # Whether the node may define a method under a name the text does not
+    # spell. A computed send with no other argument defines none, since
+    # every call that defines a method takes the name.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.unnamed?: (Prism::Node) -> bool
+
+    # Whether an argument spells the names it gives: a symbol, a string, or
+    # options that put no prefix before a name.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def self.literal?: (Prism::Node?) -> bool
+
+    # The values of a hash and of each hash in it, and its keys that are no
+    # plain symbol.
+    # @rbs hash: Prism::HashNode
+    # : (Prism::HashNode) -> Array[Prism::Node]
+    def self.values: (Prism::HashNode) -> Array[Prism::Node]
 
     # The type without nil, or nil when nil is all it holds or it holds
     # no nil.
@@ -122,6 +172,8 @@ module Sigfactory
     # The defs of one variable of one class and its subclasses, and which
     # of them read it only where it is guarded.
     class Walk
+      @truths: Set[[ String, Integer, Integer, String ]]
+
       @written: Set[[ String, Integer, String ]]
 
       @seen: Set[[ String, Symbol ]]
@@ -142,8 +194,8 @@ module Sigfactory
 
       @code: Assigned::Code
 
-      # : (Assigned::Code, Hash[Symbol, Array[Prism::DefNode]], Array[Facts::Controller], String, Symbol, ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]]) -> void
-      def initialize: (Assigned::Code, Hash[Symbol, Array[Prism::DefNode]], Array[Facts::Controller], String, Symbol, ?seen: Set[[ String, Symbol ]], ?written: Set[[ String, Integer, String ]]) -> void
+      # : (Assigned::Code, Hash[Symbol, Array[Prism::DefNode]], Array[Facts::Controller], String, Symbol, ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?truths: Set[[String, Integer, Integer, String]]) -> void
+      def initialize: (Assigned::Code, Hash[Symbol, Array[Prism::DefNode]], Array[Facts::Controller], String, Symbol, ?seen: Set[[ String, Symbol ]], ?written: Set[[ String, Integer, String ]], ?truths: Set[[ String, Integer, Integer, String ]]) -> void
 
       # The defs that read the variable where it needs a value, each read
       # guarded.
@@ -178,6 +230,12 @@ module Sigfactory
       # wherever it is called on self.
       # : (String, Symbol) -> bool
       def writes?: (String, Symbol) -> bool
+
+      # Whether the value of a call with no receiver is never nil or false.
+      # A block can end the call with a break, whatever the method returns.
+      # The checker counts a column in characters, and Prism in bytes.
+      # : (String, Prism::CallNode) -> bool
+      def true?: (String, Prism::CallNode) -> bool
 
       # Whether running the node can leave the variable with another
       # value: it writes it, yields or calls a block (which may write it

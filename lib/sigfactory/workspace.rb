@@ -81,6 +81,7 @@ module Sigfactory
     # @rbs @closed_world: bool
     # @rbs @hypotheses: Array[String]
     # @rbs @closed_world_unread: Hash[String, String]?
+    # @rbs @other_texts: Hash[String, String]?
     # @rbs @foreign: [Hash[String, String], String?]?
 
     # The contracts given, with those that assume a premise the app says
@@ -294,11 +295,36 @@ module Sigfactory
 
     # What the booted app says of the libraries that run its code, which
     # Assigned judges a block and a load of YAML by.
-    #: (Facts) -> Assigned::Library
-    def library(facts)
+    # Read names the files whose texts the caller reads itself. The app's
+    # other files, such as an initializer or a Rake task, may call its
+    # methods too.
+    # @rbs facts: Facts
+    # @rbs read: Array[String]
+    #: (Facts, Array[String]) -> Assigned::Library
+    def library(facts, read)
       lock = File.join(@root, "Gemfile.lock")
       unread = facts.templates.reject(&:code).map { File.join(@root, _1.path) }.select { File.file?(_1) }
-      Assigned.library(facts, File.file?(lock) ? File.read(lock, encoding: "UTF-8") : nil, unread.map { File.read(_1, encoding: "UTF-8").scrub })
+      Assigned.library(facts, File.file?(lock) ? File.read(lock, encoding: "UTF-8") : nil, unread.map { File.read(_1, encoding: "UTF-8").scrub }, plain? ? {} : other_texts(read + facts.templates.map(&:path)))
+    end
+
+    # The app's files with code that the caller does not read, each with its
+    # text: Ruby that the check leaves out, and templates. Every reader that
+    # asks who else calls a method reads this one list.
+    # @rbs read: Array[String]
+    #: (Array[String]) -> Hash[String, String]
+    def other_texts(read)
+      texts = @other_texts ||= Dir.glob("**/*", File::FNM_DOTMATCH, base: @root).sort.filter_map do |path|
+        next if %w[.git .sigfactory node_modules tmp log vendor public coverage sig].include?(path.split("/").first)
+
+        full = File.join(@root, path)
+        next unless File.file?(full)
+        next unless %w[.rb .erb .rake .haml .slim .jbuilder .builder .ru .rabl].include?(File.extname(path)) || File.basename(path) == "Rakefile" ||
+                    (File.extname(path).empty? && %w[bin script exe].include?(path.split("/").first))
+
+        [path, File.read(full, encoding: "UTF-8").scrub]
+      end.to_h
+      taken = read.to_set
+      texts.reject { |path, _| taken.include?(path) }
     end
 
     # The facts of a plain project, from its text alone, written as
@@ -1620,18 +1646,8 @@ module Sigfactory
     #: (Array[String]) -> Hash[String, String]
     def closed_world_unread(checked)
       @closed_world_unread ||= begin
-        read = checked.to_set
         found = {} #: Hash[String, String]
-        Dir.glob("**/*", File::FNM_DOTMATCH, base: @root).sort.each do |path|
-          next if read.include?(path) || %w[.git .sigfactory node_modules tmp log vendor public coverage sig].include?(path.split("/").first)
-
-          full = File.join(@root, path)
-          next unless File.file?(full)
-          next unless %w[.rb .erb .rake .haml .slim .jbuilder .builder .ru .rabl].include?(File.extname(path)) || File.basename(path) == "Rakefile" ||
-                      (File.extname(path).empty? && %w[bin script exe].include?(path.split("/").first))
-
-          File.read(full, encoding: "UTF-8").scrub.scan(/[a-z_][a-zA-Z0-9_]*[?!]?/) { |word| found[word.to_s] ||= path }
-        end
+        other_texts(checked).each { |path, text| text.scan(/[a-z_][a-zA-Z0-9_]*[?!]?/) { |word| found[word.to_s] ||= path } }
         found
       end
     end
@@ -1793,7 +1809,7 @@ module Sigfactory
       end
       sets = Workspace.variable_sets(texts, responders: responders(texts, facts))
       mixins = texts.sort.flat_map { |path, text| Outline.dynamic_mixins(text).map { |name, line| [name, "#{path}:#{line}"] } } #: Array[[String?, String]]
-      code = Assigned::Code.new(texts, facts.templates, library: library(facts))
+      code = Assigned::Code.new(texts, facts.templates, library: library(facts, texts.keys))
 # Research: the parameters of a mailer's actions from the class calls
 # that deliver them (Signatures#own_mailer_actions).
 mailer_parameters = ENV["SIGFACTORY_MAILER_PARAMETERS"] == "1"
@@ -2366,6 +2382,11 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
         digest << File.read(value, mode: "rb") << "\0" if FILE_SWITCHES.include?(name) && File.file?(value)
       end
       digest << JSON.generate(facts.to_h) << "\0"
+      # The contracts of the run, which are data beside the Ruby files: one
+      # that no longer stands takes its type back from every decision that
+      # read it. An app that withdraws one says so in its configuration,
+      # an input of the facts.
+      digest << Contracts.dump(@contracts) << "\0"
       own = Dir.glob("**/*.rb", base: File.dirname(__FILE__)).sort.map { File.join(File.dirname(__FILE__), _1) }
       files = [*Declarations.app_files(@root), Init::STEEPFILE, "rbs_collection.lock.yaml", *checked].uniq
       files.each { |path| digest << path << "\0" << (File.file?(File.join(@root, path)) ? File.read(File.join(@root, path), mode: "rb") : "") << "\0" }

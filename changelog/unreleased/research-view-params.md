@@ -1,1 +1,0 @@
-- A controller's `params[:id]` is no longer a `String` where a view, a helper, or a template given to `render inline:` uses the params in any way but a known read, such as through a local, `tap`, or `request.parameters`.
