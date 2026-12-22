@@ -686,10 +686,20 @@ module Sigfactory
     # Whether a def may run code before its first statement: the default of
     # a parameter that is no literal. Such code can write another parameter
     # (`name, extra = (name = :size)`), set it by its name through a
-    # binding, or change the string it holds.
+    # binding, or change the string it holds. With apart, a default that
+    # reaches nothing of the def (apart?) does not count: the caller knows
+    # that no code reads its value before the parameter is read.
     # @rbs definition: Prism::DefNode
-    # : (Prism::DefNode) -> bool
-    def self.runs_first?: (Prism::DefNode) -> bool
+    # @rbs apart: bool
+    # : (Prism::DefNode, ?apart: bool) -> bool
+    def self.runs_first?: (Prism::DefNode, ?apart: bool) -> bool
+
+    # Whether a default is a call on self that passes nothing, or a constant.
+    # The method it runs gets no value of the def. One that gives the def's
+    # own binding, as another name of `binding` does, writes nothing alone.
+    # @rbs value: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.apart?: (Prism::Node) -> bool
 
     # Whether a value runs no code of the app: a literal, or an array or a
     # hash of literals alone.
