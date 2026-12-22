@@ -1,0 +1,1 @@
+- `sigfactory check` no longer refuses the methods of `Time` that an `ActiveSupport::TimeWithZone` answers without a def of its own, such as `Time.current.monday?`, `order.placed_at.beginning_of_day`, and one that a gem or the app adds to `Time`. `sigfactory rbs` declares each of them on the class, untyped, as the booted app gives them. A misspelled name is still refused.

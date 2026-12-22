@@ -2,8 +2,9 @@
 title: "How it works · Chat 7: What is proved, and what is not"
 ---
 
-sigfactory calls its work "Verified RBS Generation".
-What is verified?
+::: summary In this chat
+sigfactory calls its work "Verified RBS Generation". This chat separates what is proved in Lean from what is not.
+:::
 
 ## 1. A test and a proof
 

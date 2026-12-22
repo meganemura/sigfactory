@@ -35,6 +35,11 @@ module Sigfactory
       def initialize: (String message, String output) -> void
     end
 
+    # A file under sig/sigfactory/ that sigfactory did not write, where the
+    # next write would replace or remove it.
+    class NotOurs < StandardError
+    end
+
     attr_reader root: String
 
     # The types of library methods that the app gets where their
@@ -598,7 +603,8 @@ module Sigfactory
     def write_signatures: (Facts, Declarations, ?Array[Outline::Namespace], ?Results::Decisions, ?written: Hash[String, String], ?calls: Hash[String, Array[String]?]?) -> Array[String]
 
     # Writes the generated signature files that changed, removes ones no
-    # longer wanted, and returns every path touched.
+    # longer wanted, and returns every path touched. It looks at every file
+    # first, so it changes nothing where one of them is a person's.
     # @rbs files: Hash[String, String]
     # : (Hash[String, String]) -> Array[String]
     def write_wanted: (Hash[String, String]) -> Array[String]
@@ -966,6 +972,21 @@ module Sigfactory
     # @rbs after: Results::Decisions
     # : (Results::Decisions, Results::Decisions) -> Results::Decisions
     def unsettled: (Results::Decisions, Results::Decisions) -> Results::Decisions
+
+    # @rbs path: String
+    # : (String) -> String?
+    def held_text: (String) -> String?
+
+    # The text a file under sig/sigfactory/ holds, once it is clear that
+    # sigfactory wrote it: it is the text wanted there, it starts as every
+    # generated file does, or it is empty, as a write that was cut off
+    # leaves it. Any other file is a person's, who can lose it without a
+    # word, since check writes the signatures too.
+    # @rbs path: String
+    # @rbs held: String
+    # @rbs text: String?
+    # : (String, String, ?String?) -> String
+    def ours!: (String, String, ?String?) -> String
 
     # : () -> Array[String]
     def written_signatures: () -> Array[String]

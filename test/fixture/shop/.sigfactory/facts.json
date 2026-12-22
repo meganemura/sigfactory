@@ -90776,8 +90776,35 @@
       "gem": "activesupport",
       "version": "8.1.4.1",
       "path": "lib/active_support/time_with_zone.rb",
+      "key": "ActiveSupport::TimeWithZone#incorporate_utc_offset@0",
+      "digest": "71fdf7c9adaeb680eedcee23ac8aa8c26c0b15c4d9e9bae920a7a52b50cb309e",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activesupport",
+      "version": "8.1.4.1",
+      "path": "lib/active_support/time_with_zone.rb",
+      "key": "ActiveSupport::TimeWithZone#method_missing@0",
+      "digest": "91ef2fd9233a57033f7db0981194fa108b90e72df6a97efb64c0ddba617068c7",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activesupport",
+      "version": "8.1.4.1",
+      "path": "lib/active_support/time_with_zone.rb",
       "key": "ActiveSupport::TimeWithZone#present?@0",
       "digest": "999e3916df8648182ed569984d844df72461404c9d8b18ad0f47ef46e74888e5",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activesupport",
+      "version": "8.1.4.1",
+      "path": "lib/active_support/time_with_zone.rb",
+      "key": "ActiveSupport::TimeWithZone#time@0",
+      "digest": "1d928eb969e0a9915dcba3fdd2c1591f9f19bb655fbcb52238a32f8e602ac796",
       "state": "active",
       "detail": null
     },
@@ -118602,6 +118629,323 @@
     "factory_unsaved": [],
     "factory_unsaved_traited": [],
     "fixture_sets": [],
+    "forwarded_time_methods": [
+      {
+        "statement": "all_day"
+      },
+      {
+        "statement": "all_month"
+      },
+      {
+        "statement": "all_quarter"
+      },
+      {
+        "statement": "all_week"
+      },
+      {
+        "statement": "all_year"
+      },
+      {
+        "statement": "asctime"
+      },
+      {
+        "statement": "at_beginning_of_day"
+      },
+      {
+        "statement": "at_beginning_of_hour"
+      },
+      {
+        "statement": "at_beginning_of_minute"
+      },
+      {
+        "statement": "at_beginning_of_month"
+      },
+      {
+        "statement": "at_beginning_of_quarter"
+      },
+      {
+        "statement": "at_beginning_of_week"
+      },
+      {
+        "statement": "at_beginning_of_year"
+      },
+      {
+        "statement": "at_end_of_day"
+      },
+      {
+        "statement": "at_end_of_hour"
+      },
+      {
+        "statement": "at_end_of_minute"
+      },
+      {
+        "statement": "at_end_of_month"
+      },
+      {
+        "statement": "at_end_of_quarter"
+      },
+      {
+        "statement": "at_end_of_week"
+      },
+      {
+        "statement": "at_end_of_year"
+      },
+      {
+        "statement": "at_midday"
+      },
+      {
+        "statement": "at_middle_of_day"
+      },
+      {
+        "statement": "at_midnight"
+      },
+      {
+        "statement": "at_noon"
+      },
+      {
+        "statement": "beginning_of_day"
+      },
+      {
+        "statement": "beginning_of_hour"
+      },
+      {
+        "statement": "beginning_of_minute"
+      },
+      {
+        "statement": "beginning_of_month"
+      },
+      {
+        "statement": "beginning_of_quarter"
+      },
+      {
+        "statement": "beginning_of_week"
+      },
+      {
+        "statement": "beginning_of_year"
+      },
+      {
+        "statement": "ceil"
+      },
+      {
+        "statement": "compare_with_coercion"
+      },
+      {
+        "statement": "compare_without_coercion"
+      },
+      {
+        "statement": "ctime"
+      },
+      {
+        "statement": "days_ago"
+      },
+      {
+        "statement": "days_since"
+      },
+      {
+        "statement": "days_to_week_start"
+      },
+      {
+        "statement": "deconstruct_keys"
+      },
+      {
+        "statement": "end_of_day"
+      },
+      {
+        "statement": "end_of_hour"
+      },
+      {
+        "statement": "end_of_minute"
+      },
+      {
+        "statement": "end_of_month"
+      },
+      {
+        "statement": "end_of_quarter"
+      },
+      {
+        "statement": "end_of_week"
+      },
+      {
+        "statement": "end_of_year"
+      },
+      {
+        "statement": "eql_with_coercion"
+      },
+      {
+        "statement": "eql_without_coercion"
+      },
+      {
+        "statement": "floor"
+      },
+      {
+        "statement": "friday?"
+      },
+      {
+        "statement": "last_month"
+      },
+      {
+        "statement": "last_quarter"
+      },
+      {
+        "statement": "last_week"
+      },
+      {
+        "statement": "last_weekday"
+      },
+      {
+        "statement": "last_year"
+      },
+      {
+        "statement": "midday"
+      },
+      {
+        "statement": "middle_of_day"
+      },
+      {
+        "statement": "midnight"
+      },
+      {
+        "statement": "minus_with_coercion"
+      },
+      {
+        "statement": "minus_with_duration"
+      },
+      {
+        "statement": "minus_without_coercion"
+      },
+      {
+        "statement": "minus_without_duration"
+      },
+      {
+        "statement": "monday"
+      },
+      {
+        "statement": "monday?"
+      },
+      {
+        "statement": "months_ago"
+      },
+      {
+        "statement": "months_since"
+      },
+      {
+        "statement": "next_day"
+      },
+      {
+        "statement": "next_month"
+      },
+      {
+        "statement": "next_occurring"
+      },
+      {
+        "statement": "next_quarter"
+      },
+      {
+        "statement": "next_week"
+      },
+      {
+        "statement": "next_weekday"
+      },
+      {
+        "statement": "next_year"
+      },
+      {
+        "statement": "noon"
+      },
+      {
+        "statement": "on_weekday?"
+      },
+      {
+        "statement": "on_weekend?"
+      },
+      {
+        "statement": "plus_with_duration"
+      },
+      {
+        "statement": "plus_without_duration"
+      },
+      {
+        "statement": "prev_day"
+      },
+      {
+        "statement": "prev_month"
+      },
+      {
+        "statement": "prev_occurring"
+      },
+      {
+        "statement": "prev_quarter"
+      },
+      {
+        "statement": "prev_week"
+      },
+      {
+        "statement": "prev_weekday"
+      },
+      {
+        "statement": "prev_year"
+      },
+      {
+        "statement": "quarter"
+      },
+      {
+        "statement": "round"
+      },
+      {
+        "statement": "saturday?"
+      },
+      {
+        "statement": "sec_fraction"
+      },
+      {
+        "statement": "seconds_since_midnight"
+      },
+      {
+        "statement": "seconds_until_end_of_day"
+      },
+      {
+        "statement": "subsec"
+      },
+      {
+        "statement": "sunday"
+      },
+      {
+        "statement": "sunday?"
+      },
+      {
+        "statement": "thursday?"
+      },
+      {
+        "statement": "tomorrow"
+      },
+      {
+        "statement": "tuesday?"
+      },
+      {
+        "statement": "tv_nsec"
+      },
+      {
+        "statement": "tv_usec"
+      },
+      {
+        "statement": "wednesday?"
+      },
+      {
+        "statement": "weeks_ago"
+      },
+      {
+        "statement": "weeks_since"
+      },
+      {
+        "statement": "years_ago"
+      },
+      {
+        "statement": "years_since"
+      },
+      {
+        "statement": "yesterday"
+      }
+    ],
     "migration_statements": [
       {
         "statement": "__callbacks"

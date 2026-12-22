@@ -1,0 +1,1 @@
+- `sigfactory rbs`, `check`, and `init` stop with exit 2 when `sig/sigfactory/` holds a file that sigfactory did not write, and name the file and where to move it. They removed or replaced it, and `check` did so without a word. Your own signature files belong elsewhere under `sig/`, where sigfactory only reads them.

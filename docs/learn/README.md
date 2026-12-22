@@ -15,3 +15,6 @@ They are at https://meganemura.github.io/sigfactory/learn/ in English, drawn in 
 - Say what is not done or not proved as clearly as what is.
 - Numbers stay in the last chat, with the date and the commit they were measured at. Take them from an official run (see [metrics](../metrics.md)), and link to the project's page for newer ones.
 - Keep a bubble shorter than a phone's screen.
+- Keep a Japanese big slide to one line of at most nine characters, which fits a phone 360 pixels wide, and use no comma in it or in a title.
+- Open each chat with a `::: summary` card that says in two or three short sentences what it covers.
+- In a Japanese chat, put the English word after a term of sigfactory's own where the chat first uses it, such as 契約(contract). The reader meets the English word in the commands, the code, and the other docs.
