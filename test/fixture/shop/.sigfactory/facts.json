@@ -128298,7 +128298,10 @@
         "model": "Tracking::Shipment"
       }
     ],
-    "unsettled_fixture_sets": []
+    "unsettled_fixture_sets": [],
+    "whole_responses": [
+      {}
+    ]
   },
   "patches": [
     {

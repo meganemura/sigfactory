@@ -59,12 +59,13 @@ module Contracts
            "ActionController::Metal#dispatch"],
       writers: ["set_response!", "response=", "dispatch"]
     # A response makes its headers once, when it is made, and a
-    # controller's headers are its response's.
+    # controller's headers are its response's. The gate says that no class
+    # of the app is a response that makes itself another way.
     HEADERS = "() -> ::Rack::Headers"
-    gives "ActionDispatch::Response#headers", HEADERS, reads: "@headers", by: ["ActionDispatch::Response#initialize"]
+    gives "ActionDispatch::Response#headers", HEADERS, reads: "@headers", by: ["ActionDispatch::Response#initialize"], expands: "whole_responses"
     gives "ActionController::Metal#headers", HEADERS, defined_by: %(delegate :headers, to: "@_response"), shape: "(*untyped, **untyped)",
       by: ["Module#delegate", "ActiveSupport::Delegation::<<self#generate", "ActionDispatch::Response#initialize", "ActionDispatch::Response#headers"],
-      through: "ActionController::Metal#response"
+      through: "ActionController::Metal#response", expands: "whole_responses"
     at_run_time "the controller's request and response", assumed: "the controller runs inside a request that dispatch set, so " \
       "request and response are there; in a class body, in initialize, or on a controller made with new they are nil; " \
       "and the app never calls set_request!, request=, set_response!, response=, or dispatch through a name built at run time, which sigfactory cannot see"

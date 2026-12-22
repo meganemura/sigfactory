@@ -879,6 +879,21 @@ end
     assert_equal ["fixtures :all", "require \"rails/test_help\"", "setup :prepare"], outline(text).fetch("Stamp").ran.sort
   end
 
+  # Active Support's Object#with calls the writer of each keyword.
+  def test_calls_reads_the_writers_that_with_runs
+    names = ["zone_default=", "zone=", "dispatch"]
+    ["Time.with(zone_default: nil) { read }", "Time.with \"zone_default\": nil do read end", "Time.send(:with, zone_default: nil) { read }", "Time&.with(other: 1, zone_default: nil) { read }"].each do |body|
+      assert_equal ["zone_default="], Sigfactory::Outline.calls("def a\n#{body}\nend", names), body
+    end
+    ["Time.with(**given) { read }", "Time.with(name => nil) { read }", "def b(...) = Time.with(...)", "Time.public_send(\"with\", **given) { read }",
+     "Time.method(:with).call(**given) { read }", "alias_method :put, :with", "alias put with"].each do |body|
+      assert_equal %w[zone_default= zone=], Sigfactory::Outline.calls("class Clock\n#{body}\nend", names), body
+    end
+    ["expects(:open).with { |*args, **| args }", "receive(:a).with(1, name: 2)", "rescue_from Odd, with: :odd", "render(\"with\")"].each do |body|
+      assert_empty Sigfactory::Outline.calls("class Clock\n#{body}\nend", names), body
+    end
+  end
+
   # A writer is reached without a call of its name too: by an assignment
   # in another form, by an alias, and by a method of the name that hands
   # super another value.

@@ -764,6 +764,42 @@ module Sigfactory
       def self.parent: (String, String) -> String?
     end
 
+    # Whether nothing makes a subclass of a library's class but the library:
+    # the booted app holds none, and no text of the app or its tests may
+    # make one later.
+    module Subclasses
+      # @rbs name: String
+      # @rbs but: Array[String]
+      # @rbs values: bool
+      # @rbs texts: Regexp?
+      # but names the library's own subclasses. values true refuses each
+      # text that hands the class on as a value too, or calls anything but
+      # new and create on it. texts is what no text may hold.
+      # : (String, ?but: Array[String], ?values: bool, ?texts: Regexp?) -> bool
+      def self.none?: (String, ?but: Array[String], ?values: bool, ?texts: Regexp?) -> bool
+
+      # Whether a text may make a subclass of one of the classes: one is
+      # named in what a class inherits from or in what Class.new is given,
+      # or Class.new is given what names no constant.
+      # @rbs text: String
+      # @rbs names: Array[String]
+      # @rbs values: bool
+      # : (String, Array[String], ?values: bool) -> bool
+      def self.makes?: (String, Array[String], ?values: bool) -> bool
+
+      # @rbs node: Prism::Node
+      # : (Prism::Node) -> Array[Prism::Node]
+      def self.within: (Prism::Node) -> Array[Prism::Node]
+
+      # Whether the node is one of the classes by a name that may be it:
+      # its last name alone, or under a module that holds it or a value; or
+      # that name as a symbol, or as a string with the module in it.
+      # @rbs node: Prism::Node
+      # @rbs names: Array[String]
+      # : (Prism::Node, Array[String]) -> bool
+      def self.names?: (Prism::Node, Array[String]) -> bool
+    end
+
     # The class of the connection a class of Active Record holds, where the
     # booted app settles it: every database configuration of every
     # environment, and the one of each class that names its own, names one

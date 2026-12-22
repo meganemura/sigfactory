@@ -2533,7 +2533,7 @@
             "set_response!"
           ],
           "generator": null,
-          "expands": null,
+          "expands": "whole_responses",
           "answered_by": null,
           "by": [
             "Module#delegate",
@@ -2768,7 +2768,7 @@
           "reaches": null,
           "writers": [],
           "generator": null,
-          "expands": null,
+          "expands": "whole_responses",
           "answered_by": null,
           "by": [
             "ActionDispatch::Response#initialize"
