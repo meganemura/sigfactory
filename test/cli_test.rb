@@ -81,6 +81,37 @@ class CLITest < Minitest::Test
 
   # What a signature file that does not parse declares cannot be known, so
   # sigfactory writes nothing rather than declare a member twice.
+  # A folder reports what each of its files would, and a path where nothing
+  # is stops the command, so neither reads as a clean file.
+  def test_a_path_names_a_file_a_folder_or_nothing
+    Shop.require!(self)
+    Dir.mktmpdir do |tmp|
+      dir = Shop.copy(tmp, database: true)
+      Probe.write(dir, "app/models/scope_probe.rb", "class ScopeProbe\n  def title = 1.no_such_method\nend\n")
+      Probe.write(dir, "NOTES.md", "Notes.\n")
+      found = "app/models/scope_probe.rb:2"
+      %w[app/models/scope_probe.rb app/models app/models/ ./app/models .].each do |path|
+        status, out, err = Shop.sigfactory(dir, "check", "--no-baseline", path)
+        assert_equal 1, status, err
+        assert_includes out, found, path
+      end
+      status, out, = Shop.sigfactory(dir, "check", "--no-baseline", "app/services")
+      refute_includes out, found, status
+
+      %w[check unchecked assumed stats].each do |command|
+        status, out, err = Shop.sigfactory(dir, command, "app/models/missing.rb")
+        assert_equal [2, ""], [status, out], command
+        assert_includes err, "sigfactory: app/models/missing.rb: no such file or folder\n"
+      end
+
+      # A hook hands over every file of a commit.
+      status, out, err = Shop.sigfactory(dir, "check", "--no-baseline", "NOTES.md")
+      assert_equal 0, status, err
+      refute_includes out, found
+      assert_includes err, "sigfactory: NOTES.md: the check reads no file here\n"
+    end
+  end
+
   def test_rbs_stops_on_an_app_signature_file_that_does_not_parse
     in_copy do |dir|
       File.write(File.join(dir, "sig/order.rbs"), "class Order\n  def summary: () ->\nend\n")
@@ -102,7 +133,7 @@ class CLITest < Minitest::Test
   def test_check_frozen_fails_on_facts_it_cannot_read
     in_copy do |dir|
       File.write(File.join(dir, ".sigfactory/facts.json"), %({"sigfactory": 0}))
-      assert_equal [2, "", "sigfactory: .sigfactory/facts.json cannot be read (facts.sigfactory: format 0, but this sigfactory reads format 82); run sigfactory rbs\n"],
+      assert_equal [2, "", "sigfactory: .sigfactory/facts.json cannot be read (facts.sigfactory: format 0, but this sigfactory reads format 85); run sigfactory rbs\n"],
                    Shop.sigfactory(dir, "check", "--frozen")
     end
   end

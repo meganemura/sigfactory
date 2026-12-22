@@ -34,6 +34,7 @@ require_relative "required_constants"
 require_relative "receivers"
 require_relative "replaced"
 require_relative "spec_constants"
+require_relative "spec_loads"
 require_relative "core_ivar"
 require_relative "core_results"
 require_relative "results"
@@ -284,7 +285,7 @@ module Sigfactory
           raise BootFailed.new("bin/rails runner failed while sigfactory read the app's models (exit #{status.exitstatus})", output)
         end
 
-        facts = Facts.load(scratch)
+        facts = Facts.given(scratch)
         # A missing SQLite file is created empty, and the boot still
         # succeeds. Every model then fails table_exists?, so the facts
         # hold no models. Writing that boot over facts that already held
@@ -441,7 +442,7 @@ module Sigfactory
         outside: (empty if declared), referenced: referenced, indexed: {}, installations: {}, delegate_links: {}, libraries: libraries, bodies: nil, typed_methods: nil, expansions: nil,
         patches: empty, views: empty, controllers: empty, templates: empty, config_options: empty, load_hooks: empty, answers: empty,
         infer_types: switches.fetch("infer_types"), check_templates: switches.fetch("check_templates"), check_tests: switches.fetch("check_tests"), check_db: switches.fetch("check_db"), check_tasks: switches.fetch("check_tasks"), check_scripts: switches.fetch("check_scripts"), check_config: switches.fetch("check_config"), spec_constants: switches.fetch("spec_constants"),
-        untyped_constants: empty, constants: empty, held_constants: {}, anonymous_concerns: empty, application_object: nil, test_libraries: nil, rake_files: nil, required_constants: {}
+        untyped_constants: empty, constants: empty, held_constants: {}, anonymous_concerns: empty, application_object: nil, endpoints: nil, test_libraries: nil, rake_files: nil, required_constants: {}
       )
       write_facts(facts)
       facts
@@ -678,6 +679,17 @@ module Sigfactory
       if helper && mocks.values == [:rspec] && (found.key?("rspec/rails") || found.key?("rspec/core"))
         found["rspec/core/mocking_adapters/rspec"] ||= helper
       end
+      named = Specs::REQUIRES
+      Dir.glob("{spec,test}/**/*.rb", base: @root).sort.each do |path|
+        next if read.include?(path)
+
+        text = File.read(File.join(@root, path), encoding: "UTF-8")
+        next unless text.valid_encoding? && text.scan(named).any? { |feature,| !found.key?(feature.to_s) && !TEST_HELPERS.include?("spec/#{feature}.rb") && !TEST_HELPERS.include?("test/#{feature}.rb") }
+
+        Specs.requires(Prism.parse(text).value).each do |kind, name|
+          found[name] ||= path if kind == :require && %w[spec test].none? { File.file?(File.join(@root, _1, "#{name}.rb")) }
+        end
+      end
       found.to_a
     end
 
@@ -775,10 +787,11 @@ module Sigfactory
       matchers = facts.check_tests && Contracts.unforwarded(@contracts, (facts.test_libraries || []).flat_map(&:group_bodies), Specs::DECLARATION).nil?
       # The autoloaders can load a host outside the checker's paths.
       checking = checked.to_set
-      included = [] #: Array[Specs::Included]
+      included = {} #: Hash[String, Array[Specs::Included]]
+      homes = {} #: Hash[String, String]
       types = {} #: Hash[String, String]
       derived = false
-      inference = false
+      inferring = Set.new #: Set[String]
       groups = {} #: Hash[String, [String, Specs::Group]]
       others = [] #: Array[Symbol]
       empty = [] #: Array[String]
@@ -791,10 +804,10 @@ module Sigfactory
         tags.concat(Outline.tags(text)) if checking.include?(path)
         if checking.include?(path) && text.include?("configure")
           program = Prism.parse(text).value
-          included.concat(Specs.included(program))
+          included[path] = Specs.included(program)
           others.concat(Specs.other_frameworks(program))
           others << :mock_with if text.include?("mock_with") && Specs.mock_choice(program) == :unknown
-          inference ||= %w[spec/spec_helper.rb spec/rails_helper.rb].include?(path) && Specs.inference?(program)
+          inferring << path if Specs.inference?(program)
         end
         derived ||= checking.include?(path) && text.include?("define_derived_metadata")
         if !facts.inputs.autoloaded?(path) || facts.unloaded.include?(path)
@@ -808,7 +821,9 @@ module Sigfactory
             end
           end
           mixed.concat(Outline.mixed_at_top(text))
-          Outline.of(text, matchers: matchers && path.start_with?("spec/"), hooks: RakeFiles.file?(path) ? HOOKS + RakeFiles::IN_PLACE : HOOKS, path: path)
+          Outline.of(text, matchers: matchers && path.start_with?("spec/"), hooks: RakeFiles.file?(path) ? HOOKS + RakeFiles::IN_PLACE : HOOKS, path: path).each do |outline|
+            homes[outline.name] = path if outline.name.start_with?("#{Specs::NAMESPACE}::")
+          end
         elsif (checking.include?(path) && text.include?("private_constant")) || (!facts.route_extensions.empty? && text.include?(Outline::ROUTES))
           Outline.of(text, hooks: HOOKS).filter_map do |found|
             next unless facts.namespace(found.name)
@@ -825,11 +840,8 @@ module Sigfactory
       end
       # Derived metadata can change a group's type after its call is
       # written, so a module chosen by type is read only where none is.
-      unless groups.empty?
-        rails = spec_mixins(facts, found, groups, types, inference, derived, group_reasons)
-        included = rails + included
-      end
-      included = included.reject(&:type) if derived
+      loads = homes.empty? ? nil : spec_loads
+      rails = groups.empty? || !loads ? {} : spec_mixins(facts, found, groups, types, inferring, derived, group_reasons, loads) #: Hash[String, Array[Specs::Included]]
       found = mixed_at_top(found, mixed) unless mixed.empty?
       # A module prepended to a class comes before its attribute writer,
       # and before the one an alias copies (Outline.prepended), in any file.
@@ -842,12 +854,29 @@ module Sigfactory
       # A test library's module joins every group where no file chose
       # another framework for it.
       tested = facts.test_modules.reject { others.include?(Specs::FRAMEWORKS.fetch(_1, :none)) }.map { Specs::Included.new(path: _1, type: nil) }
-      included = [*tested, *included]
-      found = in_every_group(found, included.uniq, types) unless included.empty?
+      if loads
+        # What a file's configuration includes is in the groups whose own
+        # file loads it.
+        mixins = homes.values.uniq.to_h do |path|
+          near = rails.fetch(path, []) + loads.files(path).sort.flat_map { included.fetch(_1, []) }
+          [path, [*tested, *(derived ? near.reject(&:type) : near)].uniq]
+        end
+        found = in_every_group(found, mixins, homes, types)
+      end
       # A plain project boots no Rails, so no signature it reads declares the
       # tag builder, and reopening it would make the whole environment fail;
       # there a call on `tag` is the project's own method.
       tags.empty? || facts.read_from == "text" ? found : [*found, tag_builder(tags.uniq.sort)]
+    end
+
+    RSPEC_OPTIONS = ".rspec" #: String
+
+    # Which files and libraries the groups of each spec file run with.
+    #: () -> SpecLoads
+    def spec_loads
+      options = File.join(@root, RSPEC_OPTIONS)
+      paths = Dir.glob("{spec,test,lib}/**/*.rb", base: @root).sort
+      SpecLoads.new(paths, options: File.file?(options) ? File.read(options, encoding: "UTF-8") : "") { File.read(File.join(@root, _1), encoding: "UTF-8") }
     end
 
     # The modules a file mixes in at its top into a class another file
@@ -878,15 +907,21 @@ module Sigfactory
     # @rbs found: Array[Outline::Namespace]
     # @rbs groups: Hash[String, [String, Specs::Group]]
     # @rbs types: Hash[String, String]
-    # @rbs inference: bool
+    # @rbs inferring: Set[String] -- the files that turn the folder rule on
     # @rbs derived: bool
     # @rbs reasons: Hash[String, String]
-    #: (Facts, Array[Outline::Namespace], Hash[String, [String, Specs::Group]], Hash[String, String], bool, bool, Hash[String, String]) -> Array[Specs::Included]
-    def spec_mixins(facts, found, groups, types, inference, derived, reasons)
+    # @rbs loads: SpecLoads
+    #: (Facts, Array[Outline::Namespace], Hash[String, [String, Specs::Group]], Hash[String, String], Set[String], bool, Hash[String, String], SpecLoads) -> Hash[String, Array[Specs::Included]]
+    def spec_mixins(facts, found, groups, types, inferring, derived, reasons, loads)
       rules = @contracts.select { !_1.spec_groups.empty? }
-      libraries = facts.test_libraries || []
-      bodies = libraries.flat_map(&:group_bodies)
-      modules = libraries.flat_map(&:group_modules)
+      all = facts.test_libraries || []
+      bodies = all.flat_map(&:group_bodies)
+      # The libraries whose require the file reaches: what another spec
+      # file requires is not there when this one runs alone.
+      near = groups.values.map(&:first).uniq.to_h do |path|
+        features = loads.features(path)
+        [path, all.select { features.include?(_1.feature) }]
+      end
       answers = Contracts.standing(rules, bodies)
       rule = answers.find(&:stands?)&.contract
       missing = answers.first&.broken&.first
@@ -894,6 +929,10 @@ module Sigfactory
       groups.each do |name, pair|
         path, group = pair
         next if !outer.include?(name) && group.infer
+
+        libraries = near.fetch(path)
+        modules = libraries.flat_map(&:group_modules)
+        inference = loads.files(path).intersect?(inferring)
 
         type = group.type
         if !derived && rule && inference && group.infer && outer.include?(name)
@@ -905,29 +944,45 @@ module Sigfactory
                    "derived metadata can change the group type"
                  elsif !rule
                    missing && !bodies.empty? ? "#{missing.method_name} #{missing.here}" : "no helper loaded a checked Rails spec configuration"
+                 elsif modules.empty?
+                   "the file loads no helper that requires the library of the Rails spec groups"
                  elsif !type
                    group.infer ? "no literal type or enabled folder rule gives the group a type" : "the group type is not a literal symbol"
-                 elsif !(mod = rule.spec_groups[type]) || !modules.include?(mod)
+                 elsif !((mod = rule.spec_groups[type]) && modules.include?(mod)) && libraries.none? { |library| library.includes.any? { _1.type == type } }
                    "no checked module for the spec type #{type}"
                  end
         reasons["#{path}:#{group.line}"] = reason if reason
       end
-      return [] unless rule
+      return {} unless rule
 
+      near.transform_values { |libraries| registered(rule, libraries, derived) }
+    end
+
+    # The modules the libraries put into groups, by the type of the group.
+    # @rbs rule: Contracts::Contract
+    # @rbs libraries: Array[Facts::TestLibrary]
+    # @rbs derived: bool
+    #: (Contracts::Contract, Array[Facts::TestLibrary], bool) -> Array[Specs::Included]
+    def registered(rule, libraries, derived)
+      modules = libraries.flat_map(&:group_modules)
       # A derived type can change the conditional modules, but the
       # library includes its matchers even in a group with no type.
       shared = rule.spec_shared.filter_map { |mod| Specs::Included.new(path: mod, type: nil) if modules.include?(mod) }
-      return shared if derived
+      return shared | libraries.flat_map(&:includes).select { _1.type.nil? } if derived
 
       # A group module that is a concern brings the concerns it depends on,
       # which a class includes ahead of it, where the rule's reading of
       # Active Support's include stands with the rest of it.
       dependencies = libraries.map(&:group_dependencies).reduce({}, :merge) #: Hash[String, Array[String]]
-      shared + rule.spec_groups.flat_map do |type, mod|
+      groups = shared + rule.spec_groups.flat_map do |type, mod|
         next [] unless modules.include?(mod)
 
         [*dependencies.fetch(mod, []), mod].map { Specs::Included.new(path: _1, type: type) }
       end
+      joined = libraries.flat_map(&:includes).flat_map do |mixin|
+        [*dependencies.fetch(mixin.path, []), mixin.path].map { Specs::Included.new(path: _1, type: mixin.type) }
+      end
+      groups | joined
     end
 
     # The outlines with the modules that `config.include` mixes into
@@ -937,14 +992,16 @@ module Sigfactory
     # its class). The groups in them inherit them, as their classes are
     # subclasses.
     # @rbs found: Array[Outline::Namespace]
-    # @rbs included: Array[Specs::Included]
+    # @rbs mixins: Hash[String, Array[Specs::Included]] -- by the file of the groups
+    # @rbs homes: Hash[String, String] -- the file of each group
     # @rbs types: Hash[String, String]
-    #: (Array[Outline::Namespace], Array[Specs::Included], Hash[String, String]) -> Array[Outline::Namespace]
-    def in_every_group(found, included, types)
+    #: (Array[Outline::Namespace], Hash[String, Array[Specs::Included]], Hash[String, String], Hash[String, String]) -> Array[Outline::Namespace]
+    def in_every_group(found, mixins, homes, types)
       top = "::#{Specs::EXAMPLE_GROUP}"
       found.map do |outline|
+        path = homes.fetch(outline.name, nil) or next outline
         type = types[outline.name]
-        mixed = included.select { |mixin| mixin.type.nil? ? outline.superclass&.path == top : mixin.type == type }
+        mixed = mixins.fetch(path).select { |mixin| mixin.type.nil? ? outline.superclass&.path == top : mixin.type == type }
         next outline if mixed.empty?
 
         outline.with(includes: [*outline.includes, *mixed.map { Outline::Reference.new(path: _1.path, nesting: []) }])
@@ -2183,6 +2240,18 @@ module Sigfactory
           sent ? sent.map { name.with(name: _1, how: "symbol", passes: nil) } : [name]
         end
       end
+      # An initializer or a Rake task can set a variable by name too. The
+      # callers of a gem outside its own text are not shown at all.
+      apart = plain? ? {} : Assigned.run(other_texts(texts.keys + facts.templates.map(&:path))) #: Hash[String, String]
+      # A `private` that the app answers itself leaves its methods public. The
+      # booted app says of each method it holds what the call made of it.
+      if (directive = ClosedWorld.directive(texts.merge(apart)))
+        held = facts.namespaces.flat_map { |space| space.defined_methods.filter_map { |method| ["::#{space.name.delete_prefix("::")}", method.name] if !method.singleton && method.visibility == "private" } }.to_set
+        takers = takers.map do |method|
+          sure = method.open || method.name == "initialize" || method.name.start_with?("self.") || held.include?([method.owner, method.name])
+          sure ? method : method.with(open: "the definition at #{directive} may answer the call that makes it private")
+        end
+      end
       private_names = ENV["SIGFACTORY_CALLBACK_SYMBOLS"] == "1" ? Parameters.without_action_lists(texts, facts.controllers, names) : names
       # Research: the defs whose body ends with `@x ||= value` (MemoEnds),
       # which Results types from the variable's decision.
@@ -2211,9 +2280,6 @@ module Sigfactory
         @hypotheses = [STATIC_HYPOTHESIS] if static.size < redefined.size
         redefined = static
       end
-      # An initializer or a Rake task can set a variable by name too. The
-      # callers of a gem outside its own text are not shown at all.
-      apart = plain? ? {} : Assigned.run(other_texts(texts.keys + facts.templates.map(&:path))) #: Hash[String, String]
       sets = Workspace.variable_sets(apart.merge(texts), responders: responders(texts, facts))
       # A Binding writes a local by its name, from any file (FrameWrites).
       outside = library(facts, texts.keys)
@@ -2240,7 +2306,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       # reflection, may hold a collection that code outside changes.
       exposed = { CollectionFlow::ANY_OWNER => CollectionFlow.reflected(texts.values) } #: Hash[String, Set[String]]
       readers.each { |(owner, _), variable| (exposed[code.modules.key?(owner) ? CollectionFlow::ANY_OWNER : owner] ||= Set.new) << variable }
-      collections = CollectionFlow.new(code, exposed, related, CollectionFlow.named(texts.values), CollectionFlow.held_hashes(texts.values).last,
+      collections = CollectionFlow.new(code, exposed, related, CollectionFlow.named(texts.values) | (directive ? [CollectionFlow::ANY_NAME] : []), CollectionFlow.held_hashes(texts.values).last,
                                        result_flow: ENV["SIGFACTORY_RESULT_FLOW"] == "1")
       filled = collections.filled(code, texts, exposed) if ENV["SIGFACTORY_FILLED_COLLECTIONS"] == "1"
       apart_writes = ENV["SIGFACTORY_COLLECTION_WRITES"] == "1"
@@ -2820,7 +2886,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       # (Assigned).
       other_texts(checked).each { |path, text| digest << path << "\0" << text << "\0" } unless plain?
       own = Dir.glob("**/*.rb", base: File.dirname(__FILE__)).sort.map { File.join(File.dirname(__FILE__), _1) }
-      files = [*Declarations.app_files(@root), Init::STEEPFILE, "rbs_collection.lock.yaml", *checked].uniq
+      files = [*Declarations.app_files(@root), Init::STEEPFILE, "rbs_collection.lock.yaml", RSPEC_OPTIONS, *checked].uniq
       files.each { |path| digest << path << "\0" << (File.file?(File.join(@root, path)) ? File.read(File.join(@root, path), mode: "rb") : "") << "\0" }
       own.each { |path| digest << File.read(path, mode: "rb") << "\0" }
       digest.hexdigest

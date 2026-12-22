@@ -74,6 +74,20 @@ module Sigfactory
     # : (Redefined::Definition, String) -> bool
     def self.gives?: (Redefined::Definition, String) -> bool
 
+    # The calls of a class body that make a method private: calls of the
+    # class like any other, which a method of the app may answer in place of
+    # Ruby's own and leave the method public.
+    DIRECTIVES: Array[String]
+
+    # The place that may give one of DIRECTIVES a body of the app's own, as
+    # "path:line", or nil where every private method of the texts is private.
+    # A prepend is no such place: a module brings a name only where a text
+    # defines the name in it, which is a definition of its own here. No class
+    # is told apart, since a module or a superclass brings the name as well.
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> String?
+    def self.directive: (Hash[String, String]) -> String?
+
     # The iterators, as "Class#name", that the class answers with Ruby's
     # own method: no definition of the texts may give the name a body on
     # the class, where one whose owner the texts do not settle may, and a

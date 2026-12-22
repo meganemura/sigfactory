@@ -36,6 +36,12 @@ class CallShapesTest < Minitest::Test
     assert_equal({ 2 => "require", 3 => "require", 4 => "expect", 17 => "require", 22 => "require" }, found)
   end
 
+  def test_a_line_that_starts_two_defs_names_neither
+    shape = "def draft = params.require(:order).permit(:note)"
+    assert_equal [1], Sigfactory::CallShapes.scan(shape).map(&:line)
+    assert_empty Sigfactory::CallShapes.scan("def raw(value) = value; #{shape}")
+  end
+
   def test_only_a_single_unconditional_binding_reaches_the_bare_exit
     seed = <<~'RUBY'
       def draft
