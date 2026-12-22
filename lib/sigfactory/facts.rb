@@ -14,6 +14,11 @@ module Sigfactory
   # read_from says which: "app" for a booted app, "text" for a project
   # whose code sigfactory reads and never runs, where the parts that only a
   # booted Rails app answers are empty.
+  # held_constants are the constants of the app's classes that hold a plain
+  # value, each with the value's class, where no library holds a constant of
+  # the name. The class is no type yet: Workspace#with_checked puts the type
+  # the texts settle in its place for a run (LiteralConstants), and drops
+  # the rest.
   Facts = Data.define(
     :read_from, #: String
     :ruby, #: String
@@ -24,6 +29,7 @@ module Sigfactory
     :routes, #: Array[Facts::Route]
     :namespaces, #: Array[Facts::Namespace]
     :constants, #: Array[String]
+    :held_constants, #: Hash[String, String]
     :models, #: Array[Facts::Model]
     :tableless, #: Array[Facts::Tableless]
     :unloaded, #: Array[String]
@@ -929,6 +935,7 @@ end
         routes: routes.map(&:to_h),
         namespaces: namespaces.map { Facts.namespace_value(_1) },
         constants: constants,
+        held_constants: held_constants,
         models: models.map do |model|
           model.to_h.merge(
             attributes: model.attributes.map { _1.to_h.compact.merge(reads: _1.reads, writes: _1.writes) },
@@ -1051,6 +1058,7 @@ end
           routes: each("routes") { _1.route },
           namespaces: each("namespaces") { _1.namespace },
           constants: names("constants"),
+          held_constants: fetch("held_constants", Hash).to_h { |path, name| [path, Reader.new(name, "facts.held_constants[#{path.inspect}]").as(String)] },
           models: each("models") { _1.model },
           tableless: each("tableless") { Tableless.new(name: _1.fetch("name", String), table: _1.fetch("table", String)) },
           unloaded: each("unloaded") { _1.as(String) },

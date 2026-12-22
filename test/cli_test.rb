@@ -241,7 +241,7 @@ class CLITest < Minitest::Test
           fix: declare a method in one of the app's signature files to give it a type
         Order::ActiveRecord_AssociationRelation methods delete_all, in_batches, update_all: a shipped contract types them on Order::ActiveRecord_Relation, and no contract has read the association relation's answers, which load its records with a def of its own (exec_queries), so they stay untyped
         Rails::Application::Configuration options: Rails answers the options set on the configuration by method_missing, so sigfactory writes each untyped
-        Report table reports: it does not exist in the database sigfactory read, so the class answers the query methods untyped and a record answers no column
+        Report table reports: neither the schema file nor the database sigfactory could ask has it, so the class answers the query methods untyped and a record answers no column
           fix: create the table with a migration; sigfactory reads the app again when db/schema.rb changes
         Shop methods: the signatures the app reads do not declare Shop, so sigfactory writes its methods untyped, as the booted app reports them
           fix: declare it in a signature file under sig/
@@ -370,9 +370,9 @@ class CLITest < Minitest::Test
   end
 
   def test_a_boot_that_finds_no_models_does_not_replace_the_facts
-    # The stale library name is what makes rbs boot again. A missing
-    # database makes that boot find no models. The facts and the model
-    # signature must stay, and check must not exit 0.
+    # The stale library name is what makes rbs boot again. With no
+    # database and no schema file, that boot finds no models. The facts and
+    # the model signature must stay, and check must not exit 0.
     Dir.mktmpdir do |tmp|
       dir = Shop.copy(tmp, database: true)
       facts_path = File.join(dir, Sigfactory::Workspace::FACTS)
@@ -383,6 +383,7 @@ class CLITest < Minitest::Test
       before_facts = File.read(facts_path)
       before_signature = File.read(signature)
       FileUtils.rm(File.join(dir, "db/development.sqlite3"))
+      FileUtils.rm(File.join(dir, "db/schema.rb"))
 
       status, _, err = Shop.sigfactory(dir, "rbs")
       assert_equal 1, status
@@ -410,6 +411,7 @@ class CLITest < Minitest::Test
       File.write(facts_path, "{not json")
       before_signature = File.read(signature)
       FileUtils.rm(File.join(dir, "db/development.sqlite3"))
+      FileUtils.rm(File.join(dir, "db/schema.rb"))
 
       status, _, err = Shop.sigfactory(dir, "facts")
       assert_equal 1, status
@@ -437,6 +439,7 @@ class CLITest < Minitest::Test
       File.delete(facts_path)
       before_signature = File.read(signature)
       FileUtils.rm(File.join(dir, "db/development.sqlite3"))
+      FileUtils.rm(File.join(dir, "db/schema.rb"))
 
       status, _, err = Shop.sigfactory(dir, "facts")
       assert_equal 1, status

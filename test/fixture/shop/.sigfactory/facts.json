@@ -1181,6 +1181,7 @@
   }
  ],
  "constants": [],
+ "held_constants": {"ReceiptFooter::LINE":"String","ReceiptStamp::WORD":"String","ShippingQuote::RATES":"Hash"},
  "models": [
   {
    "name": "Comment",
