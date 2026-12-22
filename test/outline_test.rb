@@ -777,10 +777,37 @@ end
       "with(key => 7) {}",
       "def pass(...) = target.with(...)",
       "Object.instance_method(:with).bind_call(target, application: 7) {}",
-      "target.public_send(:with, **opts) {}"
-    ].each { |text| assert Sigfactory::Outline.with_application?(text), text }
-    ["mock.with(value)", "target.with(locale: :en) {}", "target.without(application: 7)", "Rails.application"].each do |text|
-      refute Sigfactory::Outline.with_application?(text), text
+      "target.public_send(:with, **opts) {}",
+      "Rails.try(:with, application: 7) {}",
+      "Rails.try!(\"with\", locale: :en) {}",
+      ":with.to_proc.call(Rails, application: 7) {}",
+      "Rails.then(&:with)",
+      "run(Rails, %i[with], application: 7)",
+      "def_delegator :target, :with",
+      "Rails.instance_eval(\"with(application: 7) { }\")",
+      "code = \"\#{target}.with(application: 7) { }\"",
+      "Rails.instance_eval(\"self.application = 7\")",
+      "Rails.instance_eval <<~CODE\n  send(:with, application: 7) { }\nCODE",
+      "Rails.public_send(name, application: 7) {}",
+      "Rails.try(name, **opts) {}",
+      "Rails.send(\"wi\#{rest}\", *args) {}",
+      "Rails.method(name)",
+      "name = WORDS.first\nname.to_proc.call(Rails, application: 7) { }",
+      "Rails.instance_eval(File.read(path))",
+      "eval(code, binding)",
+      "Rails.send(key + '=', 7)",
+      "NAME = \"\#{KEY}=\"",
+      "name = \"\#{key}=\"\nRails.send(name, 7)",
+      "alias_method :put, name",
+      "delegate(*NAMES, to: :target)",
+      "[Rails].each(&name.to_sym)",
+      "%w[a with].each { |name| Rails.send(name, application: 7) { } }",
+      "Rails.public_send(\"\#{key}=\", 7)",
+      "Rails.with_options(application: 7) { with { } }",
+      "def with(**given) = super(application: 7)"
+    ].each { |text| assert Sigfactory::Outline.calls(text, %w[application=]).any?, text }
+    ["mock.with(value)", "target.with(locale: :en) {}", "rescue_from Odd, with: :odd", "STOPWORDS = %w[was with www]", "values.each(&block)", "arg.split(\"=\")", "Rails.instance_eval { root }", "url + \"?q=\"", "\"\#{url}?q=\"", "delegate :name, to: :target", "validates :name, format: { with: /a/ }", "notice = \"Come with (or without) us\"", "record.send(name)", "record.public_send(\"\#{name}_changed?\", **opts)", "record.try(:name)", "record.send(name, 1)", "target.without(application: 7)", "Rails.application"].each do |text|
+      refute Sigfactory::Outline.calls(text, %w[application=]).any?, text
     end
   end
 
@@ -893,6 +920,21 @@ end
   def test_a_class_notes_the_literal_statements_it_runs_and_the_requires_of_its_file
     text = "require \"rails/test_help\"\n\nclass Stamp\n  fixtures :all\n  fixtures name\n  helper(:a, \"b\", 1) { nil }\n  self.fixture_paths = [\"x\"]\n  setup :prepare\nend\n"
     assert_equal ["fixtures :all", "require \"rails/test_help\"", "setup :prepare"], outline(text).fetch("Stamp").ran.sort
+  end
+
+  # Active Support's Object#with calls the writer of each keyword.
+  def test_calls_reads_the_writers_that_with_runs
+    names = ["zone_default=", "zone=", "dispatch"]
+    ["Time.with(zone_default: nil) { read }", "Time.with \"zone_default\": nil do read end", "Time&.with(other: 1, zone_default: nil) { read }"].each do |body|
+      assert_equal ["zone_default="], Sigfactory::Outline.calls("def a\n#{body}\nend", names), body
+    end
+    ["Time.with(**given) { read }", "Time.with(*given) { read }", "Time.with *given do read end", "Time.with(name => nil) { read }", "def b(...) = Time.with(...)", "Time.public_send(\"with\", **given) { read }", "Time.send(:with, zone_default: nil) { read }", "render(\"with\")",
+     "Time.method(:with).call(**given) { read }", "alias_method :put, :with", "alias put with"].each do |body|
+      assert_equal %w[zone_default= zone=], Sigfactory::Outline.calls("class Clock\n#{body}\nend", names), body
+    end
+    ["expects(:open).with { |*args, **| args }", "receive(:a).with(1, name: 2)", "rescue_from Odd, with: :odd"].each do |body|
+      assert_empty Sigfactory::Outline.calls("class Clock\n#{body}\nend", names), body
+    end
   end
 
   # A writer is reached without a call of its name too: by an assignment

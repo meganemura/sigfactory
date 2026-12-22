@@ -229,6 +229,7 @@ module Sigfactory
         expanded = Contracts.expanded(@contracts)
         File.write(request, JSON.generate({ answers: claims.request.transform_values(&:to_h), declared: declared, referenced: referenced&.map(&:to_h), libraries: libraries,
                                             bodies: (bodies unless bodies.empty?), typed_methods: (typed unless typed.empty?),
+                                            named_classes: Contracts.named_classes(@contracts),
                                             expansions: (expanded unless expanded.empty?),
                                             test_libraries: ({ patches: patches, requires: helpers.map { |feature, helper| { feature: feature, helper: helper } }, modules: Specs::FRAMEWORKS.keys,
                                                                matcher_bodies: Contracts.asked(matchers).map(&:to_h), groups: groups.flat_map { _1.spec_groups.to_a }.to_h, shared: groups.flat_map(&:spec_shared), delegates: delegates, folders: groups.flat_map { _1.spec_folders.to_a }.to_h, group_bodies: Contracts.asked(groups + group_rules + lets).map(&:to_h) } if declared),
@@ -875,24 +876,58 @@ module Sigfactory
         answered_ahead(texts, names, aside(facts, texts, held), inventory, late, instance:).each { |name, place| found[name] ||= place }
       end
       hierarchy = receivers(texts.values, facts) unless readers.empty?
+      parents = hierarchy ? library_parents(facts).merge(hierarchy.parents) : {} #: Hash[String, String?]
+      # Two classes whose superclasses are all known share no object when
+      # neither inherits from the other, a library's class like the app's.
+      apart = ->(reader, writer) { parents.key?(reader) && parents.key?(writer) && !Receivers.related?(parents, reader, writer) }
+      # A writer that only objects answer is not the method a call on a
+      # class runs: `Current.request = request` writes no controller.
+      on_objects = typed.reject { _1.owner.include?(Signatures::SINGLETON) }.flat_map(&:writers) -
+        typed.select { _1.owner.include?(Signatures::SINGLETON) }.flat_map(&:writers) - expanded.flat_map(&:answered).flat_map(&:overridden_by)
+      classes = on_objects.empty? ? Set.new : class_constants(texts.values, facts) #: Set[String]
       texts.each do |path, text|
         Outline.writes_on(text, readers.keys, possible: true).each do |name, owner|
           next if found.key?(name)
 
-          lands = owner.nil? || hierarchy.nil? || readers.fetch(name).any? { Receivers.shared?(hierarchy, _1, owner) }
+          lands = owner.nil? || hierarchy.nil? || readers.fetch(name).any? { !apart.(_1, owner) && Receivers.shared?(hierarchy, _1, owner) }
           found[name] = path if lands
         end
         # Research (SIGFACTORY_TEST_SELF=1), on the condition TEST_SELF: in a
         # test file, a call with no receiver outside every class body runs on
         # the test, so it does not reach a library writer of a record.
         bare = !(ENV["SIGFACTORY_TEST_SELF"] == "1" && %w[spec test].include?(path.split("/").first))
-        if writers.include?("application=") && Outline.with_application?(text)
-          found["with(application:)"] ||= path
-          found["application="] ||= path
-        end
-        Outline.calls(text, writers, bare_outside: bare).each { found[_1] ||= path }
+        Outline.calls(text, writers - on_objects, bare_outside: bare).each { found[_1] ||= path }
+        Outline.calls(text, on_objects.uniq, bare_outside: bare, classes:).each { found[_1] ||= path }
       end
       found
+    end
+
+    # The superclasses of the errors Ruby itself defines that a library's
+    # errors inherit from. A superclass never changes.
+    RUBY_ERRORS = { "StandardError" => "Exception", "Exception" => nil }.freeze #: Hash[String, String?]
+
+    # The superclass of each library class the facts describe, nil where it
+    # is Object. Kept out of `receivers`, whose classes also carry their
+    # mixins and say whether they are closed, which the app cannot say of a
+    # library's class.
+    # @rbs facts: Facts
+    #: (Facts) -> Hash[String, String?]
+    def library_parents(facts)
+      classes = facts.outside.to_a.map(&:namespace).reject { _1.kind == "module" }
+      RUBY_ERRORS.merge(classes.to_h { [_1.name, %w[Object BasicObject].include?(_1.superclass) ? nil : _1.superclass] })
+    end
+
+    # The last names of the constants that hold a class or a module of the
+    # app wherever the checked code writes them: a name that some text also
+    # gives a value is left out. A constant named at run time is not seen,
+    # as no name built at run time is where a writer is called.
+    # @rbs texts: Array[String]
+    # @rbs facts: Facts
+    #: (Array[String], Facts) -> Set[String]
+    def class_constants(texts, facts)
+      written = texts.flat_map { Outline.constant_writes(_1) }.compact
+      last = ->(name) { name.split("::").last.to_s }
+      facts.namespaces.to_set { last.(_1.name) } - facts.constants.to_set { last.(_1.to_s) } - written
     end
 
     # For each name a closed member stands on (Contracts::Member#closed)
@@ -2408,6 +2443,11 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
         digest << File.read(value, mode: "rb") << "\0" if FILE_SWITCHES.include?(name) && File.file?(value)
       end
       digest << JSON.generate(facts.to_h) << "\0"
+      # The contracts of the run, which are data beside the Ruby files: one
+      # that no longer stands takes its type back from every decision that
+      # read it. An app that withdraws one says so in its configuration,
+      # an input of the facts.
+      digest << Contracts.dump(@contracts) << "\0"
       own = Dir.glob("**/*.rb", base: File.dirname(__FILE__)).sort.map { File.join(File.dirname(__FILE__), _1) }
       files = [*Declarations.app_files(@root), Init::STEEPFILE, "rbs_collection.lock.yaml", *checked].uniq
       files.each { |path| digest << path << "\0" << (File.file?(File.join(@root, path)) ? File.read(File.join(@root, path), mode: "rb") : "") << "\0" }

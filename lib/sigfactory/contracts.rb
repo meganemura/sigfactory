@@ -441,6 +441,17 @@ end
       end
     end
 
+    # The classes and modules the contracts' types name, each once. The app
+    # describes the ones no signature declares, or the types that name them
+    # would stay untyped. A name an expansion fills is the app's own.
+    # @rbs contracts: Array[Contract]
+    #: (Array[Contract]) -> Array[String]
+    def self.named_classes(contracts)
+      contracts.flat_map(&:typed).flat_map { |member|
+        member.type.gsub(/%\{\w+\}(?:::\w+)*/, "").scan(/(?<![\w}])::([A-Z]\w*(?:::[A-Z]\w*)*)/).flatten
+      }.uniq.sort
+    end
+
     # The methods the contracts type, each once, by owner and name, with
     # the values a template's name is filled with: what the booted app is
     # asked about beside the methods they stand on. The app fills a

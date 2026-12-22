@@ -244,63 +244,29 @@ module Sigfactory
       found.uniq.sort
     end
 
-    # Object#with invokes setters for the duration of its block. A constant
-    # or a call can alias Rails, so do not exclude a receiver by spelling.
-    # A captured method may receive its keywords in a different file.
-    #: (String) -> bool
-    def self.with_application?(text)
-      return false unless text.include?("with") || text.include?("\\") || text.match?(SPLIT_LITERAL)
-
-      result = Prism.parse(text)
-      return true unless result.success?
-
-      !!result.value.breadth_first_search do |node|
-        case node
-        when Prism::CallNode
-          args = node.arguments&.arguments || []
-          if node.name == :with
-            args.any? do |arg|
-              # Object#with(**attributes) rejects ordinary positional arguments.
-              # A splat may forward keywords through ruby2_keywords.
-              next true if arg.is_a?(Prism::SplatNode) || arg.is_a?(Prism::ForwardingArgumentsNode)
-              next false unless arg.is_a?(Prism::KeywordHashNode)
-
-              arg.elements.any? do |pair|
-                next true unless pair.is_a?(Prism::AssocNode)
-
-                key = spelled(pair.key)
-                key.nil? || key == "application"
-              end
-            end
-          else
-            %i[send public_send __send__ method public_method instance_method public_instance_method alias_method].include?(node.name) &&
-              args.any? { spelled(_1) == "with" }
-          end
-        when Prism::AliasMethodNode, Prism::DefNode
-          taken_names(node).include?("with")
-        else false
-        end
-      end
-    end
-
     # Which of the methods named the text calls, on any receiver: by name,
     # or through `send`, `public_send`, `__send__`, or `method` with the
     # name as a literal. A call with a computed name is not seen. An
     # assignment in any form calls a writer (`self.request, rest = pair`),
     # and so may whatever takes its name: an alias, or the name of a
     # writer as a symbol or a string anywhere. A method of the name that
-    # calls super hands the library's own what it likes. A type of a
+    # calls super hands the library's own what it likes. Object#with calls
+    # the writer of each keyword it is given (withs). A type of a
     # library's reader of a variable holds while only the library's own
     # code calls the public methods that write it, so a call of the app's
     # takes it away.
     # @rbs text: String
     # @rbs names: Array[String]
     # @rbs bare_outside: bool
-    #: (String, Array[String], ?bare_outside: bool) -> Array[String]
-    def self.calls(text, names, bare_outside: true)
+    # classes holds the last names of constants that are classes or
+    # modules, for names that no class answers itself: a call on one of
+    # those runs no method named.
+    # @rbs classes: Set[String]
+    #: (String, Array[String], ?bare_outside: bool, ?classes: Set[String]) -> Array[String]
+    def self.calls(text, names, bare_outside: true, classes: Set.new)
       # A name can be written with escapes (:"reque\x73t=") or in parts
       # ("req" "uest="), which only the parser reads.
-      wanted = text.include?("\\") || text.match?(SPLIT_LITERAL) ? names : names.select { text.include?(_1.delete_suffix("=")) }
+      wanted = text.include?("\\") || text.match?(SPLIT_LITERAL) || text.match?(WITH) || text.match?(CALLED) ? names : names.select { text.include?(_1.delete_suffix("=")) }
       return [] if wanted.empty?
 
       result = Prism.parse(text)
@@ -314,18 +280,159 @@ module Sigfactory
           # bare_outside false leaves out a call with no receiver written
           # outside every class and module body, whose self is not an
           # object of a library's class where a test runs it.
-          found << node.name.to_s if bare_outside || inside || node.receiver
+          found << node.name.to_s if (bare_outside || inside || node.receiver) && !on_class?(node.receiver, classes)
           first = node.arguments&.arguments&.first
           if %i[send public_send __send__ method].include?(node.name) && (name = spelled(first))
             found << name
           end
         end
         found.concat(taken_names(node))
+        found.concat(withs(node, names))
         within = inside || node.is_a?(Prism::ClassNode) || node.is_a?(Prism::ModuleNode) || node.is_a?(Prism::SingletonClassNode) ||
                  (node.is_a?(Prism::DefNode) && !blocked) || (node.is_a?(Prism::CallNode) && other_self?(node))
-        node.compact_child_nodes.each { queue << [_1, within, blocked || node.is_a?(Prism::BlockNode)] }
+        children = node.compact_child_nodes
+        # The key of `rescue_from Odd, with: :odd` names no method.
+        children = children.drop(1) if node.is_a?(Prism::AssocNode) && node.key.is_a?(Prism::SymbolNode) && node.operator_loc.nil?
+        # A word of a list of strings (`STOPWORDS = %w[was with]`) runs only
+        # through a call by a computed name, which withs counts itself.
+        children = children.reject { spelled(_1) == "with" && !_1.is_a?(Prism::SymbolNode) } if node.is_a?(Prism::ArrayNode)
+        children.each { queue << [_1, within, blocked || node.is_a?(Prism::BlockNode)] }
       end
       wanted & found
+    end
+
+    # The writers a node may run without calling one by name.
+    #
+    # Active Support's Object#with calls the writer of each keyword it is
+    # given: `Time.with(zone_default: nil) { … }` calls `Time.zone_default=`,
+    # and calls it again after the block. `with_options` hands its keywords
+    # on to the calls in its block. A splat, which may forward keywords
+    # through ruby2_keywords, and a key that is no literal may give any. A
+    # plain argument gives none, since Object#with takes keywords alone.
+    #
+    # The name `with` as a symbol or a string gives any writer, wherever it
+    # stands: what takes the name and which keywords follow is not asked,
+    # since a list of the callers that take one (`send`, `try`, `to_proc`)
+    # is never whole. A call by a computed name counts as a call of `with`,
+    # and of each writer where the name ends in `=`. A string that is Ruby
+    # counts as the code it holds, and code that is no literal as any.
+    # @rbs node: Prism::Node
+    # @rbs names: Array[String]
+    #: (Prism::Node, Array[String]) -> Array[String]
+    def self.withs(node, names)
+      any = names.select { _1.end_with?("=") }
+      return [] if any.empty?
+
+      case node
+      when Prism::SymbolNode then node.unescaped == "with" ? any : []
+      when Prism::StringNode, Prism::InterpolatedStringNode, Prism::InterpolatedSymbolNode
+        spelled(node) == "with" ? any : named_writers(node, any) + coded(node, names)
+      when Prism::BlockArgumentNode
+        # `&name.to_sym` runs a method by a name a string gave.
+        expression = node.expression
+        expression.is_a?(Prism::CallNode) && %i[to_sym intern].include?(expression.name) ? any : []
+      when Prism::DefNode then node.name == :with && calls_super?(node.body, node.parameters) ? any : []
+      when Prism::CallNode
+        given = node.arguments&.arguments || []
+        return keyed(given, any) if %i[with with_options].include?(node.name)
+        return any if NAME_TAKERS.include?(node.name) && given.any? { !spelled(_1) && !_1.is_a?(Prism::KeywordHashNode) && !constant?(_1) }
+        return any if node.name == :to_proc && node.receiver && !spelled(node.receiver)
+        # `key + "="` makes the name of a writer.
+        return any if %i[+ << concat].include?(node.name) && given.any? { spelled(_1) == "=" }
+        return any if CODE_TAKERS.include?(node.name) && (first = given.first) && code_unread?(first)
+        return [] unless NAMED_CALLS.include?(node.name) && (first = given.first) && !spelled(first)
+
+        # A name that says nothing of itself, called with a plain argument,
+        # goes unseen.
+        return [] unless "with".match?(named_like(first))
+
+        %i[send public_send __send__ try try!].include?(node.name) ? keyed(given, any) : any
+      else []
+      end
+    end
+
+    # The calls that take the name of a method to run or to hand on.
+    NAMED_CALLS = %i[send public_send __send__ try try! method public_method instance_method public_instance_method].freeze #: Array[Symbol]
+
+    # The calls that make a method, or an enumerator, that runs another by
+    # its name.
+    NAME_TAKERS = %i[alias_method delegate def_delegator def_delegators def_instance_delegator def_instance_delegators instance_delegate to_enum enum_for].freeze #: Array[Symbol]
+
+    # The calls that run a string as Ruby.
+    CODE_TAKERS = %i[eval instance_eval class_eval module_eval].freeze #: Array[Symbol]
+
+    # Whether the code a call runs is no literal, so that coded cannot read it.
+    #: (Prism::Node) -> bool
+    def self.code_unread?(node) = !node.is_a?(Prism::StringNode) && !node.is_a?(Prism::InterpolatedStringNode) && !node.is_a?(Prism::BlockArgumentNode)
+
+    #: (Prism::Node) -> bool
+    def self.constant?(node) = node.is_a?(Prism::ConstantReadNode) || node.is_a?(Prism::ConstantPathNode)
+
+    # The writers among any that the keywords of a call name or may name.
+    # @rbs given: Array[Prism::Node]
+    # @rbs any: Array[String]
+    #: (Array[Prism::Node], Array[String]) -> Array[String]
+    def self.keyed(given, any)
+      given.flat_map do |argument|
+        case argument
+        when Prism::SplatNode, Prism::ForwardingArgumentsNode then any
+        when Prism::KeywordHashNode
+          argument.elements.flat_map do |element|
+            name = spelled(element.key) if element.is_a?(Prism::AssocNode)
+            name ? ["#{name}="] : any
+          end
+        else [] #: Array[String]
+        end
+      end
+    end
+
+    # The writers that an interpolated name may be: `"#{key}="` names one
+    # wherever it stands, as `with` does.
+    # @rbs node: Prism::Node
+    # @rbs any: Array[String]
+    #: (Prism::Node, Array[String]) -> Array[String]
+    def self.named_writers(node, any)
+      return [] if spelled(node)
+
+      like = named_like(node)
+      like.source.end_with?("=\\z") ? any.select { _1.match?(like) } : []
+    end
+
+    # The names a computed name may be: any, but for the parts an
+    # interpolated one spells.
+    #: (Prism::Node) -> Regexp
+    def self.named_like(node)
+      parts = node.is_a?(Prism::InterpolatedStringNode) || node.is_a?(Prism::InterpolatedSymbolNode) ? node.parts.map { spelled(_1)&.then { |text| Regexp.escape(text) } || ".*" } : [".*"]
+      /\A#{parts.join}\z/m
+    end
+
+    # The writers that a string reaches where it is run as Ruby. A value it
+    # interpolates reads as a name.
+    #: (Prism::StringNode | Prism::InterpolatedStringNode | Prism::InterpolatedSymbolNode, Array[String]) -> Array[String]
+    def self.coded(node, names)
+      code = node.is_a?(Prism::StringNode) ? node.unescaped : node.parts.map { spelled(_1) || "given" }.join
+      return [] unless code.valid_encoding? && code.match?(CODE)
+
+      calls(code, names)
+    end
+
+    # Where a text may hand Object#with names it does not spell.
+    WITH = /\bwith(?:_options)?\b(?!:)/ #: Regexp
+    # A call that may take the name of a method that it does not spell.
+    CALLED = /\b(?:#{Regexp.union(NAMED_CALLS.map(&:to_s)).source})(?!\w)\s*(?:\(\s*)?[^\s:'(]|\b(?:#{NAME_TAKERS.join("|")}|#{CODE_TAKERS.join("|")}|to_proc|to_sym|intern)\b|(?:\+|<<|concat\(?)\s*["']=["']|\}=["']/ #: Regexp
+    # What a string needs to hold to run a writer: an assignment, a call
+    # with arguments, or a name to call.
+    CODE = /=|\bwith\b\s*[\s(*]|(?:send|try!?|method)\b/ #: Regexp
+
+    # Whether the receiver is a constant of one of the names.
+    # @rbs receiver: Prism::Node?
+    # @rbs classes: Set[String]
+    #: (Prism::Node?, Set[String]) -> bool
+    def self.on_class?(receiver, classes)
+      case receiver
+      when Prism::ConstantReadNode, Prism::ConstantPathNode then classes.include?(receiver.name.to_s)
+      else false
+      end
     end
 
     # The names a node reaches a method by without calling it by name, as

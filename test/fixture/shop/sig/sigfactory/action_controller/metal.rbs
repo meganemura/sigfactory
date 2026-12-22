@@ -4,7 +4,7 @@ class ::ActionController::Metal < ::AbstractController::Base
   def content_type=: (untyped arg) ?{ (untyped) -> untyped } -> untyped
   def controller_name: () ?{ (untyped) -> untyped } -> untyped
   def dispatch: (untyped name, untyped request, untyped response) ?{ (untyped) -> untyped } -> untyped
-  def headers: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
+  def headers: () -> ::Rack::Headers
   def initialize: () ?{ (untyped) -> untyped } -> void
   def location: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
   def location=: (untyped arg) ?{ (untyped) -> untyped } -> untyped

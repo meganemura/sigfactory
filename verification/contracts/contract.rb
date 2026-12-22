@@ -266,7 +266,7 @@ def gives(method = nil, type = nil, by: nil, defined_by: nil, shape: nil, reads:
         stray = through ? [] : writers.reject { |name| name.is_a?(String) && (by.any? { _1.end_with?("##{name}") } || name == "#{method.split("#", 2).last}=" || name == accessor) }
         raise ArgumentError, "gives #{method}: writers: names methods of by:, or the accessor's own writer, by their names, not #{stray.map(&:inspect).join(', ')}" unless stray.empty?
 
-        raise ArgumentError, "gives #{method}: through: names the reader the method reads through, as Owner#name" unless through.nil? || (through.is_a?(String) && through.match?(INSTANCE_METHOD))
+        raise ArgumentError, "gives #{method}: through: names the reader the method reads through, as Owner#name" unless through.nil? || (through.is_a?(String) && through.match?(GIVEN_METHOD))
         raise ArgumentError, "gives #{method}: a reader reads its variable itself, so through: goes without reads:" if through && reads
         raise ArgumentError, "gives #{method}: keeps: names an instance variable, as \"@errors\"" unless keeps.nil? || (keeps.is_a?(String) && keeps.match?(generator ? /\A@[a-z_%][\w%{}]*\z/ : /\A@[a-z_]\w*\z/))
         raise ArgumentError, "gives #{method}: keeps: names the variable of a def, so it goes without reads:, through:, and defined_by: (but for a method that generator: makes)" if keeps && (reads || through || (defined_by && generator.nil?))

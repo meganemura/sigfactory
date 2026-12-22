@@ -48,16 +48,11 @@ module Contracts
       "a Rack application mounted in the routes that is no engine runs no controller of the application",
       "no code outside the controllers, their views, and the modules the controllers include writes the parameters of a request"
 
-    # The gem gives each controller whose params holds typed keys a params
-    # of its own, a Parameters whose [] gives a String for those keys, as
-    # `write` does; the booted app decides the keys (Reflect's
-    # RouteSegments, with RouteReach over the app's files), and Signatures
-    # declares the class each value names.
-    BY = ["ActionController::StrongParameters#params", "ActionController::Parameters#[]",
-          "ActionController::Parameters#convert_hashes_to_parameters", "ActionController::Parameters#convert_value_to_parameters",
-          "ActionDispatch::Http::Parameters#parameters", "ActionDispatch::Journey::Router#recognize",
-          "ActionController::ParamsWrapper#_perform_parameter_wrapping"].freeze
-    gives "%{controller}#params", "() -> ::%{parameters}", by: BY, expands: "route_parameters", answered_by: "ActionController::StrongParameters"
+    # The gem ships no type from this contract. A request of an application
+    # may be written by code that no reading of the application's files finds:
+    # a constraint of a route, a subscriber of a notification, or a template
+    # or a class from a folder that the running application adds. The cases in
+    # test/probes/route-parameters keep the forms.
 
     # The names that a view or a helper calls on its controller.
     asks("app/{views,helpers}/**/*.*") { |texts| RouteReach.controller_calls(texts) }

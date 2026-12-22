@@ -24,6 +24,24 @@ class ReflectTest < Minitest::Test
 
   SENTINEL = BasicObject.new
 
+  # A subclass may leave out what the library's class sets when it is made.
+  def test_a_text_that_may_make_a_subclass
+    names = %w[ActionDispatch::Response ActionController::Live::Response]
+    ["class Partial < ActionDispatch::Response; end", "class Partial < Response; end", "class Partial < Live::Response; end", "Class.new(::ActionDispatch::Response) { }", "Class.new(kind)",
+     "class Partial < DelegateClass(ActionDispatch::Response); end", "Class.new(held::Response)"].each do |text|
+      assert Sigfactory::Reflect::Subclasses.makes?(text, names), text
+    end
+    ["Kind = ActionDispatch::Response", "ActionDispatch::Response.allocate", "class ActionDispatch::Response; end", "ActionDispatch.const_get(:Response)", "\"ActionDispatch::Response\".constantize",
+     %q(ActionDispatch.const_get("Res\x70onse")), "ActionDispatch.const_get(\"Response\")", "make(ActionDispatch::Response)", "ActionDispatch::Response.new(make(ActionDispatch::Response))"].each do |text|
+      refute Sigfactory::Reflect::Subclasses.makes?(text, names), text
+      assert Sigfactory::Reflect::Subclasses.makes?(text, names, values: true), text
+    end
+    ["ActionDispatch::Response.new(200)", "ActionDispatch::Response.create", "class Partial < Faraday::Response; end", "Response.new(1)", "create(:story, title: \"Response\")", "Class.new { }", "Class.new(StandardError)",
+     "get \"/\"\nassert_equal \"Response body\", response.body", %q(data.start_with?("\xFF"))].each do |text|
+      refute Sigfactory::Reflect::Subclasses.makes?(text, names, values: true), text
+    end
+  end
+
   def test_answers_treats_a_basic_object_constant_as_missing
     asked = { "instance" => [], "singleton" => [], "constants" => [], "ancestors" => false }
     answers = Sigfactory::Reflect::Answers.new({ "ReflectTest::SENTINEL" => asked, "ReflectTest::SENTINEL::Nested" => asked }).read

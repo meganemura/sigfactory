@@ -1,0 +1,2 @@
+- With `sigfactory rbs`, a response's `headers`, `Time.zone`, and `Time.current` have their types where the booted app and its code show that they hold. Where the code may define `now` on a time zone, those types are left out.
+- A call on a class, as `Current.request = request`, no longer takes the type of a controller's `request` away.

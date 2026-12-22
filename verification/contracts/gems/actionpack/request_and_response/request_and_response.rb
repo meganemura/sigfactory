@@ -25,11 +25,15 @@ module Contracts
       "lib/action_dispatch/http/headers.rb" => [
         "@req.get_header env_name(key)", "@req.set_header env_name(key), value"
       ],
-      "lib/action_dispatch/http/response.rb" => ["@headers = Headers.new"],
+      "lib/action_dispatch/http/response.rb" => ["ActionDispatch::Response#initialize: @headers = Headers.new"],
       "lib/action_controller/metal.rb" => ["ActionController::Metal#initialize: @_request = nil",
         "ActionController::Metal#set_request!: @_request = request", "ActionController::Metal#dispatch: set_request!(request)",
         "ActionController::Metal#initialize: @_response = nil", "ActionController::Metal#set_response!: @_response = response",
         "ActionController::Metal#response=: set_response!(response)", "ActionController::Metal#dispatch: set_response!(response)"]
+    # The method that a `delegate` line becomes is written by these two.
+    stands_on "activesupport",
+      "lib/active_support/core_ext/module/delegation.rb" => ["Module#delegate: def delegate(*methods, to: nil, prefix: nil, allow_nil: nil, private: nil)"],
+      "lib/active_support/delegation.rb" => ["ActiveSupport::Delegation::<<self#generate: owner.module_eval(method_def.join(\";\"), file, line)"]
     stands_on "rack",
       "lib/rack/request.rb" => [
         "@env[name]", "script_name + path_info", "query_string.empty? ? path : \"\#{path}?\#{query_string}\"",
@@ -54,6 +58,14 @@ module Contracts
       by: ["ActionController::Metal#initialize", "ActionController::Metal#set_response!", "ActionController::Metal#response=",
            "ActionController::Metal#dispatch"],
       writers: ["set_response!", "response=", "dispatch"]
+    # A response makes its headers once, when it is made, and a
+    # controller's headers are its response's. The gate says that no class
+    # of the app is a response that makes itself another way.
+    HEADERS = "() -> ::Rack::Headers"
+    gives "ActionDispatch::Response#headers", HEADERS, reads: "@headers", by: ["ActionDispatch::Response#initialize"], expands: "whole_responses"
+    gives "ActionController::Metal#headers", HEADERS, defined_by: %(delegate :headers, to: "@_response"), shape: "(*untyped, **untyped)",
+      by: ["Module#delegate", "ActiveSupport::Delegation::<<self#generate", "ActionDispatch::Response#initialize", "ActionDispatch::Response#headers"],
+      through: "ActionController::Metal#response", expands: "whole_responses"
     at_run_time "the controller's request and response", assumed: "the controller runs inside a request that dispatch set, so " \
       "request and response are there; in a class body, in initialize, or on a controller made with new they are nil; " \
       "and the app never calls set_request!, request=, set_response!, response=, or dispatch through a name built at run time, which sigfactory cannot see"
