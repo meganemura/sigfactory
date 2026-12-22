@@ -35,6 +35,24 @@ class AdapterRegistration < Minitest::Test
     end
   SRC
 
+  # A memory-only setup cannot observe a registration for file-backed databases.
+  FILE_ONLY = <<~'SRC'
+    require "active_record/connection_adapters/sqlite3_adapter"
+    module LateMap
+      private
+
+      def configure_connection
+        super
+        return if @config[:database] == ":memory:"
+        late = ActiveRecord::Type::TypeMap.new
+        self.class.send(:initialize_type_map, late)
+        late.register_type(/varchar/i, ActiveRecord::Type::Integer.new)
+        define_singleton_method(:type_map) { late }
+      end
+    end
+    ActiveRecord::ConnectionAdapters::SQLite3Adapter.prepend(LateMap)
+  SRC
+
   OBSERVE = <<~'SRC'
     require_relative "config/environment"
     Rails.application.eager_load!
@@ -46,6 +64,7 @@ class AdapterRegistration < Minitest::Test
     end
   SRC
 
+  def test_file_only = compare(FILE_ONLY)
   def test_standard = compare(nil)
   def test_connection_registration = compare(EXTENSION)
   def test_pool_checkout = compare(CHECKOUT)
