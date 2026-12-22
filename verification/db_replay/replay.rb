@@ -26,10 +26,18 @@ class DbReplay < Minitest::Test
   end
 
   def test_skipped_add
+    skipped("add_column :orders, :tracker, :string if false")
+  end
+
+  def test_accessor_does_not_run_the_block
+    skipped("gate = Struct.new(:up).new(false); gate.up { add_column :orders, :tracker, :string }")
+  end
+
+  def skipped(statement)
     check_file("db/migrate/20990101000000_check_tracker.rb", <<~CODE, 4, NoMethodError, "tracker", "CheckTracker.new.up")
       class CheckTracker < ActiveRecord::Migration[8.1]
         def up
-          add_column :orders, :tracker, :string if false
+          #{statement}
           Order.new.tracker
           Order.new.trackr
         end
