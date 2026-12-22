@@ -3,8 +3,9 @@
 module Sigfactory
   # The files sigfactory owns in an app: .sigfactory/facts.json,
   # .sigfactory/baseline.json, the signatures under sig/sigfactory/, and the
-  # cache of the library signatures under .sigfactory/cache/, which only
-  # Declarations reads and writes. It knows when each is stale and how to
+  # caches under .sigfactory/cache/: the library signatures, which only
+  # Declarations reads and writes, and what Steep said of the refused calls
+  # (KeptRefusals). It knows when each is stale and how to
   # bring it up to date; it boots the app only in a child process, and only
   # when a file the facts depend on changed.
   class Workspace
@@ -21,6 +22,8 @@ module Sigfactory
     LEDGER_ROOTS: String
 
     CACHE: String
+
+    REFUSALS: String
 
     SIGNATURES: String
 
@@ -373,13 +376,18 @@ module Sigfactory
     # shows that its owner is no class whose objects have the method. One in
     # a module that code run after the boot mixes in (mixed) counts on any
     # object, and so does one in a module which that module holds; a prepend
-    # there puts a body ahead of that module's own, whose text is read.
+    # there puts a body ahead of that module's own, whose text is read. mixed
+    # is nil where that code may mix in any module: there a definition
+    # counts unless the facts call its owner a class.
     # @rbs typed: Array[Contracts::Member]
     # @rbs definitions: Array[Redefined::Definition]
-    # @rbs mixed: Set[String]
+    # @rbs mixed: Set[String]?
     # @rbs facts: Facts
-    # : (Array[Contracts::Member], Array[Redefined::Definition], Set[String], Facts) -> Hash[String, String]
-    def replaced_readers: (Array[Contracts::Member], Array[Redefined::Definition], Set[String], Facts) -> Hash[String, String]
+    # : (Array[Contracts::Member], Array[Redefined::Definition], Set[String]?, Facts) -> Hash[String, String]
+    def replaced_readers: (Array[Contracts::Member], Array[Redefined::Definition], Set[String]?, Facts) -> Hash[String, String]
+
+    # The classes that a class inherits from and a module does not.
+    RUBY_ROOTS: Set[String]
 
     # Whether a definition of a method's name may answer in place of the
     # one its owner has (replaced_readers). A method of a class's own object
@@ -989,9 +997,10 @@ module Sigfactory
     # @rbs readers: Hash[[String, String], String]
     # @rbs delegations: Array[Results::Delegation]
     # @rbs aliases: Hash[[String, String, bool], String]
+    # @rbs shipped: Hash[String, Array[String]]
     # @rbs core_hypotheses: Hash[String, Array[String]]
-    # : (Results::Decisions, [Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment]], Hash[String, String], Hash[[String, String], String], Array[Results::Delegation], Hash[[String, String, bool], String], ?Hash[String, Array[String]]) -> void
-    def write_ledger: (Results::Decisions, [ Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment] ], Hash[String, String], Hash[[ String, String ], String], Array[Results::Delegation], Hash[[ String, String, bool ], String], ?Hash[String, Array[String]]) -> void
+    # : (Results::Decisions, [Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment]], Hash[String, String], Hash[[String, String], String], Array[Results::Delegation], Hash[[String, String, bool], String], Hash[String, Array[String]], Hash[String, Array[String]]) -> void
+    def write_ledger: (Results::Decisions, [ Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment] ], Hash[String, String], Hash[[ String, String ], String], Array[Results::Delegation], Hash[[ String, String, bool ], String], Hash[String, Array[String]], Hash[String, Array[String]]) -> void
 
     # The decisions two rounds agree on; each other one stays untyped,
     # with the reason.

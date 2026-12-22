@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 # rbs_inline: enabled
 
+require "json"
 require "prism"
 require "set"
 
@@ -61,7 +62,7 @@ module Sigfactory
     UNTRACED = "untraced" #: String
 
     # The columns LedgerCheck reads, and after them what a person reads.
-    HEAD = %w[row_id layer assumes deps kind type reason].freeze #: Array[String]
+    HEAD = %w[row_id layer assumes_json deps kind type reason].freeze #: Array[String]
 
     # The id of a method's row.
     # @rbs owner: String
@@ -338,13 +339,14 @@ module Sigfactory
     end
 
     # The ledger as LedgerCheck reads it: tab-separated, with a head line.
+    # JSON keeps commas inside a hypothesis distinct from list boundaries.
     # A tab or a line break in a reason would split a row, so they read as
     # spaces.
     # @rbs rows: Array[Row]
     #: (Array[Row]) -> String
     def self.tsv(rows)
       lines = rows.sort_by { [_1.layer, _1.id] }.map do |row|
-        [row.id, row.layer.to_s, row.assumes.join(","), row.deps.join(","), row.kind, row.type.to_s, row.reason.to_s].map { _1.tr("\t\n", "  ") }.join("\t")
+        [row.id, row.layer.to_s, JSON.generate(row.assumes), row.deps.join(","), row.kind, row.type.to_s, row.reason.to_s].map { _1.tr("\t\n", "  ") }.join("\t")
       end
       ([HEAD.join("\t")] + lines).join("\n") + "\n"
     end

@@ -46,7 +46,7 @@ Where `config/sigfactory.rb` turns them on (`Sigfactory.types_from_bodies = true
 
 In a target that reads no RBS collection, it also reads the signatures RBS ships for each standard library the booted app can call, even when the `Steepfile` does not name it: a library with a file the app has loaded (such as `json` or `tmpdir`), and one that is a gem of the app's bundle (such as `bigdecimal`). The `Steepfile` on disk stays as it is, and `sigfactory check` reads the same libraries. The app is asked with those libraries declared, so the first read of an app with no collection boots it twice. A collection's lock names the standard libraries itself.
 
-sigfactory caches what library signatures declare in `.sigfactory/cache/`, keyed by the path and content of each library signature file it reads, so it parses them again only when one changes (such as after a change to `rbs_collection.lock.yaml`). That folder has its own `.gitignore`, because the key names files by their place on one machine.
+sigfactory caches what library signatures declare in `.sigfactory/cache/`, keyed by the path and content of each library signature file it reads, so it parses them again only when one changes (such as after a change to `rbs_collection.lock.yaml`). That folder has its own `.gitignore`, because the key names files by their place on one machine. With scarp, `sigfactory check` also keeps there what Steep said of the calls it asks Steep about, and asks again only when a signature, the `Steepfile`, a gem's version, or the code around such a call changes.
 
 ## `sigfactory check [--json] [--frozen] [--no-baseline] [PATH ...]`
 
@@ -123,7 +123,16 @@ Lists what sigfactory leaves untyped, why, and what the app can do about it, gro
 
 Lists what `check` let pass on something it took for granted and cannot show. Nothing in the list is an error.
 
-Today there is one such thing. A method of a model that Rails does not run before the row is written is checked as code of a saved record, so a `NOT NULL` column reads as non-nil in it (see [Saved records](../rules/README.md#saved-records)). Any method can be called on a record from `new`, though, and `assumed` lists each read that is `nil` then:
+First come the types of library methods that sigfactory ships and the app gets, one line for each thing such a type takes for granted (see [Library methods with a checked type](../signatures/README.md#library-methods-with-a-checked-type)):
+
+```
+Rails.application: The application installed at boot stays the instance of the class found in the application file.
+Rails.application: library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code put together at run time, or a class reached without its constant
+```
+
+Where such a sentence does not hold in the app, copy it into `config/sigfactory.rb` as `Sigfactory.does_not_hold "..."`, and the types that rest on it stay untyped. The sentence that starts with `library values` is [the premise on values a library holds](../signatures/README.md#the-premise-on-values-a-library-holds), which many types share, so `grep` finds them all.
+
+Then come reads of a record. A method of a model that Rails does not run before the row is written is checked as code of a saved record, so a `NOT NULL` column reads as non-nil in it (see [Saved records](../rules/README.md#saved-records)). Any method can be called on a record from `new`, though, and `assumed` lists each read that is `nil` then:
 
 ```
 app/models/story.rb:88:11: Story#score can be nil if gone? runs before the record is saved. nil has no method <.
@@ -134,7 +143,7 @@ app/models/story.rb:88:11: Story#score can be nil if gone? runs before the recor
 - A method is read this way only where `check` could read it so: a `def` in the model's own class body whose body starts on a line of its own. Code in a concern or in a parent class and an endless `def` are not in the list.
 - Passing one or more `PATH` arguments limits the list to those files.
 
-On stderr it prints the count, such as `36 reads taken as reads of a saved record`, and exits 0. `--json` prints one object per read, with the fields of a `check` diagnostic; a read in the model's words has the kind `unsaved_read`.
+On stderr it prints the counts, such as `54 assumptions of the types sigfactory ships` and `36 reads taken as reads of a saved record`, and exits 0. `--json` prints one object per line: `method` and `assumed` for a type, and for a read an object with the fields of a `check` diagnostic; a read in the model's words has the kind `unsaved_read`.
 
 Read the list before code starts to call a model's methods on records that are not saved, or to see how much the check leans on this. To make one of the reads safe, check for `nil` there.
 

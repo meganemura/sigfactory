@@ -625,7 +625,7 @@ module Sigfactory
     # Writes every file and gathers what it leaves untyped, in one pass, so
     # the two never disagree.
     class Writer
-      @shipped_contract_names: Set[[ String, String ]]?
+      @results: Hash[[ String, bool, String ], Results::Decision]
 
       @hypotheses: Array[String]
 
@@ -663,6 +663,10 @@ module Sigfactory
 
       @relation_names: Array[String]?
 
+      @resting: Array[[ String, Contracts::Contract ]]
+
+      @shipped_contract_names: Set[[ String, String ]]?
+
       @indexed_answers: Array[Facts::TypedMethod]?
 
       @answer_index: Hash[[ String?, String? ], Facts::TypedMethod]?
@@ -696,8 +700,6 @@ module Sigfactory
       @from_body: Hash[[ String, bool, String ], Facts::Method]?
 
       @variables: Hash[String, Array[Results::Variable]]
-
-      @results: Hash[[ String, bool, String ], Results::Decision]
 
       attr_reader files: Hash[String, String]
 
@@ -740,6 +742,13 @@ module Sigfactory
       # @rbs files: bool
       # @rbs hypotheses: Array[String]
       def initialize: (Facts facts, Declarations declared, ?Array[Outline::Namespace] outlines, ?Array[Contracts::Contract] contracts, ?Results::Decisions decisions, ?written: untyped, ?calls: untyped, ?files: bool, ?hypotheses: Array[String]) -> void
+
+      # What a call of each method that a contract types here stands on, by
+      # the name the checker gives the method it reached: the contract, and
+      # each sentence it takes for granted, as `sigfactory assumed` prints
+      # it. A guard's reader is reached through the guard's interface.
+      # : () -> Hash[String, Array[String]]
+      def hypotheses: () -> Hash[String, Array[String]]
 
       # Rewrites the signature files for new body and parameter decisions,
       # reusing everything initialize computed from facts, declarations,
