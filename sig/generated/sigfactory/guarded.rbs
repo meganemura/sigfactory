@@ -96,34 +96,6 @@ module Sigfactory
     # : (Hash[String, String]) -> Hash[Symbol, Array[Prism::DefNode]]
     def self.module_defs: (Hash[String, String]) -> Hash[Symbol, Array[Prism::DefNode]]
 
-    # The variables that nothing in the app gives nil once they hold a value,
-    # on an object of any class: each write of the name, in any class, module,
-    # or block, is a plain `@x = value` whose value the checker typed without
-    # nil. Code that a yield runs can then replace a value only with another
-    # that is no nil. A writer that attr_writer makes, a write or a removal by
-    # name, and a string run as code write what these texts do not show.
-    # @rbs files: Hash[String, String]
-    # @rbs others: Hash[String, String]
-    # @rbs written: Set[[String, Integer, String]]
-    # : (Hash[String, String], Hash[String, String], Set[[String, Integer, String]]) -> Set[Symbol]
-    def self.steady: (Hash[String, String], Hash[String, String], Set[[ String, Integer, String ]]) -> Set[Symbol]
-
-    # The calls that set or remove an instance variable by its name, or make
-    # a method that does.
-    FILLERS: Set[Symbol]
-
-    # The variables the call writes by a name it is given, itself or through
-    # a send or a method object, nil where the text does not spell them or a
-    # string is run as code.
-    # @rbs node: Prism::CallNode
-    # : (Prism::CallNode) -> Array[Symbol]?
-    def self.filled: (Prism::CallNode) -> Array[Symbol]?
-
-    # @rbs name: Symbol
-    # @rbs args: Array[Prism::Node]
-    # : (Symbol, Array[Prism::Node]) -> Array[Symbol]?
-    def self.filled_by: (Symbol, Array[Prism::Node]) -> Array[Symbol]?
-
     # The calls that can run a def on self with a state no walk of a class's
     # defs follows: a call with no receiver, or on self, in a module's def, in
     # a block outside any def, or anywhere in a file the check leaves out, by
@@ -244,8 +216,6 @@ module Sigfactory
     class Walk
       @sent: Set[Symbol?]
 
-      @steady: bool
-
       @unwalked: Set[Symbol?]
 
       @truths: Set[[ String, Integer, Integer, String ]]
@@ -270,8 +240,8 @@ module Sigfactory
 
       @code: Assigned::Code
 
-      # : (Assigned::Code, Hash[Symbol, Array[Prism::DefNode]], Array[Facts::Controller], String, Symbol, ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?truths: Set[[String, Integer, Integer, String]], ?unwalked: Set[Symbol?], ?steady: bool) -> void
-      def initialize: (Assigned::Code, Hash[Symbol, Array[Prism::DefNode]], Array[Facts::Controller], String, Symbol, ?seen: Set[[ String, Symbol ]], ?written: Set[[ String, Integer, String ]], ?truths: Set[[ String, Integer, Integer, String ]], ?unwalked: Set[Symbol?], ?steady: bool) -> void
+      # : (Assigned::Code, Hash[Symbol, Array[Prism::DefNode]], Array[Facts::Controller], String, Symbol, ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?truths: Set[[String, Integer, Integer, String]], ?unwalked: Set[Symbol?]) -> void
+      def initialize: (Assigned::Code, Hash[Symbol, Array[Prism::DefNode]], Array[Facts::Controller], String, Symbol, ?seen: Set[[ String, Symbol ]], ?written: Set[[ String, Integer, String ]], ?truths: Set[[ String, Integer, Integer, String ]], ?unwalked: Set[Symbol?]) -> void
 
       # The defs that read the variable where it needs a value, each read
       # guarded.
@@ -317,7 +287,7 @@ module Sigfactory
       # value: it writes it, yields or calls a block (which may write it
       # through self), calls super, or makes a call on self that can.
       # An around callback's own yield runs the action, which yields leaves
-      # out. Nothing clears a steady variable.
+      # out.
       # : (String, Prism::Node, ?yields: bool) -> bool
       def clears?: (String, Prism::Node, ?yields: bool) -> bool
 
@@ -337,10 +307,6 @@ module Sigfactory
       # The def a call on self reaches, by where it is written.
       # : (String, Symbol) -> [String, Symbol]?
       def target: (String, Symbol) -> [ String, Symbol ]?
-
-      # Whether nothing gives the variable nil once it holds a value.
-      # : () -> bool
-      def steady?: () -> bool
 
       # Whether the write at the line of the file gives the variable a
       # value the checker typed without nil.
