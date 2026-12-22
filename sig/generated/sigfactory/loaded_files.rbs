@@ -6,10 +6,20 @@ module Sigfactory
     # as Ruby too.
     VALUES: Array[singleton(Prism::Node)]
 
-    # Whether Ruby would run the text and it does something.
+    # What Ruby finds in JSON beyond values: a null, which is a bare name, and
+    # `#{name}` in a string that quotes code.
+    QUOTED: Array[singleton(Prism::Node)]
+
+    # Whether Ruby would run the text and it does something. A report in JSON
+    # can quote code, as a list of ignored warnings does; one that calls a
+    # method on something, or with something, is code all the same.
     # @rbs text: String
     # : (String) -> bool
     def self.code?: (String) -> bool
+
+    # @rbs text: String
+    # : (String) -> bool
+    def self.json?: (String) -> bool
 
     # The paths whose base name one of the texts spells, or a Ruby file's name
     # as `require` takes it. It is for a folder where tools write, whose files

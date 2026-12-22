@@ -103,8 +103,9 @@ module Sigfactory
     # @rbs guards: Array[Guard]
     # @rbs taken: Hash[String, Set[Integer]]
     # @rbs others: Hash[String, String]
-    # : (Hash[String, String], Array[Facts::Controller], Array[Guard], ?taken: Hash[String, Set[Integer]], ?reads: Array[Refusal], ?others: Hash[String, String]) -> [Array[Note], Array[Refusal]]
-    def self.notes: (Hash[String, String], Array[Facts::Controller], Array[Guard], ?taken: Hash[String, Set[Integer]], ?reads: Array[Refusal], ?others: Hash[String, String]) -> [ Array[Note], Array[Refusal] ]
+    # @rbs replaced: Set[Symbol]?
+    # : (Hash[String, String], Array[Facts::Controller], Array[Guard], ?taken: Hash[String, Set[Integer]], ?reads: Array[Refusal], ?others: Hash[String, String], ?replaced: Set[Symbol]?) -> [Array[Note], Array[Refusal]]
+    def self.notes: (Hash[String, String], Array[Facts::Controller], Array[Guard], ?taken: Hash[String, Set[Integer]], ?reads: Array[Refusal], ?others: Hash[String, String], ?replaced: Set[Symbol]?) -> [ Array[Note], Array[Refusal] ]
 
     # Why the body of a callback the app defines does not guard the
     # reader, or nil when it does.

@@ -131,6 +131,20 @@ end
     assert_match(/may write any instance variable/, decision.reason)
   end
 
+  # Each variable that would have a type counts at the call that holds it
+  # back, and one that had none keeps its own reason.
+  def test_a_call_that_holds_every_variable_back_is_one_root
+    variables = [Sigfactory::Results::Variable.new("::Box", "@item", "::Integer", nil), Sigfactory::Results::Variable.new("::Box", "@lid", nil, "never written")]
+    held = Sigfactory::Workspace.held_by(Sigfactory::Workspace.set_writes(variables, [{}, "lib/tasks/box.rake:3", {}]))
+    assert_equal({ ["Box", "@item"] => "lib/tasks/box.rake:3" }, held)
+    queries = %w[@item @item @lid].map do |name|
+      Sigfactory::Query.new("app/box.rb", 1, 0, "size", "untyped", name, Sigfactory::Origin.new("instance_variable", name, "::Box", [], []))
+    end
+    assert_equal [["lib/tasks/box.rake:3", 2, "a call there may write any instance variable by a name the text does not give, which holds back 1 instance variable"],
+                  ["Box @lid", 1, "Box declares no type for @lid"]],
+                 Sigfactory::Unchecked.roots(queries, held).map { [_1.root, _1.count, _1.reason] }
+  end
+
   def test_forwarded_arguments_can_write_an_unseen_variable
     ["public_send(...)", "send(name, ...)", "other.__send__(...)", "send(*xs)"].each do |call|
       source = "def go(name, ...) = #{call}"

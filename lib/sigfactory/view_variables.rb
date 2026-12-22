@@ -132,9 +132,10 @@ module Sigfactory
     # @rbs templates: Array[Facts::Template]
     # @rbs variables: Array[Results::Variable]
     # @rbs assignments: Array[Results::Assignment]
-    #: (Hash[String, String], Facts, Array[Facts::Template], Array[Results::Variable], Array[Results::Assignment]) -> Array[Results::Variable]
-    def self.decide(texts, facts, templates, variables, assignments)
-      Decision.new(texts, facts, templates, variables, assignments).variables
+    # @rbs replaced: Set[Symbol]?
+    #: (Hash[String, String], Facts, Array[Facts::Template], Array[Results::Variable], Array[Results::Assignment], ?replaced: Set[Symbol]?) -> Array[Results::Variable]
+    def self.decide(texts, facts, templates, variables, assignments, replaced: nil)
+      Decision.new(texts, facts, templates, variables, assignments, replaced:).variables
     end
 
     # What a call of `render` renders, from its arguments.
@@ -472,14 +473,15 @@ module Sigfactory
       # @rbs templates: Array[Facts::Template]
       # @rbs variables: Array[Results::Variable]
       # @rbs assignments: Array[Results::Assignment]
-      #: (Hash[String, String], Facts, Array[Facts::Template], Array[Results::Variable], Array[Results::Assignment]) -> void
-      def initialize(texts, facts, templates, variables, assignments)
+      # @rbs replaced: Set[Symbol]?
+      #: (Hash[String, String], Facts, Array[Facts::Template], Array[Results::Variable], Array[Results::Assignment], ?replaced: Set[Symbol]?) -> void
+      def initialize(texts, facts, templates, variables, assignments, replaced: nil)
         @writes = assignments.group_by(&:name)
         @facts = facts
         @templates = templates.select(&:code)
         @rows = variables.to_h { [[_1.owner, _1.name], _1] }
         @texts = texts
-        @code = Assigned::Code.new(texts, @templates)
+        @code = Assigned::Code.new(texts, @templates, replaced:)
         @controllers = facts.controllers.to_h { [_1.name, _1] }
         @actions = facts.controllers.to_h do |controller|
           places = controller.actions.filter_map do |action|

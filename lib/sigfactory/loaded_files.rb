@@ -14,6 +14,7 @@
 # It does where a text spells the file's name, or where a text runs a file
 # whose name it does not spell.
 
+require "json"
 require "prism"
 require "set"
 
@@ -26,7 +27,16 @@ module Sigfactory
       Prism::StringNode, Prism::SymbolNode, Prism::IntegerNode, Prism::FloatNode, Prism::TrueNode, Prism::FalseNode, Prism::NilNode
     ].freeze #: Array[singleton(Prism::Node)]
 
-    # Whether Ruby would run the text and it does something.
+    # What Ruby finds in JSON beyond values: a null, which is a bare name, and
+    # `#{name}` in a string that quotes code.
+    QUOTED = [
+      Prism::CallNode, Prism::InterpolatedStringNode, Prism::InterpolatedSymbolNode, Prism::EmbeddedStatementsNode, Prism::EmbeddedVariableNode,
+      Prism::InstanceVariableReadNode, Prism::ConstantReadNode
+    ].freeze #: Array[singleton(Prism::Node)]
+
+    # Whether Ruby would run the text and it does something. A report in JSON
+    # can quote code, as a list of ignored warnings does; one that calls a
+    # method on something, or with something, is code all the same.
     # @rbs text: String
     #: (String) -> bool
     def self.code?(text)
@@ -35,10 +45,20 @@ module Sigfactory
 
       left = [parsed.value] #: Array[Prism::Node]
       while (node = left.pop)
-        return true unless VALUES.include?(node.class)
+        quoted = QUOTED.include?(node.class) && !(node.is_a?(Prism::CallNode) && !node.variable_call?)
+        return true unless VALUES.include?(node.class) || (quoted && json?(text))
 
         left.concat(node.compact_child_nodes)
       end
+      false
+    end
+
+    # @rbs text: String
+    #: (String) -> bool
+    def self.json?(text)
+      JSON.parse(text)
+      true
+    rescue JSON::ParserError
       false
     end
 
