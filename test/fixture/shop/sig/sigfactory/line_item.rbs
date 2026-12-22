@@ -516,14 +516,14 @@ class ::LineItem < ::ApplicationRecord
               | [T] (?T initial_value) { (::LineItem) -> T } -> T
   def self.average: (:id | :order_id | :sku | :quantity | :unit_price | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
   def self.calculate: (::Symbol | ::String operation, :id | :order_id | :sku | :quantity | :unit_price | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute | nil column) -> untyped
-  def self.includes: (*(:order), **untyped nested) -> (::LineItem::ActiveRecord_Relation | ::LineItem::ActiveRecord_AssociationRelation)
-  def self.preload: (*(:order), **untyped nested) -> (::LineItem::ActiveRecord_Relation | ::LineItem::ActiveRecord_AssociationRelation)
-  def self.eager_load: (*(:order), **untyped nested) -> (::LineItem::ActiveRecord_Relation | ::LineItem::ActiveRecord_AssociationRelation)
-  def self.joins: (*(:order), **untyped nested) -> (::LineItem::ActiveRecord_Relation | ::LineItem::ActiveRecord_AssociationRelation)
+  def self.includes: (*(:order | ::Hash[::Symbol | ::String, untyped] | ::Array[untyped]), **untyped nested) -> (::LineItem::ActiveRecord_Relation | ::LineItem::ActiveRecord_AssociationRelation)
+  def self.preload: (*(:order | ::Hash[::Symbol | ::String, untyped] | ::Array[untyped]), **untyped nested) -> (::LineItem::ActiveRecord_Relation | ::LineItem::ActiveRecord_AssociationRelation)
+  def self.eager_load: (*(:order | ::Hash[::Symbol | ::String, untyped] | ::Array[untyped]), **untyped nested) -> (::LineItem::ActiveRecord_Relation | ::LineItem::ActiveRecord_AssociationRelation)
+  def self.joins: (*(:order | ::Hash[::Symbol | ::String, untyped] | ::Array[untyped]), **untyped nested) -> (::LineItem::ActiveRecord_Relation | ::LineItem::ActiveRecord_AssociationRelation)
                 | (::String sql) -> (::LineItem::ActiveRecord_Relation | ::LineItem::ActiveRecord_AssociationRelation)
-  def self.left_joins: (*(:order), **untyped nested) -> (::LineItem::ActiveRecord_Relation | ::LineItem::ActiveRecord_AssociationRelation)
+  def self.left_joins: (*(:order | ::Hash[::Symbol | ::String, untyped] | ::Array[untyped]), **untyped nested) -> (::LineItem::ActiveRecord_Relation | ::LineItem::ActiveRecord_AssociationRelation)
                      | (::String sql) -> (::LineItem::ActiveRecord_Relation | ::LineItem::ActiveRecord_AssociationRelation)
-  def self.left_outer_joins: (*(:order), **untyped nested) -> (::LineItem::ActiveRecord_Relation | ::LineItem::ActiveRecord_AssociationRelation)
+  def self.left_outer_joins: (*(:order | ::Hash[::Symbol | ::String, untyped] | ::Array[untyped]), **untyped nested) -> (::LineItem::ActiveRecord_Relation | ::LineItem::ActiveRecord_AssociationRelation)
                            | (::String sql) -> (::LineItem::ActiveRecord_Relation | ::LineItem::ActiveRecord_AssociationRelation)
   def self.find: ((::Integer | ::String) id) -> ::LineItem
                | (::Array[::Integer] ids) -> ::Array[::LineItem]
@@ -711,14 +711,14 @@ class ::LineItem::ActiveRecord_Relation < ::ActiveRecord::Relation
          | [T] (?T initial_value) { (::LineItem) -> T } -> T
   def average: (:id | :order_id | :sku | :quantity | :unit_price | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
   def calculate: (::Symbol | ::String operation, :id | :order_id | :sku | :quantity | :unit_price | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute | nil column) -> untyped
-  def includes: (*(:order), **untyped nested) -> ::LineItem::ActiveRecord_Relation
-  def preload: (*(:order), **untyped nested) -> ::LineItem::ActiveRecord_Relation
-  def eager_load: (*(:order), **untyped nested) -> ::LineItem::ActiveRecord_Relation
-  def joins: (*(:order), **untyped nested) -> ::LineItem::ActiveRecord_Relation
+  def includes: (*(:order | ::Hash[::Symbol | ::String, untyped] | ::Array[untyped]), **untyped nested) -> ::LineItem::ActiveRecord_Relation
+  def preload: (*(:order | ::Hash[::Symbol | ::String, untyped] | ::Array[untyped]), **untyped nested) -> ::LineItem::ActiveRecord_Relation
+  def eager_load: (*(:order | ::Hash[::Symbol | ::String, untyped] | ::Array[untyped]), **untyped nested) -> ::LineItem::ActiveRecord_Relation
+  def joins: (*(:order | ::Hash[::Symbol | ::String, untyped] | ::Array[untyped]), **untyped nested) -> ::LineItem::ActiveRecord_Relation
            | (::String sql) -> ::LineItem::ActiveRecord_Relation
-  def left_joins: (*(:order), **untyped nested) -> ::LineItem::ActiveRecord_Relation
+  def left_joins: (*(:order | ::Hash[::Symbol | ::String, untyped] | ::Array[untyped]), **untyped nested) -> ::LineItem::ActiveRecord_Relation
                 | (::String sql) -> ::LineItem::ActiveRecord_Relation
-  def left_outer_joins: (*(:order), **untyped nested) -> ::LineItem::ActiveRecord_Relation
+  def left_outer_joins: (*(:order | ::Hash[::Symbol | ::String, untyped] | ::Array[untyped]), **untyped nested) -> ::LineItem::ActiveRecord_Relation
                       | (::String sql) -> ::LineItem::ActiveRecord_Relation
   def find: ((::Integer | ::String) id) -> ::LineItem
           | (::Array[::Integer] ids) -> ::Array[::LineItem]
@@ -878,14 +878,14 @@ class ::LineItem::ActiveRecord_AssociationRelation < ::ActiveRecord::Association
          | [T] (?T initial_value) { (::LineItem) -> T } -> T
   def average: (:id | :order_id | :sku | :quantity | :unit_price | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
   def calculate: (::Symbol | ::String operation, :id | :order_id | :sku | :quantity | :unit_price | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute | nil column) -> untyped
-  def includes: (*(:order), **untyped nested) -> ::LineItem::ActiveRecord_AssociationRelation
-  def preload: (*(:order), **untyped nested) -> ::LineItem::ActiveRecord_AssociationRelation
-  def eager_load: (*(:order), **untyped nested) -> ::LineItem::ActiveRecord_AssociationRelation
-  def joins: (*(:order), **untyped nested) -> ::LineItem::ActiveRecord_AssociationRelation
+  def includes: (*(:order | ::Hash[::Symbol | ::String, untyped] | ::Array[untyped]), **untyped nested) -> ::LineItem::ActiveRecord_AssociationRelation
+  def preload: (*(:order | ::Hash[::Symbol | ::String, untyped] | ::Array[untyped]), **untyped nested) -> ::LineItem::ActiveRecord_AssociationRelation
+  def eager_load: (*(:order | ::Hash[::Symbol | ::String, untyped] | ::Array[untyped]), **untyped nested) -> ::LineItem::ActiveRecord_AssociationRelation
+  def joins: (*(:order | ::Hash[::Symbol | ::String, untyped] | ::Array[untyped]), **untyped nested) -> ::LineItem::ActiveRecord_AssociationRelation
            | (::String sql) -> ::LineItem::ActiveRecord_AssociationRelation
-  def left_joins: (*(:order), **untyped nested) -> ::LineItem::ActiveRecord_AssociationRelation
+  def left_joins: (*(:order | ::Hash[::Symbol | ::String, untyped] | ::Array[untyped]), **untyped nested) -> ::LineItem::ActiveRecord_AssociationRelation
                 | (::String sql) -> ::LineItem::ActiveRecord_AssociationRelation
-  def left_outer_joins: (*(:order), **untyped nested) -> ::LineItem::ActiveRecord_AssociationRelation
+  def left_outer_joins: (*(:order | ::Hash[::Symbol | ::String, untyped] | ::Array[untyped]), **untyped nested) -> ::LineItem::ActiveRecord_AssociationRelation
                       | (::String sql) -> ::LineItem::ActiveRecord_AssociationRelation
   def find: ((::Integer | ::String) id) -> ::LineItem
           | (::Array[::Integer] ids) -> ::Array[::LineItem]
@@ -1042,14 +1042,14 @@ class ::LineItem::ActiveRecord_Associations_CollectionProxy < ::ActiveRecord::As
          | [T] (?T initial_value) { (::LineItem) -> T } -> T
   def average: (:id | :order_id | :sku | :quantity | :unit_price | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
   def calculate: (::Symbol | ::String operation, :id | :order_id | :sku | :quantity | :unit_price | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute | nil column) -> untyped
-  def includes: (*(:order), **untyped nested) -> ::LineItem::ActiveRecord_AssociationRelation
-  def preload: (*(:order), **untyped nested) -> ::LineItem::ActiveRecord_AssociationRelation
-  def eager_load: (*(:order), **untyped nested) -> ::LineItem::ActiveRecord_AssociationRelation
-  def joins: (*(:order), **untyped nested) -> ::LineItem::ActiveRecord_AssociationRelation
+  def includes: (*(:order | ::Hash[::Symbol | ::String, untyped] | ::Array[untyped]), **untyped nested) -> ::LineItem::ActiveRecord_AssociationRelation
+  def preload: (*(:order | ::Hash[::Symbol | ::String, untyped] | ::Array[untyped]), **untyped nested) -> ::LineItem::ActiveRecord_AssociationRelation
+  def eager_load: (*(:order | ::Hash[::Symbol | ::String, untyped] | ::Array[untyped]), **untyped nested) -> ::LineItem::ActiveRecord_AssociationRelation
+  def joins: (*(:order | ::Hash[::Symbol | ::String, untyped] | ::Array[untyped]), **untyped nested) -> ::LineItem::ActiveRecord_AssociationRelation
            | (::String sql) -> ::LineItem::ActiveRecord_AssociationRelation
-  def left_joins: (*(:order), **untyped nested) -> ::LineItem::ActiveRecord_AssociationRelation
+  def left_joins: (*(:order | ::Hash[::Symbol | ::String, untyped] | ::Array[untyped]), **untyped nested) -> ::LineItem::ActiveRecord_AssociationRelation
                 | (::String sql) -> ::LineItem::ActiveRecord_AssociationRelation
-  def left_outer_joins: (*(:order), **untyped nested) -> ::LineItem::ActiveRecord_AssociationRelation
+  def left_outer_joins: (*(:order | ::Hash[::Symbol | ::String, untyped] | ::Array[untyped]), **untyped nested) -> ::LineItem::ActiveRecord_AssociationRelation
                       | (::String sql) -> ::LineItem::ActiveRecord_AssociationRelation
   def find: (::Integer id) -> ::LineItem
           | (::Array[::Integer] ids) -> ::Array[::LineItem?]

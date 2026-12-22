@@ -5970,11 +5970,15 @@ module Sigfactory
         end
       end
 
+      # What includes, joins, and the others of their kind take: names of
+      # associations, a hash from one to what it loads, also between two
+      # names (`eager_load(:user, { comment: :story }, :tag)`), and an
+      # Array of these, which Rails flattens.
       # @rbs returns: String
       #: (String) -> Array[String]
       def association_overloads(returns)
         names = @model.associations.map { Signatures.symbol(_1.name) }
-        names.empty? ? ["(**untyped nested) -> #{returns}"] : ["(*(#{names.join(" | ")}), **untyped nested) -> #{returns}"]
+        ["(*(#{[*names, "::Hash[::Symbol | ::String, untyped]", "::Array[untyped]"].join(" | ")}), **untyped nested) -> #{returns}"]
       end
     end
   end

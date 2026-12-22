@@ -257,14 +257,14 @@ class ::Comment < ::ApplicationRecord
               | [T] (?T initial_value) { (::Comment) -> T } -> T
   def self.average: (:id | :commentable_type | :commentable_id | :body | :created_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
   def self.calculate: (::Symbol | ::String operation, :id | :commentable_type | :commentable_id | :body | :created_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute | nil column) -> untyped
-  def self.includes: (*(:commentable), **untyped nested) -> (::Comment::ActiveRecord_Relation | ::Comment::ActiveRecord_AssociationRelation)
-  def self.preload: (*(:commentable), **untyped nested) -> (::Comment::ActiveRecord_Relation | ::Comment::ActiveRecord_AssociationRelation)
-  def self.eager_load: (*(:commentable), **untyped nested) -> (::Comment::ActiveRecord_Relation | ::Comment::ActiveRecord_AssociationRelation)
-  def self.joins: (*(:commentable), **untyped nested) -> (::Comment::ActiveRecord_Relation | ::Comment::ActiveRecord_AssociationRelation)
+  def self.includes: (*(:commentable | ::Hash[::Symbol | ::String, untyped] | ::Array[untyped]), **untyped nested) -> (::Comment::ActiveRecord_Relation | ::Comment::ActiveRecord_AssociationRelation)
+  def self.preload: (*(:commentable | ::Hash[::Symbol | ::String, untyped] | ::Array[untyped]), **untyped nested) -> (::Comment::ActiveRecord_Relation | ::Comment::ActiveRecord_AssociationRelation)
+  def self.eager_load: (*(:commentable | ::Hash[::Symbol | ::String, untyped] | ::Array[untyped]), **untyped nested) -> (::Comment::ActiveRecord_Relation | ::Comment::ActiveRecord_AssociationRelation)
+  def self.joins: (*(:commentable | ::Hash[::Symbol | ::String, untyped] | ::Array[untyped]), **untyped nested) -> (::Comment::ActiveRecord_Relation | ::Comment::ActiveRecord_AssociationRelation)
                 | (::String sql) -> (::Comment::ActiveRecord_Relation | ::Comment::ActiveRecord_AssociationRelation)
-  def self.left_joins: (*(:commentable), **untyped nested) -> (::Comment::ActiveRecord_Relation | ::Comment::ActiveRecord_AssociationRelation)
+  def self.left_joins: (*(:commentable | ::Hash[::Symbol | ::String, untyped] | ::Array[untyped]), **untyped nested) -> (::Comment::ActiveRecord_Relation | ::Comment::ActiveRecord_AssociationRelation)
                      | (::String sql) -> (::Comment::ActiveRecord_Relation | ::Comment::ActiveRecord_AssociationRelation)
-  def self.left_outer_joins: (*(:commentable), **untyped nested) -> (::Comment::ActiveRecord_Relation | ::Comment::ActiveRecord_AssociationRelation)
+  def self.left_outer_joins: (*(:commentable | ::Hash[::Symbol | ::String, untyped] | ::Array[untyped]), **untyped nested) -> (::Comment::ActiveRecord_Relation | ::Comment::ActiveRecord_AssociationRelation)
                            | (::String sql) -> (::Comment::ActiveRecord_Relation | ::Comment::ActiveRecord_AssociationRelation)
   def self.find: ((::Integer | ::String) id) -> ::Comment
                | (::Array[::Integer] ids) -> ::Array[::Comment]
@@ -441,14 +441,14 @@ class ::Comment::ActiveRecord_Relation < ::ActiveRecord::Relation
          | [T] (?T initial_value) { (::Comment) -> T } -> T
   def average: (:id | :commentable_type | :commentable_id | :body | :created_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
   def calculate: (::Symbol | ::String operation, :id | :commentable_type | :commentable_id | :body | :created_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute | nil column) -> untyped
-  def includes: (*(:commentable), **untyped nested) -> ::Comment::ActiveRecord_Relation
-  def preload: (*(:commentable), **untyped nested) -> ::Comment::ActiveRecord_Relation
-  def eager_load: (*(:commentable), **untyped nested) -> ::Comment::ActiveRecord_Relation
-  def joins: (*(:commentable), **untyped nested) -> ::Comment::ActiveRecord_Relation
+  def includes: (*(:commentable | ::Hash[::Symbol | ::String, untyped] | ::Array[untyped]), **untyped nested) -> ::Comment::ActiveRecord_Relation
+  def preload: (*(:commentable | ::Hash[::Symbol | ::String, untyped] | ::Array[untyped]), **untyped nested) -> ::Comment::ActiveRecord_Relation
+  def eager_load: (*(:commentable | ::Hash[::Symbol | ::String, untyped] | ::Array[untyped]), **untyped nested) -> ::Comment::ActiveRecord_Relation
+  def joins: (*(:commentable | ::Hash[::Symbol | ::String, untyped] | ::Array[untyped]), **untyped nested) -> ::Comment::ActiveRecord_Relation
            | (::String sql) -> ::Comment::ActiveRecord_Relation
-  def left_joins: (*(:commentable), **untyped nested) -> ::Comment::ActiveRecord_Relation
+  def left_joins: (*(:commentable | ::Hash[::Symbol | ::String, untyped] | ::Array[untyped]), **untyped nested) -> ::Comment::ActiveRecord_Relation
                 | (::String sql) -> ::Comment::ActiveRecord_Relation
-  def left_outer_joins: (*(:commentable), **untyped nested) -> ::Comment::ActiveRecord_Relation
+  def left_outer_joins: (*(:commentable | ::Hash[::Symbol | ::String, untyped] | ::Array[untyped]), **untyped nested) -> ::Comment::ActiveRecord_Relation
                       | (::String sql) -> ::Comment::ActiveRecord_Relation
   def find: ((::Integer | ::String) id) -> ::Comment
           | (::Array[::Integer] ids) -> ::Array[::Comment]
@@ -600,14 +600,14 @@ class ::Comment::ActiveRecord_AssociationRelation < ::ActiveRecord::AssociationR
          | [T] (?T initial_value) { (::Comment) -> T } -> T
   def average: (:id | :commentable_type | :commentable_id | :body | :created_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
   def calculate: (::Symbol | ::String operation, :id | :commentable_type | :commentable_id | :body | :created_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute | nil column) -> untyped
-  def includes: (*(:commentable), **untyped nested) -> ::Comment::ActiveRecord_AssociationRelation
-  def preload: (*(:commentable), **untyped nested) -> ::Comment::ActiveRecord_AssociationRelation
-  def eager_load: (*(:commentable), **untyped nested) -> ::Comment::ActiveRecord_AssociationRelation
-  def joins: (*(:commentable), **untyped nested) -> ::Comment::ActiveRecord_AssociationRelation
+  def includes: (*(:commentable | ::Hash[::Symbol | ::String, untyped] | ::Array[untyped]), **untyped nested) -> ::Comment::ActiveRecord_AssociationRelation
+  def preload: (*(:commentable | ::Hash[::Symbol | ::String, untyped] | ::Array[untyped]), **untyped nested) -> ::Comment::ActiveRecord_AssociationRelation
+  def eager_load: (*(:commentable | ::Hash[::Symbol | ::String, untyped] | ::Array[untyped]), **untyped nested) -> ::Comment::ActiveRecord_AssociationRelation
+  def joins: (*(:commentable | ::Hash[::Symbol | ::String, untyped] | ::Array[untyped]), **untyped nested) -> ::Comment::ActiveRecord_AssociationRelation
            | (::String sql) -> ::Comment::ActiveRecord_AssociationRelation
-  def left_joins: (*(:commentable), **untyped nested) -> ::Comment::ActiveRecord_AssociationRelation
+  def left_joins: (*(:commentable | ::Hash[::Symbol | ::String, untyped] | ::Array[untyped]), **untyped nested) -> ::Comment::ActiveRecord_AssociationRelation
                 | (::String sql) -> ::Comment::ActiveRecord_AssociationRelation
-  def left_outer_joins: (*(:commentable), **untyped nested) -> ::Comment::ActiveRecord_AssociationRelation
+  def left_outer_joins: (*(:commentable | ::Hash[::Symbol | ::String, untyped] | ::Array[untyped]), **untyped nested) -> ::Comment::ActiveRecord_AssociationRelation
                       | (::String sql) -> ::Comment::ActiveRecord_AssociationRelation
   def find: ((::Integer | ::String) id) -> ::Comment
           | (::Array[::Integer] ids) -> ::Array[::Comment]
@@ -756,14 +756,14 @@ class ::Comment::ActiveRecord_Associations_CollectionProxy < ::ActiveRecord::Ass
          | [T] (?T initial_value) { (::Comment) -> T } -> T
   def average: (:id | :commentable_type | :commentable_id | :body | :created_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
   def calculate: (::Symbol | ::String operation, :id | :commentable_type | :commentable_id | :body | :created_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute | nil column) -> untyped
-  def includes: (*(:commentable), **untyped nested) -> ::Comment::ActiveRecord_AssociationRelation
-  def preload: (*(:commentable), **untyped nested) -> ::Comment::ActiveRecord_AssociationRelation
-  def eager_load: (*(:commentable), **untyped nested) -> ::Comment::ActiveRecord_AssociationRelation
-  def joins: (*(:commentable), **untyped nested) -> ::Comment::ActiveRecord_AssociationRelation
+  def includes: (*(:commentable | ::Hash[::Symbol | ::String, untyped] | ::Array[untyped]), **untyped nested) -> ::Comment::ActiveRecord_AssociationRelation
+  def preload: (*(:commentable | ::Hash[::Symbol | ::String, untyped] | ::Array[untyped]), **untyped nested) -> ::Comment::ActiveRecord_AssociationRelation
+  def eager_load: (*(:commentable | ::Hash[::Symbol | ::String, untyped] | ::Array[untyped]), **untyped nested) -> ::Comment::ActiveRecord_AssociationRelation
+  def joins: (*(:commentable | ::Hash[::Symbol | ::String, untyped] | ::Array[untyped]), **untyped nested) -> ::Comment::ActiveRecord_AssociationRelation
            | (::String sql) -> ::Comment::ActiveRecord_AssociationRelation
-  def left_joins: (*(:commentable), **untyped nested) -> ::Comment::ActiveRecord_AssociationRelation
+  def left_joins: (*(:commentable | ::Hash[::Symbol | ::String, untyped] | ::Array[untyped]), **untyped nested) -> ::Comment::ActiveRecord_AssociationRelation
                 | (::String sql) -> ::Comment::ActiveRecord_AssociationRelation
-  def left_outer_joins: (*(:commentable), **untyped nested) -> ::Comment::ActiveRecord_AssociationRelation
+  def left_outer_joins: (*(:commentable | ::Hash[::Symbol | ::String, untyped] | ::Array[untyped]), **untyped nested) -> ::Comment::ActiveRecord_AssociationRelation
                       | (::String sql) -> ::Comment::ActiveRecord_AssociationRelation
   def find: (::Integer id) -> ::Comment
           | (::Array[::Integer] ids) -> ::Array[::Comment]

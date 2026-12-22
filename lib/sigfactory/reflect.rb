@@ -1156,7 +1156,7 @@ def self.spec_constants = @spec_constants
 
       #: () -> bool
       def self.hold?
-        return false unless ready? && !moved?(Rails.root.to_s)
+        return false unless ready? && !moved?(Rails.root.to_s) && buffer_kept?
 
         base = Object.const_get(:ActionController).const_get(:Base) #: untyped
         files([base, *base.descendants]).values.all? { _1&.values&.all? }
@@ -1181,7 +1181,7 @@ def self.spec_constants = @spec_constants
       # the files under those prefixes.
       #: () -> Array[Hash[String, String]]
       def self.controllers
-        return [] unless ready? && !moved?(Rails.root.to_s)
+        return [] unless ready? && !moved?(Rails.root.to_s) && buffer_kept?
 
         base = Object.const_get(:ActionController).const_get(:Base) #: untyped
         classes = base.descendants #: Array[untyped]
@@ -1326,6 +1326,21 @@ def self.spec_constants = @spec_constants
       # context, and LOOKUP names each way to move it.
       CALLERS = %w[send public_send __send__ try try!].freeze #: Array[String]
       EVALS = %w[eval instance_eval class_eval module_eval].freeze #: Array[String]
+      # The methods of SENDS that count where a symbol or a string names
+      # one, since whatever calls it may hand it a computed name. `method`
+      # is left out: it is a key of forms and requests, and what it gives
+      # is only called through a name read here.
+      HANDED = (SENDS - %w[method]).freeze #: Array[String]
+      # What hands a render the variables of its view: Action View writes
+      # each pair of `render(assigns: hash)` and of a call of `assign`.
+      # `view_assigns` gives the pairs of a controller, and a def of it
+      # may give others.
+      ASSIGNED = %w[assign assigns view_assigns].freeze #: Array[String]
+      # The view's buffer: its variable, its writer, its text, its class,
+      # and the methods named after it. A template ends by reading
+      # `@output_buffer`, so a helper it calls that writes one of them, as
+      # `@output_buffer = ["x"]`, makes the render give what it wrote.
+      BUFFER = /output_buffer|raw_buffer|OutputBuffer/ #: Regexp
       # Folders of the app's root that hold no code of the app's own.
       UNREAD = %w[vendor node_modules tmp log storage .git].freeze #: Array[String]
 
@@ -1345,9 +1360,40 @@ def self.spec_constants = @spec_constants
         (own + own.map { _1.delete_suffix("=") } + LOOKUP).uniq.sort
       end
 
+      # Whether no file of a gem that defines a method a view of the app's
+      # controllers answers names the BUFFER, Action View's own and Ruby's
+      # apart. The files of the methods the helper modules answer
+      # themselves count too, since a helper may call one. moved? reads the
+      # app's own files. A gem's helper that writes the buffer by a name it
+      # computes, the contract takes for untrue.
+      #: () -> bool
+      def self.buffer_kept?
+        base = Object.const_get(:ActionController).const_get(:Base) #: untyped
+        view = Object.const_get(:ActionView).const_get(:Base) #: untyped
+        helpers = [base, *base.descendants].flat_map { _1._helpers.ancestors }.uniq #: Array[untyped]
+        modules = (helpers + view.ancestors + (helpers - view.ancestors).flat_map { _1.singleton_class.ancestors }).uniq
+        # This code runs in the app's process, so it is no gem of the app's.
+        apart = ["#{File.dirname(view.instance_method(:assign).source_location.first, 2)}/", "#{RbConfig::CONFIG["rubylibdir"]}/", "#{__dir__}/"]
+        files = modules.flat_map do |mod|
+          (mod.instance_methods(false) + mod.private_instance_methods(false)).filter_map { mod.instance_method(_1).source_location&.first }
+        end
+        files.uniq.none? { |file| File.file?(file) && apart.none? { file.start_with?(_1) } && names_buffer?(File.read(file, encoding: "UTF-8")) }
+      end
+
+      # Whether a Ruby text names the BUFFER outside its comments. One that
+      # does not parse counts where its characters do.
+      # @rbs text: String
+      #: (String) -> bool
+      def self.names_buffer?(text)
+        return false unless text.b.match?(BUFFER)
+
+        tree = Ripper.sexp(text)
+        tree.nil? || tree.flatten.grep(String).any? { _1.b.match?(BUFFER) }
+      end
+
       # Whether a Ruby or Rake file of the app's own may move where a
-      # render looks a template up after boot: it names one of the
-      # lookup_names anywhere, as a call, a symbol, a string, or a
+      # render looks a template up after boot, or write the view's buffer:
+      # it names one of the lookup_names or the BUFFER anywhere, as a call, a symbol, a string, or a
       # variable, or it may send a name it computes (computed_first?). A call a class body runs while it loads
       # counts too: an allowlist reads no order of runs. What a gem calls
       # is assumed. A file that does not parse counts.
@@ -1355,12 +1401,12 @@ def self.spec_constants = @spec_constants
       #: (String) -> bool
       def self.moved?(root)
         names = lookup_names
-        pattern = Regexp.union(names + SENDS)
+        pattern = Regexp.union(names + SENDS + ASSIGNED + [BUFFER])
         Dir.glob("**/*.{rb,rake}", base: root).any? do |inside|
           next false if UNREAD.include?(inside.split("/").first)
 
           text = File.read(File.join(root, inside), encoding: "UTF-8")
-          next false unless text.valid_encoding? && text.match?(pattern)
+          next false unless text.b.match?(pattern)
 
           tree = Ripper.sexp(text)
           tree.nil? || lookup_moved?(tree, names)
@@ -1369,7 +1415,7 @@ def self.spec_constants = @spec_constants
         true
       end
 
-      # Whether a Ripper tree names one of the names, or sends a computed
+      # Whether a Ripper tree names one of the names or the BUFFER, or sends a computed
       # one.
       # @rbs node: untyped
       # @rbs names: Array[String]
@@ -1379,15 +1425,74 @@ def self.spec_constants = @spec_constants
 
         case node.first
         when :@ident, :@ivar, :@tstring_content
-          return names.include?(node[1])
+          return true if node.first == :@tstring_content && (HANDED.include?(node[1]) || ASSIGNED.include?(node[1]))
+
+          return names.include?(node[1]) || node[1].b.match?(BUFFER)
+        when :def
+          return true if overrides_assigns?(node[1])
+        when :defs
+          return true if overrides_assigns?(node[3])
+        when :@const
+          return node[1].match?(BUFFER)
+        when :@label
+          return ASSIGNED.include?(node[1].delete_suffix(":"))
+        when :symbol, :symbol_literal
+          return true if handed_send?(node[1])
         when :method_add_arg
           return true if sent?(node[1]) && computed_first?(node[2], node[1].first == :fcall ? node[1][1] : node[1][3])
+          return true if node[1].is_a?(Array) && assigns_computed?(node[1].first == :fcall ? node[1][1] : node[1][3], node[2])
         when :command
           return true if send_name?(node[1]) && computed_first?(node[2], node[1])
+          return true if assigns_computed?(node[1], node[2])
         when :command_call
           return true if send_name?(node[3]) && computed_first?(node[4], node[3])
+          return true if assigns_computed?(node[3], node[4])
         end
         node.any? { lookup_moved?(_1, names) }
+      end
+
+      # Whether the name of a def is the method whose hash a controller
+      # hands its view. A call of it reads a new hash and changes nothing:
+      # a controller spec asks `controller.view_assigns["story"]`.
+      # @rbs name: untyped
+      #: (untyped) -> bool
+      def self.overrides_assigns?(name) = name.is_a?(Array) && name[1] == "view_assigns"
+
+      # Whether a symbol names a method of HANDED or a key of ASSIGNED:
+      # `send(:instance_variable_set, "@#{n}", v)` and
+      # `method(:instance_variable_set)` run one with a name that no call of
+      # it spells.
+      # @rbs name: untyped
+      #: (untyped) -> bool
+      def self.handed_send?(name)
+        name.is_a?(Array) && name.first == :@ident && (HANDED.include?(name[1]) || ASSIGNED.include?(name[1]))
+      end
+
+      # Whether a call named `assign` may write an instance variable of the
+      # view whose name its text does not give. Action View's takes one hash
+      # and writes a variable per key, so a hash whose every key is a plain
+      # literal is read as the tokens it holds. A Symbol or a String before
+      # another argument is the `assign(:user, user)` of a view spec.
+      # @rbs name: untyped
+      # @rbs args: untyped
+      #: (untyped, untyped) -> bool
+      def self.assigns_computed?(name, args)
+        return false unless name.is_a?(Array) && name.first == :@ident && name[1] == "assign"
+
+        args = args[1] if args.is_a?(Array) && args.first == :arg_paren
+        args = args[1] if args.is_a?(Array) && args.first == :args_add_block
+        return false if args.nil?
+        return true if args.first.is_a?(Symbol)
+
+        first = args.first
+        return !literal?(first) if args.length > 1
+
+        pairs = case first.first
+                when :bare_assoc_hash then first[1]
+                when :hash then first.dig(1, 1)
+                else return true
+                end
+        !(pairs || []).all? { |pair| pair.first == :assoc_new && (pair[1].first == :@label || literal?(pair[1])) }
       end
 
       # Whether the head of a call with parentheses names one of SENDS.
@@ -1430,13 +1535,18 @@ def self.spec_constants = @spec_constants
         return true if EVALS.include?(name[1])
         return false if CALLERS.include?(name[1]) && args.length < 2
 
-        case first.first
-        when :symbol_literal then false
-        when :string_literal
-          content = first[1]
-          !(content.is_a?(Array) && content.drop(1).all? { _1.is_a?(Array) && _1.first == :@tstring_content })
-        else true
-        end
+        !literal?(first)
+      end
+
+      # Whether an argument is a Symbol or a String with nothing put in it.
+      # @rbs node: untyped
+      #: (untyped) -> bool
+      def self.literal?(node)
+        return true if node.first == :symbol_literal
+        return false unless node.first == :string_literal
+
+        content = node[1]
+        content.is_a?(Array) && content.drop(1).all? { _1.is_a?(Array) && _1.first == :@tstring_content }
       end
 
       # Whether a Ripper tree holds none of what may end the method with
@@ -3549,18 +3659,38 @@ def self.spec_constants = @spec_constants
     # The model's generated instance methods. The modules Rails keeps a
     # model's attribute and association methods in are left out, because
     # the columns and the associations give those their types, except for
-    # the writers accepts_nested_attributes_for adds there. The autosave and
+    # the writers accepts_nested_attributes_for adds there and the methods
+    # of a name that is no attribute (attribute_method_names). The autosave and
     # validation callbacks of each association are Rails' own hooks.
     # @rbs klass: untyped
     # @rbs dirs: Array[String]
     #: (untyped, Array[String]) -> Array[Hash[Symbol, untyped]]
     def self.model_generated(klass, dirs)
       nested = klass.nested_attributes_options.keys.map { "#{_1}_attributes=" }
+      attributes = attribute_method_names(klass)
       instance = generated(klass, dirs) do |name, owner|
         name.start_with?("autosave_associated_records_for_", "validate_associated_records_for_") ||
-          (owner.name&.end_with?("::GeneratedAttributeMethods", "::GeneratedAssociationMethods") && !nested.include?(name))
+          (owner.name&.end_with?("::GeneratedAttributeMethods") && attributes.include?(name)) ||
+          (owner.name&.end_with?("::GeneratedAssociationMethods") && !nested.include?(name))
       end
       instance + generated_class_methods(klass, dirs)
+    end
+
+    # The names of the methods Active Record defines for the model's
+    # attributes and their aliases. A library may ask it to define the same
+    # methods for a name that is no attribute, as activerecord-typedstore
+    # does for each key of a store: nothing else in the signatures would
+    # write `email_mentions?`, and a call of it would read as misspelled.
+    # @rbs klass: untyped
+    #: (untyped) -> Set[String]
+    def self.attribute_method_names(klass)
+      return Set.new if klass.abstract_class? || !klass.table_exists?
+
+      # Active Record defines them on the first use of a record, and such a
+      # library adds its own there.
+      klass.define_attribute_methods unless klass.method(:define_attribute_methods).owner.equal?(ActiveRecord::AttributeMethods::ClassMethods)
+      names = klass.attribute_names + klass.attribute_aliases.keys
+      klass.attribute_method_patterns.flat_map { |pattern| names.map { pattern.method_name(_1).to_s } }.to_set
     end
 
     # The class methods a macro of a library defines on the class itself,

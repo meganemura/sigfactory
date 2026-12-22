@@ -98,7 +98,8 @@ module Contracts
       "(the plain_renders gate); where not, render keeps the skeleton's type"
     observed_by "controller_renders_conformance"
     assumes "no gem mixes a module into a controller after the app booted that defines render; what the app's own code may mix in or define later, the gem asks the checked code on each run (closed: true)"
-    assumes "no helper a template calls replaces the view's buffer without putting it back, and no gem adds a view path to a controller or changes its lookup context after the app booted; the app's own Ruby files are read at boot for a call that may (the plain_renders and controller_renders gates)"
+    assumes "no helper of a gem replaces the view's buffer by a name it computes, and none calls code outside the files of the view's methods that does; the booted app reads its own files and the files of the gems' helpers for one that names the buffer, or, in its own, computes a name (the plain_renders and controller_renders values)"
+    assumes "no gem adds a view path to a controller or changes its lookup context after the app booted; the app's own Ruby files are read at boot for a call that may (the plain_renders and controller_renders gates)"
     assumes "no layout method or Proc of a controller gives a template object of its own in place of a name"
 
     # The keys the first overload takes. A render that passes another key,

@@ -266,14 +266,14 @@ class ::Coupon < ::ApplicationRecord
               | [T] (?T initial_value) { (::Coupon) -> T } -> T
   def self.average: (:id | :code | :percent | :expires_on | :type | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
   def self.calculate: (::Symbol | ::String operation, :id | :code | :percent | :expires_on | :type | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute | nil column) -> untyped
-  def self.includes: (*(:orders), **untyped nested) -> (::Coupon::ActiveRecord_Relation | ::Coupon::ActiveRecord_AssociationRelation)
-  def self.preload: (*(:orders), **untyped nested) -> (::Coupon::ActiveRecord_Relation | ::Coupon::ActiveRecord_AssociationRelation)
-  def self.eager_load: (*(:orders), **untyped nested) -> (::Coupon::ActiveRecord_Relation | ::Coupon::ActiveRecord_AssociationRelation)
-  def self.joins: (*(:orders), **untyped nested) -> (::Coupon::ActiveRecord_Relation | ::Coupon::ActiveRecord_AssociationRelation)
+  def self.includes: (*(:orders | ::Hash[::Symbol | ::String, untyped] | ::Array[untyped]), **untyped nested) -> (::Coupon::ActiveRecord_Relation | ::Coupon::ActiveRecord_AssociationRelation)
+  def self.preload: (*(:orders | ::Hash[::Symbol | ::String, untyped] | ::Array[untyped]), **untyped nested) -> (::Coupon::ActiveRecord_Relation | ::Coupon::ActiveRecord_AssociationRelation)
+  def self.eager_load: (*(:orders | ::Hash[::Symbol | ::String, untyped] | ::Array[untyped]), **untyped nested) -> (::Coupon::ActiveRecord_Relation | ::Coupon::ActiveRecord_AssociationRelation)
+  def self.joins: (*(:orders | ::Hash[::Symbol | ::String, untyped] | ::Array[untyped]), **untyped nested) -> (::Coupon::ActiveRecord_Relation | ::Coupon::ActiveRecord_AssociationRelation)
                 | (::String sql) -> (::Coupon::ActiveRecord_Relation | ::Coupon::ActiveRecord_AssociationRelation)
-  def self.left_joins: (*(:orders), **untyped nested) -> (::Coupon::ActiveRecord_Relation | ::Coupon::ActiveRecord_AssociationRelation)
+  def self.left_joins: (*(:orders | ::Hash[::Symbol | ::String, untyped] | ::Array[untyped]), **untyped nested) -> (::Coupon::ActiveRecord_Relation | ::Coupon::ActiveRecord_AssociationRelation)
                      | (::String sql) -> (::Coupon::ActiveRecord_Relation | ::Coupon::ActiveRecord_AssociationRelation)
-  def self.left_outer_joins: (*(:orders), **untyped nested) -> (::Coupon::ActiveRecord_Relation | ::Coupon::ActiveRecord_AssociationRelation)
+  def self.left_outer_joins: (*(:orders | ::Hash[::Symbol | ::String, untyped] | ::Array[untyped]), **untyped nested) -> (::Coupon::ActiveRecord_Relation | ::Coupon::ActiveRecord_AssociationRelation)
                            | (::String sql) -> (::Coupon::ActiveRecord_Relation | ::Coupon::ActiveRecord_AssociationRelation)
   def self.find: ((::Integer | ::String) id) -> ::Coupon
                | (::Array[::Integer] ids) -> ::Array[::Coupon]
@@ -454,14 +454,14 @@ class ::Coupon::ActiveRecord_Relation < ::ActiveRecord::Relation
          | [T] (?T initial_value) { (::Coupon) -> T } -> T
   def average: (:id | :code | :percent | :expires_on | :type | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
   def calculate: (::Symbol | ::String operation, :id | :code | :percent | :expires_on | :type | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute | nil column) -> untyped
-  def includes: (*(:orders), **untyped nested) -> ::Coupon::ActiveRecord_Relation
-  def preload: (*(:orders), **untyped nested) -> ::Coupon::ActiveRecord_Relation
-  def eager_load: (*(:orders), **untyped nested) -> ::Coupon::ActiveRecord_Relation
-  def joins: (*(:orders), **untyped nested) -> ::Coupon::ActiveRecord_Relation
+  def includes: (*(:orders | ::Hash[::Symbol | ::String, untyped] | ::Array[untyped]), **untyped nested) -> ::Coupon::ActiveRecord_Relation
+  def preload: (*(:orders | ::Hash[::Symbol | ::String, untyped] | ::Array[untyped]), **untyped nested) -> ::Coupon::ActiveRecord_Relation
+  def eager_load: (*(:orders | ::Hash[::Symbol | ::String, untyped] | ::Array[untyped]), **untyped nested) -> ::Coupon::ActiveRecord_Relation
+  def joins: (*(:orders | ::Hash[::Symbol | ::String, untyped] | ::Array[untyped]), **untyped nested) -> ::Coupon::ActiveRecord_Relation
            | (::String sql) -> ::Coupon::ActiveRecord_Relation
-  def left_joins: (*(:orders), **untyped nested) -> ::Coupon::ActiveRecord_Relation
+  def left_joins: (*(:orders | ::Hash[::Symbol | ::String, untyped] | ::Array[untyped]), **untyped nested) -> ::Coupon::ActiveRecord_Relation
                 | (::String sql) -> ::Coupon::ActiveRecord_Relation
-  def left_outer_joins: (*(:orders), **untyped nested) -> ::Coupon::ActiveRecord_Relation
+  def left_outer_joins: (*(:orders | ::Hash[::Symbol | ::String, untyped] | ::Array[untyped]), **untyped nested) -> ::Coupon::ActiveRecord_Relation
                       | (::String sql) -> ::Coupon::ActiveRecord_Relation
   def find: ((::Integer | ::String) id) -> ::Coupon
           | (::Array[::Integer] ids) -> ::Array[::Coupon]
@@ -622,14 +622,14 @@ class ::Coupon::ActiveRecord_AssociationRelation < ::ActiveRecord::AssociationRe
          | [T] (?T initial_value) { (::Coupon) -> T } -> T
   def average: (:id | :code | :percent | :expires_on | :type | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
   def calculate: (::Symbol | ::String operation, :id | :code | :percent | :expires_on | :type | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute | nil column) -> untyped
-  def includes: (*(:orders), **untyped nested) -> ::Coupon::ActiveRecord_AssociationRelation
-  def preload: (*(:orders), **untyped nested) -> ::Coupon::ActiveRecord_AssociationRelation
-  def eager_load: (*(:orders), **untyped nested) -> ::Coupon::ActiveRecord_AssociationRelation
-  def joins: (*(:orders), **untyped nested) -> ::Coupon::ActiveRecord_AssociationRelation
+  def includes: (*(:orders | ::Hash[::Symbol | ::String, untyped] | ::Array[untyped]), **untyped nested) -> ::Coupon::ActiveRecord_AssociationRelation
+  def preload: (*(:orders | ::Hash[::Symbol | ::String, untyped] | ::Array[untyped]), **untyped nested) -> ::Coupon::ActiveRecord_AssociationRelation
+  def eager_load: (*(:orders | ::Hash[::Symbol | ::String, untyped] | ::Array[untyped]), **untyped nested) -> ::Coupon::ActiveRecord_AssociationRelation
+  def joins: (*(:orders | ::Hash[::Symbol | ::String, untyped] | ::Array[untyped]), **untyped nested) -> ::Coupon::ActiveRecord_AssociationRelation
            | (::String sql) -> ::Coupon::ActiveRecord_AssociationRelation
-  def left_joins: (*(:orders), **untyped nested) -> ::Coupon::ActiveRecord_AssociationRelation
+  def left_joins: (*(:orders | ::Hash[::Symbol | ::String, untyped] | ::Array[untyped]), **untyped nested) -> ::Coupon::ActiveRecord_AssociationRelation
                 | (::String sql) -> ::Coupon::ActiveRecord_AssociationRelation
-  def left_outer_joins: (*(:orders), **untyped nested) -> ::Coupon::ActiveRecord_AssociationRelation
+  def left_outer_joins: (*(:orders | ::Hash[::Symbol | ::String, untyped] | ::Array[untyped]), **untyped nested) -> ::Coupon::ActiveRecord_AssociationRelation
                       | (::String sql) -> ::Coupon::ActiveRecord_AssociationRelation
   def find: ((::Integer | ::String) id) -> ::Coupon
           | (::Array[::Integer] ids) -> ::Array[::Coupon]
@@ -787,14 +787,14 @@ class ::Coupon::ActiveRecord_Associations_CollectionProxy < ::ActiveRecord::Asso
          | [T] (?T initial_value) { (::Coupon) -> T } -> T
   def average: (:id | :code | :percent | :expires_on | :type | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
   def calculate: (::Symbol | ::String operation, :id | :code | :percent | :expires_on | :type | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute | nil column) -> untyped
-  def includes: (*(:orders), **untyped nested) -> ::Coupon::ActiveRecord_AssociationRelation
-  def preload: (*(:orders), **untyped nested) -> ::Coupon::ActiveRecord_AssociationRelation
-  def eager_load: (*(:orders), **untyped nested) -> ::Coupon::ActiveRecord_AssociationRelation
-  def joins: (*(:orders), **untyped nested) -> ::Coupon::ActiveRecord_AssociationRelation
+  def includes: (*(:orders | ::Hash[::Symbol | ::String, untyped] | ::Array[untyped]), **untyped nested) -> ::Coupon::ActiveRecord_AssociationRelation
+  def preload: (*(:orders | ::Hash[::Symbol | ::String, untyped] | ::Array[untyped]), **untyped nested) -> ::Coupon::ActiveRecord_AssociationRelation
+  def eager_load: (*(:orders | ::Hash[::Symbol | ::String, untyped] | ::Array[untyped]), **untyped nested) -> ::Coupon::ActiveRecord_AssociationRelation
+  def joins: (*(:orders | ::Hash[::Symbol | ::String, untyped] | ::Array[untyped]), **untyped nested) -> ::Coupon::ActiveRecord_AssociationRelation
            | (::String sql) -> ::Coupon::ActiveRecord_AssociationRelation
-  def left_joins: (*(:orders), **untyped nested) -> ::Coupon::ActiveRecord_AssociationRelation
+  def left_joins: (*(:orders | ::Hash[::Symbol | ::String, untyped] | ::Array[untyped]), **untyped nested) -> ::Coupon::ActiveRecord_AssociationRelation
                 | (::String sql) -> ::Coupon::ActiveRecord_AssociationRelation
-  def left_outer_joins: (*(:orders), **untyped nested) -> ::Coupon::ActiveRecord_AssociationRelation
+  def left_outer_joins: (*(:orders | ::Hash[::Symbol | ::String, untyped] | ::Array[untyped]), **untyped nested) -> ::Coupon::ActiveRecord_AssociationRelation
                       | (::String sql) -> ::Coupon::ActiveRecord_AssociationRelation
   def find: (::Integer id) -> ::Coupon
           | (::Array[::Integer] ids) -> ::Array[::Coupon]
