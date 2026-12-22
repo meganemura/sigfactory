@@ -36,12 +36,12 @@ The last two rows are totals. The joint runs of Writebook and Campfire hold no j
 
 | What is missing | Typed receivers | Typed results | New errors |
 | --- | ---: | ---: | ---: |
-| 25 small types of library methods | +334 | **+163** | 174 |
+| 25 small types of library methods | +334 | **+163** | 154 |
 | Arguments of jobs and mailers | +171 | **+158** | 13 |
 | Variables that wait for each other | +137 | **+23** | 114 |
 | A def that ends with a read of `x ||= v` | +62 | **+18** | 44 |
 | `Current.user` | +54 | **+7** | 47 |
-| The block of `respond_to` | +131 | **0** | 127 |
+| The block of `respond_to` | +131 | **0** | 131 |
 
 For the library types and `respond_to`, most errors come from our empty classes, so their gains are lower bounds.
 For the variables, 113 of the 114 errors say that a value may be nil: a login check in a callback removes the nil, and no rule here follows it.
