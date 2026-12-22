@@ -249,6 +249,17 @@ module Sigfactory
     #: (String, String | Regexp) -> String
     def self.late_key(owner, name) = "#{LATE}#{owner}##{name.is_a?(Regexp) ? name.source : "\\A#{Regexp.escape(name)}\\z"}"
 
+    # The key, among what the app's files write, of an instance method that
+    # one of them defines and that a test may answer ahead of the route
+    # helpers: its owner, "*" where the text does not say one, and the name
+    # as a pattern.
+    AHEAD = "ahead of routes " #: String
+
+    # @rbs owner: String
+    # @rbs name: String | Regexp
+    #: (String, String | Regexp) -> String
+    def self.ahead_key(owner, name) = late_key(owner, name).sub(LATE, AHEAD)
+
     # The classes that Rails fills for a model, as late_key names them.
     # @rbs model: String
     #: (String) -> Array[String]
@@ -448,6 +459,11 @@ module Sigfactory
                       "urls" => [ROUTE_URLS, ROUTE_POLYMORPHIC, ROUTE_MOUNTED],
                       "mounted" => [ROUTE_MOUNTED] }.freeze #: Hash[String, Array[String]]
     ROUTE_HELPERS_PATH = "_route_helpers.rbs" #: String
+    # Every route helper untyped, for a test where the app's own
+    # method_missing may answer a name ahead of Rails' (Writer#ahead_of_routes).
+    ROUTE_UNTYPED = "Sigfactory::RouteUntypedHelpers" #: String
+    UNTYPED_ROUTE = "(*untyped, **untyped) ?{ (*untyped) -> untyped } -> untyped" #: String
+    MISSING = "method_missing" #: String
 
     # The module, declared in RBS alone and with no methods, that the
     # relations of a model nothing extends include, so a merge can take
@@ -490,6 +506,7 @@ module Sigfactory
     # declared (RakeFiles).
     RAKE_PATH = "_rake.rbs" #: String
     GUARDS = "Sigfactory::Guards" #: String
+    POLYMORPHIC = "ActionDispatch::Routing::PolymorphicRoutes" #: String
     POLYMORPHIC_ROUTES = %w[polymorphic_url polymorphic_path edit_polymorphic_url edit_polymorphic_path new_polymorphic_url new_polymorphic_path].freeze #: Array[String]
 
     # The module Rails.application.routes.url_helpers returns, as the Rails
@@ -1140,6 +1157,9 @@ module Sigfactory
       # @rbs @answered_names: Hash[String, Array[[String, String]]]
       # @rbs @guard_types: Hash[String, String]
       # @rbs @written: Hash[String, String]
+      # @rbs @ahead: Hash[String, Array[[Regexp, String]]]
+      # @rbs @routed: Set[String]
+      # @rbs @ahead_answers: Hash[[Array[String], String], String?]
       # @rbs @late: Hash[String, Array[[Regexp, String]]]
       # @rbs @module_calls: Hash[String, Array[String]?]?
       # @rbs @hypotheses: Array[String]
@@ -1300,6 +1320,18 @@ module Sigfactory
           owner, _, pattern = key.delete_prefix(LATE).partition("#")
           (@late[owner] ||= []) << [Regexp.new(pattern), place]
         end
+        @ahead = {} #: Hash[String, Array[[Regexp, String]]]
+        @ahead_answers = {} #: Hash[[Array[String], String], String?]
+        written.each do |key, place|
+          next unless key.start_with?(AHEAD)
+
+          owner, _, pattern = key.delete_prefix(AHEAD).partition("#")
+          (@ahead[owner] ||= []) << [Regexp.new(pattern), place]
+        end
+        # The classes that hand a name on to Rails' route helpers: the ones
+        # whose source said so, not those the booted app showed the mixin of.
+        shown = facts.namespaces.to_set(&:name)
+        @routed = merged.namespaces.select { _1.url_helpers && !shown.include?(_1.name) }.to_set(&:name) #: Set[String]
         @assumed = []
         @resting = []
         # A template is filled with the values the booted app gave, so a
@@ -2616,6 +2648,41 @@ module Sigfactory
         helpers = namespace.url_helpers or return false
         !(namespace.kind == "class" && url_helpers_of(namespace.superclass) == helpers)
       end
+
+      # The route helpers of a test that something else may answer first,
+      # each with who does. Rails gives a test the helpers in method_missing,
+      # so any method that Ruby finds comes first: one of the test, of a
+      # module that it mixes in, or of a class above it. The signature
+      # includes the helpers on the test, ahead of all of them. A
+      # method_missing of the app's, or a method there whose name the text
+      # does not say, may answer any name: then the answer holds every
+      # helper. It is empty for a class that is no such test.
+      # @rbs name: String
+      #: (String) -> Hash[String, String]
+      def ahead_of_routes(name)
+        return {} if [name, *superclasses(name)].none? { @routed.include?(_1) }
+
+        # Rails' own test classes inherit from this one, which a signature
+        # may declare, so that no fact holds the line between them.
+        # The module of the polymorphic routes gives what the helpers say.
+        owners = (lineage([name, TEST_CASE]) | OBJECT_ANCESTORS) - ROUTED_TESTS - [POLYMORPHIC]
+        written = [*owners, "*"].flat_map { @ahead.fetch(_1, []) }
+        any = written.find { |pattern, _| pattern.match?(MISSING) }&.last
+        routes = [*@facts.route_helpers, *POLYMORPHIC_ROUTES, "main_app"]
+        return routes.to_h { [_1, any] } if any
+
+        above = owners - [name]
+        routes.filter_map do |route|
+          first = written.find { |pattern, _| pattern.match?(route) }&.last ||
+            @ahead_answers.fetch([above, route]) { @ahead_answers[[above, route]] = above.find { |owner| answers?(owner, :instance, route) } }
+          [route, first] if first
+        end.to_h
+      end
+
+      # Whether the answer of ahead_of_routes holds every helper.
+      # @rbs ahead: Hash[String, String]
+      #: (Hash[String, String]) -> bool
+      def any_route?(ahead) = [*@facts.route_helpers, *POLYMORPHIC_ROUTES, "main_app"].all? { ahead.key?(_1) }
 
       # What the app can do to give the class or module named a signature:
       # name its standard library in the Steepfile when RBS ships one.
@@ -4089,7 +4156,7 @@ module Sigfactory
           end
           "module ::#{name}\n#{methods.map { "  #{_1}\n" }.join}end\n"
         end
-        ["module ::Sigfactory\nend\n", *modules, polymorphic_routes, mounted_helpers].join("\n")
+        ["module ::Sigfactory\nend\n", *modules, polymorphic_routes, mounted_helpers, *untyped_routes].join("\n")
       end
 
       # The module of the named routes includes Rails' polymorphic routes,
@@ -4101,6 +4168,15 @@ module Sigfactory
           "  def #{name}: (untyped record_or_hash_or_array, ?untyped options) -> ::String\n"
         end
         "module ::#{ROUTE_POLYMORPHIC}\n#{methods.join}end\n"
+      end
+
+      # Every route helper untyped, where a test needs it.
+      #: () -> Array[String]
+      def untyped_routes
+        return [] if @facts.namespaces.none? { any_route?(ahead_of_routes(_1.name)) }
+
+        methods = [*@facts.route_helpers, *POLYMORPHIC_ROUTES, "main_app"].uniq.sort.map { "  def #{Signatures.method_name(_1)}: #{UNTYPED_ROUTE}\n" }
+        ["module ::#{ROUTE_UNTYPED}\n#{methods.join}end\n"]
       end
 
       # Rails defines main_app on every app's routes. It answers the app's
@@ -4275,6 +4351,27 @@ module Sigfactory
         includes + prepends + route_helpers + extensions + queries
       end
 
+      # The lines that take the type of a route helper away from a test where
+      # another method may answer the name first (Writer#ahead_of_routes). A
+      # method that the test's signature writes itself needs none, and
+      # neither does one whose line a class above it has.
+      #: () -> Array[String]
+      def routes_answered_first
+        ahead = @writer.ahead_of_routes(@name)
+        above = {} #: Hash[String, String]
+        above = @writer.ahead_of_routes(@namespace.superclass.to_s) if @namespace.superclass
+        found = ahead.reject { |route, _| above.key?(route) || defines?(false, route) }
+        return [] if found.empty?
+
+        found.group_by(&:last).each do |first, routes|
+          leave("route helpers", "#{first} may answer #{routes.first(3).map(&:first).join(", ")}#{" and #{routes.size - 3} more" if routes.size > 3} ahead of the route helper, " \
+                                 "which Rails gives a test only for a name that nothing else answers, so sigfactory types it as untyped here")
+        end
+        return ["include ::#{ROUTE_UNTYPED}"] if @writer.any_route?(ahead)
+
+        found.keys.sort.map { "def #{Signatures.method_name(_1)}: #{UNTYPED_ROUTE}" }
+      end
+
       # A model whose table does not exist still answers the query methods,
       # and nothing says what its columns are.
       #: () -> Array[String]
@@ -4292,6 +4389,7 @@ module Sigfactory
         if @writer.includes_route_helpers?(@namespace)
           lines.concat(ROUTE_HELPERS.fetch(@namespace.url_helpers).map { "include ::#{_1}" })
         end
+        lines.concat(routes_answered_first)
         # The named routes do not include mounted engines such as main_app.
         [ROUTE_PATHS, ROUTE_URLS].each do |name|
           lines << "include ::#{name}" if @namespace.includes.include?(Outline::ROUTES)

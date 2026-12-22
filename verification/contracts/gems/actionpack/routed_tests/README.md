@@ -21,7 +21,7 @@ The contract writes no signature. It ships as three contracts, with `routed_test
 ## What it assumes
 
 - The test app is the Rails application, whose routes are a route set, as the Action Dispatch railtie sets it.
-- No file of the app defines the methods above again, or `method_missing` in a test.
+- No file of the app defines the methods above again, or `method_missing` in a test. The gem reads this one from the app's texts: a method there with a helper's name, or a `method_missing`, in the test, in what it mixes in, or in a class above it, leaves the helper untyped (`Workspace#ahead_of_routes`). Only a definition that says neither its name nor its owner is taken for granted to be none.
 - A class that includes the runner defines no `method_missing` that comes before the runner's.
 
 ## What Lean proves
