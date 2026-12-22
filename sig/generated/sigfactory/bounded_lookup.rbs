@@ -1,0 +1,24 @@
+# Generated from lib/sigfactory/bounded_lookup.rb with RBS::Inline
+
+module Sigfactory
+  # Experimental only. H_lookup assumes that the direct callers are
+  # exhaustive and the observed module remains unchanged after boot.
+  module BoundedLookup
+    # : (Array[Redefined::Definition], Hash[String, String], Facts, ?observed: Array[Parameters::Call]?) -> Array[Redefined::Definition]
+    def self.narrow: (Array[Redefined::Definition], Hash[String, String], Facts, ?observed: Array[Parameters::Call]?) -> Array[Redefined::Definition]
+
+    # : (Prism::Node, Prism::DefNode?, bool) { (Prism::Node, Prism::DefNode?, bool) -> void } -> void
+    def self.walk: (Prism::Node, Prism::DefNode?, bool) { (Prism::Node, Prism::DefNode?, bool) -> void } -> void
+
+    # : (Prism::CallNode, Facts, Array[Redefined::Definition]) -> Array[String]?
+    def self.footprint: (Prism::CallNode, Facts, Array[Redefined::Definition]) -> Array[String]?
+
+    # A same-spelled call on another class cannot witness a wrapper.
+    # Require one checker entry per source line, with no extra entries.
+    # : (Prism::DefNode, String, Array[Redefined::Definition], Array[Prism::CallNode], Hash[Integer, String], Array[Parameters::Call]) -> bool
+    def self.resolved?: (Prism::DefNode, String, Array[Redefined::Definition], Array[Prism::CallNode], Hash[Integer, String], Array[Parameters::Call]) -> bool
+
+    # : (Prism::CallNode, Prism::DefNode?, Array[Prism::CallNode], Array[Symbol]) -> bool
+    def self.forwarded?: (Prism::CallNode, Prism::DefNode?, Array[Prism::CallNode], Array[Symbol]) -> bool
+  end
+end

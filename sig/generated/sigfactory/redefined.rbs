@@ -249,6 +249,9 @@ module Sigfactory
     # : (Hash[String, String], ?static: bool) -> Hash[[String, Integer], String]
     def self.places: (Hash[String, String], ?static: bool) -> Hash[[ String, Integer ], String]
 
+    # : (Array[Definition], ?static: bool) -> Hash[[String, Integer], String]
+    def self.reasons_for: (Array[Definition], ?static: bool) -> Hash[[ String, Integer ], String]
+
     # The definitions with the names of each prepend: the instance methods
     # the texts define on the module it names, or any name where it names
     # a module the texts do not define, one that mixes in another, or one

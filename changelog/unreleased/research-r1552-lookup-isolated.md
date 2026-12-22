@@ -1,0 +1,1 @@
+- Add a disabled body inference experiment that checks direct callers before narrowing computed dispatch and bounds prepend effects with boot facts.
