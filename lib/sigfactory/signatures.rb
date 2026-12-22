@@ -1735,7 +1735,7 @@ module Sigfactory
           end
           Parameters::Method.new(owner: "::#{owner}", name: name, parameters: found.fetch(key).parameters,
                                  callers: callers.sort.map { "::#{_1}" }, open: reason && "#{reason}, so sigfactory leaves its parameters untyped",
-                                 forwarders: [])
+                                 forwarders: [], above: (callers.flat_map { reach.fetch(_1) }.uniq - callers).sort.map { "::#{_1}" })
         end
       end
 
@@ -1764,7 +1764,7 @@ module Sigfactory
                      else overridden(owner, name, callers)
                      end
             Parameters::Method.new(owner: "::#{owner}", name: name, parameters: method.parameters,
-                                   callers: callers.sort.map { "::#{_1}" }, open: reason, forwarders: [])
+                                   callers: callers.sort.map { "::#{_1}" }, open: reason, forwarders: [], above: [])
           end
         end + (ENV["SIGFACTORY_CLASS_METHODS"] == "1" ? own_class_publics(own) : [])
       end
@@ -1808,7 +1808,7 @@ module Sigfactory
             callers = [owner, *heirs].flat_map { ["::#{_1}", "singleton(::#{_1})"] } +
                       forwarders.map { _1.split("#").fetch(0) } + %w[::Class ::Module]
             Parameters::Method.new(owner: "::#{owner}", name: "self.#{name}", parameters: method.parameters,
-                                   callers: callers.sort, open: reason, forwarders: forwarders.sort)
+                                   callers: callers.sort, open: reason, forwarders: forwarders.sort, above: [])
           end
         end
       end
@@ -1846,7 +1846,7 @@ module Sigfactory
                      end
             forwarders = callers.flat_map { ["::#{_1}.#{name}", "::#{_1}::_Parameterized##{name}"] }
             Parameters::Method.new(owner: "::#{owner}", name: name, parameters: method.parameters,
-                                   callers: callers.flat_map { ["::#{_1}", "singleton(::#{_1})"] }.sort, open: reason, forwarders: forwarders.sort)
+                                   callers: callers.flat_map { ["::#{_1}", "singleton(::#{_1})"] }.sort, open: reason, forwarders: forwarders.sort, above: [])
           end
         end
       end

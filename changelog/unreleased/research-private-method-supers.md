@@ -1,0 +1,2 @@
+- With types from bodies on, a private method's parameters and those of an `initialize` stay untyped where a `super` that no class's own hierarchy shows may hand it values (a prepended module, `Class.new(Cart) { ... }`, a singleton method), and where a computed `send` in Object, in a superclass or an included module, or in a block may call it.
+  Before, such a call could pass a value the written type did not hold.

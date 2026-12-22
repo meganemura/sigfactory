@@ -70,6 +70,10 @@ module Sigfactory
     # self of the code around, and instance_eval may run it on another. It
     # is "iterated" where only calls of ITERATORS take the blocks around it,
     # and an iterator the checked code defines itself is a "defines" name.
+    # A "super" name is the method a super hands its arguments up from, where
+    # the classes do not say what stands above it (Frame), nil where the text
+    # does not give the name. A "loose" name is a computed send in a block,
+    # whose self may be any object.
     #
     # passes is, for a call of the send family, how many positional
     # arguments it hands the method it names, nil when that is not plain
@@ -109,7 +113,8 @@ module Sigfactory
     # forwarders are the declarations whose bodies pass their arguments on
     # to it unchanged, as a relation or a collection proxy of a model
     # passes a call of the model class method name to that method, so a
-    # call that reaches one of them reaches the method too.
+    # call that reaches one of them reaches the method too. above holds the
+    # superclasses and modules the callers' instances also run code of.
     class Method < Data
       attr_reader owner(): String
 
@@ -123,12 +128,14 @@ module Sigfactory
 
       attr_reader forwarders(): Array[String]
 
-      def self.new: (String owner, String name, Array[Facts::Parameter] parameters, Array[String] callers, String? open, Array[String] forwarders) -> instance
-                  | (owner: String, name: String, parameters: Array[Facts::Parameter], callers: Array[String], open: String?, forwarders: Array[String]) -> instance
+      attr_reader above(): Array[String]
 
-      def self.members: () -> [ :owner, :name, :parameters, :callers, :open, :forwarders ]
+      def self.new: (String owner, String name, Array[Facts::Parameter] parameters, Array[String] callers, String? open, Array[String] forwarders, Array[String] above) -> instance
+                  | (owner: String, name: String, parameters: Array[Facts::Parameter], callers: Array[String], open: String?, forwarders: Array[String], above: Array[String]) -> instance
 
-      def members: () -> [ :owner, :name, :parameters, :callers, :open, :forwarders ]
+      def self.members: () -> [ :owner, :name, :parameters, :callers, :open, :forwarders, :above ]
+
+      def members: () -> [ :owner, :name, :parameters, :callers, :open, :forwarders, :above ]
     end
 
     class Method
@@ -138,8 +145,27 @@ module Sigfactory
       # @rbs callers: Array[String]
       # @rbs open: String?
       # @rbs forwarders: Array[String]
-      # : (owner: String, name: String, parameters: Array[Facts::Parameter], callers: Array[String], open: String?, ?forwarders: Array[String]) -> void
-      def initialize: (owner: String, name: String, parameters: Array[Facts::Parameter], callers: Array[String], open: String?, ?forwarders: Array[String]) -> void
+      # @rbs above: Array[String]
+      # : (owner: String, name: String, parameters: Array[Facts::Parameter], callers: Array[String], open: String?, ?forwarders: Array[String], ?above: Array[String]) -> void
+      def initialize: (owner: String, name: String, parameters: Array[Facts::Parameter], callers: Array[String], open: String?, ?forwarders: Array[String], ?above: Array[String]) -> void
+    end
+
+    # Where a node is written: the kind of the body around it, and the def
+    # it is in. In a "class" body with a plain superclass, a def overrides
+    # only what the classes say. A "module" may be prepended anywhere, and a
+    # "loose" body (a block, a singleton) belongs to an object or a class
+    # that the text does not name.
+    class Frame < Data
+      attr_reader kind(): String
+
+      attr_reader name(): String?
+
+      def self.new: (String kind, String? name) -> instance
+                  | (kind: String, name: String?) -> instance
+
+      def self.members: () -> [ :kind, :name ]
+
+      def members: () -> [ :kind, :name ]
     end
 
     # What was decided for one parameter: its type, or nil with the reason.
@@ -189,6 +215,13 @@ module Sigfactory
     # their block on the self it was written with. Active Record and Active
     # Support answer several of them, and hand the block on as it came.
     ITERATORS: Array[String]
+
+    # The classes whose methods every object runs, and the top of a file,
+    # where a def is a method of Object.
+    EVERYONE: Array[String]
+
+    # The calls whose block becomes the body of a method.
+    BODIES: Array[Symbol]
 
     # The types of a receiver that may be an instance of any class.
     ANY: Array[String]
@@ -375,6 +408,15 @@ module Sigfactory
     # : (Method, Set[String], Array[Name]) -> String?
     def self.in_a_block: (Method, Set[String], Array[Name]) -> String?
 
+    # Why a super may hand the method arguments no call of it shows: a def
+    # of the name in a prepended module, a class made at run time, or a
+    # singleton stands in front of it. What the classes' own defs do is
+    # read from the hierarchy, before the calls.
+    # @rbs method: Method
+    # @rbs names: Array[Name]
+    # : (Method, Array[Name]) -> String?
+    def self.through_super: (Method, Array[Name]) -> String?
+
     # Whether an unresolved call of new is written on a constant whose type
     # the checker still knows as one class that is none of the callers. Such
     # a call builds that class, so it cannot reach a caller's initialize
@@ -456,8 +498,17 @@ module Sigfactory
     # @rbs found: Array[Name]
     # @rbs quiet: bool
     # @rbs blocked: String?
-    # : (Prism::Node, Array[String], String, Array[Name], bool, String?) -> void
-    def self.walk: (Prism::Node, Array[String], String, Array[Name], bool, String?) -> void
+    # @rbs frame: Frame
+    # : (Prism::Node, Array[String], String, Array[Name], bool, String?, Frame) -> void
+    def self.walk: (Prism::Node, Array[String], String, Array[Name], bool, String?, Frame) -> void
+
+    # The frame of a call's block. A super in the block of define_method is
+    # that method's, and any other block in a def leaves super the def's.
+    # Outside a def, a block may be the body of a class made at run time.
+    # @rbs call: Prism::CallNode
+    # @rbs frame: Frame
+    # : (Prism::CallNode, Frame) -> Frame
+    def self.block_frame: (Prism::CallNode, Frame) -> Frame
 
     # The names a `public` or `protected` call with arguments may publish:
     # each literal, and nil for an argument the text does not settle. A def

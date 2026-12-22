@@ -119,6 +119,41 @@ class ParametersTest < Minitest::Test
     assert_equal({ "item" => "::Integer" }, decide(method, [call, sent.with(arguments: [["sym", "::Symbol"]])]), "a literal name is read from the text")
   end
 
+  # A def in a module, a singleton, or a class made at run time may stand
+  # in front of the method, and its super hands over what it likes. A def
+  # of a named class overrides only what the hierarchy says.
+  def test_a_super_from_a_body_no_class_names_opens_it
+    opened = lambda do |name, line, text|
+      reason = "the super at app/models/crate.rb:#{line} may hand it other values, so sigfactory leaves its parameters untyped"
+      calls = name == "pack" ? [call] : [call("new", [["int", "::Integer"]], reached: ["::Crate.new"], receiver: "const")]
+      found = decide(method(name), calls, P.names_in(PATH, text))
+      { "item" => reason } == found || ({ "item" => "::Integer" } == found ? false : flunk(found.inspect))
+    end
+    %w[pack initialize].each do |name|
+      ["module Loud\n  def #{name}(x) = super(5)\nend", "module Loud\n  def #{name}(x) = super\nend", "class Case < pick(Crate)\n  def #{name}(x) = super(5)\nend",
+       "Class.new(Crate) do\n  def #{name}(x) = super(5)\nend", "class << crate\n  def #{name}(x) = [1].each { super(_1) }\nend",
+       "class Other\n  def crate.#{name}(x) = super(5)\nend", "class Case < Crate\n  define_method(name) { |x| super(5) }\nend"].each do |text|
+        assert opened.(name, 2, text), text
+      end
+      ["module Loud\n  def size(x) = super(5)\nend", "class Other < Crate\n  def #{name}(x) = super(5)\nend", "class Other\n  def #{name}(x) = [1].each { super(_1) }\nend"].each do |text|
+        refute opened.(name, 2, text), text
+      end
+    end
+  end
+
+  # A computed send runs on the object of the code around it: any object in
+  # a method of Object or in a block, an instance in what it inherits.
+  def test_a_computed_send_in_code_an_instance_runs_opens_it
+    found = method.with(above: ["::Base"])
+    reason = { "item" => "a call at app/models/crate.rb:2 names the method it calls at run time, so sigfactory leaves its parameters untyped" }
+    names = ->(head, line) { P.names_in(PATH, "#{head}\n  #{line}\nend") }
+    ["class Object", "module Kernel", "class Base", "class Crate", "begin"].each { |head| assert_equal reason, decide(found, [call], names.(head, "def run(n) = send(n, 5)")), head }
+    assert_equal reason, decide(found, [call], names.("class Other", "def run(c, n) = c.instance_eval { send(n, 5) }"))
+    ["def run(n) = send(n, 5)", "def run(n) = [1].each { send(n, _1) }", "def run(c, n) = c.instance_eval { public_send(n, 5) }"].each do |line|
+      assert_equal({ "item" => "::Integer" }, decide(found, [call], names.("class Other", line)), line)
+    end
+  end
+
   # An iterator of the checked code's own may run its block on any object.
   def test_a_block_of_an_iterator_the_code_defines_opens_it
     text = "class Other\n  def go(c) = c.map { pack(5) }\n  def map(&) = instance_exec(&)\nend"
