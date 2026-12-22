@@ -18,6 +18,8 @@ class HelperDispatchTest < Minitest::Test
     end
   RUBY
   CALLS = {
+    bound: %q{def total = method(:instance_eval).call("hidden\x5flabel(1)")},
+    forwarded: %q{def total = public_send(:instance_eval, "hidden\x5flabel(1)")},
     interpolation: 'def total(name = %w[hidden label].join("_")) = instance_eval(%Q[#{name}(1)])',
     escape: 'def total = instance_eval("hidden\\x5flabel(1)")'
   }.freeze
