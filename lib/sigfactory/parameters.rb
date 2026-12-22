@@ -200,6 +200,37 @@ module Sigfactory
         name != "to_proc" && !ClosedWorld::STRING_EVALS.include?(Literal.symbol(name))
     end
 
+    # A line may contain a chain of sends. Require *every* send starting
+    # there to have just a local selector, so a missing column cannot turn
+    # a different call into evidence. Never use a method object's arity.
+    #: (Hash[String, String]) -> Set[[String, Integer]]
+    def self.zero_sends(texts)
+      sites = Set.new #: Set[[String, Integer]]
+      return sites if ClosedWorld.may_define?(texts, "send")
+
+      texts.each do |path, text|
+        parsed = Prism.parse(text)
+        return Set.new unless parsed.success?
+
+        refused = Set.new #: Set[Integer]
+        nodes = [parsed.value] #: Array[Prism::Node]
+        nodes.each do |node|
+          nodes.concat(node.compact_child_nodes)
+          next unless node.is_a?(Prism::CallNode) && node.name == :send
+
+          line = node.location.start_line
+          args = node.arguments&.arguments || []
+          if node.receiver && !node.block && args.one? && args.first.is_a?(Prism::LocalVariableReadNode)
+            sites << [path, line]
+          else
+            refused << line
+          end
+        end
+        refused.each { |line| sites.delete([path, line]) }
+      end
+      sites
+    end
+
     # The decisions for the parameters of the methods.
     # @rbs methods: Array[Method]
     # @rbs calls: Array[Call]
@@ -207,8 +238,8 @@ module Sigfactory
     # @rbs unchecked: Hash[String, String]
     # @rbs arity: bool
     # @rbs new_shape: bool
-    #: (Array[Method], Array[Call], Array[Name], ?unchecked: Hash[String, String], ?arity: bool, ?new_shape: bool) -> Array[Decision]
-    def self.decide(methods, calls, names, unchecked: {}, arity: false, new_shape: false)
+    #: (Array[Method], Array[Call], Array[Name], ?unchecked: Hash[String, String], ?arity: bool, ?new_shape: bool, ?zero: Set[[String, Integer]]?) -> Array[Decision]
+    def self.decide(methods, calls, names, unchecked: {}, arity: false, new_shape: false, zero: nil)
       by_name = calls.group_by(&:name)
       methods.flat_map do |method|
         typed = method.parameters.select { TYPED_KINDS.include?(_1.kind) && _1.name }
@@ -217,7 +248,7 @@ module Sigfactory
         # A reason the checked code gives holds whichever checker read it,
         # so it comes before a file one checker gave no answer for: the
         # same code then gets the same reason from Steep and from scarp.
-        reason = method.open || opening(method, by_name, calls, names, arity:, new_shape:) || unread(method, unchecked)
+        reason = method.open || opening(method, by_name, calls, names, arity:, new_shape:, zero:) || unread(method, unchecked)
         if reason
           next typed.map { Decision.new(owner: method.owner, method: method.name, parameter: _1.name.to_s, type: nil, reason: reason) }
         end
@@ -473,8 +504,8 @@ module Sigfactory
     # @rbs any_receiver: bool
     # @rbs arity: bool
     # @rbs new_shape: bool
-    #: (Method, Hash[String, Array[Call]], Array[Call], Array[Name], ?any_receiver: bool, ?arity: bool, ?new_shape: bool) -> String?
-    def self.opening(method, by_name, calls, names, any_receiver: false, arity: false, new_shape: false)
+    #: (Method, Hash[String, Array[Call]], Array[Call], Array[Name], ?any_receiver: bool, ?arity: bool, ?new_shape: bool, ?zero: Set[[String, Integer]]?) -> String?
+    def self.opening(method, by_name, calls, names, any_receiver: false, arity: false, new_shape: false, zero: nil)
       left = "so sigfactory leaves its parameters untyped"
       relay = names.find { _1.how == "relay" }
       return "a dispatch at #{relay.path}:#{relay.line} can forward another method name, #{left}" if relay
@@ -493,7 +524,13 @@ module Sigfactory
       dynamic = names.find { (_1.how == "dynamic" || (any_receiver && _1.how == "public")) && callers.include?(_1.owner.to_s) && (!arity || accepts?(method, _1.passes)) }
       return "a call at #{dynamic.path}:#{dynamic.line} names the method it calls at run time, #{left}" if dynamic
 
-      sent = calls.find { by_name_on_any?(_1, callers) && (any_receiver || !PUBLIC_BY_NAME.include?(_1.name)) && (!arity || accepts?(method, passed(_1))) }
+      sent = calls.find do |call|
+        next false unless by_name_on_any?(call, callers) && (any_receiver || !PUBLIC_BY_NAME.include?(call.name))
+        next false if zero && call.name == "send" && passed(call) == 0 && call.arguments.first&.first == "lvar" &&
+                      zero.include?([call.path, call.line]) && !accepts?(method, 0)
+
+        !arity || accepts?(method, passed(call))
+      end
       return "a call of #{sent.name} at #{sent.path}:#{sent.line} on a receiver that may be any object names its method at run time, #{left}" if sent
 
       initialize = method.name == "initialize"

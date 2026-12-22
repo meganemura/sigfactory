@@ -416,6 +416,28 @@ end
     assert_match(/:pack at/, public_decide(found, [on_class], [P::Name.new(path: PATH, line: 7, owner: nil, name: "pack", how: "symbol", passes: nil)]).fetch("item"))
   end
 
+  def test_zero_send_requires_plain_source_and_checker_agreement
+    chain = "def run(a, b) = obj.send(a).send(b)"
+    sites = P.zero_sends(PATH => chain)
+    assert_equal Set[[PATH, 1]], sites
+    sent = call("send", [["lvar", "::Symbol"]], line: 1, reached: [], receiver: "send", receiver_type: "untyped")
+    infer = lambda do |other, target = method|
+      P.decide([target], [call, other], [], zero: sites).first.type
+    end
+    assert_equal "::Integer", infer.call(sent)
+    assert_nil infer.call(sent, method("pack", [parameter("opt", "item")]))
+    assert_nil infer.call(sent.with(line: 2))
+    assert_nil infer.call(sent.with(name: "method"))
+    assert_nil infer.call(sent.with(arguments: sent.arguments + [["str", "::String"]]))
+    assert_nil infer.call(sent.with(spread: "splat"))
+    assert_nil infer.call(sent.with(keywords: { "item" => "::String" }))
+    ["a, b", "*a", "a, **b", "a, &b", "name()"].each do |args|
+      assert_empty P.zero_sends(PATH => "def run(a, b) = obj.send(a).send(#{args})")
+    end
+    assert_empty P.zero_sends(PATH => chain, "other.rb" => "class Box; def send(n) = 1; end")
+    assert_empty P.zero_sends(PATH => chain, "other.rb" => "def broken(")
+  end
+
   # Research (SIGFACTORY_SEND_ARITY): a send that hands a plain count of
   # arguments reaches only a method that accepts that many; any other
   # raises before its body runs.

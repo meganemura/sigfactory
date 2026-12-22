@@ -1708,6 +1708,7 @@ module Sigfactory
           sent ? sent.map { name.with(name: _1, how: "symbol", passes: nil) } : [name]
         end
       end
+      zero = Parameters.zero_sends(texts) if ENV["SIGFACTORY_SEND_ARITY"] == "zero"
       private_names = ENV["SIGFACTORY_CALLBACK_SYMBOLS"] == "1" ? Parameters.without_action_lists(texts, facts.controllers, names) : names
       # Research: the defs whose body ends with `@x ||= value` (MemoEnds),
       # which Results types from the variable's decision.
@@ -1876,7 +1877,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
                                    mattr_writers: ENV["SIGFACTORY_MATTR_WRITER"] == "1" ? MattrWriters.decide(texts) : Set.new) +
                    CurrentAttributes.decide(current, reached, names, unchecked, read_only: hash_reads),
           variables: variables,
-          parameters: Parameters.decide(takers, reached, private_names, unchecked: unchecked, arity: ENV["SIGFACTORY_SEND_ARITY"] == "1",
+          parameters: Parameters.decide(takers, reached, private_names, zero: zero, unchecked: unchecked, arity: ENV["SIGFACTORY_SEND_ARITY"] == "1",
                                                                      new_shape: strict_construction || ENV["SIGFACTORY_NEW_SHAPE"] == "1") +
                       (@closed_world ? Parameters.decide_public(writer.own_publics, reached, names, closed_world_unread(checked).merge(unchecked)) : []) +
                       (mailer_parameters ? Parameters.carried(Parameters.decide_public(mailer_actions, reached, names, closed_world_unread(checked).merge(unchecked)), found_records) : [])
