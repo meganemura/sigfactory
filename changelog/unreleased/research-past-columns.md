@@ -1,0 +1,1 @@
+- With `Sigfactory.check_db = true`, `sigfactory check` no longer reports a migration that uses a column which was there when the migration ran and which a later one removed or renamed. A misspelled column, and a use after the removal, are still reported.
