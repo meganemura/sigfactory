@@ -29,27 +29,18 @@ class ChangedReadsTest < Minitest::Test
         reached = { box: ["::Crate::_Record#box"], label: ["::Crate::_Record#label"], "box_id=": ["::Crate#box_id="], "note=": ["::Crate#note="],
                     cache: ["::Crate#cache"], stamp: ["::Crate#stamp"], swap: ["::Crate#swap"], loop_back: ["::Crate#loop_back"], renew: ["::Crate#renew"],
                     empty: ["::Crate#empty"], pass_on: ["::Crate#pass_on"], weigh: ["::Crate#weigh"], renote: ["::Crate#renote"], rebox: ["::Crate#rebox"],
-                    unread: ["::Crate#unread"], tilt: ["::Crate#tilt"], tip: ["::Crate#tip"], keep: ["::Crate#keep"], many: ["::Crate#many"], lid: ["::Crate#lid"], fill: ["::Crate#fill"], copy: ["::Crate#copy"], switch: ["::Crate#switch"],
-                    later: ["::Crate#later"], soon: ["::Crate#soon"], at_once: ["::Crate#at_once"], apart: ["::Crate#apart"], guess: ["::Crate#guess"], maybe: ["::Crate#maybe"], seek: ["::Crate#seek"], seek_all: ["::Crate#seek_all"], seek_one: ["::Crate#seek_one"], spent: ["::Crate#spent"],
+                    unread: ["::Crate#unread"], tilt: ["::Crate#tilt"], tip: ["::Crate#tip"], keep: ["::Crate#keep"], many: ["::Crate#many"], lid: ["::Crate#lid"], fill: ["::Crate#fill"], copy: ["::Crate#copy"], spent: ["::Crate#spent"],
                     new: ["::Class#new"] }.fetch(node.name, [])
         narrowed = node.receiver.is_a?(Prism::CallNode) && node.receiver.name == :box
         found << Sigfactory::Parameters::Call.new(
           path: PATH, line: node.location.start_line, name: node.name.to_s, kind: "typed", receiver: nil,
-          receiver_type: narrowed ? "::Box" : nil, reached: reached, **passed(node), spread: nil
+          receiver_type: narrowed ? "::Box" : nil, reached: reached, arguments: [], keywords: {}, spread: nil
         )
       end
       node.compact_child_nodes.each { walk.(_1) }
     end
     walk.(Prism.parse(text).value)
     found
-  end
-
-  # What the checker says of the arguments: find gives a box or nil, and
-  # nothing is known of riddle.
-  def passed(node)
-    type = ->(value) { value.is_a?(Prism::CallNode) && { find: "(::Box | nil)", riddle: "untyped" }[value.name] || "::Box" }
-    pairs, values = (node.arguments&.arguments || []).partition { _1.is_a?(Prism::KeywordHashNode) }
-    { arguments: values.map { ["send", type.(_1)] }, keywords: pairs.flat_map(&:elements).grep(Prism::AssocNode).to_h { [_1.key.slice.delete_suffix(":"), type.(_1.value)] } }
   end
 
   def reads(body)
@@ -149,29 +140,6 @@ class ChangedReadsTest < Minitest::Test
 
     def fill(other) = other.box ||= label
 
-    def switch(other) = other.box = label
-
-    def later(other) = @later = -> { other.box = nil }
-
-    def soon(other)
-      act = -> { other.box = nil }
-      act.call
-    end
-
-    def at_once(other) = -> { other.box = nil }.call
-
-    def apart(other) = Thread.new { other.box = nil }.join
-
-    def guess(other) = other.box = riddle
-
-    def maybe(other) = other.box = (label if note)
-
-    def seek(other) = other.box = Box.find
-
-    def seek_all(other) = other.update!(box: Box.find)
-
-    def seek_one(other) = other.update_attribute(:box, Box.find)
-
     def copy(other)
       other = other.dup
       other.box = nil
@@ -242,12 +210,6 @@ class ChangedReadsTest < Minitest::Test
     # What fills the reader, or writes a copy, leaves it as the test found it.
     assert_empty change("return unless box\nfill(self)\nbox.open\n")
     assert_empty change("return unless box\ncopy(self)\nbox.open\n")
-    assert_empty change("return unless box\nswitch(self)\nbox.open\n")
-    assert_empty change("return unless box\nlater(self)\nbox.open\n")
-    assert_equal ["the call maybe on line 25"], change("return unless box\nmaybe(self)\nbox.open\n")
-    # The text shows no nil here, and the type of the value does, or says
-    # nothing. A block that the method runs counts.
-    %w[seek seek_all seek_one guess soon at_once apart].each { |name| assert_equal ["the call #{name} on line 25"], change("return unless box\n#{name}(self)\nbox.open\n") }
     assert_equal ["the call spent on line 25"], change("return unless box\nspent(self)\nbox.open\n")
     assert_empty change("return unless box\nrenote(self)\nbox.open\n")
   end
