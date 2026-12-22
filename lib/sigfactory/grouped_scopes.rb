@@ -5,8 +5,9 @@ require "prism"
 require_relative "scope_bodies"
 
 module Sigfactory
-  # Where the checked code may run a class method of a model inside a
-  # grouped relation. A relation hands a name it does not answer to its
+  # Where the checked code may group a relation out of a signature's sight:
+  # by merge! of a grouped relation, or by a class method of a model run
+  # inside one. A relation hands a name it does not answer to its
   # model with itself as the model's scope, so `Order.group(:status).total`
   # runs `def self.total = count` where count counts by the group and gives
   # a Hash. The text of such a call names no scoping.
@@ -31,14 +32,15 @@ module Sigfactory
     # it, and taking it as kept only takes a type away.
     KEEPS = (ScopeBodies::RELATION + %w[merge extending having load reload spawn tap load_async]).freeze #: Array[String]
 
+    # The first path that calls a class method on a grouped relation, or
+    # merges one into a relation in place.
     # @rbs texts: Hash[String, String]
     #: (Hash[String, String]) -> String?
-    def self.runs_class_method(texts)
+    def self.found(texts)
       return nil unless texts.each_value.any? { |text| GROUPS.any? { text.include?(_1) } }
 
       trees = texts.transform_values { Prism.parse(_1).value }
       class_methods = trees.values.flat_map { |tree| all(tree).flat_map { on_the_class(_1) } }.to_set
-      return nil if class_methods.empty?
 
       # Each def is read with its own locals, and the rest of a file, its
       # blocks included, as one more.
@@ -52,7 +54,10 @@ module Sigfactory
       parts.each do |path, part, nodes|
         names = names_in(grouped, path, part)
         return path if nodes.any? do |node|
-          node.is_a?(Prism::CallNode) && class_methods.include?(node.name.to_s) && (receiver = node.receiver) && grouped?(receiver, names, grouped["methods"])
+          next false unless node.is_a?(Prism::CallNode) && node.receiver
+
+          (class_methods.include?(node.name.to_s) && grouped?(node.receiver, names, grouped["methods"])) ||
+            (node.name == :merge! && grouped?(node.arguments&.arguments&.first, names, grouped["methods"]))
         end
       end
       nil

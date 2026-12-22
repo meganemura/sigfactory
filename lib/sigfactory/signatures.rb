@@ -156,7 +156,7 @@ module Sigfactory
 
     # The calls that group a relation the signatures name with no group:
     # in place, or for the model's own relations while a block runs.
-    GROUPING_CALLS = %w[group! regroup! group_values= merge! scoping current_scope=].freeze #: Array[String]
+    GROUPING_CALLS = %w[group! regroup! group_values= scoping current_scope=].freeze #: Array[String]
 
     # The reads that give every record of the relation at once.
     RECORD_LISTS = %w[to_a to_ary records].freeze #: Array[String]
@@ -2971,7 +2971,7 @@ module Sigfactory
         return "the scope of an association that holds #{target} may group" if subjects.include?("grouped proxy")
 
         if (path = @written[GroupedScopes::KEY])
-          return "a file of the app calls a class method on a relation it grouped (#{path}), which counts by the group in that method"
+          return "a file of the app calls a class method on a grouped relation, or merges one into another in place (#{path})"
         end
         call = GROUPING_CALLS.find { @written.key?(_1) } or return nil
         "a file of the app calls #{call} (#{@written.fetch(call)}), which may group it"

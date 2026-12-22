@@ -17,7 +17,7 @@ class GroupedScopesTest < Minitest::Test
   RUBY
 
   def runs(code, more = {})
-    Sigfactory::GroupedScopes.runs_class_method({ "app/models/order.rb" => MODEL, "app/models/report.rb" => "class Report\n#{code}\nend\n", **more })
+    Sigfactory::GroupedScopes.found({ "app/models/order.rb" => MODEL, "app/models/report.rb" => "class Report\n#{code}\nend\n", **more })
   end
 
   def test_a_class_method_called_on_a_grouped_relation_is_found
@@ -29,6 +29,7 @@ class GroupedScopesTest < Minitest::Test
       "def a = Order.where(id: 1).merge(Order.group(:status)).total",
       "def a\n  orders = Order.group(:status)\n  orders = orders.limit(3) if @few\n  orders.total\nend",
       "def a = @orders = Order.group(:status)\ndef b = @orders.total",
+      "def a\n  orders = Order.all\n  orders.merge!(Order.group(:status))\n  orders.count\nend",
       "def a = (@few ? Order.group(:status) : Order.all).total",
       "def orders\n  return Order.group(:status) if @few\n  Order.all\nend\ndef b = orders.total"
     ].each { |code| assert_equal "app/models/report.rb", runs(code), code }
@@ -39,14 +40,15 @@ class GroupedScopesTest < Minitest::Test
       "def a = Order.group(:status).count",
       "def a = Order.group(:status).count.total",
       "def a = Order.where(id: 1).total",
+      "def a = Order.all.merge!(Order.order(:id)).count",
       "def a = Order.group(:status).map { Order.total }",
       "def a\n  orders = Order.group(:status)\n  orders.to_a\nend\ndef b(orders) = orders.total"
     ].each { |code| assert_nil runs(code), code }
   end
 
   def test_a_text_with_no_class_method_or_no_group_holds_none
-    assert_nil Sigfactory::GroupedScopes.runs_class_method({ "a.rb" => "Order.group(:status).total" })
-    assert_nil Sigfactory::GroupedScopes.runs_class_method({ "a.rb" => MODEL.lines.grep_v(/by_status/).join })
+    assert_nil Sigfactory::GroupedScopes.found({ "a.rb" => "Order.group(:status).total" })
+    assert_nil Sigfactory::GroupedScopes.found({ "a.rb" => MODEL.lines.grep_v(/by_status/).join })
   end
 
   def test_a_method_of_a_concerns_class_methods_counts

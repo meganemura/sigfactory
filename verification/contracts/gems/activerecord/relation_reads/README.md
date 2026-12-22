@@ -18,8 +18,8 @@ The types are the ones the gem ships (`gives`), for the relation class, the asso
 A grouped relation counts by its group: `Order.group(:status).count` is a Hash. `group` gives no type, so what follows it is untyped. The gem also leaves `count` and `size` of a model untyped, with the reason that `sigfactory untyped` lists, where a relation that the signatures name with no group may have one:
 
 - A default scope of the model, or the scope of an association that holds it, may group.
-- A checked file calls `group!`, `regroup!`, `group_values=`, `merge!`, `scoping`, or `current_scope=`.
-- A checked file calls a class method on what `group` gives. `Order.group(:status).total` runs `def self.total = count` in the scope of the grouped relation (`lib/sigfactory/grouped_scopes.rb`).
+- A checked file calls `group!`, `regroup!`, `group_values=`, `scoping`, or `current_scope=`.
+- A checked file gives `merge!` what `group` gives, or calls a class method on it. `Order.group(:status).total` runs `def self.total = count` in the scope of the grouped relation (`lib/sigfactory/grouped_scopes.rb`).
 
 Where such a scope may also select, a record can hold a part of its columns, so `to_a`, `to_ary`, and `records` stay untyped, as the finders do. Where an association, a scope, or the model's own `all` may extend the relation, every read stays untyped.
 

@@ -8,6 +8,11 @@ SHOP = {
     ["app/models/customer.rb", "  normalizes :email", <<~RUBY.gsub(/^(?=.)/, "  ")],
       def s0 = Order.by_status.count
       def s1 = Order.by_status.where(id: 0).size
+      def s4
+        orders = Order.where(id: 0)
+        orders.merge!(Order.group(:status))
+        orders.count
+      end
       def s2 = Order.group(:status).total
 
     RUBY
@@ -20,5 +25,6 @@ SHOP = {
 CASES = [
   ["s0 a named scope groups, count", nil, "{}", "Customer#s0"],
   ["s1 a named scope groups, size", nil, "{}", "Customer#s1"],
+  ["s4 a grouped relation merged in place", nil, "{}", "Customer#s4"],
   ["s2 a class method through a grouped relation", nil, "{}", "Order.total"]
 ].freeze

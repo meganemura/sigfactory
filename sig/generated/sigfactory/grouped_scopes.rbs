@@ -1,8 +1,9 @@
 # Generated from lib/sigfactory/grouped_scopes.rb with RBS::Inline
 
 module Sigfactory
-  # Where the checked code may run a class method of a model inside a
-  # grouped relation. A relation hands a name it does not answer to its
+  # Where the checked code may group a relation out of a signature's sight:
+  # by merge! of a grouped relation, or by a class method of a model run
+  # inside one. A relation hands a name it does not answer to its
   # model with itself as the model's scope, so `Order.group(:status).total`
   # runs `def self.total = count` where count counts by the group and gives
   # a Hash. The text of such a call names no scoping.
@@ -27,9 +28,11 @@ module Sigfactory
     # it, and taking it as kept only takes a type away.
     KEEPS: Array[String]
 
+    # The first path that calls a class method on a grouped relation, or
+    # merges one into a relation in place.
     # @rbs texts: Hash[String, String]
     # : (Hash[String, String]) -> String?
-    def self.runs_class_method: (Hash[String, String]) -> String?
+    def self.found: (Hash[String, String]) -> String?
 
     # The nodes of a def or a file, without those of the defs in it.
     # @rbs part: Prism::Node
