@@ -1023,7 +1023,8 @@
       "answered": [],
       "assumed": [
         "no gem mixes a module into a controller after the app booted that defines render; what the app's own code may mix in or define later, the gem asks the checked code on each run (closed: true)",
-        "no helper a template calls replaces the view's buffer without putting it back, and no gem adds a view path to a controller or changes its lookup context after the app booted; the app's own Ruby files are read at boot for a call that may (the plain_renders and controller_renders gates)",
+        "no helper of a gem replaces the view's buffer by a name it computes, and none calls code outside the files of the view's methods that does; the booted app reads its own files and the files of the gems' helpers for one that names the buffer, or, in its own, computes a name (the plain_renders and controller_renders values)",
+        "no gem adds a view path to a controller or changes its lookup context after the app booted; the app's own Ruby files are read at boot for a call that may (the plain_renders and controller_renders gates)",
         "no layout method or Proc of a controller gives a template object of its own in place of a name"
       ],
       "string_ids": false,
@@ -1171,7 +1172,8 @@
       "answered": [],
       "assumed": [
         "no gem mixes a module into a controller after the app booted that defines render; what the app's own code may mix in or define later, the gem asks the checked code on each run (closed: true)",
-        "no helper a template calls replaces the view's buffer without putting it back, and no gem adds a view path to a controller or changes its lookup context after the app booted; the app's own Ruby files are read at boot for a call that may (the plain_renders and controller_renders gates)",
+        "no helper of a gem replaces the view's buffer by a name it computes, and none calls code outside the files of the view's methods that does; the booted app reads its own files and the files of the gems' helpers for one that names the buffer, or, in its own, computes a name (the plain_renders and controller_renders values)",
+        "no gem adds a view path to a controller or changes its lookup context after the app booted; the app's own Ruby files are read at boot for a call that may (the plain_renders and controller_renders gates)",
         "no layout method or Proc of a controller gives a template object of its own in place of a name"
       ],
       "string_ids": false,
