@@ -22,6 +22,11 @@ module Sigfactory
     # The methods of Ruby that the readers look for by name.
     WATCHED: Set[Symbol]
 
+    # Those whose other names are put back. The readers of a class_eval find
+    # its other names themselves, and trust a call under one less than the
+    # same call by Ruby's name.
+    PUT_BACK: Set[Symbol]
+
     # The calls that give a method another name, or make a method of a
     # method object.
     NAMERS: Set[Symbol]
@@ -76,6 +81,17 @@ module Sigfactory
     # : (String, String) -> String
     def plain_text: (String, String) -> String
 
+    # The arguments that name the methods a call comes to, as both of
+    # `relay(:relay, :attach, Shelf)` do where relay is another name of send.
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> Array[Prism::Node]
+    def sent_names: (Prism::CallNode) -> Array[Prism::Node]
+
+    # Whether a call runs a string that holds one of the names.
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> bool
+    def runs_a_name?: (Prism::CallNode) -> bool
+
     # Whether a text may call by one of the app's names.
     # @rbs text: String
     # : (String) -> bool
@@ -101,7 +117,7 @@ module Sigfactory
     def delegated: (String, Array[Prism::Node]) -> bool
 
     # A mixer kept as an object, as `HOW = Shelf.method(:extend)`, may be
-    # called with any module, from anywhere.
+    # called with any module, from anywhere, and a send with any name.
     # @rbs path: String
     # @rbs node: Prism::CallNode
     # : (String, Prism::CallNode) -> void
@@ -119,7 +135,7 @@ module Sigfactory
     # : (String, Symbol?, Array[Symbol?]) -> void
     def give: (String, Symbol?, Array[Symbol?]) -> void
 
-    # The method of Ruby that a name means.
+    # The method of Ruby that a name means, where it is one to put back.
     # @rbs name: Symbol
     # : (Symbol) -> Symbol?
     def original: (Symbol) -> Symbol?

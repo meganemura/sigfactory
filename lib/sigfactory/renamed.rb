@@ -29,6 +29,11 @@ module Sigfactory
     WATCHED = (ClosedWorld::MIXERS + ClosedWorld::SENDS + ClosedWorld::BODIES + ClosedWorld::STRING_EVALS +
                %i[define_method define_singleton_method alias_method remove_method undef_method instance_variable_set const_set]).to_set.freeze #: Set[Symbol]
 
+    # Those whose other names are put back. The readers of a class_eval find
+    # its other names themselves, and trust a call under one less than the
+    # same call by Ruby's name.
+    PUT_BACK = (WATCHED - ClosedWorld::BODIES - ClosedWorld::STRING_EVALS).freeze #: Set[Symbol]
+
     # The calls that give a method another name, or make a method of a
     # method object.
     NAMERS = %i[alias_method define_method define_singleton_method def_delegator def_instance_delegator def_single_delegator instance_delegate delegate].to_set.freeze #: Set[Symbol]
@@ -131,19 +136,57 @@ module Sigfactory
       if gives?(text)
         edits = [] #: Array[[Prism::Location, String]]
         nodes = [Prism.parse(text).value] #: Array[Prism::Node]
+        in_sight = mixer_spelled?(nodes[0])
         nodes.each do |node|
-          nodes.concat(node.compact_child_nodes)
-          next unless node.is_a?(Prism::CallNode) && (arguments = node.arguments&.arguments)
-
-          if (name = @names[node.name]) && (at = node.message_loc)
-            edits << [at, name.name]
-          elsif by_name?(node.name) && (first = arguments.first) && (sent = literal(first)) && (name = @names[sent])
-            edits << [first.location, ":#{name}"]
+          case node
+          when Prism::AliasMethodNode then next
+          when Prism::CallNode
+            if (at = node.message_loc) && (name = @names[node.name])
+              edits << [at, name.name]
+            end
+            sent = sent_names(node)
+            sent.each do |each|
+              name = literal(each)
+              edits << [each.location, ":#{@names.fetch(name)}"] if name && @names.key?(name)
+            end
+            @open << path if runs_a_name?(node)
+            # The arguments of a call that gives a name are read in read.
+            sent = node.arguments&.arguments || [] if names_method?(path, node, in_sight)
+            nodes.concat(node.compact_child_nodes.flat_map { _1.is_a?(Prism::ArgumentsNode) ? _1.arguments - sent : [_1] })
+          else
+            # Any other place that holds one of the names, such as a list
+            # that a send reads, may lead to a call that is not put back.
+            @open << path if (name = literal(node)) && @names.key?(name)
+            nodes.concat(node.compact_child_nodes)
           end
         end
         text = edited(text, edits)
       end
       @open.include?(path) ? "#{ANY_MIXIN}#{text}" : text
+    end
+
+    # The arguments that name the methods a call comes to, as both of
+    # `relay(:relay, :attach, Shelf)` do where relay is another name of send.
+    # @rbs node: Prism::CallNode
+    #: (Prism::CallNode) -> Array[Prism::Node]
+    def sent_names(node)
+      meant = original(node.name) || node.name
+      (node.arguments&.arguments || []).take_while do |argument|
+        next false unless by_name?(meant) && (sent = literal(argument))
+
+        meant = original(sent) || sent
+        true
+      end
+    end
+
+    # Whether a call runs a string that holds one of the names.
+    # @rbs node: Prism::CallNode
+    #: (Prism::CallNode) -> bool
+    def runs_a_name?(node)
+      return false unless ClosedWorld::STRING_EVALS.include?(node.name)
+
+      code = node.arguments&.slice or return false
+      @names.each_key.any? { code.include?(_1.name) }
     end
 
     # Whether a text may call by one of the app's names.
@@ -220,7 +263,7 @@ module Sigfactory
     end
 
     # A mixer kept as an object, as `HOW = Shelf.method(:extend)`, may be
-    # called with any module, from anywhere.
+    # called with any module, from anywhere, and a send with any name.
     # @rbs path: String
     # @rbs node: Prism::CallNode
     #: (String, Prism::CallNode) -> void
@@ -229,7 +272,8 @@ module Sigfactory
       held = if ClosedWorld::METHOD_OBJECTS.include?(node.name) then first && literal(first)
              elsif node.name == :to_proc then node.receiver && literal(node.receiver)
              end
-      @open << path if held && ClosedWorld::MIXERS.include?(original(held))
+      meant = held && original(held)
+      @open << path if meant && (ClosedWorld::MIXERS.include?(meant) || ClosedWorld::SENDS.include?(meant))
     end
 
     # Code in a string that Ruby runs, whose aliases are the app's too.
@@ -263,10 +307,10 @@ module Sigfactory
       end
     end
 
-    # The method of Ruby that a name means.
+    # The method of Ruby that a name means, where it is one to put back.
     # @rbs name: Symbol
     #: (Symbol) -> Symbol?
-    def original(name) = WATCHED.include?(name) ? name : @names[name]
+    def original(name) = PUT_BACK.include?(name) ? name : @names[name]
 
     # The names an argument spells, in an array or in a call that gives a
     # method object too.
