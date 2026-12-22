@@ -89,6 +89,7 @@ module Sigfactory
     # @rbs @closed_world: bool
     # @rbs @hypotheses: Array[String]
     # @rbs @closed_world_unread: Hash[String, String]?
+    # @rbs @other_texts: Hash[String, String]?
     # @rbs @code_files: [Hash[String, String], Hash[String, String], Hash[String, String]]?
     # @rbs @linked: bool
     # @rbs @written_variables: [Facts, Hash[String, String], Hash[String, String]]?
@@ -321,14 +322,22 @@ module Sigfactory
 
     # The app's files with code that the caller does not read, each with its
     # text: Ruby that the check leaves out, and templates. Every reader that
-    # asks who else calls a method reads this one list. What `vendor/` holds
-    # is a library's code, and the folders the app writes hold no caller.
+    # asks who else calls a method reads this one list.
     # @rbs read: Array[String]
     #: (Array[String]) -> Hash[String, String]
     def other_texts(read)
-      ruby, templates = code_files
+      texts = @other_texts ||= Dir.glob("**/*", File::FNM_DOTMATCH, base: @root).sort.filter_map do |path|
+        next if %w[.git .sigfactory node_modules tmp log vendor public coverage sig].include?(path.split("/").first)
+
+        full = File.join(@root, path)
+        next unless File.file?(full)
+        next unless %w[.rb .erb .rake .haml .slim .jbuilder .builder .ru .rabl].include?(File.extname(path)) || File.basename(path) == "Rakefile" ||
+                    (File.extname(path).empty? && %w[bin script exe].include?(path.split("/").first))
+
+        [path, File.read(full, encoding: "UTF-8").scrub]
+      end.to_h
       taken = read.to_set
-      ruby.merge(templates).reject { |path, _| taken.include?(path) || path.start_with?("vendor/") || WRITTEN.include?(path.split("/").first) }.transform_values(&:scrub)
+      texts.reject { |path, _| taken.include?(path) }
     end
 
     # The facts of a plain project, from its text alone, written as
@@ -484,6 +493,7 @@ module Sigfactory
     # The endings of files that no template handler and no Ruby reads.
     ASSETS = %w[.js .mjs .ts .css .scss .sass .map .json .svg .png .jpg .jpeg .gif .webp .ico .woff .woff2 .ttf .md .txt .pdf .zip .mp3 .mp4 .webm .mov .avif .sqlite3 .lock .rbs .coffee .less].freeze #: Array[String]
 
+    # The type of each constant the booted app holds that the app's texts
     # settle (LiteralConstants), where the class of the value agrees. Every
     # Ruby file of the app is read, checked or not, since each may write the
     # constant, as a test that stubs it does. Off by default
@@ -505,7 +515,9 @@ module Sigfactory
     # names, such as `config/limits.rules`, may be loaded all the same, so a
     # file of any kind that Ruby would run is in it. The path is the file's
     # own, not that of a link to it, as `__dir__` gives it. The text keeps
-    # bytes that are no UTF-8, as they may say that it is read wrong.
+    # bytes that are no UTF-8, as they may say that it is read wrong. This
+    # is not the list of other_texts: a file there can take a type or a
+    # finding of another rule away, so only this rule reads the wider one.
     #: () -> [Hash[String, String], Hash[String, String], Hash[String, String]]
     def code_files
       @code_files ||= begin

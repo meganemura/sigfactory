@@ -2032,6 +2032,7 @@ module Sigfactory
       # : (untyped, Symbol) -> String
       def kind_of: (untyped, Symbol) -> String
 
+      # The classes and modules outside the app's own code that the read
       # ones mix in, descend from, or take as their self type, and in turn
       # theirs and the ones that hold them, leaving out what declared
       # names. Each comes with the library that defines it.

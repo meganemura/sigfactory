@@ -4779,6 +4779,7 @@ def self.spec_constants = @spec_constants
         Kernel.instance_method(:class).bind_call(value).name.to_s
       end
 
+      # The classes and modules outside the app's own code that the read
       # ones mix in, descend from, or take as their self type, and in turn
       # theirs and the ones that hold them, leaving out what declared
       # names. Each comes with the library that defines it.

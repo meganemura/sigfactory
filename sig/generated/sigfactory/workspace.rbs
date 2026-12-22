@@ -58,6 +58,8 @@ module Sigfactory
 
     @code_files: [ Hash[String, String], Hash[String, String], Hash[String, String] ]?
 
+    @other_texts: Hash[String, String]?
+
     @closed_world_unread: Hash[String, String]?
 
     @hypotheses: Array[String]
@@ -163,8 +165,7 @@ module Sigfactory
 
     # The app's files with code that the caller does not read, each with its
     # text: Ruby that the check leaves out, and templates. Every reader that
-    # asks who else calls a method reads this one list. What `vendor/` holds
-    # is a library's code, and the folders the app writes hold no caller.
+    # asks who else calls a method reads this one list.
     # @rbs read: Array[String]
     # : (Array[String]) -> Hash[String, String]
     def other_texts: (Array[String]) -> Hash[String, String]
@@ -245,6 +246,7 @@ module Sigfactory
     # The endings of files that no template handler and no Ruby reads.
     ASSETS: Array[String]
 
+    # The type of each constant the booted app holds that the app's texts
     # settle (LiteralConstants), where the class of the value agrees. Every
     # Ruby file of the app is read, checked or not, since each may write the
     # constant, as a test that stubs it does. Off by default
@@ -259,7 +261,9 @@ module Sigfactory
     # names, such as `config/limits.rules`, may be loaded all the same, so a
     # file of any kind that Ruby would run is in it. The path is the file's
     # own, not that of a link to it, as `__dir__` gives it. The text keeps
-    # bytes that are no UTF-8, as they may say that it is read wrong.
+    # bytes that are no UTF-8, as they may say that it is read wrong. This
+    # is not the list of other_texts: a file there can take a type or a
+    # finding of another rule away, so only this rule reads the wider one.
     # : () -> [Hash[String, String], Hash[String, String], Hash[String, String]]
     def code_files: () -> [ Hash[String, String], Hash[String, String], Hash[String, String] ]
 
