@@ -663,6 +663,8 @@ class CheckTest < Minitest::Test
           Order.find_by(id: 1)&.status
           Order.find(1).customer&.name
           Order.exists?
+          Order.exists?(nil)
+          LineItem.exists?(LineItem.create!(sku: "A-1").id)
           Order.order(placed_at: :desc, id: :asc).pick(:note)
           Order.includes(:customer, line_items: :order).joins(:coupon).left_joins(:line_items)
           Order.placed.paid.where(total: [Money.new(1), 2])

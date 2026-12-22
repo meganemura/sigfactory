@@ -109,7 +109,9 @@ module Sigfactory
       entry("rewhere", :conditions, :relation),
       entry("find_by", :conditions, :record_or_nil, also: [SQL]),
       entry("find_by!", :conditions, :record, also: [SQL]),
-      entry("exists?", :conditions, :bool, also: ["() -> bool", "(%{key} | ::Array[untyped] | false conditions) -> bool"]),
+      # exists? answers false to a condition that is nil, as to false, so the
+      # key of a record that may not be saved is one it takes.
+      entry("exists?", :conditions, :bool, also: ["() -> bool", "(%{key} | ::Array[untyped] | false | nil conditions) -> bool"]),
       entry("destroy_by", :conditions, :untyped, also: [SQL, "(::Hash[::String, untyped] conditions) -> %{returns}"]),
       entry("delete_by", :conditions, :untyped, also: [SQL, "(::Hash[::String, untyped] conditions) -> %{returns}"]),
       # find_or_create_by gives what create gives where no row matches.
