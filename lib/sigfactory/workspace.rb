@@ -2413,13 +2413,14 @@ module Sigfactory
       project.unsaved_at(unsaved_notes(checked, facts)) if ENV["SIGFACTORY_UNSAVED_BODIES"] == "1"
       writer = Signatures::Writer.new(facts, declared, outlines, @contracts, written: writes, calls:)
       sources = checked.to_h { |path| [path, File.read(File.join(@root, path), encoding: "UTF-8")] }
+      unread = plain? ? {} : Assigned.run(other_texts(sources.keys + facts.templates.map(&:path))).except(*sources.keys, *facts.inputs.files.keys.select { facts.inputs.autoloaded?(_1) && !facts.unloaded.include?(_1) }) #: Hash[String, String]
       sources = Assigned.run(other_texts(sources.keys + facts.templates.map(&:path))).merge(sources) unless plain?
-      overrides = Overrides.new(sources, outlines, facts.namespaces.to_set(&:name))
+      overrides = Overrides.new(sources, outlines, facts.namespaces.to_set(&:name), unread:, hooks: HOOKS)
       methods = writer.own_methods(overrides).reject { tag_element?(facts, outlines, _1) }
       takers = writer.own_parameters(templates: project.reads_templates?)
       names = checked.flat_map { |path| Parameters.names_in(path, File.read(File.join(@root, path), encoding: "UTF-8")) }
       modules = writer.own_modules
-      related = writer.related_classes(overrides.loose)
+      related = writer.related_classes(overrides.loose, overrides.unread)
       ancestors = writer.ancestor_classes
       # Research: the readers of the app's CurrentAttributes (CurrentAttributes).
       current = ENV["SIGFACTORY_CURRENT_ATTRIBUTES"] == "1" ? writer.current_attributes : [] #: Array[CurrentAttributes::Attribute]
@@ -2551,6 +2552,8 @@ module Sigfactory
         redefined = static
       end
       sets = Workspace.variable_sets(apart.merge(texts), responders: responders(texts, facts))
+      sets[0].merge!(overrides.written_anywhere) { |_, first, _| first }
+      overrides.written_on.each { |(owner, name), place| sets[2][["::#{owner}", name]] ||= place }
       # A Binding writes a local by its name, from any file (FrameWrites).
       outside = library(facts, texts.keys)
       rendered = facts.templates.filter_map { |template| (source = template.code) && [template.path, source] }.to_h

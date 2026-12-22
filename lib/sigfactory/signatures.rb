@@ -2066,17 +2066,18 @@ module Sigfactory
       def own_methods(overrides = nil)
         found = @from_body || {} #: Hash[[String, bool, String], Facts::Method]
         named = found.keys.group_by { |_, singleton, name| [singleton, name] }
+        add_holders(overrides.unread) if overrides
         # What stands in one ancestry with a loose class is loose too.
         given = overrides&.loose || Set.new #: Set[String]
         shared = given.flat_map { |each| %i[instance singleton].flat_map { |side| holders.fetch([each, side], Set.new).to_a } }.to_set
-        loose = found.keys.map(&:first).uniq.select { |each| given.include?(each) || %i[instance singleton].any? { |side| holders.fetch([each, side], Set.new).intersect?(shared) } }.to_set
+        loose = found.keys.map(&:first).uniq.select { |each| given.include?(each) || %i[instance singleton].any? { |side| holders.fetch([each, side], Set.new).intersect?(shared) } }.to_set | given
         found.keys.sort_by { [_1[0], _1[1] ? 1 : 0, _1[2]] }.map do |key|
           owner, singleton, name = key
           kind = singleton ? :singleton : :instance
           above = ancestors_of(owner, singleton)
           family = named.fetch([singleton, name]).filter_map { |other, _, _| other if other != owner && (loose.include?(other) || loose.include?(owner) || meet?(owner, other, kind)) }
           listed = ->(other) { found.key?([other, singleton, name]) || answers?(other, kind, name) }
-          below = ->(other) { other != owner && !above.include?([other, kind]) && (loose.include?(other) || meet?(owner, other, kind)) }
+          below = ->(other) { !above.include?([other, kind]) && (loose.include?(other) || meet?(owner, other, kind)) }
           replaced = overrides&.place(name, singleton, listed, below)
           # A module that a class extends answers for a class method.
           extended = named.fetch([false, name], []).find { |other, _, _| (loose.include?(other) || holders.fetch([owner, :singleton], Set.new).intersect?(holders.fetch([other, :instance], Set.new))) } if singleton
@@ -2110,6 +2111,37 @@ module Sigfactory
         end
       end
 
+      # Counts the classes and modules of the unread texts among the holders.
+      # A superclass or a mixin is matched by the last part of its name, and a
+      # mixin counts on both sides, as an include or an extend may be meant:
+      # more holders only take types away.
+      # @rbs unread: Array[Overrides::Space]
+      #: (Array[Overrides::Space]) -> void
+      def add_holders(unread)
+        spaces = unread.group_by { last_name(_1.name) }
+        listed = @facts.namespaces.map(&:name).group_by { last_name(_1) }
+        unread.each do |space|
+          # What stands above the class, and what it mixes in.
+          same = unread.select { _1.name == space.name }
+          chain = same.flat_map(&:parents).uniq
+          chain.each { |name| chain.concat((spaces[name] || []).flat_map(&:parents).uniq - chain) }
+          mixed = [*same, *chain.flat_map { spaces[_1] || [] }].flat_map(&:mixins).uniq
+          mixed.each { |name| mixed.concat((spaces[name] || []).flat_map(&:mixins).uniq - mixed) }
+
+          %i[instance singleton].each do |side|
+            above = [space.name, *chain.flat_map { (spaces[_1] || []).map(&:name) + (listed[_1] || []) }].uniq.flat_map { [[_1, side], *ancestors_of(_1, side == :singleton)] } #: Array[[String, Symbol]]
+            modules = mixed.flat_map { (spaces[_1] || []).map(&:name) + (listed[_1] || []) }.uniq
+            modules.concat(modules.map { "#{_1}::ClassMethods" }) if side == :singleton
+            above.concat(modules.flat_map { [[_1, :instance], *ancestors_of(_1, false)] })
+            above.uniq.each { |held| (holders[held] ||= Set.new) << [space.name, side] }
+          end
+        end
+      end
+
+      # @rbs name: String
+      #: (String) -> String
+      def last_name(name) = name.split("::").last.to_s
+
       # Whether an object of some class or module may answer with a method of
       # either owner: one stands above the other, or a class has both, as one
       # that inherits a class and includes a module does.
@@ -2129,15 +2161,19 @@ module Sigfactory
       # that it inherits from or that inherit from it: their instances run
       # each other's methods, and so share their instance variables.
       # A loose class is one whose superclass nothing settles, so it may stand
-      # below any other.
+      # below any other. A class of the unread texts counts where own_methods
+      # placed it below one of the app's (add_holders).
       # @rbs loose: Set[String]
-      #: (?Set[String]) -> Hash[String, Array[String]]
-      def related_classes(loose = Set.new)
+      # @rbs unread: Array[Overrides::Space]
+      #: (?Set[String], ?Array[Overrides::Space]) -> Hash[String, Array[String]]
+      def related_classes(loose = Set.new, unread = [])
         classes = @facts.namespaces.select { _1.kind == "class" && !outside?(_1.name) }.map(&:name)
         above = classes.to_h { [_1, superclasses(_1) & classes] }
         classes.to_h do |name|
           below = classes.select { above.fetch(_1).include?(name) }
           below |= loose.include?(name) ? classes - [name] : (classes & loose.to_a) - [name]
+          late = unread.map(&:name).uniq
+          below |= loose.include?(name) ? late : late.select { |each| loose.include?(each) || %i[instance singleton].any? { |side| holders.fetch([name, side], Set.new).include?([each, side]) } }
           ["::#{name}", (above.fetch(name) | below).sort.map { "::#{_1}" }]
         end
       end
