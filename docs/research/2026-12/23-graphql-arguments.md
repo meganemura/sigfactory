@@ -17,8 +17,8 @@ end
 ```
 
 The same holds for the `resolve` of a mutation or a resolver, and for the readers of an input object (`input.count`, `input[:count]`).
-This page is a rule on paper, from runs of graphql 2.6.17 on Ruby 3.4.10. Nothing is built yet.
-A review ran 32 more schemas against its first text, and 24 gave another class or a nil. The rule below is the second text.
+This page is the rule, from runs of graphql 2.6.17 on Ruby 3.4.10. A review ran 46 more schemas against its first two texts, and the rule below is the third.
+The `resolve` of a mutation or a resolver and the readers of input objects are built: `Sigfactory.graphql_type_arguments = true` turns them on, and they are off by default. The method of a field is still on paper.
 
 It differs from the other two inputs in what it gives.
 The type goes on the parameter of a method that the app itself wrote, so everything the method computes from it can have a type too.
@@ -40,9 +40,19 @@ Two scripts sent queries to a schema with each type: literals and variables, in 
 | `JSON` | anything |
 | a list | an `Array`, whose elements **can be nil** even for `[Integer]` |
 
-- A required argument was never nil, and one with `required: false` is nil when the query says `null`. A default does not change that, and `replace_null_with_default: true` does.
+- A required argument was never nil in a query that passed the whole validation, and one with `required: false` is nil when the query says `null`. A default does not change that, and `replace_null_with_default: true` does.
 - A default goes through the same cast, which reads what it does not know as nil: `"3"` for an `Integer`, a `Time` for an `ISO8601DateTime`. Nothing says so at boot.
 - The nil in a list comes from a variable that can be null inside a list, `[$x]`. The library accepts it with a warning.
+
+The library also accepts, with a warning, a variable of another type in a fragment that two operations share:
+
+```graphql
+mutation B($v: String) { ...F }
+mutation A($v: Int!) { change(count: $v) { ok } }
+fragment F on Mutation { change(count: $v) { ok } }
+```
+
+Run as `B` with `v: "x"`, it hands nil to `count: Integer`. Only a schema that sets `allow_legacy_invalid_variable_usages(false)` refuses it. The setting is nil by default, so by default any request can bring a nil to a required argument.
 
 ## Where another value gets in
 
@@ -65,6 +75,11 @@ Each of these ran as a small schema that declares an `Integer`.
 | two definitions of one argument, with a `visible?` that picks one | the class of either |
 | a value of an enum declared with `value: nil` | nil, also where the argument is required |
 | `def count` or `def [](name)` in an input object, or `overwrite_argument` | what the app returns or writes |
+| a `static_validator` with fewer rules, `validate_max_errors 0`, or a trace module with its own `validate` | nil where the argument is required |
+| a schema that does not set `allow_legacy_invalid_variable_usages(false)` | nil where the argument is required |
+| a Relay mutation with its own `flatten_arguments`, or an input class with its own `to_kwargs` | what the app returns |
+| a bare `super` after `count = count.to_s` | what the keyword holds there |
+| `coerce_input` or `coerce_isolated_input` of an input object | an object that no validation saw |
 | `use GraphQL::Execution::Next` | a default with no cast, and more: other bodies run |
 
 These changed nothing: `ready?` and `authorized?` that write into their own `**args`, a trace that writes into the arguments, `load_count` in an object type for an argument with no `loads:`, a scalar of the app's own that is also called `Int`, and a write into a hash that an input object gives.
@@ -79,20 +94,20 @@ Where a condition asks for a name in the texts, any spelling counts: a call, a s
 - **A1.** The type under the non-null wrapper is one of graphql-ruby's own scalars in the table but `BigInt` and `JSON`, an enum, or an input object. An enum gives the union of the classes of its values, nil among them, and none where the app defines its `enum_values`. A list has no type.
 - **A2.** Every definition of the argument counts (`all_argument_definitions`), and their types join.
 - **A3.** The argument has no `prepare` and no `loads`, and a resolver has no `load_` method for it. An input object has no `prepare` of its own.
-- **A4.** Every body between the query and the method is graphql-ruby's own and one that was read: the cast of the type, the argument's, the field's, the resolver's, and the schema's `type_error`. An app's `BaseArgument` and `BaseField` that add nothing keep it so.
+- **A4.** Every body between the query and the method is graphql-ruby's own and one that was read: the cast of the type, the argument's, the field's, the resolver's, and the schema's `type_error`. An app's `BaseArgument` and `BaseField` that add nothing keep it so. Ruby's own methods that these bodies call, such as `new` and `public_send`, count too. A Relay mutation adds `flatten_arguments` and the `to_kwargs` of its input class.
 - **A5.** The field has only graphql-ruby's own extensions, for connections, for scopes, and for subscriptions. Each passes the arguments on, and their hash is frozen.
-- **A6.** No extra of the field or of an extension has the keyword of the argument.
-- **A7.** No schema has a `rescue_from` whose class covers an error that the cast or a validator raises. The schema itself is asked for its handler of each.
+- **A6.** No extra of the field or of an extension has the keyword of the argument. For a Relay mutation, these are the arguments of the mutation and not of the field, whose only argument is `input`.
+- **A7.** No schema has a `rescue_from` whose class covers an error that the cast or a validator raises. The schema itself is asked for its handler of each. A validator of the app's own on an argument or an input object, or an `authorized?` of the app's own on an enum's value, may raise any error, so it takes the type away.
 - **A8.** Each default is cast in the booted app, and the class of what comes out joins the type. The default of an input object goes through the arguments inside it, and what they get joins theirs.
 
 **The method is the one that runs, and nothing else hands it a value.**
 
 - **B1.** For a field with no resolver, it is the method that an object of the type answers for the field's `resolver_method`. For a resolver, it is its `resolve_method`. The parameter is a keyword of the argument's `keyword`, which `as:` changes.
 - **B2.** A method that several fields reach, as one of an interface or of a base mutation does, takes the union over all of them, and has no type where one of them gives none.
-- **B3.** Every other call of the method counts as for a private method (`Parameters`): the checker reached it and typed what it passes, or the parameter has no type. So does a name that something may call, but for the declaration of the field itself. A call that shows it has no keyword and no splat gives the parameter nothing.
-- **B4.** No text, a test among them, calls into the middle: `resolve_with_support`, `call_resolve`, and a `resolve` with arguments on a receiver that is not known to be no field and no resolver.
+- **B3.** Every other call of the method counts as for a private method (`Parameters`): the checker reached it and typed what it passes, or the parameter has no type. So does a name that something may call, but for the declaration of the field itself. A call that shows it has no keyword and no splat gives the parameter nothing. A bare `super` and a `(...)` show nothing and pass every keyword of their def.
+- **B4.** No text, a test among them, calls into the middle: `resolve_with_support`, `call_resolve`, and a `resolve` with arguments on a receiver that is not known to be no field and no resolver. Where `subscribe` and `update` get types, `resolve_subscribe` and `resolve_update` join these.
 - **B5.** No text writes `@prepared_arguments`.
-- **B6.** A reader of an input object has the type where the reader, `[]`, and `initialize` are graphql-ruby's own on the class, and no text makes one with `new`, names `overwrite_argument`, or names `@ruby_style_hash`.
+- **B6.** A reader of an input object has the type where the reader, `[]`, and `initialize` are graphql-ruby's own on the class, and no text makes one with `new`, `coerce_input`, or `coerce_isolated_input`, names `overwrite_argument`, or names `@ruby_style_hash`.
 
 **Nothing changes the declaration after the boot, and every schema is known.**
 
@@ -100,9 +115,9 @@ Where a condition asks for a name in the texts, any spelling counts: a call, a s
 - **C2.** Every schema that the booted app holds is asked A4 and A7. One that a text makes later is an unknown one, and then nothing has a type.
 - **C3.** No schema uses `GraphQL::Execution::Next`, and no text names `execute_next` or `multiplex_next`. Its bodies are other ones, and this rule read the first ones.
 
-**When nil goes.**
+**When nil goes.** A required argument that may be nil has no type: with the nil written, the check would refuse each use of an argument that the app declares as required.
 
-- **N1.** The type is non-null, and no text can turn the validation off. That is `validate` with anything but the literal `true`, `validate=`, `static_validator`, `validate_update`, `run_graphql_field`, and a call of `execute` or `multiplex` on a schema with options that the text does not spell.
+- **N1.** The type is non-null, and no text can turn the validation off. That is `validate` with anything but the literal `true`, `validate=`, `static_validator`, `validate_update`, `run_graphql_field`, and a call of `execute` or `multiplex` on a schema or `GraphQL::Query.new` with options that the text does not spell. Each booted schema is asked too: its `static_validator` is the library's with every rule, its trace answers `validate` with the library's method, `validate_max_errors` is nil or above 0, and `allow_legacy_invalid_variable_usages` is false.
 - **N2.** No default casts to nil (A8).
 - **N3.** An optional argument with `replace_null_with_default: true` loses its nil under the same two.
 - **N4.** An optional argument that the query leaves out is not passed. The parameter then has its own default, which is nil or a literal of the declared class. Any other default leaves it untyped.
@@ -130,7 +145,16 @@ Where they arrive decides more than their types:
 | a reader of an input object, or a method of another class | 69 |
 
 B3 costs `resolve` little: in these gems no text calls it but one line in solidus_graphql_api. It costs a field's method more, since `meeting`, `proposal`, and `components` are the names of other methods too, and only the checker can say whose a call is.
-So the first part to build is `resolve` and the readers of input objects. The text cannot say how many keep their type. That count comes from a booted app, before any type is written by default.
+So `resolve` and the readers of input objects came first. The text cannot say how many keep their type. That count comes from a booted app, before any type is written by default.
+
+## What is built
+
+- `lib/sigfactory/graphql_arguments.rb` asks the booted app: A1 to A8, C2, C3, and the schema's part of N1.
+- `lib/sigfactory/graphql_uses.rb` reads the texts: B3 to B6, C1, and the rest of N1.
+- The contract [graphql_arguments](../../../verification/contracts/gems/graphql/graphql_arguments/) holds the 58 bodies of graphql-ruby between the query and the method. Where the app's lock holds another body, nothing has a type.
+- `verification/graphql/arguments_conformance.rb` loads 47 small apps, each in a process of its own, sends each real queries, and compares what arrived with the type. In 11 apps the types must stay, and in 36 something lets another value in and at least one type must go.
+
+With the setting for variables left out, a schema keeps only the types of optional arguments, and `sigfactory untyped` names the setting for the others.
 
 ## Open
 
