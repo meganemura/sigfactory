@@ -199,6 +199,12 @@ end
     refute_includes lines.("", "", { "config/initializers/a.rb" => "class OrdersController\n  def index = show\nend\n" }), 4
   end
 
+  # The callback stops the request only as the library's redirect_to does.
+  def test_a_callback_whose_halt_the_app_may_define_again_guards_nothing
+    assert_includes notes(replaced: Set[]).first.map { _1[1] }, 4
+    refute_includes notes(replaced: Set[:redirect_to]).first.map { _1[1] }, 4
+  end
+
 def test_a_def_that_hands_self_to_other_code_takes_no_note
   logout = "class Logout\n  def initialize(controller) = @controller = controller\n  def run = @controller.sign_out(nil)\nend\n"
   ["Logout.new(self).run", "[self].each { _1.sign_out(current_member) }", "itself.sign_out current_member",

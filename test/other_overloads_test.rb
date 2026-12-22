@@ -6,12 +6,19 @@ require "test_helper"
 # untyped argument is not reported, and every other one is. Each test runs
 # with the checker the run uses, so both are held to the same lines.
 class OtherOverloadsTest < Minitest::Test
+  PAIR = <<~RBS
+    class Pair
+      def join: (String, String) -> String | (nil, String) -> nil | (String, nil) -> nil | (nil, nil) -> nil
+      def mixed: (String, String) -> String | (nil, nil) -> nil
+    end
+  RBS
+
   # Each def of the class with its parameters' types, and what the check
   # prints for it, without the path.
   def lines(ruby, rbs)
     source = "class Probe\n#{ruby.gsub(/^(?=.)/, "  ")}end\n"
     signature = "class Probe\n#{rbs.gsub(/^/, "  ")}end\n"
-    Probe.check(source, rbs: signature).map { |row| "#{row.line}: #{row.message}" }
+    Probe.check(source, rbs: signature + PAIR).map { |row| "#{row.line}: #{row.message}" }
   end
 
   def test_a_value_that_another_overload_makes_right_is_not_refused
@@ -56,6 +63,44 @@ class OtherOverloadsTest < Minitest::Test
     RBS
   end
 
+  # `match?` takes a String in one overload and nil in another, and join
+  # has an overload for each pair.
+  def test_an_argument_whose_every_value_some_overload_takes_is_not_refused
+    assert_equal [], lines(<<~RUBY, <<~RBS)
+      def question(text)
+        /a/.match?(text) ? 1 : 2
+      end
+
+      def both(text, other)
+        Pair.new.join(text, other)
+      end
+    RUBY
+      def question: (String? text) -> untyped
+      def both: (String? text, String? other) -> untyped
+    RBS
+  end
+
+  def test_an_argument_with_a_value_that_no_overload_takes_is_refused
+    found = lines(<<~RUBY, <<~RBS)
+      def number(size)
+        1 + size
+      end
+
+      def one_pair(text, other)
+        Pair.new.mixed(text, other)
+      end
+
+      def also_wrong(text)
+        /a/.match?(text, "b")
+      end
+    RUBY
+      def number: (Integer? size) -> untyped
+      def one_pair: (String? text, String? other) -> untyped
+      def also_wrong: (String? text) -> untyped
+    RBS
+    assert_equal [3, 7, 11], found.map { _1.to_i }.uniq, found.join("\n")
+  end
+
   # scarp's document gives a hash in braces a type that says nothing of the
   # untyped value in it, so such a call alone has to be asked about.
   def test_an_untyped_value_of_a_hash_in_braces_chooses_too
@@ -83,7 +128,9 @@ class OtherOverloadsTest < Minitest::Test
       "box.pick(\"a\" => given).upcase", "box.pick({ a: given }).upcase", "box.pick(a: 1).nope(given)", "nope(given)", "box.at(*given).upcase",
       "v = box.at(given)\n    [1].each { v.upcase }", "v = box.at(given)\n    v = box.at(v)\n    want(v)", "v = box.at(given)\n    v += box.at(given)\n    v.upcase",
       "v = flag ? box.at(given) : \"s\"\n    v.upcase", "(box.at(given) || \"s\").upcase", "v = 1\n    while flag\n      v.upcase\n      v = box.at(given)\n    end",
-      "box.with(given) { _1 }.upcase", "-> { box.at(given).upcase }.call", "want(\"\#{box.at(given).upcase}\")", "return 1\n    box.at(given).upcase"
+      "box.with(given) { _1 }.upcase", "-> { box.at(given).upcase }.call", "want(\"\#{box.at(given).upcase}\")", "return 1\n    box.at(given).upcase",
+      "box.maybe(flag ? \"s\" : nil)", "v = flag ? \"s\" : nil\n    box.maybe(v)", "box.maybe(flag ? 1 : nil)", "box.maybe((flag ? \"s\" : nil), 1)", "box.maybe(flag ? \"s\" : nil) { _1 }",
+      "box&.maybe(flag ? \"s\" : nil)", "box.maybe(box.named)", "box.keyed(text: flag ? \"s\" : nil)", "box.maybe({ a: flag ? \"s\" : nil })", "box.held(flag ? \"s\" : nil) { _1.upcase }"
     ]
     # Each alone in a file, and all in one, where a file asked about for
     # one call holds the others.
@@ -94,6 +141,11 @@ class OtherOverloadsTest < Minitest::Test
         def at: (Integer) -> Integer | (String) -> String
         def []: (Integer) -> Integer | (String) -> String
         def pick: (Hash[untyped, Integer]) -> Integer | (Hash[untyped, String]) -> String
+        type name = String | nil
+        def maybe: (String) -> Integer | (nil) -> nil
+        def named: () -> name
+        def keyed: (text: String) -> Integer | (text: nil) -> nil
+        def held: (String) { (String) -> untyped } -> Integer | (nil) { (String) -> untyped } -> nil
         def with: (Integer) { (Integer) -> untyped } -> Integer | (String) { (Integer) -> untyped } -> String
       end
       class Probe

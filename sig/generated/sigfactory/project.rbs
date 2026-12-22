@@ -65,6 +65,8 @@ module Sigfactory
 
     @guarded_at: Hash[String, Hash[Integer, String]]
 
+    @told_at: Hash[String, Array[ReaderTests::Place]]
+
     @mixed_at: Hash[String, Hash[Integer, String]]
 
     @raking: bool
@@ -95,6 +97,8 @@ module Sigfactory
     UNEXPECTED: String
 
     NO_METHOD: String
+
+    UNRESOLVED: String
 
     SYNTAX: String
 
@@ -251,6 +255,15 @@ module Sigfactory
     # @rbs notes: Hash[String, Hash[Integer, String]]
     # : (Hash[String, Hash[Integer, String]]) -> void
     def guarded_at: (Hash[String, Hash[Integer, String]]) -> void
+
+    # Yields while the checker reads each named file with an expression in
+    # front of each of its places (ReaderTests), and gives what the block
+    # gave. What it said of the files as they are does not stay with Steep,
+    # which reads them again when it is asked next.
+    # @rbs places: Hash[String, Array[ReaderTests::Place]]
+    # @rbs &block: () -> Array[Diagnostic]
+    # : (Hash[String, Array[ReaderTests::Place]]) { () -> Array[Diagnostic] } -> Array[Diagnostic]
+    def telling: (Hash[String, Array[ReaderTests::Place]]) { () -> Array[Diagnostic] } -> Array[Diagnostic]
 
     # Names the lines of the defs of a view helper that a class includes
     # too, by path, each with the type of self there: the view alone, or a

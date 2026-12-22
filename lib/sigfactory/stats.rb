@@ -113,14 +113,16 @@ module Sigfactory
     # Reads Verified RBS Generation coverage from a verified-methods.json
     # document (format 1). Fails closed with nil percentage and a reason when
     # evidence is missing, malformed, incomplete, or does not name exactly this
-    # app at this commit. The commits say nothing about edits since, so what
+    # app, by its name and its folder in the repository, at this commit. The
+    # commits say nothing about edits since, so what
     # format_text prints names the commit it was measured at.
     # @rbs path: String
     # @rbs app_name: String
     # @rbs app_revision: String?
+    # @rbs app_root: String?
     # @rbs sigfactory_revision: String?
-    #: (String, app_name: String, ?app_revision: String?, ?sigfactory_revision: String?) -> VerifiedCoverage
-    def self.verified_coverage(path, app_name:, app_revision: nil, sigfactory_revision: nil)
+    #: (String, app_name: String, ?app_revision: String?, ?app_root: String?, ?sigfactory_revision: String?) -> VerifiedCoverage
+    def self.verified_coverage(path, app_name:, app_revision: nil, app_root: "", sigfactory_revision: nil)
       return unavailable(path, "no verification evidence at #{path}") unless File.file?(path)
 
       document = JSON.parse(File.read(path, encoding: "UTF-8"))
@@ -156,6 +158,15 @@ module Sigfactory
       if ev_app_rev != app_revision
         return unavailable(path, "evidence is stale: app_revision #{short_rev(ev_app_rev.to_s)} does not match HEAD #{short_rev(app_revision)}",
                            app: ev_app, app_revision: ev_app_rev, revision: ev_rev)
+      end
+
+      # Two apps of one repository can have the same folder name, and they
+      # share every commit.
+      ev_root = document["app_root"]
+      if ev_root != app_root
+        named = ->(root) { root == "" ? "the repository's root" : root }
+        why = ev_root.is_a?(String) ? "evidence is for the app at #{named.(ev_root)}, not #{named.(app_root)}" : "evidence does not name the app's folder in the repository"
+        return unavailable(path, why, app: ev_app, app_revision: ev_app_rev, revision: ev_rev)
       end
 
       # An installed gem has no commit of its own to compare.

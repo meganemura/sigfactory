@@ -75,7 +75,9 @@ module Sigfactory
     # leaves out, such as an initializer, which may define the call again.
     # written holds the writes, by path, line, and name, whose value the
     # checker typed without nil. writes holds the values themselves, so
-    # a def can exclude types written only in another action.
+    # a def can exclude types written only in another action. replaced
+    # holds the calls that end a request which a file of the app, checked or
+    # not, may define again.
     # @rbs files: Hash[String, String]
     # @rbs controllers: Array[Facts::Controller]
     # @rbs variables: Array[[String, String, String]]
@@ -85,9 +87,10 @@ module Sigfactory
     # @rbs written: Set[[String, Integer, String]]
     # @rbs truths: Set[[String, Integer, Integer, String]]
     # @rbs others: Hash[String, String]
-    #: (Hash[String, String], Array[Facts::Controller], Array[[String, String, String]], ?taken: Hash[String, Set[Integer]], ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?writes: Array[Results::Assignment], ?truths: Set[[String, Integer, Integer, String]], ?others: Hash[String, String]) -> Array[Note]
-    def self.notes(files, controllers, variables, taken: {}, seen: Set.new, written: Set.new, writes: [], truths: Set.new, others: {})
-      code = Assigned::Code.new(files)
+    # @rbs replaced: Set[Symbol]?
+    #: (Hash[String, String], Array[Facts::Controller], Array[[String, String, String]], ?taken: Hash[String, Set[Integer]], ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?writes: Array[Results::Assignment], ?truths: Set[[String, Integer, Integer, String]], ?others: Hash[String, String], ?replaced: Set[Symbol]?) -> Array[Note]
+    def self.notes(files, controllers, variables, taken: {}, seen: Set.new, written: Set.new, writes: [], truths: Set.new, others: {}, replaced: nil)
+      code = Assigned::Code.new(files, replaced:)
       truths = library_only(truths, files, others)
       modules = module_defs(files)
       unwalked = unwalked(files, others)

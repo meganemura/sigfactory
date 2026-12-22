@@ -354,7 +354,7 @@ class ::LineItem < ::ApplicationRecord
   def status_previously_was: () ?{ (?) -> untyped } -> untyped
   def status_was: () ?{ (?) -> untyped } -> untyped
   def status_will_change!: () ?{ (?) -> untyped } -> untyped
-  def summary: () ?{ (?) -> untyped } -> untyped
+  def summary: (*untyped) ?{ (*untyped) [self: untyped] -> untyped } -> untyped
   def tally: () ?{ (?) -> untyped } -> untyped
   def total: () ?{ (?) -> untyped } -> untyped
   def total=: (untyped value) ?{ (?) -> untyped } -> untyped

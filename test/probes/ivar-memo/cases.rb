@@ -1,8 +1,7 @@
 # [name, source, run-time expression]: the type written for Q#get must hold the value.
 # A def that ends with `@x ||= value` gives the old value where it is truthy,
-# else the value; with SIGFACTORY_IVAR_MEMO=1 it takes the variable's decided
-# type without nil and false, joined with the value's. Run them also with
-# that switch. A write from outside the checked code (instance_variable_set
+# else the value; it takes the variable's decided type without nil and false,
+# joined with the value's. A write from outside the checked code (instance_variable_set
 # or instance_eval in the expression) breaks the variable's own type too, and
 # is not among them.
 CASES = [
@@ -23,5 +22,13 @@ CASES = [
   ["IM15 nil written later", "class Q; def reset = (@x = nil); def get = (@x ||= 'v'); end", "q = Q.new; q.get; q.reset; q.get"],
   ["IM16 rescue in the def", "class Q; def get\n  @x ||= Integer('z')\nrescue ArgumentError\n  'no'\nend\nend", "Q.new.get"],
   ["IM17 write in a block", "class Q; def set(a) = a.each { @x = _1 }; def get = (@x ||= 1); end", "q = Q.new; q.set(['s']); q.get"],
-  ["IM18 instance_variable_set in the code", "class Q; def set = instance_variable_set(:@x, 'a'); def get = (@x ||= 1); end", "q = Q.new; q.set; q.get"]
+  ["IM18 instance_variable_set in the code", "class Q; def set = instance_variable_set(:@x, 'a'); def get = (@x ||= 1); end", "q = Q.new; q.set; q.get"],
+  ["IM19 another memo after it on the line", "class Q; def get = (@x ||= 's'); def other = (@y ||= 1); end", "Q.new.get"],
+  ["IM20 another memo before it on the line", "class Q; def other = (@y ||= 1); def get = (@x ||= 's'); end", "Q.new.get"],
+  ["IM21 a class method of its name on the line", "class Q; def get = (@x ||= 's'); def self.get = (@x ||= 1); end", "Q.new.get"],
+  ["IM22 another class on the line", "class P; def get = (@x ||= 1); end; class Q; def get = (@x ||= 's'); end", "Q.new.get"],
+  ["IM23 two writes of it on the line", "class Q; def set = (@x = 1); def get = (@x ||= 's'); end", "q = Q.new; q.set; q.get"],
+  ["IM24 a write in the memo's value", "class Q; def get = (@x ||= (@x = 1; 's')); end", "q = Q.new; q.get"],
+  ["IM25 another write on the line of the memo", "class Q; def get\n@x ||= nil; end; def reset; @x = 1; end; end", "Q.new.get"]
 ].freeze
+

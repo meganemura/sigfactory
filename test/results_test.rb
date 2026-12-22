@@ -44,24 +44,24 @@ class ResultsTest < Minitest::Test
     assert_nil R.decide([method], [memo.with(returns: ["::String"])], variables: [variable]).first.type
   end
 
-  # SIGFACTORY_IVAR_MEMO=1: `@x ||= value` gives the truthy old value or the
+  # `@x ||= value` gives the truthy old value or the
   # value, so the body takes the variable's decided type without nil and
   # false, joined with the type of the value written there.
   def test_a_memo_takes_the_truthy_part_of_its_variable
     method = method_of("label")
     memo = result("label", "untyped", body_text: "@label ||= name")
-    memos = { "app/models/parcel.rb:3" => ["@label", "::String"] }
+    memos = { ["app/models/parcel.rb:3", "label"] => ["@label", "::String"] }
     variable = R::Variable.new(owner: OWNER, name: "@label", type: "::String | nil", reason: nil)
     assert_nil R.decide([method], [memo], variables: [variable]).first.type, "off without the memos"
     assert_equal "::String", R.decide([method], [memo], memos:, variables: [variable]).first.type
     assert_equal "::Integer | ::String", R.decide([method], [memo], memos:, variables: [variable.with(type: "::Integer | ::String | nil")]).first.type
     assert_equal "::String | true", R.decide([method], [memo], memos:, variables: [variable.with(type: "::String | bool")]).first.type
     assert_equal "::Integer | ::String", R.decide([method], [memo], memos:, variables: [variable.with(type: "(::Integer | ::String)?")]).first.type
-    assert_equal "::String | nil", R.decide([method], [memo], memos: { "app/models/parcel.rb:3" => ["@label", "::String?"] }, variables: [variable]).first.type
+    assert_equal "::String | nil", R.decide([method], [memo], memos: { ["app/models/parcel.rb:3", "label"] => ["@label", "::String?"] }, variables: [variable]).first.type
     # No decided type, an untyped value, a return, or a singleton def keep it untyped.
     assert_nil R.decide([method], [memo], memos:).first.type
     assert_nil R.decide([method], [memo], memos:, variables: [variable.with(type: nil, reason: "written elsewhere")]).first.type
-    assert_nil R.decide([method], [memo], memos: { "app/models/parcel.rb:3" => ["@label", "untyped"] }, variables: [variable]).first.type
+    assert_nil R.decide([method], [memo], memos: { ["app/models/parcel.rb:3", "label"] => ["@label", "untyped"] }, variables: [variable]).first.type
     assert_nil R.decide([method], [memo.with(returns: ["::Integer"])], memos:, variables: [variable]).first.type
     single = method_of("label", singleton: true)
     assert_nil R.decide([single], [memo.with(singleton: true)], memos:, variables: [variable]).first.type
