@@ -15,8 +15,8 @@ module Sigfactory
 
     # A same-spelled call on another class cannot witness a wrapper.
     # Require one checker entry per source line, with no extra entries.
-    # : (Prism::CallNode, Prism::DefNode, String, Array[Redefined::Definition], Array[Prism::CallNode], Hash[Integer, String], Array[Parameters::Call]) -> bool
-    def self.resolved?: (Prism::CallNode, Prism::DefNode, String, Array[Redefined::Definition], Array[Prism::CallNode], Hash[Integer, String], Array[Parameters::Call]) -> bool
+    # : (Prism::CallNode, Prism::DefNode, String, Array[Redefined::Definition], Array[Prism::CallNode], Hash[Integer, String], Array[Parameters::Call], Facts, Set[Symbol]) -> bool
+    def self.resolved?: (Prism::CallNode, Prism::DefNode, String, Array[Redefined::Definition], Array[Prism::CallNode], Hash[Integer, String], Array[Parameters::Call], Facts, Set[Symbol]) -> bool
 
     # : (Prism::CallNode, Prism::DefNode?, Array[Prism::CallNode], Array[Symbol]) -> bool
     def self.forwarded?: (Prism::CallNode, Prism::DefNode?, Array[Prism::CallNode], Array[Symbol]) -> bool

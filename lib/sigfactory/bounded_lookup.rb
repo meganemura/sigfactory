@@ -63,8 +63,8 @@ module Sigfactory
         site = sites[[row.path, row.offset, kind]] or next row
         call, method, nested = site
 
-        if !unknown_proc && row.label == "public_send of a computed name" && method && !references.include?(method.name.to_s) && forwarded?(call, method, calls, accessors)
-          next row unless resolved?(call, method, row.path, rows, calls, paths, observed)
+        if !rebound && !unknown_proc && row.label == "public_send of a computed name" && method && !references.include?(method.name.to_s) && forwarded?(call, method, calls, accessors)
+          next row unless resolved?(call, method, row.path, rows, calls, paths, observed, facts, assigned)
           next
         end
         if !nested && !rebound && row.label.start_with?("prepend of ") && call.name == :prepend
@@ -137,8 +137,8 @@ module Sigfactory
 
     # A same-spelled call on another class cannot witness a wrapper.
     # Require one checker entry per source line, with no extra entries.
-    #: (Prism::CallNode, Prism::DefNode, String, Array[Redefined::Definition], Array[Prism::CallNode], Hash[Integer, String], Array[Parameters::Call]) -> bool
-    def self.resolved?(call, method, path, rows, calls, paths, observed)
+    #: (Prism::CallNode, Prism::DefNode, String, Array[Redefined::Definition], Array[Prism::CallNode], Hash[Integer, String], Array[Parameters::Call], Facts, Set[Symbol]) -> bool
+    def self.resolved?(call, method, path, rows, calls, paths, observed, facts, assigned)
       selector = call.arguments&.arguments&.first
       return false unless selector.is_a?(Prism::LocalVariableReadNode)
       params = method.parameters&.requireds or return false
@@ -151,7 +151,23 @@ module Sigfactory
       owners = definition.owners
       return false unless owners && owners.one? && definition.path == path && definition.offset == method.location.start_offset
 
-      owner = "::#{owners.fetch(0)}"
+      # The checker may be reading a declaration for a different method
+      # with the same arity. Match the selector slot to the boot inventory.
+      path_name = owners.fetch(0)
+      return false if path_name.split("::").any? { assigned.include?(_1.to_sym) }
+      space = facts.namespace(path_name)
+      return false unless space && space.gem_methods.empty? && space.extends.empty?
+      return false if space.generated_methods.any? { _1.singleton && _1.name == name }
+      candidates = space.defined_methods.select { _1.singleton && _1.name == name }
+      return false unless candidates.one?
+      wrapper = candidates.fetch(0)
+      return false unless wrapper.visibility == "public" && wrapper.parameters.size == params.size
+      return false unless params.each_with_index.all? do |param, position|
+        reflected = wrapper.parameters.fetch(position)
+        param.is_a?(Prism::RequiredParameterNode) && reflected.kind == "req" && reflected.name == param.name.to_s
+      end
+
+      owner = "::#{path_name}"
       expected = calls.select { _1.name == method.name }.map { |c| [paths.fetch(c.object_id), c.location.start_line] }
       return false unless expected.uniq.size == expected.size
       actual = observed.select { _1.name == name }

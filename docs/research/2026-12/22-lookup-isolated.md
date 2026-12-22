@@ -131,3 +131,17 @@ and 5,233 calls converted by ScarpProject.calls_from from the control JSON,
 both screens returned identical definition rows. Redefined.reasons_for
 held 869 keys originally and 8 under either screen. This isolated replay
 does not rerun settlement or establish a new coverage number.
+
+## Matching the wrapper at boot
+
+A singleton declaration with the same name and arity can still move the
+selector. For example, swapping the second and third parameters changes
+which actual argument is dispatched. Require exactly one public singleton
+definition on the reflected owner with the same required parameters in
+order. Decline owners with extensions, gem methods, a competing generated
+singleton method, an assigned path component or reflective constant setters.
+
+The focused suite passes 11 tests and 98 assertions. Scarp and Steep accept
+the changed module. The isolated Campfire replay against c15aa447 preserved
+all narrowed rows and all eight remaining holds. Matching metadata does not
+prove body identity or caller completeness. No default change.

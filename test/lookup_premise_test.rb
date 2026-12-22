@@ -26,9 +26,12 @@ class LookupPremiseTest < Minitest::Test
     method = Struct.new(:name, :singleton).new("hidden", false)
     space = Struct.new(:kind, :includes, :prepends, :generated_methods, :gem_methods, :defined_methods)
                   .new("module", [], [], [], [], [method])
-    Struct.new(:read_from, :space) do
-      def namespace(name) = (space if name == "Feature")
-    end.new("app", space)
+    params = %w[items key n].map { Sigfactory::Facts::Parameter.new("req", _1) }
+    pick = Sigfactory::Facts::Method.new(name: "pick", singleton: true, visibility: "public", parameters: params)
+    box = Struct.new(:defined_methods, :generated_methods, :gem_methods, :extends).new([pick], [], [], [])
+    Struct.new(:read_from, :space, :box) do
+      def namespace(name) = { "Feature" => space, "Box" => box }[name]
+    end.new("app", space, box)
   end
 
   def reasons(source = Source, facts = evidence, observed: skeleton)
@@ -43,6 +46,25 @@ class LookupPremiseTest < Minitest::Test
       arguments: [["send", "untyped"], ["sym", "::Symbol"], ["int", "::Integer"]], keywords: {}, spread: nil)
     two = one.with(line: 14)
     [one, two]
+  end
+
+  def test_boot_must_confirm_the_source_selector_slot
+    key = ["app/box.rb", 8]
+    pick = evidence.box.defined_methods.first
+    params = pick.parameters
+    [[], [pick, pick], [pick.with(singleton: false)], [pick.with(visibility: "private")],
+     [pick.with(parameters: params.take(2))], [pick.with(parameters: params.rotate)],
+     [pick.with(parameters: [params.first, params[1].with(kind: "opt"), params.last])]].each do |methods|
+      facts = evidence
+      facts.box.defined_methods.replace(methods)
+      assert reasons(Source, facts).key?(key), methods.inspect
+    end
+    facts = evidence
+    facts.box.generated_methods << pick
+    assert reasons(Source, facts).key?(key)
+    assert reasons(Source + "Box = Other").key?(key)
+    facts.box = nil
+    assert reasons(Source, facts).key?(key)
   end
 
   def test_skeleton_calls_must_reach_the_exact_wrapper
