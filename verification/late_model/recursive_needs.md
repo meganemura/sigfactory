@@ -27,3 +27,19 @@ Run `lean ../late_model/RecursiveNeeds.lean` from verification/lean and
 Ruby observations are examples. Neither graph extraction, Ruby dispatch,
 nor generated RBS is certified here. The result concerns sends on normal
 paths and does not imply that a missing member is the first error.
+
+## Executable check
+
+`accept graph region entry path` checks both a closed region and a path
+to an ask. The path lists successors after the entry. `accepted` proves
+that some modeled run asks and no modeled run skips. A pure cycle has no
+finite witness. Missing or empty rows, edges escaping the region and
+a possible skip reject the certificate. The examples also test a forged
+path and a path that takes a cycle before asking. A rejected certificate
+alone does not prove a bypass exists.
+
+The path witnesses graph reachability only. An overapproximation can
+contain infeasible paths, so concrete reachability still needs independent
+evidence. Lean 4.36 reports the standard propext, Classical.choice and
+Quot.sound for the executable checker theorem. The underlying abstract
+certificate and relayMandatory theorems remain axiom-free.

@@ -8,6 +8,7 @@ inductive Step (α : Type) where
   | forward (next : α)
   | ask
   | skip
+  deriving DecidableEq
 
 inductive Run {α : Type} (edges : α → Step α → Prop) : α → Bool → Prop where
   | ask {i} : edges i .ask → Run edges i true
@@ -68,5 +69,74 @@ theorem certificate {α : Type} (edges : α → Step α → Prop) (i : α) :
     · exact fun _ h e => h (.skip e)
   · rintro ⟨inside, start, closed, noSkip⟩ run
     cases mandatory inside closed noSkip run start
+
+end RecursiveNeeds
+
+namespace RecursiveNeeds
+
+-- Concrete certificate. Missing nodes cannot silently become dead ends.
+abbrev Graph := List (List (Step Nat))
+def edge (g : Graph) (i : Nat) (s : Step Nat) : Prop :=
+  s ∈ g[i]?.getD [.skip]
+
+def allowed (region : List Nat) : Step Nat → Bool
+  | .ask => true
+  | .skip => false
+  | .forward j => region.contains j
+
+def check (g : Graph) (region : List Nat) (entry : Nat) : Bool :=
+  region.contains entry && region.all fun i =>
+    let steps := g[i]?.getD [.skip]
+    !steps.isEmpty && steps.all (allowed region)
+
+theorem checked {g region entry} (h : check g region entry = true) :
+    ¬ Run (edge g) entry false := by
+  apply (certificate (edge g) entry).mpr
+  simp only [check, Bool.and_eq_true, List.contains_iff_mem, List.all_eq_true] at h
+  refine ⟨fun k => k ∈ region, h.1, ?_, ?_⟩
+  · intro i j hi e
+    have pass := (h.2 i hi).2 (.forward j) e
+    simpa [allowed] using pass
+  · intro i hi e
+    have pass := (h.2 i hi).2 .skip e
+    contradiction
+
+def cycle : Graph := [[.forward 1], [.ask, .forward 0]]
+example : check cycle [0,1] 0 = true := by decide
+example : check cycle [0] 0 = false := by decide
+example : check [[.forward 1], [.ask, .forward 0, .skip]] [0,1] 0 = false := by decide
+example : check [[.forward 1]] [0,1] 0 = false := by decide
+example : check [[]] [0] 0 = false := by decide
+
+end RecursiveNeeds
+
+namespace RecursiveNeeds
+
+def witness (g : Graph) (i : Nat) : List Nat → Bool
+  | [] => decide (Step.ask ∈ g[i]?.getD [.skip])
+  | j :: rest => decide (Step.forward j ∈ g[i]?.getD [.skip]) && witness g j rest
+
+theorem witnessed {g i path} (h : witness g i path = true) : Run (edge g) i true := by
+  induction path generalizing i with
+  | nil =>
+    simp only [witness, decide_eq_true_eq] at h
+    exact .ask h
+  | cons j rest ih =>
+    simp only [witness, Bool.and_eq_true, decide_eq_true_eq] at h
+    exact .forward h.1 (ih h.2)
+
+def accept (g : Graph) (region : List Nat) (entry : Nat) (path : List Nat) :=
+  check g region entry && witness g entry path
+
+theorem accepted {g r i p} (h : accept g r i p = true) :
+    Run (edge g) i true ∧ ¬ Run (edge g) i false := by
+  rw [accept, Bool.and_eq_true] at h
+  exact ⟨witnessed h.2, checked h.1⟩
+
+example : accept cycle [0,1] 0 [1] = true := by decide
+example : accept cycle [0,1] 0 [1,0,1] = true := by decide
+example : accept cycle [0,1] 0 [0,1] = false := by decide
+example : accept [[.forward 0]] [0] 0 [0,0] = false := by decide
+example : accept [[.ask, .skip]] [0] 0 [] = false := by decide
 
 end RecursiveNeeds
