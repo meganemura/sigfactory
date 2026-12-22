@@ -63,6 +63,29 @@ class LiteralConstantsShopTest < Minitest::Test
     assert_equal({ "Crate::LIMIT" => "::Integer" }, alone { |root| File.symlink(root, "#{root}/app/again") })
   end
 
+  # A task loads a file by its path. Another file with the same ending says
+  # nothing of it.
+  def test_a_load_counts_by_the_file_it_reaches
+    load = ->(path) { "load Rails.root.join(#{path})\n" }
+    late = "Crate.const_set(:LIMIT, false)\n__END__\n#{"a" * 1_000_000}"
+    same = { "lib/config/limits.rb" => "# No constant here.\n" }
+    assert_empty(alone { |root| write(root, same.merge("config/limits.rb" => late, "lib/tasks/load.rake" => load.(%("config", "limits.rb")))) })
+    assert_equal({ "Crate::LIMIT" => "::Integer" }, alone { |root| write(root, same.merge("lib/tasks/load.rake" => load.(%("lib/config/limits.rb")))) })
+    # A file of another kind, one out of the app, and one through a link.
+    assert_empty(alone { |root| write(root, same.merge("node_modules/config/limits.rb" => late, "lib/tasks/load.rake" => load.(%("node_modules/config/limits.rb")))) })
+    assert_empty(alone { |root| write(root, same.merge("../config/limits.rb" => late, "lib/tasks/load.rake" => load.(%("..", "config/limits.rb")))) })
+    assert_empty(alone { |root| write(root, same.merge("lib/tasks/load.rake" => load.(%("lib/linked/limits.rb")))) && File.symlink("#{root}/lib/config", "#{root}/lib/linked") })
+  end
+
+  # `__dir__` in a file that a link leads to is the folder of the file.
+  def test_a_linked_file_loads_from_its_own_folder
+    files = { "../common/tasks/load.rake" => "load \"#{"\#{__dir__}"}/../limits.rb\"\n", "lib/limits.rb" => "# No constant here.\n" }
+    assert_empty(alone { |root| write(root, files) && File.symlink("#{root}/../common/tasks", "#{root}/lib/tasks") })
+    assert_equal({ "Crate::LIMIT" => "::Integer" }, alone { |root| write(root, files.merge("../common/limits.rb" => "# Nor here.\n")) && File.symlink("#{root}/../common", "#{root}/lib/common") })
+  end
+
+  def write(root, files) = files.each { |path, text| Probe.write(root, path, text) }
+
   def alone
     ENV["SIGFACTORY_LITERAL_CONSTANTS"] = "1"
     Dir.mktmpdir do |dir|

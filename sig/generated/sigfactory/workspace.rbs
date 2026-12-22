@@ -44,6 +44,8 @@ module Sigfactory
 
     @foreign: [ Hash[String, String], String? ]?
 
+    @linked: bool
+
     @code_files: [ Hash[String, String], Hash[String, String], Hash[String, String] ]?
 
     @closed_world_unread: Hash[String, String]?
@@ -243,16 +245,18 @@ module Sigfactory
 
     # Every file of the app that can hold code, each with its text: the Ruby
     # ones, the templates, and the rest. The rest counts too: a file no list
-    # names, such as `config/limits.rules`, may be loaded all the same.
+    # names, such as `config/limits.rules`, may be loaded all the same. The
+    # path is the file's own, not that of a link to it, as `__dir__` gives it.
     # : () -> [Hash[String, String], Hash[String, String], Hash[String, String]]
     def code_files: () -> [ Hash[String, String], Hash[String, String], Hash[String, String] ]
 
-    # Each file under a folder, by its path from the root, through links to
-    # folders too, which a glob does not follow.
+    # Each file under a folder, through links to folders too, which a glob
+    # does not follow: its path from the root as it is reached, and its real
+    # one, which starts with `../` where a link leads out of the app.
     # @rbs folder: String
     # @rbs seen: Set[String]
-    # : (String, ?Set[String]) { (String) -> void } -> void
-    def each_file: (String, ?Set[String]) { (String) -> void } -> void
+    # : (String, ?Set[String]) { (String, String) -> void } -> void
+    def each_file: (String, ?Set[String]) { (String, String) -> void } -> void
 
     # The test helpers that load the libraries of the tests, from the root.
     TEST_HELPERS: Array[String]

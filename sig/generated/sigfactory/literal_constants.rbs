@@ -58,8 +58,12 @@ module Sigfactory
     # change nothing of its value.
     READERS: Array[Symbol]
 
-    # The calls that put a path of the app's together.
-    ROOTED: Array[Symbol]
+    # What stands for the app's root in a path. No file name holds it, so
+    # what is put together from another folder never looks like the app's.
+    ROOT: String
+
+    # The calls that keep an argument, which may change it in place later.
+    KEEPERS: Array[Symbol]
 
     # The constants Ruby itself sets when a script runs.
     RUBYS: Array[String]
@@ -103,9 +107,13 @@ module Sigfactory
     # and others those that run only where a load names their file.
     # @rbs texts: Hash[String, String]
     # @rbs templates: Array[String]
+    # skipped are the folders whose files are in none of the three, and
+    # linked says that some of the texts are run through a link.
     # @rbs others: Array[String]
-    # : (Hash[String, String], ?Array[String], ?Array[String]) -> Hash[String, String]
-    def self.types: (Hash[String, String], ?Array[String], ?Array[String]) -> Hash[String, String]
+    # @rbs skipped: Array[String]
+    # @rbs linked: bool
+    # : (Hash[String, String], ?Array[String], ?Array[String], ?skipped: Array[String], ?linked: bool) -> Hash[String, String]
+    def self.types: (Hash[String, String], ?Array[String], ?Array[String], ?skipped: Array[String], ?linked: bool) -> Hash[String, String]
 
     # Whether a text no parser here reads spells the name other than to read
     # the constant: in quotes, as a symbol, or before an assignment.
@@ -127,14 +135,28 @@ module Sigfactory
 
       @known: Set[Prism::Node]
 
-      @trees: Array[Prism::Node]
+      @following: Set[Symbol]
 
-      @files: Array[String]
+      @own: Set[String]?
+
+      @path: String?
+
+      @linked: bool
+
+      @skipped: Array[String]
+
+      @trees: Hash[String, Prism::Node]
 
       @defined: Set[String]
 
-      # : (Array[String], Array[Prism::Node]) -> void
-      def initialize: (Array[String], Array[Prism::Node]) -> void
+      # @rbs trees: Hash[String, Prism::Node]
+      # @rbs skipped: Array[String]
+      # @rbs linked: bool
+      # : (Hash[String, Prism::Node], skipped: Array[String], linked: bool) -> void
+      def initialize: (Hash[String, Prism::Node], skipped: Array[String], linked: bool) -> void
+
+      # : () -> void
+      def run: () -> void
 
       # : () -> Hash[String, String]
       def types: () -> Hash[String, String]
@@ -197,25 +219,83 @@ module Sigfactory
       # : (Prism::AssocNode) -> void
       def inline: (Prism::AssocNode) -> void
 
-      # Whether one of the texts is the file a load names. The path is what
-      # its strings give, and what is no string in it is the app's root or
-      # the folder of the file. A local counts by what the text gives it.
+      # Whether the file a load names is one of the texts: the very path, as
+      # another file whose path ends the same way says nothing of this one.
       # : (Prism::Node?) -> bool
       def loaded?: (Prism::Node?) -> bool
 
       # The loads of a block that runs over the Ruby files of a folder, as in
       # the Rails guide's `Dir.glob("#{overrides}/**/*_override.rb").each { load _1 }`.
-      # Each Ruby file of the app is one of the texts, wherever it is.
+      # Each Ruby file of the app is one of the texts, but for those of the
+      # folders the caller skipped.
       # : (Prism::CallNode) -> void
       def globbed: (Prism::CallNode) -> void
 
+      # The patterns of a list of files, sorted or not.
+      # : (Prism::Node?) -> Array[Prism::Node]
+      def globs: (Prism::Node?) -> Array[Prism::Node]
+
+      # Whether each file a pattern can give is one of the texts: a Ruby file
+      # under a folder of the app that holds no skipped one. A link may lead to
+      # one under another name.
+      # : (String?) -> bool
+      def whole?: (String?) -> bool
+
+      # The path from the app's root that a value gives, nil where the text
+      # does not settle it. A path that starts at no known folder depends on
+      # where the process runs, or on Ruby's load path.
+      # : (Prism::Node?) -> String?
+      def placed: (Prism::Node?) -> String?
+
+      # : (String?) -> String?
+      def cleaned: (String?) -> String?
+
+      # The text of a path, with ROOT for the app's root, nil where a part of
+      # it is not shown, or starts at the root of the file system or at home.
+      # : (Prism::Node?) -> String?
+      def resolve: (Prism::Node?) -> String?
+
+      # The path that a call puts together.
+      # : (Prism::CallNode) -> String?
+      def joined: (Prism::CallNode) -> String?
+
+      # What a method of File makes of paths.
+      # : (Symbol, Array[String]) -> String?
+      def of_file: (Symbol, Array[String]) -> String?
+
+      # The parts, nil where one of them is not known.
+      # : (Array[String?]) -> Array[String]?
+      def together: (Array[String?]) -> Array[String]?
+
+      # Whether `root` on the receiver is the folder of the app: `Rails.root`,
+      # or `root` in the body of the application's class.
+      # : (Prism::Node?) -> bool
+      def root?: (Prism::Node?) -> bool
+
+      # Whether the text goes to another folder while it runs.
+      # : () -> bool
+      def moves?: () -> bool
+
+      # Whether a text defines a method or a constant of the name, or calls
+      # a writer of it.
+      # : (String) -> bool
+      def own?: (String) -> bool
+
       # The values that the text gives a local of the name, in any def, nil
-      # where one is not shown: a parameter, a target of several, or a
-      # string that a call may change.
+      # where one is not shown: a parameter, a target of several, a string of
+      # code, or a value that a call may change.
       # @rbs name: Symbol
       # @rbs blocks: bool
       # : (Symbol, ?blocks: bool) -> Array[Prism::Node]?
       def local_values: (Symbol, ?blocks: bool) -> Array[Prism::Node]?
+
+      # Whether the call may change the value of the local in place: one on
+      # it, or one that hands it to a method of the app or to a list.
+      # : (Prism::CallNode, Symbol) -> bool
+      def changes?: (Prism::CallNode, Symbol) -> bool
+
+      # : (Prism::Node?, Symbol) -> bool
+      def reads?: (Prism::Node?, Symbol) -> bool
 
       # The values that the texts give a constant of the name, on any owner,
       # nil where one is not shown.

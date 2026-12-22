@@ -10,7 +10,7 @@ require "sigfactory/literal_constants"
 class LiteralConstantsTest < Minitest::Test
   include Hegel::Syntax::Methods
 
-  def types(*texts, unread: [], others: []) = Sigfactory::LiteralConstants.types(texts.each_with_index.to_h { |text, index| ["lib/#{index}.rb", text] }, unread, others)
+  def types(*texts, unread: [], others: [], **) = Sigfactory::LiteralConstants.types(texts.each_with_index.to_h { |text, index| ["lib/#{index}.rb", text] }, unread, others, **)
 
   VALUES = {
     "90" => "::Integer", "-1" => "::Integer", "1.5" => "::Float", "60 * 60 + 1" => "::Integer", "(2 - 1)" => "::Integer",
@@ -54,7 +54,7 @@ class LiteralConstantsTest < Minitest::Test
     "Shop.instance_method(name)", "eval(code)", "Shop.class_eval(code)", 'Shop.class_eval("#{name} = 1")', "ERB.new(code).result", "RubyVM::InstructionSequence.compile(code)",
     "Object.const_get(:ERB).new(code)", "names.each(&:eval)", "alias put const_set", "class Shop\n  alias_method :put, :const_set\nend", "[Shop, :LIMIT].inject(:const_set)",
     "load path", "load \"/etc/limits.rb\"", "load \"tmp/override\"", "file = Rails.root.join(\"config\", \"limits.rules\")\nload file", "file = \"lib/1.rb\"\nfile << \"x\"\nload file",
-    "def run(file) = load(file)", "Dir.glob(\"lib/*\").each { load _1 }", "Dir.glob(\"lib/*.rb\").each { |path| load other }", "Dir.glob(\"lib/*.rb\").each { |path| path = other\nload path }", "Dir.glob(\"lib/*.{rb,txt}\").each { load _1 }", "names.each { load _1 }", 
+    "def run(file) = load(file)", "names.each { load _1 }",
     "def put(name) = Shop.send(name, 1)\nput(:other)", "def make(name) = Shop.class_eval(\"def \#{name} = 1\")\nmake(:other)", "names.each(&name.to_sym)", "names.each(&NAME)",
     "run = name.to_sym\nrows.inject(&run)", "delegate(*names, to: :shop)", "def_delegator :Shop, name, :put", "name.to_sym.to_proc.call(Shop, :LIMIT, 1.0)", "load \"\#{dir}/1.rb\"", "send(:load, \"tmp/override.rb\")", ":const_set.to_proc.call(Shop, :LIMIT, :late)", "run = :const_set\n[Shop, :LIMIT].inject(&run)",
     "Shop.enum_for(:const_set, :LIMIT, :late).size", "def self.const_set(name, value) = super", "def_delegator :Shop, :const_set", "delegate :const_set, to: :Shop", "Shop.define_method(:const_set) { }",
@@ -75,10 +75,47 @@ class LiteralConstantsTest < Minitest::Test
   end
 
   def test_what_writes_no_other_type_keeps_it
-    ["class Late < Shop\n  LIMIT = 3\nend", 'stub_const("Shop::LIMIT", 1)', "Shop.const_set(:OTHER, build)", "Shop.send(:limit)", "Shop.send(name)", "Shop.const_get(name)", "load \"lib/1.rb\"", "load File.expand_path(\"../lib/1.rb\", __dir__)", "load Rails.root.join(\"lib\", \"1.rb\")", "file = Rails.root.join(\"lib\", \"1.rb\")\nload file", "Dir.glob(\"\#{overrides}/**/*_override.rb\").sort.each { load _1 }", "Dir[\"lib/*.rb\"].each { |path| load path }", "Dir.glob(\"lib/*.rb\").each { load it }", "load Gem.bin_path(\"rake\", \"rake\")", "execute :docker, :load, \"image.tar\"", "render inline: true", "CODES = %w[const_get]", "Page.load(where(\"a > ?\"), :last)",
+    ["class Late < Shop\n  LIMIT = 3\nend", 'stub_const("Shop::LIMIT", 1)', "Shop.const_set(:OTHER, build)", "Shop.send(:limit)", "Shop.send(name)", "Shop.const_get(name)", "execute :docker, :load, \"image.tar\"", "render inline: true", "CODES = %w[const_get]", "Page.load(where(\"a > ?\"), :last)",
      "names.map(&:to_s)", "values.inject(:+)", "Shop.class_eval(\"def a = 1\")", "Shop.class_eval { attr_reader name }",
      "def each(&block) = names.each(&block)", "DONE = proc { 1 }\nnames.each(&DONE)", "names.each(&method(:puts))", "delegate :name, to: :shop"]
       .each { |text| assert_equal "::Integer", types(HELD, text)["Shop::LIMIT"], text }
+  end
+
+  # The text that loads is lib/1.rb, and lib/0.rb holds the constant.
+  LOADS = [
+    "load Rails.root.join(\"lib\", \"0.rb\")", "load Rails.root.join(\"lib/0.rb\").to_s", "load ::Rails.root.join(\"config\", \"../lib/0.rb\")", "load \"\#{Rails.root}/lib/0.rb\"",
+    "load \"\#{__dir__}/0.rb\"", "load File.join(__dir__, \"0.rb\")", "load File.join(Rails.root, \"lib\", \"0.rb\")", "load File.expand_path(\"0.rb\", __dir__)",
+    "load File.expand_path(\"../lib/0.rb\", __dir__)", "load File.expand_path(\"../0.rb\", __FILE__)", "load File.join(File.dirname(__FILE__), \"0.rb\")", "load File.expand_path(\"lib/0.rb\", File.dirname(__dir__))",
+    "file = Rails.root.join(\"lib\", \"0.rb\")\nload file", "folder = \"\#{Rails.root}/lib\"\nputs folder\nload \"\#{folder}/0.rb\"", "Kernel.load(\"\#{__dir__}/0.rb\")", "send(:load, \"\#{__dir__}/0.rb\")",
+    "file = File.expand_path(\"0.rb\", __dir__)\ndef read(path) = path\ndef self.load(path) = super\nload file if File.read(file, 300)", "load Gem.bin_path(\"rake\", \"rake\")", "Dir.glob(\"\#{Rails.root}/lib/**/*_override.rb\").sort.each { load _1 }", "Dir[Rails.root.join(\"lib/*.rb\")].each { |path| load path }",
+    "Dir.glob(\"\#{__dir__}/*.rb\").each { load it }", "folder = \"\#{Rails.root}/lib\"\nDir.glob(\"\#{folder}/*.rb\").each { load _1 }"
+  ].freeze
+
+  # Each may run a file that is none of the texts.
+  UNKNOWN_LOADS = [
+    "load \"lib/0.rb\"", "load \"0.rb\"", "load \"./lib/0.rb\"", "load \"/lib/0.rb\"", "load \"~/lib/0.rb\"", "load Rails.root.join(\"0.rb\")", "load Rails.root.join(\"config\", \"lib/0.rb\")", "load Rails.root.join(\"..\", \"lib/0.rb\")",
+    "load \"\#{Rails.root}/../lib/0.rb\"", "load \"\#{Rails.root}lib/0.rb\"", "load \"\#{__dir__}/../../lib/0.rb\"", "load File.expand_path(\"../../lib/0.rb\", __dir__)", "load File.expand_path(\"lib/0.rb\")", "load File.expand_path(\"0.rb\", base)",
+    "load Rails.root.join(\"/lib/0.rb\")", "load Rails.root.join(folder, \"lib/0.rb\")", "load Engine.root.join(\"lib/0.rb\")", "load root.join(\"lib/0.rb\")", "load \"\#{folder}/0.rb\"", "Dir.chdir(\"/\")\nload File.expand_path(\"../0.rb\", __FILE__)",
+    "Rails.application.config.root = \"/other\"\nload Rails.root.join(\"lib/0.rb\")", "class File\nend\nload File.join(__dir__, \"0.rb\")", "eval(\"load File.join(__dir__, '0.rb')\")",
+    "file = \"\#{__dir__}/0.rb\"\nfile << \"x\"\nload file", "file = \"\#{__dir__}/0.rb\"\nfiles << file\nload file", "file = \"\#{__dir__}/0.rb\"\n[file].each { _1 << \"x\" }\nload file", "def turn(path) = path << \"x\"\nfile = \"\#{__dir__}/0.rb\"\nturn(file)\nload file",
+    "file = \"\#{__dir__}/0.rb\"\neval(\"file = '/x.rb'\")\nload file", "file = \"\#{__dir__}/0.rb\"\nbinding.local_variable_set(:file, \"/x.rb\")\nload file", "load \"\#{__dir__}/\\xFF.rb\"",
+    "file = \"\#{file}/0.rb\"\nload file", "Dir.glob(\"\#{__dir__}/\\xFF/*.rb\").each { load _1 }",
+    "Dir.glob(\"lib/*.rb\").each { load _1 }", "Dir.glob(\"\#{Rails.root}/*.rb\").each { load _1 }", "Dir.glob(\"\#{Rails.root}/**/*.rb\").each { load _1 }", "Dir.glob(\"\#{Rails.root}/../shared/*.rb\").each { load _1 }", "Dir.glob(\"/opt/shared/*.rb\").each { load _1 }",
+    "Dir.glob(\"\#{Rails.root}/lib/{a,../../b}/*.rb\").each { load _1 }", "Dir.glob(\"\#{Rails.root}/vendor/**/*.rb\").each { load _1 }", "Dir.glob(\"\#{Rails.root}/vendor/bundle/*.rb\").each { load _1 }", "Dir.glob(\"\#{Rails.root}/vendor/bundle/a/*.rb\").each { load _1 }",
+    "Dir.glob(\"\#{__dir__}/*\").each { load _1 }", "Dir.glob(\"\#{__dir__}/*.{rb,txt}\").each { load _1 }", "Dir.glob(\"\#{__dir__}/*.rb\", \"/x/*.rb\").each { load _1 }", "Dir.glob(\"\#{folder}/*.rb\").each { load _1 }",
+    "Dir.glob(\"\#{__dir__}/*.rb\").each { |path| load other }", "Dir.glob(\"\#{__dir__}/*.rb\").each { |path| path = other\nload path }"
+  ].freeze
+
+  def test_a_load_counts_by_the_very_file_it_names
+    held = { skipped: %w[vendor/bundle] }
+    LOADS.each { |text| assert_equal({ "Shop::LIMIT" => "::Integer" }, types(HELD, text, **held), text) }
+    UNKNOWN_LOADS.each { |text| assert_empty types(HELD, text, **held), text }
+  end
+
+  def test_a_load_from_the_text_s_own_path_does_not_count_where_a_link_leads_to_it
+    kept, hidden = LOADS.partition { |text| !text.match?(/__FILE__|\bDir\b/) }
+    kept.each { |text| refute_empty types(HELD, text, linked: true), text }
+    hidden.each { |text| assert_empty types(HELD, text, linked: true), text }
   end
 
   def test_a_template_that_may_write_takes_every_type_away

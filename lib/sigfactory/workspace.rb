@@ -5,6 +5,7 @@ require "digest"
 require "fileutils"
 require "json"
 require "open3"
+require "pathname"
 require "rbconfig"
 require_relative "assigned"
 require_relative "baseline"
@@ -83,6 +84,7 @@ module Sigfactory
     # @rbs @hypotheses: Array[String]
     # @rbs @closed_world_unread: Hash[String, String]?
     # @rbs @code_files: [Hash[String, String], Hash[String, String], Hash[String, String]]?
+    # @rbs @linked: bool
     # @rbs @foreign: [Hash[String, String], String?]?
 
     # The contracts given, with those that assume a premise the app says
@@ -95,6 +97,8 @@ module Sigfactory
       @root = File.expand_path(root)
       @contracts = contracts
       @unheld = nil
+      # Whether a link leads to some of the files that code_files read.
+      @linked = false
       # The hypotheses the types of a run stand on, recorded with them.
       @hypotheses = [] #: Array[String]
       # Research: the closed-world rule for public parameters (Parameters.decide_public).
@@ -484,49 +488,53 @@ module Sigfactory
       return none if held.empty? || ENV["SIGFACTORY_LITERAL_CONSTANTS"] != "1"
 
       texts, templates, others = code_files
-      types = LiteralConstants.types(texts, templates.values, others.values)
+      types = LiteralConstants.types(texts, templates.values, others.values, skipped: NOT_CODE, linked: @linked)
       held.filter_map { |path, name| (type = types[path]) && (type == "bool" ? name.match?(/\A(?:True|False)Class\z/) : type.match?(/\A::#{name}\b/)) ? [path, type] : nil }.to_h
     end
 
     # Every file of the app that can hold code, each with its text: the Ruby
     # ones, the templates, and the rest. The rest counts too: a file no list
-    # names, such as `config/limits.rules`, may be loaded all the same.
+    # names, such as `config/limits.rules`, may be loaded all the same. The
+    # path is the file's own, not that of a link to it, as `__dir__` gives it.
     #: () -> [Hash[String, String], Hash[String, String], Hash[String, String]]
     def code_files
       @code_files ||= begin
         found = [{}, {}, {}] #: [Hash[String, String], Hash[String, String], Hash[String, String]]
         ruby, templates, rest = found
-        each_file(@root) do |path|
+        each_file(@root) do |path, real|
           full = File.join(@root, path)
           kind = File.extname(path)
           head = File.binread(full, 200).to_s
           if RUBY_KINDS.include?(kind) || RUBY_NAMES.include?(File.basename(path)) || head.match?(/\A#!.*(?:ruby|rails)/n)
-            ruby[path] = File.read(full, encoding: "UTF-8").scrub
+            ruby[real] = File.read(full, encoding: "UTF-8").scrub
           elsif !ASSETS.include?(kind) && !WRITTEN.include?(path.split("/").first) && !head.include?("\0") && !head.match?(SHELL)
             text = File.read(full, encoding: "UTF-8").scrub
             # Rails runs a config file as an ERB template too.
-            (TEMPLATES.include?(kind) || path.include?("views/") || text.include?("<%") ? templates : rest)[path] = text
+            (TEMPLATES.include?(kind) || path.include?("views/") || text.include?("<%") ? templates : rest)[real] = text
           end
         end
         found
       end
     end
 
-    # Each file under a folder, by its path from the root, through links to
-    # folders too, which a glob does not follow.
+    # Each file under a folder, through links to folders too, which a glob
+    # does not follow: its path from the root as it is reached, and its real
+    # one, which starts with `../` where a link leads out of the app.
     # @rbs folder: String
     # @rbs seen: Set[String]
-    #: (String, ?Set[String]) { (String) -> void } -> void
+    #: (String, ?Set[String]) { (String, String) -> void } -> void
     def each_file(folder, seen = Set.new, &block)
       return unless seen.add?(File.realpath(folder))
 
+      root = Pathname(File.realpath(@root))
       Dir.children(folder).sort.each do |name|
         full = File.join(folder, name)
         path = full.delete_prefix("#{@root}/")
         next if NOT_CODE.include?(path)
 
+        @linked ||= File.symlink?(full)
         if File.directory?(full) then each_file(full, seen, &block)
-        elsif File.file?(full) then yield path
+        elsif File.file?(full) then yield path, Pathname(File.realpath(full)).relative_path_from(root).to_s
         end
       end
     end
