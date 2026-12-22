@@ -32,8 +32,7 @@ SQLite3::SQLException: no such column: orders.staus
 **ハル**: そう。その行を通るテストがなければね。
 
 ::: big
-動かす前に、
-気づきたい
+動かす前に気づく
 :::
 
 ## 2. 動かす前に見つける
