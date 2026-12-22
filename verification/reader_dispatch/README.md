@@ -137,3 +137,18 @@ path that runs ZoneChange first. On the baseline both checkers flag
 to_a and both typos on all three runs. Withdrawing the type should
 also lose a useful diagnostic on nmae. Silence on an untyped receiver
 does not establish safety.
+
+## Grouped and splatted module constants
+
+From the candidate checkout, run the replay with a new manifest directory.
+
+```sh
+READER_MANIFEST_DIR=$(mktemp -d) RESPONSE_MODULES=wrapped SIGFACTORY_CHECKER=scarp \
+  bundle exec ruby -Itest /path/to/response_pair.rb -n /single_response/
+```
+
+On 269db674, plain prepend and extend withdraw both returns. Grouping
+the same constant in parentheses leaves both returns typed. Expanding
+a literal array leaves the library return typed. All four changes give
+Integer in Ruby. The test checks that restoring the original source
+reproduces every generated RBS file before reporting retained claims.

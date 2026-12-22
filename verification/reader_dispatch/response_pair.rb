@@ -21,6 +21,12 @@ class ResponsePairReplay < Minitest::Test
     restore: "nil"
   }.freeze
 
+  WRAPPED_CASES = MODULE_CASES.except(:restore).merge(
+    grouped: "res.singleton_class.prepend((OddHeaders))",
+    splat: "res.extend(*[OddHeaders])",
+    restore: "nil"
+  ).freeze
+
   def with_shop
     Dir.mktmpdir do |root|
       Shop.copy(root, database: true)
@@ -35,12 +41,12 @@ class ResponsePairReplay < Minitest::Test
   def test_single_response_override
     with_shop do |root|
       trees = {}
-      modules = ENV["RESPONSE_MODULES"] == "1"
+      cases = { nil => CASES, "0" => CASES, "1" => MODULE_CASES, "wrapped" => WRAPPED_CASES }.fetch(ENV["RESPONSE_MODULES"])
+      modules = !cases.equal?(CASES)
       if modules
         File.open(File.join(root, Sigfactory::Init::CONFIG), "a") { |f| f.puts "\nSigfactory.types_from_bodies = true" }
         Probe.write(root, "app/models/odd_headers.rb", "module OddHeaders\n  def headers = 7\nend\n")
       end
-      cases = modules ? MODULE_CASES : CASES
       types = cases.map do |kind, change|
         Probe.write(root, "app/models/response_pair.rb", <<~SRC)
           class ResponsePair
@@ -71,7 +77,8 @@ class ResponsePairReplay < Minitest::Test
         pair
       end
       assert_empty (trees[:control].keys | trees[:restore].keys).reject { |k| trees[:control][k] == trees[:restore][k] }
-      assert_equal Array.new(modules ? 4 : 2, "untyped"), types[1, 2].flatten, "one instance can violate the class contract"
+      claims = cases.keys.zip(types).to_h.except(:control, :restore)
+      assert_empty claims.reject { |_, pair| pair.all? { |t| t == "untyped" } }, "one instance can violate the class contract"
       assert_equal ["::Rack::Headers"] * 2, [types.first.first, types.last.first], "control coverage changed"
     end
   end
