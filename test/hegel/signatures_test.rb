@@ -271,7 +271,8 @@ class SignaturesPropertyTest < Minitest::Test
   end
 
   # A relation and a collection can inherit a wider declaration from
-  # Enumerable. The finder must keep the model that owns each one.
+  # Enumerable. The finder must keep the model that owns each one, or stay
+  # untyped where a module that extends an association may answer it.
   def test_each_finder_keeps_its_model_with_and_without_a_count
     Hegel.test(**SETTINGS) do |tc|
       facts = draw_facts(tc)
@@ -285,11 +286,18 @@ class SignaturesPropertyTest < Minitest::Test
         relation = "#{owner}::ActiveRecord_Relation"
         associated = "#{owner}::ActiveRecord_AssociationRelation"
         either = "(#{relation} | #{associated})"
+        line = facts.model_line(model.name).map(&:name)
+        modules = facts.models.flat_map(&:associations).select { _1.collection && line.include?(_1.model) }.flat_map(&:extensions)
         # The class's query may run under an association's scoping, and a
         # query through an association gives its association relation.
         {owner => either, relation => relation, associated => associated, "#{owner}::ActiveRecord_Associations_CollectionProxy" => associated}.each do |receiver, result|
           body = text[/^class #{Regexp.escape(receiver)}(?: |$).*?^end$/m]
           prefix = receiver == owner ? "self." : ""
+          if receiver != relation && !modules.empty?
+            # A module the facts do not hold may answer any name.
+            assert_match(/^  def #{Regexp.escape(prefix + name)}: \(\) -> untyped\n +\| \(::Integer\) -> untyped$/, body) if modules.any? { facts.namespace(_1).nil? }
+            next
+          end
           assert_includes body, "  def #{prefix}#{name}!: () -> #{owner}\n" unless model.scopes.include?("#{name}!")
           assert_includes body, "  def #{prefix}or: (#{either}) -> #{result}\n" unless model.scopes.include?("or")
           assert_match(/^  def #{Regexp.escape(prefix + name)}: \(\) -> #{owner}\?\n +\| \(::Integer\) -> ::Array\[#{owner}\]$/, body)

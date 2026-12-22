@@ -28,6 +28,14 @@ module Sigfactory
     # cannot be named either.
     UNREAD: Array[String]
 
+    # The query methods left out of RELATION that only group. A relation
+    # they give answers every other query method as an ungrouped one does.
+    GROUPING: Array[String]
+
+    # What Reflect adds to the reason of a scope that is unshown for its
+    # grouping alone, which Signatures reads: no module extends the relation.
+    GROUPS_ALONE: String
+
     # The methods of `where` with no argument (its chain) that give a relation.
     CHAIN: Array[String]
 
@@ -59,13 +67,22 @@ module Sigfactory
     # @rbs text: String
     # @rbs line: Integer
     # @rbs name: String
+    # With grouping, a body that only groups counts as shown too.
     # @rbs kind: Symbol
-    # : (String, Integer, String, ?Symbol) -> Reading
-    def self.read: (String, Integer, String, ?Symbol) -> Reading
+    # @rbs grouping: bool
+    # : (String, Integer, String, ?Symbol, ?grouping: bool) -> Reading
+    def self.read: (String, Integer, String, ?Symbol, ?grouping: bool) -> Reading
 
     # Where the reading keeps the locals of the body it reads, by name:
     # the value of the one write of each, nil for one written otherwise.
     LOCALS: ::Symbol
+
+    # Whether the reading takes a call of GROUPING as one that gives a relation.
+    GROUPED: ::Symbol
+
+    # @rbs name: String
+    # : (String) -> bool
+    def self.gives_relation?: (String) -> bool
 
     # Each local the body writes, with the value of its one plain write
     # outside any block, lambda, or loop, else nil: a local written more

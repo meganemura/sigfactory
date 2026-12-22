@@ -3850,13 +3850,14 @@ def self.spec_constants = @spec_constants
     # @rbs name: String
     # @rbs kind: Symbol
     # @rbs texts: Hash[String, String?]
-    #: ([String, Integer], String, Symbol, Hash[String, String?]) -> ScopeBodies::Reading
-    def self.read_body(place, name, kind, texts)
+    # @rbs grouping: bool
+    #: ([String, Integer], String, Symbol, Hash[String, String?], ?grouping: bool) -> ScopeBodies::Reading
+    def self.read_body(place, name, kind, texts, grouping: false)
       file, line = place
       text = texts.fetch(file) { texts[file] = File.file?(file) ? File.read(file, encoding: "UTF-8") : nil }
       return ScopeBodies.refused("the file Ruby gives for its body cannot be read") unless text
 
-      ScopeBodies.read(text, line, name, kind)
+      ScopeBodies.read(text, line, name, kind, grouping:)
     end
 
     # The reads of a relation or a proxy of the model that may be grouped.
@@ -3877,16 +3878,19 @@ def self.spec_constants = @spec_constants
       texts = {} #: Hash[String, String?]
       entries = [] #: Array[Hash[Symbol, untyped]]
       default = default_scope_reason(klass, root, shown, texts)
-      entries << { subject: "grouped relation", reason: "its default scope is not shown to give a relation that nothing groups (#{default}), so it may be grouped, and minimum, maximum, count, and size on the model, its relation, and its associations stay untyped", fix: nil } if default
+      alone = default && default_scope_reason(klass, root, shown, texts, grouping: true).nil?
+      entries << { subject: "grouped relation", reason: "its default scope is not shown to give a relation that nothing groups (#{default}), so it may be grouped, and minimum, maximum, count, and size on the model, its relation, and its associations stay untyped#{ScopeBodies::GROUPS_ALONE if alone}", fix: nil } if default
+      extending = false
       found = models.flat_map do |model|
         model.reflect_on_all_associations.filter_map do |reflection|
           next unless reflection.collection? && target?(reflection, klass)
 
           reason = association_scope_reason(reflection, klass, root, shown, texts)
+          extending ||= !reason.nil? && !association_scope_reason(reflection, klass, root, shown, texts, grouping: true).nil?
           reason && "the scope of #{model.name}##{reflection.name} is not shown to give a relation that nothing groups (#{reason})"
         end
       end
-      entries << { subject: "grouped proxy", reason: "#{found.first}, so an association of the model may be grouped, and minimum, maximum, count, and size on it stay untyped", fix: nil } if found.any?
+      entries << { subject: "grouped proxy", reason: "#{found.first}, so an association of the model may be grouped, and minimum, maximum, count, and size on it stay untyped#{ScopeBodies::GROUPS_ALONE unless extending}", fix: nil } if found.any?
       entries
     end
 
@@ -3927,8 +3931,9 @@ def self.spec_constants = @spec_constants
     # @rbs root: String
     # @rbs shown: Set[String]
     # @rbs texts: Hash[String, String?]
-    #: (untyped, String, Set[String], Hash[String, String?]) -> String?
-    def self.default_scope_reason(klass, root, shown, texts)
+    # @rbs grouping: bool
+    #: (untyped, String, Set[String], Hash[String, String?], ?grouping: bool) -> String?
+    def self.default_scope_reason(klass, root, shown, texts, grouping: false)
       # Active Record calls a default_scope method of the app's own in
       # place of the bodies, the same test it makes.
       return "it is a method of its own" unless ActiveRecord::Base.is_a?(klass.method(:default_scope).owner)
@@ -3938,7 +3943,7 @@ def self.spec_constants = @spec_constants
         place = body.is_a?(Proc) ? body.source_location : nil
         return "it is not a block, so it gives whatever the object's call gives" unless place
 
-        reason = unshown_reason(read_body([place[0], place[1]], "", :default_scope, texts), shown)
+        reason = unshown_reason(read_body([place[0], place[1]], "", :default_scope, texts, grouping:), shown)
         return reason if reason
       end
       nil
@@ -3954,15 +3959,16 @@ def self.spec_constants = @spec_constants
     # @rbs root: String
     # @rbs shown: Set[String]
     # @rbs texts: Hash[String, String?]
-    #: (untyped, untyped, String, Set[String], Hash[String, String?]) -> String?
-    def self.association_scope_reason(reflection, klass, root, shown, texts)
+    # @rbs grouping: bool
+    #: (untyped, untyped, String, Set[String], Hash[String, String?], ?grouping: bool) -> String?
+    def self.association_scope_reason(reflection, klass, root, shown, texts, grouping: false)
       steps(reflection).each do |step|
         body = step.scope&.then { written_scope(_1) } or next
         place = body.is_a?(Proc) ? body.source_location : nil
         return "it is not a block, so it gives whatever the object's call gives" unless place
 
         known = target?(step, klass, unknown: false) ? shown : Set.new
-        reason = unshown_reason(read_body([place[0], place[1]], step.name.to_s, :association, texts), known)
+        reason = unshown_reason(read_body([place[0], place[1]], step.name.to_s, :association, texts, grouping:), known)
         return reason if reason
       end
       nil

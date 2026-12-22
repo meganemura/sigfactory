@@ -2354,6 +2354,14 @@ module Sigfactory
     # : (Array[Facts::Model]) -> bool
     def self.partial_records?: (Array[Facts::Model]) -> bool
 
+    # Whether one of the models has a scope that is not shown to give a
+    # relation and is unshown for more than its grouping, so that it may
+    # extend the relation with a module.
+    # @rbs models: Array[Facts::Model]
+    # @rbs subjects: Array[String]
+    # : (Array[Facts::Model], ?Array[String]) -> bool
+    def self.unshown_scope?: (Array[Facts::Model], ?Array[String]) -> bool
+
     # The readers that can be nil only until the row is written: the key
     # and each column that is NOT NULL, with the aliases of those. The
     # database holds such a column to a value, and only once the row is
@@ -2416,6 +2424,8 @@ module Sigfactory
       @joinless: bool
 
       @extended_scope: bool?
+
+      @own_all: bool?
 
       @key_reads: String
 
@@ -2704,6 +2714,11 @@ module Sigfactory
       # : (String, Symbol) -> bool
       def extension_answers?: (String, Symbol) -> bool
 
+      # What extended_scope? says, less a default scope that only groups:
+      # its relation answers with Active Record's own methods.
+      # : () -> bool
+      def scope_extends?: () -> bool
+
       # Whether a value typed as the model may be a record with some of its
       # columns: the model, one it inherits from, or one that inherits from
       # it has a scope that may load such records.
@@ -2729,6 +2744,13 @@ module Sigfactory
 
       # : () -> bool
       def read_extended_scope?: () -> bool
+
+      # Whether the app defines an all that the class answers.
+      # : () -> bool
+      def own_all?: () -> bool
+
+      # : () -> bool
+      def read_own_all?: () -> bool
 
       # The modules named and each module they include or prepend, as far
       # as the facts hold them: Ruby looks for a method of an extended
@@ -2760,9 +2782,11 @@ module Sigfactory
       # among the facts' namespaces; a module with no name Reflect leaves out
       # of the facts and says why on the owner; a mixin or a method_missing
       # may answer any name.
+      # Without grouping, a scope that only groups extends nothing.
       # @rbs names: Array[String]
-      # : (Array[String]) -> bool
-      def extended_relation?: (Array[String]) -> bool
+      # @rbs grouping: bool
+      # : (Array[String], ?grouping: bool) -> bool
+      def extended_relation?: (Array[String], ?grouping: bool) -> bool
 
       # The overloads of the registry entry a contract's member names for
       # the method (Contracts::Member#registry), which the gem builds from
