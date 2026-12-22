@@ -33,8 +33,7 @@ require_relative "contract_files"
 require_relative "../../lib/sigfactory/bodies"
 
 module MethodDigests
-  DIRECTORY = File.expand_path("../metrics/premises.lock", __dir__)
-  LOCK = File.directory?(DIRECTORY) ? DIRECTORY : "#{DIRECTORY}.json"
+  LOCK = File.expand_path("../metrics/premises.lock", __dir__)
   # Set to a file to append each method a lookup reaches instead of
   # stopping; method_review.rb absorbs the file into the lock.
   RECORD = "SIGFACTORY_METHOD_RECORD"

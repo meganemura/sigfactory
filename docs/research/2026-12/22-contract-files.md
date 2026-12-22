@@ -29,8 +29,14 @@ the ordinary gem build and test that the gemspec ships nested JSON files.
 Recheck with real data after migration and report a difference above
 roughly 10 ms to Integrate before considering a release workflow change.
 
-The migration must use the main revision containing the library contract
-changes in #593. The synthetic exercise establishes neither real contract
-equivalence nor byte equality of generated RBS. Compare the full relative
-path set and bytes of every generated RBS file on each pinned application,
-with fresh generation in both arms and identical settings.
+## Migration on 6a8d4c67
+
+Integrate moved the split ahead of #593. The 292 rows in 52 contract
+files round-tripped to exactly the original bytes. All 850 review entries
+and their digest metadata survived reassembly. With the same alternating
+protocol, median uncached load was 49.5 ms from one file and 47.3 ms from
+the split files. These timings do not establish a speedup.
+
+Compare all generated RBS paths and bytes from fresh runs on each pinned
+application against 6a8d4c67. Contract serialization equality alone does
+not establish application output equality.

@@ -1,0 +1,1 @@
+{"form":{"name":"tree-1","prism":"1.9.0"},"activerecord lib/active_record/enum.rb ActiveRecord::Enum::EnumType#deserialize@0":{"markers":["mapping.key(subtype.deserialize(value))"],"claim":"An enum reads a stored value as the label that maps to it, or nil when no label does.","reviewed":{"75c31a25f5cb854609b6f91ba619d1294b2061a89aecb464664c63aa3bea43f5":"activerecord-8.1.4.1"}}}

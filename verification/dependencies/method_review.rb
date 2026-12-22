@@ -77,17 +77,10 @@ module MethodReview
 
   def self.read = MethodDigests.read_list(MethodDigests.lock_path)
 
-  # Keep each reviewed method under its gem. Legacy lists are single JSON files.
+  # Keep each reviewed method under its gem.
   def self.write(lock)
-    unless MethodDigests.lock_path.end_with?(".json")
-      doc = lock.transform_values { _1.slice(*FIELDS) }.merge(MethodDigests::FORM => MethodDigests.form_entry)
-      ContractFiles.write(MethodDigests.lock_path, ContractFiles.reviews(doc))
-      return MethodDigests.reload
-    end
-
-    lines = ["  #{JSON.generate(MethodDigests::FORM)}: #{JSON.generate(MethodDigests.form_entry)}"] +
-            lock.sort.map { |key, entry| "  #{JSON.generate(key)}: #{JSON.generate(entry.slice(*FIELDS))}" }
-    File.write(MethodDigests.lock_path, "{\n#{lines.join(",\n")}\n}\n")
+    doc = lock.transform_values { _1.slice(*FIELDS) }.merge(MethodDigests::FORM => MethodDigests.form_entry)
+    ContractFiles.write(MethodDigests.lock_path, ContractFiles.reviews(doc))
     MethodDigests.reload
   end
 

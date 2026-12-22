@@ -82,11 +82,7 @@ def test_the_contract_folders_give_the_committed_file
   members = C.read(committed).flat_map(&:typed).to_h { ["#{_1.owner}##{_1.name}#{" for #{_1.expands}" if _1.partial}", _1] } unless cache
   guarded = C.read(committed).select { _1.guards.any? }.to_h { [_1.name, _1] } unless cache
   assert_equal committed, Contracts::Shipped.text(cache:, members:, guarded:)
-  if File.directory?(C::DIRECTORY)
-    assert ContractFiles.matches?(C::DIRECTORY, ContractFiles.contracts(committed))
-  else
-    assert_equal File.read(C::FILE), committed
-  end
+  assert ContractFiles.matches?(C::DIRECTORY, ContractFiles.contracts(committed))
 end
 
   # A gem the shop's lock lacks is read from its archive at each version

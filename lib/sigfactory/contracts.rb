@@ -25,7 +25,6 @@ module Sigfactory
     FORMAT = 20 #: Integer
 
     DIRECTORY = File.expand_path("contracts", File.dirname(__FILE__)) #: String
-    FILE = File.expand_path("contracts.json", File.dirname(__FILE__)) #: String
 
     # The text is not a list of contracts this sigfactory can read.
     class Invalid < StandardError; end

@@ -22,8 +22,6 @@ module Sigfactory
 
     DIRECTORY: String
 
-    FILE: String
-
     # The text is not a list of contracts this sigfactory can read.
     class Invalid < StandardError
     end

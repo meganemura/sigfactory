@@ -1,0 +1,298 @@
+{
+  "sigfactory_contracts": 20,
+  "digests": "tree-1",
+  "contracts": [
+    {
+      "name": "activerecord/fixture_readers: answers ActiveSupport::TestCase#%{accessor}",
+      "premises": [
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/test_fixtures.rb",
+          "key": "ActiveRecord::TestFixtures#method_missing@0",
+          "bodies": [
+            "525f51d28de988e3c541b74803653098cfd7806682b1c748a1f5443d5138e9a4"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/test_fixtures.rb",
+          "key": "ActiveRecord::TestFixtures#active_record_fixture@0",
+          "bodies": [
+            "7aadd47ab51619a8049881a59086f355ae6f37f91381bf337cc98f87ed992126"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/test_fixtures.rb",
+          "key": "ActiveRecord::TestFixtures#access_fixture@0",
+          "bodies": [
+            "005ee2c02762e40238369f914a394c291164865c7c97e8227bfdc9db0dc466d3",
+            "342e218697b661a901f3a401dd6bfe5288d6ddb5954a4bdb64601457ec3a0c40"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/test_fixtures.rb",
+          "key": "ActiveRecord::TestFixtures::ClassMethods#fixtures@0",
+          "bodies": [
+            "d7af142c62219807ebac9d1918248f3d620709d8067bfd988c844f625d2af6a4"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/test_fixtures.rb",
+          "key": "ActiveRecord::TestFixtures::ClassMethods#setup_fixture_accessors@0",
+          "bodies": [
+            "40a0c31ef668711e550d50d4a920ad71a6aece51b1e90f0c70986a9f5ecbc2e9",
+            "fba072b874c1214d06200c639611c8eb5c2aa5c2bd8d1c90935f4cea8855fa44"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/fixtures.rb",
+          "key": "ActiveRecord::Fixture#find@0",
+          "bodies": [
+            "4b8ac072a16f5595f76c0575f071f44478170d31f188d305ed278bbf68d56e7e",
+            "5ff5742e5f33f9c0a74499d18d5028c30d7533389bc0e31702e90d5983dd22fc"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/fixtures.rb",
+          "key": "ActiveRecord::FixtureSet#read_fixture_files@0",
+          "bodies": [
+            "28101429a8de80069fb8b94caa047bca4117224d10a43f6bfcbcdc23e6eb9dac",
+            "3e803010fbae051c744e45e9b57a02f1e80605d1303f54b169e58c2fd4558ae6"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/fixtures.rb",
+          "key": "ActiveRecord::FixtureSet#default_fixture_model_class@0",
+          "bodies": [
+            "282158f5152df7a181beb35499523e94ca949e56562cc8e837cdc2d72fb3cbc1"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/fixtures.rb",
+          "key": "ActiveRecord::FixtureSet::<<self#default_fixture_model_name@0",
+          "bodies": [
+            "a579f4823f00beef3ee9eb658f548dcabf9d211b51249154351fb1a4f58b61de"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [],
+      "guards": [],
+      "answered": [
+        {
+          "owner": "ActiveSupport::TestCase",
+          "name": "%{accessor}",
+          "type": "(:reload | true) -> ::Array[::%{model}] | () -> ::Array[::%{model}] | (%{names}, ?(:reload | true)) -> ::%{model} | (%{names}, %{names}, *%{names}) -> ::Array[::%{model}] | (*untyped) -> untyped",
+          "answered_by": "ActiveRecord::TestFixtures#method_missing",
+          "enabled_by": "fixtures :all",
+          "reads": null,
+          "forwards_to": null,
+          "on_include": null,
+          "required": "rails/test_help",
+          "expands": "fixture_sets",
+          "by": [
+            "ActiveRecord::TestFixtures#method_missing",
+            "ActiveRecord::TestFixtures#active_record_fixture",
+            "ActiveRecord::TestFixtures#access_fixture",
+            "ActiveRecord::TestFixtures::ClassMethods#fixtures",
+            "ActiveRecord::TestFixtures::ClassMethods#setup_fixture_accessors",
+            "ActiveRecord::Fixture#find",
+            "ActiveRecord::FixtureSet#read_fixture_files",
+            "ActiveRecord::FixtureSet#default_fixture_model_class",
+            "ActiveRecord::FixtureSet::<<self#default_fixture_model_name"
+          ],
+          "untyped": null,
+          "overridden_by": [
+            "set_fixture_class",
+            "fixture_paths=",
+            "fixture_paths"
+          ]
+        }
+      ],
+      "assumed": [
+        "requiring rails/test_help includes ActiveRecord::TestFixtures in ActiveSupport::TestCase and starts its fixture_paths with test/fixtures, and no code of the app adds a path",
+        "the fixtures a test reads are the ones the fixture files name, loaded from those files",
+        "no code of the app defines method_missing on a test class ahead of TestFixtures"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activerecord/fixture_readers: answers ActiveSupport::TestCase#%{accessor}",
+      "premises": [
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/test_fixtures.rb",
+          "key": "ActiveRecord::TestFixtures#method_missing@0",
+          "bodies": [
+            "525f51d28de988e3c541b74803653098cfd7806682b1c748a1f5443d5138e9a4"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/test_fixtures.rb",
+          "key": "ActiveRecord::TestFixtures#active_record_fixture@0",
+          "bodies": [
+            "7aadd47ab51619a8049881a59086f355ae6f37f91381bf337cc98f87ed992126"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/test_fixtures.rb",
+          "key": "ActiveRecord::TestFixtures#access_fixture@0",
+          "bodies": [
+            "005ee2c02762e40238369f914a394c291164865c7c97e8227bfdc9db0dc466d3",
+            "342e218697b661a901f3a401dd6bfe5288d6ddb5954a4bdb64601457ec3a0c40"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/test_fixtures.rb",
+          "key": "ActiveRecord::TestFixtures::ClassMethods#fixtures@0",
+          "bodies": [
+            "d7af142c62219807ebac9d1918248f3d620709d8067bfd988c844f625d2af6a4"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/test_fixtures.rb",
+          "key": "ActiveRecord::TestFixtures::ClassMethods#setup_fixture_accessors@0",
+          "bodies": [
+            "40a0c31ef668711e550d50d4a920ad71a6aece51b1e90f0c70986a9f5ecbc2e9",
+            "fba072b874c1214d06200c639611c8eb5c2aa5c2bd8d1c90935f4cea8855fa44"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/fixtures.rb",
+          "key": "ActiveRecord::Fixture#find@0",
+          "bodies": [
+            "4b8ac072a16f5595f76c0575f071f44478170d31f188d305ed278bbf68d56e7e",
+            "5ff5742e5f33f9c0a74499d18d5028c30d7533389bc0e31702e90d5983dd22fc"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/fixtures.rb",
+          "key": "ActiveRecord::FixtureSet#read_fixture_files@0",
+          "bodies": [
+            "28101429a8de80069fb8b94caa047bca4117224d10a43f6bfcbcdc23e6eb9dac",
+            "3e803010fbae051c744e45e9b57a02f1e80605d1303f54b169e58c2fd4558ae6"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/fixtures.rb",
+          "key": "ActiveRecord::FixtureSet#default_fixture_model_class@0",
+          "bodies": [
+            "282158f5152df7a181beb35499523e94ca949e56562cc8e837cdc2d72fb3cbc1"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/fixtures.rb",
+          "key": "ActiveRecord::FixtureSet::<<self#default_fixture_model_name@0",
+          "bodies": [
+            "a579f4823f00beef3ee9eb658f548dcabf9d211b51249154351fb1a4f58b61de"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [],
+      "guards": [],
+      "answered": [
+        {
+          "owner": "ActiveSupport::TestCase",
+          "name": "%{accessor}",
+          "type": "(*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped",
+          "answered_by": "ActiveRecord::TestFixtures#method_missing",
+          "enabled_by": "fixtures :all",
+          "reads": null,
+          "forwards_to": null,
+          "on_include": null,
+          "required": "rails/test_help",
+          "expands": "unsettled_fixture_sets",
+          "by": [
+            "ActiveRecord::TestFixtures#method_missing",
+            "ActiveRecord::TestFixtures#active_record_fixture",
+            "ActiveRecord::TestFixtures#access_fixture",
+            "ActiveRecord::TestFixtures::ClassMethods#fixtures",
+            "ActiveRecord::TestFixtures::ClassMethods#setup_fixture_accessors",
+            "ActiveRecord::Fixture#find",
+            "ActiveRecord::FixtureSet#read_fixture_files",
+            "ActiveRecord::FixtureSet#default_fixture_model_class",
+            "ActiveRecord::FixtureSet::<<self#default_fixture_model_name"
+          ],
+          "untyped": "the text of its fixture file does not settle the names of its fixtures or its model, which sigfactory reads without running the file, so it stays untyped",
+          "overridden_by": [
+            "set_fixture_class",
+            "fixture_paths=",
+            "fixture_paths"
+          ]
+        }
+      ],
+      "assumed": [
+        "requiring rails/test_help includes ActiveRecord::TestFixtures in ActiveSupport::TestCase and starts its fixture_paths with test/fixtures, and no code of the app adds a path",
+        "the fixtures a test reads are the ones the fixture files name, loaded from those files",
+        "no code of the app defines method_missing on a test class ahead of TestFixtures"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    }
+  ]
+}

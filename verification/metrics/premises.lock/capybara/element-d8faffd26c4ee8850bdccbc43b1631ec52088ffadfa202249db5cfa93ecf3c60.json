@@ -1,0 +1,1 @@
+{"form":{"name":"tree-1","prism":"1.9.0"},"capybara lib/capybara/node/element.rb Capybara::Node::Element#set@0":{"markers":["def set(value, **options)","synchronize { base.set(value, **options) }"],"claim":"set runs the driver's set in synchronize and returns the element itself.","reviewed":{"dcfd71a47ea9b8ec867b77ac3eec23e4594787ce45194ca2849827728d1799fe":"capybara-3.40.0"}}}

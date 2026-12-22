@@ -1,0 +1,1 @@
+{"form":{"name":"tree-1","prism":"1.9.0"},"turbo-rails app/channels/turbo/streams/broadcasts.rb Turbo::Streams::Broadcasts#broadcast_replace_to@0":{"markers":["action: :replace,"],"claim":"broadcast_replace_to returns what broadcast_action_to returns with the action replace.","reviewed":{"5e5a90b4d3d8b6ea3d6794cab4a0d56e86527672175e4b6970f9a2d82d3874a9":"turbo-rails-2.0.23"}}}

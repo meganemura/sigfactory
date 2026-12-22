@@ -35,7 +35,6 @@ require_relative "../../lib/sigfactory/receivers"
 
 module Contracts
   module Shipped
-    FILE = Sigfactory::Contracts::FILE
     DIRECTORY = Sigfactory::Contracts::DIRECTORY
     LOCK = File.expand_path("../../test/fixture/shop/Gemfile.lock", __dir__)
     COMMAND = "ruby verification/contracts/shipped.rb --cache DIR"
@@ -880,21 +879,11 @@ module Contracts
       abort "usage: ruby verification/contracts/shipped.rb [--check] [--cache DIR]" unless argv.empty?
 
       written = text(cache:)
-      if File.directory?(DIRECTORY)
-        files = ContractFiles.contracts(written)
-        return ContractFiles.write(DIRECTORY, files) unless check
-        return if ContractFiles.matches?(DIRECTORY, files)
+      files = ContractFiles.contracts(written)
+      return ContractFiles.write(DIRECTORY, files) unless check
+      return if ContractFiles.matches?(DIRECTORY, files)
 
-        abort "#{DIRECTORY} is not what the contract folders give. Run `#{COMMAND}`."
-      end
-      current = File.file?(FILE) ? File.read(FILE, encoding: "UTF-8") : nil
-      if check
-        return if written == current
-
-        warn "#{FILE} is not what the contract folders give. Run `#{COMMAND}`."
-        exit 1
-      end
-      File.write(FILE, written)
+      abort "#{DIRECTORY} is not what the contract folders give. Run `#{COMMAND}`."
     rescue Refused => e
       abort e.message
     end
