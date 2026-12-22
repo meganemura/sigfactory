@@ -1898,11 +1898,86 @@ module Sigfactory
           # code (a partial double, a stub, a helper that changes it), may
           # answer the name with another value.
           return "the file calls `#{name}` at line #{at}, which reaches the memoized values" if Outline.reaches_memo?(part)
+          return "the file calls `#{name}` at line #{at}, which gives the example as a value" if name == EXAMPLE_READER
+          return "the file hands the class of the example to `#{name}` at line #{at}" if Outline.hands_class?(part)
           if (part.arguments&.arguments || []).any? { Outline.holds_self?(_1) } || (part.receiver && name != "class" && Outline.holds_self?(part.receiver) && !part.receiver.is_a?(Prism::SelfNode))
             return "the file hands the example to `#{name}` at line #{at}, which may change what it answers"
           end
+        when Prism::SymbolNode, Prism::StringNode
+          return "the file names #{EXAMPLE_READER} at line #{at}, which gives the example as a value" if part.unescaped.include?(EXAMPLE_READER)
         end
         parts.concat(part.compact_child_nodes)
+      end
+      nil
+    end
+
+    # The method, and the variable, where RSpec's Example keeps the object
+    # its block runs on.
+    EXAMPLE_READER = "example_group_instance" #: String
+
+    # Whether a call is given the class of self, as
+    # `allow_any_instance_of(self.class)` is, which may then define any
+    # method of it.
+    # @rbs call: Prism::CallNode
+    #: (Prism::CallNode) -> bool
+    def self.hands_class?(call)
+      parts = (call.arguments&.arguments || []).dup #: Array[Prism::Node]
+      until parts.empty?
+        part = parts.pop || raise
+        return true if part.is_a?(Prism::CallNode) && !part.receiver.nil? && on_self?(part)
+
+        # `self.class.name` reads the class and hands out a name.
+        inner = part.is_a?(Prism::CallNode) ? part.receiver : nil
+        parts.concat(part.compact_child_nodes.reject { _1.equal?(inner) })
+      end
+      false
+    end
+
+    # The blocks that run on something other than an example: a module, a
+    # class, a shared group, a matcher or a factory, or whatever self is
+    # around the call.
+    BODIES = %w[configure included extended prepended class_methods new define refine shared_examples shared_examples_for shared_context].to_set.freeze #: Set[String]
+
+    # What a file holds that changes the example it runs in, outside the
+    # groups it writes: a hook of the configuration, a method of a helper
+    # module, and a shared context run in the examples of other files. A
+    # module extended there, or a method made there, answers ahead of a
+    # let. In a class or module body, and in the blocks of BODIES, self is
+    # no example. A group's own body is dynamic_lets' to read, and changes
+    # the examples of its own file alone.
+    # @rbs tree: Prism::Node
+    #: (Prism::Node) -> [Integer, String]?
+    def self.changes_example(tree)
+      pending = [[tree, false]] #: Array[[Prism::Node, bool]]
+      until pending.empty?
+        node, inside = pending.pop || raise
+        at = node.location.start_line
+        case node
+        when Prism::ClassNode, Prism::ModuleNode then inside = false
+        when Prism::LambdaNode then inside = true
+        when Prism::DefNode
+          return [at, "defines #{node.name} in a block or a def"] if inside
+
+          inside = node.receiver.nil?
+        when Prism::AliasMethodNode, Prism::UndefNode
+          return [at, "changes a method in a block or a def"] if inside
+        when Prism::SymbolNode, Prism::StringNode
+          return [at, "names #{EXAMPLE_READER}"] if node.unescaped.include?(EXAMPLE_READER)
+        when Prism::CallNode
+          next if Specs.group?(node)
+
+          name = node.name.to_s
+          return [at, "calls #{name}"] if name == EXAMPLE_READER || name == "instance_exec" || hands_class?(node)
+          matcher = name == "include"
+          return [at, "calls #{name} on the example"] if inside && OPENERS.include?(name) && on_self?(node.receiver) && !matcher && !sent_plainly?(node)
+
+          if (block = node.block).is_a?(Prism::BlockNode)
+            pending << [block, inside || !BODIES.include?(name)]
+            node.compact_child_nodes.each { pending << [_1, inside] unless _1.equal?(block) }
+            next
+          end
+        end
+        node.compact_child_nodes.each { pending << [_1, inside] }
       end
       nil
     end
@@ -2146,6 +2221,9 @@ module Sigfactory
       # `allow(itself)` do, so the place is not one the checks below see.
       if (line = Outline.example_escapes(result.value))
         return "#{path} holds the example as a value at line #{line}, which any code may then change"
+      end
+      if (change = Outline.changes_example(result.value))
+        return "#{path} #{change.last} at line #{change.first}, which may change what an example answers"
       end
       reader = Reader.new([], path)
       reader.read(result.value)
