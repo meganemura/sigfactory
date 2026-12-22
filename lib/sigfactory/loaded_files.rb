@@ -135,7 +135,16 @@ module Sigfactory
         given = node.arguments&.arguments || [] #: Array[Prism::Node]
         named = node.name == :expand_path ? given.first : given.last
         named ||= node.receiver
-        named ? spelled?(named) : false
+        return false unless named && spelled?(named)
+
+        # A string may end in the middle of a name (`stem + ".rb"`), and
+        # what joins a list is no name (`%w[a b].join("_")`).
+        end_of = named.is_a?(Prism::StringNode) ? named.unescaped : "/"
+        case node.name
+        when :+ then end_of.include?("/") || node.receiver&.slice&.delete_prefix("::") == "Rails.root"
+        when :join then !node.receiver.is_a?(Prism::ArrayNode) && end_of.match?(/[[:alnum:]]/)
+        else true
+        end
       else false
       end
     end
