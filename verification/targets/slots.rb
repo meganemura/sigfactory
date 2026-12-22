@@ -37,6 +37,7 @@
 # --signatures (the app's sig/sigfactory), each such writer that
 # results.json does not hold counts as a typed result.
 require "json"
+require_relative "../../lib/sigfactory/stats"
 require "fileutils"
 require "optparse"
 require "set"
@@ -94,16 +95,22 @@ module Slots
     [/is untyped \(the def at/, "body value the checker typed untyped"],
   ].freeze
 
-  Slot = Struct.new(:kind, :owner, :name, :method, :typed, :reason, :singleton, keyword_init: true)
+  Slot = Struct.new(:kind, :owner, :name, :method, :typed, :interface, :reason, :singleton, keyword_init: true)
 
   def self.slots(results)
-    methods = results.fetch("methods", []).map { Slot.new(kind: "results", owner: _1["owner"], name: _1["name"], singleton: _1["singleton"] == true, typed: typed?(_1), reason: _1["reason"]) }
-    params = results.fetch("parameters", []).map { Slot.new(kind: "parameters", owner: _1["owner"], name: _1["parameter"], method: _1["method"], typed: typed?(_1), reason: _1["reason"]) }
-    ivars = results.fetch("variables", []).map { Slot.new(kind: "ivars", owner: _1["owner"], name: _1["name"], typed: typed?(_1), reason: _1["reason"]) }
+    methods = results.fetch("methods", []).map { Slot.new(kind: "results", owner: _1["owner"], name: _1["name"], singleton: _1["singleton"] == true, typed: typed?(_1), interface: interface?(_1), reason: _1["reason"]) }
+    params = results.fetch("parameters", []).map { Slot.new(kind: "parameters", owner: _1["owner"], name: _1["parameter"], method: _1["method"], typed: typed?(_1), interface: interface?(_1), reason: _1["reason"]) }
+    ivars = results.fetch("variables", []).map { Slot.new(kind: "ivars", owner: _1["owner"], name: _1["name"], typed: typed?(_1), interface: interface?(_1), reason: _1["reason"]) }
     methods + params + ivars
   end
 
-  def self.typed?(row) = !row["type"].nil? && row["type"] != "untyped"
+  def self.typed?(row) = !row["type"].nil? && row["type"] != "untyped" && !interface?(row)
+
+  # Whether all that is known of a slot is the methods it needs: the row
+  # names the interface beside its reason, since the rounds decide no type
+  # there, or has it as its type. Such a slot stays among the untyped ones
+  # with its cause, and is counted apart from the typed ones.
+  def self.interface?(row) = !row["interface"].nil? || Sigfactory::Stats.interface?(row["type"])
 
   WRITER = /\A\s*(?:%a\{[^}]*\}\s*)*def ([a-z_]\w*=): \[Value\] \(Value\) (?:\?\{[^}]*\}\s*)?-> Value\s*\z/
   OWNER = /\A\s*(?:class|module) (::[\w:]+)/
@@ -212,12 +219,13 @@ end
     end
     by_kind = %w[results parameters ivars].to_h do |kind|
       of = all.select { _1.kind == kind }
-      [kind, { "total" => of.size, "typed" => of.count(&:typed) }]
+      [kind, { "total" => of.size, "typed" => of.count(&:typed), "interface" => of.count(&:interface) }]
     end
     {
       "version" => VERSION,
       "total" => all.size,
       "typed" => all.count(&:typed),
+      "interface" => all.count(&:interface),
       "by_kind" => by_kind,
       "gamma" => split && gamma(all, split),
       "causes" => counts.sort_by { |name, c| [-c["freed_alone"], -c["untyped"], name] }.map { |name, c| { "cause" => name, **c } },

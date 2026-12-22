@@ -46,11 +46,27 @@ class DeclarationCoverageTest < Minitest::Test
         end
       end
     RBS
-    assert_equal({ typed: 0, total: 8, percentage: 0.0 }, default[:total])
-    assert_equal({ typed: 5, total: 8, percentage: 62.5 }, full[:total])
+    assert_equal({ typed: 0, interface: 0, total: 8, percentage: 0.0 }, default[:total])
+    assert_equal({ typed: 5, interface: 0, total: 8, percentage: 62.5 }, full[:total])
     assert_equal 3, full[:parameters][:typed]
     assert_equal 1, full[:ivars][:total]
     assert_equal 3, full[:results][:total]
+  end
+
+  def test_a_slot_known_by_its_needs_is_counted_apart
+    report = inventory("class A; def f(x, y, z); @a = x; @b = y; end; end").measure([<<~RBS])
+      class A
+        interface _Needs_label
+          def label: (?) -> untyped
+        end
+        @a: _Needs_label
+        @b: ::Integer
+        def f: (_Needs_label, ::Integer, ::Array[_Needs_label]) -> untyped
+      end
+    RBS
+    assert_equal [1, 2, 3], report[:parameters].values_at(:typed, :interface, :total)
+    assert_equal [1, 1, 2], report[:ivars].values_at(:typed, :interface, :total)
+    assert_equal [2, 3, 6], report[:total].values_at(:typed, :interface, :total)
   end
 
   def test_binding_shapes_and_overloads

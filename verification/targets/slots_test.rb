@@ -25,6 +25,18 @@ class SlotsTest < Minitest::Test
     ],
   }.freeze
 
+  def test_a_slot_known_by_its_needs_is_counted_apart_and_keeps_its_cause
+    row = { "owner" => "::A", "method" => "f" }
+    report = Slots.report({ "parameters" => [
+      row.merge("parameter" => "x", "type" => "::Integer"),
+      row.merge("parameter" => "y", "reason" => "a call of send at a.rb:1 names its method at run time", "interface" => "::A::_Needs_label"),
+      row.merge("parameter" => "z", "type" => "::A::_Needs_label", "reason" => "a call of send at a.rb:1 names its method at run time")
+    ] })
+
+    assert_equal [3, 1, 2], report.values_at("total", "typed", "interface")
+    assert_equal 2, report["causes"].sum { _1["untyped"] }
+  end
+
   def test_a_writer_the_signatures_type_alone_counts_as_typed
     Dir.mktmpdir do |dir|
       File.write(File.join(dir, "a.rbs"), <<~RBS)
@@ -50,7 +62,7 @@ class SlotsTest < Minitest::Test
     report = Slots.report(RESULTS)
     assert_equal 7, report["total"]
     assert_equal 2, report["typed"]
-    assert_equal({ "results" => { "total" => 4, "typed" => 1 }, "parameters" => { "total" => 1, "typed" => 1 }, "ivars" => { "total" => 2, "typed" => 0 } }, report["by_kind"])
+    assert_equal({ "results" => { "total" => 4, "typed" => 1, "interface" => 0 }, "parameters" => { "total" => 1, "typed" => 1, "interface" => 0 }, "ivars" => { "total" => 2, "typed" => 0, "interface" => 0 } }, report["by_kind"])
     causes = report["causes"].to_h { [_1["cause"], [_1["untyped"], _1["freed_alone"]]] }
     assert_equal [2, 2], causes.fetch("def the checker does not read (define_method, unread file)")
     assert_equal [2, 2], causes.fetch("instance_variable_set on an object the checker does not follow")

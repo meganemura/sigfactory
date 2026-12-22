@@ -35,6 +35,8 @@ module Sigfactory
 
       attr_reader untyped(): Integer
 
+      attr_reader interface(): Integer
+
       attr_reader error(): Integer
 
       attr_reader total(): Integer
@@ -49,12 +51,12 @@ module Sigfactory
 
       attr_reader incomplete(): bool
 
-      def self.new: (Integer typed, Integer untyped, Integer error, Integer total, Float? percentage, String? reason, Integer files, Integer unread, bool incomplete) -> instance
-                  | (typed: Integer, untyped: Integer, error: Integer, total: Integer, percentage: Float?, reason: String?, files: Integer, unread: Integer, incomplete: bool) -> instance
+      def self.new: (Integer typed, Integer untyped, Integer interface, Integer error, Integer total, Float? percentage, String? reason, Integer files, Integer unread, bool incomplete) -> instance
+                  | (typed: Integer, untyped: Integer, interface: Integer, error: Integer, total: Integer, percentage: Float?, reason: String?, files: Integer, unread: Integer, incomplete: bool) -> instance
 
-      def self.members: () -> [ :typed, :untyped, :error, :total, :percentage, :reason, :files, :unread, :incomplete ]
+      def self.members: () -> [ :typed, :untyped, :interface, :error, :total, :percentage, :reason, :files, :unread, :incomplete ]
 
-      def members: () -> [ :typed, :untyped, :error, :total, :percentage, :reason, :files, :unread, :incomplete ]
+      def members: () -> [ :typed, :untyped, :interface, :error, :total, :percentage, :reason, :files, :unread, :incomplete ]
     end
 
     class VerifiedCoverage < Data
@@ -100,6 +102,16 @@ module Sigfactory
     end
 
     TYPE_NOTE: String
+
+    # The interfaces that say which methods a body asks of a parameter are
+    # named so. Such a type gives no class, and what a call on it returns is
+    # untyped, so nothing it types is counted together with a class.
+    NEEDS: Regexp
+
+    # Whether a type, as text, holds such an interface.
+    # @rbs type: String?
+    # : (String?) -> bool
+    def self.interface?: (String?) -> bool
 
     # Computes type coverage over the checked Ruby files and loaded RBS texts.
     # Reuses the methods_typed / methods definition from docs/metrics.md:

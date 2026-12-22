@@ -25,6 +25,7 @@ module Sigfactory
     CallCoverage = Data.define(
       :typed, #: Integer
       :untyped, #: Integer
+      :interface, #: Integer
       :error, #: Integer
       :total, #: Integer
       :percentage, #: Float?
@@ -54,6 +55,16 @@ module Sigfactory
 
     TYPE_NOTE = "methods with a non-untyped return type count as typed; untyped skeletons and signatures with an untyped return type stay untyped" #: String
 
+    # The interfaces that say which methods a body asks of a parameter are
+    # named so. Such a type gives no class, and what a call on it returns is
+    # untyped, so nothing it types is counted together with a class.
+    NEEDS = /(?<![A-Za-z0-9_])_Needs(?:_\w+)?(?![A-Za-z0-9])/ #: Regexp
+
+    # Whether a type, as text, holds such an interface.
+    # @rbs type: String?
+    #: (String?) -> bool
+    def self.interface?(type) = type.to_s.match?(NEEDS)
+
     # Computes type coverage over the checked Ruby files and loaded RBS texts.
     # Reuses the methods_typed / methods definition from docs/metrics.md:
     # distinct methods defined in checked files, counted as typed when their
@@ -82,6 +93,7 @@ module Sigfactory
     def self.call_coverage(call_files)
       typed = 0
       untyped = 0
+      interface = 0
       error = 0
       unread = 0
       call_files.each do |file|
@@ -92,13 +104,13 @@ module Sigfactory
 
         (file["calls"] || []).each do |entry|
           case entry["kind"]
-          when "typed" then typed += 1
+          when "typed" then interface?(entry["receiver_type"]) ? interface += 1 : typed += 1
           when "untyped" then untyped += 1
           else error += 1
           end
         end
       end
-      total = typed + untyped + error
+      total = typed + interface + untyped + error
       incomplete = unread.positive?
       reason = if total.zero?
                  incomplete ? "incomplete run: #{unread} of #{call_files.size} files were not typed" : "no method calls in checked files"
@@ -106,7 +118,7 @@ module Sigfactory
                  "incomplete run: #{unread} of #{call_files.size} files were not typed"
                end
       percentage = total.positive? ? percent(typed, total) : nil
-      CallCoverage.new(typed: typed, untyped: untyped, error: error, total: total, percentage: percentage,
+      CallCoverage.new(typed: typed, untyped: untyped, interface: interface, error: error, total: total, percentage: percentage,
                        reason: reason, files: call_files.size, unread: unread, incomplete: incomplete)
     end
 
@@ -213,6 +225,7 @@ module Sigfactory
       call_line = "#{call_line} [incomplete: #{cc.unread} unread]" if cc.incomplete && cc.percentage
       lines << call_line
       lines << "  breakdown: #{cc.typed} typed, #{cc.untyped} untyped, #{cc.error} error across #{cc.files} #{cc.files == 1 ? "file" : "files"}"
+      lines << "  interface only: #{cc.interface} #{cc.interface == 1 ? "call" : "calls"} on a value known by the methods it needs, not counted as typed" if cc.interface.positive?
       lines << "Verified coverage: #{format_ratio(vc.verified, vc.total, vc.percentage, vc.reason, "generated methods")}"
       lines << "  measured at app commit #{short_rev(vc.app_revision.to_s)}; edits since then are not in it" if vc.percentage
       lines << "  scope: #{report.scope.empty? ? "all checked files" : report.scope.join(", ")}"
@@ -238,6 +251,7 @@ module Sigfactory
         "call_coverage" => {
           "typed" => cc.typed,
           "untyped" => cc.untyped,
+          "interface" => cc.interface,
           "error" => cc.error,
           "total" => cc.total,
           "percentage" => cc.percentage,
@@ -342,7 +356,8 @@ module Sigfactory
           full = decl.name.absolute? || nesting.empty? ? name : "#{nesting.join("::")}::#{name}"
           collect_typed(decl.members, full.split("::"), typed)
         when RBS::AST::Members::MethodDefinition
-          next unless decl.overloads.any? { !_1.method_type.type.return_type.is_a?(RBS::Types::Bases::Any) }
+          returned = decl.overloads.map { _1.method_type.type.return_type } #: Array[untyped]
+          next unless returned.any? { !_1.is_a?(RBS::Types::Bases::Any) && !interface?(_1.to_s) }
 
           owner = nesting.join("::")
           next if owner.empty?
