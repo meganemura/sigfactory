@@ -179,6 +179,53 @@ row("the other engine: deconstruct_keys(nil) written") do
   taking(input { def prepare = (deconstruct_keys(nil)[:v] = "written") && self }, field: { resolve_legacy_instance_method: true }, more: NEXT).execute("{ a(i: { v: 3 }) }")
 end
 
+# 9. A Relay mutation, whose arguments travel in one input object.
+def relay(arguments: [:v, Integer], options: {}, base: GraphQL::Schema::RelayClassicMutation, mutation: nil, field: {}, more: nil, &body)
+  body ||= ->(_) { define_method(:resolve) { |v: :absent, **rest| ($got = rest.empty? ? v : rest) && { ok: "" } } }
+  change = Class.new(base) do
+    graphql_name "Change"
+    class_exec(&mutation) if mutation
+    argument(*arguments, **options)
+    field(:ok, String)
+    class_exec(nil, &body)
+  end
+  holder = Class.new(GraphQL::Schema::Object) { graphql_name("Mutation") && field(:change, mutation: change, **field) }
+  asked = Class.new(GraphQL::Schema::Object) { graphql_name("Query") && field(:b, String) }
+  Class.new(GraphQL::Schema) do
+    query(asked)
+    mutation(holder)
+    class_exec(&more) if more
+  end
+end
+RELAY = "mutation { change(input: { v: 3 }) { ok } }"
+row("Relay: control") { relay.execute(RELAY) }
+row("Relay: the client's id") { relay.execute("mutation { change(input: { v: 3, clientMutationId: \"x\" }) { ok } }") }
+row("Relay: extras of the class beside an argument of the name") { relay(arguments: [:path, Integer], mutation: -> { extras [:path] }) { define_method(:resolve) { |path:| ($got = path) && {} } }.execute(RELAY.sub("v: 3", "path: 3")) }
+row("Relay: an input class with its own to_kwargs") do
+  own = Class.new(GraphQL::Schema::InputObject) { graphql_name("BaseIn") && define_method(:to_kwargs) { super().merge(v: "own") } }
+  relay(mutation: -> { input_object_class own }).execute(RELAY)
+end
+row("Relay: an input class with its own to_h") do
+  own = Class.new(GraphQL::Schema::InputObject) { graphql_name("BaseIn") && define_method(:to_h) { super().merge(v: "own") } }
+  relay(mutation: -> { input_object_class own }).execute(RELAY)
+end
+row("Relay: own flatten_arguments") { relay(mutation: -> { define_method(:flatten_arguments) { |inputs| super(inputs).merge(v: "own") } }).execute(RELAY) }
+
+# 10. Values that no call of the name shows, and a validation that answers for itself.
+row("a bare super after a write of the keyword") do
+  base = Class.new(GraphQL::Schema::Mutation) { graphql_name("Base") && define_method(:resolve) { |v:| ($got = v) && {} } }
+  relay(base:) { class_eval("def resolve(v:) = (v = v.to_s) && super") }.execute("mutation { change(v: 3) { ok } }")
+end
+row("an input object from coerce_isolated_input") { $got = input.coerce_isolated_input({ "v" => "3" }).v }
+row("an input object from coerce_input") { $got = input.coerce_input({ "v" => "3" }, GraphQL::Query.new(schema, "{ __typename }").context).v }
+row("Query.new with options from a hash") { GraphQL::Query.new(schema, "{ a(v: \"3\") }", **{ validate: false }).result }
+row("a trace that answers validate itself") do
+  schema(more: -> { trace_with(Module.new { define_method(:validate) { |**| { errors: [], remaining_timeout: nil } } }) }).execute("{ a(v: \"3\") }")
+end
+row("a validation that runs out of time") { schema(more: -> { validate_timeout 0.0000001 }).execute("{ a(v: \"3\") }") }
+row("a validation with no room for errors") { schema(more: -> { validate_max_errors 0 }).execute("{ a(v: \"3\") }") }
+row("a document handed on") { schema.execute(document: GraphQL.parse("{ a(v: \"3\") }")) }
+
 pattern = Regexp.new(ARGV.fetch(0, ""))
 ROWS.each do |name, block|
   next unless name.match?(pattern)
