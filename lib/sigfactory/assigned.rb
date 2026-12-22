@@ -76,23 +76,26 @@ module Sigfactory
     # What the booted app says of the libraries that run its code: the class
     # each load hook ran its blocks on, whether its Psych loads YAML with no
     # class but its own plain ones, whether code outside the texts may call
-    # them, as it may a plain project's, and the source of each template that
-    # sigfactory reads no Ruby of.
+    # them, as it may a plain project's, the source of each template that
+    # sigfactory reads no Ruby of, and the app's files with code that the
+    # texts leave out, by path, whose calls are callers like the texts' own.
     Library = Data.define(
       :hooks, #: Hash[String, String]
       :safe_yaml, #: bool
       :plain, #: bool
-      :unread #: Array[String]
+      :unread, #: Array[String]
+      :others #: Hash[String, String]
     )
 
-    UNREAD = Library.new(hooks: {}, safe_yaml: false, plain: true, unread: Array.new.freeze) #: Library
+    UNREAD = Library.new(hooks: {}, safe_yaml: false, plain: true, unread: Array.new.freeze, others: Hash.new.freeze) #: Library
 
     # @rbs facts: Facts
     # @rbs lock: String?
     # @rbs unread: Array[String]
-    #: (Facts, String?, Array[String]) -> Library
-    def self.library(facts, lock, unread)
-      Library.new(hooks: facts.load_hooks.to_h { [_1.name, _1.base] }, safe_yaml: safe_yaml?(facts.ruby, lock), plain: facts.read_from == "text", unread:)
+    # @rbs others: Hash[String, String]
+    #: (Facts, String?, Array[String], ?Hash[String, String]) -> Library
+    def self.library(facts, lock, unread, others = {})
+      Library.new(hooks: facts.load_hooks.to_h { [_1.name, _1.base] }, safe_yaml: safe_yaml?(facts.ruby, lock), plain: facts.read_from == "text", unread:, others:)
     end
 
     # Whether YAML.load is a safe load in the app: Psych 4 made it one. Ruby
@@ -229,6 +232,7 @@ module Sigfactory
       # @rbs @taken: Array[Taken]
       # @rbs @at: String
       # @rbs @safe: Set[Prism::Node]
+      # @rbs @asked: Set[Prism::Node]
       # @rbs @opened: Set[String]
       # @rbs @hooked: Set[String]
       # @rbs @library: Library
@@ -237,6 +241,10 @@ module Sigfactory
       # @rbs @runs_hooks: bool
       # @rbs @changes_array: bool
       # @rbs @reopened: Set[String]
+      # @rbs @followed: Set[String]
+      # @rbs @values: Hash[String?, Array[Prism::Node?]]
+      # @rbs @receives: bool
+      # @rbs @foreign: Set[Symbol]
       # @rbs @mixes: Hash[String, Array[Prism::Node]]
 
       # @rbs files: Hash[String, String]
@@ -260,6 +268,8 @@ module Sigfactory
         @at = ""
         safe = Set.new #: Set[Prism::Node]
         @safe = safe.compare_by_identity
+        asked = Set.new #: Set[Prism::Node]
+        @asked = asked.compare_by_identity
         templates.each do |template|
           next unless (source = template.code)
 
@@ -271,6 +281,8 @@ module Sigfactory
         @hooked = Set.new
         @runs_hooks = @changes_array = false
         @reopened = Set.new
+        @followed = Set.new
+        @values = {}
         timed = {} #: Hash[Prism::Node, Symbol]
         @timed = timed.compare_by_identity
         @mixes = {}
@@ -293,7 +305,11 @@ module Sigfactory
         trees.each { |_, tree| modules_of(tree, nil) }
         trees.each { |_, tree| surveyed(tree) }
         rendered = templates.filter_map { |template| (source = template.code) && Prism.parse(source).value } #: Array[Prism::Node]
-        @given = GivenNames.new(trees.map(&:last) + rendered, @library.unread)
+        others = @library.others.transform_values { Prism.parse(_1) }.partition { |path, result| result.success? && !path.end_with?(".erb", ".haml", ".slim") }.map(&:to_h)
+        read = others.fetch(0).values.map(&:value) #: Array[Prism::Node]
+        @given = GivenNames.new(trees.map(&:last) + rendered, @library.unread + others.fetch(1).keys.map { @library.others.fetch(_1) }, read)
+        @receives = (trees.map(&:last) + rendered + read).any? { Code.receives?(_1) }
+        @foreign = read.flat_map { Code.defined_names(_1) }.to_set
         trees.each do |path, tree|
           @at = path
           opens(tree, NOWHERE)
@@ -635,7 +651,7 @@ module Sigfactory
         when Prism::DefNode
           host = at.host
           @opened << host if host && HOOKS.include?(node.name)
-          at = NOWHERE.with(inst: !host.nil? && node.receiver.nil?, method: (host ? [node, host.split("::").last.to_s] : nil))
+          at = NOWHERE.with(inst: !host.nil? && node.receiver.nil? && !of_classes?(host), method: (host ? [node, host.split("::").last.to_s] : nil))
         when Prism::AliasMethodNode
           names = [node.new_name, node.old_name]
           touch(node, nil, at, nil) unless names.all? { _1.is_a?(Prism::SymbolNode) && !BUILDERS.include?(_1.unescaped) }
@@ -643,6 +659,9 @@ module Sigfactory
           loud(node) if LOUD.include?(Literal.symbol(node.unescaped))
         when Prism::ConstantReadNode, Prism::ConstantPathNode
           loud(node) if LOADERS.include?(node.name.to_s) && !@safe.include?(node)
+          loud(node, "a use of Class the text does not follow") if node.name == :Class && names_class?(node) && !@asked.include?(node)
+        when Prism::WhenNode then node.conditions.each { asked(_1) }
+        when Prism::InNode then asked(node.pattern)
         when Prism::ConstantWriteNode, Prism::ConstantOrWriteNode, Prism::ConstantAndWriteNode, Prism::ConstantOperatorWriteNode
           assigned(node, node.name.to_s, node.value)
         when Prism::ConstantPathWriteNode, Prism::ConstantPathOrWriteNode, Prism::ConstantPathAndWriteNode, Prism::ConstantPathOperatorWriteNode
@@ -659,11 +678,42 @@ module Sigfactory
         node.compact_child_nodes.each { opens(_1, at) }
       end
 
+      # The calls that ask which class a value is of, and hand no class on.
+      ASKS = %i[is_a? kind_of? instance_of? === == != equal?].to_set.freeze #: Set[Symbol]
+
+      # Whether self in an instance method of the class may be a class: every
+      # class is an Object too, and one derived from Module is a module.
+      #: (String) -> bool
+      def of_classes?(host)
+        above = @classes[host]&.superclass
+        %w[Object BasicObject Module Class].include?(host.split("::").last) || (!above.nil? && %w[Module Class].include?(above.split("::").last))
+      end
+
+      # Class is read here only to be asked about, or to build a class where
+      # subclass reads it. Anywhere else, as in `Maker = Class` or
+      # `Class.send(:new, Box)`, it may derive a class the text does not show.
+      #: (Prism::Node?) -> void
+      def asked(node)
+        @asked << node if node && names_class?(node)
+      end
+
+      # Whether an expression may name Ruby's own Class.
+      #: (Prism::Node?) -> bool
+      def names_class?(node)
+        case node
+        when Prism::ConstantReadNode then node.name == :Class
+        when Prism::ConstantPathNode then node.name == :Class && (node.parent.nil? || node.parent&.slice&.delete_prefix("::") == "Object")
+        else false
+        end
+      end
+
       # The ways a call can build an object behind initialize, or change how
       # a class builds one.
       #: (Prism::CallNode, Around) -> void
       def called(node, at)
         args = node.arguments&.arguments || []
+        [node.receiver, *args].each { asked(_1) } if ASKS.include?(node.name)
+        asked(node.receiver) if node.name == :new
         if safe_load?(node) && (receiver = node.receiver)
           @safe << receiver
           loud(node, "a safe load of YAML") unless @library.safe_yaml
@@ -672,7 +722,7 @@ module Sigfactory
         end
         if BY_NAME.include?(node.name) then sent(node, node.name, args, at)
         elsif CHANGES.include?(node.name) then changed(node, node.name, args, at)
-        elsif node.name == :new && (block = node.block) && (block.is_a?(Prism::BlockArgumentNode) || Code.shapes?(block)) then subclass(node, node)
+        elsif node.name == :new && (block = node.block) && (block.is_a?(Prism::BlockArgumentNode) || Code.shapes?(block)) then derived(node, block)
         elsif node.name == :const_set then assigned(node, Code.literal_name(args.first)&.to_s, args[1])
         elsif %i[inject reduce to_proc].include?(node.name)
           name = Code.literal_name(node.name == :to_proc ? node.receiver : args.last)
@@ -748,11 +798,26 @@ module Sigfactory
       # duration: `length.public_send(unit).ago`. allocate would give an
       # object with no `ago`, and Ruby would raise before anything reads it.
       # Active Support defines the four names on nothing else, and no text
-      # may define one, or answer it through method_missing.
+      # may define one, or answer it through method_missing. The error holds
+      # the object, so no text may ask an error, or anything, for a receiver.
       #: (Prism::CallNode) -> bool
       def duration?(node)
         name = @timed[node] or return false
-        !may_define?(name) && !may_define?(:method_missing)
+        return false if @receives || @library.unread.any? { _1.match?(/\breceiver\b/) }
+
+        [name, :method_missing].none? { may_define?(_1) || @foreign.include?(_1) }
+      end
+
+      # Whether a text calls or names `receiver`, or walks every object: the
+      # two ways to reach an object that only an error holds.
+      # @rbs node: Prism::Node
+      #: (Prism::Node) -> bool
+      def self.receives?(node)
+        name = case node
+               when Prism::CallNode then node.name.to_s
+               when Prism::SymbolNode, Prism::StringNode then node.unescaped
+               end
+        %w[receiver each_object].include?(name) || node.compact_child_nodes.any? { receives?(_1) }
       end
 
       # A call that runs a block or a string with a class as self, defines,
@@ -813,9 +878,21 @@ module Sigfactory
       # an initialize of its own runs that in place of Box's.
       #: (Prism::Node, Prism::Node) -> void
       def subclass(node, value)
-        return unless value.is_a?(Prism::CallNode) && value.name == :new && ruby_class?(value.receiver) && (above = value.arguments&.arguments&.first)
+        return unless value.is_a?(Prism::CallNode) && value.name == :new && (ruby_class?(value.receiver) || names_class?(value.receiver)) && (above = value.arguments&.arguments&.first)
 
         touch(node, above, NOWHERE, "a class derived from one the text does not name")
+      end
+
+      # A new with a block that may give a class an initialize. Class is also
+      # what `Box.class` gives, and a value the text does not name may be it.
+      #: (Prism::CallNode, Prism::Node) -> void
+      def derived(node, block)
+        receiver = node.receiver
+        subclass(node, node)
+        return if receiver.nil? || receiver.is_a?(Prism::SelfNode) || receiver.is_a?(Prism::ConstantReadNode) || receiver.is_a?(Prism::ConstantPathNode)
+        return unless block.is_a?(Prism::BlockNode) || (receiver.is_a?(Prism::CallNode) && receiver.name == :class && !receiver.receiver.is_a?(Prism::SelfNode))
+
+        loud(node, "a class derived from one the text does not name")
       end
 
       # A constant the texts give a class by hand, and then open with
@@ -826,8 +903,14 @@ module Sigfactory
       def assigned(node, name, value)
         return if name ? !@reopened.include?(name) : @reopened.empty?
 
+        held(node, value)
+      end
+
+      # Opens the class that a value a constant takes may be.
+      #: (Prism::Node, Prism::Node?) -> void
+      def held(node, value)
         case value
-        when Prism::ConstantReadNode, Prism::ConstantPathNode then named(value.slice)
+        when Prism::ConstantReadNode, Prism::ConstantPathNode then touch(node, value, NOWHERE, "a class under a name the text assigns")
         when Prism::CallNode
           return subclass(node, value) if value.name == :new && ruby_class?(value.receiver)
           return if %w[Struct.new Data.define].include?([value.receiver&.slice&.delete_prefix("::"), value.name].join("."))
@@ -963,6 +1046,12 @@ module Sigfactory
       #: (Prism::Node) -> void
       def surveyed(node)
         case node
+        when Prism::ConstantWriteNode, Prism::ConstantOrWriteNode, Prism::ConstantAndWriteNode, Prism::ConstantOperatorWriteNode
+          (@values[node.name.to_s] ||= []) << node.value
+        when Prism::ConstantPathWriteNode, Prism::ConstantPathOrWriteNode, Prism::ConstantPathAndWriteNode, Prism::ConstantPathOperatorWriteNode
+          (@values[node.target.name.to_s] ||= []) << node.value
+        when Prism::ConstantTargetNode, Prism::ConstantPathTargetNode
+          (@values[node.name.to_s] ||= []) << nil
         when Prism::DefNode, Prism::SingletonClassNode
           # `def list.each` gives one array an each of its own.
           on = node.is_a?(Prism::DefNode) ? node.receiver : node.expression
@@ -973,6 +1062,7 @@ module Sigfactory
         when Prism::CallNode
           receiver = node.receiver
           @runs_hooks = true if node.name == :run_load_hooks
+          (@values[Code.literal_name(node.arguments&.arguments&.first)&.to_s] ||= []) << node.arguments&.arguments&.[](1) if node.name == :const_set
           @timed[receiver] = node.name if receiver.is_a?(Prism::CallNode) && %i[ago from_now since until].include?(node.name)
           changing = CHANGES.include?(node.name) || BY_NAME.include?(node.name)
           @changes_array = true if (changing && Code.array?(receiver)) || (node.name == :refine && Code.array?(node.arguments&.arguments&.first))
@@ -1003,6 +1093,10 @@ module Sigfactory
           end
         when Prism::ConstantReadNode, Prism::ConstantPathNode
           named(receiver.slice)
+          name = receiver.name.to_s
+          # A name the texts assign, as `Kid = Class.new(Box)`, may be a class
+          # of the texts under another name.
+          held_by(name).each { held(node, _1) } if @followed.add?(name)
         when Prism::LocalVariableReadNode, Prism::ItLocalVariableReadNode
           name = receiver.is_a?(Prism::ItLocalVariableReadNode) ? :it : receiver.name
           (passed = at.locals[name]) ? named(passed) : loud(node, what)
@@ -1010,6 +1104,11 @@ module Sigfactory
           loud(node, what)
         end
       end
+
+      # The values the texts give a constant of the name, and each one they
+      # give a constant whose name they do not spell.
+      #: (String) -> Array[Prism::Node?]
+      def held_by(name) = @values.fetch(name, []) + @values.fetch(nil, [])
 
       # Opens the classes of the texts that a written name may be.
       #: (String) -> void

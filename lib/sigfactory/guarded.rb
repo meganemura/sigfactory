@@ -66,6 +66,10 @@ module Sigfactory
     # path, the lines that have a note already. seen holds the public
     # methods, by owner and name, that no call the caller cannot see may
     # reach: each call of one is a call on self that the walk reads.
+    # truths holds the calls with no receiver, by path, line, column, and
+    # name, whose value is never nil or false, so `render(:new) and return`
+    # always returns. others holds the app's files with code that files
+    # leaves out, such as an initializer, which may define the call again.
     # written holds the writes, by path, line, and name, whose value the
     # checker typed without nil. writes holds the values themselves, so
     # a def can exclude types written only in another action.
@@ -76,9 +80,12 @@ module Sigfactory
     # @rbs taken: Hash[String, Set[Integer]]
     # @rbs seen: Set[[String, Symbol]]
     # @rbs written: Set[[String, Integer, String]]
-    #: (Hash[String, String], Array[Facts::Controller], Array[[String, String, String]], ?taken: Hash[String, Set[Integer]], ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?writes: Array[Results::Assignment]) -> Array[Note]
-    def self.notes(files, controllers, variables, taken: {}, seen: Set.new, written: Set.new, writes: [])
+    # @rbs truths: Set[[String, Integer, Integer, String]]
+    # @rbs others: Hash[String, String]
+    #: (Hash[String, String], Array[Facts::Controller], Array[[String, String, String]], ?taken: Hash[String, Set[Integer]], ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?writes: Array[Results::Assignment], ?truths: Set[[String, Integer, Integer, String]], ?others: Hash[String, String]) -> Array[Note]
+    def self.notes(files, controllers, variables, taken: {}, seen: Set.new, written: Set.new, writes: [], truths: Set.new, others: {})
       code = Assigned::Code.new(files)
+      truths = library_only(truths, files, others)
       modules = module_defs(files)
       used = taken.transform_values(&:dup)
       groups = writes.group_by { [_1.owner.to_s, _1.name] }
@@ -86,7 +93,7 @@ module Sigfactory
         held = held(type)
         next [] unless code.classes.key?(owner)
 
-        walk = Walk.new(code, modules, controllers, owner, name.to_sym, seen:, written:)
+        walk = Walk.new(code, modules, controllers, owner, name.to_sym, seen:, written:, truths:)
         choices = walk.narrower(type, groups.fetch([owner, name], [])).to_h
         walk.guarded.each { |found| choices[found] ||= held } if held
         choices.filter_map do |found, chosen|
@@ -119,6 +126,112 @@ module Sigfactory
         end
       end
       found
+    end
+
+    # The calls of the truths that hold for every object. The checker reads a
+    # call on self with the class the text is in, and a subclass of it may
+    # define the method again and return nil. So only the two calls an action
+    # ends with count, and only where the texts show that they leave both to
+    # the library: no text defines or spells the name, defines a method under
+    # a name it does not spell, or runs a string as code.
+    # @rbs truths: Set[[String, Integer, Integer, String]]
+    # @rbs files: Hash[String, String]
+    # @rbs others: Hash[String, String]
+    #: (Set[[String, Integer, Integer, String]], Hash[String, String], ?Hash[String, String]) -> Set[[String, Integer, Integer, String]]
+    def self.library_only(truths, files, others = {})
+      kept = truths.select { ENDERS.include?(_1.last) }.to_set
+      return kept if kept.empty?
+
+      spelled = Set.new #: Set[String]
+      # What does not parse among the others is no Ruby, such as a shell script.
+      trees = files.values.map { Prism.parse(_1).value } + others.values.map { Prism.parse(_1) }.select(&:success?).map(&:value) #: Array[Prism::Node]
+      trees.each do |tree|
+        pending = [tree]
+        while (node = pending.pop)
+          return Set.new if unnamed?(node)
+
+          case node
+          when Prism::DefNode then spelled << node.name.to_s
+          when Prism::SymbolNode, Prism::StringNode then spelled << node.unescaped
+          when Prism::ConstantWriteNode
+            # A key of a constant's hash, as in `OPTIONS = { render: 1 }`,
+            # defines nothing until a computed name takes it.
+            value = node.value
+            value = value.receiver if value.is_a?(Prism::CallNode) && value.name == :freeze
+            if value.is_a?(Prism::HashNode)
+              pending.concat(values(value))
+              next
+            end
+          end
+          pending.concat(node.compact_child_nodes)
+        end
+      end
+      kept.reject { spelled.include?(_1.last) }.to_set
+    end
+
+    # The calls that end an action, as `render(:new) and return` does.
+    ENDERS = %w[render redirect_to].to_set.freeze #: Set[String]
+
+    # The calls that define a method by a name they are given, of Ruby, of
+    # Forwardable, and of Active Support.
+    DEFINER = /\A(?:re)?define_|\Adef_|\Aalias_|\A(?:attr|[mc]attr|thread_[mc]attr)(?:_|\z)|\A(?:instance_)?delegate|\Aclass_attribute\z/ #: Regexp
+
+    # The calls that run a string as code.
+    EVALS = %i[eval class_eval module_eval instance_eval].to_set.freeze #: Set[Symbol]
+
+    # The calls that call a method by a name they are given.
+    SENDS = %i[send public_send __send__].to_set.freeze #: Set[Symbol]
+
+    # Whether the node may define a method under a name the text does not
+    # spell. A computed send with no other argument defines none, since
+    # every call that defines a method takes the name.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> bool
+    def self.unnamed?(node)
+      case node
+      when Prism::SymbolNode, Prism::StringNode
+        # A string can hold bytes that are no text, such as a file's header.
+        name = Literal.symbol(node.unescaped)
+        EVALS.include?(name) || DEFINER.match?(name)
+      when Prism::AliasMethodNode then !node.new_name.is_a?(Prism::SymbolNode)
+      when Prism::CallNode
+        args = node.arguments&.arguments || []
+        return !args.empty? if EVALS.include?(node.name)
+        if SENDS.include?(node.name)
+          return false if args.size == 1 && !args.first.is_a?(Prism::SplatNode)
+
+          return !literal?(args.first)
+        end
+
+        DEFINER.match?(node.name) && !args.all? { literal?(_1) }
+      else false
+      end
+    end
+
+    # Whether an argument spells the names it gives: a symbol, a string, or
+    # options that put no prefix before a name.
+    # @rbs node: Prism::Node?
+    #: (Prism::Node?) -> bool
+    def self.literal?(node)
+      case node
+      when Prism::SymbolNode, Prism::StringNode then true
+      when Prism::KeywordHashNode
+        node.elements.all? { |pair| pair.is_a?(Prism::AssocNode) && (key = pair.key).is_a?(Prism::SymbolNode) && key.unescaped != "prefix" }
+      else false
+      end
+    end
+
+    # The values of a hash and of each hash in it, and its keys that are no
+    # plain symbol.
+    # @rbs hash: Prism::HashNode
+    #: (Prism::HashNode) -> Array[Prism::Node]
+    def self.values(hash)
+      hash.elements.flat_map do |pair|
+        next [pair] unless pair.is_a?(Prism::AssocNode) && pair.key.is_a?(Prism::SymbolNode)
+
+        value = pair.value
+        value.is_a?(Prism::HashNode) ? values(value) : [value]
+      end
     end
 
     # The type without nil, or nil when nil is all it holds or it holds
@@ -212,9 +325,11 @@ module Sigfactory
       # @rbs @writers: Hash[[String, Symbol], bool]
       # @rbs @seen: Set[[String, Symbol]]
       # @rbs @written: Set[[String, Integer, String]]
+      # @rbs @truths: Set[[String, Integer, Integer, String]]
 
-      #: (Assigned::Code, Hash[Symbol, Array[Prism::DefNode]], Array[Facts::Controller], String, Symbol, ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]]) -> void
-      def initialize(code, modules, controllers, owner, name, seen: Set.new, written: Set.new)
+      #: (Assigned::Code, Hash[Symbol, Array[Prism::DefNode]], Array[Facts::Controller], String, Symbol, ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?truths: Set[[String, Integer, Integer, String]]) -> void
+      def initialize(code, modules, controllers, owner, name, seen: Set.new, written: Set.new, truths: Set.new)
+        @truths = truths
         @code = code
         @modules = modules
         @controllers = controllers
@@ -348,6 +463,15 @@ module Sigfactory
         found = @code.find(klass, name)
         nodes = found ? [found.last.node] : @modules.fetch(name, [])
         @writers[key] = nodes.empty? ? name.to_s == "#{@name.to_s.delete_prefix("@")}=" : nodes.any? { clears?(klass, _1) }
+      end
+
+      # Whether the value of a call with no receiver is never nil or false.
+      # A block can end the call with a break, whatever the method returns.
+      # The checker counts a column in characters, and Prism in bytes.
+      #: (String, Prism::CallNode) -> bool
+      def true?(path, node)
+        at = node.location
+        node.receiver.nil? && node.block.nil? && at.start_line_slice.ascii_only? && @truths.include?([path, at.start_line, at.start_column, node.name.to_s])
       end
 
       # Whether running the node can leave the variable with another
@@ -602,6 +726,11 @@ module Sigfactory
           yes, no = paths(part.right, empty)
           [meet(skipped, yes), no]
         else
+          if part.is_a?(Prism::CallNode) && @walk.true?(@path, part)
+            at = step(part, state)
+            return [at, :gone]
+          end
+
           said = test(node)
           at = said ? tested(node, state) : step(node, state)
           return [:gone, :gone] if at == :gone

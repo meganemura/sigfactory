@@ -75,7 +75,7 @@ Shapes that gave real gains before:
 - The same file parsed or the same path resolved many times in a run. Keep the result for the run.
 - A child process run again with the same inputs, such as the type checker inside one round. Reuse its answer while a digest of all its inputs is the same.
 - A writer or builder constructed from the same facts, declarations, outlines, and contracts on every round of `settle` (`Signatures::Writer#files_for` reuses one `Writer` across rounds and reuses round 0's `writer.files` directly, cutting `sigfactory rbs` on the shop fixture from 1.98s to 1.67s).
-- Tests that one machine runs in a row. `bin/test --shard=I/N` splits them over N machines, and the times file deals the slow ones out first.
+- Tests that one machine runs in a row. `bin/test --shard=I/N` splits them over N machines, and the times file deals the slow ones out first. On one machine, do not run the shards one after the other: a shard that passes adds its times to `tmp/test-times.json`, so the next one deals other hands and some tests run in none. Run `bin/test` with no shard there, and add up the runs of every summary.
 
 Measure each change alone. Drop one that does not move the number, even if it looks faster.
 

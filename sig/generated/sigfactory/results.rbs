@@ -615,6 +615,17 @@ module Sigfactory
     # : (Array[String]) -> String
     def self.union: (Array[String]) -> String
 
+    # The classes whose every object a condition takes as true, and which no
+    # module or class above nil and false stands for.
+    ALWAYS_TRUE: Set[String]
+
+    # Whether a condition takes every value of the type as true. Object,
+    # Kernel, and an interface can hold nil without naming it, so only these
+    # classes count.
+    # @rbs type: String?
+    # : (String?) -> bool
+    def self.always_true?: (String?) -> bool
+
     # The arms of a union as Steep prints it, split where a bar stands
     # outside brackets, braces, parentheses, and string literals. A proc
     # type is one arm: its own result may be a union.

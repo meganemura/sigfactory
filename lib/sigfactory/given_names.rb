@@ -38,26 +38,59 @@ module Sigfactory
     LOOKUPS = %i[const_get constantize safe_constantize const_missing module_parent superclass attached_object].to_set.freeze #: Set[Symbol]
     COLLECTIONS = %i[constants each_object subclasses descendants].to_set.freeze #: Set[Symbol]
 
+    # The calls that give the classes below their receiver.
+    FAMILIES = %i[subclasses descendants].to_set.freeze #: Set[Symbol]
+
+    # The methods Ruby defines for a class itself, every hook among them
+    # (method_added, inherited, const_missing), and the names it asks a value
+    # for by itself. Ruby may call a class method of such a name with no text
+    # that says so. load is left out: Kernel's is a function that only a
+    # written call runs.
+    ASKED = %i[coerce call each exception deconstruct deconstruct_keys refined _load _dump marshal_load marshal_dump init_with encode_with].freeze #: Array[Symbol]
+    RUBYS = (Class.instance_methods + Class.private_instance_methods + Module.private_instance_methods + ASKED - [:load]).to_set.freeze #: Set[Symbol]
+
+    # Whether Ruby may call a method of the name by itself.
+    # @rbs name: Symbol
+    #: (Symbol) -> bool
+    def self.rubys?(name) = RUBYS.include?(name) || name.match?(/\A(?:to_|respond_to)|_missing\??\z|\W\z/)
+
     # @rbs @calls: Hash[Symbol, Array[Prism::CallNode]]
+    # @rbs @above: Set[String]
+    # @rbs @named: Set[String]
+    # @rbs @apart: Array[[Set[String], Set[String]]]
     # @rbs @spelled: Set[String]
     # @rbs @handed: Set[String]
+    # @rbs @renamed: Set[String]
     # @rbs @supers: Set[Symbol]
     # @rbs @parents: Hash[String, Array[String?]]
     # @rbs @looked_up: bool
     # @rbs @unread: Array[String]
 
     # Unread are sources that hold Ruby no one parsed, such as a template
-    # with no handler sigfactory reads.
-    #: (Array[Prism::Node], ?Array[String]) -> void
-    def initialize(trees, unread = [])
+    # with no handler sigfactory reads. Others are the trees of files the
+    # check leaves out: a script that spells `:load` for its own ends names no
+    # method of a class it never mentions.
+    #: (Array[Prism::Node], ?Array[String], ?Array[Prism::Node]) -> void
+    def initialize(trees, unread = [], others = [])
       @unread = unread
       @calls = {}
+      @above = Set.new
+      @named = Set.new
       @spelled = Set.new
       @handed = Set.new
+      @renamed = Set.new
       @supers = Set.new
       @parents = {}
       @looked_up = false
       trees.each { read(_1, nil, nil, :instance) }
+      whole = @spelled
+      @apart = others.map do |tree|
+        @spelled = Set.new
+        @named = Set.new
+        read(tree, nil, nil, :instance)
+        [@spelled, @named]
+      end
+      @spelled = whole
     end
 
     # The names a local of the def can hold where the text reads it, nil
@@ -66,11 +99,14 @@ module Sigfactory
     #: (Prism::DefNode, String, Symbol) -> Array[Symbol]?
     def of(method, owner, name)
       return nil unless method.receiver.is_a?(Prism::SelfNode) && closed?(owner)
-      return nil if @spelled.include?(method.name.to_s) || @supers.include?(method.name)
+      return nil if GivenNames.rubys?(method.name) || spelled?(owner, method.name.to_s) || @supers.include?(method.name)
       return nil unless GivenNames.bindings(method, name) == 1
       return nil if @unread.any? { _1.match?(/\b(?:#{owner}|#{Regexp.escape(method.name.to_s)}|constantize|safe_constantize|const_get)\b|\.class\b/) }
 
       index = (method.parameters&.requireds || []).index { _1.is_a?(Prism::RequiredParameterNode) && _1.name == name } or return nil
+      # Every call of the name counts, also one with no receiver in another
+      # class or outside any: `def Box.last = pick(:last)` is written there,
+      # and a block can run with this class as self.
       calls = @calls.fetch(method.name, []).reject { short?(_1, index) }
       return nil if calls.empty?
 
@@ -96,13 +132,28 @@ module Sigfactory
 
     private
 
+    # Whether a text may name the method for a call by name on its class. In
+    # a file apart, only where the file mentions the class, or asks a value
+    # for its class.
+    #: (String, String) -> bool
+    def spelled?(owner, name)
+      word = /\b(?:#{Regexp.escape(owner)}|class)\b/
+      @spelled.include?(name) || @apart.any? do |spelled, named|
+        spelled.include?(name) && (named.include?(owner) || named.include?("class") || spelled.any? { !_1.valid_encoding? || _1.match?(word) })
+      end
+    end
+
     # Whether no text hands the class on: each place that names it calls a
     # method of it, derives from it, or looks a constant up in it, no string
     # spells it, its own class methods keep self to themselves, and nothing
     # above it is a library's, whose inherited hook would hold it.
     #: (String) -> bool
     def closed?(owner)
-      return false if @looked_up || @handed.include?(owner) || @spelled.any? { _1 == owner || _1.end_with?("::#{owner}") }
+      return false if @looked_up || @handed.include?(owner) || [@spelled, *@apart.map(&:first)].any? { |words| words.any? { _1 == owner || _1.end_with?("::#{owner}") } }
+
+      # A class gives only its own family, so one that is no class of Ruby's
+      # own, under its own name, gives none of the owner's.
+      return false if @above.any? { CORE.include?(_1) || _1 == "BasicObject" || _1 == owner || @renamed.include?(_1) }
 
       parents = @parents[owner] or return false
       parents.all? { _1.nil? || CORE.include?(_1) } && @parents.none? { |_, above| above.include?(owner) }
@@ -150,16 +201,23 @@ module Sigfactory
       when Prism::SelfNode
         @handed << host if host && place != :instance && !kept?(node, parent)
       when Prism::ConstantReadNode, Prism::ConstantPathNode
+        @named << node.name.to_s
         @handed << node.name.to_s unless kept?(node, parent)
       when Prism::ConstantWriteNode, Prism::ConstantTargetNode, Prism::ConstantPathTargetNode
         # A name given again by hand may be another class.
         @handed << node.name.to_s
+        @renamed << node.name.to_s
       when Prism::CallNode
         (@calls[node.name] ||= []) << node
+        @named << "class" if node.name == :class
         # `self.class` is the class itself, and a module's class methods can
-        # hand on the class that takes them.
-        @handed << host if host && (MIXERS.include?(node.name) || (node.name == :class && !kept?(node, parent)))
-        @looked_up = true if COLLECTIONS.include?(node.name) || (LOOKUPS.include?(node.name) && !literal?(node) && !kept?(node, parent))
+        # hand on the class that takes them. A keeper with no receiver is called
+        # on self, so it hands on the class as `self.itself` does.
+        @handed << host if host && (MIXERS.include?(node.name) || (KEEPERS.include?(node.name) && node.receiver.nil? && place != :instance) || (node.name == :class && !kept?(node, parent)))
+        above = node.receiver
+        if FAMILIES.include?(node.name) && (above.is_a?(Prism::ConstantReadNode) || above.is_a?(Prism::ConstantPathNode)) then @above << above.name.to_s
+        elsif COLLECTIONS.include?(node.name) || (LOOKUPS.include?(node.name) && !literal?(node) && !kept?(node, parent)) then @looked_up = true
+        end
       end
       node.compact_child_nodes.each { read(_1, node, host, place) }
     end
@@ -183,7 +241,10 @@ module Sigfactory
     def kept?(node, parent)
       case parent
       when Prism::CallNode then parent.receiver.equal?(node) && !KEEPERS.include?(parent.name)
-      when Prism::ClassNode, Prism::ModuleNode, Prism::ConstantPathNode, Prism::DefNode, Prism::RescueNode, Prism::SingletonClassNode then true
+      # `def Box.x` and `class << Box` run code with Box as self outside the
+      # body that names it, where a self is not known to be Box.
+      when Prism::DefNode, Prism::SingletonClassNode then node.is_a?(Prism::SelfNode)
+      when Prism::ClassNode, Prism::ModuleNode, Prism::ConstantPathNode, Prism::RescueNode then true
       else false
       end
     end

@@ -190,7 +190,7 @@ module Sigfactory
       known, self_of, instance_of = Signatures.known(facts, declared, sources, @workspace.contracts)
       project.implementing(known, self_of, instance_of)
       unsaved_code(project, facts)
-      settled = Assigned.variables(ruby_texts(project), facts.controllers, templates: facts.templates, plain: facts.read_from == "text", models: facts.models.map(&:name), library: @workspace.library(facts)).select(&:settled?).map { [_1.owner, _1.name] } #: Array[[String, String]]
+      settled = Assigned.variables(ruby_texts(project), facts.controllers, templates: facts.templates, plain: facts.read_from == "text", models: facts.models.map(&:name), library: @workspace.library(facts, ruby_texts(project).keys)).select(&:settled?).map { [_1.owner, _1.name] } #: Array[[String, String]]
       answering = project.answering_results
       done = @workspace.settle(answering, facts, declared, sources, settled: settled)
       said = [] #: Array[String]
@@ -574,7 +574,7 @@ module Sigfactory
     # @rbs json: bool
     #: (Hash[String, String], Facts, json: bool) -> void
     def built_with_new(texts, facts, json:)
-      Assigned::Code.new(texts, facts.templates, library: @workspace.library(facts)).assumptions.each do |place|
+      Assigned::Code.new(texts, facts.templates, library: @workspace.library(facts, texts.keys)).assumptions.each do |place|
         sentence = "#{place.what}, taken never to build an object of the app without initialize"
         @out.puts(json ? JSON.generate({ path: place.path, line: place.line, assumed: sentence }) : "#{place.path}:#{place.line}: #{sentence}")
       end
@@ -803,8 +803,8 @@ module Sigfactory
 
       taken = (unsaved.map { [_1.path, _1.line] } + guarded.map { [_1.path, _1.line] }).group_by(&:first).transform_values { |rows| rows.to_set(&:last) } #: Hash[String, Set[Integer]]
       files = ruby_texts(project)
-      seen, written, writes = guard_starts(project, facts, declared, sources, files)
-      notes = Guarded.notes(files, facts.controllers, variables, taken:, seen:, written:, writes:)
+      seen, written, writes, truths = guard_starts(project, facts, declared, sources, files)
+      notes = Guarded.notes(files, facts.controllers, variables, taken:, seen:, written:, writes:, truths:, others: @workspace.other_texts(files.keys + facts.templates.map(&:path)))
       project.held_at(notes.group_by(&:path).transform_values { |rows| rows.to_h { [_1.line, [_1.name, _1.type]] } })
     end
 
@@ -818,12 +818,15 @@ module Sigfactory
     # @rbs declared: Declarations
     # @rbs sources: Array[Outline::Namespace]
     # @rbs files: Hash[String, String]
-    #: (Project, Facts, Declarations, Array[Outline::Namespace], Hash[String, String]) -> [Set[[String, Symbol]], Set[[String, Integer, String]], Array[Results::Assignment]]
+    #: (Project, Facts, Declarations, Array[Outline::Namespace], Hash[String, String]) -> [Set[[String, Symbol]], Set[[String, Integer, String]], Array[Results::Assignment], Set[[String, Integer, Integer, String]]]
     def guard_starts(project, facts, declared, sources, files)
       paths = files.keys
       answering = project.answering_results
       assignments = answering.assignments(paths)
       calls = project.calls(paths)
+      # Only a file with an `and` or an `or` reads what a condition makes of
+      # a call's value.
+      truths = project.true_calls(files.select { |_, text| text.match?(/\b(?:and|or)\b|&&|\|\|/) }.keys)
       # The calls of a file the checker gave no answer for are not among
       # the calls, so the file counts as one the check does not read.
       failed = answering.failed.merge(project.failed).select { |path, _| files.key?(path) }
@@ -834,7 +837,7 @@ module Sigfactory
                            .keys.to_set #: Set[[String, Integer, String]]
       names = files.flat_map { |path, text| Parameters.names_in(path, text) }
       publics = Signatures::Writer.new(facts, declared, sources, @workspace.contracts).own_publics
-      [Parameters.seen(publics, calls, names, unread_names(files.keys.to_set - failed.keys)), written, assignments]
+      [Parameters.seen(publics, calls, names, unread_names(files.keys.to_set - failed.keys)), written, assignments, truths]
     end
 
     # What sigfactory could not take from a file Steep raised on.
