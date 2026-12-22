@@ -510,7 +510,11 @@ end
      'YAML.unsafe_load(text)', "Marshal.load(bytes)", "::Psych.load(text)", "Oj.load(text)",
      "box.remove_instance_variable(:@x)",
      "eval(code)", "Box.class_eval(code)", "Other.class_eval('def self.make = Box.allocate')",
-     "Box.define_method(:reset) { @x = nil }", "Box.prepend(mod)", "Box.include(mod)",
+     "Box.define_method(:reset) { @x = nil }", "Box.prepend(mod)", "klass.prepend", 'klass.prepend("a", Mod)', 'klass.include("Mod")',
+     'Box.prepend("Mod")', 'class Box; prepend "Mod"; end', 'class Module; def prepend(n) = super(Object.const_get(n)); end; to.prepend("Mod")',
+     'class Module; alias prepend by_name; end; to.prepend("Mod")', 'Module.define_method(:prepend) { }; to.prepend("Mod")',
+     'class Mixer < SimpleDelegator; def method_missing(m, *a) = super(m, *a.map { Object.const_get(_1) }); end; to.prepend("Mod")',
+     'module Names; refine(Module) { def prepend(n) = super(Object.const_get(n)) }; end; to.prepend("Mod")', "Box.include(mod)",
      "Box.send(name)", "Box.public_send(name, :x)", "Box.method(name).call", "class Other; def self.go(name) = send(name); end", "class Other; def go(name) = [1].each { send(name) }; end",
      "class Box; def init_with(coder) = nil; end", "class Box; def marshal_load(data) = nil; end",
      "Box.class_eval { def initialize = nil }", "Box.singleton_class.prepend(Mod)",
@@ -532,8 +536,46 @@ end
     ["Box.new.v", "Box.send(:new).v", "JSON.parse(text)", "Object.const_get(:Box)", "box.instance_exec { @y = 2 }", "box.instance_eval('@y = 2')", "class Other; def go(name) = send(name); end",
      "Other.class_eval { def initialize = nil }", "Other.singleton_class.prepend(Mod)",
      "module M; def helper = 1; end; class Box; include M; end", "class Box; include Comparable; end",
+     'url.prepend("https://")', '@url&.prepend("#{scheme}://")',
      "class Other; def marshal_load(data) = nil; end", "class Box; alias_method :heading, :v; alias label v; end"].each do |line|
       assert Sigfactory::Assigned.variables({ "box.rb" => src, "use.rb" => line }, [], plain: true).find { _1.owner == "::Box" }.settled?, line
     end
+  end
+
+  # With the assumption on, a place that only may build a Box behind
+  # initialize is passed over and listed. One that names a way to build or
+  # empty an object, or that opens Box itself, still settles nothing.
+  def test_the_objects_are_taken_to_be_built_with_new_where_no_text_names_another_way
+    src = "class Box; def initialize; @x = 1; end; def v = @x; end"
+    found = lambda do |line|
+      files = { "box.rb" => src, "use.rb" => "\n#{line}" }
+      [Sigfactory::Assigned.variables(files, [], plain: true).find { _1.owner == "::Box" }.settled?, Sigfactory::Assigned::Code.new(files).assumptions.map(&:to_h)]
+    end
+    computed = "a call by a name the text does not spell"
+    passed = {
+      "relation.public_send(name, 1)" => computed, "Box.send(name)" => computed, "eval(code)" => "a call of eval",
+      "klass.class_eval { }" => "a change of a class the text does not name", "it.prepend Mod" => "a module mixed into a class the text does not name",
+      "YAML.load_file(path)" => "a safe load of YAML", "Psych.safe_load(text, symbolize_names: true)" => "a safe load of YAML",
+      "klass.class_eval(code)" => "a string of code the text does not give"
+    }
+    named = ["YAML.unsafe_load(text)", "Marshal.load(bytes)", "Psych.safe_load(text, permitted_classes: [Box])", "Psych.safe_load(text, [Box])",
+             "YAML.safe_load(text, **options)", "::Psych.to_ruby(text)", "loader = YAML; loader.load(text)", "Oj.load(text)", "box.remove_instance_variable(:@x)",
+             "klass.allocate", "klass.send(:allocate)", "klass.define_method(:initialize) { }", "Box.prepend(mod)", "Box.class_eval { }",
+             "class Box; def init_with(coder) = nil; end", "Other.class_eval('def self.make = Box.allocate')", "class Box; def"]
+
+    passed.each_key { |line| assert_equal [false, []], found.call(line), "off: #{line}" }
+    with_built_with_new do
+      passed.each { |line, what| assert_equal true, found.call(line).first, line }
+      passed.each { |line, what| assert_includes found.call(line).last, { path: "use.rb", line: 2, what: }, line }
+      named.each { |line| refute found.call(line).first, line }
+    end
+  end
+
+  def with_built_with_new
+    before = ENV["SIGFACTORY_BUILT_WITH_NEW"]
+    ENV["SIGFACTORY_BUILT_WITH_NEW"] = "1"
+    yield
+  ensure
+    ENV["SIGFACTORY_BUILT_WITH_NEW"] = before
   end
 end
