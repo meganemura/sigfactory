@@ -34,6 +34,8 @@ module Sigfactory
     # write runs where the checker does not follow it, and the locals it
     # reads.
     class Locals
+      attr_accessor closure_default: bool
+
       attr_reader writes: Hash[Symbol, Array[Write]]
 
       # Each read, with the first lines of the nodes around it in the def.

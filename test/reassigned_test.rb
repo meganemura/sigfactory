@@ -28,6 +28,26 @@ class ReassignedTest < Minitest::Test
     assert_empty defs("def pack(x:, y: x.to_s) = x")
   end
 
+  def test_conditional_writes_in_closure_parameters_hold_the_enclosing_def
+    text = <<~RUBY
+      def get
+        f = ->(label, other = (label = 1)) { label }
+        @copy = relay(f.call("s", 0))
+      end
+    RUBY
+    scan = Sigfactory::Reassigned.scan(text)
+    assert_equal [1], scan.defs
+    assert_equal Set[1, 2, 3, 4], scan.lines
+    assert_empty Sigfactory::Reassigned.followed(scan.checks, {}, Set.new)
+    assert_equal [1], defs('def get = [["s", 0]].map { |x, y = (x = 1)| x }.first')
+    assert_equal [1], defs("def get = ->(x:, y: (x ||= 1)) { x }")
+    assert_equal [1], defs("def get = items.map { |x| ->(y = (x = 1)) { x } }")
+    assert_equal [1], defs("def get(f = ->(x, y = (x = 1)) { x }) = f")
+    assert_empty defs("def get = items.map { |x, y = 1| x }")
+    assert_empty defs("def get = ->(x, y = x.to_s) { y }")
+    assert_empty defs("def get = items.map { |x| x = 1; x }")
+  end
+
   def test_a_local_written_again_in_a_block_counts
     assert_equal [1], defs(<<~RUBY)
       def last(items)
