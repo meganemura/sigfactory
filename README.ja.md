@@ -28,7 +28,7 @@ sigfactory は、起動した Rails アプリからモデルを読み取り、�
 
 ## ドキュメント
 
-- [会話でわかる sigfactory](https://meganemura.github.io/sigfactory/learn/ja/): 型や証明が初めての人のための、6 つの短い会話
+- [会話でわかる sigfactory](https://meganemura.github.io/sigfactory/learn/ja/): 型や証明が初めての人のための、8 つの短い会話
 - [コマンドリファレンス](docs/commands/README.ja.md): `init`、`rbs`、`check`、`baseline`、`unchecked`、`untyped`、`stats`、`facts` の詳細
 - [生成される型定義と Rails の機能別対応](docs/signatures/README.ja.md): スケルトン、Rails の各機能、テスト、ブロックの self 型
 - [呼び出しの診断とアプリの RBS の修正](docs/diagnostics/README.ja.md): エラーメッセージの書き換えとアプリ自身の RBS の誤り検出

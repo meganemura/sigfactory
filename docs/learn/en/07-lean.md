@@ -1,5 +1,5 @@
 ---
-title: "Chat 5: What is proved, and what is not"
+title: "How it works · Chat 7: What is proved, and what is not"
 ---
 
 sigfactory calls its work "Verified RBS Generation".
@@ -42,7 +42,7 @@ If the proof is wrong, Lean does not accept it.
 
 **Haru**: Here is one example. It is about **taking a type back**.
 
-**Haru**: In chat 3, a type went back to `untyped` when its premise broke.
+**Haru**: In chat 5, a type went back to `untyped` when its premise broke.
 What about another type that relied on it?
 
 **Sora**: That one has to go back too.
@@ -89,7 +89,7 @@ flowchart TB
 | Those types are in the RBS | A check that is proved |
 | The model of a contract matches the real Rails | Run the real one and compare |
 | Read the facts from the running app | Tests |
-| Types for your own code (chat 4) | Tests and probes |
+| Types for your own code (chat 6) | Tests and probes |
 | The RBS parser, and Steep | We trust them |
 
 **Sora**: There is no proof that the model matches the real thing?
@@ -119,4 +119,4 @@ and trust begins
 
 **Sora**: So how much of this works today?
 
-**Haru**: [The last chat](06-how-far.md) has the numbers.
+**Haru**: [The last chat](08-how-far.md) has the numbers.

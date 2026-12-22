@@ -4,14 +4,21 @@
   "theme": "green",
   "episodes": [
     "01-the-typo.md",
-    "02-the-running-app.md",
-    "03-rails-methods.md",
-    "04-your-own-code.md",
-    "05-lean.md",
-    "06-how-far.md"
+    "02-your-app.md",
+    "03-unknowns.md",
+    "04-the-running-app.md",
+    "05-rails-methods.md",
+    "06-your-own-code.md",
+    "07-lean.md",
+    "08-how-far.md"
   ],
   "cast": {
-    "ソラ": { "side": "right" },
-    "ハル": { "side": "left", "color": "#5856d6" }
+    "ソラ": {
+      "side": "right"
+    },
+    "ハル": {
+      "side": "left",
+      "color": "#5856d6"
+    }
   }
 }

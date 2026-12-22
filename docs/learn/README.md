@@ -1,6 +1,8 @@
 # Learning pages
 
-Six chats between two people explain sigfactory to someone who has written a little Rails: what it finds, where a type comes from, what is proved, and how far it is.
+Eight chats between two people, for someone who has written a little Rails.
+Chats 1 to 3 are a tutorial: what sigfactory finds, how to add it to an app, and how to let it check more.
+Chats 4 to 8 explain how it works: where a type comes from, what is proved, and how far it is.
 They are at https://meganemura.github.io/sigfactory/learn/ in English, drawn in blue, and at https://meganemura.github.io/sigfactory/learn/ja/ in Japanese, drawn in green.
 
 `en/` and `ja/` hold the sources, one Markdown file per chat with the same name in both, in the form that [dialogue](https://github.com/meganemura/dialogue) reads.

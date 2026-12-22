@@ -1,8 +1,9 @@
 ---
-title: "Chat 2: Ask the running app"
+title: "How it works · Chat 4: Ask the running app"
 ---
 
-Where does sigfactory learn what to write in the manual?
+From here on, we look inside sigfactory.
+Where does it learn what to write in the manual, the RBS?
 
 ## 1. It is not in the code
 
@@ -31,7 +32,7 @@ Ask the app
 **Sora**: Does it create orders or anything like that?
 
 **Haru**: No. It asks which models, columns, and associations there are, and writes them down.
-It does start the app, so your development database must accept connections.
+That is why it had to reach your database.
 
 ## 2. From notes to the manual
 
@@ -64,7 +65,7 @@ Where sigfactory cannot tell the two apart, it counts the read as "taken as save
 
 **Sora**: What about `preferences`, the JSON column? Anything can be in there.
 
-**Haru**: sigfactory writes `untyped`. It means "I do not know".
+**Haru**: That one gets `untyped`, the word from the last chat.
 
 ```json
 "preferences": {
@@ -110,7 +111,7 @@ ShippingQuote.new
 
 **Sora**: I forgot an argument.
 
-**Haru**: You get this much on the first day, with no signature of your own.
+**Haru**: Most of the 573 files that `init` wrote are skeletons like this.
 
 ::: summary What Sora learned
 - sigfactory starts the app, and asks for its columns, associations, and the shape of its methods.
@@ -120,4 +121,4 @@ ShippingQuote.new
 
 **Sora**: What about methods that belong to Rails, like `params`? The app cannot tell you what type they return.
 
-**Haru**: Sharp. That is [the next chat](03-rails-methods.md).
+**Haru**: Sharp. That is [the next chat](05-rails-methods.md).

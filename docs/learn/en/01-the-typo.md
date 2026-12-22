@@ -1,5 +1,5 @@
 ---
-title: "Chat 1: A typo that nobody notices"
+title: "Try it · Chat 1: A typo that nobody notices"
 ---
 
 Sora is writing code that finds orders.
@@ -106,6 +106,6 @@ Steep's own words do not talk about columns.
 - sigfactory makes that manual from your Rails app.
 :::
 
-**Sora**: But how does it know the names of my columns?
+**Sora**: I want to try it on my app.
 
-**Haru**: Let's look at that in [the next chat](02-the-running-app.md).
+**Haru**: Then let's install it in [the next chat](02-your-app.md).

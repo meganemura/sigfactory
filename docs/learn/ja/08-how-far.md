@@ -1,5 +1,5 @@
 ---
-title: "第6話: 今、どこまで来た?"
+title: "しくみ 第8話: 今、どこまで来た?"
 ---
 
 最後は数字の話です。
@@ -96,39 +96,11 @@ Lobsters には、まだ人が読んでいない指摘が 800 もある。
 
 **ハル**: 新しい数字は、いつも [計測のページ](../../) にある。
 
-## 4. 試してみる
+**ソラ**: わたしにも、手伝えることはある?
 
-**ソラ**: 自分のアプリでも試せる?
+**ハル**: 変な指摘を見つけたら、[教えてほしい](https://github.com/meganemura/sigfactory/issues/new/choose)。まだ 1.0 の前だから、間違うこともある。
 
-**ハル**: 試せるよ。`Gemfile` の開発用グループに足す。
-
-```ruby
-group :development do
-  gem "sigfactory", require: false
-end
-```
-
-**ハル**: あとは 2 行。
-
-```sh
-bundle install
-bundle exec sigfactory init
-```
-
-**ハル**: `init` が、設定ファイルを作って、アプリを起動して、最初のチェックまでする。Ruby 3.4 以上が必要だよ。
-
-**ソラ**: 最初に見るといいものは?
-
-**ハル**: この 3 つだね。
-
-| コマンド | わかること |
-| --- | --- |
-| `sigfactory check` | 見つかった間違い |
-| `sigfactory untyped` | わからなかったものと、その理由 |
-| `sigfactory stats` | 型がついた割合 |
-
-**ハル**: まだ 1.0 の前だから、間違うこともある。変な指摘を見つけたら、[教えてほしい](https://github.com/meganemura/sigfactory/issues/new/choose)。
-それが次のプローブになる。
+**ハル**: ソラが見つけた間違いが、次のプローブになるよ。
 
 **ソラ**: :ok:
 

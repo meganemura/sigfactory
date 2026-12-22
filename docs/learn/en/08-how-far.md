@@ -1,5 +1,5 @@
 ---
-title: "Chat 6: How far along is it?"
+title: "How it works · Chat 8: How far along is it?"
 ---
 
 The last chat is about numbers.
@@ -96,39 +96,11 @@ in numbers too
 
 **Haru**: The newest numbers are always on [the project's page](../).
 
-## 4. Try it
+**Sora**: Can I help?
 
-**Sora**: Can I try it on my app?
+**Haru**: If you see a strange finding, [please tell us](https://github.com/meganemura/sigfactory/issues/new/choose). It is not at 1.0 yet, so it can be wrong.
 
-**Haru**: Yes. Add it to the development group of your `Gemfile`.
-
-```ruby
-group :development do
-  gem "sigfactory", require: false
-end
-```
-
-**Haru**: Then two lines.
-
-```sh
-bundle install
-bundle exec sigfactory init
-```
-
-**Haru**: `init` writes the settings, starts the app, and runs the first check. You need Ruby 3.4 or later.
-
-**Sora**: What should I look at first?
-
-**Haru**: These three.
-
-| Command | What it tells you |
-| --- | --- |
-| `sigfactory check` | The mistakes it found |
-| `sigfactory untyped` | What it does not know, and why |
-| `sigfactory stats` | How much has a type |
-
-**Haru**: It is not at 1.0 yet, so it can be wrong. If you see a strange finding, [please tell us](https://github.com/meganemura/sigfactory/issues/new/choose).
-It becomes the next probe.
+**Haru**: The mistake that you find becomes the next probe.
 
 **Sora**: :ok:
 

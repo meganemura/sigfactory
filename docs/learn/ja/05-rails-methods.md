@@ -1,5 +1,5 @@
 ---
-title: "第3話: Rails のメソッドは、だれが保証する?"
+title: "しくみ 第5話: Rails のメソッドは、だれが保証する?"
 ---
 
 カラムの型はデータベースが教えてくれます。
@@ -110,4 +110,4 @@ config/initializers/params.rb, so it stays untyped
 
 **ソラ**: データベースと Rails はわかった。残りは、自分で書いたコードだ。
 
-**ハル**: [次の話](04-your-own-code.md) だね。
+**ハル**: [次の話](06-your-own-code.md) だね。

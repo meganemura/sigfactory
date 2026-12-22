@@ -1,5 +1,5 @@
 ---
-title: "Chat 3: Who vouches for a Rails method?"
+title: "How it works · Chat 5: Who vouches for a Rails method?"
 ---
 
 The database tells us the types of the columns.
@@ -110,4 +110,4 @@ config/initializers/params.rb, so it stays untyped
 
 **Sora**: So we have the database and Rails. The rest is the code I wrote.
 
-**Haru**: That is [the next chat](04-your-own-code.md).
+**Haru**: That is [the next chat](06-your-own-code.md).

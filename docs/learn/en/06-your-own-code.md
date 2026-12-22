@@ -1,8 +1,9 @@
 ---
-title: "Chat 4: Types for your own code"
+title: "How it works · Chat 6: Types for your own code"
 ---
 
 An app has many classes that you wrote yourself.
+In chat 3, Sora wrote the RBS of one of them by hand. Is there a way without that?
 
 ## 1. Start with what you know
 
@@ -24,7 +25,7 @@ end
 ```
 :::
 
-**Haru**: With only the skeleton from chat 2, every result is `untyped`.
+**Haru**: With only the skeleton from chat 4, every result is `untyped`.
 But you can tell some of them from the code.
 
 **Sora**: `title` is a string!
@@ -140,4 +141,4 @@ But it also says more often that correct code is wrong.
 
 **Sora**: But a collection of failures does not show that no hole is left.
 
-**Haru**: It does not. That is why [the next chat](05-lean.md) is about proofs.
+**Haru**: It does not. That is why [the next chat](07-lean.md) is about proofs.
