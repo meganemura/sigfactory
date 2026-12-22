@@ -431,6 +431,7 @@ class ::Order < ::ApplicationRecord
   type sigfactory_orders = { ?id: :asc | :desc | :ASC | :DESC | "asc" | "desc" | "ASC" | "DESC", ?customer_id: :asc | :desc | :ASC | :DESC | "asc" | "desc" | "ASC" | "DESC", ?coupon_id: :asc | :desc | :ASC | :DESC | "asc" | "desc" | "ASC" | "DESC", ?status: :asc | :desc | :ASC | :DESC | "asc" | "desc" | "ASC" | "DESC", ?total: :asc | :desc | :ASC | :DESC | "asc" | "desc" | "ASC" | "DESC", ?placed_at: :asc | :desc | :ASC | :DESC | "asc" | "desc" | "ASC" | "DESC", ?note: :asc | :desc | :ASC | :DESC | "asc" | "desc" | "ASC" | "DESC", ?created_at: :asc | :desc | :ASC | :DESC | "asc" | "desc" | "ASC" | "DESC", ?updated_at: :asc | :desc | :ASC | :DESC | "asc" | "desc" | "ASC" | "DESC", ?remark: :asc | :desc | :ASC | :DESC | "asc" | "desc" | "ASC" | "DESC", ?orders: ::Hash[::Symbol | ::String, :asc | :desc | :ASC | :DESC | "asc" | "desc" | "ASC" | "DESC"] } | ::Hash[::String, untyped]
 end
 
+%a{implemented_by: ::Order}
 interface ::Order::_Record
   def class: () -> singleton(::Order)
   %a{pure} def status: () -> ("pending" | "paid" | "shipped")?

@@ -36,9 +36,6 @@ module Sigfactory
     # The calls that run a method by the name in their first argument.
     SENDS: Array[Symbol]
 
-    # The calls that run a method by a name on what a collection holds.
-    FOLDS: Array[Symbol]
-
     # The names that write a constant, run a string, or reach one that does.
     RUNNERS: Array[String]
 
