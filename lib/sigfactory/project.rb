@@ -2417,6 +2417,9 @@ module Sigfactory
         when :when, :in_pattern, :begin, :kwbegin then pending << parts.last
         when :ensure then pending << parts.first
         when :resbody then pending << parts[2]
+        # As an expression, parallel assignment returns the original RHS,
+        # even when a single non-array value is destructured.
+        when :masgn then pending << parts.last
         when :ivasgn, :lvasgn, :gvasgn then pending << parts[1]
         when :send, :csend, :return, :hash, :kwargs, :pair, :kwsplat, :block_pass, :super
           pending.concat(parts)

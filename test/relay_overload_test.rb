@@ -18,11 +18,20 @@ class RelayOverloadTest < Minitest::Test
             a, _b = Integer("bad", exception: flag), 2
             parallel(a)
           end
+          def packet(flag)
+            pair = (_a, _b = Integer("bad", exception: flag), 2)
+            first_value(pair[0])
+          end
+          def single(flag) = single_value((_a, _b = Integer("bad", exception: flag)))
+          def control = fixed_value((_a, _b = Integer("1")))
           def direct(flag) = Integer("bad", **{ exception: flag })
           def spread(flag) = via_spread(Integer("bad", **{ exception: flag }))
           def literal = via_literal(Integer("bad", **{ exception: false }))
           def fixed = exact(Integer("1"))
           private
+          def first_value(value) = value
+          def single_value(value) = value
+          def fixed_value(value) = value
           def sink(value) = value
           def keyed(input:) = input
           def carried(value) = value
@@ -39,6 +48,9 @@ class RelayOverloadTest < Minitest::Test
       assert_nil reader.relay_key(false)
       assert_nil reader.relay_local(false)
       assert_nil reader.split(false)
+      assert_nil reader.packet(false)
+      assert_nil reader.single(false)
+      assert_equal 1, reader.control
       assert_nil reader.direct(false)
       assert_nil reader.spread(false)
       assert_nil reader.literal
@@ -51,10 +63,11 @@ class RelayOverloadTest < Minitest::Test
       text = File.read(File.join(root, "sig/sigfactory/reader.rbs"))
       decl = RBS::Parser.parse_signature(text).last.fetch(0)
       methods = decl.members.to_h { |m| [m.name, m.overloads.fetch(0).method_type.type] }
-      %i[sink carried parallel via_spread].each do |name|
+      %i[sink carried parallel via_spread first_value single_value].each do |name|
         assert_equal "untyped", methods.fetch(name).required_positionals.first.type.to_s
         assert_equal "untyped", methods.fetch(name).return_type.to_s
       end
+      assert_equal "::Integer", methods.fetch(:fixed_value).return_type.to_s
       assert_equal "untyped", methods.fetch(:direct).return_type.to_s
       assert_equal "untyped", methods.fetch(:keyed).required_keywords.fetch(:input).type.to_s
       assert_equal "untyped", methods.fetch(:keyed).return_type.to_s
