@@ -54,7 +54,7 @@ module Sigfactory
     #: (Symbol) -> bool
     def self.rubys?(name) = RUBYS.include?(name) || name.match?(/\A(?:to_|respond_to)|_missing\??\z|\W\z/)
 
-    # @rbs @calls: Hash[Symbol, Array[[Prism::CallNode, String?]]]
+    # @rbs @calls: Hash[Symbol, Array[Prism::CallNode]]
     # @rbs @above: Set[String]
     # @rbs @named: Set[String]
     # @rbs @apart: Array[[Set[String], Set[String]]]
@@ -104,9 +104,10 @@ module Sigfactory
       return nil if @unread.any? { _1.match?(/\b(?:#{owner}|#{Regexp.escape(method.name.to_s)}|constantize|safe_constantize|const_get)\b|\.class\b/) }
 
       index = (method.parameters&.requireds || []).index { _1.is_a?(Prism::RequiredParameterNode) && _1.name == name } or return nil
-      # A call with no receiver runs a method of self, and no text runs a
-      # block or a def of another class with this class as self.
-      calls = @calls.fetch(method.name, []).filter_map { |call, host| call if (call.receiver || host == owner) && !short?(call, index) }
+      # Every call of the name counts, also one with no receiver in another
+      # class or outside any: `def Box.last = pick(:last)` is written there,
+      # and a block can run with this class as self.
+      calls = @calls.fetch(method.name, []).reject { short?(_1, index) }
       return nil if calls.empty?
 
       names = calls.map { |call| given(call, index) }
@@ -207,11 +208,12 @@ module Sigfactory
         @handed << node.name.to_s
         @renamed << node.name.to_s
       when Prism::CallNode
-        (@calls[node.name] ||= []) << [node, host]
+        (@calls[node.name] ||= []) << node
         @named << "class" if node.name == :class
         # `self.class` is the class itself, and a module's class methods can
-        # hand on the class that takes them.
-        @handed << host if host && (MIXERS.include?(node.name) || (node.name == :class && !kept?(node, parent)))
+        # hand on the class that takes them. A keeper with no receiver is called
+        # on self, so it hands on the class as `self.itself` does.
+        @handed << host if host && (MIXERS.include?(node.name) || (KEEPERS.include?(node.name) && node.receiver.nil? && place != :instance) || (node.name == :class && !kept?(node, parent)))
         above = node.receiver
         if FAMILIES.include?(node.name) && (above.is_a?(Prism::ConstantReadNode) || above.is_a?(Prism::ConstantPathNode)) then @above << above.name.to_s
         elsif COLLECTIONS.include?(node.name) || (LOOKUPS.include?(node.name) && !literal?(node) && !kept?(node, parent)) then @looked_up = true
@@ -239,7 +241,10 @@ module Sigfactory
     def kept?(node, parent)
       case parent
       when Prism::CallNode then parent.receiver.equal?(node) && !KEEPERS.include?(parent.name)
-      when Prism::ClassNode, Prism::ModuleNode, Prism::ConstantPathNode, Prism::DefNode, Prism::RescueNode, Prism::SingletonClassNode then true
+      # `def Box.x` and `class << Box` run code with Box as self outside the
+      # body that names it, where a self is not known to be Box.
+      when Prism::DefNode, Prism::SingletonClassNode then node.is_a?(Prism::SelfNode)
+      when Prism::ClassNode, Prism::ModuleNode, Prism::ConstantPathNode, Prism::RescueNode then true
       else false
       end
     end

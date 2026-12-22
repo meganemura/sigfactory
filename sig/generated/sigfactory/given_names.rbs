@@ -47,7 +47,7 @@ module Sigfactory
     # : (Symbol) -> bool
     def self.rubys?: (Symbol) -> bool
 
-    @calls: Hash[Symbol, Array[[ Prism::CallNode, String? ]]]
+    @calls: Hash[Symbol, Array[Prism::CallNode]]
 
     @above: Set[String]
 

@@ -595,6 +595,9 @@ end
      "#{LINK}Link.go(rows, :first, 1); class Link; class << self; def me = self; end; end", "#{LINK}Link.go(rows, :first, 1); class Link; extend Mod; end",
      "#{LINK.sub("Link;", "Link < Base;")}Link.go(rows, :first, 1)", "#{LINK.sub("self.go", "go")}Link.new.go(rows, :first, 1)",
      "class Link; def self.go(on, name) = (name = other; on.send(name)); end; Link.go(rows, :first)", "#{LINK}Link.go(rows, :first, 1); Link.go(...)",
+     "#{LINK}Link.go(rows, :first, 1); def Link.last = go(rows, name, 1)",
+     "#{LINK}Link.go(rows, :first, 1); def Link.last = hand(self)", "#{LINK}Link.go(rows, :first, 1); class << Link; def me = hand(self); end",
+     "#{LINK}Link.go(rows, :first, 1); class Link; def self.me(&) = instance_exec(&); end; Link.me { hand(self) }", "#{LINK}Link.go(rows, :first, 1); class Link; def self.me = [itself]; end",
      "#{LINK}Link.go(rows, :first, 1); Other = Link"].each do |line|
       refute settled.call(line, library), line
     end
