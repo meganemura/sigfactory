@@ -510,7 +510,7 @@ end
      'YAML.unsafe_load(text)', "Marshal.load(bytes)", "::Psych.load(text)", "Oj.load(text)",
      "box.remove_instance_variable(:@x)",
      "eval(code)", "Box.class_eval(code)", "Other.class_eval('def self.make = Box.allocate')",
-     "Box.define_method(:reset) { @x = nil }", "Box.prepend(mod)", "klass.prepend", 'klass.prepend("a", Mod)', 'klass.include("Mod")',
+     "Box.define_method(:reset) { @x = nil }", "Box.prepend(mod)", "Skip.prepend_features(Box)", "module Skip; def self.go = prepend_features(Box); end", "Skip.send(:append_features, Box)", "Skip.append_features(klass)", "Skip.method(:prepend_features).call(Box)", "[Box].each { Skip.send(:prepend_features, _1) }", "klass.prepend", 'klass.prepend("a", Mod)', 'klass.include("Mod")',
      'Box.prepend("Mod")', 'class Box; prepend "Mod"; end', 'class Module; def prepend(n) = super(Object.const_get(n)); end; to.prepend("Mod")',
      'class Module; alias prepend by_name; end; to.prepend("Mod")', 'Module.define_method(:prepend) { }; to.prepend("Mod")',
      'class Mixer < SimpleDelegator; def method_missing(m, *a) = super(m, *a.map { Object.const_get(_1) }); end; to.prepend("Mod")',
@@ -562,7 +562,7 @@ end
      "Box.is_a?(Class)", "case value when Class then 1 end", "value.class == Class", "Class.new(StandardError)", "class Low < Other; def make(name) = send(name); end",
      "Kid = Class.new(Other); Kid.class_eval { def initialize = nil }", "Kid = Other; Other = Kid; Kid.prepend(Mod)", "LIST = [1]; LIST.extend(Mod)", "self.class.new(value, &body)",
      "Kid = Class.new(Other); class Kid; end", "Kid = Struct.new(:a); class Kid; end", "Kid = Class.new(Box)", "Kid = [1]; class Lid; end",
-     "Other.class_eval { def initialize = nil }", "Other.singleton_class.prepend(Mod)",
+     "Other.class_eval { def initialize = nil }", "Other.singleton_class.prepend(Mod)", "Skip.prepend_features(Other)", "module Skip; def self.go = append_features(Other); end",
      "module M; def helper = 1; end; class Box; include M; end", "class Box; include Comparable; end",
      'url.prepend("https://")', '@url&.prepend("#{scheme}://")',
      "class Other; def marshal_load(data) = nil; end", "class Box; alias_method :heading, :v; alias label v; end"].each do |line|

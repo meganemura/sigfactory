@@ -761,7 +761,7 @@ module Sigfactory
     # class whose instances may be modules is told apart.
     class Hierarchy
       # Calls that mix a module into a class or a module.
-      MIXERS: Array[Symbol]
+      MIXERS: untyped
 
       # The mixers that change only singleton classes.
       SINGLETON_MIXERS: Array[Symbol]

@@ -3,6 +3,7 @@
 
 require "prism"
 require_relative "literal"
+require_relative "closed_world"
 
 module Sigfactory
   # Which names a parameter can hold, where a method calls by a name one of
@@ -24,14 +25,11 @@ module Sigfactory
     # The calls that give back their receiver, a method of it, or a value
     # that holds it, so a constant they are called on is handed on.
     KEEPERS = %i[
-      itself tap then yield_self freeze dup clone extend include prepend send public_send __send__ try try!
+      itself tap then yield_self freeze dup clone send public_send __send__ try try!
       method public_method instance_method public_instance_method singleton_class singleton_method
       instance_eval instance_exec class_eval class_exec module_eval module_exec
       presence with_options in? to_enum enum_for name to_s inspect
-    ].to_set.freeze #: Set[Symbol]
-
-    # The calls that mix a module into a class.
-    MIXERS = %i[include extend prepend].to_set.freeze #: Set[Symbol]
+    ].concat(ClosedWorld::MIXERS).to_set.freeze #: Set[Symbol]
 
     # The calls that find a class by a name or from another class, and the
     # ones that give many at once.
@@ -213,7 +211,7 @@ module Sigfactory
         # `self.class` is the class itself, and a module's class methods can
         # hand on the class that takes them. A keeper with no receiver is called
         # on self, so it hands on the class as `self.itself` does.
-        @handed << host if host && (MIXERS.include?(node.name) || (KEEPERS.include?(node.name) && node.receiver.nil? && place != :instance) || (node.name == :class && !kept?(node, parent)))
+        @handed << host if host && (ClosedWorld::MIXERS.include?(node.name) || (KEEPERS.include?(node.name) && node.receiver.nil? && place != :instance) || (node.name == :class && !kept?(node, parent)))
         above = node.receiver
         if FAMILIES.include?(node.name) && (above.is_a?(Prism::ConstantReadNode) || above.is_a?(Prism::ConstantPathNode)) then @above << above.name.to_s
         elsif COLLECTIONS.include?(node.name) || (LOOKUPS.include?(node.name) && !literal?(node) && !kept?(node, parent)) then @looked_up = true

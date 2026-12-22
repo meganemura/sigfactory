@@ -431,9 +431,6 @@ module Sigfactory
       # define, remove, or rename a method of it.
       REOPENS: Set[Symbol]
 
-      # The calls that mix a module into their receiver.
-      MIXERS: Set[Symbol]
-
       # Every call that can change how a class builds its objects.
       CHANGES: Set[Symbol]
 
@@ -571,7 +568,8 @@ module Sigfactory
 
       # A module mixed into a class. A module's own mixins are read when the
       # module is mixed in, and extend changes no instance, as a mixin of a
-      # singleton class changes none.
+      # singleton class changes none. `Skip.prepend_features(Box)` changes
+      # its argument.
       # : (Prism::CallNode, Symbol, Array[Prism::Node], Around) -> void
       def mixed: (Prism::CallNode, Symbol, Array[Prism::Node], Around) -> void
 

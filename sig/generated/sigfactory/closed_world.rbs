@@ -79,6 +79,11 @@ module Sigfactory
     # : (Hash[String, String]) -> Array[String]?
     def self.refined_classes: (Hash[String, String]) -> Array[String]?
 
+    # The calls Ruby's own mixing calls make in turn. Each mixes its receiver
+    # into its argument, where the others mix their arguments into their
+    # receiver.
+    MIXES_INTO: Array[Symbol]
+
     # Calls that put a module's methods ahead of a class's own.
     MIXERS: Array[Symbol]
 

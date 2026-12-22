@@ -621,11 +621,8 @@ module Sigfactory
         define_method define_singleton_method remove_method undef_method alias_method
       ].to_set.freeze #: Set[Symbol]
 
-      # The calls that mix a module into their receiver.
-      MIXERS = %i[include extend prepend].to_set.freeze #: Set[Symbol]
-
       # Every call that can change how a class builds its objects.
-      CHANGES = (REOPENS + MIXERS).freeze #: Set[Symbol]
+      CHANGES = (REOPENS + ClosedWorld::MIXERS).freeze #: Set[Symbol]
 
       # Modules of Ruby's own that define no initialize and no hook.
       PLAIN_MIXINS = %w[Comparable Enumerable].to_set.freeze #: Set[String]
@@ -770,7 +767,10 @@ module Sigfactory
           names.each do |each|
             if ClosedWorld::METHOD_OBJECTS.include?(through)
               # The arguments come later, where the method object is called.
-              touch(node, node.receiver, at, "a method object of #{each}") if CHANGES.include?(each)
+              # One of them is the class that these change.
+              if ClosedWorld::MIXES_INTO.include?(each) then loud(node, "a method object of #{each}")
+              elsif CHANGES.include?(each) then touch(node, node.receiver, at, "a method object of #{each}")
+              end
             elsif BY_NAME.include?(each) then sent(node, each, rest, at)
             elsif CHANGES.include?(each) then changed(node, each, rest, at)
             end
@@ -856,7 +856,7 @@ module Sigfactory
       # removes, or renames a method of it, or mixes a module into it.
       #: (Prism::CallNode, Symbol, Array[Prism::Node], Around) -> void
       def changed(node, name, args, at)
-        return mixed(node, name, args, at) if MIXERS.include?(name)
+        return mixed(node, name, args, at) if ClosedWorld::MIXERS.include?(name)
 
         # A literal string is read as the code it is, run where the text
         # gives no host; any other string is code the text does not give.
@@ -879,9 +879,14 @@ module Sigfactory
 
       # A module mixed into a class. A module's own mixins are read when the
       # module is mixed in, and extend changes no instance, as a mixin of a
-      # singleton class changes none.
+      # singleton class changes none. `Skip.prepend_features(Box)` changes
+      # its argument.
       #: (Prism::CallNode, Symbol, Array[Prism::Node], Around) -> void
       def mixed(node, name, args, at)
+        if ClosedWorld::MIXES_INTO.include?(name)
+          loud(node, "a module mixed into a class the text does not name") if args.empty?
+          return args.each { touch(node, _1, at, "a module mixed into a class the text does not name") }
+        end
         return if string_prepend?(node, args) || fresh?(node.receiver)
 
         on_self = node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)

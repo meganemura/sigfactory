@@ -129,8 +129,13 @@ module Sigfactory
       found
     end
 
+    # The calls Ruby's own mixing calls make in turn. Each mixes its receiver
+    # into its argument, where the others mix their arguments into their
+    # receiver.
+    MIXES_INTO = %i[extend_object append_features prepend_features].freeze #: Array[Symbol]
+
     # Calls that put a module's methods ahead of a class's own.
-    MIXERS = %i[include prepend extend extend_object append_features prepend_features].freeze #: Array[Symbol]
+    MIXERS = [:include, :prepend, :extend, *MIXES_INTO].freeze #: Array[Symbol]
 
     # Whether, after the app booted, something in the texts may answer the
     # name ahead of the method a library defines: a definition of the name
