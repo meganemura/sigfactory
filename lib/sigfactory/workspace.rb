@@ -321,6 +321,10 @@ module Sigfactory
       Assigned.library(facts, File.file?(lock) ? File.read(lock, encoding: "UTF-8") : nil, unread.map { File.read(_1, encoding: "UTF-8").scrub }, plain? ? {} : other_texts(read + facts.templates.map(&:path)))
     end
 
+    # A file of a bundle installed inside the app, as under vendor/bundle:
+    # a library's code, where the rest of vendor/ is the app's to load.
+    INSTALLED_GEMS = %r{(?:\A|/)ruby/\d+\.\d+\.\d+/} #: Regexp
+
     # The app's files with code that the caller does not read, each with its
     # text: Ruby that the check leaves out, and templates. Every reader that
     # asks who else calls a method reads this one list.
@@ -328,7 +332,7 @@ module Sigfactory
     #: (Array[String]) -> Hash[String, String]
     def other_texts(read)
       texts = @other_texts ||= Dir.glob("**/*", File::FNM_DOTMATCH, base: @root).sort.filter_map do |path|
-        next if %w[.git .sigfactory node_modules tmp log vendor public coverage sig].include?(path.split("/").first)
+        next if %w[.git .sigfactory node_modules tmp log coverage].include?(path.split("/").first) || path.match?(INSTALLED_GEMS)
 
         full = File.join(@root, path)
         next unless File.file?(full)
@@ -336,8 +340,9 @@ module Sigfactory
                     (File.extname(path).empty? && %w[bin script exe].include?(path.split("/").first))
 
         text = File.read(full, encoding: "UTF-8").scrub
-        # Rails runs the ERB of a configuration file; other YAML holds no code.
-        next if path.end_with?(".yml", ".yaml") && !text.include?("<%")
+        # Rails runs the ERB of a configuration file, and builds an object for
+        # a tag that names a class; other YAML holds no code.
+        next if path.end_with?(".yml", ".yaml") && !text.include?("<%") && !text.match?(Loaders::TAG)
 
         [path, text]
       end.to_h
@@ -1894,9 +1899,12 @@ module Sigfactory
       names = {} #: Hash[String, String]
       all = nil #: String?
       own = {} #: Hash[[String, String], String]
+      owned = texts.values.map { Loaders.owned(Prism.parse(_1).value) }.reduce(Set.new, :|) #: Set[String?]
       texts.sort.each do |path, text|
         Outline.own_variable_sets(text).each { |owner, name, line, _| own[[owner, name]] ||= "#{path}:#{line}" }
-        Outline.variable_sets(text, iterators:, responders:, formats:).each do |name, line|
+        tag = text.lines.index { _1.match?(Loaders::TAG) } if path.end_with?(".yml", ".yaml")
+        all ||= "#{path}:#{tag + 1}" if tag
+        Outline.variable_sets(text, iterators:, responders:, formats:, owned:).each do |name, line|
           place = "#{path}:#{line}"
           name ? names[name] ||= place : all ||= place
         end

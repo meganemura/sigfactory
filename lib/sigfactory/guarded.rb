@@ -26,7 +26,9 @@ module Sigfactory
   # call on self that can write it since. A def starts guarded when it is
   # an action and every before_action that each controller runs for it
   # with a method ends guarded on each path that reaches the action, at
-  # least one without a condition; or when it is private or protected,
+  # least one without a condition, no around_action can write the variable,
+  # and no call on self runs the action where the variable is not guarded;
+  # or when it is private or protected,
   # or public with every call the caller can see (seen), no symbol names
   # it, and the class calls it only where the variable is guarded. A
   # write starts a guard only where the checker typed its value without
@@ -87,13 +89,14 @@ module Sigfactory
       code = Assigned::Code.new(files)
       truths = library_only(truths, files, others)
       modules = module_defs(files)
+      unwalked = unwalked(files, others)
       used = taken.transform_values(&:dup)
       groups = writes.group_by { [_1.owner.to_s, _1.name] }
       variables.sort.flat_map do |owner, name, type|
         held = held(type)
         next [] unless code.classes.key?(owner)
 
-        walk = Walk.new(code, modules, controllers, owner, name.to_sym, seen:, written:, truths:)
+        walk = Walk.new(code, modules, controllers, owner, name.to_sym, seen:, written:, truths:, unwalked:)
         choices = walk.narrower(type, groups.fetch([owner, name], [])).to_h
         walk.guarded.each { |found| choices[found] ||= held } if held
         choices.filter_map do |found, chosen|
@@ -126,6 +129,100 @@ module Sigfactory
         end
       end
       found
+    end
+
+    # The calls that can run a def on self with a state no walk of a class's
+    # defs follows: a call with no receiver, or on self, in a module's def, in
+    # a block outside any def, or anywhere in a file the check leaves out, by
+    # its name. A super in such a def runs the def of its own name. A send
+    # counts by the name it spells, on any receiver, and nil stands for one on
+    # self that spells none.
+    # @rbs files: Hash[String, String]
+    # @rbs others: Hash[String, String]
+    #: (Hash[String, String], ?Hash[String, String]) -> Set[Symbol?]
+    def self.unwalked(files, others = {})
+      found = Set.new #: Set[Symbol?]
+      apart = Assigned.run(others).values.map { Prism.parse(_1) }.select(&:success?).map(&:value) #: Array[Prism::Node]
+      apart.each { called_on_self(_1, nil, found) }
+      files.each_value do |text|
+        pending = [[Prism.parse(text).value, false]] #: Array[[Prism::Node, bool]]
+        until pending.empty?
+          pair = pending.pop or break
+          node, in_class = pair
+          case node
+          when Prism::ClassNode, Prism::SingletonClassNode then in_class = true
+          when Prism::ModuleNode then in_class = false
+          when Prism::DefNode
+            called_on_self(node, node.name, found) if !in_class && node.receiver.nil?
+            next
+          when Prism::BlockNode, Prism::LambdaNode
+            called_on_self(node, nil, found)
+          end
+          node.compact_child_nodes.each { pending << [_1, in_class] }
+        end
+      end
+      found
+    end
+
+    # Adds the names of the methods the node calls on self: by name, through
+    # super in the def of the name within, and through a send or a method
+    # object. A class method runs with its class as self, which is no
+    # controller's object: `new` in `def self.parse` is not the action. A
+    # block in it may run on any object.
+    # @rbs node: Prism::Node
+    # @rbs within: Symbol?
+    # @rbs found: Set[Symbol?]
+    #: (Prism::Node, Symbol?, Set[Symbol?]) -> void
+    def self.called_on_self(node, within, found)
+      pending = [[node, :object]] #: Array[[Prism::Node, Symbol]]
+      while (pair = pending.pop)
+        child, place = pair
+        case child
+        when Prism::ClassNode, Prism::ModuleNode then place = :body
+        when Prism::DefNode then place = place == :body && child.receiver.is_a?(Prism::SelfNode) ? :class : :object
+        when Prism::SuperNode, Prism::ForwardingSuperNode then found << within if within
+        when Prism::CallNode
+          found << child.name if place != :class && (child.receiver.nil? || child.receiver.is_a?(Prism::SelfNode))
+          found.merge(sent_name(child))
+        end
+        made = child.is_a?(Prism::CallNode) && class_made?(child) ? child.block : nil
+        child.compact_child_nodes.each do |inner|
+          around = place
+          around = inner.equal?(made) ? :body : :object if inner.is_a?(Prism::BlockNode) || inner.is_a?(Prism::LambdaNode)
+          pending << [inner, around]
+        end
+      end
+    end
+
+    # Whether a call makes a class and runs its block as the class's body.
+    # @rbs node: Prism::CallNode
+    #: (Prism::CallNode) -> bool
+    def self.class_made?(node) = %w[Class.new Module.new Struct.new Data.define].include?("#{node.receiver&.slice&.delete_prefix("::")}.#{node.name}")
+
+    # Adds the names a def may call through a send or a method object, as
+    # unwalked does: no walk of the def sees those calls.
+    # @rbs node: Prism::Node
+    # @rbs found: Set[Symbol?]
+    #: (Prism::Node, Set[Symbol?]) -> void
+    def self.sent_on_self(node, found)
+      pending = [node]
+      while (child = pending.pop)
+        found.merge(sent_name(child)) if child.is_a?(Prism::CallNode)
+        pending.concat(child.compact_child_nodes)
+      end
+    end
+
+    # The name the call sends, if any, nil in it where a send on self spells
+    # none.
+    # @rbs node: Prism::CallNode
+    #: (Prism::CallNode) -> Array[Symbol?]
+    def self.sent_name(node)
+      return [] unless BY_NAME.include?(node.name)
+
+      first = node.arguments&.arguments&.first
+      return [Literal.symbol(first.unescaped)] if first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)
+
+      node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode) ? [nil] : []
     end
 
     # The calls of the truths that hold for every object. The checker reads a
@@ -326,9 +423,12 @@ module Sigfactory
       # @rbs @seen: Set[[String, Symbol]]
       # @rbs @written: Set[[String, Integer, String]]
       # @rbs @truths: Set[[String, Integer, Integer, String]]
+      # @rbs @unwalked: Set[Symbol?]
+      # @rbs @sent: Set[Symbol?]
 
-      #: (Assigned::Code, Hash[Symbol, Array[Prism::DefNode]], Array[Facts::Controller], String, Symbol, ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?truths: Set[[String, Integer, Integer, String]]) -> void
-      def initialize(code, modules, controllers, owner, name, seen: Set.new, written: Set.new, truths: Set.new)
+      #: (Assigned::Code, Hash[Symbol, Array[Prism::DefNode]], Array[Facts::Controller], String, Symbol, ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?truths: Set[[String, Integer, Integer, String]], ?unwalked: Set[Symbol?]) -> void
+      def initialize(code, modules, controllers, owner, name, seen: Set.new, written: Set.new, truths: Set.new, unwalked: Set.new)
+        @unwalked = unwalked
         @truths = truths
         @code = code
         @modules = modules
@@ -424,9 +524,10 @@ module Sigfactory
       # writer can replace an earlier value on just one path.
       #: (Facts::Controller, String, Array[Results::Assignment]) -> String?
       def callback_type(host, action, writes)
+        return nil if wrapped?(host, action)
+
         host.callbacks.reverse_each do |callback|
-          next if (only = callback.only) && !only.include?(action)
-          next if callback.except.include?(action)
+          next unless callback.runs?(action)
 
           method = callback.method or return nil
           key = method.to_sym
@@ -477,15 +578,18 @@ module Sigfactory
       # Whether running the node can leave the variable with another
       # value: it writes it, yields or calls a block (which may write it
       # through self), calls super, or makes a call on self that can.
-      #: (String, Prism::Node) -> bool
-      def clears?(klass, node)
+      # An around callback's own yield runs the action, which yields leaves
+      # out.
+      #: (String, Prism::Node, ?yields: bool) -> bool
+      def clears?(klass, node, yields: true)
         return true if Assigned::Code.writes(node).include?(@name)
 
         pending = [node] #: Array[Prism::Node]
         until pending.empty?
           child = pending.pop or break
           case child
-          when Prism::YieldNode, Prism::SuperNode, Prism::ForwardingSuperNode then return true
+          when Prism::YieldNode then return true if yields
+          when Prism::SuperNode, Prism::ForwardingSuperNode then return true
           when Prism::CallNode then return true if clearing?(klass, child)
           end
           pending.concat(child.compact_child_nodes)
@@ -495,17 +599,18 @@ module Sigfactory
 
       # Whether the call alone can write the variable: a call of a block
       # held in a local, self handed to any call, instance_variable_set,
-      # binding, a string run as Ruby, a block held elsewhere run with self,
-      # a send or a method object of a name the text does not give on self
-      # (the lists of ClosedWorld), or a call on self that can write it. A
-      # call on another receiver that is not handed self cannot.
+      # remove_instance_variable, which leaves the variable nil, binding, a
+      # string run as Ruby, a block held elsewhere run with self, a send or a
+      # method object of a name the text does not give on self (the lists of
+      # ClosedWorld), or a call on self that can write it. A call on another
+      # receiver that is not handed self cannot.
       #: (String, Prism::CallNode) -> bool
       def clearing?(klass, node)
         receiver = node.receiver
         return true if node.name == :call && receiver.is_a?(Prism::LocalVariableReadNode)
         return true if node.arguments&.arguments&.any?(Prism::SelfNode)
         return false unless receiver.nil? || receiver.is_a?(Prism::SelfNode)
-        return true if node.name == :instance_variable_set || node.name == :binding
+        return true if %i[instance_variable_set remove_instance_variable binding].include?(node.name)
         return true if ClosedWorld::STRING_EVALS.include?(node.name) && node.arguments
         return true if ClosedWorld::BODIES.include?(node.name) && node.block.is_a?(Prism::BlockArgumentNode)
         return writes?(klass, node.name) unless BY_NAME.include?(node.name)
@@ -532,27 +637,35 @@ module Sigfactory
       #: (String, Integer) -> bool
       def holds?(path, line) = @written.include?([path, line, @name.to_s])
 
+      # The def that super in the class's def of the name reaches.
+      #: (String, Symbol) -> [String, Symbol]?
+      def above(klass, name)
+        parent = @code.chain(klass)[1] or return nil
+        target(parent, name)
+      end
+
       # A call site of a def, with whether the variable is guarded there.
       #: ([String, Symbol], bool) -> void
       def called(key, guarded) = @calls[key] << guarded
 
       private
 
-      # Whether each def starts guarded, read again until nothing changes:
-      # a written start never makes a call less guarded.
+      # Whether each def starts guarded, read again until nothing changes.
+      # Every def starts as not guarded and only gains the guard, so the
+      # rounds end at the least set of guarded starts the calls agree on.
       #: (Array[[String, Symbol, Assigned::Def]]) -> Hash[[String, Symbol], bool]
       def settle(defs)
-        entries = defs.to_h { |klass, name, found| [[klass, name], found.visibility == :public && action?(klass, name, found)] } #: Hash[[String, Symbol], bool]
+        actions = defs.to_h { |klass, name, found| [[klass, name], (action?(klass, name, found) if found.visibility == :public)] } #: Hash[[String, Symbol], bool?]
+        entries = defs.to_h { |klass, name, _| [[klass, name], false] } #: Hash[[String, Symbol], bool]
+        @sent = Set.new
+        defs.each { |_, _, found| Guarded.sent_on_self(found.node, @sent) }
         loop do
           @calls = Hash.new { |hash, at| hash[at] = [] }
-          defs.each { |klass, name, found| Path.new(self, klass, @name, found.path, halts: false).run(found.node.body, entries.fetch([klass, name])) }
+          defs.each { |klass, name, found| Path.new(self, klass, @name, found.path, halts: false, within: name).run(found.node.body, entries.fetch([klass, name])) }
           calls = @calls
           changed = false
           defs.each do |klass, name, found|
-            next if (found.visibility == :public && !@seen.include?([klass, name])) || named?(name)
-
-            sites = calls.fetch([klass, name], [])
-            now = !sites.empty? && sites.all?
+            now = starts_guarded?(klass, name, found.visibility == :public, actions.fetch([klass, name]), calls.fetch([klass, name], []))
             changed ||= now != entries[[klass, name]]
             entries[[klass, name]] = now
           end
@@ -560,31 +673,61 @@ module Sigfactory
         end
       end
 
+      # Whether each way into the def leaves the variable guarded: the
+      # requests that run it as an action, and the calls on self that run it
+      # with no callback before it, given by whether each is guarded. action
+      # is nil where no controller runs the def.
+      #: (String, Symbol, bool, bool?, Array[bool]) -> bool
+      def starts_guarded?(klass, name, open, action, sites)
+        return false if action == false || !sites.all? || unwalked?(name)
+        return true if action
+        return false if named?(name) || (open && !@seen.include?([klass, name]))
+
+        !sites.empty?
+      end
+
+      # Whether a call no walk follows can run the def of the name.
+      #: (Symbol) -> bool
+      def unwalked?(name) = [@unwalked, @sent].any? { _1.include?(name) || _1.include?(nil) }
+
       # An action that each controller running it reaches only through
-      # before_actions that leave the variable guarded.
-      #: (String, Symbol, Assigned::Def) -> bool
+      # before_actions that leave the variable guarded. nil when no controller
+      # runs it.
+      #: (String, Symbol, Assigned::Def) -> bool?
       def action?(klass, name, found)
         place = Facts::Place.new(path: found.path, line: found.node.location.start_line)
         running = @controllers.select { _1.actions.include?(name.to_s) && _1.defined[name.to_s] == place }
-        !running.empty? && running.all? { guards?(_1, name.to_s) }
+        return if running.empty?
+
+        running.all? { guards?(_1, name.to_s) }
       end
 
       # Whether the before_actions that run for the action leave the
       # variable guarded: each one that can write it ends guarded, and one
       # without a condition does. A block callback may write it, and the
-      # text of a block is not read here.
+      # text of a block is not read here. An around callback can write it on
+      # its way to the action too, wherever it stands in the chain.
       #: (Facts::Controller, String) -> bool
       def guards?(controller, action)
-        running = controller.callbacks.select do |callback|
-          next false if (only = callback.only) && !only.include?(action)
-
-          !callback.except.include?(action)
-        end
-        return false if running.any? { _1.method.nil? }
+        running = controller.callbacks.select { _1.runs?(action) }
+        return false if running.any? { _1.method.nil? } || wrapped?(controller, action)
 
         guarding = running.select { ends_guarded?(controller.name, _1.method.to_s.to_sym) }
         writing = running.select { writes?(controller.name, _1.method.to_s.to_sym) }
         guarding.any? { !_1.conditional } && writing.all? { guarding.include?(_1) }
+      end
+
+      # Whether an around callback of the action can write the variable
+      # beside what its yield runs.
+      #: (Facts::Controller, String) -> bool
+      def wrapped?(controller, action)
+        controller.arounds.select { _1.runs?(action) }.any? do |callback|
+          method = callback.method or next true
+          name = method.to_sym
+          found = @code.find(controller.name, name)
+          nodes = found ? [found.last.node] : @modules.fetch(name, [])
+          nodes.empty? || nodes.any? { clears?(controller.name, _1, yields: false) }
+        end
       end
 
       # Whether the def a callback names ends with the variable guarded on
@@ -621,9 +764,11 @@ module Sigfactory
       # @rbs @returns: state
       # @rbs @halts: bool
       # @rbs @path: String
+      # @rbs @within: Symbol?
 
-      #: (Walk, String, Symbol, String, halts: bool) -> void
-      def initialize(walk, klass, name, path, halts:)
+      #: (Walk, String, Symbol, String, halts: bool, ?within: Symbol?) -> void
+      def initialize(walk, klass, name, path, halts:, within: nil)
+        @within = within
         @walk = walk
         @klass = klass
         @path = path
@@ -802,7 +947,12 @@ module Sigfactory
         when Prism::DefNode then state
         when Prism::YieldNode, Prism::SuperNode, Prism::ForwardingSuperNode
           after = node.compact_child_nodes.inject(state) { |at, child| step(child, at) }
-          after == :gone ? after : false
+          return after if after == :gone
+
+          within = @within unless node.is_a?(Prism::YieldNode)
+          above = @walk.above(@klass, within) if within
+          @walk.called(above, after == true) if above
+          false
         when Prism::CallNode then call(node, state)
         else node.compact_child_nodes.inject(state) { |at, child| step(child, at) }
         end
