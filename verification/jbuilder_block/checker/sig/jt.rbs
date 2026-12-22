@@ -1,0 +1,15 @@
+# The typed form of the rule, for the name users. `_ToAry` is the interface of
+# RBS's core. `to_ary` is declared as a text of the app calls it on something.
+class Jt < BasicObject
+  def self.new: () -> Jt
+  def to_ary: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> untyped
+  def users: [T] (_ToAry[T]? value, *untyped) { (T) -> untyped } -> untyped
+           | () { (Jt) -> untyped } -> untyped
+           | (*untyped, **untyped) ?{ (*untyped) -> untyped } -> untyped
+end
+class U
+  def name: () -> String
+end
+class Run
+  def forms: (Array[U], Array[[U, Integer]], Hash[Symbol, U], Array[U] | Hash[Symbol, U], untyped, Array[U]?, { a: U }, Array[untyped]) -> void
+end
