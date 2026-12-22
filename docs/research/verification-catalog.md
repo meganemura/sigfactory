@@ -6322,3 +6322,27 @@ Regenerate on any edit. Trust Prism, the same-slot match and absence of
 interference between test and read. Lean checks the supplied successful
 transition. It does not check the source mapping, setter availability,
 argument type, persistence or the whole method. No KPI change.
+
+### Callback entry and the remaining suffix
+
+`IvarCallbackEntry.read` composes a selected before callback with the
+read transfer. The absent branch must perform a response on normal
+return. The successful branch tests and preserves the same slot.
+A false Ruby value alone permits entry. Run
+`bundle exec rails runner /absolute/path/to/verification/metrics/ivar_callback_entry.rb`
+in an isolated test app. The four synthetic combinations of a boolean
+return and a performed head response matched the model.
+
+In the Lobsters test boot, of 110 remaining sites, 79 matched one of two
+selected concern guards by action method source, callback owner and
+literal only/except membership. Five were in blocks. Of the other 74,
+five had no later registered before or around callback, 63 had later
+before callbacks only and six also had a later around callback. Counted
+registrations conservatively even where later filters may skip them.
+The remaining 31 comprised 18 helper sites, eight unmatched actions
+and five outside the slot/action filter.
+
+This snapshot does not establish callback invocation, the response
+effects of application render/redirect, the behavior of wrappers,
+or preservation through the action prefix. Direct Ruby calls bypassing
+dispatch must be treated separately. No verified method credit.
