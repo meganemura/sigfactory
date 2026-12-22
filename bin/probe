@@ -141,7 +141,8 @@ module ProbeTool
         return row
       end
       row = run(kase, checker, sigfactory: sigfactory, config: config, env: env)
-      return row if shop?(kase) && row.verdict == "error"
+      # An error may be the machine's, as when the run was cut off.
+      return row if row.verdict == "error"
 
       FileUtils.mkdir_p(CACHE)
       written = "#{path}.#{Process.pid}.#{Thread.current.object_id}"
