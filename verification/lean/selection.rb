@@ -48,6 +48,8 @@ module VerifiedGeneration
 
     def model_for(owner) = @inputs.first.model(owner)
 
+    def made_for_model?(owner, singleton) = model_made?(owner, singleton)
+
     def baseline = Sigfactory::Signatures.of(*@inputs, [], written: @writes)
 
     def contracted(standing, answers)
@@ -148,6 +150,8 @@ module VerifiedGeneration
       # way a displaced lookup is: the observed shape is missing, and Lean
       # then treats the row as ineligible.
       shape = nil if extended_relation_member(member)
+      # So is the refusal of a read whose scope may group or select.
+      shape = nil if scope_refusal(member)
       if member.closed
         names = [member.name, *member.calls.map { _1.split("#", 2).last }]
         shape = nil if names.any? { @written.key?("##{_1}") }
@@ -358,7 +362,17 @@ module VerifiedGeneration
     results = signatures.flatten.uniq.reject { _1 == "..." }.to_h do |signature|
       [signature, RBS::Parser.parse_method_type(signature, require_eof: true).type.return_type.to_s]
     end
-    fallback = definitions(writer.baseline, keys - states.last)
+    lost = keys - states.last
+    fallback = definitions(writer.baseline, lost)
+    # On a class Active Record makes for a model, the writer spells out a
+    # name that a contract answers and loses, so that no library signature
+    # answers it instead. A run with no contract at all does not know the
+    # name, so its text is no baseline there.
+    (lost & writer.members.select(&:answered_by).map(&:method_name)).each do |key|
+      owner = key.split("#", 2).first
+      base = owner.delete_suffix("::<<self")
+      fallback[key] = [["(*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped"]] if writer.made_for_model?(base, base != owner)
+    end
     negative = mutations.map.with_index do |change, index|
       changed = files.transform_values(&change)
       raise "Mutation did not apply" if files == changed

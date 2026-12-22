@@ -280,15 +280,15 @@ jobs:
           fi
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
       # The gate: the shop's comparison under the shipped defaults. It
-      # passes only when the test ran once with no skip, since a test that
+      # passes only when both tests ran with no skip, since a test that
       # skips for want of Lean would otherwise pass. The counts it measures
       # are not pinned: they move with every contract.
       - name: Shop Verified RBS
         run: |
           set -euo pipefail
           unset SIGFACTORY_PERMITTED_PARAMS SIGFACTORY_ACCEPT
-          bundle exec ruby verification/lean/selection_test.rb -n test_shop | tee "$RUNNER_TEMP/shop-lean.log"
-          grep -Eq '^1 runs?, [1-9][0-9]* assertions?, 0 failures, 0 errors, 0 skips' "$RUNNER_TEMP/shop-lean.log"
+          bundle exec ruby verification/lean/selection_test.rb -n /^test_shop/ | tee "$RUNNER_TEMP/shop-lean.log"
+          grep -Eq '^2 runs, [1-9][0-9]* assertions?, 0 failures, 0 errors, 0 skips' "$RUNNER_TEMP/shop-lean.log"
       - run: bundle exec ruby verification/metrics/verified_methods_test.rb
 
   # The one check that main requires. It reports on every pull request, also

@@ -1558,6 +1558,17 @@ module Sigfactory
       # : (Contracts::Member, Array[Facts::TypedMethod]?, ?Array[Contracts::Premise]) -> String?
       def displaced_call: (Contracts::Member, Array[Facts::TypedMethod]?, ?Array[Contracts::Premise]) -> String?
 
+      # Why a contract's read of a relation stays untyped where a scope of
+      # its model may group or select, with what the person can do: a
+      # finder or a list may load records with some of their columns only,
+      # and a count of a grouped relation is a Hash. nil when the member is
+      # no such read or its model has no such scope. The verified count
+      # reads this too, so its model of a refusal cannot fall behind the
+      # refusal itself.
+      # @rbs member: Contracts::Member
+      # : (Contracts::Member) -> [String, String]?
+      def scope_refusal: (Contracts::Member) -> [ String, String ]?
+
       # Why a finder or a batch method of an association relation or a
       # proxy stays untyped: the association may extend that relation, and
       # the extension may answer the name in place of the def the contract
@@ -2417,6 +2428,8 @@ module Sigfactory
 
       @joinless: bool
 
+      @extended_scope: bool?
+
       @key_reads: String
 
       @string_id: bool
@@ -2713,9 +2726,13 @@ module Sigfactory
       # relation (the reason Reflect gives for a grouped relation), or an all
       # that the app defines on the model, on one of its app superclasses, or
       # in a module the model extends, since a class's query method calls all
-      # first.
+      # first. It reads the facts alone, and every receiver of the model
+      # asks, so it is decided once for a model.
       # : () -> bool
       def extended_scope?: () -> bool
+
+      # : () -> bool
+      def read_extended_scope?: () -> bool
 
       # The modules named and each module they include or prepend, as far
       # as the facts hold them: Ruby looks for a method of an extended

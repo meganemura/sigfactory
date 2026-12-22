@@ -277,12 +277,13 @@ module Sigfactory
     # : (Prism::CallNode, Array[String]) -> bool
     def self.followed_block?: (Prism::CallNode, Array[String]) -> bool
 
-    # The names of the formats Action Pack registers, whose collector
-    # methods it writes as `custom(Mime[:name], ...)`, and Turbo's stream
-    # format. Any other name a collector answers, such as instance_exec or
-    # define_singleton_method, may run the block with the collector as
-    # self, and `any` is a method the contract does not stand on.
+    # Limit the experimental collector contract to direct registrations
+    # in the three formats covered by the response write inventory.
     RESPONSE_FORMATS: Array[String]
+
+    # A handler can reach the collector without a lexical read, for
+    # example with send(:eval, "format") or instance_eval("format").
+    RESPONSE_OBSERVERS: Array[Symbol]
 
     # The blocks that Action Controller's `respond_to` runs with `call`,
     # so with the self of the def that wrote them, in the defs of the

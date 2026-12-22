@@ -1,0 +1,1 @@
+- The experimental response block rule stops following format registrations after the collector may have changed.

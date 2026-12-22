@@ -464,6 +464,8 @@ module Sigfactory
       # @rbs @by_path: Hash[String, Facts::Template]
       # @rbs @safe: Hash[[String, String], [Array[String]?, String?]]
       # @rbs @writes: Hash[String, Array[Results::Assignment]]
+      # @rbs @helper_targets: Hash[Site, Array[Target]?]
+      # @rbs @helper_callers: Hash[Symbol, Array[{ path: String, def_node: Prism::DefNode?, call: Prism::CallNode, owner: String?, module: bool }]]
 
       # @rbs texts: Hash[String, String]
       # @rbs facts: Facts
@@ -508,6 +510,11 @@ module Sigfactory
         end
         @by_path = @templates.to_h { [_1.path, _1] }
         @safe = {}
+        # By identity: a Site compares by its members, nodes among them,
+        # and the sites are made once, above.
+        targets = {} #: Hash[Site, Array[Target]?]
+        @helper_targets = targets.compare_by_identity
+        @helper_callers = {}
       end
 
       #: () -> Array[Results::Variable]
@@ -1099,12 +1106,21 @@ module Sigfactory
       # one per caller, an empty list when no call and no reachable
       # send or method can run the helper, or nil when the switch is
       # off or the callers and their arguments are not all settled.
+      # The answer reads the site, the texts, and the templates alone, and
+      # finding it walks all of them, while every variable of every page
+      # asks: so each site is answered once.
       # @rbs site: Site
       #: (Site) -> Array[Target]?
       def helper_targets(site)
         return nil unless ViewVariables.helper_renders?
         return nil unless site.call.name == :render && site.target.kind == :unknown
 
+        @helper_targets.fetch(site) { @helper_targets[site] = read_helper_targets(site) }
+      end
+
+      # @rbs site: Site
+      #: (Site) -> Array[Target]?
+      def read_helper_targets(site)
         found = helper_host(site) or return nil
         method, node = found
         return nil unless unique_helper?(method, site)
@@ -1281,7 +1297,11 @@ module Sigfactory
       # Every call of the helper in the texts and in the templates.
       # @rbs method: Symbol
       #: (Symbol) -> Array[{ path: String, def_node: Prism::DefNode?, call: Prism::CallNode, owner: String?, module: bool }]
-      def helper_callers(method)
+      def helper_callers(method) = @helper_callers[method] ||= read_helper_callers(method)
+
+      # @rbs method: Symbol
+      #: (Symbol) -> Array[{ path: String, def_node: Prism::DefNode?, call: Prism::CallNode, owner: String?, module: bool }]
+      def read_helper_callers(method)
         from_texts = @texts.sort.flat_map { |path, text| calls_in(path, Prism.parse(text).value, nil, nil, false, method) }
         from_templates = @templates.sort_by(&:path).flat_map do |template|
           calls_in(template.path, Prism.parse(template.code.to_s).value, nil, nil, false, method)

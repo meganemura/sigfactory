@@ -65,7 +65,7 @@ module Dashboard
 
   DEMO = File.read(File.join(__dir__, "behavior.html")).freeze
 
-  def self.progress(runs, targets, samples: {}, preliminary: false)
+  def self.progress(runs, targets, samples: {}, history: [], preliminary: false)
     rows = coverage_rows(runs, "shop")
     run, report = rows.reverse.find { |r, data| r.official? && data["status"] == "checked" }
     report ||= SHOP_REFERENCE
@@ -86,7 +86,7 @@ module Dashboard
         <p class="mission">Get type checks in your existing Rails app. <br>No handwritten RBS or RBS collection required.</p>
         <a href="#generate">Install sigfactory ↓</a> &nbsp; <a href="#generation">See real coverage</a>
       </header>
-      #{generate(samples, preliminary)}
+      #{generate(samples, preliminary, history)}
       <section id="research" class="overview">
         <p class="eyebrow">02 / Verify · Research today</p>
         <h2>Why trust generated types?</h2>

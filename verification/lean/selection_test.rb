@@ -41,6 +41,26 @@ class SelectionTest < Minitest::Test
     assert_operator report[:generated_methods][:total], :>=, covered.size
   end
 
+  # A grouped or extending association makes the writer refuse contract
+  # rows for reasons the Lean model does not hold. The bridge has to
+  # leave out the same rows, or the count of an app with such an
+  # association fails as a whole. The shop has none, so add one here.
+  def test_shop_with_a_grouped_association
+    grouped = Shop.facts.with(models: Shop.facts.models.map do |model|
+      next model unless model.name == "Order"
+
+      model.with(untyped: model.untyped + [F::Untyped.new(subject: "grouped proxy", reason: "a scope ends with group", fix: nil, library: nil)])
+    end)
+    covered = compare(Observed.new(grouped, Shop.declarations, Shop.outlines, C.shipped)).fetch(:verified)
+    refute_includes covered, "Order::<<self#take"
+    assert_includes covered, "Comment::<<self#take"
+    # A count of a grouped relation is a Hash, and one? reads through it.
+    refute_includes covered, "Order::ActiveRecord_Relation#count"
+    refute_includes covered, "Order::ActiveRecord_Relation#one?"
+    assert_includes covered, "Comment::ActiveRecord_Relation#count"
+    assert_includes covered, "Comment::ActiveRecord_Relation#one?"
+  end
+
   def test_record_include_must_belong_to_the_same_model
     writer = Observed.new(Shop.facts, Shop.declarations, Shop.outlines, C.shipped)
     files = writer.files
