@@ -25,7 +25,11 @@ module Sigfactory
   # it can run before the next read. Where the read is the
   # receiver of a call, it is named only when the checker gave that call a
   # receiver without nil, which says that the test narrowed it. A record
-  # that reaches a method as an argument is not followed.
+  # that reaches a method of the app as an argument is changed by what that
+  # method calls on the parameter; one that reaches a library's is not
+  # followed. A block kept in a local changes what its body changes where
+  # the local is read. A test written after the code it guards, as a
+  # modifier is, runs before it.
   #
   # It is pure: the app's Ruby texts, the calls the checker found in them,
   # and the methods the signatures declare pure or without effect in; the
@@ -75,6 +79,17 @@ module Sigfactory
     # the checker did not reach. Kernel's own functions are here too: they
     # run no code of the record.
     READ_ONLY: Set[Symbol]
+
+    # The writer a node calls with no call written: `self.a, self.b = 1, 2`,
+    # `for self.a in list`, `self.a += 1`, `self.a &&= nil`.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> String?
+    def self.writer: (Prism::Node) -> String?
+
+    # The receiver of such a node.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Prism::Node?
+    def self.written_on: (Prism::Node) -> Prism::Node?
 
     # A name a reader can have.
     READER: Regexp
@@ -148,6 +163,22 @@ module Sigfactory
       # : (Hash[String, String], Hash[[String, Integer, String], Array[Parameters::Call]], Set[String], Set[String], Hash[String, Set[String]]) -> void
       def initialize: (Hash[String, String], Hash[[ String, Integer, String ], Array[Parameters::Call]], Set[String], Set[String], Hash[String, Set[String]]) -> void
 
+      # The readers a writer of the name changes, where the checker names no
+      # call: those of every column writer of the name, and nil, anything,
+      # where there is none or the app defines the writer.
+      # @rbs name: String
+      # : (String) -> Set[String]?
+      def by_writer: (String) -> Set[String]?
+
+      # What a call of the app's own methods can change of the object it
+      # passes as the argument of the index, as of says it: what the method
+      # calls on its parameter. A method of a library is not followed.
+      # @rbs reached: Array[String]
+      # @rbs at: Integer
+      # @rbs seen: Array[[Prism::DefNode, Integer]]
+      # : (Array[String], Integer, ?Array[[Prism::DefNode, Integer]]) -> Set[String]?
+      def given: (Array[String], Integer, ?Array[[ Prism::DefNode, Integer ]]) -> Set[String]?
+
       # The paths of its receiver a call can change, each a reader (`user`,
       # `user.profile`) or an instance variable (`ivar:@cache`), when every
       # declaration the checker reached with it is a method of the app or
@@ -158,6 +189,25 @@ module Sigfactory
       def of: (Array[String]) -> Set[String]?
 
       private
+
+      # Adds what the node and the nodes in it change of the object in the
+      # local to found; false when they can change anything of it.
+      # @rbs node: Prism::Node?
+      # @rbs local: Symbol
+      # @rbs path: String
+      # @rbs readers: Set[Symbol]
+      # @rbs found: Set[String]
+      # @rbs seen: Array[[Prism::DefNode, Integer]]
+      # : (Prism::Node?, Symbol, String, Set[Symbol], Set[String], Array[[Prism::DefNode, Integer]]) -> bool
+      def passed: (Prism::Node?, Symbol, String, Set[Symbol], Set[String], Array[[ Prism::DefNode, Integer ]]) -> bool
+
+      # Adds what a writer called on the reader path changes; false when
+      # that can be anything.
+      # @rbs name: String
+      # @rbs on: String?
+      # @rbs found: Set[String]
+      # : (String, String?, Set[String]) -> bool
+      def write: (String, String?, Set[String]) -> bool
 
       # The app's instance methods: by declaration, as the checker names
       # it, the method's name; by name, every def of it.
@@ -200,18 +250,23 @@ module Sigfactory
       # @rbs path: String
       # @rbs readers: Set[Symbol]
       # @rbs found: Set[String]
-      # : (Prism::CallNode, String, Set[Symbol], Set[String]) -> bool
-      def call: (Prism::CallNode, String, Set[Symbol], Set[String]) -> bool
+      # @rbs local: Symbol?
+      # : (Prism::CallNode, String, Set[Symbol], Set[String], ?Symbol?) -> bool
+      def call: (Prism::CallNode, String, Set[Symbol], Set[String], ?Symbol?) -> bool
 
       # The reader path of self a receiver is ("" for self itself), or nil
-      # when it is not self or a read of a reader of self.
+      # when it is not self or a read of a reader of self. Where a local is
+      # given, the object in it stands for self.
       # @rbs node: Prism::Node?
-      # : (Prism::Node?) -> String?
-      def self_path: (Prism::Node?) -> String?
+      # @rbs local: Symbol?
+      # : (Prism::Node?, ?Symbol?) -> String?
+      def self_path: (Prism::Node?, ?Symbol?) -> String?
     end
 
     # One file's reads.
     class Code
+      @modifiers: Array[[ Range[Integer], Range[Integer] ]]
+
       @readers: Set[Symbol]
 
       @parents: Hash[Prism::Node, Prism::Node]
@@ -304,10 +359,28 @@ module Sigfactory
       # : (Prism::CallNode) -> Array[Parameters::Call]
       def calls_at: (Prism::CallNode) -> Array[Parameters::Call]
 
+      # Whether the one runs before the other on the way to the read: in the
+      # order of the text, but for the test of a modifier that guards the
+      # read, which runs before the code it follows. Past a modifier the
+      # checker holds nothing from its test that the test alone does not say.
       # @rbs earlier: Prism::Node
       # @rbs later: Prism::Node
+      # @rbs read: Prism::Node
+      # : (Prism::Node, Prism::Node, Prism::Node) -> bool
+      def before?: (Prism::Node, Prism::Node, Prism::Node) -> bool
+
+      # @rbs earlier: Prism::Node
+      # @rbs later: Prism::Node
+      # @rbs read: Prism::Node
+      # : (Prism::Node, Prism::Node, Prism::Node) -> bool
+      def flipped?: (Prism::Node, Prism::Node, Prism::Node) -> bool
+
+      # Whether the node is in the branch of a condition that the read is not
+      # in, so that no way leads from the one to the other but a loop's.
+      # @rbs node: Prism::Node
+      # @rbs read: Prism::Node
       # : (Prism::Node, Prism::Node) -> bool
-      def before?: (Prism::Node, Prism::Node) -> bool
+      def other_branch?: (Prism::Node, Prism::Node) -> bool
 
       # Whether the read is part of a test: the condition of an if,
       # unless, while, or until, the left side of `&&` or `||`, or what `!`
@@ -325,6 +398,19 @@ module Sigfactory
       # @rbs read: Prism::Node
       # : (Array[Prism::Node], String, Prism::Node, Prism::Node) -> Prism::Node?
       def first_change: (Array[Prism::Node], String, Prism::Node, Prism::Node) -> Prism::Node?
+
+      # Whether the node reads a local that holds a block of the def whose
+      # body can change what the read gives: it may be called there.
+      # @rbs nodes: Array[Prism::Node]
+      # @rbs node: Prism::Node
+      # @rbs key: String
+      # @rbs read: Prism::Node
+      # : (Array[Prism::Node], Prism::Node, String, Prism::Node) -> bool
+      def kept_change?: (Array[Prism::Node], Prism::Node, String, Prism::Node) -> bool
+
+      # @rbs value: Prism::Node
+      # : (Prism::Node) -> Prism::Node?
+      def kept_block: (Prism::Node) -> Prism::Node?
 
       # The outermost loop or block around the read that does not hold the
       # test.
@@ -348,6 +434,15 @@ module Sigfactory
       # @rbs read: Prism::Node
       # : (Prism::Node, String, Prism::Node) -> bool
       def changes?: (Prism::Node, String, Prism::Node) -> bool
+
+      # Whether the call passes the record the read is on, or one the record
+      # was read from, to a method of the app that can change what the read
+      # gives.
+      # @rbs node: Prism::CallNode
+      # @rbs key: String
+      # @rbs read: Prism::Node
+      # : (Prism::CallNode, String, Prism::Node) -> bool
+      def handed?: (Prism::CallNode, String, Prism::Node) -> bool
 
       # Whether the call changes nothing of its receiver: a method of Ruby
       # or Rails that changes nothing, or one whose declarations the

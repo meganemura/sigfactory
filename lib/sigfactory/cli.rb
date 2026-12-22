@@ -1096,20 +1096,24 @@ module Sigfactory
         changed = effects.of(names) or next false
         changed.all? { |change| names.all? { columns[_1.split("#").first.to_s]&.include?(change) } }
       end #: ^(Array[String]) -> bool
-      places = ReaderTests.of(files, calls, pure, rows, changes_nothing, single_defs(files))
+      places = ReaderTests.of(files, calls, pure, rows, changes_nothing, single_defs(files, facts))
       return found if places.empty?
 
-      told = files.to_h { |path, text| [path, places.key?(path) ? ReaderTests.written(text, places.fetch(path)) : text] }
-      changed = [] #: Array[ChangedReads::Read]
-      after = project.telling(places) do
-        again = project.diagnostics(places.keys).map(&:first)
-        changed = ChangedReads.of(told, calls_named(project, facts, places.keys), pure, read_only, writes)
-        again
-      end
       before = ChangedReads.of(files, calls, pure, read_only, writes).map { [_1.path, _1.line, _1.owner, _1.name] }
-      changed = changed.reject { before.include?([_1.path, _1.line, _1.owner, _1.name]) }.group_by(&:path)
-      gone = places.flat_map do |path, rows_of|
-        ReaderTests.gone(files.fetch(path), rows_of, rows.select { _1.path == path }, after.select { _1.path == path }, (changed[path] || []).map(&:line))
+      gone = ReaderTests.turns(places).flat_map do |turn|
+        told = files.to_h { |path, text| [path, turn.key?(path) ? ReaderTests.written(text, turn.fetch(path)) : text] }
+        changed = [] #: Array[ChangedReads::Read]
+        after = project.telling(turn) do
+          again = project.diagnostics(turn.keys).map(&:first)
+          changed = ChangedReads.of(told, calls_named(project, facts, turn.keys), pure, read_only, writes)
+          # A file the checker fails on has no refusal left, and shows none gone.
+          turn = turn.except(*project.failed.keys)
+          again
+        end
+        changed = changed.reject { before.include?([_1.path, _1.line, _1.owner, _1.name]) }.group_by(&:path)
+        turn.flat_map do |path, rows_of|
+          ReaderTests.gone(files.fetch(path), rows_of, rows.select { _1.path == path }, after.select { _1.path == path }, (changed[path] || []).map(&:line))
+        end
       end.to_set
       found.reject { |row, _| gone.include?(row) }
     end
@@ -1117,19 +1121,22 @@ module Sigfactory
     # The def of a method that no other def of the app, and nothing that
     # runs, may stand in for, by its declaration.
     # @rbs files: Hash[String, String]
-    #: (Hash[String, String]) -> ^(String) -> Prism::DefNode?
-    def single_defs(files)
-      known = nil #: [Hash[String, [String, Prism::DefNode]], Hash[[String, Integer], String]]?
+    # @rbs facts: Facts
+    #: (Hash[String, String], Facts) -> ^(String) -> Prism::DefNode?
+    def single_defs(files, facts)
+      known = nil #: [Hash[String, [String, Prism::DefNode]], Hash[[String, Integer], String], Hash[String, String]]?
       lambda do |name|
         # Read once, and only where some test calls a method of the app.
         # What may replace a def is read as for a type from its body
         # (Workspace#settle).
-        defs, replaced = known ||= begin
-          texts = @workspace.other_texts(files.keys).merge(files)
-          [ReaderTests.single_defs(texts), ClosedWorld.replaceable_defs(files)] #: [Hash[String, [String, Prism::DefNode]], Hash[[String, Integer], String]]
+        defs, replaced, texts = known ||= begin
+          texts = Assigned.run(@workspace.other_texts(files.keys)).merge(files)
+          [ReaderTests.single_defs(texts), ClosedWorld.replaceable_defs(files), texts] #: [Hash[String, [String, Prism::DefNode]], Hash[[String, Integer], String], Hash[String, String]]
         end
         path, node = defs[name]
-        node unless path.nil? || node.nil? || replaced.key?([path, node.location.start_line])
+        next if path.nil? || node.nil? || replaced.key?([path, node.location.start_line])
+
+        node if @workspace.sole_answer?(name, [path, node.location.start_offset], texts, facts)
       end
     end
 

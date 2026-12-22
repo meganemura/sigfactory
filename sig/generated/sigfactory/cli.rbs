@@ -432,8 +432,9 @@ module Sigfactory
     # The def of a method that no other def of the app, and nothing that
     # runs, may stand in for, by its declaration.
     # @rbs files: Hash[String, String]
-    # : (Hash[String, String]) -> ^(String) -> Prism::DefNode?
-    def single_defs: (Hash[String, String]) -> ^(String) -> Prism::DefNode?
+    # @rbs facts: Facts
+    # : (Hash[String, String], Facts) -> ^(String) -> Prism::DefNode?
+    def single_defs: (Hash[String, String], Facts) -> ^(String) -> Prism::DefNode?
 
     # The reads the checker took as not nil after a test of a reader that
     # Signatures marks pure, where a change of the record can come between

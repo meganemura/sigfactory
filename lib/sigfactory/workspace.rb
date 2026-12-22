@@ -97,6 +97,7 @@ module Sigfactory
     # @rbs @other_texts: Hash[String, String]?
     # @rbs @code_files: [Hash[String, String], Hash[String, String], Hash[String, String]]?
     # @rbs @linked: bool
+    # @rbs @all_definitions: [Hash[String, String], Array[Redefined::Definition]]?
     # @rbs @replaced_halts: [Facts, Hash[String, String], Set[Symbol]]?
     # @rbs @written_variables: [Facts, Hash[String, String], Hash[String, String]]?
     # @rbs @foreign: [Hash[String, String], String?]?
@@ -1303,6 +1304,68 @@ module Sigfactory
       found
     end
 
+    # Whether every object of a class that holds the owner answers the
+    # name with the def at the place, a path and a byte offset: no other
+    # definition of the texts gives the name, on any class or object; none
+    # gives a name the text does not spell to one of those classes; and
+    # Rails makes no method of the name on one of them, from a column, an
+    # enum, or another macro, that Ruby would look at first. A string or a
+    # computed name on an owner that its text does not say is asked for the
+    # checked files by the caller (ClosedWorld.replaceable_defs), and for
+    # the others the booted app shows what the classes hold.
+    # @rbs name: String
+    # @rbs place: [String, Integer]
+    # @rbs texts: Hash[String, String]
+    # @rbs facts: Facts
+    #: (String, [String, Integer], Hash[String, String], Facts) -> bool
+    def sole_answer?(name, place, texts, facts)
+      owner, method = name.delete_prefix("::").split("#", 2)
+      return false unless owner && method
+
+      known = @all_definitions
+      known = @all_definitions = [texts, Redefined.definitions(texts)] unless known && known[0].equal?(texts)
+      holders = facts.namespaces.select { |namespace| above(facts, namespace.name).include?(owner) }.to_set(&:name)
+      return false if known[1].any? do |definition|
+        next false if [definition.path, definition.offset] == place
+        next ClosedWorld.gives?(definition, method) unless definition.names.nil?
+
+        owners = definition.owners
+        next false if owners.nil? || owners.empty?
+
+        # The facts hold every attribute of a model, whatever its type is.
+        next false if definition.label == "attribute"
+
+        owners.any? { _1 == Redefined::ANY || holders.include?(_1.delete_prefix("::")) }
+      end
+      return false if facts.namespaces.any? do |namespace|
+        namespace.name != owner && holders.include?(namespace.name) && namespace.defined_methods.any? { !_1.singleton && _1.name == method }
+      end
+
+      facts.models.none? do |model|
+        next false unless holders.include?(model.name)
+
+        # A def on the model itself is ahead of what Rails generates for it.
+        given = model.enums.flat_map(&:values)
+        given += [*model.attributes, *model.virtual_attributes].map(&:name) + model.aliases.keys + model.associations.map(&:name) unless model.name == owner
+        given.any? { |word| method.match?(/(?:\A|_)#{Regexp.escape(word)}(?:\z|[_?!=])/) } ||
+          (model.name != owner && model.generated_methods.any? { _1.name == method })
+      end
+    end
+
+    # The classes and modules that Ruby asks for a method of a class, as the
+    # facts name them.
+    # @rbs facts: Facts
+    # @rbs name: String
+    # @rbs found: Set[String]
+    #: (Facts, String, ?Set[String]) -> Set[String]
+    def above(facts, name, found = Set.new)
+      name = name.delete_prefix("::")
+      return found unless found.add?(name) && (namespace = facts.namespace(name))
+
+      [*namespace.prepends, *namespace.includes, namespace.superclass].compact.each { above(facts, _1, found) }
+      found
+    end
+
     # The calls that end a path or a request (Assigned::HALTS) which some
     # file of the app, checked or left out, may define again for a
     # controller, so a call of the name may return. A definition on a class
@@ -1326,13 +1389,14 @@ module Sigfactory
       trees.each_value { Redefined.modules_in(_1, nil, found) }
       theirs = facts.namespaces.select { |namespace| namespace.defined_methods.any? { namespace.gem_method?(_1) } }.to_set(&:name) | (facts.outside || []).map { _1.namespace.name }
       modules = found[0].reject { |name| theirs.include?(name) || found[1].include?(name.split("::").last.to_s) }.to_set
+      ahead = facts.namespaces.to_h { |namespace| [namespace.name.delete_prefix("::"), namespace.prepends.map { _1.delete_prefix("::") }] }
       lines = ancestries(facts, every)
       held = lines.values.flat_map(&:to_a).uniq.select { _1.start_with?("ActionController::", "AbstractController::") }
-      apart = held.empty? ? Set.new : aside(facts, lines, held) #: Set[String]
+      apart = aside(facts, lines, held)
       later = Hash.new { |kept, path| kept[path] = Redefined.run_later(trees.fetch(path)) } #: Hash[String, Array[Range[Integer]]]
       definitions = Redefined.definitions(every).reject do |definition|
         (definition.names && definition.singleton == true && !definition.owners&.include?(Redefined::ANY) && later[definition.path].none? { _1.cover?(definition.offset) }) ||
-          Redefined.told_apart?(definition, modules, trees.fetch(definition.path))
+          Redefined.told_apart?(definition, modules, trees.fetch(definition.path), ahead:)
       end
       answering = definitions.reject { |definition| (owners = definition.owners) && !owners.empty? && owners.all? { apart.include?(_1.delete_prefix("::")) } }
       names = Assigned::HALTS.select { |name| ClosedWorld.may_define?(every, name.to_s, definitions: Assigned::ENDS.include?(name) ? definitions : answering) }.to_set

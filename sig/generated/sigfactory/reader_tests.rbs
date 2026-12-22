@@ -25,7 +25,9 @@ module Sigfactory
   module ReaderTests
     # An expression to write in front of a test: the line, the column in
     # characters, the text with its `&&`, the byte offset of the test, the
-    # def it is in, and the innermost block around it, each by byte offsets.
+    # first one of the code that runs after it, which a modifier writes ahead
+    # of the test, the def it is in, and the innermost block around it, each
+    # by byte offsets.
     class Place < Data
       attr_reader line(): Integer
 
@@ -35,18 +37,20 @@ module Sigfactory
 
       attr_reader offset(): Integer
 
+      attr_reader from(): Integer
+
       attr_reader first(): Integer
 
       attr_reader last(): Integer
 
       attr_reader block(): Range[Integer]?
 
-      def self.new: (Integer line, Integer column, String text, Integer offset, Integer first, Integer last, Range[Integer]? block) -> instance
-                  | (line: Integer, column: Integer, text: String, offset: Integer, first: Integer, last: Integer, block: Range[Integer]?) -> instance
+      def self.new: (Integer line, Integer column, String text, Integer offset, Integer from, Integer first, Integer last, Range[Integer]? block) -> instance
+                  | (line: Integer, column: Integer, text: String, offset: Integer, from: Integer, first: Integer, last: Integer, block: Range[Integer]?) -> instance
 
-      def self.members: () -> [ :line, :column, :text, :offset, :first, :last, :block ]
+      def self.members: () -> [ :line, :column, :text, :offset, :from, :first, :last, :block ]
 
-      def members: () -> [ :line, :column, :text, :offset, :first, :last, :block ]
+      def members: () -> [ :line, :column, :text, :offset, :from, :first, :last, :block ]
     end
 
     # The nodes whose body runs later or on another object.
@@ -65,6 +69,14 @@ module Sigfactory
     # @rbs body: ^(String) -> Prism::DefNode?
     # : (Hash[String, String], Array[Parameters::Call], Set[String], Array[Diagnostic], ^(Array[String]) -> bool, ^(String) -> Prism::DefNode?) -> Hash[String, Array[Place]]
     def self.of: (Hash[String, String], Array[Parameters::Call], Set[String], Array[Diagnostic], ^(Array[String]) -> bool, ^(String) -> Prism::DefNode?) -> Hash[String, Array[Place]]
+
+    # The places in turns, in each of which a def has places in one block
+    # alone, or outside of all. A read in a block that is kept runs later,
+    # so the checker must show it from a test in that block, with no word of
+    # the ones around it, which it would take to hold there too.
+    # @rbs places: Hash[String, Array[Place]]
+    # : (Hash[String, Array[Place]]) -> Array[Hash[String, Array[Place]]]
+    def self.turns: (Hash[String, Array[Place]]) -> Array[Hash[String, Array[Place]]]
 
     # The app's instance methods that one def alone gives, by declaration as
     # the checker names it. A name that two defs of the app have is not
@@ -156,13 +168,15 @@ module Sigfactory
 
       # The calls that are the condition of an if, unless, while, or until,
       # or a side of `&&` in one or on its own, each with the innermost
-      # block around it. There `R && C` can stand for C with no
+      # block around it, and where the test is a modifier's, the location of
+      # the code it guards. There `R && C` can stand for C with no
       # parentheses, and nothing asks which false value C gave.
       # @rbs node: Prism::Node?
       # @rbs block: Range[Integer]?
-      # @rbs &found: (Prism::CallNode, Range[Integer]?) -> void
-      # : (Prism::Node?, Range[Integer]?) { (Prism::CallNode, Range[Integer]?) -> void } -> void
-      def tests_in: (Prism::Node?, Range[Integer]?) { (Prism::CallNode, Range[Integer]?) -> void } -> void
+      # @rbs from: Prism::Location?
+      # @rbs &found: (Prism::CallNode, Range[Integer]?, Prism::Location?) -> void
+      # : (Prism::Node?, Range[Integer]?, Prism::Location?) { (Prism::CallNode, Range[Integer]?, Prism::Location?) -> void } -> void
+      def tests_in: (Prism::Node?, Range[Integer]?, Prism::Location?) { (Prism::CallNode, Range[Integer]?, Prism::Location?) -> void } -> void
 
       # The reader R of a test `R&.n`, where n changes nothing. A nil R
       # makes the whole test nil.

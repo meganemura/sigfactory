@@ -31,6 +31,36 @@ class ReaderTestsShopTest < Minitest::Test
     end
   end
 
+  def modified
+    coupon.code if coupon&.percent
+  end
+
+  def modified_by_the_rest
+    coupon.code if note && coupon&.percent
+  end
+
+  def modified_too_late
+    (self.coupon = nil; coupon.code) if coupon&.percent
+  end
+
+  def kept_with_another_test
+    if coupon&.percent
+      proc { if customer&.name then coupon.code end }
+    end
+  end
+
+  def tested_in_the_block
+    if note
+      proc { if coupon&.percent then coupon.code end }
+    end
+  end
+
+  def shipped? = placed_at.present?
+
+  def named_by_an_enum
+    shipped? && placed_at.future?
+  end
+
   def changed
     return unless coupon&.percent
     self.coupon = nil
@@ -83,7 +113,7 @@ class ReaderTestsShopTest < Minitest::Test
       _, out, err = Shop.sigfactory(dir, "check", "app/models/order.rb")
       lines = File.read(path).lines
       refused = out.lines.grep(/nil/).map { |line| lines[0, line[/:(\d+):/, 1].to_i].reverse.find { _1.start_with?("  def ") }[/def ([a-z_?]+)/, 1] }
-      assert_equal %w[changed written_by_the_test ensured branched later denied answered_by_nil a_local], refused, out + err
+      assert_equal %w[modified_too_late kept_with_another_test named_by_an_enum changed written_by_the_test ensured branched later denied answered_by_nil a_local], refused, out + err
     end
   end
 end

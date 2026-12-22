@@ -222,18 +222,26 @@ module Sigfactory
     # texts define, and a load runs a file of the app, which the caller has
     # read with the others. modules holds the full names of the modules that
     # only the texts define (modules_in), and tree is the definition's text. A
-    # name counts as the module of the innermost nesting only: a library may
-    # hold one of the name further out.
+    # name counts as the module of the innermost nesting, since a library may
+    # hold one of the name further out, unless the booted app shows the module
+    # further out in front of the class (ahead).
     # @rbs definition: Definition
     # @rbs modules: Set[String]
     # @rbs tree: Prism::Node
-    #: (Definition, Set[String], Prism::Node) -> bool
-    def self.told_apart?(definition, modules, tree)
+    # @rbs ahead: Hash[String, Array[String]] -- the modules prepended to each class or module
+    #: (Definition, Set[String], Prism::Node, ?ahead: Hash[String, Array[String]]) -> bool
+    def self.told_apart?(definition, modules, tree, ahead: {})
       return false unless definition.names.nil?
       return true if definition.label == "load of a computed path"
 
       written = definition.label[/\Aprepend of ((?:::)?[A-Z][\w:]*)\z/, 1] or return false
-      modules.include?(written.start_with?("::") ? written.delete_prefix("::") : [nesting_at(tree, definition.offset), written].compact.join("::"))
+      return modules.include?(written.delete_prefix("::")) if written.start_with?("::")
+
+      nesting = nesting_at(tree, definition.offset)
+      return true if modules.include?([nesting, written].compact.join("::"))
+
+      shown = ahead.fetch(nesting.to_s, []).select { |name| name == written || name.end_with?("::#{written}") }
+      shown.any? && shown.all? { modules.include?(_1) }
     end
 
     # The full name of the class or module whose body holds the offset, nil
@@ -2520,6 +2528,9 @@ end
           side = Redefined::BOTH_SIDES.include?(name) ? nil : scope.singleton
           (name == :delegate_missing_to ? [nil] : given).each do |argument|
             written = argument ? names(argument, scope) : [""]
+            # The second argument is the attribute's type, as in
+            # `attribute :code, UpcaseString.new`.
+            next if name == :attribute && written.nil? && !argument.equal?(given.first)
             written = written&.flat_map do |each|
               forms.map do |form|
                 pieces = form.split("%s", -1)

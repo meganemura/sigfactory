@@ -114,13 +114,15 @@ module Sigfactory
     # texts define, and a load runs a file of the app, which the caller has
     # read with the others. modules holds the full names of the modules that
     # only the texts define (modules_in), and tree is the definition's text. A
-    # name counts as the module of the innermost nesting only: a library may
-    # hold one of the name further out.
+    # name counts as the module of the innermost nesting, since a library may
+    # hold one of the name further out, unless the booted app shows the module
+    # further out in front of the class (ahead).
     # @rbs definition: Definition
     # @rbs modules: Set[String]
     # @rbs tree: Prism::Node
-    # : (Definition, Set[String], Prism::Node) -> bool
-    def self.told_apart?: (Definition, Set[String], Prism::Node) -> bool
+    # @rbs ahead: Hash[String, Array[String]] -- the modules prepended to each class or module
+    # : (Definition, Set[String], Prism::Node, ?ahead: Hash[String, Array[String]]) -> bool
+    def self.told_apart?: (Definition, Set[String], Prism::Node, ?ahead: Hash[String, Array[String]]) -> bool
 
     # The full name of the class or module whose body holds the offset, nil
     # at the top.

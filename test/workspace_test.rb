@@ -31,7 +31,7 @@ class WorkspaceTest < Minitest::Test
     )
     replaced = ->(path, text) {
       Dir.mktmpdir do |dir|
-        checked = { "app/controllers/parcels_controller.rb" => "class ParcelsController < ActionController::Metal\nend\n" }
+        checked = { "app/controllers/parcels_controller.rb" => "class ParcelsController < ActionController::Metal\nend\n", "app/fold.rb" => "module Fold\nend\nActiveSupport.on_load(:active_record) { helper(Module.new { include Later }) }\n" }
         path.start_with?("app/") ? checked[path] = text : (FileUtils.mkdir_p(File.dirname(File.join(dir, path))); File.write(File.join(dir, path), text))
         Sigfactory::Workspace.new(dir).replaced_halts(checked, facts).to_a
       end
@@ -48,6 +48,11 @@ class WorkspaceTest < Minitest::Test
        "module Crating\n  module Quiet\n  end\n  ParcelsController.prepend(Quiet)\nend\n"].each { assert_equal [], replaced.(path, _1), _1 }
       assert_equal [:raise], replaced.(path, "class Crate\n  def raise(*) = nil\nend\n")
     end
+    assert_equal [], replaced.("config/attributes.rb", "class Crate\n  attribute :code, Upcase.new\nend\n")
+    assert_equal Sigfactory::Assigned::ENDS.to_a, replaced.("config/attributes.rb", "class Crate\n  attribute KINDS.first, Upcase.new\nend\n")
+    assert_equal Sigfactory::Assigned::ENDS.to_a, replaced.("config/fold.rb", "class Crate\n  prepend Fold\nend\n")
+    facts = facts.with(namespaces: facts.namespaces.map { _1.name == "Crate" ? _1.with(prepends: ["Fold"]) : _1 })
+    assert_equal [], replaced.("config/fold.rb", "class Crate\n  prepend Fold\nend\n")
     assert_equal [], replaced.("test/quiet_test.rb", "module Quiet\n  def redirect_to(*) = nil\nend\n")
     assert_equal [], replaced.("bin/box", "load File.join(__dir__, ARGV.first)\n")
   end

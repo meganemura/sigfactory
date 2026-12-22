@@ -219,6 +219,8 @@ module Sigfactory
 
       attr_reader module_reads: Set[Symbol]
 
+      @asked: Set[Prism::Node]
+
       @loaders: Loaders
 
       @at: String
@@ -248,8 +250,6 @@ module Sigfactory
       @defined: Set[Symbol]
 
       @written: Hash[String, Set[Symbol]]
-
-      @asked: Set[Prism::Node]
 
       @opened: Set[String]
 

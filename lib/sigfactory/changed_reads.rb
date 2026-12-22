@@ -32,7 +32,11 @@ module Sigfactory
   # it can run before the next read. Where the read is the
   # receiver of a call, it is named only when the checker gave that call a
   # receiver without nil, which says that the test narrowed it. A record
-  # that reaches a method as an argument is not followed.
+  # that reaches a method of the app as an argument is changed by what that
+  # method calls on the parameter; one that reaches a library's is not
+  # followed. A block kept in a local changes what its body changes where
+  # the local is read. A test written after the code it guards, as a
+  # modifier is, runs before it.
   #
   # It is pure: the app's Ruby texts, the calls the checker found in them,
   # and the methods the signatures declare pure or without effect in; the
@@ -78,6 +82,26 @@ module Sigfactory
       frozen? to_s to_param inspect hash == != eql? equal? !
       raise fail format sprintf puts p print lambda proc Integer Float String Array Hash
     ].to_set.freeze #: Set[Symbol]
+
+    # The writer a node calls with no call written: `self.a, self.b = 1, 2`,
+    # `for self.a in list`, `self.a += 1`, `self.a &&= nil`.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> String?
+    def self.writer(node)
+      case node
+      when Prism::CallTargetNode then node.name.to_s
+      when Prism::CallOperatorWriteNode, Prism::CallAndWriteNode, Prism::CallOrWriteNode then node.write_name.to_s
+      end
+    end
+
+    # The receiver of such a node.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> Prism::Node?
+    def self.written_on(node)
+      case node
+      when Prism::CallTargetNode, Prism::CallOperatorWriteNode, Prism::CallAndWriteNode, Prism::CallOrWriteNode then node.receiver
+      end
+    end
 
     # A name a reader can have.
     READER = /\A[a-z_][A-Za-z0-9_]*\z/ #: Regexp
@@ -167,6 +191,44 @@ module Sigfactory
         @memo = {}
       end
 
+      # The readers a writer of the name changes, where the checker names no
+      # call: those of every column writer of the name, and nil, anything,
+      # where there is none or the app defines the writer.
+      # @rbs name: String
+      #: (String) -> Set[String]?
+      def by_writer(name)
+        index
+        return if @defs.key?(name)
+
+        found = @writes.select { |declaration, _| declaration.end_with?("##{name}") }.values
+        found.reduce(:|) unless found.empty?
+      end
+
+      # What a call of the app's own methods can change of the object it
+      # passes as the argument of the index, as of says it: what the method
+      # calls on its parameter. A method of a library is not followed.
+      # @rbs reached: Array[String]
+      # @rbs at: Integer
+      # @rbs seen: Array[[Prism::DefNode, Integer]]
+      #: (Array[String], Integer, ?Array[[Prism::DefNode, Integer]]) -> Set[String]?
+      def given(reached, at, seen = [])
+        index
+        found = Set.new #: Set[String]
+        reached.each do |declaration|
+          name = (@declared || {})[declaration] or next
+          (@defs[name] || []).each do |path, definition, readers|
+            next if seen.include?([definition, at])
+
+            parameters = definition.parameters or next
+            parameter = [*parameters.requireds, *parameters.optionals][at]
+            next unless parameter.is_a?(Prism::RequiredParameterNode) || parameter.is_a?(Prism::OptionalParameterNode)
+            deeper = seen.dup << [definition, at]
+            return unless passed(definition.body, parameter.name, path, readers, found, deeper)
+          end
+        end
+        found
+      end
+
       # The paths of its receiver a call can change, each a reader (`user`,
       # `user.profile`) or an instance variable (`ivar:@cache`), when every
       # declaration the checker reached with it is a method of the app or
@@ -196,6 +258,48 @@ module Sigfactory
       end
 
       private
+
+      # Adds what the node and the nodes in it change of the object in the
+      # local to found; false when they can change anything of it.
+      # @rbs node: Prism::Node?
+      # @rbs local: Symbol
+      # @rbs path: String
+      # @rbs readers: Set[Symbol]
+      # @rbs found: Set[String]
+      # @rbs seen: Array[[Prism::DefNode, Integer]]
+      #: (Prism::Node?, Symbol, String, Set[Symbol], Set[String], Array[[Prism::DefNode, Integer]]) -> bool
+      def passed(node, local, path, readers, found, seen)
+        return true if node.nil? || node.is_a?(Prism::DefNode)
+        return false if (name = ChangedReads.writer(node)) && !write(name, self_path(ChangedReads.written_on(node), local), found)
+
+        if node.is_a?(Prism::CallNode)
+          return false unless call(node, path, readers, found, local)
+
+          node.arguments&.arguments&.each_with_index do |argument, at|
+            next unless argument.is_a?(Prism::LocalVariableReadNode) && argument.name == local
+
+            reached = @calls.fetch([path, node.location.start_line, node.name.to_s], []).flat_map(&:reached)
+            found.merge(given(reached, at, seen) || (return false))
+          end
+        end
+        node.compact_child_nodes.all? { passed(_1, local, path, readers, found, seen) }
+      end
+
+      # Adds what a writer called on the reader path changes; false when
+      # that can be anything.
+      # @rbs name: String
+      # @rbs on: String?
+      # @rbs found: Set[String]
+      #: (String, String?, Set[String]) -> bool
+      def write(name, on, found)
+        return true if on.nil?
+
+        changed = on.empty? ? by_writer(name) : Set[on]
+        return false unless changed
+
+        found.merge(changed)
+        true
+      end
 
       # The app's instance methods: by declaration, as the checker names
       # it, the method's name; by name, every def of it.
@@ -285,6 +389,10 @@ module Sigfactory
           found << "ivar:#{node.name}"
         when Prism::CallNode
           return false unless call(node, path, readers, found)
+        when Prism::CallTargetNode, Prism::CallOperatorWriteNode, Prism::CallAndWriteNode, Prism::CallOrWriteNode
+          return false unless write(ChangedReads.writer(node).to_s, self_path(ChangedReads.written_on(node)), found)
+          # The receiver is written on, and not handed on.
+          return node.compact_child_nodes.all? { _1.is_a?(Prism::SelfNode) || walk(_1, node, path, readers, found) }
         end
         node.compact_child_nodes.all? { walk(_1, node, path, readers, found) }
       end
@@ -294,9 +402,10 @@ module Sigfactory
       # @rbs path: String
       # @rbs readers: Set[Symbol]
       # @rbs found: Set[String]
-      #: (Prism::CallNode, String, Set[Symbol], Set[String]) -> bool
-      def call(node, path, readers, found)
-        on = self_path(node.receiver) or return true
+      # @rbs local: Symbol?
+      #: (Prism::CallNode, String, Set[Symbol], Set[String], ?Symbol?) -> bool
+      def call(node, path, readers, found, local = nil)
+        on = self_path(node.receiver, local) or return true
         return false if on.empty? && DYNAMIC.include?(node.name)
         return true if READ_ONLY.include?(node.name)
 
@@ -316,16 +425,19 @@ module Sigfactory
       end
 
       # The reader path of self a receiver is ("" for self itself), or nil
-      # when it is not self or a read of a reader of self.
+      # when it is not self or a read of a reader of self. Where a local is
+      # given, the object in it stands for self.
       # @rbs node: Prism::Node?
-      #: (Prism::Node?) -> String?
-      def self_path(node)
+      # @rbs local: Symbol?
+      #: (Prism::Node?, ?Symbol?) -> String?
+      def self_path(node, local = nil)
         case node
-        when nil, Prism::SelfNode then ""
+        when nil, Prism::SelfNode then local ? nil : ""
+        when Prism::LocalVariableReadNode then "" if local == node.name
         when Prism::CallNode
           return unless node.arguments.nil? && node.block.nil? && node.name.to_s.match?(READER)
 
-          inner = self_path(node.receiver) or return
+          inner = self_path(node.receiver, local) or return
           inner.empty? ? node.name.to_s : "#{inner}.#{node.name}"
         end
       end
@@ -342,6 +454,7 @@ module Sigfactory
       # @rbs @effects: Effects
       # @rbs @parents: Hash[Prism::Node, Prism::Node]
       # @rbs @readers: Set[Symbol]
+      # @rbs @modifiers: Array[[Range[Integer], Range[Integer]]]
 
       # @rbs path: String
       # @rbs text: String
@@ -360,6 +473,7 @@ module Sigfactory
         @writes = writes
         @effects = effects
         @parents = {}
+        @modifiers = []
         link(@root)
         @readers = attribute_readers
       end
@@ -376,6 +490,15 @@ module Sigfactory
       # @rbs node: Prism::Node
       #: (Prism::Node) -> void
       def link(node)
+        case node
+        when Prism::IfNode, Prism::UnlessNode, Prism::WhileNode, Prism::UntilNode
+          guarded = node.statements&.location
+          test = node.predicate.location
+          looped = (node.is_a?(Prism::WhileNode) || node.is_a?(Prism::UntilNode)) && node.begin_modifier?
+          if guarded && guarded.start_offset < test.start_offset && !looped
+            @modifiers << [test.start_offset...test.end_offset, guarded.start_offset...guarded.end_offset]
+          end
+        end
         node.compact_child_nodes.each do |child|
           @parents[child] = node
           link(child)
@@ -446,7 +569,7 @@ module Sigfactory
           owner = pure_owner(node) or next
           next unless narrowed?(node)
 
-          test = reads.reverse_each.find { |other| other[1] == key && other[0].name == node.name && before?(other[0], node) && tested?(other[0]) }
+          test = reads.reverse_each.find { |other| other[1] == key && other[0].name == node.name && before?(other[0], node, node) && tested?(other[0]) }
           next unless test
 
           tested = test[0]
@@ -510,10 +633,43 @@ module Sigfactory
       #: (Prism::CallNode) -> Array[Parameters::Call]
       def calls_at(node) = @calls.fetch([@path, node.location.start_line, node.name.to_s], [])
 
+      # Whether the one runs before the other on the way to the read: in the
+      # order of the text, but for the test of a modifier that guards the
+      # read, which runs before the code it follows. Past a modifier the
+      # checker holds nothing from its test that the test alone does not say.
       # @rbs earlier: Prism::Node
       # @rbs later: Prism::Node
+      # @rbs read: Prism::Node
+      #: (Prism::Node, Prism::Node, Prism::Node) -> bool
+      def before?(earlier, later, read)
+        flipped?(earlier, later, read) || (earlier.location.end_offset <= later.location.start_offset && !flipped?(later, earlier, read))
+      end
+
+      # @rbs earlier: Prism::Node
+      # @rbs later: Prism::Node
+      # @rbs read: Prism::Node
+      #: (Prism::Node, Prism::Node, Prism::Node) -> bool
+      def flipped?(earlier, later, read)
+        at = read.location.start_offset
+        @modifiers.any? { |test, guarded| guarded.cover?(at) && test.cover?(earlier.location.start_offset) && guarded.cover?(later.location.start_offset) }
+      end
+
+      # Whether the node is in the branch of a condition that the read is not
+      # in, so that no way leads from the one to the other but a loop's.
+      # @rbs node: Prism::Node
+      # @rbs read: Prism::Node
       #: (Prism::Node, Prism::Node) -> bool
-      def before?(earlier, later) = earlier.location.end_offset <= later.location.start_offset
+      def other_branch?(node, read)
+        child = node
+        while (parent = @parents[child])
+          if (parent.is_a?(Prism::IfNode) || parent.is_a?(Prism::UnlessNode)) && parent.statements.equal?(child)
+            otherwise = parent.is_a?(Prism::IfNode) ? parent.subsequent : parent.else_clause
+            return true if otherwise && inside?(read, otherwise)
+          end
+          child = parent
+        end
+        false
+      end
 
       # Whether the read is part of a test: the condition of an if,
       # unless, while, or until, the left side of `&&` or `||`, or what `!`
@@ -548,10 +704,36 @@ module Sigfactory
       def first_change(nodes, key, test, read)
         loop_node = loop_around(read, test)
         nodes.find do |node|
-          between = before?(test, node) && node.location.start_offset < read.location.start_offset
+          starts = flipped?(node, read, read) || (node.location.start_offset < read.location.start_offset && !flipped?(read, node, read))
+          between = starts && before?(test, node, read) && !other_branch?(node, read)
           within = loop_node && inside?(node, loop_node)
-          (between || within) && !inside?(read, node) && !inside?(test, node) && changes?(node, key, read)
+          (between || within) && !inside?(read, node) && !inside?(test, node) && (changes?(node, key, read) || kept_change?(nodes, node, key, read))
         end
+      end
+
+      # Whether the node reads a local that holds a block of the def whose
+      # body can change what the read gives: it may be called there.
+      # @rbs nodes: Array[Prism::Node]
+      # @rbs node: Prism::Node
+      # @rbs key: String
+      # @rbs read: Prism::Node
+      #: (Array[Prism::Node], Prism::Node, String, Prism::Node) -> bool
+      def kept_change?(nodes, node, key, read)
+        return false unless node.is_a?(Prism::LocalVariableReadNode)
+
+        nodes.any? do |write|
+          next false unless write.is_a?(Prism::LocalVariableWriteNode) && write.name == node.name && (block = kept_block(write.value))
+
+          !inside?(read, block) && body_nodes(block).any? { changes?(_1, key, read) }
+        end
+      end
+
+      # @rbs value: Prism::Node
+      #: (Prism::Node) -> Prism::Node?
+      def kept_block(value)
+        return value if value.is_a?(Prism::LambdaNode)
+
+        value.block if value.is_a?(Prism::CallNode) && value.block.is_a?(Prism::BlockNode) && %i[lambda proc new].include?(value.name)
       end
 
       # The outermost loop or block around the read that does not hold the
@@ -599,7 +781,19 @@ module Sigfactory
         when Prism::InstanceVariableWriteNode, Prism::InstanceVariableOperatorWriteNode, Prism::InstanceVariableOrWriteNode,
              Prism::InstanceVariableAndWriteNode, Prism::InstanceVariableTargetNode
           root == "ivar:#{node.name}"
+        when Prism::CallTargetNode, Prism::CallOperatorWriteNode, Prism::CallAndWriteNode, Prism::CallOrWriteNode
+          on = receiver_key(ChangedReads.written_on(node)) or return false
+          path = read.is_a?(Prism::CallNode) ? "#{key}.#{read.name}" : key
+          # `a ||= b` writes only where the reader is nil, which it is not
+          # after the test.
+          return false if node.is_a?(Prism::CallOrWriteNode) && path == "#{on}.#{node.read_name}"
+
+          written = @effects.by_writer(ChangedReads.writer(node).to_s)
+          return key == on || key.start_with?("#{on}.") unless written
+
+          path.start_with?("#{on}.") && written.include?(path.delete_prefix("#{on}.").split(".").first.to_s)
         when Prism::CallNode
+          return true if handed?(node, key, read)
           return false if read_only?(node)
 
           on = receiver_key(node.receiver)
@@ -623,6 +817,26 @@ module Sigfactory
 
           key == on || key.start_with?("#{on}.")
         else false
+        end
+      end
+
+      # Whether the call passes the record the read is on, or one the record
+      # was read from, to a method of the app that can change what the read
+      # gives.
+      # @rbs node: Prism::CallNode
+      # @rbs key: String
+      # @rbs read: Prism::Node
+      #: (Prism::CallNode, String, Prism::Node) -> bool
+      def handed?(node, key, read)
+        path = read.is_a?(Prism::CallNode) ? "#{key}.#{read.name}" : key
+        (node.arguments&.arguments || []).each_with_index.any? do |argument, at|
+          next false unless argument.is_a?(Prism::SelfNode) || argument.is_a?(Prism::LocalVariableReadNode) || argument.is_a?(Prism::InstanceVariableReadNode)
+
+          on = receiver_key(argument)
+          next false unless on && path.start_with?("#{on}.")
+
+          changed = @effects.given(calls_at(node).flat_map(&:reached), at)
+          changed.nil? || changed.any? { path == "#{on}.#{_1}" || path.start_with?("#{on}.#{_1}.") }
         end
       end
 
@@ -664,6 +878,7 @@ module Sigfactory
         when Prism::YieldNode then "yield"
         when Prism::SuperNode, Prism::ForwardingSuperNode then "super"
         when Prism::CallNode then "the call #{node.name}"
+        when Prism::LocalVariableReadNode then "the block in #{node.name}"
         else "the write #{node.location.slice.lines.first.to_s.strip}"
         end
       end

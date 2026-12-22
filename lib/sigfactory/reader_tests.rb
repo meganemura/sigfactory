@@ -32,12 +32,15 @@ module Sigfactory
   module ReaderTests
     # An expression to write in front of a test: the line, the column in
     # characters, the text with its `&&`, the byte offset of the test, the
-    # def it is in, and the innermost block around it, each by byte offsets.
+    # first one of the code that runs after it, which a modifier writes ahead
+    # of the test, the def it is in, and the innermost block around it, each
+    # by byte offsets.
     Place = Data.define(
       :line, #: Integer
       :column, #: Integer
       :text, #: String
       :offset, #: Integer
+      :from, #: Integer
       :first, #: Integer
       :last, #: Integer
       :block #: Range[Integer]?
@@ -66,6 +69,22 @@ module Sigfactory
         places = Code.new(path, text, by_place, pure, rows.map(&:line), changes_nothing, body).places
         [path, places] unless places.empty?
       end.to_h
+    end
+
+    # The places in turns, in each of which a def has places in one block
+    # alone, or outside of all. A read in a block that is kept runs later,
+    # so the checker must show it from a test in that block, with no word of
+    # the ones around it, which it would take to hold there too.
+    # @rbs places: Hash[String, Array[Place]]
+    #: (Hash[String, Array[Place]]) -> Array[Hash[String, Array[Place]]]
+    def self.turns(places)
+      turns = [] #: Array[Hash[String, Array[Place]]]
+      places.each do |path, rows|
+        rows.group_by(&:first).each_value do |inside|
+          inside.group_by(&:block).each_value.with_index { |same, index| ((turns[index] ||= {})[path] ||= []).concat(same) }
+        end
+      end
+      turns
     end
 
     # The app's instance methods that one def alone gives, by declaration as
@@ -132,7 +151,7 @@ module Sigfactory
         next false if left.include?([row.line, row.column + shift, row.id])
 
         at = starts.fetch(row.line - 1, 0) + (lines[row.line - 1] || "")[0, row.column].to_s.bytesize
-        around = places.select { at.between?(_1.first, _1.last) && _1.offset < at }
+        around = places.select { at.between?(_1.first, _1.last) && _1.from <= at }
         next false if around.empty?
 
         block = blocks_around(root, at).last
@@ -214,12 +233,13 @@ module Sigfactory
           next if @lines.none? { _1.between?(location.start_line, location.end_line) }
 
           locals = locals_in(definition)
-          tests_in(definition.body, nil) do |test, block|
-            next if @lines.none? { _1.between?(test.location.start_line, location.end_line) }
+          tests_in(definition.body, nil, nil) do |test, block, from|
+            from ||= test.location
+            next if @lines.none? { _1.between?(from.start_line, location.end_line) }
 
             expression = reader_of(test, locals) || body_of(test, locals) or next
             found << Place.new(line: test.location.start_line, column: test.location.start_character_column, text: "#{expression} && ",
-                               offset: test.location.start_offset, first: location.start_offset, last: location.end_offset, block: block)
+                               offset: test.location.start_offset, from: from.start_offset, first: location.start_offset, last: location.end_offset, block: block)
           end
         end
         found
@@ -239,13 +259,15 @@ module Sigfactory
 
       # The calls that are the condition of an if, unless, while, or until,
       # or a side of `&&` in one or on its own, each with the innermost
-      # block around it. There `R && C` can stand for C with no
+      # block around it, and where the test is a modifier's, the location of
+      # the code it guards. There `R && C` can stand for C with no
       # parentheses, and nothing asks which false value C gave.
       # @rbs node: Prism::Node?
       # @rbs block: Range[Integer]?
-      # @rbs &found: (Prism::CallNode, Range[Integer]?) -> void
-      #: (Prism::Node?, Range[Integer]?) { (Prism::CallNode, Range[Integer]?) -> void } -> void
-      def tests_in(node, block, &found)
+      # @rbs from: Prism::Location?
+      # @rbs &found: (Prism::CallNode, Range[Integer]?, Prism::Location?) -> void
+      #: (Prism::Node?, Range[Integer]?, Prism::Location?) { (Prism::CallNode, Range[Integer]?, Prism::Location?) -> void } -> void
+      def tests_in(node, block, from, &found)
         return if node.nil? || node.is_a?(Prism::DefNode)
 
         block = node.location.start_offset...node.location.end_offset if BLOCKS.any? { _1 === node }
@@ -255,8 +277,15 @@ module Sigfactory
           when Prism::AndNode then [node.left, node.right]
           else [] #: Array[Prism::Node]
           end
-        sides.each { yield(_1, block) if _1.is_a?(Prism::CallNode) }
-        node.compact_child_nodes.each { tests_in(_1, block, &found) }
+        test = node.predicate if node.is_a?(Prism::IfNode) || node.is_a?(Prism::UnlessNode)
+        guarded = node.statements&.location if node.is_a?(Prism::IfNode) || node.is_a?(Prism::UnlessNode)
+        guarded = nil if guarded && test && guarded.start_offset > test.location.start_offset
+        sides.each { |side| yield(side, block, guarded || (from if node.is_a?(Prism::AndNode))) if side.is_a?(Prism::CallNode) }
+        node.compact_child_nodes.each do |child|
+          # The sides of a modifier's test guard what the modifier does.
+          inner = guarded && child.equal?(test) ? guarded : (from if node.is_a?(Prism::AndNode))
+          tests_in(child, block, inner, &found)
+        end
       end
 
       # The reader R of a test `R&.n`, where n changes nothing. A nil R
