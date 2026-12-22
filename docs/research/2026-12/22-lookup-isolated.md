@@ -73,3 +73,25 @@ unknown receiver. The public singleton wrapper is itself outside ordinary
 parameter inference. A receiver-preserving contract alone cannot resolve
 all three constraints. Keep the overload screen until equivalent results
 across viable declarations and downstream eligibility can be established.
+
+## Syntax-only comparison
+
+The syntax comparator ce1807b1da8dd2ae1545c55bd0a6ce95594eea19
+settled in six rounds. All previously typed decision records survived.
+These are local body decisions under an explicit hypothesis.
+
+| Metric | Control | Syntax | Delta |
+| --- | ---: | ---: | ---: |
+| Methods / 946 | 3 | 144 | +141 |
+| Variables / 252 | 30 | 32 | +2 |
+| Parameters / 255 | 12 | 17 | +5 |
+| Total / 1,453 | 45 | 193 | +148 |
+| Typed calls / 5,254 | 3,247 | 3,288 | +41 |
+| Typed with no untyped in result / 5,254 | 1,240 | 1,374 | +134 |
+| Diagnostics | 143 | 161 | +18 |
+
+Normalize generated T(n) identifiers before diffing Ruby diagnostics.
+All additions are NoMethod diagnostics involving nullable unions. None
+disappeared. Classification needs independent review. The two extra
+variable decisions are optional and the parameter gains are four HTTP
+responses and one string. The experiment remains disabled.
