@@ -58,6 +58,8 @@ module Sigfactory
 
     @written_variables: [ Facts, Hash[String, String], Hash[String, String] ]?
 
+    @replaced_halts: [ Facts, Hash[String, String], Set[Symbol] ]?
+
     @linked: bool
 
     @code_files: [ Hash[String, String], Hash[String, String], Hash[String, String] ]?
@@ -563,6 +565,20 @@ module Sigfactory
     # @rbs late: String?
     # : (Hash[String, String], Array[String], Set[String], Array[Redefined::Definition], String?, ?instance: bool) -> Hash[String, String]
     def answered_ahead: (Hash[String, String], Array[String], Set[String], Array[Redefined::Definition], String?, ?instance: bool) -> Hash[String, String]
+
+    # The calls that end a path or a request (Assigned::HALTS) which some
+    # file of the app, checked or left out, may define again for a
+    # controller, so a call of the name may return. A definition on a class
+    # aside from every module of Action Controller answers no controller,
+    # one on a singleton class answers no instance, unless it stands in a
+    # block, which Rails may run on the controller itself, and one that names
+    # no method of its own is read where the methods stand
+    # (Redefined.told_apart?). raise and fail are Kernel's, which any class
+    # may answer ahead, so no class is aside from them.
+    # @rbs texts: Hash[String, String]
+    # @rbs facts: Facts
+    # : (Hash[String, String], Facts) -> Set[Symbol]
+    def replaced_halts: (Hash[String, String], Facts) -> Set[Symbol]
 
     # The classes on which no definition answers a closed member's call
     # ahead of the method it stands on: the models, and each class the facts

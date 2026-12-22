@@ -97,6 +97,7 @@ module Sigfactory
     # @rbs @other_texts: Hash[String, String]?
     # @rbs @code_files: [Hash[String, String], Hash[String, String], Hash[String, String]]?
     # @rbs @linked: bool
+    # @rbs @replaced_halts: [Facts, Hash[String, String], Set[Symbol]]?
     # @rbs @written_variables: [Facts, Hash[String, String], Hash[String, String]]?
     # @rbs @foreign: [Hash[String, String], String?]?
 
@@ -1302,6 +1303,43 @@ module Sigfactory
       found
     end
 
+    # The calls that end a path or a request (Assigned::HALTS) which some
+    # file of the app, checked or left out, may define again for a
+    # controller, so a call of the name may return. A definition on a class
+    # aside from every module of Action Controller answers no controller,
+    # one on a singleton class answers no instance, unless it stands in a
+    # block, which Rails may run on the controller itself, and one that names
+    # no method of its own is read where the methods stand
+    # (Redefined.told_apart?). raise and fail are Kernel's, which any class
+    # may answer ahead, so no class is aside from them.
+    # @rbs texts: Hash[String, String]
+    # @rbs facts: Facts
+    #: (Hash[String, String], Facts) -> Set[Symbol]
+    def replaced_halts(texts, facts)
+      kept = @replaced_halts
+      return kept[2] if kept && kept[0].equal?(facts) && kept[1] == texts
+
+      others, = other_code(texts.keys, facts)
+      every = Assigned.run(others).reject { |path, _| path.end_with?(".yml", ".yaml") }.merge(texts)
+      trees = every.transform_values { Prism.parse(_1).value }
+      found = [Set.new, Set.new] #: [Set[String], Set[String]]
+      trees.each_value { Redefined.modules_in(_1, nil, found) }
+      theirs = facts.namespaces.select { |namespace| namespace.defined_methods.any? { namespace.gem_method?(_1) } }.to_set(&:name) | (facts.outside || []).map { _1.namespace.name }
+      modules = found[0].reject { |name| theirs.include?(name) || found[1].include?(name.split("::").last.to_s) }.to_set
+      lines = ancestries(facts, every)
+      held = lines.values.flat_map(&:to_a).uniq.select { _1.start_with?("ActionController::", "AbstractController::") }
+      apart = held.empty? ? Set.new : aside(facts, lines, held) #: Set[String]
+      later = Hash.new { |kept, path| kept[path] = Redefined.run_later(trees.fetch(path)) } #: Hash[String, Array[Range[Integer]]]
+      definitions = Redefined.definitions(every).reject do |definition|
+        (definition.names && definition.singleton == true && !definition.owners&.include?(Redefined::ANY) && later[definition.path].none? { _1.cover?(definition.offset) }) ||
+          Redefined.told_apart?(definition, modules, trees.fetch(definition.path))
+      end
+      answering = definitions.reject { |definition| (owners = definition.owners) && !owners.empty? && owners.all? { apart.include?(_1.delete_prefix("::")) } }
+      names = Assigned::HALTS.select { |name| ClosedWorld.may_define?(every, name.to_s, definitions: Assigned::ENDS.include?(name) ? definitions : answering) }.to_set
+      @replaced_halts = [facts, texts, names]
+      names
+    end
+
     # The classes on which no definition answers a closed member's call
     # ahead of the method it stands on: the models, and each class the facts
     # name whose ancestors, as the facts give them in full, hold none of the
@@ -2240,7 +2278,7 @@ module Sigfactory
         found.lines.each { early_lines << [path, _1] }
       end
       mixins = texts.sort.flat_map { |path, text| Outline.dynamic_mixins(text).map { |name, line| [name, "#{path}:#{line}"] } } #: Array[[String?, String]]
-      code = Assigned::Code.new(texts, facts.templates, library: outside)
+      code = Assigned::Code.new(texts, facts.templates, library: outside, replaced: replaced_halts(texts, facts))
 # Research: the parameters of a mailer's actions from the class calls
 # that deliver them (Signatures#own_mailer_actions).
 mailer_parameters = ENV["SIGFACTORY_MAILER_PARAMETERS"] == "1"
@@ -2571,7 +2609,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
     def view_variables(texts, facts, variables, assignments)
       return [] if facts.templates.none?(&:code) || Contracts.unrendered(@contracts, facts.bodies, Templates::RENDER)
 
-      ViewVariables.decide(texts, facts, Templates.viewed(facts, @contracts), variables, assignments)
+      ViewVariables.decide(texts, facts, Templates.viewed(facts, @contracts), variables, assignments, replaced: replaced_halts(texts, facts))
     end
 
     # The decisions RESULTS holds for the key, nil when it holds none or

@@ -217,6 +217,79 @@ module Sigfactory
     # Calls that yield each element of a literal table to their block.
     EACH = %i[each each_with_index].freeze #: Array[Symbol]
 
+    # Whether every name the definition may give stands in a definition of
+    # its own: a prepend puts a module of the texts ahead, whose methods the
+    # texts define, and a load runs a file of the app, which the caller has
+    # read with the others. modules holds the full names of the modules that
+    # only the texts define (modules_in), and tree is the definition's text. A
+    # name counts as the module of the innermost nesting only: a library may
+    # hold one of the name further out.
+    # @rbs definition: Definition
+    # @rbs modules: Set[String]
+    # @rbs tree: Prism::Node
+    #: (Definition, Set[String], Prism::Node) -> bool
+    def self.told_apart?(definition, modules, tree)
+      return false unless definition.names.nil?
+      return true if definition.label == "load of a computed path"
+
+      written = definition.label[/\Aprepend of ((?:::)?[A-Z][\w:]*)\z/, 1] or return false
+      modules.include?(written.start_with?("::") ? written.delete_prefix("::") : [nesting_at(tree, definition.offset), written].compact.join("::"))
+    end
+
+    # The full name of the class or module whose body holds the offset, nil
+    # at the top.
+    # @rbs node: Prism::Node
+    # @rbs offset: Integer
+    # @rbs nesting: String?
+    #: (Prism::Node, Integer, ?String?) -> String?
+    def self.nesting_at(node, offset, nesting = nil)
+      nesting = nested_name(node, nesting) if node.is_a?(Prism::ModuleNode) || node.is_a?(Prism::ClassNode)
+      inner = node.compact_child_nodes.find { _1.location.start_offset <= offset && offset < _1.location.end_offset }
+      inner ? nesting_at(inner, offset, nesting) : nesting
+    end
+
+    # @rbs node: Prism::ModuleNode | Prism::ClassNode
+    # @rbs nesting: String?
+    #: (Prism::ModuleNode | Prism::ClassNode, String?) -> String
+    def self.nested_name(node, nesting)
+      written = node.constant_path.slice
+      written.start_with?("::") ? written.delete_prefix("::") : [nesting, written].compact.join("::")
+    end
+
+    # The full names of the modules a text defines, and the last names of the
+    # constants it writes: a constant may hold a module of a library under a
+    # name of the app's.
+    # @rbs node: Prism::Node
+    # @rbs nesting: String?
+    # @rbs found: [Set[String], Set[String]]
+    #: (Prism::Node, ?String?, ?[Set[String], Set[String]]) -> [Set[String], Set[String]]
+    def self.modules_in(node, nesting = nil, found = [Set.new, Set.new])
+      case node
+      when Prism::ModuleNode, Prism::ClassNode
+        nesting = nested_name(node, nesting)
+        found[0] << nesting if node.is_a?(Prism::ModuleNode)
+      when Prism::ConstantWriteNode, Prism::ConstantOrWriteNode, Prism::ConstantTargetNode then found[1] << node.name.to_s
+      when Prism::ConstantPathWriteNode, Prism::ConstantPathOrWriteNode then found[1] << node.target.name.to_s
+      when Prism::ConstantPathTargetNode then found[1] << node.name.to_s
+      end
+      node.compact_child_nodes.each { modules_in(_1, nesting, found) }
+      found
+    end
+
+    # The byte ranges of a text whose code a call may run on another self
+    # than the text around it says: a block or a lambda, as a callback's.
+    # @rbs node: Prism::Node
+    # @rbs found: Array[Range[Integer]]
+    #: (Prism::Node, ?Array[Range[Integer]]) -> Array[Range[Integer]]
+    def self.run_later(node, found = [])
+      if node.is_a?(Prism::BlockNode) || node.is_a?(Prism::LambdaNode)
+        found << (node.location.start_offset...node.location.end_offset)
+      else
+        node.compact_child_nodes.each { run_later(_1, found) }
+      end
+      found
+    end
+
     # One definition of a name. owners lists the names it may be on (a
     # relative constant may resolve in any enclosing namespace), or nil for
     # any owner; singleton is nil for either side; names lists the names

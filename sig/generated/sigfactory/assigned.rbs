@@ -275,6 +275,8 @@ module Sigfactory
 
       @foreign: Set[Symbol]
 
+      @replaced: Set[Symbol]?
+
       @mixes: Hash[String, Array[Prism::Node]]
 
       @published: bool
@@ -282,14 +284,17 @@ module Sigfactory
       # @rbs files: Hash[String, String]
       # @rbs templates: Array[Facts::Template]
       # @rbs library: Library
-      # : (Hash[String, String], ?Array[Facts::Template], ?library: Library) -> void
-      def initialize: (Hash[String, String], ?Array[Facts::Template], ?library: Library) -> void
+      # @rbs replaced: Set[Symbol]?
+      # : (Hash[String, String], ?Array[Facts::Template], ?library: Library, ?replaced: Set[Symbol]?) -> void
+      def initialize: (Hash[String, String], ?Array[Facts::Template], ?library: Library, ?replaced: Set[Symbol]?) -> void
 
       # Whether a call of the name with no receiver ends the path. raise and
       # fail end it, and render and the redirects end a before_action's,
       # only as the library defines them: a definition of the name anywhere in
       # the app's texts, by any way ClosedWorld reads, may be the one the
-      # call reaches, and it may return.
+      # call reaches, and it may return. A caller that read the files the
+      # check leaves out too says which of the names one may replace
+      # (Workspace#replaced_halts).
       # : (Symbol, bool) -> bool
       def ends?: (Symbol, bool) -> bool
 
