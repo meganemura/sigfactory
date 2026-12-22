@@ -228,6 +228,7 @@ module Sigfactory
         expanded = Contracts.expanded(@contracts)
         File.write(request, JSON.generate({ answers: claims.request.transform_values(&:to_h), declared: declared, referenced: referenced&.map(&:to_h), libraries: libraries,
                                             bodies: (bodies unless bodies.empty?), typed_methods: (typed unless typed.empty?),
+                                            named_classes: Contracts.named_classes(@contracts),
                                             expansions: (expanded unless expanded.empty?),
                                             test_libraries: ({ patches: patches, requires: helpers.map { |feature, helper| { feature: feature, helper: helper } }, modules: Specs::FRAMEWORKS.keys,
                                                                matcher_bodies: Contracts.asked(matchers).map(&:to_h), groups: groups.flat_map { _1.spec_groups.to_a }.to_h, shared: groups.flat_map(&:spec_shared), delegates: delegates, folders: groups.flat_map { _1.spec_folders.to_a }.to_h, group_bodies: Contracts.asked(groups + group_rules + lets).map(&:to_h) } if declared),
@@ -789,6 +790,11 @@ module Sigfactory
         answered_ahead(texts, names, aside(facts, texts, held), inventory, late, instance:).each { |name, place| found[name] ||= place }
       end
       hierarchy = receivers(texts.values, facts) unless readers.empty?
+      # A writer that only objects answer is not the method a call on a
+      # class runs: `Current.request = request` writes no controller.
+      on_objects = typed.reject { _1.owner.include?(Signatures::SINGLETON) }.flat_map(&:writers) -
+        typed.select { _1.owner.include?(Signatures::SINGLETON) }.flat_map(&:writers) - expanded.flat_map(&:answered).flat_map(&:overridden_by)
+      classes = on_objects.empty? ? Set.new : class_constants(texts.values, facts) #: Set[String]
       texts.each do |path, text|
         Outline.writes_on(text, readers.keys).each do |name, owner|
           next if found.key?(name)
@@ -800,9 +806,25 @@ module Sigfactory
         # test file, a call with no receiver outside every class body runs on
         # the test, so it does not reach a library writer of a record.
         bare = !(ENV["SIGFACTORY_TEST_SELF"] == "1" && %w[spec test].include?(path.split("/").first))
-        Outline.calls(text, writers, bare_outside: bare).each { found[_1] ||= path }
+        Outline.calls(text, writers - on_objects, bare_outside: bare).each { found[_1] ||= path }
+        Outline.calls(text, on_objects.uniq, bare_outside: bare, classes:).each { found[_1] ||= path }
       end
       found
+    end
+
+    # The last names of the constants that hold a class or a module of the
+    # app wherever the checked code writes them: a name that some text also
+    # gives a value is left out, and a computed const_set may give any
+    # name one.
+    # @rbs texts: Array[String]
+    # @rbs facts: Facts
+    #: (Array[String], Facts) -> Set[String]
+    def class_constants(texts, facts)
+      written = texts.flat_map { Outline.constant_writes(_1) }.to_set
+      return Set.new if written.include?(nil)
+
+      last = ->(name) { name.split("::").last.to_s }
+      facts.namespaces.to_set { last.(_1.name) } - facts.constants.to_set { last.(_1.to_s) } - written.to_set(&:to_s)
     end
 
     # For each name a closed member stands on (Contracts::Member#closed)

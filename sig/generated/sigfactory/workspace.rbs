@@ -301,6 +301,14 @@ module Sigfactory
     # : (Array[String], Facts) -> Hash[String, String]
     def written_variables: (Array[String], Facts) -> Hash[String, String]
 
+    # The last names of the constants that hold a class or a module of the
+    # app wherever the checked code writes them: a name that some text also
+    # gives a value is left out, and const_set may give any name one.
+    # @rbs texts: Array[String]
+    # @rbs facts: Facts
+    # : (Array[String], Facts) -> Set[String]
+    def class_constants: (Array[String], Facts) -> Set[String]
+
     # For each name a closed member stands on (Contracts::Member#closed)
     # that the checked code may answer ahead of the library after the boot
     # (ClosedWorld.may_answer_ahead?), keyed by "#" and the name, so no

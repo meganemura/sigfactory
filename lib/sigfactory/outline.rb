@@ -257,8 +257,12 @@ module Sigfactory
     # @rbs text: String
     # @rbs names: Array[String]
     # @rbs bare_outside: bool
-    #: (String, Array[String], ?bare_outside: bool) -> Array[String]
-    def self.calls(text, names, bare_outside: true)
+    # classes holds the last names of constants that are classes or
+    # modules, for names that no class answers itself: a call on one of
+    # those runs no method named.
+    # @rbs classes: Set[String]
+    #: (String, Array[String], ?bare_outside: bool, ?classes: Set[String]) -> Array[String]
+    def self.calls(text, names, bare_outside: true, classes: Set.new)
       wanted = names.select { text.include?(_1.delete_suffix("=")) }
       return [] if wanted.empty?
 
@@ -273,7 +277,7 @@ module Sigfactory
           # bare_outside false leaves out a call with no receiver written
           # outside every class and module body, whose self is not an
           # object of a library's class where a test runs it.
-          found << node.name.to_s if bare_outside || inside || node.receiver
+          found << node.name.to_s if (bare_outside || inside || node.receiver) && !on_class?(node.receiver, classes)
           first = node.arguments&.arguments&.first
           if %i[send public_send __send__ method].include?(node.name) && (first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode))
             found << first.unescaped
@@ -285,6 +289,17 @@ module Sigfactory
         node.compact_child_nodes.each { queue << [_1, within, blocked || node.is_a?(Prism::BlockNode)] }
       end
       wanted & found
+    end
+
+    # Whether the receiver is a constant of one of the names.
+    # @rbs receiver: Prism::Node?
+    # @rbs classes: Set[String]
+    #: (Prism::Node?, Set[String]) -> bool
+    def self.on_class?(receiver, classes)
+      case receiver
+      when Prism::ConstantReadNode, Prism::ConstantPathNode then classes.include?(receiver.name.to_s)
+      else false
+      end
     end
 
     # The names a node reaches a method by without calling it by name, as

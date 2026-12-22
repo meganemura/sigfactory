@@ -960,6 +960,13 @@ module Sigfactory
     # : (Array[Hash[String, untyped]]?, ?Array[String]?) -> Hash[String, Array[Hash[String, String]]]?
     def self.expansions: (Array[Hash[String, untyped]]?, ?Array[String]?) -> Hash[String, Array[Hash[String, String]]]?
 
+    # The classes the shipped contracts' types name, but for one that
+    # answers any call through method_missing: a skeleton of it would refuse
+    # calls that work, so the type that names it stays unwritten.
+    # @rbs names: Array[String]?
+    # : (Array[String]?) -> Array[String]
+    def self.named_classes: (Array[String]?) -> Array[String]
+
     # The classes an expansion's values name that a filled type returns or
     # yields, as the app's own subclass of Rails::Application or the table
     # definition of the database's adapter: the app has to

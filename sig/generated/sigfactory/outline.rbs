@@ -170,8 +170,25 @@ module Sigfactory
     # @rbs text: String
     # @rbs names: Array[String]
     # @rbs bare_outside: bool
-    # : (String, Array[String], ?bare_outside: bool) -> Array[String]
-    def self.calls: (String, Array[String], ?bare_outside: bool) -> Array[String]
+    # classes holds the last names of constants that are classes or
+    # modules, for names that no class answers itself: a call on one of
+    # those runs no method named.
+    # @rbs classes: Set[String]
+    # : (String, Array[String], ?bare_outside: bool, ?classes: Set[String]) -> Array[String]
+    def self.calls: (String, Array[String], ?bare_outside: bool, ?classes: Set[String]) -> Array[String]
+
+    # Whether the receiver is a constant of one of the names.
+    # @rbs receiver: Prism::Node?
+    # @rbs classes: Set[String]
+    # : (Prism::Node?, Set[String]) -> bool
+    def self.on_class?: (Prism::Node?, Set[String]) -> bool
+
+    # The last names of the constants a text gives a value, nil where it
+    # calls const_set, which may give any constant one. `A = Class.new` is
+    # a value here too.
+    # @rbs text: String
+    # : (String) -> Array[String]?
+    def self.constant_writes: (String) -> Array[String]?
 
     # The names a node reaches a method by without calling it by name, as
     # Outline.calls counts them. A name with no = or ! is a common word, so

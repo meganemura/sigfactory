@@ -56104,6 +56104,10 @@
       "base": "ActionDispatch::Request"
     },
     {
+      "name": "action_dispatch_response",
+      "base": "ActionDispatch::Response"
+    },
+    {
       "name": "action_mailer",
       "base": "ActionMailer::Base"
     },

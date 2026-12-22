@@ -450,7 +450,7 @@ def self.spec_constants = @spec_constants
                                                                     patches.flat_map { [*_1[:includes], *_1[:extends]] } +
                                                                     view_classes.flat_map { _1[:helpers] } + value_classes(read.map(&:last)) +
                                                                     library.map { Namespaces::MODULE_NAME.bind_call(_1) } +
-                                                                    typed + enclosing + expanded_classes(expansions) + [*object&.fetch(:superclass)]),
+                                                                    typed + enclosing + expanded_classes(expansions) + named_classes(asked["named_classes"]) + [*object&.fetch(:superclass)]),
         referenced: referenced,
         indexed: indexed(reader, referenced || []),
         delegate_links: evidence&.links(models) || {},
@@ -2193,6 +2193,13 @@ def self.spec_constants = @spec_constants
         [name, fit.uniq.sort_by { _1.values }]
       end
     end
+
+    # The classes the shipped contracts' types name, but for one that
+    # answers any call through method_missing: a skeleton of it would refuse
+    # calls that work, so the type that names it stays unwritten.
+    # @rbs names: Array[String]?
+    #: (Array[String]?) -> Array[String]
+    def self.named_classes(names) = (names || []).reject { answers_any?(_1) }
 
     # The classes an expansion's values name that a filled type returns or
     # yields, as the app's own subclass of Rails::Application or the table
