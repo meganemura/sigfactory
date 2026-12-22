@@ -65,6 +65,43 @@ class CheckDbTest < Minitest::Test
     end
   end
 
+  # A migration runs before the columns that a later one removes are gone,
+  # so a use of one there is no finding; a misspelled name, a use after the
+  # removal, and the same name in the app's own code are.
+  def test_a_migration_finds_the_columns_a_later_one_removes
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      File.write(File.join(dir, "Steepfile"), STEEPFILE)
+      FileUtils.mkdir_p(File.join(dir, "db/migrate"))
+      File.write(File.join(dir, "db/migrate/20250101000000_add_tracker.rb"), <<~RUBY)
+        class AddTracker < ActiveRecord::Migration[8.1]
+          def up
+            add_column :orders, :tracker, :string
+            Order.where(tracker: nil).find_each { |order| order.update_column(:tracker, "none") }
+            Order.where(trackr: nil).count
+            Order.find_each { |order| order.tracker = order.trackr }
+          end
+        end
+      RUBY
+      File.write(File.join(dir, "db/migrate/20250201000000_remove_tracker.rb"), <<~RUBY)
+        class RemoveTracker < ActiveRecord::Migration[8.1]
+          def up
+            Order.where(tracker: nil).delete_all
+            remove_column :orders, :tracker
+            Order.where(tracker: nil).count
+          end
+        end
+      RUBY
+      File.write(File.join(dir, "app/models/order_cleanup.rb"), "class OrderCleanup\n  def run = Order.where(tracker: nil)\nend\n")
+      File.write(File.join(dir, "config/sigfactory.rb"), "Sigfactory.check_db = true\n", mode: "a")
+      _, out, = Shop.sigfactory(dir, "check", "--no-baseline")
+
+      assert_equal ["app/models/order_cleanup.rb:2 tracker", "db/migrate/20250101000000_add_tracker.rb:5 trackr",
+                    "db/migrate/20250101000000_add_tracker.rb:6 trackr", "db/migrate/20250201000000_remove_tracker.rb:5 tracker"],
+                   out.lines.grep(/order_cleanup|db\/migrate/).map { |line| "#{line[/\A[^:]+:\d+/]} #{line[/(?:column |`)(tracke?r)/, 1]}" }, out
+    end
+  end
+
   MIGRATION = <<~RUBY
     class AddNotes < ActiveRecord::Migration[8.1]
       def change
