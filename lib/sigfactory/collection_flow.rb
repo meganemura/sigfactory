@@ -552,6 +552,21 @@ module Sigfactory
               changed << ref if ref
               part.compact_child_nodes.each { (inner = reference(fn.name, _1)) && changed << inner } if part.is_a?(Prism::ArgumentsNode)
             end
+          when Prism::IndexOrWriteNode, Prism::IndexAndWriteNode, Prism::IndexOperatorWriteNode, Prism::IndexTargetNode,
+               Prism::CallOrWriteNode, Prism::CallAndWriteNode, Prism::CallOperatorWriteNode, Prism::CallTargetNode
+            # `xs[5] ||= x` stores as `xs[5] = x` does, and no call says so.
+            # The collection may be one that a name further down holds, as
+            # in `rows.first[0] ||= x`.
+            # Parentheses around one value, as in `(rows)[0], x = y`, are
+            # that value.
+            parts = [node.receiver].compact #: Array[Prism::Node]
+            parts.each do |part|
+              (ref = reference(fn.name, part)) && changed << ref
+              case part
+              when Prism::CallNode then part.receiver&.then { parts << _1 }
+              when Prism::ParenthesesNode, Prism::StatementsNode then part.compact_child_nodes.last&.then { parts << _1 }
+              end
+            end
           when Prism::CallNode
             formals = params[node.name]
             bound = Set.new #: Set[Prism::Node]
