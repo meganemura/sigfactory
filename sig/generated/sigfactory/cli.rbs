@@ -430,13 +430,16 @@ module Sigfactory
 
     # What the project gave for the paths, each diagnostic in the model's
     # words where the facts explain it, with the denied claims among them.
+    # A migration's refusal that stands on past columns alone is left out,
+    # and so is a constant that the file's own require brings.
     # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
     # @rbs facts: Facts
     # @rbs denied: Array[Diagnostic]
     # @rbs unsaved: Array[Unsaved::Note]
     # @rbs paths: Array[String]
-    # : (Array[[Diagnostic, (Call | Read)?]], Facts, Array[Diagnostic], Array[Unsaved::Note], Array[String]) -> Array[Diagnostic]
-    def explained: (Array[[ Diagnostic, (Call | Read)? ]], Facts, Array[Diagnostic], Array[Unsaved::Note], Array[String]) -> Array[Diagnostic]
+    # @rbs past: PastColumns
+    # : (Array[[Diagnostic, (Call | Read)?]], Facts, Array[Diagnostic], Array[Unsaved::Note], Array[String], PastColumns) -> Array[Diagnostic]
+    def explained: (Array[[ Diagnostic, (Call | Read)? ]], Facts, Array[Diagnostic], Array[Unsaved::Note], Array[String], PastColumns) -> Array[Diagnostic]
 
     # The denied claims put among Steep's diagnostics, which come file by
     # file in the order Project reads the files: each goes in its file

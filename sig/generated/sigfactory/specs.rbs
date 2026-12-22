@@ -199,6 +199,12 @@ module Sigfactory
     # : (Prism::ProgramNode) -> Array[[Symbol, String]]
     def self.requires: (Prism::ProgramNode) -> Array[[ Symbol, String ]]
 
+    # What a call of `require` or `require_relative` names with a literal
+    # string, nil for any other call.
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> [Symbol, String]?
+    def self.required: (Prism::CallNode) -> [ Symbol, String ]?
+
     # Whether the call is `RSpec.configure` with a block.
     # @rbs node: Prism::Node
     # : (Prism::Node) -> bool
