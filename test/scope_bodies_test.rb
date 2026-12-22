@@ -182,8 +182,8 @@ class ScopeBodiesTest < Minitest::Test
 
       status, out, err = Shop.sigfactory(dir, "untyped")
       assert_equal 0, status, err
-      assert_includes out, "its default scope is not shown to give a relation that nothing groups (its body ends with `group(:code)`"
-      assert_includes out, "the scope of Customer#grouped_orders is not shown to give a relation that nothing groups (its body ends with `group(:status)`"
+      assert_includes out, "its default scope is not shown to give a relation of whole records that nothing groups (its body ends with `group(:code)`"
+      assert_includes out, "the scope of Customer#grouped_orders is not shown to give a relation of whole records that nothing groups (its body ends with `group(:status)`"
     end
   end
   # A has_many :through whose through association the model does not
