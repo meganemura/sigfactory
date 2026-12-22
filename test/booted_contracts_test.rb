@@ -916,10 +916,16 @@ end
     statements = expansions.fetch("migration_statements").map { _1.fetch("statement") }
     assert_includes statements, "add_column"
     refute_includes statements, "say"
+    # A zoned time answers what Time has and it does not define: Active
+    # Support's calculations and Ruby's own round, and not its own hour.
+    forwarded = expansions.fetch("forwarded_time_methods").map { _1.fetch("statement") }
+    assert_equal 105, forwarded.size
+    assert_empty %w[monday? beginning_of_day all_day next_occurring round] - forwarded
+    assert_empty %w[hour zone advance no_such_thing] & forwarded
     assert_equal({ "attachment_names" => [], "configured_application" => [], "controller_renders" => [], "default_time_zone" => [{}], "delegated_types" => [], "devise_mappings" => [], "factory_attributes" => [], "factory_called_back" => [], "factory_called_back_traited" => [], "factory_saved" => [], "factory_saved_traited" => [],
                    "factory_unsaved" => [], "factory_unsaved_traited" => [], "fixture_sets" => [], "models" => models, "sqlite_models" => models,
                    "migration_tables" => [{ "definition" => "ActiveRecord::ConnectionAdapters::SQLite3::TableDefinition", "table" => "ActiveRecord::ConnectionAdapters::Table" }],
-                   "plain_renders" => [{}], "rails_application" => [{ "application" => "Shop::Application" }], "unsettled_fixture_sets" => [], "whole_responses" => [{}] }, expansions.except("migration_statements"))
+                   "plain_renders" => [{}], "rails_application" => [{ "application" => "Shop::Application" }], "unsettled_fixture_sets" => [], "whole_responses" => [{}] }, expansions.except("migration_statements", "forwarded_time_methods"))
     assert_equal C.typed(C.expand(C.shipped, Shop.facts.expansions)).map { _1.take(2) }, Shop.facts.typed_methods.map { [_1.owner, _1.name] }.sort
     assert_equal Sigfactory::Facts::FORMAT, JSON.parse(File.read(File.join(Shop::DIR, Sigfactory::Workspace::FACTS))).fetch("sigfactory")
   end
@@ -958,8 +964,54 @@ end
       time = File.read(File.join(dir, "sig/sigfactory/time.rbs"))
       %w[zone_default zone current].each { assert_match(/def self\.#{_1}: .* -> untyped$/, time) }
       assert_includes File.read(File.join(dir, "sig/sigfactory/active_support/time_zone.rbs")), "def now: () -> ::ActiveSupport::TimeWithZone" if File.exist?(File.join(dir, "sig/sigfactory/active_support/time_zone.rbs"))
+      # The zoned time of a column is no value of Time.current, so what it
+      # answers does not wait for the default zone.
+      assert_includes File.read(File.join(dir, ZONED)), "  def monday?: #{FORWARDED}\n"
       _, out, = Shop.sigfactory(dir, "untyped", "--all")
       assert_includes out, "Time method self.current: sigfactory types it by the default zone the app boots with, and here Time.zone_default holds no time zone, or a class inherits from Time or a text writes the zone past Time.zone=, so it stays untyped\n"
+    end
+  end
+
+  ZONED = "sig/sigfactory/active_support/time_with_zone.rbs"
+  FORWARDED = "(*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped"
+  # The calls a zoned time answers: Active Support's calculations and
+  # Ruby's own round through method_missing, a method the app adds to Time,
+  # and hour, which the class defines.
+  ZONED_CALLS = <<~RUBY
+    class PickupTimes
+      def slots
+        now = Time.current
+        [now.monday?, now.beginning_of_day, now.round(2), now.next_occurring(:monday), now.pickup_slot, now.hour,
+         now.all_day.cover?(now), Order.find(1).placed_at&.end_of_month, Time.zone.now.at_beginning_of_week(:sunday)]
+      end
+
+      def wrong
+        now = Time.current
+        now.no_such_thing
+        now.mnday?
+        Order.find(1).placed_at&.beginning_of_dy
+      end
+    end
+  RUBY
+
+  # A zoned time answers the methods of Time that it does not define in
+  # method_missing, which no def shows, so the gem declares each one, and
+  # a name that neither has is still refused.
+  def test_a_zoned_time_answers_the_methods_of_time
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      Probe.write(dir, "config/initializers/pickup_slot.rb", "class Time\n  def pickup_slot = hour / 4\nend\n")
+      Probe.write(dir, "app/services/pickup_times.rb", ZONED_CALLS)
+      assert_equal 0, Shop.sigfactory(dir, "facts").first
+      assert_equal 0, Shop.sigfactory(dir, "rbs").first
+      status, out, = Shop.sigfactory(dir, "check", "--no-baseline", "app/services/pickup_times.rb")
+      assert_equal 1, status
+      assert_equal <<~TEXT, out
+        app/services/pickup_times.rb:10:8: [error] Type `::ActiveSupport::TimeWithZone` does not have method `no_such_thing`
+        app/services/pickup_times.rb:11:8: [error] Type `::ActiveSupport::TimeWithZone` does not have method `mnday?`
+        app/services/pickup_times.rb:12:4: [error] Type `::ActiveSupport::TimeWithZone` does not have method `beginning_of_dy`
+      TEXT
     end
   end
 
