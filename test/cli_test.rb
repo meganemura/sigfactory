@@ -152,11 +152,11 @@ class CLITest < Minitest::Test
       refute_includes out, "ActiveRecord::Base methods:"
       assert_includes out, "Tracking::Carrier methods: the signatures the app reads do not declare Tracking::Carrier, so sigfactory writes its methods untyped, as the booted app reports them\n  fix: declare it in a signature file under sig/\n"
       assert out.end_with?(<<~TEXT), out
-        activesupport: 52 classes and modules that no signature the app reads declares, written untyped as the booted app reports them
+        activesupport: 53 classes and modules that no signature the app reads declares, written untyped as the booted app reports them
         factory_bot: 10 classes and modules that no signature the app reads declares, written untyped as the booted app reports them
         globalid: 2 classes and modules that no signature the app reads declares, written untyped as the booted app reports them
         mail: 2 classes and modules that no signature the app reads declares, written untyped as the booted app reports them
-        rack: 6 classes and modules that no signature the app reads declares, written untyped as the booted app reports them
+        rack: 7 classes and modules that no signature the app reads declares, written untyped as the booted app reports them
         rack-session: 3 classes and modules that no signature the app reads declares, written untyped as the booted app reports them
         rails-html-sanitizer: 2 classes and modules that no signature the app reads declares, written untyped as the booted app reports them
         railties: 11 classes and modules that no signature the app reads declares, written untyped as the booted app reports them
@@ -166,7 +166,7 @@ class CLITest < Minitest::Test
 
       status, all, = Shop.sigfactory(dir, "untyped", "--all")
       assert_equal 0, status
-      assert_equal 582, all.lines.count { !_1.start_with?("  ") }
+      assert_equal 603, all.lines.count { !_1.start_with?("  ") }
       assert_includes all, "ActiveRecord::Base methods: the signatures the app reads do not declare ActiveRecord::Base, so sigfactory writes its methods untyped, as the booted app reports them (it comes from activerecord)\n"
       refute_includes all, "sigfactory untyped --all lists each"
       refute_match(/ReceiptMailer what its actions return/, out)
@@ -250,6 +250,8 @@ class CLITest < Minitest::Test
           fix: declare a method in one of the app's signature files to give it a type
         Thread added methods: libraries add methods to Ruby's class, and no signature declares 2 of them, so sigfactory writes them untyped, as the booted app reports them
           fix: declare a method in one of the app's signature files to give it a type
+        Time method self.current: its type reads through `ActiveSupport::TimeZone#now`, which stays untyped here, so it does not hold either
+          fix: give `ActiveSupport::TimeZone#now` its type, and this one follows
         Time added methods: libraries add methods to Ruby's class, and no signature declares 1 of them, so sigfactory writes them untyped, as the booted app reports them
           fix: declare a method in one of the app's signature files to give it a type
         Tracking methods from its library: the app opens Tracking, and its library defines 1 of its methods, which sigfactory writes untyped, as the booted app reports them
@@ -289,7 +291,7 @@ class CLITest < Minitest::Test
       assert_includes entries, { "owner" => "ActiveRecord::Base", "subject" => "methods",
                                  "reason" => "the signatures the app reads do not declare ActiveRecord::Base, so sigfactory writes its methods untyped, as the booted app reports them (it comes from activerecord)",
                                  "fix" => nil, "library" => "activerecord" }
-      assert_equal 582, entries.size
+      assert_equal 603, entries.size
     end
   end
 

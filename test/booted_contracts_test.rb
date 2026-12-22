@@ -944,14 +944,15 @@ end
     Shop.require!(self)
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
-      Probe.write(dir, "config/environments/test.rb", "Rails.application.configure { config.time_zone = nil }\n")
+      application = File.join(dir, "config/application.rb")
+      File.write(application, File.read(application).sub("config.eager_load = false\n") { "#{_1}    config.time_zone = nil\n" })
       assert_equal 0, Shop.sigfactory(dir, "facts").first
       assert_equal 0, Shop.sigfactory(dir, "rbs").first
       time = File.read(File.join(dir, "sig/sigfactory/time.rbs"))
       %w[zone_default zone current].each { assert_match(/def self\.#{_1}: .* -> untyped$/, time) }
       assert_includes File.read(File.join(dir, "sig/sigfactory/active_support/time_zone.rbs")), "def now: () -> ::ActiveSupport::TimeWithZone" if File.exist?(File.join(dir, "sig/sigfactory/active_support/time_zone.rbs"))
-      _, out, = Shop.sigfactory(dir, "untyped")
-      assert_includes out, "Time.current"
+      _, out, = Shop.sigfactory(dir, "untyped", "--all")
+      assert_includes out, "Time method self.current: sigfactory types it by the default zone the app boots with, and here Time.zone_default holds no time zone, so it stays untyped\n"
     end
   end
 
@@ -998,7 +999,7 @@ end
       assert_equal 0, Shop.sigfactory(dir, "facts").first
       assert_equal 0, Shop.sigfactory(dir, "rbs").first
       metal = File.join(dir, "sig/sigfactory/action_controller/metal.rbs")
-      untyped = File.read(metal)[/^  def headers: (.*) -> untyped$/, 1] or flunk("the skeleton writes no headers")
+      untyped = File.read(metal)[/^  def content_type: (.*) -> untyped$/, 1] or flunk("the skeleton writes no content_type, which the same line delegates")
       shape = untyped.sub(/ \?\{.*\z/, "")
       contracts = [headers(dir, shape)]
 

@@ -2625,7 +2625,7 @@ module Sigfactory
 
           owner = member.owner.delete_suffix(SINGLETON)
           singleton = owner != member.owner
-          next unless outside?(owner) && namespace_of(owner).defined_methods.any? { _1.singleton == singleton && _1.name == member.name }
+          next unless contracted_method(member.owner, member.name)
 
           leave(owner, "method #{"self." if singleton}#{member.name}", UNFILLED.fetch(source, "sigfactory types it with a class the booted app names, and the app named none, so it stays untyped"),
                 "declare #{member.name} on #{owner} in the app's own signature files if you know its type there")
