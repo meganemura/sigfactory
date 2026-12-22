@@ -10,6 +10,13 @@ require "sigfactory/implements"
 # defs and the memoized helpers of its block, and Implements says on the
 # block's line that the block is that class's.
 class SpecsTest < Minitest::Test
+  # The files a new RSpec app has: .rspec names the helper, and the helper
+  # loads each file of the support folder.
+  def loads_support(dir)
+    File.write(File.join(dir, ".rspec"), "--require spec_helper\n")
+    File.write(File.join(dir, "spec/spec_helper.rb"), "Dir[\"spec/support/**/*.rb\"].sort.each { |file| require file }\n")
+  end
+
   PATH = "spec/models/order_spec.rb"
 
   SPEC = <<~RUBY
@@ -107,6 +114,7 @@ class SpecsTest < Minitest::Test
       File.write(File.join(dir, "Steepfile"), File.read(File.join(dir, "Steepfile")).sub(/^(  check .*)$/) { "#{$1}, \"spec\"" })
       FileUtils.mkdir_p(File.join(dir, "spec/models"))
       FileUtils.mkdir_p(File.join(dir, "spec/support"))
+      loads_support(dir)
       File.write(File.join(dir, "spec/support/helpers.rb"), <<~RUBY)
         module OrderHelpers
           def placed_order = Order.new
@@ -187,6 +195,7 @@ class SpecsTest < Minitest::Test
       File.write(File.join(dir, "Steepfile"), File.read(File.join(dir, "Steepfile")).sub(/^(  check .*)$/) { "#{$1}, \"spec\"" })
       FileUtils.mkdir_p(File.join(dir, "spec/models"))
       FileUtils.mkdir_p(File.join(dir, "spec/support"))
+      loads_support(dir)
       File.write(File.join(dir, "spec/support/helpers.rb"), <<~RUBY)
         module SessionHelpers
           def sign_in_as(name) = name

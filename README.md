@@ -137,6 +137,10 @@ Off by default.
 
 `Sigfactory.check_scripts = true` does the same for the other Ruby files of the app, in the same target.
 
+`Sigfactory.grape_type_inputs = true` types `params[:key]` in the routes of a [Grape](https://github.com/ruby-grape/grape) API from the `params do` block above them: `requires :id, type: Integer` makes `params[:id]` an `Integer`, or nil where a request may leave it blank.
+A key stays untyped where sigfactory sees that code may write it after Grape's check, and `sigfactory untyped` says why.
+It is off by default.
+
 Set `Sigfactory.check_config = true` to read just the Ruby files under
 `config/` in addition to the usual files. It leaves out `routes.rb` and
 `sigfactory.rb`. With both switches on, the checker reads each file once.
@@ -151,6 +155,7 @@ This starts off because these files call Rails and Rake through methods that sig
 
 When a helper requires `rspec/rails`, a group with a literal `type:` gets the matching request, controller, helper, routing or feature module where the checked configuration holds.
 A direct call to `config.infer_spec_type_from_file_location!` in the helper lets the folder supply a missing type.
+A group has the modules of the files its own file loads: through a literal `require` at the top, through a literal pattern such as `Dir[Rails.root.join("spec/support/**/*.rb")].each { |file| require file }`, or through `--require` in `.rspec`.
 A computed type stays unknown.
 `sigfactory untyped` explains why a group has no module.
 

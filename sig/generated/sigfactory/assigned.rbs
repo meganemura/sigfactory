@@ -277,6 +277,8 @@ module Sigfactory
 
       @mixes: Hash[String, Array[Prism::Node]]
 
+      @published: bool
+
       # @rbs files: Hash[String, String]
       # @rbs templates: Array[Facts::Template]
       # @rbs library: Library
@@ -831,7 +833,8 @@ module Sigfactory
       # : (Prism::Node, Array[String], String, (String | :singleton)?) -> void
       def visit: (Prism::Node, Array[String], String, (String | :singleton)?) -> void
 
-      # The statements of a class body: its defs with their visibility,
+      # The statements of a class body: its defs with their visibility
+      # (public where the app may answer the call that says otherwise),
       # the symbols it names, and the reads outside a def, which run with
       # no write before them that the text shows.
       # : (Prism::Node?, Array[String], String, String, Body) -> void

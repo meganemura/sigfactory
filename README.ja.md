@@ -167,6 +167,11 @@ sigfactory がまだ型をつけないヘルパーをテストが呼ぶので、
 
 `Sigfactory.check_scripts = true` は、同じターゲットでアプリのほかの Ruby ファイルも読ませます。
 
+`Sigfactory.grape_type_inputs = true` は、[Grape](https://github.com/ruby-grape/grape) の API のルートで読む `params[:key]` に、その上の `params do` ブロックから型をつけます。
+`requires :id, type: Integer` があれば `params[:id]` は `Integer` になり、リクエストが空にできる場合は nil も含みます。
+Grape の検査のあとでコードが書き換えるかもしれないキーは型なしのままで、理由は `sigfactory untyped` が示します。
+既定ではオフです。
+
 `Sigfactory.check_config = true` は、通常の検査に `config/` 以下の Ruby ファイルを加えます。
 `routes.rb` と `sigfactory.rb` は除きます。両方を有効にしても各ファイルを読むのは一度です。
 `check_config` を有効にして、起動したアプリが確認済みのメソッドを継承しているときは、
@@ -179,6 +184,8 @@ Rake ファイルは Rake が動かすとおり、Rake の DSL を持つ Ruby �
 
 ヘルパーが `rspec/rails` を読み込み、確認済みの設定が使われているとき、グループの `type:` に直接書いたシンボルに応じて request、controller、helper、routing、feature のモジュールを取り込みます。
 ヘルパーで `config.infer_spec_type_from_file_location!` を直接呼ぶと、型の指定がないときだけフォルダ名から補います。
+グループが取り込むのは、そのファイル自身が読み込むファイルのモジュールだけです。
+先頭の `require`、`Dir[Rails.root.join("spec/support/**/*.rb")].each { |file| require file }` のようにパターンを直接書いた読み込み、`.rspec` の `--require` をたどります。
 式で指定した型は推測しません。
 モジュールを選べない理由は `sigfactory untyped` で確認できます。
 
