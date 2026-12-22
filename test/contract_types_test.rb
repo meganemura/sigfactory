@@ -53,6 +53,9 @@ class ContractTypesTest < Minitest::Test
 
   def ahead(name, kind) = F::Ahead.new(name: name, kind: kind)
 
+  # What the ledger says each call of a typed method stands on.
+  def hypotheses(facts, *contracts) = Sigfactory::Signatures::Writer.new(facts, Shop.declarations, Shop.outlines, contracts).hypotheses
+
   def test_closed_members_share_a_scan_but_keep_their_own_receiver_side
     instance = MEMBER.with(closed: true)
     singleton = instance.with(owner: "#{OWNER}#{Sigfactory::Signatures::SINGLETON}", name: "lookup")
@@ -231,6 +234,9 @@ class ContractTypesTest < Minitest::Test
     assert_equal frame.("it is no attribute reader of @_controller_path, which the type is for"), reasons(facts(held: held.merge(reads: nil)), [reader])
     assert_equal frame.("it reads @controller_path, not @_controller_path"), reasons(facts(held: held.merge(reads: "@controller_path")), [reader])
     assert_empty Sigfactory::Signatures.assumed(facts(held: held.merge(reads: nil)), Shop.declarations, Shop.outlines, [reader])
+    # The ledger names both the contract and its sentence for each call.
+    assert_equal({ "::#{OWNER}#controller_path" => ["contract:paths", "assumed:a request is under way"] }, hypotheses(facts(held: held), reader))
+    assert_empty hypotheses(facts(held: held.merge(reads: nil)), reader)
     # A method of the same name that reads a variable is no def.
     assert_equal frame.("it is an attribute reader of @controller_path, not the method sigfactory checked"), reasons(facts(held: { reads: "@controller_path" }))
 
@@ -258,6 +264,35 @@ class ContractTypesTest < Minitest::Test
     assert_equal ["sigfactory has a type for it as a method that reads @_controller_path, and a file of the app writes @_controller_path (app/controllers/orders_controller.rb), so it stays untyped"], reasons.(app)
     assert_equal ["sigfactory has a type for it as a method that reads @_controller_path, and a file of the app calls controller_path= (app/controllers/orders_controller.rb), " \
                   "which writes any value it is given there, so it stays untyped"], reasons.(called)
+  end
+
+  # The calls whose type rests on the premise on values a library holds, by
+  # the name the checker gives the method: a method of a class's own object
+  # is `Time.zone` there and `Time::<<self#zone` in a contract, and one that
+  # is looked up under the wrong name loses the premise from the ledger.
+  def test_the_ledger_finds_the_premise_of_each_value_the_shop_gets
+    resting = hypotheses(Shop.facts, *C.shipped).select { |_, sentences| sentences.include?("assumed:#{C::LIBRARY_VALUES}") }
+    assert_equal <<~CALLS, resting.keys.sort.map { "#{_1}\n" }.join
+      ::ActionController::Base#flash
+      ::ActionController::Metal#headers
+      ::ActionController::Metal#request
+      ::ActionController::Metal#response
+      ::ActionController::Metal#session
+      ::ActionDispatch::Response#headers
+      ::ActionMailer::Base#headers
+      ::ActionMailer::Base#mail
+      ::ActionMailer::Base#message
+      ::ActionMailer::MessageDelivery#deliver_now
+      ::ActionView::Helpers::ControllerHelper#flash
+      ::ActionView::Helpers::ControllerHelper#session
+      ::ActiveModel::Validations#errors
+      ::Rails.application
+      ::Rails.configuration
+      ::Rails::Application#config
+      ::Time.current
+      ::Time.zone
+      ::Time.zone_default
+    CALLS
   end
 
   # A method a def of the library makes for each of the app's values is a

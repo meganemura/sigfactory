@@ -19,7 +19,7 @@ Taking every type away wherever such a form stands would have cost Lobsters 286 
 - `Sigfactory::Contracts::LIBRARY_VALUES` is the one text. No contract writes it. The builder of the shipped files adds it to each contract that reads a library's variable, keeps its guard's value in one, or reads through a method that does, so a new contract cannot leave it out. Four contracts had each named a part of it in their own words, and those words are gone.
 - `test/contracts_test.rb` holds the list of the 24 contracts that rest on it. A change of the list shows in the diff.
 - In an app, `sigfactory assumed | grep "library values"` prints the types that rest on it. With `Sigfactory.does_not_hold` and the sentence in `config/sigfactory.rb`, every one of them is untyped.
-- With `SIGFACTORY_LEDGER=1`, each type taken from a method body names the sentence among the hypotheses it stands on.
+- With `SIGFACTORY_LEDGER=1`, each type taken from a method body names the sentence among the hypotheses it stands on. The ledger had looked a method of a class's own object up under the name a contract gives it (`Time::<<self#zone`), and the checker calls it `Time.zone`, so those rows named no contract. A method made for a value of the app, such as `current_user`, and the reader of a guard were lost the same way. The ledger now asks the writer of the signatures, which knows the names it wrote.
 
 ## What it is worth
 
@@ -33,6 +33,8 @@ Calls whose result has a type, with the premise and without it, on the same code
 | Writebook | 2,251 to 2,251 (0) | 2,322 to 2,322 (0) |
 
 Writebook gets none of these types today: one `instance_variable_set` with a name from a variable already takes them away there.
+
+Of the types taken from method bodies, 35 of 384 method results of Lobsters go without the premise, and 5 of 92 and 2 of 41 instance variables of CodeTriage. Campfire loses none.
 
 The reads that lose their type with types from bodies off, by method. The rest of the calls above are calls on what these give, such as `flash[:notice] = text`.
 
