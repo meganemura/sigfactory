@@ -538,6 +538,7 @@ class RedefinedTest < Minitest::Test
       "a default in a hash that runs code" => "#{box}class Base\n  def self.has_note(name, extra = { a: binding })\n    class_eval \"def \#{name} = 1\"\n  end\nend\n",
       "a default that writes through the one before it" => "#{box}class Base\n  def self.has_note(name, extra = frame, more = extra.local_variable_set(:name, :x))\n    class_eval \"def \#{name} = 1\"\n  end\nend\n",
       "a default that hands a block" => "#{box}class Base\n  def self.has_note(name, extra = some { name = :x })\n    class_eval \"def \#{name} = 1\"\n  end\nend\n",
+      "a default that runs code before a constant path" => "#{box}class Base\n  def self.has_note(name, extra = (turn(name); Object)::String)\n    class_eval \"def \#{name} = 1\"\n  end\nend\n",
       "a binding that sets the parameter first" => "#{box}class Base\n  def self.has_note(name)\n    binding.local_variable_set(:name, :x)\n    class_eval \"def \#{name} = 1\"\n  end\nend\n",
       "a to_proc of a computed name" => "#{box}%w[has note].join(\"_\").to_sym.to_proc.call(Box, :x)\n#{MACRO}",
       "a block argument of a computed name" => "#{box}def run(name) = [Box].each(&name)\n#{MACRO}",

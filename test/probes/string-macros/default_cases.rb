@@ -18,6 +18,9 @@ WAYS = {
   "a block in a default" => ["name, extra = plain { name = :size }", ":other"],
   "a call that passes nothing in a default" => ["name, extra: plain", ":other"],
   "another name of binding that no code reads" => ["name, extra = frame", ":other"],
+  "code before a constant path in a default" => ["name, extra = (name = :size; Object)::String", ":other"],
+  "a string changed before a constant path in a default" => ["name, extra = (turn(name); Object)::String", "'other'"],
+  "the frame before a constant path in a default" => ["name, extra = (binding.local_variable_set(:name, :size); Object)::String", ":other"],
   "no default used" => ["name, extra = (name = :size)", ":other, nil"],
   "a default of nil" => ["name, extra = nil", ":other"],
   "defaults that are literals" => ["name, extra = 'x', *rest, some: [1, :a], **more", ":other"]
