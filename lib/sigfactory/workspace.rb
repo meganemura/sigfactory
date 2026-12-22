@@ -26,6 +26,7 @@ require_relative "next_values"
 require_relative "parameters"
 require_relative "plain"
 require_relative "plain_shadows"
+require_relative "replaced_calls"
 require_relative "closed_world"
 require_relative "redefined"
 require_relative "renamed"
@@ -2370,9 +2371,9 @@ module Sigfactory
         end
       end
       private_names = ENV["SIGFACTORY_CALLBACK_SYMBOLS"] == "1" ? Parameters.without_action_lists(texts, facts.controllers, names) : names
-      # Research: the defs whose body ends with `@x ||= value` (MemoEnds),
-      # which Results types from the variable's decision.
-      memo_ends = ENV["SIGFACTORY_IVAR_MEMO"] == "1" ? texts.flat_map { |path, text| MemoEnds.scan(text).map { [path, _1] } } : [] #: Array[[String, MemoEnds::Found]]
+      # The defs whose body ends with `@x ||= value` (MemoEnds), which
+      # Results types from the variable's decision.
+      memo_ends = ENV["SIGFACTORY_IVAR_MEMO"] == "0" ? [] : texts.flat_map { |path, text| MemoEnds.scan(text).map { [path, _1] } } #: Array[[String, MemoEnds::Found]]
       # The checkers solve a block's type from the value its body ends with
       # and read no `next` (NextValues): a def that holds a block that ends
       # early with a value stays untyped, and so does a value written or
@@ -2383,8 +2384,13 @@ module Sigfactory
         found = NextValues.scan(text)
         found.defs.each { |line, why| early[[path, line]] = why }
         found.lines.each { early_lines << [path, _1] }
+        used = MemoEnds.used(text)
+        used.defs.each { |line, why| early[[path, line]] ||= why }
+        used.lines.each { early_lines << [path, _1] }
       end
       shadows = ClosedWorld.shadowed_calls(texts, hierarchy) if plain?
+      elsewhere = ReplacedCalls.new(apart.merge(texts), texts, hierarchy, ->(name) { declared.library?(name) },
+                                    booted: ({ ran: ran(facts), held: booted_names(facts), hooks: facts.load_hooks.to_set(&:name) } unless plain?))
       # A def whose name the texts define again on its owner is not
       # evidence of what a call returns: Ruby keeps the last definition.
       redefined = ClosedWorld.replaceable_defs(texts)
@@ -2423,8 +2429,10 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       # reflection, may hold a collection that code outside changes.
       exposed = { CollectionFlow::ANY_OWNER => CollectionFlow.reflected(texts.values) } #: Hash[String, Set[String]]
       readers.each { |(owner, _), variable| (exposed[code.modules.key?(owner) ? CollectionFlow::ANY_OWNER : owner] ||= Set.new) << variable }
-      collections = CollectionFlow.new(code, exposed, related, CollectionFlow.named(texts.values) | (directive ? [CollectionFlow::ANY_NAME] : []), CollectionFlow.held_hashes(texts.values).last,
-                                       result_flow: ENV["SIGFACTORY_RESULT_FLOW"] == "1")
+      sent_names = CollectionFlow.named(texts.values) | (directive ? [CollectionFlow::ANY_NAME] : [])
+      unheld = CollectionFlow.held_hashes(texts.values).last
+      made = CollectionFlow::UNTYPED
+      collections = CollectionFlow.new(code, exposed, related, sent_names, unheld, result_flow: ENV["SIGFACTORY_RESULT_FLOW"] == "1")
       filled = collections.filled(code, texts, exposed) if ENV["SIGFACTORY_FILLED_COLLECTIONS"] == "1"
       apart_writes = ENV["SIGFACTORY_COLLECTION_WRITES"] == "1"
       concerns = Assigned.concerns(code, facts.controllers, hierarchy)
@@ -2458,6 +2466,16 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
         if rounds.zero? && ENV["SIGFACTORY_OVERRIDES_ALIASES"] == "1"
           methods = methods.map { |method| (library = method.library) ? method.with(bounds: project.declared_bounds(library, method.name, method.singleton)) : method }
         end
+        observed = project.calls(typed)
+        # Which names hold a collection is the checker's to say, and each
+        # round may type more of them.
+        assigned = project.assignments(typed)
+        grown = CollectionFlow.typed(project.local_writes(typed), assigned, observed)
+        if grown != made
+          made = grown
+          collections = CollectionFlow.new(code, exposed, related, sent_names, unheld, result_flow: ENV["SIGFACTORY_RESULT_FLOW"] == "1", typed: grown)
+          filled = collections.filled(code, texts, exposed) if ENV["SIGFACTORY_FILLED_COLLECTIONS"] == "1"
+        end
         results = results.map do |row|
           collections.defs.include?([row.path, row.line]) ? row.with(body: "untyped", input: "mutable array") : row
         end
@@ -2468,7 +2486,6 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
         other_lines = unfollowed_lines | early_lines
         unfollowed_lines.merge(collections.lines)
         unfollowed_lines.merge(early_lines)
-        observed = project.calls(typed)
         results = shaped(results, shapes, observed) unless shapes.empty?
         reasons = named.merge(early, redefined)
         unless lets.empty?
@@ -2484,7 +2501,14 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
           other_lines.merge(affected)
           results = results.map { reasons.key?([_1.path, _1.line]) ? _1.with(body: "untyped", input: nil) : _1 }
         end
-        assignments = Replaced.applied(project.assignments(typed), replaced).map do |write|
+        replaced_calls, on_lines = elsewhere.affected(observed)
+        unless on_lines.empty?
+          reasons = reasons.merge(replaced_calls) { |_, held, _| held }
+          unfollowed_lines.merge(on_lines)
+          other_lines.merge(on_lines)
+          results = results.map { reasons.key?([_1.path, _1.line]) ? _1.with(body: "untyped", input: nil) : _1 }
+        end
+        assignments = Replaced.applied(assigned, replaced).map do |write|
           place = [write.path, write.line] #: [String, Integer]
           keeps_type = apart_writes && !other_lines.include?(place) && collections.apart?(write.path, write.line, write.name)
           unfollowed_lines.include?(place) && !keeps_type ? write.with(type: "untyped") : write
@@ -2787,17 +2811,21 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
     # signatures (`%a{hypothesis: H_static}`) and in the kept decisions.
     STATIC_HYPOTHESIS = "H_static" #: String
 
-    # For each def whose body ends with `@x ||= value`, by "path:line", the
-    # variable and the type the checker gave the value written there, or
-    # untyped where it reported no such write.
+    # For each def whose body ends with `@x ||= value`, by "path:line" and
+    # its name, the variable and the type the checker gave the value written
+    # there, or untyped where it reported no such write. A write is known by
+    # its line, so every write of the variable on that line counts.
     # @rbs found: Array[[String, MemoEnds::Found]]
     # @rbs assignments: Array[Results::Assignment]
-    #: (Array[[String, MemoEnds::Found]], Array[Results::Assignment]) -> Hash[String, [String, String]]
+    #: (Array[[String, MemoEnds::Found]], Array[Results::Assignment]) -> Hash[[String, String], [String, String]]
     def self.memos(found, assignments)
       return {} if found.empty?
     
-      written = assignments.to_h { [[_1.path, _1.line, _1.name], _1.type || "untyped"] }
-      found.to_h { |path, memo| ["#{path}:#{memo.line}", [memo.name, written.fetch([path, memo.write, memo.name], "untyped")]] }
+      written = assignments.group_by { [_1.path, _1.line, _1.name] }.transform_values { |rows| rows.map { _1.type || "untyped" } }
+      found.to_h do |path, memo|
+        types = written.fetch([path, memo.write, memo.name], ["untyped"])
+        [["#{path}:#{memo.line}", memo.method], [memo.name, types.include?("untyped") ? "untyped" : Results.union(types)]]
+      end
     end
     
     KEYED_SWITCHES = %w[
