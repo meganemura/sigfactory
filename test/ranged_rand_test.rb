@@ -55,9 +55,11 @@ class RangedRandTest < Minitest::Test
 
       # An app that may put another method in its place keeps every refusal.
       FileUtils.mkdir_p(File.join(dir, "test/support"))
-      File.write(File.join(dir, "test/support/dice.rb"), "Kernel.define_method(:rand) { |*| nil }\n")
-      found, said = refused(dir, 3)
-      assert_empty found.reject { |_, kept| kept }, said
+      ["Kernel.define_method(:rand) { |*| nil }", "def Dice.change = define_method(\"ra\" + \"nd\") { |*| nil }", "def Dice.change(code) = class_eval(code)"].each do |text|
+        File.write(File.join(dir, "test/support/dice.rb"), "#{text}\n")
+        found, said = refused(dir, 3)
+        assert_empty found.reject { |_, kept| kept }, "#{text}\n#{said}"
+      end
     end
   end
 

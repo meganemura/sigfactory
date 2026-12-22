@@ -1168,7 +1168,10 @@ module Sigfactory
     def without_ranged_rand(project, checked, paths)
       refused = checked.map(&:first).select { RangedRand.may?(_1) }.group_by(&:path)
       files = ruby_texts(project).slice(*refused.keys).select { |_, text| text.match?(/\brand\b/) }
-      return checked if files.empty? || @workspace.other_texts([]).each_value.any? { RangedRand.replaced?(_1) }
+      return checked if files.empty?
+
+      code = @workspace.other_texts([])
+      return checked if code.each_value.any? { RangedRand.replaced?(_1) } || ClosedWorld.may_replace?(code, "rand")
 
       calls = project.calls(paths).group_by(&:path)
       drawn = files.to_h { |path, text| [path, RangedRand.new(text, calls.fetch(path, []))] }
