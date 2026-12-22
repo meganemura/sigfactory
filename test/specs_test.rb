@@ -418,6 +418,35 @@ class SpecsTest < Minitest::Test
     assert_nil Sigfactory::Outline.adds_lets("RSpec.configure do |config|\n  config.after { Cache.instance_variable_set(:@value, nil) }\nend\n", path: helper)
     # self as the receiver of a call reads the example and hands it nowhere.
     assert_nil Sigfactory::Outline.adds_lets("RSpec.configure do |config|\n  config.before { self.class.name; send(:reset) }\nend\n", path: helper)
+    # What changes the example's own methods, in a hook of the
+    # configuration or in a method of a module the groups include.
+    changes = ->(source) { Sigfactory::Outline.adds_lets(source, path: helper)&.delete_prefix("#{helper} ") }
+    hook = ->(body) { changes.("RSpec.configure do |config|\n  config.before(:each, :x) { |ex| #{body} }\nend\n") }
+    may = "at line 2, which may change what an example answers"
+    {
+      "extend Loud" => "calls extend on the example #{may}",
+      "define_singleton_method(:x) { 1 }" => "calls define_singleton_method on the example #{may}",
+      "[1].each { singleton_class.define_method(:x) { 2 } }" => "calls define_method on the example #{may}",
+      "def x = 1" => "defines x in a block or a def #{may}",
+      "ex.instance_exec { extend Loud }" => "calls instance_exec #{may}",
+      "allow(ex.example_group_instance).to receive(:x)" => "calls example_group_instance #{may}",
+      "allow(ex.instance_variable_get(:@example_group_instance)).to receive(:x)" => "names example_group_instance #{may}",
+      "allow_any_instance_of(self.class).to receive(:x)" => "calls allow_any_instance_of #{may}",
+      "reset; Cache.extend(Loud); expect([1]).to include(1); self.class.name; puts self.class.name" => nil
+    }.each { |body, reason| reason ? assert_equal(reason, hook.(body), body) : assert_nil(hook.(body), body) }
+    assert_equal "calls extend on the example at line 2, which may change what an example answers", changes.("module Help\n  def swap = extend(Loud)\nend\n")
+    assert_equal "calls extend on the example at line 1, which may change what an example answers", changes.("HOOK = -> { extend Loud }\n")
+    # Self is a module, a matcher, or a shared group there, and a group
+    # changes the examples of its own file alone.
+    assert_nil changes.("module Help\n  extend ActiveSupport::Concern\n  included do\n    extend Loud\n  end\n  def build(on) = on.extend(Loud)\n  def label = 1\nend\n")
+    assert_nil changes.("RSpec::Matchers.define :weigh do |grams|\n  match { |parcel| parcel == grams }\n  def failure_message = \"no\"\nend\n")
+    assert_nil changes.("RSpec.shared_context \"desk\" do\n  def desk = 1\nend\nRSpec.describe \"a\" do\n  before { extend Loud }\nend\n")
+    # In the file of the let, by any name.
+    own = ->(body) { Sigfactory::Outline.lets("RSpec.describe \"a\" do\n  let(:x) { 1 }\n  before { |ex| #{body} }\nend\n", path: "spec/a_spec.rb").first&.last }
+    assert_match(/gives the example as a value/, own.("allow(ex.example_group_instance).to receive(:x)").to_s)
+    assert_match(/gives the example as a value/, own.("allow(ex.instance_variable_get(\"@example_group_instance\")).to receive(:x)").to_s)
+    assert_match(/hands the class of the example/, own.("allow_any_instance_of(self.class).to receive(:x)").to_s)
+    assert_nil own.("puts self.class.name")
     refute Sigfactory::Outline.prepends_to_groups?("RSpec.configure { |config| config.include Helpers }")
     assert Sigfactory::Outline.prepends_to_groups?("RSpec.configure { |config| config.prepend Helpers }")
   end

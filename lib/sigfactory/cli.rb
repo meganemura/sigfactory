@@ -9,6 +9,7 @@ require_relative "assigned"
 require_relative "changed_reads"
 require_relative "guarded"
 require_relative "guards"
+require_relative "helper_self"
 require_relative "init"
 require_relative "literal_constants"
 require_relative "workspace"
@@ -867,6 +868,7 @@ module Sigfactory
       project.templating(Templates.read(facts, @workspace.contracts) + Templates.routes(facts)) if facts.check_templates
       unsaved = unsaved_code(project, facts)
       guarded, = guarded_code(project, facts, declared, sources, unsaved)
+      mixed_code(project, facts, declared, sources)
       held_code(project, facts, decisions, unsaved, guarded, declared, sources)
       [project, facts, denied_claims(declared, facts, sources), unsaved, declared, sources]
     end
@@ -969,6 +971,31 @@ module Sigfactory
       notes, refusals = Guards.notes(files, facts.controllers, guards, taken:, reads:, others: @workspace.other_texts(files.keys + facts.templates.map(&:path)))
       project.guarded_at(notes.group_by(&:path).transform_values { |rows| rows.to_h { [_1.line, _1.type] } })
       [notes, refusals]
+    end
+
+    # The defs of a view helper that a class includes too, as a controller
+    # that includes ApplicationHelper. The project gets a note there: self
+    # is the view where only views reach the def, else a union of the view
+    # and those classes.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs declared: Declarations
+    # @rbs sources: Array[Outline::Namespace]
+    #: (Project, Facts, Declarations, Array[Outline::Namespace]) -> Array[HelperSelf::Note]
+    def mixed_code(project, facts, declared, sources)
+      modules, known = Signatures.mixed_helpers(facts, declared, sources, @workspace.contracts)
+      return [] if modules.empty?
+
+      checked = ruby_texts(project)
+      read, unread = facts.templates.partition(&:code)
+      texts = HelperSelf::Texts.new(
+        checked:, others: @workspace.other_texts(checked.keys + facts.templates.map(&:path)),
+        views: read.to_h { [_1.path, _1.code.to_s] }, unread: unread.filter_map { text_of(_1.path) }
+      )
+      views = facts.namespaces.select { _1.kind == "module" && _1.self_type == Signatures::VIEW }.to_set(&:name)
+      notes = HelperSelf.notes(modules, texts, facts.routes, views, known)
+      project.mixed_at(notes.group_by(&:path).transform_values { |rows| rows.to_h { [_1.line, _1.type] } })
+      notes
     end
 
     # The defs and blocks of the checked code that run before a model's row
