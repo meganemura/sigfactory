@@ -44,3 +44,12 @@ unset or 0 with 1. Then run
 in each copy. Count decisions with a type separately for methods, variables
 and parameters. Compare Ruby call rows and diagnostics separately. This
 replay bypasses fresh Rails boot and cannot establish ordinary init coverage.
+
+## Witness hardening
+
+The first checker arm at 1d98f8fc also allowed an empty argument vector in
+a synthetic typed checker record. Require the exact positional count and a
+symbol node in the forwarded position, and make observed calls a required
+input. Missing arguments and non-symbol checker records now keep the hold.
+Focused test lookup_premise_test.rb passes 9 tests and 79 assertions.
+Scarp and Steep accept the changed module.

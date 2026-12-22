@@ -5,8 +5,8 @@ module Sigfactory
   # Experimental only. H_lookup assumes that the direct callers are
   # exhaustive and the observed module remains unchanged after boot.
   module BoundedLookup
-    #: (Array[Redefined::Definition], Hash[String, String], Facts, ?observed: Array[Parameters::Call]?) -> Array[Redefined::Definition]
-    def self.narrow(rows, texts, facts, observed: nil)
+    #: (Array[Redefined::Definition], Hash[String, String], Facts, observed: Array[Parameters::Call]) -> Array[Redefined::Definition]
+    def self.narrow(rows, texts, facts, observed:)
       return rows unless facts.read_from == "app"
 
       accessors = ClosedWorld::SENDS + ClosedWorld::METHOD_OBJECTS + %i[try try! enum_for to_enum to_proc]
@@ -57,7 +57,7 @@ module Sigfactory
         call, method, nested = site
 
         if !unknown_proc && row.label == "public_send of a computed name" && method && !references.include?(method.name.to_s) && forwarded?(call, method, calls, accessors)
-          next row if observed && !resolved?(method, row.path, rows, calls, paths, observed)
+          next row unless resolved?(call, method, row.path, rows, calls, paths, observed)
           next
         end
         if !nested && row.label.start_with?("prepend of ") && call.name == :prepend
@@ -128,8 +128,13 @@ module Sigfactory
 
     # A same-spelled call on another class cannot witness a wrapper.
     # Require one checker entry per source line, with no extra entries.
-    #: (Prism::DefNode, String, Array[Redefined::Definition], Array[Prism::CallNode], Hash[Integer, String], Array[Parameters::Call]) -> bool
-    def self.resolved?(method, path, rows, calls, paths, observed)
+    #: (Prism::CallNode, Prism::DefNode, String, Array[Redefined::Definition], Array[Prism::CallNode], Hash[Integer, String], Array[Parameters::Call]) -> bool
+    def self.resolved?(call, method, path, rows, calls, paths, observed)
+      selector = call.arguments&.arguments&.first
+      return false unless selector.is_a?(Prism::LocalVariableReadNode)
+      params = method.parameters&.requireds or return false
+      index = params.index { _1.is_a?(Prism::RequiredParameterNode) && _1.name == selector.name }
+      return false unless index
       name = method.name.to_s
       definitions = rows.select { |r| r.def && r.singleton && r.names&.include?(name) }
       return false unless definitions.one?
@@ -144,7 +149,8 @@ module Sigfactory
       return false unless actual.map { |c| [c.path, c.line] }.sort == expected.sort
 
       actual.all? do |c|
-        c.kind == "typed" && c.receiver_type == "singleton(#{owner})" &&
+        c.arguments.size == params.size && c.arguments.fetch(index).first == "sym" &&
+          c.kind == "typed" && c.receiver_type == "singleton(#{owner})" &&
           c.reached == ["#{owner}.#{name}"] && !c.spread && c.keywords.empty?
       end
     end
