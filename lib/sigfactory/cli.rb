@@ -389,7 +389,7 @@ module Sigfactory
         @err.puts "sigfactory: the Steepfile reads no signature in #{Workspace::SIGNATURES}; add signature \"#{Workspace::SIGNATURES}\" to a target"
       end
       wanted = scope(paths, project, facts) or return 2
-      checked = project.diagnostics(wanted, untyped: !shelf.nil?)
+      checked = checked(project, facts, wanted, untyped: !shelf.nil?)
       reads = NilReads.new(explained(checked, facts, denied + changed_reads(project, facts, wanted), unsaved, wanted))
       found = reads.firsts
       result = shelf&.apply(found, paths: wanted.empty? ? nil : wanted) || Baseline::Result.new(printed: found, hidden: 0, stale: 0)
@@ -1065,8 +1065,70 @@ module Sigfactory
     # @rbs untyped: bool
     #: (Project, Facts, Array[Diagnostic], Array[Unsaved::Note], Array[String], untyped: bool) -> Array[Diagnostic]
     def diagnose(project, facts, denied, unsaved, paths, untyped:)
-      checked = project.diagnostics(paths, untyped: untyped)
+      checked = checked(project, facts, paths, untyped: untyped)
       explained(checked, facts, denied + changed_reads(project, facts, paths), unsaved, paths)
+    end
+
+    # What the checker says of the files, without the refusals of a nil that
+    # a test of the app rules out where the checker does not follow the
+    # test: it reads the files again with what the test says of the reader
+    # written out in front of it (ReaderTests).
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs paths: Array[String]
+    # @rbs untyped: bool
+    #: (Project, Facts, Array[String], untyped: bool) -> Array[[Diagnostic, (Call | Read)?]]
+    def checked(project, facts, paths, untyped:)
+      found = project.diagnostics(paths, untyped: untyped)
+      rows = found.map(&:first)
+      return found if rows.none? { ReaderTests.nil?(_1) }
+
+      files = ruby_texts(project)
+      pure, read_only, writes = readers(facts)
+      calls = calls_named(project, facts, paths)
+      effects = ChangedReads.effects(files, calls, pure, read_only, writes)
+      columns = facts.models.to_h { |model| ["::#{model.name}", model.attributes.to_set(&:name)] }
+      # A change of a column of its own row leaves the reader that gave the
+      # record as it was.
+      changes_nothing = lambda do |names|
+        changed = effects.of(names) or next false
+        changed.all? { |change| names.all? { columns[_1.split("#").first.to_s]&.include?(change) } }
+      end #: ^(Array[String]) -> bool
+      places = ReaderTests.of(files, calls, pure, rows, changes_nothing, single_defs(files))
+      return found if places.empty?
+
+      told = files.to_h { |path, text| [path, places.key?(path) ? ReaderTests.written(text, places.fetch(path)) : text] }
+      changed = [] #: Array[ChangedReads::Read]
+      after = project.telling(places) do
+        again = project.diagnostics(places.keys).map(&:first)
+        changed = ChangedReads.of(told, calls_named(project, facts, places.keys), pure, read_only, writes)
+        again
+      end
+      before = ChangedReads.of(files, calls, pure, read_only, writes).map { [_1.path, _1.line, _1.owner, _1.name] }
+      changed = changed.reject { before.include?([_1.path, _1.line, _1.owner, _1.name]) }.group_by(&:path)
+      gone = places.flat_map do |path, rows_of|
+        ReaderTests.gone(files.fetch(path), rows_of, rows.select { _1.path == path }, after.select { _1.path == path }, (changed[path] || []).map(&:line))
+      end.to_set
+      found.reject { |row, _| gone.include?(row) }
+    end
+
+    # The def of a method that no other def of the app, and nothing that
+    # runs, may stand in for, by its declaration.
+    # @rbs files: Hash[String, String]
+    #: (Hash[String, String]) -> ^(String) -> Prism::DefNode?
+    def single_defs(files)
+      known = nil #: [Hash[String, [String, Prism::DefNode]], Hash[[String, Integer], String]]?
+      lambda do |name|
+        # Read once, and only where some test calls a method of the app.
+        # What may replace a def is read as for a type from its body
+        # (Workspace#settle).
+        defs, replaced = known ||= begin
+          texts = @workspace.other_texts(files.keys).merge(files)
+          [ReaderTests.single_defs(texts), ClosedWorld.replaceable_defs(files)] #: [Hash[String, [String, Prism::DefNode]], Hash[[String, Integer], String]]
+        end
+        path, node = defs[name]
+        node unless path.nil? || node.nil? || replaced.key?([path, node.location.start_line])
+      end
     end
 
     # The reads the checker took as not nil after a test of a reader that
@@ -1078,6 +1140,49 @@ module Sigfactory
     # @rbs paths: Array[String]
     #: (Project, Facts, Array[String]) -> Array[Diagnostic]
     def changed_reads(project, facts, paths)
+      files = ruby_texts(project)
+      files = files.slice(*paths) unless paths.empty?
+      pure, read_only, writes = readers(facts)
+      ChangedReads.of(files, calls_named(project, facts, paths), pure, read_only, writes).map(&:diagnostic)
+    end
+
+    # The checker's calls, where a method of a model's record that a file of
+    # the app defines goes by the class or module that defines it. The
+    # checker names the record's interface, which says nothing of whose
+    # body runs.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs paths: Array[String]
+    #: (Project, Facts, Array[String]) -> Array[Parameters::Call]
+    def calls_named(project, facts, paths)
+      holders = {} #: Hash[String, String]
+      facts.models.each do |model|
+        methods = {} #: Hash[String, String]
+        lines_of(facts, model.name).each { |namespace| namespace.defined_methods.each { methods[_1.name] ||= namespace.name unless _1.singleton } }
+        [Signatures.record_interface(model.name), Signatures.unsaved_interface(model.name)].each do |interface|
+          methods.each { |name, owner| holders["#{interface}##{name}"] = "::#{owner}##{name}" }
+        end
+      end
+      project.calls(paths).map { |call| call.with(reached: call.reached.map { holders.fetch(_1, _1) }) }
+    end
+
+    # The app's classes and modules that Ruby asks for a method of the
+    # class, in its order.
+    # @rbs facts: Facts
+    # @rbs name: String
+    #: (Facts, String) -> Array[Facts::Namespace]
+    def lines_of(facts, name)
+      namespace = facts.namespace(name) or return []
+      mixed = namespace.includes.flat_map { lines_of(facts, _1) }
+      [*namespace.prepends.flat_map { lines_of(facts, _1) }, namespace, *mixed, *lines_of(facts, namespace.superclass.to_s)].uniq
+    end
+
+    # The declarations of the pure readers, of the methods that change
+    # nothing, and for each writer that changes some readers alone the names
+    # of those (ChangedReads).
+    # @rbs facts: Facts
+    #: (Facts) -> [Set[String], Set[String], Hash[String, Set[String]]]
+    def readers(facts)
       pure, read_only = Signatures.reader_declarations(facts)
       # A guard's reader is written pure, and its test changes nothing.
       (@guards || []).each do |guard|
@@ -1088,13 +1193,11 @@ module Sigfactory
         pure << name
         read_only << name
       end
-      files = ruby_texts(project)
-      files = files.slice(*paths) unless paths.empty?
       # A column writer changes only its column and the belongs_to keyed by
       # it where the app holds the bodies the shipped contract checked.
       writes = {} #: Hash[String, Set[String]]
       writes = Signatures.column_writes(facts) unless Contracts.unwritten(@workspace.contracts, facts.bodies, Signatures::COLUMN_WRITE)
-      ChangedReads.of(files, project.calls(paths), pure, read_only, writes).map(&:diagnostic)
+      [pure, read_only, writes]
     end
 
     # What the project gave for the paths, each diagnostic in the model's

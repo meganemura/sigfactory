@@ -55,6 +55,13 @@ class ChangedReadsTest < Minitest::Test
     end
   end
 
+  # A heredoc's text lies after the call that takes it, and is read before
+  # that call runs.
+  def test_a_read_in_a_heredoc_comes_before_the_call_that_takes_it
+    assert_empty reads("return unless box\nself.box_id = pack_up <<~TEXT\n  \#{box.open}\nTEXT\n")
+    assert_equal 1, reads("return unless box\nself.box_id = 1\npack_up <<~TEXT\n  \#{box.open}\nTEXT\n").size
+  end
+
   def test_a_read_with_nothing_between_is_kept
     assert_empty reads("return unless box\nlabel\nweight\nbox.open\n")
     assert_empty reads("box && box.open\n")

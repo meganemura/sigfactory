@@ -332,11 +332,32 @@ module Sigfactory
           found.concat(source_diagnostics(file, untyped: untyped))
         end
       end
-      unless asked.empty?
+      # A file told of its tests is asked only which refusals are left, and
+      # one more there keeps a refusal that the app's own text has.
+      unless asked.empty? || @told_at.any?
         refused = refusals_by_choice(asked, files.keys)
         found.reject! { |row, _| refused[row.path]&.include?([row.line, row.column, row.id]) }
       end
       in_templates(found)
+    end
+
+    # The document of the files as they are is kept for the next question.
+    # @rbs places: Hash[String, Array[ReaderTests::Place]]
+    # @rbs &block: () -> Array[Diagnostic]
+    #: (Hash[String, Array[ReaderTests::Place]]) { () -> Array[Diagnostic] } -> Array[Diagnostic]
+    def telling(places, &block)
+      files = @files
+      key = @checked_key
+      with_results = @with_results
+      trees = @trees
+      begin
+        super
+      ensure
+        @files = files
+        @checked_key = key
+        @with_results = with_results
+        @trees = trees
+      end
     end
 
     # @rbs paths: Array[String]

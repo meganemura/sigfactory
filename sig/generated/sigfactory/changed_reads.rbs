@@ -93,6 +93,20 @@ module Sigfactory
     # : (Hash[String, String], Array[Parameters::Call], Set[String], Set[String], ?Hash[String, Set[String]]) -> Array[Read]
     def self.of: (Hash[String, String], Array[Parameters::Call], Set[String], Set[String], ?Hash[String, Set[String]]) -> Array[Read]
 
+    # The calls by their path, line, and name.
+    # @rbs calls: Array[Parameters::Call]
+    # : (Array[Parameters::Call]) -> Hash[[String, Integer, String], Array[Parameters::Call]]
+    def self.places: (Array[Parameters::Call]) -> Hash[[ String, Integer, String ], Array[Parameters::Call]]
+
+    # What each call can change (Effects), for a caller that asks about one.
+    # @rbs files: Hash[String, String]
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs pure: Set[String]
+    # @rbs read_only: Set[String]
+    # @rbs writes: Hash[String, Set[String]]
+    # : (Hash[String, String], Array[Parameters::Call], Set[String], Set[String], Hash[String, Set[String]]) -> Effects
+    def self.effects: (Hash[String, String], Array[Parameters::Call], Set[String], Set[String], Hash[String, Set[String]]) -> Effects
+
     # What a call of the app's own methods can change of its receiver,
     # read from the bodies of those methods. A body changes an instance
     # variable it writes, the readers a column writer it calls on self
@@ -319,6 +333,9 @@ module Sigfactory
       # : (Prism::Node, Prism::Node) -> Prism::Node?
       def loop_around: (Prism::Node, Prism::Node) -> Prism::Node?
 
+      # Whether the node is the outer one or a part of it. The tree says so
+      # and the offsets do not: a heredoc's text lies after the call that
+      # takes it, and is read before that call runs.
       # @rbs node: Prism::Node
       # @rbs outer: Prism::Node
       # : (Prism::Node, Prism::Node) -> bool

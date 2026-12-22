@@ -139,6 +139,12 @@ module Sigfactory
     # : (?Array[String], ?untyped: bool) -> Array[[Diagnostic, (Call | Read)?]]
     def diagnostics: (?Array[String], ?untyped: bool) -> Array[[ Diagnostic, (Call | Read)? ]]
 
+    # The document of the files as they are is kept for the next question.
+    # @rbs places: Hash[String, Array[ReaderTests::Place]]
+    # @rbs &block: () -> Array[Diagnostic]
+    # : (Hash[String, Array[ReaderTests::Place]]) { () -> Array[Diagnostic] } -> Array[Diagnostic]
+    def telling: (Hash[String, Array[ReaderTests::Place]]) { () -> Array[Diagnostic] } -> Array[Diagnostic]
+
     # @rbs paths: Array[String]
     # @rbs roots: bool
     # : (?Array[String], ?roots: bool) -> Array[Query]

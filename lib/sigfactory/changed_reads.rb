@@ -95,14 +95,33 @@ module Sigfactory
     # @rbs writes: Hash[String, Set[String]]
     #: (Hash[String, String], Array[Parameters::Call], Set[String], Set[String], ?Hash[String, Set[String]]) -> Array[Read]
     def self.of(files, calls, pure, read_only, writes = {})
-      by_place = {} #: Hash[[String, Integer, String], Array[Parameters::Call]]
-      calls.each { (by_place[[_1.path, _1.line, _1.name]] ||= []) << _1 }
+      by_place = places(calls)
       effects = Effects.new(files, by_place, pure, read_only, writes)
       files.sort.flat_map do |path, text|
         next [] unless calls.any? { _1.path == path && _1.reached.any? { |reached| pure.include?(reached) } }
 
         Code.new(path, text, by_place, pure, read_only, writes, effects).reads
       end
+    end
+
+    # The calls by their path, line, and name.
+    # @rbs calls: Array[Parameters::Call]
+    #: (Array[Parameters::Call]) -> Hash[[String, Integer, String], Array[Parameters::Call]]
+    def self.places(calls)
+      found = {} #: Hash[[String, Integer, String], Array[Parameters::Call]]
+      calls.each { (found[[_1.path, _1.line, _1.name]] ||= []) << _1 }
+      found
+    end
+
+    # What each call can change (Effects), for a caller that asks about one.
+    # @rbs files: Hash[String, String]
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs pure: Set[String]
+    # @rbs read_only: Set[String]
+    # @rbs writes: Hash[String, Set[String]]
+    #: (Hash[String, String], Array[Parameters::Call], Set[String], Set[String], Hash[String, Set[String]]) -> Effects
+    def self.effects(files, calls, pure, read_only, writes)
+      Effects.new(files, places(calls), pure, read_only, writes)
     end
 
     # What a call of the app's own methods can change of its receiver,
@@ -552,11 +571,16 @@ module Sigfactory
         found
       end
 
+      # Whether the node is the outer one or a part of it. The tree says so
+      # and the offsets do not: a heredoc's text lies after the call that
+      # takes it, and is read before that call runs.
       # @rbs node: Prism::Node
       # @rbs outer: Prism::Node
       #: (Prism::Node, Prism::Node) -> bool
       def inside?(node, outer)
-        outer.location.start_offset <= node.location.start_offset && node.location.end_offset <= outer.location.end_offset
+        current = node #: Prism::Node?
+        current = @parents[current] while current && !current.equal?(outer)
+        !current.nil?
       end
 
       # Whether the node can change what the read gives, whose receiver
