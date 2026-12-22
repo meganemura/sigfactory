@@ -170,6 +170,7 @@ module VerifiedGeneration
         names = [member.name, *member.calls.map { _1.split("#", 2).last }]
         shape = nil if names.any? { @written.key?("##{_1}") }
       end
+      shape = nil if member.makes.any? { made_elsewhere(_1, answers) }
       fields = [member.method_name.to_json, member.type.to_json, "[#{premises.join(",")}]",
                 member.gem.to_json, member.path.to_json, option(member.reads), option(member.reaches),
                 member.writers.to_json, option(member.generator), option(member.defined_by),

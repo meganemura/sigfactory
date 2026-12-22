@@ -646,6 +646,54 @@ module Sigfactory
     def self.spec?(path) = path.start_with?("spec/") || path.include?("/spec/") || path.end_with?("_spec.rb")
     private_class_method :spec?
 
+    # The first place ("path:line") where a text spells the name of a
+    # library's constant or method for a call to write: a symbol or a string
+    # of it, whoever takes it, since a list of the calls that write a name is
+    # never whole, or an assignment to the constant. A `def` of a method's
+    # name is Redefined's to read, and a name that a text computes is outside
+    # what a library's type stands on (Contracts::LIBRARY_VALUES).
+    # @rbs texts: Hash[String, String]
+    # @rbs name: String
+    #: (Hash[String, String], String) -> String?
+    def self.spelled(texts, name)
+      inside, last = ["", *name.split("::")].last(2)
+      texts.sort.each do |path, text|
+        next unless last && text.include?(last)
+
+        nodes = [[Prism.parse(text).value, nil]] #: Array[[Prism::Node, String?]]
+        nodes.each do |node, around|
+          case node
+          when Prism::SymbolNode, Prism::StringNode
+            return "#{path}:#{node.location.start_line}" if node.unescaped.scrub.split("::").last == last
+          when Prism::ConstantWriteNode, Prism::ConstantOrWriteNode, Prism::ConstantOperatorWriteNode, Prism::ConstantAndWriteNode, Prism::ConstantTargetNode
+            return "#{path}:#{node.location.start_line}" if node.name.to_s == last && around == inside
+          when Prism::ConstantPathWriteNode, Prism::ConstantPathOrWriteNode, Prism::ConstantPathOperatorWriteNode, Prism::ConstantPathAndWriteNode
+            return "#{path}:#{node.location.start_line}" if written_path?(node.target, inside, last)
+          when Prism::ConstantPathTargetNode
+            return "#{path}:#{node.location.start_line}" if written_path?(node, inside, last)
+          when Prism::ClassNode, Prism::ModuleNode
+            around = node.constant_path.slice.split("::").last
+          end
+          node.compact_child_nodes.each { nodes << [_1, around] }
+        end
+      end
+      nil
+    end
+
+    # Whether a path may be the constant's: one that ends in its name, after
+    # its module or after what is no constant.
+    #: (Prism::ConstantPathNode | Prism::ConstantPathTargetNode, String?, String?) -> bool
+    def self.written_path?(node, inside, last)
+      return false unless node.name.to_s == last
+
+      case parent = node.parent
+      when Prism::ConstantReadNode, Prism::ConstantPathNode then parent.name.to_s == inside
+      when nil then false
+      else true
+      end
+    end
+    private_class_method :written_path?
+
     # RSpec's blocks, in a spec file: a group's block is the body of a new
     # example group class, and an example's or a hook's block runs on an
     # example, which is no module, so a mixer with no receiver there is

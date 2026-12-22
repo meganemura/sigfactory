@@ -1153,6 +1153,12 @@ module Sigfactory
         answered_ahead(texts, names, aside(facts, lines, held), inventory, late, instance:).each { |name, place| found[name] ||= place }
       end
       found.merge!(replaced_readers(typed, every, facts)) unless typed.empty?
+      typed.reject { _1.makes.empty? }.each do |member|
+        { member.method_name => member.name, **member.makes.to_h { ["#{Contracts.factory(_1)}#new", _1] } }.each do |key, name|
+          place = ClosedWorld.spelled(every.merge(uncompiled), name)
+          found[key] ||= place if place
+        end
+      end
       hierarchy = receivers(every.values, facts) unless readers.empty?
       parents = hierarchy ? library_parents(facts).merge(hierarchy.parents) : {} #: Hash[String, String?]
       # Two classes whose superclasses are all known share no object when
@@ -1264,9 +1270,11 @@ module Sigfactory
     # object, and so does one in a module which that module holds; a prepend
     # there puts a body ahead of that module's own, whose text is read. mixed
     # is nil where that code may mix in any module: there a definition
-    # counts unless the facts call its owner a class. A method that a typed
-    # one calls by name (Contracts::Member#calls) is asked for the same way,
-    # keyed by "#" and its name, as answered_ahead keys it.
+    # counts unless the facts call its owner a class. The new that makes a
+    # member's value (makes) is such a method too, which Ruby's Class
+    # answers. A method that a typed one calls by name
+    # (Contracts::Member#calls) is asked for the same way, keyed by "#" and
+    # its name, as answered_ahead keys it.
     # @rbs typed: Array[Contracts::Member]
     # @rbs texts: Hash[String, String]
     # @rbs facts: Facts
@@ -1300,7 +1308,7 @@ module Sigfactory
       end.to_set.compare_by_identity
       any = definitions.select { _1.names.nil? && (_1.label.start_with?("define_singleton_method") || (anywhere.include?(_1) && !_1.label.start_with?("prepend"))) }
       found = {} #: Hash[String, String]
-      asked = typed.map { [_1.name, _1.owner, _1.method_name] } #: Array[[String, String, String]]
+      asked = typed.map { [_1.name, _1.owner, _1.method_name] } + typed.flat_map(&:makes).uniq.map { ["new", Contracts.factory(_1), "#{Contracts.factory(_1)}#new"] } #: Array[[String, String, String]]
       typed.flat_map(&:calls).uniq.each do |call|
         owner, _, name = call.partition("#")
         asked << [name, owner, "##{name}"]
@@ -1313,7 +1321,7 @@ module Sigfactory
         next if giving.empty?
 
         rows.each do |_, owner, key|
-          place = giving.find { anywhere.include?(_1) || replaces?(_1, owner, chains, kinds, parents, boot: at_boot.(_1), ran: booted.include?(_1.path)) }
+          place = giving.find { anywhere.include?(_1) || replaces?(_1, owner, chains, kinds, parents, boot: at_boot.(_1), ran: booted.include?(_1.path)) || (name == "new" && makes?(_1, owner, chains)) }
           found[key] ||= "#{place.path}:#{place.line}" if place
         end
       end
@@ -1339,6 +1347,21 @@ module Sigfactory
       end
       found
     end
+
+    # Whether a definition of `new` may answer in place of Ruby's own on a
+    # class: one on a class it inherits from, or one of what Class holds.
+    # @rbs definition: Redefined::Definition
+    # @rbs owner: String
+    # @rbs chains: Hash[String, Set[String]?]
+    #: (Redefined::Definition, String, Hash[String, Set[String]?]) -> bool
+    def makes?(definition, owner, chains)
+      owners = (definition.owners || []).map { _1.delete_prefix("::") }
+      chain = chains[owner.delete_suffix(Signatures::SINGLETON)]
+      owners.intersect?(FACTORIES) || (definition.singleton != false && (chain.nil? || chain.intersect?(owners)))
+    end
+
+    # Where a class finds its methods: the ancestors of Class.
+    FACTORIES = %w[Class Module Object Kernel BasicObject].freeze #: Array[String]
 
     # The classes that a class inherits from and a module does not.
     RUBY_ROOTS = Set["Object", "BasicObject"].freeze #: Set[String]
@@ -2363,6 +2386,20 @@ module Sigfactory
       found
     end
 
+    # The app's files with code that the checker does not read: the ones the
+    # check leaves out, and each template, less the ones whose Ruby the
+    # checker is given. A template is given as its Ruby where the facts
+    # hold it, which tells a call from the text of the page.
+    # @rbs project: Project
+    # @rbs checked: Array[String]
+    # @rbs facts: Facts
+    #: (Project, Array[String], Facts) -> Hash[String, String]
+    def unread_code(project, checked, facts)
+      ruby = facts.templates.filter_map { |template| (code = template.code) && [template.path, code] }.to_h
+      others = other_texts(checked + ruby.keys)
+      project.reads_templates? ? others : others.merge(ruby)
+    end
+
     # Research, for the closed-world rule: each word of the app's files
     # whose calls the rounds do not weigh (templates, and code files the
     # check does not read), with the first path that holds it.
@@ -2419,6 +2456,7 @@ module Sigfactory
       overrides = Overrides.new(sources, outlines, facts.namespaces.to_set(&:name), unread:, hooks: HOOKS)
       methods = writer.own_methods(overrides).reject { tag_element?(facts, outlines, _1) }
       takers = writer.own_parameters(templates: project.reads_templates?)
+      unread_calls = Elsewhere.new(unread_code(project, checked, facts)) unless plain?
       names = checked.flat_map { |path| Parameters.names_in(path, File.read(File.join(@root, path), encoding: "UTF-8")) }
       modules = writer.own_modules
       related = writer.related_classes(overrides.loose, overrides.unread)
@@ -2739,7 +2777,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
                                    mattr_writers: ENV["SIGFACTORY_MATTR_WRITER"] == "1" ? MattrWriters.decide(texts) : Set.new) +
                    CurrentAttributes.decide(current, reached, names, unchecked, read_only: hash_reads),
           variables: variables,
-          parameters: Parameters.decide(takers, reached, private_names, unchecked: unchecked, arity: ENV["SIGFACTORY_SEND_ARITY"] == "1",
+          parameters: Parameters.decide(takers, reached, private_names, elsewhere: unread_calls, unchecked: unchecked, arity: ENV["SIGFACTORY_SEND_ARITY"] == "1",
                                                                      new_shape: strict_construction || ENV["SIGFACTORY_NEW_SHAPE"] == "1") +
                       (@closed_world ? Parameters.decide_public(writer.own_publics, reached, names, closed_world_unread(checked).merge(unchecked)) : []) +
                       (mailer_parameters ? Parameters.carried(Parameters.decide_public(mailer_actions, reached, names, closed_world_unread(checked).merge(unchecked)), found_records) : [])

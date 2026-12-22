@@ -547,14 +547,27 @@ module Sigfactory
     # object, and so does one in a module which that module holds; a prepend
     # there puts a body ahead of that module's own, whose text is read. mixed
     # is nil where that code may mix in any module: there a definition
-    # counts unless the facts call its owner a class. A method that a typed
-    # one calls by name (Contracts::Member#calls) is asked for the same way,
-    # keyed by "#" and its name, as answered_ahead keys it.
+    # counts unless the facts call its owner a class. The new that makes a
+    # member's value (makes) is such a method too, which Ruby's Class
+    # answers. A method that a typed one calls by name
+    # (Contracts::Member#calls) is asked for the same way, keyed by "#" and
+    # its name, as answered_ahead keys it.
     # @rbs typed: Array[Contracts::Member]
     # @rbs texts: Hash[String, String]
     # @rbs facts: Facts
     # : (Array[Contracts::Member], Hash[String, String], Facts) -> Hash[String, String]
     def replaced_readers: (Array[Contracts::Member], Hash[String, String], Facts) -> Hash[String, String]
+
+    # Whether a definition of `new` may answer in place of Ruby's own on a
+    # class: one on a class it inherits from, or one of what Class holds.
+    # @rbs definition: Redefined::Definition
+    # @rbs owner: String
+    # @rbs chains: Hash[String, Set[String]?]
+    # : (Redefined::Definition, String, Hash[String, Set[String]?]) -> bool
+    def makes?: (Redefined::Definition, String, Hash[String, Set[String]?]) -> bool
+
+    # Where a class finds its methods: the ancestors of Class.
+    FACTORIES: Array[String]
 
     # The classes that a class inherits from and a module does not.
     RUBY_ROOTS: Set[String]
@@ -1045,6 +1058,16 @@ module Sigfactory
     # @rbs checked: Array[String]
     # : (Array[String]) -> Set[String]
     def unread_writes: (Array[String]) -> Set[String]
+
+    # The app's files with code that the checker does not read: the ones the
+    # check leaves out, and each template, less the ones whose Ruby the
+    # checker is given. A template is given as its Ruby where the facts
+    # hold it, which tells a call from the text of the page.
+    # @rbs project: Project
+    # @rbs checked: Array[String]
+    # @rbs facts: Facts
+    # : (Project, Array[String], Facts) -> Hash[String, String]
+    def unread_code: (Project, Array[String], Facts) -> Hash[String, String]
 
     # Research, for the closed-world rule: each word of the app's files
     # whose calls the rounds do not weigh (templates, and code files the

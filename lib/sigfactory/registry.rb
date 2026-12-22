@@ -160,7 +160,11 @@ module Sigfactory
       # Columns are literal symbols of the column names.
       entry("order", :columns, :relation, many: true, directions: true),
       entry("reorder", :columns, :relation, many: true, directions: true),
-      entry("select", :columns, :relation, many: true, also: ["() { (%{model}) -> boolish } -> ::Array[%{model}]"], common: true),
+      # A record of a select holds the columns it names and no others: its
+      # id is nil without the key, a column's status_was is a bare Object,
+      # and SQL may put any value under a column's name. The type of the
+      # relation says whole records, so what select gives is not known.
+      entry("select", :columns, :untyped, many: true, also: ["() { (%{model}) -> boolish } -> ::Array[%{model}]"], common: true),
       entry("group", :columns, :untyped, many: true, common: true),
       entry("pluck", :columns, :each_read, many: true),
       entry("pick", :columns, :one_read, many: true),
