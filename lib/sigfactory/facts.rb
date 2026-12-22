@@ -49,7 +49,7 @@ module Sigfactory
     :config_options, #: Array[String]
     :load_hooks, #: Array[Facts::LoadHook]
     :answers, #: Array[Facts::Answer]
-    :types_from_bodies, #: bool
+    :infer_types, #: bool
     :check_templates, #: bool
     :check_tests, #: bool
     :check_db, #: bool
@@ -67,7 +67,7 @@ module Sigfactory
 
   class Facts
     # The facts format. A change that an older sigfactory cannot read raises it.
-    FORMAT = 82 #: Integer
+    FORMAT = 83 #: Integer
 
     # A route either names a call at its source line or says why it cannot.
     Route = Data.define(
@@ -920,8 +920,9 @@ end
       app = document(File.read(path, encoding: "UTF-8"), "facts")
       # Another format may lay its files out in another way, and is refused
       # by its number.
-      named = app[FactsFiles::GEMS] if app.is_a?(Hash) && app["sigfactory"] == FORMAT
-      names = Reader.new({ FactsFiles::GEMS => named || [] }, "facts").names(FactsFiles::GEMS)
+      # In this one a file that names no gems is broken, not an app with none.
+      current = app.is_a?(Hash) && app["sigfactory"] == FORMAT
+      names = current ? Reader.new(app, "facts").names(FactsFiles::GEMS) : [] #: Array[String]
       gems = names.map do |name|
         raise Invalid, "facts.gems: #{name.inspect} names no gem" unless name.match?(FactsFiles::NAME)
 
@@ -941,6 +942,11 @@ end
       read(app, gems)
     end
 
+    # The facts as the booted app writes them: one file that holds the rows
+    # of every gem itself and names none.
+    # @rbs path: String
+    #: (String) -> Facts
+    def self.given(path) = read(document(File.read(path, encoding: "UTF-8"), "facts"), [])
     # @rbs text: String
     # @rbs at: String
     #: (String, String) -> untyped
@@ -1025,7 +1031,7 @@ end
         controllers: controllers.map { _1.to_h.merge(callbacks: _1.callbacks.map(&:to_h), arounds: _1.arounds.map(&:to_h), defined: _1.defined.transform_values(&:to_h)) },
         templates: templates.map(&:to_h),
         answers: answers.map(&:to_json_value),
-        types_from_bodies: types_from_bodies,
+        infer_types: infer_types,
         check_templates: check_templates,
         check_tests: check_tests,
         check_db: check_db,
@@ -1136,7 +1142,7 @@ end
           controllers: each("controllers") { _1.controller },
           templates: each("templates") { _1.template },
           answers: each("answers") { _1.answer },
-          types_from_bodies: boolean("types_from_bodies"),
+          infer_types: boolean("infer_types"),
           check_templates: boolean("check_templates"),
           check_tests: boolean("check_tests"),
           check_db: boolean("check_db"),

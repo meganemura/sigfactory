@@ -339,7 +339,7 @@ end
           def self.describe: (*untyped) ?{ () -> untyped } -> untyped
         end
       RBS
-      File.write(File.join(dir, Sigfactory::Init::CONFIG), "\nSigfactory.types_from_bodies = true\n", mode: "a")
+      File.write(File.join(dir, Sigfactory::Init::CONFIG), "\nSigfactory.infer_types = true\n", mode: "a")
       _, out, err = Shop.sigfactory(dir, "check", "--no-baseline")
       names = out.lines.grep(%r{\Aspec/}).map { _1[/does not have method `([^`]+)`/, 1] }
       assert_equal %w[be_shiped], names, [out, err].join("\n---\n")

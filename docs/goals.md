@@ -83,7 +83,7 @@ The Targets workflow measures the checkout three times a day. On the `targets` b
 
 ### Goal 1. No false findings
 
-`full_check.rb` checks the application with `types_from_bodies` and `check_templates` on. A second pass adds `check_tests` and counts only findings in tests and specs. The two sets are `check` and `check_tests`. The `everything_on` figures add them together.
+`full_check.rb` checks the application with `infer_types` and `check_templates` on. A second pass adds `check_tests` and counts only findings in tests and specs. The two sets are `check` and `check_tests`. The `everything_on` figures add them together.
 
 A single message can cover several places. `ledger.rb` grades each place. A real fault is `real`, a wrong report is `false`, and a request for a type is `asks`. An empty collection warning that once counted as false now counts as a request. A reviewer who cannot decide marks the place `unsure`. A place without a matching verdict is `ungraded`. Keep both groups visible until someone can decide.
 

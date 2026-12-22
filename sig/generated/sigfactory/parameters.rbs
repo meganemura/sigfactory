@@ -509,6 +509,11 @@ module Sigfactory
     # : (Prism::Node, Array[String], String, Array[Name], bool, String?, Frame) -> void
     def self.walk: (Prism::Node, Array[String], String, Array[Name], bool, String?, Frame) -> void
 
+    # The names of the methods that a write through a reader calls.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Array[String]
+    def self.written: (Prism::Node) -> Array[String]
+
     # The frame of a call's block. A super in the block of define_method is
     # that method's, and any other block in a def leaves super the def's.
     # Outside a def, a block may be the body of a class made at run time.

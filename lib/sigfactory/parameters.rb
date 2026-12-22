@@ -952,6 +952,12 @@ module Sigfactory
       when Prism::ArgumentsNode
         node.arguments.each { walk(_1, nesting, path, found, quiet, blocked, frame) }
         return
+      when Prism::CallOrWriteNode, Prism::CallAndWriteNode, Prism::CallOperatorWriteNode, Prism::CallTargetNode,
+           Prism::IndexOrWriteNode, Prism::IndexAndWriteNode, Prism::IndexOperatorWriteNode, Prism::IndexTargetNode
+        # `self.name ||= 5` calls two methods, and no CallNode says so.
+        if blocked && node.receiver.is_a?(Prism::SelfNode)
+          written(node).each { found << Name.new(path: path, line: node.location.start_line, owner: owner, name: _1, how: blocked, passes: nil) }
+        end
       end
       # A def in the checked code may run the block it takes on any object.
       if node.is_a?(Prism::DefNode) && ITERATORS.include?(node.name.to_s)
@@ -966,6 +972,17 @@ module Sigfactory
       # super hands its block to a method the text does not name.
       blocked = "block" if node.is_a?(Prism::LambdaNode) || node.is_a?(Prism::SuperNode) || node.is_a?(Prism::ForwardingSuperNode)
       node.compact_child_nodes.each { walk(_1, nesting, path, found, false, blocked, frame) }
+    end
+
+    # The names of the methods that a write through a reader calls.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> Array[String]
+    def self.written(node)
+      case node
+      when Prism::CallTargetNode then [node.name.to_s]
+      when Prism::CallOrWriteNode, Prism::CallAndWriteNode, Prism::CallOperatorWriteNode then [node.read_name.to_s, node.write_name.to_s]
+      else %w[[] []=]
+      end
     end
 
     # The frame of a call's block. A super in the block of define_method is

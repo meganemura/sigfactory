@@ -119,7 +119,7 @@ end
 
 ```ruby
 # config/sigfactory.rb
-Sigfactory.types_from_bodies = true
+Sigfactory.infer_types = true
 ```
 
 **ソラ**: 最初からオンじゃないの?

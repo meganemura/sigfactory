@@ -31,11 +31,11 @@ The goal is that every line `sigfactory check` prints is true: false lines are z
 
 | Key | Meaning |
 | --- | --- |
-| `lines` | The lines with every switch on: `types_from_bodies` and `check_templates` (`full_check.rb`, in the daily run) |
+| `lines` | The lines with every switch on: `infer_types` and `check_templates` (`full_check.rb`, in the daily run) |
 | `places` | The places of those lines: a line that one finding repeats at other places counts once in `lines` and at each place here |
 | `real`, `false`, `unsure`, `asks`, `ungraded` | The places by the verdict the ledger of graded check lines gives them. They add up to `places` |
 | `switches_off` | The lines with every switch off, as an app gets them after `sigfactory init` |
-| `types_from_bodies` | The lines with types from bodies on |
+| `types_from_bodies` | The lines with `infer_types` on. The key keeps the switch's old name, so the history stays one line |
 
 The ledger is `ledger/<target>.jsonl` on the targets branch (`verification/targets/ledger.rb`).
 Use `asks` when the checker asks for a type. A graded `Ruby::UnannotatedEmptyCollection` marked `false` also counts as `asks`. The warning stays in the check.
@@ -52,7 +52,7 @@ The ledger keys them as it keys the app's, and `numbers.rb` says how long that c
 
 ### Everything on (`everything_on`)
 
-Goal 2 and goal 1 with everything on that the run turns on at once: `types_from_bodies`, `check_templates`, and `check_tests`, with the rename stage reading the tests and the compiled templates of that check.
+Goal 2 and goal 1 with everything on that the run turns on at once: `infer_types`, `check_templates`, and `check_tests`, with the rename stage reading the tests and the compiled templates of that check.
 The daily run already makes these numbers: after the check of the tests, it renames again on the files and signatures of that check (`renamable_tests` in the run's document).
 So this group adds no pass of its own.
 
@@ -247,7 +247,7 @@ The page draws at most ten charts, chosen to say what sigfactory gives an app, w
 - Evidence: the shipped contracts and the Lean theorems (`trust`), which are the same for every target, each with the latest count split by gem or by part.
 - Rename (goal 2): the two renamable shares of free names, folded under the charts.
 
-Above them, "How much of my app gets typed?" shows the samples the pages workflow takes itself, for each app with `types_from_bodies` off and on: a table for the newest, and two charts per app over time, for the declarations with a type and for the typed calls.
+Above them, "How much of my app gets typed?" shows the samples the pages workflow takes itself, for each app with `infer_types` off and on: a table for the newest, and two charts per app over time, for the declarations with a type and for the typed calls.
 `verification/metrics/keep_samples.rb` keeps each sample of main in `generation.jsonl` on the `targets` branch, one line for an app at a sigfactory commit, and a new sample of the same commit takes the place of the old one.
 The lines are named by the setting and not "default", so a change of the default moves no line. A commit where the app was not measured is a gap, and a vertical line marks where the app's revision or the files counted changed. These counts cover more than the `slots` of `kpi.jsonl`, so the two are not joined.
 

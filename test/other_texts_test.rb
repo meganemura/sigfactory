@@ -8,6 +8,7 @@ require "test_helper"
 class OtherTextsTest < Minitest::Test
   def test_every_file_of_the_app_with_code_is_read_and_no_installed_gem
     read = %w[config/initializers/box.rb db/seeds.rb vendor/crating/caller.rb vendor/gems/kit/lib/kit.rb public/later.rb lib/tasks/box.rake Rakefile bin/box config/tagged.yml lib/box.rules]
+    read << "vendor/crating/late box.rules"
     left = %w[vendor/bundle/ruby/3.4.0/gems/rack-3.2.9/lib/rack.rb node_modules/box/gen.rb tmp/box.rb log/box.rb app/models/box.rb config/plain.yml README.md]
     Dir.mktmpdir do |root|
       (read + left).each do |path|
