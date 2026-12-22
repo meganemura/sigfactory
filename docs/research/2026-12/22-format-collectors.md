@@ -15,7 +15,7 @@ The type holds while three things do:
 
 A contract can now say this as `makes:`, the class whose `new` makes the value.
 The booted app answers for what the boot did, and the app's texts for what may come later.
-The type takes one thing for granted: no code replaces a value of a library under a name that its text hides, such as one it computes or one inside a string it runs.
+The type also rests on [the premise on values a library holds](22-library-values-premise.md): no code replaces one in a way that hides the name of what it writes.
 
 ## Counterexamples that decided the form
 
@@ -30,7 +30,7 @@ So does an assignment to the constant.
 
 A first form also counted every name that a text computes, where a call that can write a constant or a method took it, and every string that is run.
 It took the type away in Campfire for `relation.public_send(direction, size)`, a call that has nothing to do with formats, and it needed about 300 lines.
-A program that replaces Action Controller's class in such a way is not one that people write, so the type now takes it for granted that no code does, and says so.
+The premise covers those forms, so the rule reads only what the text spells.
 
 The other four types were dropped.
 `tag` and `flash.now` keep their object in an instance variable that a `render` with `assigns:` or a YAML document can fill, with no text that names the variable.
@@ -38,7 +38,6 @@ The other four types were dropped.
 
 ## Limits
 
-- A name that the text computes, and a string that is run as Ruby, are not read (above).
 - Code of a gem that runs after the boot is not read, nor is a file outside the app.
 
 ## Measured
@@ -47,8 +46,10 @@ With types from bodies on, before and after, on the branch this one stands on:
 
 | App | Calls with a typed receiver | Gained | Lost |
 | --- | --- | --- | --- |
-| Lobsters | 2,630 to 2,713 of 5,535 | 83, all on a collector | 0 |
-| Writebook | 581 to 619 of 1,480 | 38, all on a collector | 0 |
-| Campfire | 726 of 2,526 | 0 | 0 |
+| Lobsters | 2,630 to 2,713 of 5,535 | 83 | 0 |
+| Writebook | 581 to 619 of 1,480 | 38 | 0 |
+| Campfire | 726 to 732 of 2,526 | 6 | 0 |
+
+Every call gained is one on a collector.
 
 No other type changed, and the checker reports nothing new in the three apps.
