@@ -160,6 +160,11 @@ path is literal relative to Rails.root. The control and restoration
 also load the file, with no mutation. Each stage observes Time.zone
 after eager loading and again after the call, then reads generated RBS.
 
+Add `READER_RELOAD=1` to put the mixer in a loop in an initializer.
+The first execution skips the loop. The method reloads the same file
+after a thread-local flag changes, so the loop runs once. The file
+was loaded at boot, but its full effects were not observed then.
+
 ## Refuting the library values premise
 
 Run from a checkout with the library premise and JSON ledger changes.
