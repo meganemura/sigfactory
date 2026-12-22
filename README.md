@@ -150,6 +150,7 @@ This starts off because these files call Rails and Rake through methods that sig
 
 When a helper requires `rspec/rails`, a group with a literal `type:` gets the matching request, controller, helper, routing or feature module where the checked configuration holds.
 A direct call to `config.infer_spec_type_from_file_location!` in the helper lets the folder supply a missing type.
+A group has the modules of the files its own file loads: through a literal `require` at the top, through a literal pattern such as `Dir[Rails.root.join("spec/support/**/*.rb")].each { |file| require file }`, or through `--require` in `.rspec`.
 A computed type stays unknown.
 `sigfactory untyped` explains why a group has no module.
 

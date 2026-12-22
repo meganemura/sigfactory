@@ -139,6 +139,45 @@ class TestLibrariesTest < Minitest::Test
     end
   end
 
+  # RSpec can run one file alone, and then no other spec file has run: what
+  # a sibling requires, and the configuration of a helper the file does not
+  # load, are not there.
+  def test_a_group_has_what_its_own_file_loads
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      FileUtils.mkdir_p(File.join(dir, "spec/requests"))
+      FileUtils.mkdir_p(File.join(dir, "spec/support"))
+      rails = "RSpec::Rails::RequestExampleGroup"
+      texts = {
+        "spec/spec_helper.rb" => "require \"rspec/core\"\n",
+        "spec/rails_helper.rb" => <<~RUBY,
+          require "spec_helper"
+          require "rspec/rails"
+          Dir[Rails.root.join("spec/support/**/*.rb")].sort.each { |file| require file }
+          RSpec.configure do |config|
+            config.infer_spec_type_from_file_location!
+          end
+        RUBY
+        "spec/support/parcels.rb" => "module Parcels\nend\nRSpec.configure { |config| config.include Parcels }\n",
+        "spec/requests/all_spec.rb" => "require \"rails_helper\"\nRSpec.describe \"all\" do\nend\n",
+        "spec/requests/typed_spec.rb" => "require \"spec_helper\"\nrequire \"rspec/rails\"\nRSpec.describe \"typed\", type: :request do\nend\nRSpec.describe \"by folder\" do\nend\n",
+        "spec/requests/core_spec.rb" => "require \"spec_helper\"\nRSpec.describe \"core\", type: :request do\nend\n",
+        "spec/requests/late_spec.rb" => "RSpec.describe \"late\", type: :request do\nend\nrequire \"rails_helper\"\n"
+      }
+      texts.each { |path, text| File.write(File.join(dir, path), text) }
+      status, out, err = Shop.sigfactory(dir, "facts")
+      assert_equal 0, status, [out, err].join("\n")
+      facts = Sigfactory::Facts.load(File.join(dir, Sigfactory::Workspace::FACTS))
+      reasons = {}
+      found = Sigfactory::Workspace.new(dir).outlines(facts, texts.keys, group_reasons: reasons)
+      groups = found.select { _1.name.start_with?("Sigfactory::Specs::") }
+      given = groups.map { |row| [row.includes.map(&:path).include?(rails), row.includes.map(&:path).include?("RSpec::Rails::Matchers"), row.includes.map(&:path).include?("Parcels")] }
+      # The files in order: all, core, late, and the two groups of typed.
+      assert_equal [[true, true, true], [false, false, false], [false, false, false], [true, true, false], [false, true, false]], given
+      assert_equal %w[spec/requests/core_spec.rb:2 spec/requests/late_spec.rb:1 spec/requests/typed_spec.rb:5], reasons.keys.sort
+    end
+  end
+
   def test_a_group_uses_the_helper_rule_only_for_a_missing_type_and_reviewed_bodies
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
@@ -146,6 +185,7 @@ class TestLibrariesTest < Minitest::Test
       path = "spec/requests/order_spec.rb"
       FileUtils.mkdir_p(File.join(dir, "spec/requests"))
       File.write(File.join(dir, helper), "require \"rspec/rails\"\n")
+      File.write(File.join(dir, ".rspec"), "--require rails_helper\n")
       File.write(File.join(dir, path), <<~SPEC)
         RSpec.describe Order do
           context "when paid" do
@@ -282,6 +322,7 @@ class TestLibrariesTest < Minitest::Test
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
       File.write(File.join(dir, "Steepfile"), File.read(File.join(dir, "Steepfile")).sub(/^(  check .*)$/) { "#{$1}, \"spec\"" })
+      File.write(File.join(dir, ".rspec"), "--color\n--require rails_helper\n")
       # The shop has the gem, but normally does not load the engine.
       File.open(File.join(dir, "config/application.rb"), "a") { _1.puts 'require "action_mailbox"' }
       %w[requests controllers mailboxes helpers models].each { FileUtils.mkdir_p(File.join(dir, "spec", _1)) }
