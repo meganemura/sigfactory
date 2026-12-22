@@ -29,3 +29,22 @@ Of the refused rows that work, four are documents that are wrong (an Integer und
 7. **A documented type refuses only the values JSON writes as another type.** JSON writes a URI, a Pathname, an IPAddr, a Range, a Regexp, a Rational, an exception, and a module as text, and an `ActiveSupport::Duration` as a number. A list of what a documented type allows misses some; the list of what it refuses is short: Integer, Float, true, false, Array, and Hash under `String`.
 
 `body` called after `present` replaces the answer, and the name is not read either. The refused name is still wrong there.
+
+## The built rule, in a booted app
+
+`app_cases.rb` adds more calls: plain classes with no signature of their own, records, and other ways to write the call. `app.rb` writes them and the calls above into a Rails app that has Grape, one API a file, sends the real requests, and holds them against `sigfactory check`. The app was a copy of `test/fixture/shop` with grape 3.3.7 and grape-entity 1.1.0 in its Gemfile, `Sigfactory.grape_check_entities = true`, and `require "ostruct"` in an initializer.
+
+```sh
+ruby app.rb write APP
+(cd APP && bin/rails runner app.rb run OUT && sigfactory rbs && sigfactory check --no-baseline > CHECK)
+ruby app.rb report OUT CHECK
+```
+
+`GLOBAL=1` takes the two calls that change how a whole API answers; both pass. Of the other 153, 105 work and pass, 14 fail and are refused, 5 fail and pass, and 29 work and are refused. Steep and scarp agreed on the 147 that ran with both; the six named `call:` and `control: on self` ran with scarp alone. The 29:
+
+- Seven are wrong documents, which the rule means to report.
+- Three come from the reading of the call: `self.present` with an entity the text does not settle, and with a splat, keeps the checker's own words, since only a call with no receiver is looked up; and a nearer constant that is no entity is passed over for an outer entity of the same name.
+- Three are columns that a query makes: `select("... AS extra")`, and a column of a join.
+- Eight are objects that answer more than their class says: `method_missing`, `SimpleDelegator`, `delegate_missing_to`, `extend`, and a method of the object's own.
+- Two have their answer replaced after `present`, and one is guarded by `respond_to?`.
+- Five are findings about something else in the call: `OpenStruct.new(id: 1)` three times, `Order.first.id`, and a signature of a case that names a type the app does not declare.

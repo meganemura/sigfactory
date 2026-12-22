@@ -94,7 +94,7 @@ CASES = [
   ["return_no_content after", LACKS, LACKS_SIG, "present Order.new, with: E; body false"],
 
   # Documented types
-  *{ "String" => { "URI" => "URI('http://a.b')", "Pathname" => "Pathname('/a')", "IPAddr" => "IPAddr.new('1.1.1.1')", "Range" => "(1..2)", "Regexp" => "/a/", "Rational" => "Rational(1, 2)",
+  *{ "String" => { "URI::Generic" => "URI('http://a.b')", "Pathname" => "Pathname('/a')", "IPAddr" => "IPAddr.new('1.1.1.1')", "Range" => "(1..2)", "Regexp" => "/a/", "Rational" => "Rational(1, 2)",
                    "StandardError" => "StandardError.new('x')", "Module" => "Comparable", "Integer" => "1" },
      "Integer" => { "ActiveSupport::Duration" => "5.minutes", "String" => "'1'", "Float" => "1.0" },
      "Float" => { "Integer" => "1", "BigDecimal" => "BigDecimal('1')" },
