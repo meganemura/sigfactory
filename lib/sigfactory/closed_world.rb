@@ -69,6 +69,19 @@ module Sigfactory
       definitions.any? { _1.names.nil? || gives?(_1, name) }
     end
 
+    # Whether a definition of the texts may give the name a body in place of
+    # Ruby's own or a library's, while the app runs: one that gives the name, or one
+    # whose name the text does not say, as `define_method("ra" + "nd")`. A
+    # prepend is none by itself, as for `directive`, nor is a load of a path
+    # the text does not say: the texts hold every file of the app, and what a
+    # file defines is read there.
+    # @rbs texts: Hash[String, String]
+    # @rbs name: String
+    #: (Hash[String, String], String) -> bool
+    def self.may_replace?(texts, name)
+      Redefined.definitions(texts).any? { _1.names.nil? ? !_1.label.start_with?("prepend", "load of a computed path") : gives?(_1, name) }
+    end
+
     # Whether the definition's text gives the name: as one it defines, or
     # as one that an interpolated name it defines may be.
     # @rbs definition: Redefined::Definition
@@ -247,6 +260,11 @@ module Sigfactory
 
       found unless once.any? && swapped?(texts, once, boot)
     end
+
+    # The key of variables_written that says which modules code run after the
+    # boot mixes in (mixed_later): their last names, or ANY_MODULE.
+    MIXED = "modules mixed in after the boot" #: String
+    ANY_MODULE = "*" #: String
 
     # What the boot ran of the blocks that a text hands to a call: the load
     # hooks it ran, and the names of the calls with a block and of the

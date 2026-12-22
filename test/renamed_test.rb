@@ -106,6 +106,9 @@ class RenamedTest < Minitest::Test
       "[Coupon, Loud].inject(\"extend\")\n",
       "[Coupon, Loud].send(:reduce, :extend)\n",
       "[Coupon, Loud].public_send(\"inject\", \"prepend\")\n",
+      "[Coupon, Loud].reduce(\"extend\", &nil)\n",
+      "[Loud].reduce(Coupon, \"extend\") { nil }\n",
+      "def mix(how, &block) = [Coupon, Loud].reduce(how, &block)\n",
       "[Coupon, Loud].reduce(&:extend)\n",
       "[Coupon].each_with_object(Loud, &:extend)\n",
       "{ Coupon => Loud }.each_pair(&:include)\n",
@@ -124,7 +127,8 @@ class RenamedTest < Minitest::Test
       "Array.alias_method(:fold, :reduce)\n",
       "how = :reduce\n[Coupon, Loud].public_send(how, name)\n",
       "name.to_sym.method(:to_proc).call.call(Coupon, Loud)\n",
-      "name.to_sym.public_send(:to_proc).call(Coupon, Loud)\n"
+      "name.to_sym.public_send(:to_proc).call(Coupon, Loud)\n",
+      "def fold(&block) = [1, 2].reduce(0, &block)\n"
     ].each { |text| assert_equal ["#{OPEN}#{text}"], plain(text), text }
   end
 
@@ -137,7 +141,6 @@ class RenamedTest < Minitest::Test
       "[1, 2].reduce(:+)\n",
       "[1, 2].inject(0, \"+\")\n",
       "[1, 2].reduce(0) { |sum, each| sum + each }\n",
-      "def fold(&block) = [1, 2].reduce(0, &block)\n",
       "[1, 2].reduce(&method(:add))\n",
       "names.include?(:extend) && name == :prepend\n",
       "order.as_json(include: :lines)\n",

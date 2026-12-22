@@ -52,7 +52,7 @@ class LiteralConstantsTest < Minitest::Test
   HIDDEN = [
     "Shop.const_set(name, :late)", "Shop.public_send(name, :LIMIT, :late)", "Shop.send(*args)", "Shop.method(:const_set).call(:LIMIT, :late)",
     "Shop.instance_method(name)", "eval(code)", "Shop.class_eval(code)", 'Shop.class_eval("#{name} = 1")', "ERB.new(code).result", "RubyVM::InstructionSequence.compile(code)",
-    "Object.const_get(:ERB).new(code)", "names.each(&:eval)", "alias put const_set", "class Shop\n  alias_method :put, :const_set\nend", "[Shop, :LIMIT].inject(:const_set)",
+    "Object.const_get(:ERB).new(code)", "names.each(&:eval)", "alias put const_set", "class Shop\n  alias_method :put, :const_set\nend", "[Shop, :LIMIT].inject(:const_set)", "[:LIMIT].inject(Shop, :const_set) { nil }", "[Shop, :LIMIT].inject(:const_set, &nil)",
     "load path", "load \"/etc/limits.rb\"", "load \"tmp/override\"", "file = Rails.root.join(\"config\", \"limits.rules\")\nload file", "file = \"lib/1.rb\"\nfile << \"x\"\nload file",
     "def run(file) = load(file)", "names.each { load _1 }",
     "method(:load).call(\"public/limits.rules\")", "%w[config/limits.rules].each(&method(:load))", "Kernel.instance_method(:load).bind_call(self, \"config/limits.rules\")",

@@ -4,6 +4,7 @@
 require "pathname"
 require "prism"
 require_relative "closed_world"
+require_relative "folds"
 require_relative "literal"
 require_relative "outline"
 
@@ -42,8 +43,6 @@ module Sigfactory
     EVALS = %i[eval class_eval module_eval instance_eval].freeze #: Array[Symbol]
     # The calls that run a method by the name in their first argument.
     SENDS = %i[send public_send __send__ try try!].freeze #: Array[Symbol]
-    # The calls that run a method by a name on what a collection holds.
-    FOLDS = %i[inject reduce].freeze #: Array[Symbol]
     # The names that write a constant, run a string, or reach one that does.
     RUNNERS = [:const_set, *EVALS, *SENDS, *ClosedWorld::METHOD_OBJECTS].map(&:to_s).freeze #: Array[String]
     # The same, and Ruby's load, for a call that makes a method object of a
@@ -446,10 +445,10 @@ module Sigfactory
           end
           runs(first)
           refined if literal(first) == "using"
-        elsif FOLDS.include?(node.name)
-          runner = arguments.last
-          @unknown = true if runner && node.block.nil? && runner?(runner, TAKEN)
-          runs(runner)
+        elsif Folds::NAMES.include?(node.name)
+          runners = Folds.names(arguments, node.block)
+          @unknown = true if runners.any? { runner?(_1, TAKEN) }
+          runners.each { runs(_1) }
         elsif ClosedWorld::METHOD_OBJECTS.include?(node.name)
           @unknown = true if first && runner?(first, TAKEN)
           runs(first)

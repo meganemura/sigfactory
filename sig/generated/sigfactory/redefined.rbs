@@ -646,10 +646,6 @@ module Sigfactory
     # The calls of Active Support that send a name they are given.
     LIBRARY_SENDS: Array[Symbol]
 
-    # The calls that send the name they are given last to a collection's
-    # values, where they are given no block.
-    FOLDS: Array[Symbol]
-
     # Whether a node makes a proc of a name the text does not give, which
     # calls that method on whatever the proc gets (`name.to_proc.call(Box,
     # :x)`, `each(&name)`): a to_proc on anything but a literal symbol, or
