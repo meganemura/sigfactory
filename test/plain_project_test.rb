@@ -162,8 +162,7 @@ class PlainProjectTest < Minitest::Test
       assert_equal 0, status, err
       holding = out.lines(chomp: true).select { _1.include?(cause) }
       assert_equal 1, holding.size, out
-      assert_match(/\ABasket method \w+, Basket method \w+, Basket method \w+, and \d+ more \(\d+ in all\): /, holding.first)
-      assert_includes err, "sigfactory untyped --all lists each"
+      assert_match(/\ABasket method \w+, Basket method \w+, Basket method \w+, and \d+ more \(\d+ in all; --all lists each\): /, holding.first)
 
       _, out, = Shop.sigfactory(root, "untyped", "--all")
       each = out.lines.grep(/\ABasket method (one|two|three|four|five): #{Regexp.escape(cause)}/)

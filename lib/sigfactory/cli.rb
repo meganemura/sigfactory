@@ -1223,7 +1223,6 @@ module Sigfactory
 
       counted, listed = all ? [[], sorted] : sorted.partition { |_, entry| entry.library }
       causes = all ? {} : listed.group_by { |_, entry| [entry.reason, entry.fix] }.select { |_, held| held.size > HELD_SHOWN } #: Hash[[String, String?], Array[[String, Facts::Untyped]]]
-      folded = !causes.empty?
       listed.each do |owner, entry|
         cause = [entry.reason, entry.fix] #: [String, String?]
         held = causes.fetch(cause, nil)
@@ -1233,7 +1232,6 @@ module Sigfactory
         @out.puts "  fix: #{entry.fix}" if entry.fix
         causes[cause] = [] if held
       end
-      @err.puts "sigfactory untyped --all lists each of the entries that one reason holds" if folded
       counted.group_by { |_, entry| entry.library.to_s }.sort.each do |library, found|
         @out.puts "#{library}: #{found.size} #{found.size == 1 ? "class or module" : "classes and modules"} that no signature the app reads declares, written untyped as the booted app reports them"
       end
@@ -1249,7 +1247,7 @@ module Sigfactory
     #: (Array[[String, Facts::Untyped]]) -> String
     def holds(held)
       named = held.first(HELD_SHOWN).map { |owner, entry| "#{owner} #{entry.subject}" }
-      "#{named.join(", ")}, and #{held.size - HELD_SHOWN} more (#{held.size} in all)"
+      "#{named.join(", ")}, and #{held.size - HELD_SHOWN} more (#{held.size} in all; --all lists each)"
     end
   end
 end
