@@ -93,3 +93,17 @@ the control. Under the indirect write only Time.zone retains a type, even
 though the zone is nil. The control failure measures the planned policy
 change. The indirect failure demonstrates the incorrect non-null claim.
 This test makes no decision about Rails.application.
+
+## A module on one response
+
+Run response_pair.rb with RESPONSE_MODULES=1 and -n /single_response/
+to check the additional #606 premise separately from #609. Use a fresh
+manifest directory. This mode enables body inference and returns the
+modified response's headers directly. Each row prints the runtime class
+followed by the library and application return types, in that order.
+
+On 8031e297 both a singleton-class prepend and an extend make the call
+return an Integer. The library still claims Rack::Headers in both cases.
+Only extend withdraws the application type. The strict test is expected
+to fail while this limitation remains. The default test still checks
+direct definitions and a second unaffected instance.

@@ -14,6 +14,13 @@ class ResponsePairReplay < Minitest::Test
     restore: "nil"
   }.freeze
 
+  MODULE_CASES = {
+    control: "nil",
+    prepend: "res.singleton_class.prepend(OddHeaders)",
+    extend: "res.extend(OddHeaders)",
+    restore: "nil"
+  }.freeze
+
   def with_shop
     Dir.mktmpdir do |root|
       Shop.copy(root, database: true)
@@ -28,34 +35,44 @@ class ResponsePairReplay < Minitest::Test
   def test_single_response_override
     with_shop do |root|
       trees = {}
-      types = CASES.map do |kind, change|
+      modules = ENV["RESPONSE_MODULES"] == "1"
+      if modules
+        File.open(File.join(root, Sigfactory::Init::CONFIG), "a") { |f| f.puts "\nSigfactory.types_from_bodies = true" }
+        Probe.write(root, "app/models/odd_headers.rb", "module OddHeaders\n  def headers = 7\nend\n")
+      end
+      cases = modules ? MODULE_CASES : CASES
+      types = cases.map do |kind, change|
         Probe.write(root, "app/models/response_pair.rb", <<~SRC)
           class ResponsePair
             def read
               res = ActionDispatch::Response.new
               other = ActionDispatch::Response.new
               #{change}
-              [res.headers, other.headers]
+              #{modules ? "res.headers" : "[res.headers, other.headers]"}
             end
           end
         SRC
         command = <<~RUBY
           require_relative "config/environment"
           Rails.application.eager_load!
-          puts ResponsePair.new.read.map { |x| x.class.name }.join(",")
+          result = ResponsePair.new.read
+          puts result.is_a?(Array) ? result.map { |x| x.class.name }.join(",") : result.class.name
         RUBY
         out, err, status = Bundler.with_unbundled_env { Open3.capture3(RbConfig.ruby, "-e", command, chdir: root) }
         assert status.success?, err
         expected = change == "nil" ? "Rack::Headers,Rack::Headers" : "Integer,Rack::Headers"
+        expected = expected.split(',').first if modules
         assert_equal expected, out.lines.last.strip
         dir = generate(root, trees, kind)
         type = reader_type(dir, "action_dispatch/response", "ActionDispatch::Response", :headers)
-        p [kind, expected, type]
-        type
+        pair = [type]
+        pair << reader_type(dir, "response_pair", "ResponsePair", :read) if modules
+        p [kind, expected, pair]
+        pair
       end
       assert_empty (trees[:control].keys | trees[:restore].keys).reject { |k| trees[:control][k] == trees[:restore][k] }
-      assert_equal ["untyped", "untyped"], types[1, 2], "one instance can violate the class contract"
-      assert_equal ["::Rack::Headers"] * 2, [types.first, types.last], "control coverage changed"
+      assert_equal Array.new(modules ? 4 : 2, "untyped"), types[1, 2].flatten, "one instance can violate the class contract"
+      assert_equal ["::Rack::Headers"] * 2, [types.first.first, types.last.first], "control coverage changed"
     end
   end
 
