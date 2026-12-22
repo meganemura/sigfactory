@@ -1326,6 +1326,14 @@ def self.spec_constants = @spec_constants
       # context, and LOOKUP names each way to move it.
       CALLERS = %w[send public_send __send__ try try!].freeze #: Array[String]
       EVALS = %w[eval instance_eval class_eval module_eval].freeze #: Array[String]
+      # The methods of SENDS that count where a symbol or a string names
+      # one, since whatever calls it may hand it a computed name. `method`
+      # is left out: it is a key of forms and requests, and what it gives
+      # is only called through a name read here.
+      HANDED = (SENDS - %w[method]).freeze #: Array[String]
+      # What hands a render the variables of its view: Action View writes
+      # each pair of `render(assigns: hash)` and of a call of `assign`.
+      ASSIGNED = %w[assign assigns].freeze #: Array[String]
       # The view's buffer: its variable, its writer, its text, its class,
       # and the methods named after it. A template ends by reading
       # `@output_buffer`, so a helper it calls that writes one of them, as
@@ -1367,7 +1375,7 @@ def self.spec_constants = @spec_constants
         files = modules.flat_map do |mod|
           (mod.instance_methods(false) + mod.private_instance_methods(false)).filter_map { mod.instance_method(_1).source_location&.first }
         end
-        files.uniq.none? { File.file?(_1) && !_1.start_with?(*apart) && names_buffer?(File.read(_1, encoding: "UTF-8")) }
+        files.uniq.none? { |file| File.file?(file) && apart.none? { file.start_with?(_1) } && names_buffer?(File.read(file, encoding: "UTF-8")) }
       end
 
       # Whether a Ruby text names the BUFFER outside its comments. One that
@@ -1391,7 +1399,7 @@ def self.spec_constants = @spec_constants
       #: (String) -> bool
       def self.moved?(root)
         names = lookup_names
-        pattern = Regexp.union(names + SENDS + [BUFFER])
+        pattern = Regexp.union(names + SENDS + ASSIGNED + ["view_assigns", BUFFER])
         Dir.glob("**/*.{rb,rake}", base: root).any? do |inside|
           next false if UNREAD.include?(inside.split("/").first)
 
@@ -1415,17 +1423,63 @@ def self.spec_constants = @spec_constants
 
         case node.first
         when :@ident, :@ivar, :@tstring_content
-          return names.include?(node[1]) || node[1].b.match?(BUFFER)
+          return true if node.first == :@tstring_content && (HANDED.include?(node[1]) || ASSIGNED.include?(node[1]))
+
+          return names.include?(node[1]) || node[1] == "view_assigns" || node[1].b.match?(BUFFER)
         when :@const
           return node[1].match?(BUFFER)
+        when :@label
+          return ASSIGNED.include?(node[1].delete_suffix(":"))
+        when :symbol, :symbol_literal
+          return true if handed_send?(node[1])
         when :method_add_arg
           return true if sent?(node[1]) && computed_first?(node[2], node[1].first == :fcall ? node[1][1] : node[1][3])
+          return true if node[1].is_a?(Array) && assigns_computed?(node[1].first == :fcall ? node[1][1] : node[1][3], node[2])
         when :command
           return true if send_name?(node[1]) && computed_first?(node[2], node[1])
+          return true if assigns_computed?(node[1], node[2])
         when :command_call
           return true if send_name?(node[3]) && computed_first?(node[4], node[3])
+          return true if assigns_computed?(node[3], node[4])
         end
         node.any? { lookup_moved?(_1, names) }
+      end
+
+      # Whether a symbol names a method of HANDED or a key of ASSIGNED:
+      # `send(:instance_variable_set, "@#{n}", v)` and
+      # `method(:instance_variable_set)` run one with a name that no call of
+      # it spells.
+      # @rbs name: untyped
+      #: (untyped) -> bool
+      def self.handed_send?(name)
+        name.is_a?(Array) && name.first == :@ident && (HANDED.include?(name[1]) || ASSIGNED.include?(name[1]))
+      end
+
+      # Whether a call named `assign` may write an instance variable of the
+      # view whose name its text does not give. Action View's takes one hash
+      # and writes a variable per key, so a hash whose every key is a plain
+      # literal is read as the tokens it holds. A Symbol or a String before
+      # another argument is the `assign(:user, user)` of a view spec.
+      # @rbs name: untyped
+      # @rbs args: untyped
+      #: (untyped, untyped) -> bool
+      def self.assigns_computed?(name, args)
+        return false unless name.is_a?(Array) && name.first == :@ident && name[1] == "assign"
+
+        args = args[1] if args.is_a?(Array) && args.first == :arg_paren
+        args = args[1] if args.is_a?(Array) && args.first == :args_add_block
+        return false if args.nil?
+        return true if args.first.is_a?(Symbol)
+
+        first = args.first
+        return !literal?(first) if args.length > 1
+
+        pairs = case first.first
+                when :bare_assoc_hash then first[1]
+                when :hash then first[1] ? first[1][1] : [] #: Array[untyped]
+                else return true
+                end
+        !pairs.all? { |pair| pair.first == :assoc_new && (pair[1].first == :@label || literal?(pair[1])) }
       end
 
       # Whether the head of a call with parentheses names one of SENDS.
@@ -1468,13 +1522,18 @@ def self.spec_constants = @spec_constants
         return true if EVALS.include?(name[1])
         return false if CALLERS.include?(name[1]) && args.length < 2
 
-        case first.first
-        when :symbol_literal then false
-        when :string_literal
-          content = first[1]
-          !(content.is_a?(Array) && content.drop(1).all? { _1.is_a?(Array) && _1.first == :@tstring_content })
-        else true
-        end
+        !literal?(first)
+      end
+
+      # Whether an argument is a Symbol or a String with nothing put in it.
+      # @rbs node: untyped
+      #: (untyped) -> bool
+      def self.literal?(node)
+        return true if node.first == :symbol_literal
+        return false unless node.first == :string_literal
+
+        content = node[1]
+        content.is_a?(Array) && content.drop(1).all? { _1.is_a?(Array) && _1.first == :@tstring_content }
       end
 
       # Whether a Ripper tree holds none of what may end the method with
