@@ -6041,3 +6041,19 @@ GuardedRoute.clean cannot be inferred from this body scan alone. Include
 default expressions and their transitive calls in effect and reachability
 analysis. Omitted arguments evaluate defaults before entering the body.
 Supplying an argument may skip that effect. No claim about any application.
+
+#### Callback effects in generated Shop RBS
+
+Run `bundle exec ruby -Itest /absolute/path/to/verification/metrics/callback_emission.rb`
+from the checkout under test. At 042ead99 the Shop CLI emitted String
+for show after both default writes. A third fixture called read_key from
+show with a segment and from a callback default on index without one.
+The private reader was emitted as String despite the second path. The
+show path alone has a segment. These are synthetic controllers.
+
+In a temporary checkout, traversing the whole instance DefNode instead
+of its body for names, writes, dynamic calls and reads in RouteReach.read_class
+passed the five-case emission test. The unrelated key retained String and
+the direct write stayed untyped. This is a candidate fix experiment only.
+Recheck namespace and module traversal, real target deltas and runtime
+dispatch before promotion. No change to the gem in this branch.
