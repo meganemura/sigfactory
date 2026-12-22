@@ -19,6 +19,7 @@ require_relative "ledger"
 require_relative "inputs"
 require_relative "outline"
 require_relative "reassigned"
+require_relative "frame_writes"
 require_relative "next_values"
 require_relative "parameters"
 require_relative "plain"
@@ -2036,8 +2037,18 @@ module Sigfactory
       # callers of a gem outside its own text are not shown at all.
       apart = plain? ? {} : Assigned.run(other_texts(texts.keys + facts.templates.map(&:path))) #: Hash[String, String]
       sets = Workspace.variable_sets(apart.merge(texts), responders: responders(texts, facts))
+      # A Binding writes a local by its name, from any file (FrameWrites).
+      outside = library(facts, texts.keys)
+      rendered = facts.templates.filter_map { |template| (source = template.code) && [template.path, source] }.to_h
+      by_name = FrameWrites.anywhere(rendered.merge(apart, texts), outside.unread + (outside.others.keys - apart.keys).reject { _1.start_with?("test/", "spec/") }.map { outside.others.fetch(_1) })
+      named = {} #: Hash[[String, Integer], String]
+      texts.each do |path, text|
+        found = FrameWrites.scan(text, by_name)
+        found.defs.each { |line, why| named[[path, line]] = why }
+        found.lines.each { early_lines << [path, _1] }
+      end
       mixins = texts.sort.flat_map { |path, text| Outline.dynamic_mixins(text).map { |name, line| [name, "#{path}:#{line}"] } } #: Array[[String?, String]]
-      code = Assigned::Code.new(texts, facts.templates, library: library(facts, texts.keys))
+      code = Assigned::Code.new(texts, facts.templates, library: outside)
 # Research: the parameters of a mailer's actions from the class calls
 # that deliver them (Signatures#own_mailer_actions).
 mailer_parameters = ENV["SIGFACTORY_MAILER_PARAMETERS"] == "1"
@@ -2057,7 +2068,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       concerns = Assigned.concerns(code, facts.controllers, hierarchy)
       shapes = call_shapes(texts, facts)
       replaced = Replaced.writes(code, facts.controllers)
-      lets = memoized(texts, facts)
+      lets = memoized(texts, facts).map { |path, owner, name, line, refused| [path, owner, name, line, refused || named[[path, line]]] } #: Array[[String, String, String, Integer, String?]]
       decisions = Results::NONE
       # What the last round saw, which the ledger reads its deps from.
       seen = nil #: [Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment]]?
@@ -2093,7 +2104,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
         unfollowed_lines.merge(early_lines)
         observed = project.calls(typed)
         results = shaped(results, shapes, observed) unless shapes.empty?
-        reasons = early.merge(redefined)
+        reasons = named.merge(early, redefined)
         unless lets.empty?
           rows, refused = let_results(project, lets)
           results += rows
