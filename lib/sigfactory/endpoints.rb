@@ -73,7 +73,8 @@ module Sigfactory
       {
         helpers: sets,
         places: set_at.sort_by(&:first).map { |(path, line), set| { path: path, line: line, helpers: sets.index(set) } },
-        files: files.uniq.sort
+        files: files.uniq.sort,
+        scopes: scopes(ran.keys)
       }
     end
 
@@ -437,6 +438,19 @@ module Sigfactory
       none = {} #: Hash[untyped, untyped]
       @known ||= none.compare_by_identity
       @known[mod] ||= mod.instance_methods(false).sort.map { [_1, mod.instance_method(_1).source_location] }
+    end
+
+    # The named APIs and helper modules whose `params` is Grape's own, which
+    # runs its block on the scope of the params. Any other class of the same
+    # file may have a method of that name, and so may an API.
+    # @rbs modules: Array[untyped]
+    #: (Array[untyped]) -> Array[String]
+    def self.scopes(modules)
+      grape = "#{File.dirname(Object.const_source_location("Grape::Endpoint")&.first.to_s)}/"
+      (Object.const_get("Grape::API").singleton_class.then { ObjectSpace.each_object(_1).to_a } + modules).filter_map do |mod|
+        name = MODULE_NAME.bind_call(mod) or next
+        name if mod.singleton_class.method_defined?(:params) && mod.method(:params).source_location&.first.to_s.start_with?(grape)
+      end.uniq.sort
     end
 
     # The app's files that define an API or a helper module.

@@ -913,8 +913,9 @@ module Sigfactory
 
     # The endpoints of the app's Grape APIs: the distinct sets of helpers
     # they answer, each place in the app's files where a block or a def
-    # opens that runs on an endpoint, and the files that define an API or
-    # its helpers.
+    # opens that runs on an endpoint, the files that define an API or its
+    # helpers, and those of the APIs and helper modules whose `params` is
+    # Grape's own.
     class Endpoints < Data
       attr_reader helpers(): Array[EndpointHelpers]
 
@@ -922,14 +923,16 @@ module Sigfactory
 
       attr_reader files(): Array[String]
 
+      attr_reader scopes(): Array[String]
+
       attr_reader inputs(): Array[EndpointInput]
 
-      def self.new: (Array[EndpointHelpers] helpers, Array[EndpointPlace] places, Array[String] files, Array[EndpointInput] inputs) -> instance
-                  | (helpers: Array[EndpointHelpers], places: Array[EndpointPlace], files: Array[String], inputs: Array[EndpointInput]) -> instance
+      def self.new: (Array[EndpointHelpers] helpers, Array[EndpointPlace] places, Array[String] files, Array[String] scopes, Array[EndpointInput] inputs) -> instance
+                  | (helpers: Array[EndpointHelpers], places: Array[EndpointPlace], files: Array[String], scopes: Array[String], inputs: Array[EndpointInput]) -> instance
 
-      def self.members: () -> [ :helpers, :places, :files, :inputs ]
+      def self.members: () -> [ :helpers, :places, :files, :scopes, :inputs ]
 
-      def members: () -> [ :helpers, :places, :files, :inputs ]
+      def members: () -> [ :helpers, :places, :files, :scopes, :inputs ]
     end
 
     # The params that the block of a route reads, where the app asks for

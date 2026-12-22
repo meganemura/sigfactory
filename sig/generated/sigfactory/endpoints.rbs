@@ -198,6 +198,13 @@ module Sigfactory
     # : (untyped) -> untyped
     def self.known: (untyped) -> untyped
 
+    # The named APIs and helper modules whose `params` is Grape's own, which
+    # runs its block on the scope of the params. Any other class of the same
+    # file may have a method of that name, and so may an API.
+    # @rbs modules: Array[untyped]
+    # : (Array[untyped]) -> Array[String]
+    def self.scopes: (Array[untyped]) -> Array[String]
+
     # The app's files that define an API or a helper module.
     # @rbs modules: Array[untyped]
     # @rbs root: String

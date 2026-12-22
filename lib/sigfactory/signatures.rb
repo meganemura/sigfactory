@@ -612,7 +612,10 @@ module Sigfactory
           next writer.endpoint_at(place[1].to_s, place[2].to_i)
         end
         if (path = name[Implements::ENDPOINTS, 1])
-          next writer.params_scope(path)
+          next (path if facts.endpoints&.files&.include?(path))
+        end
+        if (owner = name[Implements::PARAMS, 1])
+          next writer.params_scope(owner)
         end
         # A test of Action View includes its helper when Rails makes it,
         # which RBS cannot say of the class, so its tests and defs run on
@@ -2450,18 +2453,20 @@ module Sigfactory
       def endpoint_block(owner, method)
         return unless method.singleton && endpoint_names.any? && superclasses(owner).include?("Grape::API")
 
-        self_type = if ENDPOINT_MACROS.include?(method.name) then ANY_ENDPOINT
-                    elsif method.name == "params" && known?(PARAMS_SCOPE) then PARAMS_SCOPE
+        # Grape makes each of its own with a splat and a block. One that names
+        # an argument is the app's, and says nothing about its block.
+        self_type = if ENDPOINT_MACROS.include?(method.name) then (ANY_ENDPOINT unless method.parameters.any? { %w[req opt keyreq key].include?(_1.kind.to_s) })
+                    elsif method.name == "params" && params_scope(owner) then PARAMS_SCOPE
                     end
         self_type && "?{ (?) [self: ::#{self_type}] -> untyped }"
       end
 
-      # The self of a params block in a file that defines an API or its
-      # helpers.
-      # @rbs path: String
+      # The self of a params block in the body of an API or a helper module
+      # whose `params` is Grape's own.
+      # @rbs owner: String
       #: (String) -> String?
-      def params_scope(path)
-        "::#{PARAMS_SCOPE}" if @facts.endpoints&.files&.include?(path) && known?(PARAMS_SCOPE)
+      def params_scope(owner)
+        "::#{PARAMS_SCOPE}" if @facts.endpoints&.scopes&.include?(owner) && known?(PARAMS_SCOPE)
       end
 
       private

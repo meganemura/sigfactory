@@ -49,6 +49,7 @@ class SignaturesTest < Minitest::Test
       helpers: [Sigfactory::Facts::EndpointHelpers.new(modules: [], defined_methods: [method]), Sigfactory::Facts::EndpointHelpers.new(modules: [], defined_methods: [])],
       places: [["app/api/orders_api.rb", 3, 0], ["app/api/orders_api.rb", 9, 0], ["app/api/health_api.rb", 2, 1]].map { |path, line, set| Sigfactory::Facts::EndpointPlace.new(path: path, line: line, helpers: set) },
       files: ["app/api/orders_api.rb"],
+      scopes: ["OrdersApi"],
       inputs: [Sigfactory::Facts::EndpointInput.new(path: "app/api/orders_api.rb", line: 9, reason: nil,
         params: [param.call("id", "::Integer", false), param.call("note", "::String", true), param.call("late", nil, true, "its default is worked out on each request")]),
         Sigfactory::Facts::EndpointInput.new(path: "app/api/health_api.rb", line: 2, reason: "health_api.rb:3 may write any param", params: [])]

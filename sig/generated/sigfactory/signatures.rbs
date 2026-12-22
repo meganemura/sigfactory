@@ -1424,9 +1424,9 @@ module Sigfactory
       # : (String, Facts::Method) -> String?
       def endpoint_block: (String, Facts::Method) -> String?
 
-      # The self of a params block in a file that defines an API or its
-      # helpers.
-      # @rbs path: String
+      # The self of a params block in the body of an API or a helper module
+      # whose `params` is Grape's own.
+      # @rbs owner: String
       # : (String) -> String?
       def params_scope: (String) -> String?
 
