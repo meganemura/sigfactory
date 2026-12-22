@@ -7,6 +7,20 @@ require "open3"
 require "json"
 
 class QueryArgumentsReplay < Minitest::Test
+  def test_sql_join
+    calls = {}
+    [
+      "JOIN customers ON customers.id = orders.customer_id",
+      "JOIN coupons ON coupons.id = orders.coupon_id /* JOIN customers ON customers.id = orders.customer_id */",
+      "JOIN coupons ON coupons.id = orders.coupon_id"
+    ].each_with_index do |join, i|
+      %w[pluck pick].each do |op|
+        calls["Order.joins(#{join.inspect}).#{op}(customers: [:email])"] = i != 0
+      end
+    end
+    check_queries(calls)
+  end
+
   def test_table_and_receiver
     calls = {}
     { select: ".to_a", pluck: "", pick: "", group: ".count" }.each do |op, suffix|
