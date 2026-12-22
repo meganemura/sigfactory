@@ -4,6 +4,10 @@ module Sigfactory
   # A container type at construction is not evidence for its contents
   # after mutation. Keep aliases of local and memoized literals together.
   class CollectionFlow
+    @held: Set[[ String, Integer, String ]]
+
+    @apart: Hash[[ String, Integer, String ], Prism::Node]
+
     @result_flow: bool
 
     @named: Set[String]
@@ -36,6 +40,12 @@ module Sigfactory
     attr_reader defs: Set[[ String, Integer ]]
 
     attr_reader lines: Set[[ String, Integer ]]
+
+    # Whether the write of an instance variable on a line of a held def
+    # stores a value the def's collections cannot reach (apart?). A line
+    # that also holds another write of the variable keeps its hold.
+    # : (String, Integer, String) -> bool
+    def apart?: (String, Integer, String) -> bool
 
     # A fresh empty literal contributes no elements. Give its assignment
     # the union of all later stores only when no caller can obtain an alias.
@@ -144,6 +154,35 @@ module Sigfactory
     # @rbs exposed: Set[String]
     # : (Array[Assigned::Def], ?Set[String]) -> Set[String]
     def scan: (Array[Assigned::Def], ?Set[String]) -> Set[String]
+
+    # Sorts the instance variable writes of a held def into the ones that
+    # stand apart from its collections and the ones that keep the hold.
+    # Every node that names a variable and is no plain write is held.
+    # @rbs entry: Assigned::Def
+    # @rbs arrays: Set[String]
+    # : (Assigned::Def, Set[String]) -> void
+    def part_writes: (Assigned::Def, Set[String]) -> void
+
+    # A literal that holds nothing has its type whatever the def does. A
+    # parameter does where the def names it and the variable at this write
+    # alone: the write then says what it would say in a def of its own.
+    # @rbs fn: Prism::DefNode
+    # @rbs write: Prism::InstanceVariableWriteNode
+    # @rbs named: Hash[Symbol, Integer]
+    # @rbs required: Set[Symbol]
+    # @rbs arrays: Set[String]
+    # : (Prism::DefNode, Prism::InstanceVariableWriteNode, Hash[Symbol, Integer], Set[Symbol], Set[String]) -> bool
+    def apart_value?: (Prism::DefNode, Prism::InstanceVariableWriteNode, Hash[Symbol, Integer], Set[Symbol], Set[String]) -> bool
+
+    # The parameters a caller always gives, so the value is the caller's.
+    # @rbs fn: Prism::DefNode
+    # : (Prism::DefNode) -> Set[Symbol]
+    def plain_parameters: (Prism::DefNode) -> Set[Symbol]
+
+    # The local or instance variable a node reads, writes, or binds.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Symbol?
+    def naming: (Prism::Node) -> Symbol?
 
     # Whether a value the def ends with or returns may carry one of the
     # unsafe collections: it reads one, a local written from such a value,
