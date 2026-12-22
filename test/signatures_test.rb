@@ -224,7 +224,7 @@ class SignaturesTest < Minitest::Test
       [path, File.read(File.join(Shop::DIR, "sig/sigfactory", path))]
     end
     # The shop runs the contracts the gem ships, as `sigfactory rbs` does.
-    assert_equal committed, Sigfactory::Signatures.of(Shop.facts, Shop.declarations, Shop.outlines, Sigfactory::Contracts.shipped, calls: Shop.module_calls)
+    assert_equal committed, Sigfactory::Signatures.of(Shop.facts, Shop.declarations, Shop.outlines, Sigfactory::Contracts.shipped, written: Shop.written, calls: Shop.module_calls)
   end
 
   # With no collection, the signatures stand on Ruby's own alone: the core

@@ -791,6 +791,11 @@ module Sigfactory
     FORWARDERS = %w[send public_send __send__ method public_method instance_method public_instance_method singleton_method to_proc
                     instance_eval instance_exec class_eval class_exec module_eval module_exec eval].freeze #: Array[String]
 
+    # The calls whose first argument variable_sets_in reads as the name of a
+    # method or a variable.
+    SELECTED_CALLS = %i[instance_variable_set send public_send __send__ enum_for to_enum method public_method instance_method public_instance_method singleton_method
+                     respond_to? method_defined?].freeze #: Array[Symbol]
+
     # The writes of an instance variable that the checker does not see, or
     # sees on the wrong object, each with the variable's name, or nil when
     # the text does not give it, and its line:
@@ -1177,8 +1182,14 @@ module Sigfactory
         # together, or both arguments after a computed selector.
         splat = args.any? { _1.is_a?(Prism::SplatNode) || _1.is_a?(Prism::ForwardingArgumentsNode) }
         first = args.first
-        named << first if first
         name = literal.(first)
+        # Any other call may keep the name and send it later, as
+        # `enum_for(:instance_variable_set, :@x, 1)` does.
+        if SELECTED_CALLS.include?(node.name)
+          named << first if first
+        elsif name && FORWARDERS.include?(name) && args.size > 1
+          found << [nil, line]
+        end
         case node.name
         when :instance_variable_set
           found << [name, line] unless own.include?(node.location.start_offset)
@@ -1191,7 +1202,7 @@ module Sigfactory
         when :to_proc
           receiver = node.receiver
           found << [nil, line] unless receiver.is_a?(Prism::SymbolNode) && !FORWARDERS.include?(receiver.unescaped)
-        when :send, :public_send, :__send__
+        when :send, :public_send, :__send__, :enum_for, :to_enum
           if name == "instance_variable_set"
             found << [literal.(args[1]), line]
           elsif name && ATTRIBUTE_WRITERS.include?(Literal.symbol(name))

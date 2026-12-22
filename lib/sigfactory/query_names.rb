@@ -302,7 +302,9 @@ module Sigfactory
       end
       return true if rest.match?(/[()]/)
 
-      listed(rest).push(*(rest if list)).any? { unnamed?(_1) }
+      lists = listed(rest)
+      lists << rest if list
+      lists.any? { unnamed?(_1) }
     end
 
     # The select lists of a text with no parentheses.

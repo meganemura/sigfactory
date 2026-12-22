@@ -24,6 +24,7 @@ module Sigfactory
     # @rbs @methods: Array[FalseSignatures::Claims::Method]
     # @rbs @written: Array[[String, String, RBS::TypeName, Array[String], FalseSignatures::Place, bool]]
     # @rbs @method_names: Set[String]?
+    # @rbs @library: Set[String]
 
     # A signature file that does not parse. Writing past it would declare
     # what it may already declare a second time.
@@ -173,6 +174,7 @@ module Sigfactory
     # whether it is an alias, and its members.
     def initialize #: void
       @entries = {} #: Hash[String, Hash[Symbol, untyped]]
+      @library = Set.new #: Set[String]
       @namespaces = [] #: Array[FalseSignatures::Claims::Namespace]
       @constants = [] #: Array[FalseSignatures::Claims::Constant]
       @methods = [] #: Array[FalseSignatures::Claims::Method]
@@ -198,6 +200,7 @@ module Sigfactory
     #: (Hash[String, Hash[Symbol, untyped]]) -> self
     def absorb(others)
       @method_names = nil
+      @library.merge(others.keys)
       others.each do |name, other|
         params = [] #: Array[String]
         entry = @entries[name] ||= { type_params: params, superclass: false, self_type: false, alias: false, module: false, members: Set.new }
@@ -248,6 +251,12 @@ module Sigfactory
     # @rbs name: String
     #: (String) -> bool
     def declared?(name) = @entries.key?(name)
+
+    # Whether the signatures of a library declare the name, whatever the
+    # app's own files add to it.
+    # @rbs name: String
+    #: (String) -> bool
+    def library?(name) = @library.include?(name)
 
     # Every class and module the declarations name.
     #: () -> Array[String]

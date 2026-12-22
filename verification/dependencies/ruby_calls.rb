@@ -13,8 +13,8 @@
 # calls the sources make, which a reader of C would have to resolve one by
 # one: it is which names they hold as an ID or hand to a conversion. That
 # is more names than Ruby calls, and never fewer, but for an ID made of
-# parts at run time. From the standard library's Ruby files it takes the
-# names that a send spells.
+# parts at run time, or by a macro of another form than PASTED. From the
+# standard library's Ruby files it takes the names that a send spells.
 #
 # Knows the macros of the C sources. Knows nothing of sigfactory's rules.
 module RubyCallsList
@@ -36,6 +36,10 @@ module RubyCallsList
   # The names that marshal.c keeps as texts until it makes them IDs.
   DEFINED = /#\s*define\s+name_\w+\s+"([^"\\]+)"/
 
+  # A macro that makes an ID of a text and the name it is given, as Ripper's
+  # event tables do ("on_"#name).
+  PASTED = /#\s*define\s+(\w+)\((\w+)\)[^\n]*\w*intern\w*\s*\(\s*"([^"\\]*)"\s*#\s*\2\s*\)/
+
   NAME = /\A[a-z_]\w*[?!=]?\z/
   SENDS = /\b(?:send|__send__)[ (]+:([a-z_]\w*[?!=]?)/
 
@@ -47,6 +51,7 @@ module RubyCallsList
       text = File.binread(path).force_encoding(Encoding::UTF_8).scrub.gsub(%r{/\*.*?\*/}m, " ").gsub(APART, " ")
       text.scan(INTERNS) { |(arguments)| found.concat(arguments.scan(/"([^"\\]+)"/).flatten) }
       found.concat(text.scan(DEFINED).flatten)
+      text.scan(PASTED) { |macro, _, start| found.concat(text.scan(/^\s*#{macro}\((\w+)\)/).map { |(name)| "#{start}#{name}" }) }
     end
     # The IDs that every Ruby makes at its start, one a line up to the operators.
     File.read(File.join(root, "defs/id.def")).split("# VM ID").first.lines.drop(2).each { found << _1.split.first.to_s }

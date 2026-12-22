@@ -167,6 +167,9 @@ module Sigfactory
     # class, its own object marked as SINGLETON, and the name as a pattern.
     LATE: String
 
+    # The type of a method that such code may give another body.
+    LATE_CALL: String
+
     # @rbs owner: String
     # @rbs name: String | Regexp
     # : (String, String | Regexp) -> String

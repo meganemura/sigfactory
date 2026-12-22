@@ -239,7 +239,22 @@ class ReplacedReadersTest < Minitest::Test
     written = { Sigfactory::Signatures.late_key("Customer::<<self", /\Ahas_/) => "app/models/late.rb:1" }
     text = Sigfactory::Signatures.of(Shop.facts, Shop.declarations, written:).fetch("customer.rbs")
     RBS::Parser.parse_signature(text)
-    assert_match(/def self\.has_many: .* -> untyped\n +\| \.\.\.$/, text)
+    assert_includes text, "def self.has_many: #{Sigfactory::Signatures::LATE_CALL}\n"
+  end
+
+  # The other body has parameters of its own, so no call of the name can be
+  # refused: not by a column, not by a count, not for its block.
+  def test_a_method_that_later_code_replaces_takes_any_call
+    any = Sigfactory::Signatures::LATE_CALL
+    orders = lambda do |names|
+      keys = names.to_h { |owner, name| [Sigfactory::Signatures.late_key(owner, name), "app/models/late.rb:1"] }
+      Sigfactory::Signatures.of(Shop.facts, Shop.declarations, written: keys).fetch("order.rbs").lines.map(&:strip)
+    end
+    lines = orders.({ "Order::<<self" => "where", "Order" => "note" })
+    ["def self.where: #{any}", "def note: #{any}"].each { assert_includes lines, _1 }
+    plain = orders.({})
+    assert_empty plain.grep(/#{Regexp.escape(any)}/)
+    assert_equal plain.grep(/def note=/), lines.grep(/def note=/), "the writer is another method"
   end
 
   # A concern's block runs again where code mixes the concern in later, and

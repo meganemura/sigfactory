@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require "ripper"
 require "sigfactory/ruby_calls"
 
 # The names Ruby itself may call a method by. Each name here was seen to
@@ -12,6 +13,13 @@ class RubyCallsTest < Minitest::Test
     %w[coerce exception call _dump marshal_load to_str to_ary to_hash each method_missing respond_to_missing? inherited hash eql?].each do |name|
       assert C.may_call?(name), name
     end
+  end
+
+  # Ripper runs a private `on_ident` of its subclass. on_ignored_sp names a
+  # token that its lexer makes, and no parser calls it.
+  def test_an_event_of_ripper_counts
+    assert_equal ["on_ignored_sp"], (Ripper::EVENTS.map { "on_#{_1}" } | ["on_ignored_sp"]).reject { C.may_call?(_1) }
+    refute C.may_call?("on_order_created")
   end
 
   def test_an_operator_counts_by_its_form
