@@ -318,6 +318,8 @@ module Sigfactory
     # application object with methods of its own.
     APPLICATION_OBJECT_PATH: String
 
+    ENDPOINTS_PATH: String
+
     # Where the params of each controller with keys its routes give as
     # text is declared.
     ROUTE_PARAMETERS_PATH: String
@@ -1403,6 +1405,28 @@ module Sigfactory
       # : (String, String) -> bool
       def shipped_contract_name?: (String, String) -> bool
 
+      # The class of the endpoints that run the block or the def which
+      # opens at a line of a file, nil where none does.
+      # @rbs path: String
+      # @rbs line: Integer
+      # : (String, Integer) -> String?
+      def endpoint_at: (String, Integer) -> String?
+
+      # The block of a statement of a Grape API, with the self Grape runs it
+      # on. Implements notes the exact endpoint where the block has a line
+      # to hold the note; a block written on one line has none, and this
+      # answers for it with every helper of the app's endpoints.
+      # @rbs owner: String
+      # @rbs method: Facts::Method
+      # : (String, Facts::Method) -> String?
+      def endpoint_block: (String, Facts::Method) -> String?
+
+      # The self of a params block in a file that defines an API or its
+      # helpers.
+      # @rbs path: String
+      # : (String) -> String?
+      def params_scope: (String) -> String?
+
       private
 
       # Adds the methods the view class of the name declares for the views
@@ -1543,6 +1567,54 @@ module Sigfactory
       # gives for any other.
       # : () -> String?
       def route_parameter_classes: () -> String?
+
+      ENDPOINT: String
+
+      # An endpoint that answers the helpers of all of the app's, in RBS
+      # alone.
+      ANY_ENDPOINT: String
+
+      # The statements of a Grape API whose block runs on an endpoint.
+      ENDPOINT_MACROS: Array[String]
+
+      PARAMS_SCOPE: String
+
+      # The class of a route's endpoint, before its number.
+      ROUTE: String
+
+      # The class of each set of helpers, by the set's index: a subclass of
+      # Grape::Endpoint in RBS alone, or Grape::Endpoint itself for no
+      # helpers. None where nothing declares Grape::Endpoint.
+      # : () -> Array[String]
+      def endpoint_names: () -> Array[String]
+
+      # The routes whose block reads a param with a type.
+      # : () -> Array[Facts::EndpointInput]
+      def endpoint_inputs: () -> Array[Facts::EndpointInput]
+
+      # The class of the endpoint of each such route, with the class its
+      # params returns: Grape's own params, whose [] gives the type of a
+      # declared key in either form a read passes it. Only the block of the
+      # route runs on it, since a helper may run before the check too. Both
+      # reads are pure, so a test of a param holds for the next read of it:
+      # a key has a type only where no code of the endpoint writes it.
+      # : () -> Array[String]
+      def route_classes: () -> Array[String]
+
+      # Each param with no type, where the app asks for the types.
+      # : () -> void
+      def leave_params: () -> void
+
+      # Each helper is untyped here, since another endpoint may answer the
+      # name with a method of its own.
+      # : () -> String
+      def any_endpoint: () -> String
+
+      # The endpoints with helpers: Ruby looks the helpers up nearest
+      # first, and RBS puts the last include first. A helper that `helpers
+      # do` defines is untyped.
+      # : () -> String?
+      def endpoint_classes: () -> String?
 
       # The singleton class of Rails.application, for an object with
       # methods of its own: a subclass of the object's class in RBS alone,

@@ -193,6 +193,23 @@ module Sigfactory
     # : (Prism::ModuleNode | Prism::ClassNode, String, Array[Found]) -> void
     def self.own_methods: (Prism::ModuleNode | Prism::ClassNode, String, Array[Found]) -> void
 
+    # What a block or a def that Grape runs on an endpoint stands for until
+    # instance_of says the class: `<endpoint:path:line>`. A file that
+    # defines an API or its helpers is `<endpoints:path>`, for which it
+    # gives the self of a params block.
+    ENDPOINT: Regexp
+
+    ENDPOINTS: Regexp
+
+    # The notes of a file with a Grape API in it, by line: the self of each
+    # block and def that runs on an endpoint, of each params block, and the
+    # class `helpers do` defines its methods in.
+    # @rbs node: Prism::Node
+    # @rbs path: String
+    # @rbs instance_of: ^(String) -> String?
+    # : (Prism::Node, String, ^(String) -> String?) -> Hash[Integer, String]
+    def self.endpoints: (Prism::Node, String, ^(String) -> String?) -> Hash[Integer, String]
+
     # Each block of `Module.new do` that extends ActiveSupport::Concern and
     # calls `included do`, as the line the block opens on and the line of
     # the included block, which is where Ruby says the block is.

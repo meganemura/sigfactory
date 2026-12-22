@@ -102,6 +102,7 @@ module Sigfactory
         end
         Specs.groups(result.value, path).each { notes[_1.line] = "@implements ::#{_1.name}" if known.call(_1.name) }
       end
+      endpoints(result.value, path, instance_of).each { |line, note| notes[line] ||= note if note } if path
       found.each do |each|
         name = owned(each.name, instance_of) or next
         each = each.with(name: name)
@@ -396,6 +397,49 @@ module Sigfactory
 
       defs = statements(node.body).grep(Prism::DefNode).map { note_line(_1) }.compact
       found << Found.new(line: node.location.start_line, name: name, run_elsewhere: true, defs: defs, block: false) unless defs.empty?
+    end
+
+    # What a block or a def that Grape runs on an endpoint stands for until
+    # instance_of says the class: `<endpoint:path:line>`. A file that
+    # defines an API or its helpers is `<endpoints:path>`, for which it
+    # gives the self of a params block.
+    ENDPOINT = /\A<endpoint:(.+):(\d+)>\z/ #: Regexp
+    ENDPOINTS = /\A<endpoints:(.+)>\z/ #: Regexp
+
+    # The notes of a file with a Grape API in it, by line: the self of each
+    # block and def that runs on an endpoint, of each params block, and the
+    # class `helpers do` defines its methods in.
+    # @rbs node: Prism::Node
+    # @rbs path: String
+    # @rbs instance_of: ^(String) -> String?
+    #: (Prism::Node, String, ^(String) -> String?) -> Hash[Integer, String]
+    def self.endpoints(node, path, instance_of)
+      notes = {} #: Hash[Integer, String]
+      scope = instance_of.call("<endpoints:#{path}>") or return notes
+      at = ->(line) { line && instance_of.call("<endpoint:#{path}:#{line}>") } #: ^(Integer?) -> String?
+      node.breadth_first_search do |inner|
+        case inner
+        when Prism::CallNode
+          block = inner.block
+          line = do_line(block)
+          if line && block.is_a?(Prism::BlockNode)
+            if inner.receiver.nil? && inner.name == :helpers
+              owner = statements(block.body).grep(Prism::DefNode).filter_map { at.call(_1.location.start_line) }.first
+              notes[line] = "@implements #{owner}" if owner
+            elsif inner.receiver.nil? && inner.name == :params
+              notes[line] = "@type self: #{scope}"
+            elsif (owner = at.call(line))
+              notes[line] = "@type self: #{owner}"
+            end
+          end
+        when Prism::DefNode
+          owner = at.call(inner.location.start_line)
+          line = note_line(inner)
+          notes[line] = "@type self: #{owner}" if owner && line
+        end
+        false
+      end
+      notes
     end
 
     # Each block of `Module.new do` that extends ActiveSupport::Concern and

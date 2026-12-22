@@ -20,6 +20,38 @@ class ImplementsTest < Minitest::Test
     assert_equal "Shop::Order", Sigfactory::Implements.path(node.call("Shop::Order"))
   end
 
+  # What Grape runs on an endpoint has its class as self: the block of a
+  # route, a filter, and a helper method. `params do` runs on the scope of
+  # the params, and `helpers do` defines its methods in the helpers. A
+  # block with code on the line it opens on has no place for a note.
+  def test_the_blocks_of_a_grape_api_take_an_endpoint_as_self
+    text = <<~RUBY
+      class OrdersApi < Grape::API
+        helpers do
+          def shopper
+            Customer.first
+          end
+        end
+
+        before { shopper }
+
+        params do
+          requires :id, type: Integer do
+          end
+        end
+        get ":id" do
+          shopper
+        end
+      end
+    RUBY
+    known = { "<endpoints:app/api/orders_api.rb>" => "::Scope", "<endpoint:app/api/orders_api.rb:3>" => "::Helpers1", "<endpoint:app/api/orders_api.rb:8>" => "::Helpers1",
+              "<endpoint:app/api/orders_api.rb:14>" => "::Route1" }
+    written = Sigfactory::Implements.annotate(text, ->(_) { false }, ->(_) {}, ->(name) { known[name] }, "app/api/orders_api.rb")
+    assert_equal ["  helpers do # @implements ::Helpers1", "    def shopper # @type self: ::Helpers1", "  params do # @type self: ::Scope", "  get \":id\" do # @type self: ::Route1"],
+      written.lines(chomp: true) - text.lines(chomp: true)
+    assert_equal text, Sigfactory::Implements.annotate(text, ->(_) { false }, ->(_) {}, ->(_) {}, "app/api/orders_api.rb")
+  end
+
   # A Module.new block that extends Concern and has an included block is
   # named by the path and the line of the included block, which is where
   # Ruby says the block is. Without the path, or where self_of knows no
