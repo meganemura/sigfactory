@@ -3,6 +3,12 @@
 # Run ruby PATH and bundle exec bin/probe -j 2 PATH. Each script has
 # its own Pic and is executed separately, including untyped cases.
 CASES = {
+  alias_fold: 'class Rows < Array; alias combine reduce; end; Rows[Pic, :size].combine(["m","k"].join)',
+  alias_method: 'class Rows < Array; alias_method :combine, :inject; end; Rows[Pic, :size].combine(["m","k"].join)',
+  symbol: ':reduce.to_proc.call([Pic, :size], ["m","k"].join)',
+  via_proc: '["m","k"].join.to_sym.to_proc.call(Pic, :size)',
+  nested: '[Pic, :size].public_send(:public_send, :reduce, ["m","k"].join)',
+  wrapper: 'def invoke(items, key); items.reduce(key); end; invoke([Pic, :size], ["m","k"].join)',
   bound_reduce: '[Pic, :size].method(:reduce).call(["m", "k"].join)',
   bound_inject: '[Pic, :size].public_method(:inject)[["m", "k"].join]',
   unbound: 'Enumerable.instance_method(:reduce).bind_call([Pic, :size], ["m", "k"].join)',
