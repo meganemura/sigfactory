@@ -802,6 +802,7 @@ module Sigfactory
         bare = !(ENV["SIGFACTORY_TEST_SELF"] == "1" && %w[spec test].include?(path.split("/").first))
         if writers.include?("application=") && Outline.with_application?(text)
           found["with(application:)"] ||= path
+          found["application="] ||= path
         end
         Outline.calls(text, writers, bare_outside: bare).each { found[_1] ||= path }
       end

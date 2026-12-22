@@ -614,6 +614,7 @@ class BootedContractsTest < Minitest::Test
       RUBY
       assert_equal 0, Shop.sigfactory(dir, "rbs").first
       assert_match(/^  def self.application: \(\) .*-> untyped$/, File.read(rails))
+      assert_match(/^  def self.configuration: \(\) .*-> untyped$/, File.read(rails))
 
       Probe.write(dir, "app/models/app_swap.rb", <<~RUBY)
         class AppSwap

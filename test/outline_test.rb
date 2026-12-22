@@ -773,12 +773,13 @@ end
       "Rails.with(application: 7) {}",
       "Shop::Application.superclass.module_parent.with(application: 7) {}",
       "target&.with(**opts) {}",
+      "target.with(*args) {}",
       "with(key => 7) {}",
       "def pass(...) = target.with(...)",
       "Object.instance_method(:with).bind_call(target, application: 7) {}",
       "target.public_send(:with, **opts) {}"
     ].each { |text| assert Sigfactory::Outline.with_application?(text), text }
-    ["target.with(locale: :en) {}", "target.without(application: 7)", "Rails.application"].each do |text|
+    ["mock.with(value)", "target.with(locale: :en) {}", "target.without(application: 7)", "Rails.application"].each do |text|
       refute Sigfactory::Outline.with_application?(text), text
     end
   end

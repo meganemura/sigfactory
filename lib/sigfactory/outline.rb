@@ -260,7 +260,10 @@ module Sigfactory
           args = node.arguments&.arguments || []
           if node.name == :with
             args.any? do |arg|
-              next true unless arg.is_a?(Prism::KeywordHashNode)
+              # Object#with(**attributes) rejects ordinary positional arguments.
+              # A splat may forward keywords through ruby2_keywords.
+              next true if arg.is_a?(Prism::SplatNode) || arg.is_a?(Prism::ForwardingArgumentsNode)
+              next false unless arg.is_a?(Prism::KeywordHashNode)
 
               arg.elements.any? do |pair|
                 next true unless pair.is_a?(Prism::AssocNode)
