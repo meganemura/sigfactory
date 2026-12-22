@@ -620,6 +620,24 @@ end
     refute settled.call("#{timed}; error.receiver", {})
   end
 
+  # A file the check leaves out can build an object behind initialize, or
+  # change a class, as directly as a checked one. A test runs in no app.
+  def test_a_file_the_check_leaves_out_is_read_for_what_it_does_itself
+    box = "class Box; def initialize; @x = 1; end; def v = @x; end"
+    settled = ->(text, path = "config/initializers/a.rb") { Sigfactory::Assigned.variables({ "box.rb" => box }, [], library: Sigfactory::Assigned::UNREAD.with(plain: false, others: { path => text })).fetch(0).settled? }
+    direct = ["Box.allocate", "Box.class_eval { def initialize; end }", "Class.new(Box) { def initialize; end }", "Box.prepend(Skip)", "class Box; def initialize; end; prepend Skip; end",
+              "Kid = Box; class Kid; def initialize; end; end", "eval(code)", "Marshal.load(data)", "YAML.load_stream(file) { |it| it }", "box.remove_instance_variable(:@x)", "on.send(name, 1)"]
+    direct.each do |text|
+      refute settled.call(text), text
+      refute settled.call("task(:a) { #{text} }", "lib/tasks/a.rake"), text unless text.include?("class ")
+      assert settled.call(text, "test/a_test.rb"), text unless text.include?("eval(code)")
+    end
+    ["include FileUtils", "extend Rake::DSL", "bind 'tcp://0.0.0.0:3000'", "bind \"tcp://0.0.0.0:\#{port}\"", "port.define_singleton_method(:to_s) { '80' }", "old.settings = old.send(\"old_\#{key}\")",
+     "class << Rails.application; def domain = 'example.com'; end"].each { assert settled.call(_1), _1 }
+    ["on.include(Skip)", "def go = extend(Skip)", "bind box", "on.define_singleton_method(:allocate) { }", "on.define_singleton_method(name) { }", "on.define_singleton_method(:a) { @x = nil }",
+     "on.define_singleton_method(:a, &b)", "on.send(\"\#{key}\", 1)", "on.send(\"al\#{key}\")", "on.send(\"remove_instance_\#{key}\", :@x)"].each { refute settled.call(_1), _1 }
+  end
+
   # Ruby calls a hook with a name no text spells, and asks a class for a
   # conversion or an answer by itself. It calls load for no one.
   def test_a_method_ruby_calls_by_itself_gives_no_names
