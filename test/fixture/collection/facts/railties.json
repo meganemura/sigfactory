@@ -1,0 +1,39 @@
+{
+ "gem": "railties",
+ "version": "8.1.4.1",
+ "typed_methods": [
+  {"owner":"Rails::<<self","name":"application","state":"defined","path":"lib/rails.rb","defined_as":"def","defined_by":null,"reads":null,"ahead":[]},
+  {"owner":"Rails::<<self","name":"configuration","state":"defined","path":"lib/rails.rb","defined_as":"def","defined_by":null,"reads":null,"ahead":[]},
+  {"owner":"Rails::Application","name":"config","state":"defined","path":"lib/rails/application.rb","defined_as":"def","defined_by":null,"reads":null,"ahead":[]}
+ ],
+ "bodies": [
+  {
+   "path": "lib/rails.rb",
+   "key": "Rails::<<self#application@0",
+   "digest": "f3c9e3b78d9eb3ddce6d3133c8eb79a98edfdbcb54a877659166e2207fa1a9fe",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/rails.rb",
+   "key": "Rails::<<self#configuration@0",
+   "digest": "cd5161846f8e05e0e3dd8a9da2ad9667e005a074609803e23940b8545079dc0d",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/rails/application.rb",
+   "key": "Rails::Application#config@0",
+   "digest": "3a0f571c6b5874b01b1381cc6e0876c5d8f8aa334e2c1d7bb60221cdbe22b3a6",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/rails/railtie.rb",
+   "key": "Rails::Railtie#configure@0",
+   "digest": "0ed9728b09c418a2496715c73dac2ac695726b1589c1ec44812e267f94849f20",
+   "state": "active",
+   "detail": null
+  }
+ ]
+}

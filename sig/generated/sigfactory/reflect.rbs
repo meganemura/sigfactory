@@ -43,6 +43,9 @@ module Sigfactory
   # : (bool) -> void
   def self.types_from_bodies=: (bool) -> void
 
+  # : () -> bool
+  def self.types_from_bodies: () -> bool
+
   # Says that premises of the types sigfactory ships do not hold in the
   # app, each as the sentence `sigfactory assumed` prints. sigfactory reads
   # these sentences from the text of config/sigfactory.rb, not from this

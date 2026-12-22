@@ -18,7 +18,7 @@ class InferTypesTest < Minitest::Test
       File.write(File.join(dir, "config/sigfactory.rb"), "\nSigfactory.types_from_bodies = true\n", mode: "a")
       status, _, err = Shop.sigfactory(dir, "facts")
       assert_equal 0, status, err
-      assert_includes err, "sigfactory: config/sigfactory.rb: types_from_bodies is now infer_types; write Sigfactory.infer_types = true\n"
+      assert_includes err, "sigfactory: config/sigfactory.rb: types_from_bodies is now infer_types; write the new name and keep the value\n"
       assert Sigfactory::Facts.load(File.join(dir, Sigfactory::Workspace::FACTS)).infer_types
     end
   end

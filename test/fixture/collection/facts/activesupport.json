@@ -1,0 +1,665 @@
+{
+ "gem": "activesupport",
+ "version": "8.1.4.1",
+ "typed_methods": [
+  {
+   "owner": "ActionController::Metal",
+   "name": "request",
+   "state": "defined",
+   "path": "lib/active_support/core_ext/module/attr_internal.rb",
+   "defined_as": "generated",
+   "defined_by": "Module#attr_internal_define@0",
+   "reads": "@_request",
+   "ahead": [{"name":"ActionView::TestCase::TestController","kind":"class"}]
+  },
+  {
+   "owner": "ActionController::Metal",
+   "name": "response",
+   "state": "defined",
+   "path": "lib/active_support/core_ext/module/attr_internal.rb",
+   "defined_as": "generated",
+   "defined_by": "Module#attr_internal_define@0",
+   "reads": "@_response",
+   "ahead": [{"name":"ActionView::TestCase::TestController","kind":"class"}]
+  },
+  {
+   "owner": "ActionMailer::Base",
+   "name": "message",
+   "state": "defined",
+   "path": "lib/active_support/core_ext/module/attr_internal.rb",
+   "defined_as": "generated",
+   "defined_by": "Module#attr_internal_define@0",
+   "reads": "@_message",
+   "ahead": []
+  },
+  {
+   "owner": "ActiveSupport::Callbacks",
+   "name": "run_callbacks",
+   "state": "defined",
+   "path": "lib/active_support/callbacks.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActiveSupport::Rescuable",
+   "name": "rescue_with_handler",
+   "state": "defined",
+   "path": "lib/active_support/rescuable.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActiveSupport::Rescuable::ClassMethods",
+   "name": "rescue_with_handler",
+   "state": "defined",
+   "path": "lib/active_support/rescuable.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActiveSupport::TimeWithZone",
+   "name": "blank?",
+   "state": "defined",
+   "path": "lib/active_support/time_with_zone.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActiveSupport::TimeWithZone",
+   "name": "present?",
+   "state": "defined",
+   "path": "lib/active_support/time_with_zone.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActiveSupport::TimeZone",
+   "name": "at",
+   "state": "defined",
+   "path": "lib/active_support/values/time_zone.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActiveSupport::TimeZone",
+   "name": "now",
+   "state": "defined",
+   "path": "lib/active_support/values/time_zone.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActiveSupport::TimeZone",
+   "name": "time_now",
+   "state": "defined",
+   "path": "lib/active_support/values/time_zone.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "Date",
+   "name": "blank?",
+   "state": "defined",
+   "path": "lib/active_support/core_ext/date/blank.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [{"name":"DateTime","kind":"class"}]
+  },
+  {
+   "owner": "Date",
+   "name": "present?",
+   "state": "defined",
+   "path": "lib/active_support/core_ext/date/blank.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [{"name":"DateTime","kind":"class"}]
+  },
+  {
+   "owner": "DateAndTime::Zones",
+   "name": "in_time_zone",
+   "state": "defined",
+   "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "DateAndTime::Zones",
+   "name": "time_with_zone",
+   "state": "defined",
+   "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "DateTime",
+   "name": "blank?",
+   "state": "defined",
+   "path": "lib/active_support/core_ext/date_time/blank.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "DateTime",
+   "name": "present?",
+   "state": "defined",
+   "path": "lib/active_support/core_ext/date_time/blank.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "FalseClass",
+   "name": "blank?",
+   "state": "defined",
+   "path": "lib/active_support/core_ext/object/blank.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "FalseClass",
+   "name": "present?",
+   "state": "defined",
+   "path": "lib/active_support/core_ext/object/blank.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "NilClass",
+   "name": "blank?",
+   "state": "defined",
+   "path": "lib/active_support/core_ext/object/blank.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "NilClass",
+   "name": "present?",
+   "state": "defined",
+   "path": "lib/active_support/core_ext/object/blank.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "Numeric",
+   "name": "blank?",
+   "state": "defined",
+   "path": "lib/active_support/core_ext/object/blank.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "Numeric",
+   "name": "present?",
+   "state": "defined",
+   "path": "lib/active_support/core_ext/object/blank.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "Time",
+   "name": "blank?",
+   "state": "defined",
+   "path": "lib/active_support/core_ext/object/blank.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "Time",
+   "name": "present?",
+   "state": "defined",
+   "path": "lib/active_support/core_ext/object/blank.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "Time::<<self",
+   "name": "current",
+   "state": "defined",
+   "path": "lib/active_support/core_ext/time/calculations.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "Time::<<self",
+   "name": "zone",
+   "state": "defined",
+   "path": "lib/active_support/core_ext/time/zones.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "Time::<<self",
+   "name": "zone_default",
+   "state": "defined",
+   "path": "lib/active_support/core_ext/time/zones.rb",
+   "defined_as": "statement",
+   "defined_by": "e8774edf0c1262e0cfab275ff58317d6b10f7dd059906f81ae2e49f6dbd3f8d2",
+   "reads": "@zone_default",
+   "ahead": []
+  },
+  {
+   "owner": "TrueClass",
+   "name": "blank?",
+   "state": "defined",
+   "path": "lib/active_support/core_ext/object/blank.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "TrueClass",
+   "name": "present?",
+   "state": "defined",
+   "path": "lib/active_support/core_ext/object/blank.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  }
+ ],
+ "bodies": [
+  {
+   "path": "lib/active_support/callbacks.rb",
+   "key": "ActiveSupport::Callbacks#run_callbacks@0",
+   "digest": "faf7b825cf8bbd76abdcefc170b1dca1abe30f2507965da0ae240d22b60cd12d",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/active_support/class_attribute.rb",
+   "key": "ActiveSupport::ClassAttribute::<<self#redefine@0",
+   "digest": "b6b440db3c2aa4b47e41e788ed8cc536a27cf00cf8a23ec51443a58e18a96ce0",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/active_support/concern.rb",
+   "key": "ActiveSupport::Concern#append_features@0",
+   "digest": "1fe7baac4dfe1214ab1867c4c0f1279666ab7547d4ed3d44427fb78662d44ea1",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/active_support/core_ext/class/attribute.rb",
+   "key": "Class#class_attribute@0",
+   "digest": "9b7eeeb14b45e8d6bb7c62e1d59a8ec81835290f58893863b16611c8a6aed793",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/active_support/core_ext/date/blank.rb",
+   "key": "Date#blank?@0",
+   "digest": "fe1d4c4e9a81f51124d0c76e011d50374f142a4d9370f82eda0d13f371495548",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/active_support/core_ext/date/blank.rb",
+   "key": "Date#present?@0",
+   "digest": "999e3916df8648182ed569984d844df72461404c9d8b18ad0f47ef46e74888e5",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+   "key": "DateAndTime::Zones#in_time_zone@0",
+   "digest": "eb976fd558f03ddeb5fd6e9cd3b247af56faad0e479a8ff47e888ca5bac00cf9",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+   "key": "DateAndTime::Zones#time_with_zone@0",
+   "digest": "0d52bd29032c524cde39a7f5510d5746b3f2d552b7eac15f89b2550787c2914f",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/active_support/core_ext/date_time/blank.rb",
+   "key": "DateTime#blank?@0",
+   "digest": "fe1d4c4e9a81f51124d0c76e011d50374f142a4d9370f82eda0d13f371495548",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/active_support/core_ext/date_time/blank.rb",
+   "key": "DateTime#present?@0",
+   "digest": "999e3916df8648182ed569984d844df72461404c9d8b18ad0f47ef46e74888e5",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/active_support/core_ext/enumerable.rb",
+   "key": "Enumerable#many?@0",
+   "digest": "3a895ce1a62bb865bddb14858b377ff544de7b3871098d5342107bf8e4e10cf0",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/active_support/core_ext/module/delegation.rb",
+   "key": "Module#delegate@0",
+   "digest": "8320c6f6a6f35145c42162f18e00cb81e3ec026d7497167cbdbff0b1d8007c91",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/active_support/core_ext/object/blank.rb",
+   "key": "FalseClass#blank?@0",
+   "digest": "95518739d90ee7fb48f623944f27744419c1ff8c8d37f0974dae28b37effec12",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/active_support/core_ext/object/blank.rb",
+   "key": "FalseClass#present?@0",
+   "digest": "8061138d131cfed21d95f71b86186391a995a8836567cbf53acda2b5e03b5841",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/active_support/core_ext/object/blank.rb",
+   "key": "NilClass#blank?@0",
+   "digest": "95518739d90ee7fb48f623944f27744419c1ff8c8d37f0974dae28b37effec12",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/active_support/core_ext/object/blank.rb",
+   "key": "NilClass#present?@0",
+   "digest": "8061138d131cfed21d95f71b86186391a995a8836567cbf53acda2b5e03b5841",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/active_support/core_ext/object/blank.rb",
+   "key": "Numeric#blank?@0",
+   "digest": "fe1d4c4e9a81f51124d0c76e011d50374f142a4d9370f82eda0d13f371495548",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/active_support/core_ext/object/blank.rb",
+   "key": "Numeric#present?@0",
+   "digest": "999e3916df8648182ed569984d844df72461404c9d8b18ad0f47ef46e74888e5",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/active_support/core_ext/object/blank.rb",
+   "key": "Time#blank?@0",
+   "digest": "fe1d4c4e9a81f51124d0c76e011d50374f142a4d9370f82eda0d13f371495548",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/active_support/core_ext/object/blank.rb",
+   "key": "Time#present?@0",
+   "digest": "999e3916df8648182ed569984d844df72461404c9d8b18ad0f47ef46e74888e5",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/active_support/core_ext/object/blank.rb",
+   "key": "TrueClass#blank?@0",
+   "digest": "fe1d4c4e9a81f51124d0c76e011d50374f142a4d9370f82eda0d13f371495548",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/active_support/core_ext/object/blank.rb",
+   "key": "TrueClass#present?@0",
+   "digest": "999e3916df8648182ed569984d844df72461404c9d8b18ad0f47ef46e74888e5",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/active_support/core_ext/time/calculations.rb",
+   "key": "Time::<<self#current@0",
+   "digest": "c18dc28745e4a6e2876c2ee6d1ee93d3faa3a6293bf5b5068248138fa2f8deab",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/active_support/core_ext/time/zones.rb",
+   "key": "Time::<<self#find_zone!@0",
+   "digest": "ca2b7e00695775aa5288ed3d2936a9917268124c1dc18528b9d1dd8ca653e588",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/active_support/core_ext/time/zones.rb",
+   "key": "Time::<<self#zone=@0",
+   "digest": "0b252df6a16e2cf5129a524ed66ac6c3d969f2142c396698b0e992840ded9d5c",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/active_support/core_ext/time/zones.rb",
+   "key": "Time::<<self#zone@0",
+   "digest": "85a3b2964ea32fd0bf6e7916fb3fec9d3aca08a4f6d85c954906c11fdc19776a",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/active_support/current_attributes.rb",
+   "key": "ActiveSupport::CurrentAttributes::<<self#instance@0",
+   "digest": "a272e0d6dc7316ca9ed32c4e38f537e0580d7124060eb1769066e2d693e08d6d",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/active_support/current_attributes.rb",
+   "key": "ActiveSupport::CurrentAttributes::<<self#method_added@0",
+   "digest": "cf7632df5cd69518833f2ad9c3411d560ee11442a1e4ebad63999098806216de",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/active_support/current_attributes.rb",
+   "key": "ActiveSupport::CurrentAttributes::<<self#method_missing@0",
+   "digest": "ccfff164f36c64a9759d491b4d139c66dfc03e3eba23e6d0c3b0bf81cc731899",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/active_support/delegation.rb",
+   "key": "ActiveSupport::Delegation::<<self#generate@0",
+   "digest": "dd6b26c4bfb37217c95e29600b91d009625bf6cceb46faf4a37dd9d4515ffb31",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/active_support/notifications/instrumenter.rb",
+   "key": "ActiveSupport::Notifications::Instrumenter#instrument@0",
+   "digest": "b1d9b4ed0c2ac75ffe8271afab0d8f912bd09456062061adb9fa00b23de4990c",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/active_support/rescuable.rb",
+   "key": "ActiveSupport::Rescuable#rescue_with_handler@0",
+   "digest": "da074f38faba9245d8915f285d29dbf7217dbf280b94cedd0e39e2fb89d8935d",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/active_support/rescuable.rb",
+   "key": "ActiveSupport::Rescuable::ClassMethods#rescue_with_handler@0",
+   "digest": "00815b94afd6888affcdcf83aa66b5509165c3eed7bafb2dc131b4f47dac2fc6",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/active_support/testing/constant_lookup.rb",
+   "key": "ActiveSupport::Testing::ConstantLookup::ClassMethods#determine_constant_from_test_name@0",
+   "digest": "4ce8287e34cbc79dca4542061c0499c671d6cd6a648d55a6e52920767dfba2d6",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/active_support/time_with_zone.rb",
+   "key": "ActiveSupport::TimeWithZone#blank?@0",
+   "digest": "fe1d4c4e9a81f51124d0c76e011d50374f142a4d9370f82eda0d13f371495548",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/active_support/time_with_zone.rb",
+   "key": "ActiveSupport::TimeWithZone#incorporate_utc_offset@0",
+   "digest": "71fdf7c9adaeb680eedcee23ac8aa8c26c0b15c4d9e9bae920a7a52b50cb309e",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/active_support/time_with_zone.rb",
+   "key": "ActiveSupport::TimeWithZone#method_missing@0",
+   "digest": "91ef2fd9233a57033f7db0981194fa108b90e72df6a97efb64c0ddba617068c7",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/active_support/time_with_zone.rb",
+   "key": "ActiveSupport::TimeWithZone#present?@0",
+   "digest": "999e3916df8648182ed569984d844df72461404c9d8b18ad0f47ef46e74888e5",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/active_support/time_with_zone.rb",
+   "key": "ActiveSupport::TimeWithZone#time@0",
+   "digest": "1d928eb969e0a9915dcba3fdd2c1591f9f19bb655fbcb52238a32f8e602ac796",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/active_support/values/time_zone.rb",
+   "key": "ActiveSupport::TimeZone#at@0",
+   "digest": "50faca23b57d3b37d784346cb5b59d9474a4fc551ac73a18f61a2adabf2248bd",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/active_support/values/time_zone.rb",
+   "key": "ActiveSupport::TimeZone#now@0",
+   "digest": "146ab4c2ef18666e3a916c44c938f47452db902cae6586c085e63abcdde7f788",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/active_support/values/time_zone.rb",
+   "key": "ActiveSupport::TimeZone#time_now@0",
+   "digest": "495b7a08306aa792114609f4e76305bb3aca154aa5a6c4129de7884b6f5a5e45",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/active_support/values/time_zone.rb",
+   "key": "ActiveSupport::TimeZone::<<self#[]@0",
+   "digest": "51289e12d2fc2b5e5b9869aa10363bb1483fc6bbd0dbf2abd91ce9b74322f669",
+   "state": "active",
+   "detail": null
+  }
+ ],
+ "patches": [
+  {
+   "name": "ActiveSupport::CurrentAttributes",
+   "kind": "class",
+   "includes": ["ActiveSupport::Callbacks"],
+   "extends": ["ActiveSupport::Callbacks::ClassMethods","ActiveSupport::DescendantsTracker"],
+   "prepends": [],
+   "methods": [],
+   "library_methods": [
+    {"name":"attributes","singleton":false,"visibility":"public","parameters":[]},
+    {"name":"attributes=","singleton":false,"visibility":"public","parameters":[["req"]]},
+    {"name":"defaults","singleton":false,"visibility":"public","parameters":[]},
+    {"name":"defaults?","singleton":false,"visibility":"public","parameters":[]},
+    {"name":"reset","singleton":false,"visibility":"public","parameters":[]},
+    {"name":"set","singleton":false,"visibility":"public","parameters":[["req","attributes"],["block","block"]]},
+    {"name":"after_reset","singleton":true,"visibility":"public","parameters":[["rest","methods"],["block","block"]]},
+    {"name":"attribute","singleton":true,"visibility":"public","parameters":[["rest","names"],["key","default"]]},
+    {"name":"attributes","singleton":true,"visibility":"public","parameters":[["block","&"]]},
+    {"name":"attributes=","singleton":true,"visibility":"public","parameters":[["req","arg"]]},
+    {"name":"before_reset","singleton":true,"visibility":"public","parameters":[["rest","methods"],["block","block"]]},
+    {"name":"clear_all","singleton":true,"visibility":"public","parameters":[]},
+    {"name":"defaults","singleton":true,"visibility":"public","parameters":[]},
+    {"name":"defaults=","singleton":true,"visibility":"public","parameters":[["req","value"]]},
+    {"name":"defaults?","singleton":true,"visibility":"public","parameters":[]},
+    {"name":"instance","singleton":true,"visibility":"public","parameters":[]},
+    {"name":"reset","singleton":true,"visibility":"public","parameters":[["rest","*"],["keyrest","**"],["block","&"]]},
+    {"name":"resets","singleton":true,"visibility":"public","parameters":[["rest","methods"],["block","block"]]},
+    {"name":"set","singleton":true,"visibility":"public","parameters":[["rest","*"],["keyrest","**"],["block","&"]]}
+   ],
+   "ruby": false,
+   "ancestors": [
+    "ActiveSupport::CurrentAttributes",
+    "ActiveSupport::Callbacks",
+    "ActiveSupport::Dependencies::RequireDependency",
+    "Object",
+    "ActiveSupport::ToJsonWithActiveSupportEncoder",
+    "JSON::GeneratorMethods",
+    "ActiveSupport::Tryable",
+    "Kernel",
+    "BasicObject"
+   ],
+   "superclasses": ["ActiveSupport::CurrentAttributes","Object","BasicObject"],
+   "extended": [
+    "ActiveSupport::DescendantsTracker",
+    "ActiveSupport::Callbacks::ClassMethods",
+    "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
+    "Zeitwerk::ConstAdded",
+    "Module::Concerning",
+    "ActiveSupport::Dependencies::RequireDependency",
+    "ActiveSupport::ToJsonWithActiveSupportEncoder",
+    "JSON::GeneratorMethods",
+    "ActiveSupport::Tryable",
+    "Kernel"
+   ]
+  }
+ ]
+}

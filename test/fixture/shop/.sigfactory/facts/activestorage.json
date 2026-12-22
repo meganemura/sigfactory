@@ -1,0 +1,13 @@
+{
+ "gem": "activestorage",
+ "version": "8.1.4.1",
+ "bodies": [
+  {
+   "path": "lib/active_storage/reflection.rb",
+   "key": "ActiveStorage::Reflection::ReflectionExtension#add_attachment_reflection@0",
+   "digest": "d05e345afcb68ba7118563deb781821b1705eab8bad78f4d8e0cd560eb6ecfed",
+   "state": "unloaded",
+   "detail": "the app cannot load ActiveStorage::Reflection::ReflectionExtension"
+  }
+ ]
+}

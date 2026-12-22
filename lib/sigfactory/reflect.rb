@@ -61,6 +61,9 @@ module Sigfactory
     self.infer_types = on
   end
 
+  #: () -> bool
+  def self.types_from_bodies = infer_types
+
   # Says that premises of the types sigfactory ships do not hold in the
   # app, each as the sentence `sigfactory assumed` prints. sigfactory reads
   # these sentences from the text of config/sigfactory.rb, not from this
@@ -444,7 +447,7 @@ def self.spec_constants = @spec_constants
       expansions = expansions(asked["typed_methods"], asked["expansions"])
       object = application_object
       facts = {
-        sigfactory: 81,
+        sigfactory: 82,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,

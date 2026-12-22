@@ -1408,7 +1408,7 @@ end
       RUBY
       assert_equal 0, Shop.sigfactory(dir, "facts").first
       assert_equal 0, Shop.sigfactory(dir, "rbs").first
-      facts = Sigfactory::Facts.parse(File.read(File.join(dir, ".sigfactory/facts.json")))
+      facts = Sigfactory::Facts.load(File.join(dir, ".sigfactory/facts.json"))
       assert_includes facts.route_extensions, "ShopLinks"
       hosts = Sigfactory::Workspace.new(dir).outlines(facts, [])
       assert_equal ["ShopLinks"], hosts.map(&:name)

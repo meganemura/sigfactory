@@ -1,0 +1,6 @@
+# The facts of the fixtures are generated. `bin/merge-facts --install` makes git
+# merge them by entry; without it git merges them as any other text.
+test/fixture/shop/.sigfactory/facts.json linguist-generated=true merge=sigfactory-facts
+test/fixture/shop/.sigfactory/facts/*.json linguist-generated=true merge=sigfactory-facts
+test/fixture/collection/facts.json linguist-generated=true merge=sigfactory-facts
+test/fixture/collection/facts/*.json linguist-generated=true merge=sigfactory-facts
