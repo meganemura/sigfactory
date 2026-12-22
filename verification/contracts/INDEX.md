@@ -1214,6 +1214,17 @@ blank? and present? of numbers, times, dates, and zoned times give the literal t
 - Takes for true: no file of the application defines blank? or present? again on Numeric, Time, Date, DateTime, or ActiveSupport::TimeWithZone, or on a subclass of one
 - Lean model: [NeverBlank.lean](gems/activesupport/never_blank/NeverBlank.lean)
 
+### parameterize
+
+String#parameterize returns the string transformed by the standard inflector.
+
+- Folder: [gems/activesupport/parameterize](gems/activesupport/parameterize/)
+- Reads the signatures after: `core_ext`
+- Stands on activesupport: 4 lines of 2 files
+- Conformance: runs on gems installed from the locked archives
+- Takes for true: No unchecked replacement of duplication or the inflector and its I18n backend.
+- Lean model: [Parameterize.lean](gems/activesupport/parameterize/Parameterize.lean)
+
 ### record_presence
 
 The two Active Record core predicates return opposite literals for every record.

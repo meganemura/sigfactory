@@ -776,6 +776,15 @@ module Sigfactory
       inventory = [] #: Array[Redefined::Definition]
       inventory = Redefined.definitions(texts) unless closed.empty? || late
       closed.each do |member|
+        # The inflector calls dup on the input and may dispatch to I18n.
+        # The latter and the inflector itself are singleton receivers.
+        if member.owner == "String" && member.name == "parameterize"
+          held = %w[String ActiveSupport::Inflector I18n]
+          replaced = answered_ahead(texts, %w[dup parameterize transliterate], aside(facts, texts, held), inventory, late)
+          if (place = replaced.values.first)
+            found["#parameterize"] ||= place
+          end
+        end
         names = [member.name, *member.calls.map { _1.split("#", 2).last.to_s }].uniq
         held = [member.owner, *member.calls.map { _1.split("#", 2).first.to_s }].uniq
         instance = !member.owner.include?(Signatures::SINGLETON) && member.calls.none? { _1.include?(Signatures::SINGLETON) }

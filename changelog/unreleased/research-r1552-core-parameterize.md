@@ -1,0 +1,1 @@
+- Type String#parameterize when the inflector and duplication paths are preserved.

@@ -15052,6 +15052,83 @@
       "routed_tests": []
     },
     {
+      "name": "activesupport/parameterize: String#parameterize",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/string/inflections.rb",
+          "key": "String#parameterize@0",
+          "bodies": [
+            "d569150009b74bd2e0e2bf25527b6224668d6eefc6376f24d6dca446a976d459"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/inflector/transliterate.rb",
+          "key": "ActiveSupport::Inflector#parameterize@0",
+          "bodies": [
+            "d3930836a138ebcc8525f354070f67410083c742add1998669bbaaec612183f5"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/inflector/transliterate.rb",
+          "key": "ActiveSupport::Inflector#transliterate@0",
+          "bodies": [
+            "4d247976e22279d67f3f9c0b02c1e2900794f5544b3c60164a50d7039f6b90f2"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "String",
+          "name": "parameterize",
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/string/inflections.rb",
+          "shape": "(?separator: untyped, ?preserve_case: untyped, ?locale: untyped)",
+          "type": "(?separator: untyped, ?preserve_case: untyped, ?locale: untyped) ?{ (untyped) -> untyped } -> ::String",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "String#parameterize",
+            "ActiveSupport::Inflector#parameterize",
+            "ActiveSupport::Inflector#transliterate"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": true
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "String#dup and I18n.transliterate preserve strings, and the standard inflector handles both calls.",
+        "No unchecked replacement of duplication or the inflector and its I18n backend."
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
       "name": "devise/devise: Devise::Controllers::Helpers#%{scope}_signed_in?",
       "premises": [
         {
