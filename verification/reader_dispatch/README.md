@@ -150,3 +150,12 @@ the same constant in parentheses leaves both returns typed. Expanding
 a literal array leaves the library return typed. All four changes give
 Integer in Ruby. The test checks that restoring the original source
 reproduces every generated RBS file before reporting retained claims.
+
+## A visible mixer run after boot
+
+Run `SIGFACTORY_CHECKER=scarp bundle exec ruby -Itest /path/to/late_load.rb`
+from the candidate. The same constant and mixer appear in the method
+or at the top level of a Ruby file loaded by that method. The file
+path is literal relative to Rails.root. The control and restoration
+also load the file, with no mutation. Each stage observes Time.zone
+after eager loading and again after the call, then reads generated RBS.
