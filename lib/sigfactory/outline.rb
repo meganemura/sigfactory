@@ -259,9 +259,9 @@ module Sigfactory
     # @rbs bare_outside: bool
     #: (String, Array[String], ?bare_outside: bool) -> Array[String]
     def self.calls(text, names, bare_outside: true)
-      # A name can be written with escapes (:"reque\x73t="), which only the
-      # parser reads.
-      wanted = text.include?("\\") ? names : names.select { text.include?(_1.delete_suffix("=")) }
+      # A name can be written with escapes (:"reque\x73t=") or in parts
+      # ("req" "uest="), which only the parser reads.
+      wanted = text.include?("\\") || text.match?(SPLIT_LITERAL) ? names : names.select { text.include?(_1.delete_suffix("=")) }
       return [] if wanted.empty?
 
       result = Prism.parse(text)
@@ -277,8 +277,8 @@ module Sigfactory
           # object of a library's class where a test runs it.
           found << node.name.to_s if bare_outside || inside || node.receiver
           first = node.arguments&.arguments&.first
-          if %i[send public_send __send__ method].include?(node.name) && (first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode))
-            found << first.unescaped
+          if %i[send public_send __send__ method].include?(node.name) && (name = spelled(first))
+            found << name
           end
         end
         found.concat(taken_names(node))
@@ -298,16 +298,38 @@ module Sigfactory
       case node
       when Prism::CallTargetNode then [node.name.to_s]
       when Prism::CallOrWriteNode, Prism::CallAndWriteNode, Prism::CallOperatorWriteNode then [node.write_name.to_s]
-      when Prism::SymbolNode, Prism::StringNode then node.unescaped.end_with?("=", "!") ? [node.unescaped] : []
+      when Prism::SymbolNode, Prism::StringNode, Prism::InterpolatedStringNode, Prism::InterpolatedSymbolNode
+        name = spelled(node)
+        name&.end_with?("=", "!") ? [name] : []
       when Prism::AliasMethodNode
         old = node.old_name
         old.is_a?(Prism::SymbolNode) ? [old.unescaped] : []
       when Prism::CallNode
         return [] unless METHOD_NAMERS.include?(node.name)
 
-        (node.arguments&.arguments || []).filter_map { _1.unescaped if _1.is_a?(Prism::SymbolNode) || _1.is_a?(Prism::StringNode) }
-      when Prism::DefNode then calls_super?(node.body) ? [node.name.to_s] : []
+        (node.arguments&.arguments || []).filter_map { spelled(_1) }
+      when Prism::DefNode then calls_super?(node.body, node.parameters) ? [node.name.to_s] : []
       else []
+      end
+    end
+
+    # Two string literals side by side, or a literal in an interpolation,
+    # which give one name in parts.
+    SPLIT_LITERAL = /\w["'][ \t]*["']\w|#\{\s*["':]/ #: Regexp
+
+    # The text of a symbol or a string that its literal parts give whole, or
+    # nil: `"req" "uest="` and `"req#{"uest="}"` give one name.
+    # @rbs node: Prism::Node?
+    #: (Prism::Node?) -> String?
+    def self.spelled(node)
+      case node
+      when Prism::SymbolNode, Prism::StringNode then node.unescaped
+      when Prism::InterpolatedStringNode, Prism::InterpolatedSymbolNode
+        parts = node.parts.map { spelled(_1) }
+        parts.join if parts.none?(&:nil?)
+      when Prism::EmbeddedStatementsNode
+        body = node.statements&.body || []
+        body.one? ? spelled(body.first) : nil
       end
     end
 
@@ -316,10 +338,13 @@ module Sigfactory
 
     # Whether a body calls super with arguments of its own, or gives a local
     # another value and calls a bare super, which passes on the parameters
-    # as they are then.
+    # as they are then. The array or the hash that gathers the arguments is
+    # read again too, so a body that names it may have changed what is in it.
     # @rbs node: Prism::Node?
-    #: (Prism::Node?) -> bool
-    def self.calls_super?(node)
+    # @rbs parameters: Prism::ParametersNode?
+    #: (Prism::Node?, ?Prism::ParametersNode?) -> bool
+    def self.calls_super?(node, parameters = nil)
+      gathered = [parameters&.rest, parameters&.keyword_rest].filter_map { _1.name if _1.is_a?(Prism::RestParameterNode) || _1.is_a?(Prism::KeywordRestParameterNode) }
       queue = [node].compact
       bare = written = false
       while (current = queue.pop)
@@ -328,7 +353,8 @@ module Sigfactory
         bare ||= current.is_a?(Prism::ForwardingSuperNode)
         written ||= current.is_a?(Prism::LocalVariableWriteNode) || current.is_a?(Prism::LocalVariableTargetNode) ||
                     current.is_a?(Prism::LocalVariableOrWriteNode) || current.is_a?(Prism::LocalVariableAndWriteNode) ||
-                    current.is_a?(Prism::LocalVariableOperatorWriteNode)
+                    current.is_a?(Prism::LocalVariableOperatorWriteNode) ||
+                    (current.is_a?(Prism::LocalVariableReadNode) && gathered.include?(current.name))
         return true if bare && written
 
         queue.concat(current.compact_child_nodes) unless current.is_a?(Prism::DefNode)

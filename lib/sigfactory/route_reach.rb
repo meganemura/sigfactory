@@ -71,6 +71,44 @@ module Sigfactory
       false
     end
 
+    # Whether any of the texts changes the parameters of an object it was
+    # handed, or may: a filter's object, a service, or a helper that holds
+    # the controller or its request writes what the controller reads next,
+    # from a file the reach does not follow. A name tells no class, so any
+    # receiver that is not a constant counts.
+    #: (Hash[String, String]) -> bool
+    def self.changes_handed?(files)
+      files.each_value.any? do |text|
+        next false unless text.match?(/\bparams\b|\brequest\b|path_parameters|\\/)
+
+        stack = [[Prism.parse(text).value, nil]] #: Array[[Prism::Node, Prism::Node?]]
+        while (pair = stack.pop)
+          current, parent = pair
+          break true if handed_change?(current, parent)
+
+          current.compact_child_nodes.each { stack << [_1, current] }
+        end
+      end
+    end
+
+    #: (Prism::Node, Prism::Node?) -> bool
+    def self.handed_change?(node, parent)
+      case node
+      when Prism::CallOrWriteNode, Prism::CallAndWriteNode, Prism::CallOperatorWriteNode
+        handed?(node.receiver) && REBINDERS.include?(node.write_name.to_s)
+      when Prism::CallTargetNode then handed?(node.receiver) && REBINDERS.include?(node.name.to_s)
+      when Prism::CallNode
+        return true if handed?(node.receiver) && (REBINDERS.include?(node.name.to_s) || (NAMERS.include?(node.name) && names_params?(node)))
+
+        source = [node, node.receiver].find { params_of?(_1) || request_parameters?(_1) || request_call?(_1) }
+        source = source.receiver if source.is_a?(Prism::CallNode) && request_parameters?(source)
+        return false unless source.is_a?(Prism::CallNode) && handed?(source.receiver)
+
+        !reached_as_read?(node, parent) || (WRITERS.include?(node.name) && !node.receiver.equal?(source.receiver))
+      else false
+      end
+    end
+
     #: (Prism::Node, Array[String], String, Hash[String, Hash[String, untyped]], Hash[String, Hash[String, untyped]]) -> void
     def self.walk(node, nesting, path, classes, modules)
       case node
@@ -247,6 +285,28 @@ module Sigfactory
         !node.arguments && !node.block
     end
 
+    # Whether a call takes a writer or a reader of the params by its name.
+    #: (Prism::CallNode) -> bool
+    def self.names_params?(call) = (call.arguments&.arguments || []).any? { (REBINDERS + HANDLES).include?(literal(_1)) }
+
+    # Whether a receiver is an object the text was handed, which may be the
+    # controller: a block's parameter, a variable, or what a call gives, as
+    # `itself` does. A constant is no controller.
+    #: (Prism::Node?) -> bool
+    def self.handed?(node)
+      !node.nil? && !node.is_a?(Prism::SelfNode) && !constant?(node)
+    end
+
+    #: (Prism::Node?) -> bool
+    def self.constant?(node) = node.is_a?(Prism::ConstantReadNode) || node.is_a?(Prism::ConstantPathNode)
+
+    # The params of self or of an object the text was handed.
+    #: (Prism::Node?) -> bool
+    def self.params_of?(node)
+      params_call?(node) || (node.is_a?(Prism::CallNode) && node.name == :params && handed?(node.receiver) && !node.arguments && !node.block &&
+        !request_parameters?(node))
+    end
+
     #: (Prism::Node?) -> String?
     def self.literal(node)
       node.unescaped if node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode)
@@ -285,12 +345,12 @@ module Sigfactory
 
         written << "*" if rebinds?(current)
         if current.is_a?(Prism::CallNode)
-          if current.name == :[]= && params_call?(current.receiver)
+          if current.name == :[]= && params_of?(current.receiver)
             key = literal(current.arguments&.arguments&.first)
             written << (key || "*")
-          elsif current.name == :params= && (current.receiver.nil? || current.receiver.is_a?(Prism::SelfNode))
+          elsif current.name == :params= && !constant?(current.receiver)
             written << "*"
-          elsif WRITERS.include?(current.name) && (params_call?(current.receiver) || request_parameters?(current.receiver))
+          elsif WRITERS.include?(current.name) && (params_of?(current.receiver) || request_parameters?(current.receiver))
             written << "*"
           elsif !reached_as_read?(current, parent)
             written << "*"
@@ -326,6 +386,8 @@ module Sigfactory
     # The writers that give a controller other params: its own, its
     # request's, and the one that gives it another request.
     REBINDERS = %w[params= request= set_request! path_parameters=].freeze #: Array[String]
+    # The variables a controller keeps them in, which hand out the same objects.
+    VARIABLES = %w[@_params @_request].freeze #: Array[String]
     # The readers that hand out the params a write can then change.
     HANDLES = %w[params request parameters path_parameters].freeze #: Array[String]
     # The calls that reach a method by the name they are given.
@@ -339,12 +401,13 @@ module Sigfactory
     #: (Prism::Node) -> bool
     def self.rebinds?(node)
       case node
-      when Prism::SymbolNode, Prism::StringNode then REBINDERS.include?(node.unescaped)
+      when Prism::SymbolNode, Prism::StringNode then (REBINDERS + VARIABLES).include?(node.unescaped)
+      when Prism::InstanceVariableReadNode then VARIABLES.include?(node.name.to_s)
       when Prism::AliasMethodNode then HANDLES.include?(literal(node.old_name))
       when Prism::CallTargetNode then REBINDERS.include?(node.name.to_s)
       when Prism::CallOrWriteNode, Prism::CallAndWriteNode, Prism::CallOperatorWriteNode then REBINDERS.include?(node.write_name.to_s)
       when Prism::CallNode
-        return true if REBINDERS.include?(node.name.to_s) && (node.name != :params= || node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode))
+        return true if REBINDERS.include?(node.name.to_s) && (node.name != :params= || !constant?(node.receiver))
 
         NAMERS.include?(node.name) && (node.arguments&.arguments || []).any? { HANDLES.include?(literal(_1)) }
       else false
@@ -358,7 +421,7 @@ module Sigfactory
     # A call that leads nowhere near them is read as harmless.
     #: (Prism::CallNode, Prism::Node?) -> bool
     def self.reached_as_read?(call, parent)
-      if params_call?(call)
+      if params_of?(call)
         # A write through a call on params itself is counted where it is.
         receiver_of?(call, parent) && (PARAMS_READS + WRITERS).include?(parent_name(parent))
       elsif request_parameters?(call) && QUERY_AND_BODY.include?(call.name)
@@ -379,7 +442,7 @@ module Sigfactory
 
     #: (Prism::Node?) -> bool
     def self.request_call?(node)
-      node.is_a?(Prism::CallNode) && node.name == :request && self_call?(node) && !node.arguments && !node.block
+      node.is_a?(Prism::CallNode) && node.name == :request && !constant?(node.receiver) && !node.arguments && !node.block
     end
 
     #: (Prism::Node, Prism::Node?) -> bool
@@ -423,17 +486,23 @@ module Sigfactory
       false
     end
 
-    # The names that a view or a helper calls on its controller, and
-    # whether one calls one whose name its text does not give.
+    # A write of params in the text of a view or a helper, whose params are
+    # the controller's own object: an assignment of a key, in any form, or a
+    # call that changes them. A template is no Ruby text, so this is a pattern.
+    VIEW_WRITE = /\b(?:params|path_parameters)\s*(?:\[[^\]]*\]\s*(?:\|\||&&|[-+*\/])?=(?![=~>])|&?\.\s*(?:#{WRITERS.grep(/\A\w+!?\z/).join("|")})(?![\w?]))/ #: Regexp
+
+    # The names that a view or a helper calls on its controller, whether one
+    # calls one whose name its text does not give, and whether one changes params.
     #: (Hash[String, String]) -> Hash[String, untyped]
     def self.controller_calls(texts)
       names = [] #: Array[String]
-      dynamic = false
+      dynamic = writes = false
       texts.each_value do |text|
+        writes ||= text.match?(VIEW_WRITE)
         text.scan(/\bcontroller\s*\.\s*([a-z_]\w*[?!]?)/) { names << Regexp.last_match(1).to_s }
         dynamic ||= text.match?(/\bcontroller\s*\.\s*(?:send|public_send|__send__|method|instance_exec|instance_eval)\b/)
       end
-      { "names" => names.uniq.sort, "dynamic" => dynamic }
+      { "names" => names.uniq.sort, "dynamic" => dynamic, "writes" => writes }
     end
 
     # The reads of each class with the reason each one does not hold, nil
@@ -441,8 +510,8 @@ module Sigfactory
     # conformance saw: the routes, each dispatched class with the classes
     # and modules of the application among its ancestors, the hooks, and
     # the key params wrapping writes.
-    #: (Hash[String, Hash[String, Hash[String, untyped]]], Hash[String, untyped], Hash[String, untyped], ?direct: bool) -> Hash[String, Array[Hash[String, untyped]]]
-    def self.held(summary, observed, views, direct: false)
+    #: (Hash[String, Hash[String, Hash[String, untyped]]], Hash[String, untyped], Hash[String, untyped], ?direct: bool, ?handed: bool) -> Hash[String, Array[Hash[String, untyped]]]
+    def self.held(summary, observed, views, direct: false, handed: false)
       classes = summary.fetch("classes")
       modules = summary.fetch("modules")
       dispatched = observed.fetch("classes")
@@ -510,7 +579,10 @@ module Sigfactory
         break unless grown
       end
       by_action = routes.group_by { [_1.fetch("class"), _1.fetch("action")] }
-      everywhere = direct ? "the application's code runs an action outside the router" : everywhere(observed, views)
+      everywhere = if direct then "the application's code runs an action outside the router"
+                   elsif handed then "the application's code may change the parameters of an object it was handed"
+                   else everywhere(observed, views)
+                   end
       result = {} #: Hash[String, Array[Hash[String, untyped]]]
       classes.each do |owner, entry|
         next if entry.fetch("reads").empty?
@@ -537,6 +609,7 @@ module Sigfactory
     def self.everywhere(observed, views)
       if observed.fetch("dynamic") then "a route takes its controller or its action from the path"
       elsif observed.fetch("blocks").positive? then "a route runs a block or a Rack application that may run a controller"
+      elsif views["writes"] then "a view or a helper changes params"
       elsif views.fetch("dynamic") then "a view calls its controller by a name its text does not give"
       end
     end
