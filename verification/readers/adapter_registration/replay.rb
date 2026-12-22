@@ -23,6 +23,18 @@ class AdapterRegistration < Minitest::Test
     ActiveRecord::ConnectionAdapters::SQLite3Adapter.prepend(LateMap)
   SRC
 
+  # An adapter borrowed from the pool can differ from a fresh adapter
+  # even though the class and its instance method owners are unchanged.
+  CHECKOUT = <<~'SRC'
+    require "active_record/connection_adapters/sqlite3_adapter"
+    ActiveRecord::ConnectionAdapters::SQLite3Adapter.set_callback(:checkout, :after) do |adapter|
+      late = ActiveRecord::Type::TypeMap.new
+      adapter.class.send(:initialize_type_map, late)
+      late.register_type(/varchar/i, ActiveRecord::Type::Integer.new)
+      adapter.define_singleton_method(:type_map) { late }
+    end
+  SRC
+
   OBSERVE = <<~'SRC'
     require_relative "config/environment"
     Rails.application.eager_load!
@@ -34,14 +46,15 @@ class AdapterRegistration < Minitest::Test
     end
   SRC
 
-  def test_standard = compare(false)
-  def test_connection_registration = compare(true)
+  def test_standard = compare(nil)
+  def test_connection_registration = compare(EXTENSION)
+  def test_pool_checkout = compare(CHECKOUT)
 
   def compare(custom)
     Dir.mktmpdir do |root|
       Shop.copy(root, database: true)
       File.unlink(File.join(root, Sigfactory::Workspace::FACTS))
-      Probe.write(root, "config/initializers/map.rb", EXTENSION) if custom
+      Probe.write(root, "config/initializers/map.rb", custom) if custom
       out, err, ok = Bundler.with_unbundled_env do
         Open3.capture3(RbConfig.ruby, "-e", OBSERVE, chdir: root)
       end
