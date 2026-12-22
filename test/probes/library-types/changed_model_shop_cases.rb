@@ -5,6 +5,11 @@
 # [name, nil, run-time value, target]
 SHOP = {
   "write" => {
+    "app/models/built_name.rb" => <<~RUBY,
+      class BuiltName
+        def self.go = LineItem.attribute(%w[quan tity].join, :string)
+      end
+    RUBY
     "app/models/changes.rb" => <<~RUBY
       class Changes
         def self.go
@@ -12,6 +17,7 @@ SHOP = {
           Order.decorate_attributes([:note]) { ActiveModel::Type::Integer.new }
           Order.belongs_to(:customer, class_name: "Coupon", optional: true)
           LineItem.send(:attribute, :sku, :integer)
+          BuiltName.go
           Customer.composed_of(:email, class_name: "String", mapping: %w[name to_s], constructor: ->(name) { name.size })
           %i[code].each { |name| Coupon.decorate_attributes([name]) { ActiveModel::Type::Integer.new } }
           Tracking::Shipment.attribute_types["number"] = ActiveModel::Type::Integer.new
@@ -27,6 +33,7 @@ SHOP = {
         def sent = LineItem.new({ "sku" => 7 }).sku
         def composed = Customer.new(name: "local").email
         def computed = Coupon.new({ "code" => 7 }).code
+        def built = LineItem.new({ "quantity" => "two" }).quantity
         def kept = Tracking::Shipment.last!.number
         def constant = Comment.new.body
         def left = Order.new(total: 7).status
@@ -44,6 +51,7 @@ CASES = [
   ["attribute through send", nil, "7", "Changes#sent"],
   ["composed_of", nil, "5", "Changes#composed"],
   ["a name the text computes", nil, "7", "Changes#computed"],
+  ["a name that no text spells", nil, "\"two\"", "Changes#built"],
   ["attribute_types", nil, "7", "Changes#kept"],
   ["const_set of the model's name", nil, "7", "Changes#constant"],
   ["a column that nothing changes", nil, "\"pending\"", "Changes#left"]

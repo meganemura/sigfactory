@@ -205,6 +205,9 @@ module Sigfactory
     # : (Array[Prism::Node], Frame) -> bool
     def from_caller?: (Array[Prism::Node], Frame) -> bool
 
+    # What gives the name back as it was: `name.to_s.pluralize` is another one.
+    KEEPS: Array[Symbol]
+
     NAME_PARTS: Array[singleton(Prism::Node)]
 
     # @rbs node: Prism::CallNode
@@ -228,10 +231,14 @@ module Sigfactory
     # : (Prism::Node?) -> bool
     def macro?: (Prism::Node?) -> bool
 
-    # The names that a macro is handed. Where its text computes one, it may
-    # be any that the file spells, as in `%i[placed_at].each { enum(_1) }`.
-    # : (Array[Prism::Node]) -> Array[String]
-    def handed: (Array[Prism::Node]) -> Array[String]
+    # The names that a macro is handed. One that the text computes may be any
+    # where on holds the models it is called on, since a text can build a
+    # name that it spells nowhere. On any other value it is one that the file
+    # spells: `serializer.serialize(order)` would else take every column.
+    # @rbs arguments: Array[Prism::Node]
+    # @rbs on: Array[String]?
+    # : (Array[Prism::Node], ?Array[String]?) -> Array[String]
+    def handed: (Array[Prism::Node], ?Array[String]?) -> Array[String]
 
     # : () -> Array[String]
     def file_names: () -> Array[String]
