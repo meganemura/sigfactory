@@ -4259,7 +4259,7 @@ def self.grape_type_inputs = @grape_type_inputs
       entries = [] #: Array[Hash[Symbol, untyped]]
       default = default_scope_reason(klass, root, shown, texts)
       alone = default && default_scope_reason(klass, root, shown, texts, grouping: true).nil?
-      entries << { subject: "grouped relation", reason: "its default scope is not shown to give a relation that nothing groups (#{default}), so it may be grouped, and minimum, maximum, count, and size on the model, its relation, and its associations stay untyped#{ScopeBodies::GROUPS_ALONE if alone}", fix: nil } if default
+      entries << { subject: "grouped relation", reason: "its default scope is not shown to give a relation of whole records that nothing groups (#{default}), so it may be grouped or select columns, and minimum, maximum, count, and size on the model, its relation, and its associations stay untyped#{ScopeBodies::GROUPS_ALONE if alone}", fix: nil } if default
       extending = false
       found = models.flat_map do |model|
         model.reflect_on_all_associations.filter_map do |reflection|
@@ -4267,10 +4267,10 @@ def self.grape_type_inputs = @grape_type_inputs
 
           reason = association_scope_reason(reflection, klass, root, shown, texts)
           extending ||= !reason.nil? && !association_scope_reason(reflection, klass, root, shown, texts, grouping: true).nil?
-          reason && "the scope of #{model.name}##{reflection.name} is not shown to give a relation that nothing groups (#{reason})"
+          reason && "the scope of #{model.name}##{reflection.name} is not shown to give a relation of whole records that nothing groups (#{reason})"
         end
       end
-      entries << { subject: "grouped proxy", reason: "#{found.first}, so an association of the model may be grouped, and minimum, maximum, count, and size on it stay untyped#{ScopeBodies::GROUPS_ALONE unless extending}", fix: nil } if found.any?
+      entries << { subject: "grouped proxy", reason: "#{found.first}, so an association of the model may be grouped or select columns, and minimum, maximum, count, and size on it stay untyped#{ScopeBodies::GROUPS_ALONE unless extending}", fix: nil } if found.any?
       entries
     end
 
